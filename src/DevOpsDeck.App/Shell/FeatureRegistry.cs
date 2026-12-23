@@ -75,6 +75,12 @@ public sealed record PageDefinition(
     public Func<Shared.Settings.AppSettings, string>? Shape { get; init; }
 
     /// <summary>
+    /// The kinds of item the page's lists hold (<c>pullrequest</c>), for "Show in Pull requests" on an item in the main
+    /// area; the page is an <see cref="IItemListPage"/> then. Empty (the default): the page offers itself for none.
+    /// </summary>
+    public IReadOnlyList<string> ListsKinds { get; init; } = [];
+
+    /// <summary>
     /// The title of the page's block (home's <c>runs</c>) when the settings turn it off, else null. Null (the default):
     /// the page has no blocks.
     /// </summary>

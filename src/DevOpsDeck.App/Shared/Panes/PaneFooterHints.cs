@@ -18,7 +18,7 @@ public sealed partial class PaneFooterHints : ObservableObject, IDisposable
 {
     private static readonly string[] _derived =
     [
-        nameof(ChipPane), nameof(ChipSubject), nameof(ShowsChip), nameof(ShowsListKeys), nameof(ShowsLinkKeys), nameof(ShowsSideKeys),
+        nameof(ChipPane), nameof(ChipSubject), nameof(ShowsChip), nameof(ShowsListKeys), nameof(ShowsLinkKeys), nameof(ShowsSideKeys), nameof(ShowsCloseKey),
         nameof(ShowsFilterHint), nameof(EscText), nameof(ShowsEsc), nameof(ShowsOpen), nameof(ShowsKindKeys), nameof(ListToggleText),
         nameof(ListToggleGiveWay), nameof(ShowsListToggle), nameof(ShowsSideToggle), nameof(SideToggleText), nameof(SideToggleGiveWay),
         nameof(SideKindKeys), nameof(ShowsSideKindKeys),
@@ -51,8 +51,8 @@ public sealed partial class PaneFooterHints : ObservableObject, IDisposable
     /// <summary>The chip's pane: <c>List</c>, <c>Detail</c>, <c>Side</c>.</summary>
     public string ChipPane => Panes.PaneName;
 
-    /// <summary>What the keys act on: the side pane's tab while it has the focus, else the selection.</summary>
-    public string? ChipSubject => Panes.IsSideFocused ? Panes.SideSubject : Subject;
+    /// <summary>What the keys act on: the side pane's tab while it has the focus, else the item in the main area, else the selection.</summary>
+    public string? ChipSubject => Panes.IsSideFocused ? Panes.SideSubject : Panes.Main?.Name ?? Subject;
 
     public bool ShowsChip => ChipSubject is not null;
 
@@ -63,20 +63,25 @@ public sealed partial class PaneFooterHints : ObservableObject, IDisposable
     /// The link keys of the detail pane and the side pane: j/k links, Enter beside, Shift+Enter browser. Not on a page
     /// without a list (Settings), whose own controls keep those keys.
     /// </summary>
-    public bool ShowsLinkKeys => (Panes.IsSideFocused && Panes.SideHasLinks) || (Panes.IsDetailFocused && Panes.HasList);
+    public bool ShowsLinkKeys => Panes.IsSideFocused ? Panes.SideHasLinks
+        : Panes.Focused == Pane.Detail && (Panes.Main?.HasLinks ?? Panes.HasList);
 
-    /// <summary>The side pane's tab keys: Ctrl+Tab next tab, Ctrl+W close tab.</summary>
+    /// <summary>The side pane's tab key: Ctrl+Tab next tab.</summary>
     public bool ShowsSideKeys => Panes.IsSideFocused;
+
+    /// <summary>Ctrl+W close tab: in the side pane (not on the page's selection, which stays) and in the item in the main area.</summary>
+    public bool ShowsCloseKey => (Panes.IsSideFocused && !Panes.IsPageBeside) || Panes.IsMainFocused;
 
     /// <summary><c>/</c> filter, in the list of a page with a filter box.</summary>
     public bool ShowsFilterHint => HasFilter && Panes.IsListFocused;
 
     /// <summary>
     /// What Esc does: what the page's detail says it does first (<see cref="DetailEsc"/>), else back to the list from the
-    /// detail pane (none while the list is hidden); back from the side pane.
+    /// detail pane (none while the list is hidden); back from the side pane and from the item in the main area.
     /// </summary>
     public string? EscText => Panes.Focused switch
     {
+        Pane.Detail when Panes.Main is { } main => main.Esc ?? (Panes.IsExpanded ? null : "back"),
         Pane.Detail when DetailEsc is not null => DetailEsc,
         Pane.Detail when !Panes.IsListHidden && !Panes.IsExpanded && Panes.HasList => "list",
         Pane.Side => Panes.SideEsc ?? "back",
@@ -86,16 +91,19 @@ public sealed partial class PaneFooterHints : ObservableObject, IDisposable
     public bool ShowsEsc => EscText is not null;
 
     /// <summary>O opens the subject in the browser (not a page without a list: Settings has no page to open).</summary>
-    public bool ShowsOpen => ChipSubject is not null && (Panes.IsSideFocused || Panes.HasList);
+    public bool ShowsOpen => ChipSubject is not null && (Panes.IsSideFocused ? !Panes.IsPageBeside || Panes.HasList : Panes.IsItemInMain || Panes.HasList);
 
     /// <summary>The selection's kind keys (the page's own hints), while the list or the detail pane has the focus.</summary>
-    public bool ShowsKindKeys => !Panes.IsSideFocused && Subject is not null;
+    public bool ShowsKindKeys => !Panes.IsSideFocused && !Panes.IsItemInMain && Subject is not null;
 
     /// <summary>Ctrl+B, on a page with a list.</summary>
-    public bool ShowsListToggle => Panes.HasList && !Panes.IsExpanded;
+    public bool ShowsListToggle => Panes.HasList && !Panes.IsExpanded && !Panes.IsItemInMain;
 
-    /// <summary>The side pane's tab's own keys while the side pane has the focus (a run's <c>R</c>, <c>F steps / log</c>).</summary>
-    public IReadOnlyList<FooterKey> SideKindKeys => Panes.IsSideFocused ? Panes.SideKeys : [];
+    /// <summary>
+    /// The shown tab's own keys while the side pane has the focus (a run's <c>R</c>, <c>F steps / log</c>), or those of the
+    /// item in the main area while it has.
+    /// </summary>
+    public IReadOnlyList<FooterKey> SideKindKeys => Panes.IsSideFocused ? Panes.SideKeys : Panes.Main?.Keys ?? [];
 
     public bool ShowsSideKindKeys => SideKindKeys.Count > 0;
 

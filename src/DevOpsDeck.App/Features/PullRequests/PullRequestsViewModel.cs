@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using DevOpsDeck.App.Shared.Connection;
+using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Shared.Panes;
 using DevOpsDeck.App.Shared.Settings;
 using DevOpsDeck.App.Shared.Sync;
@@ -13,7 +14,7 @@ namespace DevOpsDeck.App.Features.PullRequests;
 /// collapsed "Other" (drafts and pull requests I already voted on); All active is every active pull request of the
 /// project, newest first.
 /// </summary>
-public sealed class PullRequestsViewModel : ObservableObject, IPageLifecycle, IRefreshable, ILoadingPage, IActionPage, IPullRequestPage, IMeasuredRefresh, IPanePage, IDisposable
+public sealed class PullRequestsViewModel : ObservableObject, IPageLifecycle, IRefreshable, ILoadingPage, IActionPage, IPullRequestPage, IMeasuredRefresh, IPanePage, IItemListPage, IDisposable
 {
     /// <summary><c>--action view:&lt;name&gt;</c> shows a view (Mine, All active or a saved one).</summary>
     public const string ViewActionPrefix = "view:";
@@ -71,6 +72,12 @@ public sealed class PullRequestsViewModel : ObservableObject, IPageLifecycle, IR
 
     /// <summary>Moves the selection by <paramref name="delta"/> rows across the groups; returns the new row.</summary>
     public object? MoveSelection(int delta) => Panel.Detail.MoveSelection(delta);
+
+    /// <inheritdoc />
+    public bool Lists(ItemRef item) => Panel.VisibleRows().Concat(Panel.IsAllActive ? [] : Panel.Other).Any(r => ((IPaneSubject)r).Ref == item);
+
+    /// <inheritdoc />
+    public bool SelectItem(ItemRef item) => Panel.StartAction(PullRequestPanel.SelectPullRequestAction + item.Id);
 
     /// <summary>The filter bar above the list.</summary>
     public PullRequestFilterBar Filters { get; }

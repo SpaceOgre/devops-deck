@@ -95,6 +95,8 @@ public class SideTabKeysTests
     {
         public SideKeyMap? Keys { get; } = new("Task 4150", WorkItemKeyboard.Kind, MyWorkKeyboard.Kinds);
 
+        public PaneKeyMap KeyMap() => new(null, null, []) { Side = Keys };
+
         public List<int> Moves { get; } = [];
 
         public int Closed { get; private set; }

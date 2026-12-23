@@ -36,6 +36,25 @@ public static class PaneStage
     public static readonly AttachedProperty<bool> ListHiddenProperty =
         AvaloniaProperty.RegisterAttached<Control, bool>("ListHidden", typeof(PaneStage), inherits: true);
 
+    /// <summary>
+    /// The page's own footer is not shown, set by the window on the page area while an item has the main area: the window's
+    /// one footer is under all the panes then. Inherited.
+    /// </summary>
+    public static readonly AttachedProperty<bool> FooterHiddenProperty =
+        AvaloniaProperty.RegisterAttached<Control, bool>("FooterHidden", typeof(PaneStage), inherits: true);
+
+    public static bool GetFooterHidden(Control control)
+    {
+        ArgumentNullException.ThrowIfNull(control);
+        return control.GetValue(FooterHiddenProperty);
+    }
+
+    public static void SetFooterHidden(Control control, bool value)
+    {
+        ArgumentNullException.ThrowIfNull(control);
+        control.SetValue(FooterHiddenProperty, value);
+    }
+
     public static bool GetIsDetail(Control control)
     {
         ArgumentNullException.ThrowIfNull(control);

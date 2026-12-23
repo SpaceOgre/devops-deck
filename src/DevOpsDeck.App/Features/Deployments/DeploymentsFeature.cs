@@ -38,6 +38,7 @@ public static class DeploymentsFeature
             context => new DeploymentsViewModel(context.Services.Connection.Current!, context.Services, context.Panes))
         {
             RequiresConnection = true,
+            ListsKinds = [Pipelines.PipelinesFeature.ApprovalItemKind],
             Area = AccessArea.Runs,
             IsAvailable = IsAvailable,
             Needs = "a profile with a deployments section",

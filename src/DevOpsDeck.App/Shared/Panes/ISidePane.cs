@@ -17,6 +17,30 @@ public interface ISidePane
     /// </summary>
     Pane? MoveTab(int delta);
 
-    /// <summary>Closes the active tab; false without tabs.</summary>
+    /// <summary>
+    /// Closes the active tab, or, while the item in the main area has the focus, goes back one step and closes that; false
+    /// without tabs.
+    /// </summary>
     bool CloseActive();
+
+    /// <summary>The item in the main area as the router sees it, or null in the normal layout.</summary>
+    IPanePage? Main => null;
+
+    /// <summary>
+    /// The router's keys while an item has the main area: the item as the selection, the side pane's shown tab (the page's
+    /// selection or an item) beside it. Only asked while <see cref="Main"/> is not null.
+    /// </summary>
+    PaneKeyMap KeyMap();
+
+    /// <summary>
+    /// Shift+Z: moves the shown tab to the main area; while the item there or the page's selection beside it has the focus,
+    /// goes back (one step from the item; to the page from its selection).
+    /// </summary>
+    void ToggleMain() { }
+
+    /// <summary>Esc in the item in the main area: goes back one step.</summary>
+    void BackFromMain() { }
+
+    /// <summary>Whether <paramref name="item"/>'s tab is shown and has the focus, beside or in the main area.</summary>
+    bool HasFocus(Items.ItemRef item) => false;
 }
