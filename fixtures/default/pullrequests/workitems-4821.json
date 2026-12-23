@@ -1,0 +1,17 @@
+{
+  "count": 3,
+  "value": [
+    {
+      "id": "4101",
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4101"
+    },
+    {
+      "id": "4102",
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4102"
+    },
+    {
+      "id": "4103",
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4103"
+    }
+  ]
+}

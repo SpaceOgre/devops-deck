@@ -1,0 +1,203 @@
+using System.ComponentModel;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Threading;
+using DevOpsDeck.App.Features.WorkItems;
+using DevOpsDeck.App.Shared.Design;
+
+namespace DevOpsDeck.App.Features.Sprints;
+
+/// <summary>
+/// The Sprints page. Keys beyond the list's (the pane key router through <see cref="ListKeyboard"/>): <c>/</c> (typed, so
+/// it works on any keyboard layout) or Ctrl+F focuses the filter box, and Esc there gives the keyboard back to the
+/// selected row. C in the Backlog view starts a new user story.
+/// </summary>
+public partial class SprintsView : UserControl, IRowDragHandler
+{
+    private SprintsViewModel? _page;
+
+    public SprintsView()
+    {
+        InitializeComponent();
+
+        // Before the router: the Plan view's keys are its own.
+        AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
+        ListPaneSplitter.Attach(Panes, Splitter, () => Page?.ListPane);
+        ListKeyboard.Attach(
+            this,
+            () => Page,
+            () => Page is { } page ? SprintsKeyboard.MapFor(page) : new Shared.Panes.PaneKeyMap(null, null, []),
+            ListFrame,
+            DetailFrame);
+        AddHandler(TextInputEvent, OnTextInput, RoutingStrategies.Tunnel);
+        RowDrag.Attach(this, [BacklogList], this);
+        BacklogList.LayoutUpdated += (_, _) => PlaceDropLine();
+    }
+
+    private int? _dragged;
+
+    bool IRowDragHandler.CanStart(object item) =>
+        Page is { IsBacklogView: true } page && item is WorkItemRowViewModel row && page.Backlog.ReorderOffReason(row) is null;
+
+    void IRowDragHandler.Refused(object item)
+    {
+        if (Page is { IsBacklogView: true } page && item is WorkItemRowViewModel row)
+        {
+            page.Panes.Notice = page.Backlog.ReorderOffReason(row);
+        }
+    }
+
+    bool IRowDragHandler.Start(object item)
+    {
+        _dragged = null;
+        if (Page is not { IsBacklogView: true } page || item is not WorkItemRowViewModel row)
+        {
+            return false;
+        }
+
+        page.Panes.Notice = null;
+        _dragged = row.Id;
+        page.Detail.Selection.SelectRow(row);
+        return true;
+    }
+
+    void IRowDragHandler.Over(ListBox list, object overItem, bool lowerHalf)
+    {
+        if (Page is { } page && _dragged is { } dragged)
+        {
+            page.Backlog.Drop = overItem is WorkItemRowViewModel row ? page.Backlog.DropAt(dragged, row.Id, lowerHalf) : null;
+        }
+    }
+
+    void IRowDragHandler.Outside()
+    {
+        if (Page is { } page)
+        {
+            page.Backlog.Drop = null;
+        }
+    }
+
+    void IRowDragHandler.Drop()
+    {
+        _dragged = null;
+        if (Page is { Backlog.Drop: { } drop } page)
+        {
+            page.Panes.Notice = page.Backlog.DropStory(drop);
+            if (page.Detail.Selected is { } row)
+            {
+                ListKeyboard.FocusRow(this, row);
+            }
+        }
+    }
+
+    void IRowDragHandler.Cancel()
+    {
+        _dragged = null;
+        if (Page is { } page)
+        {
+            page.Backlog.Drop = null;
+        }
+    }
+
+    private void PlaceDropLine()
+    {
+        var drop = Page?.Backlog.Drop;
+        var row = drop is null ? null : Page!.Backlog.VisibleRows().FirstOrDefault(r => r.Id == drop.LineRowId);
+        RowDrag.PlaceLine(DropLine, BacklogList, row, drop?.Below == true);
+    }
+
+    private void OnBacklogChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(BacklogBoard.Drop))
+        {
+            PlaceDropLine();
+        }
+    }
+
+    private SprintsViewModel? Page => DataContext as SprintsViewModel;
+
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        _page?.FilterFocusRequested -= OnFilterFocusRequested;
+        _page?.Backlog.PropertyChanged -= OnBacklogChanged;
+        _page?.Panes.FocusMoved -= OnFocusMoved;
+        _page = Page;
+        _page?.Panes.FocusMoved += OnFocusMoved;
+        _page?.FilterFocusRequested += OnFilterFocusRequested;
+        _page?.Backlog.PropertyChanged += OnBacklogChanged;
+    }
+
+    // The Plan view's "detail pane" is its two sides: the keys go to the selected row.
+    private void OnFocusMoved(object? sender, Shared.Panes.Pane pane)
+    {
+        if (pane != Shared.Panes.Pane.Side && Page is { IsPlanView: true })
+        {
+            Dispatcher.UIThread.Post(Plan.FocusRows, DispatcherPriority.Background);
+        }
+    }
+
+    // The palette closes first; focus the box once it has.
+    private void OnFilterFocusRequested(object? sender, EventArgs e) =>
+        Dispatcher.UIThread.Post(FocusSearch, DispatcherPriority.Input);
+
+    private void OnKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (Page is { IsPlanView: true })
+        {
+            Plan.HandleKey(e);
+            if (e.Handled)
+            {
+                return;
+            }
+        }
+
+        // C: a new story, in the Backlog view only, never while something is typed (the filter box, a picker).
+        if (e.Key == Key.C && e.KeyModifiers == KeyModifiers.None && e.Source is not TextBox && Page is { IsBacklogView: true } page)
+        {
+            page.StartAction(NewStory.ActionName);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.F && e.KeyModifiers == KeyModifiers.Control)
+        {
+            FocusSearch();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape && ReferenceEquals(e.Source, SearchBox))
+        {
+            if (Page?.Detail.Selection.Selected is { } row)
+            {
+                ListKeyboard.FocusRow(this, row);
+            }
+            else
+            {
+                Focus();
+            }
+
+            e.Handled = true;
+        }
+    }
+
+    // "/" is typed text, not a key: on many layouts it needs Shift (Swedish: Shift+7), so it is read as text input.
+    private void OnTextInput(object? sender, TextInputEventArgs e)
+    {
+        if (e.Text == "/" && e.Source is not TextBox)
+        {
+            FocusSearch();
+            e.Handled = true;
+        }
+    }
+
+    private void FocusSearch()
+    {
+        if (Page is { IsPlanView: true })
+        {
+            Plan.FocusSearch();
+            return;
+        }
+
+        SearchBox.Focus(NavigationMethod.Tab);
+        SearchBox.SelectAll();
+    }
+}

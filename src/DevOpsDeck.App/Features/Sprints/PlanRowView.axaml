@@ -1,0 +1,58 @@
+<!--
+  One row of a side of the Plan view, on two lines as a work item row: a story (a tick box, the chevron, the type's icon,
+  the title, the id; then who has it, what changed under it, "new, from the backlog" or its progress) or a task or bug of
+  an open story, indented, with "comes along" or "stays" and its state.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:design="using:DevOpsDeck.App.Shared.Design"
+             xmlns:sp="using:DevOpsDeck.App.Features.Sprints"
+             x:Class="DevOpsDeck.App.Features.Sprints.PlanRowView"
+             x:DataType="sp:PlanRow"
+             Height="{StaticResource Size.Row.Double}"
+             ToolTip.Tip="{Binding Item.ToolTip}">
+    <DockPanel Background="Transparent">
+        <Panel DockPanel.Dock="Left" Width="{StaticResource Size.Control}">
+            <CheckBox IsChecked="{Binding IsTicked, Mode=OneWay}" Command="{Binding ToggleTickCommand}" Focusable="False"
+                      IsVisible="{Binding IsStory}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                      AutomationProperties.Name="{Binding Item.Name, StringFormat='Tick {0}'}" />
+        </Panel>
+        <Panel DockPanel.Dock="Left" Width="{StaticResource Size.Control}">
+            <Button Classes="ghost icon" Focusable="False" VerticalAlignment="Center" IsVisible="{Binding CanFold}"
+                    Command="{Binding ToggleFoldCommand}" ToolTip.Tip="{Binding FoldText}" AutomationProperties.Name="{Binding FoldText}">
+                <Panel>
+                    <c:GlyphIcon Data="{StaticResource Icon.ChevronRight}" IsVisible="{Binding !IsOpen}" />
+                    <c:GlyphIcon Data="{StaticResource Icon.ChevronDown}" IsVisible="{Binding IsOpen}" />
+                </Panel>
+            </Button>
+        </Panel>
+        <Panel DockPanel.Dock="Left" Margin="{StaticResource Inset.Nested}" IsVisible="{Binding IsChild}" />
+        <StackPanel Spacing="{StaticResource Space.1}" VerticalAlignment="Center">
+            <c:PriorityRowPanel Spacing="{StaticResource Space.2}">
+                <c:ColourIcon Data="{Binding Item.IconKey, Converter={x:Static design:ResourceGeometryConverter.Instance}}"
+                              Colour="{Binding Item.TypeColour}" VerticalAlignment="Center" />
+                <TextBlock c:PriorityRowPanel.GiveWay="9" c:PriorityRowPanel.Minimum="0" c:PriorityRowPanel.Drops="False"
+                           Text="{Binding Item.Title}" Classes.title="{Binding IsStory}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                <TextBlock c:PriorityRowPanel.DockRight="True" Classes="small mono muted" Text="{Binding Item.IdText}" VerticalAlignment="Center" />
+            </c:PriorityRowPanel>
+            <c:PriorityRowPanel Spacing="{StaticResource Space.2}" Margin="{StaticResource Inset.UnderTitle}" MinHeight="{StaticResource Size.Chip}">
+                <DockPanel c:PriorityRowPanel.GiveWay="2" c:PriorityRowPanel.Minimum="{StaticResource Size.Avatar.Row}"
+                           HorizontalSpacing="{StaticResource Space.1}" VerticalAlignment="Center">
+                    <c:Avatar DockPanel.Dock="Left" Classes="row" Person="{Binding Item.AssignedToPerson}" IsVisible="{Binding Item.ShowsAssignee}" />
+                    <TextBlock Classes="small muted" Text="{Binding Item.Metadata}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                </DockPanel>
+                <TextBlock c:PriorityRowPanel.GiveWay="9" c:PriorityRowPanel.Minimum="0" c:PriorityRowPanel.Drops="False"
+                           Classes="small secondary" Text="{Binding Mark}" IsVisible="{Binding HasMark}"
+                           TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip.Tip="{Binding Mark}" />
+                <c:Badge c:PriorityRowPanel.GiveWay="4" c:PriorityRowPanel.Drops="False" c:PriorityRowPanel.DockRight="True"
+                         Text="{Binding Badge}" Tone="{Binding BadgeTone}" IsVisible="{Binding HasBadge}" VerticalAlignment="Center" />
+                <c:Badge c:PriorityRowPanel.GiveWay="3" c:PriorityRowPanel.DockRight="True" Text="Changed" Tone="Waiting"
+                         IsVisible="{Binding HasMark}" VerticalAlignment="Center" />
+                <c:StateLabel c:PriorityRowPanel.DockRight="True" Text="{Binding Item.State}" Status="{Binding Item.StateStatus}" IsVisible="{Binding IsChild}" VerticalAlignment="Center"
+                              Colour="{Binding Item.StateColour, Converter={x:Static design:HexColourBrushConverter.Instance}}" />
+                <TextBlock c:PriorityRowPanel.DockRight="True" Classes="small muted" Text="{Binding Note}" IsVisible="{Binding IsChild}" VerticalAlignment="Center" />
+            </c:PriorityRowPanel>
+        </StackPanel>
+    </DockPanel>
+</UserControl>

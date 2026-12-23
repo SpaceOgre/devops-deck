@@ -1,0 +1,16 @@
+{
+  "workItemId": 4101,
+  "commentId": 299,
+  "version": 1,
+  "text": "Added.",
+  "createdBy": {
+    "displayName": "Alex Example",
+    "id": "5a3c1e00-0000-4000-8000-000000000001",
+    "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+    "uniqueName": "alex.example@example.test"
+  },
+  "createdDate": "2026-12-14T09:30:00Z",
+  "modifiedDate": "2026-12-14T09:30:00Z",
+  "isDeleted": false,
+  "format": "markdown"
+}

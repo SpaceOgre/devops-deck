@@ -1,0 +1,49 @@
+{
+  "id": "5a3c1e00-0000-4000-8000-00000000a124",
+  "steps": [
+    {
+      "assignedApprover": {
+        "id": "5a3c1e00-0000-4000-8000-000000000002",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAy",
+        "displayName": "Robin Sample",
+        "uniqueName": "robin.sample@example.test"
+      },
+      "status": "timedOut",
+      "comment": null,
+      "initiatedOn": "2026-12-12T15:20:00Z",
+      "order": 1,
+      "permissions": "view",
+      "lastModifiedOn": "2026-12-13T15:20:00Z"
+    },
+    {
+      "assignedApprover": {
+        "id": "5a3c1e00-0000-4000-8000-000000000022",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDIy",
+        "displayName": "Lee Sample",
+        "uniqueName": "lee.sample@example.test"
+      },
+      "status": "timedOut",
+      "comment": null,
+      "initiatedOn": "2026-12-12T15:20:00Z",
+      "order": 1,
+      "permissions": "view",
+      "lastModifiedOn": "2026-12-13T15:20:00Z"
+    }
+  ],
+  "status": "timedOut",
+  "createdOn": "2026-12-12T15:20:00Z",
+  "lastModifiedOn": "2026-12-13T15:20:00Z",
+  "executionOrder": "anyOrder",
+  "minRequiredApprovers": 1,
+  "instructions": "",
+  "blockedApprovers": [],
+  "permissions": "view",
+  "pipeline": {
+    "owner": {
+      "id": 9124,
+      "name": "20261212.4"
+    },
+    "id": "51",
+    "name": "orders-api Deploy"
+  }
+}

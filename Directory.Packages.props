@@ -1,0 +1,30 @@
+<Project>
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
+  </PropertyGroup>
+  <ItemGroup Label="UI">
+    <PackageVersion Include="Avalonia" Version="12.2.1" />
+    <PackageVersion Include="Avalonia.Desktop" Version="12.2.1" />
+    <PackageVersion Include="Avalonia.Fonts.Inter" Version="12.2.1" />
+    <PackageVersion Include="Avalonia.Themes.Fluent" Version="12.2.1" />
+    <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <!-- Markdown rendering (pull request descriptions). Review each upgrade: AOT publish, screenshots, image requests (docs/agents/markdown.md). -->
+    <PackageVersion Include="MarkView.Avalonia" Version="12.5.0" />
+    <!-- The Markdown parser under MarkView, which Core uses without MarkView: keep it at the version MarkView asks for. -->
+    <PackageVersion Include="Markdig" Version="1.6.0" />
+    <!-- Code block colours: its TextMate code block renderer, TextMateSharp's grammars, our highlighter (docs/agents/markdown.md). -->
+    <PackageVersion Include="MarkView.Avalonia.SyntaxHighlighting" Version="12.5.0" />
+    <PackageVersion Include="TextMateSharp" Version="3.0.1" />
+    <PackageVersion Include="TextMateSharp.Grammars" Version="3.0.1" />
+  </ItemGroup>
+  <ItemGroup Label="Data">
+    <PackageVersion Include="Microsoft.Data.Sqlite" Version="11.0.1" />
+  </ItemGroup>
+  <ItemGroup Label="Tests">
+    <!-- Headless Avalonia: tests of shared controls in a real visual tree (MarkdownView), no window on screen. -->
+    <PackageVersion Include="Avalonia.Headless" Version="12.2.1" />
+    <PackageVersion Include="Microsoft.Extensions.TimeProvider.Testing" Version="11.0.1" />
+    <PackageVersion Include="TUnit" Version="1.92.1" />
+  </ItemGroup>
+</Project>

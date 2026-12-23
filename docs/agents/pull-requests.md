@@ -1,0 +1,282 @@
+# Pull requests guide
+
+The Pull requests page, its rows, and the pane with everything but the checks, the threads and the diff, which have
+guides of their own. The root [AGENTS.md](../../AGENTS.md) rules apply: read it first.
+
+| You touch | Read also |
+|---|---|
+| A check, its link, tests, Re-queue, Make optional | [pull-request-checks.md](pull-request-checks.md) |
+| A thread, a like, a reply, a mention, suggesting people | [pull-request-threads.md](pull-request-threads.md) |
+| The Files tab, the tree, a diff, comments in it, one commit's changes | [diff-viewer.md](diff-viewer.md) |
+| The queue's place and words | [merge-queue.md](merge-queue.md) |
+
+`Features/PullRequests/` is the page, second on the rail, and the pull request half of home. Home, the [Merge queue
+page](merge-queue.md) and a tab in the [side pane](shell-and-panes.md#side-pane) show the same pane, so a change of
+the pane is seen in four places. Every `--action` name is in the [arguments
+table](running-and-screenshots.md#fixture-mode-and-app-arguments), every key in the [key
+table](shell-and-panes.md#pane-focus-and-keys).
+
+## The page's groups
+
+Across every repository of the connection's project:
+
+- **Needs my review**: active, not a draft, not mine, and I am a reviewer **by name** who has neither voted nor
+  declined. A group I belong to does not count: the search by reviewer matches direct reviewers only.
+- **Created by me**: my active ones, drafts included.
+- **Other** (this page only, collapsed): the ones I review that are drafts or that I voted on. Its rows load no checks
+  or comments until selected ([Details of one selected row](#details-of-one-selected-row)).
+- A line **expands or collapses all** (the page's Other group; the Comments tab's resolved group and earlier replies
+  in the threads its filter shows; an open diff's threads; the file tree). The palette names the list it acts on. The
+  tree keeps the open file's folders and what a filter matches open, and moves a hidden cursor to its nearest visible
+  folder.
+
+## Views and filters
+
+- **Views** (`PullRequestViews`; home has none): **Mine** (the groups above), **All active** (every active one of the
+  project, one flat list, newest first, at most `LoadPullRequests.MaxAllActive`, with a line that says when it was
+  cut) and the user's **saved views** (a name for a scope and its filters). All active is flat because the repository
+  is on every row and is a filter; headers per repository would say it a second time. Its rows load no checks or
+  comments, as Other's.
+- A saved view is not called "Mine" or "All active". Saving under a name that exists replaces that view, and the
+  dialog says so; renaming to another view's name is refused, and Delete asks first. Views are the user's, in `settings.json` (`pullRequestViews`), never in a profile. The page starts
+  on the view shown last. The dialog is the page's own, not the action pipeline: nothing is sent.
+- **Filters** (`PullRequestFilter`, `PullRequestFilterRules`, `PullRequestFilterBar`) work in memory on the rows
+  loaded: every word of the text in the title, or the id; repository, author, reviewer, target branch, tag, draft, and
+  Flagged by me. Each one set is a chip that removes it.
+- A change of filter or view keeps the selected pull request when it is still shown (by id, also across views), else
+  selects the first row (`RowSelection.Keep`, once the change is applied). Switching to All active before its first
+  answer waits for the rows.
+- The filter box and the buttons share one row, or two when the list is narrow (`PullRequestFilterRow`); Tab follows
+  what is shown. `/` is read as typed text, so it works on layouts where it needs Shift.
+
+## Abandoned pull requests
+
+A tick in the Filters panel, off by default, adds a last group: those abandoned in the last 30 days. Not on
+home and not on the Merge queue page.
+
+- **It adds a group and hides no row**, so it is not a narrowing filter (`PullRequestFilter.Narrows`: the empty lines
+  ignore it), but Clear and its chip turn it off. Mine lists those I created or review by name, All active every one
+  of the project, a saved view follows its scope and its other filters. A built-in view has no filters, so choosing
+  one turns the tick off.
+- **Its rows are greyed and its pane is read-only.** Every write but Reactivate is off with one reason
+  (`PullRequestRules.AbandonedReason` through `PullRequestRules.Closed`). A key and `--action` start the same bound
+  actions, so they send nothing either; the palette lists none of them (`PullRequestActions.OnAbandoned`) and the
+  footer leaves their keys out (`PullRequestDetailViewModel.IsReadOnly`). Viewed marks still work: they are kept in the app.
+- **An earlier direct write's Undo is refused** once the pull request is completed or abandoned
+  (`ActionRequest.UndoBlocked`, asked when Undo is pressed). `PullRequestLists.Latest` looks at the row's snapshot and
+  at every list the connection holds then; one that reads it closed wins. One abandoned while the tick is off is not
+  known to be closed: Azure DevOps answers for it.
+- **Reactivate** (`ReactivatePullRequest`) is the one write it takes. It asks first, never direct: it notifies
+  reviewers and may evaluate votes and policies again, and the dialog says so with "may", since that is not
+  documented. Send reads the pull request by id first; when it is no longer abandoned nothing is sent. The palette
+  lists it on an abandoned one only, where the selected thread's Reactivate would otherwise read the same.
+- **After Reactivate the selection stays**: the row is active at once, and is held until each held list has been read
+  after the write (`PullRequestPanel.FollowReactivationAsync`); it is given up when another row is selected or a read
+  fails. A row's own refresh reads the abandoned list for an Abandoned row (`PullRequestLists.RefreshFor`).
+- **Abandoned while selected.** With the tick off it leaves its group at the next refresh, as a completed one, and stays as a kept row while it is selected (`RowSelection.Kept`, read by id). With the tick on,
+  the selection waits for a read of the abandoned list that **started after** the active list dropped it
+  (`AbandonedPullRequestLists.RefreshNowAsync`): an answer already on its way may be older than the abandoning, so it
+  decides nothing. The wait ends on that read's own outcome, never on the list's last error: found, the pull request
+  stays selected in Abandoned; not found (completed instead) or not read, it stays in its place as a kept row. A filter or scope change gives the wait up; on a hidden page the wait starts when the page is shown
+  again.
+- **One row per pull request**: while the lists are out of step it shows in the active group only (`ApplyFilter`).
+- The 30 days are cut when a value is shown as well as when it is read, so a list from disk shows none older.
+
+## The row
+
+`PullRequestRow`, two lines (`Size.Row.Double`), the same on every view, group and on home. Line 1 is what people scan and
+say: status dot, title, id, age. Line 2 starts under the title: author (not on mine), repository, target branch, tags, my flag, then the badges.
+
+- **The dot**: neutral for a draft, failed for a conflict or a removal from the merge queue, else the [checks'
+  summary](pull-request-checks.md#which-checks-count).
+- **What gives way** (`PriorityRowPanel`, `FitSwitch`): line 1 trims only the title. Line 2 drops the flag, then tags,
+  target branch and repository, then the badges take their compact form, and last the author, whose picture and name
+  go together. `PullRequestRowLayoutTests` sweeps the widths with every gallery sample.
+- **Target branch** (`PullRequestPresenter.TargetNote`): shown only when it is not the repository's default. The
+  default is the list's own `repository.defaultBranch` when the answer has it, else read with the project's
+  repositories, once a day (`RepositoryDefaultBranches`); while unknown, `main` stands for it. A repository missing
+  from that list reads it again at most once an hour.
+- **Unresolved comments** counts what the pane shows as unresolved ([which threads
+  show](pull-request-threads.md#which-threads-show)), so the two agree. **Review state** badges are only Approved and
+  Changes requested; a waiting row says nothing.
+
+A new field of the row: `PullRequestSnapshot` (cached as JSON, `PullRequestsJsonContext`), `LoadPullRequests.Map`,
+`PullRequestRowViewModel.Update` with its text from `PullRequestPresenter`, its place in a line's `GiveWay` order,
+`PullRequestRowSamples`, `PullRequestRowLayoutTests`, the fixtures. A badge also needs its compact form and a tooltip.
+
+## The pane
+
+`PullRequestDetailViewModel` with its parts, each a class of its own: `Checks` (`PullRequestChecks`), `Comments`
+(`PullRequestComments`), a diff and its files (`DiffFiles`). What a part reads is in its `Loads`; the pane's one
+`Loads` holds them, so a new selection stops it and the pane disposes it.
+
+- The header (id, badges, title, "wants to merge") and the action buttons stay on top of four **tabs**: Overview,
+  Comments, Files, Commits. Overview comes first because it answers "can this merge?".
+- **A pull request opens on Overview at the top; going back to one shows the tab it was left on** and each tab's
+  scroll place (`PullRequestPaneMemory`: the last 50, in memory). One tab kept across pull requests was tried and
+  dropped: with it, moving down the list read the Files or Commits of every row passed. A refresh never
+  changes the tab. The view restores the scroll place once the tab is tall enough, unless the user scrolls first.
+- **A key never acts on a thread the user cannot see**: from another tab the thread keys show Comments, and what is
+  sent at once waits for a second press ([Thread actions](pull-request-threads.md#thread-actions)).
+- **Before the threads are read** the Comments tab shows the row's unresolved count as "2/…", never as a total.
+- Commits: newest first by commit time (the endpoint's order is not documented), 20 shown of at most 100 read. A click
+  shows [the commit's changes](diff-viewer.md#one-commits-changes) in the pane; its web address is
+  `OpenInBrowser.CommitUrl`, which gives none for an id that is not 40 hex digits.
+- **Opened by id** (`pullrequest:4821`, `PullRequestItemTab`): its row from a list when one holds it, else
+  `LoadPullRequests.ByIdAsync`. One read by id may be completed or abandoned (`PullRequestSnapshot.State`): every
+  write is then off with its reason.
+- Home and the Merge queue page compose `PullRequestPanel`, `PullRequestSections`, `PullRequestDetailView`,
+  `PullRequestKeyboard` and `IPullRequestPage`: the slice's public contract. Keep their shapes.
+
+A tab: `PullRequestTab` and `PullRequestTabs`, `PullRequestKeyboard`, the palette entries in `PullRequestsFeature`,
+the view's `TabBar` and scroll viewers, `PullRequestKeyHints`, `PullRequestTabsTests`. A new action: [the list in the
+actions guide](actions.md#a-new-action); here its descriptor is in `PullRequestActions`, its line in
+`PullRequestDetailViewModel` (a thread's in `PullRequestComments`, a check's in `PullRequestChecks`) and its key in
+`PullRequestKeyboard`.
+
+## What is read, and when
+
+Each read below is a `SelectionLoad` or a list's; `RequestCountTests` holds how many requests each step takes, and a
+change of those numbers is a decision.
+
+- **Lists**: Mine's two searches (`PullRequestLists`), All active (`AllPullRequestLists`) and Abandoned (one per
+  scope, `AbandonedPullRequestLists`), each shared per connection by every page that shows it. All active and
+  Abandoned are leased only while shown, so they do not poll otherwise.
+- **Details for the rows shown** in Needs my review and Created by me, at most 50, six at a time, after the lists:
+  threads, statuses, policy evaluations. A failed one fails that refresh: the old list stays and the error shows above
+  it.
+- **On selection**: the linked work items (with those mentioned, in one batch), the threads when the list had none,
+  the description when the list's was cut (Azure DevOps cuts it at 400 characters), mentioned pull requests no list
+  holds.
+- **When a tab is first shown**: commits, or the files (iterations, the latest one's changes, the threads tracked to
+  it). They are kept on the row until the list's next refresh, and then read again only while their tab is shown.
+- **F5** ([the rule](shell-and-panes.md#shell)) reads what this pane read or failed to read, each once: what the
+  list's row does not bring, the opened tabs' reads, and an open file or commit only when that read failed, since what
+  was read is fixed by its commit ids. The list's refresh reloads the selected row first, and the pane leaves what was
+  started since F5's mark (`SelectionLoad.StartedSince`).
+
+### Details of one selected row
+
+A row whose snapshot has `DetailsLoaded` false (Other, All active, past the first 50, Abandoned) loads them when
+selected (`LoadPullRequests.DetailsAsync`). They are kept until the list's next refresh. A refresh drops them from
+rows not selected; the selected one keeps showing its own, marked outdated, and reads them again once. A failure shows in the pane and leaves the
+row as it was. Until they are
+loaded nothing that needs them is said: the checks have no count (never "0"), and the review state comes from the
+votes alone.
+
+### Endpoints
+
+Reads: `GitClient` (pull requests, threads, statuses, iterations, changes, commits, labels, repositories, blobs,
+items; `GitClient.ListPolicyEvaluationsAsync`: the evaluations, with the merge strategy's and the reviewer policies'
+settings). Writes, each
+built by one method so that the dialog shows what is sent:
+
+| What | Built by | Note |
+|---|---|---|
+| Vote | `PUT …/reviewers/{me}` | 10, 5, 0, -5, -10; adds me when I am no reviewer |
+| Auto-complete | `PATCH …/pullRequests/{id}` | always names a merge strategy; the empty GUID cancels |
+| Publish, draft, reactivate | `GitClient.DraftBody`, `GitClient.ReactivateBody` | |
+| Thread, line comment, reply, status, like | `GitClient.NewThreadBody`, `GitClient.LineThreadBody`, `GitClient.ReplyBody`, `GitClient.ThreadStatusBody`, `GitClient.LikesPath` | |
+| Flag | `PATCH …/reviewers/{me}` with only `isFlagged` | adding me first: `PUT` with `vote` 0 |
+| Label | `POST` or `DELETE …/labels` | tags, and the queue's priority |
+| Re-queue | `GitClient.RequeuePolicyEvaluation` | no body |
+
+## Review state
+
+`PullRequestRules.Review` and `ReviewWait`, the one rule for rows and pane:
+
+1. **Changes requested** when anyone who has not declined voted -5 or -10.
+2. Else **waiting** while a required reviewer has not voted, or an enabled, applicable, **blocking** reviewer policy
+   has not passed. A non-blocking one (reviewers added automatically as optional) never makes it wait.
+3. Else **approved** when anyone approved, or a blocking reviewer policy passed. Else waiting for "an approval".
+
+- The author's approval counts here; whether it counts for completion is the policy's `creatorVoteCounts`, and the
+  evaluation already says whether it passed. The confirm text of an approving vote on my own pull request says when it
+  does not count: only when an enabled policy says false, never when none is known.
+- What it waits for, in words, is empty until the evaluations are read: "an approval" could turn into approved when
+  they come.
+- Reviewer policies are lines under the reviewers, never checks.
+
+**The reviewer flag** (Azure DevOps' `isFlagged`; read here as "I have started looking at this"),
+`FlagPullRequest`:
+
+- On a pull request I review, Flag and Remove flag are [direct](actions.md#direct-actions). A declined reviewer may
+  flag and stays declined.
+- On one I do not review, Flag **asks first**: it adds me as an optional reviewer. The reviewers are read once before that; when I have become one since, **nothing is sent**, because the dialog
+  showed another request. A team of mine as reviewer does not make me one,
+  and the author is as anyone not reviewing.
+- Never a vote, `isRequired` or `hasDeclined` with it. An answer without `isFlagged` is unknown, not "not set": only
+  an explicit other value withholds Undo.
+- The row shows the flag at once (`MarkFlagged`), so a second press before the refresh does not send again.
+
+## Drafts, auto-complete and the merge
+
+- **Drafts**: Azure DevOps disables voting on a draft, so votes and auto-complete are off with a reason that says who
+  can publish it. Publish and Mark as draft are for the author only; marking as a draft removes every vote, and
+  publishing notifies the required reviewers and starts the policies: the dialogs say it.
+- **The merge strategy is always sent** (`MergeStrategyRules.Choose`): without one Azure DevOps uses a merge commit,
+  which a squash-only policy blocks. In order: the pull request's own, unless the target branch's policy forbids it;
+  the policy's (squash when allowed, then rebase, rebase with merge commit, no fast-forward; with two policies only
+  what both allow); the profile's `pullRequests.defaultMergeStrategy`; squash. A row without details knows no policy, so
+  it goes to the profile's. The dialog names it and why.
+- **After the merge** (`SetAutoComplete.Options`): the pull request's own completion options, else the user's in
+  Settings (`AutoCompleteDefaults`). The web remembers the user's last choice, but no documented REST call reads that,
+  so the app keeps its own. The dialog says both options and where they come from; the line under the title names
+  none, since an option named without on or off reads as on.
+- **Merge queue**: a place shows only when the profile names the queue's status context. `MergeQueueStatus` reads the
+  queue's text as the profile describes it ([The queue in the profile](merge-queue.md#the-queue-in-the-profile)),
+  `MergeQueueState.Of` says where the pull request stands,
+  and every row and pane shows that. In the queue means active, published **and** with auto-complete set; without
+  auto-complete only a removal or a failure shows. The queue's own required policy is hidden from the checks, so either
+  turns the dot failed.
+
+Change together: a strategy with `PolicySettings`, `PullRequestSnapshot.MergePolicy`, `PullRequestSettings` and
+`profiles/example.profile.json`; an auto-complete option with `AutoCompleteDefaults`, the Settings page and
+`SettingsStoreTests`; the queue's text with `MergeQueueReader`, `MergeQueueStatusTests`, `MergeQueuePlace`,
+`MergeQueueStateTests` and `PullRequestPresenter.DescribeQueue`; the review state with `ReviewStateTests` and the
+badge's tooltip.
+
+## Tags
+
+Azure DevOps' labels, as chips under the title with a × and **+ Tag** (`TagPullRequest`, `Shared/Tags/`: `TagEditor`,
+`TagEditorView`, the same on a work item).
+
+- **Null is not empty.** An answer without `labels` means not known (whether the list always sends them is
+  [unverified](quirks.md#quirks-found)): the selected row then reads them once, other rows show none, and + Tag is off
+  with its reason.
+- **Only a close the person chose adds** what is ticked (`TagEditor.Commit`): Esc, a click outside in the window, +
+  Tag, Create. The focus going elsewhere, another page or selection, the window losing the focus, all discard. The
+  popup therefore has no light dismiss of its own.
+- Each ticked tag is a direct action of its own, and every send asks again whether the pull request still takes
+  writes, also after its reads.
+- **A tag is only created after asking.** Before an add, a list of the project's tags older than five minutes is read
+  again (an unused tag is deleted after three days), and a tag it lacks goes to the create dialog. The list is read
+  again just before a create, and a name that exists in another case is not created. `add-tag:x` by name follows the
+  same rule. A known limit: a tag deleted since the list was read is made again without asking.
+- **When the project's tags cannot be read**, those seen in the app are offered, the picker says why, and it offers no
+  new tag.
+- The merge queue's priority label is neither offered nor removable here. A completed or abandoned pull request
+  shows its tags without buttons.
+
+Change together: `GitClient.ListLabelsAsync`, `PullRequestRules.Tags`, `PullRequestSnapshot.Tags`,
+`LoadPullRequests.TagsAsync`, the row view model (`LoadedTags`, `NeedsTags`), `MentionsAndTagsTests`,
+`TagPullRequestTests`, `TagEditorTests`.
+
+## Fixtures
+
+`fixtures/default/pullrequests/`; the manifest maps each. A new case goes on the pull request that already has its
+kind:
+
+| Pull request | What it is for |
+|---|---|
+| !4821 (mine) | threads of every kind, likes, mentions, tags, three iterations, nine files of every change, a run and a web page as checks |
+| !4809 (mine) | the rich Markdown description, a failed build with a reason and tests, Re-queue |
+| !4817 (mine) | approved by its author, a squash-only policy, reviewers added automatically |
+| !4826, !4833 | flagged by me; an optional check that failed; the crowded row, 23 commits, a long thread |
+| !4819, !4824 | Other: voted on, a draft |
+| !4840 to !4851 | only in All active; !4840 has a newer run in the merge queue |
+| !4712, !4779 to !4783 | abandoned, one of them too long ago to show |
+| !4760 | completed, only by id |
+
+`fixtures/stress/` (`tools/fixtures/make_stress.py`) has the large ones: !5101 threads, !5102 1,000 files, !5103 long
+files.

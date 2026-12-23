@@ -1,0 +1,20 @@
+{
+  "count": 2,
+  "value": [
+    {
+      "id": 1,
+      "state": "pending",
+      "description": "On the platform, missing: a reviewer",
+      "context": { "genre": "release-train", "name": "position" },
+      "creationDate": "2026-12-14T08:05:00Z",
+      "targetUrl": "https://dev.azure.com/fabrikam-test/Sample%20Project/_build/results?buildId=1"
+    },
+    {
+      "id": 2,
+      "state": "succeeded",
+      "description": "Car 2: inspection under way",
+      "context": { "genre": "release-train", "name": "position" },
+      "creationDate": "2026-12-14T08:15:00Z"
+    }
+  ]
+}

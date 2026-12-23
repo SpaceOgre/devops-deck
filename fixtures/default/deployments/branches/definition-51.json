@@ -1,0 +1,14 @@
+{
+  "id": 51,
+  "name": "orders-api Deploy",
+  "path": "\\Deploy",
+  "revision": 7,
+  "queueStatus": "enabled",
+  "repository": {
+    "id": "5a3c1e00-0000-4000-8000-000000000501",
+    "name": "orders-api",
+    "type": "TfsGit",
+    "defaultBranch": "refs/heads/main"
+  },
+  "variables": {}
+}

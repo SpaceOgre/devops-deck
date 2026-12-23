@@ -1,0 +1,13 @@
+{
+  "id": 45,
+  "name": "docs-site CI",
+  "path": "\\Docs",
+  "revision": 3,
+  "queueStatus": "disabled",
+  "repository": {
+    "name": "docs-site",
+    "type": "TfsGit",
+    "defaultBranch": "refs/heads/main"
+  },
+  "variables": {}
+}

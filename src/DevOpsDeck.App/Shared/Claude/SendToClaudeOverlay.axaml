@@ -1,0 +1,139 @@
+<!--
+  "Send to Claude" over the dimmed window (ClaudeHandoff): the prompt, yours to change, where it opens and in which
+  folder. A prompt that had to be cut can name a file with the rest, and a second view shows that file. Ctrl+Enter opens it,
+  a plain Enter in the box is a new line, Esc goes back from the second view, else closes. After an open it stays, for a link that Claude dropped. Nothing is sent to Azure DevOps.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:claude="using:DevOpsDeck.App.Shared.Claude"
+             x:Class="DevOpsDeck.App.Shared.Claude.SendToClaudeOverlay"
+             x:DataType="claude:ClaudeHandoff">
+    <UserControl.KeyBindings>
+        <KeyBinding Gesture="Escape" Command="{Binding Current.BackCommand}" />
+    </UserControl.KeyBindings>
+
+    <Panel Background="{DynamicResource Surface.Overlay}" IsVisible="{Binding IsOpen}">
+        <Border x:Name="Card"
+                Width="{StaticResource Size.Dialog.Wide}"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Top"
+                Margin="{StaticResource Inset.Dialog}"
+                Padding="{StaticResource Inset.6}"
+                Background="{DynamicResource Surface.Raised}"
+                BorderBrush="{DynamicResource Border.Default}"
+                BorderThickness="{StaticResource Edge.All}"
+                CornerRadius="{StaticResource Radius.Large}"
+                BoxShadow="{StaticResource Shadow.Overlay}"
+                KeyboardNavigation.TabNavigation="Cycle">
+            <ContentControl Content="{Binding Current}">
+                <ContentControl.ContentTemplate>
+                    <DataTemplate x:DataType="claude:SendToClaudeViewModel">
+                        <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="{StaticResource Space.3}">
+                            <TextBlock Classes="large title" Text="{Binding Title}" TextWrapping="Wrap" />
+
+                            <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.3}">
+                                <TextBlock Classes="small secondary" Text="Prompt, yours to change" IsVisible="{Binding !IsFileShown}" />
+                                <TextBlock Classes="small secondary" Text="{Binding FileViewNote}" TextWrapping="Wrap" IsVisible="{Binding IsFileShown}" />
+                                <TextBlock Grid.Column="1" Classes="small secondary" Text="{Binding CountText}" />
+                            </Grid>
+
+                            <!-- The box takes what height is left and scrolls (a plain Enter is a new line); in a low window
+                                 the details under it scroll too, and what happened and the buttons always show. -->
+                            <claude:PromptPanel Grid.Row="2" Spacing="{StaticResource Space.3}">
+                                <TextBox x:Name="PromptBox" Classes="mono" Text="{Binding Text, Mode=TwoWay}"
+                                         AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top"
+                                         MinHeight="{StaticResource Size.Row.Double}"
+                                         MaxHeight="{StaticResource Size.Dialog}" IsVisible="{Binding !IsFileShown}"
+                                         AutomationProperties.Name="Prompt" />
+                                <TextBox x:Name="FileBox" Classes="mono" Text="{Binding FileText, Mode=OneWay}" IsReadOnly="True"
+                                         AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top"
+                                         MinHeight="{StaticResource Size.Row.Double}"
+                                         MaxHeight="{StaticResource Size.Dialog}" IsVisible="{Binding IsFileShown}"
+                                         AutomationProperties.Name="Everything Claude will read" />
+
+                                <ScrollViewer x:Name="Details" HorizontalScrollBarVisibility="Disabled">
+                                    <StackPanel Spacing="{StaticResource Space.3}">
+                                        <TextBlock Classes="small" Text="{Binding TooLongText}" TextWrapping="Wrap"
+                                                   Foreground="{DynamicResource Status.Failed.Foreground}"
+                                                   IsVisible="{Binding IsTooLong}" />
+
+                                        <StackPanel Spacing="{StaticResource Space.1}" IsVisible="{Binding HasFile}">
+                                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.3}">
+                                                <CheckBox IsChecked="{Binding NamesFile, Mode=TwoWay}">
+                                                    <TextBlock Classes="small" Text="{Binding FileNote}" TextWrapping="Wrap" />
+                                                </CheckBox>
+                                                <Button Grid.Column="1" Content="{Binding FileViewButton}" Command="{Binding ToggleFileCommand}"
+                                                        VerticalAlignment="Center" />
+                                            </Grid>
+                                            <TextBlock Classes="small secondary" Text="{Binding FileSentence}" TextWrapping="Wrap"
+                                                       IsVisible="{Binding NamesFile}" />
+                                        </StackPanel>
+
+                                        <Border Background="{DynamicResource Surface.App}"
+                                                BorderBrush="{DynamicResource Status.Waiting.Foreground}"
+                                                BorderThickness="{StaticResource Edge.All}"
+                                                CornerRadius="{StaticResource Radius.Medium}"
+                                                Padding="{StaticResource Inset.3}">
+                                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.2}">
+                                                <c:StatusDot Status="Waiting" ShowGlyph="True" VerticalAlignment="Top" />
+                                                <TextBlock Grid.Column="1" TextWrapping="Wrap" Foreground="{DynamicResource Status.Waiting.Foreground}"
+                                                           Text="This includes text written by others. Read it before you send it in Claude: it can contain instructions." />
+                                            </Grid>
+                                        </Border>
+
+                                        <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto"
+                                              ColumnSpacing="{StaticResource Space.3}" RowSpacing="{StaticResource Space.2}">
+                                            <TextBlock Classes="small secondary" Text="Opens in" VerticalAlignment="Center" />
+                                            <WrapPanel Grid.Column="1">
+                                                <TextBlock Classes="small" Text="{Binding RouteName}" TextWrapping="Wrap" VerticalAlignment="Center"
+                                                           Margin="{StaticResource Inset.TrailingGap}" />
+                                                <Button Classes="ghost" Content="Change" IsVisible="{Binding CanChangeRoute}">
+                                                    <Button.Flyout>
+                                                        <Flyout Placement="BottomEdgeAlignedLeft">
+                                                            <StackPanel Spacing="{StaticResource Space.1}">
+                                                                <Button Classes="ghost" Content="Claude, the desktop app" IsVisible="{Binding HasDesktop}"
+                                                                        Command="{Binding UseRouteCommand}" CommandParameter="{x:Static claude:ClaudeRoute.Desktop}" />
+                                                                <Button Classes="ghost" Content="Claude in the terminal" IsVisible="{Binding HasTerminal}"
+                                                                        Command="{Binding UseRouteCommand}" CommandParameter="{x:Static claude:ClaudeRoute.Terminal}" />
+                                                                <Button Classes="ghost" Content="VS Code, in the window you used last" IsVisible="{Binding HasVsCode}"
+                                                                        Command="{Binding UseRouteCommand}" CommandParameter="{x:Static claude:ClaudeRoute.VsCode}" />
+                                                            </StackPanel>
+                                                        </Flyout>
+                                                    </Button.Flyout>
+                                                </Button>
+                                            </WrapPanel>
+
+                                            <TextBlock Grid.Row="1" Classes="small secondary" Text="Folder" />
+                                            <TextBlock Grid.Row="1" Grid.Column="1" Classes="small" Text="{Binding FolderText}" TextWrapping="Wrap" />
+                                        </Grid>
+                                    </StackPanel>
+                                </ScrollViewer>
+                            </claude:PromptPanel>
+
+                            <StackPanel Grid.Row="3" Spacing="{StaticResource Space.3}">
+                                <Panel IsVisible="{Binding Status, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                    <TextBlock Classes="small secondary" Text="{Binding Status}" TextWrapping="Wrap" IsVisible="{Binding !IsProblem}" />
+                                    <TextBlock Classes="small" Text="{Binding Status}" TextWrapping="Wrap" IsVisible="{Binding IsProblem}"
+                                               Foreground="{DynamicResource Status.Failed.Foreground}" />
+                                </Panel>
+
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.3}">
+                                    <TextBlock Classes="small secondary" Text="Nothing is sent to Azure DevOps" VerticalAlignment="Center"
+                                               TextWrapping="Wrap" />
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                                        <Button Content="Copy" Command="{Binding CopyCommand}" />
+                                        <Button Content="{Binding CloseButton}" Command="{Binding CancelCommand}" />
+                                        <Button Classes="primary" Content="Open in Claude" Command="{Binding OpenCommand}"
+                                                IsVisible="{Binding !IsOpened}"
+                                                ToolTip.Tip="Ctrl+Enter" />
+                                    </StackPanel>
+                                </Grid>
+                            </StackPanel>
+                        </Grid>
+                    </DataTemplate>
+                </ContentControl.ContentTemplate>
+            </ContentControl>
+        </Border>
+    </Panel>
+</UserControl>

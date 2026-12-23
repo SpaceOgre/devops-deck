@@ -1,0 +1,42 @@
+<!--
+  One version row of the Releases page: the tag's icon, the version (mono), when it was tagged, and one cell per
+  environment at the right end (a status dot with its glyph, or a dash when nothing deployed it there), each as wide as
+  its column header above (Size.ReleaseCell); "skipped" where the environment went from a lower patch of the line straight
+  to a higher one. The next version, not tagged yet, is muted and has no cells. When the row
+  is narrow the tag date gives way first; the cells keep their width and the version trims last.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:rel="using:DevOpsDeck.App.Features.Releases"
+             x:Class="DevOpsDeck.App.Features.Releases.ReleaseRow"
+             x:DataType="rel:ReleaseRowViewModel"
+             Height="{StaticResource Size.Row}"
+             ToolTip.Tip="{Binding ToolTip}">
+    <c:TitleFirstRowPanel Spacing="{StaticResource Space.2}" MinimumMetadataWidth="{StaticResource Size.Row.Compact}" Background="Transparent">
+        <c:GlyphIcon c:TitleFirstRowPanel.Role="Leading" Data="{StaticResource Icon.Release}" Foreground="{DynamicResource Text.Secondary}" />
+        <TextBlock c:TitleFirstRowPanel.Role="Title" Classes="mono" Classes.muted="{Binding IsNext}" Text="{Binding Name}"
+                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+        <TextBlock c:TitleFirstRowPanel.Role="Metadata" Classes="small muted" Text="{Binding Metadata}"
+                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+        <ItemsControl c:TitleFirstRowPanel.Role="Badges" ItemsSource="{Binding Cells}" VerticalAlignment="Center">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <StackPanel Orientation="Horizontal" />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="rel:ReleaseCellViewModel">
+                    <Panel Width="{StaticResource Size.ReleaseCell}" Background="Transparent" ToolTip.Tip="{Binding ToolTip}"
+                           AutomationProperties.Name="{Binding ToolTip}">
+                        <c:StatusDot Status="{Binding Status}" ShowGlyph="True" HorizontalAlignment="Center" IsVisible="{Binding Ran}" />
+                        <TextBlock Classes="small muted" Text="–" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   IsVisible="{Binding ShowsDash}" />
+                        <TextBlock Classes="small muted" Text="skipped" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   IsVisible="{Binding IsSkipped}" />
+                    </Panel>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+    </c:TitleFirstRowPanel>
+</UserControl>

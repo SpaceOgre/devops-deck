@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TenantScopedExportRetryBudgetSnapshot",
+  "description": "Generated: one tenant's retry budget as the export dashboard reads it.",
+  "type": "object",
+  "required": ["tenantId", "limit", "remaining", "windowStart"],
+  "properties": {
+    "tenantId": { "type": "string" },
+    "limit": { "type": "integer", "minimum": 0 },
+    "remaining": { "type": "integer", "minimum": 0 },
+    "windowStart": { "type": "string", "format": "date-time" },
+    "resetBy": { "type": ["string", "null"] }
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,127 @@
+{
+  "queryType": "flat",
+  "queryResultType": "workItem",
+  "asOf": "2026-12-14T09:30:00Z",
+  "workItems": [
+    {
+      "id": 4101,
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4101"
+    },
+    {
+      "id": 4102,
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4102"
+    },
+    {
+      "id": 4103,
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4103"
+    },
+    {
+      "id": 4110,
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4110"
+    },
+    {
+      "id": 4111,
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4111"
+    },
+    {
+      "id": 4112,
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4112"
+    },
+    {
+      "id": 4113,
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4113"
+    },
+    {
+      "id": 4114,
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4114"
+    },
+    {
+      "id": 4120,
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4120"
+    },
+    {
+      "id": 4121,
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4121"
+    },
+    {
+      "id": 4122,
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4122"
+    },
+    {
+      "id": 4123,
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4123"
+    },
+    {
+      "id": 4124,
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4124"
+    },
+    {
+      "id": 4130,
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4130"
+    },
+    {
+      "id": 4131,
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4131"
+    },
+    {
+      "id": 4132,
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4132"
+    },
+    {
+      "id": 4133,
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4133"
+    },
+    {
+      "id": 4134,
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4134"
+    },
+    {
+      "id": 4135,
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4135"
+    },
+    {
+      "id": 4136,
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4136"
+    },
+    {
+      "id": 4137,
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4137"
+    },
+    {
+      "id": 4138,
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4138"
+    },
+    {
+      "id": 4139,
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4139"
+    },
+    {
+      "id": 4140,
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4140"
+    },
+    {
+      "id": 4141,
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4141"
+    },
+    {
+      "id": 4142,
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4142"
+    },
+    {
+      "id": 4143,
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4143"
+    },
+    {
+      "id": 4144,
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4144"
+    },
+    {
+      "id": 4145,
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4145"
+    },
+    {
+      "id": 4150,
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4150"
+    }
+  ]
+}

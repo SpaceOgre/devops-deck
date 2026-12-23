@@ -1,0 +1,133 @@
+{
+  "count": 3,
+  "value": [
+    {
+      "id": 30495,
+      "name": "Unit tests_1",
+      "url": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_apis/test/Runs/30495",
+      "build": {
+        "id": "9111"
+      },
+      "isAutomated": true,
+      "state": "Completed",
+      "totalTests": 418,
+      "incompleteTests": 0,
+      "notApplicableTests": 0,
+      "passedTests": 418,
+      "unanalyzedTests": 0,
+      "revision": 3,
+      "webAccessUrl": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_TestManagement/Runs?runId=30495&_a=runCharts",
+      "runStatistics": [
+        {
+          "state": "Completed",
+          "outcome": "Passed",
+          "count": 418
+        }
+      ],
+      "startedDate": "2026-12-12T14:20:02Z",
+      "completedDate": "2026-12-12T14:21:10Z",
+      "pipelineReference": {
+        "pipelineId": 9111,
+        "stageReference": {
+          "stageName": "Build",
+          "attempt": 1
+        },
+        "phaseReference": {
+          "phaseName": "Test",
+          "attempt": 1
+        },
+        "jobReference": {
+          "jobName": "__default",
+          "attempt": 1
+        }
+      }
+    },
+    {
+      "id": 30496,
+      "name": "Unit tests_2",
+      "url": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_apis/test/Runs/30496",
+      "build": {
+        "id": "9111"
+      },
+      "isAutomated": true,
+      "state": "Completed",
+      "totalTests": 306,
+      "incompleteTests": 0,
+      "notApplicableTests": 0,
+      "passedTests": 302,
+      "unanalyzedTests": 0,
+      "revision": 3,
+      "webAccessUrl": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_TestManagement/Runs?runId=30496&_a=runCharts",
+      "runStatistics": [
+        {
+          "state": "Completed",
+          "outcome": "Passed",
+          "count": 302
+        },
+        {
+          "state": "Completed",
+          "outcome": "NotExecuted",
+          "count": 4
+        }
+      ],
+      "startedDate": "2026-12-12T14:20:02Z",
+      "completedDate": "2026-12-12T14:20:48Z",
+      "pipelineReference": {
+        "pipelineId": 9111,
+        "stageReference": {
+          "stageName": "Build",
+          "attempt": 1
+        },
+        "phaseReference": {
+          "phaseName": "Test",
+          "attempt": 1
+        },
+        "jobReference": {
+          "jobName": "__default",
+          "attempt": 1
+        }
+      }
+    },
+    {
+      "id": 30497,
+      "name": "Unit tests_3",
+      "url": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_apis/test/Runs/30497",
+      "build": {
+        "id": "9111"
+      },
+      "isAutomated": true,
+      "state": "Completed",
+      "totalTests": 96,
+      "incompleteTests": 0,
+      "notApplicableTests": 0,
+      "passedTests": 96,
+      "unanalyzedTests": 0,
+      "revision": 3,
+      "webAccessUrl": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_TestManagement/Runs?runId=30497&_a=runCharts",
+      "runStatistics": [
+        {
+          "state": "Completed",
+          "outcome": "Passed",
+          "count": 96
+        }
+      ],
+      "startedDate": "2026-12-12T14:20:02Z",
+      "completedDate": "2026-12-12T14:20:20Z",
+      "pipelineReference": {
+        "pipelineId": 9111,
+        "stageReference": {
+          "stageName": "Build",
+          "attempt": 1
+        },
+        "phaseReference": {
+          "phaseName": "Test",
+          "attempt": 1
+        },
+        "jobReference": {
+          "jobName": "__default",
+          "attempt": 1
+        }
+      }
+    }
+  ]
+}

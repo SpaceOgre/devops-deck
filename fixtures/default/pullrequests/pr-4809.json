@@ -1,0 +1,45 @@
+{
+  "pullRequestId": 4809,
+  "title": "Bump the HTTP client to the next major version",
+  "status": "active",
+  "isDraft": false,
+  "createdBy": {
+    "id": "5a3c1e00-0000-4000-8000-000000000001",
+    "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+    "displayName": "Alex Example",
+    "uniqueName": "alex.example@example.test"
+  },
+  "creationDate": "2026-12-13T09:30:00Z",
+  "sourceRefName": "refs/heads/chore/http-client-major",
+  "targetRefName": "refs/heads/main",
+  "mergeStatus": "conflicts",
+  "repository": {
+    "id": "5a3c1e00-0000-4000-8000-000000000501",
+    "name": "orders-api",
+    "webUrl": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_git/orders-api",
+    "project": {
+      "id": "5a3c1e00-0000-4000-8000-000000000101",
+      "name": "Sample Project"
+    }
+  },
+  "reviewers": [
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000013",
+      "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEz",
+      "displayName": "Mika Sample",
+      "uniqueName": "mika@example.test",
+      "vote": -10
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000012",
+      "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+      "displayName": "Ivo Sample",
+      "uniqueName": "ivo@example.test",
+      "vote": 0,
+      "isRequired": true
+    }
+  ],
+  "url": "https://dev.azure.com/fabrikam-sample/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/pullRequests/4809",
+  "description": "## Why\n\nThe **new major version** of `Fabrikam.Http.Retry` drops the old retry handler, so this moves `export-worker` to the built-in *resilience pipeline*. Callers see no change. It builds on the retry budget of !4821 and closes #4114.\n\n## What changed\n\n1. The handler registration in `Startup.cs` is replaced by `AddResilienceHandler`.\n2. Retry settings move to `appsettings.json`:\n   - `Export:Retry:MaxAttempts` (default **5**)\n   - `Export:Retry:FirstDelay` (default `00:00:02`)\n3. ~~The custom jitter class~~ is deleted; the pipeline has ***its own jitter***.\n\n![Retry pipeline after this change](https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/pullRequests/4809/attachments/retry-pipeline.png =560x)\n\n![Throughput before and after (hosted elsewhere)](https://images.example.com/fabrikam-sample/export-throughput.png =x120)\n\n## Package updates\n\n| Package | From | To | Change | Notes |\n|---|---|---|---|---|\n| Fabrikam.Http.Retry | 4.2.1 | 5.0.0 | major | Removes `RetryHandler`; use the resilience pipeline instead |\n| Fabrikam.Extensions.Http.Resilience.Abstractions | 8.10.0 | 9.0.2 | major | New `HttpRetryStrategyOptions`; the old options type is gone |\n| Fabrikam.Telemetry.Exporters.OpenTelemetryProtocol | 2.3.0 | 2.3.4 | patch | |\n| Fabrikam.Storage.Queues | 12.18.0 | 12.19.1 | minor | Throttling is now a 503 with `Retry-After` |\n\n## Checklist\n\n- [x] Unit tests updated\n- [x] Runbook updated\n- [ ] Load test against the throttled test queue\n\n> **Note:** operations can raise `MaxAttempts` without a release.\n>\n> > The old setting name still reads, for one release.\n\n### Configuration\n\n```json\n{ \"Export\": { \"Retry\": { \"MaxAttempts\": 5, \"FirstDelay\": \"00:00:02\", \"BackoffType\": \"Exponential\", \"UseJitter\": true, \"OnRetryLogLevel\": \"Warning\" } } }\n```\n\n```csharp\nservices.AddHttpClient<ExportClient>().AddResilienceHandler(\"export\", builder => builder.AddRetry(new HttpRetryStrategyOptions { MaxRetryAttempts = options.MaxAttempts, Delay = options.FirstDelay, BackoffType = DelayBackoffType.Exponential, UseJitter = true }));\n```\n\n### Pipeline and scripts\n\n```yaml\n# Runs the export load test against the throttled queue.\n- stage: LoadTest\n  dependsOn: Build\n  variables:\n    maxAttempts: 5\n  jobs:\n    - job: Run\n      steps:\n        - script: dotnet test --filter Category=Load\n```\n\n```ps1\n$queue = Get-ExportQueue -Name 'export-throttled'\nif ($queue.Depth -gt 1000) { Write-Warning \"Queue is $($queue.Depth) deep\" }\n```\n\n```diff\n-    services.AddTransient<RetryHandler>();\n+    services.AddHttpClient<ExportClient>().AddResilienceHandler(\"export\", Configure);\n```\n\nA status page snippet, still only text:\n\n```html\n<div class=\"status\"><script>alert('not run')</script> Export is <b>healthy</b></div>\n```\n\n```ini\n; Not a language with colours: one colour, as before.\n[export]\nmaxAttempts = 5\n```\n\n---\n\nLinks: the [export runbook](https://wiki.example.com/fabrikam-sample/export-runbook), the build at <https://dev.azure.com/fabrikam-sample/Sample%20Project/_build?definitionId=12>, [a local file](file:///C:/Temp/report.txt), [a script](javascript:alert(1)) and [a relative path](docs/retry.md).\n\nA few inline tags read as formatting: <code>Fabrikam.Http.Retry</code> 4.2.1 → 5.0.0, <b>bold</b>, <i>italic</i>, <s>struck</s>, <kbd>Ctrl</kbd>+<kbd>K</kbd><br>and a line break.\n\nAny other HTML shows as written, never as markup: <u>not underlined</u> <b class=\"x\">not bold</b> <script>alert('not run')</script>\n\n<!-- Template: reviewers, check the package table. Hidden, as in Azure DevOps. -->\n",
+  "labels": []
+}

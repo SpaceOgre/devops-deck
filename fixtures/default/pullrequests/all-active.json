@@ -1,0 +1,1039 @@
+{
+  "count": 21,
+  "value": [
+    {
+      "pullRequestId": 4851,
+      "title": "Show the invoice total in the customer currency",
+      "status": "active",
+      "isDraft": false,
+      "createdBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000014",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDE0",
+        "displayName": "Tove Sample",
+        "uniqueName": "tove@example.test"
+      },
+      "autoCompleteSetBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000014",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDE0",
+        "displayName": "Tove Sample",
+        "uniqueName": "tove@example.test"
+      },
+      "creationDate": "2026-12-14T08:55:00Z",
+      "sourceRefName": "refs/heads/feature/invoice-currency",
+      "targetRefName": "refs/heads/main",
+      "mergeStatus": "succeeded",
+      "repository": {
+        "id": "5a3c1e00-0000-4000-8000-000000000502",
+        "name": "billing-web",
+        "webUrl": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_git/billing-web",
+        "project": {
+          "id": "5a3c1e00-0000-4000-8000-000000000101",
+          "name": "Sample Project"
+        }
+      },
+      "reviewers": [
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000011",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+          "displayName": "Noor Sample",
+          "uniqueName": "noor@example.test",
+          "vote": 0
+        },
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000012",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+          "displayName": "Ivo Sample",
+          "uniqueName": "ivo@example.test",
+          "vote": 5
+        }
+      ],
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000502/pullRequests/4851",
+      "description": "Invoices showed the total in euros whatever the customer paid in.",
+      "labels": [
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000900",
+          "name": "Frontend",
+          "active": true
+        }
+      ]
+    },
+    {
+      "pullRequestId": 4830,
+      "title": "Index work item tags for faster search",
+      "status": "active",
+      "isDraft": false,
+      "createdBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000011",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+        "displayName": "Noor Sample",
+        "uniqueName": "noor@example.test"
+      },
+      "creationDate": "2026-12-14T08:15:00Z",
+      "sourceRefName": "refs/heads/feature/tag-index",
+      "targetRefName": "refs/heads/main",
+      "mergeStatus": "succeeded",
+      "repository": {
+        "id": "5a3c1e00-0000-4000-8000-000000000503",
+        "name": "search-indexer",
+        "webUrl": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_git/search-indexer",
+        "project": {
+          "id": "5a3c1e00-0000-4000-8000-000000000101",
+          "name": "Sample Project"
+        }
+      },
+      "reviewers": [
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000001",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+          "displayName": "Alex Example",
+          "uniqueName": "alex.example@example.test",
+          "vote": 0
+        },
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000014",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDE0",
+          "displayName": "Tove Sample",
+          "uniqueName": "tove@example.test",
+          "vote": 0
+        }
+      ],
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000503/pullRequests/4830",
+      "description": "Search by tag scanned every document. Tags now go into their own index field.",
+      "labels": []
+    },
+    {
+      "pullRequestId": 4850,
+      "title": "Rotate the search index nightly",
+      "status": "active",
+      "isDraft": false,
+      "createdBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000015",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDE1",
+        "displayName": "Sam Sample",
+        "uniqueName": "sam@example.test"
+      },
+      "creationDate": "2026-12-14T07:40:00Z",
+      "sourceRefName": "refs/heads/feature/nightly-rotation",
+      "targetRefName": "refs/heads/main",
+      "mergeStatus": "succeeded",
+      "repository": {
+        "id": "5a3c1e00-0000-4000-8000-000000000503",
+        "name": "search-indexer",
+        "webUrl": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_git/search-indexer",
+        "project": {
+          "id": "5a3c1e00-0000-4000-8000-000000000101",
+          "name": "Sample Project"
+        }
+      },
+      "reviewers": [
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000013",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEz",
+          "displayName": "Mika Sample",
+          "uniqueName": "mika@example.test",
+          "vote": 0
+        }
+      ],
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000503/pullRequests/4850",
+      "description": "",
+      "labels": [
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000900",
+          "name": "Infra",
+          "active": true
+        }
+      ]
+    },
+    {
+      "pullRequestId": 4821,
+      "title": "Add retry budget to the export worker",
+      "status": "active",
+      "isDraft": false,
+      "createdBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000001",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+        "displayName": "Alex Example",
+        "uniqueName": "alex.example@example.test"
+      },
+      "creationDate": "2026-12-14T07:02:00Z",
+      "sourceRefName": "refs/heads/feature/export-retry",
+      "targetRefName": "refs/heads/main",
+      "mergeStatus": "succeeded",
+      "repository": {
+        "id": "5a3c1e00-0000-4000-8000-000000000501",
+        "name": "orders-api",
+        "webUrl": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_git/orders-api",
+        "project": {
+          "id": "5a3c1e00-0000-4000-8000-000000000101",
+          "name": "Sample Project"
+        }
+      },
+      "reviewers": [
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000012",
+          "displayName": "Ivo Sample",
+          "uniqueName": "ivo@example.test",
+          "vote": 10
+        },
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000011",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+          "displayName": "Noor Sample",
+          "isFlagged": true,
+          "uniqueName": "noor@example.test",
+          "vote": 0,
+          "isRequired": true
+        },
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000901",
+          "descriptor": "vssgp.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwOTAx",
+          "displayName": "[Sample Project]\\Sample Project Team",
+          "isContainer": true,
+          "vote": 0
+        }
+      ],
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/pullRequests/4821",
+      "description": "Export jobs retried forever when the storage queue was throttled, so a busy night left hundreds of jobs spinning and the export page never showed an error. This adds a retry budget per job: five attempts, doubling the wait each time, starting at two seconds. Once the budget is spent the job is marked as failed with the last error, and the export page shows it with a Retry button.\n\nHow to test: que",
+      "autoCompleteSetBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000001",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+        "displayName": "Alex Example",
+        "uniqueName": "alex.example@example.test"
+      },
+      "completionOptions": {
+        "mergeStrategy": "squash",
+        "deleteSourceBranch": true,
+        "transitionWorkItems": true
+      },
+      "labels": [
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000901",
+          "name": "Frontend",
+          "active": true,
+          "url": "https://dev.azure.com/fabrikam-sample/_apis/tags/5a3c1e00-0000-4000-8000-000000000901"
+        },
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000902",
+          "name": "Backend",
+          "active": true,
+          "url": "https://dev.azure.com/fabrikam-sample/_apis/tags/5a3c1e00-0000-4000-8000-000000000902"
+        },
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000903",
+          "name": "Needs-design",
+          "active": false,
+          "url": "https://dev.azure.com/fabrikam-sample/_apis/tags/5a3c1e00-0000-4000-8000-000000000903"
+        }
+      ]
+    },
+    {
+      "pullRequestId": 4817,
+      "title": "Move invoice totals to decimal arithmetic",
+      "status": "active",
+      "isDraft": false,
+      "createdBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000001",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+        "displayName": "Alex Example",
+        "uniqueName": "alex.example@example.test"
+      },
+      "autoCompleteSetBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000001",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+        "displayName": "Alex Example",
+        "uniqueName": "alex.example@example.test"
+      },
+      "creationDate": "2026-12-14T04:10:00Z",
+      "sourceRefName": "refs/heads/feature/decimal-totals",
+      "targetRefName": "refs/heads/main",
+      "mergeStatus": "succeeded",
+      "repository": {
+        "id": "5a3c1e00-0000-4000-8000-000000000502",
+        "name": "billing-web",
+        "webUrl": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_git/billing-web",
+        "project": {
+          "id": "5a3c1e00-0000-4000-8000-000000000101",
+          "name": "Sample Project"
+        }
+      },
+      "reviewers": [
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000001",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+          "displayName": "Alex Example",
+          "uniqueName": "alex.example@example.test",
+          "vote": 10
+        },
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000012",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+          "displayName": "Ivo Sample",
+          "uniqueName": "ivo@example.test",
+          "vote": 0
+        },
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000015",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDE1",
+          "displayName": "Sam Sample",
+          "uniqueName": "sam@example.test",
+          "vote": 0
+        },
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000011",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+          "displayName": "Noor Sample",
+          "uniqueName": "noor@example.test",
+          "vote": 0
+        }
+      ],
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000502/pullRequests/4817",
+      "description": "Totals were summed as doubles, so some invoices were off by a cent. Everything money-related is decimal now.",
+      "labels": []
+    },
+    {
+      "pullRequestId": 4849,
+      "title": "Draft: rework the refund screen",
+      "status": "active",
+      "isDraft": true,
+      "createdBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000011",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+        "displayName": "Noor Sample",
+        "uniqueName": "noor@example.test"
+      },
+      "creationDate": "2026-12-13T16:10:00Z",
+      "sourceRefName": "refs/heads/feature/refund-screen",
+      "targetRefName": "refs/heads/main",
+      "mergeStatus": "succeeded",
+      "repository": {
+        "id": "5a3c1e00-0000-4000-8000-000000000502",
+        "name": "billing-web",
+        "webUrl": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_git/billing-web",
+        "project": {
+          "id": "5a3c1e00-0000-4000-8000-000000000101",
+          "name": "Sample Project"
+        }
+      },
+      "reviewers": [
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000014",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDE0",
+          "displayName": "Tove Sample",
+          "uniqueName": "tove@example.test",
+          "vote": 0
+        }
+      ],
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000502/pullRequests/4849",
+      "description": "",
+      "labels": [
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000900",
+          "name": "Frontend",
+          "active": true
+        },
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000901",
+          "name": "Needs-design",
+          "active": true
+        }
+      ]
+    },
+    {
+      "pullRequestId": 4826,
+      "title": "Validate currency codes at the API edge",
+      "status": "active",
+      "isDraft": false,
+      "createdBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000012",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+        "displayName": "Ivo Sample",
+        "uniqueName": "ivo@example.test"
+      },
+      "autoCompleteSetBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000012",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+        "displayName": "Ivo Sample",
+        "uniqueName": "ivo@example.test"
+      },
+      "creationDate": "2026-12-13T15:40:00Z",
+      "sourceRefName": "refs/heads/feature/payments/validate-iso-4217-currency-codes-at-the-api-edge-before-the-ledger-write",
+      "targetRefName": "refs/heads/main",
+      "mergeStatus": "succeeded",
+      "repository": {
+        "id": "5a3c1e00-0000-4000-8000-000000000501",
+        "name": "orders-api",
+        "webUrl": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_git/orders-api",
+        "project": {
+          "id": "5a3c1e00-0000-4000-8000-000000000101",
+          "name": "Sample Project"
+        }
+      },
+      "reviewers": [
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000001",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+          "displayName": "Alex Example",
+          "isFlagged": true,
+          "uniqueName": "alex.example@example.test",
+          "vote": 0,
+          "isRequired": true
+        },
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000011",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+          "displayName": "Noor Sample",
+          "uniqueName": "noor@example.test",
+          "vote": -5
+        }
+      ],
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/pullRequests/4826",
+      "description": "Unknown currency codes reached the ledger and failed there. They are rejected with a 400 now.",
+      "labels": []
+    },
+    {
+      "pullRequestId": 4848,
+      "title": "Hotfix: dates in the December statement",
+      "status": "active",
+      "isDraft": false,
+      "createdBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000012",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+        "displayName": "Ivo Sample",
+        "uniqueName": "ivo@example.test"
+      },
+      "autoCompleteSetBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000012",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+        "displayName": "Ivo Sample",
+        "uniqueName": "ivo@example.test"
+      },
+      "creationDate": "2026-12-13T14:25:00Z",
+      "sourceRefName": "refs/heads/hotfix/december-statement",
+      "targetRefName": "refs/heads/release/2026.12",
+      "mergeStatus": "succeeded",
+      "repository": {
+        "id": "5a3c1e00-0000-4000-8000-000000000501",
+        "name": "orders-api",
+        "webUrl": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_git/orders-api",
+        "project": {
+          "id": "5a3c1e00-0000-4000-8000-000000000101",
+          "name": "Sample Project"
+        }
+      },
+      "reviewers": [
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000002",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAy",
+          "displayName": "Robin Sample",
+          "uniqueName": "robin@example.test",
+          "vote": 10
+        },
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000013",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEz",
+          "displayName": "Mika Sample",
+          "uniqueName": "mika@example.test",
+          "vote": 0
+        }
+      ],
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/pullRequests/4848",
+      "description": "",
+      "labels": [
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000900",
+          "name": "Backend",
+          "active": true
+        }
+      ]
+    },
+    {
+      "pullRequestId": 4847,
+      "title": "Describe the export API in the developer guide",
+      "status": "active",
+      "isDraft": false,
+      "createdBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000002",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAy",
+        "displayName": "Robin Sample",
+        "uniqueName": "robin@example.test"
+      },
+      "creationDate": "2026-12-13T11:05:00Z",
+      "sourceRefName": "refs/heads/docs/export-api",
+      "targetRefName": "refs/heads/main",
+      "mergeStatus": "succeeded",
+      "repository": {
+        "id": "5a3c1e00-0000-4000-8000-000000000504",
+        "name": "docs-site",
+        "webUrl": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_git/docs-site",
+        "project": {
+          "id": "5a3c1e00-0000-4000-8000-000000000101",
+          "name": "Sample Project"
+        }
+      },
+      "reviewers": [
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000015",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDE1",
+          "displayName": "Sam Sample",
+          "uniqueName": "sam@example.test",
+          "vote": 0
+        }
+      ],
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000504/pullRequests/4847",
+      "description": "",
+      "labels": []
+    },
+    {
+      "pullRequestId": 4824,
+      "title": "Split the invoice PDF renderer into its own service",
+      "status": "active",
+      "isDraft": true,
+      "createdBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000014",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDE0",
+        "displayName": "Tove Sample",
+        "uniqueName": "tove@example.test"
+      },
+      "creationDate": "2026-12-13T11:00:00Z",
+      "sourceRefName": "refs/heads/spike/pdf-service",
+      "targetRefName": "refs/heads/main",
+      "mergeStatus": "succeeded",
+      "repository": {
+        "id": "5a3c1e00-0000-4000-8000-000000000502",
+        "name": "billing-web",
+        "webUrl": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_git/billing-web",
+        "project": {
+          "id": "5a3c1e00-0000-4000-8000-000000000101",
+          "name": "Sample Project"
+        }
+      },
+      "reviewers": [
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000001",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+          "displayName": "Alex Example",
+          "uniqueName": "alex.example@example.test",
+          "vote": 0
+        }
+      ],
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000502/pullRequests/4824",
+      "description": "Early draft, not ready for review.",
+      "labels": []
+    },
+    {
+      "pullRequestId": 4809,
+      "title": "Bump the HTTP client to the next major version",
+      "status": "active",
+      "isDraft": false,
+      "createdBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000001",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+        "displayName": "Alex Example",
+        "uniqueName": "alex.example@example.test"
+      },
+      "creationDate": "2026-12-13T09:30:00Z",
+      "sourceRefName": "refs/heads/chore/http-client-major",
+      "targetRefName": "refs/heads/main",
+      "mergeStatus": "conflicts",
+      "repository": {
+        "id": "5a3c1e00-0000-4000-8000-000000000501",
+        "name": "orders-api",
+        "webUrl": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_git/orders-api",
+        "project": {
+          "id": "5a3c1e00-0000-4000-8000-000000000101",
+          "name": "Sample Project"
+        }
+      },
+      "reviewers": [
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000013",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEz",
+          "displayName": "Mika Sample",
+          "uniqueName": "mika@example.test",
+          "vote": -10
+        },
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000012",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+          "displayName": "Ivo Sample",
+          "uniqueName": "ivo@example.test",
+          "vote": 0,
+          "isRequired": true
+        }
+      ],
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/pullRequests/4809",
+      "description": "## Why\n\nThe **new major version** of `Fabrikam.Http.Retry` drops the old retry handler, so this moves `export-worker` to the built-in *resilience pipeline*. Callers see no change. It builds on the retry budget of !4821 and closes #4114.\n\n## What changed\n\n1. The handler registration in `Startup.cs` is replaced by `AddResilienceHandler`.\n2. Retry settings move to `appsettings.json`:\n   - `Export:Ret",
+      "labels": []
+    },
+    {
+      "pullRequestId": 4846,
+      "title": "Limit login attempts per tenant",
+      "status": "active",
+      "isDraft": false,
+      "createdBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000013",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEz",
+        "displayName": "Mika Sample",
+        "uniqueName": "mika@example.test"
+      },
+      "creationDate": "2026-12-12T15:30:00Z",
+      "sourceRefName": "refs/heads/feature/login-limits",
+      "targetRefName": "refs/heads/develop",
+      "mergeStatus": "succeeded",
+      "repository": {
+        "id": "5a3c1e00-0000-4000-8000-000000000501",
+        "name": "orders-api",
+        "webUrl": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_git/orders-api",
+        "project": {
+          "id": "5a3c1e00-0000-4000-8000-000000000101",
+          "name": "Sample Project"
+        }
+      },
+      "reviewers": [
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000012",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+          "displayName": "Ivo Sample",
+          "uniqueName": "ivo@example.test",
+          "vote": -5
+        },
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000011",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+          "displayName": "Noor Sample",
+          "uniqueName": "noor@example.test",
+          "vote": 0
+        }
+      ],
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/pullRequests/4846",
+      "description": "Five failed logins per tenant in ten minutes lock the tenant out for a quarter of an hour.",
+      "labels": [
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000900",
+          "name": "Backend",
+          "active": true
+        },
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000901",
+          "name": "Security",
+          "active": true
+        }
+      ]
+    },
+    {
+      "pullRequestId": 4802,
+      "title": "Dark theme tokens for the reporting view",
+      "status": "active",
+      "isDraft": true,
+      "createdBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000001",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+        "displayName": "Alex Example",
+        "uniqueName": "alex.example@example.test"
+      },
+      "creationDate": "2026-12-12T13:00:00Z",
+      "sourceRefName": "refs/heads/feature/reporting-dark",
+      "targetRefName": "refs/heads/main",
+      "mergeStatus": "succeeded",
+      "repository": {
+        "id": "5a3c1e00-0000-4000-8000-000000000503",
+        "name": "search-indexer",
+        "webUrl": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_git/search-indexer",
+        "project": {
+          "id": "5a3c1e00-0000-4000-8000-000000000101",
+          "name": "Sample Project"
+        }
+      },
+      "reviewers": [],
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000503/pullRequests/4802",
+      "labels": []
+    },
+    {
+      "pullRequestId": 4833,
+      "title": "Split the nightly ledger reconciliation job into smaller batches so one bad account no longer stops the whole run",
+      "status": "active",
+      "isDraft": false,
+      "createdBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000014",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDE0",
+        "displayName": "Tove Sample",
+        "uniqueName": "tove@example.test"
+      },
+      "autoCompleteSetBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000014",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDE0",
+        "displayName": "Tove Sample",
+        "uniqueName": "tove@example.test"
+      },
+      "creationDate": "2026-12-12T10:20:00Z",
+      "sourceRefName": "refs/heads/feature/reconciliation-batches",
+      "targetRefName": "refs/heads/main",
+      "mergeStatus": "conflicts",
+      "repository": {
+        "id": "5a3c1e00-0000-4000-8000-000000000501",
+        "name": "orders-api",
+        "webUrl": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_git/orders-api",
+        "project": {
+          "id": "5a3c1e00-0000-4000-8000-000000000101",
+          "name": "Sample Project"
+        }
+      },
+      "reviewers": [
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000001",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+          "displayName": "Alex Example",
+          "isFlagged": true,
+          "uniqueName": "alex.example@example.test",
+          "vote": 0,
+          "isRequired": true
+        },
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000011",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+          "displayName": "Noor Sample",
+          "uniqueName": "noor@example.test",
+          "vote": -5
+        }
+      ],
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/pullRequests/4833",
+      "description": "The nightly job reconciled every account in one transaction, so one bad account rolled back the whole run. Accounts now go in batches of 200 and a failed batch is retried on its own.",
+      "labels": [
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000910",
+          "name": "Reconciliation",
+          "active": true,
+          "url": "https://dev.azure.com/fabrikam-sample/_apis/tags/5a3c1e00-0000-4000-8000-000000000910"
+        },
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000920",
+          "name": "express",
+          "active": true
+        }
+      ]
+    },
+    {
+      "pullRequestId": 4845,
+      "title": "Cache facet counts for a minute",
+      "status": "active",
+      "isDraft": false,
+      "createdBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000015",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDE1",
+        "displayName": "Sam Sample",
+        "uniqueName": "sam@example.test"
+      },
+      "creationDate": "2026-12-12T09:50:00Z",
+      "sourceRefName": "refs/heads/feature/facet-cache",
+      "targetRefName": "refs/heads/develop",
+      "mergeStatus": "conflicts",
+      "repository": {
+        "id": "5a3c1e00-0000-4000-8000-000000000503",
+        "name": "search-indexer",
+        "webUrl": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_git/search-indexer",
+        "project": {
+          "id": "5a3c1e00-0000-4000-8000-000000000101",
+          "name": "Sample Project"
+        }
+      },
+      "reviewers": [
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000014",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDE0",
+          "displayName": "Tove Sample",
+          "uniqueName": "tove@example.test",
+          "vote": 10
+        }
+      ],
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000503/pullRequests/4845",
+      "description": "",
+      "labels": [
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000900",
+          "name": "Backend",
+          "active": true
+        }
+      ]
+    },
+    {
+      "pullRequestId": 4819,
+      "title": "Retry webhooks with jitter",
+      "status": "active",
+      "isDraft": false,
+      "createdBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000013",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEz",
+        "displayName": "Mika Sample",
+        "uniqueName": "mika@example.test"
+      },
+      "creationDate": "2026-12-12T08:20:00Z",
+      "sourceRefName": "refs/heads/feature/webhook-jitter",
+      "targetRefName": "refs/heads/main",
+      "mergeStatus": "succeeded",
+      "repository": {
+        "id": "5a3c1e00-0000-4000-8000-000000000501",
+        "name": "orders-api",
+        "webUrl": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_git/orders-api",
+        "project": {
+          "id": "5a3c1e00-0000-4000-8000-000000000101",
+          "name": "Sample Project"
+        }
+      },
+      "reviewers": [
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000001",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+          "displayName": "Alex Example",
+          "uniqueName": "alex.example@example.test",
+          "vote": 10
+        },
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000012",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+          "displayName": "Ivo Sample",
+          "uniqueName": "ivo@example.test",
+          "vote": 10
+        }
+      ],
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/pullRequests/4819",
+      "description": "Webhook retries all fired at once after an outage.",
+      "labels": []
+    },
+    {
+      "pullRequestId": 4844,
+      "title": "Draft: dark theme for the payment page",
+      "status": "active",
+      "isDraft": true,
+      "createdBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000014",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDE0",
+        "displayName": "Tove Sample",
+        "uniqueName": "tove@example.test"
+      },
+      "creationDate": "2026-12-11T13:15:00Z",
+      "sourceRefName": "refs/heads/feature/payment-dark",
+      "targetRefName": "refs/heads/develop",
+      "mergeStatus": "succeeded",
+      "repository": {
+        "id": "5a3c1e00-0000-4000-8000-000000000502",
+        "name": "billing-web",
+        "webUrl": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_git/billing-web",
+        "project": {
+          "id": "5a3c1e00-0000-4000-8000-000000000101",
+          "name": "Sample Project"
+        }
+      },
+      "reviewers": [
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000011",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+          "displayName": "Noor Sample",
+          "uniqueName": "noor@example.test",
+          "vote": 0
+        }
+      ],
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000502/pullRequests/4844",
+      "description": "",
+      "labels": [
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000900",
+          "name": "Frontend",
+          "active": true
+        }
+      ]
+    },
+    {
+      "pullRequestId": 4843,
+      "title": "Release notes for 2026.12",
+      "status": "active",
+      "isDraft": false,
+      "createdBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000002",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAy",
+        "displayName": "Robin Sample",
+        "uniqueName": "robin@example.test"
+      },
+      "creationDate": "2026-12-11T10:00:00Z",
+      "sourceRefName": "refs/heads/docs/release-2026-12",
+      "targetRefName": "refs/heads/release/2026.12",
+      "mergeStatus": "succeeded",
+      "repository": {
+        "id": "5a3c1e00-0000-4000-8000-000000000504",
+        "name": "docs-site",
+        "webUrl": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_git/docs-site",
+        "project": {
+          "id": "5a3c1e00-0000-4000-8000-000000000101",
+          "name": "Sample Project"
+        }
+      },
+      "reviewers": [
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000012",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+          "displayName": "Ivo Sample",
+          "uniqueName": "ivo@example.test",
+          "vote": 10
+        },
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000014",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDE0",
+          "displayName": "Tove Sample",
+          "uniqueName": "tove@example.test",
+          "vote": 0
+        }
+      ],
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000504/pullRequests/4843",
+      "description": "",
+      "labels": []
+    },
+    {
+      "pullRequestId": 4842,
+      "title": "Reconcile card refunds against the bank file",
+      "status": "active",
+      "isDraft": false,
+      "createdBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000012",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+        "displayName": "Ivo Sample",
+        "uniqueName": "ivo@example.test"
+      },
+      "autoCompleteSetBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000012",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+        "displayName": "Ivo Sample",
+        "uniqueName": "ivo@example.test"
+      },
+      "creationDate": "2026-12-10T08:45:00Z",
+      "sourceRefName": "refs/heads/feature/refund-reconciliation",
+      "targetRefName": "refs/heads/main",
+      "mergeStatus": "succeeded",
+      "repository": {
+        "id": "5a3c1e00-0000-4000-8000-000000000502",
+        "name": "billing-web",
+        "webUrl": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_git/billing-web",
+        "project": {
+          "id": "5a3c1e00-0000-4000-8000-000000000101",
+          "name": "Sample Project"
+        }
+      },
+      "reviewers": [
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000013",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEz",
+          "displayName": "Mika Sample",
+          "uniqueName": "mika@example.test",
+          "vote": 0
+        },
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000015",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDE1",
+          "displayName": "Sam Sample",
+          "uniqueName": "sam@example.test",
+          "vote": 0
+        }
+      ],
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000502/pullRequests/4842",
+      "description": "Matches each card refund to its line in the bank file and lists the ones without a match.",
+      "labels": [
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000900",
+          "name": "Reconciliation",
+          "active": true
+        },
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000901",
+          "name": "Backend",
+          "active": true
+        }
+      ]
+    },
+    {
+      "pullRequestId": 4841,
+      "title": "Draft: try a smaller tokenizer",
+      "status": "active",
+      "isDraft": true,
+      "createdBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000013",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEz",
+        "displayName": "Mika Sample",
+        "uniqueName": "mika@example.test"
+      },
+      "creationDate": "2026-12-09T17:20:00Z",
+      "sourceRefName": "refs/heads/spike/small-tokenizer",
+      "targetRefName": "refs/heads/develop",
+      "mergeStatus": "succeeded",
+      "repository": {
+        "id": "5a3c1e00-0000-4000-8000-000000000503",
+        "name": "search-indexer",
+        "webUrl": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_git/search-indexer",
+        "project": {
+          "id": "5a3c1e00-0000-4000-8000-000000000101",
+          "name": "Sample Project"
+        }
+      },
+      "reviewers": [],
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000503/pullRequests/4841",
+      "description": "",
+      "labels": []
+    },
+    {
+      "pullRequestId": 4840,
+      "title": "Upgrade the HTTP client in orders-api",
+      "status": "active",
+      "isDraft": false,
+      "createdBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000011",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+        "displayName": "Noor Sample",
+        "uniqueName": "noor@example.test"
+      },
+      "autoCompleteSetBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000011",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+        "displayName": "Noor Sample",
+        "uniqueName": "noor@example.test"
+      },
+      "creationDate": "2026-12-08T12:00:00Z",
+      "sourceRefName": "refs/heads/chore/http-client",
+      "targetRefName": "refs/heads/main",
+      "mergeStatus": "succeeded",
+      "repository": {
+        "id": "5a3c1e00-0000-4000-8000-000000000501",
+        "name": "orders-api",
+        "webUrl": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_git/orders-api",
+        "project": {
+          "id": "5a3c1e00-0000-4000-8000-000000000101",
+          "name": "Sample Project"
+        }
+      },
+      "reviewers": [
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000002",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAy",
+          "displayName": "Robin Sample",
+          "uniqueName": "robin@example.test",
+          "vote": 0
+        }
+      ],
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/pullRequests/4840",
+      "description": "",
+      "labels": [
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000900",
+          "name": "Backend",
+          "active": true
+        },
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000901",
+          "name": "Infra",
+          "active": true
+        },
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000920",
+          "name": "express",
+          "active": true
+        }
+      ]
+    }
+  ]
+}

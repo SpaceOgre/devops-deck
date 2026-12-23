@@ -1,0 +1,50 @@
+<!--
+  One deploy target's row on the Deployments page: 32 px on one line. The status dot (failed when the last finished
+  deployment failed; running or waiting while one is incoming; succeeded with a current deployment), the environment as
+  a badge in its Environment.* tone (an environment the design system has no token for is a neutral badge with the
+  profile's colour as a dot before it: a colour from data never colours text), the current label (mono) with its part
+  note when its run left a part out ("API only", muted), and at the
+  right the incoming badge ("↑ v2.8.0 waiting"), the last attempt that did not deploy ("failed main @ 6d7e8f9",
+  "rejected 20261212.4" in the neutral tone), how many are superseded, and the age of the current deployment.
+  Narrow, the parts give way in this order: the part note (goes), the superseded count (goes), the failed badge (to its compact form:
+  "Failed", "Rejected"), the incoming badge (to "↑ v2.8.0"), then the label trims; the dot, the environment and the age
+  always stay.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:design="using:DevOpsDeck.App.Shared.Design"
+             xmlns:d="using:DevOpsDeck.App.Features.Deployments"
+             x:Class="DevOpsDeck.App.Features.Deployments.DeploymentTargetRow"
+             x:DataType="d:DeploymentTargetRowViewModel"
+             Height="{StaticResource Size.Row}"
+             ToolTip.Tip="{Binding ToolTip}">
+    <c:PriorityRowPanel Spacing="{StaticResource Space.2}" Background="Transparent">
+        <c:StatusDot Status="{Binding Status}" ShowGlyph="True" VerticalAlignment="Center" />
+        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}" VerticalAlignment="Center">
+            <c:ColourDot Status="Neutral" IsVisible="{Binding HasEnvironmentColour}" VerticalAlignment="Center"
+                         Colour="{Binding EnvironmentColour, Converter={x:Static design:HexColourBrushConverter.Instance}}" />
+            <c:Badge Text="{Binding Environment}" Tone="{Binding EnvironmentTone}" VerticalAlignment="Center" />
+        </StackPanel>
+        <TextBlock c:PriorityRowPanel.GiveWay="9" c:PriorityRowPanel.Minimum="0" c:PriorityRowPanel.Drops="False"
+                   Classes="mono" Classes.muted="{Binding !HasCurrent}"
+                   Text="{Binding Current}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+        <TextBlock c:PriorityRowPanel.GiveWay="1" Classes="small muted" Text="{Binding CurrentParts}"
+                   IsVisible="{Binding HasCurrentParts}" VerticalAlignment="Center"
+                   ToolTip.Tip="The current deployment's run left the other parts out" />
+        <c:FitSwitch c:PriorityRowPanel.GiveWay="4" c:PriorityRowPanel.Drops="False" c:PriorityRowPanel.DockRight="True"
+                     IsVisible="{Binding HasIncoming}" VerticalAlignment="Center" ToolTip.Tip="{Binding Incoming, StringFormat='Incoming: {0}'}">
+            <c:Badge Text="{Binding Incoming}" Tone="{Binding IncomingTone}" VerticalAlignment="Center" />
+            <c:Badge Text="{Binding IncomingCompact}" Tone="{Binding IncomingTone}" VerticalAlignment="Center" />
+        </c:FitSwitch>
+        <c:FitSwitch c:PriorityRowPanel.GiveWay="3" c:PriorityRowPanel.Drops="False" c:PriorityRowPanel.DockRight="True"
+                     IsVisible="{Binding HasFailed}" VerticalAlignment="Center" ToolTip.Tip="{Binding Failed, StringFormat='Last attempt: {0}'}">
+            <c:Badge Text="{Binding Failed}" Tone="{Binding FailedTone}" VerticalAlignment="Center" />
+            <c:Badge Text="{Binding FailedCompact}" Tone="{Binding FailedTone}" VerticalAlignment="Center" />
+        </c:FitSwitch>
+        <c:Badge c:PriorityRowPanel.GiveWay="2" c:PriorityRowPanel.DockRight="True" Tone="Neutral"
+                 Text="{Binding Superseded}" IsVisible="{Binding HasSuperseded}" VerticalAlignment="Center"
+                 ToolTip.Tip="{Binding SupersededReason}" />
+        <TextBlock c:PriorityRowPanel.DockRight="True" Classes="small muted" Text="{Binding Age}" VerticalAlignment="Center" />
+    </c:PriorityRowPanel>
+</UserControl>

@@ -1,0 +1,30 @@
+{
+  "authenticatedUser": {
+    "id": "0a1b2c3d-0000-4000-8000-000000000001",
+    "descriptor": "Microsoft.IdentityModel.Claims.ClaimsIdentity;00000000-0000-4000-8000-00000000aaaa\\test.user@example.test",
+    "subjectDescriptor": "aad.ZmFrZS1zdWJqZWN0LWRlc2NyaXB0b3I",
+    "providerDisplayName": "Test User",
+    "isActive": true,
+    "properties": {
+      "Account": { "$type": "System.String", "$value": "test.user@example.test" }
+    },
+    "resourceVersion": 2,
+    "metaTypeId": 0
+  },
+  "authorizedUser": {
+    "id": "0a1b2c3d-0000-4000-8000-000000000001",
+    "providerDisplayName": "Test User",
+    "customDisplayName": "Testy",
+    "isActive": true,
+    "properties": {}
+  },
+  "instanceId": "0a1b2c3d-0000-4000-8000-0000000000f1",
+  "deploymentId": "0a1b2c3d-0000-4000-8000-0000000000f2",
+  "deploymentType": "hosted",
+  "locationServiceData": {
+    "serviceOwner": "0a1b2c3d-0000-4000-8000-0000000000f3",
+    "defaultAccessMappingMoniker": "PublicAccessMapping",
+    "lastChangeId": 1,
+    "lastChangeId64": 1
+  }
+}

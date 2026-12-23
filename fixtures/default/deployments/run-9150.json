@@ -1,0 +1,43 @@
+{
+  "id": 9150,
+  "buildNumber": "20261214.4",
+  "status": "notStarted",
+  "queueTime": "2026-12-14T09:31:00Z",
+  "sourceBranch": "refs/tags/v2.8.0",
+  "sourceVersion": "7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b",
+  "reason": "manual",
+  "requestedFor": {
+    "id": "5a3c1e00-0000-4000-8000-000000000001",
+    "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+    "displayName": "Alex Example",
+    "uniqueName": "alex.example@example.test"
+  },
+  "requestedBy": {
+    "id": "5a3c1e00-0000-4000-8000-000000000001",
+    "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+    "displayName": "Alex Example",
+    "uniqueName": "alex.example@example.test"
+  },
+  "definition": {
+    "id": 51,
+    "name": "orders-api Deploy",
+    "path": "\\Deploy"
+  },
+  "triggerInfo": {
+    "ci.message": "Release 2.8.0"
+  },
+  "_links": {
+    "web": {
+      "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=9150"
+    }
+  },
+  "tags": [],
+  "lastChangedDate": "2026-12-14T09:31:00Z",
+  "templateParameters": {
+    "environment": "Release",
+    "deployApi": "true",
+    "deployWeb": "true",
+    "includeDocs": "false"
+  },
+  "url": ""
+}

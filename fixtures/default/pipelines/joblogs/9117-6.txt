@@ -1,0 +1,19 @@
+2026-12-14T08:06:39.7500000Z ##[section]Starting: Run tests
+2026-12-14T08:06:39.9500000Z ==============================================================================
+2026-12-14T08:06:40.1500000Z Task         : .NET Core
+2026-12-14T08:06:40.3500000Z Description  : Build, test, package, or publish a dotnet application
+2026-12-14T08:06:40.5500000Z ==============================================================================
+2026-12-14T08:06:40.7500000Z ##[command]/usr/bin/dotnet test tests/Search.Core.Tests/Search.Core.Tests.csproj --configuration Release --no-build --logger trx
+2026-12-14T08:06:40.9500000Z [1mTest run for /home/vsts/work/1/s/tests/Search.Core.Tests/bin/Release/net11.0/Search.Core.Tests.dll (.NETCoreApp,Version=v11.0)[0m
+2026-12-14T08:06:41.1500000Z A total of 1 test files matched the specified pattern.
+2026-12-14T08:06:41.3500000Z ##[group]TokenizerTests
+2026-12-14T08:06:41.3600000Z   [32mPassed[0m TokenizerTests.Splits_on_whitespace [8 ms]
+2026-12-14T08:06:41.3700000Z   [32mPassed[0m TokenizerTests.Keeps_hyphenated_words [8 ms]
+2026-12-14T08:06:41.3800000Z   [32mPassed[0m TokenizerTests.Drops_punctuation [8 ms]
+2026-12-14T08:06:41.5800000Z ##[endgroup]
+2026-12-14T08:06:41.7800000Z ##[group]StemmerTests
+2026-12-14T08:06:41.7900000Z   [32mPassed[0m StemmerTests.Stems_plurals [8 ms]
+2026-12-14T08:06:41.8000000Z   [32mPassed[0m StemmerTests.Keeps_short_words [8 ms]
+2026-12-14T08:06:42.0000000Z ##[endgroup]
+2026-12-14T08:06:42.2000000Z [32mPassed![0m - Failed:     0, Passed:     5, Skipped: 0, Total:     5
+2026-12-14T08:06:42.4000000Z ##[section]Finishing: Run tests

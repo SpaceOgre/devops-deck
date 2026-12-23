@@ -1,0 +1,235 @@
+{
+  "count": 5,
+  "value": [
+    {
+      "id": 30450,
+      "name": "Search API tests",
+      "url": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_apis/test/Runs/30450",
+      "build": {
+        "id": "9117"
+      },
+      "isAutomated": true,
+      "state": "Completed",
+      "totalTests": 145,
+      "incompleteTests": 0,
+      "notApplicableTests": 0,
+      "passedTests": 136,
+      "unanalyzedTests": 9,
+      "revision": 3,
+      "webAccessUrl": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_TestManagement/Runs?runId=30450&_a=runCharts",
+      "runStatistics": [
+        {
+          "state": "Completed",
+          "outcome": "Passed",
+          "count": 136
+        },
+        {
+          "state": "Completed",
+          "outcome": "Failed",
+          "count": 9
+        }
+      ],
+      "startedDate": "2026-12-14T06:41:02Z",
+      "completedDate": "2026-12-14T06:44:30Z",
+      "pipelineReference": {
+        "pipelineId": 9117,
+        "stageReference": {
+          "stageName": "Build",
+          "attempt": 1
+        },
+        "phaseReference": {
+          "phaseName": "SearchApi",
+          "attempt": 1
+        },
+        "jobReference": {
+          "jobName": "__default",
+          "attempt": 1
+        }
+      }
+    },
+    {
+      "id": 30451,
+      "name": "Unit tests",
+      "url": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_apis/test/Runs/30451",
+      "build": {
+        "id": "9117"
+      },
+      "isAutomated": true,
+      "state": "Completed",
+      "totalTests": 818,
+      "incompleteTests": 0,
+      "notApplicableTests": 0,
+      "passedTests": 812,
+      "unanalyzedTests": 0,
+      "revision": 3,
+      "webAccessUrl": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_TestManagement/Runs?runId=30451&_a=runCharts",
+      "runStatistics": [
+        {
+          "state": "Completed",
+          "outcome": "Passed",
+          "count": 812
+        },
+        {
+          "state": "Completed",
+          "outcome": "NotExecuted",
+          "count": 6
+        }
+      ],
+      "startedDate": "2026-12-14T07:02:10Z",
+      "completedDate": "2026-12-14T07:03:41Z",
+      "pipelineReference": {
+        "pipelineId": 9117,
+        "stageReference": {
+          "stageName": "Build",
+          "attempt": 1
+        },
+        "phaseReference": {
+          "phaseName": "Unit",
+          "attempt": 1
+        },
+        "jobReference": {
+          "jobName": "__default",
+          "attempt": 1
+        }
+      }
+    },
+    {
+      "id": 30452,
+      "name": "Search API tests",
+      "url": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_apis/test/Runs/30452",
+      "build": {
+        "id": "9117"
+      },
+      "isAutomated": true,
+      "state": "Completed",
+      "totalTests": 145,
+      "incompleteTests": 0,
+      "notApplicableTests": 0,
+      "passedTests": 141,
+      "unanalyzedTests": 4,
+      "revision": 3,
+      "webAccessUrl": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_TestManagement/Runs?runId=30452&_a=runCharts",
+      "runStatistics": [
+        {
+          "state": "Completed",
+          "outcome": "Passed",
+          "count": 141
+        },
+        {
+          "state": "Completed",
+          "outcome": "Failed",
+          "count": 4
+        }
+      ],
+      "startedDate": "2026-12-14T07:04:02Z",
+      "completedDate": "2026-12-14T07:07:55Z",
+      "pipelineReference": {
+        "pipelineId": 9117,
+        "stageReference": {
+          "stageName": "Build",
+          "attempt": 1
+        },
+        "phaseReference": {
+          "phaseName": "SearchApi",
+          "attempt": 2
+        },
+        "jobReference": {
+          "jobName": "__default",
+          "attempt": 2
+        }
+      }
+    },
+    {
+      "id": 30453,
+      "name": "Indexer tests",
+      "url": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_apis/test/Runs/30453",
+      "build": {
+        "id": "9117"
+      },
+      "isAutomated": true,
+      "state": "Completed",
+      "totalTests": 101,
+      "incompleteTests": 0,
+      "notApplicableTests": 0,
+      "passedTests": 96,
+      "unanalyzedTests": 2,
+      "revision": 3,
+      "webAccessUrl": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_TestManagement/Runs?runId=30453&_a=runCharts",
+      "runStatistics": [
+        {
+          "state": "Completed",
+          "outcome": "Passed",
+          "count": 96
+        },
+        {
+          "state": "Completed",
+          "outcome": "Failed",
+          "count": 2
+        },
+        {
+          "state": "Completed",
+          "outcome": "NotExecuted",
+          "count": 3
+        }
+      ],
+      "startedDate": "2026-12-14T07:04:05Z",
+      "completedDate": "2026-12-14T07:06:12Z",
+      "pipelineReference": {
+        "pipelineId": 9117,
+        "stageReference": {
+          "stageName": "Build",
+          "attempt": 1
+        },
+        "phaseReference": {
+          "phaseName": "Indexer",
+          "attempt": 1
+        },
+        "jobReference": {
+          "jobName": "__default",
+          "attempt": 1
+        }
+      }
+    },
+    {
+      "id": 30454,
+      "name": "Contract tests",
+      "url": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_apis/test/Runs/30454",
+      "build": {
+        "id": "9117"
+      },
+      "isAutomated": true,
+      "state": "Completed",
+      "totalTests": 38,
+      "incompleteTests": 0,
+      "notApplicableTests": 0,
+      "passedTests": 38,
+      "unanalyzedTests": 0,
+      "revision": 3,
+      "webAccessUrl": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_TestManagement/Runs?runId=30454&_a=runCharts",
+      "runStatistics": [
+        {
+          "state": "Completed",
+          "outcome": "Passed",
+          "count": 38
+        }
+      ],
+      "startedDate": "2026-12-14T07:04:09Z",
+      "completedDate": "2026-12-14T07:05:01Z",
+      "pipelineReference": {
+        "pipelineId": 9117,
+        "stageReference": {
+          "stageName": "Build",
+          "attempt": 1
+        },
+        "phaseReference": {
+          "phaseName": "Contract",
+          "attempt": 1
+        },
+        "jobReference": {
+          "jobName": "__default",
+          "attempt": 1
+        }
+      }
+    }
+  ]
+}

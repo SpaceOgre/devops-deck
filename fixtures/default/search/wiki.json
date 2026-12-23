@@ -1,0 +1,48 @@
+{
+  "count": 2,
+  "results": [
+    {
+      "fileName": "How-invoice-numbers-are-made.md",
+      "path": "/Billing/How-invoice-numbers-are-made.md",
+      "project": {
+        "name": "Sample Project",
+        "id": "5a3c1e00-0000-4000-8000-000000000101"
+      },
+      "wiki": {
+        "name": "Sample-Project.wiki",
+        "mappedPath": "/",
+        "version": "wikiMain"
+      },
+      "hits": [
+        {
+          "fieldReferenceName": "content",
+          "highlights": [
+            "<highlighthit>invoice</highlighthit> numbers"
+          ]
+        }
+      ]
+    },
+    {
+      "fileName": "Invoice-export-%2D-first-release.md",
+      "path": "/Release-notes/Invoice-export-%2D-first-release.md",
+      "project": {
+        "name": "Sample Project",
+        "id": "5a3c1e00-0000-4000-8000-000000000101"
+      },
+      "wiki": {
+        "name": "Sample-Project.wiki",
+        "mappedPath": "/",
+        "version": "wikiMain"
+      },
+      "hits": [
+        {
+          "fieldReferenceName": "content",
+          "highlights": [
+            "<highlighthit>invoice</highlighthit> numbers"
+          ]
+        }
+      ]
+    }
+  ],
+  "infoCode": 0
+}

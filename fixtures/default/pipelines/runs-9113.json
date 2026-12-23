@@ -1,0 +1,40 @@
+{
+  "count": 1,
+  "value": [
+    {
+      "id": 9113,
+      "buildNumber": "20261213.5",
+      "status": "completed",
+      "result": "failed",
+      "queueTime": "2026-12-13T09:48:00Z",
+      "startTime": "2026-12-13T09:49:00Z",
+      "finishTime": "2026-12-13T10:02:15Z",
+      "sourceBranch": "refs/pull/4821/merge",
+      "repository": { "id": "5a3c1e00-0000-4000-8000-000000000501", "name": "orders-api", "type": "TfsGit" },
+      "sourceVersion": "3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f",
+      "reason": "pullRequest",
+      "requestedFor": {
+        "id": "5a3c1e00-0000-4000-8000-000000000001",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+        "displayName": "Alex Example",
+        "uniqueName": "alex.example@example.test"
+      },
+      "requestedBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000001",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+        "displayName": "Alex Example",
+        "uniqueName": "alex.example@example.test"
+      },
+      "definition": {
+        "id": 44,
+        "name": "orders-api PR",
+        "path": "\\Services"
+      },
+      "triggerInfo": {
+        "pr.number": "4821",
+        "pr.sourceBranch": "refs/heads/feature/retry-policy",
+        "pr.isFork": "False"
+      }
+    }
+  ]
+}

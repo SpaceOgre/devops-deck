@@ -1,0 +1,73 @@
+{
+  "count": 4,
+  "value": [
+    {
+      "id": 100001,
+      "testCaseTitle": "Finds_couch_for_sofa",
+      "automatedTestName": "Sample.Search.Indexer.Tests.SynonymSearchTests.Finds_couch_for_sofa",
+      "automatedTestStorage": "Sample.Search.Api.Tests.dll",
+      "outcome": "Failed",
+      "durationInMs": 2056.5,
+      "errorMessage": "Expected 3 results, got 0.\nQuery: sofa\nSynonym map: home-furnishing (v12)",
+      "stackTrace": "   at Sample.Search.Indexer.Tests.SynonymSearchTests.Finds_couch_for_sofa() in /src/SynonymSearchTests.cs:line 135\n   at Sample.Search.Indexer.Tests.Support.Fixture0.RunAsync(Func`1 body) in /src/Support/Fixture0.cs:line 140\n   at Sample.Search.Indexer.Tests.Support.Fixture1.RunAsync(Func`1 body) in /src/Support/Fixture1.cs:line 22\n   at Sample.Search.Indexer.Tests.Support.Fixture2.RunAsync(Func`1 body) in /src/Support/Fixture2.cs:line 27\n--- End of stack trace from previous location ---",
+      "url": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_apis/test/Runs/30452/Results/100001",
+      "testRun": {
+        "id": "30452",
+        "name": "",
+        "url": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_apis/test/Runs/30452"
+      },
+      "state": "Completed"
+    },
+    {
+      "id": 100002,
+      "testCaseTitle": "Ranks_exact_match_above_synonym",
+      "automatedTestName": "Sample.Search.Indexer.Tests.SynonymSearchTests.Ranks_exact_match_above_synonym",
+      "automatedTestStorage": "Sample.Search.Api.Tests.dll",
+      "outcome": "Failed",
+      "durationInMs": 487.0,
+      "errorMessage": "Assert.Equal() Failure: Values differ\nExpected: \"sofa-grey-3\"\nActual:   \"couch-grey-2\"\nRanking detail 1: score 6.739\nRanking detail 2: score 7.438\nRanking detail 3: score 0.547\nRanking detail 4: score 5.272\nRanking detail 5: score 8.464\nRanking detail 6: score 4.624\nRanking detail 7: score 0.970\nRanking detail 8: score 4.625",
+      "stackTrace": "   at Sample.Search.Indexer.Tests.SynonymSearchTests.Ranks_exact_match_above_synonym() in /src/SynonymSearchTests.cs:line 37\n   at Sample.Search.Indexer.Tests.Support.Fixture0.RunAsync(Func`1 body) in /src/Support/Fixture0.cs:line 134\n   at Sample.Search.Indexer.Tests.Support.Fixture1.RunAsync(Func`1 body) in /src/Support/Fixture1.cs:line 57\n   at Sample.Search.Indexer.Tests.Support.Fixture2.RunAsync(Func`1 body) in /src/Support/Fixture2.cs:line 200\n   at Sample.Search.Indexer.Tests.Support.Fixture3.RunAsync(Func`1 body) in /src/Support/Fixture3.cs:line 40\n   at Sample.Search.Indexer.Tests.Support.Fixture4.RunAsync(Func`1 body) in /src/Support/Fixture4.cs:line 73\n   at Sample.Search.Indexer.Tests.Support.Fixture5.RunAsync(Func`1 body) in /src/Support/Fixture5.cs:line 146\n   at Sample.Search.Indexer.Tests.Support.Fixture6.RunAsync(Func`1 body) in /src/Support/Fixture6.cs:line 162\n   at Sample.Search.Indexer.Tests.Support.Fixture7.RunAsync(Func`1 body) in /src/Support/Fixture7.cs:line 70\n   at Sample.Search.Indexer.Tests.Support.Fixture8.RunAsync(Func`1 body) in /src/Support/Fixture8.cs:line 79\n   at Sample.Search.Indexer.Tests.Support.Fixture9.RunAsync(Func`1 body) in /src/Support/Fixture9.cs:line 46\n   at Sample.Search.Indexer.Tests.Support.Fixture10.RunAsync(Func`1 body) in /src/Support/Fixture10.cs:line 37\n   at Sample.Search.Indexer.Tests.Support.Fixture11.RunAsync(Func`1 body) in /src/Support/Fixture11.cs:line 152\n   at Sample.Search.Indexer.Tests.Support.Fixture12.RunAsync(Func`1 body) in /src/Support/Fixture12.cs:line 182\n   at Sample.Search.Indexer.Tests.Support.Fixture13.RunAsync(Func`1 body) in /src/Support/Fixture13.cs:line 95\n--- End of stack trace from previous location ---",
+      "url": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_apis/test/Runs/30452/Results/100002",
+      "testRun": {
+        "id": "30452",
+        "name": "",
+        "url": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_apis/test/Runs/30452"
+      },
+      "state": "Completed"
+    },
+    {
+      "id": 100003,
+      "testCaseTitle": "Second_page_continues_after_the_first",
+      "automatedTestName": "Sample.Search.Indexer.Tests.PagingTests.Second_page_continues_after_the_first",
+      "automatedTestStorage": "Sample.Search.Api.Tests.dll",
+      "outcome": "Timeout",
+      "durationInMs": 307.4,
+      "errorMessage": "Timed out after 30000 ms waiting for the index to settle.",
+      "stackTrace": "   at Sample.Search.Indexer.Tests.PagingTests.Second_page_continues_after_the_first() in /src/PagingTests.cs:line 355\n   at Sample.Search.Indexer.Tests.Support.Fixture0.RunAsync(Func`1 body) in /src/Support/Fixture0.cs:line 62\n   at Sample.Search.Indexer.Tests.Support.Fixture1.RunAsync(Func`1 body) in /src/Support/Fixture1.cs:line 117\n   at Sample.Search.Indexer.Tests.Support.Fixture2.RunAsync(Func`1 body) in /src/Support/Fixture2.cs:line 17\n--- End of stack trace from previous location ---",
+      "url": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_apis/test/Runs/30452/Results/100003",
+      "testRun": {
+        "id": "30452",
+        "name": "",
+        "url": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_apis/test/Runs/30452"
+      },
+      "state": "Completed"
+    },
+    {
+      "id": 100004,
+      "testCaseTitle": "Highlights_every_matched_word",
+      "automatedTestName": "Sample.Search.Indexer.Tests.HighlightTests.Highlights_every_matched_word",
+      "automatedTestStorage": "Sample.Search.Api.Tests.dll",
+      "outcome": "Failed",
+      "durationInMs": 1951.6,
+      "errorMessage": "Expected 2 highlights, found 1.",
+      "stackTrace": "   at Sample.Search.Indexer.Tests.HighlightTests.Highlights_every_matched_word() in /src/HighlightTests.cs:line 66\n   at Sample.Search.Indexer.Tests.Support.Fixture0.RunAsync(Func`1 body) in /src/Support/Fixture0.cs:line 50\n   at Sample.Search.Indexer.Tests.Support.Fixture1.RunAsync(Func`1 body) in /src/Support/Fixture1.cs:line 64\n   at Sample.Search.Indexer.Tests.Support.Fixture2.RunAsync(Func`1 body) in /src/Support/Fixture2.cs:line 24\n--- End of stack trace from previous location ---",
+      "url": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_apis/test/Runs/30452/Results/100004",
+      "testRun": {
+        "id": "30452",
+        "name": "",
+        "url": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_apis/test/Runs/30452"
+      },
+      "state": "Completed"
+    }
+  ]
+}

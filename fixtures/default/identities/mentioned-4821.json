@@ -1,0 +1,21 @@
+{
+  "count": 1,
+  "value": [
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000009ff",
+      "descriptor": "Microsoft.IdentityModel.Claims.ClaimsIdentity;00000000-0000-4000-8000-0000000000aa\\sam.sample@example.com",
+      "subjectDescriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwOWZm",
+      "providerDisplayName": "Sam Sample",
+      "isActive": false,
+      "members": [],
+      "memberOf": [],
+      "memberIds": [],
+      "properties": {
+        "SchemaClassName": { "$type": "System.String", "$value": "User" },
+        "Mail": { "$type": "System.String", "$value": "sam.sample@example.com" }
+      },
+      "resourceVersion": 2,
+      "metaTypeId": 0
+    }
+  ]
+}

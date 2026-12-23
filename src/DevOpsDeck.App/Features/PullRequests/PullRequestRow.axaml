@@ -1,0 +1,75 @@
+<!--
+  One pull request row (part of the slice's public contract): the Pull requests page and the home page show the same row.
+  48 px on two lines. Line 1: the status dot, the title, the id and the age (what people scan and say: "!4821, 2h").
+  Line 2, starting under the title: the author's avatar and name (not on mine), the repository, the target branch when
+  it is not the repository's default, the tags (at most three before "+N"), and at the right a flag when you flagged it
+  and the badges. Narrow, line 1 only trims the title (the id and age stay); line 2 gives way the flag first, then the
+  tags (fewer chips and "+N", then gone), then the
+  target branch, then the repository (trims, then goes), then the badges go compact, and last the author (the name trims
+  down to the avatar, then both go). A kept row (RowSelection.Kept) greys its title, and its reason is a badge that never
+  gives way. The full title, optional failed checks and tags are the row's tooltip.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:pr="using:DevOpsDeck.App.Features.PullRequests"
+             x:Class="DevOpsDeck.App.Features.PullRequests.PullRequestRow"
+             x:DataType="pr:PullRequestRowViewModel"
+             Height="{StaticResource Size.Row.Double}"
+             ToolTip.Tip="{Binding ToolTip}">
+    <UserControl.Resources>
+        <ItemsPanelTemplate x:Key="BadgeRow">
+            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}" />
+        </ItemsPanelTemplate>
+    </UserControl.Resources>
+    <StackPanel Spacing="{StaticResource Space.1}" VerticalAlignment="Center" Background="Transparent">
+        <c:PriorityRowPanel Spacing="{StaticResource Space.2}">
+            <c:StatusDot Status="{Binding Status}" ShowGlyph="True" VerticalAlignment="Center" />
+            <TextBlock c:PriorityRowPanel.GiveWay="9" c:PriorityRowPanel.Minimum="0" c:PriorityRowPanel.Drops="False"
+                       Text="{Binding Title}" Classes.muted="{Binding IsMuted}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+            <TextBlock Classes="small mono muted" Text="{Binding IdText}" VerticalAlignment="Center" />
+            <TextBlock c:PriorityRowPanel.DockRight="True" Classes="small muted" Text="{Binding Age}" VerticalAlignment="Center" />
+        </c:PriorityRowPanel>
+        <c:PriorityRowPanel Spacing="{StaticResource Space.2}" Margin="{StaticResource Inset.UnderTitle}" MinHeight="{StaticResource Size.Chip}">
+            <DockPanel c:PriorityRowPanel.GiveWay="6" c:PriorityRowPanel.Minimum="{StaticResource Size.Avatar.Row}"
+                       HorizontalSpacing="{StaticResource Space.1}" IsVisible="{Binding ShowsAuthor}" VerticalAlignment="Center">
+                <c:Avatar DockPanel.Dock="Left" Classes="row" Person="{Binding AuthorPerson}" />
+                <TextBlock Classes="small muted" Text="{Binding Author}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+            </DockPanel>
+            <TextBlock c:PriorityRowPanel.GiveWay="4" c:PriorityRowPanel.Minimum="{StaticResource Size.Row.Compact}"
+                       Classes="small muted" Text="{Binding Repository}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+            <TextBlock c:PriorityRowPanel.GiveWay="3" c:PriorityRowPanel.Minimum="{StaticResource Size.Row.Compact}"
+                       Classes="small mono muted" Text="{Binding TargetNote}" IsVisible="{Binding HasTargetNote}"
+                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip.Tip="{Binding TargetBranch, StringFormat='Into {0}'}" />
+            <c:TagChips c:PriorityRowPanel.GiveWay="2" Tags="{Binding Tags}" MaxShown="3" Spacing="{StaticResource Space.1}"
+                        IsVisible="{Binding HasTags}" VerticalAlignment="Center" />
+            <c:Badge c:PriorityRowPanel.DockRight="True" Text="{Binding KeptReason}" IsVisible="{Binding IsKept}" VerticalAlignment="Center" />
+            <c:GlyphIcon c:PriorityRowPanel.GiveWay="1" c:PriorityRowPanel.DockRight="True" Data="{StaticResource Icon.Flag}"
+                         Foreground="{DynamicResource Text.Secondary}" IsVisible="{Binding FlaggedByMe}" Background="Transparent"
+                         VerticalAlignment="Center" ToolTip.Tip="{x:Static pr:PullRequestPresenter.FlaggedByMeTip}"
+                         AutomationProperties.Name="Flagged by you" />
+            <c:FitSwitch c:PriorityRowPanel.GiveWay="5" c:PriorityRowPanel.Drops="False" c:PriorityRowPanel.DockRight="True" VerticalAlignment="Center">
+                <ItemsControl ItemsSource="{Binding Badges}" ItemsPanel="{StaticResource BadgeRow}" VerticalAlignment="Center">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="pr:PullRequestBadge">
+                            <c:Badge Text="{Binding Text}" Tone="{Binding Tone}" ToolTip.Tip="{Binding Tip}" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <ItemsControl ItemsSource="{Binding Badges}" ItemsPanel="{StaticResource BadgeRow}" VerticalAlignment="Center">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="pr:PullRequestBadge">
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}" Background="Transparent" ToolTip.Tip="{Binding Tip}">
+                                <c:GlyphIcon Data="{StaticResource Icon.Comment}" Foreground="{DynamicResource Text.Secondary}"
+                                             IsVisible="{Binding IsCommentIcon}" VerticalAlignment="Center" />
+                                <c:GlyphIcon Data="{StaticResource Icon.AutoComplete}" Foreground="{DynamicResource Text.Secondary}"
+                                             IsVisible="{Binding IsAutoCompleteIcon}" VerticalAlignment="Center" />
+                                <c:Badge Text="{Binding Compact}" Tone="{Binding Tone}" IsVisible="{Binding HasCompactText}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </c:FitSwitch>
+        </c:PriorityRowPanel>
+    </StackPanel>
+</UserControl>

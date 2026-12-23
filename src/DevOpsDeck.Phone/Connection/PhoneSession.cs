@@ -1,0 +1,190 @@
+using System.Globalization;
+using System.Net;
+using DevOpsDeck.App.Shared.Connection;
+using DevOpsDeck.App.Shared.Design.Markdown;
+using DevOpsDeck.App.Shared.Items;
+using DevOpsDeck.AzureDevOps;
+using DevOpsDeck.AzureDevOps.Auth;
+using DevOpsDeck.Phone.Lists;
+using DevOpsDeck.Phone.PullRequests;
+using DevOpsDeck.Phone.Requests;
+using DevOpsDeck.Phone.Search;
+using DevOpsDeck.Phone.Sprints;
+using DevOpsDeck.Phone.Storage;
+using DevOpsDeck.Phone.WorkItems;
+
+namespace DevOpsDeck.Phone.Connection;
+
+/// <summary>
+/// The phone while it is connected: the lists and the pages that are open. Its transport is the only one, and every
+/// request in it passes <see cref="ReadOnlyHandler"/>.
+/// </summary>
+public sealed class PhoneSession : IDisposable
+{
+    private readonly HttpClient _client;
+    private readonly ActiveConnection _connection;
+    private readonly Dictionary<int, PullRequestPage> _pullRequests = [];
+    private readonly Dictionary<int, WorkItemPage> _workItems = [];
+    private SearchPage? _search;
+
+    private PhoneSession(PhoneConnection saved, AdoOrganization organisation, string token, HttpMessageHandler network, ListStore store, TimeProvider time)
+    {
+        Saved = saved;
+        Time = time;
+        _client = ClientFor(organisation, saved.Project, network);
+        var http = new AdoHttp(_client, organisation, new PatCredential(token), Options(time));
+        _connection = new ActiveConnection(http, saved.Project, saved.ProjectId, saved.Team, saved.TeamId, saved.UserId, userName: saved.UserName);
+        Lists = new PhoneLists(_connection, store, time);
+        Sprints = new SprintsPage(_connection, Lists, store, time);
+        Images = new OrganisationImages(http);
+        Pictures = new PersonPictures(_connection);
+    }
+
+    public PhoneConnection Saved { get; }
+
+    public string OrganisationName => _connection.Organization.Name;
+
+    public TimeProvider Time { get; }
+
+    public PhoneLists Lists { get; }
+
+    /// <summary>The Sprints place.</summary>
+    public SprintsPage Sprints { get; }
+
+    /// <summary>The pictures of descriptions and comments.</summary>
+    public IMarkdownImages Images { get; }
+
+    /// <summary>People's pictures.</summary>
+    public PersonPictures Pictures { get; }
+
+    /// <param name="saved">What to connect to.</param>
+    /// <param name="token">The token; kept in memory by the transport only.</param>
+    /// <param name="network">What sends the requests: <see cref="Network"/>, or the invented answers.</param>
+    /// <param name="store">What the phone keeps.</param>
+    /// <param name="time">The clock.</param>
+    public static PhoneSession Open(PhoneConnection saved, string token, HttpMessageHandler network, ListStore store, TimeProvider time)
+    {
+        ArgumentNullException.ThrowIfNull(saved);
+        return AdoOrganization.TryParse(saved.Organisation, out var organisation, out var error)
+            ? new PhoneSession(saved, organisation, token, network, store, time)
+            : throw new ArgumentException(error, nameof(saved));
+    }
+
+    /// <summary>
+    /// The network of a real build. It follows no redirect, unlike the desktop app's: every address is checked before it is
+    /// sent to, and a 307 would send a question's body once more to wherever it names.
+    /// </summary>
+    public static HttpMessageHandler Network() => new SocketsHttpHandler
+    {
+        AllowAutoRedirect = false,
+        AutomaticDecompression = DecompressionMethods.All,
+        PooledConnectionLifetime = TimeSpan.FromMinutes(5),
+        EnableMultipleHttp2Connections = true,
+    };
+
+    /// <summary>The page of a pull request: the same one while it is open.</summary>
+    public PullRequestPage PullRequest(int id)
+    {
+        if (!_pullRequests.TryGetValue(id, out var page))
+        {
+            _pullRequests[id] = page = new PullRequestPage(id, _connection, Lists, Time);
+        }
+
+        return page;
+    }
+
+    /// <summary>The page of a work item: the same one while it is open.</summary>
+    public WorkItemPage WorkItem(int id)
+    {
+        if (!_workItems.TryGetValue(id, out var page))
+        {
+            _workItems[id] = page = new WorkItemPage(id, _connection, Lists, Sprints, Time);
+        }
+
+        return page;
+    }
+
+    /// <summary>The search: the same one, with its text, while its screen is open.</summary>
+    public SearchPage Search() => _search ??= new SearchPage(_connection, Lists, Sprints, ScreenFor, Time);
+
+    public FilePage File(int pullRequest, string path) => new(PullRequest(pullRequest), path, _connection, Time);
+
+    /// <summary>Forgets the pull requests, the work items and the search that are on no screen of <paramref name="stack"/>.</summary>
+    public void Keep(IEnumerable<Screen> stack)
+    {
+        var screens = stack.ToList();
+        if (!screens.Exists(s => s is SearchScreen))
+        {
+            _search?.Close();
+            _search = null;
+        }
+
+        var items = screens.OfType<WorkItemScreen>().Select(s => s.Id).ToHashSet();
+        foreach (var (id, page) in _workItems.Where(p => !items.Contains(p.Key)).ToList())
+        {
+            page.Close();
+            _workItems.Remove(id);
+        }
+
+        var open = screens.Select(s => s switch
+        {
+            PullRequestScreen pr => pr.Id,
+            FileScreen file => file.PullRequestId,
+            _ => 0,
+        }).ToHashSet();
+        foreach (var (id, page) in _pullRequests.Where(p => !open.Contains(p.Key)).ToList())
+        {
+            page.Close();
+            _pullRequests.Remove(id);
+        }
+    }
+
+    /// <summary>The screen for a link in a text: a pull request or work item of this project, or null for the browser.</summary>
+    public Screen? ScreenFor(Uri link)
+    {
+        var address = ItemAddresses.Parse(_connection.Organization, _connection.Project, _connection.ProjectId, link);
+        return address is not { Scope: ItemAddressScope.ThisProject, Number: { } id } ? null
+            : address.Kind switch
+            {
+                ItemAddressKind.WorkItem => new WorkItemScreen(id),
+                ItemAddressKind.PullRequest when address.File is { } path => new FileScreen(id, path),
+                ItemAddressKind.PullRequest => new PullRequestScreen(id, address.FilesSection ? PullRequestTab.Files : PullRequestTab.Overview),
+                _ => null,
+            };
+    }
+
+    /// <summary>A work item's page in the browser, in <paramref name="project"/> when it is not the connected one.</summary>
+    public Uri WorkItemAddress(int id, string? project = null) =>
+        new($"{_connection.Organization.BaseUri.AbsoluteUri}{AdoPath.Segment(project ?? _connection.Project)}/_workitems/edit/{id.ToString(CultureInfo.InvariantCulture)}");
+
+    public void Dispose()
+    {
+        Lists.Stop();
+        Sprints.Stop();
+        _search?.Close();
+        foreach (var page in _workItems.Values)
+        {
+            page.Close();
+        }
+
+        foreach (var page in _pullRequests.Values)
+        {
+            page.Close();
+        }
+
+        Pictures.Dispose();
+        _client.Dispose();
+    }
+
+    /// <summary>A client that sends only what is in <see cref="PhoneRequests.All"/>.</summary>
+    internal static HttpClient ClientFor(AdoOrganization organisation, string? project, HttpMessageHandler network) => new(new ReadOnlyHandler(organisation, project, network))
+    {
+        DefaultRequestVersion = HttpVersion.Version20,
+        DefaultVersionPolicy = HttpVersionPolicy.RequestVersionOrLower,
+        Timeout = TimeSpan.FromSeconds(60),
+    };
+
+    // A person waits at the screen: one short second try, else the screen says until when Azure DevOps asks to wait.
+    internal static AdoHttpOptions Options(TimeProvider time) =>
+        new() { MaxRateLimitRetries = 1, MaxRetryDelay = TimeSpan.FromSeconds(5), TimeProvider = time };
+}

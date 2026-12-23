@@ -1,0 +1,56 @@
+{
+  "pullRequestId": 4851,
+  "title": "Show the invoice total in the customer currency",
+  "status": "active",
+  "isDraft": false,
+  "createdBy": {
+    "id": "5a3c1e00-0000-4000-8000-000000000014",
+    "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDE0",
+    "displayName": "Tove Sample",
+    "uniqueName": "tove@example.test"
+  },
+  "autoCompleteSetBy": {
+    "id": "5a3c1e00-0000-4000-8000-000000000014",
+    "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDE0",
+    "displayName": "Tove Sample",
+    "uniqueName": "tove@example.test"
+  },
+  "creationDate": "2026-12-14T08:55:00Z",
+  "sourceRefName": "refs/heads/feature/invoice-currency",
+  "targetRefName": "refs/heads/main",
+  "mergeStatus": "succeeded",
+  "repository": {
+    "id": "5a3c1e00-0000-4000-8000-000000000502",
+    "name": "billing-web",
+    "webUrl": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_git/billing-web",
+    "project": {
+      "id": "5a3c1e00-0000-4000-8000-000000000101",
+      "name": "Sample Project"
+    }
+  },
+  "reviewers": [
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000011",
+      "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+      "displayName": "Noor Sample",
+      "uniqueName": "noor@example.test",
+      "vote": 0
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000012",
+      "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+      "displayName": "Ivo Sample",
+      "uniqueName": "ivo@example.test",
+      "vote": 5
+    }
+  ],
+  "url": "https://dev.azure.com/fabrikam-sample/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000502/pullRequests/4851",
+  "description": "Invoices showed the total in euros whatever the customer paid in.",
+  "labels": [
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000900",
+      "name": "Frontend",
+      "active": true
+    }
+  ]
+}

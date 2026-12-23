@@ -1,0 +1,143 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:a="using:DevOpsDeck.App.Shared.Actions"
+             x:Class="DevOpsDeck.App.Shared.Actions.ActionOverlay"
+             x:DataType="a:ActionPipeline">
+    <Panel>
+        <!-- The confirmation, over a dimmed window: nothing is sent until Confirm. -->
+        <!-- The dialog is never taller than the window less Inset.Dialog: its title and buttons stay in place and its
+             middle scrolls (ConfirmDialog). -->
+        <Panel Background="{DynamicResource Surface.Overlay}" IsVisible="{Binding IsConfirming}">
+            <c:ConfirmDialog Name="Dialog"
+                             Title="{Binding PendingTitle}"
+                             Description="{Binding PendingConsequence}"
+                             Warning="{Binding PendingWarning}"
+                             PrimaryText="{Binding PendingConfirmText}"
+                             OfferText="{Binding PendingOfferText}"
+                             OfferCommand="{Binding RunOfferCommand}"
+                             Subject="{Binding PendingSubject}"
+                             SubjectCode="{Binding PendingSubjectCode}"
+                             CommentNote="{Binding PendingMentionsText}"
+                             ShowDetails="{Binding PendingShowsRequest}"
+                             Details="{Binding PendingRequestText}"
+                             CanGoBack="{Binding PendingCanGoBack}"
+                             BackCommand="{Binding BackCommand}"
+                             CancelText="{Binding PendingCancelText}"
+                             IsDestructive="{Binding PendingIsDestructive}"
+                             Form="{Binding PendingForm}"
+                             CheckText="{Binding PendingCheckText}"
+                             CheckCommand="{Binding PendingForm.CheckCommand, FallbackValue={x:Null}}"
+                             CheckMessage="{Binding PendingForm.CheckMessage, FallbackValue={x:Null}}"
+                             IsChecking="{Binding PendingForm.IsChecking, FallbackValue=False}"
+                             CheckPassed="{Binding PendingForm.CheckPassed, FallbackValue=False}"
+                             CheckRefused="{Binding PendingForm.CheckRefused, FallbackValue=False}"
+                             NoCheckNote="{Binding PendingForm.NoDryRunNote, FallbackValue={x:Null}}"
+                             TypedNameLabel="{Binding TypedNameLabel}"
+                             TypedName="{Binding TypedName, Mode=TwoWay}"
+                             ReadyText="{Binding PendingReadyText}"
+                             PrimaryTakesEnter="{Binding PendingConfirmsOnEnter}"
+                             CommentLabel="{Binding Pending.Comment.Label, FallbackValue={x:Null}}"
+                             CommentPlaceholder="{Binding Pending.Comment.Placeholder, FallbackValue={x:Null}}"
+                             CommentText="{Binding Comment, Mode=TwoWay}"
+                             IsCommentMultiline="{Binding Pending.Comment.IsMultiline, FallbackValue=False}"
+                             CanPreview="{Binding CanPreview}"
+                             IsPreviewing="{Binding IsPreviewing, Mode=TwoWay}"
+                             PrimaryCommand="{Binding ConfirmCommand}"
+                             CancelCommand="{Binding CancelCommand}"
+                             HorizontalAlignment="Center"
+                             VerticalAlignment="Top"
+                             Margin="{StaticResource Inset.Dialog}">
+                <!-- The message as it will read: no images are loaded and no link opens while it is typed. -->
+                <c:ConfirmDialog.Preview>
+                    <Panel>
+                        <c:MarkdownView Markdown="{Binding PreviewMarkdown}" Mentions="{Binding PreviewMentions}" IsVisible="{Binding !IsPreviewEmpty}" />
+                        <TextBlock Classes="muted" Text="Nothing to preview." IsVisible="{Binding IsPreviewEmpty}" />
+                    </Panel>
+                </c:ConfirmDialog.Preview>
+                <!-- The technical block: built only while it shows, so with it off nothing of the request is in the tree. -->
+                <c:ConfirmDialog.DetailsTemplate>
+                    <DataTemplate DataType="x:String">
+                        <SelectableTextBlock Classes="mono small secondary" Text="{Binding}" TextWrapping="Wrap" />
+                    </DataTemplate>
+                </c:ConfirmDialog.DetailsTemplate>
+            </c:ConfirmDialog>
+        </Panel>
+
+        <!-- The people suggested while @ is typed in a message, over the dialog (drawn in the window, so it is never
+             outside it). -->
+        <Canvas Name="MentionLayer">
+            <a:MentionList Name="Mentions" IsVisible="False" />
+        </Canvas>
+
+        <!-- Sending, then the result: bottom right, until the next action or dismissed. -->
+        <Border HorizontalAlignment="Right"
+                VerticalAlignment="Bottom"
+                Margin="{StaticResource Inset.4}"
+                MaxWidth="{StaticResource Size.Dialog}"
+                Padding="{StaticResource Inset.Panel}"
+                Background="{DynamicResource Surface.Raised}"
+                BorderBrush="{DynamicResource Border.Default}"
+                BorderThickness="{StaticResource Edge.All}"
+                CornerRadius="{StaticResource Radius.Large}"
+                BoxShadow="{StaticResource Shadow.Overlay}"
+                IsVisible="{Binding IsSending}">
+            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                <c:StatusDot Status="Running" ShowGlyph="True" />
+                <TextBlock Text="{Binding SendingMessage}" VerticalAlignment="Center" />
+            </StackPanel>
+        </Border>
+        <Border HorizontalAlignment="Right"
+                VerticalAlignment="Bottom"
+                Margin="{StaticResource Inset.4}"
+                MaxWidth="{StaticResource Size.Dialog}"
+                Padding="{StaticResource Inset.Panel}"
+                Background="{DynamicResource Surface.Raised}"
+                BorderBrush="{DynamicResource Border.Default}"
+                BorderThickness="{StaticResource Edge.All}"
+                CornerRadius="{StaticResource Radius.Large}"
+                BoxShadow="{StaticResource Shadow.Overlay}"
+                IsVisible="{Binding HasResult}">
+            <Grid ColumnDefinitions="Auto,*,Auto,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="{StaticResource Space.2}">
+                <Panel VerticalAlignment="Top">
+                    <c:StatusDot Status="Succeeded" ShowGlyph="True" IsVisible="{Binding ResultSucceeded}" />
+                    <c:StatusDot Status="Failed" ShowGlyph="True" IsVisible="{Binding ResultFailed}" />
+                </Panel>
+                <TextBlock Grid.Column="1" Text="{Binding LastResult.Message}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                <Button Grid.Column="2" Classes="ghost" Content="{Binding LastResult.FollowUp.Label, FallbackValue={x:Null}}"
+                        Command="{Binding RunFollowUpCommand}" VerticalAlignment="Top">
+                    <Button.IsVisible>
+                        <MultiBinding Converter="{x:Static BoolConverters.And}">
+                            <Binding Path="LastResult.FollowUp" Converter="{x:Static ObjectConverters.IsNotNull}" FallbackValue="False" />
+                            <Binding Path="!LastResult.HasMoreUndos" FallbackValue="False" />
+                        </MultiBinding>
+                    </Button.IsVisible>
+                </Button>
+                <!-- A batch (several tags): an Undo for each, under the message so that it keeps its width. -->
+                <WrapPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="3" ItemSpacing="{StaticResource Space.2}"
+                           IsVisible="{Binding LastResult.HasMoreUndos, FallbackValue=False}">
+                    <Button Classes="ghost" Content="{Binding LastResult.FollowUp.Label, FallbackValue={x:Null}}"
+                            Command="{Binding RunFollowUpCommand}"
+                            IsVisible="{Binding LastResult.FollowUp, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}" />
+                    <ItemsControl ItemsSource="{Binding LastResult.MoreUndos, FallbackValue={x:Null}}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel ItemSpacing="{StaticResource Space.2}" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="a:ActionFollowUp">
+                                <Button Classes="ghost" Content="{Binding Label}" CommandParameter="{Binding}"
+                                        Command="{Binding $parent[UserControl].((a:ActionPipeline)DataContext).RunOtherUndoCommand}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </WrapPanel>
+                <Button Grid.Column="3" Classes="ghost icon" Command="{Binding DismissResultCommand}"
+                        ToolTip.Tip="Dismiss" AutomationProperties.Name="Dismiss" VerticalAlignment="Top">
+                    <c:GlyphIcon Data="{StaticResource Icon.Close}" />
+                </Button>
+            </Grid>
+        </Border>
+    </Panel>
+</UserControl>

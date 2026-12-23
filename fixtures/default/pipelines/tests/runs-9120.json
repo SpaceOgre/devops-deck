@@ -1,0 +1,30 @@
+{
+  "count": 1,
+  "value": [
+    {
+      "id": 30490,
+      "name": "Unit tests",
+      "url": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_apis/test/Runs/30490",
+      "build": {
+        "id": "9120"
+      },
+      "isAutomated": true,
+      "state": "InProgress",
+      "totalTests": 640,
+      "incompleteTests": 0,
+      "notApplicableTests": 0,
+      "passedTests": 640,
+      "unanalyzedTests": 0,
+      "revision": 3,
+      "webAccessUrl": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_TestManagement/Runs?runId=30490&_a=runCharts",
+      "runStatistics": [
+        {
+          "state": "InProgress",
+          "outcome": "Passed",
+          "count": 640
+        }
+      ],
+      "startedDate": "2026-12-14T09:21:40Z"
+    }
+  ]
+}

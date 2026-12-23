@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+    <PackageReference Include="TUnit" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The contrast tests read the colour tokens straight from the app's token file. -->
+    <None Include="..\..\src\DevOpsDeck.App\Shared\Design\Tokens.axaml" Link="Shared\Design\Tokens.axaml" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The fixture-mode tests run the committed default fixtures and the example profile. -->
+    <None Include="..\..\fixtures\default\**" Link="fixtures\default\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\profiles\example.profile.json" Link="profiles\example.profile.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\DevOpsDeck.App\DevOpsDeck.App.csproj" />
+  </ItemGroup>
+</Project>

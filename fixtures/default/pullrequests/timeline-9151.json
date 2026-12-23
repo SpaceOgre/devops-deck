@@ -1,0 +1,130 @@
+{
+  "id": "5a3c1e00-0000-4000-8000-0000000f15ff",
+  "changeId": 9,
+  "records": [
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000f1501",
+      "parentId": null,
+      "type": "Stage",
+      "name": "Build and test",
+      "identifier": "build_and_test",
+      "order": 1,
+      "state": "completed",
+      "result": "failed",
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": []
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000f1502",
+      "parentId": "5a3c1e00-0000-4000-8000-0000000f1501",
+      "type": "Phase",
+      "name": "Build and test",
+      "identifier": "build_and_test.__default",
+      "order": 1,
+      "state": "completed",
+      "result": "failed",
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": []
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000f1503",
+      "parentId": "5a3c1e00-0000-4000-8000-0000000f1502",
+      "type": "Job",
+      "name": "Unit tests",
+      "identifier": "build_and_test.Unit_tests",
+      "order": 1,
+      "state": "completed",
+      "result": "failed",
+      "attempt": 1,
+      "errorCount": 1,
+      "issues": [
+        {
+          "type": "error",
+          "category": "General",
+          "message": "OrderStateTests.Renamed_states_keep_their_numbers: expected Shipped (4), found Dispatched (5).",
+          "data": {
+            "type": "error"
+          }
+        }
+      ],
+      "startTime": "2026-12-14T08:21:04Z",
+      "finishTime": "2026-12-14T08:24:40Z",
+      "log": {
+        "id": 1,
+        "type": "Container",
+        "url": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_apis/build/builds/9151/logs/1"
+      }
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000f1504",
+      "parentId": "5a3c1e00-0000-4000-8000-0000000f1503",
+      "type": "Task",
+      "name": "Restore",
+      "identifier": null,
+      "order": 1,
+      "state": "completed",
+      "result": "succeeded",
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": [],
+      "startTime": "2026-12-14T08:21:06Z",
+      "finishTime": "2026-12-14T08:21:40Z",
+      "log": {
+        "id": 2,
+        "type": "Container",
+        "url": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_apis/build/builds/9151/logs/2"
+      }
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000f1505",
+      "parentId": "5a3c1e00-0000-4000-8000-0000000f1503",
+      "type": "Task",
+      "name": "Build",
+      "identifier": null,
+      "order": 2,
+      "state": "completed",
+      "result": "succeeded",
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": [],
+      "startTime": "2026-12-14T08:21:40Z",
+      "finishTime": "2026-12-14T08:23:02Z",
+      "log": {
+        "id": 3,
+        "type": "Container",
+        "url": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_apis/build/builds/9151/logs/3"
+      }
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000f1506",
+      "parentId": "5a3c1e00-0000-4000-8000-0000000f1503",
+      "type": "Task",
+      "name": "Run tests",
+      "identifier": null,
+      "order": 3,
+      "state": "completed",
+      "result": "failed",
+      "attempt": 1,
+      "errorCount": 1,
+      "issues": [
+        {
+          "type": "error",
+          "category": "General",
+          "message": "Process 'dotnet' exited with code 1.",
+          "data": {
+            "type": "error"
+          }
+        }
+      ],
+      "startTime": "2026-12-14T08:23:02Z",
+      "finishTime": "2026-12-14T08:24:38Z",
+      "log": {
+        "id": 4,
+        "type": "Container",
+        "url": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_apis/build/builds/9151/logs/4"
+      }
+    }
+  ]
+}

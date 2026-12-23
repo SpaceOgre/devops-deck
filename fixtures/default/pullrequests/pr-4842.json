@@ -1,0 +1,61 @@
+{
+  "pullRequestId": 4842,
+  "title": "Reconcile card refunds against the bank file",
+  "status": "active",
+  "isDraft": false,
+  "createdBy": {
+    "id": "5a3c1e00-0000-4000-8000-000000000012",
+    "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+    "displayName": "Ivo Sample",
+    "uniqueName": "ivo@example.test"
+  },
+  "autoCompleteSetBy": {
+    "id": "5a3c1e00-0000-4000-8000-000000000012",
+    "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+    "displayName": "Ivo Sample",
+    "uniqueName": "ivo@example.test"
+  },
+  "creationDate": "2026-12-10T08:45:00Z",
+  "sourceRefName": "refs/heads/feature/refund-reconciliation",
+  "targetRefName": "refs/heads/main",
+  "mergeStatus": "succeeded",
+  "repository": {
+    "id": "5a3c1e00-0000-4000-8000-000000000502",
+    "name": "billing-web",
+    "webUrl": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_git/billing-web",
+    "project": {
+      "id": "5a3c1e00-0000-4000-8000-000000000101",
+      "name": "Sample Project"
+    }
+  },
+  "reviewers": [
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000013",
+      "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEz",
+      "displayName": "Mika Sample",
+      "uniqueName": "mika@example.test",
+      "vote": 0
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000015",
+      "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDE1",
+      "displayName": "Sam Sample",
+      "uniqueName": "sam@example.test",
+      "vote": 0
+    }
+  ],
+  "url": "https://dev.azure.com/fabrikam-sample/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000502/pullRequests/4842",
+  "description": "Matches each card refund to its line in the bank file and lists the ones without a match.",
+  "labels": [
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000900",
+      "name": "Reconciliation",
+      "active": true
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000901",
+      "name": "Backend",
+      "active": true
+    }
+  ]
+}

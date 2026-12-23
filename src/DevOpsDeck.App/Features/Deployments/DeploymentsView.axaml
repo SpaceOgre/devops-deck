@@ -1,0 +1,110 @@
+<!--
+  The Deployments page: the approvals waiting for me first (the Pipelines slice's block, left out when none wait), then
+  one group per app with a row per environment, a filter box above the list, and the selected approval's or target's
+  detail pane on the right. One selection across both kinds.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:design="using:DevOpsDeck.App.Shared.Design"
+             xmlns:pl="using:DevOpsDeck.App.Features.Pipelines"
+             xmlns:d="using:DevOpsDeck.App.Features.Deployments"
+             x:Class="DevOpsDeck.App.Features.Deployments.DeploymentsView"
+             x:DataType="d:DeploymentsViewModel">
+    <Grid x:Name="Panes" ColumnDefinitions="Auto,Auto,*" RowDefinitions="*,Auto">
+        <!-- List -->
+        <c:PaneFrame x:Name="ListFrame" IsActive="{Binding Panes.IsListFocused}" AutomationProperties.Name="List">
+            <Border Background="{DynamicResource Surface.Panel}"
+                    BorderBrush="{DynamicResource Border.Subtle}"
+                    BorderThickness="{StaticResource Edge.Right}">
+                <DockPanel>
+                    <c:PageToolbar DockPanel.Dock="Top" Title="Deployments" Status="{Binding Status}" RefreshCommand="{Binding RefreshCommand}" />
+
+                    <!-- The filter. -->
+                    <Border DockPanel.Dock="Top"
+                            Padding="{StaticResource Inset.Panel}"
+                            BorderBrush="{DynamicResource Border.Subtle}"
+                            BorderThickness="{StaticResource Edge.Bottom}">
+                        <TextBox x:Name="SearchBox"
+                                 MinWidth="{StaticResource Size.FilterBox.Min}"
+                                 Text="{Binding FilterText}"
+                                 PlaceholderText="Filter by app, environment or version  ( / )"
+                                 AutomationProperties.Name="Filter by app, environment or version" />
+                    </Border>
+
+                    <ScrollViewer>
+                        <StackPanel Margin="{StaticResource Inset.1}" Spacing="{StaticResource Space.4}">
+                            <!-- Deploy approvals: those waiting for me, then for others (closed until opened); each left out when empty. -->
+                            <pl:ApprovalGroups DataContext="{Binding Approvals}" />
+
+                            <StackPanel>
+                                <c:ErrorBanner Text="{Binding Targets.Error}" Margin="{StaticResource Inset.Row}" />
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.2}" Margin="{StaticResource Inset.RowLine}"
+                                      IsVisible="{Binding Targets.Warning, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                    <c:StatusDot Status="Waiting" ShowGlyph="True" VerticalAlignment="Top" />
+                                    <TextBlock Grid.Column="1" Classes="small" TextWrapping="Wrap" Text="{Binding Targets.Warning}" />
+                                </Grid>
+                                <ItemsControl ItemsSource="{Binding Targets.Groups}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="d:DeploymentAppGroup">
+                                            <StackPanel Margin="{StaticResource Inset.ListGroupGap}">
+                                                <c:SectionHeader Title="{Binding App}" Count="{Binding Rows.Count, StringFormat={}{0}}" Padding="{StaticResource Inset.Row}" />
+                                                <ListBox ItemsSource="{Binding Rows}"
+                                                         ItemsPanel="{StaticResource AllRowsPanel}"
+                                                         design:ListSelection.Rows="{Binding Selection}"
+                                                         AutomationProperties.Name="{Binding App, StringFormat='Deploy targets of {0}'}">
+                                                    <ListBox.ItemTemplate>
+                                                        <DataTemplate x:DataType="d:DeploymentTargetRowViewModel">
+                                                            <d:DeploymentTargetRow />
+                                                        </DataTemplate>
+                                                    </ListBox.ItemTemplate>
+                                                </ListBox>
+                                                <TextBlock Classes="small muted" Margin="{StaticResource Inset.RowLine}" TextWrapping="Wrap"
+                                                           Text="{Binding Note}" IsVisible="{Binding HasNote}" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+
+                                <TextBlock Classes="small muted" Margin="{StaticResource Inset.RowLine}" TextWrapping="Wrap"
+                                           Text="{Binding Targets.NoMatchText}"
+                                           IsVisible="{Binding Targets.NoMatchText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+        </c:PaneFrame>
+
+        <!-- The divider: drag to resize the list; the width is saved in settings. -->
+        <GridSplitter x:Name="Splitter" Grid.Column="1" Classes="pane" ResizeDirection="Columns" />
+
+        <!-- The selected approval or deploy target. -->
+        <c:PaneFrame x:Name="DetailFrame" Grid.Column="2" IsActive="{Binding Panes.IsDetailFocused}" AutomationProperties.Name="Detail">
+            <Panel Background="{DynamicResource Surface.App}">
+                <Panel IsVisible="{Binding ShowsApproval}">
+                    <pl:ApprovalDetailView DataContext="{Binding Approvals.Detail}" />
+                </Panel>
+                <Panel IsVisible="{Binding ShowsTarget}">
+                    <d:DeploymentTargetDetailView DataContext="{Binding Targets.Detail}" />
+                </Panel>
+                <TextBlock Classes="muted" Margin="{StaticResource Inset.6}" TextWrapping="Wrap" IsVisible="{Binding ShowsNothing}"
+                           Text="Select an approval or a deploy target to see its details." />
+            </Panel>
+        </c:PaneFrame>
+
+        <!-- The footer, under every pane: the chip, the focused pane's keys, the selection's kind keys and the hide keys. -->
+        <c:PaneFooter Grid.Row="1" Grid.ColumnSpan="3" Panes="{Binding Panes}" Subject="{Binding SubjectName}" HasFilter="True">
+            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.4}">
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" IsVisible="{Binding ShowsApproval}">
+                    <c:KeyHint Keys="A" />
+                    <TextBlock Classes="small muted" Text="approve" VerticalAlignment="Center" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" IsVisible="{Binding ShowsApproval}">
+                    <c:KeyHint Keys="X" />
+                    <TextBlock Classes="small muted" Text="reject" VerticalAlignment="Center" />
+                </StackPanel>
+            </StackPanel>
+        </c:PaneFooter>
+    </Grid>
+</UserControl>

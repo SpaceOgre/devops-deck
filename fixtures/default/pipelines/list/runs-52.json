@@ -1,0 +1,401 @@
+{
+  "count": 12,
+  "value": [
+    {
+      "id": 9143,
+      "buildNumber": "20261214.1",
+      "status": "completed",
+      "result": "succeeded",
+      "queueTime": "2026-12-14T02:00:00Z",
+      "startTime": "2026-12-14T02:01:00Z",
+      "finishTime": "2026-12-14T02:34:30Z",
+      "sourceBranch": "refs/heads/main",
+      "sourceVersion": "c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6",
+      "reason": "schedule",
+      "requestedFor": {
+        "id": "5a3c1e00-0000-4000-8000-000000000501",
+        "displayName": "Sample Project Build Service",
+        "uniqueName": "Build\\5a3c1e00-0000-4000-8000-000000000101"
+      },
+      "requestedBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000501",
+        "displayName": "Sample Project Build Service",
+        "uniqueName": "Build\\5a3c1e00-0000-4000-8000-000000000101"
+      },
+      "definition": {
+        "id": 52,
+        "name": "web Nightly",
+        "path": "\\Services"
+      },
+      "triggerInfo": {},
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=9143"
+        }
+      }
+    },
+    {
+      "id": 9147,
+      "buildNumber": "20261213.1",
+      "status": "completed",
+      "result": "partiallySucceeded",
+      "queueTime": "2026-12-13T02:00:00Z",
+      "startTime": "2026-12-13T02:01:00Z",
+      "finishTime": "2026-12-13T02:41:10Z",
+      "sourceBranch": "refs/heads/main",
+      "sourceVersion": "f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9",
+      "reason": "schedule",
+      "requestedFor": {
+        "id": "5a3c1e00-0000-4000-8000-000000000501",
+        "displayName": "Sample Project Build Service",
+        "uniqueName": "Build\\5a3c1e00-0000-4000-8000-000000000101"
+      },
+      "requestedBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000501",
+        "displayName": "Sample Project Build Service",
+        "uniqueName": "Build\\5a3c1e00-0000-4000-8000-000000000101"
+      },
+      "definition": {
+        "id": 52,
+        "name": "web Nightly",
+        "path": "\\Services"
+      },
+      "triggerInfo": {},
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=9147"
+        }
+      }
+    },
+    {
+      "id": 8356,
+      "buildNumber": "20261208.2",
+      "status": "completed",
+      "result": "failed",
+      "queueTime": "2026-12-08T19:00:00Z",
+      "startTime": "2026-12-08T19:00:00Z",
+      "finishTime": "2026-12-08T19:22:00Z",
+      "sourceBranch": "refs/heads/main",
+      "sourceVersion": "d832251fb573c9fa63a71311fedaaf722aa734b3",
+      "reason": "schedule",
+      "requestedFor": {
+        "id": "5a3c1e00-0000-4000-8000-000000000501",
+        "displayName": "Sample Project Build Service",
+        "uniqueName": "Build\\5a3c1e00-0000-4000-8000-000000000101"
+      },
+      "requestedBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000501",
+        "displayName": "Sample Project Build Service",
+        "uniqueName": "Build\\5a3c1e00-0000-4000-8000-000000000101"
+      },
+      "definition": {
+        "id": 52,
+        "name": "web Nightly",
+        "path": "\\Services"
+      },
+      "triggerInfo": {},
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=8356"
+        }
+      }
+    },
+    {
+      "id": 8352,
+      "buildNumber": "20261207.1",
+      "status": "completed",
+      "result": "succeeded",
+      "queueTime": "2026-12-07T19:34:00Z",
+      "startTime": "2026-12-07T19:36:00Z",
+      "finishTime": "2026-12-07T19:52:00Z",
+      "sourceBranch": "refs/heads/main",
+      "sourceVersion": "d551117d779f6e826ee7342a603ecd66d3043c1d",
+      "reason": "schedule",
+      "requestedFor": {
+        "id": "5a3c1e00-0000-4000-8000-000000000501",
+        "displayName": "Sample Project Build Service",
+        "uniqueName": "Build\\5a3c1e00-0000-4000-8000-000000000101"
+      },
+      "requestedBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000501",
+        "displayName": "Sample Project Build Service",
+        "uniqueName": "Build\\5a3c1e00-0000-4000-8000-000000000101"
+      },
+      "definition": {
+        "id": 52,
+        "name": "web Nightly",
+        "path": "\\Services"
+      },
+      "triggerInfo": {},
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=8352"
+        }
+      }
+    },
+    {
+      "id": 8347,
+      "buildNumber": "20261206.8",
+      "status": "completed",
+      "result": "succeeded",
+      "queueTime": "2026-12-06T20:24:00Z",
+      "startTime": "2026-12-06T20:27:00Z",
+      "finishTime": "2026-12-06T20:44:00Z",
+      "sourceBranch": "refs/heads/main",
+      "sourceVersion": "32ecceda3193036b2794b4ca8b1daad8f5756797",
+      "reason": "schedule",
+      "requestedFor": {
+        "id": "5a3c1e00-0000-4000-8000-000000000501",
+        "displayName": "Sample Project Build Service",
+        "uniqueName": "Build\\5a3c1e00-0000-4000-8000-000000000101"
+      },
+      "requestedBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000501",
+        "displayName": "Sample Project Build Service",
+        "uniqueName": "Build\\5a3c1e00-0000-4000-8000-000000000101"
+      },
+      "definition": {
+        "id": 52,
+        "name": "web Nightly",
+        "path": "\\Services"
+      },
+      "triggerInfo": {},
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=8347"
+        }
+      }
+    },
+    {
+      "id": 8331,
+      "buildNumber": "20261205.3",
+      "status": "completed",
+      "result": "succeeded",
+      "queueTime": "2026-12-05T21:09:00Z",
+      "startTime": "2026-12-05T21:12:00Z",
+      "finishTime": "2026-12-05T21:21:00Z",
+      "sourceBranch": "refs/heads/main",
+      "sourceVersion": "374a2ee662246d201e36b48abb37e16d3ada1df8",
+      "reason": "schedule",
+      "requestedFor": {
+        "id": "5a3c1e00-0000-4000-8000-000000000501",
+        "displayName": "Sample Project Build Service",
+        "uniqueName": "Build\\5a3c1e00-0000-4000-8000-000000000101"
+      },
+      "requestedBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000501",
+        "displayName": "Sample Project Build Service",
+        "uniqueName": "Build\\5a3c1e00-0000-4000-8000-000000000101"
+      },
+      "definition": {
+        "id": 52,
+        "name": "web Nightly",
+        "path": "\\Services"
+      },
+      "triggerInfo": {},
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=8331"
+        }
+      }
+    },
+    {
+      "id": 8315,
+      "buildNumber": "20261204.9",
+      "status": "completed",
+      "result": "succeeded",
+      "queueTime": "2026-12-04T21:46:00Z",
+      "startTime": "2026-12-04T21:46:00Z",
+      "finishTime": "2026-12-04T21:54:00Z",
+      "sourceBranch": "refs/heads/main",
+      "sourceVersion": "215a8128f2ada2f9710441d394de2fd8054eb5c8",
+      "reason": "schedule",
+      "requestedFor": {
+        "id": "5a3c1e00-0000-4000-8000-000000000501",
+        "displayName": "Sample Project Build Service",
+        "uniqueName": "Build\\5a3c1e00-0000-4000-8000-000000000101"
+      },
+      "requestedBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000501",
+        "displayName": "Sample Project Build Service",
+        "uniqueName": "Build\\5a3c1e00-0000-4000-8000-000000000101"
+      },
+      "definition": {
+        "id": 52,
+        "name": "web Nightly",
+        "path": "\\Services"
+      },
+      "triggerInfo": {},
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=8315"
+        }
+      }
+    },
+    {
+      "id": 8298,
+      "buildNumber": "20261203.7",
+      "status": "completed",
+      "result": "failed",
+      "queueTime": "2026-12-03T21:44:00Z",
+      "startTime": "2026-12-03T21:47:00Z",
+      "finishTime": "2026-12-03T22:08:00Z",
+      "sourceBranch": "refs/heads/main",
+      "sourceVersion": "887f45d59029ba74549dadf5e539294e948936d2",
+      "reason": "schedule",
+      "requestedFor": {
+        "id": "5a3c1e00-0000-4000-8000-000000000501",
+        "displayName": "Sample Project Build Service",
+        "uniqueName": "Build\\5a3c1e00-0000-4000-8000-000000000101"
+      },
+      "requestedBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000501",
+        "displayName": "Sample Project Build Service",
+        "uniqueName": "Build\\5a3c1e00-0000-4000-8000-000000000101"
+      },
+      "definition": {
+        "id": 52,
+        "name": "web Nightly",
+        "path": "\\Services"
+      },
+      "triggerInfo": {},
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=8298"
+        }
+      }
+    },
+    {
+      "id": 8283,
+      "buildNumber": "20261202.4",
+      "status": "completed",
+      "result": "succeeded",
+      "queueTime": "2026-12-02T22:44:00Z",
+      "startTime": "2026-12-02T22:47:00Z",
+      "finishTime": "2026-12-02T23:02:00Z",
+      "sourceBranch": "refs/heads/main",
+      "sourceVersion": "5d3731dd8226defd951cae83475d26a56e13c543",
+      "reason": "schedule",
+      "requestedFor": {
+        "id": "5a3c1e00-0000-4000-8000-000000000501",
+        "displayName": "Sample Project Build Service",
+        "uniqueName": "Build\\5a3c1e00-0000-4000-8000-000000000101"
+      },
+      "requestedBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000501",
+        "displayName": "Sample Project Build Service",
+        "uniqueName": "Build\\5a3c1e00-0000-4000-8000-000000000101"
+      },
+      "definition": {
+        "id": 52,
+        "name": "web Nightly",
+        "path": "\\Services"
+      },
+      "triggerInfo": {},
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=8283"
+        }
+      }
+    },
+    {
+      "id": 8268,
+      "buildNumber": "20261202.8",
+      "status": "completed",
+      "result": "succeeded",
+      "queueTime": "2026-12-02T00:14:00Z",
+      "startTime": "2026-12-02T00:17:00Z",
+      "finishTime": "2026-12-02T00:46:00Z",
+      "sourceBranch": "refs/heads/main",
+      "sourceVersion": "73547fc2bc074c298ea504fa6ebc4d8f54ef83ca",
+      "reason": "schedule",
+      "requestedFor": {
+        "id": "5a3c1e00-0000-4000-8000-000000000501",
+        "displayName": "Sample Project Build Service",
+        "uniqueName": "Build\\5a3c1e00-0000-4000-8000-000000000101"
+      },
+      "requestedBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000501",
+        "displayName": "Sample Project Build Service",
+        "uniqueName": "Build\\5a3c1e00-0000-4000-8000-000000000101"
+      },
+      "definition": {
+        "id": 52,
+        "name": "web Nightly",
+        "path": "\\Services"
+      },
+      "triggerInfo": {},
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=8268"
+        }
+      }
+    },
+    {
+      "id": 8251,
+      "buildNumber": "20261201.4",
+      "status": "completed",
+      "result": "canceled",
+      "queueTime": "2026-12-01T00:44:00Z",
+      "startTime": "2026-12-01T00:46:00Z",
+      "finishTime": "2026-12-01T01:13:00Z",
+      "sourceBranch": "refs/heads/main",
+      "sourceVersion": "c23c3f98b0949193b55d116b881e55065e22d424",
+      "reason": "schedule",
+      "requestedFor": {
+        "id": "5a3c1e00-0000-4000-8000-000000000501",
+        "displayName": "Sample Project Build Service",
+        "uniqueName": "Build\\5a3c1e00-0000-4000-8000-000000000101"
+      },
+      "requestedBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000501",
+        "displayName": "Sample Project Build Service",
+        "uniqueName": "Build\\5a3c1e00-0000-4000-8000-000000000101"
+      },
+      "definition": {
+        "id": 52,
+        "name": "web Nightly",
+        "path": "\\Services"
+      },
+      "triggerInfo": {},
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=8251"
+        }
+      }
+    },
+    {
+      "id": 8235,
+      "buildNumber": "20261130.5",
+      "status": "completed",
+      "result": "succeeded",
+      "queueTime": "2026-11-30T00:50:00Z",
+      "startTime": "2026-11-30T00:51:00Z",
+      "finishTime": "2026-11-30T01:00:00Z",
+      "sourceBranch": "refs/heads/main",
+      "sourceVersion": "1e70eb2789077f71dce91e6843b42f8236ffbcaf",
+      "reason": "schedule",
+      "requestedFor": {
+        "id": "5a3c1e00-0000-4000-8000-000000000501",
+        "displayName": "Sample Project Build Service",
+        "uniqueName": "Build\\5a3c1e00-0000-4000-8000-000000000101"
+      },
+      "requestedBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000501",
+        "displayName": "Sample Project Build Service",
+        "uniqueName": "Build\\5a3c1e00-0000-4000-8000-000000000101"
+      },
+      "definition": {
+        "id": 52,
+        "name": "web Nightly",
+        "path": "\\Services"
+      },
+      "triggerInfo": {},
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=8235"
+        }
+      }
+    }
+  ]
+}

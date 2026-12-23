@@ -1,0 +1,10 @@
+{
+  "name": "Feature",
+  "referenceName": "Sample.Feature",
+  "description": "Invented for fixture mode: a type without a colour, to show the neutral fallback.",
+  "icon": {
+    "id": "icon_trophy",
+    "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItemIcons/icon_trophy?v=2"
+  },
+  "isDisabled": false
+}

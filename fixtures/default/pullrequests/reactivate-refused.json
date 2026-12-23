@@ -1,0 +1,4 @@
+{
+  "message": "TF401179: An active pull request for the source and target branch already exists.",
+  "typeKey": "GitPullRequestExistsException"
+}

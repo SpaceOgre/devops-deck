@@ -1,0 +1,8 @@
+{
+  "name": "v2.8.0",
+  "objectId": "aaaa0000aaaa0000aaaa0000aaaa0000aaaa0000",
+  "taggedObject": { "objectId": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678", "objectType": "commit" },
+  "taggedBy": { "name": "Alex Example", "email": "alex@example.test", "date": "2026-12-14T08:05:00" },
+  "message": "Sprint 23 release",
+  "url": "https://dev.azure.com/contoso-test/5a3c1e00-0000-4000-8000-000000000101/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000201/annotatedTags/aaaa0000aaaa0000aaaa0000aaaa0000aaaa0000"
+}

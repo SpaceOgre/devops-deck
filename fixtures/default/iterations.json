@@ -1,0 +1,63 @@
+{
+  "count": 6,
+  "value": [
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000301",
+      "name": "Sprint 21",
+      "path": "Sample Project\\Sprint 21",
+      "attributes": {
+        "timeFrame": "past",
+        "startDate": "2026-11-09T00:00:00Z",
+        "finishDate": "2026-11-27T00:00:00Z"
+      }
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000302",
+      "name": "Sprint 22",
+      "path": "Sample Project\\Sprint 22",
+      "attributes": {
+        "timeFrame": "past",
+        "startDate": "2026-11-23T00:00:00Z",
+        "finishDate": "2026-12-11T00:00:00Z"
+      }
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000303",
+      "name": "Sprint 23",
+      "path": "Sample Project\\Sprint 23",
+      "attributes": {
+        "timeFrame": "current",
+        "startDate": "2026-11-30T00:00:00Z",
+        "finishDate": "2026-12-18T00:00:00Z"
+      }
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000304",
+      "name": "Sprint 24",
+      "path": "Sample Project\\Sprint 24",
+      "attributes": {
+        "timeFrame": "future",
+        "startDate": "2026-12-14T00:00:00Z",
+        "finishDate": "2027-01-01T00:00:00Z"
+      }
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000305",
+      "name": "Sprint 25",
+      "path": "Sample Project\\Sprint 25",
+      "attributes": {
+        "timeFrame": "future",
+        "startDate": "2026-12-28T00:00:00Z",
+        "finishDate": "2027-01-15T00:00:00Z"
+      }
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000306",
+      "name": "Future ideas",
+      "path": "Sample Project\\Future ideas",
+      "attributes": {
+        "timeFrame": "future"
+      }
+    }
+  ]
+}

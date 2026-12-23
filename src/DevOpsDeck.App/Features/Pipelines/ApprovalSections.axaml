@@ -1,0 +1,26 @@
+<!--
+  "Waiting for my approval" of an ApprovalPanel, with its count; the whole block is left out when nothing waits (it
+  shows only to say the list could not be read).
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:pl="using:DevOpsDeck.App.Features.Pipelines"
+             xmlns:design="using:DevOpsDeck.App.Shared.Design"
+             x:Class="DevOpsDeck.App.Features.Pipelines.ApprovalSections"
+             x:DataType="pl:ApprovalPanel">
+    <StackPanel IsVisible="{Binding IsShown}">
+        <c:SectionHeader Title="Waiting for my approval" Count="{Binding Rows.Listed, StringFormat={}{0}}" Padding="{StaticResource Inset.Row}" />
+        <c:ErrorBanner Text="{Binding Error}" Margin="{StaticResource Inset.Row}" />
+        <ListBox ItemsSource="{Binding Rows}"
+                 ItemsPanel="{StaticResource AllRowsPanel}"
+                 design:ListSelection.Rows="{Binding Detail.Selection}"
+                 AutomationProperties.Name="Deploy approvals waiting for me">
+            <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="pl:ApprovalRowViewModel">
+                    <pl:ApprovalRow />
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+    </StackPanel>
+</UserControl>

@@ -1,0 +1,33 @@
+{
+  "count": 2,
+  "value": [
+    {
+      "id": 4101,
+      "rev": 7,
+      "fields": { "System.Id": 4101 },
+      "relations": [
+        {
+          "rel": "ArtifactLink",
+          "url": "vstfs:///Git/PullRequestId/5a3c1e00-0000-4000-8000-000000000101%2F5a3c1e00-0000-4000-8000-000000000201%2F4821",
+          "attributes": { "authorizedDate": "2026-12-12T09:00:00Z", "id": 301, "resourceCreatedDate": "2026-12-12T09:00:00Z", "name": "Pull Request" }
+        },
+        {
+          "rel": "ArtifactLink",
+          "url": "vstfs:///Git/Commit/5a3c1e00-0000-4000-8000-000000000101%2F5a3c1e00-0000-4000-8000-000000000201%2FA1B2C3D4E5F60718293A4B5C6D7E8F9012345678",
+          "attributes": { "name": "Fixed in Commit" }
+        },
+        {
+          "rel": "System.LinkTypes.Hierarchy-Forward",
+          "url": "https://dev.azure.com/contoso-test/_apis/wit/workItems/4150",
+          "attributes": { "isLocked": false, "name": "Child" }
+        }
+      ],
+      "url": "https://dev.azure.com/contoso-test/_apis/wit/workItems/4101"
+    },
+    {
+      "id": 4150,
+      "rev": 2,
+      "url": "https://dev.azure.com/contoso-test/_apis/wit/workItems/4150"
+    }
+  ]
+}

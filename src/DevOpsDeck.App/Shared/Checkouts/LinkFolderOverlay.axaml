@@ -1,0 +1,116 @@
+<!--
+  The "Link a folder" dialog over the dimmed window (LinkPrompt): a folder typed, picked or found, checked as it
+  changes, and linked only by its button. Nothing is sent anywhere. Esc cancels.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:checkouts="using:DevOpsDeck.App.Shared.Checkouts"
+             x:Class="DevOpsDeck.App.Shared.Checkouts.LinkFolderOverlay"
+             x:DataType="checkouts:LinkPrompt">
+    <UserControl.KeyBindings>
+        <KeyBinding Gesture="Escape" Command="{Binding Current.CancelCommand}" />
+    </UserControl.KeyBindings>
+    <UserControl.Styles>
+        <Style Selector="TextBlock.good">
+            <Setter Property="Foreground" Value="{DynamicResource Status.Succeeded.Foreground}" />
+        </Style>
+    </UserControl.Styles>
+
+    <Panel Background="{DynamicResource Surface.Overlay}" IsVisible="{Binding IsOpen}">
+        <Border x:Name="Card"
+                Width="{StaticResource Size.Dialog}"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Top"
+                Margin="{StaticResource Inset.Dialog}"
+                Padding="{StaticResource Inset.6}"
+                Background="{DynamicResource Surface.Raised}"
+                BorderBrush="{DynamicResource Border.Default}"
+                BorderThickness="{StaticResource Edge.All}"
+                CornerRadius="{StaticResource Radius.Large}"
+                BoxShadow="{StaticResource Shadow.Overlay}"
+                KeyboardNavigation.TabNavigation="Cycle">
+            <ContentControl Content="{Binding Current}">
+                <ContentControl.ContentTemplate>
+                    <DataTemplate x:DataType="checkouts:LinkFolderViewModel">
+                        <Grid RowDefinitions="Auto,*,Auto" RowSpacing="{StaticResource Space.4}">
+                            <StackPanel Spacing="{StaticResource Space.2}">
+                                <TextBlock Classes="large title" Text="{Binding Title}" TextWrapping="Wrap" />
+                                <TextBlock Classes="secondary" Text="{Binding Consequence}" TextWrapping="Wrap" />
+                            </StackPanel>
+
+                            <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+                                <StackPanel Spacing="{StaticResource Space.3}">
+                                    <StackPanel Spacing="{StaticResource Space.1}">
+                                        <TextBlock Classes="small secondary" Text="Folder" />
+                                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{StaticResource Space.2}">
+                                            <TextBox x:Name="FolderBox" Classes="mono" Text="{Binding Folder, Mode=TwoWay}"
+                                                     AutomationProperties.Name="Folder">
+                                                <TextBox.KeyBindings>
+                                                    <KeyBinding Gesture="Enter" Command="{Binding LinkCommand}" />
+                                                </TextBox.KeyBindings>
+                                            </TextBox>
+                                            <Button Grid.Column="1" Content="Choose..." Command="{Binding ChooseCommand}" />
+                                            <Button Grid.Column="2" Content="Find clones..." Command="{Binding FindClonesCommand}" />
+                                        </Grid>
+                                    </StackPanel>
+
+                                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" IsVisible="{Binding IsChecking}">
+                                        <c:StatusDot Status="Running" ShowGlyph="True" />
+                                        <TextBlock Classes="small secondary" Text="Checking…" VerticalAlignment="Center" />
+                                    </StackPanel>
+
+                                    <WrapPanel IsVisible="{Binding GoodText, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                        <TextBlock Classes="small good" Text="{Binding GoodText}" Margin="{StaticResource Inset.TrailingGap}" />
+                                        <TextBlock Classes="small secondary" Text="{Binding DetailText}" />
+                                    </WrapPanel>
+
+                                    <Border IsVisible="{Binding HasWarning}"
+                                            Background="{DynamicResource Surface.App}"
+                                            BorderBrush="{DynamicResource Status.Waiting.Foreground}"
+                                            BorderThickness="1"
+                                            CornerRadius="{StaticResource Radius.Medium}"
+                                            Padding="{StaticResource Inset.3}">
+                                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.2}">
+                                            <c:StatusDot Status="Waiting" ShowGlyph="True" VerticalAlignment="Top" />
+                                            <StackPanel Grid.Column="1" Spacing="{StaticResource Space.1}">
+                                                <TextBlock Text="{Binding WarningText}" TextWrapping="Wrap" />
+                                                <Button Classes="ghost" Content="Link it anyway" Command="{Binding LinkAnywayCommand}"
+                                                        IsVisible="{Binding CanLinkAnyway}" HorizontalAlignment="Left" />
+                                            </StackPanel>
+                                        </Grid>
+                                    </Border>
+
+                                    <StackPanel Spacing="{StaticResource Space.2}"
+                                                IsVisible="{Binding SearchText, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                        <TextBlock Classes="small secondary" Text="{Binding SearchText}" TextWrapping="Wrap" />
+                                        <ItemsControl ItemsSource="{Binding Clones}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="checkouts:CloneChoice">
+                                                    <CheckBox IsChecked="{Binding IsChecked, Mode=TwoWay}">
+                                                        <TextBlock Classes="small mono" Text="{Binding Text}" TextWrapping="Wrap" />
+                                                    </CheckBox>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                                            <Button Classes="ghost" Content="Cancel the search" Command="{Binding CancelSearchCommand}"
+                                                    IsVisible="{Binding IsSearching}" />
+                                            <Button Classes="ghost" Content="Search another folder..." Command="{Binding AddSearchFolderCommand}"
+                                                    IsVisible="{Binding !IsSearching}" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </StackPanel>
+                            </ScrollViewer>
+
+                            <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{StaticResource Space.2}">
+                                <Button Content="Cancel" Command="{Binding CancelCommand}" />
+                                <Button Classes="primary" Content="{Binding PrimaryText}" Command="{Binding LinkCommand}" />
+                            </StackPanel>
+                        </Grid>
+                    </DataTemplate>
+                </ContentControl.ContentTemplate>
+            </ContentControl>
+        </Border>
+    </Panel>
+</UserControl>

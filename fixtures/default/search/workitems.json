@@ -1,0 +1,111 @@
+{
+  "count": 14,
+  "results": [
+    {
+      "project": {
+        "name": "Sample Project",
+        "id": "5a3c1e00-0000-4000-8000-000000000101"
+      },
+      "fields": {
+        "system.id": "4101",
+        "system.workitemtype": "User Story",
+        "system.title": "Export invoices as CSV",
+        "system.state": "Ready to verify"
+      },
+      "hits": [
+        {
+          "fieldReferenceName": "system.title",
+          "highlights": [
+            "Export <highlighthit>invoices</highlighthit> as CSV"
+          ]
+        }
+      ],
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4101"
+    },
+    {
+      "project": {
+        "name": "Sample Project",
+        "id": "5a3c1e00-0000-4000-8000-000000000101"
+      },
+      "fields": {
+        "system.id": "4160",
+        "system.workitemtype": "User Story",
+        "system.title": "Remind customers of unpaid <highlighthit>invoices</highlighthit> by e-mail",
+        "system.state": "New"
+      },
+      "hits": [
+        {
+          "fieldReferenceName": "system.title",
+          "highlights": [
+            "Remind customers of unpaid <highlighthit>invoices</highlighthit> by e-mail"
+          ]
+        }
+      ],
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4160"
+    },
+    {
+      "project": {
+        "name": "Sample Project",
+        "id": "5a3c1e00-0000-4000-8000-000000000101"
+      },
+      "fields": {
+        "system.id": "4132",
+        "system.workitemtype": "Task",
+        "system.title": "Render the invoice template to PDF",
+        "system.state": "Closed"
+      },
+      "hits": [
+        {
+          "fieldReferenceName": "system.title",
+          "highlights": [
+            "Render the invoice template to PDF"
+          ]
+        }
+      ],
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4132"
+    },
+    {
+      "project": {
+        "name": "Sample Project",
+        "id": "5a3c1e00-0000-4000-8000-000000000101"
+      },
+      "fields": {
+        "system.id": "4133",
+        "system.workitemtype": "Bug",
+        "system.title": "PDF footer overlaps the totals on long invoices",
+        "system.state": "New"
+      },
+      "hits": [
+        {
+          "fieldReferenceName": "system.title",
+          "highlights": [
+            "PDF footer overlaps the totals on long invoices"
+          ]
+        }
+      ],
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4133"
+    },
+    {
+      "project": {
+        "name": "Sample Project",
+        "id": "5a3c1e00-0000-4000-8000-000000000101"
+      },
+      "fields": {
+        "system.id": "4150",
+        "system.workitemtype": "Task",
+        "system.title": "Write the rollback steps for the receipts service",
+        "system.state": "New"
+      },
+      "hits": [
+        {
+          "fieldReferenceName": "system.title",
+          "highlights": [
+            "Write the rollback steps for the receipts service"
+          ]
+        }
+      ],
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4150"
+    }
+  ],
+  "infoCode": 0
+}

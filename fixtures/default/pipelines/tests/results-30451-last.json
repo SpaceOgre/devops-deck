@@ -1,0 +1,20 @@
+{
+  "count": 1,
+  "value": [
+    {
+      "id": 101018,
+      "testCaseTitle": "Splits_on_hyphens",
+      "automatedTestName": "Sample.Search.Unit.Tests.TokenizerTests.Splits_on_hyphens",
+      "automatedTestStorage": "Sample.Search.Unit.Tests.dll",
+      "outcome": "Passed",
+      "durationInMs": 12.0,
+      "url": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_apis/test/Runs/30451/Results/101018",
+      "testRun": {
+        "id": "30451",
+        "name": "",
+        "url": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_apis/test/Runs/30451"
+      },
+      "state": "Completed"
+    }
+  ]
+}

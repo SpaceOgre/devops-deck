@@ -1,0 +1,5 @@
+{
+  "$id": "1",
+  "message": "TF401320: Rule Error for field Value Area. Error code: Required, InvalidEmpty.",
+  "typeKey": "RuleValidationException"
+}

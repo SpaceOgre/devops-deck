@@ -1,0 +1,23 @@
+{
+  "value": [
+    {
+      "id": "0a1b2c3d-0000-4000-8000-000000000201",
+      "name": "Åland Team",
+      "url": "https://dev.azure.com/fabrikam-test/_apis/projects/0a1b2c3d-0000-4000-8000-000000000101/teams/0a1b2c3d-0000-4000-8000-000000000201",
+      "description": "The team with a non-ASCII name",
+      "identityUrl": "https://spsinvented5.vssps.visualstudio.com/A00000000-0000-4000-8000-000000000000/_apis/Identities/0a1b2c3d-0000-4000-8000-000000000201",
+      "projectName": "Sample Project",
+      "projectId": "0a1b2c3d-0000-4000-8000-000000000101"
+    },
+    {
+      "id": "0a1b2c3d-0000-4000-8000-000000000202",
+      "name": "Sample Project Team",
+      "url": "https://dev.azure.com/fabrikam-test/_apis/projects/0a1b2c3d-0000-4000-8000-000000000101/teams/0a1b2c3d-0000-4000-8000-000000000202",
+      "description": "The default project team.",
+      "identityUrl": "https://spsinvented5.vssps.visualstudio.com/A00000000-0000-4000-8000-000000000000/_apis/Identities/0a1b2c3d-0000-4000-8000-000000000202",
+      "projectName": "Sample Project",
+      "projectId": "0a1b2c3d-0000-4000-8000-000000000101"
+    }
+  ],
+  "count": 2
+}

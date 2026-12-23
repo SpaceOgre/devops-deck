@@ -1,0 +1,47 @@
+{
+  "count": 6,
+  "value": [
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000201",
+      "name": "Sample Project Team",
+      "description": "The default project team.",
+      "projectName": "Sample Project",
+      "projectId": "5a3c1e00-0000-4000-8000-000000000101"
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000202",
+      "name": "Checkout",
+      "description": "Basket, payment and receipts.",
+      "projectName": "Sample Project",
+      "projectId": "5a3c1e00-0000-4000-8000-000000000101"
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000203",
+      "name": "Search",
+      "description": "Indexing and the search page.",
+      "projectName": "Sample Project",
+      "projectId": "5a3c1e00-0000-4000-8000-000000000101"
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000204",
+      "name": "Överblick Support",
+      "description": "Second-line support.",
+      "projectName": "Sample Project",
+      "projectId": "5a3c1e00-0000-4000-8000-000000000101"
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000205",
+      "name": "Billing",
+      "description": "Invoices and payment runs.",
+      "projectName": "Sample Project",
+      "projectId": "5a3c1e00-0000-4000-8000-000000000101"
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000206",
+      "name": "Platform Ops",
+      "description": "Pipelines, agents and environments.",
+      "projectName": "Sample Project",
+      "projectId": "5a3c1e00-0000-4000-8000-000000000101"
+    }
+  ]
+}

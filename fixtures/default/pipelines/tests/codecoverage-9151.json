@@ -1,0 +1,23 @@
+{
+  "build": {
+    "id": "9151",
+    "url": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_apis/build/Builds/9151"
+  },
+  "coverageData": [
+    {
+      "buildFlavor": "Release",
+      "buildPlatform": "Any CPU",
+      "coverageStats": [
+        {
+          "label": "Lines",
+          "position": 4,
+          "total": 11217,
+          "covered": 9243,
+          "isDeltaAvailable": false,
+          "delta": 0
+        }
+      ]
+    }
+  ],
+  "status": "finalized"
+}

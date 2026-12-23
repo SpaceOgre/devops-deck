@@ -1,0 +1,118 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using DevOpsDeck.AzureDevOps.Dtos;
+
+namespace DevOpsDeck.AzureDevOps.Json;
+
+/// <summary>
+/// The source-generated serializer metadata for every DTO the client reads or writes (no reflection, so
+/// Native AOT works). Register each new DTO here, and each list shape as <c>AdoList&lt;T&gt;</c>.
+/// </summary>
+/// <remarks>
+/// camelCase names, case-insensitive reads, unknown members ignored, nulls left out when writing, and
+/// dates read by <see cref="AdoDateTimeOffsetConverter"/>. Enums use <see cref="TolerantEnumConverter{TEnum}"/>,
+/// set on each enum type.
+/// </remarks>
+[JsonSourceGenerationOptions(
+    JsonSerializerDefaults.Web,
+    PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
+    PropertyNameCaseInsensitive = true,
+    UnmappedMemberHandling = JsonUnmappedMemberHandling.Skip,
+    DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+    Converters = [typeof(AdoDateTimeOffsetConverter)])]
+[JsonSerializable(typeof(string))]
+[JsonSerializable(typeof(long))]
+[JsonSerializable(typeof(double))]
+[JsonSerializable(typeof(AdoErrorResponse))]
+[JsonSerializable(typeof(GraphAvatar))]
+[JsonSerializable(typeof(AdoList<IdentityRead>))]
+[JsonSerializable(typeof(IdentityRef))]
+[JsonSerializable(typeof(ConnectionData))]
+[JsonSerializable(typeof(TeamProjectReference))]
+[JsonSerializable(typeof(AdoList<TeamProjectReference>))]
+[JsonSerializable(typeof(AdoList<BuildLog>))]
+[JsonSerializable(typeof(WebApiTeam))]
+[JsonSerializable(typeof(AdoList<WebApiTeam>))]
+[JsonSerializable(typeof(AdoList<TeamMember>))]
+[JsonSerializable(typeof(TeamSettingsIteration))]
+[JsonSerializable(typeof(AdoList<TeamSettingsIteration>))]
+[JsonSerializable(typeof(IReadOnlyList<JsonPatchOperation>))]
+[JsonSerializable(typeof(ReorderOperation))]
+[JsonSerializable(typeof(WorkItemLinkValue))]
+[JsonSerializable(typeof(GitPullRequest))]
+[JsonSerializable(typeof(AdoList<GitPullRequest>))]
+[JsonSerializable(typeof(AdoList<WebApiTagDefinition>))]
+[JsonSerializable(typeof(AdoList<GitRepositoryRef>))]
+[JsonSerializable(typeof(IdentityRefWithVote))]
+[JsonSerializable(typeof(AdoList<IdentityRefWithVote>))]
+[JsonSerializable(typeof(GitPullRequestCommentThread))]
+[JsonSerializable(typeof(AdoList<GitPullRequestCommentThread>))]
+[JsonSerializable(typeof(GitPullRequestStatus))]
+[JsonSerializable(typeof(AdoList<GitPullRequestStatus>))]
+[JsonSerializable(typeof(PolicyEvaluationRecord))]
+[JsonSerializable(typeof(AdoList<PolicyEvaluationRecord>))]
+[JsonSerializable(typeof(ReviewerVoteUpdate))]
+[JsonSerializable(typeof(ReviewerFlagUpdate))]
+[JsonSerializable(typeof(ReviewerFlaggedAdd))]
+[JsonSerializable(typeof(PullRequestAutoCompleteUpdate))]
+[JsonSerializable(typeof(PullRequestCompletionUpdate))]
+[JsonSerializable(typeof(PullRequestDraftUpdate))]
+[JsonSerializable(typeof(PullRequestStatusUpdate))]
+[JsonSerializable(typeof(PullRequestLabelCreate))]
+[JsonSerializable(typeof(WebApiTagDefinition))]
+[JsonSerializable(typeof(GitCommitRef))]
+[JsonSerializable(typeof(AdoList<GitCommitRef>))]
+[JsonSerializable(typeof(GitCommit))]
+[JsonSerializable(typeof(ResourceRef))]
+[JsonSerializable(typeof(AdoList<ResourceRef>))]
+[JsonSerializable(typeof(AdoList<GitPullRequestIteration>))]
+[JsonSerializable(typeof(GitPullRequestIterationChanges))]
+[JsonSerializable(typeof(GitPullRequestComment))]
+[JsonSerializable(typeof(CommentCreate))]
+[JsonSerializable(typeof(ThreadCreate))]
+[JsonSerializable(typeof(ThreadStatusUpdate))]
+[JsonSerializable(typeof(DateTimeOffset?))]
+[JsonSerializable(typeof(TeamFieldValues))]
+[JsonSerializable(typeof(TeamSetting))]
+[JsonSerializable(typeof(BacklogConfiguration))]
+[JsonSerializable(typeof(WiqlQuery))]
+[JsonSerializable(typeof(WiqlResult))]
+[JsonSerializable(typeof(WorkItemBatchRequest))]
+[JsonSerializable(typeof(WorkItem))]
+[JsonSerializable(typeof(AdoList<WorkItem>))]
+[JsonSerializable(typeof(AdoList<WorkItemStateColor>))]
+[JsonSerializable(typeof(WorkItemTypeInfo))]
+[JsonSerializable(typeof(WorkItemComment))]
+[JsonSerializable(typeof(AdoList<WorkItemFieldInfo>))]
+[JsonSerializable(typeof(WorkItemCommentList))]
+[JsonSerializable(typeof(WorkItemCommentCreate))]
+[JsonSerializable(typeof(Build))]
+[JsonSerializable(typeof(AdoList<Build>))]
+[JsonSerializable(typeof(AdoList<DefinitionReference>))]
+[JsonSerializable(typeof(AdoList<BuildDefinitionSummary>))]
+[JsonSerializable(typeof(Timeline))]
+[JsonSerializable(typeof(AdoList<TestRun>))]
+[JsonSerializable(typeof(AdoList<TestCaseResult>))]
+[JsonSerializable(typeof(CodeCoverageSummary))]
+[JsonSerializable(typeof(AdoList<BuildCoverage>))]
+[JsonSerializable(typeof(BuildStatusUpdate))]
+[JsonSerializable(typeof(UpdateStageParameters))]
+[JsonSerializable(typeof(Approval))]
+[JsonSerializable(typeof(AdoList<Approval>))]
+[JsonSerializable(typeof(IReadOnlyList<ApprovalUpdateParameters>))]
+[JsonSerializable(typeof(CheckSuite))]
+[JsonSerializable(typeof(CheckConfiguration))]
+[JsonSerializable(typeof(AdoList<GitRef>))]
+[JsonSerializable(typeof(GitAnnotatedTag))]
+[JsonSerializable(typeof(GitQueryCommitsCriteria))]
+[JsonSerializable(typeof(GitCommitDiffs))]
+[JsonSerializable(typeof(ArtifactUriQuery))]
+[JsonSerializable(typeof(ArtifactUriQueryResult))]
+[JsonSerializable(typeof(RunPipelineParameters))]
+[JsonSerializable(typeof(BuildDefinition))]
+[JsonSerializable(typeof(PipelineRun))]
+[JsonSerializable(typeof(SearchRequest))]
+[JsonSerializable(typeof(WorkItemSearchResponse))]
+[JsonSerializable(typeof(CodeSearchResponse))]
+[JsonSerializable(typeof(WikiSearchResponse))]
+public sealed partial class AdoJsonContext : JsonSerializerContext;

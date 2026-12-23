@@ -1,0 +1,13 @@
+{
+  "pullRequestId": 4821,
+  "title": "Add retry budget to the export worker",
+  "description": "Export jobs retried forever when the queue was throttled.\n\nThis adds a retry budget per job.",
+  "status": "active",
+  "isDraft": false,
+  "creationDate": "2026-12-14T07:00:00Z",
+  "sourceRefName": "refs/heads/feature/export-retry",
+  "targetRefName": "refs/heads/main",
+  "mergeStatus": "succeeded",
+  "repository": { "id": "0a1b2c3d-0000-4000-8000-000000000501", "name": "orders-api" },
+  "reviewers": []
+}

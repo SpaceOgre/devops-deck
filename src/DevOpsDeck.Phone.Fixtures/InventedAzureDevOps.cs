@@ -1,0 +1,115 @@
+using System.Net;
+using System.Text.Json;
+using DevOpsDeck.App.Shell.Fixtures;
+using DevOpsDeck.Phone.Connection;
+
+namespace DevOpsDeck.Phone.Fixtures;
+
+/// <summary>What the invented organisation does wrong, to see each of the app's wrong states.</summary>
+public enum Pretend
+{
+    Nothing,
+    NoNetwork,
+
+    /// <summary>The token of now is refused; another one works.</summary>
+    TokenExpired,
+
+    /// <summary>Everything of Git is refused.</summary>
+    NoCodeScope,
+
+    /// <summary>The identity service is refused: no pictures.</summary>
+    NoPictures,
+
+    /// <summary>The search is refused, as for a token without the scope: with a 401.</summary>
+    NoSearch,
+    AskedToWait,
+
+    /// <summary>Each answer takes twelve seconds.</summary>
+    Slow,
+}
+
+/// <summary>An invented organisation in a folder: its answers, its clock and what the phone is connected to in it.</summary>
+public sealed class InventedAzureDevOps : IDisposable
+{
+    /// <summary>The token of the invented person; nothing checks it.</summary>
+    public const string Token = "fixture-token";
+
+    private readonly FixtureHandler _handler;
+    private string? _lastToken;
+    private string? _refused;
+
+    private InventedAzureDevOps(string folder, FixtureManifest manifest, FixtureConnection saved)
+    {
+        Connection = new PhoneConnection(saved.OrganizationUrl, saved.Project, saved.ProjectId, saved.Team, saved.TeamId);
+        _handler = new FixtureHandler(folder, new Uri(saved.OrganizationUrl.TrimEnd('/') + "/"), manifest.Responses ?? []) { HonoursDelays = false };
+        Time = manifest.Now is { } now ? new FixtureClock(now, TimeProvider.System) : TimeProvider.System;
+    }
+
+    public PhoneConnection Connection { get; }
+
+    public TimeProvider Time { get; }
+
+    /// <summary>Answers every request from the folder, or as <see cref="Pretends"/> says; nothing reaches a network.</summary>
+    public HttpMessageHandler Network => new PretendingHandler(this, _handler);
+
+    public Pretend Pretends
+    {
+        get;
+        set
+        {
+            field = value;
+            _refused = _lastToken;
+        }
+    }
+
+    /// <summary>Every request it was asked, as <c>GET {path}?{query}</c>.</summary>
+    public IReadOnlyList<string> Requests => _handler.Requests;
+
+    /// <summary>Requests it has no answer for.</summary>
+    public IReadOnlyCollection<string> Unanswered => _handler.Unmapped;
+
+    public static InventedAzureDevOps Open(string folder)
+    {
+        using var file = File.OpenRead(Path.Combine(folder, FixtureManifest.FileName));
+        var manifest = JsonSerializer.Deserialize(file, FixtureJsonContext.Default.FixtureManifest);
+        return manifest?.Connection is { } saved
+            ? new InventedAzureDevOps(folder, manifest, saved)
+            : throw new InvalidDataException("The fixtures' manifest has no connection.");
+    }
+
+    public void Dispose() => _handler.Dispose();
+
+    /// <summary>The files a folder of fixtures needs, by its manifest's text: what the fixture build unpacks.</summary>
+    public static IReadOnlyList<string> FilesOf(Stream manifest) =>
+        [FixtureManifest.FileName, .. (JsonSerializer.Deserialize(manifest, FixtureJsonContext.Default.FixtureManifest)?.Responses ?? []).Select(r => r.File).Distinct()];
+
+    private sealed class PretendingHandler(InventedAzureDevOps invented, HttpMessageHandler answers) : DelegatingHandler(answers)
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            invented._lastToken = request.Headers.Authorization?.Parameter;
+            var isIdentityService = request.RequestUri!.Host.StartsWith("vssps.", StringComparison.Ordinal);
+            switch (invented.Pretends)
+            {
+                case Pretend.NoNetwork:
+                    throw new HttpRequestException(HttpRequestError.NameResolutionError, "There is no network, pretended.");
+                case Pretend.TokenExpired when invented._lastToken == (invented._refused ??= invented._lastToken):
+                    return new HttpResponseMessage(HttpStatusCode.Unauthorized) { RequestMessage = request };
+                case Pretend.NoCodeScope when request.RequestUri.AbsolutePath.Contains("/_apis/git/", StringComparison.Ordinal):
+                case Pretend.NoPictures when isIdentityService:
+                    return new HttpResponseMessage(HttpStatusCode.Forbidden) { RequestMessage = request };
+                case Pretend.NoSearch when request.RequestUri.Host.StartsWith("almsearch.", StringComparison.Ordinal):
+                    return new HttpResponseMessage(HttpStatusCode.Unauthorized) { RequestMessage = request };
+                case Pretend.AskedToWait:
+                    var wait = new HttpResponseMessage(HttpStatusCode.TooManyRequests) { RequestMessage = request };
+                    wait.Headers.RetryAfter = new(TimeSpan.FromMinutes(5));
+                    return wait;
+                case Pretend.Slow:
+                    await Task.Delay(TimeSpan.FromSeconds(12), cancellationToken);
+                    break;
+            }
+
+            return await base.SendAsync(request, cancellationToken);
+        }
+    }
+}

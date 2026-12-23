@@ -1,0 +1,22 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="DevOpsDeck.App.App"
+             RequestedThemeVariant="Default">
+    <!-- The theme variant is set at startup from the OS setting and the theme argument (see ThemeChoice). -->
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceInclude Source="avares://DevOpsDeck/Shared/Design/Tokens.axaml" />
+                <ResourceInclude Source="avares://DevOpsDeck/Shared/Design/Icons.axaml" />
+                <ResourceInclude Source="avares://DevOpsDeck/Shared/Design/StockControls.axaml" />
+                <ResourceInclude Source="avares://DevOpsDeck/Shared/Design/Controls/Controls.axaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Application.Resources>
+    <Application.Styles>
+        <FluentTheme DensityStyle="Compact" />
+        <StyleInclude Source="avares://DevOpsDeck/Shared/Design/Theme.axaml" />
+        <!-- MarkView's theme and its mapping to our tokens; XAML only (in code it is a trim warning). -->
+        <StyleInclude Source="avares://DevOpsDeck/Shared/Design/Markdown/MarkdownTheme.axaml" />
+    </Application.Styles>
+</Application>

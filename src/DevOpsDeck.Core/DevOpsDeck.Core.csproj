@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    What the desktop app and the phone app share: loaders, models and rules without a UI. No Avalonia reference, also not
+    through a package (MarkView brings it). What belongs here: docs/agents/core.md.
+  -->
+  <PropertyGroup>
+    <!-- The files keep the namespaces they had in the app, in the same folders. -->
+    <RootNamespace>DevOpsDeck.App</RootNamespace>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="Markdig" />
+    <PackageReference Include="Microsoft.Data.Sqlite" />
+    <PackageReference Include="TextMateSharp" />
+    <PackageReference Include="TextMateSharp.Grammars" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The desktop app's assembly name. -->
+    <InternalsVisibleTo Include="DevOpsDeck" />
+    <InternalsVisibleTo Include="DevOpsDeck.App.Tests" />
+    <InternalsVisibleTo Include="DevOpsDeck.App.UiTests" />
+    <!-- The phone app links the desktop's Markdown renderers, which use the internals of the text model here. -->
+    <InternalsVisibleTo Include="DevOpsDeck.Android" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\DevOpsDeck.AzureDevOps\DevOpsDeck.AzureDevOps.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,10 @@
+{
+  "allChangesIncluded": false,
+  "changeCounts": { "Edit": 12, "Add": 3 },
+  "changes": [ { "item": { "objectId": "5555555555555555555555555555555555555555", "path": "/src/Export/RetryBudget.cs" }, "changeType": "edit" } ],
+  "commonCommit": "0F1E2D3C4B5A69788796A5B4C3D2E1F0A9B8C7D6",
+  "baseCommit": "0f1e2d3c4b5a69788796a5b4c3d2e1f0a9b8c7d6",
+  "targetCommit": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+  "aheadCount": 22,
+  "behindCount": 0
+}

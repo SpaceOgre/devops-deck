@@ -1,0 +1,978 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:s="using:DevOpsDeck.App.Features.Settings"
+             x:Class="DevOpsDeck.App.Features.Settings.ProfileTabView"
+             x:DataType="s:ProfileEditorViewModel">
+    <UserControl.DataTemplates>
+        <!-- Parameters as rows of name and value (a target's conditions, a mode's parameters, the defaults). -->
+        <DataTemplate x:DataType="s:ParameterList">
+            <StackPanel Spacing="{StaticResource Space.1}">
+                <ItemsControl ItemsSource="{Binding Rows}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Spacing="{StaticResource Space.1}" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="s:ParameterRow">
+                            <StackPanel Spacing="{StaticResource Space.1}">
+                                <WrapPanel ItemSpacing="{StaticResource Space.2}" LineSpacing="{StaticResource Space.1}">
+                                    <TextBox Classes="mono" Width="{StaticResource Size.FieldBox}" Text="{Binding Name}"
+                                             PlaceholderText="parameter" AutomationProperties.Name="Parameter" />
+                                    <TextBox Classes="mono" Width="{StaticResource Size.FieldBox}" Text="{Binding Value}"
+                                             PlaceholderText="value" AutomationProperties.Name="Value" />
+                                    <Button Classes="ghost icon" Command="{Binding RemoveCommand}" ToolTip.Tip="Remove"
+                                            AutomationProperties.Name="{Binding Name, StringFormat='Remove {0}'}">
+                                        <c:GlyphIcon Data="{StaticResource Icon.Close}" />
+                                    </Button>
+                                </WrapPanel>
+                                <c:ErrorBanner Text="{Binding Problem}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <c:ErrorBanner Text="{Binding Error}" />
+                <Button Classes="ghost" Content="Add a parameter" Command="{Binding AddCommand}" HorizontalAlignment="Left" />
+            </StackPanel>
+        </DataTemplate>
+
+        <!-- A deploy's or a redeploy's parts: the checkboxes of the dialog. -->
+        <DataTemplate x:DataType="s:PartList">
+            <StackPanel Spacing="{StaticResource Space.1}">
+                <TextBlock Classes="small muted" Text="No parts: every run deploys everything." IsVisible="{Binding IsEmpty}" />
+                <ItemsControl ItemsSource="{Binding Rows}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="s:DeployPartEditor">
+                            <c:ReorderRow ItemName="{Binding ItemName}" CanMoveUp="{Binding CanMoveUp}" CanMoveDown="{Binding CanMoveDown}"
+                                          MoveUpCommand="{Binding MoveUpCommand}" MoveDownCommand="{Binding MoveDownCommand}"
+                                          RemoveCommand="{Binding RemoveCommand}">
+                                <StackPanel Spacing="{StaticResource Space.1}">
+                                    <WrapPanel ItemSpacing="{StaticResource Space.4}" LineSpacing="{StaticResource Space.2}">
+                                        <StackPanel Spacing="{StaticResource Space.1}">
+                                            <TextBlock Classes="small muted" Text="Boolean parameter" />
+                                            <TextBox Classes="mono" Width="{StaticResource Size.FieldBox}" Text="{Binding Parameter}"
+                                                     PlaceholderText="deployApi" AutomationProperties.Name="Part's parameter" />
+                                        </StackPanel>
+                                        <StackPanel Spacing="{StaticResource Space.1}">
+                                            <TextBlock Classes="small muted" Text="Label in the dialog" />
+                                            <TextBox Width="{StaticResource Size.FieldBox}" Text="{Binding Label}"
+                                                     PlaceholderText="API" AutomationProperties.Name="Part's label" />
+                                        </StackPanel>
+                                        <StackPanel Spacing="{StaticResource Space.1}">
+                                            <TextBlock Classes="small muted" Text="In the dialog" />
+                                            <CheckBox Content="Starts ticked" IsChecked="{Binding StartsTicked}" />
+                                        </StackPanel>
+                                    </WrapPanel>
+                                    <c:ErrorBanner Text="{Binding Error}" />
+                                </StackPanel>
+                            </c:ReorderRow>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Button Classes="ghost" Content="Add a part" Command="{Binding AddCommand}" HorizontalAlignment="Left" />
+            </StackPanel>
+        </DataTemplate>
+
+        <!-- A target's "when": none (every run counts, one link), or one group of rows per alternative ("or"). -->
+        <DataTemplate x:DataType="s:WhenEditor">
+            <StackPanel Spacing="{StaticResource Space.2}">
+                <c:ErrorBanner Text="{Binding Error}" />
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" IsVisible="{Binding HasNoConditions}">
+                    <TextBlock Classes="small muted" Text="Counts every run of the stage." VerticalAlignment="Center" />
+                    <Button Classes="ghost" Content="Add a condition" Command="{Binding AddConditionCommand}"
+                            ToolTip.Tip="Count only runs queued with these template parameters" />
+                </StackPanel>
+                <StackPanel Spacing="{StaticResource Space.2}" IsVisible="{Binding HasConditions}">
+                    <ItemsControl ItemsSource="{Binding Groups}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Spacing="{StaticResource Space.2}" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="s:WhenGroup">
+                                <StackPanel Spacing="{StaticResource Space.1}">
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" Classes="ghost" Content="Remove" Command="{Binding RemoveCommand}"
+                                                IsVisible="{Binding CanRemove}" VerticalAlignment="Center"
+                                                AutomationProperties.Name="Remove this alternative" />
+                                        <TextBlock Classes="small muted" Text="{Binding Title}" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                    <ContentControl Content="{Binding Parameters}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Button Classes="ghost" Content="Or when…" Command="{Binding AddAlternativeCommand}" HorizontalAlignment="Left"
+                            ToolTip.Tip="Another set of conditions: a run counts when it meets any one set in full"
+                            AutomationProperties.Name="Add an alternative" />
+                </StackPanel>
+            </StackPanel>
+        </DataTemplate>
+
+        <!-- One pipeline's own parameter defaults. -->
+        <DataTemplate x:DataType="s:PipelineDefaultsEditor">
+            <Border BorderBrush="{DynamicResource Border.Subtle}" BorderThickness="{StaticResource Edge.All}"
+                    CornerRadius="{StaticResource Radius.Medium}" Padding="{StaticResource Inset.Card}">
+                <StackPanel Spacing="{StaticResource Space.2}">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Classes="ghost" Content="Remove" Command="{Binding RemoveCommand}" VerticalAlignment="Bottom" />
+                        <StackPanel Spacing="{StaticResource Space.1}" Width="{StaticResource Size.PickField}" HorizontalAlignment="Left">
+                            <TextBlock Classes="small muted" Text="Pipeline" />
+                            <c:ComboField Text="{Binding Pipeline.Text}" SearchText="{Binding Pipeline.Query}"
+                                      ItemsSource="{Binding Pipeline.Matches}" IsDropDownOpen="{Binding Pipeline.IsDropDownOpen}"
+                                      Hint="{Binding Pipeline.Hint}" Warning="{Binding Pipeline.Warning}" Note="{Binding Pipeline.Note}"
+                                      PlaceholderText="Pick a pipeline, or type its id" AutomationProperties.Name="Pipeline whose defaults these are" />
+                            <c:ErrorBanner Text="{Binding PipelineError}" />
+                        </StackPanel>
+                    </DockPanel>
+                    <ContentControl Content="{Binding Parameters}" />
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+
+        <!-- An app's own pipeline: the pipeline, where (everywhere the app has a target, or some), its own Redeploy. -->
+        <DataTemplate x:DataType="s:AppDeployEditor">
+            <StackPanel Spacing="{StaticResource Space.2}">
+                <c:ErrorBanner Text="{Binding AppError}" />
+                <StackPanel Spacing="{StaticResource Space.1}" Width="{StaticResource Size.PickField}" HorizontalAlignment="Left">
+                    <TextBlock Classes="small muted" Text="Its pipeline" />
+                    <c:ComboField Text="{Binding Pipeline.Text}" SearchText="{Binding Pipeline.Query}"
+                                  ItemsSource="{Binding Pipeline.Matches}" IsDropDownOpen="{Binding Pipeline.IsDropDownOpen}"
+                                  Hint="{Binding Pipeline.Hint}" Warning="{Binding Pipeline.Warning}" Note="{Binding Pipeline.Note}"
+                                  PlaceholderText="Pick a pipeline, or type its id" AutomationProperties.Name="The app's own pipeline" />
+                    <c:ErrorBanner Text="{Binding PipelineError}" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" IsVisible="{Binding EveryEnvironment}">
+                    <TextBlock Classes="small muted" Text="Deploys wherever the app has a target." VerticalAlignment="Center" />
+                    <Button Classes="ghost" Content="Only some…" Command="{Binding OnlySomeCommand}"
+                            AutomationProperties.Name="Deploy only to some environments" />
+                </StackPanel>
+                <StackPanel Spacing="{StaticResource Space.1}" IsVisible="{Binding ListsEnvironments}">
+                    <TextBlock Classes="small muted" Text="Deploys to" />
+                    <ItemsControl ItemsSource="{Binding Environments}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel ItemSpacing="{StaticResource Space.4}" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="s:ModeEnvironment">
+                                <CheckBox Content="{Binding Text}" IsChecked="{Binding IsIncluded}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Button Classes="ghost" Content="Everywhere the app has a target" Command="{Binding EverywhereCommand}" HorizontalAlignment="Left" />
+                </StackPanel>
+                <c:ErrorBanner Text="{Binding EnvironmentsError}" />
+                <ContentControl Content="{Binding Redeploy}" />
+                <TextBlock Classes="small muted" TextWrapping="Wrap" Text="{Binding KeptNote}"
+                           IsVisible="{Binding KeptNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            </StackPanel>
+        </DataTemplate>
+
+        <!-- The chosen app's "Deployed with": the Deploy tab's pipeline and modes, or its own pipeline (then its card). -->
+        <DataTemplate x:DataType="s:AppDeployChoice">
+            <Border BorderBrush="{DynamicResource Border.Subtle}" BorderThickness="{StaticResource Edge.All}"
+                    CornerRadius="{StaticResource Radius.Medium}" Padding="{StaticResource Inset.Card}">
+                <StackPanel Spacing="{StaticResource Space.2}">
+                    <TextBlock Classes="title" Text="Deployed with" />
+                    <ComboBox ItemsSource="{Binding Methods}" SelectedItem="{Binding Method}"
+                              MinWidth="{StaticResource Size.PickField}" AutomationProperties.Name="Deployed with">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="s:DeployMethod">
+                                <TextBlock Text="{Binding Text}" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <TextBlock Classes="small muted" TextWrapping="Wrap" IsVisible="{Binding HasEntry}"
+                               Text="Queued as it is: no ref (its default branch) and no parameters. Same dry run and production rules." />
+                    <ContentControl Content="{Binding Entry}" IsVisible="{Binding HasEntry}" />
+                    <TextBlock Classes="small muted" TextWrapping="Wrap" Text="{Binding MoreNote}"
+                               IsVisible="{Binding MoreNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+
+        <!-- One deploy target. -->
+        <DataTemplate x:DataType="s:DeployTargetEditor">
+            <StackPanel Spacing="{StaticResource Space.2}">
+                <c:ErrorBanner Text="{Binding RowError}" />
+                <WrapPanel ItemSpacing="{StaticResource Space.4}" LineSpacing="{StaticResource Space.2}">
+                    <StackPanel Spacing="{StaticResource Space.1}" Width="{StaticResource Size.PickField}">
+                        <TextBlock Classes="small muted" Text="Pipelines (deploy, then redeploy)" />
+                        <ItemsControl ItemsSource="{Binding Pipelines}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Spacing="{StaticResource Space.1}" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="s:PipelineEntry">
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" Classes="ghost icon" Command="{Binding RemoveCommand}" VerticalAlignment="Top"
+                                                ToolTip.Tip="Remove this pipeline" AutomationProperties.Name="Remove this pipeline">
+                                            <c:GlyphIcon Data="{StaticResource Icon.Close}" />
+                                        </Button>
+                                        <c:ComboField Text="{Binding Field.Text}" SearchText="{Binding Field.Query}"
+                                                      ItemsSource="{Binding Field.Matches}" IsDropDownOpen="{Binding Field.IsDropDownOpen}"
+                                                      Hint="{Binding Field.Hint}" Warning="{Binding Field.Warning}" Note="{Binding Field.Note}"
+                                                      PlaceholderText="Pick a pipeline, or type its id" AutomationProperties.Name="Pipeline" />
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Button Classes="ghost" Content="Add a pipeline" Command="{Binding AddPipelineCommand}" HorizontalAlignment="Left" />
+                        <c:ErrorBanner Text="{Binding PipelinesError}" />
+                    </StackPanel>
+                    <StackPanel Spacing="{StaticResource Space.1}" Width="{StaticResource Size.PickField}">
+                        <TextBlock Classes="small muted" Text="Stage identifier" />
+                        <c:ComboField IsMonospace="True" Text="{Binding Stage.Text}" SearchText="{Binding Stage.Query}"
+                                      ItemsSource="{Binding Stage.Matches}" IsDropDownOpen="{Binding Stage.IsDropDownOpen}"
+                                      Hint="{Binding Stage.Hint}" Warning="{Binding Stage.Warning}" Note="{Binding Stage.Note}"
+                                      PlaceholderText="deploy_test" AutomationProperties.Name="Stage identifier" />
+                        <c:ErrorBanner Text="{Binding StageError}" />
+                    </StackPanel>
+                    <StackPanel Spacing="{StaticResource Space.1}">
+                        <TextBlock Classes="small muted" Text="Run tag (optional)" />
+                        <TextBox Width="{StaticResource Size.FieldBox}" Text="{Binding RunTag}" PlaceholderText="Test" AutomationProperties.Name="Run tag" />
+                        <c:ErrorBanner Text="{Binding RunTagError}" />
+                    </StackPanel>
+                    <StackPanel Spacing="{StaticResource Space.1}">
+                        <TextBlock Classes="small muted" Text="Deploys" />
+                        <ComboBox ItemsSource="{x:Static s:DeployTargetEditor.SourceOptions}" SelectedItem="{Binding Source}"
+                                  MinWidth="{StaticResource Size.FieldBox}" AutomationProperties.Name="What the target deploys">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="s:SourceOption">
+                                    <TextBlock Text="{Binding Text}" />
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                    </StackPanel>
+                    <StackPanel Spacing="{StaticResource Space.1}">
+                        <TextBlock Classes="small muted" Text="Runs to read (optional)" />
+                        <TextBox Width="{StaticResource Size.FieldBox}" Text="{Binding Runs}" PlaceholderText="The page's default" AutomationProperties.Name="Runs to read" />
+                        <c:ErrorBanner Text="{Binding RunsError}" />
+                    </StackPanel>
+                    <StackPanel Spacing="{StaticResource Space.1}">
+                        <TextBlock Classes="small muted" Text="Roll back" />
+                        <ComboBox ItemsSource="{x:Static s:DeployTargetEditor.RollbackOptions}" SelectedItem="{Binding Rollback}"
+                                  MinWidth="{StaticResource Size.FieldBox}" AutomationProperties.Name="Roll back">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="s:RollbackOption">
+                                    <TextBlock Text="{Binding Text}" />
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                    </StackPanel>
+                </WrapPanel>
+                <ContentControl Content="{Binding When}" />
+                <TextBlock Classes="small muted" TextWrapping="Wrap" Text="{Binding KeptNote}"
+                           IsVisible="{Binding KeptNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                <WrapPanel ItemSpacing="{StaticResource Space.2}" LineSpacing="{StaticResource Space.2}">
+                    <Button Content="Copy to the environments without a target" Command="{Binding CopyToEmptyCommand}"
+                            IsVisible="{Binding CanCopyToEmpty}" />
+                    <Button Classes="ghost" Content="Remove this target" Command="{Binding RemoveCommand}" />
+                </WrapPanel>
+            </StackPanel>
+        </DataTemplate>
+
+        <!-- Deploy: the pipeline, its modes and parts. -->
+        <DataTemplate x:DataType="s:DeployEditor">
+            <StackPanel Spacing="{StaticResource Space.3}">
+                <CheckBox Content="Offer Deploy (queue a pipeline at a version or a branch)" IsChecked="{Binding IsOn}" />
+                <StackPanel Spacing="{StaticResource Space.3}" IsVisible="{Binding IsOn}">
+                    <StackPanel Spacing="{StaticResource Space.1}" Width="{StaticResource Size.PickField}" HorizontalAlignment="Left">
+                        <TextBlock Classes="small muted" Text="Deploy pipeline" />
+                        <c:ComboField Text="{Binding Pipeline.Text}" SearchText="{Binding Pipeline.Query}"
+                                      ItemsSource="{Binding Pipeline.Matches}" IsDropDownOpen="{Binding Pipeline.IsDropDownOpen}"
+                                      Hint="{Binding Pipeline.Hint}" Warning="{Binding Pipeline.Warning}" Note="{Binding Pipeline.Note}"
+                                      PlaceholderText="Pick a pipeline, or type its id" AutomationProperties.Name="Deploy pipeline" />
+                        <c:ErrorBanner Text="{Binding PipelineError}" />
+                    </StackPanel>
+                    <c:SectionHeader Title="Modes" />
+                    <TextBlock Classes="small muted" TextWrapping="Wrap"
+                               Text="Each mode is a way to deploy: what it deploys, what it sends, where it deploys." />
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Left" Width="{StaticResource Size.AppList}" Margin="{StaticResource Inset.AppList}" Spacing="{StaticResource Space.1}">
+                            <ItemsControl ItemsSource="{Binding Modes}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="s:DeployModeEditor">
+                                        <Button Classes="ghost" Classes.active="{Binding IsSelected}" Command="{Binding SelectCommand}"
+                                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                                AutomationProperties.Name="{Binding Shown, StringFormat='Show {0}'}">
+                                            <StackPanel>
+                                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}">
+                                                    <c:StatusDot Status="Failed" ShowGlyph="True" IsVisible="{Binding HasProblem}" VerticalAlignment="Center" />
+                                                    <TextBlock Text="{Binding Shown}" TextTrimming="CharacterEllipsis" />
+                                                </StackPanel>
+                                                <TextBlock Classes="small muted" Text="{Binding Summary}" TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Classes="small muted" Text="No modes yet." IsVisible="{Binding !HasModes}" />
+                            <Button Content="Add a mode" Command="{Binding AddModeCommand}" HorizontalAlignment="Left" />
+                        </StackPanel>
+                        <ContentControl Content="{Binding SelectedMode}">
+                            <ContentControl.ContentTemplate>
+                                <DataTemplate x:DataType="s:DeployModeEditor">
+                                    <StackPanel Spacing="{StaticResource Space.2}">
+                                        <WrapPanel ItemSpacing="{StaticResource Space.4}" LineSpacing="{StaticResource Space.2}">
+                                            <StackPanel Spacing="{StaticResource Space.1}">
+                                                <TextBlock Classes="small muted" Text="Name" />
+                                                <TextBox Width="{StaticResource Size.FieldBox}" Text="{Binding Name}" PlaceholderText="Release"
+                                                         AutomationProperties.Name="Mode name" />
+                                            </StackPanel>
+                                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}" VerticalAlignment="Bottom">
+                                                <Button Classes="ghost icon" Command="{Binding MoveUpCommand}" IsEnabled="{Binding CanMoveUp}"
+                                                        ToolTip.Tip="Move up" AutomationProperties.Name="{Binding Shown, StringFormat='Move {0} up'}">
+                                                    <c:GlyphIcon Data="{StaticResource Icon.ChevronUp}" />
+                                                </Button>
+                                                <Button Classes="ghost icon" Command="{Binding MoveDownCommand}" IsEnabled="{Binding CanMoveDown}"
+                                                        ToolTip.Tip="Move down" AutomationProperties.Name="{Binding Shown, StringFormat='Move {0} down'}">
+                                                    <c:GlyphIcon Data="{StaticResource Icon.ChevronDown}" />
+                                                </Button>
+                                                <Button Classes="ghost" Content="Remove the mode" Command="{Binding RemoveCommand}" />
+                                            </StackPanel>
+                                        </WrapPanel>
+                                        <c:ErrorBanner Text="{Binding NameError}" />
+                                        <StackPanel Spacing="{StaticResource Space.1}">
+                                            <TextBlock Classes="small muted" Text="What it deploys" />
+                                            <ComboBox ItemsSource="{x:Static s:DeployModeEditor.Choices}" SelectedItem="{Binding Choice}"
+                                                      MinWidth="{StaticResource Size.PickField}" HorizontalAlignment="Left"
+                                                      AutomationProperties.Name="What the mode deploys">
+                                                <ComboBox.ItemTemplate>
+                                                    <DataTemplate x:DataType="s:DeployFromOption">
+                                                        <TextBlock Text="{Binding Text}" />
+                                                    </DataTemplate>
+                                                </ComboBox.ItemTemplate>
+                                            </ComboBox>
+                                            <TextBlock Classes="small muted" Text="{Binding Choice.Note}" TextWrapping="Wrap" />
+                                            <StackPanel Spacing="{StaticResource Space.1}" IsVisible="{Binding UsesRef}">
+                                                <TextBox Classes="mono" Width="{StaticResource Size.PickField}" Text="{Binding Ref}" HorizontalAlignment="Left"
+                                                         PlaceholderText="main" AutomationProperties.Name="Ref" LostFocus="OnRefLostFocus" />
+                                                <c:ErrorBanner Text="{Binding RefError}" />
+                                            </StackPanel>
+                                        </StackPanel>
+                                        <!-- A mode that offers branches: which it allows, the one suggested first, and that production is reached. -->
+                                            <StackPanel Spacing="{StaticResource Space.2}" IsVisible="{Binding OffersBranches}">
+                                                <StackPanel Spacing="{StaticResource Space.1}">
+                                                    <TextBlock Classes="small muted" Text="Allowed branches (* stands for any text)" />
+                                                    <ItemsControl ItemsSource="{Binding AllowedBranches}">
+                                                        <ItemsControl.ItemsPanel>
+                                                            <ItemsPanelTemplate>
+                                                                <WrapPanel ItemSpacing="{StaticResource Space.1}" LineSpacing="{StaticResource Space.1}" />
+                                                            </ItemsPanelTemplate>
+                                                        </ItemsControl.ItemsPanel>
+                                                        <ItemsControl.ItemTemplate>
+                                                            <DataTemplate x:DataType="s:AllowedBranch">
+                                                                <c:FilterChip Text="{Binding Text}" Command="{Binding Remove}" ToolTip.Tip="No longer allow it"
+                                                                              AutomationProperties.Name="{Binding Text, StringFormat='No longer allow {0}'}" />
+                                                            </DataTemplate>
+                                                        </ItemsControl.ItemTemplate>
+                                                    </ItemsControl>
+                                                    <WrapPanel ItemSpacing="{StaticResource Space.2}" LineSpacing="{StaticResource Space.1}">
+                                                        <c:ComboField Width="{StaticResource Size.FieldBox}" Text="{Binding AddText}" SearchText="{Binding AddQuery}"
+                                                                      ItemsSource="{Binding AddMatches}" PlaceholderText="feature/*"
+                                                                      AutomationProperties.Name="Branch to allow" />
+                                                        <Button Content="Add" Command="{Binding AddBranchCommand}" AutomationProperties.Name="Allow the branch" />
+                                                    </WrapPanel>
+                                                    <c:ErrorBanner Text="{Binding AddError}" />
+                                                    <c:ErrorBanner Text="{Binding BranchesError}" />
+                                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.2}"
+                                                          IsVisible="{Binding EveryBranchWarning, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                                        <c:StatusDot Status="Waiting" ShowGlyph="True" VerticalAlignment="Top" />
+                                                        <TextBlock Grid.Column="1" Classes="small" Text="{Binding EveryBranchWarning}" TextWrapping="Wrap" />
+                                                    </Grid>
+                                                </StackPanel>
+                                                <StackPanel Spacing="{StaticResource Space.1}">
+                                                    <TextBlock Classes="small muted" Text="Suggested first" />
+                                                    <c:ComboField Width="{StaticResource Size.FieldBox}" HorizontalAlignment="Left" Text="{Binding DefaultBranch}"
+                                                                  ItemsSource="{Binding DefaultMatches}" PlaceholderText="none"
+                                                                  AutomationProperties.Name="Branch suggested first" />
+                                                    <c:ErrorBanner Text="{Binding DefaultBranchError}" />
+                                                </StackPanel>
+                                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.2}"
+                                                      IsVisible="{Binding ProductionWarning, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                                    <c:StatusDot Status="Waiting" ShowGlyph="True" VerticalAlignment="Top" />
+                                                    <TextBlock Grid.Column="1" Classes="small" Text="{Binding ProductionWarning}" TextWrapping="Wrap" />
+                                                </Grid>
+                                            </StackPanel>
+                                        <StackPanel Spacing="{StaticResource Space.1}">
+                                            <TextBlock Classes="small muted" Text="Deploys to" />
+                                            <CheckBox Content="Every environment, production included" IsChecked="{Binding EveryEnvironment}" />
+                                            <ItemsControl ItemsSource="{Binding Environments}" IsVisible="{Binding ListsEnvironments}">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate>
+                                                        <WrapPanel ItemSpacing="{StaticResource Space.4}" />
+                                                    </ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="s:ModeEnvironment">
+                                                        <CheckBox Content="{Binding Text}" IsChecked="{Binding IsIncluded}" />
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                            <c:ErrorBanner Text="{Binding EnvironmentsError}" />
+                                        </StackPanel>
+                                        <StackPanel Spacing="{StaticResource Space.1}">
+                                            <TextBlock Classes="small muted" Text="Template parameters it sends" />
+                                            <ContentControl Content="{Binding Parameters}" />
+                                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.2}"
+                                                  IsVisible="{Binding SameParametersWarning, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                                <c:StatusDot Status="Waiting" ShowGlyph="True" VerticalAlignment="Top" />
+                                                <TextBlock Grid.Column="1" Classes="small" Text="{Binding SameParametersWarning}" TextWrapping="Wrap" />
+                                            </Grid>
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" IsVisible="{Binding UsesSharedParts}">
+                                            <TextBlock Classes="small muted" Text="Offers the parts below." VerticalAlignment="Center" />
+                                            <Button Classes="ghost" Content="Give this mode its own parts" Command="{Binding UseOwnPartsCommand}" />
+                                        </StackPanel>
+                                        <StackPanel Spacing="{StaticResource Space.1}" IsVisible="{Binding HasOwnParts}">
+                                            <TextBlock Classes="small muted" Text="Its own parts (instead of the ones below)" />
+                                            <ContentControl Content="{Binding Parts}" />
+                                            <Button Classes="ghost" Content="Use the parts below" Command="{Binding UseSharedPartsCommand}" HorizontalAlignment="Left" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ContentControl.ContentTemplate>
+                        </ContentControl>
+                    </DockPanel>
+                    <c:SectionHeader Title="Parts" />
+                    <TextBlock Classes="small muted" TextWrapping="Wrap"
+                               Text="Checkboxes in the dialog, each sent as its boolean parameter, for what a run can leave out." />
+                    <ContentControl Content="{Binding Parts}" />
+                    <TextBlock Classes="small muted" TextWrapping="Wrap" Text="{Binding KeptNote}"
+                               IsVisible="{Binding KeptNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                </StackPanel>
+            </StackPanel>
+        </DataTemplate>
+
+        <!-- Redeploy: the pipeline, its two parameters and parts. -->
+        <DataTemplate x:DataType="s:RedeployEditor">
+            <StackPanel Spacing="{StaticResource Space.3}">
+                <CheckBox Content="Offer Redeploy (deploy an earlier run's artifacts again)" IsChecked="{Binding IsOn}" />
+                <StackPanel Spacing="{StaticResource Space.3}" IsVisible="{Binding IsOn}">
+                    <WrapPanel ItemSpacing="{StaticResource Space.4}" LineSpacing="{StaticResource Space.2}">
+                        <StackPanel Spacing="{StaticResource Space.1}" Width="{StaticResource Size.PickField}">
+                            <TextBlock Classes="small muted" Text="Redeploy pipeline" />
+                            <c:ComboField Text="{Binding Pipeline.Text}" SearchText="{Binding Pipeline.Query}"
+                                          ItemsSource="{Binding Pipeline.Matches}" IsDropDownOpen="{Binding Pipeline.IsDropDownOpen}"
+                                          Hint="{Binding Pipeline.Hint}" Warning="{Binding Pipeline.Warning}" Note="{Binding Pipeline.Note}"
+                                          PlaceholderText="Pick a pipeline, or type its id" AutomationProperties.Name="Redeploy pipeline" />
+                            <c:ErrorBanner Text="{Binding PipelineError}" />
+                        </StackPanel>
+                        <StackPanel Spacing="{StaticResource Space.1}">
+                            <TextBlock Classes="small muted" Text="Parameter naming the environment" />
+                            <TextBox Classes="mono" Width="{StaticResource Size.FieldBox}" Text="{Binding EnvironmentParameter}"
+                                     PlaceholderText="environment" AutomationProperties.Name="Environment parameter" />
+                            <c:ErrorBanner Text="{Binding EnvironmentParameterError}" />
+                        </StackPanel>
+                        <StackPanel Spacing="{StaticResource Space.1}">
+                            <TextBlock Classes="small muted" Text="Parameter naming the source run" />
+                            <TextBox Classes="mono" Width="{StaticResource Size.FieldBox}" Text="{Binding SourceRunParameter}"
+                                     PlaceholderText="redeployOf" AutomationProperties.Name="Source run parameter" />
+                            <c:ErrorBanner Text="{Binding SourceRunParameterError}" />
+                        </StackPanel>
+                    </WrapPanel>
+                    <c:SectionHeader Title="Parts" />
+                    <ContentControl Content="{Binding Parts}" />
+                    <TextBlock Classes="small muted" TextWrapping="Wrap" Text="{Binding KeptNote}"
+                               IsVisible="{Binding KeptNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                </StackPanel>
+            </StackPanel>
+        </DataTemplate>
+    </UserControl.DataTemplates>
+    <UserControl.Styles>
+        <!-- One width for every settings page, but the Deployments form (and Edit as JSON, which takes all there is). -->
+        <Style Selector="c|ReadableWidth">
+            <Setter Property="MaxContentWidth" Value="{StaticResource Size.SettingsPage.Max}" />
+        </Style>
+        <Style Selector="c|ReadableWidth.wide">
+            <Setter Property="MaxContentWidth" Value="{StaticResource Size.PaneContent.Max}" />
+        </Style>
+    </UserControl.Styles>
+    <DockPanel>
+        <!-- The unsaved-changes bar: what Apply would change, why it cannot yet, Discard and Apply. -->
+        <Border DockPanel.Dock="Top" IsVisible="{Binding IsDirty}"
+                Background="{DynamicResource Surface.Panel}"
+                BorderBrush="{DynamicResource Border.Subtle}" BorderThickness="{StaticResource Edge.Bottom}"
+                Padding="{StaticResource Inset.Bar}">
+            <c:ReadableWidth Classes.wide="{Binding IsWide}">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="{StaticResource Space.2}" VerticalAlignment="Center">
+                        <Button Content="Discard" Command="{Binding DiscardCommand}" />
+                        <Button Classes="primary" Content="Apply" Command="{Binding ApplyCommand}" IsEnabled="{Binding CanApply}" />
+                    </StackPanel>
+                    <StackPanel Spacing="{StaticResource Space.1}">
+                        <TextBlock Classes="title" Text="Unsaved changes" />
+                        <TextBlock Classes="small secondary" TextWrapping="Wrap" Text="{Binding ChangesText}" />
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.2}" IsVisible="{Binding ApplyBlockedText, Converter={x:Static ObjectConverters.IsNotNull}}">
+                            <c:StatusDot Status="Failed" ShowGlyph="True" VerticalAlignment="Top" />
+                            <TextBlock Grid.Column="1" Classes="small" TextWrapping="Wrap" Text="{Binding ApplyBlockedText}" />
+                        </Grid>
+                    </StackPanel>
+                </DockPanel>
+            </c:ReadableWidth>
+        </Border>
+
+        <Panel>
+            <!-- No connection. -->
+            <StackPanel Margin="{StaticResource Inset.6}" Spacing="{StaticResource Space.6}" IsVisible="{Binding !IsConnected}">
+                <TextBlock Classes="heading" Text="Team profile" AutomationProperties.HeadingLevel="1" />
+                <TextBlock Classes="muted" TextWrapping="Wrap" Text="Connect first: a profile belongs to a connection." />
+            </StackPanel>
+
+            <!-- No profile: what one adds, and how to start. -->
+            <ScrollViewer IsVisible="{Binding HasNoProfile}">
+                <c:ReadableWidth>
+                    <StackPanel Margin="{StaticResource Inset.6}" Spacing="{StaticResource Space.6}">
+                        <TextBlock Classes="heading" Text="Team profile" AutomationProperties.HeadingLevel="1" />
+                        <c:SettingCard Title="No profile yet" Note="{x:Static s:ProfileEditorViewModel.NoProfileNote}"
+                                       HelpCommand="{Binding OpenHelpCommand}" HelpParameter="{x:Static s:ProfileSection.General}" HelpTip="Help: The team profile">
+                            <c:SettingRow Title="Import a file" Description="From a colleague. One for this organisation is applied at once, one for another opens Connect.">
+                                <Button Classes="primary" Content="Import…" Command="{Binding ImportCommand}" />
+                            </c:SettingRow>
+                            <c:SettingRow Title="Start an empty profile" Description="With this organisation, project and team. Nothing changes until you apply it.">
+                                <Button Content="Start" Command="{Binding StartEmptyCommand}" AutomationProperties.Name="Start an empty profile" />
+                            </c:SettingRow>
+                        </c:SettingCard>
+                    </StackPanel>
+                </c:ReadableWidth>
+            </ScrollViewer>
+
+            <!-- The summary: the profile itself, then one card per group of sections. -->
+            <ScrollViewer IsVisible="{Binding IsSummaryShown}">
+                <c:ReadableWidth>
+                    <StackPanel Margin="{StaticResource Inset.6}" Spacing="{StaticResource Space.6}">
+                        <TextBlock Classes="heading" Text="Team profile" AutomationProperties.HeadingLevel="1" />
+                        <c:SettingCard Title="This profile" Note="Import reads a colleague's file. Export writes this profile to a file, never the token or your own settings."
+                                       HelpCommand="{Binding OpenHelpCommand}" HelpParameter="{x:Static s:ProfileSection.General}" HelpTip="Help: The team profile">
+                            <c:SettingRow Title="{Binding Summary.General.Title}" Description="{Binding Summary.General.Text}">
+                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                                    <Button Content="Import…" Command="{Binding ImportCommand}" />
+                                    <Button Content="Export…" Command="{Binding ExportCommand}" IsEnabled="{Binding CanExport}" />
+                                </StackPanel>
+                                <c:SettingRow.Detail>
+                                    <StackPanel Spacing="{StaticResource Space.2}">
+                                        <TextBlock Classes="small secondary" TextWrapping="Wrap" Text="{Binding FileNote}"
+                                                   IsVisible="{Binding FileNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.2}"
+                                              IsVisible="{Binding Summary.General.Error, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                            <c:StatusDot Status="Failed" ShowGlyph="True" VerticalAlignment="Top" />
+                                            <TextBlock Grid.Column="1" Classes="small" TextWrapping="Wrap" Text="{Binding Summary.General.Error}" />
+                                        </Grid>
+                                    </StackPanel>
+                                </c:SettingRow.Detail>
+                            </c:SettingRow>
+                            <c:SettingRow Title="Edit as JSON" Description="The whole profile as text, its name too. The same draft as the forms.">
+                                <Button Content="Edit…" Command="{Binding EditJsonCommand}" CommandParameter="{x:Null}" AutomationProperties.Name="Edit as JSON" />
+                            </c:SettingRow>
+                        </c:SettingCard>
+                        <ItemsControl ItemsSource="{Binding Summary.Groups}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Spacing="{StaticResource Space.6}" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="s:ProfileSectionGroup">
+                                    <c:SettingCard Title="{Binding Title}" ItemsSource="{Binding Sections}">
+                                        <c:SettingCard.ItemTemplate>
+                                            <DataTemplate x:DataType="s:ProfileSectionSummary">
+                                                <c:SettingRow Title="{Binding Title}" TitleNote="{Binding Note}" Description="{Binding Text}" MaxDescriptionLines="2">
+                                                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}">
+                                                        <Button Classes="ghost icon"
+                                                                Command="{Binding $parent[UserControl].((s:ProfileEditorViewModel)DataContext).OpenHelpCommand}"
+                                                                CommandParameter="{Binding Section}"
+                                                                ToolTip.Tip="{Binding HelpToolTip}"
+                                                                AutomationProperties.Name="{Binding HelpToolTip}">
+                                                            <c:GlyphIcon Data="{StaticResource Icon.Help}" />
+                                                        </Button>
+                                                        <Button Content="Edit…"
+                                                                Command="{Binding $parent[UserControl].((s:ProfileEditorViewModel)DataContext).EditCommand}"
+                                                                CommandParameter="{Binding Section}"
+                                                                AutomationProperties.Name="{Binding Title, StringFormat='Edit {0}'}" />
+                                                    </StackPanel>
+                                                    <c:SettingRow.Detail>
+                                                        <StackPanel Spacing="{StaticResource Space.1}">
+                                                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.2}"
+                                                                  IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                                                <c:StatusDot Status="Failed" ShowGlyph="True" VerticalAlignment="Top" />
+                                                                <TextBlock Grid.Column="1" Classes="small" TextWrapping="Wrap" Text="{Binding Error}" />
+                                                            </Grid>
+                                                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.2}"
+                                                                  IsVisible="{Binding Warning, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                                                <c:StatusDot Status="Waiting" ShowGlyph="True" VerticalAlignment="Top" />
+                                                                <TextBlock Grid.Column="1" Classes="small" TextWrapping="Wrap" Text="{Binding Warning}" />
+                                                            </Grid>
+                                                        </StackPanel>
+                                                    </c:SettingRow.Detail>
+                                                </c:SettingRow>
+                                            </DataTemplate>
+                                        </c:SettingCard.ItemTemplate>
+                                    </c:SettingCard>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </c:ReadableWidth>
+            </ScrollViewer>
+
+            <!-- A section's form. -->
+            <ScrollViewer IsVisible="{Binding IsForm}">
+                <c:ReadableWidth Classes.wide="{Binding IsWide}">
+                    <StackPanel Margin="{StaticResource Inset.6}" Spacing="{StaticResource Space.4}">
+                        <DockPanel>
+                            <Button DockPanel.Dock="Left" Classes="ghost" Command="{Binding BackCommand}" Margin="{StaticResource Inset.BackButton}">
+                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}">
+                                    <c:GlyphIcon Data="{StaticResource Icon.ChevronLeft}" />
+                                    <TextBlock Text="Team profile" />
+                                </StackPanel>
+                            </Button>
+                            <Button DockPanel.Dock="Right" Classes="ghost" Content="Edit as JSON" Command="{Binding EditJsonCommand}"
+                                    CommandParameter="{Binding FormSection}" />
+                            <Button DockPanel.Dock="Right" Classes="ghost icon"
+                                    Command="{Binding OpenFormHelpCommand}"
+                                    ToolTip.Tip="{Binding FormHelpToolTip}"
+                                    AutomationProperties.Name="{Binding FormHelpToolTip}">
+                                <c:GlyphIcon Data="{StaticResource Icon.Help}" />
+                            </Button>
+                            <TextBlock Classes="large title" VerticalAlignment="Center" Text="{Binding Form.Title, FallbackValue={x:Null}}" />
+                        </DockPanel>
+                        <TextBlock Classes="small muted" TextWrapping="Wrap" Text="{Binding Form.Enables, FallbackValue={x:Null}}" />
+                        <c:ErrorBanner Text="{Binding Form.UnavailableReason, FallbackValue={x:Null}}" />
+
+                        <!-- Environments -->
+                        <ContentControl Content="{Binding Environments}" IsVisible="{Binding IsEnvironmentsForm}">
+                            <ContentControl.ContentTemplate>
+                                <DataTemplate x:DataType="s:EnvironmentsForm">
+                        <StackPanel Spacing="{StaticResource Space.2}" IsEnabled="{Binding IsAvailable}">
+                            <TextBlock Classes="small muted" TextWrapping="Wrap"
+                                       Text="In promotion order. Orange, green, teal and slate colour the environment's badge; any other colour is a dot beside a neutral badge. The work item field is the one a deploy step writes when an item reaches the environment." />
+                            <c:ErrorBanner Text="{Binding SectionError}" />
+                            <Border Background="{DynamicResource Surface.Raised}" BorderBrush="{DynamicResource Border.Default}" BorderThickness="{StaticResource Edge.All}" CornerRadius="{StaticResource Radius.Medium}" Padding="{StaticResource Inset.Card}" IsVisible="{Binding RemovalQuestion, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                <StackPanel Spacing="{StaticResource Space.2}">
+                                    <TextBlock TextWrapping="Wrap" Text="{Binding RemovalQuestion}" />
+                                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                                        <Button Classes="danger" Content="{Binding RemovalConfirmText}" Command="{Binding ConfirmRemovalCommand}" />
+                                        <Button Content="Cancel" Command="{Binding CancelRemovalCommand}" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+                            <TextBlock Classes="muted" Text="No environments yet." IsVisible="{Binding IsEmpty}" />
+                            <ItemsControl ItemsSource="{Binding Rows}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="s:EnvironmentRow">
+                                        <c:ReorderRow ItemName="{Binding Name}" CanMoveUp="{Binding CanMoveUp}" CanMoveDown="{Binding CanMoveDown}"
+                                                      MoveUpCommand="{Binding MoveUpCommand}" MoveDownCommand="{Binding MoveDownCommand}"
+                                                      RemoveCommand="{Binding RemoveCommand}">
+                                            <StackPanel Spacing="{StaticResource Space.2}">
+                                                <WrapPanel ItemSpacing="{StaticResource Space.4}" LineSpacing="{StaticResource Space.2}">
+                                                    <StackPanel Spacing="{StaticResource Space.1}">
+                                                        <TextBlock Classes="small muted" Text="Name" />
+                                                        <TextBox Width="{StaticResource Size.FieldBox}" Text="{Binding Name}"
+                                                                 AutomationProperties.Name="Environment name" />
+                                                    </StackPanel>
+                                                    <StackPanel Spacing="{StaticResource Space.1}" Width="{StaticResource Size.PickField}">
+                                                        <TextBlock Classes="small muted" Text="Work item field" />
+                                                        <c:ComboField IsMonospace="True" Text="{Binding Field.Text}" SearchText="{Binding Field.Query}"
+                                                                      ItemsSource="{Binding Field.Matches}" IsDropDownOpen="{Binding Field.IsDropDownOpen}"
+                                                                      Hint="{Binding Field.Hint}" Warning="{Binding Field.Warning}" Note="{Binding Field.Note}"
+                                                                      PlaceholderText="Custom.OnTest" AutomationProperties.Name="Work item field" />
+                                                    </StackPanel>
+                                                    <StackPanel Spacing="{StaticResource Space.1}">
+                                                        <TextBlock Classes="small muted" Text="Colour" />
+                                                        <c:ColourChoice ItemsSource="{Binding Colours}" SelectedItem="{Binding SelectedColour}"
+                                                                        AutomationProperties.Name="Colour" />
+                                                    </StackPanel>
+                                                    <StackPanel Spacing="{StaticResource Space.1}">
+                                                        <TextBlock Classes="small muted" Text="Production" />
+                                                        <CheckBox Content="Production" IsChecked="{Binding Production}" />
+                                                    </StackPanel>
+                                                </WrapPanel>
+                                                <c:ErrorBanner Text="{Binding NameError}" />
+                                                <c:ErrorBanner Text="{Binding FieldError}" />
+                                                <c:ErrorBanner Text="{Binding ColourError}" />
+                                                <c:ErrorBanner Text="{Binding RowError}" />
+                                                <TextBlock Classes="small muted" TextWrapping="Wrap" Text="{Binding RenameNote}"
+                                                           IsVisible="{Binding RenameNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                                <TextBlock Classes="small muted" TextWrapping="Wrap" Text="{Binding KeptNote}"
+                                                           IsVisible="{Binding KeptNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                            </StackPanel>
+                                        </c:ReorderRow>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Button Content="Add an environment" Command="{Binding AddCommand}" HorizontalAlignment="Left" />
+                        </StackPanel>
+                                </DataTemplate>
+                            </ContentControl.ContentTemplate>
+                        </ContentControl>
+
+                        <!-- Versioning -->
+                        <ContentControl Content="{Binding Versioning}" IsVisible="{Binding IsVersioningForm}">
+                            <ContentControl.ContentTemplate>
+                                <DataTemplate x:DataType="s:VersioningForm">
+                        <StackPanel Spacing="{StaticResource Space.3}" IsEnabled="{Binding IsAvailable}">
+                            <CheckBox Content="Use versioning (the Releases page)" IsChecked="{Binding IsOn}" />
+                            <StackPanel Spacing="{StaticResource Space.3}" IsEnabled="{Binding IsOn}">
+                                <StackPanel Spacing="{StaticResource Space.1}">
+                                    <TextBlock Classes="small muted" Text="Repository whose tags are the versions" />
+                                    <c:ComboField Text="{Binding RepositoryField.Text}" SearchText="{Binding RepositoryField.Query}"
+                                                  ItemsSource="{Binding RepositoryField.Matches}" IsDropDownOpen="{Binding RepositoryField.IsDropDownOpen}"
+                                                  Hint="{Binding RepositoryField.Hint}" Warning="{Binding RepositoryField.Warning}" Note="{Binding RepositoryField.Note}"
+                                                  PlaceholderText="orders-api" AutomationProperties.Name="Repository" />
+                                    <c:ErrorBanner Text="{Binding RepositoryError}" />
+                                </StackPanel>
+                                <StackPanel Spacing="{StaticResource Space.1}">
+                                    <TextBlock Classes="small muted" Text="Tag pattern: {major}, {minor} and {patch} once each" />
+                                    <TextBox Classes="mono" Text="{Binding Tag}" PlaceholderText="v{major}.{minor}.{patch}" AutomationProperties.Name="Tag pattern" />
+                                    <c:ErrorBanner Text="{Binding TagError}" />
+                                </StackPanel>
+                                <StackPanel Spacing="{StaticResource Space.1}">
+                                    <TextBlock Classes="small muted" Text="Release branch pattern, with {major} and {minor} (optional)" />
+                                    <TextBox Classes="mono" Text="{Binding ReleaseBranch}" PlaceholderText="release/{major}.{minor}" AutomationProperties.Name="Release branch pattern" />
+                                    <c:ErrorBanner Text="{Binding ReleaseBranchError}" />
+                                </StackPanel>
+                                <StackPanel Spacing="{StaticResource Space.1}">
+                                    <TextBlock Classes="small muted" Text="Main branch (main when empty)" />
+                                    <TextBox Classes="mono" Text="{Binding MainBranch}" PlaceholderText="main" AutomationProperties.Name="Main branch" />
+                                </StackPanel>
+                                <CheckBox Content="Each sprint gets one minor version" IsChecked="{Binding PerSprint}" />
+                                <c:ErrorBanner Text="{Binding OtherError}" />
+                            </StackPanel>
+                        </StackPanel>
+                                </DataTemplate>
+                            </ContentControl.ContentTemplate>
+                        </ContentControl>
+
+                        <!-- Merge queue -->
+                        <ContentControl Content="{Binding MergeQueue}" IsVisible="{Binding IsMergeQueueForm}">
+                            <ContentControl.ContentTemplate>
+                                <DataTemplate x:DataType="s:MergeQueueForm">
+                        <StackPanel Spacing="{StaticResource Space.3}" IsEnabled="{Binding IsAvailable}">
+                            <CheckBox Content="The team uses a merge queue" IsChecked="{Binding IsOn}" />
+                            <StackPanel Spacing="{StaticResource Space.3}" IsEnabled="{Binding IsOn}">
+                                <StackPanel Spacing="{StaticResource Space.1}">
+                                    <TextBlock Classes="small muted" Text="Status context the queue sets" />
+                                    <TextBox Classes="mono" Text="{Binding StatusContext}" PlaceholderText="release-train/position" AutomationProperties.Name="Status context" />
+                                    <c:ErrorBanner Text="{Binding StatusContextError}" />
+                                </StackPanel>
+                                <StackPanel Spacing="{StaticResource Space.1}">
+                                    <TextBlock Classes="small muted" Text="Label that puts a pull request first (optional)" />
+                                    <TextBox Text="{Binding PriorityLabel}" PlaceholderText="express" AutomationProperties.Name="Priority label" />
+                                </StackPanel>
+                                <c:ErrorBanner Text="{Binding OtherError}" />
+                                <TextBlock Classes="small muted" TextWrapping="Wrap" Text="{Binding KeptNote}"
+                                           IsVisible="{Binding KeptNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                            </StackPanel>
+                        </StackPanel>
+                                </DataTemplate>
+                            </ContentControl.ContentTemplate>
+                        </ContentControl>
+
+                        <!-- Deployments: Targets (apps, then the chosen app's environments), Deploy, Redeploy -->
+                        <ContentControl Content="{Binding Deployments}" IsVisible="{Binding IsDeploymentsForm}">
+                            <ContentControl.ContentTemplate>
+                                <DataTemplate x:DataType="s:DeploymentsForm">
+                        <StackPanel Spacing="{StaticResource Space.3}" IsEnabled="{Binding IsAvailable}">
+                            <CheckBox Content="Use deployments (the Deployments page)" IsChecked="{Binding IsOn}" />
+                            <c:ErrorBanner Text="{Binding SectionError}" />
+                            <StackPanel Spacing="{StaticResource Space.3}" IsVisible="{Binding IsOn}">
+                            <c:TabBar>
+                                <c:TabBarItem Title="Targets" IsSelected="{Binding IsTargetsPage}"
+                                              Command="{Binding ShowPageCommand}" CommandParameter="{x:Static s:DeploymentsPage.Targets}" />
+                                <c:TabBarItem Title="Deploy" IsSelected="{Binding IsDeployPage}"
+                                              Command="{Binding ShowPageCommand}" CommandParameter="{x:Static s:DeploymentsPage.Deploy}" />
+                                <c:TabBarItem Title="Redeploy" IsSelected="{Binding IsRedeployPage}"
+                                              Command="{Binding ShowPageCommand}" CommandParameter="{x:Static s:DeploymentsPage.Redeploy}" />
+                            </c:TabBar>
+
+                            <!-- Targets -->
+                            <StackPanel Spacing="{StaticResource Space.3}" IsVisible="{Binding IsTargetsPage}">
+                                <TextBlock Classes="small muted" TextWrapping="Wrap"
+                                           Text="One target per app and environment: the stage that deploys it and how its runs are found." />
+                                <Border Background="{DynamicResource Surface.Raised}" BorderBrush="{DynamicResource Border.Default}" BorderThickness="{StaticResource Edge.All}"
+                                        CornerRadius="{StaticResource Radius.Medium}" Padding="{StaticResource Inset.Card}"
+                                        IsVisible="{Binding RemovalQuestion, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                    <StackPanel Spacing="{StaticResource Space.2}">
+                                        <TextBlock TextWrapping="Wrap" Text="{Binding RemovalQuestion}" />
+                                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                                            <Button Classes="danger" Content="Remove" Command="{Binding ConfirmRemoveAppCommand}" />
+                                            <Button Content="Cancel" Command="{Binding CancelRemoveAppCommand}" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Left" Width="{StaticResource Size.AppList}" Margin="{StaticResource Inset.AppList}" Spacing="{StaticResource Space.1}">
+                                        <c:SectionHeader Title="Apps" />
+                                        <ItemsControl ItemsSource="{Binding Apps}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="s:DeployAppItem">
+                                                    <Button Classes="ghost" Classes.active="{Binding IsSelected}" Command="{Binding SelectCommand}"
+                                                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                                            AutomationProperties.Name="{Binding Shown, StringFormat='Show {0}'}">
+                                                        <StackPanel>
+                                                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}">
+                                                                <c:StatusDot Status="Failed" ShowGlyph="True" IsVisible="{Binding HasProblem}" VerticalAlignment="Center" />
+                                                                <TextBlock Text="{Binding Shown}" TextTrimming="CharacterEllipsis" />
+                                                            </StackPanel>
+                                                            <TextBlock Classes="small muted" Text="{Binding Summary}" TextTrimming="CharacterEllipsis" />
+                                                        </StackPanel>
+                                                    </Button>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                        <TextBlock Classes="small muted" Text="No apps yet." IsVisible="{Binding !HasApps}" />
+                                        <TextBlock Classes="small muted" TextWrapping="Wrap" Text="{Binding AppDeploys.UnshownNote}"
+                                                   IsVisible="{Binding AppDeploys.UnshownNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                        <Button Content="Add an app" Command="{Binding AddAppCommand}" HorizontalAlignment="Left" />
+                                    </StackPanel>
+
+                                    <StackPanel Spacing="{StaticResource Space.3}">
+                                        <ContentControl Content="{Binding SelectedApp}">
+                                            <ContentControl.ContentTemplate>
+                                                <DataTemplate x:DataType="s:DeployAppItem">
+                                                    <WrapPanel ItemSpacing="{StaticResource Space.2}" LineSpacing="{StaticResource Space.2}">
+                                                        <StackPanel Spacing="{StaticResource Space.1}">
+                                                            <TextBlock Classes="small muted" Text="App (renamed in each of its targets)" />
+                                                            <TextBox Width="{StaticResource Size.PickField}" Text="{Binding Name}"
+                                                                     PlaceholderText="orders-api" AutomationProperties.Name="App name" />
+                                                            <c:ErrorBanner Text="{Binding NameError}" MaxWidth="{StaticResource Size.PickField}" />
+                                                        </StackPanel>
+                                                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}" VerticalAlignment="Bottom">
+                                                            <Button Classes="ghost icon" Command="{Binding MoveUpCommand}" IsEnabled="{Binding CanMoveUp}"
+                                                                    ToolTip.Tip="Move up" AutomationProperties.Name="{Binding Shown, StringFormat='Move {0} up'}">
+                                                                <c:GlyphIcon Data="{StaticResource Icon.ChevronUp}" />
+                                                            </Button>
+                                                            <Button Classes="ghost icon" Command="{Binding MoveDownCommand}" IsEnabled="{Binding CanMoveDown}"
+                                                                    ToolTip.Tip="Move down" AutomationProperties.Name="{Binding Shown, StringFormat='Move {0} down'}">
+                                                                <c:GlyphIcon Data="{StaticResource Icon.ChevronDown}" />
+                                                            </Button>
+                                                            <Button Classes="ghost" Content="Remove the app" Command="{Binding RemoveCommand}" />
+                                                        </StackPanel>
+                                                    </WrapPanel>
+                                                </DataTemplate>
+                                            </ContentControl.ContentTemplate>
+                                        </ContentControl>
+
+                                        <ContentControl Content="{Binding SelectedDeploy}"
+                                                        IsVisible="{Binding SelectedDeploy, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+                                        <ItemsControl ItemsSource="{Binding Slots}">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <StackPanel Spacing="{StaticResource Space.3}" />
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="s:EnvironmentSlot">
+                                                    <Border BorderBrush="{DynamicResource Border.Subtle}" BorderThickness="{StaticResource Edge.All}"
+                                                            CornerRadius="{StaticResource Radius.Medium}" Padding="{StaticResource Inset.Card}">
+                                                        <StackPanel Spacing="{StaticResource Space.2}">
+                                                            <TextBlock Classes="title" Text="{Binding Title}" />
+                                                            <StackPanel Spacing="{StaticResource Space.2}" IsVisible="{Binding IsEmpty}">
+                                                                <TextBlock Classes="small muted" TextWrapping="Wrap" Text="{Binding EmptyText}" />
+                                                                <WrapPanel ItemSpacing="{StaticResource Space.2}" LineSpacing="{StaticResource Space.2}">
+                                                                    <ComboBox ItemsSource="{Binding Sources}" SelectedItem="{Binding SelectedSource}"
+                                                                              MinWidth="{StaticResource Size.FieldBox}" AutomationProperties.Name="Start the target from">
+                                                                        <ComboBox.ItemTemplate>
+                                                                            <DataTemplate x:DataType="s:SlotSource">
+                                                                                <TextBlock Text="{Binding Label}" />
+                                                                            </DataTemplate>
+                                                                        </ComboBox.ItemTemplate>
+                                                                    </ComboBox>
+                                                                    <Button Content="Add the target" Command="{Binding AddTargetCommand}" />
+                                                                </WrapPanel>
+                                                            </StackPanel>
+                                                            <ContentControl Content="{Binding Target}" IsVisible="{Binding HasTarget}" />
+                                                        </StackPanel>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+
+                                        <StackPanel Spacing="{StaticResource Space.1}">
+                                            <c:SectionHeader Title="Parameter defaults" />
+                                            <TextBlock Classes="small muted" TextWrapping="Wrap"
+                                                       Text="A parameter a run left out counts as this value in the conditions. For every app." />
+                                            <ContentControl Content="{Binding ParameterDefaults}" />
+                                            <TextBlock Classes="small muted" TextWrapping="Wrap" IsVisible="{Binding HasPipelineDefaults}"
+                                                       Text="A pipeline's own values come first for its runs." />
+                                            <ItemsControl ItemsSource="{Binding PipelineDefaults}" IsVisible="{Binding HasPipelineDefaults}">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate>
+                                                        <StackPanel Spacing="{StaticResource Space.2}" />
+                                                    </ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                            </ItemsControl>
+                                            <Button Classes="ghost" Content="Other values for one pipeline…" Command="{Binding AddPipelineDefaultsCommand}" HorizontalAlignment="Left" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </DockPanel>
+                            </StackPanel>
+
+                            <ContentControl Content="{Binding Deploy}" IsVisible="{Binding IsDeployPage}" />
+                            <ContentControl Content="{Binding Redeploy}" IsVisible="{Binding IsRedeployPage}" />
+                            </StackPanel>
+                        </StackPanel>
+                                </DataTemplate>
+                            </ContentControl.ContentTemplate>
+                        </ContentControl>
+
+                        <!-- Pull request defaults -->
+                        <ContentControl Content="{Binding PullRequests}" IsVisible="{Binding IsPullRequestsForm}">
+                            <ContentControl.ContentTemplate>
+                                <DataTemplate x:DataType="s:PullRequestsForm">
+                        <StackPanel Spacing="{StaticResource Space.1}" IsEnabled="{Binding IsAvailable}">
+                            <TextBlock Classes="small muted" Text="Default merge strategy" />
+                            <ComboBox ItemsSource="{x:Static s:PullRequestsForm.Options}" SelectedItem="{Binding Strategy}"
+                                      MinWidth="{StaticResource Size.FieldBox}" AutomationProperties.Name="Default merge strategy">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate x:DataType="s:MergeStrategyOption">
+                                        <TextBlock Text="{Binding Text}" />
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                            <c:ErrorBanner Text="{Binding StrategyError}" />
+                        </StackPanel>
+                                </DataTemplate>
+                            </ContentControl.ContentTemplate>
+                        </ContentControl>
+                    </StackPanel>
+                </c:ReadableWidth>
+            </ScrollViewer>
+
+            <!-- The whole profile as JSON. -->
+            <DockPanel IsVisible="{Binding IsJson}" Margin="{StaticResource Inset.6}">
+                <DockPanel DockPanel.Dock="Top" Margin="{StaticResource Inset.JsonHeader}">
+                    <Button DockPanel.Dock="Left" Classes="ghost" Command="{Binding BackCommand}" Margin="{StaticResource Inset.BackButton}">
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}">
+                            <c:GlyphIcon Data="{StaticResource Icon.ChevronLeft}" />
+                            <TextBlock Text="Team profile" />
+                        </StackPanel>
+                    </Button>
+                    <TextBlock Classes="large title" VerticalAlignment="Center" Text="Edit as JSON" />
+                </DockPanel>
+                <StackPanel DockPanel.Dock="Bottom" Spacing="{StaticResource Space.1}" Margin="{StaticResource Inset.JsonFooter}">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.2}"
+                          IsVisible="{Binding ErrorText, Converter={x:Static ObjectConverters.IsNotNull}}">
+                        <c:StatusDot Status="Failed" ShowGlyph="True" VerticalAlignment="Top" />
+                        <StackPanel Grid.Column="1">
+                            <SelectableTextBlock TextWrapping="Wrap" Text="{Binding ErrorText}" />
+                            <TextBlock Classes="small muted" Text="{Binding MoreProblems}"
+                                       IsVisible="{Binding MoreProblems, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock Classes="small muted" TextWrapping="Wrap" Text="{x:Static s:ProfileEditorViewModel.CommentsNote}" />
+                </StackPanel>
+                <c:CodeBox Text="{Binding JsonText}" ErrorLine="{Binding ErrorLine}" CaretLine="{Binding CaretLine}"
+                           AutomationProperties.Name="The profile as JSON" />
+            </DockPanel>
+        </Panel>
+    </DockPanel>
+</UserControl>

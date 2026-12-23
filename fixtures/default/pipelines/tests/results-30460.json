@@ -1,0 +1,90 @@
+{
+  "count": 5,
+  "value": [
+    {
+      "id": 100101,
+      "testCaseTitle": "Renamed_states_keep_their_numbers",
+      "automatedTestName": "Sample.Orders.Domain.Tests.OrderStateTests.Renamed_states_keep_their_numbers",
+      "automatedTestStorage": "Sample.Tests.dll",
+      "outcome": "Failed",
+      "durationInMs": 807.3,
+      "errorMessage": "Expected Shipped (4), found Dispatched (5).",
+      "stackTrace": "   at Sample.Orders.Domain.Tests.OrderStateTests.Renamed_states_keep_their_numbers() in /src/OrderStateTests.cs:line 42\n   at Sample.Orders.Domain.Tests.Support.Fixture0.RunAsync(Func`1 body) in /src/Support/Fixture0.cs:line 166\n   at Sample.Orders.Domain.Tests.Support.Fixture1.RunAsync(Func`1 body) in /src/Support/Fixture1.cs:line 141\n   at Sample.Orders.Domain.Tests.Support.Fixture2.RunAsync(Func`1 body) in /src/Support/Fixture2.cs:line 107\n--- End of stack trace from previous location ---",
+      "url": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_apis/test/Runs/30460/Results/100101",
+      "testRun": {
+        "id": "30460",
+        "name": "",
+        "url": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_apis/test/Runs/30460"
+      },
+      "state": "Completed"
+    },
+    {
+      "id": 100102,
+      "testCaseTitle": "Dispatched_is_after_packed",
+      "automatedTestName": "Sample.Orders.Domain.Tests.OrderStateTests.Dispatched_is_after_packed",
+      "automatedTestStorage": "Sample.Tests.dll",
+      "outcome": "Failed",
+      "durationInMs": 2358.2,
+      "errorMessage": "Expected Dispatched to follow Packed.",
+      "stackTrace": "   at Sample.Orders.Domain.Tests.OrderStateTests.Dispatched_is_after_packed() in /src/OrderStateTests.cs:line 243\n   at Sample.Orders.Domain.Tests.Support.Fixture0.RunAsync(Func`1 body) in /src/Support/Fixture0.cs:line 118\n   at Sample.Orders.Domain.Tests.Support.Fixture1.RunAsync(Func`1 body) in /src/Support/Fixture1.cs:line 53\n   at Sample.Orders.Domain.Tests.Support.Fixture2.RunAsync(Func`1 body) in /src/Support/Fixture2.cs:line 84\n--- End of stack trace from previous location ---",
+      "url": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_apis/test/Runs/30460/Results/100102",
+      "testRun": {
+        "id": "30460",
+        "name": "",
+        "url": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_apis/test/Runs/30460"
+      },
+      "state": "Completed"
+    },
+    {
+      "id": 100103,
+      "testCaseTitle": "Exports_state_names",
+      "automatedTestName": "Sample.Orders.Domain.Tests.OrderExportTests.Exports_state_names",
+      "automatedTestStorage": "Sample.Tests.dll",
+      "outcome": "Failed",
+      "durationInMs": 1759.0,
+      "errorMessage": "Expected \"Shipped\" in column 4, found \"Dispatched\".",
+      "stackTrace": "   at Sample.Orders.Domain.Tests.OrderExportTests.Exports_state_names() in /src/OrderExportTests.cs:line 137\n   at Sample.Orders.Domain.Tests.Support.Fixture0.RunAsync(Func`1 body) in /src/Support/Fixture0.cs:line 106\n   at Sample.Orders.Domain.Tests.Support.Fixture1.RunAsync(Func`1 body) in /src/Support/Fixture1.cs:line 110\n   at Sample.Orders.Domain.Tests.Support.Fixture2.RunAsync(Func`1 body) in /src/Support/Fixture2.cs:line 152\n--- End of stack trace from previous location ---",
+      "url": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_apis/test/Runs/30460/Results/100103",
+      "testRun": {
+        "id": "30460",
+        "name": "",
+        "url": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_apis/test/Runs/30460"
+      },
+      "state": "Completed"
+    },
+    {
+      "id": 100104,
+      "testCaseTitle": "Exports_state_numbers",
+      "automatedTestName": "Sample.Orders.Domain.Tests.OrderExportTests.Exports_state_numbers",
+      "automatedTestStorage": "Sample.Tests.dll",
+      "outcome": "Failed",
+      "durationInMs": 2354.4,
+      "errorMessage": "Expected 4 in column 5, found 5.",
+      "stackTrace": "   at Sample.Orders.Domain.Tests.OrderExportTests.Exports_state_numbers() in /src/OrderExportTests.cs:line 268\n   at Sample.Orders.Domain.Tests.Support.Fixture0.RunAsync(Func`1 body) in /src/Support/Fixture0.cs:line 73\n   at Sample.Orders.Domain.Tests.Support.Fixture1.RunAsync(Func`1 body) in /src/Support/Fixture1.cs:line 118\n   at Sample.Orders.Domain.Tests.Support.Fixture2.RunAsync(Func`1 body) in /src/Support/Fixture2.cs:line 187\n--- End of stack trace from previous location ---",
+      "url": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_apis/test/Runs/30460/Results/100104",
+      "testRun": {
+        "id": "30460",
+        "name": "",
+        "url": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_apis/test/Runs/30460"
+      },
+      "state": "Completed"
+    },
+    {
+      "id": 100105,
+      "testCaseTitle": "Lists_states_in_order",
+      "automatedTestName": "Sample.Orders.Domain.Tests.OrderHistoryTests.Lists_states_in_order",
+      "automatedTestStorage": "Sample.Tests.dll",
+      "outcome": "Failed",
+      "durationInMs": 1913.4,
+      "errorMessage": "Expected [Packed, Shipped], found [Packed, Dispatched].",
+      "stackTrace": "   at Sample.Orders.Domain.Tests.OrderHistoryTests.Lists_states_in_order() in /src/OrderHistoryTests.cs:line 211\n   at Sample.Orders.Domain.Tests.Support.Fixture0.RunAsync(Func`1 body) in /src/Support/Fixture0.cs:line 150\n   at Sample.Orders.Domain.Tests.Support.Fixture1.RunAsync(Func`1 body) in /src/Support/Fixture1.cs:line 185\n   at Sample.Orders.Domain.Tests.Support.Fixture2.RunAsync(Func`1 body) in /src/Support/Fixture2.cs:line 194\n--- End of stack trace from previous location ---",
+      "url": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_apis/test/Runs/30460/Results/100105",
+      "testRun": {
+        "id": "30460",
+        "name": "",
+        "url": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_apis/test/Runs/30460"
+      },
+      "state": "Completed"
+    }
+  ]
+}

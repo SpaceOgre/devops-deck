@@ -1,0 +1,40 @@
+{
+  "count": 4,
+  "value": [
+    {
+      "id": 301,
+      "rev": 7,
+      "fields": {
+        "System.Id": 301,
+        "System.WorkItemType": "Task",
+        "System.Title": "Write the importer",
+        "System.State": "Active",
+        "System.AssignedTo": { "displayName": "Test User", "id": "0a1b2c3d-0000-4000-8000-000000000001", "uniqueName": "test.user@example.test" },
+        "System.IterationPath": "Sample Project\\Sprint 8",
+        "System.Parent": 300,
+        "System.ChangedDate": "2026-12-12T10:15:30.123Z",
+        "System.Description": "<div>Read the file &amp; map it.</div>",
+        "Custom.Estimate": 3.5
+      },
+      "url": "https://dev.azure.com/contoso-test/_apis/wit/workItems/301"
+    },
+    null,
+    {
+      "id": 305,
+      "rev": 2,
+      "fields": {
+        "System.WorkItemType": "Bug",
+        "System.Title": "Crash on empty file",
+        "System.State": "New",
+        "System.IterationPath": "Sample Project\\Sprint 8",
+        "System.ChangedDate": "2026-12-13T08:00:00"
+      },
+      "url": "https://dev.azure.com/contoso-test/_apis/wit/workItems/305"
+    },
+    {
+      "id": 999,
+      "rev": 1,
+      "fields": { "System.WorkItemType": "Task", "System.Title": "Not asked for", "System.State": "New" }
+    }
+  ]
+}

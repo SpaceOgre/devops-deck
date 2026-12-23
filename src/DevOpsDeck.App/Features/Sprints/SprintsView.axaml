@@ -1,0 +1,309 @@
+<!--
+  The Sprints page, in one of two views (the switcher above the list): Sprints, the team's work in the relevant sprints
+  (scope and filters above, one group per sprint), or Backlog, the stories in no sprint and those of the current and coming
+  sprints in backlog order (one group each, coming sprints closed until opened). The shown view's selected work item's
+  detail pane (the Work items slice's) is on the right, with the shared list/detail divider.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:design="using:DevOpsDeck.App.Shared.Design"
+             xmlns:sp="using:DevOpsDeck.App.Features.Sprints"
+             xmlns:wi="using:DevOpsDeck.App.Features.WorkItems"
+             x:Class="DevOpsDeck.App.Features.Sprints.SprintsView"
+             x:DataType="sp:SprintsViewModel">
+    <UserControl.DataTemplates>
+        <DataTemplate DataType="wi:WorkItemRowViewModel" x:DataType="wi:WorkItemRowViewModel">
+            <wi:WorkItemRow />
+        </DataTemplate>
+    </UserControl.DataTemplates>
+
+    <Grid x:Name="Panes" ColumnDefinitions="Auto,Auto,*" RowDefinitions="*,Auto">
+        <!-- List -->
+        <c:PaneFrame x:Name="ListFrame" IsActive="{Binding Panes.IsListFocused}" AutomationProperties.Name="List">
+            <Border Background="{DynamicResource Surface.Panel}"
+                    BorderBrush="{DynamicResource Border.Subtle}"
+                    BorderThickness="{StaticResource Edge.Right}">
+                <DockPanel>
+                    <c:PageToolbar DockPanel.Dock="Top" Title="Sprints" Views="{Binding Views}"
+                                   Status="{Binding Board.Status}" RefreshCommand="{Binding Board.RefreshCommand}"
+                                   IsVisible="{Binding IsSprintsView}" />
+                    <c:PageToolbar DockPanel.Dock="Top" Title="Sprints" Views="{Binding Views}"
+                                   Status="{Binding Backlog.Status}" RefreshCommand="{Binding Backlog.RefreshCommand}"
+                                   IsVisible="{Binding IsBacklogView}" />
+
+                    <!-- The scope and the filters. -->
+                    <Border DockPanel.Dock="Top"
+                            Padding="{StaticResource Inset.Panel}"
+                            BorderBrush="{DynamicResource Border.Subtle}"
+                            BorderThickness="{StaticResource Edge.Bottom}">
+                        <StackPanel Spacing="{StaticResource Space.2}">
+                            <DockPanel HorizontalSpacing="{StaticResource Space.2}">
+                                <ComboBox DockPanel.Dock="Left"
+                                          MinWidth="{StaticResource Size.ViewPicker.Min}"
+                                          ItemsSource="{Binding Filters.ScopeOptions}"
+                                          SelectedItem="{Binding Filters.SelectedScope}"
+                                          AutomationProperties.Name="Whose work items">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate x:DataType="sp:SprintScopeOption">
+                                            <TextBlock Text="{Binding Text}" />
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="{StaticResource Space.1}"
+                                            IsVisible="{Binding IsSprintsView}">
+                                    <Button Content="{Binding Filters.FiltersButtonText}"
+                                            Command="{Binding Filters.ToggleExpandedCommand}"
+                                            Classes.active="{Binding Filters.IsExpanded}"
+                                            ToolTip.Tip="Filter by sprint, assignee, type or state" />
+                                </StackPanel>
+                                <!-- No smallest width: it takes what the row leaves, so the row fits the narrowest list. -->
+                                <TextBox x:Name="SearchBox"
+                                         Text="{Binding Filters.Text}"
+                                         PlaceholderText="Filter by title or id  ( / )"
+                                         AutomationProperties.Name="Filter by title or id" />
+                            </DockPanel>
+
+                            <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto"
+                                  ColumnSpacing="{StaticResource Space.2}" RowSpacing="{StaticResource Space.2}"
+                                  IsVisible="{Binding Filters.IsExpanded}"
+                                  IsEnabled="{Binding IsSprintsView}">
+                                <StackPanel Spacing="{StaticResource Space.1}">
+                                    <TextBlock Classes="small secondary" Text="Sprint" />
+                                    <ComboBox HorizontalAlignment="Stretch"
+                                              ItemsSource="{Binding Filters.SprintOptions}"
+                                              SelectedItem="{Binding Filters.SelectedSprint}"
+                                              AutomationProperties.Name="Sprint">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate x:DataType="sp:SprintOption">
+                                                <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis" />
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Spacing="{StaticResource Space.1}">
+                                    <TextBlock Classes="small secondary" Text="Assignee" />
+                                    <c:SearchPicker ItemsSource="{Binding Filters.AssigneeChoices.Matches}"
+                                                    SearchText="{Binding Filters.AssigneeChoices.Query}"
+                                                    SelectedItem="{Binding Filters.Assignee}"
+                                                    PlaceholderText="Anyone"
+                                                    AutomationProperties.Name="Assignee" />
+                                </StackPanel>
+                                <StackPanel Grid.Row="1" Spacing="{StaticResource Space.1}">
+                                    <TextBlock Classes="small secondary" Text="Type" />
+                                    <c:SearchPicker ItemsSource="{Binding Filters.TypeChoices.Matches}"
+                                                    SearchText="{Binding Filters.TypeChoices.Query}"
+                                                    SelectedItem="{Binding Filters.Type}"
+                                                    PlaceholderText="Any"
+                                                    AutomationProperties.Name="Type" />
+                                </StackPanel>
+                                <StackPanel Grid.Row="1" Grid.Column="1" Spacing="{StaticResource Space.1}">
+                                    <TextBlock Classes="small secondary" Text="State" />
+                                    <c:SearchPicker ItemsSource="{Binding Filters.StateChoices.Matches}"
+                                                    SearchText="{Binding Filters.StateChoices.Query}"
+                                                    SelectedItem="{Binding Filters.State}"
+                                                    PlaceholderText="Any"
+                                                    AutomationProperties.Name="State" />
+                                </StackPanel>
+                            </Grid>
+
+                            <DockPanel HorizontalSpacing="{StaticResource Space.2}" IsVisible="{Binding Filters.HasChips}">
+                            <Button DockPanel.Dock="Right" Classes="ghost" Content="Clear" Command="{Binding Filters.ClearCommand}"
+                                    VerticalAlignment="Top" IsVisible="{Binding IsSprintsView}" ToolTip.Tip="Remove every filter" />
+                            <ItemsControl ItemsSource="{Binding Filters.Chips}" IsEnabled="{Binding IsSprintsView}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel ItemSpacing="{StaticResource Space.1}" LineSpacing="{StaticResource Space.1}" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="sp:SprintFilterChipItem">
+                                        <c:FilterChip Text="{Binding Text}" Command="{Binding Remove}"
+                                                      AutomationProperties.Name="{Binding Text, StringFormat='Remove the filter {0}'}" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            </DockPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <Grid>
+                        <!-- The list owns the scroll viewport so large groups only realise rows near it. -->
+                        <DockPanel IsVisible="{Binding IsBacklogView}" Margin="{StaticResource Inset.1}">
+                            <!-- No title: the tab above says Backlog, and the three buttons need the room when the list is narrow. -->
+                            <c:SectionHeader DockPanel.Dock="Top" Padding="{StaticResource Inset.Row}">
+                                <c:SectionHeader.Trailing>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{StaticResource Space.1}">
+                                        <Button Content="{Binding Backlog.NewStoryText}" Command="{Binding Backlog.CreateStoryCommand}"
+                                                IsEnabled="{Binding Backlog.CanCreateStory}"
+                                                ToolTip.Tip="{Binding Backlog.NewStoryTip}" ToolTip.ShowOnDisabled="True" />
+                                        <Button Classes="ghost" Content="Expand all" Command="{Binding Backlog.ExpandAllCommand}" />
+                                        <Button Classes="ghost" Content="Collapse all" Command="{Binding Backlog.CollapseAllCommand}" />
+                                    </StackPanel>
+                                </c:SectionHeader.Trailing>
+                            </c:SectionHeader>
+                            <StackPanel DockPanel.Dock="Top">
+                                <c:ErrorBanner Text="{Binding Backlog.Error}" Margin="{StaticResource Inset.Row}" />
+                                <TextBlock Classes="small muted" Margin="{StaticResource Inset.RowLine}" TextWrapping="Wrap"
+                                           Text="{Binding Backlog.NewStoryPreparing}"
+                                           IsVisible="{Binding Backlog.NewStoryPreparing, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                <TextBlock Classes="small muted" Margin="{StaticResource Inset.RowLine}" TextWrapping="Wrap"
+                                           Text="{Binding Backlog.CountText}"
+                                           IsVisible="{Binding Backlog.CountText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                <TextBlock Classes="small muted" Margin="{StaticResource Inset.RowLine}" TextWrapping="Wrap"
+                                           Text="{Binding Backlog.CutText}"
+                                           IsVisible="{Binding Backlog.CutText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                <TextBlock Classes="small muted" Margin="{StaticResource Inset.RowLine}" TextWrapping="Wrap"
+                                           Text="{Binding Backlog.NoLevelText}"
+                                           IsVisible="{Binding Backlog.NoLevelText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                            </StackPanel>
+                            <Panel>
+                            <c:VirtualizedListBox x:Name="BacklogList" SelectableItemType="{x:Type wi:WorkItemRowViewModel}"
+                                                  ItemsSource="{Binding Backlog.Entries}"
+                                                  design:ListSelection.Rows="{Binding Backlog.Detail.Selection}"
+                                                  AutomationProperties.Name="Backlog">
+                                <ListBox.DataTemplates>
+                                    <DataTemplate DataType="sp:BacklogGroup" x:DataType="sp:BacklogGroup">
+                                        <StackPanel Margin="{StaticResource Inset.ListGroupGap}">
+                                            <sp:BacklogGroupHeader />
+                                            <TextBlock Classes="small muted" Margin="{StaticResource Inset.RowLine}" TextWrapping="Wrap"
+                                                       Text="{Binding EmptyText}"
+                                                       IsVisible="{Binding EmptyText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ListBox.DataTemplates>
+                            </c:VirtualizedListBox>
+                                <!-- Where a dragged story lands. -->
+                                <Canvas IsHitTestVisible="False" ClipToBounds="True">
+                                    <Border x:Name="DropLine" IsVisible="False"
+                                            Height="{StaticResource Size.DropLine}"
+                                            Background="{DynamicResource Accent}" />
+                                </Canvas>
+                            </Panel>
+                        </DockPanel>
+
+                        <DockPanel IsVisible="{Binding IsSprintsView}" Margin="{StaticResource Inset.1}">
+                            <c:SectionHeader DockPanel.Dock="Top" Title="Work items" Padding="{StaticResource Inset.Row}">
+                                <c:SectionHeader.Trailing>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{StaticResource Space.1}">
+                                        <Button Classes="ghost" Content="Expand all" Command="{Binding Board.ExpandAllCommand}" />
+                                        <Button Classes="ghost" Content="Collapse all" Command="{Binding Board.CollapseAllCommand}" />
+                                    </StackPanel>
+                                </c:SectionHeader.Trailing>
+                            </c:SectionHeader>
+                            <StackPanel DockPanel.Dock="Top">
+                                <c:ErrorBanner Text="{Binding Board.Error}" Margin="{StaticResource Inset.Row}" />
+                                <TextBlock Classes="small muted" Margin="{StaticResource Inset.RowLine}" TextWrapping="Wrap"
+                                           Text="{Binding Board.CutText}"
+                                           IsVisible="{Binding Board.CutText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                <TextBlock Classes="small muted" Margin="{StaticResource Inset.RowLine}"
+                                           Text="{Binding Board.NoMatchText}"
+                                           IsVisible="{Binding Board.NoMatchText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                <TextBlock Classes="small muted" Margin="{StaticResource Inset.RowLine}" IsVisible="{Binding Board.ShowNoSprints}"
+                                           Text="No sprint of the team is running or releasing today." />
+                            </StackPanel>
+                            <c:VirtualizedListBox x:Name="SprintsList" SelectableItemType="{x:Type wi:WorkItemRowViewModel}"
+                                                  ItemsSource="{Binding Board.Entries}"
+                                                  design:ListSelection.Rows="{Binding Board.Detail.Selection}"
+                                                  AutomationProperties.Name="Sprints">
+                                <ListBox.DataTemplates>
+                                    <DataTemplate DataType="sp:SprintGroup" x:DataType="sp:SprintGroup">
+                                        <StackPanel Margin="{StaticResource Inset.ListGroupGap}">
+                                            <c:SectionHeader Title="{Binding Title}" Count="{Binding Count}" Padding="{StaticResource Inset.Row}" />
+                                            <TextBlock Classes="small muted" Margin="{StaticResource Inset.RowLine}"
+                                                       Text="{Binding EmptyText}"
+                                                       IsVisible="{Binding EmptyText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ListBox.DataTemplates>
+                            </c:VirtualizedListBox>
+                        </DockPanel>
+                    </Grid>
+                </DockPanel>
+            </Border>
+        </c:PaneFrame>
+
+        <!-- The divider: drag to resize the list; the width is saved in settings. -->
+        <GridSplitter x:Name="Splitter" Grid.Column="1" Classes="pane" ResizeDirection="Columns" />
+
+        <!-- Detail -->
+        <!-- In the Plan view the side the keys are on is framed, not the whole page. -->
+        <c:PaneFrame x:Name="DetailFrame" Grid.Column="2" AutomationProperties.Name="Detail">
+            <c:PaneFrame.IsActive>
+                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                    <Binding Path="Panes.IsDetailFocused" />
+                    <Binding Path="HasList" />
+                </MultiBinding>
+            </c:PaneFrame.IsActive>
+            <Panel>
+                <Panel IsVisible="{Binding HasList}">
+                    <wi:WorkItemDetailView DataContext="{Binding Detail}" />
+                </Panel>
+                <sp:PlanView x:Name="Plan" IsVisible="{Binding IsPlanView}" />
+            </Panel>
+        </c:PaneFrame>
+
+        <!-- The footer, under every pane (it stays while the list is hidden): the notice, the chip, the focused pane's keys,
+             the selection's kind keys (below) and the hide keys, giving way in a stated order when narrow. -->
+        <c:PaneFooter Grid.Row="1" Grid.ColumnSpan="3" Panes="{Binding Panes}" Subject="{Binding SubjectName}" HasFilter="True">
+            <Panel>
+            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.4}" IsVisible="{Binding IsPlanView}">
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                    <c:KeyHint Keys="J K" />
+                    <TextBlock Classes="small muted" Text="move" VerticalAlignment="Center" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                    <c:KeyHint Keys="Space" />
+                    <TextBlock Classes="small muted" Text="tick" VerticalAlignment="Center" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                    <c:KeyHint Keys="S" />
+                    <TextBlock Classes="small muted" Text="to the other side" VerticalAlignment="Center" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                    <c:KeyHint Keys="→←" />
+                    <TextBlock Classes="small muted" Text="open, close" VerticalAlignment="Center" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                    <c:KeyHint Keys="Alt+↑↓" />
+                    <TextBlock Classes="small muted" Text="order" VerticalAlignment="Center" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                    <c:KeyHint Keys="H L" />
+                    <TextBlock Classes="small muted" Text="switch side" VerticalAlignment="Center" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                    <c:KeyHint Keys="Enter" />
+                    <TextBlock Classes="small muted" Text="details" VerticalAlignment="Center" />
+                </StackPanel>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.4}" IsVisible="{Binding !IsPlanView}">
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" IsVisible="{Binding IsBacklogView}">
+                    <c:KeyHint Keys="C" />
+                    <TextBlock Classes="small muted" Text="new story" VerticalAlignment="Center" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" IsVisible="{Binding IsBacklogView}">
+                    <c:KeyHint Keys="Alt+↑↓" />
+                    <TextBlock Classes="small muted" Text="move story" VerticalAlignment="Center" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                    <c:KeyHint Keys="T" />
+                    <TextBlock Classes="small muted" Text="next state" VerticalAlignment="Center" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                    <c:KeyHint Keys="M" />
+                    <TextBlock Classes="small muted" Text="assign to me" VerticalAlignment="Center" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                    <c:KeyHint Keys="S" />
+                    <TextBlock Classes="small muted" Text="move to sprint" VerticalAlignment="Center" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                    <c:KeyHint Keys="N" />
+                    <TextBlock Classes="small muted" Text="comment" VerticalAlignment="Center" />
+                </StackPanel>
+            </StackPanel>
+            </Panel>
+        </c:PaneFooter>
+    </Grid>
+</UserControl>

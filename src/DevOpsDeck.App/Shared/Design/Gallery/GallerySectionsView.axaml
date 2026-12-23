@@ -1,0 +1,32 @@
+<!--
+  The gallery page with only the sections feature slices add (the gallery argument "rows"): the same cards and avatar source as the
+  full gallery, without its token and control sections.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:g="using:DevOpsDeck.App.Shared.Design.Gallery"
+             x:Class="DevOpsDeck.App.Shared.Design.Gallery.GallerySectionsView"
+             x:DataType="g:GalleryViewModel"
+             c:Avatar.Source="{Binding Avatars}">
+    <UserControl.Styles>
+        <Style Selector="Border.card">
+            <Setter Property="Background" Value="{DynamicResource Surface.Panel}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Border.Subtle}" />
+            <Setter Property="BorderThickness" Value="{StaticResource Edge.All}" />
+            <Setter Property="CornerRadius" Value="{StaticResource Radius.Large}" />
+            <Setter Property="Padding" Value="{StaticResource Inset.4}" />
+        </Style>
+    </UserControl.Styles>
+
+    <ScrollViewer>
+        <StackPanel Margin="{StaticResource Inset.6}" Spacing="{StaticResource Space.4}">
+            <StackPanel Spacing="{StaticResource Space.1}">
+                <TextBlock Classes="heading" Text="List rows" />
+                <TextBlock Classes="secondary" TextWrapping="Wrap"
+                           Text="The rows feature slices draw, with invented data: the pull request and work item rows at three list widths." />
+            </StackPanel>
+            <StackPanel x:Name="Sections" Spacing="{StaticResource Space.4}" />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

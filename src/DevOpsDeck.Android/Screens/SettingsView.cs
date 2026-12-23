@@ -1,0 +1,104 @@
+using Avalonia.Automation;
+using Avalonia.Controls;
+using DevOpsDeck.Phone;
+using DevOpsDeck.Phone.Connection;
+using DevOpsDeck.Phone.Storage;
+using DevOpsDeck.PhoneUi.Controls;
+#if FIXTURES
+using DevOpsDeck.Phone.Fixtures;
+#endif
+
+namespace DevOpsDeck.PhoneUi.Screens;
+
+/// <summary>The connection, how the app is protected, the theme, what the phone keeps, and leaving.</summary>
+internal sealed class SettingsView : ScreenView
+{
+    private static readonly (ThemeChoice Theme, string Name)[] _themes =
+        [(ThemeChoice.AsThePhone, "As the phone"), (ThemeChoice.Light, "Light"), (ThemeChoice.Dark, "Dark")];
+
+    private readonly Shell _shell;
+    private readonly Phone.PhoneApp _app;
+    private readonly PhoneSession _session;
+    private readonly StackPanel _rows = new() { MaxWidth = Sizes.Reading };
+
+    internal SettingsView(Shell shell, Phone.PhoneApp app, PhoneSession session)
+    {
+        _shell = shell;
+        _app = app;
+        _session = session;
+        var title = Ui.Text("Settings", TextSize.Heading, bold: true);
+        AutomationProperties.SetHeadingLevel(title, 1);
+        var header = Ui.Column(0, Ui.BackButton(app.Back), Ui.Padded(title));
+        header.MaxWidth = Sizes.Reading;
+        Children.Add(header);
+        Children.Add(new ScrollViewer { Content = _rows }.At(row: 1));
+        app.Changed += Draw;
+        Draw();
+    }
+
+    internal override bool ShowsPlaces => false;
+
+    internal override bool IsOf(Screen screen) => screen is SettingsScreen;
+
+    internal override void Closed() => _app.Changed -= Draw;
+
+    private void Draw()
+    {
+        var settings = _app.Settings;
+        List<Control> rows =
+        [
+            Part("connection", [], Connection),
+            Part("token", [], () => Ui.Setting("New token", "the old one stops being used", Ui.Icon("Icon.ChevronRight", Sizes.SmallIcon, "Text.Muted"), "New token", _app.PasteNewToken)),
+            Part("fingerprint", [settings.AskFingerprint], () => Protection.Fingerprint(_shell, _app, "when the app is opened")),
+            Part("hide", [settings.HideContent], () => Ui.Switch(
+                "Hide the content in recent apps", "and block screenshots", settings.HideContent, () => _app.Set(s => s with { HideContent = !s.HideContent }))),
+            Part("theme", [settings.Theme], () => ThemeRow(settings.Theme)),
+            Part("lists", [settings.RememberLists], () => Ui.Switch(
+                "Remember the lists", "titles and states, to start fast", settings.RememberLists, () => _app.Set(s => s with { RememberLists = !s.RememberLists }))),
+            Part("disconnect", [], () => new DisconnectBlock(_app)),
+        ];
+#if FIXTURES
+        rows.Add(Part("pretend", [Host.Invented.Pretends], Pretending));
+        rows.Add(Part("stored", [], Stored));
+#endif
+        rows.Add(Part("version", [], () => Line($"DevOpsDeck {_app.Environment.Version}, for reading only")));
+        Fill(_rows, rows);
+    }
+
+    private Control Connection()
+    {
+        var saved = _session.Saved;
+        return Ui.Setting(
+            $"{saved.Project}, {saved.Team}",
+            saved.UserName is { } person ? $"{_session.OrganisationName}, as {person}" : _session.OrganisationName,
+            Ui.Text("Change", colour: "Text.Accent"),
+            "Change the project and team",
+            _app.ChooseProject);
+    }
+
+    private Control ThemeRow(ThemeChoice chosen) => Ui.Setting(
+        "Theme", null, Ui.Picker("Theme", _themes, _themes.First(t => t.Theme == chosen), t => t.Name, t => _app.Set(s => s with { Theme = t.Theme })), "Theme", null);
+
+#if FIXTURES
+    private static Control Pretending() => Ui.Setting(
+        "Pretend", "this build only", Ui.Picker("Pretend", Enum.GetValues<Pretend>(), Host.Invented.Pretends, p => p.ToString(), p => Host.Invented.Pretends = p), "Pretend", null);
+
+    private static StackPanel Stored()
+    {
+        var column = new StackPanel();
+        column.Children.Add(Ui.Setting("What is stored of the token", "this build only", null, "Show what is stored of the token", () => _ = ShowAsync()));
+        return column;
+
+        async Task ShowAsync()
+        {
+            var stored = await Task.Run(Host.Stored);
+            if (column.Children.Count > 1)
+            {
+                column.Children.RemoveAt(1);
+            }
+
+            column.Children.Add(Ui.Padded(Ui.Small(stored, "Text.Secondary"), Sizes.Gap));
+        }
+    }
+#endif
+}

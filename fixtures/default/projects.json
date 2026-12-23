@@ -1,0 +1,267 @@
+{
+  "count": 29,
+  "value": [
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000101",
+      "name": "Sample Project",
+      "description": "Orders, billing and search for the invented Fabrikam shop.",
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/projects/5a3c1e00-0000-4000-8000-000000000101",
+      "state": "wellFormed",
+      "revision": 41,
+      "visibility": "private",
+      "lastUpdateTime": "2026-11-30T08:12:00Z"
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000102",
+      "name": "Platform",
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/projects/5a3c1e00-0000-4000-8000-000000000102",
+      "state": "wellFormed",
+      "revision": 7,
+      "visibility": "private",
+      "lastUpdateTime": "2026-10-02T13:40:00Z"
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000110",
+      "name": "Analytics",
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/projects/5a3c1e00-0000-4000-8000-000000000110",
+      "state": "wellFormed",
+      "revision": 3,
+      "visibility": "private",
+      "lastUpdateTime": "2026-09-01T09:00:00Z"
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000111",
+      "name": "Åland Ferries",
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/projects/5a3c1e00-0000-4000-8000-000000000111",
+      "state": "wellFormed",
+      "revision": 4,
+      "visibility": "private",
+      "lastUpdateTime": "2026-09-02T09:00:00Z"
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000112",
+      "name": "Billing Engine",
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/projects/5a3c1e00-0000-4000-8000-000000000112",
+      "state": "wellFormed",
+      "revision": 5,
+      "visibility": "private",
+      "lastUpdateTime": "2026-09-03T09:00:00Z"
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000113",
+      "name": "Bokföring",
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/projects/5a3c1e00-0000-4000-8000-000000000113",
+      "state": "wellFormed",
+      "revision": 6,
+      "visibility": "private",
+      "lastUpdateTime": "2026-09-04T09:00:00Z"
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000114",
+      "name": "Customer Portal",
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/projects/5a3c1e00-0000-4000-8000-000000000114",
+      "state": "wellFormed",
+      "revision": 7,
+      "visibility": "private",
+      "lastUpdateTime": "2026-09-05T09:00:00Z"
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000115",
+      "name": "Data Lake",
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/projects/5a3c1e00-0000-4000-8000-000000000115",
+      "state": "wellFormed",
+      "revision": 8,
+      "visibility": "private",
+      "lastUpdateTime": "2026-09-06T09:00:00Z"
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000116",
+      "name": "Design System",
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/projects/5a3c1e00-0000-4000-8000-000000000116",
+      "state": "wellFormed",
+      "revision": 9,
+      "visibility": "private",
+      "lastUpdateTime": "2026-09-07T09:00:00Z"
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000117",
+      "name": "Edge Gateway",
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/projects/5a3c1e00-0000-4000-8000-000000000117",
+      "state": "wellFormed",
+      "revision": 10,
+      "visibility": "private",
+      "lastUpdateTime": "2026-09-08T09:00:00Z"
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000118",
+      "name": "Fleet Tracking",
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/projects/5a3c1e00-0000-4000-8000-000000000118",
+      "state": "wellFormed",
+      "revision": 11,
+      "visibility": "private",
+      "lastUpdateTime": "2026-09-09T09:00:00Z"
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000119",
+      "name": "Förlag Web",
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/projects/5a3c1e00-0000-4000-8000-000000000119",
+      "state": "wellFormed",
+      "revision": 12,
+      "visibility": "private",
+      "lastUpdateTime": "2026-09-10T09:00:00Z"
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-00000000011a",
+      "name": "Identity",
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/projects/5a3c1e00-0000-4000-8000-00000000011a",
+      "state": "wellFormed",
+      "revision": 13,
+      "visibility": "private",
+      "lastUpdateTime": "2026-09-11T09:00:00Z"
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-00000000011b",
+      "name": "Internal Tools",
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/projects/5a3c1e00-0000-4000-8000-00000000011b",
+      "state": "wellFormed",
+      "revision": 14,
+      "visibility": "private",
+      "lastUpdateTime": "2026-09-12T09:00:00Z"
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-00000000011c",
+      "name": "Kundtjänst",
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/projects/5a3c1e00-0000-4000-8000-00000000011c",
+      "state": "wellFormed",
+      "revision": 15,
+      "visibility": "private",
+      "lastUpdateTime": "2026-09-13T09:00:00Z"
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-00000000011d",
+      "name": "Logistics",
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/projects/5a3c1e00-0000-4000-8000-00000000011d",
+      "state": "wellFormed",
+      "revision": 16,
+      "visibility": "private",
+      "lastUpdateTime": "2026-09-14T09:00:00Z"
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-00000000011e",
+      "name": "Lönehantering",
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/projects/5a3c1e00-0000-4000-8000-00000000011e",
+      "state": "wellFormed",
+      "revision": 17,
+      "visibility": "private",
+      "lastUpdateTime": "2026-09-15T09:00:00Z"
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-00000000011f",
+      "name": "Marketing Site",
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/projects/5a3c1e00-0000-4000-8000-00000000011f",
+      "state": "wellFormed",
+      "revision": 18,
+      "visibility": "private",
+      "lastUpdateTime": "2026-09-16T09:00:00Z"
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000120",
+      "name": "Mobile Apps",
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/projects/5a3c1e00-0000-4000-8000-000000000120",
+      "state": "wellFormed",
+      "revision": 19,
+      "visibility": "private",
+      "lastUpdateTime": "2026-09-17T09:00:00Z"
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000121",
+      "name": "Müller Integration",
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/projects/5a3c1e00-0000-4000-8000-000000000121",
+      "state": "wellFormed",
+      "revision": 20,
+      "visibility": "private",
+      "lastUpdateTime": "2026-09-18T09:00:00Z"
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000122",
+      "name": "Notifications",
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/projects/5a3c1e00-0000-4000-8000-000000000122",
+      "state": "wellFormed",
+      "revision": 21,
+      "visibility": "private",
+      "lastUpdateTime": "2026-09-19T09:00:00Z"
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000123",
+      "name": "Observability",
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/projects/5a3c1e00-0000-4000-8000-000000000123",
+      "state": "wellFormed",
+      "revision": 22,
+      "visibility": "private",
+      "lastUpdateTime": "2026-09-20T09:00:00Z"
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000124",
+      "name": "Payments",
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/projects/5a3c1e00-0000-4000-8000-000000000124",
+      "state": "wellFormed",
+      "revision": 23,
+      "visibility": "private",
+      "lastUpdateTime": "2026-09-21T09:00:00Z"
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000125",
+      "name": "Reporting",
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/projects/5a3c1e00-0000-4000-8000-000000000125",
+      "state": "wellFormed",
+      "revision": 24,
+      "visibility": "private",
+      "lastUpdateTime": "2026-09-22T09:00:00Z"
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000126",
+      "name": "Søk og Finn",
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/projects/5a3c1e00-0000-4000-8000-000000000126",
+      "state": "wellFormed",
+      "revision": 25,
+      "visibility": "private",
+      "lastUpdateTime": "2026-09-23T09:00:00Z"
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000127",
+      "name": "Supplier Hub",
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/projects/5a3c1e00-0000-4000-8000-000000000127",
+      "state": "wellFormed",
+      "revision": 26,
+      "visibility": "private",
+      "lastUpdateTime": "2026-09-24T09:00:00Z"
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000128",
+      "name": "Tågplanering",
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/projects/5a3c1e00-0000-4000-8000-000000000128",
+      "state": "wellFormed",
+      "revision": 27,
+      "visibility": "private",
+      "lastUpdateTime": "2026-09-25T09:00:00Z"
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000129",
+      "name": "Warehouse",
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/projects/5a3c1e00-0000-4000-8000-000000000129",
+      "state": "wellFormed",
+      "revision": 28,
+      "visibility": "private",
+      "lastUpdateTime": "2026-09-26T09:00:00Z"
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-00000000012a",
+      "name": "Zürich Office",
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/projects/5a3c1e00-0000-4000-8000-00000000012a",
+      "state": "wellFormed",
+      "revision": 29,
+      "visibility": "private",
+      "lastUpdateTime": "2026-09-27T09:00:00Z"
+    }
+  ]
+}

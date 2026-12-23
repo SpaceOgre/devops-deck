@@ -1,0 +1,10 @@
+2026-12-14T08:06:23.5500000Z ##[section]Starting: Restore
+2026-12-14T08:06:23.6000000Z ##[command]/usr/bin/dotnet restore --configfile nuget.config
+2026-12-14T08:06:23.6500000Z   Determining projects to restore...
+2026-12-14T08:06:25.0500000Z   Restored /home/vsts/work/1/s/src/Search.Core/Search.Core.csproj (in 1.42 sec).
+2026-12-14T08:06:25.1000000Z   Determining projects to restore...
+2026-12-14T08:06:26.5000000Z   Restored /home/vsts/work/1/s/src/Search.Api/Search.Api.csproj (in 1.42 sec).
+2026-12-14T08:06:26.5500000Z   Determining projects to restore...
+2026-12-14T08:06:27.9500000Z   Restored /home/vsts/work/1/s/src/Search.Indexer/Search.Indexer.csproj (in 1.42 sec).
+2026-12-14T08:06:28.0000000Z ##[warning]NU1603: Sample.Text.Stemming 2.1.0 depends on Sample.Text (>= 1.4.0) but Sample.Text 1.4.0 was not found. Sample.Text 1.4.1 was resolved instead.
+2026-12-14T08:06:28.0500000Z ##[section]Finishing: Restore

@@ -1,0 +1,7 @@
+{
+  "pipeline": { "id": 51, "name": "orders-api Deploy" },
+  "state": "unknown",
+  "id": -1,
+  "name": null,
+  "finalYaml": "parameters:\n- name: environment\n  type: string\n  default: Release\nstages:\n- stage: deploy_test\n"
+}

@@ -1,0 +1,14 @@
+using System;
+
+namespace Sample.Export;
+
+/// <summary>The old fixed retry policy: three tries, a minute apart.</summary>
+public static class RetryPolicy
+{
+    public const int MaxAttempts = 3;
+
+    public static TimeSpan Delay(int attempt) => TimeSpan.FromMinutes(attempt);
+
+    public static bool ShouldRetry(int attempt, Exception error) =>
+        attempt < MaxAttempts && error is not OperationCanceledException;
+}

@@ -1,0 +1,31 @@
+{
+  "pullRequestId": 4775,
+  "title": "Index the reference field in the order archive",
+  "status": "completed",
+  "isDraft": false,
+  "createdBy": {
+    "displayName": "Alex Example",
+    "id": "5a3c1e00-0000-4000-8000-000000000001",
+    "uniqueName": "alex.example@example.test"
+  },
+  "creationDate": "2026-12-01T09:00:00Z",
+  "sourceRefName": "refs/heads/feature/csv-4775",
+  "targetRefName": "refs/heads/feature/archive-search",
+  "mergeStatus": "succeeded",
+  "repository": {
+    "id": "5a3c1e00-0000-4000-8000-000000000501",
+    "name": "orders-api",
+    "project": {
+      "id": "5a3c1e00-0000-4000-8000-000000000101",
+      "name": "Sample Project"
+    }
+  },
+  "reviewers": [],
+  "url": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/pullRequests/4775",
+  "labels": [],
+  "lastMergeCommit": {
+    "commitId": "47750d4e5f60718293a4b5c6d7e8f90a1b2c3d51",
+    "url": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/commits/47750d4e5f60718293a4b5c6d7e8f90a1b2c3d51"
+  },
+  "closedDate": "2026-12-10T11:00:00Z"
+}

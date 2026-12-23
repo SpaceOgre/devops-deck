@@ -1,0 +1,31 @@
+{
+  "pullRequestId": 4776,
+  "title": "Localised column headers",
+  "status": "completed",
+  "isDraft": false,
+  "createdBy": {
+    "displayName": "Alex Example",
+    "id": "5a3c1e00-0000-4000-8000-000000000001",
+    "uniqueName": "alex.example@example.test"
+  },
+  "creationDate": "2026-12-01T09:00:00Z",
+  "sourceRefName": "refs/heads/feature/csv-4776",
+  "targetRefName": "refs/heads/main",
+  "mergeStatus": "succeeded",
+  "repository": {
+    "id": "5a3c1e00-0000-4000-8000-000000000501",
+    "name": "orders-api",
+    "project": {
+      "id": "5a3c1e00-0000-4000-8000-000000000101",
+      "name": "Sample Project"
+    }
+  },
+  "reviewers": [],
+  "url": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/pullRequests/4776",
+  "labels": [],
+  "lastMergeCommit": {
+    "commitId": "47760e5f60718293a4b5c6d7e8f90a1b2c3d4e31",
+    "url": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/commits/47760e5f60718293a4b5c6d7e8f90a1b2c3d4e31"
+  },
+  "closedDate": "2026-12-14T08:40:00Z"
+}

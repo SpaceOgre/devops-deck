@@ -1,0 +1,26 @@
+{
+  "count": 2,
+  "value": [
+    {
+      "id": 1,
+      "state": "succeeded",
+      "description": "Quality gate passed",
+      "context": {
+        "genre": "sonar",
+        "name": "quality-gate"
+      },
+      "creationDate": "2026-12-14T08:20:00Z"
+    },
+    {
+      "id": 2,
+      "state": "pending",
+      "description": "On the platform, missing: Minimum number of reviewers, Comment requirements",
+      "context": {
+        "genre": "release-train",
+        "name": "position"
+      },
+      "creationDate": "2026-12-14T09:10:00Z",
+      "targetUrl": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_build/results?buildId=9211"
+    }
+  ]
+}

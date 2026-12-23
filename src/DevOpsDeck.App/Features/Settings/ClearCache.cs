@@ -1,0 +1,76 @@
+using DevOpsDeck.App.Shared.Actions;
+using DevOpsDeck.App.Shared.Claude;
+using DevOpsDeck.App.Shared.Connection;
+using DevOpsDeck.App.Shared.People;
+
+namespace DevOpsDeck.App.Features.Settings;
+
+/// <summary>
+/// Deletes the current connection's cached data from this computer (the lists the app keeps for a fast start and
+/// offline use, and the profile pictures, on disk and in memory) and loads everything again from Azure DevOps, through
+/// the action pipeline. The token, the saved connection and the settings stay. Nothing is sent to Azure DevOps.
+/// </summary>
+public static class ClearCache
+{
+    /// <summary>The <c>--action</c> name on the Settings page.</summary>
+    public const string ActionName = "clear-cache";
+
+    /// <summary>The palette's title.</summary>
+    public const string PaletteTitle = "Settings: clear stored lists";
+
+    public static string Title(ActiveConnection connection)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+        return $"Clear the stored lists of {connection.Organization.Name}?";
+    }
+
+    public const string Description =
+        "The lists the app keeps for this connection (pull requests, work items, sprints, pipeline runs, approvals), what "
+        + "Settings has seen the token write and its profile pictures are deleted from this computer, as are the files written "
+        + "for \"Send to Claude\", and everything loads again from Azure DevOps. The pipeline runs you hid on My work show again. "
+        + "The token, the connection and your settings stay.";
+
+    /// <summary>Only with a connection.</summary>
+    public static ActionAvailability Check(ConnectionService connection)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+        return connection.Current is null ? ActionAvailability.Unavailable("Not connected.") : ActionAvailability.Available;
+    }
+
+    /// <summary>
+    /// Clear stored lists as an action: the dialog names what goes and what stays; the send is
+    /// <see cref="ConnectionService.ClearCachedDataAsync"/> with the avatar memory cleared too.
+    /// </summary>
+    public static ActionRequest Create(ConnectionService connection, ActiveConnection current, IAvatarSource avatars, HandoffFiles? handoff = null)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+        ArgumentNullException.ThrowIfNull(current);
+        ArgumentNullException.ThrowIfNull(avatars);
+        return ActionRequest.ForLocalChoice(
+            Title(current),
+            Description,
+            $"{current.Organization.Name} · {current.Project} · {current.Team}",
+            "Clear stored lists",
+            async _ =>
+            {
+                var deleted = handoff?.DeleteAll() ?? true;
+                await connection.ClearCachedDataAsync(avatars.ClearAsync);
+                if (!deleted)
+                {
+                    throw new ActionFailedException(
+                        "Cleared the stored lists, but the files written for Send to Claude could not all be deleted from this computer.")
+                    { PartWay = true };
+                }
+            },
+            "Clearing the stored lists…",
+            $"Cleared the stored lists of {current.Organization.Name}. Loading them again from Azure DevOps.",
+            $"Deleted from this computer:\n"
+                + $"stored lists of {current.Organization.Name}\n"
+                + $"profile pictures of {current.Organization.Name}\n"
+                + $"writes seen with the token on {current.Organization.Name}\n"
+                + "files written for Send to Claude\n\n"
+                + $"Kept: token {ConnectionService.SecretKey(current.Organization)}, "
+                + $"connection {current.Organization.Name} · {current.Project} · {current.Team}, settings\n\n"
+                + "Nothing is sent to Azure DevOps; the pages read everything again.");
+    }
+}

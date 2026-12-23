@@ -1,0 +1,33 @@
+{
+  "changeEntries": [
+    {
+      "changeTrackingId": 1,
+      "changeId": 1,
+      "item": {
+        "objectId": "0000000000000000000000000000000000000001",
+        "path": "/src/Billing/InvoiceTotals.cs"
+      },
+      "changeType": "edit"
+    },
+    {
+      "changeTrackingId": 2,
+      "changeId": 2,
+      "item": {
+        "objectId": "0000000000000000000000000000000000000002",
+        "path": "/src/Billing/Money.cs"
+      },
+      "changeType": "add"
+    },
+    {
+      "changeTrackingId": 3,
+      "changeId": 3,
+      "item": {
+        "objectId": "0000000000000000000000000000000000000003",
+        "path": "/tests/Billing/InvoiceTotalsTests.cs"
+      },
+      "changeType": "edit"
+    }
+  ],
+  "nextSkip": 0,
+  "nextTop": 0
+}

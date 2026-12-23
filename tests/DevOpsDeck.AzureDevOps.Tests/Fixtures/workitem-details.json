@@ -1,0 +1,24 @@
+{
+  "count": 1,
+  "value": [
+    {
+      "id": 301,
+      "rev": 9,
+      "fields": {
+        "System.Id": 301,
+        "System.Description": "**Bold** text",
+        "Microsoft.VSTS.Common.AcceptanceCriteria": "<div>Given a sample</div>"
+      },
+      "multilineFieldsFormat": { "System.Description": "markdown", "Microsoft.VSTS.Common.AcceptanceCriteria": "html" },
+      "relations": [
+        { "rel": "System.LinkTypes.Hierarchy-Reverse", "url": "https://dev.azure.com/contoso-test/_apis/wit/workItems/300", "attributes": { "name": "Parent" } },
+        { "rel": "System.LinkTypes.Hierarchy-Forward", "url": "https://dev.azure.com/contoso-test/_apis/wit/workItems/305", "attributes": { "name": "Child" } },
+        { "rel": "System.LinkTypes.Related", "url": "https://dev.azure.com/contoso-test/_apis/wit/workItems/310", "attributes": { "name": "Related" } },
+        { "rel": "System.LinkTypes.Hierarchy-Forward", "url": "https://dev.azure.com/contoso-test/_apis/wit/workItems/302", "attributes": { "name": "Child" } },
+        { "rel": "System.LinkTypes.Hierarchy-Forward", "url": "https://dev.azure.com/contoso-test/_apis/wit/workItems/305", "attributes": { "name": "Child" } },
+        { "rel": "System.LinkTypes.Hierarchy-Forward", "url": "https://dev.azure.com/contoso-test/_apis/wit/workItems/not-a-number", "attributes": { "name": "Child" } }
+      ],
+      "url": "https://dev.azure.com/contoso-test/_apis/wit/workItems/301"
+    }
+  ]
+}

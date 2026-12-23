@@ -1,0 +1,122 @@
+name: CI
+
+# Started by hand only, for a branch without a pull request and for macOS. A pull request's checks in a public repository
+# are pull-request.yml (see "CI" in AGENTS.md). A private repository pays for Actions minutes. To run it:
+#
+# Actions are pinned to a commit, with the version it is beside it: a tag can be moved, a commit cannot.
+#
+#   gh workflow run ci.yml --ref <branch>                 Windows
+#   gh workflow run ci.yml --ref <branch> -f macos=true   Windows and macOS (in a private repository macOS minutes are billed at 10x)
+on:
+  workflow_dispatch:
+    inputs:
+      macos:
+        description: 'Also run the macOS job (billed at 10x in a private repository)'
+        required: false
+        type: boolean
+        default: false
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+  NUGET_PACKAGES: ${{ github.workspace }}/.nuget/packages
+
+jobs:
+  windows:
+    name: Windows
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: |
+            Directory.Packages.props
+            **/*.csproj
+
+      - name: Restore
+        run: dotnet restore DevOpsDeck.slnx
+
+      - name: Build
+        run: dotnet build DevOpsDeck.slnx -c Release --no-restore
+
+      - name: Test
+        shell: pwsh
+        run: tools/tests/run-tests.ps1 -NoBuild -Configuration Release
+
+      - name: Format
+        run: dotnet format DevOpsDeck.slnx --verify-no-changes --no-restore
+
+      # Native AOT publish: proves the app still compiles under AOT and starts.
+      - name: Publish (Native AOT)
+        run: dotnet publish src/DevOpsDeck.App -c Release -r win-x64 -o publish/win-x64
+
+      - name: Startup smoke test
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'startup.txt'
+          $app = Start-Process publish/win-x64/DevOpsDeck.exe -ArgumentList '--startup-probe', $out -PassThru
+          if (-not $app.WaitForExit(60000)) { $app.Kill(); throw 'The app did not open its main window within 60 seconds.' }
+          if (-not (Test-Path $out)) { throw "The app exited with code $($app.ExitCode) before its main window opened." }
+          "Started in $(Get-Content $out) ms"
+
+      # Fixture mode: starts already connected, answering Azure DevOps from fixtures/default/.
+      # An unmapped request is a failed fetch on the page, not a crash, so this checks the start only.
+      - name: Fixture-mode smoke test
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'startup-fixtures.txt'
+          $app = Start-Process publish/win-x64/DevOpsDeck.exe -ArgumentList '--fixtures', 'fixtures/default', '--startup-probe', $out -PassThru
+          if (-not $app.WaitForExit(60000)) { $app.Kill(); throw 'The app did not open its main window in fixture mode within 60 seconds.' }
+          if (-not (Test-Path $out)) { throw "The app exited with code $($app.ExitCode) before its main window opened in fixture mode." }
+          "Started in fixture mode in $(Get-Content $out) ms"
+
+  # macOS minutes are billed at 10x the Linux rate in a private repository,
+  # so this job runs only when a manual run asks for it.
+  macos:
+    name: macOS
+    if: inputs.macos
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: |
+            Directory.Packages.props
+            **/*.csproj
+
+      - name: Restore
+        run: dotnet restore DevOpsDeck.slnx
+
+      - name: Build
+        run: dotnet build DevOpsDeck.slnx -c Release --no-restore
+
+      - name: Test
+        run: dotnet test --solution DevOpsDeck.slnx -c Release --no-build
+
+      # Native AOT cannot cross-compile between operating systems, so osx-arm64 can only be
+      # published on a Mac.
+      - name: Publish (Native AOT)
+        run: dotnet publish src/DevOpsDeck.App -c Release -r osx-arm64 -o publish/osx-arm64
+
+      - name: List published files
+        run: ls -la publish/osx-arm64

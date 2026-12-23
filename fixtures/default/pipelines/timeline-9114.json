@@ -1,0 +1,84 @@
+{
+  "id": "5a3c1e00-0000-4000-8000-0000000e002f",
+  "changeId": 12,
+  "records": [
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000e0029",
+      "parentId": null,
+      "type": "Stage",
+      "name": "Build",
+      "identifier": "build",
+      "order": 1,
+      "state": "completed",
+      "result": "succeeded",
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": []
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000e002a",
+      "parentId": "5a3c1e00-0000-4000-8000-0000000e0029",
+      "type": "Phase",
+      "name": "Build",
+      "identifier": "build.__default",
+      "order": 1,
+      "state": "completed",
+      "result": "succeeded",
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": []
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000e002b",
+      "parentId": null,
+      "type": "Stage",
+      "name": "Test",
+      "identifier": "test",
+      "order": 2,
+      "state": "completed",
+      "result": "canceled",
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": []
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000e002c",
+      "parentId": "5a3c1e00-0000-4000-8000-0000000e002b",
+      "type": "Phase",
+      "name": "Test",
+      "identifier": "test.__default",
+      "order": 1,
+      "state": "completed",
+      "result": "canceled",
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": []
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000e002d",
+      "parentId": null,
+      "type": "Stage",
+      "name": "Deploy to Test",
+      "identifier": "deploy_test",
+      "order": 3,
+      "state": "completed",
+      "result": "skipped",
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": []
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000e002e",
+      "parentId": "5a3c1e00-0000-4000-8000-0000000e002d",
+      "type": "Phase",
+      "name": "Deploy to Test",
+      "identifier": "deploy_test.__default",
+      "order": 1,
+      "state": "completed",
+      "result": "skipped",
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": []
+    }
+  ]
+}

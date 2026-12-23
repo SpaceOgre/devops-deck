@@ -1,0 +1,9 @@
+{
+  "_links": { "web": { "href": "https://dev.azure.com/contoso-test/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=9134" } },
+  "pipeline": { "id": 51, "name": "orders-api Deploy", "folder": "\\Deploy", "revision": 7 },
+  "state": "inProgress",
+  "createdDate": "2026-12-14T09:31:00Z",
+  "id": 9134,
+  "name": "20261214.5",
+  "templateParameters": { "environment": "Release", "deployApi": "true" }
+}

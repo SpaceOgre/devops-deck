@@ -1,0 +1,17 @@
+{
+  "count": 1,
+  "value": [
+    {
+      "id": 1,
+      "state": "pending",
+      "description": "Car 1: inspection booked on release/2026.12 b80e5d1",
+      "context": {
+        "genre": "release-train",
+        "name": "position"
+      },
+      "creationDate": "2026-12-14T09:00:00Z",
+      "targetUrl": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_build/results?buildId=9210",
+      "iterationId": 1
+    }
+  ]
+}

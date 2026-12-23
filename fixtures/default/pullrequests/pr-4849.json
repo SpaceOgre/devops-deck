@@ -1,0 +1,48 @@
+{
+  "pullRequestId": 4849,
+  "title": "Draft: rework the refund screen",
+  "status": "active",
+  "isDraft": true,
+  "createdBy": {
+    "id": "5a3c1e00-0000-4000-8000-000000000011",
+    "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+    "displayName": "Noor Sample",
+    "uniqueName": "noor@example.test"
+  },
+  "creationDate": "2026-12-13T16:10:00Z",
+  "sourceRefName": "refs/heads/feature/refund-screen",
+  "targetRefName": "refs/heads/main",
+  "mergeStatus": "succeeded",
+  "repository": {
+    "id": "5a3c1e00-0000-4000-8000-000000000502",
+    "name": "billing-web",
+    "webUrl": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_git/billing-web",
+    "project": {
+      "id": "5a3c1e00-0000-4000-8000-000000000101",
+      "name": "Sample Project"
+    }
+  },
+  "reviewers": [
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000014",
+      "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDE0",
+      "displayName": "Tove Sample",
+      "uniqueName": "tove@example.test",
+      "vote": 0
+    }
+  ],
+  "url": "https://dev.azure.com/fabrikam-sample/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000502/pullRequests/4849",
+  "description": "",
+  "labels": [
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000900",
+      "name": "Frontend",
+      "active": true
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000901",
+      "name": "Needs-design",
+      "active": true
+    }
+  ]
+}

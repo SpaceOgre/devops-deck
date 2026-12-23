@@ -1,0 +1,66 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:m="using:DevOpsDeck.App.Shared.Mentions"
+             x:Class="DevOpsDeck.App.Shared.Actions.MentionList"
+             x:DataType="m:MentionSuggestions"
+             Width="{StaticResource Size.MentionList}">
+    <UserControl.Styles>
+        <Style Selector="Border.mention-row">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="Border.mention-row:pointerover">
+            <Setter Property="Background" Value="{DynamicResource Surface.Hover}" />
+        </Style>
+        <Style Selector="Border.mention-row.selected">
+            <Setter Property="Background" Value="{DynamicResource Surface.Selected}" />
+        </Style>
+    </UserControl.Styles>
+
+    <!-- The people suggested for the @ being typed. The keyboard stays in the message: nothing here takes the focus. -->
+    <Border Name="Frame"
+            Background="{DynamicResource Surface.Raised}"
+            BorderBrush="{DynamicResource Border.Strong}"
+            BorderThickness="{StaticResource Edge.All}"
+            CornerRadius="{StaticResource Radius.Large}"
+            BoxShadow="{StaticResource Shadow.Overlay}"
+            Padding="{StaticResource Inset.1}">
+        <Grid RowDefinitions="*,Auto">
+            <ScrollViewer Name="Scroll" HorizontalScrollBarVisibility="Disabled"
+                          MaxHeight="{StaticResource Size.MentionList.Rows}">
+                <ItemsControl Name="Items" ItemsSource="{Binding Rows}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="m:MentionRow">
+                            <Border Classes="mention-row" Classes.selected="{Binding IsSelected}"
+                                    Height="{StaticResource Size.Row}"
+                                    CornerRadius="{StaticResource Radius.Medium}"
+                                    Padding="{StaticResource Inset.Row}">
+                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space.2}">
+                                    <c:Avatar Person="{Binding Person.Person}" OpensCard="False" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1" VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+                                        <Run Text="{Binding Before}" /><Run FontWeight="Bold" Text="{Binding Match}" /><Run Text="{Binding After}" />
+                                    </TextBlock>
+                                    <TextBlock Grid.Column="2" Classes="small secondary" Text="{Binding Detail}" VerticalAlignment="Center" />
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+            <StackPanel Grid.Row="1" Spacing="{StaticResource Space.1}" Margin="{StaticResource Inset.2}">
+                <TextBlock Classes="small muted" Text="{Binding Note}" TextWrapping="Wrap"
+                           IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                <WrapPanel ItemSpacing="{StaticResource Space.1}" LineSpacing="{StaticResource Space.1}">
+                    <c:KeyHint Keys="Up" />
+                    <c:KeyHint Keys="Down" />
+                    <c:KeyHint Keys="Enter" />
+                    <TextBlock Classes="muted small" Text="or" VerticalAlignment="Center" />
+                    <c:KeyHint Keys="Tab" />
+                    <TextBlock Classes="muted small" Text="insert" VerticalAlignment="Center" />
+                    <c:KeyHint Keys="Esc" />
+                    <TextBlock Classes="muted small" Text="close" VerticalAlignment="Center" />
+                </WrapPanel>
+            </StackPanel>
+        </Grid>
+    </Border>
+</UserControl>

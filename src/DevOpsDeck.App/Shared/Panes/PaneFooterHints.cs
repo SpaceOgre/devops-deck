@@ -1,0 +1,153 @@
+using System.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+
+namespace DevOpsDeck.App.Shared.Panes;
+
+/// <summary>
+/// What the footer of a page with a list and a detail pane shows, worked out from the window's <see cref="PaneFocus"/> and
+/// the page's selection (<see cref="Subject"/>): the chip (the focused pane and what its keys act on), the focused pane's
+/// keys, the hide keys and where each gives way. The design system's <c>PaneFooter</c> draws it; every pane page has the
+/// same footer. Holds no Avalonia types.
+/// </summary>
+/// <remarks>
+/// When the footer is too narrow for one line, the hints give way in this order (<see cref="PaneFooterGiveWay"/>, the first goes
+/// first): the hide keys of the panes shown (Ctrl+Alt+B, then Ctrl+B), Shift+Enter, O, the selection's kind keys, Ctrl+W,
+/// Ctrl+Tab, / (filter), Enter, Ctrl+K, the show keys of a hidden pane, j/k, Esc; the chip trims last and never goes.
+/// </remarks>
+public sealed partial class PaneFooterHints : ObservableObject, IDisposable
+{
+    private static readonly string[] _derived =
+    [
+        nameof(ChipPane), nameof(ChipSubject), nameof(ShowsChip), nameof(ShowsListKeys), nameof(ShowsLinkKeys), nameof(ShowsSideKeys),
+        nameof(ShowsFilterHint), nameof(EscText), nameof(ShowsEsc), nameof(ShowsOpen), nameof(ShowsKindKeys), nameof(ListToggleText),
+        nameof(ListToggleGiveWay), nameof(ShowsListToggle), nameof(ShowsSideToggle), nameof(SideToggleText), nameof(SideToggleGiveWay),
+        nameof(SideKindKeys), nameof(ShowsSideKindKeys),
+    ];
+
+    /// <param name="panes">The window's pane focus.</param>
+    public PaneFooterHints(PaneFocus panes)
+    {
+        Panes = panes ?? throw new ArgumentNullException(nameof(panes));
+        Panes.PropertyChanged += OnPanesChanged;
+    }
+
+    public PaneFocus Panes { get; }
+
+    /// <summary>The page's selection as the keys name it (<c>!4821</c>), or null when nothing is selected.</summary>
+    [ObservableProperty]
+    public partial string? Subject { get; set; }
+
+    /// <summary>
+    /// What Esc does in the detail pane when the page's detail takes it first (<c>stages</c> while a job's log is open),
+    /// else null: back to the list.
+    /// </summary>
+    [ObservableProperty]
+    public partial string? DetailEsc { get; set; }
+
+    /// <summary>The page has a filter box that <c>/</c> focuses (the Pull requests, Sprints and Pipelines pages).</summary>
+    [ObservableProperty]
+    public partial bool HasFilter { get; set; }
+
+    /// <summary>The chip's pane: <c>List</c>, <c>Detail</c>, <c>Side</c>.</summary>
+    public string ChipPane => Panes.PaneName;
+
+    /// <summary>What the keys act on: the side pane's tab while it has the focus, else the selection.</summary>
+    public string? ChipSubject => Panes.IsSideFocused ? Panes.SideSubject : Subject;
+
+    public bool ShowsChip => ChipSubject is not null;
+
+    /// <summary>The list's keys: j/k move, Enter details.</summary>
+    public bool ShowsListKeys => Panes.IsListFocused;
+
+    /// <summary>
+    /// The link keys of the detail pane and the side pane: j/k links, Enter beside, Shift+Enter browser. Not on a page
+    /// without a list (Settings), whose own controls keep those keys.
+    /// </summary>
+    public bool ShowsLinkKeys => (Panes.IsSideFocused && Panes.SideHasLinks) || (Panes.IsDetailFocused && Panes.HasList);
+
+    /// <summary>The side pane's tab keys: Ctrl+Tab next tab, Ctrl+W close tab.</summary>
+    public bool ShowsSideKeys => Panes.IsSideFocused;
+
+    /// <summary><c>/</c> filter, in the list of a page with a filter box.</summary>
+    public bool ShowsFilterHint => HasFilter && Panes.IsListFocused;
+
+    /// <summary>
+    /// What Esc does: what the page's detail says it does first (<see cref="DetailEsc"/>), else back to the list from the
+    /// detail pane (none while the list is hidden); back from the side pane.
+    /// </summary>
+    public string? EscText => Panes.Focused switch
+    {
+        Pane.Detail when DetailEsc is not null => DetailEsc,
+        Pane.Detail when !Panes.IsListHidden && !Panes.IsExpanded && Panes.HasList => "list",
+        Pane.Side => Panes.SideEsc ?? "back",
+        _ => null,
+    };
+
+    public bool ShowsEsc => EscText is not null;
+
+    /// <summary>O opens the subject in the browser (not a page without a list: Settings has no page to open).</summary>
+    public bool ShowsOpen => ChipSubject is not null && (Panes.IsSideFocused || Panes.HasList);
+
+    /// <summary>The selection's kind keys (the page's own hints), while the list or the detail pane has the focus.</summary>
+    public bool ShowsKindKeys => !Panes.IsSideFocused && Subject is not null;
+
+    /// <summary>Ctrl+B, on a page with a list.</summary>
+    public bool ShowsListToggle => Panes.HasList && !Panes.IsExpanded;
+
+    /// <summary>The side pane's tab's own keys while the side pane has the focus (a run's <c>R</c>, <c>F steps / log</c>).</summary>
+    public IReadOnlyList<FooterKey> SideKindKeys => Panes.IsSideFocused ? Panes.SideKeys : [];
+
+    public bool ShowsSideKindKeys => SideKindKeys.Count > 0;
+
+    /// <summary>Ctrl+B: <c>hide list</c> or <c>show list</c>.</summary>
+    public string ListToggleText => Panes.ListToggleText;
+
+    /// <summary>Hiding goes first; the way back to a hidden list stays nearly to the end.</summary>
+    public int ListToggleGiveWay => Panes.IsListHidden ? PaneFooterGiveWay.ShowList : PaneFooterGiveWay.HideList;
+
+    /// <summary>Ctrl+Alt+B, while the side pane has a tab (shown or hidden).</summary>
+    public bool ShowsSideToggle => Panes.SideSubject is not null && !Panes.IsExpanded;
+
+    /// <summary>Ctrl+Alt+B: <c>hide side</c> or <c>show side</c>.</summary>
+    public string SideToggleText => Panes.SideToggleText;
+
+    public int SideToggleGiveWay => Panes.IsSideHidden ? PaneFooterGiveWay.ShowSide : PaneFooterGiveWay.HideSide;
+
+    public void Dispose() => Panes.PropertyChanged -= OnPanesChanged;
+
+    partial void OnSubjectChanged(string? value) => RaiseDerived();
+
+    partial void OnHasFilterChanged(bool value) => RaiseDerived();
+
+    partial void OnDetailEscChanged(string? value) => RaiseDerived();
+
+    private void OnPanesChanged(object? sender, PropertyChangedEventArgs e) => RaiseDerived();
+
+    private void RaiseDerived()
+    {
+        foreach (var name in _derived)
+        {
+            OnPropertyChanged(name);
+        }
+    }
+}
+
+/// <summary>The order in which the footer's hints give way (1 first; see the remarks).</summary>
+public static class PaneFooterGiveWay
+{
+    public const int HideSide = 1;
+    public const int HideList = 2;
+    public const int Browser = 3;
+    public const int Open = 4;
+    public const int KindKeys = 5;
+    public const int CloseTab = 6;
+    public const int NextTab = 7;
+    public const int Filter = 8;
+    public const int Enter = 9;
+    public const int Palette = 10;
+    public const int ShowSide = 11;
+    public const int ShowList = 12;
+    public const int Move = 13;
+    public const int Esc = 14;
+    public const int Chip = 20;
+}

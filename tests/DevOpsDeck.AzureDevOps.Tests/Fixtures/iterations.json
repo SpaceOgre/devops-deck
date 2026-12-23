@@ -1,0 +1,49 @@
+{
+  "count": 4,
+  "value": [
+    {
+      "id": "0a1b2c3d-0000-4000-8000-000000000301",
+      "name": "Sprint 7",
+      "path": "Sample Project\\Release 1\\Sprint 7",
+      "attributes": {
+        "startDate": "2026-11-09T00:00:00Z",
+        "finishDate": "2026-11-27T00:00:00Z",
+        "timeFrame": "past"
+      },
+      "url": "https://dev.azure.com/fabrikam-test/0a1b2c3d-0000-4000-8000-000000000101/0a1b2c3d-0000-4000-8000-000000000201/_apis/work/teamsettings/iterations/0a1b2c3d-0000-4000-8000-000000000301"
+    },
+    {
+      "id": "0a1b2c3d-0000-4000-8000-000000000302",
+      "name": "Sprint 8",
+      "path": "Sample Project\\Release 1\\Sprint 8",
+      "attributes": {
+        "startDate": "2026-11-23T00:00:00",
+        "finishDate": "2026-12-11T00:00:00",
+        "timeFrame": 1
+      },
+      "url": "https://dev.azure.com/fabrikam-test/0a1b2c3d-0000-4000-8000-000000000101/0a1b2c3d-0000-4000-8000-000000000201/_apis/work/teamsettings/iterations/0a1b2c3d-0000-4000-8000-000000000302"
+    },
+    {
+      "id": "0a1b2c3d-0000-4000-8000-000000000303",
+      "name": "Sprint 9",
+      "path": "Sample Project\\Release 1\\Sprint 9",
+      "attributes": {
+        "startDate": "2026-12-07T00:00:00Z",
+        "finishDate": "2026-12-25T00:00:00Z",
+        "timeFrame": "Future"
+      },
+      "url": "https://dev.azure.com/fabrikam-test/0a1b2c3d-0000-4000-8000-000000000101/0a1b2c3d-0000-4000-8000-000000000201/_apis/work/teamsettings/iterations/0a1b2c3d-0000-4000-8000-000000000303"
+    },
+    {
+      "id": "0a1b2c3d-0000-4000-8000-000000000304",
+      "name": "Backlog someday",
+      "path": "Sample Project\\Backlog someday",
+      "attributes": {
+        "startDate": null,
+        "finishDate": null,
+        "timeFrame": "later"
+      },
+      "url": "https://dev.azure.com/fabrikam-test/0a1b2c3d-0000-4000-8000-000000000101/0a1b2c3d-0000-4000-8000-000000000201/_apis/work/teamsettings/iterations/0a1b2c3d-0000-4000-8000-000000000304"
+    }
+  ]
+}

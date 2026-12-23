@@ -1,0 +1,13 @@
+{
+  "id": 4301,
+  "rev": 1,
+  "fields": {
+    "System.Id": 4301,
+    "System.WorkItemType": "User Story",
+    "System.Title": "Let a customer pay an invoice by card",
+    "System.State": "New",
+    "System.IterationPath": "Sample Project",
+    "System.ChangedDate": "2026-12-14T09:30:00Z"
+  },
+  "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4301"
+}

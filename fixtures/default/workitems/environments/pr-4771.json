@@ -1,0 +1,31 @@
+{
+  "pullRequestId": 4771,
+  "title": "Keep the totals on the last PDF page",
+  "status": "completed",
+  "isDraft": false,
+  "createdBy": {
+    "displayName": "Alex Example",
+    "id": "5a3c1e00-0000-4000-8000-000000000001",
+    "uniqueName": "alex.example@example.test"
+  },
+  "creationDate": "2026-12-01T09:00:00Z",
+  "sourceRefName": "refs/heads/feature/csv-4771",
+  "targetRefName": "refs/heads/release/2.7",
+  "mergeStatus": "succeeded",
+  "repository": {
+    "id": "5a3c1e00-0000-4000-8000-000000000501",
+    "name": "orders-api",
+    "project": {
+      "id": "5a3c1e00-0000-4000-8000-000000000101",
+      "name": "Sample Project"
+    }
+  },
+  "reviewers": [],
+  "url": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/pullRequests/4771",
+  "labels": [],
+  "lastMergeCommit": {
+    "commitId": "47710a1b2c3d4e5f60718293a4b5c6d7e8f90a01",
+    "url": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/commits/47710a1b2c3d4e5f60718293a4b5c6d7e8f90a01"
+  },
+  "closedDate": "2026-12-08T15:00:00Z"
+}

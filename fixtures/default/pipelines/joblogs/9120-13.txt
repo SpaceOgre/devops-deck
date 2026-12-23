@@ -1,0 +1,21 @@
+2026-12-14T09:22:43.7000000Z ##[section]Starting: Run tests
+2026-12-14T09:22:43.9000000Z ==============================================================================
+2026-12-14T09:22:44.1000000Z Task         : .NET Core
+2026-12-14T09:22:44.3000000Z Description  : Build, test, package, or publish a dotnet application
+2026-12-14T09:22:44.5000000Z ==============================================================================
+2026-12-14T09:22:44.7000000Z ##[command]/usr/bin/dotnet test tests/Orders.Api.Tests/Orders.Api.Tests.csproj --configuration Release --no-build --logger trx
+2026-12-14T09:22:44.9000000Z [1mTest run for /home/vsts/work/1/s/tests/Orders.Api.Tests/bin/Release/net11.0/Orders.Api.Tests.dll (.NETCoreApp,Version=v11.0)[0m
+2026-12-14T09:22:45.1000000Z A total of 1 test files matched the specified pattern.
+2026-12-14T09:22:45.3000000Z ##[group]OrderTotalsTests
+2026-12-14T09:22:45.3100000Z   [32mPassed[0m OrderTotalsTests.Adds_line_totals [8 ms]
+2026-12-14T09:22:45.3200000Z   [32mPassed[0m OrderTotalsTests.Applies_discount [8 ms]
+2026-12-14T09:22:45.3300000Z   [32mPassed[0m OrderTotalsTests.Rounds_half_even [8 ms]
+2026-12-14T09:22:45.5300000Z ##[endgroup]
+2026-12-14T09:22:45.7300000Z ##[group]ReceiptTests
+2026-12-14T09:22:45.7400000Z   [32mPassed[0m ReceiptTests.Prints_vat_lines [8 ms]
+2026-12-14T09:22:45.7500000Z   [32mPassed[0m ReceiptTests.Prints_currency_code [8 ms]
+2026-12-14T09:22:45.9500000Z ##[endgroup]
+2026-12-14T09:22:46.1500000Z ##[group]RefundTests
+2026-12-14T09:22:46.1600000Z   [32mPassed[0m RefundTests.Refunds_whole_order [8 ms]
+2026-12-14T09:22:46.1700000Z   [32mPassed[0m RefundTests.Refunds_one_line [8 ms]
+2026-12-14T09:22:46.3700000Z   Running RefundTests.Refunds_partly_shipped_order ...

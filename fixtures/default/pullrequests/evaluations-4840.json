@@ -1,0 +1,43 @@
+{
+  "count": 2,
+  "value": [
+    {
+      "evaluationId": "5a3c1e00-0000-4000-8000-000000004840",
+      "status": "approved",
+      "artifactId": "vstfs:///CodeReview/CodeReviewId/5a3c1e00-0000-4000-8000-000000000101/4821",
+      "context": {
+        "buildId": 9105,
+        "buildDefinitionId": 41,
+        "isExpired": false
+      },
+      "configuration": {
+        "id": 1,
+        "isBlocking": true,
+        "isEnabled": true,
+        "type": {
+          "id": "0609b952-1397-4640-95ec-e00a01b2c241",
+          "displayName": "Build"
+        },
+        "settings": {
+          "displayName": "orders-api CI"
+        }
+      },
+      "completedDate": "2026-12-10T09:12:00Z"
+    },
+    {
+      "evaluationId": "5a3c1e00-0000-4000-8000-000048210003",
+      "status": "approved",
+      "artifactId": "vstfs:///CodeReview/CodeReviewId/5a3c1e00-0000-4000-8000-000000000101/4821",
+      "configuration": {
+        "id": 3,
+        "isBlocking": true,
+        "isEnabled": true,
+        "type": {
+          "id": "40e92b44-2fe1-4dd6-b3d8-74a9c21d0c6e",
+          "displayName": "Work item linking"
+        },
+        "settings": {}
+      }
+    }
+  ]
+}

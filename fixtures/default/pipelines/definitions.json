@@ -1,0 +1,60 @@
+{
+  "count": 11,
+  "value": [
+    {
+      "id": 42,
+      "name": "billing-web CI",
+      "path": "\\Services"
+    },
+    {
+      "id": 45,
+      "name": "docs-site CI",
+      "path": "\\Docs"
+    },
+    {
+      "id": 41,
+      "name": "orders-api CI",
+      "path": "\\Services"
+    },
+    {
+      "id": 51,
+      "name": "orders-api Deploy",
+      "path": "\\Deploy"
+    },
+    {
+      "id": 46,
+      "name": "orders-api Merge queue",
+      "path": "\\Services"
+    },
+    {
+      "id": 44,
+      "name": "orders-api PR",
+      "path": "\\Services"
+    },
+    {
+      "id": 53,
+      "name": "orders-api Redeploy",
+      "path": "\\Deploy"
+    },
+    {
+      "id": 43,
+      "name": "search-indexer CI",
+      "path": "\\Services"
+    },
+    {
+      "id": 54,
+      "name": "search-indexer Deploy",
+      "path": "\\Deploy"
+    },
+    {
+      "id": 50,
+      "name": "web Deploy",
+      "path": "\\Deploy"
+    },
+    {
+      "id": 52,
+      "name": "web Nightly",
+      "path": "\\Services"
+    }
+  ]
+}

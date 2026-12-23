@@ -1,0 +1,34 @@
+using Avalonia.Automation;
+using Avalonia.Controls;
+using DevOpsDeck.PhoneUi.Controls;
+
+namespace DevOpsDeck.PhoneUi.Screens;
+
+/// <summary>"Disconnect and remove everything", which asks once more in its place.</summary>
+internal sealed class DisconnectBlock : StackPanel
+{
+    private const string Red = "Status.Failed.Foreground";
+
+    private readonly Phone.PhoneApp _app;
+
+    internal DisconnectBlock(Phone.PhoneApp app)
+    {
+        _app = app;
+        Offer();
+    }
+
+    private void Offer()
+    {
+        Children.Clear();
+        Children.Add(Ui.Setting("Disconnect and remove everything", "the token and all that was read, on this phone", null, "Disconnect and remove everything from this phone", Ask, Red));
+    }
+
+    private void Ask()
+    {
+        Children.Clear();
+        var words = Ui.Text("Remove the token, the lists and the settings from this phone? The token itself still works until you revoke it in Azure DevOps.");
+        AutomationProperties.SetLiveSetting(words, AutomationLiveSetting.Polite);
+        Children.Add(Ui.Padded(
+            Ui.Column(Sizes.IconGap, words, Ui.Wrapped(Ui.Secondary("Remove everything", _app.Disconnect, Red), Ui.Secondary("Keep it", Offer))), Sizes.IconGap, Sizes.IconGap));
+    }
+}

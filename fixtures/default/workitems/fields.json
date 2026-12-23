@@ -1,0 +1,19 @@
+{
+  "count": 14,
+  "value": [
+    { "name": "Title", "referenceName": "System.Title", "type": "string", "readOnly": false },
+    { "name": "State", "referenceName": "System.State", "type": "string", "readOnly": false },
+    { "name": "Assigned To", "referenceName": "System.AssignedTo", "type": "string", "readOnly": false },
+    { "name": "Iteration Path", "referenceName": "System.IterationPath", "type": "treePath", "readOnly": false },
+    { "name": "ID", "referenceName": "System.Id", "type": "integer", "readOnly": true },
+    { "name": "Changed Date", "referenceName": "System.ChangedDate", "type": "dateTime", "readOnly": true },
+    { "name": "Tags", "referenceName": "System.Tags", "type": "plainText", "readOnly": false },
+    { "name": "Priority", "referenceName": "Microsoft.VSTS.Common.Priority", "type": "integer", "readOnly": false },
+    { "name": "Story Points", "referenceName": "Microsoft.VSTS.Scheduling.StoryPoints", "type": "double", "readOnly": false },
+    { "name": "On Test", "referenceName": "Custom.OnTest", "type": "dateTime", "readOnly": false },
+    { "name": "On Prod", "referenceName": "Custom.OnProd", "type": "dateTime", "readOnly": false },
+    { "name": "On Demo", "referenceName": "Custom.OnDemo", "type": "dateTime", "readOnly": false },
+    { "name": "On Staging", "referenceName": "Custom.OnStaging", "type": "dateTime", "readOnly": false },
+    { "name": "Release Notes", "referenceName": "Custom.ReleaseNotes", "type": "html", "readOnly": false }
+  ]
+}

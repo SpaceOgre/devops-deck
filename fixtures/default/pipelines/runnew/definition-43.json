@@ -1,0 +1,19 @@
+{
+  "id": 43,
+  "name": "search-indexer CI",
+  "path": "\\Services",
+  "revision": 3,
+  "queueStatus": "enabled",
+  "repository": {
+    "name": "search-indexer",
+    "type": "TfsGit",
+    "defaultBranch": "refs/heads/develop"
+  },
+  "variables": {
+    "indexName": {
+      "allowOverride": true,
+      "isSecret": false,
+      "value": "synonyms-test"
+    }
+  }
+}

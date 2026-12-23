@@ -1,0 +1,1170 @@
+{
+  "count": 20,
+  "value": [
+    {
+      "id": 1,
+      "isDeleted": false,
+      "status": "active",
+      "publishedDate": "2026-12-11T09:30:00Z",
+      "comments": [
+        {
+          "id": 1,
+          "parentCommentId": 0,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000011",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+            "displayName": "Noor Sample",
+            "uniqueName": "noor@example.test"
+          },
+          "content": "Could this use `TimeProvider` instead of `DateTime.UtcNow`? Then the test does not need to sleep.\n\nThings to check:\n\n- the dictionary never shrinks, so drop tenants that finished\n- `MaxRetries` is read once, at start\n- the [retry guidance](https://learn.example.test/retry-budgets) suggests a token bucket\n\nNot sure about this one. The queue already retries on 503, so we may now retry twice.",
+          "publishedDate": "2026-12-11T09:30:00Z",
+          "isDeleted": false
+        },
+        {
+          "id": 2,
+          "parentCommentId": 1,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000012",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+            "displayName": "Ivo Sample",
+            "uniqueName": "ivo@example.test"
+          },
+          "content": "Could this use `TimeProvider` instead of `DateTime.UtcNow`? Then the test does not need to sleep.\n\nCould this use `TimeProvider` instead of `DateTime.UtcNow`? Then the test does not need to sleep.",
+          "publishedDate": "2026-12-11T09:41:00Z",
+          "isDeleted": false
+        },
+        {
+          "id": 3,
+          "parentCommentId": 1,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000013",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEz",
+            "displayName": "Robin Sample",
+            "uniqueName": "robin@example.test"
+          },
+          "content": "Not sure about this one. The queue already retries on 503, so we may now retry twice.\n\n```json\n{ \"maxRetries\": 5, \"firstDelay\": \"00:00:02\" }\n```",
+          "publishedDate": "2026-12-11T09:52:00Z",
+          "isDeleted": false
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "isDeleted": false,
+      "status": "active",
+      "publishedDate": "2026-12-11T10:07:00Z",
+      "comments": [
+        {
+          "id": 1,
+          "parentCommentId": 0,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000012",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+            "displayName": "Ivo Sample",
+            "uniqueName": "ivo@example.test"
+          },
+          "content": "Nit: the name says *attempts* but the value counts **retries**, which is one less.\n\n1. Queue an export for two tenants.\n2. Throttle the storage emulator.\n3. Check that only the throttled tenant fails.\n\nAgreed. I moved it behind the interface so the tests can swap it.",
+          "publishedDate": "2026-12-11T10:07:00Z",
+          "isDeleted": false
+        },
+        {
+          "id": 2,
+          "parentCommentId": 1,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000013",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEz",
+            "displayName": "Robin Sample",
+            "uniqueName": "robin@example.test"
+          },
+          "content": "Not sure about this one. The queue already retries on 503, so we may now retry twice.",
+          "publishedDate": "2026-12-11T10:18:00Z",
+          "isDeleted": false
+        }
+      ],
+      "threadContext": {
+        "filePath": "/src/Export/ExportWorker.cs",
+        "rightFileStart": {
+          "line": 13,
+          "offset": 1
+        },
+        "rightFileEnd": {
+          "line": 13,
+          "offset": 20
+        }
+      }
+    },
+    {
+      "id": 3,
+      "isDeleted": false,
+      "status": "wontFix",
+      "publishedDate": "2026-12-11T10:44:00Z",
+      "comments": [
+        {
+          "id": 1,
+          "parentCommentId": 0,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000013",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEz",
+            "displayName": "Robin Sample",
+            "uniqueName": "robin@example.test"
+          },
+          "content": "Could this use `TimeProvider` instead of `DateTime.UtcNow`? Then the test does not need to sleep.\n\n| Attempt | Wait |\n|---|---|\n| 1 | 2 s |\n| 2 | 4 s |\n| 3 | 8 s |\n| 4 | 16 s |\n| 5 | 32 s |",
+          "publishedDate": "2026-12-11T10:44:00Z",
+          "isDeleted": false
+        }
+      ],
+      "threadContext": {
+        "filePath": "/src/Export/TenantBudget.cs",
+        "rightFileStart": {
+          "line": 16,
+          "offset": 1
+        },
+        "rightFileEnd": {
+          "line": 16,
+          "offset": 20
+        }
+      }
+    },
+    {
+      "id": 4,
+      "isDeleted": false,
+      "status": "active",
+      "publishedDate": "2026-12-11T11:21:00Z",
+      "comments": [
+        {
+          "id": 1,
+          "parentCommentId": 0,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000001",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+            "displayName": "Alex Example",
+            "uniqueName": "alex.example@example.test"
+          },
+          "content": "The doubling starts at two seconds, so the fifth attempt waits 32 s. Is that within the job's timeout?\n\n1. Queue an export for two tenants.\n2. Throttle the storage emulator.\n3. Check that only the throttled tenant fails.\n\nNit: the name says *attempts* but the value counts **retries**, which is one less.",
+          "publishedDate": "2026-12-11T11:21:00Z",
+          "isDeleted": false
+        },
+        {
+          "id": 2,
+          "parentCommentId": 1,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000011",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+            "displayName": "Noor Sample",
+            "uniqueName": "noor@example.test"
+          },
+          "content": "The budget is read once at start, so a change in the options needs a restart. Is that what we want here?",
+          "publishedDate": "2026-12-11T11:32:00Z",
+          "isDeleted": false
+        }
+      ],
+      "threadContext": {
+        "filePath": "/src/Queue/StorageQueue.cs",
+        "rightFileStart": {
+          "line": 19,
+          "offset": 1
+        },
+        "rightFileEnd": {
+          "line": 19,
+          "offset": 20
+        }
+      }
+    },
+    {
+      "id": 5,
+      "isDeleted": false,
+      "status": "active",
+      "publishedDate": "2026-12-11T11:58:00Z",
+      "comments": [
+        {
+          "id": 1,
+          "parentCommentId": 0,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000011",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+            "displayName": "Noor Sample",
+            "uniqueName": "noor@example.test"
+          },
+          "content": "This allocates a new list on every call. On a busy night that is a few thousand lists a second; could it reuse one?\n\n```\n09:41:02 export 4812 tenant-a attempt 1 throttled (503)\n09:41:04 export 4812 tenant-a attempt 2 throttled (503)\n09:41:08 export 4813 tenant-b waiting\n```",
+          "publishedDate": "2026-12-11T11:58:00Z",
+          "isDeleted": false
+        },
+        {
+          "id": 2,
+          "parentCommentId": 1,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000012",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+            "displayName": "Ivo Sample",
+            "uniqueName": "ivo@example.test"
+          },
+          "content": "Nit: the name says *attempts* but the value counts **retries**, which is one less.",
+          "publishedDate": "2026-12-11T12:09:00Z",
+          "isDeleted": false
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "isDeleted": false,
+      "status": "wontFix",
+      "publishedDate": "2026-12-11T12:35:00Z",
+      "comments": [
+        {
+          "id": 1,
+          "parentCommentId": 0,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000012",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+            "displayName": "Ivo Sample",
+            "uniqueName": "ivo@example.test"
+          },
+          "content": "Not sure about this one. The queue already retries on 503, so we may now retry twice.",
+          "publishedDate": "2026-12-11T12:35:00Z",
+          "isDeleted": false
+        },
+        {
+          "id": 2,
+          "parentCommentId": 1,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000013",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEz",
+            "displayName": "Robin Sample",
+            "uniqueName": "robin@example.test"
+          },
+          "content": "I tried this locally with two tenants and the second one waited for the first. See the log below.\n\n```json\n{ \"maxRetries\": 5, \"firstDelay\": \"00:00:02\" }\n```",
+          "publishedDate": "2026-12-11T12:46:00Z",
+          "isDeleted": false
+        }
+      ],
+      "threadContext": {
+        "filePath": "/tests/Export/RetryBudgetTests.cs",
+        "rightFileStart": {
+          "line": 25,
+          "offset": 1
+        },
+        "rightFileEnd": {
+          "line": 25,
+          "offset": 20
+        }
+      }
+    },
+    {
+      "id": 7,
+      "isDeleted": false,
+      "status": "active",
+      "publishedDate": "2026-12-11T13:12:00Z",
+      "comments": [
+        {
+          "id": 1,
+          "parentCommentId": 0,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000013",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEz",
+            "displayName": "Robin Sample",
+            "uniqueName": "robin@example.test"
+          },
+          "content": "I tried this locally with two tenants and the second one waited for the first. See the log below.",
+          "publishedDate": "2026-12-11T13:12:00Z",
+          "isDeleted": false
+        }
+      ],
+      "threadContext": {
+        "filePath": "/docs/export.md",
+        "rightFileStart": {
+          "line": 28,
+          "offset": 1
+        },
+        "rightFileEnd": {
+          "line": 28,
+          "offset": 20
+        }
+      }
+    },
+    {
+      "id": 8,
+      "isDeleted": false,
+      "status": "active",
+      "publishedDate": "2026-12-11T13:49:00Z",
+      "comments": [
+        {
+          "id": 1,
+          "parentCommentId": 0,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000001",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+            "displayName": "Alex Example",
+            "uniqueName": "alex.example@example.test"
+          },
+          "content": "Nit: the name says *attempts* but the value counts **retries**, which is one less.",
+          "publishedDate": "2026-12-11T13:49:00Z",
+          "isDeleted": false
+        },
+        {
+          "id": 2,
+          "parentCommentId": 1,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000011",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+            "displayName": "Noor Sample",
+            "uniqueName": "noor@example.test"
+          },
+          "content": "Fixed in the latest push.\n\n```\n09:41:02 export 4812 tenant-a attempt 1 throttled (503)\n09:41:04 export 4812 tenant-a attempt 2 throttled (503)\n09:41:08 export 4813 tenant-b waiting\n```",
+          "publishedDate": "2026-12-11T14:00:00Z",
+          "isDeleted": false
+        }
+      ],
+      "threadContext": {
+        "filePath": "/src/Web/Pages/Export.razor",
+        "rightFileStart": {
+          "line": 31,
+          "offset": 1
+        },
+        "rightFileEnd": {
+          "line": 31,
+          "offset": 20
+        }
+      }
+    },
+    {
+      "id": 9,
+      "isDeleted": false,
+      "status": "wontFix",
+      "publishedDate": "2026-12-11T14:26:00Z",
+      "comments": [
+        {
+          "id": 1,
+          "parentCommentId": 0,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000011",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+            "displayName": "Noor Sample",
+            "uniqueName": "noor@example.test"
+          },
+          "content": "Nit: the name says *attempts* but the value counts **retries**, which is one less.\n\nThings to check:\n\n- the dictionary never shrinks, so drop tenants that finished\n- `MaxRetries` is read once, at start\n- the [retry guidance](https://learn.example.test/retry-budgets) suggests a token bucket",
+          "publishedDate": "2026-12-11T14:26:00Z",
+          "isDeleted": false
+        },
+        {
+          "id": 2,
+          "parentCommentId": 1,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000012",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+            "displayName": "Ivo Sample",
+            "uniqueName": "ivo@example.test"
+          },
+          "content": "Nit: the name says *attempts* but the value counts **retries**, which is one less.",
+          "publishedDate": "2026-12-11T14:37:00Z",
+          "isDeleted": false
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "isDeleted": false,
+      "status": "active",
+      "publishedDate": "2026-12-11T15:03:00Z",
+      "comments": [
+        {
+          "id": 1,
+          "parentCommentId": 0,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000012",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+            "displayName": "Ivo Sample",
+            "uniqueName": "ivo@example.test"
+          },
+          "content": "Fixed in the latest push.\n\nFixed in the latest push.",
+          "publishedDate": "2026-12-11T15:03:00Z",
+          "isDeleted": false
+        },
+        {
+          "id": 2,
+          "parentCommentId": 1,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000013",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEz",
+            "displayName": "Robin Sample",
+            "uniqueName": "robin@example.test"
+          },
+          "content": "Looks good to me once the test is in.\n\n```json\n{ \"maxRetries\": 5, \"firstDelay\": \"00:00:02\" }\n```",
+          "publishedDate": "2026-12-11T15:14:00Z",
+          "isDeleted": false
+        },
+        {
+          "id": 3,
+          "parentCommentId": 1,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000001",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+            "displayName": "Alex Example",
+            "uniqueName": "alex.example@example.test"
+          },
+          "content": "Not sure about this one. The queue already retries on 503, so we may now retry twice.\n\nI tried this locally with two tenants and the second one waited for the first. See the log below.",
+          "publishedDate": "2026-12-11T15:25:00Z",
+          "isDeleted": false
+        },
+        {
+          "id": 4,
+          "parentCommentId": 1,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000011",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+            "displayName": "Noor Sample",
+            "uniqueName": "noor@example.test"
+          },
+          "content": "The budget is read once at start, so a change in the options needs a restart. Is that what we want here?\n\n```json\n{ \"maxRetries\": 5, \"firstDelay\": \"00:00:02\" }\n```",
+          "publishedDate": "2026-12-11T15:36:00Z",
+          "isDeleted": false
+        }
+      ],
+      "threadContext": {
+        "filePath": "/src/Export/ExportWorker.cs",
+        "rightFileStart": {
+          "line": 37,
+          "offset": 1
+        },
+        "rightFileEnd": {
+          "line": 37,
+          "offset": 20
+        }
+      }
+    },
+    {
+      "id": 11,
+      "isDeleted": false,
+      "status": "active",
+      "publishedDate": "2026-12-11T15:40:00Z",
+      "comments": [
+        {
+          "id": 1,
+          "parentCommentId": 0,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000013",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEz",
+            "displayName": "Robin Sample",
+            "uniqueName": "robin@example.test"
+          },
+          "content": "Not sure about this one. The queue already retries on 503, so we may now retry twice.\n\n1. Queue an export for two tenants.\n2. Throttle the storage emulator.\n3. Check that only the throttled tenant fails.",
+          "publishedDate": "2026-12-11T15:40:00Z",
+          "isDeleted": false
+        },
+        {
+          "id": 2,
+          "parentCommentId": 1,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000001",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+            "displayName": "Alex Example",
+            "uniqueName": "alex.example@example.test"
+          },
+          "content": "The budget is read once at start, so a change in the options needs a restart. Is that what we want here?\n\nNit: the name says *attempts* but the value counts **retries**, which is one less.",
+          "publishedDate": "2026-12-11T15:51:00Z",
+          "isDeleted": false
+        },
+        {
+          "id": 3,
+          "parentCommentId": 1,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000011",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+            "displayName": "Noor Sample",
+            "uniqueName": "noor@example.test"
+          },
+          "content": "Looks good to me once the test is in.\n\n```json\n{ \"maxRetries\": 5, \"firstDelay\": \"00:00:02\" }\n```\n\nThis allocates a new list on every call. On a busy night that is a few thousand lists a second; could it reuse one?",
+          "publishedDate": "2026-12-11T16:02:00Z",
+          "isDeleted": false
+        },
+        {
+          "id": 4,
+          "parentCommentId": 1,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000012",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+            "displayName": "Ivo Sample",
+            "uniqueName": "ivo@example.test"
+          },
+          "content": "The doubling starts at two seconds, so the fifth attempt waits 32 s. Is that within the job's timeout?\n\n```csharp\nvar budget = _budgets.GetOrAdd(job.TenantId, _ => new RetryBudget(_options.MaxRetries));\nif (!budget.TryTake())\n{\n    return ExportResult.Failed(job, lastError);\n}\n```\n\nAgreed. I moved it behind the interface so the tests can swap it.",
+          "publishedDate": "2026-12-11T16:13:00Z",
+          "isDeleted": false
+        },
+        {
+          "id": 5,
+          "parentCommentId": 1,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000013",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEz",
+            "displayName": "Robin Sample",
+            "uniqueName": "robin@example.test"
+          },
+          "content": "The doubling starts at two seconds, so the fifth attempt waits 32 s. Is that within the job's timeout?\n\nThe doubling starts at two seconds, so the fifth attempt waits 32 s. Is that within the job's timeout?",
+          "publishedDate": "2026-12-11T16:24:00Z",
+          "isDeleted": false
+        },
+        {
+          "id": 6,
+          "parentCommentId": 1,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000001",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+            "displayName": "Alex Example",
+            "uniqueName": "alex.example@example.test"
+          },
+          "content": "The budget is read once at start, so a change in the options needs a restart. Is that what we want here?",
+          "publishedDate": "2026-12-11T16:35:00Z",
+          "isDeleted": false
+        }
+      ],
+      "threadContext": {
+        "filePath": "/src/Export/TenantBudget.cs",
+        "rightFileStart": {
+          "line": 40,
+          "offset": 1
+        },
+        "rightFileEnd": {
+          "line": 40,
+          "offset": 20
+        }
+      }
+    },
+    {
+      "id": 12,
+      "isDeleted": false,
+      "status": "closed",
+      "publishedDate": "2026-12-11T16:17:00Z",
+      "comments": [
+        {
+          "id": 1,
+          "parentCommentId": 0,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000001",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+            "displayName": "Alex Example",
+            "uniqueName": "alex.example@example.test"
+          },
+          "content": "Looks good to me once the test is in.\n\nAgreed. I moved it behind the interface so the tests can swap it.",
+          "publishedDate": "2026-12-11T16:17:00Z",
+          "isDeleted": false
+        },
+        {
+          "id": 2,
+          "parentCommentId": 1,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000011",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+            "displayName": "Noor Sample",
+            "uniqueName": "noor@example.test"
+          },
+          "content": "The budget is read once at start, so a change in the options needs a restart. Is that what we want here?",
+          "publishedDate": "2026-12-11T16:28:00Z",
+          "isDeleted": false
+        },
+        {
+          "id": 3,
+          "parentCommentId": 1,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000012",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+            "displayName": "Ivo Sample",
+            "uniqueName": "ivo@example.test"
+          },
+          "content": "The doubling starts at two seconds, so the fifth attempt waits 32 s. Is that within the job's timeout?",
+          "publishedDate": "2026-12-11T16:39:00Z",
+          "isDeleted": false
+        },
+        {
+          "id": 4,
+          "parentCommentId": 1,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000013",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEz",
+            "displayName": "Robin Sample",
+            "uniqueName": "robin@example.test"
+          },
+          "content": "I tried this locally with two tenants and the second one waited for the first. See the log below.\n\n1. Queue an export for two tenants.\n2. Throttle the storage emulator.\n3. Check that only the throttled tenant fails.\n\nThe doubling starts at two seconds, so the fifth attempt waits 32 s. Is that within the job's timeout?",
+          "publishedDate": "2026-12-11T16:50:00Z",
+          "isDeleted": false
+        },
+        {
+          "id": 5,
+          "parentCommentId": 1,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000001",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+            "displayName": "Alex Example",
+            "uniqueName": "alex.example@example.test"
+          },
+          "content": "Could this use `TimeProvider` instead of `DateTime.UtcNow`? Then the test does not need to sleep.",
+          "publishedDate": "2026-12-11T17:01:00Z",
+          "isDeleted": false
+        },
+        {
+          "id": 6,
+          "parentCommentId": 1,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000011",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+            "displayName": "Noor Sample",
+            "uniqueName": "noor@example.test"
+          },
+          "content": "I tried this locally with two tenants and the second one waited for the first. See the log below.\n\n```csharp\nvar budget = _budgets.GetOrAdd(job.TenantId, _ => new RetryBudget(_options.MaxRetries));\nif (!budget.TryTake())\n{\n    return ExportResult.Failed(job, lastError);\n}\n```\n\nThe budget is read once at start, so a change in the options needs a restart. Is that what we want here?",
+          "publishedDate": "2026-12-11T17:12:00Z",
+          "isDeleted": false
+        },
+        {
+          "id": 7,
+          "parentCommentId": 1,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000012",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+            "displayName": "Ivo Sample",
+            "uniqueName": "ivo@example.test"
+          },
+          "content": "This allocates a new list on every call. On a busy night that is a few thousand lists a second; could it reuse one?",
+          "publishedDate": "2026-12-11T17:23:00Z",
+          "isDeleted": false
+        },
+        {
+          "id": 8,
+          "parentCommentId": 1,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000013",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEz",
+            "displayName": "Robin Sample",
+            "uniqueName": "robin@example.test"
+          },
+          "content": "Not sure about this one. The queue already retries on 503, so we may now retry twice.\n\n```\n09:41:02 export 4812 tenant-a attempt 1 throttled (503)\n09:41:04 export 4812 tenant-a attempt 2 throttled (503)\n09:41:08 export 4813 tenant-b waiting\n```",
+          "publishedDate": "2026-12-11T17:34:00Z",
+          "isDeleted": false
+        }
+      ],
+      "threadContext": {
+        "filePath": "/src/Queue/StorageQueue.cs",
+        "rightFileStart": {
+          "line": 43,
+          "offset": 1
+        },
+        "rightFileEnd": {
+          "line": 43,
+          "offset": 20
+        }
+      }
+    },
+    {
+      "id": 13,
+      "isDeleted": false,
+      "status": "active",
+      "publishedDate": "2026-12-11T16:54:00Z",
+      "comments": [
+        {
+          "id": 1,
+          "parentCommentId": 0,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000011",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+            "displayName": "Noor Sample",
+            "uniqueName": "noor@example.test"
+          },
+          "content": "Nit: the name says *attempts* but the value counts **retries**, which is one less.",
+          "publishedDate": "2026-12-11T16:54:00Z",
+          "isDeleted": false
+        },
+        {
+          "id": 2,
+          "parentCommentId": 1,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000012",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+            "displayName": "Ivo Sample",
+            "uniqueName": "ivo@example.test"
+          },
+          "content": "Looks good to me once the test is in.\n\n```json\n{ \"maxRetries\": 5, \"firstDelay\": \"00:00:02\" }\n```",
+          "publishedDate": "2026-12-11T17:05:00Z",
+          "isDeleted": false
+        },
+        {
+          "id": 3,
+          "parentCommentId": 1,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000013",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEz",
+            "displayName": "Robin Sample",
+            "uniqueName": "robin@example.test"
+          },
+          "content": "Could this use `TimeProvider` instead of `DateTime.UtcNow`? Then the test does not need to sleep.",
+          "publishedDate": "2026-12-11T17:16:00Z",
+          "isDeleted": false
+        },
+        {
+          "id": 4,
+          "parentCommentId": 1,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000001",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+            "displayName": "Alex Example",
+            "uniqueName": "alex.example@example.test"
+          },
+          "content": "Nit: the name says *attempts* but the value counts **retries**, which is one less.",
+          "publishedDate": "2026-12-11T17:27:00Z",
+          "isDeleted": false
+        },
+        {
+          "id": 5,
+          "parentCommentId": 1,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000011",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+            "displayName": "Noor Sample",
+            "uniqueName": "noor@example.test"
+          },
+          "content": "Looks good to me once the test is in.",
+          "publishedDate": "2026-12-11T17:38:00Z",
+          "isDeleted": false
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "isDeleted": false,
+      "status": "active",
+      "publishedDate": "2026-12-11T17:31:00Z",
+      "comments": [
+        {
+          "id": 1,
+          "parentCommentId": 0,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000012",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+            "displayName": "Ivo Sample",
+            "uniqueName": "ivo@example.test"
+          },
+          "content": "The doubling starts at two seconds, so the fifth attempt waits 32 s. Is that within the job's timeout?\n\nCould this use `TimeProvider` instead of `DateTime.UtcNow`? Then the test does not need to sleep.",
+          "publishedDate": "2026-12-11T17:31:00Z",
+          "isDeleted": false
+        },
+        {
+          "id": 2,
+          "parentCommentId": 1,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000013",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEz",
+            "displayName": "Robin Sample",
+            "uniqueName": "robin@example.test"
+          },
+          "content": "Agreed. I moved it behind the interface so the tests can swap it.",
+          "publishedDate": "2026-12-11T17:42:00Z",
+          "isDeleted": false
+        }
+      ],
+      "threadContext": {
+        "filePath": "/tests/Export/RetryBudgetTests.cs",
+        "rightFileStart": {
+          "line": 49,
+          "offset": 1
+        },
+        "rightFileEnd": {
+          "line": 49,
+          "offset": 20
+        }
+      }
+    },
+    {
+      "id": 15,
+      "isDeleted": false,
+      "status": "closed",
+      "publishedDate": "2026-12-11T18:08:00Z",
+      "comments": [
+        {
+          "id": 1,
+          "parentCommentId": 0,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000013",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEz",
+            "displayName": "Robin Sample",
+            "uniqueName": "robin@example.test"
+          },
+          "content": "Not sure about this one. The queue already retries on 503, so we may now retry twice.\n\n```\n09:41:02 export 4812 tenant-a attempt 1 throttled (503)\n09:41:04 export 4812 tenant-a attempt 2 throttled (503)\n09:41:08 export 4813 tenant-b waiting\n```",
+          "publishedDate": "2026-12-11T18:08:00Z",
+          "isDeleted": false
+        },
+        {
+          "id": 2,
+          "parentCommentId": 1,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000001",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+            "displayName": "Alex Example",
+            "uniqueName": "alex.example@example.test"
+          },
+          "content": "Not sure about this one. The queue already retries on 503, so we may now retry twice.\n\n```json\n{ \"maxRetries\": 5, \"firstDelay\": \"00:00:02\" }\n```",
+          "publishedDate": "2026-12-11T18:19:00Z",
+          "isDeleted": false
+        },
+        {
+          "id": 3,
+          "parentCommentId": 1,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000011",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+            "displayName": "Noor Sample",
+            "uniqueName": "noor@example.test"
+          },
+          "content": "The budget is read once at start, so a change in the options needs a restart. Is that what we want here?\n\n```\n09:41:02 export 4812 tenant-a attempt 1 throttled (503)\n09:41:04 export 4812 tenant-a attempt 2 throttled (503)\n09:41:08 export 4813 tenant-b waiting\n```",
+          "publishedDate": "2026-12-11T18:30:00Z",
+          "isDeleted": false
+        },
+        {
+          "id": 4,
+          "parentCommentId": 1,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000012",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+            "displayName": "Ivo Sample",
+            "uniqueName": "ivo@example.test"
+          },
+          "content": "The budget is read once at start, so a change in the options needs a restart. Is that what we want here?\n\n1. Queue an export for two tenants.\n2. Throttle the storage emulator.\n3. Check that only the throttled tenant fails.",
+          "publishedDate": "2026-12-11T18:41:00Z",
+          "isDeleted": false
+        }
+      ],
+      "threadContext": {
+        "filePath": "/docs/export.md",
+        "rightFileStart": {
+          "line": 52,
+          "offset": 1
+        },
+        "rightFileEnd": {
+          "line": 52,
+          "offset": 20
+        }
+      }
+    },
+    {
+      "id": 16,
+      "isDeleted": false,
+      "status": "active",
+      "publishedDate": "2026-12-11T18:45:00Z",
+      "comments": [
+        {
+          "id": 1,
+          "parentCommentId": 0,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000001",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+            "displayName": "Alex Example",
+            "uniqueName": "alex.example@example.test"
+          },
+          "content": "The doubling starts at two seconds, so the fifth attempt waits 32 s. Is that within the job's timeout?\n\n1. Queue an export for two tenants.\n2. Throttle the storage emulator.\n3. Check that only the throttled tenant fails.",
+          "publishedDate": "2026-12-11T18:45:00Z",
+          "isDeleted": false
+        }
+      ],
+      "threadContext": {
+        "filePath": "/src/Web/Pages/Export.razor",
+        "rightFileStart": {
+          "line": 55,
+          "offset": 1
+        },
+        "rightFileEnd": {
+          "line": 55,
+          "offset": 20
+        }
+      }
+    },
+    {
+      "id": 17,
+      "isDeleted": false,
+      "status": "active",
+      "publishedDate": "2026-12-11T19:22:00Z",
+      "comments": [
+        {
+          "id": 1,
+          "parentCommentId": 0,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000011",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+            "displayName": "Noor Sample",
+            "uniqueName": "noor@example.test"
+          },
+          "content": "Could this use `TimeProvider` instead of `DateTime.UtcNow`? Then the test does not need to sleep.\n\n```csharp\nvar budget = _budgets.GetOrAdd(job.TenantId, _ => new RetryBudget(_options.MaxRetries));\nif (!budget.TryTake())\n{\n    return ExportResult.Failed(job, lastError);\n}\n```",
+          "publishedDate": "2026-12-11T19:22:00Z",
+          "isDeleted": false
+        },
+        {
+          "id": 2,
+          "parentCommentId": 1,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000012",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+            "displayName": "Ivo Sample",
+            "uniqueName": "ivo@example.test"
+          },
+          "content": "Not sure about this one. The queue already retries on 503, so we may now retry twice.\n\n```csharp\nvar budget = _budgets.GetOrAdd(job.TenantId, _ => new RetryBudget(_options.MaxRetries));\nif (!budget.TryTake())\n{\n    return ExportResult.Failed(job, lastError);\n}\n```\n\nThis allocates a new list on every call. On a busy night that is a few thousand lists a second; could it reuse one?",
+          "publishedDate": "2026-12-11T19:33:00Z",
+          "isDeleted": false
+        },
+        {
+          "id": 3,
+          "parentCommentId": 1,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000013",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEz",
+            "displayName": "Robin Sample",
+            "uniqueName": "robin@example.test"
+          },
+          "content": "This allocates a new list on every call. On a busy night that is a few thousand lists a second; could it reuse one?\n\n```csharp\nvar budget = _budgets.GetOrAdd(job.TenantId, _ => new RetryBudget(_options.MaxRetries));\nif (!budget.TryTake())\n{\n    return ExportResult.Failed(job, lastError);\n}\n```\n\nLooks good to me once the test is in.",
+          "publishedDate": "2026-12-11T19:44:00Z",
+          "isDeleted": false
+        }
+      ]
+    },
+    {
+      "id": 18,
+      "isDeleted": false,
+      "status": "fixed",
+      "publishedDate": "2026-12-11T19:59:00Z",
+      "comments": [
+        {
+          "id": 1,
+          "parentCommentId": 0,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000012",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+            "displayName": "Ivo Sample",
+            "uniqueName": "ivo@example.test"
+          },
+          "content": "Agreed. I moved it behind the interface so the tests can swap it.\n\n1. Queue an export for two tenants.\n2. Throttle the storage emulator.\n3. Check that only the throttled tenant fails.",
+          "publishedDate": "2026-12-11T19:59:00Z",
+          "isDeleted": false
+        },
+        {
+          "id": 2,
+          "parentCommentId": 1,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000013",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEz",
+            "displayName": "Robin Sample",
+            "uniqueName": "robin@example.test"
+          },
+          "content": "Nit: the name says *attempts* but the value counts **retries**, which is one less.\n\nLooks good to me once the test is in.",
+          "publishedDate": "2026-12-11T20:10:00Z",
+          "isDeleted": false
+        },
+        {
+          "id": 3,
+          "parentCommentId": 1,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000001",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+            "displayName": "Alex Example",
+            "uniqueName": "alex.example@example.test"
+          },
+          "content": "Nit: the name says *attempts* but the value counts **retries**, which is one less.\n\n| Attempt | Wait |\n|---|---|\n| 1 | 2 s |\n| 2 | 4 s |\n| 3 | 8 s |\n| 4 | 16 s |\n| 5 | 32 s |\n\nThis allocates a new list on every call. On a busy night that is a few thousand lists a second; could it reuse one?",
+          "publishedDate": "2026-12-11T20:21:00Z",
+          "isDeleted": false
+        },
+        {
+          "id": 4,
+          "parentCommentId": 1,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000011",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+            "displayName": "Noor Sample",
+            "uniqueName": "noor@example.test"
+          },
+          "content": "Agreed. I moved it behind the interface so the tests can swap it.\n\n| Attempt | Wait |\n|---|---|\n| 1 | 2 s |\n| 2 | 4 s |\n| 3 | 8 s |\n| 4 | 16 s |\n| 5 | 32 s |\n\nThis allocates a new list on every call. On a busy night that is a few thousand lists a second; could it reuse one?",
+          "publishedDate": "2026-12-11T20:32:00Z",
+          "isDeleted": false
+        },
+        {
+          "id": 5,
+          "parentCommentId": 1,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000012",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+            "displayName": "Ivo Sample",
+            "uniqueName": "ivo@example.test"
+          },
+          "content": "Nit: the name says *attempts* but the value counts **retries**, which is one less.",
+          "publishedDate": "2026-12-11T20:43:00Z",
+          "isDeleted": false
+        },
+        {
+          "id": 6,
+          "parentCommentId": 1,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000013",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEz",
+            "displayName": "Robin Sample",
+            "uniqueName": "robin@example.test"
+          },
+          "content": "Looks good to me once the test is in.\n\nFixed in the latest push.",
+          "publishedDate": "2026-12-11T20:54:00Z",
+          "isDeleted": false
+        },
+        {
+          "id": 7,
+          "parentCommentId": 1,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000001",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+            "displayName": "Alex Example",
+            "uniqueName": "alex.example@example.test"
+          },
+          "content": "Could this use `TimeProvider` instead of `DateTime.UtcNow`? Then the test does not need to sleep.\n\nFixed in the latest push.",
+          "publishedDate": "2026-12-11T21:05:00Z",
+          "isDeleted": false
+        },
+        {
+          "id": 8,
+          "parentCommentId": 1,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000011",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+            "displayName": "Noor Sample",
+            "uniqueName": "noor@example.test"
+          },
+          "content": "Could this use `TimeProvider` instead of `DateTime.UtcNow`? Then the test does not need to sleep.\n\n| Attempt | Wait |\n|---|---|\n| 1 | 2 s |\n| 2 | 4 s |\n| 3 | 8 s |\n| 4 | 16 s |\n| 5 | 32 s |",
+          "publishedDate": "2026-12-11T21:16:00Z",
+          "isDeleted": false
+        }
+      ],
+      "threadContext": {
+        "filePath": "/src/Export/ExportWorker.cs",
+        "rightFileStart": {
+          "line": 61,
+          "offset": 1
+        },
+        "rightFileEnd": {
+          "line": 61,
+          "offset": 20
+        }
+      }
+    },
+    {
+      "id": 19,
+      "isDeleted": false,
+      "status": "active",
+      "publishedDate": "2026-12-11T20:36:00Z",
+      "comments": [
+        {
+          "id": 1,
+          "parentCommentId": 0,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000013",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEz",
+            "displayName": "Robin Sample",
+            "uniqueName": "robin@example.test"
+          },
+          "content": "The doubling starts at two seconds, so the fifth attempt waits 32 s. Is that within the job's timeout?\n\nThe doubling starts at two seconds, so the fifth attempt waits 32 s. Is that within the job's timeout?",
+          "publishedDate": "2026-12-11T20:36:00Z",
+          "isDeleted": false
+        }
+      ],
+      "threadContext": {
+        "filePath": "/src/Export/TenantBudget.cs",
+        "rightFileStart": {
+          "line": 64,
+          "offset": 1
+        },
+        "rightFileEnd": {
+          "line": 64,
+          "offset": 20
+        }
+      }
+    },
+    {
+      "id": 20,
+      "isDeleted": false,
+      "status": "active",
+      "publishedDate": "2026-12-11T21:13:00Z",
+      "comments": [
+        {
+          "id": 1,
+          "parentCommentId": 0,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000001",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+            "displayName": "Alex Example",
+            "uniqueName": "alex.example@example.test"
+          },
+          "content": "I tried this locally with two tenants and the second one waited for the first. See the log below.\n\n```json\n{ \"maxRetries\": 5, \"firstDelay\": \"00:00:02\" }\n```\n\nI tried this locally with two tenants and the second one waited for the first. See the log below.",
+          "publishedDate": "2026-12-11T21:13:00Z",
+          "isDeleted": false
+        }
+      ],
+      "threadContext": {
+        "filePath": "/src/Queue/StorageQueue.cs",
+        "rightFileStart": {
+          "line": 67,
+          "offset": 1
+        },
+        "rightFileEnd": {
+          "line": 67,
+          "offset": 20
+        }
+      }
+    }
+  ]
+}

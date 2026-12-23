@@ -1,0 +1,44 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:mv="using:MarkView.Avalonia"
+             x:Class="DevOpsDeck.PhoneUi.DeckApp"
+             RequestedThemeVariant="Default">
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceInclude Source="avares://DevOpsDeck.Android/Design/Tokens.axaml" />
+        <ResourceInclude Source="avares://DevOpsDeck.Android/Design/Icons.axaml" />
+      </ResourceDictionary.MergedDictionaries>
+      <!-- Android's sign for sharing, in the design's strokes. -->
+      <StreamGeometry x:Key="Icon.Phone.Share">M5.8,7 L10.2,4.6 M5.8,9 L10.2,11.4 M4,6 A2,2 0 1 0 4,10 A2,2 0 1 0 4,6 M12,1.7 A2,2 0 1 0 12,5.7 A2,2 0 1 0 12,1.7 M12,10.3 A2,2 0 1 0 12,14.3 A2,2 0 1 0 12,10.3</StreamGeometry>
+      <StreamGeometry x:Key="Icon.Phone.NoNetwork">M2,2 L14,14 M1.75,6.25 C2.5,5.5 3.4,4.9 4.4,4.5 M7,3.8 C9.75,3.6 12.4,4.5 14.25,6.25 M4.25,9 C4.9,8.4 5.7,8 6.5,7.8 M10.2,8.1 C10.75,8.3 11.3,8.6 11.75,9 M6.75,11.5 C7.5,11 8.5,11 9.25,11.5 M8,13.5 L8.01,13.5</StreamGeometry>
+      <StreamGeometry x:Key="Icon.Phone.Key">M10.5,2 A3.5,3.5 0 1 0 10.5,9 A3.5,3.5 0 1 0 10.5,2 M8,8 L2.5,13.5 M4.25,11.75 L6,13.5 M11.25,4.75 L11.26,4.75</StreamGeometry>
+      <!-- The desktop's templates for these are in a file with everything else it has. -->
+      <ControlTheme x:Key="{x:Type c:MarkdownView}" TargetType="c:MarkdownView">
+        <Setter Property="Template">
+          <ControlTemplate>
+            <Panel>
+              <mv:MarkdownViewer Name="PART_Viewer" IsVisible="{TemplateBinding IsRendered}"
+                                 ScrollViewer.VerticalScrollBarVisibility="Disabled" />
+              <TextBlock Text="{TemplateBinding Markdown}" TextWrapping="Wrap" IsVisible="{TemplateBinding IsFallback}" />
+            </Panel>
+          </ControlTemplate>
+        </Setter>
+      </ControlTheme>
+      <ControlTheme x:Key="{x:Type c:MarkdownDetails}" TargetType="c:MarkdownDetails">
+        <Setter Property="Spacing" Value="{StaticResource Space.2}" />
+        <Setter Property="Template">
+          <ControlTemplate>
+            <Button Name="PART_Header" Padding="{StaticResource Inset.Code}" MinHeight="48" Background="Transparent">
+              <TextBlock Inlines="{TemplateBinding SummaryInlines}" TextWrapping="Wrap" />
+            </Button>
+          </ControlTemplate>
+        </Setter>
+      </ControlTheme>
+    </ResourceDictionary>
+  </Application.Resources>
+  <Application.Styles>
+    <FluentTheme />
+  </Application.Styles>
+</Application>

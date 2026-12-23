@@ -1,0 +1,801 @@
+{
+  "count": 17,
+  "value": [
+    {
+      "id": 1,
+      "isDeleted": false,
+      "status": "active",
+      "publishedDate": "2026-12-14T07:40:00Z",
+      "threadContext": {
+        "filePath": "/src/Export/RetryBudget.cs",
+        "rightFileStart": {
+          "line": 42,
+          "offset": 1
+        },
+        "rightFileEnd": {
+          "line": 42,
+          "offset": 40
+        }
+      },
+      "comments": [
+        {
+          "id": 1,
+          "parentCommentId": 0,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000012",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+            "displayName": "Ivo Sample",
+            "uniqueName": "ivo@example.test"
+          },
+          "content": "The budget is shared by every export job, so one stuck tenant can use it up for everyone. Could it be per tenant?\n\n```csharp\nvar budget = _budgets.GetOrAdd(job.TenantId, _ => new RetryBudget(_options.MaxRetries));\n```\n\nThings to check:\n\n- the dictionary never shrinks, so drop tenants that finished\n- `MaxRetries` is read once, at start\n- the [retry guidance](https://learn.example.test/retry-budgets) suggests a token bucket",
+          "publishedDate": "2026-12-14T07:40:00Z",
+          "isDeleted": false,
+          "usersLiked": [
+            {
+              "id": "5a3c1e00-0000-4000-8000-000000000011",
+              "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+              "displayName": "Noor Sample",
+              "uniqueName": "noor@example.test"
+            }
+          ]
+        },
+        {
+          "id": 2,
+          "parentCommentId": 1,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000001",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+            "displayName": "Alex Example",
+            "uniqueName": "alex.example@example.test"
+          },
+          "content": "Good catch 👍 Per tenant makes sense; I will drop the entry when the job completes.\n\nTried it with two tenants ✅ :tada: ❤️ ⚠️ 1️⃣ 👍🏽 👨‍👩‍👧 🇸🇪 ✔",
+          "publishedDate": "2026-12-14T08:05:00Z",
+          "isDeleted": false
+        },
+        {
+          "id": 3,
+          "parentCommentId": 1,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000001",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+            "displayName": "Alex Example",
+            "uniqueName": "alex.example@example.test"
+          },
+          "content": "(draft, removed)",
+          "publishedDate": "2026-12-14T08:06:00Z",
+          "isDeleted": true
+        },
+        {
+          "id": 4,
+          "parentCommentId": 1,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000012",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+            "displayName": "Ivo Sample",
+            "uniqueName": "ivo@example.test"
+          },
+          "content": "Thanks @<5A3C1E00-0000-4000-8000-000000000001>. A test with two tenants would make the intent clear.",
+          "publishedDate": "2026-12-14T08:20:00Z",
+          "isDeleted": false
+        }
+      ],
+      "pullRequestThreadContext": {
+        "changeTrackingId": 2,
+        "iterationContext": {
+          "firstComparingIteration": 1,
+          "secondComparingIteration": 3
+        }
+      }
+    },
+    {
+      "id": 2,
+      "isDeleted": false,
+      "status": "pending",
+      "publishedDate": "2026-12-14T08:10:00Z",
+      "identities": {
+        "1": {
+          "id": "5a3c1e00-0000-4000-8000-000000000016",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDE2",
+          "displayName": "Rui Sample",
+          "uniqueName": "rui.sample@example.test"
+        }
+      },
+      "comments": [
+        {
+          "id": 1,
+          "parentCommentId": 0,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000011",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+            "displayName": "Noor Sample",
+            "uniqueName": "noor@example.test"
+          },
+          "content": "Holding my vote until @<5A3C1E00-0000-4000-8000-000000000016> has the load test numbers. **Not blocking** otherwise.",
+          "publishedDate": "2026-12-14T08:10:00Z",
+          "isDeleted": false,
+          "usersLiked": [
+            {
+              "id": "5a3c1e00-0000-4000-8000-000000000001",
+              "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+              "displayName": "Alex Example",
+              "uniqueName": "alex.example@example.test"
+            },
+            {
+              "id": "5a3c1e00-0000-4000-8000-000000000011",
+              "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+              "displayName": "Noor Sample",
+              "uniqueName": "noor@example.test"
+            }
+          ]
+        },
+        {
+          "id": 2,
+          "parentCommentId": 1,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000001",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+            "displayName": "Alex Example",
+            "uniqueName": "alex.example@example.test"
+          },
+          "content": "The load test runs after !4817 is in, since both touch the export host. Numbers go on #4199 when they are ready.\n\nRelease notes: <code>fabrikam-load-runner</code> 2.4.0 → 3.0.0: no releases in this range; see [Releases](https://example.com/fabrikam-load-runner/releases).",
+          "publishedDate": "2026-12-14T08:40:00Z",
+          "isDeleted": false
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "isDeleted": false,
+      "status": "fixed",
+      "publishedDate": "2026-12-13T15:00:00Z",
+      "threadContext": {
+        "filePath": "/src/Export/ExportWorker.cs",
+        "rightFileStart": {
+          "line": 17,
+          "offset": 1
+        },
+        "rightFileEnd": {
+          "line": 17,
+          "offset": 40
+        }
+      },
+      "comments": [
+        {
+          "id": 1,
+          "parentCommentId": 0,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000012",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+            "displayName": "Ivo Sample",
+            "uniqueName": "ivo@example.test"
+          },
+          "content": "Log the retry count at warning level, not information.",
+          "publishedDate": "2026-12-13T15:00:00Z",
+          "isDeleted": false
+        },
+        {
+          "id": 2,
+          "parentCommentId": 1,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000001",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+            "displayName": "Alex Example",
+            "uniqueName": "alex.example@example.test"
+          },
+          "content": "Done in the second commit.",
+          "publishedDate": "2026-12-13T16:30:00Z",
+          "isDeleted": false
+        }
+      ],
+      "pullRequestThreadContext": {
+        "changeTrackingId": 3,
+        "iterationContext": {
+          "firstComparingIteration": 1,
+          "secondComparingIteration": 3
+        }
+      }
+    },
+    {
+      "id": 5,
+      "isDeleted": false,
+      "status": "wontFix",
+      "publishedDate": "2026-12-13T15:20:00Z",
+      "comments": [
+        {
+          "id": 1,
+          "parentCommentId": 0,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000011",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+            "displayName": "Noor Sample",
+            "uniqueName": "noor@example.test"
+          },
+          "content": "Could the budget be configured per environment?",
+          "publishedDate": "2026-12-13T15:20:00Z",
+          "isDeleted": false
+        },
+        {
+          "id": 2,
+          "parentCommentId": 1,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000001",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+            "displayName": "Alex Example",
+            "uniqueName": "alex.example@example.test"
+          },
+          "content": "Not in this change; the defaults are the same everywhere for now.",
+          "publishedDate": "2026-12-13T16:40:00Z",
+          "isDeleted": false
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "isDeleted": true,
+      "status": "active",
+      "publishedDate": "2026-12-13T15:30:00Z",
+      "comments": [
+        {
+          "id": 1,
+          "parentCommentId": 0,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000012",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+            "displayName": "Ivo Sample",
+            "uniqueName": "ivo@example.test"
+          },
+          "content": "(thread deleted)",
+          "publishedDate": "2026-12-13T15:30:00Z",
+          "isDeleted": false
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "isDeleted": false,
+      "publishedDate": "2026-12-14T08:00:00Z",
+      "properties": {
+        "CodeReviewThreadType": {
+          "$type": "System.String",
+          "$value": "VoteUpdate"
+        }
+      },
+      "comments": [
+        {
+          "id": 1,
+          "parentCommentId": 0,
+          "commentType": "system",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000012",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+            "displayName": "Ivo Sample",
+            "uniqueName": "ivo@example.test"
+          },
+          "content": "Ivo Sample voted -5",
+          "publishedDate": "2026-12-14T08:00:00Z",
+          "isDeleted": false
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "isDeleted": false,
+      "status": "active",
+      "publishedDate": "2026-12-14T08:20:00Z",
+      "comments": [
+        {
+          "id": 1,
+          "parentCommentId": 0,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000090",
+            "displayName": "Azure Pipelines Test Service",
+            "uniqueName": "5a3c1e00-0000-4000-8000-000000000090@5a3c1e00-0000-4000-8000-0000000000aa"
+          },
+          "content": "> ✓ Diff coverage check succeeded.\n> 112/114 (98.25 %) changed lines are covered up to [Update 2](https://dev.azure.com/fabrikam-sample/Sample%20Project/_git/orders-api/pullrequest/4821?_a=files&iteration=2). Diff coverage target is 70.00 %\n\n<details> <summary> Details </summary>\n\n| Changed files | Lines covered | Changed lines covered |\n|---|---|---|\n| [src/Export.Worker/Features/Retry/Budgets/TenantRetryBudgetRegistry.cs](https://dev.azure.com/fabrikam-sample/Sample%20Project/_git/orders-api/pullrequest/4821?_a=files&path=/src/Export.Worker/Features/Retry/Budgets/TenantRetryBudgetRegistry.cs) | 41/41 | 18/18 |\n| [src/Export.Worker/Features/Retry/Budgets/RetryBudget.cs](https://dev.azure.com/fabrikam-sample/Sample%20Project/_git/orders-api/pullrequest/4821?_a=files&path=/src/Export.Worker/Features/Retry/Budgets/RetryBudget.cs) | 63/65 | 27/29 |\n| [src/Export.Worker/Infrastructure/Configuration/ExportRetryOptionsValidator.cs](https://dev.azure.com/fabrikam-sample/Sample%20Project/_git/orders-api/pullrequest/4821?_a=files&path=/src/Export.Worker/Infrastructure/Configuration/ExportRetryOptionsValidator.cs) | 22/22 | 9/9 |\n| [src/Export.Web/Pages/Exports/Components/FailedExportRetryButton.razor.cs](https://dev.azure.com/fabrikam-sample/Sample%20Project/_git/orders-api/pullrequest/4821?_a=files&path=/src/Export.Web/Pages/Exports/Components/FailedExportRetryButton.razor.cs) | 58/58 | 58/58 |\n\n</details>",
+          "publishedDate": "2026-12-14T08:20:00Z",
+          "isDeleted": false,
+          "usersLiked": null
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "status": "active",
+      "publishedDate": "2026-12-14T08:40:00Z",
+      "threadContext": {
+        "filePath": "/src/Export/RetryBudget.cs",
+        "rightFileStart": {
+          "line": 28,
+          "offset": 1
+        },
+        "rightFileEnd": {
+          "line": 28,
+          "offset": 96
+        }
+      },
+      "pullRequestThreadContext": {
+        "changeTrackingId": 2,
+        "iterationContext": {
+          "firstComparingIteration": 1,
+          "secondComparingIteration": 3
+        }
+      },
+      "comments": [
+        {
+          "id": 1,
+          "parentCommentId": 0,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000011",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+            "displayName": "Noor Sample",
+            "uniqueName": "noor@example.test"
+          },
+          "content": "`GetOrAdd` may run the factory twice under contention. Harmless here, since the extra `TenantBudget` is dropped, but worth a comment?",
+          "publishedDate": "2026-12-14T08:40:00Z",
+          "isDeleted": false
+        }
+      ],
+      "isDeleted": false
+    },
+    {
+      "id": 9,
+      "status": "active",
+      "publishedDate": "2026-12-14T08:45:00Z",
+      "threadContext": {
+        "filePath": "/src/Export/RetryBudget.cs",
+        "leftFileStart": {
+          "line": 38,
+          "offset": 1
+        },
+        "leftFileEnd": {
+          "line": 38,
+          "offset": 43
+        }
+      },
+      "pullRequestThreadContext": {
+        "changeTrackingId": 2,
+        "iterationContext": {
+          "firstComparingIteration": 1,
+          "secondComparingIteration": 3
+        }
+      },
+      "comments": [
+        {
+          "id": 1,
+          "parentCommentId": 0,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000012",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+            "displayName": "Ivo Sample",
+            "uniqueName": "ivo@example.test"
+          },
+          "content": "This was the only atomic step. Does `TenantBudget.TrySpend` keep it?",
+          "publishedDate": "2026-12-14T08:45:00Z",
+          "isDeleted": false,
+          "usersLiked": [
+            {
+              "id": "5a3c1e00-0000-4000-8000-000000000011",
+              "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+              "displayName": "Noor Sample",
+              "uniqueName": "noor@example.test"
+            },
+            {
+              "id": "5a3c1e00-0000-4000-8000-000000000012",
+              "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+              "displayName": "Ivo Sample",
+              "uniqueName": "ivo@example.test"
+            }
+          ]
+        },
+        {
+          "id": 2,
+          "parentCommentId": 1,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000001",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+            "displayName": "Alex Example",
+            "uniqueName": "alex.example@example.test"
+          },
+          "content": "Yes, it uses `Interlocked.CompareExchange` on its own counter.",
+          "publishedDate": "2026-12-14T09:05:00Z",
+          "isDeleted": false
+        }
+      ],
+      "isDeleted": false
+    },
+    {
+      "id": 10,
+      "status": "fixed",
+      "publishedDate": "2026-12-13T16:00:00Z",
+      "threadContext": {
+        "filePath": "/src/Export/RetryBudget.cs",
+        "rightFileStart": {
+          "line": 16,
+          "offset": 1
+        },
+        "rightFileEnd": {
+          "line": 16,
+          "offset": 62
+        }
+      },
+      "pullRequestThreadContext": {
+        "changeTrackingId": 2,
+        "iterationContext": {
+          "firstComparingIteration": 1,
+          "secondComparingIteration": 3
+        }
+      },
+      "comments": [
+        {
+          "id": 1,
+          "parentCommentId": 0,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000011",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+            "displayName": "Noor Sample",
+            "uniqueName": "noor@example.test"
+          },
+          "content": "A negative limit should fail here rather than later.",
+          "publishedDate": "2026-12-13T16:00:00Z",
+          "isDeleted": false
+        },
+        {
+          "id": 2,
+          "parentCommentId": 1,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000001",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+            "displayName": "Alex Example",
+            "uniqueName": "alex.example@example.test"
+          },
+          "content": "Added the guard.",
+          "publishedDate": "2026-12-13T16:40:00Z",
+          "isDeleted": false
+        }
+      ],
+      "isDeleted": false
+    },
+    {
+      "id": 11,
+      "status": "active",
+      "publishedDate": "2026-12-14T08:50:00Z",
+      "threadContext": {
+        "filePath": "/src/Export/RetryBudget.cs"
+      },
+      "pullRequestThreadContext": {
+        "changeTrackingId": 2,
+        "iterationContext": {
+          "firstComparingIteration": 1,
+          "secondComparingIteration": 3
+        }
+      },
+      "comments": [
+        {
+          "id": 1,
+          "parentCommentId": 0,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000012",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+            "displayName": "Ivo Sample",
+            "uniqueName": "ivo@example.test"
+          },
+          "content": "Should this class move next to `TenantBudget` in its own folder?",
+          "publishedDate": "2026-12-14T08:50:00Z",
+          "isDeleted": false
+        }
+      ],
+      "isDeleted": false
+    },
+    {
+      "id": 12,
+      "status": "active",
+      "publishedDate": "2026-12-13T14:00:00Z",
+      "threadContext": {
+        "filePath": "/src/Export/RetryBudget.cs",
+        "rightFileStart": {
+          "line": 36,
+          "offset": 1
+        },
+        "rightFileEnd": {
+          "line": 36,
+          "offset": 44
+        }
+      },
+      "pullRequestThreadContext": {
+        "changeTrackingId": 2,
+        "iterationContext": {
+          "firstComparingIteration": 1,
+          "secondComparingIteration": 1
+        },
+        "trackingCriteria": {
+          "firstComparingIteration": 1,
+          "secondComparingIteration": 3,
+          "origFilePath": "/src/Export/RetryBudget.cs",
+          "origRightFileStart": {
+            "line": 30,
+            "offset": 1
+          },
+          "origRightFileEnd": {
+            "line": 30,
+            "offset": 30
+          }
+        }
+      },
+      "comments": [
+        {
+          "id": 1,
+          "parentCommentId": 0,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000011",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+            "displayName": "Noor Sample",
+            "uniqueName": "noor@example.test"
+          },
+          "content": "Reset with no tenant clears everyone. Is that what the dashboard's button means?",
+          "publishedDate": "2026-12-13T14:00:00Z",
+          "isDeleted": false
+        }
+      ],
+      "isDeleted": false
+    },
+    {
+      "id": 13,
+      "status": "active",
+      "publishedDate": "2026-12-13T15:10:00Z",
+      "threadContext": {
+        "filePath": "/src/Export/RetryBudget.cs",
+        "rightFileStart": {
+          "line": 31,
+          "offset": 1
+        },
+        "rightFileEnd": {
+          "line": 31,
+          "offset": 30
+        }
+      },
+      "pullRequestThreadContext": {
+        "changeTrackingId": 2,
+        "iterationContext": {
+          "firstComparingIteration": 1,
+          "secondComparingIteration": 2
+        }
+      },
+      "comments": [
+        {
+          "id": 1,
+          "parentCommentId": 0,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000012",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+            "displayName": "Ivo Sample",
+            "uniqueName": "ivo@example.test"
+          },
+          "content": "In the second push this line logged the tenant id. Was that dropped on purpose?",
+          "publishedDate": "2026-12-13T15:10:00Z",
+          "isDeleted": false
+        }
+      ],
+      "isDeleted": false
+    },
+    {
+      "id": 14,
+      "status": "active",
+      "publishedDate": "2026-12-14T09:00:00Z",
+      "threadContext": {
+        "filePath": "/src/Export/RetryBudget.cs",
+        "rightFileStart": {
+          "line": 22,
+          "offset": 16
+        },
+        "rightFileEnd": {
+          "line": 23,
+          "offset": 90
+        }
+      },
+      "pullRequestThreadContext": {
+        "changeTrackingId": 2,
+        "iterationContext": {
+          "firstComparingIteration": 1,
+          "secondComparingIteration": 3
+        }
+      },
+      "comments": [
+        {
+          "id": 1,
+          "parentCommentId": 0,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000011",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+            "displayName": "Noor Sample",
+            "uniqueName": "noor@example.test"
+          },
+          "content": "A tenant never seen reports the full limit; say so in the summary.",
+          "publishedDate": "2026-12-14T09:00:00Z",
+          "isDeleted": false
+        }
+      ],
+      "isDeleted": false
+    },
+    {
+      "id": 15,
+      "status": "active",
+      "publishedDate": "2026-12-13T16:20:00Z",
+      "threadContext": {
+        "filePath": "/src/Export/TenantBudget.cs",
+        "rightFileStart": {
+          "line": 28,
+          "offset": 1
+        },
+        "rightFileEnd": {
+          "line": 28,
+          "offset": 46
+        }
+      },
+      "pullRequestThreadContext": {
+        "changeTrackingId": 4,
+        "iterationContext": {
+          "firstComparingIteration": 2,
+          "secondComparingIteration": 2
+        },
+        "trackingCriteria": {
+          "firstComparingIteration": 1,
+          "secondComparingIteration": 2,
+          "origFilePath": "/src/Export/TenantBudget.cs",
+          "origRightFileStart": {
+            "line": 29,
+            "offset": 1
+          },
+          "origRightFileEnd": {
+            "line": 29,
+            "offset": 46
+          }
+        }
+      },
+      "comments": [
+        {
+          "id": 1,
+          "parentCommentId": 0,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000011",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+            "displayName": "Noor Sample",
+            "uniqueName": "noor@example.test"
+          },
+          "content": "Resetting the window here and spending below reads twice under one lock; fine, but say so in a comment.",
+          "publishedDate": "2026-12-13T16:20:00Z",
+          "isDeleted": false
+        }
+      ],
+      "isDeleted": false
+    },
+    {
+      "id": 16,
+      "status": "fixed",
+      "publishedDate": "2026-12-13T16:40:00Z",
+      "threadContext": {
+        "filePath": "/src/Export/RetryBudget.cs",
+        "leftFileStart": {
+          "line": 10,
+          "offset": 1
+        },
+        "leftFileEnd": {
+          "line": 10,
+          "offset": 24
+        }
+      },
+      "pullRequestThreadContext": {
+        "changeTrackingId": 2,
+        "iterationContext": {
+          "firstComparingIteration": 2,
+          "secondComparingIteration": 3
+        }
+      },
+      "comments": [
+        {
+          "id": 1,
+          "parentCommentId": 0,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000012",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+            "displayName": "Ivo Sample",
+            "uniqueName": "ivo@example.test"
+          },
+          "content": "Between the second and third push this field moved; is the order on purpose?",
+          "publishedDate": "2026-12-13T16:40:00Z",
+          "isDeleted": false
+        },
+        {
+          "id": 2,
+          "parentCommentId": 1,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000011",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+            "displayName": "Noor Sample",
+            "uniqueName": "noor@example.test"
+          },
+          "content": "Yes, grouped with the other window fields.",
+          "publishedDate": "2026-12-13T17:05:00Z",
+          "isDeleted": false
+        }
+      ],
+      "isDeleted": false
+    },
+    {
+      "id": 17,
+      "status": "active",
+      "publishedDate": "2026-12-13T17:30:00Z",
+      "threadContext": {
+        "filePath": "/src/Export/RetryBudget.cs",
+        "rightFileStart": {
+          "line": 44,
+          "offset": 1
+        },
+        "rightFileEnd": {
+          "line": 44,
+          "offset": 83
+        }
+      },
+      "pullRequestThreadContext": {
+        "changeTrackingId": 2,
+        "iterationContext": {
+          "firstComparingIteration": 2,
+          "secondComparingIteration": 2
+        },
+        "trackingCriteria": {
+          "firstComparingIteration": 1,
+          "secondComparingIteration": 2,
+          "origFilePath": "/src/Export/RetryBudget.cs",
+          "origRightFileStart": {
+            "line": 52,
+            "offset": 1
+          },
+          "origRightFileEnd": {
+            "line": 52,
+            "offset": 20
+          }
+        }
+      },
+      "comments": [
+        {
+          "id": 1,
+          "parentCommentId": 0,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000011",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+            "displayName": "Noor Sample",
+            "uniqueName": "noor@example.test"
+          },
+          "content": "In the second push this reset was further down; does a running export still keep its budget?",
+          "publishedDate": "2026-12-13T17:30:00Z",
+          "isDeleted": false
+        }
+      ],
+      "isDeleted": false
+    }
+  ]
+}

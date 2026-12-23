@@ -1,0 +1,59 @@
+{
+  "pullRequestId": 4826,
+  "title": "Validate currency codes at the API edge",
+  "status": "active",
+  "isDraft": false,
+  "createdBy": {
+    "id": "5a3c1e00-0000-4000-8000-000000000012",
+    "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+    "displayName": "Ivo Sample",
+    "uniqueName": "ivo@example.test"
+  },
+  "autoCompleteSetBy": {
+    "id": "5a3c1e00-0000-4000-8000-000000000012",
+    "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+    "displayName": "Ivo Sample",
+    "uniqueName": "ivo@example.test"
+  },
+  "creationDate": "2026-12-13T15:40:00Z",
+  "completionOptions": {
+    "mergeStrategy": "squash",
+    "mergeCommitMessage": "Validate payment currency codes",
+    "deleteSourceBranch": false,
+    "transitionWorkItems": true,
+    "autoCompleteIgnoreConfigIds": [33]
+  },
+  "sourceRefName": "refs/heads/feature/payments/validate-iso-4217-currency-codes-at-the-api-edge-before-the-ledger-write",
+  "targetRefName": "refs/heads/main",
+  "mergeStatus": "succeeded",
+  "repository": {
+    "id": "5a3c1e00-0000-4000-8000-000000000501",
+    "name": "orders-api",
+    "webUrl": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_git/orders-api",
+    "project": {
+      "id": "5a3c1e00-0000-4000-8000-000000000101",
+      "name": "Sample Project"
+    }
+  },
+  "reviewers": [
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000001",
+      "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+      "displayName": "Alex Example",
+      "isFlagged": true,
+      "uniqueName": "alex.example@example.test",
+      "vote": 0,
+      "isRequired": true
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000011",
+      "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+      "displayName": "Noor Sample",
+      "uniqueName": "noor@example.test",
+      "vote": -5
+    }
+  ],
+  "url": "https://dev.azure.com/fabrikam-sample/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/pullRequests/4826",
+  "description": "Unknown currency codes reached the ledger and failed there. They are rejected with a 400 now.",
+  "labels": []
+}

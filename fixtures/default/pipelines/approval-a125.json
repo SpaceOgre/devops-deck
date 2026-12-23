@@ -1,0 +1,80 @@
+{
+  "id": "5a3c1e00-0000-4000-8000-00000000a125",
+  "steps": [
+    {
+      "assignedApprover": {
+        "id": "5a3c1e00-0000-4000-8000-000000000001",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+        "displayName": "Alex Example",
+        "uniqueName": "alex.example@example.test"
+      },
+      "actualApprover": {
+        "id": "5a3c1e00-0000-4000-8000-000000000001",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+        "displayName": "Alex Example",
+        "uniqueName": "alex.example@example.test"
+      },
+      "status": "rejected",
+      "comment": "Holding prod until the payment fix is out. Rerun after 14:00.",
+      "initiatedOn": "2026-12-14T06:50:00Z",
+      "order": 1,
+      "permissions": "view",
+      "lastModifiedOn": "2026-12-14T07:48:10Z"
+    },
+    {
+      "assignedApprover": {
+        "id": "5a3c1e00-0000-4000-8000-000000000002",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAy",
+        "displayName": "Robin Sample",
+        "uniqueName": "robin.sample@example.test"
+      },
+      "status": "pending",
+      "comment": null,
+      "initiatedOn": "2026-12-14T06:50:00Z",
+      "order": 1,
+      "permissions": "view"
+    },
+    {
+      "assignedApprover": {
+        "id": "5a3c1e00-0000-4000-8000-000000000021",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDIx",
+        "displayName": "Kim Sample",
+        "uniqueName": "kim.sample@example.test"
+      },
+      "status": "pending",
+      "comment": null,
+      "initiatedOn": "2026-12-14T06:50:00Z",
+      "order": 1,
+      "permissions": "view"
+    },
+    {
+      "assignedApprover": {
+        "id": "5a3c1e00-0000-4000-8000-000000000023",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDIz",
+        "displayName": "Jo Sample",
+        "uniqueName": "jo.sample@example.test"
+      },
+      "status": "pending",
+      "comment": null,
+      "initiatedOn": "2026-12-14T06:50:00Z",
+      "order": 1,
+      "permissions": "view"
+    }
+  ],
+  "status": "rejected",
+  "createdOn": "2026-12-14T06:50:00Z",
+  "lastModifiedOn": "2026-12-14T07:48:10Z",
+  "executionOrder": "anyOrder",
+  "minRequiredApprovers": 1,
+  "instructions": "",
+  "blockedApprovers": [],
+  "permissions": "view",
+  "pipeline": {
+    "owner": {
+      "id": 9125,
+      "name": "release-20261214.1"
+    },
+    "id": "50",
+    "name": "web Deploy"
+  }
+}

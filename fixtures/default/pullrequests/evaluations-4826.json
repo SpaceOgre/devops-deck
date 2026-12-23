@@ -1,0 +1,121 @@
+{
+  "count": 7,
+  "value": [
+    {
+      "evaluationId": "5a3c1e00-0000-4000-8000-000048260001",
+      "status": "approved",
+      "artifactId": "vstfs:///CodeReview/CodeReviewId/5a3c1e00-0000-4000-8000-000000000101/4826",
+      "configuration": {
+        "id": 1,
+        "isBlocking": true,
+        "isEnabled": true,
+        "type": {
+          "id": "0609b952-1397-4640-95ec-e00a01b2c241",
+          "displayName": "Build"
+        },
+        "settings": {
+          "displayName": "orders-api CI"
+        }
+      }
+    },
+    {
+      "evaluationId": "5a3c1e00-0000-4000-8000-000048260002",
+      "status": "rejected",
+      "artifactId": "vstfs:///CodeReview/CodeReviewId/5a3c1e00-0000-4000-8000-000000000101/4826",
+      "configuration": {
+        "id": 2,
+        "isBlocking": true,
+        "isEnabled": true,
+        "type": {
+          "id": "fa4e907d-c16b-4a4c-9dfa-4906e5d171dd",
+          "displayName": "Minimum number of reviewers"
+        },
+        "settings": {}
+      }
+    },
+    {
+      "evaluationId": "5a3c1e00-0000-4000-8000-000048260003",
+      "status": "rejected",
+      "artifactId": "vstfs:///CodeReview/CodeReviewId/5a3c1e00-0000-4000-8000-000000000101/4826",
+      "configuration": {
+        "id": 3,
+        "isBlocking": true,
+        "isEnabled": true,
+        "type": {
+          "id": "c6a1889d-b943-4856-b76f-9e46bb6b0df2",
+          "displayName": "Comment requirements"
+        },
+        "settings": {}
+      }
+    },
+    {
+      "evaluationId": "5a3c1e00-0000-4000-8000-000048260004",
+      "status": "queued",
+      "artifactId": "vstfs:///CodeReview/CodeReviewId/5a3c1e00-0000-4000-8000-000000000101/4826",
+      "configuration": {
+        "id": 11,
+        "isBlocking": true,
+        "isEnabled": true,
+        "type": {
+          "id": "cbdc66da-9728-4af8-aada-9a5a32e4a226",
+          "displayName": "Status"
+        },
+        "settings": {
+          "statusGenre": "release-train",
+          "statusName": "position"
+        }
+      }
+    },
+    {
+      "evaluationId": "5a3c1e00-0000-4000-8000-000048260009",
+      "status": "rejected",
+      "artifactId": "vstfs:///CodeReview/CodeReviewId/5a3c1e00-0000-4000-8000-000000000101/4826",
+      "configuration": {
+        "id": 31,
+        "isBlocking": false,
+        "isEnabled": true,
+        "type": {
+          "id": "40e92b44-2fe1-4dd6-b3d8-74a9c21d0c6e",
+          "displayName": "Work item linking"
+        },
+        "settings": {}
+      }
+    },
+    {
+      "evaluationId": "5a3c1e00-0000-4000-8000-000048260010",
+      "status": "running",
+      "configuration": {
+        "id": 32,
+        "isBlocking": false,
+        "isEnabled": true,
+        "type": {
+          "id": "cbdc66da-9728-4af8-aada-9a5a32e4a226",
+          "displayName": "Status"
+        },
+        "settings": {
+          "displayName": "API contract review",
+          "statusGenre": "contracts",
+          "statusName": "review"
+        }
+      }
+    },
+    {
+      "evaluationId": "5a3c1e00-0000-4000-8000-000048260011",
+      "status": "queued",
+      "configuration": {
+        "id": 33,
+        "isBlocking": false,
+        "isEnabled": true,
+        "type": {
+          "id": "cbdc66da-9728-4af8-aada-9a5a32e4a226",
+          "displayName": "Status"
+        },
+        "settings": {
+          "displayName": "Documentation preview",
+          "statusGenre": "docs",
+          "statusName": "preview"
+        }
+      }
+    }
+  ]
+}

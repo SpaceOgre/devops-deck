@@ -1,0 +1,34 @@
+{
+  "count": 2,
+  "value": [
+    {
+      "id": 9101,
+      "buildNumber": "20261214.3",
+      "status": "inProgress",
+      "result": null,
+      "queueTime": "2026-12-14T09:10:00.123Z",
+      "startTime": "2026-12-14T09:11:02Z",
+      "sourceBranch": "refs/heads/feature/retry-policy",
+      "sourceVersion": "4f2a9c1e0b7d4e8f9a6b5c4d3e2f1a0b9c8d7e6f",
+      "reason": "individualCI",
+      "requestedFor": { "id": "5a3c1e00-0000-4000-8000-000000000001", "displayName": "Alex Example", "uniqueName": "alex.example@example.test" },
+      "definition": { "id": 41, "name": "orders-api CI", "path": "\\Services" },
+      "triggerInfo": { "ci.sourceBranch": "refs/heads/feature/retry-policy", "ci.message": "Add retries to the order client\n\nLonger text.", "ci.triggerRepository": "orders-api" },
+      "_links": { "web": { "href": "https://dev.azure.com/contoso-test/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=9101" } }
+    },
+    {
+      "id": 9088,
+      "buildNumber": "20261213.7",
+      "status": 2,
+      "result": 8,
+      "queueTime": "2026-12-13T15:00:00",
+      "startTime": "2026-12-13T15:00:30Z",
+      "finishTime": "2026-12-13T15:20:00Z",
+      "sourceBranch": "refs/pull/4821/merge",
+      "reason": "pullRequest",
+      "definition": { "id": 42, "name": "billing-web PR" },
+      "triggerInfo": { "pr.number": "4821", "pr.isFork": "False", "some.number": 3 },
+      "futureField": { "anything": true }
+    }
+  ]
+}

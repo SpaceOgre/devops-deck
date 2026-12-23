@@ -1,0 +1,10 @@
+{
+  "count": 5,
+  "value": [
+    { "name": "Title", "referenceName": "System.Title", "type": "string", "readOnly": false, "usage": "workItem", "isIdentity": false, "isPicklist": false, "url": "https://dev.azure.com/contoso-test/_apis/wit/fields/System.Title" },
+    { "name": "ID", "referenceName": "System.Id", "type": "integer", "readOnly": true, "usage": "workItem" },
+    { "name": "On Test", "referenceName": "Custom.OnTest", "type": "dateTime", "readOnly": false, "description": "Set by the deploy step." },
+    { "name": "On Prod", "referenceName": "Custom.OnProd", "type": "dateTime" },
+    { "name": "No reference name" }
+  ]
+}

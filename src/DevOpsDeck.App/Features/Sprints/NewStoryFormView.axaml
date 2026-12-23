@@ -1,0 +1,151 @@
+<!--
+  The New user story dialog's content, drawn inside the confirm dialog (ConfirmDialog.Form). First the fields, in the
+  approved order: title (focused), where, place, parent, assignee, description (Write and Preview) and acceptance
+  criteria (only for a type that has them). Then, in the review step, what the story will be; the dialog itself draws
+  the request, the check and the buttons.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:sp="using:DevOpsDeck.App.Features.Sprints"
+             xmlns:wi="using:DevOpsDeck.App.Features.WorkItems"
+             x:Class="DevOpsDeck.App.Features.Sprints.NewStoryFormView"
+             x:DataType="sp:NewStoryForm">
+    <Panel>
+        <StackPanel Spacing="{StaticResource Space.3}" IsVisible="{Binding IsChoosing}">
+            <StackPanel Spacing="{StaticResource Space.1}">
+                <TextBlock Classes="small secondary" Text="Title" />
+                <TextBox x:Name="TitleBox" Text="{Binding TitleText, Mode=TwoWay}" AutomationProperties.Name="Title" />
+            </StackPanel>
+
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="{StaticResource Space.2}">
+                <StackPanel Spacing="{StaticResource Space.1}">
+                    <TextBlock Classes="small secondary" Text="Where" />
+                    <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding Wheres}" SelectedItem="{Binding Where}"
+                              AutomationProperties.Name="Where">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="wi:MoveTarget">
+                                <TextBlock TextTrimming="CharacterEllipsis">
+                                    <TextBlock.Text>
+                                        <MultiBinding StringFormat="{}{0} ({1})">
+                                            <Binding Path="Display" />
+                                            <Binding Path="Detail" />
+                                        </MultiBinding>
+                                    </TextBlock.Text>
+                                </TextBlock>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Spacing="{StaticResource Space.1}">
+                    <TextBlock Classes="small secondary" Text="Place" />
+                    <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding Places}" SelectedItem="{Binding PlaceChoice}"
+                              IsEnabled="{Binding CanPlace}" AutomationProperties.Name="Place" />
+                </StackPanel>
+            </Grid>
+            <TextBlock Classes="small muted" Text="{Binding PlaceNote}" TextWrapping="Wrap"
+                       IsVisible="{Binding PlaceNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="{StaticResource Space.2}">
+                <StackPanel Spacing="{StaticResource Space.1}">
+                    <TextBlock Classes="small secondary" Text="Parent (optional)" />
+                    <c:SearchPicker ItemsSource="{Binding Parents.Matches}" SearchText="{Binding Parents.Query}"
+                                    SelectedItem="{Binding Parent}" PlaceholderText="None" AutomationProperties.Name="Parent" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Spacing="{StaticResource Space.1}">
+                    <TextBlock Classes="small secondary" Text="Assigned to" />
+                    <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding People}" SelectedItem="{Binding Assignee}"
+                              AutomationProperties.Name="Assigned to" />
+                </StackPanel>
+            </Grid>
+            <TextBlock Classes="small muted" Text="{Binding ParentNote}" TextWrapping="Wrap"
+                       IsVisible="{Binding ParentNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+            <StackPanel Spacing="{StaticResource Space.1}">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.2}">
+                    <TextBlock Classes="small secondary" Text="Description (optional)" VerticalAlignment="Bottom" />
+                    <c:TabBar Grid.Column="1">
+                        <c:TabBarItem Title="Write" Shortcut="Ctrl+Shift+P" IsSelected="{Binding IsWriting, Mode=OneWay}"
+                                      Command="{Binding ShowWriteCommand}" />
+                        <c:TabBarItem Title="Preview" Shortcut="Ctrl+Shift+P" IsSelected="{Binding IsPreviewing, Mode=OneWay}"
+                                      Command="{Binding ShowPreviewCommand}" />
+                    </c:TabBar>
+                </Grid>
+                <TextBox x:Name="DescriptionBox" Classes="multiline" Text="{Binding Description, Mode=TwoWay}"
+                         IsVisible="{Binding IsWriting}" AutomationProperties.Name="Description"
+                         PlaceholderText="Markdown, with Write and Preview" />
+                <Border Classes="preview" IsVisible="{Binding IsPreviewing}">
+                    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                        <Panel x:Name="Preview" />
+                    </ScrollViewer>
+                </Border>
+            </StackPanel>
+
+            <StackPanel Spacing="{StaticResource Space.1}" IsVisible="{Binding HasAcceptanceCriteria}">
+                <TextBlock Classes="small secondary" Text="Acceptance criteria (optional)" />
+                <TextBox Classes="multiline" Text="{Binding AcceptanceCriteria, Mode=TwoWay}" AutomationProperties.Name="Acceptance criteria" PlaceholderText="Markdown" />
+            </StackPanel>
+            <TextBlock Classes="small muted" Text="{Binding AcceptanceNote}" TextWrapping="Wrap"
+                       IsVisible="{Binding AcceptanceNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        </StackPanel>
+
+        <Border IsVisible="{Binding IsReviewing}"
+                Background="{DynamicResource Surface.App}"
+                BorderBrush="{DynamicResource Border.Subtle}"
+                BorderThickness="{StaticResource Edge.All}"
+                CornerRadius="{StaticResource Radius.Medium}"
+                Padding="{StaticResource Inset.3}">
+            <StackPanel Spacing="{StaticResource Space.3}">
+                <ItemsControl ItemsSource="{Binding Facts}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Spacing="{StaticResource Space.1}" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="x:String">
+                            <SelectableTextBlock Classes="small" Text="{Binding}" TextWrapping="Wrap" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <ItemsControl ItemsSource="{Binding Texts}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Spacing="{StaticResource Space.3}" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="sp:StoryReviewText">
+                            <StackPanel Spacing="{StaticResource Space.1}">
+                                <TextBlock Classes="small secondary" Text="{Binding Heading}" />
+                                <SelectableTextBlock Classes="small" Text="{Binding Shown}" TextWrapping="Wrap" />
+                                <Button Classes="ghost" HorizontalAlignment="Left" Content="{Binding ToggleText}"
+                                        Command="{Binding ToggleCommand}" IsVisible="{Binding IsLong}"
+                                        AutomationProperties.Name="{Binding ToggleName}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Border>
+    </Panel>
+
+    <UserControl.Styles>
+        <Style Selector="TextBox.multiline">
+            <Setter Property="AcceptsReturn" Value="True" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="VerticalContentAlignment" Value="Top" />
+            <Setter Property="MinHeight" Value="{StaticResource Size.MessageBox.Min}" />
+            <Setter Property="MaxHeight" Value="{StaticResource Size.MessageBox.Max}" />
+        </Style>
+        <Style Selector="Border.preview">
+            <Setter Property="Background" Value="{DynamicResource Surface.App}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Border.Subtle}" />
+            <Setter Property="BorderThickness" Value="{StaticResource Edge.All}" />
+            <Setter Property="CornerRadius" Value="{StaticResource Radius.Medium}" />
+            <Setter Property="Padding" Value="{StaticResource Inset.3}" />
+            <Setter Property="MinHeight" Value="{StaticResource Size.MessageBox.Min}" />
+            <Setter Property="MaxHeight" Value="{StaticResource Size.MessageBox.Max}" />
+        </Style>
+    </UserControl.Styles>
+</UserControl>

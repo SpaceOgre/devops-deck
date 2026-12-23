@@ -1,0 +1,22 @@
+{
+  "evaluationId": "5a3c1e00-0000-4000-8000-000048090001",
+  "status": "queued",
+  "artifactId": "vstfs:///CodeReview/CodeReviewId/5a3c1e00-0000-4000-8000-000000000101/4809",
+  "configuration": {
+    "id": 1,
+    "isBlocking": true,
+    "isEnabled": true,
+    "type": {
+      "id": "0609b952-1397-4640-95ec-e00a01b2c241",
+      "displayName": "Build"
+    },
+    "settings": {
+      "displayName": "orders-api CI"
+    }
+  },
+  "context": {
+    "buildDefinitionId": 41,
+    "isExpired": false
+  },
+  "startedDate": "2026-12-14T08:20:00Z"
+}

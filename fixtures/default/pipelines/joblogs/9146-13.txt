@@ -1,0 +1,11 @@
+2026-12-12T16:00:49.5500000Z ##[section]Starting: Check links
+2026-12-12T16:00:49.6000000Z ##[command]npx docs-links check docs --relative-only
+2026-12-12T16:00:49.9000000Z [32mok[0m   docs/index.md
+2026-12-12T16:00:50.2000000Z [32mok[0m   docs/setup/configure.md
+2026-12-12T16:00:50.5000000Z [32mok[0m   docs/reference/api.md
+2026-12-12T16:00:50.8000000Z [32mok[0m   docs/reference/errors.md
+2026-12-12T16:00:50.8500000Z [31mfail[0m docs/setup/install.md
+2026-12-12T16:00:50.9000000Z ##[error]docs/setup/install.md(42): broken link to ../reference/cli-options.md (the file does not exist).
+2026-12-12T16:00:50.9500000Z 1 broken link in 5 pages.
+2026-12-12T16:00:51.0000000Z ##[error]Bash exited with code '1'.
+2026-12-12T16:00:51.0500000Z ##[section]Finishing: Check links

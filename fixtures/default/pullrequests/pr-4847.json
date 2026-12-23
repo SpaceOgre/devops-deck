@@ -1,0 +1,37 @@
+{
+  "pullRequestId": 4847,
+  "title": "Describe the export API in the developer guide",
+  "status": "active",
+  "isDraft": false,
+  "createdBy": {
+    "id": "5a3c1e00-0000-4000-8000-000000000002",
+    "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAy",
+    "displayName": "Robin Sample",
+    "uniqueName": "robin@example.test"
+  },
+  "creationDate": "2026-12-13T11:05:00Z",
+  "sourceRefName": "refs/heads/docs/export-api",
+  "targetRefName": "refs/heads/main",
+  "mergeStatus": "succeeded",
+  "repository": {
+    "id": "5a3c1e00-0000-4000-8000-000000000504",
+    "name": "docs-site",
+    "webUrl": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_git/docs-site",
+    "project": {
+      "id": "5a3c1e00-0000-4000-8000-000000000101",
+      "name": "Sample Project"
+    }
+  },
+  "reviewers": [
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000015",
+      "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDE1",
+      "displayName": "Sam Sample",
+      "uniqueName": "sam@example.test",
+      "vote": 0
+    }
+  ],
+  "url": "https://dev.azure.com/fabrikam-sample/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000504/pullRequests/4847",
+  "description": "",
+  "labels": []
+}

@@ -1,0 +1,80 @@
+<!-- Settings › Pages: the page the app starts on, which pages and blocks of My work show, and in what order. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:d="using:DevOpsDeck.App.Shared.Design"
+             xmlns:s="using:DevOpsDeck.App.Features.Settings"
+             x:Class="DevOpsDeck.App.Features.Settings.PagesTabView"
+             x:DataType="s:PagesViewModel">
+    <UserControl.DataTemplates>
+        <DataTemplate x:DataType="s:PlaceRow">
+            <c:ReorderRow Classes="card" ItemName="{Binding Title}" CanRemove="False" CanMoveUp="{Binding CanMoveUp}" CanMoveDown="{Binding CanMoveDown}"
+                          MoveUpCommand="{Binding MoveUpCommand}" MoveDownCommand="{Binding MoveDownCommand}">
+                <StackPanel Spacing="{StaticResource Space.2}">
+                    <c:SettingRow Classes="inner" Title="{Binding Title}" Description="{Binding Note}">
+                        <c:SettingRow.Leading>
+                            <c:GlyphIcon Data="{Binding IconKey, Converter={x:Static d:ResourceGeometryConverter.Instance}}" />
+                        </c:SettingRow.Leading>
+                        <c:Switch IsChecked="{Binding IsOn}" IsEnabled="{Binding IsAvailable}" />
+                    </c:SettingRow>
+                    <c:SettingRow Classes="inner" Title="Show failed runs for" IsVisible="{Binding HasRunDays}" Margin="{StaticResource Inset.UnderTitle}">
+                        <ComboBox ItemsSource="{Binding RunDayChoices}" SelectedItem="{Binding SelectedRunDays}"
+                                  MinWidth="{StaticResource Size.FieldBox}" AutomationProperties.Name="Show failed runs for">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="s:RunDaysChoice">
+                                    <TextBlock Text="{Binding Title}" />
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                    </c:SettingRow>
+                </StackPanel>
+            </c:ReorderRow>
+        </DataTemplate>
+    </UserControl.DataTemplates>
+    <ScrollViewer>
+        <c:ReadableWidth MaxContentWidth="{StaticResource Size.SettingsPage.Max}">
+            <StackPanel Margin="{StaticResource Inset.6}" Spacing="{StaticResource Space.6}">
+                <TextBlock Classes="heading" Text="Pages" AutomationProperties.HeadingLevel="1" />
+                <c:SettingCard>
+                    <c:SettingRow Title="Start on" Description="{Binding StartNote}">
+                        <ComboBox ItemsSource="{Binding StartChoices}" SelectedItem="{Binding SelectedStart}"
+                                  IsVisible="{Binding HasStartChoices}" MinWidth="{StaticResource Size.FieldBox}"
+                                  AutomationProperties.Name="Start on">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="s:StartChoice">
+                                    <TextBlock Text="{Binding Title}" />
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                    </c:SettingRow>
+                </c:SettingCard>
+
+                <c:SettingCard Title="Pages" Note="A page that is off reads nothing. Settings is always on.">
+                    <ItemsControl ItemsSource="{Binding Pages}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <c:RuledStackPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                    </ItemsControl>
+                </c:SettingCard>
+
+                <c:SettingCard Title="Blocks of My work" Note="A block that is off is not shown and is not read.">
+                    <ItemsControl ItemsSource="{Binding Blocks}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <c:RuledStackPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                    </ItemsControl>
+                </c:SettingCard>
+
+                <c:SettingCard>
+                    <c:SettingRow Title="Reset to default" Description="Every page and block on, in the app's own order, starting on My work">
+                        <Button Content="Reset" Command="{Binding ResetCommand}" AutomationProperties.Name="Reset pages and blocks to default" />
+                    </c:SettingRow>
+                </c:SettingCard>
+            </StackPanel>
+        </c:ReadableWidth>
+    </ScrollViewer>
+</UserControl>

@@ -1,0 +1,744 @@
+<!--
+  The detail pane for the selected pull request (part of the slice's public contract; the home page shows it too): the
+  title, branches and actions with their shortcuts above four tabs (keys 1 to 4): Overview (checks, reviewers, linked
+  work items, the description rendered as Markdown), Comments (unresolved threads, then resolved collapsed; the selected
+  one outlined, with its actions; long threads collapsed), Files (the latest iteration's files as a tree) and Commits.
+  Each tab has its own scroll position, loading and error lines.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:tags="using:DevOpsDeck.App.Shared.Tags"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:pr="using:DevOpsDeck.App.Features.PullRequests"
+             xmlns:wi="using:DevOpsDeck.App.Features.WorkItems"
+             xmlns:panes="using:DevOpsDeck.App.Shared.Panes"
+             xmlns:lists="using:DevOpsDeck.App.Shared.Lists"
+             x:Class="DevOpsDeck.App.Features.PullRequests.PullRequestDetailView"
+             x:DataType="pr:PullRequestDetailViewModel">
+    <UserControl.Resources>
+        <ItemsPanelTemplate x:Key="BadgePanel">
+            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}" />
+        </ItemsPanelTemplate>
+        <ItemsPanelTemplate x:Key="ThreadPanel">
+            <StackPanel Spacing="{StaticResource Space.Comment}" />
+        </ItemsPanelTemplate>
+
+        <DataTemplate x:Key="CheckRowContent" x:DataType="pr:CheckEntry">
+            <Panel>
+                <c:ListRow Status="{Binding Row.Status}" Title="{Binding Row.Name}" Metadata="{Binding Metadata}"
+                           IsVisible="{Binding !CanMakeOptional}" />
+                <c:FitSwitch IsVisible="{Binding CanMakeOptional}">
+                    <c:ListRow Status="{Binding Row.Status}" Title="{Binding Row.Name}" Metadata="{Binding Metadata}" />
+                    <StackPanel>
+                        <c:ListRow Status="{Binding Row.Status}" Title="{Binding Row.Name}" />
+                        <TextBlock Classes="small muted" Text="{Binding Metadata}" TextWrapping="Wrap"
+                                   Margin="{StaticResource Inset.UnderTitle}" />
+                    </StackPanel>
+                </c:FitSwitch>
+            </Panel>
+        </DataTemplate>
+
+        <!-- A thread's comments and its actions: the Comments tab's thread and a thread in a file's diff share it. -->
+        <DataTemplate x:Key="ThreadBody" x:DataType="pr:ThreadRow">
+            <StackPanel Spacing="{StaticResource Space.3}">
+                <!-- The comments, or on a collapsed long thread the first, "N earlier replies" and the last two.
+                     Rows are updated in place by comment id, so an unchanged comment keeps its Markdown. -->
+                <ItemsControl ItemsSource="{Binding Items}" ItemsPanel="{StaticResource ThreadPanel}">
+                    <ItemsControl.DataTemplates>
+                        <!-- Each comment its own unit (Shared/Design/Controls/CommentBlock): replies on a rule. -->
+                        <DataTemplate x:DataType="pr:ThreadCommentRow">
+                            <c:CommentBlock Person="{Binding AuthorPerson}" Author="{Binding Author}" Age="{Binding Age}"
+                                            AgeToolTip="{Binding PublishedAt}" IsReply="{Binding IsReply}"
+                                            LikeCount="{Binding LikeCount}" IsLikedByMe="{Binding IsLikedByMe}"
+                                            LikesToolTip="{Binding LikesToolTip}" LikeCommand="{Binding ToggleLike}"
+                                            LikeCommandParameter="{Binding}">
+                                <c:MarkdownView Markdown="{Binding Content}" Images="{Binding Images}" LinkCommand="{Binding OpenLink}"
+                                                Mentions="{Binding Mentions}" MentionCommand="{Binding OpenMention}"
+                                                MentionBrowserCommand="{Binding OpenMentionInBrowser}" />
+                            </c:CommentBlock>
+                        </DataTemplate>
+                        <DataTemplate x:DataType="pr:EarlierRepliesRow">
+                            <c:CommentBlock IsReply="True">
+                                <Button Classes="ghost" Command="{Binding Expand}" HorizontalAlignment="Left"
+                                        ToolTip.Tip="Show every reply in this thread (V)">
+                                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}">
+                                        <c:GlyphIcon Data="{StaticResource Icon.ChevronRight}" />
+                                        <TextBlock Text="{Binding Text}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                            </c:CommentBlock>
+                        </DataTemplate>
+                    </ItemsControl.DataTemplates>
+                </ItemsControl>
+                <!-- An expanded long thread can be collapsed again. -->
+                <Button Classes="ghost" Command="{Binding ToggleExpandedCommand}" HorizontalAlignment="Left"
+                        IsVisible="{Binding IsExpanded}" ToolTip.Tip="Hide the earlier replies again (V)">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}">
+                        <c:GlyphIcon Data="{StaticResource Icon.ChevronDown}" />
+                        <TextBlock Text="Hide earlier replies" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+                <WrapPanel ItemSpacing="{StaticResource Space.2}" LineSpacing="{StaticResource Space.2}" IsVisible="{Binding IsSelected}">
+                    <c:ActionButton For="{Binding Reply}" />
+                    <c:ActionButton For="{Binding Resolve}" IsVisible="{Binding IsUnresolved}" />
+                    <c:ActionButton For="{Binding Reactivate}" IsVisible="{Binding !IsUnresolved}" />
+                    <Button Content="Send to Claude..." Command="{Binding SendToClaude}" CommandParameter="{Binding}"
+                            IsVisible="{Binding SendToClaude, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                </WrapPanel>
+            </StackPanel>
+        </DataTemplate>
+
+        <!-- One comment thread: status, place, comments (Markdown, as the description), and its actions when selected.
+             A press anywhere on it selects it (code-behind), so R, E and Shift+E act on it. A thread on a file has
+             "Show in diff" (Enter while it is selected and the pane has the focus). -->
+        <DataTemplate x:Key="ThreadTemplate" x:DataType="pr:ThreadRow">
+            <Border Classes="thread" Classes.selected="{Binding IsSelected}">
+                <StackPanel Spacing="{StaticResource Space.3}">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Classes="ghost" Command="{Binding ShowInDiff}" CommandParameter="{Binding}"
+                                IsVisible="{Binding IsOnFile}" ToolTip.Tip="Open the file's diff at this thread (Enter)">
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}">
+                                <c:GlyphIcon Data="{StaticResource Icon.Columns}" />
+                                <TextBlock Text="Show in diff" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <Button DockPanel.Dock="Right" Classes="ghost icon" Command="{Binding OpenInEditor}" CommandParameter="{Binding}"
+                                IsVisible="{Binding CanOpenInEditor}" ToolTip.Tip="Open the thread's file in your editor (Shift+O)"
+                                AutomationProperties.Name="Open the thread's file in your editor">
+                            <c:GlyphIcon Data="{StaticResource Icon.Code}" />
+                        </Button>
+                        <!-- A DockPanel, so a long path trims before "Show in diff" (a narrow side pane). -->
+                        <DockPanel>
+                            <c:StatusDot DockPanel.Dock="Left" Status="{Binding Status}" ShowGlyph="True" Margin="{StaticResource Inset.TrailingGap}" />
+                            <TextBlock DockPanel.Dock="Left" Classes="small secondary" Text="{Binding StatusText}" VerticalAlignment="Center"
+                                       Margin="{StaticResource Inset.TrailingGap}" />
+                            <TextBlock Classes="small mono muted" Text="{Binding Location}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                       ToolTip.Tip="{Binding Location}" Margin="{StaticResource Inset.TrailingGap}"
+                                       IsVisible="{Binding Location, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                        </DockPanel>
+                    </DockPanel>
+                    <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ThreadBody}" />
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <UserControl.Styles>
+        <!-- A check's Re-queue shows while its row has the cursor or the pointer (it is still reached with Tab). -->
+        <Style Selector="Button.requeue">
+            <Setter Property="Opacity" Value="0" />
+            <Setter Property="IsHitTestVisible" Value="False" />
+        </Style>
+        <Style Selector="StackPanel.check-row:pointerover Button.requeue, StackPanel.check-row.cursor Button.requeue, Button.requeue:focus-within">
+            <Setter Property="Opacity" Value="1" />
+            <Setter Property="IsHitTestVisible" Value="True" />
+        </Style>
+        <Style Selector="Border.thread">
+            <Setter Property="Background" Value="{DynamicResource Surface.Panel}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Border.Subtle}" />
+            <Setter Property="BorderThickness" Value="{StaticResource Edge.All}" />
+            <Setter Property="CornerRadius" Value="{StaticResource Radius.Medium}" />
+            <Setter Property="Padding" Value="{StaticResource Inset.Panel}" />
+        </Style>
+        <Style Selector="Border.thread.diff">
+            <Setter Property="Padding" Value="{StaticResource Inset.DiffThread}" />
+        </Style>
+        <Style Selector="Border.thread.selected">
+            <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+        </Style>
+        <Style Selector="Border.filter">
+            <Setter Property="Background" Value="{DynamicResource Surface.Raised}" />
+            <Setter Property="CornerRadius" Value="{StaticResource Radius.Medium}" />
+            <Setter Property="Padding" Value="{StaticResource Inset.Row}" />
+            <Setter Property="Margin" Value="{StaticResource Inset.RowLine.Flush}" />
+        </Style>
+    </UserControl.Styles>
+
+    <Panel Background="{DynamicResource Surface.App}">
+        <TextBlock Classes="muted"
+                   Margin="{StaticResource Inset.6}"
+                   TextWrapping="Wrap"
+                   IsVisible="{Binding !HasSelection}"
+                   Text="Select a pull request to see its checks, reviewers and description." />
+
+        <!-- The header and the actions stay above the tabs; each tab scrolls on its own and keeps its position. -->
+        <!-- A changed file opens inside Files, with the same tree beside the diff when there is room.
+             Full-page diff uses the same workspace with only the compact PR header. A commit has its own header. -->
+        <DockPanel>
+            <c:ReadableWidth DockPanel.Dock="Top" IsVisible="{Binding ShowsFullPrHeader}">
+            <StackPanel Margin="{StaticResource Inset.PaneHeader}" Spacing="{StaticResource Space.6}">
+                <TextBlock Classes="small muted" Text="{Binding Selected.UpdatedText}"
+                           ToolTip.Tip="{Binding Selected.UpdatedToolTip}"
+                           IsVisible="{Binding Selected.UpdatedText, Converter={x:Static StringConverters.IsNotNullOrEmpty}, FallbackValue=False}" />
+                <!-- Header -->
+                <StackPanel Spacing="{StaticResource Space.2}">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                        <c:StatusDot Status="{Binding Selected.Status, FallbackValue=Neutral}" ShowGlyph="True" />
+                        <SelectableTextBlock Classes="mono muted" Text="{Binding Selected.IdText}" VerticalAlignment="Center" />
+                        <ItemsControl ItemsSource="{Binding Selected.Summary}" ItemsPanel="{StaticResource BadgePanel}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="pr:PullRequestBadge">
+                                    <c:Badge Text="{Binding Text}" Tone="{Binding Tone}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                    <SelectableTextBlock Classes="heading" Text="{Binding Selected.Title}" TextWrapping="Wrap" />
+                    <tags:TagEditorView DataContext="{Binding TagEditing}" />
+                    <!-- The avatar and the author's name are one item, so the line never separates or squeezes them; a
+                         long branch wraps inside the pane instead of running past it. -->
+                    <WrapPanel ItemSpacing="{StaticResource Space.1}">
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}">
+                            <c:Avatar Person="{Binding Selected.AuthorPerson, FallbackValue={x:Null}}" />
+                            <SelectableTextBlock Classes="secondary" Text="{Binding Selected.Author}" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <TextBlock Classes="muted" Text="wants to merge" VerticalAlignment="Center" />
+                        <SelectableTextBlock Classes="mono secondary" Text="{Binding Selected.SourceBranch}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                        <TextBlock Classes="muted" Text="into" VerticalAlignment="Center" />
+                        <SelectableTextBlock Classes="mono secondary" Text="{Binding Selected.TargetBranch}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                        <TextBlock Classes="muted" Text="{Binding Selected.Repository, StringFormat='in {0}'}" VerticalAlignment="Center" />
+                        <TextBlock Classes="muted" Text="{Binding Selected.Age, StringFormat='· opened {0} ago'}" VerticalAlignment="Center" />
+                    </WrapPanel>
+                    <TextBlock Classes="small secondary" Text="{Binding Selected.StateLine}" TextWrapping="Wrap"
+                               IsVisible="{Binding Selected.StateLine, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                </StackPanel>
+
+                <!-- Actions: each goes through the confirm dialog, except Open, Flag and Remove flag (sent at once with Undo; Flag
+                     asks first when it would add you as a reviewer). -->
+                <StackPanel Spacing="{StaticResource Space.2}">
+                    <WrapPanel ItemSpacing="{StaticResource Space.2}" LineSpacing="{StaticResource Space.2}" IsVisible="{Binding CanVote}">
+                        <!-- On an abandoned one, Reactivate is the main action; every other write stays off. -->
+                        <c:ActionButton Classes="primary" For="{Binding ReactivateAction}" IsVisible="{Binding IsAbandoned}" />
+                        <!-- On a draft, Publish comes first as the primary action; votes are off until it is published. -->
+                        <c:ActionButton Classes="primary" For="{Binding PublishAction}" IsVisible="{Binding ShowPublish}" />
+                        <c:ActionButton Classes.primary="{Binding IsApprovePrimary}" For="{Binding ApproveAction}" />
+                        <c:ActionButton For="{Binding ApproveWithSuggestionsAction}" />
+                        <c:ActionButton For="{Binding WaitForAuthorAction}" />
+                        <c:ActionButton For="{Binding RejectAction}" />
+                        <c:ActionButton Classes="ghost" For="{Binding ResetVoteAction}" />
+                    </WrapPanel>
+                    <WrapPanel ItemSpacing="{StaticResource Space.2}" LineSpacing="{StaticResource Space.2}">
+                        <c:ActionButton For="{Binding SetAutoCompleteAction}" IsVisible="{Binding !IsAutoCompleteSet}" />
+                        <c:ActionButton For="{Binding CancelAutoCompleteAction}" IsVisible="{Binding IsAutoCompleteSet}" />
+                        <c:ActionButton For="{Binding MarkAsDraftAction}" IsVisible="{Binding ShowMarkAsDraft}" />
+                        <c:ActionButton For="{Binding FlagAction}" IsVisible="{Binding !IsFlaggedByMe}" />
+                        <c:ActionButton For="{Binding RemoveFlagAction}" IsVisible="{Binding IsFlaggedByMe}" />
+                        <c:ActionButton Classes="ghost" For="{Binding OpenAction}" />
+                        <Button Classes="ghost" Content="Send to Claude..." Command="{Binding SendToClaudeCommand}" IsVisible="{Binding HasClaude}" />
+                    </WrapPanel>
+                    <TextBlock Classes="small muted" Text="{Binding AutoCompleteUnavailableReason}" TextWrapping="Wrap"
+                               IsVisible="{Binding AutoCompleteUnavailableReason, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                </StackPanel>
+            </StackPanel>
+            </c:ReadableWidth>
+
+            <TextBlock DockPanel.Dock="Top" IsVisible="{Binding IsCommitOpen}" Classes="small muted" Margin="{StaticResource Inset.DiffHeader}"
+                       Text="{Binding Selected.UpdatedText}" ToolTip.Tip="{Binding Selected.UpdatedToolTip}" />
+            <Border DockPanel.Dock="Top" IsVisible="{Binding IsCommitOpen}" BorderBrush="{DynamicResource Border.Subtle}"
+                    BorderThickness="{StaticResource Edge.Bottom}">
+                <StackPanel x:Name="CommitHeader"
+                            Margin="{StaticResource Inset.DiffHeader}" Spacing="{StaticResource Space.1}">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Left" Classes="ghost" Command="{Binding CloseCommitCommand}"
+                                ToolTip.Tip="Back to the commits (Esc on the commit's files)" AutomationProperties.Name="Back to the commits">
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}">
+                                <c:GlyphIcon Data="{StaticResource Icon.Back}" />
+                                <TextBlock Text="Commits" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <c:Badge DockPanel.Dock="Left" Text="Commit" Tone="Neutral" VerticalAlignment="Center" Margin="{StaticResource Inset.Label}"
+                                 ToolTip.Tip="{Binding CommitDiff.ScopeText}" />
+                        <SelectableTextBlock DockPanel.Dock="Left" Classes="mono secondary" Text="{Binding CommitDiff.ShortId}" VerticalAlignment="Center"
+                                             Margin="{StaticResource Inset.Label}" ToolTip.Tip="{Binding CommitDiff.ToolTip}" />
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="{StaticResource Space.1}">
+                            <Button Classes="ghost icon" Command="{Binding CopyShownCommitIdCommand}"
+                                    ToolTip.Tip="Copy the commit's full id" AutomationProperties.Name="Copy the commit's full id">
+                                <c:GlyphIcon Data="{StaticResource Icon.Copy}" />
+                            </Button>
+                            <Button Classes="ghost icon" Command="{Binding OpenShownCommitInBrowserCommand}"
+                                    ToolTip.Tip="Open the commit in the browser" AutomationProperties.Name="Open the commit in the browser">
+                                <c:GlyphIcon Data="{StaticResource Icon.External}" />
+                            </Button>
+                        </StackPanel>
+                        <TextBlock Text="{Binding CommitDiff.Message}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                   Margin="{StaticResource Inset.Label}" ToolTip.Tip="{Binding CommitDiff.ToolTip}" />
+                    </DockPanel>
+                    <TextBlock Classes="small muted" Text="{Binding CommitDiff.BylineText}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding CommitDiff.BylineText}" />
+                    <TextBlock Classes="small secondary" Text="{Binding CommitDiff.ScopeText}" TextWrapping="Wrap" />
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" IsVisible="{Binding CommitDiff.IsMerge}">
+                        <c:StatusDot Status="Waiting" ShowGlyph="True" VerticalAlignment="Top" />
+                        <TextBlock Classes="small" Text="{Binding CommitDiff.MergeText}" TextWrapping="Wrap" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+            <WrapPanel DockPanel.Dock="Top" IsVisible="{Binding ShowsCompactPrHeader}" Margin="{StaticResource Inset.DiffHeader}"
+                       ItemSpacing="{StaticResource Space.2}" LineSpacing="{StaticResource Space.1}">
+                <SelectableTextBlock Classes="mono muted" Text="{Binding Selected.IdText}" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding Selected.Title}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                <TextBlock Classes="small muted" Text="{Binding Selected.UpdatedText}" VerticalAlignment="Center"
+                           ToolTip.Tip="{Binding Selected.UpdatedToolTip}" />
+                <Button x:Name="FullPageButton" Classes="ghost" Command="{Binding ToggleFullPageDiffCommand}"
+                        ToolTip.Tip="Give the diff the whole content area, or leave full page (Z)">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}">
+                        <TextBlock Text="Full-page diff" VerticalAlignment="Center" IsVisible="{Binding !IsFullPageDiff}" />
+                        <TextBlock Text="Leave full page" VerticalAlignment="Center" IsVisible="{Binding IsFullPageDiff}" />
+                        <c:KeyHint Keys="Z" />
+                    </StackPanel>
+                </Button>
+            </WrapPanel>
+            <c:TabBar x:Name="PrTabs" IsVisible="{Binding IsTabsShown}" DockPanel.Dock="Top" Margin="{StaticResource Inset.PaneTabs}">
+                <c:TabBarItem Title="Overview" Shortcut="1" IsSelected="{Binding IsOverviewTab}"
+                              Command="{Binding SelectTabCommand}" CommandParameter="overview" />
+                <c:TabBarItem Title="Comments" Shortcut="2" Count="{Binding CommentsTab.Count}" CountAttention="{Binding CommentsTab.Attention}"
+                              CountDescription="{Binding CommentsTab.Description}" IsSelected="{Binding IsCommentsTab}"
+                              Command="{Binding SelectTabCommand}" CommandParameter="comments" />
+                <c:TabBarItem Title="Files" Shortcut="3" Count="{Binding FilesTabCount}" IsSelected="{Binding IsFilesTab}"
+                              Command="{Binding SelectTabCommand}" CommandParameter="files" />
+                <c:TabBarItem Title="Commits" Shortcut="4" Count="{Binding CommitsCount}" IsSelected="{Binding IsCommitsTab}"
+                              Command="{Binding SelectTabCommand}" CommandParameter="commits" />
+            </c:TabBar>
+            <Panel>
+                <!-- The open commit's files: the Files tab's tree without viewed marks or thread counts. -->
+                <DockPanel IsVisible="{Binding IsCommitListShown}">
+                    <c:ReadableWidth DockPanel.Dock="Top">
+                    <StackPanel Margin="{StaticResource Inset.DiffHeader}" DataContext="{Binding CommitDiff}" x:DataType="pr:CommitDiffViewModel">
+                        <TextBlock Classes="small secondary" Text="{Binding SummaryText}"
+                                   IsVisible="{Binding SummaryText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                        <TextBlock Classes="small muted" Text="{Binding NoFilesText}" Margin="{StaticResource Inset.RowLine.Flush}"
+                                   IsVisible="{Binding NoFilesText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" Margin="{StaticResource Inset.RowLine.Flush}"
+                                    IsVisible="{Binding IsLoading}">
+                            <c:StatusDot Status="Running" ShowGlyph="True" />
+                            <TextBlock Classes="small secondary" Text="Loading the commit's changes…" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" Margin="{StaticResource Inset.RowLine.Flush}"
+                                    IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}">
+                            <c:StatusDot Status="Failed" ShowGlyph="True" VerticalAlignment="Top" />
+                            <TextBlock Classes="small" Text="{Binding Error}" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <TextBlock Classes="small muted" Text="{Binding MoreText}" TextWrapping="Wrap"
+                                   IsVisible="{Binding MoreText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    </StackPanel>
+                    </c:ReadableWidth>
+                    <pr:FileTreeView x:Name="CommitTree" DataContext="{Binding CommitDiff.FileTree}" Margin="{StaticResource Inset.FilesTree}"
+                                     RowsMargin="{StaticResource Inset.FilesTreeRows}" IsVisible="{Binding HasFiles}" />
+                </DockPanel>
+                <Grid x:Name="DiffGrid" IsVisible="{Binding IsFilesAreaShown}" ColumnDefinitions="0,Auto,*">
+                    <!-- Without a diff the tree is the Files tab's, with its insets; beside one it is the narrow column. -->
+                    <Grid.Styles>
+                        <Style Selector="StackPanel#FilesHeader">
+                            <Setter Property="Margin" Value="{StaticResource Inset.PaneBody}" />
+                        </Style>
+                        <Style Selector="StackPanel#FilesHeader.beside">
+                            <Setter Property="Margin" Value="{StaticResource Inset.FileTreeHeader}" />
+                        </Style>
+                        <Style Selector="pr|FileTreeView#BesideTree">
+                            <Setter Property="Margin" Value="{StaticResource Inset.FilesTree}" />
+                            <Setter Property="RowsMargin" Value="{StaticResource Inset.FilesTreeRows}" />
+                        </Style>
+                        <Style Selector="pr|FileTreeView#BesideTree.beside">
+                            <Setter Property="Margin" Value="0" />
+                            <Setter Property="HeaderMargin" Value="{StaticResource Inset.FileTreeHeader}" />
+                            <Setter Property="RowsMargin" Value="{StaticResource Inset.FileTreeRows}" />
+                        </Style>
+                    </Grid.Styles>
+                    <Border x:Name="TreeColumnHost" Grid.Column="0" IsVisible="{Binding IsFileTreeShown}"
+                            BorderBrush="{DynamicResource Border.Subtle}" BorderThickness="{StaticResource Edge.Right}">
+                        <DockPanel>
+                            <Panel DockPanel.Dock="Top" IsVisible="{Binding !IsCommitOpen}">
+                                <c:ReadableWidth>
+                                <StackPanel x:Name="FilesHeader" Classes.beside="{Binding IsDiffGridShown}">
+                                    <!-- The summary, and which changes it counts: beside it, or under it in the narrow column. -->
+                                    <WrapPanel ItemSpacing="{StaticResource Space.2}" LineSpacing="{StaticResource Space.1}">
+                                        <TextBlock x:Name="FilesSummary" Classes="small secondary" Text="{Binding FilesSummaryText}" TextWrapping="Wrap"
+                                                   VerticalAlignment="Center" IsVisible="{Binding FilesSummaryText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                        <ComboBox x:Name="ChangeSetPicker" VerticalAlignment="Center" IsVisible="{Binding HasChangeSets}"
+                                                  ItemsSource="{Binding ChangeSets}" SelectedItem="{Binding SelectedChangeSet}"
+                                                  IsDropDownOpen="{Binding IsChangeChoiceOpen, Mode=TwoWay}"
+                                                  AutomationProperties.Name="Which changes are shown">
+                                            <ComboBox.Styles>
+                                                <!-- In the window's overlay, so a screenshot draws the open list. -->
+                                                <Style Selector="Popup#PART_Popup">
+                                                    <Setter Property="ShouldUseOverlayLayer" Value="True" />
+                                                </Style>
+                                                <Style Selector="ComboBoxItem" x:DataType="pr:ChangeSetChoice">
+                                                    <Setter Property="IsEnabled" Value="{Binding IsEnabled}" />
+                                                </Style>
+                                            </ComboBox.Styles>
+                                            <!-- Closed, one line (the age goes when it does not fit); open, two. -->
+                                            <ComboBox.SelectionBoxItemTemplate>
+                                                <DataTemplate x:DataType="pr:ChangeSetChoice">
+                                                    <c:FitSwitch>
+                                                        <TextBlock Text="{Binding ClosedText}" />
+                                                        <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+                                                    </c:FitSwitch>
+                                                </DataTemplate>
+                                            </ComboBox.SelectionBoxItemTemplate>
+                                            <ComboBox.ItemTemplate>
+                                                <DataTemplate x:DataType="pr:ChangeSetChoice">
+                                                    <StackPanel>
+                                                        <TextBlock Text="{Binding Label}" />
+                                                        <TextBlock Classes="small muted" Text="{Binding Detail}" IsVisible="{Binding HasDetail}" />
+                                                    </StackPanel>
+                                                </DataTemplate>
+                                            </ComboBox.ItemTemplate>
+                                        </ComboBox>
+                                    </WrapPanel>
+                                    <TextBlock x:Name="MergedSince" Classes="small muted" Text="{Binding MergedSinceText}" TextWrapping="Wrap"
+                                               Margin="{StaticResource Inset.RowLine.Flush}"
+                                               IsVisible="{Binding MergedSinceText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                    <DockPanel Margin="{StaticResource Inset.RowLine.Flush}" IsVisible="{Binding IsLoadingSince}">
+                                        <c:StatusDot DockPanel.Dock="Left" Status="Running" ShowGlyph="True" VerticalAlignment="Top"
+                                                     Margin="{StaticResource Inset.Label}" />
+                                        <TextBlock Classes="small secondary" Text="Loading the changes since your review…" TextWrapping="Wrap" />
+                                    </DockPanel>
+                                    <DockPanel Margin="{StaticResource Inset.RowLine.Flush}"
+                                               IsVisible="{Binding SinceError, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                        <c:StatusDot DockPanel.Dock="Left" Status="Failed" ShowGlyph="True" VerticalAlignment="Top"
+                                                     Margin="{StaticResource Inset.Label}" />
+                                        <TextBlock Classes="small" Text="{Binding SinceError}" TextWrapping="Wrap" />
+                                    </DockPanel>
+                                    <TextBlock Classes="small muted" Text="{Binding NoFilesText}" Margin="{StaticResource Inset.RowLine.Flush}"
+                                               TextWrapping="Wrap" IsVisible="{Binding NoFilesText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                    <!-- DockPanels, so the text wraps in the narrow tree column. -->
+                                    <DockPanel x:Name="FilesLoading" Margin="{StaticResource Inset.RowLine.Flush}" IsVisible="{Binding Files.IsLoading}">
+                                        <c:StatusDot DockPanel.Dock="Left" Status="Running" ShowGlyph="True" VerticalAlignment="Top"
+                                                     Margin="{StaticResource Inset.Label}" />
+                                        <TextBlock Classes="small secondary" Text="Loading the changed files…" TextWrapping="Wrap" />
+                                    </DockPanel>
+                                    <DockPanel Margin="{StaticResource Inset.RowLine.Flush}"
+                                               IsVisible="{Binding Files.Error, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                        <c:StatusDot DockPanel.Dock="Left" Status="Failed" ShowGlyph="True" VerticalAlignment="Top"
+                                                     Margin="{StaticResource Inset.Label}" />
+                                        <TextBlock Classes="small" Text="{Binding Files.Error}" TextWrapping="Wrap" />
+                                    </DockPanel>
+                                    <Button Classes="ghost" Command="{Binding OpenAllFilesCommand}" HorizontalAlignment="Left"
+                                            IsVisible="{Binding FilesMoreText, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                            ToolTip.Tip="Open the pull request's files in the browser">
+                                        <TextBlock Text="{Binding FilesMoreText}" TextWrapping="Wrap" />
+                                    </Button>
+                                </StackPanel>
+                                </c:ReadableWidth>
+                            </Panel>
+                            <pr:FileTreeView x:Name="BesideTree" DataContext="{Binding ShownFileTree}" IsVisible="{Binding HasFiles}"
+                                             Classes.beside="{Binding #DiffGrid.((pr:PullRequestDetailViewModel)DataContext).IsDiffGridShown}" />
+                        </DockPanel>
+                    </Border>
+                    <!-- MinWidth: Fluent's GridSplitter is at least 6 px wide, and the column rule counts Size.Splitter. -->
+                    <GridSplitter x:Name="TreeSplitter" Grid.Column="1" Classes="pane" ResizeDirection="Columns" IsVisible="{Binding IsFileTreeBeside}"
+                                  MinWidth="{StaticResource Size.Splitter}" />
+                    <Panel Grid.Column="2" IsVisible="{Binding IsDiffGridShown}">
+                        <pr:FileDiffView x:Name="DiffPane" DataContext="{Binding ShownFileDiff}" />
+                    </Panel>
+                </Grid>
+                <ScrollViewer Name="OverviewScroll" IsVisible="{Binding ShowsOverviewBody}">
+                    <c:ReadableWidth>
+                    <StackPanel Margin="{StaticResource Inset.PaneBody}" Spacing="{StaticResource Space.6}">
+                        <!-- Checks -->
+                        <StackPanel>
+                            <c:SectionHeader Title="Checks" Count="{Binding Selected.ChecksCount}" />
+                            <Separator />
+                            <!-- The summary, as Azure DevOps's Overview has it: required checks failed or waiting, optional ones, merge conflicts. -->
+                            <TextBlock Classes="small secondary" Text="{Binding Selected.ChecksSummaryText, FallbackValue={x:Null}}" TextWrapping="Wrap"
+                                       Margin="{StaticResource Inset.RowLine.Flush}"
+                                       IsVisible="{Binding Selected.ChecksSummaryText, Converter={x:Static StringConverters.IsNotNullOrEmpty}, FallbackValue=False}" />
+                            <!-- A check with a run or a page is a link on the Overview's cursor (j/k, Enter opens its run beside,
+                                 Shift+Enter or Ctrl+click in the browser); the others are plain text, a build policy's with why it has no run. -->
+                            <ItemsControl ItemsSource="{Binding Checks.Entries}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="pr:CheckEntry">
+                                        <!-- A check that can be queued again shows Re-queue at its right while it has the cursor or the
+                                             pointer (Q on the cursor, or the palette); under a failed build check, why its run failed. -->
+                                        <StackPanel Classes="check-row" Classes.cursor="{Binding Link.IsCursor, FallbackValue=False}" Background="Transparent">
+                                            <DockPanel>
+                                                <Button DockPanel.Dock="Right" IsVisible="{Binding CanMakeOptional}"
+                                                        VerticalAlignment="Center" Margin="{StaticResource Inset.Label}"
+                                                        Content="Make optional…"
+                                                        Command="{Binding $parent[ItemsControl].((pr:PullRequestDetailViewModel)DataContext).Checks.MakeOptionalEntryCommand, FallbackValue={x:Null}}"
+                                                        CommandParameter="{Binding}" AutomationProperties.Name="{Binding MakeOptionalLabel}"
+                                                        ToolTip.Tip="{Binding MakeOptionalLabel}" />
+                                                <Panel DockPanel.Dock="Right" IsVisible="{Binding CanRequeue}" VerticalAlignment="Center" Margin="{StaticResource Inset.Label}">
+                                                    <Button Classes="requeue" Content="Re-queue"
+                                                            Command="{Binding $parent[ItemsControl].((pr:PullRequestDetailViewModel)DataContext).Checks.RequeueEntryCommand, FallbackValue={x:Null}}"
+                                                            CommandParameter="{Binding}" ToolTip.Tip="{Binding RequeueToolTip}"
+                                                            AutomationProperties.Name="{Binding RequeueToolTip}" />
+                                                </Panel>
+                                                <Panel>
+                                                    <c:LinkButton Classes="ghost" Classes.link-cursor="{Binding Link.IsCursor, FallbackValue=False}" Click="OnCheckClick"
+                                                            IsVisible="{Binding IsLink}" ToolTip.Tip="{Binding ToolTip}"
+                                                            AutomationProperties.Name="{Binding Row.Name}"
+                                                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                                            Padding="0" BorderThickness="0"
+                                                            Content="{Binding}" ContentTemplate="{StaticResource CheckRowContent}" />
+                                                    <ContentControl Content="{Binding}" ContentTemplate="{StaticResource CheckRowContent}"
+                                                                    IsVisible="{Binding !IsLink}" ToolTip.Tip="{Binding ToolTip}" />
+                                                </Panel>
+                                            </DockPanel>
+                                            <!-- A newer run of the check's pipeline than the one the policy points at. -->
+                                            <c:LinkButton Classes="ghost" Classes.link-cursor="{Binding NewerLink.IsCursor, FallbackValue=False}" Click="OnNewerRunClick"
+                                                          IsVisible="{Binding HasNewer}" HorizontalAlignment="Left" Padding="0" BorderThickness="0"
+                                                          Margin="{StaticResource Inset.UnderTitle}" AutomationProperties.Name="{Binding NewerText}">
+                                                <TextBlock Classes="small secondary" Text="{Binding NewerText}" TextWrapping="Wrap" />
+                                            </c:LinkButton>
+                                            <TextBlock Classes="small muted mono" Text="{Binding FailureText}" TextWrapping="Wrap" MaxLines="2"
+                                                       TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding FailureText}"
+                                                       Margin="{StaticResource Inset.UnderTitle}" IsVisible="{Binding HasFailureText}" />
+                                            <!-- A failed check's first failed tests, then its tests and coverage in short. -->
+                                            <TextBlock Classes="small muted mono" Text="{Binding FailedTestNames}" TextWrapping="Wrap" MaxLines="2"
+                                                       TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding FailedTestNames}"
+                                                       Margin="{StaticResource Inset.UnderTitle}" IsVisible="{Binding HasFailedTestNames}" />
+                                            <TextBlock Classes="small secondary" Text="{Binding TestsSummary}" TextTrimming="CharacterEllipsis"
+                                                       Margin="{StaticResource Inset.UnderTitle}" IsVisible="{Binding HasTestsSummary}" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Classes="small muted" Text="{Binding Selected.NoChecksText}" TextWrapping="Wrap"
+                                       Margin="{StaticResource Inset.RowLine.Flush}" IsVisible="{Binding ShowNoChecksText}" />
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" Margin="{StaticResource Inset.RowLine.Flush}"
+                                        IsVisible="{Binding IsLoadingDetails}">
+                                <c:StatusDot Status="Running" ShowGlyph="True" />
+                                <TextBlock Classes="small secondary" Text="Loading the checks, comments and policies…" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <!-- The palette's re-queue named a check that changed since it was listed: why nothing started. -->
+                            <TextBlock Classes="small" Text="{Binding Checks.RequeueNotice}" TextWrapping="Wrap" Margin="{StaticResource Inset.RowLine.Flush}"
+                                       IsVisible="{Binding Checks.RequeueNotice, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                            <!-- Why the failed checks failed could not be read (their rows stay without the line). -->
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" Margin="{StaticResource Inset.RowLine.Flush}"
+                                        IsVisible="{Binding Checks.Failures.Error, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                <c:StatusDot Status="Failed" ShowGlyph="True" VerticalAlignment="Top" />
+                                <TextBlock Classes="small" Text="{Binding Checks.Failures.Error}" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <!-- The checks' test results could not be read (their rows stay without the line). -->
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" Margin="{StaticResource Inset.RowLine.Flush}"
+                                        IsVisible="{Binding Checks.Tests.Error, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                <c:StatusDot Status="Failed" ShowGlyph="True" VerticalAlignment="Top" />
+                                <TextBlock Classes="small" Text="{Binding Checks.Tests.Error}" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <!-- A failed check opened beside whose failed job could not be opened: why. -->
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" Margin="{StaticResource Inset.RowLine.Flush}"
+                                        IsVisible="{Binding Checks.OpenError, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                <c:StatusDot Status="Failed" ShowGlyph="True" VerticalAlignment="Top" />
+                                <TextBlock Classes="small" Text="{Binding Checks.OpenError}" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" Margin="{StaticResource Inset.RowLine.Flush}"
+                                        IsVisible="{Binding DetailsError, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                <c:StatusDot Status="Failed" ShowGlyph="True" VerticalAlignment="Top" />
+                                <TextBlock Classes="small" Text="{Binding DetailsError}" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </StackPanel>
+
+                        <!-- Reviewers -->
+                        <StackPanel>
+                            <c:SectionHeader Title="Reviewers" Count="{Binding Selected.Reviewers.Count, StringFormat={}{0}}" />
+                            <Separator />
+                            <ItemsControl ItemsSource="{Binding Selected.Reviewers}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="pr:ReviewerRow">
+                                        <c:ListRow Status="{Binding Status}" Person="{Binding Person}" Title="{Binding Name}" Metadata="{Binding Metadata}">
+                                            <c:ListRow.Trailing>
+                                                <c:GlyphIcon Data="{StaticResource Icon.Flag}" Foreground="{DynamicResource Text.Secondary}"
+                                                             IsVisible="{Binding IsFlagged}" Background="Transparent" VerticalAlignment="Center"
+                                                             ToolTip.Tip="{Binding FlagTip}" AutomationProperties.Name="{Binding FlagTip}" />
+                                            </c:ListRow.Trailing>
+                                        </c:ListRow>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <!-- The reviewer policies that apply (blocking or not), so the review state can be read; then what it waits for. -->
+                            <ItemsControl ItemsSource="{Binding Selected.ReviewerPolicies, FallbackValue={x:Null}}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="pr:CheckRow">
+                                        <c:ListRow Status="{Binding Status}" Title="{Binding Name}" Metadata="{Binding Metadata}" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Classes="small secondary" Text="{Binding Selected.ReviewWaitingText, FallbackValue={x:Null}}" TextWrapping="Wrap"
+                                       Margin="{StaticResource Inset.RowLine.Flush}"
+                                       IsVisible="{Binding Selected.ReviewWaitingText, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}" />
+                        </StackPanel>
+
+                        <!-- Linked work items: a click (or Enter on the cursor) opens one beside, Ctrl+click (Shift+Enter) in the browser. -->
+                        <StackPanel>
+                            <c:SectionHeader Title="Work items" Count="{Binding WorkItemsCount}" />
+                            <Separator />
+                            <!-- The detail pane's links: j/k in the focused pane move the cursor (link-cursor), Enter opens. -->
+                            <ItemsControl ItemsSource="{Binding WorkItemCursorItems}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="panes:CursorItem">
+                                        <c:LinkButton Classes="ghost" Classes.link-cursor="{Binding IsCursor}" Click="OnWorkItemClick"
+                                                AutomationProperties.Name="{Binding ((wi:LinkedWorkItem)Value).ToolTip}"
+                                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                                Padding="0" BorderThickness="0" Height="{StaticResource Size.Row}">
+                                            <wi:LinkedWorkItemRow DataContext="{Binding Value}" />
+                                        </c:LinkButton>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Classes="small muted" Text="{Binding NoWorkItemsText}" Margin="{StaticResource Inset.RowLine.Flush}"
+                                       IsVisible="{Binding NoWorkItemsText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" Margin="{StaticResource Inset.RowLine.Flush}"
+                                        IsVisible="{Binding WorkItems.IsLoading}">
+                                <c:StatusDot Status="Running" ShowGlyph="True" />
+                                <TextBlock Classes="small secondary" Text="Loading the linked work items…" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" Margin="{StaticResource Inset.RowLine.Flush}"
+                                        IsVisible="{Binding WorkItems.Error, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                <c:StatusDot Status="Failed" ShowGlyph="True" VerticalAlignment="Top" />
+                                <TextBlock Classes="small" Text="{Binding WorkItems.Error}" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </StackPanel>
+
+                        <!-- Description, rendered as Markdown (images through DescriptionImages, links through OpenLinkCommand) -->
+                        <StackPanel Spacing="{StaticResource Space.1}">
+                            <c:SectionHeader Title="Description" />
+                            <c:MarkdownView Markdown="{Binding Selected.Description}"
+                                            Images="{Binding DescriptionImages}"
+                                            LinkCommand="{Binding OpenLinkCommand}"
+                                            Mentions="{Binding Mentions}"
+                                            MentionCommand="{Binding OpenMentionCommand}"
+                                            MentionBrowserCommand="{Binding OpenMentionInBrowserCommand}"
+                                            IsVisible="{Binding Selected.HasDescription, FallbackValue=False}" />
+                            <TextBlock Classes="small muted" Text="No description."
+                                       IsVisible="{Binding !Selected.HasDescription, FallbackValue=True}" />
+                        </StackPanel>
+                    </StackPanel>
+                    </c:ReadableWidth>
+                </ScrollViewer>
+                <DockPanel IsVisible="{Binding ShowsCommentsBody}">
+                    <c:ReadableWidth DockPanel.Dock="Top" Margin="{StaticResource Inset.PaneBody}">
+                        <Grid>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{StaticResource Space.1}">
+                                <Button Classes="ghost" Content="Expand all" Command="{Binding Comments.ExpandAllThreadsCommand}" />
+                                <Button Classes="ghost" Content="Collapse all" Command="{Binding Comments.CollapseAllThreadsCommand}" />
+                            </StackPanel>
+                        </Grid>
+                    </c:ReadableWidth>
+                <ScrollViewer Name="CommentsScroll">
+                    <c:ReadableWidth>
+                    <StackPanel Margin="{StaticResource Inset.PaneBody}">
+                        <!-- Comments: unresolved threads, then the resolved ones behind a toggle; filtered to one file from Files. -->
+                        <StackPanel Spacing="{StaticResource Space.2}">
+                            <StackPanel>
+                                <c:SectionHeader Title="Threads" Count="{Binding Selected.Threads.Count, FallbackValue=''}">
+                                    <c:SectionHeader.Trailing>
+                                        <!-- The threads' order (newest first by default, remembered for every pull request), then New comment. -->
+                                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                                            <ComboBox x:Name="ThreadOrderPicker" VerticalAlignment="Center"
+                                                      ItemsSource="{Binding Comments.ThreadOrderChoices}"
+                                                      SelectedItem="{Binding Comments.SelectedThreadOrder}"
+                                                      ToolTip.Tip="{x:Static pr:PullRequestComments.ThreadOrderToolTip}"
+                                                      AutomationProperties.Name="Order of the threads">
+                                                <ComboBox.ItemTemplate>
+                                                    <DataTemplate x:DataType="pr:ThreadOrderChoice">
+                                                        <TextBlock Text="{Binding Label}" />
+                                                    </DataTemplate>
+                                                </ComboBox.ItemTemplate>
+                                            </ComboBox>
+                                            <c:ActionButton Classes="ghost" For="{Binding NewCommentAction}" />
+                                        </StackPanel>
+                                    </c:SectionHeader.Trailing>
+                                </c:SectionHeader>
+                                <Separator />
+                                <!-- Filtered to one file (a click on a file's comment count): say so, and how to get back. -->
+                                <Border Classes="filter" IsVisible="{Binding Comments.IsThreadFilterOn}">
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" Classes="ghost" Command="{Binding Comments.ShowAllThreadsCommand}" Content="Show all threads"
+                                                ToolTip.Tip="Show the threads of every file again" />
+                                        <TextBlock Classes="small secondary" Text="{Binding Comments.ThreadFilterText}" TextTrimming="LeadingCharacterEllipsis"
+                                                   VerticalAlignment="Center" ToolTip.Tip="{Binding Comments.ThreadFilePath}" />
+                                    </DockPanel>
+                                </Border>
+                                <TextBlock Classes="small muted" Text="{Binding Comments.NoThreadsText}" Margin="{StaticResource Inset.RowLine.Flush}"
+                                           IsVisible="{Binding Comments.NoThreadsText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" Margin="{StaticResource Inset.RowLine.Flush}"
+                                            IsVisible="{Binding Comments.ShowThreadsLoading}">
+                                    <c:StatusDot Status="Running" ShowGlyph="True" />
+                                    <TextBlock Classes="small secondary" Text="Loading the comments…" VerticalAlignment="Center" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" Margin="{StaticResource Inset.RowLine.Flush}"
+                                            IsVisible="{Binding Comments.Threads.Error, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                    <c:StatusDot Status="Failed" ShowGlyph="True" VerticalAlignment="Top" />
+                                    <TextBlock Classes="small" Text="{Binding Comments.Threads.Error}" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </StackPanel>
+                            <ItemsControl Name="UnresolvedList" ItemsSource="{Binding Comments.UnresolvedThreads}" ItemsPanel="{StaticResource ThreadPanel}"
+                                          ItemTemplate="{StaticResource ThreadTemplate}" />
+                            <Button Classes="ghost" Command="{Binding Comments.ToggleResolvedCommand}" IsVisible="{Binding Comments.HasResolvedThreads}"
+                                    HorizontalAlignment="Left" ToolTip.Tip="Show or hide the resolved threads">
+                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}">
+                                    <c:GlyphIcon Data="{StaticResource Icon.ChevronRight}" IsVisible="{Binding !Comments.IsResolvedExpanded}" />
+                                    <c:GlyphIcon Data="{StaticResource Icon.ChevronDown}" IsVisible="{Binding Comments.IsResolvedExpanded}" />
+                                    <TextBlock Text="{Binding Comments.ResolvedToggleText}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                            <ItemsControl Name="ResolvedList" ItemsSource="{Binding Comments.ResolvedThreads}" ItemsPanel="{StaticResource ThreadPanel}"
+                                          ItemTemplate="{StaticResource ThreadTemplate}" IsVisible="{Binding Comments.IsResolvedExpanded}" />
+                        </StackPanel>
+                    </StackPanel>
+                    </c:ReadableWidth>
+                </ScrollViewer>
+                </DockPanel>
+                <ScrollViewer Name="CommitsScroll" IsVisible="{Binding ShowsCommitsBody}">
+                    <c:ReadableWidth>
+                    <StackPanel Margin="{StaticResource Inset.PaneBody}">
+                        <!-- Commits, newest first -->
+                        <StackPanel>
+                            <ItemsControl ItemsSource="{Binding CommitRows}">
+                                <ItemsControl.ItemTemplate>
+                                    <!-- A commit opens its changes in the pane (a click, or Enter on the link cursor; Shift+Enter and
+                                         the button at its end open its page in the browser); the short id stays selectable text,
+                                         so dragging over it selects instead; right-click copies the full id. -->
+                                    <DataTemplate x:DataType="pr:CommitRow">
+                                        <Grid ColumnDefinitions="*,Auto" Height="{StaticResource Size.Row}" ToolTip.Tip="{Binding ToolTip}">
+                                            <Button Classes="ghost" Classes.link-cursor="{Binding IsCursor}" Command="{Binding Open}" CommandParameter="{Binding}"
+                                                    AutomationProperties.Name="{Binding ToolTip}"
+                                                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                                    Padding="0" BorderThickness="0" Height="{StaticResource Size.Row}">
+                                                <Button.ContextMenu>
+                                                    <ContextMenu>
+                                                        <MenuItem Header="Copy commit id" Command="{Binding CopyId}" CommandParameter="{Binding}" />
+                                                        <MenuItem Header="Show its changes" Command="{Binding Open}" CommandParameter="{Binding}" />
+                                                        <MenuItem Header="Open in browser" Command="{Binding OpenInBrowser}" CommandParameter="{Binding}" />
+                                                    </ContextMenu>
+                                                </Button.ContextMenu>
+                                                <c:TitleFirstRowPanel Spacing="{StaticResource Space.2}" MinimumMetadataWidth="{StaticResource Size.Row.Compact}">
+                                                    <SelectableTextBlock c:TitleFirstRowPanel.Role="Leading" Classes="small mono secondary" Text="{Binding ShortId}" VerticalAlignment="Center" />
+                                                    <TextBlock c:TitleFirstRowPanel.Role="Title" Text="{Binding Message}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                    <TextBlock c:TitleFirstRowPanel.Role="Metadata" Classes="small muted" Text="{Binding Author}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                    <TextBlock c:TitleFirstRowPanel.Role="Age" Classes="small muted" Text="{Binding Age}" VerticalAlignment="Center" />
+                                                </c:TitleFirstRowPanel>
+                                            </Button>
+                                            <Button Grid.Column="1" Classes="ghost icon" Command="{Binding OpenInBrowser}" CommandParameter="{Binding}"
+                                                    ToolTip.Tip="Open the commit in the browser" AutomationProperties.Name="Open the commit in the browser">
+                                                <c:GlyphIcon Data="{StaticResource Icon.External}" />
+                                            </Button>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Button Classes="ghost" Command="{Binding OpenAllCommitsCommand}" HorizontalAlignment="Left"
+                                    IsVisible="{Binding CommitsMoreText, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                    ToolTip.Tip="Open the pull request's commits in the browser">
+                                <TextBlock Text="{Binding CommitsMoreText}" />
+                            </Button>
+                            <TextBlock Classes="small muted" Text="{Binding NoCommitsText}" Margin="{StaticResource Inset.RowLine.Flush}"
+                                       IsVisible="{Binding NoCommitsText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" Margin="{StaticResource Inset.RowLine.Flush}"
+                                        IsVisible="{Binding Commits.IsLoading}">
+                                <c:StatusDot Status="Running" ShowGlyph="True" />
+                                <TextBlock Classes="small secondary" Text="Loading the commits…" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" Margin="{StaticResource Inset.RowLine.Flush}"
+                                        IsVisible="{Binding Commits.Error, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                <c:StatusDot Status="Failed" ShowGlyph="True" VerticalAlignment="Top" />
+                                <TextBlock Classes="small" Text="{Binding Commits.Error}" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </StackPanel>
+                    </StackPanel>
+                    </c:ReadableWidth>
+                </ScrollViewer>
+            </Panel>
+        </DockPanel>
+    </Panel>
+</UserControl>

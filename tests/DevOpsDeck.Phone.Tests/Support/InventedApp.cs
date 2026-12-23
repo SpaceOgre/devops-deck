@@ -1,0 +1,66 @@
+using DevOpsDeck.App.Shared.Secrets;
+using DevOpsDeck.Phone.Connection;
+using DevOpsDeck.Phone.Fixtures;
+using DevOpsDeck.Phone.Storage;
+
+namespace DevOpsDeck.Phone.Tests.Support;
+
+/// <summary>The whole app without its screens, on the invented organisation, with a folder and a secret store of its own.</summary>
+internal sealed class InventedApp : IDisposable
+{
+    internal const string Address = "https://dev.azure.com/fabrikam-sample";
+
+    private readonly Func<HttpMessageHandler, HttpMessageHandler>? _network;
+
+    /// <param name="startsConnected">The first start has a connection.</param>
+    /// <param name="secrets">Around the store of a real build, which has room for one token.</param>
+    /// <param name="network">Around the invented network.</param>
+    public InventedApp(bool startsConnected = false, Func<ISecretStore, ISecretStore>? secrets = null, Func<HttpMessageHandler, HttpMessageHandler>? network = null)
+    {
+        Folder = Path.Combine(Path.GetTempPath(), $"devopsdeck-phone-{Guid.NewGuid():N}");
+        Invented = InventedAzureDevOps.Open(Path.Combine(AppContext.BaseDirectory, "fixtures", "default"));
+        var store = new TokenStore(TokenFile, Keys);
+        Secrets = secrets?.Invoke(store) ?? store;
+        _network = network;
+        First = startsConnected ? (Invented.Connection, InventedAzureDevOps.Token) : null;
+        App = Start();
+    }
+
+    public InventedAzureDevOps Invented { get; }
+
+    public string Folder { get; }
+
+    public ISecretStore Secrets { get; }
+
+    public InventedKeys Keys { get; } = new();
+
+    public string TokenFile => Folder + "-token";
+
+    /// <summary>Whether there is a token on the phone, for whatever organisation.</summary>
+    public bool HasToken => File.Exists(TokenFile);
+
+    public PhoneApp App { get; private set; }
+
+    private (PhoneConnection, string)? First { get; }
+
+    /// <summary>Android stopped the app, and it is opened again.</summary>
+    public PhoneApp Again()
+    {
+        App.Dispose();
+        return App = Start();
+    }
+
+    public void Dispose()
+    {
+        App.Dispose();
+        Invented.Dispose();
+        if (Directory.Exists(Folder))
+        {
+            Directory.Delete(Folder, recursive: true);
+        }
+
+        File.Delete(TokenFile);
+    }
+
+    private PhoneApp Start() => new(new PhoneEnvironment(Folder, Secrets, Invented.Time, () => _network?.Invoke(Invented.Network) ?? Invented.Network, "1.0") { Invented = First });
+}

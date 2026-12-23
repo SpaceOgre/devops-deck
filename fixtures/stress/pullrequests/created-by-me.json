@@ -1,0 +1,140 @@
+{
+  "count": 3,
+  "value": [
+    {
+      "pullRequestId": 5101,
+      "title": "Medium review: export retry budget per tenant",
+      "status": "active",
+      "isDraft": false,
+      "createdBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000001",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+        "displayName": "Alex Example",
+        "uniqueName": "alex.example@example.test"
+      },
+      "creationDate": "2026-12-11T09:30:00Z",
+      "sourceRefName": "refs/heads/feature/review-5101",
+      "targetRefName": "refs/heads/main",
+      "mergeStatus": "succeeded",
+      "repository": {
+        "id": "5a3c1e00-0000-4000-8000-000000000501",
+        "name": "orders-api",
+        "webUrl": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_git/orders-api",
+        "project": {
+          "id": "5a3c1e00-0000-4000-8000-000000000101",
+          "name": "Sample Project"
+        },
+        "defaultBranch": "refs/heads/main"
+      },
+      "reviewers": [
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000011",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+          "displayName": "Noor Sample",
+          "uniqueName": "noor@example.test",
+          "vote": 0
+        },
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000012",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+          "displayName": "Ivo Sample",
+          "uniqueName": "ivo@example.test",
+          "vote": -5
+        }
+      ],
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/pullRequests/5101",
+      "description": "Invented pull request for measuring the comment threads pane.",
+      "labels": []
+    },
+    {
+      "pullRequestId": 5102,
+      "title": "Large review: queue throttling across tenants",
+      "status": "active",
+      "isDraft": false,
+      "createdBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000001",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+        "displayName": "Alex Example",
+        "uniqueName": "alex.example@example.test"
+      },
+      "creationDate": "2026-12-11T09:30:00Z",
+      "sourceRefName": "refs/heads/feature/review-5102",
+      "targetRefName": "refs/heads/main",
+      "mergeStatus": "succeeded",
+      "repository": {
+        "id": "5a3c1e00-0000-4000-8000-000000000501",
+        "name": "orders-api",
+        "webUrl": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_git/orders-api",
+        "project": {
+          "id": "5a3c1e00-0000-4000-8000-000000000101",
+          "name": "Sample Project"
+        },
+        "defaultBranch": "refs/heads/main"
+      },
+      "reviewers": [
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000011",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+          "displayName": "Noor Sample",
+          "uniqueName": "noor@example.test",
+          "vote": 0
+        },
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000012",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+          "displayName": "Ivo Sample",
+          "uniqueName": "ivo@example.test",
+          "vote": -5
+        }
+      ],
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/pullRequests/5102",
+      "description": "Invented pull request for measuring the comment threads pane.",
+      "labels": []
+    },
+    {
+      "pullRequestId": 5103,
+      "title": "Diff sizes: generated files of 300, 5,000 and 20,000 lines",
+      "status": "active",
+      "isDraft": false,
+      "createdBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000001",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+        "displayName": "Alex Example",
+        "uniqueName": "alex.example@example.test"
+      },
+      "creationDate": "2026-12-11T09:30:00Z",
+      "sourceRefName": "refs/heads/feature/review-5103",
+      "targetRefName": "refs/heads/main",
+      "mergeStatus": "succeeded",
+      "repository": {
+        "id": "5a3c1e00-0000-4000-8000-000000000501",
+        "name": "orders-api",
+        "webUrl": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_git/orders-api",
+        "project": {
+          "id": "5a3c1e00-0000-4000-8000-000000000101",
+          "name": "Sample Project"
+        },
+        "defaultBranch": "refs/heads/main"
+      },
+      "reviewers": [
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000011",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+          "displayName": "Noor Sample",
+          "uniqueName": "noor@example.test",
+          "vote": 0
+        },
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000012",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+          "displayName": "Ivo Sample",
+          "uniqueName": "ivo@example.test",
+          "vote": -5
+        }
+      ],
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/pullRequests/5103",
+      "description": "Invented pull request for measuring the comment threads pane.",
+      "labels": []
+    }
+  ]
+}

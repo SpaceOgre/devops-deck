@@ -1,0 +1,295 @@
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Layout;
+using DevOpsDeck.App.Features.PullRequests;
+using DevOpsDeck.App.Shared.Design;
+using DevOpsDeck.App.Shared.People;
+using DevOpsDeck.Phone;
+using DevOpsDeck.Phone.Connection;
+using DevOpsDeck.Phone.PullRequests;
+using DevOpsDeck.PhoneUi.Controls;
+
+namespace DevOpsDeck.PhoneUi.Screens;
+
+/// <summary>One pull request: Overview, Comments and Files.</summary>
+internal sealed class PullRequestView : ScreenView
+{
+    private readonly Shell _shell;
+    private readonly PhoneSession _session;
+    private readonly PullRequestPage _page;
+    private readonly Border _header = new();
+    private readonly StackPanel _body;
+    private readonly StackPanel _tab = new();
+    private readonly TextBlock _updated = Ui.Small(string.Empty);
+    private PullRequestScreen _screen;
+
+    internal PullRequestView(Shell shell, PhoneSession session, int id)
+    {
+        _shell = shell;
+        _session = session;
+        _page = session.PullRequest(id);
+        _screen = new PullRequestScreen(id);
+        Children.Add(_header);
+        var (whole, body) = Scrolled(_page.RefreshAsync);
+        _body = body;
+        Children.Add(whole.At(row: 1));
+        _page.Changed += Draw;
+    }
+
+    internal override bool IsOf(Screen screen) => screen is PullRequestScreen { Id: var id } && id == _page.Id;
+
+    internal override void Show(Screen screen)
+    {
+        _screen = (PullRequestScreen)screen;
+        Draw();
+    }
+
+    internal override void Opened()
+    {
+        Draw();
+        _ = _page.OpenAsync();
+    }
+
+    internal override void Closed() => _page.Changed -= Draw;
+
+    private void Draw()
+    {
+        var pr = _page.Shown;
+        _header.Child = Part("header", [_page.Repository, _page.Address], () => ItemHeader.Build(
+            _shell, _page.Repository is { } repository ? $"!{_page.Id}, {repository}" : $"!{_page.Id}", $"!{_page.Id} {_page.Title}", _page.Address));
+
+        List<Control> parts = [];
+        if (_page.Details.Trouble is { } trouble && !_page.Details.IsReading)
+        {
+            parts.Add(Part("trouble", [trouble], () => TroubleBanner(trouble, trouble.Kind switch
+            {
+                TroubleKind.NoNetwork when _page.Details.Value is null => "This pull request can be read when there is one: pull down to try again.",
+                TroubleKind.NoNetwork => $"This is from {Trouble.Clock(_page.Details.ReadAt!.Value, _session.Time)}.",
+                _ => null,
+            })));
+        }
+        else if (_page.Details.IsSlow || _page.Files.IsSlow)
+        {
+            parts.Add(Part("slow", [], () => Line("Azure DevOps is slow to answer, still reading")));
+        }
+
+        // Checks and votes are of that moment.
+        _updated.Text = _page.Details.ReadAt is { } read ? $"Updated {Trouble.Clock(read, _session.Time)}" : "From the list, not read yet";
+        parts.Add(Part("facts", [pr, _page.Title], () => Facts(pr)));
+        parts.Add(Part("updated", [], () => Ui.Padded(_updated)));
+        if (_page.Details.Value is { } details)
+        {
+            var names = new[] { "Overview", $"Comments {_page.Threads.Count}", _page.Files.Value is { } files ? $"Files {files.CountText}" : "Files" };
+            parts.Add(Part("tabs", [_screen.Tab, .. names], () => Ui.Tabs(names, (int)_screen.Tab, i => _shell.Navigation.Replace(_screen with { Tab = (PullRequestTab)i }))));
+            Fill(_tab, _screen.Tab switch
+            {
+                PullRequestTab.Comments => Comments(details),
+                PullRequestTab.Files => [FilesTab(details)],
+                _ => Overview(details),
+            });
+            parts.Add(_tab);
+        }
+        else if (_page.Details.Trouble is null || _page.Details.IsReading)
+        {
+            parts.Add(Part("reading", [], () => Line("Reading")));
+        }
+
+        Fill(_body, parts);
+    }
+
+    private Control Facts(PullRequestSnapshot? pr)
+    {
+        var title = Ui.Text(_page.Title ?? $"Pull request !{_page.Id}", TextSize.Heading, bold: true);
+        AutomationProperties.SetHeadingLevel(title, 1);
+        var facts = Ui.Column(Sizes.Gap, title);
+        if (pr is not null)
+        {
+            var badges = PullRequestPresenter.SummaryBadges(pr);
+            if (badges.Count > 0)
+            {
+                facts.Children.Add(Ui.Wrapped([.. badges.Select(b => Ui.Badge(b.Text, Tone(b.Tone)))]));
+            }
+
+            if (PullRequestPresenter.WaitingForText(pr) is { } waiting)
+            {
+                facts.Children.Add(Ui.Small(waiting, "Text.Secondary"));
+            }
+
+            var author = PullRequestPresenter.Author(pr);
+            facts.Children.Add(pr.CreatedAt is { } at
+                ? Ui.Person(_session.Pictures, author, new AgeText(at, _session.Time, age => $"{author.Name}, {age} old", "Text.Secondary"))
+                : Ui.Person(_session.Pictures, author));
+            facts.Children.Add(Ui.Small($"{pr.SourceBranch} into {pr.TargetBranch}"));
+        }
+
+        return Ui.Padded(facts, Sizes.SmallGap);
+    }
+
+    // The badges' tones for environments are not used by a pull request.
+    private static string Tone(BadgeTone tone) => Enum.TryParse<StatusKind>(tone.ToString(), out var status) ? status.ToString() : nameof(StatusKind.Neutral);
+
+    private IReadOnlyList<Control> Overview(PullRequestDetails details)
+    {
+        var pr = details.Snapshot;
+        var work = _page.WorkItems;
+        return
+        [
+            Part("description", [pr.Description], () => Ui.Padded(
+                string.IsNullOrWhiteSpace(pr.Description) ? Ui.Text("No description", colour: "Text.Muted")
+                    : new Folded(ThreadCard.Markdown(_shell, _session, _page.Mentions, pr.Description)),
+                Sizes.IconGap)),
+            Part("checks", [pr], () => Checks(pr)),
+            Part("reviewers", [pr], () => Reviewers(pr)),
+            Part("work items", [work.Value, work.IsReading && work.Value is null, work.Trouble], () =>
+            {
+                var section = new StackPanel { Children = { Ui.Section("Work items", work.Value is { Count: > 0 } some ? Ui.Count(some.Count) : null) } };
+                section.Children.AddRange(work.Value switch
+                {
+                    { Count: > 0 } items => items.Select(i => ItemRows.WorkItem(_shell, i)),
+                    { } => [Line("No work item is linked.")],
+                    null => [Line(work.Trouble is { } trouble && !work.IsReading ? trouble.Text : "Reading")],
+                });
+                return section;
+            }),
+        ];
+    }
+
+    private static Control Checks(PullRequestSnapshot pr)
+    {
+        var checks = PullRequestPresenter.Checks(pr);
+        var section = new StackPanel { Children = { Ui.Section("Checks") } };
+        if (PullRequestPresenter.ChecksSummaryLine(checks, pr.MergesCleanly, pr.DetailsLoaded) is { } summary)
+        {
+            section.Children.Add(Ui.Padded(Ui.Small(summary, "Text.Secondary"), Sizes.Gap, Sizes.SmallGap));
+        }
+
+        section.Children.AddRange(checks.Count == 0
+            ? [Line("No checks run on this pull request.")]
+            : checks.Select(c => Fact(Ui.StatusIcon(c.Status), c.Name, c.Metadata)));
+        return section;
+    }
+
+    private Control Reviewers(PullRequestSnapshot pr)
+    {
+        var section = new StackPanel { Children = { Ui.Section("Reviewers") } };
+        var policies = PullRequestPresenter.ReviewerPolicies(pr).Select(p => Fact(Ui.StatusIcon(p.Status), p.Name, p.Metadata));
+        var people = PullRequestPresenter.Reviewers(pr).Select(r => Fact(new Avatar(r.Person ?? new PersonKey(null, r.Name), _session.Pictures), r.Name, r.Metadata, r.Status));
+        section.Children.AddRange(policies.Concat(people));
+        if (section.Children.Count == 1)
+        {
+            section.Children.Add(Line("Nobody is asked to review."));
+        }
+
+        return section;
+    }
+
+    private static Control Fact(Control icon, string name, string detail, StatusKind? status = null) =>
+        Ui.ListRow(icon, Ui.Text(name), Ui.Small(detail, status is null or StatusKind.Neutral ? "Text.Muted" : $"Status.{status}.Foreground"), name, null);
+
+    private IReadOnlyList<Control> Comments(PullRequestDetails details)
+    {
+        if (_page.Threads.Count == 0)
+        {
+            return [Part("no comments", [], () => Line("Nobody has commented."))];
+        }
+
+        var all = _page.ShowsAll(_screen.AllThreads);
+        var choice = Part("choice", [all, details], () =>
+        {
+            var row = Ui.Wrapped(
+                Ui.Chip($"Open {_page.OpenThreads}", !all, () => _shell.Navigation.Replace(_screen with { AllThreads = false })),
+                Ui.Chip($"All {_page.Threads.Count}", all, () => _shell.Navigation.Replace(_screen with { AllThreads = true })),
+                Ui.Small("Newest first"));
+            return Ui.Padded(row, Sizes.Gap, 0);
+        });
+        var threads = _page.ThreadsShown(_screen.AllThreads);
+        return
+        [
+            choice,
+            .. threads.Count == 0 ? [Part("none open", [], () => Line("No thread is open."))] : threads.Select(Thread),
+        ];
+    }
+
+    private Control Thread(PullRequestThread thread)
+    {
+        var file = _page.FileOf(thread);
+        return Part($"thread {thread.Id}", [thread, file?.Path], () => ThreadCard.Build(
+            _shell, _session, _page, thread, thread.Location ?? "On the pull request",
+            file is null ? null : () => _shell.Navigation.Push(new FileScreen(_page.Id, file.Path, thread.Id))));
+    }
+
+    private Control FilesTab(PullRequestDetails details) => Part("files", [_page.Files.Value, _page.Files.Trouble, _page.Files.IsReading, details], () =>
+    {
+        var list = new StackPanel();
+        if (_page.Files.Trouble is { } trouble && !_page.Files.IsReading)
+        {
+            list.Children.Add(TroubleBanner(trouble));
+        }
+
+        if (_page.Files.Value is not { } files)
+        {
+            if (list.Children.Count == 0)
+            {
+                list.Children.Add(Line("Reading"));
+            }
+
+            return list;
+        }
+
+        list.Children.Add(Ui.Padded(Ui.Small(files.SummaryText), Sizes.IconGap));
+        string? folder = null;
+        foreach (var file in files.Shown)
+        {
+            if (!string.Equals(folder, file.Folder, StringComparison.OrdinalIgnoreCase))
+            {
+                folder = file.Folder;
+                list.Children.Add(new Border
+                {
+                    Child = Ui.Small(folder.Length == 0 ? "/" : folder, "Text.Secondary", bold: true),
+                    Padding = new Thickness(Sizes.Edge, 10, Sizes.Edge, 6),
+                    BorderThickness = new Thickness(0, 0, 0, 1),
+                }.Token(Border.BackgroundProperty, "Surface.Raised").Token(Border.BorderBrushProperty, "Border.Subtle"));
+            }
+
+            list.Children.Add(FileRow(file, _page.OpenThreadsOn(file), () => _shell.Navigation.Push(new FileScreen(_page.Id, file.Path))));
+        }
+
+        if (files.MoreText is { Length: > 0 } more)
+        {
+            list.Children.Add(Line(more));
+        }
+
+        return list;
+    });
+
+    private static Control FileRow(ChangedFile file, int comments, Action open)
+    {
+        var (letter, word, tone) = file.Kind switch
+        {
+            FileChangeKind.Added => ("A", "Added", StatusKind.Succeeded),
+            FileChangeKind.Deleted => ("D", "Deleted", StatusKind.Failed),
+            FileChangeKind.Renamed => ("R", "Renamed", StatusKind.Waiting),
+            _ => ("M", "Edited", StatusKind.Running),
+        };
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto"), ColumnSpacing = Sizes.IconGap };
+        var type = FileType.Of(file.Name);
+        grid.Children.Add(Ui.Icon(type.Icon, colour: type.Token));
+        var text = Ui.Column(3, Ui.Text(file.Name));
+        if (file.OriginalPath is { } original)
+        {
+            text.Children.Add(Ui.Small($"from {original.TrimStart('/')}"));
+        }
+
+        text.VerticalAlignment = VerticalAlignment.Center;
+        grid.Children.Add(text.At(column: 1));
+        if (comments > 0)
+        {
+            var count = Ui.Row(Sizes.SmallGap, Ui.Icon("Icon.Comment", Sizes.SmallIcon), Ui.Small(Ui.Count(comments), "Text.Secondary"));
+            grid.Children.Add(count.At(column: 2));
+        }
+
+        grid.Children.Add(Ui.Badge(letter, tone).At(column: 3));
+        return Ui.RowOf(grid, $"{file.Name}, {word}{(comments > 0 ? $", {comments} open comments" : null)}", open);
+    }
+}

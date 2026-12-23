@@ -1,0 +1,41 @@
+{
+  "count": 1,
+  "value": [
+    {
+      "id": 9141,
+      "buildNumber": "20261214.5",
+      "status": "inProgress",
+      "queueTime": "2026-12-14T09:20:00Z",
+      "startTime": "2026-12-14T09:21:10Z",
+      "sourceBranch": "refs/pull/4840/merge",
+      "sourceVersion": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
+      "reason": "pullRequest",
+      "requestedFor": {
+        "id": "5a3c1e00-0000-4000-8000-000000000012",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+        "displayName": "Ivo Sample",
+        "uniqueName": "ivo.sample@example.test"
+      },
+      "requestedBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000012",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+        "displayName": "Ivo Sample",
+        "uniqueName": "ivo.sample@example.test"
+      },
+      "definition": {
+        "id": 44,
+        "name": "orders-api PR",
+        "path": "\\Services"
+      },
+      "triggerInfo": {
+        "ci.message": "Merge feature/order-export into main",
+        "pr.number": "4840"
+      },
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=9141"
+        }
+      }
+    }
+  ]
+}

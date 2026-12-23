@@ -1,0 +1,35 @@
+{
+  "count": 2,
+  "value": [
+    {
+      "commitId": "2fa7fd40e71a36284e6d99743cd97e19c9d8764d",
+      "author": {
+        "name": "Alex Example",
+        "email": "alex@example.test",
+        "date": "2026-12-09T15:00:00Z"
+      },
+      "committer": {
+        "name": "Alex Example",
+        "email": "alex@example.test",
+        "date": "2026-12-09T15:00:00Z"
+      },
+      "comment": "Bump the version to 2.7.1",
+      "commentTruncated": false
+    },
+    {
+      "commitId": "470f1fd6c5f2212f592df09f5cb01a601f6fbfd7",
+      "author": {
+        "name": "Noor Sample",
+        "email": "noor@example.test",
+        "date": "2026-12-09T10:00:00Z"
+      },
+      "committer": {
+        "name": "Noor Sample",
+        "email": "noor@example.test",
+        "date": "2026-12-09T10:00:00Z"
+      },
+      "comment": "Hotfix: dates in the export use the customer's time zone",
+      "commentTruncated": false
+    }
+  ]
+}

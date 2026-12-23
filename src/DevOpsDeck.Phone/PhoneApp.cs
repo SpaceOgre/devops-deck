@@ -1,0 +1,370 @@
+using DevOpsDeck.App.Shared.Secrets;
+using DevOpsDeck.AzureDevOps;
+using DevOpsDeck.Phone.Connection;
+using DevOpsDeck.Phone.Storage;
+
+namespace DevOpsDeck.Phone;
+
+/// <summary>What the phone gives the app.</summary>
+/// <param name="Folder">A private folder that no backup takes: the settings and the lists.</param>
+/// <param name="Secrets">Where the token is: the phone's own encrypted store.</param>
+/// <param name="Time">The clock.</param>
+/// <param name="Network">What sends the requests: <see cref="PhoneSession.Network"/>, or the invented answers of a fixture build.</param>
+/// <param name="Version">The app's version.</param>
+public sealed record PhoneEnvironment(string Folder, ISecretStore Secrets, TimeProvider Time, Func<HttpMessageHandler> Network, string Version)
+{
+    /// <summary>A fixture build: what it is connected to on its first start. Everything shown is invented, and the screens say so.</summary>
+    public (PhoneConnection Connection, string Token)? Invented { get; init; }
+
+    public bool IsInvented => Invented is not null;
+}
+
+/// <summary>
+/// The app without its screens: one for the process, so a screen Android makes anew shows what was there. What is on
+/// screen is the first of these that is there: the lock (<see cref="IsLocked"/>), connecting (<see cref="Connecting"/>),
+/// the screens of <see cref="Navigation"/>.
+/// </summary>
+public sealed class PhoneApp : IDisposable
+{
+    private readonly SettingsFile _file;
+    private SettingsState _state;
+    private bool _isStarted;
+    private string? _goOnWith;
+
+    // Asking for a token because the stored one could not be read just then: it is tried again.
+    private ConnectFlow? _waitsForToken;
+
+    public PhoneApp(PhoneEnvironment environment)
+    {
+        Environment = environment ?? throw new ArgumentNullException(nameof(environment));
+        _file = new SettingsFile(Path.Combine(environment.Folder, "settings.json"));
+        (Settings, _state) = _file.Read();
+        Lists = new ListStore(Path.Combine(environment.Folder, "lists"), Settings.RememberLists);
+        IsLocked = Settings.AskFingerprint;
+    }
+
+    /// <summary>Raised when another of the lock, connecting and the screens is there, or connecting or a setting changed.</summary>
+    public event Action? Changed;
+
+    public PhoneEnvironment Environment { get; }
+
+    public PhoneSettings Settings { get; private set; }
+
+    public Navigation Navigation { get; } = new();
+
+    /// <summary>What the phone keeps of the lists.</summary>
+    public ListStore Lists { get; }
+
+    /// <summary>The connection, or null while there is none.</summary>
+    public PhoneSession? Session { get; private set; }
+
+    /// <summary>The steps of connecting while the person is in them, else null.</summary>
+    public ConnectFlow? Connecting { get; private set; }
+
+    /// <summary>Android has to say who it is first: nothing is shown, and the token is not read.</summary>
+    public bool IsLocked { get; private set; }
+
+    /// <summary>There is a step back in the app; else Android's back leaves it.</summary>
+    public bool CanGoBack => !IsLocked && (Connecting?.CanGoBack ?? Navigation.CanGoBack);
+
+    /// <summary>
+    /// The organisation's address while a token is asked for, else null: people go to the browser there, and Android may
+    /// stop the app meanwhile. Set before <see cref="StartAsync"/>, connecting begins at the token.
+    /// </summary>
+    public string? AddressToGoOnWith
+    {
+        get => Connecting is { Step: not ConnectStep.Address, IsFirst: true } flow ? flow.Address : null;
+        set => _goOnWith = value;
+    }
+
+    // Not under a new token that the person has already given.
+    private bool TriesAgain => _waitsForToken is { Step: ConnectStep.Token, IsChecking: false } && ReferenceEquals(_waitsForToken, Connecting);
+
+    /// <summary>
+    /// Connects with what was saved, or starts connecting. Asked at the start and at every return to the app: it does
+    /// nothing while it is locked, or when it did, unless the stored token could not be read and may be readable now.
+    /// </summary>
+    public async Task StartAsync()
+    {
+        if (IsLocked || _isStarted && !TriesAgain)
+        {
+            return;
+        }
+
+        _isStarted = true;
+        if (_state == SettingsState.Unreadable)
+        {
+            // It may work now.
+            (Settings, _state) = _file.Read();
+            Lists.Turn(Settings.RememberLists);
+        }
+
+        if (Settings.Connection is not { } saved)
+        {
+            if (_state == SettingsState.None && Environment.Invented is { } invented)
+            {
+                await SaveAsync(invented.Connection, invented.Token);
+            }
+            else
+            {
+                var flow = ConnectFlow.New(this, _state switch
+                {
+                    // It says that there is no connection: what is left of one has no other way to be removed.
+                    SettingsState.Read => LeftWords(Try(() => Environment.Secrets.Delete(KeyOf(null))), Try(Lists.DeleteAll)),
+                    SettingsState.Unreadable => "The app could not read its settings, so it does not know what it was connected to. "
+                        + "Close it and open it again. If that does not help, connect again, or remove everything from this phone.",
+                    _ => null,
+                });
+                if (_goOnWith is { } address)
+                {
+                    flow.UseAddress(address);
+                }
+
+                Begin(flow);
+            }
+
+            return;
+        }
+
+        var (token, problem, mayPass) = Token(saved);
+        if (token is not null)
+        {
+            _waitsForToken = null;
+            await OpenAsync(saved, token);
+        }
+        else if (!TriesAgain || !mayPass)
+        {
+            AskForToken(saved, problem, mayPass);
+        }
+    }
+
+    /// <summary>Android said who it is.</summary>
+    public async Task UnlockAsync()
+    {
+        IsLocked = false;
+        await StartAsync();
+        Changed?.Invoke();
+    }
+
+    /// <summary>The app is no longer on screen: the next time it asks again, when it should.</summary>
+    public void Left()
+    {
+        if (Settings.AskFingerprint && !IsLocked)
+        {
+            IsLocked = true;
+            Changed?.Invoke();
+        }
+    }
+
+    public void Back()
+    {
+        if (!IsLocked)
+        {
+            if (Connecting is { } connecting)
+            {
+                connecting.Back();
+            }
+            else
+            {
+                Navigation.Back();
+            }
+        }
+    }
+
+    /// <summary>A new token for the same connection.</summary>
+    public void PasteNewToken()
+    {
+        if (Settings.Connection is { } saved)
+        {
+            Begin(ConnectFlow.NewToken(this, saved));
+        }
+    }
+
+    /// <summary>Another project or team, with the token the phone has.</summary>
+    public void ChooseProject()
+    {
+        if (Settings.Connection is { } saved)
+        {
+            var (token, problem, mayPass) = Token(saved);
+            if (token is null)
+            {
+                AskForToken(saved, problem, mayPass);
+            }
+            else
+            {
+                Begin(ConnectFlow.AnotherProject(this, saved, token));
+            }
+        }
+    }
+
+    /// <summary>Changes the settings, and what depends on them.</summary>
+    public void Set(Func<PhoneSettings, PhoneSettings> change)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        Settings = change(Settings);
+
+        // The file that could not be read may still say more than is known here: only a new connection replaces it.
+        if (_state != SettingsState.Unreadable)
+        {
+            Write(Settings);
+        }
+
+        if (Lists.IsOn != Settings.RememberLists)
+        {
+            Lists.Turn(Settings.RememberLists);
+        }
+
+        Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// Removes the token, the lists and the settings from the phone. The token itself still works in Azure DevOps: only
+    /// the person can revoke it there. The token goes first, and what cannot be removed keeps nothing else from going: the
+    /// screen says so.
+    /// </summary>
+    public void Disconnect()
+    {
+        var key = KeyOf(Settings.Connection?.Organisation);
+        var isTokenGone = Try(() => Environment.Secrets.Delete(key));
+        Session?.Dispose();
+        Session = null;
+        Settings = new PhoneSettings();
+        var isRestGone = Try(() => Write(Settings)) & Try(Lists.DeleteAll);
+        Lists.Turn(Settings.RememberLists);
+        Navigation.Go(Place.Mine);
+
+        // Also from the lock, on a phone without a screen lock any more: there is nothing left to lock.
+        (IsLocked, _isStarted) = (false, true);
+        Begin(ConnectFlow.New(this, LeftWords(isTokenGone, isRestGone)));
+    }
+
+    /// <summary>Nothing of the app may be in a screenshot: as chosen in Settings, and while a token is typed or pasted.</summary>
+    public bool BlocksScreenshots => Settings.HideContent || Connecting is { Step: ConnectStep.Token };
+
+    public void Dispose()
+    {
+        Connecting?.Dispose();
+        Session?.Dispose();
+    }
+
+    /// <summary>Keeps a checked token and what it is for, and opens the app with them.</summary>
+    internal async Task SaveAsync(PhoneConnection connection, string token)
+    {
+        var before = Settings.Connection;
+        var wasUnknown = _state == SettingsState.Unreadable;
+        if (_state == SettingsState.None)
+        {
+            // From here on a start finds settings, and without a connection in them it removes a token that was left.
+            Write(Settings);
+        }
+
+        // The token first: a connection without one asks for it. The phone's store has room for one and keeps the one it has
+        // until the new one is in its place, so nothing is deleted here, also not for another organisation.
+        Environment.Secrets.Write(KeyOf(connection.Organisation), token);
+
+        // Another person, project or team: other lists, and what was open is of the one before.
+        if (wasUnknown || before is not null && before with { UserName = null } != connection with { UserName = null })
+        {
+            Lists.DeleteAll();
+            Navigation.Go(Place.Mine);
+        }
+
+        var settings = Settings with { Connection = connection };
+        Write(settings);
+        Settings = settings;
+        await OpenAsync(connection, token);
+    }
+
+    /// <summary>Back from connecting to the connection there is.</summary>
+    internal void LeaveConnecting() => Begin(null);
+
+    /// <summary>The stored token of a fixture build, which looks for it in the phone's files; null in any other build.</summary>
+    public string? InventedToken => Environment.IsInvented && Settings.Connection is { } saved ? Token(saved).Token : null;
+
+    // The organisation is part of the key, and the store binds the token to its key: a token cannot be read for another.
+    private static string KeyOf(string? organisation) =>
+        AdoOrganization.TryParse(organisation, out var parsed, out _) ? "token " + parsed.BaseUri.AbsoluteUri.ToUpperInvariant() : "token";
+
+    private static bool Try(Action remove)
+    {
+        try
+        {
+            remove();
+            return true;
+        }
+        catch (Exception ex) when (ex is SecretStoreException or IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    // What could not be removed, and what the person can do about it; null when all of it is gone.
+    private static string? LeftWords(bool isTokenGone, bool isRestGone) => (isTokenGone, isRestGone) switch
+    {
+        (true, true) => null,
+        (true, false) => "The token is removed, but Android could not remove everything else. Clear the storage of this app in Android's settings.",
+        _ => "Android could not remove the token from this phone. Revoke it in Azure DevOps, and clear the storage of this app in Android's settings.",
+    };
+
+    private void Write(PhoneSettings settings)
+    {
+        _file.Write(settings);
+        _state = SettingsState.Read;
+    }
+
+    private void AskForToken(PhoneConnection saved, string problem, bool mayPass)
+    {
+        var flow = ConnectFlow.NewToken(this, saved, problem);
+        _waitsForToken = mayPass ? flow : null;
+        Begin(flow);
+    }
+
+    private (string? Token, string Problem, bool MayPass) Token(PhoneConnection saved)
+    {
+        try
+        {
+            return (Environment.Secrets.Read(KeyOf(saved.Organisation)), "The phone has no token any more. Paste a new one: your settings are kept.", false);
+        }
+        catch (SecretStoreException ex) when (ex.MayPass)
+        {
+            return (null, $"{ex.Message} Unlock the phone, leave the app and come back: it tries again. If that does not help, paste a new token. Your settings are kept.", true);
+        }
+        catch (SecretStoreException ex)
+        {
+            return (null, $"{ex.Message} Paste a new token: your settings are kept.", false);
+        }
+    }
+
+    private async Task OpenAsync(PhoneConnection connection, string token)
+    {
+        Session?.Dispose();
+        var session = Session = PhoneSession.Open(connection, token, Environment.Network(), Lists, Environment.Time);
+        await session.Lists.ShowStoredAsync();
+        await session.Sprints.ShowStoredAsync();
+
+        // Disconnected meanwhile: connecting is on screen, and stays.
+        if (ReferenceEquals(Session, session))
+        {
+            Begin(null);
+        }
+    }
+
+    private void Begin(ConnectFlow? connecting)
+    {
+        if (Connecting is { } before)
+        {
+            before.Changed -= RaiseChanged;
+            before.Dispose();
+        }
+
+        Connecting = connecting;
+        if (connecting is not null)
+        {
+            connecting.Changed += RaiseChanged;
+        }
+
+        RaiseChanged();
+    }
+
+    private void RaiseChanged() => Changed?.Invoke();
+}

@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The tests that need Avalonia's headless session (a real visual tree: layout, keys, rendering). They share one UI
+    thread, so they run one after another and set the full suite's time; the fast set (DevOpsDeck.App.Tests and
+    DevOpsDeck.AzureDevOps.Tests) leaves them out. Only this project references Avalonia.Headless, so a headless test
+    cannot land in the fast project: it would not compile. See "Commands" in AGENTS.md.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Headless" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+    <PackageReference Include="TUnit" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The fast project's test helpers, compiled here too (one source, no copy). -->
+    <Compile Include="..\DevOpsDeck.App.Tests\Support\*.cs" Link="Support\Shared\%(Filename)%(Extension)" />
+    <!-- IconTests read the icon keys and the gallery's rail row from the source. -->
+    <None Include="..\..\src\DevOpsDeck.App\Shared\Design\Icons.axaml" Link="Shared\Design\Icons.axaml" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\DevOpsDeck.App\Shared\Design\Gallery\GalleryView.axaml" Link="Shared\Design\Gallery\GalleryView.axaml" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The window tests run the committed default fixtures. -->
+    <None Include="..\..\fixtures\default\**" Link="fixtures\default\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\DevOpsDeck.App\DevOpsDeck.App.csproj" />
+  </ItemGroup>
+</Project>

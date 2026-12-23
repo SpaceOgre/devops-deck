@@ -1,0 +1,113 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+        xmlns:a="using:DevOpsDeck.App.Shared.Actions"
+        xmlns:checkouts="using:DevOpsDeck.App.Shared.Checkouts"
+        xmlns:connection="using:DevOpsDeck.App.Shared.Connection"
+        xmlns:claude="using:DevOpsDeck.App.Shared.Claude"
+        xmlns:shell="using:DevOpsDeck.App.Shell"
+        xmlns:design="using:DevOpsDeck.App.Shared.Design"
+        xmlns:side="using:DevOpsDeck.App.Shell.SidePane"
+        x:Class="DevOpsDeck.App.Shell.MainWindow"
+        x:DataType="shell:MainWindowViewModel"
+        Title="{Binding Title}"
+        Icon="avares://DevOpsDeck/Assets/AppIcon.ico"
+        Width="{StaticResource Size.Window.Width}"
+        Height="{StaticResource Size.Window.Height}"
+        MinWidth="{StaticResource Size.Window.MinWidth}"
+        MinHeight="{StaticResource Size.Window.MinHeight}"
+        WindowStartupLocation="CenterScreen">
+    <Window.KeyBindings>
+        <KeyBinding Gesture="Ctrl+K" Command="{Binding OpenPaletteCommand}" />
+        <KeyBinding Gesture="Ctrl+OemComma" Command="{Binding NavigateToCommand}" CommandParameter="settings" />
+        <KeyBinding Gesture="Escape" Command="{Binding Services.Actions.EscapeCommand}" />
+    </Window.KeyBindings>
+
+    <Window.Resources>
+        <DataTemplate x:Key="RailItemTemplate" x:DataType="shell:RailItemViewModel">
+            <Button Classes="ghost icon"
+                    Classes.active="{Binding IsActive}"
+                    Command="{Binding Navigate}"
+                    CommandParameter="{Binding Key}"
+                    ToolTip.Tip="{Binding ToolTip}"
+                    AutomationProperties.Name="{Binding Title}">
+                <c:GlyphIcon Data="{Binding IconKey, Converter={x:Static design:ResourceGeometryConverter.Instance}}" />
+            </Button>
+        </DataTemplate>
+        <ItemsPanelTemplate x:Key="RailPanel">
+            <StackPanel Spacing="{StaticResource Space.1}" />
+        </ItemsPanelTemplate>
+    </Window.Resources>
+
+    <Panel>
+        <Grid x:Name="Columns" ColumnDefinitions="Auto,*,Auto,Auto">
+            <!-- Rail: a click or Enter on a page's button shows the page and gives its focused pane the keyboard focus
+                 (MainWindow.GiveFocusToPage); Tab reaches the rail, Up and Down move between its buttons. -->
+            <Border x:Name="Rail"
+                    Width="{StaticResource Size.Rail}"
+                    Background="{DynamicResource Surface.App}"
+                    BorderBrush="{DynamicResource Border.Subtle}"
+                    BorderThickness="{StaticResource Edge.Right}"
+                    Padding="{StaticResource Inset.Rail}">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Bottom" Spacing="{StaticResource Space.1}" HorizontalAlignment="Center">
+                        <Button Classes="ghost icon"
+                                Command="{Binding OpenPaletteCommand}"
+                                ToolTip.Tip="Command palette (Ctrl+K)"
+                                AutomationProperties.Name="Command palette">
+                            <c:GlyphIcon Data="{StaticResource Icon.Search}" />
+                        </Button>
+                        <ItemsControl ItemsSource="{Binding RailBottom}"
+                                      ItemTemplate="{StaticResource RailItemTemplate}"
+                                      ItemsPanel="{StaticResource RailPanel}" />
+                    </StackPanel>
+                    <ItemsControl ItemsSource="{Binding RailTop}"
+                                  ItemTemplate="{StaticResource RailItemTemplate}"
+                                  ItemsPanel="{StaticResource RailPanel}"
+                                  HorizontalAlignment="Center" />
+                </DockPanel>
+            </Border>
+
+            <!-- Page -->
+            <ContentControl Grid.Column="1" Name="PageHost" Content="{Binding CurrentPage}" />
+
+            <!-- The side pane beside the detail pane (wide), or over it while it has the focus (narrow); hidden without a
+                 tab or on a page without a detail pane. Its divider's drag is saved as sidePaneWidth. -->
+            <GridSplitter x:Name="SideSplitter" Grid.Column="2" Classes="pane" ResizeDirection="Columns" IsVisible="False" />
+            <side:SidePaneView x:Name="Side" Grid.Column="3" DataContext="{Binding SidePane}" IsVisible="False" />
+        </Grid>
+
+        <shell:PaletteView DataContext="{Binding Palette}" IsVisible="{Binding IsOpen}" />
+
+        <!-- "Link a folder" (Shared/Checkouts): local only, so not the actions' dialog. -->
+        <checkouts:LinkFolderOverlay Name="LinkFolder" DataContext="{Binding Services.Checkouts.Prompt}" />
+
+        <!-- "Replace the token" (Shared/Connection), opened from Settings › Connection. -->
+        <connection:ReplaceTokenOverlay Name="ReplaceToken" DataContext="{Binding Services.ReplaceToken}" />
+
+        <!-- "Change the project or team" (Shared/Connection), opened from Settings › Connection. -->
+        <connection:ChangeProjectOverlay Name="ChangeProject" DataContext="{Binding Services.ChangeProject}" />
+
+        <!-- "Send to Claude" (Shared/Claude): sends nothing to Azure DevOps either. -->
+        <claude:SendToClaudeOverlay Name="SendToClaude" DataContext="{Binding Services.Claude}" />
+
+        <!-- Every write's confirm dialog and its result (Shared/Actions). -->
+        <a:ActionOverlay Name="Overlay" DataContext="{Binding Services.Actions}" />
+
+        <!-- A close that waits for a change still being sent says so, over a dialog too. -->
+        <Border Name="ExitBanner"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Top"
+                Margin="{StaticResource Inset.4}"
+                MaxWidth="{StaticResource Size.Dialog}"
+                Padding="{StaticResource Inset.Panel}"
+                Background="{DynamicResource Surface.Raised}"
+                BorderBrush="{DynamicResource Border.Default}"
+                BorderThickness="{StaticResource Edge.All}"
+                CornerRadius="{StaticResource Radius.Large}"
+                BoxShadow="{StaticResource Shadow.Overlay}"
+                IsVisible="{Binding ExitNotice, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <TextBlock Text="{Binding ExitNotice}" TextWrapping="Wrap" />
+        </Border>
+    </Panel>
+</Window>

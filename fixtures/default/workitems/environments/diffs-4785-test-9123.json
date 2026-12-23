@@ -1,0 +1,10 @@
+{
+  "commonCommit": "0e1d2c3b4a5968778695a4b3c2d1e0f9a8b7c6d5",
+  "baseCommit": "e47901a2b3c4d5e6f708192a3b4c5d6e7f809102",
+  "targetCommit": "3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1123",
+  "changes": [],
+  "changeCounts": {},
+  "aheadCount": 3,
+  "behindCount": 2,
+  "allChangesIncluded": false
+}

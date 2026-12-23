@@ -1,0 +1,206 @@
+{
+  "changeEntries": [
+    {
+      "changeTrackingId": 1,
+      "changeId": 1,
+      "changeType": "edit",
+      "item": {
+        "objectId": "0000000000000000000000000000000051030001",
+        "originalObjectId": "0000000000000000000000000000000051031001",
+        "path": "/src/Stress/Generated300.cs"
+      }
+    },
+    {
+      "changeTrackingId": 2,
+      "changeId": 2,
+      "changeType": "edit",
+      "item": {
+        "objectId": "0000000000000000000000000000000051030002",
+        "originalObjectId": "0000000000000000000000000000000051031002",
+        "path": "/src/Stress/Generated5000.cs"
+      }
+    },
+    {
+      "changeTrackingId": 3,
+      "changeId": 3,
+      "changeType": "edit",
+      "item": {
+        "objectId": "0000000000000000000000000000000051030003",
+        "originalObjectId": "0000000000000000000000000000000051031003",
+        "path": "/src/Stress/Generated20000.cs"
+      }
+    },
+    {
+      "changeTrackingId": 4,
+      "changeId": 4,
+      "changeType": "edit",
+      "item": {
+        "objectId": "0000000000000000000000000000000051030004",
+        "originalObjectId": "0000000000000000000000000000000051031004",
+        "path": "/src/Stress/Small04.cs"
+      }
+    },
+    {
+      "changeTrackingId": 5,
+      "changeId": 5,
+      "changeType": "edit",
+      "item": {
+        "objectId": "0000000000000000000000000000000051030005",
+        "originalObjectId": "0000000000000000000000000000000051031005",
+        "path": "/src/Stress/Small05.cs"
+      }
+    },
+    {
+      "changeTrackingId": 6,
+      "changeId": 6,
+      "changeType": "edit",
+      "item": {
+        "objectId": "0000000000000000000000000000000051030006",
+        "originalObjectId": "0000000000000000000000000000000051031006",
+        "path": "/src/Stress/Small06.cs"
+      }
+    },
+    {
+      "changeTrackingId": 7,
+      "changeId": 7,
+      "changeType": "edit",
+      "item": {
+        "objectId": "0000000000000000000000000000000051030007",
+        "originalObjectId": "0000000000000000000000000000000051031007",
+        "path": "/src/Stress/Small07.cs"
+      }
+    },
+    {
+      "changeTrackingId": 8,
+      "changeId": 8,
+      "changeType": "edit",
+      "item": {
+        "objectId": "0000000000000000000000000000000051030008",
+        "originalObjectId": "0000000000000000000000000000000051031008",
+        "path": "/src/Stress/Small08.cs"
+      }
+    },
+    {
+      "changeTrackingId": 9,
+      "changeId": 9,
+      "changeType": "edit",
+      "item": {
+        "objectId": "0000000000000000000000000000000051030009",
+        "originalObjectId": "0000000000000000000000000000000051031009",
+        "path": "/src/Stress/Small09.cs"
+      }
+    },
+    {
+      "changeTrackingId": 10,
+      "changeId": 10,
+      "changeType": "edit",
+      "item": {
+        "objectId": "000000000000000000000000000000005103000a",
+        "originalObjectId": "000000000000000000000000000000005103100a",
+        "path": "/src/Stress/Small10.cs"
+      }
+    },
+    {
+      "changeTrackingId": 11,
+      "changeId": 11,
+      "changeType": "edit",
+      "item": {
+        "objectId": "000000000000000000000000000000005103000b",
+        "originalObjectId": "000000000000000000000000000000005103100b",
+        "path": "/src/Stress/Small11.cs"
+      }
+    },
+    {
+      "changeTrackingId": 12,
+      "changeId": 12,
+      "changeType": "edit",
+      "item": {
+        "objectId": "000000000000000000000000000000005103000c",
+        "originalObjectId": "000000000000000000000000000000005103100c",
+        "path": "/src/Stress/Small12.cs"
+      }
+    },
+    {
+      "changeTrackingId": 13,
+      "changeId": 13,
+      "changeType": "edit",
+      "item": {
+        "objectId": "000000000000000000000000000000005103000d",
+        "originalObjectId": "000000000000000000000000000000005103100d",
+        "path": "/src/Stress/Small13.cs"
+      }
+    },
+    {
+      "changeTrackingId": 14,
+      "changeId": 14,
+      "changeType": "edit",
+      "item": {
+        "objectId": "000000000000000000000000000000005103000e",
+        "originalObjectId": "000000000000000000000000000000005103100e",
+        "path": "/src/Stress/Small14.cs"
+      }
+    },
+    {
+      "changeTrackingId": 15,
+      "changeId": 15,
+      "changeType": "edit",
+      "item": {
+        "objectId": "000000000000000000000000000000005103000f",
+        "originalObjectId": "000000000000000000000000000000005103100f",
+        "path": "/src/Stress/Small15.cs"
+      }
+    },
+    {
+      "changeTrackingId": 16,
+      "changeId": 16,
+      "changeType": "edit",
+      "item": {
+        "objectId": "0000000000000000000000000000000051030010",
+        "originalObjectId": "0000000000000000000000000000000051031010",
+        "path": "/src/Stress/Small16.cs"
+      }
+    },
+    {
+      "changeTrackingId": 17,
+      "changeId": 17,
+      "changeType": "edit",
+      "item": {
+        "objectId": "0000000000000000000000000000000051030011",
+        "originalObjectId": "0000000000000000000000000000000051031011",
+        "path": "/src/Stress/Small17.cs"
+      }
+    },
+    {
+      "changeTrackingId": 18,
+      "changeId": 18,
+      "changeType": "edit",
+      "item": {
+        "objectId": "0000000000000000000000000000000051030012",
+        "originalObjectId": "0000000000000000000000000000000051031012",
+        "path": "/src/Stress/Small18.cs"
+      }
+    },
+    {
+      "changeTrackingId": 19,
+      "changeId": 19,
+      "changeType": "edit",
+      "item": {
+        "objectId": "0000000000000000000000000000000051030013",
+        "originalObjectId": "0000000000000000000000000000000051031013",
+        "path": "/src/Stress/Small19.cs"
+      }
+    },
+    {
+      "changeTrackingId": 20,
+      "changeId": 20,
+      "changeType": "edit",
+      "item": {
+        "objectId": "0000000000000000000000000000000051030014",
+        "originalObjectId": "0000000000000000000000000000000051031014",
+        "path": "/src/Stress/Small20.cs"
+      }
+    }
+  ],
+  "nextSkip": 0,
+  "nextTop": 0
+}

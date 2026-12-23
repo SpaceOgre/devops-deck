@@ -1,0 +1,6 @@
+2026-12-14T08:10:08.5500000Z ##[section]Starting: Start the test services
+2026-12-14T08:10:08.6000000Z ##[command]docker compose -f tests/services.yml up -d --wait
+2026-12-14T08:10:14.6000000Z  [32m✔[0m Container search-store  Healthy
+2026-12-14T08:10:16.6000000Z  [32m✔[0m Container search-queue  Healthy
+2026-12-14T08:10:16.6500000Z ##[warning]The image sample/search-store:9.1 is older than 30 days; pull a newer one.
+2026-12-14T08:10:16.7000000Z ##[section]Finishing: Start the test services

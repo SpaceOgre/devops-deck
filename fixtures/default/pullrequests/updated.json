@@ -1,0 +1,61 @@
+{
+  "pullRequestId": 4821,
+  "title": "Add retry budget to the export worker",
+  "status": "active",
+  "isDraft": false,
+  "createdBy": {
+    "id": "5a3c1e00-0000-4000-8000-000000000001",
+    "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+    "displayName": "Alex Example",
+    "uniqueName": "alex.example@example.test"
+  },
+  "creationDate": "2026-12-14T07:02:00Z",
+  "sourceRefName": "refs/heads/feature/export-retry",
+  "targetRefName": "refs/heads/main",
+  "mergeStatus": "succeeded",
+  "repository": {
+    "id": "5a3c1e00-0000-4000-8000-000000000501",
+    "name": "orders-api",
+    "webUrl": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_git/orders-api",
+    "project": {
+      "id": "5a3c1e00-0000-4000-8000-000000000101",
+      "name": "Sample Project"
+    }
+  },
+  "reviewers": [
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000012",
+      "displayName": "Ivo Sample",
+      "uniqueName": "ivo@example.test",
+      "vote": 10
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000011",
+      "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+      "displayName": "Noor Sample",
+      "uniqueName": "noor@example.test",
+      "vote": 0,
+      "isRequired": true
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000901",
+      "descriptor": "vssgp.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwOTAx",
+      "displayName": "[Sample Project]\\Sample Project Team",
+      "isContainer": true,
+      "vote": 0
+    }
+  ],
+  "url": "https://dev.azure.com/fabrikam-sample/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/pullRequests/4821",
+  "description": "Export jobs retried forever when the storage queue was throttled, so a busy night left hundreds of jobs spinning and the export page never showed an error. This adds a retry budget per job: five attempts, doubling the wait each time, starting at two seconds. Once the budget is spent the job is marked as failed with the last error, and the export page shows it with a Retry button.\n\nHow to test: queue an export against the throttled test queue (see the runbook) and watch the job fail after about a minute instead of spinning.\n\nThe budget is a setting, so operations can raise it without a release.",
+  "autoCompleteSetBy": {
+    "id": "5a3c1e00-0000-4000-8000-000000000001",
+    "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+    "displayName": "Alex Example",
+    "uniqueName": "alex.example@example.test"
+  },
+  "completionOptions": {
+    "mergeStrategy": "squash",
+    "deleteSourceBranch": true,
+    "transitionWorkItems": false
+  }
+}

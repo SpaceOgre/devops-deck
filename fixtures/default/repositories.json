@@ -1,0 +1,54 @@
+{
+  "count": 5,
+  "value": [
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000501",
+      "name": "orders-api",
+      "webUrl": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_git/orders-api",
+      "project": {
+        "id": "5a3c1e00-0000-4000-8000-000000000101",
+        "name": "Sample Project"
+      },
+      "defaultBranch": "refs/heads/main"
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000502",
+      "name": "billing-web",
+      "webUrl": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_git/billing-web",
+      "project": {
+        "id": "5a3c1e00-0000-4000-8000-000000000101",
+        "name": "Sample Project"
+      },
+      "defaultBranch": "refs/heads/main"
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000503",
+      "name": "search-indexer",
+      "webUrl": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_git/search-indexer",
+      "project": {
+        "id": "5a3c1e00-0000-4000-8000-000000000101",
+        "name": "Sample Project"
+      },
+      "defaultBranch": "refs/heads/develop"
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000504",
+      "name": "docs-site",
+      "webUrl": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_git/docs-site",
+      "project": {
+        "id": "5a3c1e00-0000-4000-8000-000000000101",
+        "name": "Sample Project"
+      },
+      "defaultBranch": "refs/heads/main"
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000505",
+      "name": "scratch",
+      "webUrl": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_git/scratch",
+      "project": {
+        "id": "5a3c1e00-0000-4000-8000-000000000101",
+        "name": "Sample Project"
+      }
+    }
+  ]
+}

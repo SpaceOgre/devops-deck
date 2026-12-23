@@ -1,0 +1,2294 @@
+<!-- Control themes for DevOpsDeck's own shared controls. Every value comes from Tokens.axaml or Icons.axaml. -->
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+                    xmlns:panes="using:DevOpsDeck.App.Shared.Panes"
+                    xmlns:mv="using:MarkView.Avalonia"
+                    xmlns:design="using:DevOpsDeck.App.Shared.Design">
+
+    <!-- GlyphIcon: an outline icon drawn on the 16 px grid with 1.5 px round strokes, scaled to its size. -->
+    <ControlTheme x:Key="{x:Type c:GlyphIcon}" TargetType="c:GlyphIcon">
+        <Setter Property="Width" Value="{StaticResource Size.Icon}" />
+        <Setter Property="Height" Value="{StaticResource Size.Icon}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Viewbox Stretch="Uniform">
+                    <Canvas Width="16" Height="16">
+                        <Path Data="{TemplateBinding Data}"
+                              Stroke="{TemplateBinding Foreground}"
+                              StrokeThickness="1.5"
+                              StrokeLineCap="Round"
+                              StrokeJoin="Round" />
+                    </Canvas>
+                </Viewbox>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+
+    <!-- FileIcon: a GlyphIcon with its file kind's shape and colour (FileType); "muted" greys it like the file's name. -->
+    <ControlTheme x:Key="{x:Type c:FileIcon}" TargetType="c:FileIcon" BasedOn="{StaticResource {x:Type c:GlyphIcon}}">
+        <Style Selector="^:csharp">
+            <Setter Property="Data" Value="{StaticResource Icon.FileCSharp}" />
+            <Setter Property="Foreground" Value="{DynamicResource FileKind.CSharp}" />
+        </Style>
+        <Style Selector="^:typescript">
+            <Setter Property="Data" Value="{StaticResource Icon.FileTypeScript}" />
+            <Setter Property="Foreground" Value="{DynamicResource FileKind.TypeScript}" />
+        </Style>
+        <Style Selector="^:markup">
+            <Setter Property="Data" Value="{StaticResource Icon.FileMarkup}" />
+            <Setter Property="Foreground" Value="{DynamicResource FileKind.Markup}" />
+        </Style>
+        <Style Selector="^:style">
+            <Setter Property="Data" Value="{StaticResource Icon.FileStyle}" />
+            <Setter Property="Foreground" Value="{DynamicResource FileKind.Style}" />
+        </Style>
+        <Style Selector="^:config">
+            <Setter Property="Data" Value="{StaticResource Icon.FileConfig}" />
+            <Setter Property="Foreground" Value="{DynamicResource FileKind.Config}" />
+        </Style>
+        <Style Selector="^:project">
+            <Setter Property="Data" Value="{StaticResource Icon.FileProject}" />
+            <Setter Property="Foreground" Value="{DynamicResource FileKind.Project}" />
+        </Style>
+        <Style Selector="^:sql">
+            <Setter Property="Data" Value="{StaticResource Icon.FileSql}" />
+            <Setter Property="Foreground" Value="{DynamicResource FileKind.Sql}" />
+        </Style>
+        <Style Selector="^:script">
+            <Setter Property="Data" Value="{StaticResource Icon.FileScript}" />
+            <Setter Property="Foreground" Value="{DynamicResource FileKind.Script}" />
+        </Style>
+        <Style Selector="^:text">
+            <Setter Property="Data" Value="{StaticResource Icon.FileMarkdown}" />
+            <Setter Property="Foreground" Value="{DynamicResource FileKind.Text}" />
+        </Style>
+        <Style Selector="^:image">
+            <Setter Property="Data" Value="{StaticResource Icon.FileImage}" />
+            <Setter Property="Foreground" Value="{DynamicResource FileKind.Image}" />
+        </Style>
+        <Style Selector="^:code">
+            <Setter Property="Data" Value="{StaticResource Icon.FileCode}" />
+            <Setter Property="Foreground" Value="{DynamicResource FileKind.Other}" />
+        </Style>
+        <Style Selector="^:other">
+            <Setter Property="Data" Value="{StaticResource Icon.File}" />
+            <Setter Property="Foreground" Value="{DynamicResource FileKind.Other}" />
+        </Style>
+        <Style Selector="^.muted">
+            <Setter Property="Foreground" Value="{DynamicResource Text.Muted}" />
+        </Style>
+    </ControlTheme>
+
+    <!-- ColourIcon: a GlyphIcon whose colour comes from data, made readable on the theme's surfaces. -->
+    <ControlTheme x:Key="{x:Type c:ColourIcon}" TargetType="c:ColourIcon">
+        <Setter Property="Foreground" Value="{DynamicResource Text.Secondary}" />
+        <Setter Property="Width" Value="{StaticResource Size.Icon}" />
+        <Setter Property="Height" Value="{StaticResource Size.Icon}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Viewbox Stretch="Uniform">
+                    <Canvas Width="16" Height="16">
+                        <Path Data="{TemplateBinding Data}"
+                              Stroke="{TemplateBinding Stroke}"
+                              StrokeThickness="1.5"
+                              StrokeLineCap="Round"
+                              StrokeJoin="Round" />
+                    </Canvas>
+                </Viewbox>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+
+    <!-- StatusDot -->
+    <ControlTheme x:Key="{x:Type c:StatusDot}" TargetType="c:StatusDot">
+        <Setter Property="Foreground" Value="{DynamicResource Status.Neutral.Foreground}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Panel>
+                    <Ellipse Name="PART_Dot"
+                             Width="{StaticResource Size.Dot}"
+                             Height="{StaticResource Size.Dot}"
+                             Fill="{TemplateBinding Foreground}" />
+                    <c:GlyphIcon Name="PART_Glyph"
+                                 IsVisible="False"
+                                 Foreground="{TemplateBinding Foreground}"
+                                 Data="{StaticResource Icon.Neutral}" />
+                </Panel>
+            </ControlTemplate>
+        </Setter>
+
+        <Style Selector="^:glyph">
+            <Style Selector="^ /template/ Ellipse#PART_Dot">
+                <Setter Property="IsVisible" Value="False" />
+            </Style>
+            <Style Selector="^ /template/ c|GlyphIcon#PART_Glyph">
+                <Setter Property="IsVisible" Value="True" />
+            </Style>
+        </Style>
+        <Style Selector="^:succeeded">
+            <Setter Property="Foreground" Value="{DynamicResource Status.Succeeded.Foreground}" />
+            <Style Selector="^ /template/ c|GlyphIcon#PART_Glyph">
+                <Setter Property="Data" Value="{StaticResource Icon.Succeeded}" />
+            </Style>
+        </Style>
+        <Style Selector="^:failed">
+            <Setter Property="Foreground" Value="{DynamicResource Status.Failed.Foreground}" />
+            <Style Selector="^ /template/ c|GlyphIcon#PART_Glyph">
+                <Setter Property="Data" Value="{StaticResource Icon.Failed}" />
+            </Style>
+        </Style>
+        <Style Selector="^:running">
+            <Setter Property="Foreground" Value="{DynamicResource Status.Running.Foreground}" />
+            <Style Selector="^ /template/ c|GlyphIcon#PART_Glyph">
+                <Setter Property="Data" Value="{StaticResource Icon.Running}" />
+            </Style>
+        </Style>
+        <Style Selector="^:waiting">
+            <Setter Property="Foreground" Value="{DynamicResource Status.Waiting.Foreground}" />
+            <Style Selector="^ /template/ c|GlyphIcon#PART_Glyph">
+                <Setter Property="Data" Value="{StaticResource Icon.Waiting}" />
+            </Style>
+        </Style>
+    </ControlTheme>
+
+    <!-- ColourDot: a colour from data (a work item state's) with a neutral ring so white on light and dark on dark still
+         read, drawn as one ellipse (fill and stroke share one smoothed edge); without a colour, its status token's dot
+         instead. Two shapes on top of each other (the dot always, a ring over it) showed two edges at 8 px: a jagged,
+         not quite round ring. -->
+    <ControlTheme x:Key="{x:Type c:ColourDot}" TargetType="c:ColourDot">
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Panel Width="{StaticResource Size.Dot}" Height="{StaticResource Size.Dot}">
+                    <c:StatusDot Status="{TemplateBinding Status}"
+                                 IsVisible="{TemplateBinding Colour, Converter={x:Static ObjectConverters.IsNull}}" />
+                    <Ellipse Fill="{TemplateBinding Colour}"
+                             Stroke="{DynamicResource Border.Strong}"
+                             StrokeThickness="1"
+                             IsVisible="{TemplateBinding Colour, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                </Panel>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+
+    <!-- StateLabel: a work item state as Azure DevOps shows it, its colour's dot and its name in neutral text. -->
+    <ControlTheme x:Key="{x:Type c:StateLabel}" TargetType="c:StateLabel">
+        <Setter Property="Foreground" Value="{DynamicResource Text.Secondary}" />
+        <Setter Property="FontSize" Value="{StaticResource FontSize.Small}" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="Height" Value="{StaticResource Size.Chip}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                    <c:ColourDot Colour="{TemplateBinding Colour}" Status="{TemplateBinding Status}" />
+                    <TextBlock Text="{TemplateBinding Text}"
+                               Foreground="{TemplateBinding Foreground}"
+                               VerticalAlignment="Center" />
+                </StackPanel>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+
+    <!-- Avatar: a person as a circle; the picture over the initials once loaded, Icon.Group for a group. -->
+    <ControlTheme x:Key="{x:Type c:Avatar}" TargetType="c:Avatar">
+        <Setter Property="Width" Value="{StaticResource Size.Avatar.Comment}" />
+        <Setter Property="Height" Value="{StaticResource Size.Avatar.Comment}" />
+        <Setter Property="FontSize" Value="{StaticResource FontSize.Avatar.Comment}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Background" Value="{DynamicResource Avatar.Background}" />
+        <Setter Property="Foreground" Value="{DynamicResource Avatar.Foreground}" />
+        <Setter Property="CornerRadius" Value="{StaticResource Radius.Pill}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="ClipToBounds" Value="True" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}"
+                        CornerRadius="{TemplateBinding CornerRadius}"
+                        ClipToBounds="True">
+                    <Panel>
+                        <TextBlock Name="PART_Initials"
+                                   Text="{TemplateBinding Initials}"
+                                   Foreground="{TemplateBinding Foreground}"
+                                   FontSize="{TemplateBinding FontSize}"
+                                   FontWeight="{TemplateBinding FontWeight}"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center" />
+                        <c:GlyphIcon Name="PART_Group"
+                                     Data="{StaticResource Icon.Group}"
+                                     Foreground="{TemplateBinding Foreground}"
+                                     Width="{StaticResource Size.Chip.Icon}"
+                                     Height="{StaticResource Size.Chip.Icon}"
+                                     HorizontalAlignment="Center"
+                                     IsVisible="False" />
+                        <Image Name="PART_Picture"
+                               Source="{TemplateBinding Image}"
+                               Stretch="UniformToFill"
+                               IsVisible="False" />
+                    </Panel>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+
+        <Style Selector="^.row">
+            <Setter Property="Width" Value="{StaticResource Size.Avatar.Row}" />
+            <Setter Property="Height" Value="{StaticResource Size.Avatar.Row}" />
+            <Setter Property="FontSize" Value="{StaticResource FontSize.Avatar.Row}" />
+        </Style>
+        <Style Selector="^.header">
+            <Setter Property="Width" Value="{StaticResource Size.Avatar.Header}" />
+            <Setter Property="Height" Value="{StaticResource Size.Avatar.Header}" />
+            <Setter Property="FontSize" Value="{StaticResource FontSize.Avatar.Header}" />
+        </Style>
+        <Style Selector="^.card">
+            <Setter Property="Width" Value="{StaticResource Size.Avatar.Card}" />
+            <Setter Property="Height" Value="{StaticResource Size.Avatar.Card}" />
+            <Setter Property="FontSize" Value="{StaticResource FontSize.Avatar.Card}" />
+        </Style>
+        <Style Selector="^.card:group /template/ c|GlyphIcon#PART_Group">
+            <Setter Property="Width" Value="{StaticResource Size.Avatar.Header}" />
+            <Setter Property="Height" Value="{StaticResource Size.Avatar.Header}" />
+        </Style>
+        <Style Selector="^:group /template/ TextBlock#PART_Initials">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="^:group /template/ c|GlyphIcon#PART_Group">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="^.row:group /template/ c|GlyphIcon#PART_Group">
+            <Setter Property="Width" Value="{StaticResource Size.Avatar.Row.Icon}" />
+            <Setter Property="Height" Value="{StaticResource Size.Avatar.Row.Icon}" />
+        </Style>
+        <Style Selector="^.header:group /template/ c|GlyphIcon#PART_Group">
+            <Setter Property="Width" Value="{StaticResource Size.Icon}" />
+            <Setter Property="Height" Value="{StaticResource Size.Icon}" />
+        </Style>
+        <Style Selector="^:loaded /template/ Image#PART_Picture">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+    </ControlTheme>
+
+    <!-- Badge -->
+    <ControlTheme x:Key="{x:Type c:Badge}" TargetType="c:Badge">
+        <Setter Property="Background" Value="{DynamicResource Status.Neutral.Background}" />
+        <Setter Property="Foreground" Value="{DynamicResource Status.Neutral.Foreground}" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="FontSize" Value="{StaticResource FontSize.Small}" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="CornerRadius" Value="{StaticResource Radius.Small}" />
+        <Setter Property="Padding" Value="{StaticResource Inset.Chip}" />
+        <Setter Property="Height" Value="{StaticResource Size.Chip}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}"
+                        BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}"
+                        CornerRadius="{TemplateBinding CornerRadius}"
+                        Padding="{TemplateBinding Padding}">
+                    <TextBlock Text="{TemplateBinding Text}"
+                               Foreground="{TemplateBinding Foreground}"
+                               TextTrimming="{TemplateBinding TextTrimming}"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center" />
+                </Border>
+            </ControlTemplate>
+        </Setter>
+
+        <Style Selector="^:succeeded">
+            <Setter Property="Background" Value="{DynamicResource Status.Succeeded.Background}" />
+            <Setter Property="Foreground" Value="{DynamicResource Status.Succeeded.Foreground}" />
+        </Style>
+        <Style Selector="^:failed">
+            <Setter Property="Background" Value="{DynamicResource Status.Failed.Background}" />
+            <Setter Property="Foreground" Value="{DynamicResource Status.Failed.Foreground}" />
+        </Style>
+        <Style Selector="^:running">
+            <Setter Property="Background" Value="{DynamicResource Status.Running.Background}" />
+            <Setter Property="Foreground" Value="{DynamicResource Status.Running.Foreground}" />
+        </Style>
+        <Style Selector="^:waiting">
+            <Setter Property="Background" Value="{DynamicResource Status.Waiting.Background}" />
+            <Setter Property="Foreground" Value="{DynamicResource Status.Waiting.Foreground}" />
+        </Style>
+        <Style Selector="^:orange">
+            <Setter Property="Background" Value="{DynamicResource Environment.Orange.Background}" />
+            <Setter Property="Foreground" Value="{DynamicResource Environment.Orange.Foreground}" />
+        </Style>
+        <Style Selector="^:green">
+            <Setter Property="Background" Value="{DynamicResource Environment.Green.Background}" />
+            <Setter Property="Foreground" Value="{DynamicResource Environment.Green.Foreground}" />
+        </Style>
+        <Style Selector="^:teal">
+            <Setter Property="Background" Value="{DynamicResource Environment.Teal.Background}" />
+            <Setter Property="Foreground" Value="{DynamicResource Environment.Teal.Foreground}" />
+        </Style>
+        <Style Selector="^:slate">
+            <Setter Property="Background" Value="{DynamicResource Environment.Slate.Background}" />
+            <Setter Property="Foreground" Value="{DynamicResource Environment.Slate.Foreground}" />
+        </Style>
+        <!-- The one outlined tone: same shape, size and radius, no fill. -->
+        <Style Selector="^:draft">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="{StaticResource Edge.All}" />
+            <Setter Property="Padding" Value="{StaticResource Inset.Chip.Outlined}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Badge.Draft.Border}" />
+            <Setter Property="Foreground" Value="{DynamicResource Badge.Draft.Foreground}" />
+        </Style>
+    </ControlTheme>
+
+    <!--
+      PaneFrame: a pane the keys can go to. Active: a frame in FocusRing (the Accent family, 3:1 on every surface) over the content (1 px, 2 px on top), so nothing
+      moves. Not active: the selected row and the link cursor in it turn neutral (styles in Theme.axaml).
+    -->
+    <ControlTheme x:Key="{x:Type c:PaneFrame}" TargetType="c:PaneFrame">
+        <Setter Property="FocusAdorner" Value="{x:Null}" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Stretch" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Panel>
+                    <ContentPresenter Name="PART_ContentPresenter"
+                                      Content="{TemplateBinding Content}"
+                                      ContentTemplate="{TemplateBinding ContentTemplate}"
+                                      HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                      VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+                    <Border Name="PART_Frame"
+                            BorderBrush="{DynamicResource FocusRing}"
+                            BorderThickness="{StaticResource Size.PaneFrame}"
+                            IsHitTestVisible="False"
+                            IsVisible="False" />
+                </Panel>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:active /template/ Border#PART_Frame">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+    </ControlTheme>
+
+    <!-- PaneFooter: the footer of every page with a list and a detail pane, under all its panes (it stays while the list is
+         hidden): the router's notice, then one line of hints that give way in PaneFooterGiveWay's order. -->
+    <ControlTheme x:Key="{x:Type c:PaneFooter}" TargetType="c:PaneFooter">
+        <Setter Property="Background" Value="{DynamicResource Surface.Panel}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Border.Subtle}" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}"
+                        BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{StaticResource Edge.Top}"
+                        Padding="{StaticResource Inset.Panel}">
+                    <StackPanel Spacing="{StaticResource Space.2}">
+                        <!-- Why the last key did nothing, until the next key. -->
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.2}" IsVisible="{Binding Hints.Panes.HasNotice, RelativeSource={RelativeSource TemplatedParent}}">
+                            <c:StatusDot Status="Waiting" ShowGlyph="True" VerticalAlignment="Top" />
+                            <TextBlock Grid.Column="1" Classes="small secondary" Text="{Binding Hints.Panes.Notice, RelativeSource={RelativeSource TemplatedParent}}" TextWrapping="Wrap" />
+                        </Grid>
+                        <c:PriorityRowPanel x:Name="PART_Hints" Spacing="{StaticResource Space.4}" ClipToBounds="True">
+                        <c:PaneChip Pane="{Binding Hints.ChipPane, RelativeSource={RelativeSource TemplatedParent}}" Subject="{Binding Hints.ChipSubject, RelativeSource={RelativeSource TemplatedParent}}" IsVisible="{Binding Hints.ShowsChip, RelativeSource={RelativeSource TemplatedParent}}"
+                                    c:PriorityRowPanel.GiveWay="{x:Static panes:PaneFooterGiveWay.Chip}" c:PriorityRowPanel.Minimum="{StaticResource Size.FooterChip.Min}" c:PriorityRowPanel.Drops="False"
+                                    ToolTip.Tip="The keys act on this. h / l or F6 move between the panes; Ctrl+B hides the list, Ctrl+Alt+B the side pane." />
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" c:PriorityRowPanel.GiveWay="{x:Static panes:PaneFooterGiveWay.Move}" IsVisible="{Binding Hints.ShowsListKeys, RelativeSource={RelativeSource TemplatedParent}}">
+                            <c:KeyHint Keys="J" /><c:KeyHint Keys="K" />
+                            <TextBlock Classes="small muted" Text="move" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" c:PriorityRowPanel.GiveWay="{x:Static panes:PaneFooterGiveWay.Enter}" IsVisible="{Binding Hints.ShowsListKeys, RelativeSource={RelativeSource TemplatedParent}}">
+                            <c:KeyHint Keys="Enter" />
+                            <TextBlock Classes="small muted" Text="details" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" c:PriorityRowPanel.GiveWay="{x:Static panes:PaneFooterGiveWay.Filter}" IsVisible="{Binding Hints.ShowsFilterHint, RelativeSource={RelativeSource TemplatedParent}}">
+                            <c:KeyHint Keys="/" />
+                            <TextBlock Classes="small muted" Text="filter" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" c:PriorityRowPanel.GiveWay="{x:Static panes:PaneFooterGiveWay.Move}" IsVisible="{Binding Hints.ShowsLinkKeys, RelativeSource={RelativeSource TemplatedParent}}">
+                            <c:KeyHint Keys="J" /><c:KeyHint Keys="K" />
+                            <TextBlock Classes="small muted" Text="links" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" c:PriorityRowPanel.GiveWay="{x:Static panes:PaneFooterGiveWay.Enter}" IsVisible="{Binding Hints.ShowsLinkKeys, RelativeSource={RelativeSource TemplatedParent}}">
+                            <c:KeyHint Keys="Enter" />
+                            <TextBlock Classes="small muted" Text="beside" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" c:PriorityRowPanel.GiveWay="{x:Static panes:PaneFooterGiveWay.Browser}" IsVisible="{Binding Hints.ShowsLinkKeys, RelativeSource={RelativeSource TemplatedParent}}">
+                            <c:KeyHint Keys="Shift+Enter" />
+                            <TextBlock Classes="small muted" Text="browser" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" c:PriorityRowPanel.GiveWay="{x:Static panes:PaneFooterGiveWay.Esc}" IsVisible="{Binding Hints.ShowsEsc, RelativeSource={RelativeSource TemplatedParent}}">
+                            <c:KeyHint Keys="Esc" />
+                            <TextBlock Classes="small muted" Text="{Binding Hints.EscText, RelativeSource={RelativeSource TemplatedParent}}" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" c:PriorityRowPanel.GiveWay="{x:Static panes:PaneFooterGiveWay.NextTab}" IsVisible="{Binding Hints.ShowsSideKeys, RelativeSource={RelativeSource TemplatedParent}}">
+                            <c:KeyHint Keys="Ctrl+Tab" />
+                            <TextBlock Classes="small muted" Text="next tab" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" c:PriorityRowPanel.GiveWay="{x:Static panes:PaneFooterGiveWay.CloseTab}" IsVisible="{Binding Hints.ShowsSideKeys, RelativeSource={RelativeSource TemplatedParent}}">
+                            <c:KeyHint Keys="Ctrl+W" />
+                            <TextBlock Classes="small muted" Text="close tab" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" c:PriorityRowPanel.GiveWay="{x:Static panes:PaneFooterGiveWay.Open}" IsVisible="{Binding Hints.ShowsOpen, RelativeSource={RelativeSource TemplatedParent}}">
+                            <c:KeyHint Keys="O" />
+                            <TextBlock Classes="small muted" Text="open in browser" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <ContentPresenter Content="{TemplateBinding Content}" IsVisible="{Binding Hints.ShowsKindKeys, RelativeSource={RelativeSource TemplatedParent}}"
+                                          c:PriorityRowPanel.GiveWay="{x:Static panes:PaneFooterGiveWay.KindKeys}" />
+                        <ItemsControl ItemsSource="{Binding Hints.SideKindKeys, RelativeSource={RelativeSource TemplatedParent}}"
+                                      IsVisible="{Binding Hints.ShowsSideKindKeys, RelativeSource={RelativeSource TemplatedParent}}"
+                                      c:PriorityRowPanel.GiveWay="{x:Static panes:PaneFooterGiveWay.KindKeys}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.4}" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="panes:FooterKey">
+                                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                                        <c:KeyHint Keys="{Binding Keys}" />
+                                        <TextBlock Classes="small muted" Text="{Binding Text}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" c:PriorityRowPanel.GiveWay="{Binding Hints.ListToggleGiveWay, RelativeSource={RelativeSource TemplatedParent}}" IsVisible="{Binding Hints.ShowsListToggle, RelativeSource={RelativeSource TemplatedParent}}">
+                            <c:KeyHint Keys="Ctrl+B" />
+                            <TextBlock Classes="small muted" Text="{Binding Hints.ListToggleText, RelativeSource={RelativeSource TemplatedParent}}" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" c:PriorityRowPanel.GiveWay="{Binding Hints.SideToggleGiveWay, RelativeSource={RelativeSource TemplatedParent}}" IsVisible="{Binding Hints.ShowsSideToggle, RelativeSource={RelativeSource TemplatedParent}}">
+                            <c:KeyHint Keys="Ctrl+Alt+B" />
+                            <TextBlock Classes="small muted" Text="{Binding Hints.SideToggleText, RelativeSource={RelativeSource TemplatedParent}}" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" c:PriorityRowPanel.GiveWay="{x:Static panes:PaneFooterGiveWay.Palette}" c:PriorityRowPanel.DockRight="True">
+                            <c:KeyHint Keys="Ctrl+K" />
+                            <TextBlock Classes="small muted" Text="all actions" VerticalAlignment="Center" />
+                        </StackPanel>
+                        </c:PriorityRowPanel>
+                    </StackPanel>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+
+    <!-- CommentBlock: one comment of a discussion (author line over its body); a reply is indented along a thin rule. -->
+    <ControlTheme x:Key="{x:Type c:CommentBlock}" TargetType="c:CommentBlock">
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Name="PART_Rule" BorderBrush="{DynamicResource Border.Subtle}">
+                    <StackPanel Spacing="{StaticResource Space.1}">
+                        <DockPanel IsVisible="{TemplateBinding Author, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                            <!-- The likes: a thumb and the count, a click likes or removes the like (see CommentBlock). -->
+                            <Button Name="PART_Like" DockPanel.Dock="Right" Classes="ghost" IsVisible="False" Opacity="0" IsHitTestVisible="False"
+                                    VerticalAlignment="Center"
+                                    Command="{TemplateBinding LikeCommand}" CommandParameter="{TemplateBinding LikeCommandParameter}"
+                                    ToolTip.Tip="{TemplateBinding LikesToolTip}" AutomationProperties.Name="{TemplateBinding LikesToolTip}">
+                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}">
+                                    <c:GlyphIcon Data="{StaticResource Icon.Like}" />
+                                    <TextBlock Name="PART_LikeCount" Classes="small" Text="{TemplateBinding LikeCount}"
+                                               VerticalAlignment="Center" IsVisible="False" />
+                                </StackPanel>
+                            </Button>
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                                <c:Avatar Person="{TemplateBinding Person}" />
+                                <TextBlock Classes="small title" Text="{TemplateBinding Author}" VerticalAlignment="Center" />
+                                <TextBlock Classes="small muted" Text="{TemplateBinding Age}" ToolTip.Tip="{TemplateBinding AgeToolTip}"
+                                           VerticalAlignment="Center" />
+                            </StackPanel>
+                        </DockPanel>
+                        <ContentPresenter Name="PART_ContentPresenter"
+                                          Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}" />
+                    </StackPanel>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:likable /template/ Button#PART_Like">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <!-- Hidden, the thumb takes no pointer: a tap (touch, pen) where it would be does not like the comment. It is shown,
+             and takes clicks, once the comment has likes, the pointer is over the comment, or the focus is in it (Tab
+             reaches the thumb, so the keyboard shows it). -->
+        <Style Selector="^:hasLikes /template/ Button#PART_Like, ^:pointerover /template/ Button#PART_Like, ^:focus-within /template/ Button#PART_Like">
+            <Setter Property="Opacity" Value="1" />
+            <Setter Property="IsHitTestVisible" Value="True" />
+        </Style>
+        <Style Selector="^:hasLikes /template/ TextBlock#PART_LikeCount">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="^:liked /template/ Button#PART_Like">
+            <Setter Property="Background" Value="{DynamicResource Surface.Selected}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Surface.Selected}" />
+            <Setter Property="Foreground" Value="{DynamicResource Text.Primary}" />
+        </Style>
+        <Style Selector="^:reply /template/ Border#PART_Rule">
+            <Setter Property="Margin" Value="{StaticResource Inset.ReplyRule}" />
+            <Setter Property="BorderThickness" Value="{StaticResource Edge.ReplyRule}" />
+            <Setter Property="Padding" Value="{StaticResource Inset.Reply}" />
+        </Style>
+    </ControlTheme>
+
+    <!-- PaneChip: the footer's "Detail · !4821", outlined like the focus frame (FocusRing). -->
+    <ControlTheme x:Key="{x:Type c:PaneChip}" TargetType="c:PaneChip">
+        <Setter Property="Foreground" Value="{DynamicResource Text.Primary}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="{DynamicResource FocusRing}" />
+        <Setter Property="FontSize" Value="{StaticResource FontSize.Small}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}"
+                        BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{StaticResource Edge.All}"
+                        CornerRadius="{StaticResource Radius.Small}"
+                        Height="{StaticResource Size.Chip}"
+                        Padding="{StaticResource Inset.Chip.Outlined}">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}">
+                        <TextBlock Text="{TemplateBinding Pane}" Foreground="{DynamicResource Text.Accent}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        <TextBlock Text="·" Foreground="{DynamicResource Text.Muted}" VerticalAlignment="Center" />
+                        <TextBlock Text="{TemplateBinding Subject}" Foreground="{TemplateBinding Foreground}" TextTrimming="CharacterEllipsis"
+                                   MaxWidth="{StaticResource Size.Mention.Title}" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+
+    <!-- KeyHint -->
+    <ControlTheme x:Key="{x:Type c:KeyHint}" TargetType="c:KeyHint">
+        <Setter Property="Foreground" Value="{DynamicResource Text.Secondary}" />
+        <Setter Property="Background" Value="{DynamicResource Surface.Raised}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Border.Default}" />
+        <Setter Property="FontSize" Value="{StaticResource FontSize.Small}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <ItemsControl ItemsSource="{TemplateBinding Parts}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="x:String">
+                            <Border Background="{Binding $parent[c:KeyHint].Background}"
+                                    BorderBrush="{Binding $parent[c:KeyHint].BorderBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="{StaticResource Radius.Small}"
+                                    MinWidth="{StaticResource Size.Chip}"
+                                    Height="{StaticResource Size.Chip}"
+                                    Padding="{StaticResource Inset.Chip}">
+                                <TextBlock Text="{Binding}"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center" />
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+
+    <!-- ListRow: 32 px, status | title | id | metadata | trailing -->
+    <ControlTheme x:Key="{x:Type c:ListRow}" TargetType="c:ListRow">
+        <Setter Property="Height" Value="{StaticResource Size.Row}" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <!-- The parts after the title share one StackPanel, which leaves out the gap of an empty part, so the
+                     last text ends at the row's edge like a TitleFirstRowPanel row's. -->
+                <Grid ColumnDefinitions="Auto,*,Auto"
+                      ColumnSpacing="{StaticResource Space.2}"
+                      Background="Transparent">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                        <c:StatusDot Status="{TemplateBinding Status}" ShowGlyph="True" />
+                        <c:Avatar Person="{TemplateBinding Person}"
+                                  IsVisible="{TemplateBinding Person, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="1"
+                               Text="{TemplateBinding Title}"
+                               Foreground="{TemplateBinding Foreground}"
+                               TextTrimming="CharacterEllipsis"
+                               VerticalAlignment="Center" />
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                        <TextBlock Classes="mono muted"
+                                   Text="{TemplateBinding Identifier}"
+                                   IsVisible="{TemplateBinding Identifier, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                   FontSize="{StaticResource FontSize.Small}"
+                                   VerticalAlignment="Center" />
+                        <TextBlock Classes="muted"
+                                   Text="{TemplateBinding Metadata}"
+                                   IsVisible="{TemplateBinding Metadata, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                   FontSize="{StaticResource FontSize.Small}"
+                                   VerticalAlignment="Center" />
+                        <ContentPresenter Content="{TemplateBinding Trailing}"
+                                          IsVisible="{TemplateBinding Trailing, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                          VerticalAlignment="Center" />
+                    </StackPanel>
+                </Grid>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+
+    <!-- SectionHeader -->
+    <ControlTheme x:Key="{x:Type c:SectionHeader}" TargetType="c:SectionHeader">
+        <Setter Property="Foreground" Value="{DynamicResource Text.Secondary}" />
+        <Setter Property="FontSize" Value="{StaticResource FontSize.Small}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="MinHeight" Value="{StaticResource Size.Row.Compact}" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Grid ColumnDefinitions="Auto,Auto,*,Auto"
+                      ColumnSpacing="{StaticResource Space.2}"
+                      Background="{TemplateBinding Background}"
+                      Margin="{TemplateBinding Padding}">
+                    <TextBlock Text="{TemplateBinding Title}" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1"
+                               Classes="muted"
+                               Text="{TemplateBinding Count}"
+                               FontWeight="Normal"
+                               VerticalAlignment="Center" />
+                    <ContentPresenter Grid.Column="3"
+                                      Content="{TemplateBinding Trailing}"
+                                      VerticalAlignment="Center" />
+                </Grid>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+
+    <!-- TabBar: a row of tabs with a rule under it; the selected tab is primary text over a 2 px Accent bar. -->
+    <ControlTheme x:Key="{x:Type c:TabBar}" TargetType="c:TabBar">
+        <Setter Property="Focusable" Value="False" />
+        <!-- A tab's focus ring stands 3 px outside the tab (Inset.FocusRing), so outside the bar: Avalonia 12 clips a
+             templated control to its bounds by default, which cut the ring's top, bottom and the first tab's left edge. -->
+        <Setter Property="ClipToBounds" Value="False" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Border.Subtle}" />
+        <Setter Property="BorderThickness" Value="{StaticResource Edge.Bottom}" />
+        <Setter Property="ItemsPanel">
+            <ItemsPanelTemplate>
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}" />
+            </ItemsPanelTemplate>
+        </Setter>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}"
+                        Background="{TemplateBinding Background}"
+                        Padding="{TemplateBinding Padding}">
+                    <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+
+    <ControlTheme x:Key="{x:Type c:TabBarItem}" TargetType="c:TabBarItem">
+        <Setter Property="Foreground" Value="{DynamicResource Text.Secondary}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Height" Value="{StaticResource Size.Row}" />
+        <Setter Property="Padding" Value="{StaticResource Inset.Control}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="ClipToBounds" Value="False" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Panel>
+                    <Border Name="PART_Background" Background="{TemplateBinding Background}" CornerRadius="{StaticResource Radius.Small}"
+                            Margin="0,0,0,2" />
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}" Margin="{TemplateBinding Padding}"
+                                VerticalAlignment="Center">
+                        <TextBlock Name="PART_Title" Text="{TemplateBinding Title}" VerticalAlignment="Center" />
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Name="PART_Attention" Text="{TemplateBinding CountAttention}" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource Status.Waiting.Foreground}" IsVisible="False" />
+                            <TextBlock Name="PART_Separator" Classes="muted" Text="/" VerticalAlignment="Center" IsVisible="False" />
+                            <Panel Name="PART_CountPlain" VerticalAlignment="Center">
+                                <TextBlock Name="PART_Count" Classes="muted" Text="{TemplateBinding Count}" VerticalAlignment="Center"
+                                           IsVisible="{TemplateBinding Count, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                            </Panel>
+                            <!-- :count-failed: the same count in the failed tone ("Tests 6 failed"). -->
+                            <Panel Name="PART_CountFailedHost" VerticalAlignment="Center" IsVisible="False">
+                                <TextBlock Name="PART_CountFailed" Text="{TemplateBinding Count}" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource Status.Failed.Foreground}" />
+                            </Panel>
+                        </StackPanel>
+                        <c:Badge Name="PART_Badge" Text="{TemplateBinding Badge}" Tone="Running"
+                                 IsVisible="{TemplateBinding Badge, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    </StackPanel>
+                    <Border Name="PART_Bar" Height="2" VerticalAlignment="Bottom" Background="{DynamicResource Accent}"
+                            CornerRadius="{StaticResource Radius.Small}" IsVisible="False" />
+                    <Border Name="PART_FocusRing"
+                            Margin="{StaticResource Inset.FocusRing}"
+                            BorderThickness="{StaticResource Size.FocusRing}"
+                            BorderBrush="{DynamicResource FocusRing}"
+                            CornerRadius="{StaticResource Radius.Medium}"
+                            IsHitTestVisible="False"
+                            IsVisible="False" />
+                </Panel>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:pointerover, ^.preview-hover">
+            <Setter Property="Foreground" Value="{DynamicResource Text.Primary}" />
+            <Setter Property="Background" Value="{DynamicResource Surface.Hover}" />
+        </Style>
+        <Style Selector="^:selected">
+            <Setter Property="Foreground" Value="{DynamicResource Text.Primary}" />
+        </Style>
+        <Style Selector="^:selected /template/ TextBlock#PART_Title">
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="^:attention /template/ TextBlock#PART_Attention, ^:attention /template/ TextBlock#PART_Separator">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="^:count-failed /template/ Panel#PART_CountPlain">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="^:count-failed /template/ Panel#PART_CountFailedHost">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="^:selected /template/ Border#PART_Bar">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="^:focus-visible /template/ Border#PART_FocusRing, ^.preview-focus /template/ Border#PART_FocusRing">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+    </ControlTheme>
+
+    <!--
+      Switch: on or off. The knob's side says which, so the colour never does it alone; the outline (Accent.Hover on,
+      Text.Muted off) sets it apart from its surface (3:1, TokenContrastTests: Accent alone does not reach it).
+    -->
+    <ControlTheme x:Key="{x:Type c:Switch}" TargetType="c:Switch">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Width" Value="{StaticResource Size.Switch.Width}" />
+        <Setter Property="Height" Value="{StaticResource Size.Switch}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusAdorner" Value="{x:Null}" />
+        <Setter Property="ClipToBounds" Value="False" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Panel Background="{TemplateBinding Background}" ClipToBounds="False">
+                    <Border Name="PART_Track"
+                            Background="{DynamicResource Surface.Hover}"
+                            BorderBrush="{DynamicResource Text.Muted}"
+                            BorderThickness="{StaticResource Edge.All}"
+                            CornerRadius="{StaticResource Radius.Pill}" />
+                    <Border Name="PART_Knob"
+                            Width="{StaticResource Size.Switch.Knob}"
+                            Height="{StaticResource Size.Switch.Knob}"
+                            Margin="{StaticResource Inset.SwitchKnob}"
+                            HorizontalAlignment="Left"
+                            VerticalAlignment="Center"
+                            Background="{DynamicResource Text.Secondary}"
+                            CornerRadius="{StaticResource Radius.Pill}" />
+                    <Border Name="PART_FocusRing"
+                            Margin="{StaticResource Inset.FocusRing}"
+                            BorderThickness="{StaticResource Size.FocusRing}"
+                            BorderBrush="{DynamicResource FocusRing}"
+                            CornerRadius="{StaticResource Radius.Pill}"
+                            IsHitTestVisible="False"
+                            IsVisible="False" />
+                </Panel>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:pointerover /template/ Border#PART_Track, ^.preview-hover /template/ Border#PART_Track">
+            <Setter Property="BorderBrush" Value="{DynamicResource Text.Secondary}" />
+        </Style>
+        <Style Selector="^:checked">
+            <Style Selector="^ /template/ Border#PART_Track">
+                <Setter Property="Background" Value="{DynamicResource Accent}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource Accent.Hover}" />
+            </Style>
+            <Style Selector="^:pointerover /template/ Border#PART_Track, ^.preview-hover /template/ Border#PART_Track">
+                <Setter Property="Background" Value="{DynamicResource Accent.Hover}" />
+            </Style>
+            <Style Selector="^ /template/ Border#PART_Knob">
+                <Setter Property="HorizontalAlignment" Value="Right" />
+                <Setter Property="Background" Value="{DynamicResource Text.OnAccent}" />
+            </Style>
+        </Style>
+        <Style Selector="^:disabled">
+            <Setter Property="Cursor" Value="Arrow" />
+            <Style Selector="^ /template/ Border#PART_Track">
+                <Setter Property="Background" Value="{DynamicResource Surface.Panel}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource Border.Default}" />
+            </Style>
+            <Style Selector="^ /template/ Border#PART_Knob">
+                <Setter Property="Background" Value="{DynamicResource Border.Strong}" />
+            </Style>
+            <Style Selector="^:checked /template/ Border#PART_Track">
+                <Setter Property="Background" Value="{DynamicResource Border.Default}" />
+            </Style>
+        </Style>
+        <Style Selector="^:focus-visible /template/ Border#PART_FocusRing, ^.preview-focus /template/ Border#PART_FocusRing">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+    </ControlTheme>
+
+    <!-- ChoiceButtons: joined buttons; the 1 px between them is the frame's colour showing through. -->
+    <ControlTheme x:Key="{x:Type c:ChoiceButtons}" TargetType="c:ChoiceButtons">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Background" Value="{DynamicResource Border.Default}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Border.Default}" />
+        <Setter Property="BorderThickness" Value="{StaticResource Edge.All}" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="ItemsPanel">
+            <ItemsPanelTemplate>
+                <StackPanel Orientation="Horizontal" Spacing="1" />
+            </ItemsPanelTemplate>
+        </Setter>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}"
+                        BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}"
+                        CornerRadius="{StaticResource Radius.Medium}"
+                        ClipToBounds="True">
+                    <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+
+    <!-- A choice: the chosen one has a fill and an outline of its own, so the shade is not the only difference. -->
+    <ControlTheme x:Key="{x:Type c:ChoiceButton}" TargetType="c:ChoiceButton">
+        <Setter Property="Foreground" Value="{DynamicResource Text.Secondary}" />
+        <Setter Property="Background" Value="{DynamicResource Surface.Raised}" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="Height" Value="{StaticResource Size.Control}" />
+        <Setter Property="Padding" Value="{StaticResource Inset.Row}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Panel>
+                    <Border Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{StaticResource Edge.All}"
+                            CornerRadius="{StaticResource Radius.Small}">
+                        <TextBlock Text="{TemplateBinding Title}" Margin="{TemplateBinding Padding}" VerticalAlignment="Center" />
+                    </Border>
+                    <!-- Inside: the frame clips what stands outside a button. -->
+                    <Border Name="PART_FocusRing"
+                            BorderThickness="{StaticResource Size.FocusRing}"
+                            BorderBrush="{DynamicResource FocusRing}"
+                            CornerRadius="{StaticResource Radius.Small}"
+                            IsHitTestVisible="False"
+                            IsVisible="False" />
+                </Panel>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:pointerover, ^.preview-hover">
+            <Setter Property="Foreground" Value="{DynamicResource Text.Primary}" />
+            <Setter Property="Background" Value="{DynamicResource Surface.Hover}" />
+        </Style>
+        <Style Selector="^:selected">
+            <Setter Property="Foreground" Value="{DynamicResource Text.Primary}" />
+            <Setter Property="Background" Value="{DynamicResource Surface.Selected}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Accent.Hover}" />
+        </Style>
+        <Style Selector="^:disabled">
+            <Setter Property="Foreground" Value="{DynamicResource Text.Disabled}" />
+        </Style>
+        <Style Selector="^:focus-visible /template/ Border#PART_FocusRing, ^.preview-focus /template/ Border#PART_FocusRing">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+    </ControlTheme>
+
+    <!-- SideMenu: a page's menu at its left, items under muted headings; one Tab stop. -->
+    <ControlTheme x:Key="{x:Type c:SideMenu}" TargetType="c:SideMenu">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="ClipToBounds" Value="False" />
+        <Setter Property="KeyboardNavigation.TabNavigation" Value="Once" />
+        <Setter Property="ItemsPanel">
+            <ItemsPanelTemplate>
+                <StackPanel Spacing="{StaticResource Space.1}" />
+            </ItemsPanelTemplate>
+        </Setter>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <ItemsPresenter Name="PART_ItemsPresenter" Margin="{TemplateBinding Padding}" ItemsPanel="{TemplateBinding ItemsPanel}" />
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+
+    <ControlTheme x:Key="{x:Type c:SideMenuItem}" TargetType="c:SideMenuItem">
+        <Setter Property="Foreground" Value="{DynamicResource Text.Secondary}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Height" Value="{StaticResource Size.Row}" />
+        <Setter Property="Padding" Value="{StaticResource Inset.Control}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="ClipToBounds" Value="False" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Panel>
+                    <Border Background="{TemplateBinding Background}" CornerRadius="{StaticResource Radius.Medium}" />
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.2}" Margin="{TemplateBinding Padding}">
+                        <c:GlyphIcon Data="{TemplateBinding Icon}" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1" Text="{TemplateBinding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    </Grid>
+                    <Border Name="PART_FocusRing"
+                            Margin="{StaticResource Inset.FocusRing}"
+                            BorderThickness="{StaticResource Size.FocusRing}"
+                            BorderBrush="{DynamicResource FocusRing}"
+                            CornerRadius="{StaticResource Radius.Large}"
+                            IsHitTestVisible="False"
+                            IsVisible="False" />
+                </Panel>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:pointerover, ^.preview-hover">
+            <Setter Property="Foreground" Value="{DynamicResource Text.Primary}" />
+            <Setter Property="Background" Value="{DynamicResource Surface.Hover}" />
+        </Style>
+        <Style Selector="^:selected">
+            <Setter Property="Foreground" Value="{DynamicResource Text.Primary}" />
+            <Setter Property="Background" Value="{DynamicResource Surface.Selected}" />
+        </Style>
+        <Style Selector="^:focus-visible /template/ Border#PART_FocusRing, ^.preview-focus /template/ Border#PART_FocusRing">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+    </ControlTheme>
+
+    <!-- SettingRow: a name, at most one line, the control at the right (or under them where it is narrow). -->
+    <ControlTheme x:Key="{x:Type c:SettingRow}" TargetType="c:SettingRow">
+        <Setter Property="Padding" Value="{StaticResource Inset.Panel}" />
+        <Setter Property="ClipToBounds" Value="False" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                    <c:SettingRowPanel Margin="{TemplateBinding Padding}" MinRowHeight="{StaticResource Size.Control}"
+                                       DetailSpacing="{StaticResource Space.3}" MinTextWidth="{StaticResource Size.SettingRow.Text.Min}"
+                                       ColumnSpacing="{StaticResource Space.4}" RowSpacing="{StaticResource Space.2}">
+                        <Grid Name="PART_Text" ColumnDefinitions="Auto,*" Background="Transparent">
+                            <ContentPresenter Content="{TemplateBinding Leading}" VerticalAlignment="Top" Margin="{StaticResource Inset.TrailingGap}"
+                                              IsVisible="{TemplateBinding Leading, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                            <StackPanel Grid.Column="1">
+                                <WrapPanel ItemSpacing="{StaticResource Space.2}">
+                                    <TextBlock Classes="title" Text="{TemplateBinding Title}" TextWrapping="Wrap" />
+                                    <TextBlock Classes="muted" Text="{TemplateBinding TitleNote}" TextWrapping="Wrap"
+                                               IsVisible="{TemplateBinding TitleNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                </WrapPanel>
+                                <TextBlock Name="PART_Description" Classes="small" Foreground="{DynamicResource Text.Muted}"
+                                           Text="{TemplateBinding Description}" TextWrapping="Wrap"
+                                           MaxLines="{TemplateBinding MaxDescriptionLines}" TextTrimming="CharacterEllipsis"
+                                           IsVisible="{TemplateBinding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                            </StackPanel>
+                        </Grid>
+                        <ContentPresenter Name="PART_ContentPresenter"
+                                          Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          ClipToBounds="False" />
+                        <ContentPresenter Name="PART_Detail" Content="{TemplateBinding Detail}" ClipToBounds="False" />
+                    </c:SettingRowPanel>
+            </ControlTemplate>
+        </Setter>
+        <!-- Inside another row, which has the inset. -->
+        <Style Selector="^.inner">
+            <Setter Property="Padding" Value="0" />
+        </Style>
+        <Style Selector="^:problem /template/ TextBlock#PART_Description">
+            <Setter Property="Foreground" Value="{DynamicResource Status.Waiting.Foreground}" />
+        </Style>
+    </ControlTheme>
+
+    <!-- SettingCard: setting rows on a panel with a rule between them, under an optional heading with a "?". -->
+    <ControlTheme x:Key="{x:Type c:SettingCard}" TargetType="c:SettingCard">
+        <Setter Property="Background" Value="{DynamicResource Surface.Panel}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Border.Subtle}" />
+        <Setter Property="BorderThickness" Value="{StaticResource Edge.All}" />
+        <Setter Property="ClipToBounds" Value="False" />
+        <Setter Property="ItemsPanel">
+            <ItemsPanelTemplate>
+                <c:RuledStackPanel />
+            </ItemsPanelTemplate>
+        </Setter>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <StackPanel Spacing="{StaticResource Space.2}">
+                    <StackPanel IsVisible="{TemplateBinding Title, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                        <DockPanel MinHeight="{StaticResource Size.Control}">
+                            <TextBlock Classes="title secondary" Text="{TemplateBinding Title}" TextWrapping="Wrap" VerticalAlignment="Center"
+                                       AutomationProperties.HeadingLevel="2" />
+                            <Button Classes="ghost icon" HorizontalAlignment="Left"
+                                    Command="{TemplateBinding HelpCommand}" CommandParameter="{TemplateBinding HelpParameter}"
+                                    IsVisible="{TemplateBinding HelpCommand, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                    ToolTip.Tip="{TemplateBinding HelpTip}" AutomationProperties.Name="{TemplateBinding HelpTip}">
+                                <c:GlyphIcon Data="{StaticResource Icon.Help}" />
+                            </Button>
+                        </DockPanel>
+                        <TextBlock Classes="small muted" Text="{TemplateBinding Note}" TextWrapping="Wrap"
+                                   IsVisible="{TemplateBinding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    </StackPanel>
+                    <Border Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{StaticResource Radius.Large}">
+                        <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
+                    </Border>
+                </StackPanel>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+
+    <!--
+      ItemTabStrip and ItemTab: the side pane's open items, as a browser's tabs. The strip is Surface.Panel with a rule
+      under it; a tab stands up from it, rounded on top; the active one takes the pane's surface (Surface.App), covers the
+      rule and carries a 2 px bar on top: Accent while the side pane has the focus, Border.Strong otherwise. Section tabs
+      (TabBar) are flat words with an underline: the two never look alike, also stacked (a pull request beside).
+    -->
+    <ControlTheme x:Key="{x:Type c:ItemTabStrip}" TargetType="c:ItemTabStrip">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Background" Value="{DynamicResource Surface.Panel}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Border.Subtle}" />
+        <Setter Property="BorderThickness" Value="{StaticResource Edge.Bottom}" />
+        <Setter Property="Padding" Value="{StaticResource Inset.TabStrip}" />
+        <Setter Property="ItemsPanel">
+            <ItemsPanelTemplate>
+                <c:ItemTabStripPanel />
+            </ItemsPanelTemplate>
+        </Setter>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}"
+                        BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}"
+                        Padding="{TemplateBinding Padding}">
+                    <Panel>
+                        <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" Margin="0,0,0,-1" />
+                        <Button Name="PART_Overflow"
+                                Classes="ghost"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Center"
+                                Width="{StaticResource Size.ItemTab.Overflow}"
+                                Height="{StaticResource Size.Control}"
+                                Padding="0"
+                                HorizontalContentAlignment="Center"
+                                Content="{TemplateBinding HiddenText}"
+                                IsVisible="{TemplateBinding HiddenText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                ToolTip.Tip="More tabs"
+                                AutomationProperties.Name="More tabs" />
+                    </Panel>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+
+    <ControlTheme x:Key="{x:Type c:ItemTab}" TargetType="c:ItemTab">
+        <Setter Property="Foreground" Value="{DynamicResource Text.Secondary}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Height" Value="{StaticResource Size.ItemTab}" />
+        <Setter Property="Padding" Value="{StaticResource Inset.ItemTab}" />
+        <Setter Property="FontSize" Value="{StaticResource FontSize.Small}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="ClipToBounds" Value="False" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Panel>
+                    <Border Name="PART_Background" Background="{TemplateBinding Background}" CornerRadius="{StaticResource Radius.Tab}" />
+                    <Border Name="PART_Bar" Height="2" VerticalAlignment="Top" Background="{DynamicResource Border.Strong}"
+                            CornerRadius="{StaticResource Radius.Tab}" IsVisible="False" />
+                    <DockPanel Margin="{TemplateBinding Padding}" VerticalAlignment="Center">
+                        <Button Name="PART_Close"
+                                DockPanel.Dock="Right"
+                                Classes="ghost icon"
+                                Width="{StaticResource Size.Chip}"
+                                Height="{StaticResource Size.Chip}"
+                                Margin="4,0,0,0"
+                                Focusable="False"
+                                Command="{TemplateBinding CloseCommand}"
+                                ToolTip.Tip="Close (Ctrl+W)"
+                                AutomationProperties.Name="Close tab">
+                            <c:GlyphIcon Data="{StaticResource Icon.Close}" Width="{StaticResource Size.Chip.Icon}" Height="{StaticResource Size.Chip.Icon}" />
+                        </Button>
+                        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="{StaticResource Space.1}" VerticalAlignment="Center">
+                            <c:ColourIcon Data="{TemplateBinding IconData}" Colour="{TemplateBinding IconColour}" />
+                            <TextBlock Name="PART_Label" Classes="mono" Text="{TemplateBinding Label}" Foreground="{TemplateBinding Foreground}"
+                                       FontSize="{TemplateBinding FontSize}" VerticalAlignment="Center"
+                                       MaxWidth="{StaticResource Size.ItemTab.Label}" TextTrimming="CharacterEllipsis" />
+                            <c:StatusDot Status="{TemplateBinding Status}" />
+                        </StackPanel>
+                        <TextBlock Name="PART_Title" Text="{TemplateBinding Title}" Foreground="{TemplateBinding Foreground}"
+                                   FontSize="{TemplateBinding FontSize}" Margin="{StaticResource Inset.Label}"
+                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <Border Name="PART_FocusRing"
+                            Margin="1"
+                            BorderThickness="{StaticResource Size.FocusRing}"
+                            BorderBrush="{DynamicResource FocusRing}"
+                            CornerRadius="{StaticResource Radius.Tab}"
+                            IsHitTestVisible="False"
+                            IsVisible="False" />
+                </Panel>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:pointerover, ^.preview-hover">
+            <Setter Property="Foreground" Value="{DynamicResource Text.Primary}" />
+            <Setter Property="Background" Value="{DynamicResource Surface.Hover}" />
+        </Style>
+        <Style Selector="^:active">
+            <Setter Property="Foreground" Value="{DynamicResource Text.Primary}" />
+            <Setter Property="Background" Value="{DynamicResource Surface.App}" />
+        </Style>
+        <Style Selector="^:active /template/ Border#PART_Bar">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="^:active:pane-focused /template/ Border#PART_Bar">
+            <Setter Property="Background" Value="{DynamicResource Accent}" />
+        </Style>
+        <Style Selector="^:active /template/ TextBlock#PART_Title">
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <!-- Compact: icon, id and state, no close button (it does not fit: a middle click, Delete, Ctrl+W or the menu close it). -->
+        <Style Selector="^:compact /template/ TextBlock#PART_Title">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="^:compact /template/ Button#PART_Close">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <!-- Pinned: the narrow stage's selection tab, which cannot be closed. -->
+        <Style Selector="^:pinned /template/ Button#PART_Close">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="^:compact /template/ TextBlock#PART_Label">
+            <Setter Property="MaxWidth" Value="{StaticResource Size.ItemTab.Label.Compact}" />
+        </Style>
+        <Style Selector="^:focus-visible /template/ Border#PART_FocusRing, ^.preview-focus /template/ Border#PART_FocusRing">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+    </ControlTheme>
+
+    <!-- FilterChip: an active filter; the whole chip removes it (IsRemovable false: it opens what it says, no close
+         mark). Neutral, with the focus ring of a button. -->
+    <ControlTheme x:Key="{x:Type c:FilterChip}" TargetType="c:FilterChip">
+        <Setter Property="Background" Value="{DynamicResource Surface.Raised}" />
+        <Setter Property="Foreground" Value="{DynamicResource Text.Primary}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Border.Default}" />
+        <Setter Property="BorderThickness" Value="{StaticResource Edge.All}" />
+        <Setter Property="CornerRadius" Value="{StaticResource Radius.Pill}" />
+        <Setter Property="Padding" Value="{StaticResource Inset.Chip.Outlined}" />
+        <Setter Property="Height" Value="{StaticResource Size.Chip}" />
+        <Setter Property="FontSize" Value="{StaticResource FontSize.Small}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="ClipToBounds" Value="False" />
+        <Setter Property="ToolTip.Tip" Value="Remove this filter" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Panel>
+                    <Border Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{TemplateBinding CornerRadius}"
+                            Padding="{TemplateBinding Padding}">
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}">
+                            <TextBlock Text="{TemplateBinding Text}" Foreground="{TemplateBinding Foreground}"
+                                       MaxWidth="{StaticResource Size.Mention.Title}" TextTrimming="CharacterEllipsis"
+                                       VerticalAlignment="Center" />
+                            <c:GlyphIcon Data="{StaticResource Icon.Close}" Foreground="{DynamicResource Text.Secondary}"
+                                         IsVisible="{TemplateBinding IsRemovable}"
+                                         Width="{StaticResource Size.Chip.Icon}" Height="{StaticResource Size.Chip.Icon}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Border>
+                    <Border Name="PART_FocusRing"
+                            Margin="{StaticResource Inset.FocusRing}"
+                            BorderThickness="{StaticResource Size.FocusRing}"
+                            BorderBrush="{DynamicResource FocusRing}"
+                            CornerRadius="{StaticResource Radius.Pill}"
+                            IsHitTestVisible="False"
+                            IsVisible="False" />
+                </Panel>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:pointerover, ^.preview-hover">
+            <Setter Property="Background" Value="{DynamicResource Surface.Hover}" />
+        </Style>
+        <Style Selector="^:pressed">
+            <Setter Property="Background" Value="{DynamicResource Surface.Pressed}" />
+        </Style>
+        <Style Selector="^:focus-visible /template/ Border#PART_FocusRing, ^.preview-focus /template/ Border#PART_FocusRing">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+    </ControlTheme>
+
+    <!-- AllRowsPanel: the items panel of a page's short lists; a plain StackPanel realises every row (also in a
+         full-height screenshot). -->
+    <ItemsPanelTemplate x:Key="AllRowsPanel">
+        <StackPanel />
+    </ItemsPanelTemplate>
+
+    <!-- ErrorBanner: why a list could not refresh, above it. -->
+    <ControlTheme x:Key="{x:Type c:ErrorBanner}" TargetType="c:ErrorBanner">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <!-- A grid, not a horizontal stack: a stack gives its text all the width it asks for, so it never wraps. -->
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.2}" Margin="{TemplateBinding Padding}">
+                    <c:StatusDot Status="Failed" ShowGlyph="True" VerticalAlignment="Top" />
+                    <TextBlock Grid.Column="1" Text="{TemplateBinding Text}" TextWrapping="Wrap" />
+                </Grid>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+
+    <!-- DescriptionBlock: a detail pane's description as plain, selectable text. -->
+    <ControlTheme x:Key="{x:Type c:DescriptionBlock}" TargetType="c:DescriptionBlock">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <StackPanel Spacing="{StaticResource Space.1}">
+                    <c:SectionHeader Title="Description" />
+                    <SelectableTextBlock Classes="secondary" Text="{TemplateBinding Text}" TextWrapping="Wrap"
+                                         IsVisible="{TemplateBinding HasText}" />
+                    <TextBlock Classes="small muted" Text="No description." IsVisible="{TemplateBinding IsEmpty}" />
+                    <TextBlock Classes="small muted" TextWrapping="Wrap" Text="{TemplateBinding Note}"
+                               IsVisible="{TemplateBinding HasNote}" />
+                </StackPanel>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+
+    <!--
+      MarkdownView: Markdown rendered with MarkView (see MarkdownView.cs). The viewer does not scroll by itself
+      (its page's scroll viewer does); a text that cannot be rendered shows as plain selectable text with a note.
+    -->
+    <ControlTheme x:Key="{x:Type c:MarkdownView}" TargetType="c:MarkdownView">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Panel>
+                    <mv:MarkdownViewer Name="PART_Viewer"
+                                       ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                                       ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                       IsVisible="{TemplateBinding IsRendered}" />
+                    <StackPanel Spacing="{StaticResource Space.1}" IsVisible="{TemplateBinding IsFallback}">
+                        <SelectableTextBlock Classes="secondary" Text="{TemplateBinding Markdown}" TextWrapping="Wrap" />
+                        <TextBlock Classes="small muted" TextWrapping="Wrap" Text="{x:Static c:MarkdownView.FallbackNote}" />
+                    </StackPanel>
+                </Panel>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+
+    <!--
+      MarkdownDetails: a <details> section of a MarkdownView. The summary row is a ghost button with a chevron that turns
+      down when the section is open; the blocks inside are indented under it.
+    -->
+    <ControlTheme x:Key="{x:Type c:MarkdownDetails}" TargetType="c:MarkdownDetails">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Spacing" Value="{StaticResource Space.2}" />
+        <Setter Property="HeaderGap" Value="{StaticResource Space.1}" />
+        <Setter Property="BodyMargin" Value="{StaticResource Inset.Nested}" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+        <Setter Property="ClipToBounds" Value="False" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Button Name="PART_Header" Classes="ghost" Padding="{StaticResource Inset.Summary}"
+                        AutomationProperties.Name="{TemplateBinding Summary}">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}">
+                        <c:GlyphIcon Name="PART_Chevron" Data="{StaticResource Icon.ChevronRight}" />
+                        <TextBlock Inlines="{TemplateBinding SummaryInlines}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:expanded /template/ c|GlyphIcon#PART_Chevron">
+            <Setter Property="RenderTransform" Value="rotate(90deg)" />
+        </Style>
+    </ControlTheme>
+
+    <!--
+      MentionChip: a #work item or !pull request mention in a MarkdownView's text: icon, id, title (trimmed) and state on
+      a raised chip; hover, pressed and the focus ring as a button's.
+    -->
+    <ControlTheme x:Key="{x:Type c:MentionChip}" TargetType="c:MentionChip">
+        <Setter Property="Background" Value="{DynamicResource Surface.Raised}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Border.Subtle}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Foreground" Value="{DynamicResource Text.Primary}" />
+        <Setter Property="CornerRadius" Value="{StaticResource Radius.Small}" />
+        <Setter Property="Padding" Value="{StaticResource Inset.Chip}" />
+        <Setter Property="Height" Value="{StaticResource Size.Chip}" />
+        <Setter Property="FontSize" Value="{StaticResource FontSize.Small}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="ClipToBounds" Value="False" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Panel>
+                    <Border Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{TemplateBinding CornerRadius}"
+                            Padding="{TemplateBinding Padding}">
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}">
+                            <c:ColourIcon Width="{StaticResource Size.Icon}" Height="{StaticResource Size.Icon}"
+                                          Data="{Binding Mention.IconKey, RelativeSource={RelativeSource TemplatedParent}, Converter={x:Static design:ResourceGeometryConverter.Instance}}"
+                                          Colour="{Binding Mention.IconColour, RelativeSource={RelativeSource TemplatedParent}}" />
+                            <TextBlock Classes="mono muted" FontSize="{TemplateBinding FontSize}" VerticalAlignment="Center"
+                                       Text="{Binding Mention.IdText, RelativeSource={RelativeSource TemplatedParent}}" />
+                            <TextBlock FontSize="{TemplateBinding FontSize}" Foreground="{TemplateBinding Foreground}" VerticalAlignment="Center"
+                                       MaxWidth="{StaticResource Size.Mention.Title}" TextTrimming="CharacterEllipsis"
+                                       Text="{Binding Mention.Title, RelativeSource={RelativeSource TemplatedParent}}" />
+                            <c:StateLabel Height="{x:Static x:Double.NaN}"
+                                          Text="{Binding Mention.State, RelativeSource={RelativeSource TemplatedParent}}"
+                                          Status="{Binding Mention.StateStatus, RelativeSource={RelativeSource TemplatedParent}}"
+                                          Colour="{Binding Mention.StateColour, RelativeSource={RelativeSource TemplatedParent}, Converter={x:Static design:HexColourBrushConverter.Instance}}"
+                                          IsVisible="{Binding Mention.State, RelativeSource={RelativeSource TemplatedParent}, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                        </StackPanel>
+                    </Border>
+                    <Border Name="PART_FocusRing"
+                            Margin="{StaticResource Inset.FocusRing}"
+                            BorderThickness="{StaticResource Size.FocusRing}"
+                            BorderBrush="{DynamicResource FocusRing}"
+                            CornerRadius="{StaticResource Radius.Medium}"
+                            IsHitTestVisible="False"
+                            IsVisible="False" />
+                </Panel>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:pointerover, ^.preview-hover">
+            <Setter Property="Background" Value="{DynamicResource Surface.Hover}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Border.Default}" />
+        </Style>
+        <Style Selector="^:pressed">
+            <Setter Property="Background" Value="{DynamicResource Surface.Pressed}" />
+        </Style>
+        <Style Selector="^:focus-visible /template/ Border#PART_FocusRing, ^.preview-focus /template/ Border#PART_FocusRing">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+    </ControlTheme>
+
+    <!--
+      PersonMention: a @person mention in a MarkdownView's text, a button that opens the person's card. Known: a neutral
+      chip with @Name, semibold for the signed-in user; hover, pressed and the focus ring as a mention chip's. Unknown:
+      "@unknown user" in muted text, no chip (the focus ring still shows).
+    -->
+    <ControlTheme x:Key="{x:Type c:PersonMention}" TargetType="c:PersonMention">
+        <Setter Property="Background" Value="{DynamicResource Surface.Raised}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Border.Subtle}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Foreground" Value="{DynamicResource Text.Primary}" />
+        <Setter Property="CornerRadius" Value="{StaticResource Radius.Small}" />
+        <Setter Property="Padding" Value="{StaticResource Inset.Chip}" />
+        <Setter Property="Height" Value="{StaticResource Size.Chip}" />
+        <Setter Property="FontSize" Value="{StaticResource FontSize.Small}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="ClipToBounds" Value="False" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Panel>
+                    <Border Name="PART_Chip"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{TemplateBinding CornerRadius}"
+                            Padding="{TemplateBinding Padding}">
+                        <TextBlock Name="PART_Text"
+                                   FontSize="{TemplateBinding FontSize}"
+                                   Foreground="{TemplateBinding Foreground}"
+                                   VerticalAlignment="Center"
+                                   MaxWidth="{StaticResource Size.Mention.Title}" TextTrimming="CharacterEllipsis"
+                                   Text="{TemplateBinding Text}" />
+                    </Border>
+                    <Border Name="PART_FocusRing"
+                            Margin="{StaticResource Inset.FocusRing}"
+                            BorderThickness="{StaticResource Size.FocusRing}"
+                            BorderBrush="{DynamicResource FocusRing}"
+                            CornerRadius="{StaticResource Radius.Medium}"
+                            IsHitTestVisible="False"
+                            IsVisible="False" />
+                </Panel>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:pointerover, ^.preview-hover">
+            <Setter Property="Background" Value="{DynamicResource Surface.Hover}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Border.Default}" />
+        </Style>
+        <Style Selector="^:pressed">
+            <Setter Property="Background" Value="{DynamicResource Surface.Pressed}" />
+        </Style>
+        <Style Selector="^:focus-visible /template/ Border#PART_FocusRing, ^.preview-focus /template/ Border#PART_FocusRing">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="^:me /template/ TextBlock#PART_Text">
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="^:unknown, ^:unknown:pointerover, ^:unknown:pressed">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Height" Value="{x:Static x:Double.NaN}" />
+            <Setter Property="FontSize" Value="{StaticResource FontSize.Base}" />
+            <Setter Property="Foreground" Value="{DynamicResource Text.Muted}" />
+        </Style>
+    </ControlTheme>
+
+    <!--
+      PersonCard: a person's card in a popup: the picture large, the name, You or Group, the sign-in name when known,
+      and Copy buttons; an unknown person's says so and shows the id. A raised surface like a picker's drop-down.
+    -->
+    <ControlTheme x:Key="{x:Type c:PersonCard}" TargetType="c:PersonCard">
+        <Setter Property="Width" Value="{StaticResource Size.PersonCard}" />
+        <Setter Property="Background" Value="{DynamicResource Surface.Raised}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Border.Default}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="{StaticResource Radius.Medium}" />
+        <Setter Property="Padding" Value="{StaticResource Inset.PersonCard}" />
+        <Setter Property="Foreground" Value="{DynamicResource Text.Primary}" />
+        <Setter Property="Focusable" Value="True" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}"
+                        BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}"
+                        CornerRadius="{TemplateBinding CornerRadius}"
+                        Padding="{TemplateBinding Padding}"
+                        BoxShadow="{StaticResource Shadow.Overlay}">
+                    <StackPanel Spacing="{StaticResource Space.3}">
+                        <c:Avatar Name="PART_Avatar" Classes="card" IsLarge="True" OpensCard="False"
+                                  Person="{TemplateBinding Person}" />
+                        <StackPanel Spacing="{StaticResource Space.1}">
+                            <SelectableTextBlock Name="PART_Name" Classes="large title" Text="{TemplateBinding DisplayName}"
+                                                 TextWrapping="Wrap" />
+                            <StackPanel Name="PART_Badges" Orientation="Horizontal" Spacing="{StaticResource Space.1}" IsVisible="False">
+                                <c:Badge Name="PART_You" Text="You" IsVisible="False" />
+                                <c:Badge Name="PART_Group" Text="Group" IsVisible="False" />
+                            </StackPanel>
+                            <SelectableTextBlock Name="PART_SignIn" Classes="secondary" Text="{TemplateBinding SignInName}"
+                                                 TextWrapping="Wrap" IsVisible="False" />
+                            <TextBlock Name="PART_UnknownText" Classes="secondary" Text="{x:Static c:PersonCard.UnknownText}"
+                                       TextWrapping="Wrap" IsVisible="False" />
+                            <SelectableTextBlock Name="PART_Id" Classes="small mono" Text="{TemplateBinding IdText}"
+                                                 TextWrapping="Wrap" IsVisible="False" />
+                        </StackPanel>
+                        <WrapPanel ItemSpacing="{StaticResource Space.2}" LineSpacing="{StaticResource Space.2}">
+                            <Button Name="PART_CopyName" Command="{Binding CopyNameCommand, RelativeSource={RelativeSource TemplatedParent}}" Content="Copy name" />
+                            <Button Name="PART_CopySignIn" Command="{Binding CopySignInNameCommand, RelativeSource={RelativeSource TemplatedParent}}"
+                                    Content="Copy sign-in name" IsVisible="False" />
+                            <Button Name="PART_CopyId" Command="{Binding CopyIdCommand, RelativeSource={RelativeSource TemplatedParent}}" Content="Copy id"
+                                    IsVisible="False" />
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:me /template/ StackPanel#PART_Badges, ^:group /template/ StackPanel#PART_Badges">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="^:me /template/ c|Badge#PART_You">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="^:group /template/ c|Badge#PART_Group">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="^:signin /template/ SelectableTextBlock#PART_SignIn, ^:signin /template/ Button#PART_CopySignIn">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="^:unknown /template/ c|Avatar#PART_Avatar, ^:unknown /template/ Button#PART_CopyName">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="^:unknown /template/ TextBlock#PART_UnknownText, ^:unknown /template/ SelectableTextBlock#PART_Id, ^:unknown /template/ Button#PART_CopyId">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="^:unknown /template/ SelectableTextBlock#PART_Name">
+            <Setter Property="Foreground" Value="{DynamicResource Text.Muted}" />
+        </Style>
+    </ControlTheme>
+
+    <!-- A tab of PageToolbar.Views: as tall as the toolbar, so its Accent bar lies on the toolbar's rule; its hover
+         fill and focus ring stand inside that height. -->
+    <ControlTheme x:Key="ToolbarTab" x:DataType="panes:PageViewTab" TargetType="c:TabBarItem"
+                  BasedOn="{StaticResource {x:Type c:TabBarItem}}">
+        <Setter Property="Height" Value="NaN" />
+        <Setter Property="Title" Value="{Binding Name}" />
+        <Setter Property="Badge" Value="{Binding Badge}" />
+        <Setter Property="Shortcut" Value="{Binding Shortcut}" />
+        <Setter Property="IsSelected" Value="{Binding IsSelected}" />
+        <Setter Property="Command" Value="{Binding Command}" />
+        <Setter Property="ClickCommand" Value="{Binding ClickCommand}" />
+        <Style Selector="^:pointerover /template/ Border#PART_Background, ^.preview-hover /template/ Border#PART_Background">
+            <Setter Property="Margin" Value="{StaticResource Inset.ToolbarTab}" />
+        </Style>
+        <Style Selector="^:focus-visible /template/ Border#PART_FocusRing, ^.preview-focus /template/ Border#PART_FocusRing">
+            <Setter Property="Margin" Value="{StaticResource Inset.ToolbarTab}" />
+        </Style>
+    </ControlTheme>
+
+    <!-- PageToolbar: title (or the page's views as tabs), sync status and Refresh above a page's list pane. -->
+    <ControlTheme x:Key="{x:Type c:PageToolbar}" TargetType="c:PageToolbar">
+        <Setter Property="Height" Value="{StaticResource Size.Toolbar}" />
+        <Setter Property="Padding" Value="{StaticResource Inset.Row}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Border.Subtle}" />
+        <Setter Property="BorderThickness" Value="{StaticResource Edge.Bottom}" />
+        <Setter Property="Focusable" Value="False" />
+        <Style Selector="^ /template/ StackPanel#PART_Buttons">
+            <Setter Property="Margin" Value="{StaticResource Inset.ReorderButtons}" />
+        </Style>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}"
+                        BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}"
+                        Padding="{TemplateBinding Padding}">
+                    <Panel>
+                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{StaticResource Space.3}"
+                              IsVisible="{TemplateBinding Views, Converter={x:Static ObjectConverters.IsNull}}">
+                            <TextBlock Classes="title" Text="{TemplateBinding Title}" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" Classes="small muted" Text="{TemplateBinding Status}" VerticalAlignment="Center" />
+                            <c:ActionButton Grid.Column="2" Classes="ghost" Command="{TemplateBinding RefreshCommand}"
+                                            Text="Refresh" Keys="F5" ToolTip.Tip="Refresh (F5)" />
+                        </Grid>
+                        <c:ToolbarViewsPanel Spacing="{StaticResource Space.3}"
+                                             IsVisible="{TemplateBinding Views, Converter={x:Static ObjectConverters.IsNotNull}}">
+                            <c:TabBar Name="PART_Views"
+                                      Margin="{StaticResource Inset.ToolbarTabs}"
+                                      BorderThickness="0"
+                                      ItemsSource="{Binding Views.Tabs, RelativeSource={RelativeSource TemplatedParent}}"
+                                      ItemContainerTheme="{StaticResource ToolbarTab}"
+                                      AutomationProperties.Name="{TemplateBinding Title}" />
+                            <TextBlock Name="PART_Status" Classes="small muted" Text="{TemplateBinding Status}" VerticalAlignment="Center" />
+                            <Button Name="PART_Refresh" Classes="ghost" Command="{TemplateBinding RefreshCommand}"
+                                    ToolTip.Tip="Refresh (F5)" AutomationProperties.Name="Refresh">
+                                <c:FitSwitch>
+                                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                                        <TextBlock Text="Refresh" VerticalAlignment="Center" />
+                                        <c:KeyHint Keys="F5" />
+                                    </StackPanel>
+                                    <!-- A panel round the icon: the form not shown gets no room, and an icon keeps its size. -->
+                                    <Panel>
+                                        <c:GlyphIcon Data="{StaticResource Icon.Refresh}" />
+                                    </Panel>
+                                </c:FitSwitch>
+                            </Button>
+                        </c:ToolbarViewsPanel>
+                    </Panel>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+
+    <!-- LogLines: a log's rows, drawn by the control from these brushes (only the rows in view). -->
+    <ControlTheme x:Key="{x:Type c:LogLines}" TargetType="c:LogLines">
+        <Setter Property="FontFamily" Value="{StaticResource Font.Mono}" />
+        <Setter Property="FontSize" Value="{StaticResource FontSize.Small}" />
+        <Setter Property="Background" Value="{DynamicResource Surface.App}" />
+        <Setter Property="Foreground" Value="{DynamicResource Text.Primary}" />
+        <Setter Property="Muted" Value="{DynamicResource Text.Muted}" />
+        <Setter Property="Error" Value="{DynamicResource Status.Failed.Foreground}" />
+        <Setter Property="ErrorBackground" Value="{DynamicResource Status.Failed.Background}" />
+        <Setter Property="Warning" Value="{DynamicResource Status.Waiting.Foreground}" />
+        <Setter Property="Command" Value="{DynamicResource Text.Accent}" />
+        <Setter Property="Match" Value="{DynamicResource Status.Waiting.Background}" />
+        <Setter Property="CurrentMatch" Value="{DynamicResource Surface.Selected}" />
+        <Setter Property="Selection" Value="{DynamicResource Surface.Selected}" />
+        <Setter Property="Rule" Value="{DynamicResource Border.Subtle}" />
+        <Setter Property="Cursor" Value="Ibeam" />
+        <Style Selector="^:focus-visible">
+            <Setter Property="Rule" Value="{DynamicResource FocusRing}" />
+        </Style>
+    </ControlTheme>
+
+    <!-- FindBox: a viewer's find box (the job log's, the diff's): the box, its count, match case, previous and next. -->
+    <ControlTheme x:Key="{x:Type c:FindBox}" TargetType="c:FindBox">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}">
+                    <TextBox x:Name="PART_Text" Width="{StaticResource Size.FindBox}" PlaceholderText="{TemplateBinding Placeholder}"
+                             Text="{TemplateBinding Text, Mode=TwoWay}" VerticalAlignment="Center"
+                             AutomationProperties.Name="{TemplateBinding Placeholder}" />
+                    <TextBlock Classes="small muted" Text="{TemplateBinding CountText}" VerticalAlignment="Center"
+                               Margin="{StaticResource Inset.Label}" />
+                    <CheckBox IsChecked="{TemplateBinding MatchCase, Mode=TwoWay}" IsVisible="{TemplateBinding ShowsMatchCase}"
+                              VerticalAlignment="Center" ToolTip.Tip="Match case (off: capitals and small letters are the same)"
+                              AutomationProperties.Name="Match case">
+                        <TextBlock Text="Aa" VerticalAlignment="Center" />
+                    </CheckBox>
+                    <Button x:Name="PART_Previous" Classes="ghost icon" ToolTip.Tip="Previous match (Shift+Enter, Shift+F3)"
+                            AutomationProperties.Name="Previous match">
+                        <c:GlyphIcon Data="{StaticResource Icon.ChevronUp}" />
+                    </Button>
+                    <Button x:Name="PART_Next" Classes="ghost icon" ToolTip.Tip="Next match (Enter, F3)"
+                            AutomationProperties.Name="Next match">
+                        <c:GlyphIcon Data="{StaticResource Icon.ChevronDown}" />
+                    </Button>
+                </StackPanel>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+
+    <!-- LogView: the find row and tools above a log's lines. Log text is plain text: nothing in it is rendered or opened. -->
+    <ControlTheme x:Key="{x:Type c:LogView}" TargetType="c:LogView">
+        <Setter Property="Background" Value="{DynamicResource Surface.App}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Border.Subtle}" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Padding" Value="{StaticResource Inset.LogToolbar}" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <DockPanel Background="{TemplateBinding Background}">
+                    <Border DockPanel.Dock="Top" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{StaticResource Edge.Bottom}"
+                            Padding="{TemplateBinding Padding}">
+                        <WrapPanel ItemSpacing="{StaticResource Space.2}" LineSpacing="{StaticResource Space.1}">
+                            <c:FindBox x:Name="PART_Find" Placeholder="Find in log (Ctrl+F)" ShowsMatchCase="False"
+                                       Text="{TemplateBinding SearchText, Mode=TwoWay}" CountText="{TemplateBinding MatchText}" />
+                            <Button x:Name="PART_FirstError" Classes="ghost" Content="First error" IsEnabled="{TemplateBinding HasError}"
+                                    ToolTip.Tip="Jump to the first error line" />
+                            <CheckBox Content="Times" IsChecked="{TemplateBinding ShowTimes, Mode=TwoWay}" VerticalAlignment="Center"
+                                      ToolTip.Tip="Show the time of each line" />
+                            <Button Classes="ghost" Content="Copy all" Command="{Binding CopyAllCommand, RelativeSource={RelativeSource TemplatedParent}}"
+                                    IsVisible="{TemplateBinding CopyAllCommand, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                    ToolTip.Tip="Copy every line of the log" />
+                            <Button Classes="ghost" Content="Open in browser" Command="{TemplateBinding OpenCommand}"
+                                    IsVisible="{TemplateBinding OpenCommand, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                    ToolTip.Tip="Open this step's log in the browser" />
+                            <Button Classes="ghost" Content="Refresh" Command="{TemplateBinding RefreshCommand}"
+                                    IsVisible="{TemplateBinding RefreshCommand, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                    ToolTip.Tip="Read the log again" />
+                        </WrapPanel>
+                    </Border>
+                    <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+                        <c:LogLines x:Name="PART_Lines" />
+                    </ScrollViewer>
+                </DockPanel>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+
+    <!-- SearchPicker: a text box that filters a drop-down list. The text box draws the focus ring; the list's rows
+         take no focus (the highlight is the list's selection), so focus stays in the text box while picking. -->
+    <ControlTheme x:Key="SearchPickerItem" TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+        <Setter Property="Focusable" Value="False" />
+    </ControlTheme>
+
+    <!-- The frame of the open list; the gallery uses it too, since a popup is not drawn in a screenshot. -->
+    <ControlTheme x:Key="SearchPickerDropDown" TargetType="ContentControl">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{DynamicResource Surface.Raised}"
+                        BorderBrush="{DynamicResource Border.Default}"
+                        BorderThickness="1"
+                        CornerRadius="{StaticResource Radius.Medium}"
+                        Padding="{StaticResource Inset.1}"
+                        BoxShadow="{StaticResource Shadow.Overlay}">
+                    <ContentPresenter Content="{TemplateBinding Content}" />
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+
+    <ControlTheme x:Key="{x:Type c:SearchPicker}" TargetType="c:SearchPicker">
+        <Setter Property="MaxDropDownHeight" Value="{StaticResource Size.DropDown}" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <!-- The text box's focus ring sits on its own border; nothing is clipped. -->
+        <Setter Property="ClipToBounds" Value="False" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Panel>
+                    <TextBox Name="PART_TextBox"
+                             PlaceholderText="{TemplateBinding PlaceholderText}"
+                             AutomationProperties.Name="{TemplateBinding AutomationProperties.Name}">
+                        <TextBox.InnerRightContent>
+                            <Button Name="PART_Toggle"
+                                    Classes="ghost icon"
+                                    Focusable="False"
+                                    IsTabStop="False"
+                                    VerticalAlignment="Center"
+                                    AutomationProperties.Name="Show the list">
+                                <c:GlyphIcon Data="{StaticResource Icon.ChevronDown}" />
+                            </Button>
+                        </TextBox.InnerRightContent>
+                    </TextBox>
+                    <Popup Name="PART_Popup"
+                           IsOpen="{TemplateBinding IsDropDownOpen, Mode=TwoWay}"
+                           Placement="BottomEdgeAlignedLeft"
+                           VerticalOffset="4"
+                           IsLightDismissEnabled="True"
+                           ShouldUseOverlayLayer="True">
+                        <ContentControl Theme="{StaticResource SearchPickerDropDown}">
+                            <Panel>
+                                <ListBox Name="PART_List"
+                                         ItemsSource="{TemplateBinding ItemsSource}"
+                                         ItemTemplate="{TemplateBinding ItemTemplate}"
+                                         ItemContainerTheme="{StaticResource SearchPickerItem}"
+                                         Focusable="False"
+                                         Background="Transparent"
+                                         MaxHeight="{TemplateBinding MaxDropDownHeight}"
+                                         IsVisible="{Binding !!ItemCount, RelativeSource={RelativeSource Self}}" />
+                                <TextBlock Classes="muted"
+                                           Text="No matches"
+                                           Margin="{StaticResource Inset.Row}"
+                                           Height="{StaticResource Size.Row}"
+                                           VerticalAlignment="Center"
+                                           IsVisible="{Binding !ItemCount, ElementName=PART_List}" />
+                            </Panel>
+                        </ContentControl>
+                    </Popup>
+                </Panel>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+
+    <!-- ComboField: a text field with suggestions that filter as you type; any typed value is kept. The hint sits inside the
+         box at its right; the warning (a value the list does not hold) and the note (reading, or why the list could not be
+         read) are lines under it. The drop-down's frame and rows are SearchPicker's. -->
+    <DataTemplate x:Key="PickOptionTemplate" x:DataType="c:PickOption">
+        <Panel>
+            <TextBlock Classes="small secondary" Text="{Binding Label}" VerticalAlignment="Center" IsVisible="{Binding IsHeading}" />
+            <DockPanel HorizontalSpacing="{StaticResource Space.3}" IsVisible="{Binding IsOption}">
+                <TextBlock DockPanel.Dock="Right" Classes="small muted" Text="{Binding EndDetail}" VerticalAlignment="Center"
+                           IsVisible="{Binding EndDetail, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" ClipToBounds="True">
+                    <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
+                    <TextBlock Classes="small muted" Text="{Binding Detail}" VerticalAlignment="Center"
+                               IsVisible="{Binding Detail, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                </StackPanel>
+            </DockPanel>
+        </Panel>
+    </DataTemplate>
+
+    <ControlTheme x:Key="{x:Type c:ComboField}" TargetType="c:ComboField">
+        <Setter Property="MaxDropDownHeight" Value="{StaticResource Size.DropDown}" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="ClipToBounds" Value="False" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <StackPanel Spacing="{StaticResource Space.1}">
+                    <Panel>
+                        <TextBox Name="PART_TextBox"
+                                 Classes.mono="{TemplateBinding IsMonospace}"
+                                 PlaceholderText="{TemplateBinding PlaceholderText}"
+                                 AutomationProperties.Name="{TemplateBinding AutomationProperties.Name}">
+                            <TextBox.InnerRightContent>
+                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}">
+                                    <!-- The text box presents this content itself, so a template binding would look at the text box. -->
+                                    <TextBlock Classes="small muted" VerticalAlignment="Center"
+                                               Text="{Binding Hint, RelativeSource={RelativeSource AncestorType=c:ComboField}}"
+                                               TextTrimming="CharacterEllipsis" MaxWidth="{StaticResource Size.FieldBox}"
+                                               IsVisible="{Binding Hint, RelativeSource={RelativeSource AncestorType=c:ComboField}, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                    <Button Name="PART_Toggle"
+                                            Classes="ghost icon"
+                                            Focusable="False"
+                                            IsTabStop="False"
+                                            VerticalAlignment="Center"
+                                            AutomationProperties.Name="Show the suggestions">
+                                        <c:GlyphIcon Data="{StaticResource Icon.ChevronDown}" />
+                                    </Button>
+                                </StackPanel>
+                            </TextBox.InnerRightContent>
+                        </TextBox>
+                        <Popup Name="PART_Popup"
+                               IsOpen="{TemplateBinding IsDropDownOpen, Mode=TwoWay}"
+                               Placement="BottomEdgeAlignedLeft"
+                               VerticalOffset="4"
+                               IsLightDismissEnabled="True"
+                               ShouldUseOverlayLayer="True">
+                            <ContentControl Theme="{StaticResource SearchPickerDropDown}">
+                                <StackPanel>
+                                    <ListBox Name="PART_List"
+                                             ItemsSource="{TemplateBinding ItemsSource}"
+                                             ItemTemplate="{StaticResource PickOptionTemplate}"
+                                             ItemContainerTheme="{StaticResource SearchPickerItem}"
+                                             Focusable="False"
+                                             Background="Transparent"
+                                             MaxHeight="{TemplateBinding MaxDropDownHeight}"
+                                             IsVisible="{Binding !!ItemCount, RelativeSource={RelativeSource Self}}" />
+                                    <TextBlock Classes="muted"
+                                               Text="{TemplateBinding EmptyText}"
+                                               Margin="{StaticResource Inset.Row}"
+                                               Height="{StaticResource Size.Row}"
+                                               VerticalAlignment="Center"
+                                               IsVisible="{Binding !ItemCount, ElementName=PART_List}" />
+                                    <TextBlock Classes="small muted" TextWrapping="Wrap"
+                                               Text="{TemplateBinding Note}"
+                                               Margin="{StaticResource Inset.Row}"
+                                               MaxWidth="{StaticResource Size.CheckList}"
+                                               HorizontalAlignment="Left"
+                                               IsVisible="{TemplateBinding Note, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                </StackPanel>
+                            </ContentControl>
+                        </Popup>
+                    </Panel>
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.2}"
+                          IsVisible="{TemplateBinding Warning, Converter={x:Static ObjectConverters.IsNotNull}}">
+                        <c:StatusDot Status="Waiting" ShowGlyph="True" VerticalAlignment="Top" />
+                        <TextBlock Grid.Column="1" Classes="small" Text="{TemplateBinding Warning}" TextWrapping="Wrap" />
+                    </Grid>
+                    <TextBlock Classes="small muted" Text="{TemplateBinding Note}" TextWrapping="Wrap"
+                               IsVisible="{TemplateBinding Note, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                </StackPanel>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+
+    <!-- CheckListPicker: a button that says what is ticked, and a drop-down with a search box, tick/untick buttons and a
+         check box per item. The button draws the focus ring as every button does; the drop-down's frame is SearchPicker's. -->
+    <ControlTheme x:Key="{x:Type c:CheckListPicker}" TargetType="c:CheckListPicker">
+        <Setter Property="MaxDropDownHeight" Value="{StaticResource Size.DropDown}" />
+        <Setter Property="ClipToBounds" Value="False" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Panel>
+                    <Button Name="PART_Button"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Stretch"
+                            Classes.active="{TemplateBinding IsDropDownOpen}"
+                            AutomationProperties.Name="{TemplateBinding AutomationProperties.Name}"
+                            ToolTip.Tip="{TemplateBinding ToolTip.Tip}">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.1}">
+                            <TextBlock Text="{TemplateBinding Text}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                            <c:GlyphIcon Grid.Column="1" Data="{StaticResource Icon.ChevronDown}" Foreground="{DynamicResource Text.Secondary}" VerticalAlignment="Center" />
+                        </Grid>
+                    </Button>
+                    <Popup Name="PART_Popup"
+                           IsOpen="{TemplateBinding IsDropDownOpen, Mode=TwoWay}"
+                           Placement="BottomEdgeAlignedLeft"
+                           VerticalOffset="4"
+                           IsLightDismissEnabled="True"
+                           ShouldUseOverlayLayer="True">
+                        <ContentControl Theme="{StaticResource SearchPickerDropDown}" Width="{StaticResource Size.CheckList}">
+                            <StackPanel Spacing="{StaticResource Space.1}">
+                                <TextBox Name="PART_Search"
+                                         Text="{Binding Items.Query, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
+                                         PlaceholderText="{TemplateBinding PlaceholderText}"
+                                         AutomationProperties.Name="{TemplateBinding PlaceholderText}" />
+                                <WrapPanel ItemSpacing="{StaticResource Space.1}" LineSpacing="{StaticResource Space.1}">
+                                    <Button Classes="ghost" Content="Tick shown"
+                                            Command="{Binding Items.TickShownCommand, RelativeSource={RelativeSource TemplatedParent}}"
+                                            ToolTip.Tip="Tick every item the box shows" />
+                                    <Button Classes="ghost" Content="Untick shown"
+                                            Command="{Binding Items.UntickShownCommand, RelativeSource={RelativeSource TemplatedParent}}"
+                                            ToolTip.Tip="Untick every item the box shows" />
+                                    <Button Classes="ghost" Content="{TemplateBinding TickAllText}"
+                                            Command="{Binding Items.TickAllCommand, RelativeSource={RelativeSource TemplatedParent}}"
+                                            ToolTip.Tip="Tick every item, shown or not" />
+                                </WrapPanel>
+                                <Panel>
+                                    <ScrollViewer MaxHeight="{TemplateBinding MaxDropDownHeight}" HorizontalScrollBarVisibility="Disabled">
+                                        <ItemsControl Name="PART_Items" ItemsSource="{Binding Items.Matches, RelativeSource={RelativeSource TemplatedParent}}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="c:CheckListItem">
+                                                    <CheckBox IsChecked="{Binding IsChecked}"
+                                                              Height="{StaticResource Size.Row}"
+                                                              Padding="{StaticResource Inset.Row}"
+                                                              HorizontalAlignment="Stretch"
+                                                              AutomationProperties.Name="{Binding Text}">
+                                                        <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis" />
+                                                    </CheckBox>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+                                    <TextBlock Classes="muted"
+                                               Text="No matches"
+                                               Margin="{StaticResource Inset.Row}"
+                                               Height="{StaticResource Size.Row}"
+                                               VerticalAlignment="Center"
+                                               IsVisible="{Binding !ItemCount, ElementName=PART_Items}" />
+                                </Panel>
+                            </StackPanel>
+                        </ContentControl>
+                    </Popup>
+                </Panel>
+            </ControlTemplate>
+        </Setter>
+        <!-- The gallery's hover preview: the button as under the pointer. -->
+        <Style Selector="^.preview-hover /template/ Button#PART_Button">
+            <Setter Property="Background" Value="{DynamicResource Surface.Hover}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Border.Strong}" />
+        </Style>
+    </ControlTheme>
+
+    <!-- ConfirmDialog -->
+    <ControlTheme x:Key="{x:Type c:ConfirmDialog}" TargetType="c:ConfirmDialog">
+        <Setter Property="Background" Value="{DynamicResource Surface.Raised}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Border.Default}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="{StaticResource Radius.Large}" />
+        <Setter Property="Padding" Value="{StaticResource Inset.6}" />
+        <Setter Property="Width" Value="{StaticResource Size.Dialog}" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+        <Setter Property="VerticalAlignment" Value="Top" />
+        <!-- Let the overlay shadow show outside the dialog's bounds. -->
+        <Setter Property="ClipToBounds" Value="False" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}"
+                        BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}"
+                        CornerRadius="{TemplateBinding CornerRadius}"
+                        BoxShadow="{StaticResource Shadow.Overlay}"
+                        Padding="{TemplateBinding Padding}">
+                    <!-- Never taller than the room it is given (the overlay: the window less Inset.Dialog): the title and
+                         its warning stay at the top and the buttons at the bottom; the middle (what is done, the choices,
+                         the message, the requests) scrolls from its first line, and the requests within their own cap. -->
+                    <Grid Name="PART_Layout" RowDefinitions="Auto,*,Auto" RowSpacing="{StaticResource Space.4}">
+                        <StackPanel Spacing="{StaticResource Space.2}">
+                            <TextBlock Name="PART_Title" Classes="large title" Text="{TemplateBinding Title}" TextWrapping="Wrap" />
+                            <!-- What it is about, under the title whatever the settings; only code is monospace. -->
+                            <SelectableTextBlock Name="PART_SubjectCode" Classes="mono small" Text="{TemplateBinding SubjectCode}" TextWrapping="Wrap"
+                                                 IsVisible="{TemplateBinding SubjectCode, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                            <TextBlock Name="PART_Subject" Text="{TemplateBinding Subject}" TextWrapping="Wrap"
+                                       IsVisible="{TemplateBinding Subject, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                            <Border Background="{DynamicResource Surface.App}"
+                                    BorderBrush="{DynamicResource Status.Waiting.Foreground}"
+                                    BorderThickness="1"
+                                    CornerRadius="{StaticResource Radius.Medium}"
+                                    Padding="{StaticResource Inset.3}"
+                                    IsVisible="{TemplateBinding Warning, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.2}">
+                                    <c:StatusDot Status="Waiting" ShowGlyph="True" VerticalAlignment="Top" />
+                                    <TextBlock Grid.Column="1" Text="{TemplateBinding Warning}" TextWrapping="Wrap" />
+                                </Grid>
+                            </Border>
+                        </StackPanel>
+                        <ScrollViewer Name="PART_Body" Grid.Row="1" HorizontalScrollBarVisibility="Disabled"
+                                      VerticalScrollBarVisibility="Auto">
+                            <StackPanel Spacing="{StaticResource Space.4}">
+                                <TextBlock Name="PART_Description" Classes="secondary"
+                                           Text="{TemplateBinding Description}"
+                                           TextWrapping="Wrap"
+                                           IsVisible="{TemplateBinding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                <Button Name="PART_Offer" HorizontalAlignment="Left"
+                                        Content="{TemplateBinding OfferText}" Command="{TemplateBinding OfferCommand}"
+                                        IsVisible="{TemplateBinding OfferText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                <!-- A two-phase action's choices (its own view), then its check: the dry run and what it answered. -->
+                                <ContentPresenter Name="PART_Form" Content="{TemplateBinding Form}"
+                                                  IsVisible="{TemplateBinding Form, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                <StackPanel Spacing="{StaticResource Space.2}"
+                                            IsVisible="{TemplateBinding CheckText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                                        <Button Name="PART_Check" Content="{TemplateBinding CheckText}" Command="{TemplateBinding CheckCommand}" />
+                                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}" VerticalAlignment="Center"
+                                                    IsVisible="{TemplateBinding IsChecking}">
+                                            <c:StatusDot Status="Running" ShowGlyph="True" />
+                                            <TextBlock Classes="small secondary" Text="Checking…" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.2}"
+                                          IsVisible="{TemplateBinding CheckMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                                        <Panel VerticalAlignment="Top">
+                                            <c:StatusDot Status="Succeeded" ShowGlyph="True" IsVisible="{TemplateBinding CheckPassed}" />
+                                            <c:StatusDot Status="Failed" ShowGlyph="True" IsVisible="{TemplateBinding CheckRefused}" />
+                                        </Panel>
+                                        <SelectableTextBlock Grid.Column="1" Classes="small" Text="{TemplateBinding CheckMessage}" TextWrapping="Wrap" />
+                                    </Grid>
+                                </StackPanel>
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.2}"
+                                      IsVisible="{TemplateBinding NoCheckNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                                    <c:StatusDot Status="Waiting" ShowGlyph="True" VerticalAlignment="Top" />
+                                    <TextBlock Grid.Column="1" Classes="small secondary" Text="{TemplateBinding NoCheckNote}" TextWrapping="Wrap" />
+                                </Grid>
+                                <StackPanel Spacing="{StaticResource Space.1}"
+                                            IsVisible="{TemplateBinding CommentLabel, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.2}">
+                                        <TextBlock Classes="small secondary" Text="{TemplateBinding CommentLabel}" VerticalAlignment="Bottom" />
+                                        <!-- A message has a preview: Write shows the box, Preview the message as it will read. -->
+                                        <c:TabBar Grid.Column="1" IsVisible="{TemplateBinding CanPreview}">
+                                            <c:TabBarItem Name="PART_WriteTab" Title="Write" Shortcut="Ctrl+Shift+P"
+                                                          IsSelected="{TemplateBinding IsPreviewing, Converter={x:Static BoolConverters.Not}}"
+                                                          Command="{Binding ShowWriteCommand, RelativeSource={RelativeSource TemplatedParent}}" />
+                                            <c:TabBarItem Name="PART_PreviewTab" Title="Preview" Shortcut="Ctrl+Shift+P"
+                                                          IsSelected="{TemplateBinding IsPreviewing}"
+                                                          Command="{Binding ShowPreviewCommand, RelativeSource={RelativeSource TemplatedParent}}" />
+                                        </c:TabBar>
+                                    </Grid>
+                                    <Panel>
+                                        <TextBox Name="PART_Comment"
+                                                 Text="{Binding CommentText, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
+                                                 PlaceholderText="{TemplateBinding CommentPlaceholder}"
+                                                 TextWrapping="Wrap"
+                                                 AutomationProperties.Name="{TemplateBinding CommentLabel}" />
+                                        <!-- The mentions chosen while typing @, tinted where they stand. -->
+                                        <c:TextHighlights Name="PART_Highlights" Fill="{DynamicResource Mention.Highlight}" />
+                                    </Panel>
+                                    <Border Name="PART_PreviewBox"
+                                            Background="{DynamicResource Surface.App}"
+                                            BorderBrush="{DynamicResource Border.Subtle}"
+                                            BorderThickness="1"
+                                            CornerRadius="{StaticResource Radius.Medium}"
+                                            Padding="{StaticResource Inset.3}"
+                                            IsVisible="False">
+                                        <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                                            <ContentPresenter Content="{TemplateBinding Preview}" />
+                                        </ScrollViewer>
+                                    </Border>
+                                    <TextBlock Name="PART_CommentNote" Classes="small secondary" Text="{TemplateBinding CommentNote}" TextWrapping="Wrap"
+                                               IsVisible="{TemplateBinding CommentNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                </StackPanel>
+                                <Panel IsVisible="{TemplateBinding ShowDetails}">
+                                <Border Background="{DynamicResource Surface.App}"
+                                        BorderBrush="{DynamicResource Border.Subtle}"
+                                        BorderThickness="1"
+                                        CornerRadius="{StaticResource Radius.Medium}"
+                                        Padding="{StaticResource Inset.3}"
+                                        IsVisible="{TemplateBinding Details, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                    <ScrollViewer Name="PART_DetailsScroll" HorizontalScrollBarVisibility="Disabled"
+                                                  MaxHeight="{StaticResource Size.DialogDetails.Max}">
+                                        <ContentPresenter Content="{TemplateBinding Details}" ContentTemplate="{TemplateBinding DetailsTemplate}" />
+                                    </ScrollViewer>
+                                </Border>
+                                </Panel>
+                            </StackPanel>
+                        </ScrollViewer>
+                        <StackPanel Grid.Row="2" Spacing="{StaticResource Space.4}">
+                            <!-- Production: the environment's name typed exactly before the primary button enables. -->
+                            <StackPanel Spacing="{StaticResource Space.1}"
+                                        IsVisible="{TemplateBinding TypedNameLabel, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                                <TextBlock Classes="small secondary" Text="{TemplateBinding TypedNameLabel}" />
+                                <TextBox Name="PART_TypedName"
+                                         Text="{Binding TypedName, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
+                                         AcceptsReturn="False"
+                                         AutomationProperties.Name="{TemplateBinding TypedNameLabel}" />
+                            </StackPanel>
+                            <TextBlock Classes="small muted" Text="{TemplateBinding ReadyText}" TextWrapping="Wrap"
+                                       IsVisible="{TemplateBinding ReadyText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{StaticResource Space.2}">
+                                <StackPanel Orientation="Horizontal"
+                                            Spacing="{StaticResource Space.1}"
+                                            VerticalAlignment="Center">
+                                    <c:KeyHint Keys="Esc" />
+                                    <TextBlock Classes="muted small" Text="to cancel" VerticalAlignment="Center" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                                    <Button Name="PART_Cancel" Content="{TemplateBinding CancelText}"
+                                            Command="{TemplateBinding CancelCommand}" />
+                                    <Button Name="PART_Back" Content="Back" Command="{TemplateBinding BackCommand}"
+                                            IsVisible="{TemplateBinding CanGoBack}" />
+                                </StackPanel>
+                                <Panel Grid.Column="2">
+                                    <Button Name="PART_Primary" Classes="primary"
+                                            Content="{TemplateBinding PrimaryText}"
+                                            Command="{TemplateBinding PrimaryCommand}"
+                                            IsVisible="{TemplateBinding IsDestructive, Converter={x:Static BoolConverters.Not}}" />
+                                    <Button Name="PART_Danger" Classes="danger"
+                                            Content="{TemplateBinding PrimaryText}"
+                                            Command="{TemplateBinding PrimaryCommand}"
+                                            IsVisible="{TemplateBinding IsDestructive}" />
+                                </Panel>
+                            </Grid>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+
+        <!-- One line, as before; a message (a reply) takes paragraphs: the dialog widens, the box grows with the text up
+             to its maximum and then scrolls, and the request shown under it scrolls past its own maximum. -->
+        <Style Selector="^ /template/ TextBox#PART_Comment">
+            <Setter Property="AcceptsReturn" Value="False" />
+            <Setter Property="MaxLength" Value="1000" />
+        </Style>
+        <Style Selector="^:multiline">
+            <Setter Property="Width" Value="{StaticResource Size.Dialog.Wide}" />
+        </Style>
+        <!-- A two-phase action (Deploy, Redeploy, Roll back) has choices and a request to show: the wide dialog. -->
+        <Style Selector="^:form">
+            <Setter Property="Width" Value="{StaticResource Size.Dialog.Wide}" />
+        </Style>
+        <Style Selector="^:multiline /template/ TextBox#PART_Comment">
+            <Setter Property="AcceptsReturn" Value="True" />
+            <Setter Property="MaxLength" Value="150000" />
+            <Setter Property="MinHeight" Value="{StaticResource Size.MessageBox.Min}" />
+            <Setter Property="MaxHeight" Value="{StaticResource Size.MessageBox.Max}" />
+            <Setter Property="VerticalContentAlignment" Value="Top" />
+        </Style>
+        <!-- Preview: the rendered message in the box's place, within the box's own size limits, scrolling past them. -->
+        <Style Selector="^:previewing /template/ TextBox#PART_Comment">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="^:previewing /template/ Border#PART_PreviewBox">
+            <Setter Property="IsVisible" Value="True" />
+            <Setter Property="MinHeight" Value="{StaticResource Size.MessageBox.Min}" />
+            <Setter Property="MaxHeight" Value="{StaticResource Size.MessageBox.Max}" />
+        </Style>
+    </ControlTheme>
+    <!-- The CodeBox's text: Fluent's TextBox without its own frame, background or focus underline (the CodeBox draws
+         the frame). -->
+    <ControlTheme x:Key="CodeBoxText" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+        <Style Selector="^ /template/ Border#PART_BorderElement">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+        </Style>
+        <Style Selector="^:pointerover /template/ Border#PART_BorderElement">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+        </Style>
+        <Style Selector="^:focus /template/ Border#PART_BorderElement">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+        </Style>
+    </ControlTheme>
+
+    <!-- CodeBox: code in the app's own TextBox (monospace, no wrapping) with line numbers beside it on the same lines
+         (Size.Code.Line), one line marked as wrong (its number in Status.Failed on its band), both scrolling together.
+         The frame takes Accent while the text has the focus. -->
+    <ControlTheme x:Key="{x:Type c:CodeBox}" TargetType="c:CodeBox">
+        <Setter Property="LineHeight" Value="{StaticResource Size.Code.Line}" />
+        <Setter Property="MinHeight" Value="{StaticResource Size.Code.Min}" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border x:Name="PART_Frame"
+                        Background="{DynamicResource Surface.Raised}"
+                        BorderBrush="{DynamicResource Border.Default}"
+                        BorderThickness="{StaticResource Edge.All}"
+                        CornerRadius="{StaticResource Radius.Small}"
+                        ClipToBounds="True">
+                    <ScrollViewer x:Name="PART_Scroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+                        <Grid ColumnDefinitions="Auto,*">
+                            <Border Background="{DynamicResource Surface.Panel}"
+                                    BorderBrush="{DynamicResource Border.Subtle}"
+                                    BorderThickness="{StaticResource Edge.Right}"
+                                    Padding="{StaticResource Inset.CodeBox.Gutter}">
+                                <Panel>
+                                    <Border VerticalAlignment="Top" Height="{TemplateBinding LineHeight}" Margin="{TemplateBinding ErrorMark}"
+                                            Background="{DynamicResource Status.Failed.Background}" CornerRadius="{StaticResource Radius.Small}"
+                                            IsVisible="{TemplateBinding HasErrorLine}" />
+                                    <TextBlock Text="{TemplateBinding LineNumbers}"
+                                               FontFamily="{StaticResource Font.Mono}" FontSize="{StaticResource FontSize.Small}"
+                                               LineHeight="{TemplateBinding LineHeight}" Foreground="{DynamicResource Text.Muted}"
+                                               TextAlignment="Right" MinWidth="{StaticResource Size.Code.LineNumber.Min}" />
+                                    <TextBlock VerticalAlignment="Top" Margin="{TemplateBinding ErrorMark}" Text="{TemplateBinding ErrorLineText}"
+                                               FontFamily="{StaticResource Font.Mono}" FontSize="{StaticResource FontSize.Small}" FontWeight="SemiBold"
+                                               LineHeight="{TemplateBinding LineHeight}" Foreground="{DynamicResource Status.Failed.Foreground}"
+                                               TextAlignment="Right" MinWidth="{StaticResource Size.Code.LineNumber.Min}"
+                                               IsVisible="{TemplateBinding HasErrorLine}" />
+                                </Panel>
+                            </Border>
+                            <TextBox x:Name="PART_Text" Grid.Column="1" Theme="{StaticResource CodeBoxText}"
+                                     Text="{Binding Text, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
+                                     AcceptsReturn="True" TextWrapping="NoWrap"
+                                     FontFamily="{StaticResource Font.Mono}" FontSize="{StaticResource FontSize.Small}"
+                                     LineHeight="{TemplateBinding LineHeight}"
+                                     Padding="{StaticResource Inset.CodeBox}"
+                                     BorderThickness="0" Background="Transparent" MinHeight="0"
+                                     VerticalAlignment="Stretch" VerticalContentAlignment="Top"
+                                     AutomationProperties.Name="{TemplateBinding AutomationProperties.Name}" />
+                        </Grid>
+                    </ScrollViewer>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:focus-within /template/ Border#PART_Frame">
+            <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+        </Style>
+    </ControlTheme>
+
+    <!-- ColourChoice: a row of round swatches; the chosen one ringed in Accent, hover in Border.Strong, the focus ring on
+         the keyboard's focus; "none" is an empty ring with a slash. -->
+    <ControlTheme x:Key="ColourChoiceItem" TargetType="ListBoxItem">
+        <Setter Property="Width" Value="{StaticResource Size.SwatchItem}" />
+        <Setter Property="Height" Value="{StaticResource Size.SwatchItem}" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="ClipToBounds" Value="False" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Panel>
+                    <Border x:Name="PART_Ring" CornerRadius="{StaticResource Radius.Round}" BorderThickness="2"
+                            BorderBrush="Transparent" Background="{TemplateBinding Background}" />
+                    <Border x:Name="PART_Focus" CornerRadius="{StaticResource Radius.Round}" BorderThickness="{StaticResource Size.FocusRing}"
+                            BorderBrush="{DynamicResource FocusRing}" Margin="{StaticResource Inset.FocusRing}" IsVisible="False" />
+                    <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                      HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Panel>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:pointerover /template/ Border#PART_Ring">
+            <Setter Property="BorderBrush" Value="{DynamicResource Border.Strong}" />
+        </Style>
+        <Style Selector="^:selected /template/ Border#PART_Ring">
+            <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+        </Style>
+        <Style Selector="^:focus-visible /template/ Border#PART_Focus">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+    </ControlTheme>
+    <ControlTheme x:Key="{x:Type c:ColourChoice}" TargetType="c:ColourChoice">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="ItemContainerTheme" Value="{StaticResource ColourChoiceItem}" />
+        <Setter Property="ClipToBounds" Value="False" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+        <Setter Property="ItemsPanel">
+            <ItemsPanelTemplate>
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}" />
+            </ItemsPanelTemplate>
+        </Setter>
+        <Setter Property="ItemTemplate">
+            <DataTemplate x:DataType="c:ColourSwatch">
+                <Panel Width="{StaticResource Size.Swatch}" Height="{StaticResource Size.Swatch}" Background="Transparent"
+                       ToolTip.Tip="{Binding Name}" AutomationProperties.Name="{Binding Name}">
+                    <Ellipse Fill="{Binding Colour, Converter={x:Static design:HexColourBrushConverter.Instance}}"
+                             Stroke="{DynamicResource Border.Strong}" StrokeThickness="1" IsVisible="{Binding !IsNone}" />
+                    <Ellipse Stroke="{DynamicResource Border.Strong}" StrokeThickness="1" IsVisible="{Binding IsNone}" />
+                    <Line StartPoint="3,13" EndPoint="13,3" Stroke="{DynamicResource Text.Muted}" StrokeThickness="1"
+                          IsVisible="{Binding IsNone}" />
+                </Panel>
+            </DataTemplate>
+        </Setter>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <ItemsPresenter ItemsPanel="{TemplateBinding ItemsPanel}" />
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+
+    <!-- ReorderRow: a row of a list the user orders; its fields, then Move up, Move down and Remove (ghost icon buttons
+         with the item's name in their tooltips); a Border.Subtle rule under it. -->
+    <ControlTheme x:Key="{x:Type c:ReorderRow}" TargetType="c:ReorderRow">
+        <Setter Property="Padding" Value="{StaticResource Inset.ReorderRow}" />
+        <Setter Property="BorderThickness" Value="{StaticResource Edge.Bottom}" />
+        <Setter Property="Focusable" Value="False" />
+        <Style Selector="^ /template/ StackPanel#PART_Buttons">
+            <Setter Property="Margin" Value="{StaticResource Inset.ReorderButtons}" />
+        </Style>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border BorderBrush="{DynamicResource Border.Subtle}" BorderThickness="{TemplateBinding BorderThickness}"
+                        Padding="{TemplateBinding Padding}">
+                    <DockPanel HorizontalSpacing="{StaticResource Space.2}">
+                        <StackPanel Name="PART_Buttons" DockPanel.Dock="Right" Orientation="Horizontal" Spacing="{StaticResource Space.1}"
+                                    VerticalAlignment="Top">
+                            <Button Classes="ghost icon" Command="{TemplateBinding MoveUpCommand}" IsEnabled="{TemplateBinding CanMoveUp}"
+                                    ToolTip.Tip="{TemplateBinding MoveUpTip}" AutomationProperties.Name="{TemplateBinding MoveUpTip}">
+                                <c:GlyphIcon Data="{StaticResource Icon.ChevronUp}" />
+                            </Button>
+                            <Button Classes="ghost icon" Command="{TemplateBinding MoveDownCommand}" IsEnabled="{TemplateBinding CanMoveDown}"
+                                    ToolTip.Tip="{TemplateBinding MoveDownTip}" AutomationProperties.Name="{TemplateBinding MoveDownTip}">
+                                <c:GlyphIcon Data="{StaticResource Icon.ChevronDown}" />
+                            </Button>
+                            <Button Classes="ghost icon" Command="{TemplateBinding RemoveCommand}" IsVisible="{TemplateBinding CanRemove}"
+                                    ToolTip.Tip="{TemplateBinding RemoveTip}" AutomationProperties.Name="{TemplateBinding RemoveTip}">
+                                <c:GlyphIcon Data="{StaticResource Icon.Close}" />
+                            </Button>
+                        </StackPanel>
+                        <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
+                    </DockPanel>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+        <!-- In a SettingCard, which draws the rules. -->
+        <Style Selector="^.card">
+            <Setter Property="Padding" Value="{StaticResource Inset.Panel}" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Style Selector="^ /template/ StackPanel#PART_Buttons">
+                <Setter Property="Margin" Value="0" />
+            </Style>
+        </Style>
+    </ControlTheme>
+</ResourceDictionary>

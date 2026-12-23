@@ -1,0 +1,396 @@
+{
+  "count": 11,
+  "value": [
+    {
+      "id": 9117,
+      "buildNumber": "20261214.1",
+      "status": "completed",
+      "result": "failed",
+      "queueTime": "2026-12-14T08:05:00Z",
+      "startTime": "2026-12-14T08:06:10Z",
+      "finishTime": "2026-12-14T08:41:30Z",
+      "sourceBranch": "refs/heads/feature/synonyms",
+      "repository": { "id": "5a3c1e00-0000-4000-8000-000000000503", "name": "search-indexer", "type": "TfsGit" },
+      "sourceVersion": "9c8d7e6f5a4b3c2d1e0f9a8b7c6d5e4f3a2b1c0d",
+      "reason": "individualCI",
+      "requestedFor": {
+        "id": "5a3c1e00-0000-4000-8000-000000000001",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+        "displayName": "Alex Example",
+        "uniqueName": "alex.example@example.test"
+      },
+      "requestedBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000001",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+        "displayName": "Alex Example",
+        "uniqueName": "alex.example@example.test"
+      },
+      "definition": {
+        "id": 43,
+        "name": "search-indexer CI",
+        "path": "\\Services"
+      },
+      "triggerInfo": {
+        "ci.message": "Match synonyms in the product search"
+      },
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=9117"
+        }
+      }
+    },
+    {
+      "id": 9125,
+      "buildNumber": "release-20261214.1",
+      "status": "completed",
+      "result": "failed",
+      "queueTime": "2026-12-14T06:30:00Z",
+      "startTime": "2026-12-14T06:30:40Z",
+      "finishTime": "2026-12-14T07:48:20Z",
+      "sourceBranch": "refs/heads/main",
+      "sourceVersion": "3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d",
+      "reason": "individualCI",
+      "requestedFor": {
+        "id": "5a3c1e00-0000-4000-8000-000000000001",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+        "displayName": "Alex Example",
+        "uniqueName": "alex.example@example.test"
+      },
+      "requestedBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000001",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+        "displayName": "Alex Example",
+        "uniqueName": "alex.example@example.test"
+      },
+      "definition": {
+        "id": 50,
+        "name": "web Deploy",
+        "path": "\\Deploy"
+      },
+      "triggerInfo": {
+        "ci.message": "New checkout banner"
+      },
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=9125"
+        }
+      }
+    },
+    {
+      "id": 9116,
+      "buildNumber": "20261213.9",
+      "status": "completed",
+      "result": "partiallySucceeded",
+      "queueTime": "2026-12-13T15:40:00Z",
+      "startTime": "2026-12-13T15:41:00Z",
+      "finishTime": "2026-12-13T16:05:20Z",
+      "sourceBranch": "refs/heads/main",
+      "sourceVersion": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+      "reason": "batchedCI",
+      "requestedFor": {
+        "id": "5a3c1e00-0000-4000-8000-000000000001",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+        "displayName": "Alex Example",
+        "uniqueName": "alex.example@example.test"
+      },
+      "requestedBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000001",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+        "displayName": "Alex Example",
+        "uniqueName": "alex.example@example.test"
+      },
+      "definition": {
+        "id": 41,
+        "name": "orders-api CI",
+        "path": "\\Services"
+      },
+      "triggerInfo": {
+        "ci.message": "Merged PR 4809: Rename the order states"
+      },
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=9116"
+        }
+      }
+    },
+    {
+      "id": 9124,
+      "buildNumber": "20261212.4",
+      "status": "completed",
+      "result": "failed",
+      "queueTime": "2026-12-12T15:00:00Z",
+      "startTime": "2026-12-12T15:00:30Z",
+      "finishTime": "2026-12-13T15:20:10Z",
+      "sourceBranch": "refs/heads/main",
+      "repository": { "id": "5a3c1e00-0000-4000-8000-000000000501", "name": "orders-api", "type": "TfsGit" },
+      "sourceVersion": "6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e",
+      "reason": "individualCI",
+      "requestedFor": {
+        "id": "5a3c1e00-0000-4000-8000-000000000001",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+        "displayName": "Alex Example",
+        "uniqueName": "alex.example@example.test"
+      },
+      "requestedBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000001",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+        "displayName": "Alex Example",
+        "uniqueName": "alex.example@example.test"
+      },
+      "definition": {
+        "id": 51,
+        "name": "orders-api Deploy",
+        "path": "\\Deploy"
+      },
+      "triggerInfo": {
+        "ci.message": "Index orders by customer"
+      },
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=9124"
+        }
+      }
+    },
+    {
+      "id": 9114,
+      "buildNumber": "20261213.6",
+      "status": "completed",
+      "result": "canceled",
+      "queueTime": "2026-12-13T11:02:00Z",
+      "startTime": "2026-12-13T11:03:00Z",
+      "finishTime": "2026-12-13T11:20:45Z",
+      "sourceBranch": "refs/heads/feature/invoice-pdf",
+      "sourceVersion": "2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e",
+      "reason": "manual",
+      "requestedFor": {
+        "id": "5a3c1e00-0000-4000-8000-000000000001",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+        "displayName": "Alex Example",
+        "uniqueName": "alex.example@example.test"
+      },
+      "requestedBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000001",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+        "displayName": "Alex Example",
+        "uniqueName": "alex.example@example.test"
+      },
+      "definition": {
+        "id": 42,
+        "name": "billing-web CI",
+        "path": "\\Services"
+      },
+      "triggerInfo": {},
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=9114"
+        }
+      }
+    },
+    {
+      "id": 9113,
+      "buildNumber": "20261213.5",
+      "status": "completed",
+      "result": "failed",
+      "queueTime": "2026-12-13T09:48:00Z",
+      "startTime": "2026-12-13T09:49:00Z",
+      "finishTime": "2026-12-13T10:02:15Z",
+      "sourceBranch": "refs/pull/4821/merge",
+      "repository": { "id": "5a3c1e00-0000-4000-8000-000000000501", "name": "orders-api", "type": "TfsGit" },
+      "sourceVersion": "3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f",
+      "reason": "pullRequest",
+      "requestedFor": {
+        "id": "5a3c1e00-0000-4000-8000-000000000001",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+        "displayName": "Alex Example",
+        "uniqueName": "alex.example@example.test"
+      },
+      "requestedBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000001",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+        "displayName": "Alex Example",
+        "uniqueName": "alex.example@example.test"
+      },
+      "definition": {
+        "id": 44,
+        "name": "orders-api PR",
+        "path": "\\Services"
+      },
+      "triggerInfo": {
+        "pr.number": "4821",
+        "pr.sourceBranch": "refs/heads/feature/retry-policy",
+        "pr.isFork": "False"
+      }
+    },
+    {
+      "id": 9111,
+      "buildNumber": "20261212.4",
+      "status": "completed",
+      "result": "succeeded",
+      "queueTime": "2026-12-12T14:10:00Z",
+      "startTime": "2026-12-12T14:11:00Z",
+      "finishTime": "2026-12-12T14:40:00Z",
+      "sourceBranch": "refs/heads/feature/synonyms",
+      "sourceVersion": "4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f70",
+      "reason": "individualCI",
+      "requestedFor": {
+        "id": "5a3c1e00-0000-4000-8000-000000000001",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+        "displayName": "Alex Example",
+        "uniqueName": "alex.example@example.test"
+      },
+      "requestedBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000001",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+        "displayName": "Alex Example",
+        "uniqueName": "alex.example@example.test"
+      },
+      "definition": {
+        "id": 43,
+        "name": "search-indexer CI",
+        "path": "\\Services"
+      },
+      "triggerInfo": {
+        "ci.message": "Fix the flaky ranking test"
+      },
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=9111"
+        }
+      }
+    },
+    {
+      "id": 9110,
+      "buildNumber": "20261212.3",
+      "status": "completed",
+      "result": "failed",
+      "queueTime": "2026-12-12T11:00:00Z",
+      "startTime": "2026-12-12T11:01:00Z",
+      "finishTime": "2026-12-12T11:30:00Z",
+      "sourceBranch": "refs/heads/feature/synonyms",
+      "sourceVersion": "5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f7081",
+      "reason": "individualCI",
+      "requestedFor": {
+        "id": "5a3c1e00-0000-4000-8000-000000000001",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+        "displayName": "Alex Example",
+        "uniqueName": "alex.example@example.test"
+      },
+      "requestedBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000001",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+        "displayName": "Alex Example",
+        "uniqueName": "alex.example@example.test"
+      },
+      "definition": {
+        "id": 43,
+        "name": "search-indexer CI",
+        "path": "\\Services"
+      },
+      "triggerInfo": {
+        "ci.message": "Add the synonym table"
+      },
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=9110"
+        }
+      }
+    },
+    {
+      "id": 9099,
+      "buildNumber": "20261213.7",
+      "status": "completed",
+      "result": "failed",
+      "queueTime": "2026-12-13T19:30:00Z",
+      "startTime": "2026-12-13T19:31:00Z",
+      "finishTime": "2026-12-13T19:52:00Z",
+      "sourceBranch": "refs/heads/feature/retry-policy",
+      "sourceVersion": "708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3",
+      "reason": "individualCI",
+      "requestedFor": {
+        "id": "5a3c1e00-0000-4000-8000-000000000001",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+        "displayName": "Alex Example",
+        "uniqueName": "alex.example@example.test"
+      },
+      "definition": {
+        "id": 41,
+        "name": "orders-api CI",
+        "path": "\\Services"
+      },
+      "triggerInfo": {
+        "ci.message": "Add the retry policy"
+      },
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=9099"
+        }
+      }
+    },
+    {
+      "id": 9098,
+      "buildNumber": "20261213.6",
+      "status": "completed",
+      "result": "failed",
+      "queueTime": "2026-12-13T11:00:00Z",
+      "startTime": "2026-12-13T11:01:00Z",
+      "finishTime": "2026-12-13T11:20:00Z",
+      "sourceBranch": "refs/pull/4760/merge",
+      "sourceVersion": "8192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4",
+      "reason": "pullRequest",
+      "requestedFor": {
+        "id": "5a3c1e00-0000-4000-8000-000000000001",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+        "displayName": "Alex Example",
+        "uniqueName": "alex.example@example.test"
+      },
+      "definition": {
+        "id": 44,
+        "name": "orders-api PR",
+        "path": "\\Services"
+      },
+      "triggerInfo": {
+        "ci.message": "Merge pull request 4760"
+      },
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=9098"
+        }
+      }
+    },
+    {
+      "id": 9100,
+      "buildNumber": "20261210.2",
+      "status": "completed",
+      "result": "failed",
+      "queueTime": "2026-12-10T08:00:00Z",
+      "startTime": "2026-12-10T08:01:00Z",
+      "finishTime": "2026-12-10T08:20:00Z",
+      "sourceBranch": "refs/heads/main",
+      "sourceVersion": "6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192",
+      "reason": "individualCI",
+      "requestedFor": {
+        "id": "5a3c1e00-0000-4000-8000-000000000001",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+        "displayName": "Alex Example",
+        "uniqueName": "alex.example@example.test"
+      },
+      "requestedBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000001",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+        "displayName": "Alex Example",
+        "uniqueName": "alex.example@example.test"
+      },
+      "definition": {
+        "id": 42,
+        "name": "billing-web CI",
+        "path": "\\Services"
+      },
+      "triggerInfo": {},
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=9100"
+        }
+      }
+    }
+  ]
+}

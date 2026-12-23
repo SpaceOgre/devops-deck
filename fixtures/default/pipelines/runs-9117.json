@@ -1,0 +1,43 @@
+{
+  "count": 1,
+  "value": [
+    {
+      "id": 9117,
+      "buildNumber": "20261214.1",
+      "status": "completed",
+      "result": "failed",
+      "queueTime": "2026-12-14T08:05:00Z",
+      "startTime": "2026-12-14T08:06:10Z",
+      "finishTime": "2026-12-14T08:41:30Z",
+      "sourceBranch": "refs/heads/feature/synonyms",
+      "repository": { "id": "5a3c1e00-0000-4000-8000-000000000503", "name": "search-indexer", "type": "TfsGit" },
+      "sourceVersion": "9c8d7e6f5a4b3c2d1e0f9a8b7c6d5e4f3a2b1c0d",
+      "reason": "individualCI",
+      "requestedFor": {
+        "id": "5a3c1e00-0000-4000-8000-000000000001",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+        "displayName": "Alex Example",
+        "uniqueName": "alex.example@example.test"
+      },
+      "requestedBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000001",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+        "displayName": "Alex Example",
+        "uniqueName": "alex.example@example.test"
+      },
+      "definition": {
+        "id": 43,
+        "name": "search-indexer CI",
+        "path": "\\Services"
+      },
+      "triggerInfo": {
+        "ci.message": "Match synonyms in the product search"
+      },
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=9117"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "pullRequestId": 4870,
+  "title": "Export button on the customer page",
+  "status": "completed",
+  "isDraft": false,
+  "createdBy": {
+    "displayName": "Alex Example",
+    "id": "5a3c1e00-0000-4000-8000-000000000001",
+    "uniqueName": "alex.example@example.test"
+  },
+  "creationDate": "2026-12-01T09:00:00Z",
+  "sourceRefName": "refs/heads/feature/csv-4870",
+  "targetRefName": "refs/heads/main",
+  "mergeStatus": "succeeded",
+  "repository": {
+    "id": "5a3c1e00-0000-4000-8000-000000000501",
+    "name": "orders-api",
+    "project": {
+      "id": "5a3c1e00-0000-4000-8000-000000000101",
+      "name": "Sample Project"
+    }
+  },
+  "reviewers": [],
+  "url": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/pullRequests/4870",
+  "labels": [],
+  "lastMergeCommit": {
+    "commitId": "48700a1b2c3d4e5f60718293a4b5c6d7e8f90a71",
+    "url": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/commits/48700a1b2c3d4e5f60718293a4b5c6d7e8f90a71"
+  },
+  "closedDate": "2026-12-14T09:20:00Z"
+}

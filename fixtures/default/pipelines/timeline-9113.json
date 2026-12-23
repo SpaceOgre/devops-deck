@@ -1,0 +1,67 @@
+{
+  "id": "5a3c1e00-0000-4000-8000-0000000e0034",
+  "changeId": 12,
+  "records": [
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000e0030",
+      "parentId": null,
+      "type": "Stage",
+      "name": "Validate",
+      "identifier": "validate",
+      "order": 1,
+      "state": "completed",
+      "result": "failed",
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": []
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000e0031",
+      "parentId": "5a3c1e00-0000-4000-8000-0000000e0030",
+      "type": "Phase",
+      "name": "Validate",
+      "identifier": "validate.__default",
+      "order": 1,
+      "state": "completed",
+      "result": "failed",
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": []
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000e0032",
+      "parentId": "5a3c1e00-0000-4000-8000-0000000e0031",
+      "type": "Job",
+      "name": "Lint and test",
+      "identifier": "validate.Lint_and_test",
+      "order": 1,
+      "state": "completed",
+      "result": "failed",
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": []
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000e0033",
+      "parentId": "5a3c1e00-0000-4000-8000-0000000e0032",
+      "type": "Task",
+      "name": "Run tests",
+      "identifier": null,
+      "order": 1,
+      "state": "completed",
+      "result": "failed",
+      "attempt": 1,
+      "errorCount": 1,
+      "issues": [
+        {
+          "type": "error",
+          "category": "General",
+          "message": "error CS8602: Dereference of a possibly null reference. (src/Orders/RetryPolicy.cs, line 42)",
+          "data": {
+            "type": "error"
+          }
+        }
+      ]
+    }
+  ]
+}

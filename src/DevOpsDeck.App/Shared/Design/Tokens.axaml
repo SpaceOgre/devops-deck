@@ -1,0 +1,679 @@
+<!--
+  DevOpsDeck design tokens: the one place for colours, spacing, radii, type and sizes.
+  Views use these keys (and the shared controls) and never literal colours, sizes or margins.
+
+  Colours are brushes in ThemeDictionaries, one per theme, with the same keys in both.
+  Contrast: every text and status/environment foreground must reach 4.5:1 (WCAG AA) on the backgrounds it is
+  used on; tests/DevOpsDeck.App.Tests/Shared/Design/TokenContrastTests.cs computes it from this file and fails below.
+-->
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Dark">
+            <!-- Surfaces, from the window background up -->
+            <SolidColorBrush x:Key="Surface.App" Color="#101517" />
+            <SolidColorBrush x:Key="Surface.Panel" Color="#171B1E" />
+            <SolidColorBrush x:Key="Surface.Raised" Color="#1F2427" />
+            <SolidColorBrush x:Key="Surface.Hover" Color="#2D3236" />
+            <SolidColorBrush x:Key="Surface.Pressed" Color="#363B3F" />
+            <SolidColorBrush x:Key="Surface.Selected" Color="#1E3841" />
+            <!-- The selected row or link cursor of a pane that does not have the focus: neutral, no Accent tint. -->
+            <SolidColorBrush x:Key="Surface.Selected.Inactive" Color="#272C2F" />
+            <SolidColorBrush x:Key="Surface.Overlay" Color="#99000000" />
+            <SolidColorBrush x:Key="Mention.Highlight" Color="#407ED0E0" />
+
+            <!-- Borders -->
+            <SolidColorBrush x:Key="Border.Subtle" Color="#22272A" />
+            <SolidColorBrush x:Key="Border.Default" Color="#32373B" />
+            <SolidColorBrush x:Key="Border.Strong" Color="#4A4F53" />
+
+            <!-- Text -->
+            <SolidColorBrush x:Key="Text.Primary" Color="#E8ECEE" />
+            <SolidColorBrush x:Key="Text.Secondary" Color="#B7BBBE" />
+            <SolidColorBrush x:Key="Text.Muted" Color="#9A9FA2" />
+            <SolidColorBrush x:Key="Text.Disabled" Color="#5F6467" />
+            <SolidColorBrush x:Key="Text.OnAccent" Color="#071B23" />
+            <SolidColorBrush x:Key="Text.OnDanger" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="Text.Accent" Color="#8EDCEC" />
+
+            <!-- Accent (actions, selection, focus) and danger (destructive actions) -->
+            <SolidColorBrush x:Key="Accent" Color="#7ED0E0" />
+            <SolidColorBrush x:Key="Accent.Hover" Color="#8DDEEF" />
+            <SolidColorBrush x:Key="Accent.Pressed" Color="#6EBFD0" />
+            <SolidColorBrush x:Key="Danger" Color="#B13A3A" />
+            <SolidColorBrush x:Key="Danger.Hover" Color="#C04847" />
+            <SolidColorBrush x:Key="Danger.Pressed" Color="#A0292C" />
+            <SolidColorBrush x:Key="FocusRing" Color="#579EAE" />
+
+            <!-- Status: foreground for text, dots and icons; background for subtle badges -->
+            <SolidColorBrush x:Key="Status.Succeeded.Foreground" Color="#6CD981" />
+            <SolidColorBrush x:Key="Status.Succeeded.Background" Color="#16301A" />
+            <SolidColorBrush x:Key="Status.Failed.Foreground" Color="#FD727C" />
+            <SolidColorBrush x:Key="Status.Failed.Background" Color="#3E1E1F" />
+            <SolidColorBrush x:Key="Status.Running.Foreground" Color="#629DFE" />
+            <SolidColorBrush x:Key="Status.Running.Background" Color="#1A2941" />
+            <SolidColorBrush x:Key="Status.Waiting.Foreground" Color="#F5B33B" />
+            <SolidColorBrush x:Key="Status.Waiting.Background" Color="#322715" />
+            <SolidColorBrush x:Key="Status.Neutral.Foreground" Color="#98A0A5" />
+            <SolidColorBrush x:Key="Status.Neutral.Background" Color="#272C2F" />
+
+            <!-- Avatar: a person's initials (no picture) in neutral grey; never a hue per person, colour is for status -->
+            <SolidColorBrush x:Key="Avatar.Background" Color="#414649" />
+            <SolidColorBrush x:Key="Avatar.Foreground" Color="#D4D8DA" />
+
+            <!-- Draft: an outlined badge (transparent background), muted blue-grey text and border -->
+            <SolidColorBrush x:Key="Badge.Draft.Foreground" Color="#97A7B7" />
+            <SolidColorBrush x:Key="Badge.Draft.Border" Color="#718090" />
+
+            <!-- The colours an environment's badge can have; the profile chooses -->
+            <SolidColorBrush x:Key="Environment.Orange.Foreground" Color="#EEAD89" />
+            <SolidColorBrush x:Key="Environment.Orange.Background" Color="#39271D" />
+            <SolidColorBrush x:Key="Environment.Green.Foreground" Color="#9CCD9C" />
+            <SolidColorBrush x:Key="Environment.Green.Background" Color="#222F22" />
+            <SolidColorBrush x:Key="Environment.Teal.Foreground" Color="#8DCCC5" />
+            <SolidColorBrush x:Key="Environment.Teal.Background" Color="#1E2F2D" />
+            <SolidColorBrush x:Key="Environment.Slate.Foreground" Color="#B9BCD1" />
+            <SolidColorBrush x:Key="Environment.Slate.Background" Color="#2A2B31" />
+
+            <!-- File kinds (a file's icon, FileIcon): each reaches 4.5:1 on every surface a row can have -->
+            <SolidColorBrush x:Key="FileKind.CSharp" Color="#C09AEB" />
+            <SolidColorBrush x:Key="FileKind.TypeScript" Color="#82B1ED" />
+            <SolidColorBrush x:Key="FileKind.Markup" Color="#E6996D" />
+            <SolidColorBrush x:Key="FileKind.Style" Color="#E391B8" />
+            <SolidColorBrush x:Key="FileKind.Config" Color="#C2AD61" />
+            <SolidColorBrush x:Key="FileKind.Project" Color="#9DAAE7" />
+            <SolidColorBrush x:Key="FileKind.Sql" Color="#7CBEA1" />
+            <SolidColorBrush x:Key="FileKind.Script" Color="#A4B776" />
+            <SolidColorBrush x:Key="FileKind.Text" Color="#A0AFC8" />
+            <SolidColorBrush x:Key="FileKind.Image" Color="#D195D4" />
+            <SolidColorBrush x:Key="FileKind.Other" Color="#A9AFB3" />
+
+            <!-- Syntax colours in code blocks (text on the code block, Surface.Raised); plain code is Text.Primary -->
+            <SolidColorBrush x:Key="Syntax.Keyword" Color="#E09FD1" />
+            <SolidColorBrush x:Key="Syntax.String" Color="#9CC685" />
+            <SolidColorBrush x:Key="Syntax.Comment" Color="#9A9FA2" />
+            <SolidColorBrush x:Key="Syntax.Number" Color="#E1AC6E" />
+            <SolidColorBrush x:Key="Syntax.Type" Color="#7CC9B1" />
+            <SolidColorBrush x:Key="Syntax.Function" Color="#8FB9F7" />
+            <SolidColorBrush x:Key="Syntax.Punctuation" Color="#AAAFB2" />
+            <SolidColorBrush x:Key="Syntax.Added" Color="#76CF8A" />
+            <SolidColorBrush x:Key="Syntax.Removed" Color="#FF958F" />
+            <!-- The diff viewer's rows (every Text.*, Status.* foreground and Syntax.* colour reaches 4.5:1 on them) -->
+            <SolidColorBrush x:Key="Diff.Added.Line" Color="#192A1D" />
+            <SolidColorBrush x:Key="Diff.Added.Word" Color="#1B3B25" />
+            <SolidColorBrush x:Key="Diff.Removed.Line" Color="#331F1F" />
+            <SolidColorBrush x:Key="Diff.Removed.Word" Color="#532828" />
+            <SolidColorBrush x:Key="Diff.Selection" Color="#1E3841" />
+            <!-- The matching word (outlined) and the find box's places (shaded; the current one stronger, outlined 2 px):
+                 every text colour reaches 4.5:1 on each fill, each outline 3:1 on every diff row background. -->
+            <SolidColorBrush x:Key="Diff.Word.Match" Color="#1E3841" />
+            <SolidColorBrush x:Key="Diff.Word.Match.Border" Color="#62A4B1" />
+            <SolidColorBrush x:Key="Diff.Find.Match" Color="#362D15" />
+            <SolidColorBrush x:Key="Diff.Find.Match.Border" Color="#B5943F" />
+            <SolidColorBrush x:Key="Diff.Find.Current" Color="#403410" />
+            <SolidColorBrush x:Key="Diff.Find.Current.Border" Color="#DAB249" />
+
+            <!-- Fluent keys mapped to the tokens above, for the stock controls we keep Fluent's template for. -->
+            <StaticResource x:Key="TextControlBackground" ResourceKey="Surface.App" />
+            <StaticResource x:Key="TextControlBackgroundPointerOver" ResourceKey="Surface.App" />
+            <StaticResource x:Key="TextControlBackgroundFocused" ResourceKey="Surface.App" />
+            <StaticResource x:Key="TextControlBackgroundDisabled" ResourceKey="Surface.Panel" />
+            <StaticResource x:Key="TextControlBorderBrush" ResourceKey="Border.Default" />
+            <StaticResource x:Key="TextControlBorderBrushPointerOver" ResourceKey="Border.Strong" />
+            <StaticResource x:Key="TextControlBorderBrushFocused" ResourceKey="FocusRing" />
+            <StaticResource x:Key="TextControlBorderBrushDisabled" ResourceKey="Border.Subtle" />
+            <StaticResource x:Key="TextControlForeground" ResourceKey="Text.Primary" />
+            <StaticResource x:Key="TextControlForegroundPointerOver" ResourceKey="Text.Primary" />
+            <StaticResource x:Key="TextControlForegroundFocused" ResourceKey="Text.Primary" />
+            <StaticResource x:Key="TextControlForegroundDisabled" ResourceKey="Text.Disabled" />
+            <StaticResource x:Key="TextControlPlaceholderForeground" ResourceKey="Text.Muted" />
+            <StaticResource x:Key="TextControlPlaceholderForegroundPointerOver" ResourceKey="Text.Muted" />
+            <StaticResource x:Key="TextControlPlaceholderForegroundFocused" ResourceKey="Text.Muted" />
+            <StaticResource x:Key="TextControlPlaceholderForegroundDisabled" ResourceKey="Text.Disabled" />
+            <StaticResource x:Key="TextControlSelectionHighlightColor" ResourceKey="Accent" />
+            <StaticResource x:Key="TextControlButtonForeground" ResourceKey="Text.Muted" />
+            <StaticResource x:Key="TextControlButtonForegroundPointerOver" ResourceKey="Text.Primary" />
+            <StaticResource x:Key="TextControlButtonBackgroundPointerOver" ResourceKey="Surface.Hover" />
+
+            <StaticResource x:Key="ComboBoxBackground" ResourceKey="Surface.Raised" />
+            <StaticResource x:Key="ComboBoxBackgroundPointerOver" ResourceKey="Surface.Hover" />
+            <StaticResource x:Key="ComboBoxBackgroundPressed" ResourceKey="Surface.Pressed" />
+            <StaticResource x:Key="ComboBoxBackgroundDisabled" ResourceKey="Surface.Panel" />
+            <StaticResource x:Key="ComboBoxBackgroundUnfocused" ResourceKey="Surface.Raised" />
+            <StaticResource x:Key="ComboBoxBackgroundBorderBrushFocused" ResourceKey="FocusRing" />
+            <StaticResource x:Key="ComboBoxBackgroundBorderBrushUnfocused" ResourceKey="Border.Default" />
+            <StaticResource x:Key="ComboBoxBorderBrush" ResourceKey="Border.Default" />
+            <StaticResource x:Key="ComboBoxBorderBrushPointerOver" ResourceKey="Border.Strong" />
+            <StaticResource x:Key="ComboBoxBorderBrushPressed" ResourceKey="Border.Strong" />
+            <StaticResource x:Key="ComboBoxBorderBrushDisabled" ResourceKey="Border.Subtle" />
+            <StaticResource x:Key="ComboBoxForeground" ResourceKey="Text.Primary" />
+            <StaticResource x:Key="ComboBoxForegroundFocused" ResourceKey="Text.Primary" />
+            <StaticResource x:Key="ComboBoxForegroundFocusedPressed" ResourceKey="Text.Primary" />
+            <StaticResource x:Key="ComboBoxForegroundDisabled" ResourceKey="Text.Disabled" />
+            <StaticResource x:Key="ComboBoxPlaceHolderForeground" ResourceKey="Text.Muted" />
+            <StaticResource x:Key="ComboBoxPlaceHolderForegroundFocusedPressed" ResourceKey="Text.Muted" />
+            <StaticResource x:Key="ComboBoxDropDownGlyphForeground" ResourceKey="Text.Muted" />
+            <StaticResource x:Key="ComboBoxDropDownGlyphForegroundFocused" ResourceKey="Text.Secondary" />
+            <StaticResource x:Key="ComboBoxDropDownGlyphForegroundFocusedPressed" ResourceKey="Text.Secondary" />
+            <StaticResource x:Key="ComboBoxDropDownGlyphForegroundDisabled" ResourceKey="Text.Disabled" />
+            <StaticResource x:Key="ComboBoxDropDownBackground" ResourceKey="Surface.Raised" />
+            <StaticResource x:Key="ComboBoxDropDownBorderBrush" ResourceKey="Border.Default" />
+            <StaticResource x:Key="ComboBoxItemForeground" ResourceKey="Text.Primary" />
+            <StaticResource x:Key="ComboBoxItemForegroundPointerOver" ResourceKey="Text.Primary" />
+            <StaticResource x:Key="ComboBoxItemForegroundPressed" ResourceKey="Text.Primary" />
+            <StaticResource x:Key="ComboBoxItemForegroundSelected" ResourceKey="Text.Primary" />
+            <StaticResource x:Key="ComboBoxItemForegroundSelectedPointerOver" ResourceKey="Text.Primary" />
+            <StaticResource x:Key="ComboBoxItemForegroundSelectedPressed" ResourceKey="Text.Primary" />
+            <StaticResource x:Key="ComboBoxItemForegroundDisabled" ResourceKey="Text.Disabled" />
+            <StaticResource x:Key="ComboBoxItemForegroundSelectedDisabled" ResourceKey="Text.Disabled" />
+            <StaticResource x:Key="ComboBoxItemBackgroundPointerOver" ResourceKey="Surface.Hover" />
+            <StaticResource x:Key="ComboBoxItemBackgroundPressed" ResourceKey="Surface.Pressed" />
+            <StaticResource x:Key="ComboBoxItemBackgroundSelected" ResourceKey="Surface.Selected" />
+            <StaticResource x:Key="ComboBoxItemBackgroundSelectedPointerOver" ResourceKey="Surface.Selected" />
+            <StaticResource x:Key="ComboBoxItemBackgroundSelectedPressed" ResourceKey="Surface.Selected" />
+
+            <StaticResource x:Key="SystemControlFocusVisualPrimaryBrush" ResourceKey="FocusRing" />
+            <StaticResource x:Key="SystemControlErrorTextForegroundBrush" ResourceKey="Status.Failed.Foreground" />
+            <StaticResource x:Key="SystemRegionBrush" ResourceKey="Surface.App" />
+            <StaticResource x:Key="FlyoutPresenterBackground" ResourceKey="Surface.Raised" />
+            <StaticResource x:Key="FlyoutBorderThemeBrush" ResourceKey="Border.Default" />
+            <StaticResource x:Key="MenuFlyoutPresenterBackground" ResourceKey="Surface.Raised" />
+            <StaticResource x:Key="MenuFlyoutPresenterBorderBrush" ResourceKey="Border.Default" />
+        </ResourceDictionary>
+
+        <ResourceDictionary x:Key="Light">
+            <SolidColorBrush x:Key="Surface.App" Color="#F2F5F6" />
+            <SolidColorBrush x:Key="Surface.Panel" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="Surface.Raised" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="Surface.Hover" Color="#E4E6E8" />
+            <SolidColorBrush x:Key="Surface.Pressed" Color="#D9DBDC" />
+            <SolidColorBrush x:Key="Surface.Selected" Color="#D6EDF2" />
+            <SolidColorBrush x:Key="Surface.Selected.Inactive" Color="#EBEDEF" />
+            <SolidColorBrush x:Key="Surface.Overlay" Color="#66101216" />
+            <SolidColorBrush x:Key="Mention.Highlight" Color="#2E06677D" />
+
+            <SolidColorBrush x:Key="Border.Subtle" Color="#E6E8EA" />
+            <SolidColorBrush x:Key="Border.Default" Color="#D2D4D6" />
+            <SolidColorBrush x:Key="Border.Strong" Color="#AFB1B3" />
+
+            <SolidColorBrush x:Key="Text.Primary" Color="#1B1D1F" />
+            <SolidColorBrush x:Key="Text.Secondary" Color="#4A4E50" />
+            <SolidColorBrush x:Key="Text.Muted" Color="#626669" />
+            <SolidColorBrush x:Key="Text.Disabled" Color="#A4A8AC" />
+            <SolidColorBrush x:Key="Text.OnAccent" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="Text.OnDanger" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="Text.Accent" Color="#035F74" />
+
+            <SolidColorBrush x:Key="Accent" Color="#06677D" />
+            <SolidColorBrush x:Key="Accent.Hover" Color="#01586B" />
+            <SolidColorBrush x:Key="Accent.Pressed" Color="#034C5D" />
+            <SolidColorBrush x:Key="Danger" Color="#BE2E34" />
+            <SolidColorBrush x:Key="Danger.Hover" Color="#A50C1F" />
+            <SolidColorBrush x:Key="Danger.Pressed" Color="#8F0017" />
+            <SolidColorBrush x:Key="FocusRing" Color="#06677D" />
+
+            <SolidColorBrush x:Key="Status.Succeeded.Foreground" Color="#187332" />
+            <SolidColorBrush x:Key="Status.Succeeded.Background" Color="#E0F5E2" />
+            <SolidColorBrush x:Key="Status.Failed.Foreground" Color="#9C3B44" />
+            <SolidColorBrush x:Key="Status.Failed.Background" Color="#FEE9E9" />
+            <SolidColorBrush x:Key="Status.Running.Foreground" Color="#315EA9" />
+            <SolidColorBrush x:Key="Status.Running.Background" Color="#E6EFFE" />
+            <SolidColorBrush x:Key="Status.Waiting.Foreground" Color="#805800" />
+            <SolidColorBrush x:Key="Status.Waiting.Background" Color="#FBECD6" />
+            <SolidColorBrush x:Key="Status.Neutral.Foreground" Color="#5A6266" />
+            <SolidColorBrush x:Key="Status.Neutral.Background" Color="#EBEDEF" />
+
+            <SolidColorBrush x:Key="Avatar.Background" Color="#D5DCE0" />
+            <SolidColorBrush x:Key="Avatar.Foreground" Color="#404345" />
+
+            <SolidColorBrush x:Key="Badge.Draft.Foreground" Color="#515F6E" />
+            <SolidColorBrush x:Key="Badge.Draft.Border" Color="#738292" />
+
+            <SolidColorBrush x:Key="Environment.Orange.Foreground" Color="#864822" />
+            <SolidColorBrush x:Key="Environment.Orange.Background" Color="#FDE8DD" />
+            <SolidColorBrush x:Key="Environment.Green.Foreground" Color="#366838" />
+            <SolidColorBrush x:Key="Environment.Green.Background" Color="#E3F2E3" />
+            <SolidColorBrush x:Key="Environment.Teal.Foreground" Color="#1D6862" />
+            <SolidColorBrush x:Key="Environment.Teal.Background" Color="#DFF1EF" />
+            <SolidColorBrush x:Key="Environment.Slate.Foreground" Color="#57596D" />
+            <SolidColorBrush x:Key="Environment.Slate.Background" Color="#EBECF3" />
+
+            <!-- File kinds (a file's icon, FileIcon): each reaches 4.5:1 on every surface a row can have -->
+            <SolidColorBrush x:Key="FileKind.CSharp" Color="#6E4993" />
+            <SolidColorBrush x:Key="FileKind.TypeScript" Color="#345F95" />
+            <SolidColorBrush x:Key="FileKind.Markup" Color="#8D481A" />
+            <SolidColorBrush x:Key="FileKind.Style" Color="#8A4066" />
+            <SolidColorBrush x:Key="FileKind.Config" Color="#6F5C01" />
+            <SolidColorBrush x:Key="FileKind.Project" Color="#4F5990" />
+            <SolidColorBrush x:Key="FileKind.Sql" Color="#296C52" />
+            <SolidColorBrush x:Key="FileKind.Script" Color="#556526" />
+            <SolidColorBrush x:Key="FileKind.Text" Color="#515E75" />
+            <SolidColorBrush x:Key="FileKind.Image" Color="#7C467F" />
+            <SolidColorBrush x:Key="FileKind.Other" Color="#595F62" />
+
+            <!-- Syntax colours in code blocks (text on the code block, Surface.Raised); plain code is Text.Primary -->
+            <SolidColorBrush x:Key="Syntax.Keyword" Color="#804674" />
+            <SolidColorBrush x:Key="Syntax.String" Color="#446A2C" />
+            <SolidColorBrush x:Key="Syntax.Comment" Color="#5A5E61" />
+            <SolidColorBrush x:Key="Syntax.Number" Color="#81520A" />
+            <SolidColorBrush x:Key="Syntax.Type" Color="#186D58" />
+            <SolidColorBrush x:Key="Syntax.Function" Color="#385E95" />
+            <SolidColorBrush x:Key="Syntax.Punctuation" Color="#5A5E61" />
+            <SolidColorBrush x:Key="Syntax.Added" Color="#067132" />
+            <SolidColorBrush x:Key="Syntax.Removed" Color="#993938" />
+            <!-- The diff viewer's rows (every Text.*, Status.* foreground and Syntax.* colour reaches 4.5:1 on them) -->
+            <SolidColorBrush x:Key="Diff.Added.Line" Color="#EEFBF1" />
+            <SolidColorBrush x:Key="Diff.Added.Word" Color="#D6F4DD" />
+            <SolidColorBrush x:Key="Diff.Removed.Line" Color="#FFF2F1" />
+            <SolidColorBrush x:Key="Diff.Removed.Word" Color="#FEE2E1" />
+            <SolidColorBrush x:Key="Diff.Selection" Color="#D6EDF2" />
+            <SolidColorBrush x:Key="Diff.Word.Match" Color="#D6EDF2" />
+            <SolidColorBrush x:Key="Diff.Word.Match.Border" Color="#307480" />
+            <SolidColorBrush x:Key="Diff.Find.Match" Color="#FEF3D6" />
+            <SolidColorBrush x:Key="Diff.Find.Match.Border" Color="#826401" />
+            <SolidColorBrush x:Key="Diff.Find.Current" Color="#FBECC4" />
+            <SolidColorBrush x:Key="Diff.Find.Current.Border" Color="#715700" />
+
+            <StaticResource x:Key="TextControlBackground" ResourceKey="Surface.Panel" />
+            <StaticResource x:Key="TextControlBackgroundPointerOver" ResourceKey="Surface.Panel" />
+            <StaticResource x:Key="TextControlBackgroundFocused" ResourceKey="Surface.Panel" />
+            <StaticResource x:Key="TextControlBackgroundDisabled" ResourceKey="Surface.App" />
+            <StaticResource x:Key="TextControlBorderBrush" ResourceKey="Border.Default" />
+            <StaticResource x:Key="TextControlBorderBrushPointerOver" ResourceKey="Border.Strong" />
+            <StaticResource x:Key="TextControlBorderBrushFocused" ResourceKey="FocusRing" />
+            <StaticResource x:Key="TextControlBorderBrushDisabled" ResourceKey="Border.Subtle" />
+            <StaticResource x:Key="TextControlForeground" ResourceKey="Text.Primary" />
+            <StaticResource x:Key="TextControlForegroundPointerOver" ResourceKey="Text.Primary" />
+            <StaticResource x:Key="TextControlForegroundFocused" ResourceKey="Text.Primary" />
+            <StaticResource x:Key="TextControlForegroundDisabled" ResourceKey="Text.Disabled" />
+            <StaticResource x:Key="TextControlPlaceholderForeground" ResourceKey="Text.Muted" />
+            <StaticResource x:Key="TextControlPlaceholderForegroundPointerOver" ResourceKey="Text.Muted" />
+            <StaticResource x:Key="TextControlPlaceholderForegroundFocused" ResourceKey="Text.Muted" />
+            <StaticResource x:Key="TextControlPlaceholderForegroundDisabled" ResourceKey="Text.Disabled" />
+            <StaticResource x:Key="TextControlSelectionHighlightColor" ResourceKey="Accent" />
+            <StaticResource x:Key="TextControlButtonForeground" ResourceKey="Text.Muted" />
+            <StaticResource x:Key="TextControlButtonForegroundPointerOver" ResourceKey="Text.Primary" />
+            <StaticResource x:Key="TextControlButtonBackgroundPointerOver" ResourceKey="Surface.Hover" />
+
+            <StaticResource x:Key="ComboBoxBackground" ResourceKey="Surface.Raised" />
+            <StaticResource x:Key="ComboBoxBackgroundPointerOver" ResourceKey="Surface.Hover" />
+            <StaticResource x:Key="ComboBoxBackgroundPressed" ResourceKey="Surface.Pressed" />
+            <StaticResource x:Key="ComboBoxBackgroundDisabled" ResourceKey="Surface.App" />
+            <StaticResource x:Key="ComboBoxBackgroundUnfocused" ResourceKey="Surface.Raised" />
+            <StaticResource x:Key="ComboBoxBackgroundBorderBrushFocused" ResourceKey="FocusRing" />
+            <StaticResource x:Key="ComboBoxBackgroundBorderBrushUnfocused" ResourceKey="Border.Default" />
+            <StaticResource x:Key="ComboBoxBorderBrush" ResourceKey="Border.Default" />
+            <StaticResource x:Key="ComboBoxBorderBrushPointerOver" ResourceKey="Border.Strong" />
+            <StaticResource x:Key="ComboBoxBorderBrushPressed" ResourceKey="Border.Strong" />
+            <StaticResource x:Key="ComboBoxBorderBrushDisabled" ResourceKey="Border.Subtle" />
+            <StaticResource x:Key="ComboBoxForeground" ResourceKey="Text.Primary" />
+            <StaticResource x:Key="ComboBoxForegroundFocused" ResourceKey="Text.Primary" />
+            <StaticResource x:Key="ComboBoxForegroundFocusedPressed" ResourceKey="Text.Primary" />
+            <StaticResource x:Key="ComboBoxForegroundDisabled" ResourceKey="Text.Disabled" />
+            <StaticResource x:Key="ComboBoxPlaceHolderForeground" ResourceKey="Text.Muted" />
+            <StaticResource x:Key="ComboBoxPlaceHolderForegroundFocusedPressed" ResourceKey="Text.Muted" />
+            <StaticResource x:Key="ComboBoxDropDownGlyphForeground" ResourceKey="Text.Muted" />
+            <StaticResource x:Key="ComboBoxDropDownGlyphForegroundFocused" ResourceKey="Text.Secondary" />
+            <StaticResource x:Key="ComboBoxDropDownGlyphForegroundFocusedPressed" ResourceKey="Text.Secondary" />
+            <StaticResource x:Key="ComboBoxDropDownGlyphForegroundDisabled" ResourceKey="Text.Disabled" />
+            <StaticResource x:Key="ComboBoxDropDownBackground" ResourceKey="Surface.Raised" />
+            <StaticResource x:Key="ComboBoxDropDownBorderBrush" ResourceKey="Border.Default" />
+            <StaticResource x:Key="ComboBoxItemForeground" ResourceKey="Text.Primary" />
+            <StaticResource x:Key="ComboBoxItemForegroundPointerOver" ResourceKey="Text.Primary" />
+            <StaticResource x:Key="ComboBoxItemForegroundPressed" ResourceKey="Text.Primary" />
+            <StaticResource x:Key="ComboBoxItemForegroundSelected" ResourceKey="Text.Primary" />
+            <StaticResource x:Key="ComboBoxItemForegroundSelectedPointerOver" ResourceKey="Text.Primary" />
+            <StaticResource x:Key="ComboBoxItemForegroundSelectedPressed" ResourceKey="Text.Primary" />
+            <StaticResource x:Key="ComboBoxItemForegroundDisabled" ResourceKey="Text.Disabled" />
+            <StaticResource x:Key="ComboBoxItemForegroundSelectedDisabled" ResourceKey="Text.Disabled" />
+            <StaticResource x:Key="ComboBoxItemBackgroundPointerOver" ResourceKey="Surface.Hover" />
+            <StaticResource x:Key="ComboBoxItemBackgroundPressed" ResourceKey="Surface.Pressed" />
+            <StaticResource x:Key="ComboBoxItemBackgroundSelected" ResourceKey="Surface.Selected" />
+            <StaticResource x:Key="ComboBoxItemBackgroundSelectedPointerOver" ResourceKey="Surface.Selected" />
+            <StaticResource x:Key="ComboBoxItemBackgroundSelectedPressed" ResourceKey="Surface.Selected" />
+
+            <StaticResource x:Key="SystemControlFocusVisualPrimaryBrush" ResourceKey="FocusRing" />
+            <StaticResource x:Key="SystemControlErrorTextForegroundBrush" ResourceKey="Status.Failed.Foreground" />
+            <StaticResource x:Key="SystemRegionBrush" ResourceKey="Surface.App" />
+            <StaticResource x:Key="FlyoutPresenterBackground" ResourceKey="Surface.Raised" />
+            <StaticResource x:Key="FlyoutBorderThemeBrush" ResourceKey="Border.Default" />
+            <StaticResource x:Key="MenuFlyoutPresenterBackground" ResourceKey="Surface.Raised" />
+            <StaticResource x:Key="MenuFlyoutPresenterBorderBrush" ResourceKey="Border.Default" />
+        </ResourceDictionary>
+    </ResourceDictionary.ThemeDictionaries>
+
+    <!-- Spacing: a 4 px scale. Doubles for StackPanel/Grid spacing, Thickness for padding and margins. -->
+    <x:Double x:Key="Space.1">4</x:Double>
+    <x:Double x:Key="Space.2">8</x:Double>
+    <x:Double x:Key="Space.3">12</x:Double>
+    <x:Double x:Key="Space.4">16</x:Double>
+    <x:Double x:Key="Space.6">24</x:Double>
+    <x:Double x:Key="Space.8">32</x:Double>
+    <!-- Between two comments of a discussion: clearly more than an author line is from its text (Space.1). -->
+    <x:Double x:Key="Space.Comment">16</x:Double>
+    <Thickness x:Key="Inset.1">4</Thickness>
+    <Thickness x:Key="Inset.2">8</Thickness>
+    <Thickness x:Key="Inset.3">12</Thickness>
+    <Thickness x:Key="Inset.4">16</Thickness>
+    <Thickness x:Key="Inset.6">24</Thickness>
+    <Thickness x:Key="Inset.Control">10,0</Thickness>
+    <!-- A Markdown details section's summary row: its chevron starts almost where the text around it does. -->
+    <Thickness x:Key="Inset.Summary">4,0</Thickness>
+    <Thickness x:Key="Inset.Row">12,0</Thickness>
+    <!-- PageToolbar's tabs: pulled left by a tab's own padding (Inset.Control), so the first name stands where the title
+         did; and a tab's hover fill and focus ring inside the toolbar's height. -->
+    <Thickness x:Key="Inset.ToolbarTabs">-10,0,0,0</Thickness>
+    <Thickness x:Key="Inset.ToolbarTab">0,6</Thickness>
+    <!-- A person's line that may wrap (an approver and their comment): the row's sides, and above and below what a 32 px
+         row (Size.Row) leaves round a 20 px avatar, so consecutive avatars are as far apart as the reviewers'. -->
+    <Thickness x:Key="Inset.PersonRow">12,6</Thickness>
+    <!-- The pull request row's second line starts under the title, past the status glyph (Size.Icon) and the gap after
+         it (Space.2). -->
+    <Thickness x:Key="Inset.UnderTitle">24,0,0,0</Thickness>
+    <!-- A line in place of a section's rows (none, loading, an error): the row's sides, and the top a row's text has
+         (32 px row, centred 16 px line), so it does not sit on the section's rule. -->
+    <Thickness x:Key="Inset.RowLine">12,8,12,0</Thickness>
+    <!-- The same for a section whose rows have no side inset (the pull request pane's ListRows). -->
+    <Thickness x:Key="Inset.RowLine.Flush">0,8,0,0</Thickness>
+    <Thickness x:Key="Inset.Chip">6,0</Thickness>
+    <!-- An outlined chip: the 1 px border comes off the padding, so it is as wide as a filled one. -->
+    <Thickness x:Key="Inset.Chip.Outlined">5,0</Thickness>
+    <Thickness x:Key="Inset.Panel">16,12</Thickness>
+    <Thickness x:Key="Inset.Rail">0,8</Thickness>
+    <Thickness x:Key="Inset.Tooltip">8,4</Thickness>
+    <!-- Markdown: inside a code block, and inside a table cell. -->
+    <Thickness x:Key="Inset.Code">12,8</Thickness>
+    <Thickness x:Key="Inset.Cell">8,4</Thickness>
+    <Thickness x:Key="Inset.Label">8,0,0,0</Thickness>
+    <!-- A detail pane with tabs: the header and actions above, the tab bar (its first tab's text lines up with the header,
+         10 px in from the tab's edge), and each tab's body. -->
+    <Thickness x:Key="Inset.PaneHeader">24,24,24,16</Thickness>
+    <Thickness x:Key="Inset.PaneTabs">14,0,24,0</Thickness>
+    <Thickness x:Key="Inset.PaneBody">24,16,24,24</Thickness>
+    <!-- A file's diff: a tighter header than the pane's, so the code gets the room; the diff itself runs edge to edge. -->
+    <Thickness x:Key="Inset.DiffHeader">16,12,16,8</Thickness>
+    <Thickness x:Key="Inset.DiffBody">16,0,16,8</Thickness>
+    <!-- The file tree's header (filter box and buttons) beside a diff, and its rows' sides there and on the Files tab: the
+         right side keeps the counts clear of the scroll bar, which lies over the rows. -->
+    <Thickness x:Key="Inset.FileTreeHeader">8,12,8,8</Thickness>
+    <Thickness x:Key="Inset.FileTreeRows">4,0,12,0</Thickness>
+    <Thickness x:Key="Inset.FilesTreeRows">0,0,12,0</Thickness>
+    <!-- The tree on the Files tab: the pane body's sides (its header and rows), nothing on top (the summary is there). -->
+    <Thickness x:Key="Inset.FilesTree">24,0,24,8</Thickness>
+    <!-- A thread between a diff's rows: tighter than a thread on the Comments tab, so the code stays in view. -->
+    <Thickness x:Key="Inset.DiffThread">12,8</Thickness>
+    <!-- A reply in a discussion (CommentBlock): the rule sits under the centre of the first comment's 20 px avatar, and
+         the reply's own avatar and text start Inset.Reply after it. -->
+    <!-- The gap after a part of a line laid out in a DockPanel (Space.2), where a StackPanel's spacing would stop
+         the last part from trimming. -->
+    <Thickness x:Key="Inset.TrailingGap">0,0,8,0</Thickness>
+    <Thickness x:Key="Inset.ReplyRule">9,0,0,0</Thickness>
+    <Thickness x:Key="Inset.Reply">12,0,0,0</Thickness>
+    <!-- A job log in a detail pane: the job's steps (the pane's sides, a little room under the last one), and the log
+         view's toolbar, on its own (Inset.LogToolbar) or lined up with a pane's header (Inset.LogToolbar.Pane). -->
+    <Thickness x:Key="Inset.LogSteps">24,0,24,8</Thickness>
+    <!-- The steps as a column beside the log (JobLogLayout): closer to the column's edges, and room above the first. -->
+    <Thickness x:Key="Inset.LogSteps.Column">8,8,8,8</Thickness>
+    <!-- The steps' heading ("Steps 19 · 4 open") and Show more: lined up with the rows' text. -->
+    <Thickness x:Key="Inset.LogSteps.Heading">24,0,24,4</Thickness>
+    <Thickness x:Key="Inset.LogSteps.Heading.Column">16,8,8,0</Thickness>
+    <Thickness x:Key="Inset.LogToolbar">12,6</Thickness>
+    <Thickness x:Key="Inset.LogToolbar.Pane">24,6</Thickness>
+    <!-- The gap above a list group's header that follows another group of two-line rows (Created by me after Needs my
+         review), so the header does not read as part of the last row's second line. -->
+    <Thickness x:Key="Inset.ListGroupGap">0,8,0,0</Thickness>
+    <!-- A row nested under a header row (a task under its story): the header's icon width plus a gap. -->
+    <Thickness x:Key="Inset.Nested">24,0,0,0</Thickness>
+    <!-- Two levels down: a job's step in a steps column grouped by stage (stage, job, step). -->
+    <Thickness x:Key="Inset.Nested.Two">48,0,0,0</Thickness>
+    <Thickness x:Key="Inset.FocusRing">-3</Thickness>
+    <!-- An item tab's content (icon … close button), and the strip's room above and beside its tabs, so they stand up
+         from it like a browser's. -->
+    <Thickness x:Key="Inset.ItemTab">10,0,4,0</Thickness>
+    <Thickness x:Key="Inset.TabStrip">4,6,4,0</Thickness>
+    <!-- The command palette floats this far below the top of the window, and stops this short of its bottom. -->
+    <Thickness x:Key="Inset.Palette">0,96,0,24</Thickness>
+    <!-- A confirm dialog floats as far down as the palette and stops this far above the window's bottom edge: it is never
+         taller than the window less these, and scrolls its middle instead. -->
+    <Thickness x:Key="Inset.Dialog">0,96,0,24</Thickness>
+
+    <!-- Border edges: a 1 px line on one side, or all round. -->
+    <Thickness x:Key="Edge.All">1</Thickness>
+    <Thickness x:Key="Edge.Left">1,0,0,0</Thickness>
+    <Thickness x:Key="Edge.Top">0,1,0,0</Thickness>
+    <Thickness x:Key="Edge.Right">0,0,1,0</Thickness>
+    <Thickness x:Key="Edge.Bottom">0,0,0,1</Thickness>
+    <!-- The rule left of a reply (CommentBlock): 2 px, the thinnest that reads as a line beside text on both themes. -->
+    <Thickness x:Key="Edge.ReplyRule">2,0,0,0</Thickness>
+
+    <!-- Radii -->
+    <CornerRadius x:Key="Radius.Small">4</CornerRadius>
+    <CornerRadius x:Key="Radius.Medium">6</CornerRadius>
+    <CornerRadius x:Key="Radius.Large">8</CornerRadius>
+    <!-- Round: half of Size.SwatchItem, a colour choice's ring. -->
+    <CornerRadius x:Key="Radius.Round">14</CornerRadius>
+    <CornerRadius x:Key="Radius.Pill">999</CornerRadius>
+    <!-- An item tab: rounded on top only, so the active one joins the pane under it. -->
+    <CornerRadius x:Key="Radius.Tab">6,6,0,0</CornerRadius>
+
+    <!-- Elevation: only overlays (dialogs, popups) cast a shadow. -->
+    <BoxShadows x:Key="Shadow.Overlay">0 8 24 0 #40000000</BoxShadows>
+
+    <!-- Type: Inter for the UI (bundled, so sizes match on Windows and Mac), a fallback chain for monospace. -->
+    <!-- Inter, then the platform's colour emoji font (Windows, macOS, Linux; system fonts only, a missing one is skipped)
+         before the system's own text font, so an emoji Inter lacks is drawn in colour rather than by a monochrome system
+         glyph (a keycap went to Segoe UI). An emoji font cannot come first: they also draw digits and Latin letters. -->
+    <FontFamily x:Key="Font.Ui">fonts:Inter#Inter, Segoe UI Emoji, Apple Color Emoji, Noto Color Emoji, $Default</FontFamily>
+    <!-- Emoji asking for emoji presentation (U+FE0F) on a symbol Inter has (❤️, ⚠️): see EmojiPresentationExtension. -->
+    <FontFamily x:Key="Font.Emoji">Segoe UI Emoji, Apple Color Emoji, Noto Color Emoji</FontFamily>
+    <FontFamily x:Key="Font.Mono">Cascadia Mono, Consolas, SF Mono, Menlo, monospace</FontFamily>
+    <x:Double x:Key="FontSize.Small">12</x:Double>
+    <x:Double x:Key="FontSize.Base">13</x:Double>
+    <x:Double x:Key="FontSize.Large">15</x:Double>
+    <x:Double x:Key="FontSize.Heading">20</x:Double>
+
+    <!-- Sizes -->
+    <x:Double x:Key="Size.Row.Compact">28</x:Double>
+    <x:Double x:Key="Size.Row">32</x:Double>
+    <!-- The two-line pull request row. -->
+    <x:Double x:Key="Size.Row.Double">48</x:Double>
+    <x:Double x:Key="Size.Control">28</x:Double>
+    <x:Double x:Key="Size.Icon">16</x:Double>
+    <x:Double x:Key="Size.Icon.Large">20</x:Double>
+    <!-- The gallery only: an icon as 150 % and 200 % screens draw it. -->
+    <x:Double x:Key="Size.Icon.Scaled150">24</x:Double>
+    <x:Double x:Key="Size.Icon.Scaled200">32</x:Double>
+    <x:Double x:Key="Size.Dot">8</x:Double>
+    <x:Double x:Key="Size.Chip">20</x:Double>
+    <!-- The footer chip's narrowest ("Detail · …"): it trims to this and never goes (PaneFooter). -->
+    <x:Double x:Key="Size.FooterChip.Min">64</x:Double>
+    <!-- The remove mark in a filter chip. -->
+    <x:Double x:Key="Size.Chip.Icon">12</x:Double>
+    <!-- Avatars: a list row's (beside the author), a comment's, reviewer's or approver's, a detail header's. -->
+    <x:Double x:Key="Size.Avatar.Row">16</x:Double>
+    <x:Double x:Key="Size.Avatar.Comment">20</x:Double>
+    <x:Double x:Key="Size.Avatar.Header">28</x:Double>
+    <!-- A person's card's picture (AvatarSource.CardDecodeWidth decodes it at twice this) and its initials. -->
+    <x:Double x:Key="Size.Avatar.Card">96</x:Double>
+    <x:Double x:Key="FontSize.Avatar.Card">32</x:Double>
+    <!-- A person's card: its width, and the inside of its border. -->
+    <x:Double x:Key="Size.PersonCard">300</x:Double>
+    <Thickness x:Key="Inset.PersonCard">16</Thickness>
+    <!-- Icon.Group inside a row's 16 px avatar. -->
+    <x:Double x:Key="Size.Avatar.Row.Icon">10</x:Double>
+    <!-- The initials' type in each avatar size. -->
+    <x:Double x:Key="FontSize.Avatar.Row">7</x:Double>
+    <x:Double x:Key="FontSize.Avatar.Comment">9</x:Double>
+    <x:Double x:Key="FontSize.Avatar.Header">12</x:Double>
+    <!-- A mention chip's title trims past this width (its tooltip has it whole). -->
+    <x:Double x:Key="Size.Mention.Title">280</x:Double>
+    <x:Double x:Key="Size.Dialog">440</x:Double>
+    <!-- A dialog to write in (a reply): wider, its box grows from about five lines to about twelve, then scrolls, and the
+         request shown under it scrolls past this height. -->
+    <x:Double x:Key="Size.Dialog.Wide">600</x:Double>
+    <x:Double x:Key="Size.MessageBox.Min">104</x:Double>
+    <x:Double x:Key="Size.MessageBox.Max">240</x:Double>
+    <x:Double x:Key="Size.DialogDetails.Max">180</x:Double>
+    <!-- The last send's report over the Plan view's bar: four lines, then it scrolls, so the lists keep their height. -->
+    <x:Double x:Key="Size.PlanReport.Max">72</x:Double>
+    <!-- The people suggested while @ is typed: its width, and eight rows before it scrolls. -->
+    <x:Double x:Key="Size.MentionList">360</x:Double>
+    <x:Double x:Key="Size.MentionList.Rows">256</x:Double>
+    <x:Double x:Key="Size.Rail">48</x:Double>
+    <x:Double x:Key="Size.Toolbar">44</x:Double>
+    <x:Double x:Key="Size.ListPane">560</x:Double>
+    <x:Double x:Key="Size.ListPane.Min">360</x:Double>
+    <!-- The detail pane's minimum: its vote row and four section tabs need it. -->
+    <x:Double x:Key="Size.DetailPane.Min">480</x:Double>
+    <!-- The narrowest a side of the Sprints page's Plan view gets before only one side is shown. -->
+    <x:Double x:Key="Size.PlanSide.Min">360</x:Double>
+    <!-- A detail pane's content stops at this width on a wide window (ReadableWidth), left-aligned; the rest of the pane
+         stays empty. 880: a description's line holds about 120 characters, a table's cells stay near their row, and at
+         1440 px with the list at its default width (a 780 px wide content) nothing changes. An open diff and job log
+         keep the whole pane. -->
+    <x:Double x:Key="Size.PaneContent.Max">880</x:Double>
+    <!-- The side pane beside the detail pane: its default width (saved as sidePaneWidth once dragged) and its minimum.
+         Three columns need the list's, the detail pane's and this minimum, and two dividers: a 1296 px window. -->
+    <x:Double x:Key="Size.SidePane">440</x:Double>
+    <x:Double x:Key="Size.SidePane.Min">400</x:Double>
+    <!-- The side pane's item tabs (ItemTab, ItemTabStrip): their height; a full tab's widest and narrowest; a compact
+         tab's width (icon, id, state); the "+N" overflow button's width. -->
+    <x:Double x:Key="Size.ItemTab">34</x:Double>
+    <x:Double x:Key="Size.ItemTab.Max">220</x:Double>
+    <x:Double x:Key="Size.ItemTab.Min">160</x:Double>
+    <x:Double x:Key="Size.ItemTab.Compact">88</x:Double>
+    <x:Double x:Key="Size.ItemTab.Overflow">40</x:Double>
+    <!-- An item tab's label (the id, or an approval's stage) trims here, so the title and close button keep their room. -->
+    <x:Double x:Key="Size.ItemTab.Label">80</x:Double>
+    <x:Double x:Key="Size.ItemTab.Label.Compact">40</x:Double>
+    <!-- The Pull requests page's view picker takes its content's width within these (a longer saved view's name trims),
+         and the filter box beside it at least this; narrower than all of that, they go on two rows. -->
+    <x:Double x:Key="Size.ViewPicker.Min">112</x:Double>
+    <!-- A version row's cell per environment on the Releases page, and its column header above (the same width, so they line up). -->
+    <x:Double x:Key="Size.ReleaseCell">64</x:Double>
+    <!-- A day of a sprint's timeline on the Releases page, a marked day's (start, freeze, last day, expected Prod, today)
+         height, and the gap after each day. -->
+    <x:Double x:Key="Size.TimelineDay">5</x:Double>
+    <x:Double x:Key="Size.TimelineDay.Mark">13</x:Double>
+    <Thickness x:Key="Inset.TimelineDay">0,0,2,0</Thickness>
+    <!-- The work item pane's Environments table: the change column takes what its widest change needs up to the first,
+         the environment cells follow it, and the whole table is never wider than the second (left-aligned), so on a wide
+         pane the cells stay beside their change. Each environment column is as wide as its header badge or widest cell
+         needs (at least Size.ReleaseCell); in a narrow pane the change column gives way first, down to Change.Min, and
+         then the widest columns narrow and a badge trims with an ellipsis; when the columns at Size.ReleaseCell still do
+         not fit (four or five environments in the side pane), the change column gives way again, down to Change.Floor
+         (its icon and id). -->
+    <x:Double x:Key="Size.EnvironmentTable.Change.Max">560</x:Double>
+    <x:Double x:Key="Size.EnvironmentTable.Change.Min">120</x:Double>
+    <x:Double x:Key="Size.EnvironmentTable.Change.Floor">80</x:Double>
+    <x:Double x:Key="Size.EnvironmentTable.Title.Min">80</x:Double>
+    <x:Double x:Key="Size.EnvironmentTable.Max">760</x:Double>
+    <x:Double x:Key="Size.ViewPicker.Max">200</x:Double>
+    <x:Double x:Key="Size.FilterBox.Min">160</x:Double>
+    <!-- The diff viewer (DiffView): a row's height (code at FontSize.Small in Font.Mono); a line number column's
+         narrowest. The width side by side needs is FileDiffViewModel.SideBySideMinWidth. -->
+    <x:Double x:Key="Size.Diff.Row">20</x:Double>
+    <x:Double x:Key="Size.Diff.LineNumber.Min">32</x:Double>
+    <!-- The file tree beside an open diff (FileTreeLayout): its width until dragged (saved as diff.fileTreeWidth), its
+         narrowest, and the narrowest the diff may be beside it (narrower panes show the diff alone); each level of the
+         tree indents its rows by Size.FileTree.Indent. -->
+    <x:Double x:Key="Size.FileTree">240</x:Double>
+    <x:Double x:Key="Size.FileTree.Min">180</x:Double>
+    <x:Double x:Key="Size.Diff.WithTree.Min">480</x:Double>
+    <!-- The strip of marks beside the diff's scroll bar (changes, threads, the matching word's and found places). -->
+    <x:Double x:Key="Size.Diff.Marks">12</x:Double>
+    <x:Double x:Key="Size.FileTree.Indent">12</x:Double>
+    <!-- The find box (FindBox: the log view's and the diff viewer's); above the log (a narrow pane) the most a job's step list takes before it scrolls
+         (five rows and half of the next, so a cut-off row shows there is more) and grown (Show more). Beside the log
+         (JobLogLayout) the steps are a column: its width until dragged (saved as pipelineRuns.logStepsWidth), its
+         narrowest, and the narrowest the log may be beside it (narrower panes put the steps above the log). -->
+    <x:Double x:Key="Size.FindBox">160</x:Double>
+    <x:Double x:Key="Size.LogSteps.Max">154</x:Double>
+    <x:Double x:Key="Size.LogSteps.Grown">420</x:Double>
+    <x:Double x:Key="Size.LogSteps.Column">320</x:Double>
+    <x:Double x:Key="Size.LogSteps.Column.Min">200</x:Double>
+    <x:Double x:Key="Size.Log.WithSteps.Min">480</x:Double>
+    <!-- The gallery's log view. -->
+    <x:Double x:Key="Size.LogSample">300</x:Double>
+    <!-- The code box (CodeBox, Settings › Team profile's JSON view): a line's height at FontSize.Small in Font.Mono (the line
+         numbers and the text share it, so they stay on the same lines), the text's inset, the line number column's
+         narrowest, and the box's least height. -->
+    <x:Double x:Key="Size.Code.Line">18</x:Double>
+    <Thickness x:Key="Inset.CodeBox">8</Thickness>
+    <Thickness x:Key="Inset.CodeBox.Gutter">8</Thickness>
+    <x:Double x:Key="Size.Code.LineNumber.Min">24</x:Double>
+    <x:Double x:Key="Size.Code.Min">240</x:Double>
+    <!-- A colour choice (ColourChoice): the swatch, and the square round it its selection ring takes. -->
+    <x:Double x:Key="Size.Swatch">16</x:Double>
+    <x:Double x:Key="Size.SwatchItem">28</x:Double>
+    <!-- A form's fields (Settings › Team profile): a text box's width in a row of several. -->
+    <x:Double x:Key="Size.FieldBox">200</x:Double>
+    <!-- A field with a pick list (ComboField) in a row of several: wide enough for a reference name and its hint. -->
+    <x:Double x:Key="Size.PickField">280</x:Double>
+    <!-- The Deployments form's list of apps, beside the chosen app's targets. -->
+    <x:Double x:Key="Size.AppList">200</x:Double>
+    <!-- A Deployments form card (an environment's target, a deploy mode): inside its border, and the gap to the app list. -->
+    <Thickness x:Key="Inset.Card">12</Thickness>
+    <Thickness x:Key="Inset.AppList">0,0,16,0</Thickness>
+    <!-- A ReorderRow's space above and below its fields. -->
+    <Thickness x:Key="Inset.ReorderRow">0,8</Thickness>
+    <!-- Settings › Team profile: the unsaved-changes bar's inset (the page's sides), a back button's text level with the
+         content under it (its padding taken back), and the JSON view's space above and below the code box. -->
+    <Thickness x:Key="Inset.Bar">24,12</Thickness>
+    <Thickness x:Key="Inset.BackButton">-10,0,8,0</Thickness>
+    <!-- A ghost button that starts a line of text (an accent link): its padding (Inset.Control) hangs outside. -->
+    <Thickness x:Key="Inset.FlushButton">-10,0,0,0</Thickness>
+    <Thickness x:Key="Inset.JsonHeader">0,0,0,12</Thickness>
+    <Thickness x:Key="Inset.JsonFooter">0,12,0,0</Thickness>
+    <!-- Its buttons, level with the first line of text boxes. -->
+    <Thickness x:Key="Inset.ReorderButtons">0,2,0,0</Thickness>
+    <!-- A Switch: its track, its knob, and the knob's gap to the track's end. -->
+    <x:Double x:Key="Size.Switch">20</x:Double>
+    <x:Double x:Key="Size.Switch.Width">36</x:Double>
+    <x:Double x:Key="Size.Switch.Knob">12</x:Double>
+    <Thickness x:Key="Inset.SwitchKnob">4,0</Thickness>
+    <!-- A SettingRow keeps at least this for its text beside the control; narrower, the control goes under it. -->
+    <x:Double x:Key="Size.SettingRow.Text.Min">200</x:Double>
+    <!-- A SideMenu's column, its inset and a group heading's (level with the items' icons, room above). The Settings page's
+         content stops at Size.SettingsPage.Max, the same on every one of its pages but the two wide ones. -->
+    <x:Double x:Key="Size.SideMenu">200</x:Double>
+    <Thickness x:Key="Inset.SideMenu">12</Thickness>
+    <Thickness x:Key="Inset.MenuHeading">10,12,10,0</Thickness>
+    <Thickness x:Key="Inset.MenuGap">0,12,0,0</Thickness>
+    <x:Double x:Key="Size.SettingsPage.Max">720</x:Double>
+    <x:Double x:Key="Size.Splitter">4</x:Double>
+    <x:Double x:Key="Size.Palette">560</x:Double>
+    <!-- A palette row's quiet detail or age, at most: the title gets the rest. -->
+    <x:Double x:Key="Size.PaletteDetail">200</x:Double>
+    <x:Double x:Key="Size.Window.Width">1280</x:Double>
+    <x:Double x:Key="Size.Window.Height">800</x:Double>
+    <x:Double x:Key="Size.Window.MinWidth">900</x:Double>
+    <x:Double x:Key="Size.Window.MinHeight">480</x:Double>
+    <x:Double x:Key="Size.Form">480</x:Double>
+    <x:Double x:Key="Size.DropDown">320</x:Double>
+    <!-- The open CheckListPicker's width: a search box, three buttons and a list of names. -->
+    <x:Double x:Key="Size.CheckList">300</x:Double>
+    <x:Double x:Key="Size.ScrollBar">8</x:Double>
+    <!-- The line that shows where a dragged row lands. -->
+    <x:Double x:Key="Size.DropLine">2</x:Double>
+    <Thickness x:Key="Size.FocusRing">2</Thickness>
+    <!-- The focused pane's frame (PaneFrame, in FocusRing): 1 px, 2 px on top. -->
+    <Thickness x:Key="Size.PaneFrame">1,2,1,1</Thickness>
+    <!-- The gallery's pane focus samples: a list and a detail pane side by side. -->
+    <x:Double x:Key="Size.Gallery.PanePreview">136</x:Double>
+
+    <!-- Fluent keys mapped to the tokens above (theme independent). -->
+    <StaticResource x:Key="ContentControlThemeFontFamily" ResourceKey="Font.Ui" />
+    <StaticResource x:Key="ControlContentThemeFontSize" ResourceKey="FontSize.Base" />
+    <StaticResource x:Key="ToolTipContentThemeFontSize" ResourceKey="FontSize.Small" />
+    <StaticResource x:Key="ControlCornerRadius" ResourceKey="Radius.Small" />
+    <StaticResource x:Key="OverlayCornerRadius" ResourceKey="Radius.Medium" />
+    <StaticResource x:Key="TextControlThemeMinHeight" ResourceKey="Size.Control" />
+    <StaticResource x:Key="ComboBoxMinHeight" ResourceKey="Size.Control" />
+    <StaticResource x:Key="TextControlBorderThemeThicknessFocused" ResourceKey="Size.FocusRing" />
+    <Thickness x:Key="TextControlThemePadding">8,4</Thickness>
+    <Thickness x:Key="ComboBoxPadding">8,0,0,0</Thickness>
+    <Thickness x:Key="ComboBoxItemThemePadding">8,4</Thickness>
+    <StaticResource x:Key="SystemControlFocusVisualMargin" ResourceKey="Inset.FocusRing" />
+    <Thickness x:Key="SystemControlFocusVisualSecondaryThickness">0</Thickness>
+</ResourceDictionary>

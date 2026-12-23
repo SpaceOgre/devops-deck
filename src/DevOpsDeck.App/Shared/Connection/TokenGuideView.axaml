@@ -1,0 +1,45 @@
+<!-- What a token needs (TokenGuide): the link to make one, the scopes to tick, and the optional ones on demand. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:connection="using:DevOpsDeck.App.Shared.Connection"
+             x:Class="DevOpsDeck.App.Shared.Connection.TokenGuideView"
+             x:DataType="connection:TokenGuide">
+    <StackPanel Spacing="{StaticResource Space.2}">
+        <Button HorizontalAlignment="Left" Command="{Binding CreateInBrowserCommand}" AutomationProperties.Name="Create one in the browser">
+            <Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="{StaticResource Space.2}">
+                <c:GlyphIcon Data="{StaticResource Icon.External}" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" Text="Create one in the browser" VerticalAlignment="Center" />
+            </Grid>
+        </Button>
+        <TextBlock Classes="small muted" Text="Microsoft is retiring tokens made for all organisations. Make one for yours only." TextWrapping="Wrap" />
+        <TextBlock Classes="small muted" Text="Tick these when you create it:" TextWrapping="Wrap" />
+        <ItemsControl ItemsSource="{Binding Needed}">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="connection:TokenScope">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.2}">
+                        <c:GlyphIcon Data="{StaticResource Icon.Check}" Foreground="{DynamicResource Status.Succeeded.Foreground}" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1" Text="{Binding Tick}" TextWrapping="Wrap" />
+                    </Grid>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Button Classes="ghost" Margin="{StaticResource Inset.FlushButton}" Foreground="{DynamicResource Text.Accent}"
+                HorizontalAlignment="Left" Content="{Binding OptionalText}" Command="{Binding ToggleOptionalCommand}" />
+        <ItemsControl ItemsSource="{Binding Optional}" IsVisible="{Binding ShowsOptional}">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <StackPanel Spacing="{StaticResource Space.2}" />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="connection:TokenScope">
+                    <StackPanel>
+                        <TextBlock Text="{Binding Tick}" TextWrapping="Wrap" />
+                        <TextBlock Classes="small muted" Text="{Binding Without, StringFormat='Without it: {0}'}" TextWrapping="Wrap" />
+                    </StackPanel>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+    </StackPanel>
+</UserControl>

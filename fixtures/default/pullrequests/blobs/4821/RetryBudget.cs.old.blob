@@ -1,0 +1,48 @@
+using System;
+using System.Threading;
+
+namespace Sample.Export;
+
+/// <summary>How many retries the export may still spend in the current window.</summary>
+public sealed class RetryBudget
+{
+    private readonly int _limit;
+    private readonly TimeSpan _window;
+    private int _spent;
+    private DateTimeOffset _windowStart;
+
+    public RetryBudget(int limit, TimeSpan window)
+    {
+        _limit = limit;
+        _window = window;
+        _windowStart = DateTimeOffset.MinValue;
+    }
+
+    /// <summary>Retries left in the current window.</summary>
+    public int Remaining => Math.Max(0, _limit - _spent);
+
+    /// <summary>Spends one retry; false when none is left.</summary>
+    public bool TrySpend(DateTimeOffset now)
+    {
+        if (now - _windowStart >= _window)
+        {
+            _windowStart = now;
+            _spent = 0;
+        }
+
+        if (_spent >= _limit)
+        {
+            return false;
+        }
+
+        Interlocked.Increment(ref _spent);
+        return true;
+    }
+
+    /// <summary>Starts a new window at once.</summary>
+    public void Reset()
+    {
+        _spent = 0;
+        _windowStart = DateTimeOffset.MinValue;
+    }
+}

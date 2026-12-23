@@ -1,0 +1,44 @@
+{
+  "pullRequestId": 4779,
+  "title": "Retry order export on a timeout",
+  "status": "abandoned",
+  "isDraft": false,
+  "createdBy": {
+    "id": "5a3c1e00-0000-4000-8000-000000000001",
+    "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+    "displayName": "Alex Example",
+    "uniqueName": "alex.example@example.test"
+  },
+  "creationDate": "2026-12-02T10:15:00Z",
+  "closedDate": "2026-12-10T14:40:00Z",
+  "closedBy": {
+    "id": "5a3c1e00-0000-4000-8000-000000000001",
+    "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+    "displayName": "Alex Example",
+    "uniqueName": "alex.example@example.test"
+  },
+  "sourceRefName": "refs/heads/feature/export-retry",
+  "targetRefName": "refs/heads/main",
+  "mergeStatus": "succeeded",
+  "repository": {
+    "id": "5a3c1e00-0000-4000-8000-000000000501",
+    "name": "orders-api",
+    "webUrl": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_git/orders-api",
+    "project": {
+      "id": "5a3c1e00-0000-4000-8000-000000000101",
+      "name": "Sample Project"
+    }
+  },
+  "reviewers": [
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000011",
+      "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+      "displayName": "Noor Sample",
+      "uniqueName": "noor@example.test",
+      "vote": 0
+    }
+  ],
+  "url": "https://dev.azure.com/fabrikam-sample/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/pullRequests/4779",
+  "description": "Replaced by a queue-based export; see the newer pull request.",
+  "labels": []
+}

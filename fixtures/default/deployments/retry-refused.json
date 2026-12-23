@@ -1,0 +1,9 @@
+{
+  "$id": "1",
+  "innerException": null,
+  "message": "Stage deploy_test of build 9105 cannot be retried: the build's retention policy no longer keeps its artifacts.",
+  "typeName": "Microsoft.TeamFoundation.Build.WebApi.BuildRequestValidationFailedException, Microsoft.TeamFoundation.Build2.WebApi",
+  "typeKey": "BuildRequestValidationFailedException",
+  "errorCode": 0,
+  "eventId": 3000
+}

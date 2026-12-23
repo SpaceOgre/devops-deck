@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The invented data for the phone app's fixture build and its tests: the desktop's fixture handler, manifest and clock
+    (the same files). A real build of the phone app does not reference this project.
+  -->
+  <PropertyGroup>
+    <RootNamespace>DevOpsDeck.Phone.Fixtures</RootNamespace>
+    <!-- The linked files' comments name desktop types that are not here. -->
+    <NoWarn>$(NoWarn);CS1574</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\DevOpsDeck.App\Shell\Fixtures\FixtureHandler.cs" Link="Desktop\FixtureHandler.cs" />
+    <Compile Include="..\DevOpsDeck.App\Shell\Fixtures\FixtureManifest.cs" Link="Desktop\FixtureManifest.cs" />
+    <Compile Include="..\DevOpsDeck.App\Shell\Fixtures\FixtureClock.cs" Link="Desktop\FixtureClock.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\DevOpsDeck.Phone\DevOpsDeck.Phone.csproj" />
+  </ItemGroup>
+</Project>

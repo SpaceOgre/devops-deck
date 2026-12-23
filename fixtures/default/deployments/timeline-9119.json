@@ -1,0 +1,66 @@
+{
+  "id": "5a3c1e00-0000-4000-8000-0000000e9119",
+  "changeId": 5,
+  "records": [
+    {
+      "id": "5a3c1e00-0000-4000-8000-00d911900001",
+      "parentId": null,
+      "type": "Stage",
+      "name": "Build",
+      "identifier": "build",
+      "order": 1,
+      "state": "completed",
+      "result": "succeeded",
+      "startTime": "2026-12-09T08:01:00Z",
+      "finishTime": "2026-12-09T08:18:00Z",
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": []
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-00d911900002",
+      "parentId": null,
+      "type": "Stage",
+      "name": "Deploy to Test",
+      "identifier": "deploy_test",
+      "order": 2,
+      "state": "completed",
+      "result": "succeeded",
+      "startTime": "2026-12-09T08:20:00Z",
+      "finishTime": "2026-12-09T08:30:00Z",
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": []
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-00d911900003",
+      "parentId": null,
+      "type": "Stage",
+      "name": "Deploy to Prod",
+      "identifier": "deploy_prod",
+      "order": 3,
+      "state": "completed",
+      "result": "succeeded",
+      "startTime": "2026-12-11T15:50:00Z",
+      "finishTime": "2026-12-11T16:02:00Z",
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": []
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-00d911900004",
+      "parentId": null,
+      "type": "Stage",
+      "name": "Deploy to Demo",
+      "identifier": "deploy_demo",
+      "order": 4,
+      "state": "completed",
+      "result": "failed",
+      "startTime": "2026-12-11T16:05:00Z",
+      "finishTime": "2026-12-11T16:20:00Z",
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": []
+    }
+  ]
+}

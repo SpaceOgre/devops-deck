@@ -1,0 +1,37 @@
+{
+  "count": 1,
+  "value": [
+    {
+      "id": 1,
+      "publishedDate": "2026-12-14T08:50:00Z",
+      "lastUpdatedDate": "2026-12-14T08:50:00Z",
+      "status": 0,
+      "isDeleted": false,
+      "comments": [
+        {
+          "id": 1,
+          "parentCommentId": 0,
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000014",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDE0",
+            "displayName": "Tove Sample",
+            "uniqueName": "tove@example.test"
+          },
+          "content": "",
+          "publishedDate": "2026-12-14T08:50:00Z",
+          "commentType": "system"
+        }
+      ],
+      "properties": {
+        "CodeReviewThreadType": {
+          "$type": "System.String",
+          "$value": "AutoCompleteUpdate"
+        },
+        "CodeReviewAutoCompleteNowSet": {
+          "$type": "System.Int32",
+          "$value": 1
+        }
+      }
+    }
+  ]
+}

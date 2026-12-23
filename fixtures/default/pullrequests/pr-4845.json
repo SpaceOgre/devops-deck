@@ -1,0 +1,43 @@
+{
+  "pullRequestId": 4845,
+  "title": "Cache facet counts for a minute",
+  "status": "active",
+  "isDraft": false,
+  "createdBy": {
+    "id": "5a3c1e00-0000-4000-8000-000000000015",
+    "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDE1",
+    "displayName": "Sam Sample",
+    "uniqueName": "sam@example.test"
+  },
+  "creationDate": "2026-12-12T09:50:00Z",
+  "sourceRefName": "refs/heads/feature/facet-cache",
+  "targetRefName": "refs/heads/develop",
+  "mergeStatus": "conflicts",
+  "repository": {
+    "id": "5a3c1e00-0000-4000-8000-000000000503",
+    "name": "search-indexer",
+    "webUrl": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_git/search-indexer",
+    "project": {
+      "id": "5a3c1e00-0000-4000-8000-000000000101",
+      "name": "Sample Project"
+    }
+  },
+  "reviewers": [
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000014",
+      "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDE0",
+      "displayName": "Tove Sample",
+      "uniqueName": "tove@example.test",
+      "vote": 10
+    }
+  ],
+  "url": "https://dev.azure.com/fabrikam-sample/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000503/pullRequests/4845",
+  "description": "",
+  "labels": [
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000900",
+      "name": "Backend",
+      "active": true
+    }
+  ]
+}

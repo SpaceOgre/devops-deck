@@ -1,0 +1,11 @@
+{
+  "name": "Bug",
+  "referenceName": "Sample.Bug",
+  "description": "Invented for fixture mode.",
+  "color": "CC293D",
+  "icon": {
+    "id": "icon_insect",
+    "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItemIcons/icon_insect?color=CC293D&v=2"
+  },
+  "isDisabled": false
+}

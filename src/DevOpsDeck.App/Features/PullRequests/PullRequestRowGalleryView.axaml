@@ -1,0 +1,40 @@
+<!--
+  The gallery's "Pull request rows" section: the shipped row (PullRequestRow) with invented pull requests, in a list
+  pane at its narrowest, its default and wide width; the first row selected with the keyboard's focus, the second hovered.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:pr="using:DevOpsDeck.App.Features.PullRequests"
+             x:Class="DevOpsDeck.App.Features.PullRequests.PullRequestRowGalleryView"
+             x:DataType="pr:PullRequestRowGalleryViewModel">
+    <ItemsControl ItemsSource="{Binding Widths}">
+        <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+                <WrapPanel ItemSpacing="{StaticResource Space.4}" LineSpacing="{StaticResource Space.4}" />
+            </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="pr:PullRequestRowWidth">
+                <StackPanel Spacing="{StaticResource Space.1}" Width="{Binding Width}">
+                    <TextBlock Classes="small muted" Text="{Binding Label}" />
+                    <Border Background="{DynamicResource Surface.Panel}"
+                            BorderBrush="{DynamicResource Border.Default}"
+                            BorderThickness="{StaticResource Edge.All}"
+                            CornerRadius="{StaticResource Radius.Small}">
+                        <ItemsControl ItemsSource="{Binding Samples}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="pr:PullRequestRowSample">
+                                    <ListBoxItem IsSelected="{Binding IsSelected}"
+                                                 Classes.preview-focus="{Binding IsFocused}"
+                                                 Classes.preview-hover="{Binding IsHovered}">
+                                        <pr:PullRequestRow DataContext="{Binding Row}" />
+                                    </ListBoxItem>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Border>
+                </StackPanel>
+            </DataTemplate>
+        </ItemsControl.ItemTemplate>
+    </ItemsControl>
+</UserControl>

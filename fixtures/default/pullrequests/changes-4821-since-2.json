@@ -1,0 +1,24 @@
+{
+  "changeEntries": [
+    {
+      "changeTrackingId": 1,
+      "changeId": 1,
+      "item": {
+        "objectId": "3796ffe1cce76bc6172d3f0d64a2c5a4c59dfa92",
+        "path": "/src/Export/RetryBudget.cs",
+        "originalObjectId": "0000000000000000000000000000000000000202"
+      },
+      "changeType": "edit"
+    },
+    {
+      "changeTrackingId": 2,
+      "changeId": 2,
+      "item": {
+        "objectId": "0000000000000000000000000000000000000004",
+        "path": "/src/Export/TenantBudget.cs",
+        "originalObjectId": "0000000000000000000000000000000000000204"
+      },
+      "changeType": "edit"
+    }
+  ]
+}

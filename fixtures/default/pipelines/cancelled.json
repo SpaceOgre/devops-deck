@@ -1,0 +1,35 @@
+{
+  "id": 9120,
+  "buildNumber": "20261214.4",
+  "status": "cancelling",
+  "queueTime": "2026-12-14T09:12:00Z",
+  "startTime": "2026-12-14T09:13:05Z",
+  "sourceBranch": "refs/heads/feature/retry-policy",
+  "sourceVersion": "4f2a9c1e0b7d4e8f9a6b5c4d3e2f1a0b9c8d7e6f",
+  "reason": "individualCI",
+  "requestedFor": {
+    "id": "5a3c1e00-0000-4000-8000-000000000001",
+    "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+    "displayName": "Alex Example",
+    "uniqueName": "alex.example@example.test"
+  },
+  "requestedBy": {
+    "id": "5a3c1e00-0000-4000-8000-000000000001",
+    "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+    "displayName": "Alex Example",
+    "uniqueName": "alex.example@example.test"
+  },
+  "definition": {
+    "id": 41,
+    "name": "orders-api CI",
+    "path": "\\Services"
+  },
+  "triggerInfo": {
+    "ci.message": "Add retries to the order client\n\nBack off on 429 and 503."
+  },
+  "_links": {
+    "web": {
+      "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=9120"
+    }
+  }
+}

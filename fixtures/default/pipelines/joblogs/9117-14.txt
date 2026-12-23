@@ -1,0 +1,33 @@
+2026-12-14T08:10:17.9000000Z ##[section]Starting: Run tests
+2026-12-14T08:10:18.1000000Z ==============================================================================
+2026-12-14T08:10:18.3000000Z Task         : .NET Core
+2026-12-14T08:10:18.5000000Z Description  : Build, test, package, or publish a dotnet application
+2026-12-14T08:10:18.7000000Z ==============================================================================
+2026-12-14T08:10:18.9000000Z ##[command]/usr/bin/dotnet test tests/Search.Api.Tests/Search.Api.Tests.csproj --configuration Release --no-build --logger trx
+2026-12-14T08:10:19.1000000Z [1mTest run for /home/vsts/work/1/s/tests/Search.Api.Tests/bin/Release/net11.0/Search.Api.Tests.dll (.NETCoreApp,Version=v11.0)[0m
+2026-12-14T08:10:19.3000000Z A total of 1 test files matched the specified pattern.
+2026-12-14T08:10:19.5000000Z ##[group]SynonymSearchTests
+2026-12-14T08:10:19.5100000Z   [32mPassed[0m SynonymSearchTests.Finds_sofa_for_sofa [8 ms]
+2026-12-14T08:10:19.7100000Z   [31mFailed[0m SynonymSearchTests.Finds_couch_for_sofa [212 ms]
+2026-12-14T08:10:19.9100000Z   Error Message:
+2026-12-14T08:10:20.1100000Z    expected 3 results, got 0.
+2026-12-14T08:10:20.3100000Z   Stack Trace:
+2026-12-14T08:10:20.5100000Z      at Sample.Search.Tests.SynonymSearchTests.Finds_couch_for_sofa() in /home/vsts/work/1/s/tests/Search.Api.Tests/SynonymSearchTests.cs:line 48
+2026-12-14T08:10:20.7100000Z ##[error]SynonymSearchTests.Finds_couch_for_sofa: expected 3 results, got 0.
+2026-12-14T08:10:20.7200000Z   [32mPassed[0m SynonymSearchTests.Ranks_exact_match_first [8 ms]
+2026-12-14T08:10:20.7300000Z   [32mPassed[0m SynonymSearchTests.Ignores_case [8 ms]
+2026-12-14T08:10:20.9300000Z ##[endgroup]
+2026-12-14T08:10:21.1300000Z ##[group]QueryParserTests
+2026-12-14T08:10:21.1400000Z   [32mPassed[0m QueryParserTests.Parses_quoted_phrase [8 ms]
+2026-12-14T08:10:21.1500000Z   [32mPassed[0m QueryParserTests.Parses_prefix [8 ms]
+2026-12-14T08:10:21.1600000Z   [32mPassed[0m QueryParserTests.Rejects_empty_query [8 ms]
+2026-12-14T08:10:21.1700000Z   [32mPassed[0m QueryParserTests.Keeps_diacritics [8 ms]
+2026-12-14T08:10:21.3700000Z ##[endgroup]
+2026-12-14T08:10:21.5700000Z ##[group]PagingTests
+2026-12-14T08:10:21.5800000Z   [32mPassed[0m PagingTests.First_page_has_20_hits [8 ms]
+2026-12-14T08:10:21.5900000Z   [32mPassed[0m PagingTests.Last_page_is_short [8 ms]
+2026-12-14T08:10:21.6000000Z   [32mPassed[0m PagingTests.Out_of_range_page_is_empty [8 ms]
+2026-12-14T08:10:21.8000000Z ##[endgroup]
+2026-12-14T08:10:22.0000000Z [31mFailed![0m - Failed:     1, Passed:    10, Skipped: 0, Total:    11
+2026-12-14T08:10:22.2000000Z ##[error]Process 'dotnet' exited with code 1.
+2026-12-14T08:10:22.4000000Z ##[section]Finishing: Run tests

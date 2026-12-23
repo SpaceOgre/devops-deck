@@ -1,0 +1,15 @@
+{
+  "count": 2,
+  "value": [
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000901",
+      "name": "Frontend",
+      "active": true
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000902",
+      "name": "Backend",
+      "active": true
+    }
+  ]
+}

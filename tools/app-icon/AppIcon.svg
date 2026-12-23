@@ -1,0 +1,9 @@
+<!-- DevOpsDeck app icon: a "D" in three layers, a deck. 16-unit grid.
+     Reference drawing of the large frames (64 px and up); make_icon.py draws the same geometry (LARGE) and draws the
+     48 px and smaller frames on their own pixel grids (SMALL). -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 16 16">
+  <rect width="16" height="16" rx="3.5" fill="#7ED0E0" />
+  <path d="M3 2H7A6 6 0 0 1 12.196 5H3Z" fill="#071B23" />
+  <path d="M3 6H12.657A6 6 0 0 1 12.657 10H3Z" fill="#071B23" />
+  <path d="M3 11H12.196A6 6 0 0 1 7 14H3Z" fill="#071B23" />
+</svg>

@@ -1,0 +1,70 @@
+// Fixture mode's invented clones: no file outside this folder is read. {root} is D: on Windows, /Users/alex elsewhere.
+{
+  "searchFolders": [
+    "{root}/src"
+  ],
+  "links": [
+    {
+      "repository": "5a3c1e00-0000-4000-8000-000000000501",
+      "folders": [
+        "{root}/src/orders-api"
+      ]
+    },
+    {
+      "repository": "5a3c1e00-0000-4000-8000-000000000503",
+      "folders": [
+        "{root}/src/search-indexer"
+      ]
+    }
+  ],
+  "clones": [
+    {
+      "folder": "{root}/src/orders-api",
+      "remote": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_git/orders-api",
+      "branch": "main",
+      "files": [
+        {
+          "path": "src/Export/RetryBudget.cs",
+          "from": "pullrequests/blobs/4821/RetryBudget.cs.old.blob"
+        },
+        {
+          "path": "src/Export/ExportWorker.cs",
+          "from": "pullrequests/blobs/4821/ExportWorker.cs.old.blob"
+        },
+        {
+          "path": "src/Search/Indexer/Part1.cs",
+          "from": "pullrequests/blobs/4821/RetryBudget.cs.old.blob"
+        }
+      ],
+      "worktrees": [
+        {
+          "folder": "{root}/src/orders-api-retry",
+          "branch": "feature/export-retry",
+          "files": [
+            {
+              "path": "src/Export/RetryBudget.cs",
+              "from": "pullrequests/blobs/4821/RetryBudget.cs.new.blob"
+            },
+            {
+              "path": "src/Export/ExportWorker.cs",
+              "from": "pullrequests/blobs/4821/ExportWorker.cs.old.blob"
+            }
+          ]
+        },
+        {
+          "folder": "{root}/src/orders-api-jitter",
+          "branch": "feature/webhook-jitter"
+        },
+        {
+          "folder": "{root}/src/orders-api-hotfix",
+          "branch": "hotfix/december-statement"
+        }
+      ]
+    },
+    {
+      "folder": "{root}/src/billing-web",
+      "remote": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_git/billing-web",
+      "branch": "main"
+    }
+  ]
+}

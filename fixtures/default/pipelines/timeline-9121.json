@@ -1,0 +1,58 @@
+{
+  "id": "5a3c1e00-0000-4000-8000-0000000e0010",
+  "changeId": 12,
+  "records": [
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000e000c",
+      "parentId": null,
+      "type": "Stage",
+      "name": "Build",
+      "identifier": "build",
+      "order": 1,
+      "state": "pending",
+      "result": null,
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": []
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000e000d",
+      "parentId": "5a3c1e00-0000-4000-8000-0000000e000c",
+      "type": "Phase",
+      "name": "Build",
+      "identifier": "build.__default",
+      "order": 1,
+      "state": "pending",
+      "result": null,
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": []
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000e000e",
+      "parentId": null,
+      "type": "Stage",
+      "name": "Publish",
+      "identifier": "publish",
+      "order": 2,
+      "state": "pending",
+      "result": null,
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": []
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000e000f",
+      "parentId": "5a3c1e00-0000-4000-8000-0000000e000e",
+      "type": "Phase",
+      "name": "Publish",
+      "identifier": "publish.__default",
+      "order": 1,
+      "state": "pending",
+      "result": null,
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": []
+    }
+  ]
+}

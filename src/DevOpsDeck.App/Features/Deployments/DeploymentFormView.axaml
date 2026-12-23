@@ -1,0 +1,90 @@
+<!--
+  The choices of a Deploy, Redeploy or Roll back dialog, drawn inside the confirm dialog (ConfirmDialog.Form): each choice a
+  ComboBox (the mode, the version, the source run, the run to go back to), the parts as checkboxes, then what the choices
+  do, line by line. The dialog itself draws the check (the dry run), the request, the name box and the buttons. Focus
+  starts on the first choice, never on Confirm.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="using:DevOpsDeck.App.Features.Deployments"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             x:Class="DevOpsDeck.App.Features.Deployments.DeploymentFormView"
+             x:DataType="d:DeploymentForm">
+    <StackPanel Spacing="{StaticResource Space.3}">
+        <ItemsControl ItemsSource="{Binding Groups}">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <StackPanel Spacing="{StaticResource Space.2}" />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="d:FormChoiceGroup">
+                    <StackPanel Spacing="{StaticResource Space.1}" IsVisible="{Binding IsVisible}">
+                        <TextBlock Classes="small secondary" Text="{Binding Label}" />
+                        <ComboBox ItemsSource="{Binding Options}" SelectedItem="{Binding Selected, Mode=TwoWay}"
+                                  PlaceholderText="{Binding Placeholder}" HorizontalAlignment="Stretch"
+                                  AutomationProperties.Name="{Binding Label}">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="d:FormChoice">
+                                    <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis" />
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                    </StackPanel>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <!-- Deploy only: the branch, or the version or branch, of a mode that offers branches. -->
+        <ContentControl Content="{Binding SourceField}" IsVisible="{Binding SourceField.IsVisible, FallbackValue=False}">
+            <ContentControl.ContentTemplate>
+                <DataTemplate x:DataType="d:DeploySourceField">
+                    <StackPanel Spacing="{StaticResource Space.1}">
+                        <TextBlock Classes="small secondary" Text="{Binding Label}" />
+                        <c:ComboField Text="{Binding Text}" SearchText="{Binding Query}"
+                                      ItemsSource="{Binding Matches}" IsDropDownOpen="{Binding IsDropDownOpen}"
+                                      Warning="{Binding Warning}" Note="{Binding Note}" EmptyText="Nothing the mode allows matches"
+                                      PlaceholderText="{Binding Placeholder}" AutomationProperties.Name="{Binding Label}" />
+                        <Button Content="Read the branches again" Command="{Binding ReadAgainCommand}"
+                                IsVisible="{Binding CanReadAgain}" Click="OnReadAgain" HorizontalAlignment="Left" />
+                    </StackPanel>
+                </DataTemplate>
+            </ContentControl.ContentTemplate>
+        </ContentControl>
+
+        <StackPanel Spacing="{StaticResource Space.1}" IsVisible="{Binding HasParts}">
+            <TextBlock Classes="small secondary" Text="{Binding PartsLabel}" />
+            <ItemsControl ItemsSource="{Binding Parts}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel ItemSpacing="{StaticResource Space.4}" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="d:FormPart">
+                        <CheckBox Content="{Binding Label}" IsChecked="{Binding IsOn, Mode=TwoWay}" />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+
+        <Border Background="{DynamicResource Surface.App}"
+                BorderBrush="{DynamicResource Border.Subtle}"
+                BorderThickness="{StaticResource Edge.All}"
+                CornerRadius="{StaticResource Radius.Medium}"
+                Padding="{StaticResource Inset.3}">
+            <ItemsControl ItemsSource="{Binding Facts}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <StackPanel Spacing="{StaticResource Space.1}" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                        <SelectableTextBlock Classes="small" Text="{Binding}" TextWrapping="Wrap" />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </Border>
+    </StackPanel>
+</UserControl>

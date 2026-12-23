@@ -1,0 +1,34 @@
+using CommunityToolkit.Mvvm.Input;
+using DevOpsDeck.App.Features.Help;
+using DevOpsDeck.App.Shell;
+
+namespace DevOpsDeck.App.Features.Settings;
+
+/// <summary>Settings › About: the version, where the app keeps its files, and what the log holds.</summary>
+public sealed partial class AboutSettingsViewModel(AppServices services, INavigator navigator)
+{
+    /// <summary>The line under "Log folder".</summary>
+    public const string LogNote =
+        "Failed requests, refreshes and actions, by name and status. Never the token, a request or response body, a query string or comment text.";
+
+    public string Version { get; } = AppVersion.Current;
+
+    /// <summary>The data folder; in fixture mode a temporary one, which is not worth showing.</summary>
+    public string DataDirectory => services.IsFixtureMode ? "a temporary folder (fixture mode)" : services.Paths.DataDirectory;
+
+    /// <summary>The log folder; in fixture mode inside the temporary folder, which is not worth showing.</summary>
+    public string LogDirectory => services.IsFixtureMode ? "logs in the temporary folder (fixture mode)" : services.Paths.LogDirectory;
+
+    /// <summary>Opens the log folder in the file manager (fixture mode prints which folder it would open).</summary>
+    [RelayCommand]
+    private async Task OpenLogFolderAsync()
+    {
+        if (!await services.Folders.OpenFolderAsync(services.Paths.LogDirectory))
+        {
+            services.Actions.ReportFailure($"Could not open the log folder. It is {services.Paths.LogDirectory}.");
+        }
+    }
+
+    [RelayCommand]
+    public void OpenHelp() => HelpFeature.Show(navigator, HelpTopics.WhatIsStoredId);
+}

@@ -1,0 +1,125 @@
+{
+  // An invented example. Copy it to <name>.local.profile.json (ignored by git) and fill in your own values,
+  // then use "Import profile" on the Connect screen, or edit it in the app (Settings > Team profile). Only organizationUrl is
+  // required; unknown properties are ignored. fixtures/default/team.profile.json is a copy of this file (a test checks it).
+  "name": "Fabrikam sample team",
+  "organizationUrl": "https://dev.azure.com/fabrikam-sample",
+  "project": "Sample Project",
+  "team": "Sample Project Team",
+  "repositories": ["orders-api", "billing-web", "search-indexer"],
+  "pipelines": [
+    { "id": 41, "name": "orders-api CI" },
+    { "id": 50, "name": "web Deploy" },
+    { "id": 51, "name": "orders-api Deploy" }
+  ],
+  // The environments, in promotion order: their colours, the work item field a deploy step writes when an item
+  // reaches them (the work item rows' badges), and which are production (the deploy dialogs ask more before acting
+  // there: Enter does not confirm, and an older version or a rollback needs the environment's name typed).
+  "environments": [
+    { "name": "Test", "colour": "#E07B39", "workItemField": "Custom.OnTest" },
+    { "name": "Prod", "colour": "#3FA34D", "workItemField": "Custom.OnProd", "production": true },
+    { "name": "Demo", "colour": "#2BA39A", "workItemField": "Custom.OnDemo" }
+  ],
+  "release": {
+    "releasingDays": 4,
+    // A sprint's code freeze when no next sprint starts inside it, and the weekday it is expected in Prod.
+    "freezeFallback": "monday-of-last-week",
+    "prodDay": "monday"
+  },
+  // The team's merge queue: the status it posts and what its texts mean (Help: The merge queue).
+  "mergeQueue": {
+    "statusContext": "release-train/position",
+    "joinedBy": "autoComplete",
+    "priorityLabel": "express",
+    "runTag": "train-run",
+    "priorityNote": "The train reads the label when it next leaves.",
+    "joinNote": "Boarding is always by the last car.",
+    "statuses": [
+      { "means": "removed", "state": "failed" },
+      { "means": "placed", "text": "^Car (?<place>\\d+)(?<priority> express)?: (?<activity>.+)$" },
+      { "means": "waiting", "text": "^On the platform, (?<activity>.+)$" },
+      { "means": "left", "text": "^No ticket" }
+    ],
+    "waitingActivity": "^next departure"
+  },
+  "pullRequests": {
+    // The merge strategy "Set auto-complete" sends when the pull request has none and its target branch has no
+    // "Require a merge strategy" policy: squash, noFastForward, rebase or rebaseMerge. Squash when left out.
+    "defaultMergeStrategy": "squash"
+  },
+  // The Deployments page exists only with this section.
+  "deployments": {
+    // One environment of one app each: the pipelines whose runs deploy it, the stage's identifier in them, the tag a
+    // deploy stage puts on its run (left out: the latest runs are read), "tag" or "branch" (what it deploys), the
+    // parameters a run must have had ("when": one map, all of them; a list of maps, any one of them), how many runs to
+    // read, and whether Roll back is offered ("rollback": left out, it is refused when another target shares the stage).
+    "targets": [
+      { "app": "orders-api", "environment": "Test", "pipelines": [51, 53], "stage": "deploy_test", "runTag": "Test",
+        "source": "tag", "when": { "deployApi": "true" }, "runs": 15 },
+      { "app": "orders-api", "environment": "Prod", "pipelines": [51, 53], "stage": "deploy_prod", "runTag": "Prod",
+        "when": { "deployApi": "true" }, "runs": 15 },
+      { "app": "orders-api", "environment": "Demo", "pipelines": [51, 53], "stage": "deploy_demo", "runTag": "Demo",
+        "when": { "deployApi": "true" }, "runs": 10 },
+      { "app": "orders-api docs", "environment": "Test", "pipelines": [51], "stage": "deploy_test", "runTag": "Test",
+        "when": [{ "includeDocs": "true" }, { "environment": "Docs" }], "rollback": false },
+      { "app": "web", "environment": "Test", "pipelines": [50], "stage": "deploy_test", "source": "branch", "runs": 20 },
+      { "app": "web", "environment": "Prod", "pipelines": [50], "stage": "deploy_prod", "source": "branch" },
+      { "app": "web", "environment": "Demo", "pipelines": [50], "stage": "deploy_demo", "source": "branch" },
+      { "app": "search-indexer", "environment": "Test", "pipelines": [54], "stage": "deploy_test", "source": "branch" },
+      { "app": "search-indexer", "environment": "Prod", "pipelines": [54], "stage": "deploy_prod", "source": "branch" }
+    ],
+    // A parameter a run left out counts as this value in "when".
+    "parameterDefaults": { "deployApi": "true", "deployWeb": "true", "includeDocs": "false" },
+    // The same per pipeline, for the parameters it leaves out with another meaning; the map above for the rest.
+    "pipelineParameterDefaults": [
+      { "pipeline": 53, "parameters": { "deployWeb": "false" } }
+    ],
+    // What Deploy queues (after a dry run of the same request): a mode is a ref ("tag": the version chosen;
+    // "branch": a branch chosen among "branches", with "defaultBranch" suggested first; "any": either; or a full
+    // "refs/..." name) and parameters, deploying to its environments in order; "parts" are the checkboxes, sent as
+    // "true"/"false" (a mode with its own "parts" shows those instead).
+    "deploy": {
+      "pipeline": 51,
+      "modes": [
+        { "name": "Release", "ref": "tag", "parameters": { "environment": "Release" }, "environments": ["Test", "Prod", "Demo"] },
+        { "name": "Hotfix", "ref": "tag", "parameters": { "environment": "Hotfix" }, "environments": ["Prod", "Demo"] },
+        { "name": "Docs", "ref": "tag", "parameters": { "environment": "Docs", "deployApi": "false", "deployWeb": "false" },
+          "environments": ["Test"], "parts": [{ "parameter": "includeApiReference", "label": "API reference" }] },
+        { "name": "Trial", "ref": "branch", "branches": ["main", "release/*", "feature/*"], "defaultBranch": "main",
+          "parameters": { "environment": "Trial" }, "environments": ["Test"] }
+      ],
+      "parts": [
+        { "parameter": "deployApi", "label": "API" },
+        { "parameter": "deployWeb", "label": "Web" },
+        { "parameter": "includeDocs", "label": "Docs site", "default": false }
+      ]
+    },
+    // What Redeploy queues (after a dry run): another run's artifacts deployed again to one environment, at
+    // versioning.mainBranch ("main" without it).
+    "redeploy": {
+      "pipeline": 53,
+      "environmentParameter": "environment",
+      "sourceRunParameter": "redeployOf",
+      "parts": [
+        { "parameter": "deployApi", "label": "API", "default": true },
+        { "parameter": "deployWeb", "label": "Web", "default": false }
+      ]
+    },
+    // Apps queued with a pipeline of their own instead of "deploy": as the pipeline is (its default branch, no
+    // parameters), to the environments listed (left out: every one of its targets). Redeploy only with a "redeploy" here.
+    "appDeploys": [
+      { "app": "search-indexer", "pipeline": 54 }
+    ]
+  },
+  // The Releases page exists only with this section. With deploy targets too, the work item pane checks which
+  // environments run each linked change (its Environments section).
+  "versioning": {
+    "repository": "orders-api",
+    "tag": "v{major}.{minor}.{patch}",
+    "mainBranch": "main",
+    "releaseBranch": "release/{major}.{minor}",
+    "perSprint": true,
+    // The days around a sprint's freeze in which its x.y.0 tag is looked for.
+    "freezeWindowDays": [-3, 7]
+  }
+}

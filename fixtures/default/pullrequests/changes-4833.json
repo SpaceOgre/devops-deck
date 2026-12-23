@@ -1,0 +1,243 @@
+{
+  "changeEntries": [
+    {
+      "changeTrackingId": 1,
+      "changeId": 1,
+      "item": {
+        "objectId": "0000000000000000000000000000000000000001",
+        "path": "/src/Search/Indexer/Part1.cs"
+      },
+      "changeType": "add"
+    },
+    {
+      "changeTrackingId": 2,
+      "changeId": 2,
+      "item": {
+        "objectId": "0000000000000000000000000000000000000002",
+        "path": "/src/Search/Indexer/Part2.cs"
+      },
+      "changeType": "edit"
+    },
+    {
+      "changeTrackingId": 3,
+      "changeId": 3,
+      "item": {
+        "objectId": "0000000000000000000000000000000000000003",
+        "path": "/src/Search/Indexer/Part3.cs"
+      },
+      "changeType": "edit"
+    },
+    {
+      "changeTrackingId": 4,
+      "changeId": 4,
+      "item": {
+        "objectId": "0000000000000000000000000000000000000004",
+        "path": "/src/Search/Indexer/Part4.cs"
+      },
+      "changeType": "add"
+    },
+    {
+      "changeTrackingId": 5,
+      "changeId": 5,
+      "item": {
+        "objectId": "0000000000000000000000000000000000000005",
+        "path": "/src/Search/Indexer/Part5.cs"
+      },
+      "changeType": "edit"
+    },
+    {
+      "changeTrackingId": 6,
+      "changeId": 6,
+      "item": {
+        "objectId": "0000000000000000000000000000000000000006",
+        "path": "/src/Search/Indexer/Batches/Part1.cs"
+      },
+      "changeType": "add"
+    },
+    {
+      "changeTrackingId": 7,
+      "changeId": 7,
+      "item": {
+        "objectId": "0000000000000000000000000000000000000007",
+        "path": "/src/Search/Indexer/Batches/Part2.cs"
+      },
+      "changeType": "edit"
+    },
+    {
+      "changeTrackingId": 8,
+      "changeId": 8,
+      "item": {
+        "objectId": "0000000000000000000000000000000000000008",
+        "path": "/src/Search/Indexer/Batches/Part3.cs"
+      },
+      "changeType": "edit"
+    },
+    {
+      "changeTrackingId": 9,
+      "changeId": 9,
+      "item": {
+        "objectId": "0000000000000000000000000000000000000009",
+        "path": "/src/Search/Indexer/Batches/Part4.cs"
+      },
+      "changeType": "add"
+    },
+    {
+      "changeTrackingId": 10,
+      "changeId": 10,
+      "item": {
+        "objectId": "000000000000000000000000000000000000000a",
+        "path": "/src/Search/Indexer/Batches/Part5.cs"
+      },
+      "changeType": "edit"
+    },
+    {
+      "changeTrackingId": 11,
+      "changeId": 11,
+      "item": {
+        "objectId": "000000000000000000000000000000000000000b",
+        "path": "/src/Search/Contracts/Part1.cs"
+      },
+      "changeType": "add"
+    },
+    {
+      "changeTrackingId": 12,
+      "changeId": 12,
+      "item": {
+        "objectId": "000000000000000000000000000000000000000c",
+        "path": "/src/Search/Contracts/Part2.cs"
+      },
+      "changeType": "edit"
+    },
+    {
+      "changeTrackingId": 13,
+      "changeId": 13,
+      "item": {
+        "objectId": "000000000000000000000000000000000000000d",
+        "path": "/src/Search/Contracts/Part3.cs"
+      },
+      "changeType": "edit"
+    },
+    {
+      "changeTrackingId": 14,
+      "changeId": 14,
+      "item": {
+        "objectId": "000000000000000000000000000000000000000e",
+        "path": "/src/Search/Contracts/Part4.cs"
+      },
+      "changeType": "add"
+    },
+    {
+      "changeTrackingId": 15,
+      "changeId": 15,
+      "item": {
+        "objectId": "000000000000000000000000000000000000000f",
+        "path": "/src/Search/Contracts/Part5.cs"
+      },
+      "changeType": "edit"
+    },
+    {
+      "changeTrackingId": 16,
+      "changeId": 16,
+      "item": {
+        "objectId": "0000000000000000000000000000000000000010",
+        "path": "/tests/Search/Indexer/Part1.cs"
+      },
+      "changeType": "add"
+    },
+    {
+      "changeTrackingId": 17,
+      "changeId": 17,
+      "item": {
+        "objectId": "0000000000000000000000000000000000000011",
+        "path": "/tests/Search/Indexer/Part2.cs"
+      },
+      "changeType": "edit"
+    },
+    {
+      "changeTrackingId": 18,
+      "changeId": 18,
+      "item": {
+        "objectId": "0000000000000000000000000000000000000012",
+        "path": "/tests/Search/Indexer/Part3.cs"
+      },
+      "changeType": "edit"
+    },
+    {
+      "changeTrackingId": 19,
+      "changeId": 19,
+      "item": {
+        "objectId": "0000000000000000000000000000000000000013",
+        "path": "/tests/Search/Indexer/Part4.cs"
+      },
+      "changeType": "add"
+    },
+    {
+      "changeTrackingId": 20,
+      "changeId": 20,
+      "item": {
+        "objectId": "0000000000000000000000000000000000000014",
+        "path": "/tests/Search/Indexer/Part5.cs"
+      },
+      "changeType": "edit"
+    },
+    {
+      "changeTrackingId": 21,
+      "changeId": 21,
+      "item": {
+        "objectId": "0000000000000000000000000000000000000015",
+        "path": "/src/Search/Legacy/Part1.cs"
+      },
+      "changeType": "delete"
+    },
+    {
+      "changeTrackingId": 22,
+      "changeId": 22,
+      "item": {
+        "objectId": "0000000000000000000000000000000000000016",
+        "path": "/src/Search/Legacy/Part2.cs"
+      },
+      "changeType": "delete"
+    },
+    {
+      "changeTrackingId": 23,
+      "changeId": 23,
+      "item": {
+        "objectId": "0000000000000000000000000000000000000017",
+        "path": "/src/Search/Legacy/Part3.cs"
+      },
+      "changeType": "delete"
+    },
+    {
+      "changeTrackingId": 24,
+      "changeId": 24,
+      "item": {
+        "objectId": "0000000000000000000000000000000000000018",
+        "path": "/src/Search/Pipeline/Stage1.cs"
+      },
+      "changeType": "rename",
+      "originalPath": "/src/Search/Stages/Stage1.cs"
+    },
+    {
+      "changeTrackingId": 25,
+      "changeId": 25,
+      "item": {
+        "objectId": "0000000000000000000000000000000000000019",
+        "path": "/src/Search/Pipeline/Stage2.cs"
+      },
+      "changeType": "rename",
+      "originalPath": "/src/Search/Stages/Stage2.cs"
+    },
+    {
+      "changeTrackingId": 26,
+      "changeId": 26,
+      "item": {
+        "objectId": "000000000000000000000000000000000000001a",
+        "path": "/src/Search/Pipeline/Stage3.cs"
+      },
+      "changeType": "rename",
+      "originalPath": "/src/Search/Stages/Stage3.cs"
+    }
+  ],
+  "nextSkip": 0,
+  "nextTop": 0
+}

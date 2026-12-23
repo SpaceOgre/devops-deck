@@ -1,0 +1,12 @@
+{
+  "field": {
+    "referenceName": "System.AreaPath",
+    "url": "https://dev.azure.com/fabrikam-test/_apis/wit/fields/System.AreaPath"
+  },
+  "defaultValue": "Sample Project\\Web",
+  "values": [
+    { "value": "Sample Project\\Web", "includeChildren": true },
+    { "value": "Sample Project\\Shared", "includeChildren": false }
+  ],
+  "url": "https://dev.azure.com/fabrikam-test/Sample%20Project/_apis/work/teamsettings/teamfieldvalues"
+}

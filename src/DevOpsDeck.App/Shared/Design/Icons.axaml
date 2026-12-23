@@ -1,0 +1,134 @@
+<!--
+  DevOpsDeck's own icon set: stroke outlines drawn on a 16 x 16 grid, shown with the GlyphIcon control
+  (1.5 px round strokes in the current Foreground). Path data is compiled with the XAML, so there is no
+  font, image or reflection involved, which keeps them cheap and Native AOT safe.
+
+  To add one: draw it inside 1.5..14.5 on the 16 grid, as open or closed outlines (never filled shapes),
+  add it here as Icon.<Name> and to the Icons section of the gallery.
+-->
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Status -->
+    <StreamGeometry x:Key="Icon.Succeeded">M1.75,8 A6.25,6.25 0 1 1 14.25,8 A6.25,6.25 0 1 1 1.75,8 Z M5.25,8.25 L7.1,10 L10.75,6.25</StreamGeometry>
+    <StreamGeometry x:Key="Icon.Failed">M1.75,8 A6.25,6.25 0 1 1 14.25,8 A6.25,6.25 0 1 1 1.75,8 Z M5.75,5.75 L10.25,10.25 M10.25,5.75 L5.75,10.25</StreamGeometry>
+    <StreamGeometry x:Key="Icon.Running">M8,1.75 A6.25,6.25 0 1 1 1.75,8 M6,8 A2,2 0 1 1 10,8 A2,2 0 1 1 6,8 Z</StreamGeometry>
+    <StreamGeometry x:Key="Icon.Waiting">M1.75,8 A6.25,6.25 0 1 1 14.25,8 A6.25,6.25 0 1 1 1.75,8 Z M8,4.75 L8,8 L10.25,9.5</StreamGeometry>
+    <StreamGeometry x:Key="Icon.Neutral">M1.75,8 A6.25,6.25 0 1 1 14.25,8 A6.25,6.25 0 1 1 1.75,8 Z M5.25,8 L10.75,8</StreamGeometry>
+
+    <!-- Areas -->
+    <StreamGeometry x:Key="Icon.Home">M2.25,7.25 L8,2.25 L13.75,7.25 M3.75,6 L3.75,13.75 L12.25,13.75 L12.25,6 M6.5,13.75 L6.5,10 L9.5,10 L9.5,13.75</StreamGeometry>
+    <!-- Pull request: the same idea as Azure DevOps' mark, our own drawing: a branch with a node at each end, and a second node whose line curves up into an arrow pointing back at it. -->
+    <StreamGeometry x:Key="Icon.PullRequest">M2.25,3.5 A1.75,1.75 0 1 1 5.75,3.5 A1.75,1.75 0 1 1 2.25,3.5 Z M2.25,12.5 A1.75,1.75 0 1 1 5.75,12.5 A1.75,1.75 0 1 1 2.25,12.5 Z M4,5.25 L4,10.75 M10.25,12.5 A1.75,1.75 0 1 1 13.75,12.5 A1.75,1.75 0 1 1 10.25,12.5 Z M12,10.75 L12,6.25 A2.25,2.25 0 0 0 9.75,4 L7.25,4 M9,2.25 L7.25,4 L9,5.75</StreamGeometry>
+    <!-- Merge queue: a branch with its node, a fork off it, and a row of dots trailing from the fork (each
+         four short crossing lines with round caps, a 2.4 px dot; centred on whole units, so they are crisp at 16 px): pull requests queued on the branch. -->
+    <StreamGeometry x:Key="Icon.MergeQueue">M3.5,1.75 L3.5,10 M1.75,11.75 A1.75,1.75 0 1 1 5.25,11.75 A1.75,1.75 0 1 1 1.75,11.75 Z M3.5,3.25 C3.5,5.75 3.75,7.5 5.25,8 M7.55,8 L8.45,8 M8,7.55 L8,8.45 M7.68,7.68 L8.32,8.32 M7.68,8.32 L8.32,7.68 M10.55,8 L11.45,8 M11,7.55 L11,8.45 M10.68,7.68 L11.32,8.32 M10.68,8.32 L11.32,7.68 M13.55,8 L14.45,8 M14,7.55 L14,8.45 M13.68,7.68 L14.32,8.32 M13.68,8.32 L14.32,7.68</StreamGeometry>
+    <!-- Pipelines: the page (the rail) and a pipeline run wherever it shows (its row, palette row, side pane tab, the links
+         to it), one drawing for one kind (KindIcons.Pipelines, KindIcons.PipelineRun): an arrow down into a machine,
+         the idea of Azure DevOps' Pipelines item, our own drawing. Its weight is at the bottom, the Deployment icon's at the top. -->
+    <StreamGeometry x:Key="Icon.Pipelines">M1.75,7.75 L1.75,13 A0.75,0.75 0 0 0 2.5,13.75 L13.5,13.75 A0.75,0.75 0 0 0 14.25,13 L14.25,7.75 M1.75,10.5 L14.25,10.5 M8,1.75 L8,7.25 M5.5,4.75 L8,7.25 L10.5,4.75</StreamGeometry>
+    <!-- Deployment (the Deployments page, a deploy target, a deploy approval): a row of three boxes at the top with an arrow going up to the middle one, the idea of Azure DevOps' Deployments item. -->
+    <StreamGeometry x:Key="Icon.Deployment">M2.5,2.25 L13.5,2.25 A0.75,0.75 0 0 1 14.25,3 L14.25,5.25 A0.75,0.75 0 0 1 13.5,6 L2.5,6 A0.75,0.75 0 0 1 1.75,5.25 L1.75,3 A0.75,0.75 0 0 1 2.5,2.25 Z M6,2.25 L6,6 M10,2.25 L10,6 M8,14.25 L8,8.75 M5.5,11.25 L8,8.75 L10.5,11.25</StreamGeometry>
+    <!-- Sprint (the Sprints page): a calendar page, an iteration's dates. -->
+    <StreamGeometry x:Key="Icon.Sprint">M3.5,3.25 L12.5,3.25 A1.25,1.25 0 0 1 13.75,4.5 L13.75,12.5 A1.25,1.25 0 0 1 12.5,13.75 L3.5,13.75 A1.25,1.25 0 0 1 2.25,12.5 L2.25,4.5 A1.25,1.25 0 0 1 3.5,3.25 Z M2.25,6.75 L13.75,6.75 M5.5,1.75 L5.5,4.25 M10.5,1.75 L10.5,4.25</StreamGeometry>
+    <!-- Release (the Releases page, a version): a tag, as releases are version tags. -->
+    <StreamGeometry x:Key="Icon.Release">M2.25,3.5 A1.25,1.25 0 0 1 3.5,2.25 L7.75,2.25 L13.75,8.25 L8.25,13.75 L2.25,7.75 Z M5.5,4.75 A0.75,0.75 0 1 1 5.5,6.25 A0.75,0.75 0 1 1 5.5,4.75 Z</StreamGeometry>
+    <StreamGeometry x:Key="Icon.WorkItem">M3.5,2.25 L12.5,2.25 A1.25,1.25 0 0 1 13.75,3.5 L13.75,12.5 A1.25,1.25 0 0 1 12.5,13.75 L3.5,13.75 A1.25,1.25 0 0 1 2.25,12.5 L2.25,3.5 A1.25,1.25 0 0 1 3.5,2.25 Z M5.25,8.25 L7.1,10 L10.75,6.25</StreamGeometry>
+    <StreamGeometry x:Key="Icon.Settings">M2.25,4.5 L8.25,4.5 M11.75,4.5 L13.75,4.5 M8.25,4.5 A1.75,1.75 0 1 1 11.75,4.5 A1.75,1.75 0 1 1 8.25,4.5 Z M2.25,11.5 L4.25,11.5 M7.75,11.5 L13.75,11.5 M4.25,11.5 A1.75,1.75 0 1 1 7.75,11.5 A1.75,1.75 0 1 1 4.25,11.5 Z</StreamGeometry>
+    <StreamGeometry x:Key="Icon.Search">M2.75,7 A4.25,4.25 0 1 1 11.25,7 A4.25,4.25 0 1 1 2.75,7 Z M10.25,10.25 L13.75,13.75</StreamGeometry>
+
+    <!-- People -->
+    <StreamGeometry x:Key="Icon.Group">M3.75,5.25 A2.25,2.25 0 1 1 8.25,5.25 A2.25,2.25 0 1 1 3.75,5.25 Z M1.75,13.75 A4.25,4.25 0 0 1 10.25,13.75 M10.25,3.5 A1.9,1.9 0 1 1 10.75,7.25 M11.25,9.5 A3.5,3.5 0 0 1 14.25,13.25</StreamGeometry>
+
+    <!-- Pull requests -->
+    <!-- Like: a raised thumb (Azure DevOps' "like" on a comment), our own outline: the cuff, then the thumb and the hand. -->
+    <StreamGeometry x:Key="Icon.Like">M2.25,7.25 L4.75,7.25 L4.75,13.75 L2.25,13.75 Z M4.75,7.25 L7.25,2.25 C8.5,2.25 9.25,3 9.25,4.25 L9,6.25 L12.6,6.25 C13.5,6.25 14.15,7.1 13.9,7.95 L12.65,12.6 C12.45,13.3 11.85,13.75 11.15,13.75 L4.75,13.75</StreamGeometry>
+    <!-- Flag: a reviewer's flag on a pull request (Azure DevOps' reviewer menu "Flag"), our own outline: a pole and a pennant. -->
+    <StreamGeometry x:Key="Icon.Flag">M3.75,14.25 L3.75,1.75 M3.75,2.5 L12.75,2.5 L10.5,5.75 L12.75,9 L3.75,9</StreamGeometry>
+    <StreamGeometry x:Key="Icon.Comment">M3,2.75 L13,2.75 A1.25,1.25 0 0 1 14.25,4 L14.25,10 A1.25,1.25 0 0 1 13,11.25 L7.25,11.25 L4.5,13.75 L4.5,11.25 L3,11.25 A1.25,1.25 0 0 1 1.75,10 L1.75,4 A1.25,1.25 0 0 1 3,2.75 Z</StreamGeometry>
+    <StreamGeometry x:Key="Icon.AutoComplete">M13.75,8 A5.75,5.75 0 1 1 11.75,3.65 M12.25,1.5 L12.25,4 L9.75,4 M5.5,8.25 L7.25,10 L10.5,6.5</StreamGeometry>
+    <!-- Work item types: Azure DevOps' motifs drawn as outlines on our grid. -->
+    <StreamGeometry x:Key="Icon.Story">M8,3.75 C6.25,2.5 4,2.5 1.75,3.25 L1.75,12.5 C4,11.75 6.25,11.75 8,13.25 C9.75,11.75 12,11.75 14.25,12.5 L14.25,3.25 C12,2.5 9.75,2.5 8,3.75 Z M8,3.75 L8,13.25</StreamGeometry>
+    <StreamGeometry x:Key="Icon.Task">M5.5,2.75 L4,2.75 A1.25,1.25 0 0 0 2.75,4 L2.75,13 A1.25,1.25 0 0 0 4,14.25 L12,14.25 A1.25,1.25 0 0 0 13.25,13 L13.25,4 A1.25,1.25 0 0 0 12,2.75 L10.5,2.75 M6,1.75 L10,1.75 L10,3.75 L6,3.75 Z M5.25,9 L7.1,10.75 L10.75,7</StreamGeometry>
+    <StreamGeometry x:Key="Icon.Bug">M5,6.5 A3,3 0 0 1 11,6.5 L11,10 A3,3 0 0 1 5,10 Z M8,6.5 L8,13 M5.5,4.25 L4,2.75 M10.5,4.25 L12,2.75 M5,8.25 L2.25,8.25 M11,8.25 L13.75,8.25 M5.25,11.25 L3,13 M10.75,11.25 L13,13</StreamGeometry>
+    <!-- Epic: a crown. Feature: a trophy. -->
+    <StreamGeometry x:Key="Icon.Epic">M1.75,4.25 L5,7.5 L8,2.75 L11,7.5 L14.25,4.25 L12.75,12.75 L3.25,12.75 Z</StreamGeometry>
+    <StreamGeometry x:Key="Icon.Feature">M4.75,2.25 L11.25,2.25 L11.25,6.25 A3.25,3.25 0 0 1 4.75,6.25 Z M4.75,3.75 L2,3.75 L2,4.75 A3.25,3.25 0 0 0 5.25,8 M11.25,3.75 L14,3.75 L14,4.75 A3.25,3.25 0 0 1 10.75,8 M8,9.5 L8,13.75 M5,13.75 L11,13.75</StreamGeometry>
+    <!-- A folded note, a light bulb, a traffic cone and a rising chart. -->
+    <StreamGeometry x:Key="Icon.AgentNote">M2.5,2.5 L13.5,2.5 L13.5,9.5 L9.5,13.5 L2.5,13.5 Z M9.5,13.5 L9.5,9.5 L13.5,9.5 M5,6 L11,6</StreamGeometry>
+    <StreamGeometry x:Key="Icon.Idea">M6,11 L6,9.75 C6,8.5 3.75,8 3.75,5.75 A4.25,4.25 0 0 1 12.25,5.75 C12.25,8 10,8.5 10,9.75 L10,11 Z M6.75,13.75 L9.25,13.75</StreamGeometry>
+    <StreamGeometry x:Key="Icon.Issue">M2,13.5 L14,13.5 M4,13.5 L7.25,2.5 L8.75,2.5 L12,13.5 M6,6.75 L10,6.75 M5,10 L11,10</StreamGeometry>
+    <StreamGeometry x:Key="Icon.Objective">M2,8 L6,4 L9,6.5 L14,1.75 M10.25,1.75 L14,1.75 L14,5.5 M2,14 L2,11 M6,14 L6,8.25 M10,14 L10,9.5 M14,14 L14,7.75</StreamGeometry>
+    <!-- Test types: a case with a check, a plan with rows and a suite with stacked windows. -->
+    <StreamGeometry x:Key="Icon.TestCase">M2.25,6 L13.75,6 M2.25,3.25 L13.75,3.25 L13.75,12.75 L2.25,12.75 Z M5.75,9.25 L7.25,10.75 L10.25,8</StreamGeometry>
+    <StreamGeometry x:Key="Icon.TestPlan">M3.5,1.75 L9.75,1.75 L12.5,4.5 L12.5,14.25 L3.5,14.25 Z M9.75,1.75 L9.75,4.5 L12.5,4.5 M6,7.25 L10,7.25 M6,10.75 L10,10.75</StreamGeometry>
+    <StreamGeometry x:Key="Icon.TestSuite">M2,2.25 L10.75,2.25 L10.75,4.75 M2,2.25 L2,10.75 L5,10.75 M5,4.75 L14,4.75 L14,13.75 L5,13.75 Z M5,7.5 L14,7.5</StreamGeometry>
+    <!-- Chrome -->
+    <StreamGeometry x:Key="Icon.Close">M4,4 L12,12 M12,4 L4,12</StreamGeometry>
+    <StreamGeometry x:Key="Icon.ChevronDown">M4,6 L8,10 L12,6</StreamGeometry>
+    <StreamGeometry x:Key="Icon.ChevronRight">M6,4 L10,8 L6,12</StreamGeometry>
+    <StreamGeometry x:Key="Icon.ChevronLeft">M10,4 L6,8 L10,12</StreamGeometry>
+    <StreamGeometry x:Key="Icon.ChevronUp">M4,10 L8,6 L12,10</StreamGeometry>
+    <!-- Diff viewer: back to the files, copy, open in the browser, side by side -->
+    <StreamGeometry x:Key="Icon.Back">M13,8 L3,8 M7,4 L3,8 L7,12</StreamGeometry>
+    <StreamGeometry x:Key="Icon.Copy">M5.75,5.75 L5.75,3.5 A0.75,0.75 0 0 1 6.5,2.75 L12.5,2.75 A0.75,0.75 0 0 1 13.25,3.5 L13.25,9.5 A0.75,0.75 0 0 1 12.5,10.25 L10.25,10.25 M3.5,5.75 L9.5,5.75 A0.75,0.75 0 0 1 10.25,6.5 L10.25,12.5 A0.75,0.75 0 0 1 9.5,13.25 L3.5,13.25 A0.75,0.75 0 0 1 2.75,12.5 L2.75,6.5 A0.75,0.75 0 0 1 3.5,5.75 Z</StreamGeometry>
+    <StreamGeometry x:Key="Icon.External">M9.5,2.75 L13.25,2.75 L13.25,6.5 M13.25,2.75 L7.5,8.5 M11.25,9.5 L11.25,12.5 A0.75,0.75 0 0 1 10.5,13.25 L3.5,13.25 A0.75,0.75 0 0 1 2.75,12.5 L2.75,5.5 A0.75,0.75 0 0 1 3.5,4.75 L6.5,4.75</StreamGeometry>
+    <StreamGeometry x:Key="Icon.Columns">M3.5,2.75 L12.5,2.75 A0.75,0.75 0 0 1 13.25,3.5 L13.25,12.5 A0.75,0.75 0 0 1 12.5,13.25 L3.5,13.25 A0.75,0.75 0 0 1 2.75,12.5 L2.75,3.5 A0.75,0.75 0 0 1 3.5,2.75 Z M8,2.75 L8,13.25</StreamGeometry>
+    <!-- Full page: the four corners of a frame, pulled apart. -->
+    <StreamGeometry x:Key="Icon.FullPage">M2.25,6 L2.25,2.25 L6,2.25 M10,2.25 L13.75,2.25 L13.75,6 M13.75,10 L13.75,13.75 L10,13.75 M6,13.75 L2.25,13.75 L2.25,10</StreamGeometry>
+    <!-- Open in editor, and a linked local folder. -->
+    <StreamGeometry x:Key="Icon.Code">M5.75,4.25 L2,8 L5.75,11.75 M10.25,4.25 L14,8 L10.25,11.75</StreamGeometry>
+    <StreamGeometry x:Key="Icon.Folder">M1.75,3.75 L6,3.75 L7.5,5.25 L14.25,5.25 L14.25,12.75 L1.75,12.75 Z</StreamGeometry>
+    <!-- File kinds (FileType, FileIcon): one shape per kind, so colour (FileKind.*) is never the only difference. -->
+    <!-- Any other file: a page. Other program code (Python, Go, C++, …): a page with angle brackets. -->
+    <StreamGeometry x:Key="Icon.File">M3,1.75 L9.5,1.75 L13,5.25 L13,14.25 L3,14.25 Z M9.5,1.75 L9.5,5.25 L13,5.25</StreamGeometry>
+    <StreamGeometry x:Key="Icon.FileCode">M3,1.75 L9.5,1.75 L13,5.25 L13,14.25 L3,14.25 Z M9.5,1.75 L9.5,5.25 L13,5.25 M6.5,7.5 L5,9.25 L6.5,11 M9.5,7.5 L11,9.25 L9.5,11</StreamGeometry>
+    <!-- C#: the plain letters. -->
+    <StreamGeometry x:Key="Icon.FileCSharp">M7,5 C6.4,4.25 5.6,3.75 4.75,3.75 C3,3.75 1.75,5.5 1.75,8 C1.75,10.5 3,12.25 4.75,12.25 C5.6,12.25 6.4,11.75 7,11 M11,4.25 L10.25,11.75 M13.75,4.25 L13,11.75 M9.25,6.5 L14.5,6.5 M9,9.5 L14.25,9.5</StreamGeometry>
+    <!-- TypeScript and JavaScript: the plain letters TS. -->
+    <StreamGeometry x:Key="Icon.FileTypeScript">M1.75,4 L7.25,4 M4.5,4 L4.5,12 M14,5 C13.5,4.3 12.75,4 11.75,4 C10.25,4 9.5,4.85 9.5,6 C9.5,7.25 10.5,7.6 11.75,8 C13.25,8.45 14.25,8.9 14.25,10 C14.25,11.2 13.25,12 11.75,12 C10.5,12 9.75,11.65 9.25,11</StreamGeometry>
+    <!-- XAML, HTML and Razor: angle brackets round a slash. -->
+    <StreamGeometry x:Key="Icon.FileMarkup">M4.75,4.5 L1.5,8 L4.75,11.5 M11.25,4.5 L14.5,8 L11.25,11.5 M9.25,3 L6.75,13</StreamGeometry>
+    <!-- Style sheets: a painter's palette with three dabs. -->
+    <StreamGeometry x:Key="Icon.FileStyle">M8,1.75 C4.55,1.75 1.75,4.55 1.75,8 C1.75,11.45 4.55,14.25 8,14.25 C9,14.25 9.5,13.6 9.5,12.75 C9.5,12.25 9.25,12 9.25,11.5 C9.25,10.65 9.9,10 10.75,10 L12,10 C13.25,10 14.25,9.1 14.25,7.75 C14.25,4.4 11.45,1.75 8,1.75 Z M4.75,8 L4.76,8 M6.75,4.75 L6.76,4.75 M10.5,5 L10.51,5</StreamGeometry>
+    <!-- Configuration (JSON, YAML, XML): braces. -->
+    <StreamGeometry x:Key="Icon.FileConfig">M6,2.25 C4.75,2.25 4.25,3 4.25,4 L4.25,6.25 C4.25,7.25 3.5,8 2.25,8 C3.5,8 4.25,8.75 4.25,9.75 L4.25,12 C4.25,13 4.75,13.75 6,13.75 M10,2.25 C11.25,2.25 11.75,3 11.75,4 L11.75,6.25 C11.75,7.25 12.5,8 13.75,8 C12.5,8 11.75,8.75 11.75,9.75 L11.75,12 C11.75,13 11.25,13.75 10,13.75</StreamGeometry>
+    <!-- Projects and solutions: a box. -->
+    <StreamGeometry x:Key="Icon.FileProject">M8,1.75 L13.75,4.9 L13.75,11.1 L8,14.25 L2.25,11.1 L2.25,4.9 Z M2.25,4.9 L8,8 L13.75,4.9 M8,8 L8,14.25</StreamGeometry>
+    <!-- SQL: a database. -->
+    <StreamGeometry x:Key="Icon.FileSql">M3,3.75 C3,2.65 5.25,1.75 8,1.75 C10.75,1.75 13,2.65 13,3.75 C13,4.85 10.75,5.75 8,5.75 C5.25,5.75 3,4.85 3,3.75 Z M3,3.75 L3,12.25 C3,13.35 5.25,14.25 8,14.25 C10.75,14.25 13,13.35 13,12.25 L13,3.75 M3,8 C3,9.1 5.25,10 8,10 C10.75,10 13,9.1 13,8</StreamGeometry>
+    <!-- Scripts and infrastructure: a terminal window with a prompt. -->
+    <StreamGeometry x:Key="Icon.FileScript">M3.25,2.75 L12.75,2.75 A1.5,1.5 0 0 1 14.25,4.25 L14.25,11.75 A1.5,1.5 0 0 1 12.75,13.25 L3.25,13.25 A1.5,1.5 0 0 1 1.75,11.75 L1.75,4.25 A1.5,1.5 0 0 1 3.25,2.75 Z M4.5,5.5 L7,7.75 L4.5,10 M8.5,10.5 L11.5,10.5</StreamGeometry>
+    <!-- Markdown and text: a card with an M and a down arrow. -->
+    <StreamGeometry x:Key="Icon.FileMarkdown">M3,3 L13,3 A1.5,1.5 0 0 1 14.5,4.5 L14.5,11.5 A1.5,1.5 0 0 1 13,13 L3,13 A1.5,1.5 0 0 1 1.5,11.5 L1.5,4.5 A1.5,1.5 0 0 1 3,3 Z M4,10.25 L4,5.75 L5.75,7.75 L7.5,5.75 L7.5,10.25 M11,5.75 L11,10.25 M9.5,8.75 L11,10.25 L12.5,8.75</StreamGeometry>
+    <!-- Images: a picture of two hills and a sun. -->
+    <StreamGeometry x:Key="Icon.FileImage">M3.5,2.25 L12.5,2.25 A1.25,1.25 0 0 1 13.75,3.5 L13.75,12.5 A1.25,1.25 0 0 1 12.5,13.75 L3.5,13.75 A1.25,1.25 0 0 1 2.25,12.5 L2.25,3.5 A1.25,1.25 0 0 1 3.5,2.25 Z M2.25,11 L5.75,7.5 L11.75,13.5 M9.75,11.5 L11.25,10 L13.75,12.5 M10.25,5.5 L10.26,5.5</StreamGeometry>
+    <!-- A text page (a wiki page). -->
+    <StreamGeometry x:Key="Icon.FileText">M3,1.75 L9.5,1.75 L13,5.25 L13,14.25 L3,14.25 Z M9.5,1.75 L9.5,5.25 L13,5.25 M5.25,8 L10.75,8 M5.25,10.75 L9,10.75</StreamGeometry>
+    <!-- A panel beside the content (the file tree beside a diff): the frame, a narrow column and its rows. -->
+    <StreamGeometry x:Key="Icon.Sidebar">M3.5,2.75 L12.5,2.75 A0.75,0.75 0 0 1 13.25,3.5 L13.25,12.5 A0.75,0.75 0 0 1 12.5,13.25 L3.5,13.25 A0.75,0.75 0 0 1 2.75,12.5 L2.75,3.5 A0.75,0.75 0 0 1 3.5,2.75 Z M6.5,2.75 L6.5,13.25 M4.5,5.5 L4.75,5.5 M4.5,8 L4.75,8</StreamGeometry>
+    <!-- Seen (viewed files): an eye. -->
+    <StreamGeometry x:Key="Icon.Eye">M1.75,8 C3.5,4.75 5.5,3.25 8,3.25 C10.5,3.25 12.5,4.75 14.25,8 C12.5,11.25 10.5,12.75 8,12.75 C5.5,12.75 3.5,11.25 1.75,8 Z M8,6 A2,2 0 1 0 8,10 A2,2 0 1 0 8,6 Z</StreamGeometry>
+    <!-- Help (a help topic): a question mark in a circle. -->
+    <StreamGeometry x:Key="Icon.Help">M8,1.75 A6.25,6.25 0 1 1 8,14.25 A6.25,6.25 0 1 1 8,1.75 Z M6.25,6.25 A1.75,1.75 0 1 1 8.75,7.85 C8.2,8.1 8,8.5 8,9.1 L8,9.5 M8,11.5 L8,11.75</StreamGeometry>
+    <!-- Settings' pages: notifications (a bell), the connection (a plug and its socket), Claude (two sparks), about (an i). -->
+    <StreamGeometry x:Key="Icon.Bell">M4,6.75 A4,4 0 0 1 12,6.75 C12,9.5 13.25,11 13.25,11.25 L2.75,11.25 C2.75,11 4,9.5 4,6.75 Z M6.5,13.5 A1.75,1.75 0 0 0 9.5,13.5</StreamGeometry>
+    <StreamGeometry x:Key="Icon.Plug">M1.75,14.25 L4,12 M14.25,1.75 L12,4 M7.25,5.75 L10.25,8.75 M7.75,6.25 L9.5,4.5 A2.1,2.1 0 0 1 12.5,7.5 L10.75,9.25 M5.25,6.75 L9.25,10.75 L7.5,12.25 A2.4,2.4 0 0 1 3.75,8.5 Z M6.25,7.75 L7.5,6.5 M8.25,9.75 L9.5,8.5</StreamGeometry>
+    <StreamGeometry x:Key="Icon.Spark">M6.25,3.5 L7.5,6.75 L10.75,8 L7.5,9.25 L6.25,12.5 L5,9.25 L1.75,8 L5,6.75 Z M12.25,1.75 L12.25,4.75 M10.75,3.25 L13.75,3.25 M12.25,11.25 L12.25,14.25 M10.75,12.75 L13.75,12.75</StreamGeometry>
+    <StreamGeometry x:Key="Icon.Info">M8,1.75 A6.25,6.25 0 1 1 8,14.25 A6.25,6.25 0 1 1 8,1.75 Z M8,7.25 L8,11.25 M8,4.75 L8,5</StreamGeometry>
+    <!-- Palette rows and actions. Undo (and Roll back, Reset vote): an arrow curving back. -->
+    <StreamGeometry x:Key="Icon.Undo">M5.5,3 L2.5,6 L5.5,9 M2.5,6 L9.5,6 A3.75,3.75 0 0 1 9.5,13.5 L6.5,13.5</StreamGeometry>
+    <!-- More ("All actions…"): three dots. -->
+    <StreamGeometry x:Key="Icon.More">M3.25,8 L3.26,8 M8,8 L8.01,8 M12.75,8 L12.76,8</StreamGeometry>
+    <!-- Filter: a funnel. -->
+    <StreamGeometry x:Key="Icon.Filter">M2.25,2.75 L13.75,2.75 L9.5,8 L9.5,13.25 L6.5,11.75 L6.5,8 Z</StreamGeometry>
+    <!-- New comment: the comment's bubble with a plus. -->
+    <StreamGeometry x:Key="Icon.CommentAdd">M9,2.75 L3,2.75 A1.25,1.25 0 0 0 1.75,4 L1.75,10 A1.25,1.25 0 0 0 3,11.25 L4.5,11.25 L4.5,13.75 L7.25,11.25 L12,11.25 A1.25,1.25 0 0 0 13.25,10 L13.25,8 M12,1.75 L12,6.25 M9.75,4 L14.25,4</StreamGeometry>
+    <!-- Check (approve, resolve): a plain tick. -->
+    <StreamGeometry x:Key="Icon.Check">M2.75,8.5 L6.25,12 L13.25,4.5</StreamGeometry>
+    <!-- Person (assign to me): a head and shoulders. -->
+    <StreamGeometry x:Key="Icon.Person">M5.25,4.75 A2.75,2.75 0 1 1 10.75,4.75 A2.75,2.75 0 1 1 5.25,4.75 Z M2.75,14 A5.25,5.25 0 0 1 13.25,14</StreamGeometry>
+    <!-- Refresh (and rerun, retry, re-queue): a circular arrow. -->
+    <StreamGeometry x:Key="Icon.Refresh">M13.25,8 A5.25,5.25 0 1 1 11.5,4.1 M11.75,1.75 L11.75,4.5 L9,4.5</StreamGeometry>
+    <!-- Run new: a play triangle. -->
+    <StreamGeometry x:Key="Icon.Play">M4.75,2.75 L12.75,8 L4.75,13.25 Z</StreamGeometry>
+</ResourceDictionary>

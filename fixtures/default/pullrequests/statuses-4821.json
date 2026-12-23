@@ -1,0 +1,37 @@
+{
+  "count": 3,
+  "value": [
+    {
+      "id": 1,
+      "state": "pending",
+      "description": "On the platform, missing: Minimum number of reviewers, Comment requirements",
+      "context": {
+        "genre": "release-train",
+        "name": "position"
+      },
+      "creationDate": "2026-12-14T08:05:00Z"
+    },
+    {
+      "id": 2,
+      "state": "pending",
+      "description": "Car 2: cleared on main 3f9c2ab, follows !4840",
+      "context": {
+        "genre": "release-train",
+        "name": "position"
+      },
+      "creationDate": "2026-12-14T09:16:00Z",
+      "targetUrl": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_build/results?buildId=9214"
+    },
+    {
+      "id": 3,
+      "state": "pending",
+      "description": "Analysis running",
+      "context": {
+        "genre": "sonar",
+        "name": "quality-gate"
+      },
+      "creationDate": "2026-12-14T08:20:00Z",
+      "targetUrl": "https://quality.example.com/dashboard?id=orders-api&pullRequest=4821"
+    }
+  ]
+}

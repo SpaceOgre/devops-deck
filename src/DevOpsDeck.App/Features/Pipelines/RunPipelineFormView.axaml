@@ -1,0 +1,69 @@
+<!--
+  The choices of a Run new dialog, drawn inside the confirm dialog (ConfirmDialog.Form): the branch or tag (a ComboField:
+  typed, or picked from the refs the app knows), the variables that can be set at queue time (each a text box, sent only
+  when changed; secret ones never shown), the line that template parameters keep their defaults with Open in browser,
+  then what the run does. The dialog itself draws the check (the dry run), the request and the buttons.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:p="using:DevOpsDeck.App.Features.Pipelines"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             x:Class="DevOpsDeck.App.Features.Pipelines.RunPipelineFormView"
+             x:DataType="p:RunPipelineForm">
+    <StackPanel Spacing="{StaticResource Space.3}">
+        <StackPanel Spacing="{StaticResource Space.1}">
+            <TextBlock Classes="small secondary" Text="Branch or tag" />
+            <c:ComboField Text="{Binding Branch.Text}" SearchText="{Binding Branch.Query}"
+                          ItemsSource="{Binding Branch.Matches}" IsDropDownOpen="{Binding Branch.IsDropDownOpen}"
+                          Warning="{Binding Branch.Warning}" Note="{Binding Branch.Note}"
+                          PlaceholderText="main, release/2.8 or refs/tags/v2.8.0" AutomationProperties.Name="Branch or tag" />
+        </StackPanel>
+
+        <StackPanel Spacing="{StaticResource Space.1}">
+            <TextBlock Classes="small secondary" Text="Variables" />
+            <ItemsControl ItemsSource="{Binding Variables}" IsVisible="{Binding HasVariables}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <StackPanel Spacing="{StaticResource Space.2}" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="p:RunVariableField">
+                        <StackPanel Spacing="{StaticResource Space.1}">
+                            <TextBlock Classes="small muted" Text="{Binding Name}" />
+                            <TextBox Text="{Binding Value, Mode=TwoWay}" Classes="mono" AutomationProperties.Name="{Binding Name}" />
+                            <TextBlock Classes="small muted" Text="{Binding ChangedNote}" TextWrapping="Wrap"
+                                       IsVisible="{Binding IsChanged}" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Classes="small muted" Text="{Binding VariablesNote}" TextWrapping="Wrap" />
+        </StackPanel>
+
+        <DockPanel HorizontalSpacing="{StaticResource Space.2}">
+            <Button DockPanel.Dock="Right" Classes="ghost" Content="Open in browser" Command="{Binding OpenInBrowserCommand}"
+                    VerticalAlignment="Center" ToolTip.Tip="Open the pipeline's page, where Run pipeline sets its parameters" />
+            <TextBlock Classes="small" Text="{x:Static p:RunPipelineForm.ParametersNote}" TextWrapping="Wrap" VerticalAlignment="Center" />
+        </DockPanel>
+
+        <Border Background="{DynamicResource Surface.App}"
+                BorderBrush="{DynamicResource Border.Subtle}"
+                BorderThickness="{StaticResource Edge.All}"
+                CornerRadius="{StaticResource Radius.Medium}"
+                Padding="{StaticResource Inset.3}">
+            <ItemsControl ItemsSource="{Binding Facts}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <StackPanel Spacing="{StaticResource Space.1}" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                        <SelectableTextBlock Classes="small" Text="{Binding}" TextWrapping="Wrap" />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </Border>
+    </StackPanel>
+</UserControl>

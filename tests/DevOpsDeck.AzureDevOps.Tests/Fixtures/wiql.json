@@ -1,0 +1,10 @@
+{
+  "queryType": "flat",
+  "queryResultType": "workItem",
+  "asOf": "2026-12-14T09:30:00Z",
+  "columns": [{ "referenceName": "System.Id", "name": "ID" }],
+  "workItems": [
+    { "id": 301, "url": "https://dev.azure.com/contoso-test/_apis/wit/workItems/301" },
+    { "id": 305, "url": "https://dev.azure.com/contoso-test/_apis/wit/workItems/305" }
+  ]
+}

@@ -1,0 +1,30 @@
+<!--
+  A pending deploy approval on two lines (the Deployments page): the waiting dot; line 1 the app, environment and version;
+  line 2 who requested it or whom it waits for, and how long; at the right, on one line centred on the row, "Newer run"
+  and whether I can approve it. Narrow, "Newer run" goes first, then the texts trim; the permission badge stays (on a kept row, RowSelection.Kept, the reason it left). The full
+  texts are the tooltip.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:pl="using:DevOpsDeck.App.Features.Pipelines"
+             x:Class="DevOpsDeck.App.Features.Pipelines.ApprovalTwoLineRow"
+             x:DataType="pl:ApprovalRowViewModel"
+             Height="{StaticResource Size.Row.Double}"
+             ToolTip.Tip="{Binding ToolTip}">
+    <DockPanel Background="Transparent" HorizontalSpacing="{StaticResource Space.2}">
+        <c:StatusDot DockPanel.Dock="Left" Status="Waiting" ShowGlyph="True" VerticalAlignment="Center" />
+        <c:PriorityRowPanel Spacing="{StaticResource Space.2}" VerticalAlignment="Center">
+            <StackPanel c:PriorityRowPanel.GiveWay="9" c:PriorityRowPanel.Minimum="0" c:PriorityRowPanel.Drops="False"
+                        Spacing="{StaticResource Space.1}" VerticalAlignment="Center">
+                <TextBlock Text="{Binding TargetLine}" Classes.muted="{Binding IsMuted}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Classes="small muted" Text="{Binding WaitingForLine}" TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+            <c:Badge c:PriorityRowPanel.GiveWay="1" c:PriorityRowPanel.DockRight="True" Text="{Binding NewerText}" Tone="Waiting"
+                     IsVisible="{Binding HasNewer}" ToolTip.Tip="{Binding NewerWarning}" VerticalAlignment="Center" />
+            <c:Badge c:PriorityRowPanel.DockRight="True" Text="{Binding PermissionText}" Tone="{Binding PermissionTone}"
+                     IsVisible="{Binding !IsKept}" VerticalAlignment="Center" />
+            <c:Badge c:PriorityRowPanel.DockRight="True" Text="{Binding KeptReason}" IsVisible="{Binding IsKept}" VerticalAlignment="Center" />
+        </c:PriorityRowPanel>
+    </DockPanel>
+</UserControl>

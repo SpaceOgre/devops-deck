@@ -1,0 +1,134 @@
+using DevOpsDeck.AzureDevOps;
+
+namespace DevOpsDeck.Phone.Requests;
+
+/// <summary>Where a request goes: the organisation itself, Microsoft's identity service (pictures and mentioned people), or its search service.</summary>
+public enum RequestHost
+{
+    Organisation,
+    IdentityService,
+    SearchService,
+}
+
+/// <summary>One request the phone app can send.</summary>
+/// <param name="Client">The client method that sends it (<c>GitClient.GetPullRequestAsync</c>).</param>
+/// <param name="Method">GET, or POST for a read whose question does not fit in an address.</param>
+/// <param name="Path">
+/// The path under the organisation: <c>{name}</c> is one segment, whatever it holds, <c>{n}</c> a number and <c>{id}</c> a
+/// GUID. Nothing else in it is variable.
+/// </param>
+/// <param name="For">What it is read for.</param>
+public sealed record PhoneRequest(string Client, string Method, string Path, string For)
+{
+    public RequestHost Host { get; init; }
+
+    /// <summary>Whether <paramref name="method"/> and <paramref name="path"/> (escaped, no slash first) are this request.</summary>
+    public bool Matches(string method, string path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        if (!string.Equals(method, Method, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        var wanted = Path.Split('/');
+        var given = path.Split('/');
+        return wanted.Length == given.Length && wanted.Zip(given).All(pair => Fits(pair.First, pair.Second));
+    }
+
+    private static bool Fits(string wanted, string given) => wanted switch
+    {
+        // An escaped slash could make two segments of one on the other side.
+        "{name}" => given.Length > 0
+            && !given.StartsWith('_')
+            && !given.Contains("%2f", StringComparison.OrdinalIgnoreCase)
+            && !given.Contains("%5c", StringComparison.OrdinalIgnoreCase),
+        "{n}" => given.Length > 0 && given.All(char.IsAsciiDigit),
+        "{id}" => Guid.TryParseExact(given, "D", out _),
+        _ => string.Equals(wanted, given, StringComparison.OrdinalIgnoreCase),
+    };
+}
+
+/// <summary>
+/// Every request the phone app can send: the app only reads. <see cref="ReadOnlyHandler"/> refuses anything else before
+/// it leaves the phone, and <c>PhoneRequestsTests</c> compares this list with the client methods the app's code names, so
+/// a new call needs a line here and a write cannot get one.
+/// </summary>
+public static class PhoneRequests
+{
+    private const string PullRequest = "{name}/_apis/git/repositories/{id}/pullRequests/{n}";
+
+    /// <summary>The reads. A POST here is a question that does not fit in an address (<see cref="PostsThatRead"/>).</summary>
+    public static IReadOnlyList<PhoneRequest> All { get; } =
+    [
+        new("CoreClient.GetConnectionDataAsync", "GET", "_apis/connectionData", "who is signed in"),
+        new("CoreClient.ListProjectsAsync", "GET", "_apis/projects", "the projects to choose from, when connecting"),
+        new("CoreClient.ListTeamsAsync", "GET", "_apis/projects/{id}/teams", "a project's teams to choose from, when connecting"),
+
+        new("GitClient.ListRepositoriesAsync", "GET", "{name}/_apis/git/repositories", "whether a token reads code, when connecting"),
+        new("GitClient.ListActivePullRequestsAsync", "GET", "{name}/_apis/git/pullrequests", "the pull request lists"),
+        new("GitClient.GetPullRequestAsync", "GET", "{name}/_apis/git/pullrequests/{n}", "one pull request"),
+        new("GitClient.ListThreadsAsync", "GET", PullRequest + "/threads", "comments, and their number in the lists"),
+        new("GitClient.ListStatusesAsync", "GET", PullRequest + "/statuses", "checks"),
+        new("GitClient.ListPolicyEvaluationsAsync", "GET", "{name}/_apis/policy/evaluations", "required checks and reviewers"),
+        new("GitClient.ListWorkItemRefsAsync", "GET", PullRequest + "/workitems", "a pull request's work items"),
+        new("GitClient.ListIterationsAsync", "GET", PullRequest + "/iterations", "which version of the files to show"),
+        new("GitClient.GetIterationChangesAsync", "GET", PullRequest + "/iterations/{n}/changes", "the changed files"),
+        new("GitClient.GetBlobAsync", "GET", "{name}/_apis/git/repositories/{id}/blobs/{name}", "a file before and after"),
+        new("GitClient.GetItemContentAsync", "GET", "{name}/_apis/git/repositories/{id}/items", "a file at a commit, when it has no blob id"),
+
+        new("WorkClient.ListTeamIterationsAsync", "GET", "{name}/{name}/_apis/work/teamsettings/iterations", "the team's sprints, and whether a token reads work items"),
+        new("WorkClient.GetTeamSettingsAsync", "GET", "{name}/{name}/_apis/work/teamsettings", "where the team's backlog is"),
+        new("WorkClient.GetBacklogConfigurationAsync", "GET", "{name}/{name}/_apis/work/backlogconfiguration", "which types are stories, and the backlog's order"),
+        new("WorkClient.GetTeamFieldValuesAsync", "GET", "{name}/{name}/_apis/work/teamsettings/teamfieldvalues", "the team's areas"),
+        new("WorkItemsClient.QueryIdsAsync", "POST", "{name}/_apis/wit/wiql", "which work items are mine, in a sprint or in the backlog"),
+        new("WorkItemsClient.GetBatchAsync", "POST", "_apis/wit/workitemsbatch", "work items' titles and states"),
+        new("WorkItemsClient.GetDetailsAsync", "POST", "_apis/wit/workitemsbatch", "one work item's texts, tags and links"),
+        new("WorkItemsClient.ListCommentsAsync", "GET", "{name}/_apis/wit/workItems/{n}/comments", "a work item's discussion"),
+        new("WorkItemsClient.ListStatesAsync", "GET", "{name}/_apis/wit/workitemtypes/{name}/states", "a type's states and colours"),
+        new("WorkItemsClient.GetTypeAsync", "GET", "{name}/_apis/wit/workitemtypes/{name}", "a type's colour"),
+
+        new("WorkItemsClient.IsOwnProjectAsync", "GET", "_apis/projects/{id}", "a renamed project's current name"),
+
+        new("IdentitiesClient.ReadAsync", "GET", "_apis/identities", "names of mentioned people") { Host = RequestHost.IdentityService },
+        new("AvatarClient.GetAvatarAsync", "GET", "_apis/graph/Subjects/{name}/avatars", "a person's picture") { Host = RequestHost.IdentityService },
+
+        new("SearchClient.SearchWorkItemsAsync", "POST", "{name}/_apis/search/workitemsearchresults", "work items, when the person asks for a search")
+        {
+            Host = RequestHost.SearchService,
+        },
+
+        // Pictures in a description or a comment, by their own address.
+        new("AdoHttp.GetFileAsync", "GET", PullRequest + "/attachments/{name}", "a picture in a pull request"),
+        new("AdoHttp.GetFileAsync", "GET", "{name}/_apis/wit/attachments/{id}", "a picture in a work item"),
+        new("AdoHttp.GetFileAsync", "GET", "_apis/wit/attachments/{id}", "a picture in a work item"),
+    ];
+
+    /// <summary>The POSTs in <see cref="All"/>, named once more so that a new one is a decision: each only reads.</summary>
+    public static IReadOnlyList<string> PostsThatRead { get; } =
+    [
+        "WorkItemsClient.QueryIdsAsync",
+        "WorkItemsClient.GetBatchAsync",
+        "WorkItemsClient.GetDetailsAsync",
+        "SearchClient.SearchWorkItemsAsync",
+    ];
+
+    /// <summary>The request in <see cref="All"/> that <paramref name="uri"/> is for <paramref name="organisation"/>, or null.</summary>
+    /// <param name="organisation">The connected organisation.</param>
+    /// <param name="project">The connected project, the only one that is searched; null while none is chosen: no search.</param>
+    /// <param name="method">The request's method.</param>
+    /// <param name="uri">Where it goes.</param>
+    public static PhoneRequest? Find(AdoOrganization organisation, string? project, string method, Uri uri)
+    {
+        ArgumentNullException.ThrowIfNull(organisation);
+        ArgumentNullException.ThrowIfNull(uri);
+        var (host, path) = organisation.Owns(uri)
+            ? (RequestHost.Organisation, uri.AbsolutePath[organisation.BaseUri.AbsolutePath.Length..])
+            : organisation.IsGraphAvatar(uri) || organisation.IsIdentitiesRead(uri)
+                ? (RequestHost.IdentityService, string.Join('/', uri.AbsolutePath.Split('/').Skip(2)))
+                : project is not null && organisation.IsSearch(uri, project)
+                    ? (RequestHost.SearchService, string.Join('/', uri.AbsolutePath.Split('/').Skip(2)))
+                    : (default, null);
+        return path is null ? null : All.FirstOrDefault(r => r.Host == host && r.Matches(method, path));
+    }
+}

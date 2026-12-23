@@ -1,0 +1,34 @@
+{
+  "id": "5a3c1e00-0000-4000-8000-00000000a115",
+  "steps": [
+    {
+      "assignedApprover": {
+        "id": "5a3c1e00-0000-4000-8000-000000000022",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDIy",
+        "displayName": "Lee Sample",
+        "uniqueName": "lee.sample@example.test"
+      },
+      "status": "pending",
+      "comment": null,
+      "initiatedOn": "2026-12-09T07:31:00Z",
+      "order": 1,
+      "permissions": "view, update"
+    }
+  ],
+  "status": "pending",
+  "createdOn": "2026-12-09T07:31:00Z",
+  "lastModifiedOn": "2026-12-09T07:31:00Z",
+  "executionOrder": "anyOrder",
+  "minRequiredApprovers": 1,
+  "instructions": "",
+  "blockedApprovers": [],
+  "permissions": "view, update",
+  "pipeline": {
+    "owner": {
+      "id": 9115,
+      "name": "20261209.0"
+    },
+    "id": "51",
+    "name": "orders-api Deploy"
+  }
+}

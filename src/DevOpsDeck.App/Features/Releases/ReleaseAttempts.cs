@@ -1,0 +1,138 @@
+using DevOpsDeck.App.Features.Deployments;
+using DevOpsDeck.App.Shared.Connection;
+using DevOpsDeck.App.Shared.Profiles;
+
+namespace DevOpsDeck.App.Features.Releases;
+
+/// <summary>
+/// The Releases page's input from the Deployments slice: which version reached which environment, worked out from the
+/// deploy targets' states (<see cref="TargetDeployments"/>, the Deployments slice's public contract), as
+/// <see cref="EnvironmentAttempt"/>s for <see cref="LineReleases"/>, and each one's run for the detail pane. Plain
+/// functions.
+/// <list type="bullet">
+/// <item>Only targets deployed from tags count, and of those the ones whose app is the versioned repository (ignoring
+/// case: <c>orders-api</c> for <c>versioning.repository: orders-api</c>), so a docs site that shares a stage with the app
+/// does not make a version look deployed. When no target's app is the repository, every target deployed from tags
+/// counts.</item>
+/// <item>Only deployments with a version (a tag the pattern matches, or a redeploy of such a run) count.</item>
+/// </list>
+/// </summary>
+public static class ReleaseAttempts
+{
+    /// <summary>The environments a version row has a cell for: the profile's, in promotion order, else the targets' in profile order; none without deploy targets.</summary>
+    public static IReadOnlyList<string> Environments(ConnectionProfile profile)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        if (!profile.HasDeployments)
+        {
+            return [];
+        }
+
+        var counted = Counted(profile).Select(t => t.Environment).ToList();
+        var listed = profile.EnvironmentList.Select(e => e.Name).Where(n => counted.Contains(n, StringComparer.OrdinalIgnoreCase)).ToList();
+        return listed.Count > 0 ? listed : [.. counted.Distinct(StringComparer.OrdinalIgnoreCase)];
+    }
+
+    /// <summary>The targets whose deployments make a version deployed (see the class).</summary>
+    public static IReadOnlyList<DeployTarget> Counted(ConnectionProfile profile)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        var tagged = profile.Targets.Where(t => t.Source == DeploySource.Tag).ToList();
+        var repository = profile.Versioning?.Repository;
+        var ofRepository = tagged.Where(t => string.Equals(t.App, repository, StringComparison.OrdinalIgnoreCase)).ToList();
+        return ofRepository.Count > 0 ? ofRepository : tagged;
+    }
+
+    /// <summary>Every deployment of a version to a counted target, with its environment.</summary>
+    public static IReadOnlyList<VersionDeployment> Of(IEnumerable<TargetDeployments> targets, ConnectionProfile profile)
+    {
+        ArgumentNullException.ThrowIfNull(targets);
+        var counted = Counted(profile).Select(t => t.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return [.. targets
+            .Where(t => counted.Contains(t.Key))
+            .SelectMany(t => t.Deployments
+                .Where(d => d.Version is not null && StateOf(d.State) is not null)
+                .Select(d => new VersionDeployment(t.Target.Environment, d.Version!.Value, d.MayGoTo is null ? StateOf(d.State)!.Value : DeployAttemptState.MayCome, d)))];
+    }
+
+    /// <summary>
+    /// How far back the counted targets' runs read go on each environment (<see cref="RunsCoverage"/>): per target, the
+    /// oldest queue time of its deployments, with or without a version, leaving out unfinished runs, runs no list of the newest runs held and runs another
+    /// deployment of the same target only redeployed (read however old they are, so possibly older than the runs list); per environment, the latest of its
+    /// targets' (so it never claims more than every target there read). An environment with a counted target that read
+    /// nothing covers nothing.
+    /// </summary>
+    public static RunsCoverage Coverage(IEnumerable<TargetDeployments> targets, ConnectionProfile profile)
+    {
+        ArgumentNullException.ThrowIfNull(targets);
+        var counted = Counted(profile).Select(t => t.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var since = new Dictionary<string, DateTimeOffset>(StringComparer.OrdinalIgnoreCase);
+        var blind = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var target in targets.Where(t => counted.Contains(t.Key)))
+        {
+            var environment = target.Target.Environment;
+            var sources = target.Deployments.Where(d => d.RedeployOf is not null).Select(d => d.RedeployOf!.Value).ToHashSet();
+            // An unfinished run, and the one a target runs, is read however old it is, so it says nothing of how far the lists reach.
+            var listed = target.Deployments.Where(d => !sources.Contains(d.RunId) && !d.IsRunUnfinished && !d.IsOutsideTheLists).ToList();
+            if (listed.Count == 0)
+            {
+                blind.Add(environment);
+                continue;
+            }
+
+            var oldest = listed.Min(d => d.QueuedAt);
+            since[environment] = since.TryGetValue(environment, out var other) && other > oldest ? other : oldest;
+        }
+
+        foreach (var environment in blind)
+        {
+            since.Remove(environment);
+        }
+
+        return new RunsCoverage(since);
+    }
+
+    /// <summary>The attempts <see cref="LineReleases"/> reads.</summary>
+    public static IReadOnlyList<EnvironmentAttempt> Attempts(IEnumerable<VersionDeployment> deployments)
+    {
+        ArgumentNullException.ThrowIfNull(deployments);
+        return [.. deployments.Select(d => new EnvironmentAttempt(d.Environment, d.Version, d.State, d.Deployment.Time))];
+    }
+
+    /// <summary>
+    /// The newest deployment of <paramref name="version"/> to <paramref name="environment"/>, or null; one that only may go
+    /// there only when there is no other, as <see cref="LineReleases.Cell"/> has it.
+    /// </summary>
+    public static VersionDeployment? Latest(IEnumerable<VersionDeployment> deployments, VersionNumber version, string environment)
+    {
+        ArgumentNullException.ThrowIfNull(deployments);
+        return deployments
+            .Where(d => d.Version == version && string.Equals(d.Environment, environment, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(d => d.State == DeployAttemptState.MayCome)
+            .ThenByDescending(d => d.Deployment.Time)
+            .FirstOrDefault();
+    }
+
+    /// <summary>A stage's state as an attempt's; null for a stage that did not run.</summary>
+    public static DeployAttemptState? StateOf(DeployStageState state) => state switch
+    {
+        DeployStageState.Succeeded => DeployAttemptState.Succeeded,
+        DeployStageState.Failed => DeployAttemptState.Failed,
+        DeployStageState.Canceled => DeployAttemptState.Canceled,
+        DeployStageState.Running => DeployAttemptState.Running,
+        DeployStageState.Queued => DeployAttemptState.Queued,
+        DeployStageState.Waiting => DeployAttemptState.Waiting,
+        _ => null,
+    };
+
+    /// <summary>Whether the page needs the deploy targets (it leases <see cref="DeploymentLists"/> only then).</summary>
+    public static bool NeedsDeployments(ActiveConnection connection) =>
+        (connection ?? throw new ArgumentNullException(nameof(connection))).Profile.HasDeployments && Counted(connection.Profile).Count > 0;
+}
+
+/// <summary>One deployment of a version to an environment.</summary>
+/// <param name="Environment">The target's environment.</param>
+/// <param name="Version">The version it deployed.</param>
+/// <param name="State">What its stage did.</param>
+/// <param name="Deployment">The deployment (its run, time and stage).</param>
+public sealed record VersionDeployment(string Environment, VersionNumber Version, DeployAttemptState State, Deployment Deployment);

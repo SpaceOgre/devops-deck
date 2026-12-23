@@ -1,0 +1,39 @@
+{
+  "count": 3,
+  "value": [
+    {
+      "id": 1,
+      "state": "pending",
+      "description": "On the platform, missing: Minimum number of reviewers",
+      "context": {
+        "genre": "release-train",
+        "name": "position"
+      },
+      "creationDate": "2026-12-14T08:20:00Z",
+      "targetUrl": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_build/results?buildId=9201",
+      "iterationId": 2
+    },
+    {
+      "id": 2,
+      "state": "succeeded",
+      "description": "Build succeeded",
+      "context": {
+        "genre": "ci",
+        "name": "build"
+      },
+      "creationDate": "2026-12-14T08:55:00Z"
+    },
+    {
+      "id": 3,
+      "state": "succeeded",
+      "description": "Car 1 express: cleared on main 3f9c2ab, departing",
+      "context": {
+        "genre": "release-train",
+        "name": "position"
+      },
+      "creationDate": "2026-12-14T09:15:00Z",
+      "targetUrl": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_build/results?buildId=9214",
+      "iterationId": 2
+    }
+  ]
+}

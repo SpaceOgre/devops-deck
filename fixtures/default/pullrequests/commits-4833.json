@@ -1,0 +1,350 @@
+{
+  "count": 23,
+  "value": [
+    {
+      "commitId": "8b5eaccb28f2182b656fc1a2589dd64891df3a08",
+      "author": {
+        "name": "Ivo Sample",
+        "email": "ivo@example.test",
+        "date": "2026-12-01T08:00:00Z"
+      },
+      "committer": {
+        "name": "Ivo Sample",
+        "email": "ivo@example.test",
+        "date": "2026-12-01T08:00:00Z"
+      },
+      "comment": "Step 0: move the reference column rules to the shared grid",
+      "commentTruncated": false
+    },
+    {
+      "commitId": "84896d3e067884621c0f54334b8d840949665844",
+      "author": {
+        "name": "Ivo Sample",
+        "email": "ivo@example.test",
+        "date": "2026-12-01T09:00:00Z"
+      },
+      "committer": {
+        "name": "Ivo Sample",
+        "email": "ivo@example.test",
+        "date": "2026-12-01T09:00:00Z"
+      },
+      "comment": "Step 1: move the reference column rules to the shared grid",
+      "commentTruncated": false
+    },
+    {
+      "commitId": "dc1885915a8902bc29de6d834477a26d748b60b8",
+      "author": {
+        "name": "Ivo Sample",
+        "email": "ivo@example.test",
+        "date": "2026-12-01T10:00:00Z"
+      },
+      "committer": {
+        "name": "Ivo Sample",
+        "email": "ivo@example.test",
+        "date": "2026-12-01T10:00:00Z"
+      },
+      "comment": "Step 2: move the reference column rules to the shared grid",
+      "commentTruncated": false
+    },
+    {
+      "commitId": "0e647f28da2af6b6f4a51e217990dd1cd4f66124",
+      "author": {
+        "name": "Ivo Sample",
+        "email": "ivo@example.test",
+        "date": "2026-12-02T08:00:00Z"
+      },
+      "committer": {
+        "name": "Ivo Sample",
+        "email": "ivo@example.test",
+        "date": "2026-12-02T08:00:00Z"
+      },
+      "comment": "Step 3: move the reference column rules to the shared grid",
+      "commentTruncated": false
+    },
+    {
+      "commitId": "2092de654fa53d1efcc49d7ed2b039f33c4bd5d2",
+      "author": {
+        "name": "Ivo Sample",
+        "email": "ivo@example.test",
+        "date": "2026-12-02T09:00:00Z"
+      },
+      "committer": {
+        "name": "Ivo Sample",
+        "email": "ivo@example.test",
+        "date": "2026-12-02T09:00:00Z"
+      },
+      "comment": "Step 4: move the reference column rules to the shared grid",
+      "commentTruncated": false
+    },
+    {
+      "commitId": "9a636f756ac7defe6062d2a9a53839fa6d6df278",
+      "author": {
+        "name": "Ivo Sample",
+        "email": "ivo@example.test",
+        "date": "2026-12-02T10:00:00Z"
+      },
+      "committer": {
+        "name": "Ivo Sample",
+        "email": "ivo@example.test",
+        "date": "2026-12-02T10:00:00Z"
+      },
+      "comment": "Step 5: move the reference column rules to the shared grid",
+      "commentTruncated": false
+    },
+    {
+      "commitId": "78afa19946e985499dc80571ccc613e9bb92edb2",
+      "author": {
+        "name": "Ivo Sample",
+        "email": "ivo@example.test",
+        "date": "2026-12-03T08:00:00Z"
+      },
+      "committer": {
+        "name": "Ivo Sample",
+        "email": "ivo@example.test",
+        "date": "2026-12-03T08:00:00Z"
+      },
+      "comment": "Step 6: move the reference column rules to the shared grid",
+      "commentTruncated": false
+    },
+    {
+      "commitId": "4af33a2ea10bad185b62af83e6ececea2de4b244",
+      "author": {
+        "name": "Ivo Sample",
+        "email": "ivo@example.test",
+        "date": "2026-12-03T09:00:00Z"
+      },
+      "committer": {
+        "name": "Ivo Sample",
+        "email": "ivo@example.test",
+        "date": "2026-12-03T09:00:00Z"
+      },
+      "comment": "Step 7: move the reference column rules to the shared grid",
+      "commentTruncated": false
+    },
+    {
+      "commitId": "aebf2f7f04e6a9c031ae313dd0f08d8a53fe9e33",
+      "author": {
+        "name": "Ivo Sample",
+        "email": "ivo@example.test",
+        "date": "2026-12-03T10:00:00Z"
+      },
+      "committer": {
+        "name": "Ivo Sample",
+        "email": "ivo@example.test",
+        "date": "2026-12-03T10:00:00Z"
+      },
+      "comment": "Step 8: move the reference column rules to the shared grid",
+      "commentTruncated": false
+    },
+    {
+      "commitId": "c3d7dd380057f1be6840f864e245c522fff38e87",
+      "author": {
+        "name": "Ivo Sample",
+        "email": "ivo@example.test",
+        "date": "2026-12-04T08:00:00Z"
+      },
+      "committer": {
+        "name": "Ivo Sample",
+        "email": "ivo@example.test",
+        "date": "2026-12-04T08:00:00Z"
+      },
+      "comment": "Step 9: move the reference column rules to the shared grid",
+      "commentTruncated": false
+    },
+    {
+      "commitId": "347014b521a9c3d81c859788910f6dd547306eb6",
+      "author": {
+        "name": "Ivo Sample",
+        "email": "ivo@example.test",
+        "date": "2026-12-04T09:00:00Z"
+      },
+      "committer": {
+        "name": "Ivo Sample",
+        "email": "ivo@example.test",
+        "date": "2026-12-04T09:00:00Z"
+      },
+      "comment": "Step 10: move the reference column rules to the shared grid",
+      "commentTruncated": false
+    },
+    {
+      "commitId": "eac96024b0f3b645f668101c5665528ec164aae1",
+      "author": {
+        "name": "Ivo Sample",
+        "email": "ivo@example.test",
+        "date": "2026-12-04T10:00:00Z"
+      },
+      "committer": {
+        "name": "Ivo Sample",
+        "email": "ivo@example.test",
+        "date": "2026-12-04T10:00:00Z"
+      },
+      "comment": "Step 11: move the reference column rules to the shared grid",
+      "commentTruncated": false
+    },
+    {
+      "commitId": "37eb4b16443774fa3e0b35fd7a30fd917da17c7c",
+      "author": {
+        "name": "Ivo Sample",
+        "email": "ivo@example.test",
+        "date": "2026-12-05T08:00:00Z"
+      },
+      "committer": {
+        "name": "Ivo Sample",
+        "email": "ivo@example.test",
+        "date": "2026-12-05T08:00:00Z"
+      },
+      "comment": "Step 12: move the reference column rules to the shared grid",
+      "commentTruncated": false
+    },
+    {
+      "commitId": "b951cde11703db9956a28d9ebdde119602627065",
+      "author": {
+        "name": "Ivo Sample",
+        "email": "ivo@example.test",
+        "date": "2026-12-05T09:00:00Z"
+      },
+      "committer": {
+        "name": "Ivo Sample",
+        "email": "ivo@example.test",
+        "date": "2026-12-05T09:00:00Z"
+      },
+      "comment": "Step 13: move the reference column rules to the shared grid",
+      "commentTruncated": false
+    },
+    {
+      "commitId": "01ac5e34069752edc8e4db8bf15bfb19698a3f0d",
+      "author": {
+        "name": "Ivo Sample",
+        "email": "ivo@example.test",
+        "date": "2026-12-05T10:00:00Z"
+      },
+      "committer": {
+        "name": "Ivo Sample",
+        "email": "ivo@example.test",
+        "date": "2026-12-05T10:00:00Z"
+      },
+      "comment": "Step 14: move the reference column rules to the shared grid",
+      "commentTruncated": false
+    },
+    {
+      "commitId": "9b2196d2f14bb5bf45541d73ebd705f7ae38654e",
+      "author": {
+        "name": "Ivo Sample",
+        "email": "ivo@example.test",
+        "date": "2026-12-06T08:00:00Z"
+      },
+      "committer": {
+        "name": "Ivo Sample",
+        "email": "ivo@example.test",
+        "date": "2026-12-06T08:00:00Z"
+      },
+      "comment": "Step 15: move the reference column rules to the shared grid",
+      "commentTruncated": false
+    },
+    {
+      "commitId": "31235ca1f75fe2ddef6de2e79ee6994276d50c48",
+      "author": {
+        "name": "Ivo Sample",
+        "email": "ivo@example.test",
+        "date": "2026-12-06T09:00:00Z"
+      },
+      "committer": {
+        "name": "Ivo Sample",
+        "email": "ivo@example.test",
+        "date": "2026-12-06T09:00:00Z"
+      },
+      "comment": "Step 16: move the reference column rules to the shared grid",
+      "commentTruncated": false
+    },
+    {
+      "commitId": "f424e64f3e41000a0a81dd3e9145be9b22ace390",
+      "author": {
+        "name": "Ivo Sample",
+        "email": "ivo@example.test",
+        "date": "2026-12-06T10:00:00Z"
+      },
+      "committer": {
+        "name": "Ivo Sample",
+        "email": "ivo@example.test",
+        "date": "2026-12-06T10:00:00Z"
+      },
+      "comment": "Step 17: move the reference column rules to the shared grid",
+      "commentTruncated": false
+    },
+    {
+      "commitId": "ed75f337849ebe20c508fbb26bfabaab2a734e73",
+      "author": {
+        "name": "Ivo Sample",
+        "email": "ivo@example.test",
+        "date": "2026-12-07T08:00:00Z"
+      },
+      "committer": {
+        "name": "Ivo Sample",
+        "email": "ivo@example.test",
+        "date": "2026-12-07T08:00:00Z"
+      },
+      "comment": "Step 18: move the reference column rules to the shared grid",
+      "commentTruncated": false
+    },
+    {
+      "commitId": "587a295741bc31baa2a72a89d7237afaa8d86b1e",
+      "author": {
+        "name": "Ivo Sample",
+        "email": "ivo@example.test",
+        "date": "2026-12-07T09:00:00Z"
+      },
+      "committer": {
+        "name": "Ivo Sample",
+        "email": "ivo@example.test",
+        "date": "2026-12-07T09:00:00Z"
+      },
+      "comment": "Step 19: move the reference column rules to the shared grid",
+      "commentTruncated": false
+    },
+    {
+      "commitId": "2319084d67734682dd99c2f26e9e4507f18be75d",
+      "author": {
+        "name": "Ivo Sample",
+        "email": "ivo@example.test",
+        "date": "2026-12-07T10:00:00Z"
+      },
+      "committer": {
+        "name": "Ivo Sample",
+        "email": "ivo@example.test",
+        "date": "2026-12-07T10:00:00Z"
+      },
+      "comment": "Step 20: move the reference column rules to the shared grid",
+      "commentTruncated": false
+    },
+    {
+      "commitId": "ad0805b4f6c3fb23d6eb5f07827bdd6ea14ed074",
+      "author": {
+        "name": "Ivo Sample",
+        "email": "ivo@example.test",
+        "date": "2026-12-08T08:00:00Z"
+      },
+      "committer": {
+        "name": "Ivo Sample",
+        "email": "ivo@example.test",
+        "date": "2026-12-08T08:00:00Z"
+      },
+      "comment": "Step 21: move the reference column rules to the shared grid",
+      "commentTruncated": false
+    },
+    {
+      "commitId": "690f273281c7c8245dc6ca6d9b5376140af108df",
+      "author": {
+        "name": "Ivo Sample",
+        "email": "ivo@example.test",
+        "date": "2026-12-08T09:00:00Z"
+      },
+      "committer": {
+        "name": "Ivo Sample",
+        "email": "ivo@example.test",
+        "date": "2026-12-08T09:00:00Z"
+      },
+      "comment": "Step 22: move the reference column rules to the shared grid",
+      "commentTruncated": false
+    }
+  ]
+}

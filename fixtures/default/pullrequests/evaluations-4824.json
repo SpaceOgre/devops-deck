@@ -1,0 +1,59 @@
+{
+  "count": 3,
+  "value": [
+    {
+      "evaluationId": "5a3c1e00-0000-4000-8000-000048240001",
+      "status": "running",
+      "artifactId": "vstfs:///CodeReview/CodeReviewId/5a3c1e00-0000-4000-8000-000000000101/4824",
+      "configuration": {
+        "id": 1,
+        "isBlocking": true,
+        "isEnabled": true,
+        "type": {
+          "id": "0609b952-1397-4640-95ec-e00a01b2c241",
+          "displayName": "Build"
+        },
+        "settings": {
+          "displayName": "billing-web CI"
+        }
+      }
+    },
+    {
+      "evaluationId": "5a3c1e00-0000-4000-8000-000048240002",
+      "status": "queued",
+      "artifactId": "vstfs:///CodeReview/CodeReviewId/5a3c1e00-0000-4000-8000-000000000101/4824",
+      "configuration": {
+        "id": 2,
+        "isBlocking": true,
+        "isEnabled": true,
+        "type": {
+          "id": "fa4e907d-c16b-4a4c-9dfa-4906e5d171dd",
+          "displayName": "Minimum number of reviewers"
+        },
+        "settings": {
+          "minimumApproverCount": 1
+        }
+      }
+    },
+    {
+      "evaluationId": "5a3c1e00-0000-4000-8000-000048240003",
+      "status": "rejected",
+      "artifactId": "vstfs:///CodeReview/CodeReviewId/5a3c1e00-0000-4000-8000-000000000101/4824",
+      "configuration": {
+        "id": 9,
+        "isBlocking": true,
+        "isEnabled": true,
+        "type": {
+          "id": "fa4e907d-c16b-4a4c-9dfa-4916e5d171ab",
+          "displayName": "Require a merge strategy"
+        },
+        "settings": {
+          "allowSquash": true,
+          "allowNoFastForward": false,
+          "allowRebase": false,
+          "allowRebaseMerge": false
+        }
+      }
+    }
+  ]
+}

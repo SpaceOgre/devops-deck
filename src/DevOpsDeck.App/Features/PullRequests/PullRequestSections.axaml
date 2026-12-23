@@ -1,0 +1,89 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:pr="using:DevOpsDeck.App.Features.PullRequests"
+             xmlns:design="using:DevOpsDeck.App.Shared.Design"
+             x:Class="DevOpsDeck.App.Features.PullRequests.PullRequestSections"
+             x:DataType="pr:PullRequestPanel">
+    <UserControl.Resources>
+        <DataTemplate x:Key="RowTemplate" x:DataType="pr:PullRequestRowViewModel">
+            <pr:PullRequestRow />
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <StackPanel>
+        <c:ErrorBanner Text="{Binding Error}" Margin="{StaticResource Inset.Row}" />
+        <TextBlock Classes="small muted" Margin="{StaticResource Inset.Row}" TextWrapping="Wrap"
+                   Text="{Binding NoMatchText}" IsVisible="{Binding NoMatchText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+        <!-- All active: every active pull request of the project, newest first. -->
+        <StackPanel IsVisible="{Binding IsAllActive}">
+            <c:SectionHeader Title="All active" Count="{Binding AllActive.Listed, StringFormat={}{0}}"
+                             Padding="{StaticResource Inset.Row}" />
+            <ListBox ItemsSource="{Binding AllActive}"
+                     ItemTemplate="{StaticResource RowTemplate}"
+                     ItemsPanel="{StaticResource AllRowsPanel}"
+                     design:ListSelection.Rows="{Binding Detail.Selection}"
+                     AutomationProperties.Name="All active pull requests" />
+            <TextBlock Classes="small muted" Margin="{StaticResource Inset.Row}" IsVisible="{Binding IsAllActiveEmpty}"
+                       Text="The project has no active pull requests." />
+            <TextBlock Classes="small muted" Margin="{StaticResource Inset.Row}" TextWrapping="Wrap"
+                       Text="{Binding AllActiveCutText}" IsVisible="{Binding AllActiveCutText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        </StackPanel>
+
+        <StackPanel IsVisible="{Binding IsMine}">
+        <c:SectionHeader Title="Needs my review" Count="{Binding NeedsMyReview.Listed, StringFormat={}{0}}"
+                         Padding="{StaticResource Inset.Row}" />
+        <ListBox ItemsSource="{Binding NeedsMyReview}"
+                 ItemTemplate="{StaticResource RowTemplate}"
+                 ItemsPanel="{StaticResource AllRowsPanel}"
+                 design:ListSelection.Rows="{Binding Detail.Selection}"
+                 AutomationProperties.Name="Needs my review" />
+        <TextBlock Classes="small muted" Margin="{StaticResource Inset.Row}" IsVisible="{Binding IsNeedsMyReviewEmpty}"
+                   Text="Nothing waits for your review." />
+
+        <c:SectionHeader Title="Created by me" Count="{Binding CreatedByMe.Listed, StringFormat={}{0}}"
+                         Padding="{StaticResource Inset.Row}" Margin="{StaticResource Inset.ListGroupGap}" />
+        <ListBox ItemsSource="{Binding CreatedByMe}"
+                 ItemTemplate="{StaticResource RowTemplate}"
+                 ItemsPanel="{StaticResource AllRowsPanel}"
+                 design:ListSelection.Rows="{Binding Detail.Selection}"
+                 AutomationProperties.Name="Created by me" />
+        <TextBlock Classes="small muted" Margin="{StaticResource Inset.Row}" IsVisible="{Binding IsCreatedByMeEmpty}"
+                   Text="You have no open pull requests." />
+
+        <Button Classes="ghost" Command="{Binding ToggleOtherCommand}" HorizontalAlignment="Stretch" Margin="{StaticResource Inset.ListGroupGap}"
+                HorizontalContentAlignment="Left" IsVisible="{Binding ShowOther}"
+                AutomationProperties.Name="Other pull requests you review">
+            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                <Panel>
+                    <c:GlyphIcon Data="{StaticResource Icon.ChevronRight}" IsVisible="{Binding !IsOtherExpanded}" />
+                    <c:GlyphIcon Data="{StaticResource Icon.ChevronDown}" IsVisible="{Binding IsOtherExpanded}" />
+                </Panel>
+                <TextBlock Classes="small title" Text="Other: drafts and already voted" VerticalAlignment="Center" />
+                <TextBlock Classes="small muted" Text="{Binding Other.Listed}" VerticalAlignment="Center" />
+            </StackPanel>
+        </Button>
+        <ListBox ItemsSource="{Binding Other}"
+                 ItemTemplate="{StaticResource RowTemplate}"
+                 ItemsPanel="{StaticResource AllRowsPanel}"
+                 design:ListSelection.Rows="{Binding Detail.Selection}"
+                 IsVisible="{Binding IsOtherExpanded}"
+                 AutomationProperties.Name="Other pull requests you review" />
+        </StackPanel>
+
+        <!-- Abandoned: last, only while the filter's "Abandoned" tick is on (the Pull requests page; never home). -->
+        <StackPanel IsVisible="{Binding ShowsAbandoned}" Margin="{StaticResource Inset.ListGroupGap}">
+            <c:SectionHeader Title="{Binding AbandonedTitle}" Count="{Binding Abandoned.Listed, StringFormat={}{0}}"
+                             Padding="{StaticResource Inset.Row}" />
+            <c:ErrorBanner Text="{Binding AbandonedError}" Margin="{StaticResource Inset.Row}" />
+            <ListBox ItemsSource="{Binding Abandoned}"
+                     ItemTemplate="{StaticResource RowTemplate}"
+                     ItemsPanel="{StaticResource AllRowsPanel}"
+                     design:ListSelection.Rows="{Binding Detail.Selection}"
+                     AutomationProperties.Name="Abandoned pull requests" />
+            <TextBlock Classes="small muted" Margin="{StaticResource Inset.Row}" TextWrapping="Wrap"
+                       Text="{Binding AbandonedNote}" IsVisible="{Binding AbandonedNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        </StackPanel>
+    </StackPanel>
+</UserControl>

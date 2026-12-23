@@ -1,0 +1,20 @@
+{
+  "count": 1,
+  "value": [
+    {
+      "id": 100321,
+      "testCaseTitle": "ranksExactMatchFirst",
+      "automatedTestName": "Sample.Indexer.Ranking.RankingTests.ranksExactMatchFirst",
+      "automatedTestStorage": "Sample.Indexer.Ranking.RankingTests",
+      "outcome": "Passed",
+      "durationInMs": 12.0,
+      "url": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_apis/test/Runs/30497/Results/100321",
+      "testRun": {
+        "id": "30497",
+        "name": "",
+        "url": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_apis/test/Runs/30497"
+      },
+      "state": "Completed"
+    }
+  ]
+}

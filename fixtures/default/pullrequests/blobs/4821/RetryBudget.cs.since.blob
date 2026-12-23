@@ -1,0 +1,43 @@
+using System;
+using System.Collections.Concurrent;
+using System.Threading;
+
+namespace Sample.Export;
+
+/// <summary>How many retries each tenant's export may still spend in the current window.</summary>
+public sealed class RetryBudget
+{
+    private readonly int _limitPerTenant;
+    private readonly TimeSpan _window;
+    private readonly ConcurrentDictionary<string, TenantBudget> _tenants = new(StringComparer.Ordinal);
+
+    public RetryBudget(int limitPerTenant, TimeSpan window)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(limitPerTenant);
+        _limitPerTenant = limitPerTenant;
+        _window = window;
+    }
+
+    /// <summary>Retries left for <paramref name="tenantId"/> in the current window.</summary>
+    public int Remaining(string tenantId) =>
+        _tenants.TryGetValue(tenantId, out var budget) ? budget.Remaining : _limitPerTenant;
+
+    /// <summary>Spends one of the tenant's retries; false when none is left.</summary>
+    public bool TrySpend(string tenantId, DateTimeOffset now)
+    {
+        var budget = _tenants.GetOrAdd(tenantId, _ => new TenantBudget(_limitPerTenant, _window));
+        return budget.TrySpend(now);
+    }
+
+    /// <summary>Starts a new window at once for one tenant, or for all of them.</summary>
+    public void Reset(string? tenantId = null)
+    {
+        if (tenantId is null)
+        {
+            _tenants.Clear();
+            return;
+        }
+
+        _tenants.TryRemove(tenantId, out _);
+    }
+}

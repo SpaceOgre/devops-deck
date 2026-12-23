@@ -1,0 +1,252 @@
+<!--
+  A changed file's diff, shown in Files, full-page mode, or a commit's changes (FileDiffViewModel): a back row
+  (Files, the change as a letter, the path, where the file is in the list, previous and next file and change, the mode,
+  Whole file, Find, Copy path and Open in browser; the find box while it is open), the notes, then the diff (DiffView, in
+  a vertical scroll viewer that gives it its viewport) with its own sideways scroll bar and the strip of marks beside the
+  scroll bar (DiffMarkStrip). Ctrl+F and F3 are this view's keys, as they are the job log's; Esc closes the find box,
+  then clears the matching word, then goes back to the files.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:pr="using:DevOpsDeck.App.Features.PullRequests"
+             x:Class="DevOpsDeck.App.Features.PullRequests.FileDiffView"
+             xmlns:design="using:DevOpsDeck.App.Shared.Design"
+             x:DataType="pr:FileDiffViewModel"
+             design:FindKeys.HandlesFind="{Binding IsShown}">
+    <!-- Ctrl+F and "/" anywhere in it are the diff's while a diff is shown (FindKeys); while it loads, failed or shows none
+         they are the page's filter box's. -->
+    <UserControl.Styles>
+        <Style Selector="c|GlyphIcon.localgood">
+            <Setter Property="Foreground" Value="{DynamicResource Status.Succeeded.Foreground}" />
+        </Style>
+        <Style Selector="c|GlyphIcon.localwarning">
+            <Setter Property="Foreground" Value="{DynamicResource Status.Waiting.Foreground}" />
+        </Style>
+        <Style Selector="TextBlock.localwarning">
+            <Setter Property="Foreground" Value="{DynamicResource Status.Waiting.Foreground}" />
+        </Style>
+        <Style Selector="Run.localgood">
+            <Setter Property="Foreground" Value="{DynamicResource Status.Succeeded.Foreground}" />
+        </Style>
+    </UserControl.Styles>
+    <!-- What sits between the diff's rows (DiffView.Annotations): a thread, or the heading over threads on an earlier
+         version. A resolved thread is one line until opened; the thread's body is the Comments tab's (ThreadBody). -->
+    <UserControl.DataTemplates>
+        <DataTemplate x:DataType="pr:DiffThreadItem">
+            <Border Classes="thread diff" Classes.selected="{Binding Thread.IsSelected}">
+                <Panel>
+                    <Button Classes="ghost" IsVisible="{Binding IsCollapsed}" Command="{Binding ToggleCollapsedCommand}"
+                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                            ToolTip.Tip="Show this resolved thread (V when selected)">
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                            <c:GlyphIcon Data="{StaticResource Icon.ChevronRight}" />
+                            <c:StatusDot Status="{Binding Thread.Status}" ShowGlyph="True" />
+                            <TextBlock Classes="small secondary" Text="{Binding CollapsedText}" VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                    </Button>
+                    <StackPanel Spacing="{StaticResource Space.2}" IsVisible="{Binding IsOpen}">
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Classes="ghost icon" Command="{Binding ToggleCollapsedCommand}"
+                                    IsVisible="{Binding !Thread.IsUnresolved}" ToolTip.Tip="Fold this resolved thread to one line"
+                                    AutomationProperties.Name="Fold the thread">
+                                <c:GlyphIcon Data="{StaticResource Icon.ChevronUp}" />
+                            </Button>
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                                <c:StatusDot Status="{Binding Thread.Status}" ShowGlyph="True" />
+                                <TextBlock Classes="small secondary" Text="{Binding Thread.StatusText}" VerticalAlignment="Center" />
+                                <TextBlock Classes="small muted" Text="{Binding PlaceText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                           IsVisible="{Binding PlaceText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                            </StackPanel>
+                        </DockPanel>
+                        <ContentControl Content="{Binding Thread}" ContentTemplate="{DynamicResource ThreadBody}" />
+                    </StackPanel>
+                </Panel>
+            </Border>
+        </DataTemplate>
+        <DataTemplate x:DataType="pr:DiffThreadHeading">
+            <TextBlock Classes="small muted" Text="{Binding Text}" />
+        </DataTemplate>
+    </UserControl.DataTemplates>
+    <DockPanel>
+        <StackPanel DockPanel.Dock="Top" Margin="{StaticResource Inset.DiffHeader}" Spacing="{StaticResource Space.2}">
+            <!-- Back, the change and the path: the path trims from its start, so the file's name stays. -->
+            <DockPanel>
+                <Button DockPanel.Dock="Left" Classes="ghost" Command="{Binding CloseCommand}"
+                        ToolTip.Tip="{Binding BackToolTip}" AutomationProperties.Name="{Binding BackToolTip}">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}">
+                        <c:GlyphIcon Data="{StaticResource Icon.Back}" />
+                        <TextBlock Text="{Binding BackText}" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+                <c:Badge DockPanel.Dock="Left" Text="{Binding KindLetter}" Tone="{Binding KindTone}" Classes="mono"
+                         MinWidth="{StaticResource Size.Chip}" Margin="{StaticResource Inset.Label}"
+                         ToolTip.Tip="{Binding KindText}" VerticalAlignment="Center" />
+                <TextBlock DockPanel.Dock="Right" Classes="small muted" Text="{Binding PositionText}"
+                           VerticalAlignment="Center" Margin="{StaticResource Inset.Label}" />
+                <StackPanel VerticalAlignment="Center" Margin="{StaticResource Inset.Label}">
+                    <TextBlock Classes="mono" Text="{Binding PathText}" TextTrimming="LeadingCharacterEllipsis"
+                               ToolTip.Tip="{Binding ToolTip}" />
+                    <TextBlock Classes="small muted mono" Text="{Binding RenamedFrom}" TextTrimming="LeadingCharacterEllipsis"
+                               IsVisible="{Binding RenamedFrom, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                </StackPanel>
+            </DockPanel>
+
+            <!-- What can be done: wraps onto a second line in a narrow pane. -->
+            <WrapPanel Orientation="Horizontal" ItemSpacing="{StaticResource Space.1}" LineSpacing="{StaticResource Space.1}">
+                <!-- The file tree beside the diff (B): off with its reason when the pane is too narrow for both. -->
+                <Button Classes="ghost icon" Classes.active="{Binding IsTreeShown}" Command="{Binding ToggleFileTreeCommand}"
+                        IsEnabled="{Binding CanToggleTree}" ToolTip.Tip="{Binding TreeToggleToolTip}"
+                        ToolTip.ShowOnDisabled="True" AutomationProperties.Name="Show or hide the file tree">
+                    <c:GlyphIcon Data="{StaticResource Icon.Sidebar}" />
+                </Button>
+                <Button Classes="ghost icon" Command="{Binding PreviousFileCommand}" IsEnabled="{Binding HasPreviousFile}"
+                        ToolTip.Tip="Previous file (Shift+F8)" AutomationProperties.Name="Previous file">
+                    <c:GlyphIcon Data="{StaticResource Icon.ChevronLeft}" />
+                </Button>
+                <Button Classes="ghost icon" Command="{Binding NextFileCommand}" IsEnabled="{Binding HasNextFile}"
+                        ToolTip.Tip="Next file (F8)" AutomationProperties.Name="Next file">
+                    <c:GlyphIcon Data="{StaticResource Icon.ChevronRight}" />
+                </Button>
+                <Button Classes="ghost icon" Command="{Binding PreviousChangeCommand}" IsVisible="{Binding IsShown}"
+                        ToolTip.Tip="Previous change (Shift+F7)" AutomationProperties.Name="Previous change">
+                    <c:GlyphIcon Data="{StaticResource Icon.ChevronUp}" />
+                </Button>
+                <Button Classes="ghost icon" Command="{Binding NextChangeCommand}" IsVisible="{Binding IsShown}"
+                        ToolTip.Tip="Next change (F7)" AutomationProperties.Name="Next change">
+                    <c:GlyphIcon Data="{StaticResource Icon.ChevronDown}" />
+                </Button>
+                <TextBlock Classes="small muted" Text="{Binding ChangeText}" VerticalAlignment="Center"
+                           IsVisible="{Binding ChangeText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                <TextBlock Classes="small mono" Text="{Binding StatsText}" VerticalAlignment="Center"
+                           Margin="{StaticResource Inset.Label}"
+                           IsVisible="{Binding StatsText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                <!-- Viewed (Shift+V): a local mark; "Changed" when the file changed since it was marked. -->
+                <CheckBox IsChecked="{Binding IsViewed, Mode=OneWay}" Command="{Binding ToggleViewedCommand}"
+                          ToolTip.Tip="{Binding ViewedToolTip}" VerticalAlignment="Center" IsVisible="{Binding MarksViewed}">
+                    <TextBlock Text="Viewed" VerticalAlignment="Center" />
+                </CheckBox>
+                <c:Badge Text="Changed" Tone="Waiting" VerticalAlignment="Center" IsVisible="{Binding IsChangedSinceViewed}"
+                         ToolTip.Tip="{Binding ViewedToolTip}" />
+                <Button Classes="ghost" Classes.active="{Binding IsSideBySideChosen}" Command="{Binding ToggleModeCommand}" IsVisible="{Binding IsShown}"
+                        ToolTip.Tip="Switch between unified and side by side (kept for every file)">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}">
+                        <c:GlyphIcon Data="{StaticResource Icon.Columns}" />
+                        <TextBlock Text="{Binding ModeButtonText}" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+                <Button Classes="ghost" Classes.active="{Binding WholeFile}" Command="{Binding ToggleWholeFileCommand}" IsVisible="{Binding IsShown}"
+                        ToolTip.Tip="{Binding WholeFileToolTip}">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}">
+                        <TextBlock Text="Whole file" VerticalAlignment="Center" />
+                        <c:KeyHint Keys="Shift+W" />
+                    </StackPanel>
+                </Button>
+                <Button Classes="ghost" Command="{Binding Find.OpenFindFromButtonCommand}" IsVisible="{Binding Find.ShowsFindButton}"
+                        ToolTip.Tip="Find in the whole file, both sides, also in the lines folded away (Ctrl+F; F3 next)">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}">
+                        <c:GlyphIcon Data="{StaticResource Icon.Search}" />
+                        <TextBlock Text="Find" VerticalAlignment="Center" />
+                        <c:KeyHint Keys="Ctrl+F" />
+                    </StackPanel>
+                </Button>
+                <c:ActionButton For="{Binding CommentAction}" IsVisible="{Binding ShowsCommentButton}" />
+                <Button Classes="ghost" Command="{Binding ToggleResolvedCommand}" IsVisible="{Binding HasResolved}"
+                        Content="{Binding ResolvedToggleText}"
+                        ToolTip.Tip="Show or hide the resolved threads of every file (a resolved thread shows as one line)" />
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}" IsVisible="{Binding HasFoldableThreads}">
+                    <Button Classes="ghost" Content="Expand all" Command="{Binding ExpandAllThreadsCommand}" />
+                    <Button Classes="ghost" Content="Collapse all" Command="{Binding CollapseAllThreadsCommand}" />
+                </StackPanel>
+                <TextBlock Classes="small muted" Text="{Binding ThreadsText}" VerticalAlignment="Center"
+                           IsVisible="{Binding ThreadsText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                <Button Classes="ghost" Command="{Binding CopyPathCommand}" ToolTip.Tip="Copy the file's path">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}">
+                        <c:GlyphIcon Data="{StaticResource Icon.Copy}" />
+                        <TextBlock Text="Copy path" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+                <Button x:Name="EditorButton" Classes="ghost" Command="{Binding OpenInEditorCommand}" IsVisible="{Binding HasEditor}"
+                        ToolTip.Tip="Open the file in your editor, at the cursor's line (Shift+O)">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}">
+                        <c:GlyphIcon Data="{StaticResource Icon.Code}" />
+                        <TextBlock Text="Open in editor" VerticalAlignment="Center" />
+                        <c:KeyHint Keys="Shift+O" />
+                    </StackPanel>
+                </Button>
+                <Button Classes="ghost" Content="Send to Claude..." Command="{Binding SendSelectionToClaudeCommand}" IsVisible="{Binding HasClaude}"
+                        ToolTip.Tip="Ask Claude about the selected lines, or the cursor's line" />
+                <Button Classes="ghost" Command="{Binding OpenInBrowserCommand}" ToolTip.Tip="{Binding OpenInBrowserToolTip}">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}">
+                        <c:GlyphIcon Data="{StaticResource Icon.External}" />
+                        <TextBlock Text="Open in browser" VerticalAlignment="Center" />
+                        <c:KeyHint Keys="O" />
+                    </StackPanel>
+                </Button>
+            </WrapPanel>
+
+            <!-- The linked folder (docs/agents/local-checkouts.md): where the file opens from, and whether it is this version. -->
+            <Grid x:Name="LocalLine" ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.2}"
+                  IsVisible="{Binding LocalLine, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <Panel VerticalAlignment="Top">
+                    <c:GlyphIcon Classes="localgood" Data="{StaticResource Icon.Folder}" IsVisible="{Binding !LocalLine.IsWarning}" />
+                    <c:GlyphIcon Classes="localwarning" Data="{StaticResource Icon.Folder}" IsVisible="{Binding LocalLine.IsWarning}" />
+                </Panel>
+                <TextBlock Grid.Column="1" Classes="small secondary" Classes.localwarning="{Binding LocalLine.IsWarning}" TextWrapping="Wrap">
+                    <Run Text="{Binding LocalLine.Text, Mode=OneWay}" /><Run Classes="localgood" Text="{Binding LocalLine.Good, Mode=OneWay}" />
+                </TextBlock>
+            </Grid>
+
+            <!-- Find (Ctrl+F): the whole file, both sides; Enter / F3 next, Shift+Enter / Shift+F3 previous, Esc closes. -->
+            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}" IsVisible="{Binding Find.IsFindOpen}">
+                <c:FindBox x:Name="Find" Placeholder="Find in the file" Text="{Binding Find.FindText, Mode=TwoWay}"
+                           CountText="{Binding Find.FindCountText}" MatchCase="{Binding Find.FindMatchCase, Mode=TwoWay}" />
+                <Button Classes="ghost icon" Command="{Binding Find.CloseFindCommand}" ToolTip.Tip="Close the find box (Esc)"
+                        AutomationProperties.Name="Close the find box">
+                    <c:GlyphIcon Data="{StaticResource Icon.Close}" />
+                </Button>
+            </StackPanel>
+
+            <!-- "Since my last review": which iterations are compared. -->
+            <TextBlock x:Name="Compared" Classes="small muted" TextWrapping="Wrap" Text="{Binding ComparedText}"
+                       IsVisible="{Binding ComparedText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <!-- Notes: the mode fallback, line endings, encoding, colours; then why no diff, a failure, or loading. -->
+            <TextBlock Classes="small muted" TextWrapping="Wrap" Text="{Binding ModeNote}"
+                       IsVisible="{Binding ModeNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <TextBlock Classes="small muted" TextWrapping="Wrap" Text="{Binding NotesText}"
+                       IsVisible="{Binding NotesText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <!-- One commit's diff: why Comment on line is off (threads belong to the pull request's iterations). -->
+            <TextBlock Classes="small muted" TextWrapping="Wrap" Text="{Binding CommentsOffReason}"
+                       IsVisible="{Binding CommentsOffReason, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        </StackPanel>
+
+        <StackPanel DockPanel.Dock="Top" Margin="{StaticResource Inset.DiffBody}" Spacing="{StaticResource Space.2}">
+            <TextBlock Classes="muted" Text="Loading the file's diff…" IsVisible="{Binding IsLoading}" />
+            <c:ErrorBanner Text="{Binding Error}" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <TextBlock TextWrapping="Wrap" Text="{Binding Reason}"
+                       IsVisible="{Binding Reason, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding NoChangesText}"
+                       IsVisible="{Binding NoChangesText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        </StackPanel>
+
+        <ScrollBar x:Name="SideScroll" DockPanel.Dock="Bottom" Orientation="Horizontal"
+                   Minimum="0" Maximum="{Binding #Diff.HorizontalScrollMaximum}"
+                   ViewportSize="{Binding #Diff.TextViewportWidth}"
+                   Value="{Binding #Diff.HorizontalOffset, Mode=TwoWay}"
+                   IsVisible="{Binding #Diff.HorizontalScrollMaximum, Converter={x:Static pr:FileDiffView.IsPositive}}" />
+        <c:DiffMarkStrip x:Name="Marks" DockPanel.Dock="Right" Width="{StaticResource Size.Diff.Marks}" IsVisible="{Binding IsShown}"
+                         Source="{Binding #Diff}" Marks="{Binding Find.Marks}" MarkCommand="{Binding Find.GoToMarkCommand}"
+                         ToolTip.Tip="{Binding Find.MarksToolTip}" />
+        <ScrollViewer x:Name="DiffScroll" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding IsShown}">
+            <c:DiffView x:Name="Diff" Layout="{Binding Layout}" OldTokens="{Binding OldTokens}" NewTokens="{Binding NewTokens}"
+                        CurrentChange="{Binding CurrentChange}" ExpandCommand="{Binding ExpandCommand}"
+                        Annotations="{Binding Annotations}" Highlights="{Binding Highlights}"
+                        CursorRow="{Binding CursorRow}" CursorSide="{Binding CursorSide}"
+                        LineCommand="{Binding PickLineCommand}" CommentCommand="{Binding LineCommentCommand}"
+                        WordMatches="{Binding Find.WordMatches}" FindMatches="{Binding Find.FindMatches}" CurrentFind="{Binding Find.CurrentFind}"
+                        WordCommand="{Binding Find.PickWordAtCommand}"
+                        Focusable="True" AutomationProperties.Name="{Binding PathText, StringFormat='Diff of {0}'}" />
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

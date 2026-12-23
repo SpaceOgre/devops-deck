@@ -1,0 +1,27 @@
+{
+  "pullRequestId": 4871,
+  "title": "Export button in the order list",
+  "status": "abandoned",
+  "isDraft": false,
+  "createdBy": {
+    "displayName": "Alex Example",
+    "id": "5a3c1e00-0000-4000-8000-000000000001",
+    "uniqueName": "alex.example@example.test"
+  },
+  "creationDate": "2026-12-01T09:00:00Z",
+  "sourceRefName": "refs/heads/feature/csv-4871",
+  "targetRefName": "refs/heads/main",
+  "mergeStatus": "notSet",
+  "repository": {
+    "id": "5a3c1e00-0000-4000-8000-000000000501",
+    "name": "orders-api",
+    "project": {
+      "id": "5a3c1e00-0000-4000-8000-000000000101",
+      "name": "Sample Project"
+    }
+  },
+  "reviewers": [],
+  "url": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/pullRequests/4871",
+  "labels": [],
+  "closedDate": "2026-12-09T15:00:00Z"
+}

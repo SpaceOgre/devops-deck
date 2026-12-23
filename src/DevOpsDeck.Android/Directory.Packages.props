@@ -1,0 +1,7 @@
+<Project>
+  <Import Project="../../Directory.Packages.props" />
+  <ItemGroup>
+    <!-- Only this project uses it, and it is not in the solution. The same version as the other Avalonia packages. -->
+    <PackageVersion Include="Avalonia.Android" Version="12.2.1" />
+  </ItemGroup>
+</Project>

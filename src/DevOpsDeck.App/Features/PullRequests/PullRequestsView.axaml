@@ -1,0 +1,204 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:pr="using:DevOpsDeck.App.Features.PullRequests"
+             x:Class="DevOpsDeck.App.Features.PullRequests.PullRequestsView"
+             x:DataType="pr:PullRequestsViewModel">
+    <Panel>
+        <Grid x:Name="Panes" ColumnDefinitions="Auto,Auto,*" RowDefinitions="*,Auto">
+            <!-- List -->
+            <c:PaneFrame x:Name="ListFrame" IsActive="{Binding Panes.IsListFocused}" AutomationProperties.Name="List">
+                <Border Background="{DynamicResource Surface.Panel}"
+                        BorderBrush="{DynamicResource Border.Subtle}"
+                        BorderThickness="{StaticResource Edge.Right}">
+                    <DockPanel>
+                        <c:PageToolbar DockPanel.Dock="Top" Title="Pull requests" Status="{Binding Panel.Status}" RefreshCommand="{Binding Panel.RefreshCommand}" />
+
+                        <!-- The view switcher and the filters. -->
+                        <Border DockPanel.Dock="Top"
+                                Padding="{StaticResource Inset.Panel}"
+                                BorderBrush="{DynamicResource Border.Subtle}"
+                                BorderThickness="{StaticResource Edge.Bottom}">
+                            <StackPanel Spacing="{StaticResource Space.2}">
+                                <!-- One row when it fits (picker, filter box, filter buttons, view buttons), else two. -->
+                                <pr:PullRequestFilterRow Spacing="{StaticResource Space.2}"
+                                                         PickerMinWidth="{StaticResource Size.ViewPicker.Min}"
+                                                         PickerMaxWidth="{StaticResource Size.ViewPicker.Max}"
+                                                         SearchMinWidth="{StaticResource Size.FilterBox.Min}">
+                                    <ComboBox x:Name="ViewPicker"
+                                              pr:PullRequestFilterRow.Part="ViewPicker"
+                                              HorizontalAlignment="Stretch"
+                                              ItemsSource="{Binding Views.Options}"
+                                              SelectedItem="{Binding Views.Selected}"
+                                              ToolTip.Tip="{Binding Views.Selected.Name}"
+                                              AutomationProperties.Name="View">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate x:DataType="pr:PullRequestViewOption">
+                                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                    <TextBox x:Name="SearchBox"
+                                             pr:PullRequestFilterRow.Part="Search"
+                                             Text="{Binding Filters.Text}"
+                                             PlaceholderText="Filter by title or id  ( / )"
+                                             AutomationProperties.Name="Filter by title or id" />
+                                    <StackPanel pr:PullRequestFilterRow.Part="FilterButtons" Orientation="Horizontal" Spacing="{StaticResource Space.1}">
+                                        <Button Content="{Binding Filters.FiltersButtonText}"
+                                                Command="{Binding Filters.ToggleExpandedCommand}"
+                                                Classes.active="{Binding Filters.IsExpanded}"
+                                                ToolTip.Tip="Filter by repository, author, reviewer, draft, target branch or tag" />
+                                        <Button Classes="ghost" Content="Clear" Command="{Binding Filters.ClearCommand}"
+                                                IsVisible="{Binding Filters.HasChips}"
+                                                ToolTip.Tip="Remove every filter" />
+                                    </StackPanel>
+                                    <StackPanel pr:PullRequestFilterRow.Part="ViewButtons" Orientation="Horizontal" Spacing="{StaticResource Space.1}">
+                                        <Button Classes="ghost" Content="Save view…" Command="{Binding Views.SaveCommand}"
+                                                ToolTip.Tip="Keep this list's scope and filters under a name" />
+                                        <Button Classes="ghost" Content="Rename…" Command="{Binding Views.RenameCommand}"
+                                                IsVisible="{Binding Views.IsSavedSelected}" />
+                                        <Button Classes="ghost" Content="Delete…" Command="{Binding Views.DeleteCommand}"
+                                                IsVisible="{Binding Views.IsSavedSelected}" />
+                                    </StackPanel>
+                                </pr:PullRequestFilterRow>
+
+                                <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto,Auto"
+                                      ColumnSpacing="{StaticResource Space.2}" RowSpacing="{StaticResource Space.2}"
+                                      IsVisible="{Binding Filters.IsExpanded}">
+                                    <StackPanel Spacing="{StaticResource Space.1}">
+                                        <TextBlock Classes="small secondary" Text="Repository" />
+                                        <c:SearchPicker ItemsSource="{Binding Filters.RepositoryChoices.Matches}"
+                                                        SearchText="{Binding Filters.RepositoryChoices.Query}"
+                                                        SelectedItem="{Binding Filters.Repository}"
+                                                        PlaceholderText="Any"
+                                                        AutomationProperties.Name="Repository" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Spacing="{StaticResource Space.1}">
+                                        <TextBlock Classes="small secondary" Text="Author" />
+                                        <c:SearchPicker ItemsSource="{Binding Filters.AuthorChoices.Matches}"
+                                                        SearchText="{Binding Filters.AuthorChoices.Query}"
+                                                        SelectedItem="{Binding Filters.Author}"
+                                                        PlaceholderText="Anyone"
+                                                        AutomationProperties.Name="Author" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Row="1" Spacing="{StaticResource Space.1}">
+                                        <TextBlock Classes="small secondary" Text="Reviewer" />
+                                        <c:SearchPicker ItemsSource="{Binding Filters.ReviewerChoices.Matches}"
+                                                        SearchText="{Binding Filters.ReviewerChoices.Query}"
+                                                        SelectedItem="{Binding Filters.Reviewer}"
+                                                        PlaceholderText="Anyone"
+                                                        AutomationProperties.Name="Reviewer" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Row="1" Grid.Column="1" Spacing="{StaticResource Space.1}">
+                                        <TextBlock Classes="small secondary" Text="Target branch" />
+                                        <c:SearchPicker ItemsSource="{Binding Filters.TargetBranchChoices.Matches}"
+                                                        SearchText="{Binding Filters.TargetBranchChoices.Query}"
+                                                        SelectedItem="{Binding Filters.TargetBranch}"
+                                                        PlaceholderText="Any"
+                                                        AutomationProperties.Name="Target branch" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Row="2" Spacing="{StaticResource Space.1}">
+                                        <TextBlock Classes="small secondary" Text="Tag" />
+                                        <c:SearchPicker ItemsSource="{Binding Filters.TagChoices.Matches}"
+                                                        SearchText="{Binding Filters.TagChoices.Query}"
+                                                        SelectedItem="{Binding Filters.Tag}"
+                                                        PlaceholderText="Any"
+                                                        AutomationProperties.Name="Tag" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Row="2" Grid.Column="1" Spacing="{StaticResource Space.1}">
+                                        <TextBlock Classes="small secondary" Text="Draft" />
+                                        <ComboBox HorizontalAlignment="Stretch"
+                                                  ItemsSource="{Binding Filters.DraftOptions}"
+                                                  SelectedItem="{Binding Filters.SelectedDraft}"
+                                                  AutomationProperties.Name="Draft">
+                                            <ComboBox.ItemTemplate>
+                                                <DataTemplate x:DataType="pr:DraftOption">
+                                                    <TextBlock Text="{Binding Text}" />
+                                                </DataTemplate>
+                                            </ComboBox.ItemTemplate>
+                                        </ComboBox>
+                                    </StackPanel>
+                                    <CheckBox Grid.Row="3" Content="Flagged by me" IsChecked="{Binding Filters.FlaggedByMe}"
+                                              ToolTip.Tip="Only the pull requests you flagged (G flags the selected one)" />
+                                    <CheckBox Grid.Row="3" Grid.Column="1" IsChecked="{Binding Filters.Abandoned}"
+                                              AutomationProperties.Name="Abandoned (last 30 days)"
+                                              ToolTip.Tip="Also list the pull requests abandoned in the last 30 days, in a group of their own at the end">
+                                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}">
+                                            <TextBlock Text="Abandoned" />
+                                            <TextBlock Classes="muted" Text="(last 30 days)" />
+                                        </StackPanel>
+                                    </CheckBox>
+                                </Grid>
+
+                                <ItemsControl ItemsSource="{Binding Filters.Chips}" IsVisible="{Binding Filters.HasChips}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <WrapPanel ItemSpacing="{StaticResource Space.1}" LineSpacing="{StaticResource Space.1}" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="pr:FilterChipItem">
+                                            <c:FilterChip Text="{Binding Text}" Command="{Binding Remove}"
+                                                          AutomationProperties.Name="{Binding Text, StringFormat='Remove the filter {0}'}" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{StaticResource Space.1}" DockPanel.Dock="Top" IsVisible="{Binding Panel.ShowsFoldControls}" Margin="{StaticResource Inset.Row}">
+                            <Button Classes="ghost" Content="Expand all" Command="{Binding Panel.ExpandAllGroupsCommand}" />
+                            <Button Classes="ghost" Content="Collapse all" Command="{Binding Panel.CollapseAllGroupsCommand}" />
+                        </StackPanel>
+                        <ScrollViewer>
+                            <pr:PullRequestSections DataContext="{Binding Panel}" Margin="{StaticResource Inset.1}" />
+                        </ScrollViewer>
+                    </DockPanel>
+                </Border>
+            </c:PaneFrame>
+
+            <!-- The divider: drag to resize the list; the width is saved in settings. -->
+            <GridSplitter x:Name="Splitter" Grid.Column="1" Classes="pane" ResizeDirection="Columns" />
+
+            <!-- Detail -->
+            <c:PaneFrame x:Name="DetailFrame" Grid.Column="2" IsActive="{Binding Panes.IsDetailFocused}" AutomationProperties.Name="Detail">
+                <pr:PullRequestDetailView DataContext="{Binding Panel.Detail}" />
+            </c:PaneFrame>
+
+            <!-- The footer, under every pane (it stays while the list is hidden): the notice, the chip, the focused pane's keys,
+                 the selection's kind keys (below) and the hide keys, giving way in a stated order when narrow. -->
+            <c:PaneFooter Grid.Row="1" Grid.ColumnSpan="3" Panes="{Binding Panes}" Subject="{Binding SubjectName}" HasFilter="True">
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.4}">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" IsVisible="{Binding !Panel.Detail.IsReadOnly}">
+                        <c:KeyHint Keys="A" />
+                        <TextBlock Classes="small muted" Text="approve" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <pr:PullRequestKeyHints DataContext="{Binding Panel.Detail}" />
+                </StackPanel>
+            </c:PaneFooter>
+        </Grid>
+
+        <!-- Save, rename or delete a view: nothing goes to Azure DevOps, so it is the page's own dialog, with the confirm dialog's look. -->
+        <Panel Background="{DynamicResource Surface.Overlay}" IsVisible="{Binding Views.IsDialogOpen}">
+            <c:ConfirmDialog x:Name="ViewDialog"
+                             Title="{Binding Views.DialogTitle}"
+                             Description="{Binding Views.DialogDescription}"
+                             PrimaryText="{Binding Views.DialogConfirmText}"
+                             CancelText="Cancel"
+                             IsDestructive="{Binding Views.IsDialogDestructive}"
+                             CommentLabel="{Binding Views.DialogNameLabel}"
+                             CommentPlaceholder="A name, such as Team web"
+                             CommentText="{Binding Views.DialogName, Mode=TwoWay}"
+                             ConfirmsOnEnter="True"
+                             PrimaryCommand="{Binding Views.ConfirmDialogCommand}"
+                             CancelCommand="{Binding Views.CancelDialogCommand}"
+                             HorizontalAlignment="Center"
+                             VerticalAlignment="Top"
+                             Margin="{StaticResource Inset.Dialog}">
+                <c:ConfirmDialog.Details>
+                    <SelectableTextBlock Classes="mono small secondary" Text="{Binding Views.DialogDetails}" TextWrapping="Wrap" />
+                </c:ConfirmDialog.Details>
+            </c:ConfirmDialog>
+        </Panel>
+    </Panel>
+</UserControl>

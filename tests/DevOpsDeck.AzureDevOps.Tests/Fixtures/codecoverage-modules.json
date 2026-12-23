@@ -1,0 +1,19 @@
+{
+  "count": 1,
+  "value": [
+    {
+      "configuration": { "flavor": "Release", "platform": "Any CPU" },
+      "state": "finalized",
+      "modules": [
+        {
+          "name": "Sample.Search.dll",
+          "signature": "00000000-0000-0000-0000-000000000000",
+          "statistics": { "blocksCovered": 1200, "blocksNotCovered": 150, "linesCovered": 900, "linesNotCovered": 80, "linesPartiallyCovered": 20 },
+          "functions": [],
+          "blockCount": 1350
+        },
+        { "name": "Sample.Search.Native.dll", "statistics": { "blocksCovered": 30, "blocksNotCovered": 70 } }
+      ]
+    }
+  ]
+}

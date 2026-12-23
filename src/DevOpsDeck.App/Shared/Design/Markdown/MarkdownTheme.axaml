@@ -1,0 +1,79 @@
+<!--
+  MarkView's theme, then its keys mapped to our tokens and our type scale. Included from App.axaml in XAML (compiled):
+  a StyleInclude or ResourceInclude created in code is a trim warning (IL2026) under Native AOT.
+  Colours alias the token in each theme dictionary, so they switch with the theme as the tokens do.
+-->
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:mv="using:MarkView.Avalonia">
+    <StyleInclude Source="avares://MarkView.Avalonia/Themes/MarkdownTheme.axaml" />
+
+    <Styles.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Dark">
+                    <StaticResource x:Key="MarkdownLinkForeground" ResourceKey="Text.Accent" />
+                    <StaticResource x:Key="MarkdownCodeBlockBackground" ResourceKey="Surface.Raised" />
+                    <StaticResource x:Key="MarkdownCodeBlockBorder" ResourceKey="Border.Subtle" />
+                    <StaticResource x:Key="MarkdownCodeBlockForeground" ResourceKey="Text.Primary" />
+                    <StaticResource x:Key="MarkdownCodeInlineBackground" ResourceKey="Surface.Hover" />
+                    <StaticResource x:Key="MarkdownCodeInlineForeground" ResourceKey="Text.Primary" />
+                    <StaticResource x:Key="MarkdownCodeHeaderBackground" ResourceKey="Surface.Hover" />
+                    <StaticResource x:Key="MarkdownCodeHeaderForeground" ResourceKey="Text.Secondary" />
+                    <StaticResource x:Key="MarkdownCodeCopyButtonHoverBackground" ResourceKey="Surface.Pressed" />
+                    <StaticResource x:Key="MarkdownCodeLineNumberForeground" ResourceKey="Text.Muted" />
+                    <StaticResource x:Key="MarkdownBlockquoteBorder" ResourceKey="Border.Strong" />
+                    <StaticResource x:Key="MarkdownTableBorder" ResourceKey="Border.Default" />
+                    <StaticResource x:Key="MarkdownTableHeaderBackground" ResourceKey="Surface.Raised" />
+                    <StaticResource x:Key="MarkdownImageFailedForeground" ResourceKey="Text.Secondary" />
+                    <StaticResource x:Key="MarkdownImageFailedBackground" ResourceKey="Surface.Raised" />
+                    <StaticResource x:Key="MarkdownImageFailedBorder" ResourceKey="Border.Strong" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Light">
+                    <StaticResource x:Key="MarkdownLinkForeground" ResourceKey="Text.Accent" />
+                    <StaticResource x:Key="MarkdownCodeBlockBackground" ResourceKey="Surface.Raised" />
+                    <StaticResource x:Key="MarkdownCodeBlockBorder" ResourceKey="Border.Subtle" />
+                    <StaticResource x:Key="MarkdownCodeBlockForeground" ResourceKey="Text.Primary" />
+                    <StaticResource x:Key="MarkdownCodeInlineBackground" ResourceKey="Surface.Hover" />
+                    <StaticResource x:Key="MarkdownCodeInlineForeground" ResourceKey="Text.Primary" />
+                    <StaticResource x:Key="MarkdownCodeHeaderBackground" ResourceKey="Surface.Hover" />
+                    <StaticResource x:Key="MarkdownCodeHeaderForeground" ResourceKey="Text.Secondary" />
+                    <StaticResource x:Key="MarkdownCodeCopyButtonHoverBackground" ResourceKey="Surface.Pressed" />
+                    <StaticResource x:Key="MarkdownCodeLineNumberForeground" ResourceKey="Text.Muted" />
+                    <StaticResource x:Key="MarkdownBlockquoteBorder" ResourceKey="Border.Strong" />
+                    <StaticResource x:Key="MarkdownTableBorder" ResourceKey="Border.Default" />
+                    <StaticResource x:Key="MarkdownTableHeaderBackground" ResourceKey="Surface.Raised" />
+                    <StaticResource x:Key="MarkdownImageFailedForeground" ResourceKey="Text.Secondary" />
+                    <StaticResource x:Key="MarkdownImageFailedBackground" ResourceKey="Surface.Raised" />
+                    <StaticResource x:Key="MarkdownImageFailedBorder" ResourceKey="Border.Strong" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+
+            <!-- Sizes, spacing and fonts: the same in both themes. -->
+            <StaticResource x:Key="MarkdownCodeFontFamily" ResourceKey="Font.Mono" />
+            <StaticResource x:Key="MarkdownCodeFontSize" ResourceKey="FontSize.Small" />
+            <StaticResource x:Key="MarkdownCodeBlockCornerRadius" ResourceKey="Radius.Small" />
+            <StaticResource x:Key="MarkdownCodeBlockBorderThickness" ResourceKey="Edge.All" />
+            <StaticResource x:Key="MarkdownCodeBlockPadding" ResourceKey="Inset.Code" />
+            <StaticResource x:Key="MarkdownTableCellPadding" ResourceKey="Inset.Cell" />
+        </ResourceDictionary>
+    </Styles.Resources>
+
+    <!-- The viewer's own text: our UI font, base size and primary text colour. -->
+    <Style Selector="mv|MarkdownViewer">
+        <Setter Property="Foreground" Value="{DynamicResource Text.Primary}" />
+        <Setter Property="FontFamily" Value="{StaticResource Font.Ui}" />
+        <Setter Property="FontSize" Value="{StaticResource FontSize.Base}" />
+    </Style>
+
+    <!-- Heading sizes from the type scale; it has four sizes, so H3 to H6 differ by weight only. -->
+    <Style Selector=":is(TextBlock).markdown-h1">
+        <Setter Property="FontSize" Value="{StaticResource FontSize.Heading}" />
+    </Style>
+    <Style Selector=":is(TextBlock).markdown-h2">
+        <Setter Property="FontSize" Value="{StaticResource FontSize.Large}" />
+    </Style>
+    <Style Selector=":is(TextBlock).markdown-h3, :is(TextBlock).markdown-h4, :is(TextBlock).markdown-h5, :is(TextBlock).markdown-h6">
+        <Setter Property="FontSize" Value="{StaticResource FontSize.Base}" />
+    </Style>
+</Styles>

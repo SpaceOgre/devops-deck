@@ -1,0 +1,117 @@
+# Pull request threads guide
+
+The Comments tab: which threads show and in which order, their actions, likes, mentions, and the people suggested
+while typing. The root [AGENTS.md](../../AGENTS.md) rules apply: read it first. The page and the rest of the pane:
+[pull-requests.md](pull-requests.md). The same threads between a diff's lines:
+[diff-viewer.md](diff-viewer.md#comments-in-the-diff).
+
+`PullRequestComments` (`PullRequestDetailViewModel.Comments`) holds the rows, the selected thread and its actions;
+`ThreadRow` is one thread. There is **one list and one selected thread per pull request**, shared by the Comments tab,
+the Files tab's counts and the diff.
+
+## Which threads show
+
+- `PullRequestRules.IsShown`: a thread that is not deleted, not written by Azure DevOps itself (a
+  `CodeReviewThreadType` property, or a first comment of type system), with a comment left. The row's count, the pane
+  and the diff use this one rule.
+- Unresolved is active or pending. The resolved ones (fixed, won't fix, closed, by design, no status) are a folded
+  group.
+- **Order** (`ThreadOrder`): by each thread's **latest activity** (`PullRequestThread.LastActivity`), so a thread that
+  just got a reply counts as new; newest first unless the user chose otherwise. The choice is one for every pull
+  request (`settings.json`, `comments.order`), and every open pane follows it. An unknown value in the file reads
+  newest first and the rest of the file is kept. The selected thread stays selected through a switch.
+- Within a thread the comments read oldest first. The order does not touch the diff (by line), threads on an earlier
+  version and notifications (by id).
+- A long thread shows its first comment, how many are folded, and its last two (`ThreadRow.CollapseAbove`,
+  `ThreadRow.LastShown`).
+
+## Steady on reload
+
+- Rows are kept by thread id and comments by comment id (`ThreadRow.Update`, `KeyedListDiffer`), so a refresh or a
+  write builds only what changed: an unchanged comment keeps its `MarkdownView`. Building 150 of them pauses the
+  window for up to a second.
+- When threads move, the thread under the cursor, else the first in view, **stays where it is on screen**
+  (`PullRequestComments.ThreadsReordering`, `PullRequestComments.ThreadsReordered`). It is held for that one layout
+  pass and then let go, so an image loading or the reader's own scrolling is never pulled back.
+- An open reply dialog and its draft are never touched. "Loading the comments…" shows only while no thread is shown
+  yet.
+- The first answer is untracked; once the files are read the threads are read again tracked to the latest iteration,
+  and an untracked answer never replaces a tracked one ([Comments in the diff](diff-viewer.md#comments-in-the-diff)).
+
+## Thread actions
+
+Their subject is the selected thread (`ThreadSubject`, a `BoundActions<ThreadSubject>` of its own): the first
+unresolved one when they load.
+
+- **New comment**, **Reply** and **Comment on line** ask with a message field ([Actions](actions.md#actions)). A reply
+  to a resolved thread leaves it resolved, and the dialog says so.
+- **Resolve** and **Reactivate** are [direct](actions.md#direct-actions) (one builder for both and their Undo,
+  `ThreadStatusChange`). Undo sets the exact status the thread had; one with no known status asks first.
+- **What is sent at once acts only on a thread in view.** From a tab that does not show the selected thread, the key
+  only shows the Comments tab, and the next press acts. In an open diff it acts only on a thread that diff shows. The
+  palette's entry names the thread, so it acts from any tab (`PullRequestComments.StartNamedThreadAction`).
+- Won't fix, Closed and By design are not offered: they count as resolved too, and the browser has them.
+
+## Likes
+
+`usersLiked` comes with the threads. `CommentBlock` shows the thumb and count, on the Comments tab and in the diff
+alike.
+
+- A comment without likes shows the thumb only under the pointer or the focus. **While hidden it takes no pointer**,
+  so a tap there does not like it.
+- Like and Remove like are direct. The comment changes as soon as Azure DevOps accepts
+  (`PullRequestComments.ApplyLike`), then the threads are read again. No key: the cursor is on threads, not comments.
+- **Not offered while the signed-in user's id is unknown**: the app could not tell whose like it is, and Undo could
+  remove someone's.
+- 409 (already liked, or not liked) says so and offers no Undo. Every other refusal is in the app's words
+  (`CommentLikes`), never the server's. No answer, or one that does not refuse, is "not known whether it was sent"; a
+  success that cannot be read counts as sent.
+- The likers are named by display name; a blank one is "someone", never a sign-in name or id.
+
+## Mentions
+
+`#4102` (work item), `!4817` (pull request) and `@<guid>` (person) in the description and comments show as chips once
+known; the syntax rule is [Markdown](markdown.md#markdown)'s. `PullRequestMentions` is the pane's `IMarkdownMentions`.
+Before that, and when it cannot be read, the text stays as written.
+
+- A mentioned work item is read in the linked ones' batch. A pull request costs nothing when a list holds it, else one
+  read each, at most `PullRequestMentions.MaxPullRequestReads` per selection.
+- **People** are first matched, by id, to those the pull request already carries: author, reviewers, commenters, each
+  thread's `identities`, the signed-in user, then those read earlier on this connection. The rest are read in **one**
+  call on the identity service, [one of the token's exceptions](platform.md#azure-devops-client), once per id for the
+  connection's life (`ActiveConnection.IdentityNames`). An id not returned, or whose read failed, is `@unknown user`,
+  never the raw id in the line; a failed read is logged, not shown.
+- The preview of a comment knows the same people and reads nothing while typing.
+
+## Suggesting people while typing
+
+Typing `@` in a new comment, a reply or a line comment suggests people (the field's part:
+[Actions](actions.md#actions)); a work item's comments do not. `PullRequestMentionSources.For` gives the groups, each
+an `IMentionSource`:
+
+1. **The pull request's own people**, from what is loaded: author, reviewers, then the threads' authors and
+   `identities`.
+2. **The connection's team**: one page of 500, read the first time `@` is typed and once per connection
+   (`ActiveConnection.TeamMembers`), never at start. A refusal is not asked again until the connection changes;
+   another failure is asked again by the next dialog. Either leaves group 1 working and shows one muted line.
+
+- The whole organisation is not a group, on purpose: it would widen what the token is used for on the identity
+  service, a decision for the review.
+- Each person is listed once, in the first group that has them, the signed-in user last. Only an id that is a GUID is
+  offered. Groups and service accounts are offered only as reviewers.
+- Rows with the same name show the sign-in name instead of why the person is offered (`ActiveConnection.SignInNames`).
+
+## What must change together
+
+- **A thread**: `PullRequestRules.IsShown` and `Threads`, `PullRequestThread`, `ThreadComment`, `ThreadRow`, the
+  view's `ThreadTemplate`, `PullRequestConversationTests`; its actions `ThreadActionsTests`; its order
+  `ThreadOrderTests` and `ThreadOrderViewTests`.
+- **Mentions**: `MarkdownMentions` and `MentionsExtension` (the syntax), `PullRequestMentions`, the pane's loads
+  `WorkItems`, `MentionedPullRequests` and `MentionedPeople`, `CommentRendering`, `MentionChip`,
+  `MentionsAndTagsTests`. People by id also: `IdentitiesClient`, the address and its check in `AdoOrganization`,
+  `AdoHttpIdentitiesTests`, `IdentityNamesTests`.
+- **Suggesting**: `PullRequestMentionSources`, `Shared/Mentions/`, `MentionInput` and `MentionList` in
+  `Shared/Actions/`, the three message actions (`WithMentions`), `CoreClient.ListTeamMembersAsync`,
+  `PullRequestMentionsTests` and the `Mention*Tests`.
+- Fixtures: !4821's `threads-4821.json` has a thread of every status, a deleted and a system one, likes, every kind of
+  mention and a build service's coverage comment; !4833 the long thread.

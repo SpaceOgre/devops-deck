@@ -1,0 +1,308 @@
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Layout;
+using Avalonia.Threading;
+using DevOpsDeck.Phone;
+using DevOpsDeck.PhoneUi.Controls;
+using DevOpsDeck.PhoneUi.Screens;
+
+namespace DevOpsDeck.PhoneUi;
+
+/// <summary>
+/// The screens of the back stack, the places at the bottom and the notice line. It follows <see cref="Navigation"/>:
+/// a screen that is on the stack keeps its view, and so where it was scrolled to.
+/// </summary>
+internal sealed class Shell : Grid
+{
+    private static readonly (Place Place, string Name, string Icon)[] Places =
+    [
+        (Place.Mine, "Mine", "Icon.Home"),
+        (Place.Sprints, "Sprints", "Icon.Sprint"),
+        (Place.PullRequests, "Pull requests", "Icon.PullRequest"),
+        (Place.Code, "Code", "Icon.FileCode"),
+    ];
+
+    private readonly Phone.PhoneApp _app;
+    private readonly Panel _screens = new() { ClipToBounds = true };
+
+    // Over the places too: a choice that comes up from the bottom.
+    private readonly Panel _sheets = new() { ClipToBounds = true };
+    private readonly Panel _fronts = new() { ClipToBounds = true };
+    private readonly Grid _places = new() { ColumnDefinitions = new ColumnDefinitions("*,*,*,*") };
+    private readonly Border _placesBar;
+    private readonly TextBlock _notice = Ui.Text(string.Empty);
+    private readonly Border _noticeBox;
+    private readonly DispatcherTimer _noticeTimer = new() { Interval = TimeSpan.FromSeconds(3) };
+    private readonly List<ScreenView?> _views = [];
+
+    // Over the screens, which wait under it: the lock, or connecting.
+    private ScreenView? _front;
+    private Phone.Connection.PhoneSession? _shown;
+
+    internal Shell(Phone.PhoneApp app)
+    {
+        _app = app;
+        this.Token(BackgroundProperty, "Surface.Panel");
+        this.Token(TextElementFont, "Font.Ui");
+        RowDefinitions = new RowDefinitions("Auto,*,Auto");
+        if (app.Environment.IsInvented)
+        {
+            var invented = Ui.Small("Invented data, no network", "Status.Waiting.Foreground");
+            invented.HorizontalAlignment = HorizontalAlignment.Center;
+            Children.Add(new Border { Child = invented, Padding = new Thickness(Sizes.Gap, 2) }.Token(Border.BackgroundProperty, "Status.Waiting.Background"));
+        }
+
+        _placesBar = new Border { Child = _places, BorderThickness = new Thickness(0, 1, 0, 0) }
+            .Token(Border.BorderBrushProperty, "Border.Subtle").Token(Border.BackgroundProperty, "Surface.Raised");
+        _noticeBox = new Border
+        {
+            Child = _notice,
+            Padding = new Thickness(Sizes.Edge, Sizes.IconGap),
+            Margin = new Thickness(Sizes.Edge),
+            CornerRadius = new CornerRadius(Sizes.Radius),
+            VerticalAlignment = VerticalAlignment.Bottom,
+            IsVisible = false,
+        }.Token(Border.BackgroundProperty, "Surface.Pressed");
+        AutomationProperties.SetLiveSetting(_notice, AutomationLiveSetting.Polite);
+        Children.Add(_screens.At(row: 1));
+        Children.Add(_fronts.At(row: 1));
+        Children.Add(_placesBar.At(row: 2));
+        Children.Add(_sheets.At(row: 1));
+        SetRowSpan(_sheets, 2);
+        Children.Add(_noticeBox.At(row: 1));
+        _noticeTimer.Tick += (_, _) =>
+        {
+            _noticeTimer.Stop();
+            _noticeBox.IsVisible = false;
+        };
+    }
+
+    internal static Shell? Current { get; private set; }
+
+    internal Navigation Navigation => _app.Navigation;
+
+    private static AvaloniaProperty TextElementFont => Avalonia.Controls.Documents.TextElement.FontFamilyProperty;
+
+    /// <summary>One line at the bottom for a few seconds.</summary>
+    internal void Notice(string text)
+    {
+        _notice.Text = text;
+        _noticeBox.IsVisible = true;
+        _noticeTimer.Stop();
+        _noticeTimer.Start();
+    }
+
+    internal void OpenInBrowser(Uri address)
+    {
+        if (MainActivity.Current?.OpenInBrowser(address) != true)
+        {
+            Notice("This phone has no browser for that link.");
+        }
+    }
+
+    /// <summary>A link in a text: a pull request or work item of this project here, anything else in the browser.</summary>
+    internal void OpenLink(Uri link)
+    {
+        if (_app.Session?.ScreenFor(link) is { } screen)
+        {
+            Navigation.Push(screen);
+        }
+        else
+        {
+            OpenInBrowser(link);
+        }
+    }
+
+    /// <summary>The app is on screen again: what is shown is read again when it is old, and a token that could not be read is tried.</summary>
+    internal void Resumed()
+    {
+        (_front ?? _views.LastOrDefault())?.Opened();
+        _ = _app.StartAsync();
+    }
+
+    /// <summary>Android's back gesture under way: the screen follows the finger a little (0 to 1).</summary>
+    internal void BackProgress(double progress) =>
+        (_front ?? _views.LastOrDefault())?.Follow(progress);
+
+    protected override async void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        Current = this;
+        Navigation.Changed += ShowTop;
+        _app.Changed += Follow;
+        await _app.StartAsync();
+        Follow();
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        Navigation.Changed -= ShowTop;
+        _app.Changed -= Follow;
+        CloseFrom(0);
+        _shown = null;
+        Front(null);
+        if (ReferenceEquals(Current, this))
+        {
+            Current = null;
+        }
+
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    private void Follow()
+    {
+        if (!ReferenceEquals(_shown, _app.Session))
+        {
+            // Every view is of another connection.
+            CloseFrom(0);
+            _shown = _app.Session;
+        }
+
+        if (_app.IsLocked)
+        {
+            Front(_front as LockView ?? new LockView(_app));
+        }
+        else if (_app.Connecting is { } flow)
+        {
+            Front(_front is ConnectView view && view.Flow == flow ? view : new ConnectView(this, _app, flow));
+        }
+        else
+        {
+            var wasBehind = _front is not null;
+            Front(null);
+            if (wasBehind || _views.Count == 0)
+            {
+                ShowTop();
+            }
+        }
+    }
+
+    private void Front(ScreenView? view)
+    {
+        _screens.IsVisible = _sheets.IsVisible = view is null;
+        if (ReferenceEquals(view, _front))
+        {
+            return;
+        }
+
+        _front?.Closed();
+        _fronts.Children.Clear();
+        _front = view;
+        if (view is not null)
+        {
+            _placesBar.IsVisible = false;
+            _fronts.Children.Add(view);
+            view.Opened();
+        }
+    }
+
+    private void ShowTop()
+    {
+        if (_front is not null || _app.Session is not { } session)
+        {
+            return;
+        }
+
+        var stack = Navigation.Stack;
+        var kept = 0;
+        while (kept < stack.Count && kept < _views.Count && (_views[kept]?.IsOf(stack[kept]) ?? true))
+        {
+            kept++;
+        }
+
+        CloseFrom(kept);
+        while (_views.Count < stack.Count)
+        {
+            _views.Add(null);
+        }
+
+        // Under a sheet the screen it was opened from stays in sight.
+        var under = _views.Count - 1;
+        while (under > 0 && stack[under].IsSheet)
+        {
+            under--;
+        }
+
+        for (var i = 0; i < under; i++)
+        {
+            _views[i]?.IsVisible = false;
+        }
+
+        for (var i = under; i < _views.Count; i++)
+        {
+            Shown(i);
+        }
+
+        var view = _views[^1]!;
+        session.Keep(stack);
+        _placesBar.IsVisible = _views[under]!.ShowsPlaces;
+        DrawPlaces();
+        view.Opened();
+    }
+
+    // A view is made when its screen is in sight: after a restart the ones below wait until they are gone back to.
+    private void Shown(int index)
+    {
+        var screen = Navigation.Stack[index];
+        var view = _views[index];
+        if (view is null)
+        {
+            _views[index] = view = Create(_app.Session!, screen);
+            (screen.IsSheet ? _sheets : _screens).Children.Add(view);
+        }
+
+        view.IsVisible = true;
+        view.Follow(0);
+        view.Show(screen);
+    }
+
+    private ScreenView Create(Phone.Connection.PhoneSession session, Screen screen) => screen switch
+    {
+        PlaceScreen { Place: Place.Mine or Place.PullRequests } place => new ListsView(this, session, place.Place),
+        PlaceScreen { Place: Place.Sprints } => new SprintsView(this, session),
+        PlaceScreen place => new LaterView(this, place.Place),
+        WorkItemScreen item => new WorkItemView(this, session, item.Id),
+        SearchScreen => new SearchView(this, session),
+        SprintSheet => new SprintSheetView(this, session),
+        SprintFilterSheet => new SprintFilterView(this, session),
+        PullRequestScreen pr => new PullRequestView(this, session, pr.Id),
+        SettingsScreen => new SettingsView(this, _app, session),
+        FileScreen file => new FileView(this, session, file),
+        _ => throw new InvalidOperationException("A screen without a view."),
+    };
+
+    private void CloseFrom(int index)
+    {
+        foreach (var view in _views.Skip(index).OfType<ScreenView>())
+        {
+            view.Closed();
+            _screens.Children.Remove(view);
+            _sheets.Children.Remove(view);
+        }
+
+        _views.RemoveRange(index, _views.Count - index);
+    }
+
+    private void DrawPlaces()
+    {
+        _places.Children.Clear();
+        foreach (var (place, name, icon) in Places)
+        {
+            var here = place == Navigation.Place;
+            var colour = here ? "Text.Primary" : "Text.Muted";
+            var label = Ui.Text(name, TextSize.Small, colour, bold: here, wrap: false);
+            label.HorizontalAlignment = HorizontalAlignment.Center;
+
+            // A quarter of the screen each: like Android's own bars, these words stop growing before they are cut.
+            label.FontSize = PhoneType.InBar;
+            var picture = Ui.Icon(icon, Sizes.BarIcon, colour);
+            picture.HorizontalAlignment = HorizontalAlignment.Center;
+            var button = Ui.Flat(Ui.Column(Sizes.SmallGap, picture, label), () => Navigation.Go(place), here ? $"{name}, shown" : name);
+            button.HorizontalAlignment = HorizontalAlignment.Stretch;
+            button.Padding = new Thickness(2, Sizes.Gap);
+            button.MinHeight = Sizes.Places;
+            _places.Children.Add(button.At(column: (int)place));
+        }
+    }
+}

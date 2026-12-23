@@ -1,0 +1,48 @@
+<!-- Settings › Notifications. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:s="using:DevOpsDeck.App.Features.Settings"
+             x:Class="DevOpsDeck.App.Features.Settings.NotificationSettingsView"
+             x:DataType="s:NotificationSettingsViewModel">
+    <ScrollViewer>
+        <c:ReadableWidth MaxContentWidth="{StaticResource Size.SettingsPage.Max}">
+            <StackPanel Margin="{StaticResource Inset.6}" Spacing="{StaticResource Space.6}">
+                <TextBlock Classes="heading" Text="Notifications" AutomationProperties.HeadingLevel="1" />
+                <c:SettingCard>
+                    <c:SettingRow Title="Notify me" Description="{Binding Status}" IsProblem="{Binding HasProblem}">
+                        <c:Switch IsChecked="{Binding IsOn}" />
+                    </c:SettingRow>
+                    <c:SettingRow Title="Show titles in notifications" Description="Off: only ids, since they can show on the lock screen">
+                        <c:Switch IsChecked="{Binding ShowsTitles}" />
+                    </c:SettingRow>
+                </c:SettingCard>
+
+                <c:SettingCard Title="Tell me when" Note="{Binding KindsNote}" HelpCommand="{Binding OpenHelpCommand}" HelpTip="Help: Notifications">
+                    <ItemsControl ItemsSource="{Binding Kinds}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <c:RuledStackPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="s:NotificationKindRow">
+                                <c:SettingRow Title="{Binding Title}" Description="{Binding Description}">
+                                    <c:Switch IsChecked="{Binding IsOn}" IsEnabled="{Binding IsAvailable}" />
+                                </c:SettingRow>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </c:SettingCard>
+
+                <WrapPanel ItemSpacing="{StaticResource Space.2}" LineSpacing="{StaticResource Space.2}">
+                    <Button Content="Send a test notification" Command="{Binding SendTestCommand}"
+                            ToolTip.Tip="Sends an invented pull request the way a real notification is sent" />
+                    <Button Content="Remove the registration…" Command="{Binding RemoveRegistrationCommand}"
+                            IsVisible="{Binding CanRemoveRegistration}"
+                            ToolTip.Tip="Turns notifications off and removes what DevOpsDeck registered with Windows for them (also: DevOpsDeck.exe --unregister)" />
+                </WrapPanel>
+            </StackPanel>
+        </c:ReadableWidth>
+    </ScrollViewer>
+</UserControl>

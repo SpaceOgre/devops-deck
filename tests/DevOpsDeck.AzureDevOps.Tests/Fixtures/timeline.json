@@ -1,0 +1,13 @@
+{
+  "id": "5a3c1e00-0000-4000-8000-00000000c001",
+  "changeId": 41,
+  "records": [
+    { "id": "5a3c1e00-0000-4000-8000-00000000d001", "parentId": null, "type": "Stage", "name": "Build", "identifier": "build", "order": 1, "state": "completed", "result": "succeeded", "attempt": 1, "issues": [] },
+    { "id": "5a3c1e00-0000-4000-8000-00000000d002", "parentId": null, "type": "Stage", "name": "Integration tests", "identifier": "integration_tests", "order": 2, "state": "completed", "result": "failed", "attempt": 1 },
+    { "id": "5a3c1e00-0000-4000-8000-00000000d003", "parentId": "5a3c1e00-0000-4000-8000-00000000d002", "type": "Phase", "name": "Tests", "order": 1, "state": 2, "result": 2, "attempt": 1 },
+    { "id": "5a3c1e00-0000-4000-8000-00000000d004", "parentId": "5a3c1e00-0000-4000-8000-00000000d003", "type": "Job", "name": "Tests linux", "order": 1, "state": "completed", "result": "failed", "attempt": 1,
+      "issues": [ { "type": "error", "category": "General", "message": "3 tests failed.", "data": { "type": "error" } }, { "type": "warning", "message": "Slow test." } ] },
+    { "id": "5a3c1e00-0000-4000-8000-00000000d005", "parentId": null, "type": "Stage", "name": "Deploy", "identifier": "deploy", "order": 3, "state": "pending", "result": null, "attempt": 1 },
+    { "id": "5a3c1e00-0000-4000-8000-00000000d006", "parentId": "5a3c1e00-0000-4000-8000-00000000d004", "type": "Task", "name": "dotnet test", "state": "completed", "result": "newResult", "attempt": 1 }
+  ]
+}

@@ -1,0 +1,470 @@
+{
+  "count": 1,
+  "value": [
+    {
+      "configuration": {
+        "flavor": "Release",
+        "platform": "Any CPU"
+      },
+      "state": "finalized",
+      "modules": [
+        {
+          "name": "/agent/_work/1/s/src/Sample.Shared/Json/JsonDefaults.cs",
+          "signature": "00000000-0000-0000-0000-000000000000",
+          "signatureAge": 1,
+          "statistics": {
+            "linesCovered": 17,
+            "linesNotCovered": 0
+          },
+          "functions": [],
+          "blockCount": 0,
+          "blockData": ""
+        },
+        {
+          "name": "/agent/_work/1/s/src/Sample.Shared/Collections/RingBuffer.cs",
+          "signature": "00000000-0000-0000-0000-000000000000",
+          "signatureAge": 1,
+          "statistics": {
+            "linesCovered": 68,
+            "linesNotCovered": 3
+          },
+          "functions": [],
+          "blockCount": 0,
+          "blockData": ""
+        },
+        {
+          "name": "/agent/_work/1/s/src/Sample.Indexer/Ranking/Scorer.cs",
+          "signature": "00000000-0000-0000-0000-000000000000",
+          "signatureAge": 1,
+          "statistics": {
+            "linesCovered": 234,
+            "linesNotCovered": 67
+          },
+          "functions": [],
+          "blockCount": 0,
+          "blockData": ""
+        },
+        {
+          "name": "/agent/_work/1/s/src/Sample.Indexer/Segments/SegmentInfo.cs",
+          "signature": "00000000-0000-0000-0000-000000000000",
+          "signatureAge": 1,
+          "statistics": {
+            "linesCovered": 18,
+            "linesNotCovered": 0
+          },
+          "functions": [],
+          "blockCount": 0,
+          "blockData": ""
+        },
+        {
+          "name": "/agent/_work/1/s/src/Sample.Search.Api/Models/SearchResponse.cs",
+          "signature": "00000000-0000-0000-0000-000000000000",
+          "signatureAge": 1,
+          "statistics": {
+            "linesCovered": 19,
+            "linesNotCovered": 0
+          },
+          "functions": [],
+          "blockCount": 0,
+          "blockData": ""
+        },
+        {
+          "name": "/agent/_work/1/s/src/Sample.Search.Api/Controllers/SearchController.cs",
+          "signature": "00000000-0000-0000-0000-000000000000",
+          "signatureAge": 1,
+          "statistics": {
+            "linesCovered": 133,
+            "linesNotCovered": 53
+          },
+          "functions": [],
+          "blockCount": 0,
+          "blockData": ""
+        },
+        {
+          "name": "/agent/_work/1/s/src/Sample.Indexer/Synonyms/SynonymLoader.cs",
+          "signature": "00000000-0000-0000-0000-000000000000",
+          "signatureAge": 1,
+          "statistics": {
+            "linesCovered": 38,
+            "linesNotCovered": 58
+          },
+          "functions": [],
+          "blockCount": 0,
+          "blockData": ""
+        },
+        {
+          "name": "/agent/_work/1/s/src/Sample.Indexer/Synonyms/SynonymCache.cs",
+          "signature": "00000000-0000-0000-0000-000000000000",
+          "signatureAge": 1,
+          "statistics": {
+            "linesCovered": 37,
+            "linesNotCovered": 17
+          },
+          "functions": [],
+          "blockCount": 0,
+          "blockData": ""
+        },
+        {
+          "name": "/agent/_work/1/s/src/Sample.Search.Api/Models/SearchRequest.cs",
+          "signature": "00000000-0000-0000-0000-000000000000",
+          "signatureAge": 1,
+          "statistics": {
+            "linesCovered": 22,
+            "linesNotCovered": 0
+          },
+          "functions": [],
+          "blockCount": 0,
+          "blockData": ""
+        },
+        {
+          "name": "/agent/_work/1/s/src/Sample.Shared/Retry/RetryPolicy.cs",
+          "signature": "00000000-0000-0000-0000-000000000000",
+          "signatureAge": 1,
+          "statistics": {
+            "linesCovered": 50,
+            "linesNotCovered": 62
+          },
+          "functions": [],
+          "blockCount": 0,
+          "blockData": ""
+        },
+        {
+          "name": "/agent/_work/1/s/src/Sample.Indexer/Segments/SegmentStore.cs",
+          "signature": "00000000-0000-0000-0000-000000000000",
+          "signatureAge": 1,
+          "statistics": {
+            "linesCovered": 146,
+            "linesNotCovered": 52
+          },
+          "functions": [],
+          "blockCount": 0,
+          "blockData": ""
+        },
+        {
+          "name": "/agent/_work/1/s/src/Sample.Search.Api/Middleware/RequestLogging.cs",
+          "signature": "00000000-0000-0000-0000-000000000000",
+          "signatureAge": 1,
+          "statistics": {
+            "linesCovered": 9,
+            "linesNotCovered": 36
+          },
+          "functions": [],
+          "blockCount": 0,
+          "blockData": ""
+        },
+        {
+          "name": "/agent/_work/1/s/src/Sample.Shared/Collections/LruCache.cs",
+          "signature": "00000000-0000-0000-0000-000000000000",
+          "signatureAge": 1,
+          "statistics": {
+            "linesCovered": 106,
+            "linesNotCovered": 27
+          },
+          "functions": [],
+          "blockCount": 0,
+          "blockData": ""
+        },
+        {
+          "name": "/agent/_work/1/s/src/Sample.Shared/Text/Folding/Unicode/AccentFolder.cs",
+          "signature": "00000000-0000-0000-0000-000000000000",
+          "signatureAge": 1,
+          "statistics": {
+            "linesCovered": 81,
+            "linesNotCovered": 62
+          },
+          "functions": [],
+          "blockCount": 0,
+          "blockData": ""
+        },
+        {
+          "name": "/agent/_work/1/s/src/Sample.Search.Api/Controllers/SuggestController.cs",
+          "signature": "00000000-0000-0000-0000-000000000000",
+          "signatureAge": 1,
+          "statistics": {
+            "linesCovered": 44,
+            "linesNotCovered": 48
+          },
+          "functions": [],
+          "blockCount": 0,
+          "blockData": ""
+        },
+        {
+          "name": "/agent/_work/1/s/src/Sample.Indexer/IndexWriter.cs",
+          "signature": "00000000-0000-0000-0000-000000000000",
+          "signatureAge": 1,
+          "statistics": {
+            "linesCovered": 333,
+            "linesNotCovered": 79
+          },
+          "functions": [],
+          "blockCount": 0,
+          "blockData": ""
+        },
+        {
+          "name": "/agent/_work/1/s/src/Sample.Search.Api/Startup/ServiceSetup.cs",
+          "signature": "00000000-0000-0000-0000-000000000000",
+          "signatureAge": 1,
+          "statistics": {
+            "linesCovered": 50,
+            "linesNotCovered": 27
+          },
+          "functions": [],
+          "blockCount": 0,
+          "blockData": ""
+        },
+        {
+          "name": "/agent/_work/1/s/src/Sample.Shared/Retry/Backoff.cs",
+          "signature": "00000000-0000-0000-0000-000000000000",
+          "signatureAge": 1,
+          "statistics": {
+            "linesCovered": 27,
+            "linesNotCovered": 10
+          },
+          "functions": [],
+          "blockCount": 0,
+          "blockData": ""
+        },
+        {
+          "name": "/agent/_work/1/s/src/Sample.Indexer/Analysis/StopWords.cs",
+          "signature": "00000000-0000-0000-0000-000000000000",
+          "signatureAge": 1,
+          "statistics": {
+            "linesCovered": 6,
+            "linesNotCovered": 6
+          },
+          "functions": [],
+          "blockCount": 0,
+          "blockData": ""
+        },
+        {
+          "name": "/agent/_work/1/s/src/Sample.Indexer/Segments/SegmentMerger.cs",
+          "signature": "00000000-0000-0000-0000-000000000000",
+          "signatureAge": 1,
+          "statistics": {
+            "linesCovered": 185,
+            "linesNotCovered": 171
+          },
+          "functions": [],
+          "blockCount": 0,
+          "blockData": ""
+        },
+        {
+          "name": "/agent/_work/1/s/src/Sample.Search.Api/Paging/PageToken.cs",
+          "signature": "00000000-0000-0000-0000-000000000000",
+          "signatureAge": 1,
+          "statistics": {
+            "linesCovered": 38,
+            "linesNotCovered": 26
+          },
+          "functions": [],
+          "blockCount": 0,
+          "blockData": ""
+        },
+        {
+          "name": "/agent/_work/1/s/src/Sample.Indexer/Analysis/Tokenizer.cs",
+          "signature": "00000000-0000-0000-0000-000000000000",
+          "signatureAge": 1,
+          "statistics": {
+            "linesCovered": 211,
+            "linesNotCovered": 29
+          },
+          "functions": [],
+          "blockCount": 0,
+          "blockData": ""
+        },
+        {
+          "name": "/agent/_work/1/s/src/Sample.Shared/Guard.cs",
+          "signature": "00000000-0000-0000-0000-000000000000",
+          "signatureAge": 1,
+          "statistics": {
+            "linesCovered": 13,
+            "linesNotCovered": 13
+          },
+          "functions": [],
+          "blockCount": 0,
+          "blockData": ""
+        },
+        {
+          "name": "/agent/_work/1/s/src/Sample.Indexer/Synonyms/SynonymMap.cs",
+          "signature": "00000000-0000-0000-0000-000000000000",
+          "signatureAge": 1,
+          "statistics": {
+            "linesCovered": 190,
+            "linesNotCovered": 15
+          },
+          "functions": [],
+          "blockCount": 0,
+          "blockData": ""
+        },
+        {
+          "name": "/agent/_work/1/s/src/Sample.Shared/Text/Normaliser.cs",
+          "signature": "00000000-0000-0000-0000-000000000000",
+          "signatureAge": 1,
+          "statistics": {
+            "linesCovered": 83,
+            "linesNotCovered": 15
+          },
+          "functions": [],
+          "blockCount": 0,
+          "blockData": ""
+        },
+        {
+          "name": "/agent/_work/1/s/src/Sample.Search.Api/Program.cs",
+          "signature": "00000000-0000-0000-0000-000000000000",
+          "signatureAge": 1,
+          "statistics": {
+            "linesCovered": 27,
+            "linesNotCovered": 4
+          },
+          "functions": [],
+          "blockCount": 0,
+          "blockData": ""
+        },
+        {
+          "name": "/agent/_work/1/s/src/Sample.Indexer/Program.cs",
+          "signature": "00000000-0000-0000-0000-000000000000",
+          "signatureAge": 1,
+          "statistics": {
+            "linesCovered": 24,
+            "linesNotCovered": 0
+          },
+          "functions": [],
+          "blockCount": 0,
+          "blockData": ""
+        },
+        {
+          "name": "/agent/_work/1/s/src/Sample.Shared/Text/Folding/Unicode/CaseFolder.cs",
+          "signature": "00000000-0000-0000-0000-000000000000",
+          "signatureAge": 1,
+          "statistics": {
+            "linesCovered": 54,
+            "linesNotCovered": 7
+          },
+          "functions": [],
+          "blockCount": 0,
+          "blockData": ""
+        },
+        {
+          "name": "/agent/_work/1/s/src/Sample.Search.Api/Middleware/RateLimiter.cs",
+          "signature": "00000000-0000-0000-0000-000000000000",
+          "signatureAge": 1,
+          "statistics": {
+            "linesCovered": 42,
+            "linesNotCovered": 78
+          },
+          "functions": [],
+          "blockCount": 0,
+          "blockData": ""
+        },
+        {
+          "name": "/agent/_work/1/s/src/Sample.Indexer/IndexReader.cs",
+          "signature": "00000000-0000-0000-0000-000000000000",
+          "signatureAge": 1,
+          "statistics": {
+            "linesCovered": 259,
+            "linesNotCovered": 29
+          },
+          "functions": [],
+          "blockCount": 0,
+          "blockData": ""
+        },
+        {
+          "name": "/agent/_work/1/s/src/Sample.Search.Api/Models/Facet.cs",
+          "signature": "00000000-0000-0000-0000-000000000000",
+          "signatureAge": 1,
+          "statistics": {
+            "linesCovered": 9,
+            "linesNotCovered": 2
+          },
+          "functions": [],
+          "blockCount": 0,
+          "blockData": ""
+        },
+        {
+          "name": "/agent/_work/1/s/src/Sample.Indexer/Ranking/Boosts.cs",
+          "signature": "00000000-0000-0000-0000-000000000000",
+          "signatureAge": 1,
+          "statistics": {
+            "linesCovered": 41,
+            "linesNotCovered": 3
+          },
+          "functions": [],
+          "blockCount": 0,
+          "blockData": ""
+        },
+        {
+          "name": "/agent/_work/1/s/src/Sample.Indexer/Analysis/Stemmer.cs",
+          "signature": "00000000-0000-0000-0000-000000000000",
+          "signatureAge": 1,
+          "statistics": {
+            "linesCovered": 97,
+            "linesNotCovered": 63
+          },
+          "functions": [],
+          "blockCount": 0,
+          "blockData": ""
+        },
+        {
+          "name": "/agent/_work/1/s/src/Sample.Search.Api/Paging/Cursor.cs",
+          "signature": "00000000-0000-0000-0000-000000000000",
+          "signatureAge": 1,
+          "statistics": {
+            "linesCovered": 48,
+            "linesNotCovered": 10
+          },
+          "functions": [],
+          "blockCount": 0,
+          "blockData": ""
+        },
+        {
+          "name": "/agent/_work/1/s/src/Sample.Indexer/Ranking/Bm25.cs",
+          "signature": "00000000-0000-0000-0000-000000000000",
+          "signatureAge": 1,
+          "statistics": {
+            "linesCovered": 87,
+            "linesNotCovered": 1
+          },
+          "functions": [],
+          "blockCount": 0,
+          "blockData": ""
+        },
+        {
+          "name": "/agent/_work/1/s/src/Sample.Search.Api/Controllers/HealthController.cs",
+          "signature": "00000000-0000-0000-0000-000000000000",
+          "signatureAge": 1,
+          "statistics": {
+            "linesCovered": 14,
+            "linesNotCovered": 0
+          },
+          "functions": [],
+          "blockCount": 0,
+          "blockData": ""
+        },
+        {
+          "name": "/agent/_work/1/s/src/Sample.Shared/Clock.cs",
+          "signature": "00000000-0000-0000-0000-000000000000",
+          "signatureAge": 1,
+          "statistics": {
+            "linesCovered": 9,
+            "linesNotCovered": 0
+          },
+          "functions": [],
+          "blockCount": 0,
+          "blockData": ""
+        },
+        {
+          "name": "/agent/_work/1/s/src/Sample.Shared/Json/Converters/DateOnlyConverter.cs",
+          "signature": "00000000-0000-0000-0000-000000000000",
+          "signatureAge": 1,
+          "statistics": {
+            "linesCovered": 11,
+            "linesNotCovered": 30
+          },
+          "functions": [],
+          "blockCount": 0,
+          "blockData": ""
+        }
+      ]
+    }
+  ]
+}

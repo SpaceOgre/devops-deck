@@ -1,0 +1,78 @@
+{
+  "parents": [
+    "e9d71f5ee7c92d6dc9e92ffdad17b8bd49418f98"
+  ],
+  "treeId": "76f7e437faa5a7fce15d1ddcb9eaeaea377667b8",
+  "commitId": "86f7e437faa5a7fce15d1ddcb9eaeaea377667b8",
+  "author": {
+    "name": "Alex Example",
+    "email": "alex.example@example.test",
+    "date": "2026-12-14T09:05:00Z"
+  },
+  "committer": {
+    "name": "Alex Example",
+    "email": "alex.example@example.test",
+    "date": "2026-12-14T09:05:00Z"
+  },
+  "comment": "Keep one retry budget per tenant\n\nThe budget was shared by every export job.",
+  "commentTruncated": false,
+  "changeCounts": {
+    "Edit": 3,
+    "Add": 2,
+    "Delete": 1
+  },
+  "changes": [
+    {
+      "item": {
+        "gitObjectType": "tree",
+        "path": "/src/Export",
+        "url": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/items/src/Export?versionType=Commit",
+        "isFolder": true
+      },
+      "changeType": "edit"
+    },
+    {
+      "item": {
+        "gitObjectType": "blob",
+        "path": "/src/Export/RetryBudget.cs",
+        "url": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/items/src/Export/RetryBudget.cs?versionType=Commit"
+      },
+      "changeType": "edit"
+    },
+    {
+      "item": {
+        "gitObjectType": "blob",
+        "path": "/src/Export/TenantBudget.cs",
+        "url": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/items/src/Export/TenantBudget.cs?versionType=Commit"
+      },
+      "changeType": "add"
+    },
+    {
+      "item": {
+        "gitObjectType": "blob",
+        "path": "/src/Export/RetryPolicy.cs",
+        "url": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/items/src/Export/RetryPolicy.cs?versionType=Commit"
+      },
+      "changeType": "delete"
+    },
+    {
+      "item": {
+        "gitObjectType": "blob",
+        "path": "/src/Export/Options/ExportRetryOptions.cs",
+        "url": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/items/src/Export/Options/ExportRetryOptions.cs?versionType=Commit"
+      },
+      "changeType": "edit, rename",
+      "originalPath": "/src/Export/RetryOptions.cs"
+    },
+    {
+      "item": {
+        "gitObjectType": "blob",
+        "path": "/docs/images/retry-budget-states.png",
+        "url": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/items/docs/images/retry-budget-states.png?versionType=Commit"
+      },
+      "changeType": "add"
+    }
+  ],
+  "url": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/commits/86f7e437faa5a7fce15d1ddcb9eaeaea377667b8",
+  "remoteUrl": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_git/orders-api/commit/86f7e437faa5a7fce15d1ddcb9eaeaea377667b8"
+}

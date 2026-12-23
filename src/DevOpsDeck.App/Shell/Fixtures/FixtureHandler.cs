@@ -1,0 +1,222 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Text;
+using System.Text.Json;
+
+namespace DevOpsDeck.App.Shell.Fixtures;
+
+/// <summary>
+/// Answers Azure DevOps requests from the JSON files of a fixture folder, with no network. A request the
+/// manifest does not map fails loudly: it is written to stderr and answered with HTTP 501 and a message naming
+/// the request, which <c>AdoHttp</c> turns into an error the page shows. Requests are matched on method and
+/// path; an entry with a <c>query</c> also needs those query parameters, an entry with a <c>body</c> needs each of those
+/// texts in the request's body (ordinal; a dry run and the real run share a path), and the most specific entry wins (the
+/// pull request search answers "created by me" and "needs my review" from one path). Writes (<c>PUT</c>,
+/// <c>PATCH</c>) are answered like reads and recorded in <see cref="Requests"/>; nothing changes on later reads. A
+/// <c>.png</c>, <c>.jpg</c> or <c>.gif</c> file is answered as its bytes with that image type (an attachment), a
+/// <c>.txt</c> file as plain text (a job log), and a <c>.blob</c> file as its bytes with <c>application/octet-stream</c>
+/// (a file's content at a commit, for the diff). An entry
+/// with a <c>host</c> answers requests to that host (the identity service, <c>vssps.dev.azure.com</c>, for profile
+/// pictures), its path relative to <c>/{organisation name}/</c> there; a request to any host without such an entry is
+/// unmapped like any other.
+/// </summary>
+public sealed class FixtureHandler : HttpMessageHandler
+{
+    private readonly string _folder;
+    private readonly Uri _organization;
+    private readonly string _organizationName;
+    private readonly Dictionary<string, List<FixtureResponse>> _responses = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Lock _gate = new();
+    private readonly List<string> _requests = [];
+
+    /// <param name="folder">The fixture folder.</param>
+    /// <param name="organizationBase">The organisation's base address; paths without a host are relative to it.</param>
+    /// <param name="responses">The manifest's entries.</param>
+    /// <param name="organizationName">
+    /// The organisation's name, which paths on another host are relative to (<c>/{name}/</c>); the first segment of
+    /// <paramref name="organizationBase"/>'s path when left out.
+    /// </param>
+    public FixtureHandler(string folder, Uri organizationBase, IEnumerable<FixtureResponse> responses, string? organizationName = null)
+    {
+        ArgumentNullException.ThrowIfNull(organizationBase);
+        ArgumentNullException.ThrowIfNull(responses);
+        _folder = folder ?? throw new ArgumentNullException(nameof(folder));
+        _organization = organizationBase;
+        _organizationName = organizationName ?? organizationBase.AbsolutePath.Trim('/').Split('/')[0];
+        foreach (var response in responses)
+        {
+            var key = Key(response.Method ?? "GET", response.Host, response.Path);
+            if (!_responses.TryGetValue(key, out var list))
+            {
+                _responses[key] = list = [];
+            }
+
+            list.Add(response);
+        }
+    }
+
+    private readonly List<string> _unmapped = [];
+
+    /// <summary>
+    /// Whether an entry's <c>delay</c> is waited for (the app: a screenshot of a loading state). Tests turn it off
+    /// (<c>DefaultFixtures</c>), so no test waits for a delayed answer, whichever item it selects.
+    /// </summary>
+    public bool HonoursDelays { get; set; } = true;
+
+    /// <summary>The requests that had no fixture, for tests.</summary>
+    public IReadOnlyCollection<string> Unmapped
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return [.. _unmapped];
+            }
+        }
+    }
+
+    /// <summary>Every request answered or not, as <c>METHOD path?query</c>, for tests.</summary>
+    public IReadOnlyList<string> Requests
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return [.. _requests];
+            }
+        }
+    }
+
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var uri = request.RequestUri!;
+        var host = IsOrganizationHost(uri) ? null : uri.IdnHost.ToLowerInvariant();
+        var path = Relative(uri, host);
+        var shown = host is null ? path : $"{host}/{path}";
+        var key = Key(request.Method.Method, host, path);
+        var query = Query(uri);
+        lock (_gate)
+        {
+            _requests.Add($"{request.Method.Method} {shown}{uri.Query}");
+        }
+
+        var body = Candidates(key) is { } list && list.Any(c => c.Body is { Count: > 0 }) && request.Content is { } content
+            ? await content.ReadAsStringAsync(cancellationToken)
+            : string.Empty;
+        var response = _responses.TryGetValue(key, out var found) ? Best(found, query, body) : null;
+        if (response is null)
+        {
+            var message = $"Fixture mode: no fixture for {request.Method.Method} {shown} in {Path.Combine(_folder, FixtureManifest.FileName)}.";
+            lock (_gate)
+            {
+                _unmapped.Add($"{request.Method.Method} {shown}");
+            }
+
+            Console.Error.WriteLine(message);
+            return Json(HttpStatusCode.NotImplemented, $$"""{ "message": "{{JsonEncodedText.Encode(message)}}", "typeKey": "FixtureMissing" }""");
+        }
+
+        if (HonoursDelays && response.Delay is > 0 and var delay)
+        {
+            await Task.Delay(delay, cancellationToken);
+        }
+
+        var file = Path.Combine(_folder, response.File);
+        if (ImageType(file) is { } imageType)
+        {
+            // An attachment (an image a description shows): its bytes, as Azure DevOps serves a file.
+            var bytes = await File.ReadAllBytesAsync(file, cancellationToken);
+            return new HttpResponseMessage((HttpStatusCode)(response.Status ?? 200))
+            {
+                Content = new ByteArrayContent(bytes) { Headers = { ContentType = new MediaTypeHeaderValue(imageType) } },
+            };
+        }
+
+        if (string.Equals(Path.GetExtension(file), ".blob", StringComparison.OrdinalIgnoreCase))
+        {
+            // A file's content (Blobs - Get, Items - Get with download): its bytes exactly as written, whatever they are.
+            var bytes = await File.ReadAllBytesAsync(file, cancellationToken);
+            return new HttpResponseMessage((HttpStatusCode)(response.Status ?? 200))
+            {
+                Content = new ByteArrayContent(bytes) { Headers = { ContentType = new MediaTypeHeaderValue("application/octet-stream") } },
+            };
+        }
+
+        var text = await File.ReadAllTextAsync(file, cancellationToken);
+        if (Path.GetExtension(file).Equals(".txt", StringComparison.OrdinalIgnoreCase))
+        {
+            // A job log: plain text, as Builds - Get Build Log answers with Accept: text/plain.
+            return new HttpResponseMessage((HttpStatusCode)(response.Status ?? 200))
+            {
+                Content = new StringContent(text, Encoding.UTF8, "text/plain"),
+            };
+        }
+
+        return Json((HttpStatusCode)(response.Status ?? 200), text);
+    }
+
+    private List<FixtureResponse>? Candidates(string key) => _responses.TryGetValue(key, out var list) ? list : null;
+
+    // The entry whose query parameters are all in the request and whose body texts are all in its body, the one with the
+    // most of them; an entry without a query or body matches any request.
+    private static FixtureResponse? Best(List<FixtureResponse> candidates, Dictionary<string, string> query, string body)
+    {
+        FixtureResponse? best = null;
+        var bestScore = -1;
+        foreach (var candidate in candidates)
+        {
+            var wanted = Parse(candidate.Query);
+            var texts = candidate.Body ?? [];
+            if (wanted.All(p => query.TryGetValue(p.Key, out var value) && string.Equals(value, p.Value, StringComparison.OrdinalIgnoreCase))
+                && texts.All(t => body.Contains(t, StringComparison.Ordinal))
+                && wanted.Count + texts.Count > bestScore)
+            {
+                best = candidate;
+                bestScore = wanted.Count + texts.Count;
+            }
+        }
+
+        return best;
+    }
+
+    private static Dictionary<string, string> Query(Uri uri) => Parse(uri.Query.TrimStart('?'));
+
+    private static Dictionary<string, string> Parse(string? query)
+    {
+        var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var pair in (query ?? string.Empty).Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var equals = pair.IndexOf('=', StringComparison.Ordinal);
+            var name = Uri.UnescapeDataString(equals < 0 ? pair : pair[..equals]);
+            var value = equals < 0 ? string.Empty : Uri.UnescapeDataString(pair[(equals + 1)..]);
+            result[name] = value;
+        }
+
+        return result;
+    }
+
+    private static string? ImageType(string file) => Path.GetExtension(file).ToUpperInvariant() switch
+    {
+        ".PNG" => "image/png",
+        ".JPG" or ".JPEG" => "image/jpeg",
+        ".GIF" => "image/gif",
+        _ => null,
+    };
+
+    private static HttpResponseMessage Json(HttpStatusCode status, string body) =>
+        new(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
+
+    private static string Key(string method, string? host, string path) =>
+        $"{method.ToUpperInvariant()} {host?.ToLowerInvariant()}|{path.Trim('/')}";
+
+    private bool IsOrganizationHost(Uri uri) => string.Equals(uri.IdnHost, _organization.IdnHost, StringComparison.OrdinalIgnoreCase);
+
+    // On the organisation's host, relative to its base path; on another host, relative to "/{organisation name}/".
+    private string Relative(Uri uri, string? host)
+    {
+        var path = Uri.UnescapeDataString(uri.AbsolutePath);
+        var basePath = host is null ? Uri.UnescapeDataString(_organization.AbsolutePath) : $"/{_organizationName}/";
+        return path.StartsWith(basePath, StringComparison.OrdinalIgnoreCase) ? path[basePath.Length..] : path.TrimStart('/');
+    }
+}

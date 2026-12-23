@@ -1,0 +1,22 @@
+{
+  "count": 3,
+  "value": [
+    {
+      "commitId": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+      "author": { "name": "Noor Sample", "email": "noor@example.test", "date": "2026-12-13T16:40:00Z" },
+      "committer": { "name": "Noor Sample", "email": "noor@example.test", "date": "2026-12-13T16:41:00Z" },
+      "comment": "Merged PR 4821: Key the retry budget by tenant",
+      "commentTruncated": false
+    },
+    {
+      "commitId": "3333333333333333333333333333333333333333",
+      "committer": { "name": "Robin Sample", "date": "2026-12-12T10:00:00Z" },
+      "comment": "Merged PR 4817: Validate currency codes"
+    },
+    {
+      "commitId": "4444444444444444444444444444444444444444",
+      "committer": { "name": "Ivo Sample", "date": "2026-12-11T09:00:00Z" },
+      "comment": "Merged PR 4809: Retry pipeline docs"
+    }
+  ]
+}

@@ -1,0 +1,129 @@
+{
+  "id": "5a3c1e00-0000-4000-8000-0000000f4200",
+  "changeId": 9,
+  "records": [
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000f4210",
+      "parentId": null,
+      "type": "Stage",
+      "name": "Build",
+      "identifier": "build",
+      "order": 1,
+      "state": "completed",
+      "result": "succeeded",
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": []
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000f4211",
+      "parentId": "5a3c1e00-0000-4000-8000-0000000f4210",
+      "type": "Phase",
+      "name": "Build",
+      "identifier": "build.__default",
+      "order": 1,
+      "state": "completed",
+      "result": "succeeded",
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": []
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000f4212",
+      "parentId": "5a3c1e00-0000-4000-8000-0000000f4211",
+      "type": "Job",
+      "name": "Build",
+      "identifier": "build.Build",
+      "order": 1,
+      "state": "completed",
+      "result": "succeeded",
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": []
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000f4220",
+      "parentId": null,
+      "type": "Stage",
+      "name": "Unit tests",
+      "identifier": "unit_tests",
+      "order": 2,
+      "state": "completed",
+      "result": "failed",
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": []
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000f4221",
+      "parentId": "5a3c1e00-0000-4000-8000-0000000f4220",
+      "type": "Phase",
+      "name": "Unit tests",
+      "identifier": "unit_tests.__default",
+      "order": 1,
+      "state": "completed",
+      "result": "failed",
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": []
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000f4222",
+      "parentId": "5a3c1e00-0000-4000-8000-0000000f4221",
+      "type": "Job",
+      "name": "Test variants",
+      "identifier": "unit_tests.Testvariants",
+      "order": 1,
+      "state": "completed",
+      "result": "failed",
+      "attempt": 1,
+      "errorCount": 1,
+      "issues": [
+        {
+          "type": "error",
+          "category": "General",
+          "message": "VariantIndexTests.Indexes_each_variant: expected 3 documents, found 1."
+        }
+      ]
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000f4230",
+      "parentId": null,
+      "type": "Stage",
+      "name": "Publish",
+      "identifier": "publish",
+      "order": 3,
+      "state": "completed",
+      "result": "skipped",
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": []
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000f4231",
+      "parentId": "5a3c1e00-0000-4000-8000-0000000f4230",
+      "type": "Phase",
+      "name": "Publish",
+      "identifier": "publish.__default",
+      "order": 1,
+      "state": "completed",
+      "result": "skipped",
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": []
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000f4232",
+      "parentId": "5a3c1e00-0000-4000-8000-0000000f4231",
+      "type": "Job",
+      "name": "Publish index",
+      "identifier": "publish.Publishindex",
+      "order": 1,
+      "state": "completed",
+      "result": "skipped",
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": []
+    }
+  ]
+}

@@ -1,0 +1,134 @@
+{
+  "count": 1,
+  "value": [
+    {
+      "configuration": {
+        "flavor": "Release",
+        "platform": "Any CPU"
+      },
+      "state": "finalized",
+      "modules": [
+        {
+          "name": "Sample.Search.Indexer.dll",
+          "signature": "00000000-0000-0000-0000-000000000000",
+          "signatureAge": 1,
+          "statistics": {
+            "blocksCovered": 1864,
+            "blocksNotCovered": 93,
+            "linesCovered": 1332,
+            "linesNotCovered": 59,
+            "linesPartiallyCovered": 7
+          },
+          "functions": [],
+          "blockCount": 1957,
+          "blockData": ""
+        },
+        {
+          "name": "Sample.Search.Api.dll",
+          "signature": "00000000-0000-0000-0000-000000000000",
+          "signatureAge": 1,
+          "statistics": {
+            "blocksCovered": 2462,
+            "blocksNotCovered": 2970,
+            "linesCovered": 1759,
+            "linesNotCovered": 2032,
+            "linesPartiallyCovered": 89
+          },
+          "functions": [],
+          "blockCount": 5432,
+          "blockData": ""
+        },
+        {
+          "name": "Sample.Search.Synonyms.dll",
+          "signature": "00000000-0000-0000-0000-000000000000",
+          "signatureAge": 1,
+          "statistics": {
+            "blocksCovered": 4067,
+            "blocksNotCovered": 275,
+            "linesCovered": 2906,
+            "linesNotCovered": 188,
+            "linesPartiallyCovered": 8
+          },
+          "functions": [],
+          "blockCount": 4342,
+          "blockData": ""
+        },
+        {
+          "name": "Sample.Search.Paging.dll",
+          "signature": "00000000-0000-0000-0000-000000000000",
+          "signatureAge": 1,
+          "statistics": {
+            "blocksCovered": 2725,
+            "blocksNotCovered": 663,
+            "linesCovered": 1947,
+            "linesNotCovered": 465,
+            "linesPartiallyCovered": 8
+          },
+          "functions": [],
+          "blockCount": 3388,
+          "blockData": ""
+        },
+        {
+          "name": "Sample.Search.Highlighting.dll",
+          "signature": "00000000-0000-0000-0000-000000000000",
+          "signatureAge": 1,
+          "statistics": {
+            "blocksCovered": 3981,
+            "blocksNotCovered": 863,
+            "linesCovered": 2844,
+            "linesNotCovered": 531,
+            "linesPartiallyCovered": 85
+          },
+          "functions": [],
+          "blockCount": 4844,
+          "blockData": ""
+        },
+        {
+          "name": "Sample.Search.Storage.dll",
+          "signature": "00000000-0000-0000-0000-000000000000",
+          "signatureAge": 1,
+          "statistics": {
+            "blocksCovered": 1282,
+            "blocksNotCovered": 1861,
+            "linesCovered": 916,
+            "linesNotCovered": 1178,
+            "linesPartiallyCovered": 151
+          },
+          "functions": [],
+          "blockCount": 3143,
+          "blockData": ""
+        },
+        {
+          "name": "Sample.Search.Contracts.dll",
+          "signature": "00000000-0000-0000-0000-000000000000",
+          "signatureAge": 1,
+          "statistics": {
+            "blocksCovered": 481,
+            "blocksNotCovered": 394,
+            "linesCovered": 344,
+            "linesNotCovered": 270,
+            "linesPartiallyCovered": 11
+          },
+          "functions": [],
+          "blockCount": 875,
+          "blockData": ""
+        },
+        {
+          "name": "Sample.Search.Hosting.dll",
+          "signature": "00000000-0000-0000-0000-000000000000",
+          "signatureAge": 1,
+          "statistics": {
+            "blocksCovered": 637,
+            "blocksNotCovered": 107,
+            "linesCovered": 456,
+            "linesNotCovered": 71,
+            "linesPartiallyCovered": 5
+          },
+          "functions": [],
+          "blockCount": 744,
+          "blockData": ""
+        }
+      ]
+    }
+  ]
+}

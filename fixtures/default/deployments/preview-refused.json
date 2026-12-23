@@ -1,0 +1,9 @@
+{
+  "$id": "1",
+  "innerException": null,
+  "message": "/deploy/azure-pipelines-deploy.yml (Line: 14, Col: 3): The 'includeDocs' parameter value 'True' is not a valid value. A Hotfix run deploys no docs site.",
+  "typeName": "Microsoft.Azure.Pipelines.WebApi.PipelineValidationException, Microsoft.Azure.Pipelines.WebApi",
+  "typeKey": "PipelineValidationException",
+  "errorCode": 0,
+  "eventId": 3000
+}

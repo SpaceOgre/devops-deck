@@ -1,0 +1,149 @@
+<!-- Connect: three steps, one at a time, in one card. Nothing is saved before the last button. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:connect="using:DevOpsDeck.App.Features.Connect"
+             xmlns:connection="using:DevOpsDeck.App.Shared.Connection"
+             x:Class="DevOpsDeck.App.Features.Connect.ConnectView"
+             x:DataType="connect:ConnectViewModel">
+    <DockPanel>
+        <Border DockPanel.Dock="Top"
+                Height="{StaticResource Size.Toolbar}"
+                Padding="{StaticResource Inset.Row}"
+                BorderBrush="{DynamicResource Border.Subtle}"
+                BorderThickness="{StaticResource Edge.Bottom}">
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Classes="title" Text="{Binding PageTitle}" VerticalAlignment="Center" />
+                <Button Grid.Column="1" Classes="ghost" Content="Cancel" Command="{Binding CancelCommand}"
+                        ToolTip.Tip="Keep the connection as it is" IsVisible="{Binding HasConnection}" />
+            </Grid>
+        </Border>
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+            <Border Name="Card" Background="{DynamicResource Surface.Panel}" BorderBrush="{DynamicResource Border.Subtle}"
+                    BorderThickness="{StaticResource Edge.All}" CornerRadius="{StaticResource Radius.Large}" Width="{StaticResource Size.Dialog}" Padding="{StaticResource Inset.6}" Margin="{StaticResource Inset.6}"
+                    HorizontalAlignment="Center" VerticalAlignment="Top">
+                <StackPanel Spacing="{StaticResource Space.4}">
+                    <StackPanel Spacing="{StaticResource Space.1}">
+                        <TextBlock Classes="small muted" Text="{Binding StepText}" />
+                        <TextBlock Classes="heading" Text="{Binding StepTitle}" TextWrapping="Wrap"
+                                   AutomationProperties.HeadingLevel="1" AutomationProperties.LiveSetting="Polite" />
+                    </StackPanel>
+
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.2}"
+                          IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}">
+                        <c:GlyphIcon Data="{StaticResource Icon.Info}" Foreground="{DynamicResource Status.Waiting.Foreground}" VerticalAlignment="Top" />
+                        <TextBlock Grid.Column="1" Text="{Binding Notice}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                    </Grid>
+
+                    <!-- Step 1 -->
+                    <StackPanel Spacing="{StaticResource Space.4}" IsVisible="{Binding IsOrganisationStep}">
+                        <TextBlock Classes="secondary" Text="Paste any link from Azure DevOps. The app reads the address from it." TextWrapping="Wrap" />
+                        <StackPanel Spacing="{StaticResource Space.1}">
+                            <TextBlock Classes="small secondary" Text="Address or link" />
+                            <TextBox Name="AddressBox" Text="{Binding Address}" PlaceholderText="https://dev.azure.com/your-org"
+                                     AutomationProperties.Name="Address or link">
+                                <TextBox.KeyBindings>
+                                    <KeyBinding Gesture="Enter" Command="{Binding NextCommand}" />
+                                </TextBox.KeyBindings>
+                            </TextBox>
+                        </StackPanel>
+                        <c:ErrorBanner Text="{Binding Error}" />
+                        <Separator />
+                        <TextBlock Classes="secondary" Text="Did a colleague give you a profile file? It fills in the organisation, project and team." TextWrapping="Wrap" />
+                        <Button HorizontalAlignment="Left" Content="Use a profile file…" Command="{Binding PickProfileCommand}" />
+                    </StackPanel>
+
+                    <!-- Step 2 -->
+                    <StackPanel Spacing="{StaticResource Space.4}" IsVisible="{Binding IsTokenStep}">
+                        <TextBlock Classes="secondary" Text="{Binding TokenFor}" TextWrapping="Wrap" />
+                        <connection:TokenGuideView DataContext="{Binding Guide}" />
+                        <StackPanel Spacing="{StaticResource Space.1}">
+                            <TextBlock Classes="small secondary" Text="Paste it here" />
+                            <TextBox Name="TokenBox" Text="{Binding Token}" PasswordChar="•" PlaceholderText="Your token" AutomationProperties.Name="Your token">
+                                <TextBox.KeyBindings>
+                                    <KeyBinding Gesture="Enter" Command="{Binding CheckTokenCommand}" />
+                                </TextBox.KeyBindings>
+                            </TextBox>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" IsVisible="{Binding IsCheckingToken}">
+                            <c:StatusDot Status="Running" ShowGlyph="True" />
+                            <TextBlock Classes="small secondary" Text="Checking…" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <!-- Step 3 -->
+                    <StackPanel Spacing="{StaticResource Space.4}" IsVisible="{Binding IsProjectStep}">
+                        <StackPanel Spacing="{StaticResource Space.2}">
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.2}">
+                                <c:StatusDot Status="Succeeded" ShowGlyph="True" VerticalAlignment="Top" />
+                                <TextBlock Grid.Column="1" TextWrapping="Wrap">
+                                    <Run Text="Signed in as" /> <Run Classes="title" FontWeight="SemiBold" Text="{Binding SignedInAs, Mode=OneWay}" />
+                                </TextBlock>
+                            </Grid>
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.2}" IsVisible="{Binding Access.IsChecking}">
+                                <c:StatusDot Status="Running" ShowGlyph="True" VerticalAlignment="Top" />
+                                <TextBlock Grid.Column="1" Classes="secondary" Text="Checking what the token can do…" TextWrapping="Wrap" />
+                            </Grid>
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.2}"
+                                  IsVisible="{Binding Access.Missing, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                <c:GlyphIcon Data="{StaticResource Icon.Info}" Foreground="{DynamicResource Status.Waiting.Foreground}" VerticalAlignment="Top" />
+                                <StackPanel Grid.Column="1" Spacing="{StaticResource Space.1}">
+                                    <TextBlock Text="{Binding Access.Missing}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                                    <Button Classes="ghost link" Margin="{StaticResource Inset.FlushButton}" HorizontalAlignment="Left"
+                                            Content="Why?" Command="{Binding Access.ToggleWhyCommand}" />
+                                    <TextBlock Classes="small secondary" Text="{Binding Access.Why}" TextWrapping="Wrap" IsVisible="{Binding Access.ShowsWhy}" />
+                                </StackPanel>
+                            </Grid>
+                            <TextBlock Classes="small muted" Text="{Binding Access.Note}" TextWrapping="Wrap"
+                                       IsVisible="{Binding Access.Note, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                        </StackPanel>
+                        <StackPanel Spacing="{StaticResource Space.1}">
+                            <TextBlock Classes="small secondary" Text="Project" />
+                            <c:SearchPicker Name="ProjectPicker" HorizontalAlignment="Stretch"
+                                            ItemsSource="{Binding ProjectChoices.Matches}" SearchText="{Binding ProjectChoices.Query}"
+                                            SelectedItem="{Binding SelectedProject}" PlaceholderText="Type to search the projects"
+                                            AutomationProperties.Name="Project" />
+                        </StackPanel>
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.2}"
+                              IsVisible="{Binding ImportNotice, Converter={x:Static ObjectConverters.IsNotNull}}">
+                            <c:GlyphIcon Data="{StaticResource Icon.Info}" Foreground="{DynamicResource Status.Waiting.Foreground}" VerticalAlignment="Top" />
+                            <TextBlock Grid.Column="1" Text="{Binding ImportNotice}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                        </Grid>
+                        <StackPanel Spacing="{StaticResource Space.1}">
+                            <TextBlock Classes="small secondary" Text="Team" />
+                            <c:SearchPicker HorizontalAlignment="Stretch"
+                                            ItemsSource="{Binding TeamChoices.Matches}" SearchText="{Binding TeamChoices.Query}"
+                                            SelectedItem="{Binding SelectedTeam}" PlaceholderText="Type to search the teams"
+                                            AutomationProperties.Name="Team" />
+                            <TextBlock Classes="small muted" Text="Decides which sprints and backlog you see" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" IsVisible="{Binding IsLoadingTeams}">
+                            <c:StatusDot Status="Running" ShowGlyph="True" />
+                            <TextBlock Classes="small secondary" Text="Reading the teams…" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.2}"
+                              IsVisible="{Binding ReplaceNotice, Converter={x:Static ObjectConverters.IsNotNull}}">
+                            <c:GlyphIcon Data="{StaticResource Icon.Info}" Foreground="{DynamicResource Status.Waiting.Foreground}" VerticalAlignment="Top" />
+                            <StackPanel Grid.Column="1" Spacing="{StaticResource Space.2}">
+                                <TextBlock Text="{Binding ReplaceNotice}" TextWrapping="Wrap" />
+                                <Button HorizontalAlignment="Left" Content="{x:Static connection:KeptProfile.OfferText}"
+                                        Command="{Binding ExportProfileCommand}" IsVisible="{Binding OffersExport}" />
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+
+                    <Panel IsVisible="{Binding !IsOrganisationStep}">
+                        <c:ErrorBanner Text="{Binding Error}" />
+                    </Panel>
+
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{StaticResource Space.2}">
+                        <Button Content="Back" Command="{Binding PreviousCommand}" IsVisible="{Binding !IsOrganisationStep}" />
+                        <Button Classes="primary" Content="Next" Command="{Binding NextCommand}" IsVisible="{Binding IsOrganisationStep}" />
+                        <Button Classes="primary" Content="Check it" Command="{Binding CheckTokenCommand}" IsVisible="{Binding IsTokenStep}" />
+                        <Button Classes="primary" Content="{Binding SaveLabel}" Command="{Binding SaveCommand}" IsVisible="{Binding IsProjectStep}" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

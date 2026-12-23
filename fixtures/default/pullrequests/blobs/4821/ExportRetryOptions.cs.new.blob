@@ -1,0 +1,11 @@
+namespace Sample.Export.Options;
+
+/// <summary>Retry settings, from the export section of the configuration.</summary>
+public sealed class ExportRetryOptions
+{
+    public int LimitPerTenant { get; set; } = 20;
+
+    public int WindowMinutes { get; set; } = 60;
+
+    public bool Enabled { get; set; } = true;
+}

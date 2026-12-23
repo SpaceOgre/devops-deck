@@ -1,0 +1,25 @@
+{
+  "id": "5a3c1e00-0000-4000-8000-00000000c131",
+  "status": "running",
+  "message": "",
+  "checkRuns": [
+    {
+      "id": "5a3c1e00-0000-4000-8000-00000000a131",
+      "createdDate": "2026-12-14T06:40:00Z",
+      "checkConfigurationRef": {
+        "id": 18,
+        "type": {
+          "id": "8c6f20a7-a545-4486-9777-f762fafe0d4d",
+          "name": "Approval"
+        },
+        "resource": {
+          "type": "environment",
+          "id": "8",
+          "name": "Test"
+        }
+      },
+      "status": "running",
+      "resultMessage": null
+    }
+  ]
+}

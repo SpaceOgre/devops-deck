@@ -1,0 +1,47 @@
+using Avalonia;
+using Avalonia.Media;
+
+namespace DevOpsDeck.PhoneUi.Controls;
+
+/// <summary>
+/// The type scale on a phone: the design's four sizes, larger than on a desktop and times Android's font size setting.
+/// Set over the tokens, so linked styles (Markdown) use them too.
+/// </summary>
+internal static class PhoneType
+{
+    private static readonly (string Key, double Size)[] Scale =
+    [
+        (TextSize.Small, 13),
+        (TextSize.Base, 15),
+        (TextSize.Large, 17),
+        (TextSize.Heading, 22),
+        // The theme's own controls: text boxes, switches, menus.
+        ("ControlContentThemeFontSize", 15),
+    ];
+
+    /// <summary>Android's font size setting, 1 when it is not changed.</summary>
+    internal static double Factor { get; private set; }
+
+    /// <summary>The small size where there is no room for the largest settings.</summary>
+    internal static double InBar => Math.Round(13 * Math.Min(Factor, 1.3), 1);
+
+    /// <summary>True when the sizes changed: what was drawn with the old ones has to be drawn again.</summary>
+    internal static bool Apply(Application app, double factor)
+    {
+        if (Factor == factor)
+        {
+            return false;
+        }
+
+        Factor = factor;
+        foreach (var (key, size) in Scale)
+        {
+            app.Resources[key] = Math.Round(size * factor, 1);
+        }
+
+        // Inter is not in the app: Android's own font, which also has every alphabet a name is written in.
+        app.Resources["Font.Ui"] = FontFamily.Default;
+        app.Resources["Font.Mono"] = new FontFamily("monospace");
+        return true;
+    }
+}

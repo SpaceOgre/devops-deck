@@ -1,0 +1,92 @@
+<!--
+  One work item row (part of the slice's public contract): home and the Sprints page show the same row. 48 px on two
+  lines, as the pull request row. Line 1: the type's icon in its colour, the title (semibold on a story), the id and the
+  age. Line 2, starting under the title: the assignee (avatar and name, on every row of both pages, mine too;
+  "Unassigned" without an avatar), on a story that heads its tasks and bugs in a sprint other than
+  its own "Story in Sprint 23" (and its title greyed, muted, as Azure DevOps greys a parent from another sprint), then at the right the environment badges ("Test v2.8.0", in
+  promotion order), a story's progress ("3/5 done", Sprints page only) and the state label. A task or bug under its story
+  is indented on both lines, so the hierarchy reads without colour. Narrow, line 1 only trims the title (icon, id and age
+  stay whole); line 2 gives way the "Story in" note first (gone; the tooltip keeps it), then the environment badges
+  (their compact form, the last environment by name, then gone), then the assignee (the name trims down to the avatar, then both go), then the progress (its compact form, "3/5"); the
+  state label never gives way, nor does the reason of a kept row (RowSelection.Kept), whose title is greyed. The type, id, full title, environments and the "Story in" note are the row's tooltip.
+  On the Sprints page (HasFoldColumn), a fold column comes first: a story's chevron shows or hides its tasks and bugs,
+  and under it a task or bug keeps the column empty, so it stays indented under its story.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:design="using:DevOpsDeck.App.Shared.Design"
+             xmlns:wi="using:DevOpsDeck.App.Features.WorkItems"
+             x:Class="DevOpsDeck.App.Features.WorkItems.WorkItemRow"
+             x:DataType="wi:WorkItemRowViewModel"
+             Height="{StaticResource Size.Row.Double}"
+             ToolTip.Tip="{Binding ToolTip}">
+    <DockPanel Background="Transparent">
+        <!-- Sprints and Backlog: a story's chevron (its tasks and bugs shown or hidden), or the room under it. -->
+        <Panel DockPanel.Dock="Left" Width="{StaticResource Size.Control}" IsVisible="{Binding HasFoldColumn}">
+            <Button Classes="ghost icon" Focusable="False" VerticalAlignment="Center"
+                    IsVisible="{Binding CanFold}" IsEnabled="{Binding !IsFoldForced}"
+                    Command="{Binding ToggleFoldCommand}"
+                    ToolTip.Tip="{Binding FoldText}" ToolTip.ShowOnDisabled="True" AutomationProperties.Name="{Binding FoldText}">
+                <Panel>
+                    <c:GlyphIcon Data="{StaticResource Icon.ChevronRight}" IsVisible="{Binding !IsOpen}" />
+                    <c:GlyphIcon Data="{StaticResource Icon.ChevronDown}" IsVisible="{Binding IsOpen}" />
+                </Panel>
+            </Button>
+        </Panel>
+        <Panel DockPanel.Dock="Left" Margin="{StaticResource Inset.Nested}" IsVisible="{Binding IsChild}" />
+        <StackPanel Spacing="{StaticResource Space.1}" VerticalAlignment="Center">
+            <c:PriorityRowPanel Spacing="{StaticResource Space.2}">
+                <c:ColourIcon Data="{Binding IconKey, Converter={x:Static design:ResourceGeometryConverter.Instance}}"
+                              Colour="{Binding TypeColour}" VerticalAlignment="Center" />
+                <TextBlock c:PriorityRowPanel.GiveWay="9" c:PriorityRowPanel.Minimum="0" c:PriorityRowPanel.Drops="False"
+                           Text="{Binding Title}" Classes.title="{Binding IsStoryHeader}" Classes.muted="{Binding IsMuted}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                <TextBlock Classes="small mono muted" Text="{Binding IdText}" VerticalAlignment="Center" />
+                <TextBlock c:PriorityRowPanel.DockRight="True" Classes="small muted" Text="{Binding Age}" VerticalAlignment="Center" />
+            </c:PriorityRowPanel>
+            <c:PriorityRowPanel Spacing="{StaticResource Space.2}" Margin="{StaticResource Inset.UnderTitle}" MinHeight="{StaticResource Size.Chip}">
+                <DockPanel c:PriorityRowPanel.GiveWay="3" c:PriorityRowPanel.Minimum="{StaticResource Size.Avatar.Row}"
+                           HorizontalSpacing="{StaticResource Space.1}" VerticalAlignment="Center">
+                    <c:Avatar DockPanel.Dock="Left" Classes="row" Person="{Binding AssignedToPerson}" IsVisible="{Binding ShowsAssignee}" />
+                    <TextBlock Classes="small muted" Text="{Binding Metadata}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                </DockPanel>
+                <TextBlock c:PriorityRowPanel.GiveWay="1" Classes="small muted" Text="{Binding IterationNote}" IsVisible="{Binding HasIterationNote}"
+                           TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip.Tip="{Binding IterationNote}" />
+                <TextBlock c:PriorityRowPanel.GiveWay="1" Classes="small muted" Text="{Binding SprintNote}" IsVisible="{Binding HasSprintNote}"
+                           VerticalAlignment="Center" />
+                <c:FitSwitch c:PriorityRowPanel.GiveWay="2" c:PriorityRowPanel.DockRight="True" IsVisible="{Binding Environments.Any}" VerticalAlignment="Center">
+                    <ItemsControl ItemsSource="{Binding Environments.Badges}" VerticalAlignment="Center">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="wi:EnvironmentBadge">
+                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}" Background="Transparent" ToolTip.Tip="{Binding ToolTip}">
+                                    <c:ColourDot Status="Neutral" IsVisible="{Binding HasColour}" VerticalAlignment="Center"
+                                                 Colour="{Binding Colour, Converter={x:Static design:HexColourBrushConverter.Instance}}" />
+                                    <c:Badge Text="{Binding Text}" Tone="{Binding Tone}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}" Background="Transparent"
+                                VerticalAlignment="Center" ToolTip.Tip="{Binding Environments.ToolTip}">
+                        <c:ColourDot Status="Neutral" IsVisible="{Binding Environments.Compact.HasColour, FallbackValue=False}" VerticalAlignment="Center"
+                                     Colour="{Binding Environments.Compact.Colour, Converter={x:Static design:HexColourBrushConverter.Instance}}" />
+                        <c:Badge Text="{Binding Environments.Compact.Text}" Tone="{Binding Environments.Compact.Tone, FallbackValue=Neutral}" VerticalAlignment="Center" />
+                    </StackPanel>
+                </c:FitSwitch>
+                <c:FitSwitch c:PriorityRowPanel.GiveWay="4" c:PriorityRowPanel.Drops="False" c:PriorityRowPanel.DockRight="True"
+                             IsVisible="{Binding HasProgress}" VerticalAlignment="Center" ToolTip.Tip="{Binding ProgressToolTip}">
+                    <c:Badge Text="{Binding Progress}" VerticalAlignment="Center" />
+                    <c:Badge Text="{Binding ProgressCompact}" VerticalAlignment="Center" />
+                </c:FitSwitch>
+                <c:Badge c:PriorityRowPanel.DockRight="True" Text="{Binding KeptReason}" IsVisible="{Binding IsKept}" VerticalAlignment="Center" />
+                <c:StateLabel c:PriorityRowPanel.DockRight="True" Text="{Binding State}" Status="{Binding StateStatus}" VerticalAlignment="Center"
+                              Colour="{Binding StateColour, Converter={x:Static design:HexColourBrushConverter.Instance}}" />
+            </c:PriorityRowPanel>
+        </StackPanel>
+    </DockPanel>
+</UserControl>

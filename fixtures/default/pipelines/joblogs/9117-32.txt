@@ -1,0 +1,15 @@
+2026-12-14T08:10:11.0500000Z ##[section]Starting: Run tests
+2026-12-14T08:10:11.2500000Z ==============================================================================
+2026-12-14T08:10:11.4500000Z Task         : .NET Core
+2026-12-14T08:10:11.6500000Z Description  : Build, test, package, or publish a dotnet application
+2026-12-14T08:10:11.8500000Z ==============================================================================
+2026-12-14T08:10:12.0500000Z ##[command]/usr/bin/dotnet test tests/Search.Contract.Tests/Search.Contract.Tests.csproj --configuration Release --no-build --logger trx
+2026-12-14T08:10:12.2500000Z [1mTest run for /home/vsts/work/1/s/tests/Search.Contract.Tests/bin/Release/net11.0/Search.Contract.Tests.dll (.NETCoreApp,Version=v11.0)[0m
+2026-12-14T08:10:12.4500000Z A total of 1 test files matched the specified pattern.
+2026-12-14T08:10:12.6500000Z ##[group]ContractTests
+2026-12-14T08:10:12.6600000Z   [32mPassed[0m ContractTests.Search_response_matches_schema [8 ms]
+2026-12-14T08:10:12.6700000Z   [32mPassed[0m ContractTests.Suggest_response_matches_schema [8 ms]
+2026-12-14T08:10:12.6800000Z   [32mPassed[0m ContractTests.Errors_carry_a_type_key [8 ms]
+2026-12-14T08:10:12.8800000Z ##[endgroup]
+2026-12-14T08:10:13.0800000Z [32mPassed![0m - Failed:     0, Passed:     3, Skipped: 0, Total:     3
+2026-12-14T08:10:13.2800000Z ##[section]Finishing: Run tests

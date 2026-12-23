@@ -1,0 +1,20 @@
+{
+  "count": 1,
+  "value": [
+    {
+      "id": 100211,
+      "testCaseTitle": "Search_contract_is_stable",
+      "automatedTestName": "Sample.Search.Contract.Tests.SearchContractTests.Search_contract_is_stable",
+      "automatedTestStorage": "Sample.Search.Contract.Tests.dll",
+      "outcome": "Passed",
+      "durationInMs": 12.0,
+      "url": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_apis/test/Runs/30454/Results/100211",
+      "testRun": {
+        "id": "30454",
+        "name": "",
+        "url": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_apis/test/Runs/30454"
+      },
+      "state": "Completed"
+    }
+  ]
+}

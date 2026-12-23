@@ -1,0 +1,38 @@
+{
+  "count": 3,
+  "value": [
+    {
+      "id": 1,
+      "description": "Initial push",
+      "createdDate": "2026-12-12T09:00:00Z"
+    },
+    {
+      "id": 2,
+      "description": "Per tenant budget",
+      "createdDate": "2026-12-13T12:00:00Z",
+      "sourceRefCommit": {
+        "commitId": "4000000000000000000000000000000000004821"
+      },
+      "targetRefCommit": {
+        "commitId": "6000000000000000000000000000000000004821"
+      },
+      "commonRefCommit": {
+        "commitId": "b000000000000000000000000000000000004821"
+      }
+    },
+    {
+      "id": 3,
+      "description": "Tests",
+      "sourceRefCommit": {
+        "commitId": "5000000000000000000000000000000000004821"
+      },
+      "targetRefCommit": {
+        "commitId": "7000000000000000000000000000000000004821"
+      },
+      "commonRefCommit": {
+        "commitId": "c000000000000000000000000000000000004821"
+      },
+      "createdDate": "2026-12-14T10:30:00Z"
+    }
+  ]
+}

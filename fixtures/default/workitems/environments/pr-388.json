@@ -1,0 +1,27 @@
+{
+  "pullRequestId": 388,
+  "title": "Export link on the customer portal",
+  "status": "abandoned",
+  "isDraft": false,
+  "createdBy": {
+    "displayName": "Alex Example",
+    "id": "5a3c1e00-0000-4000-8000-000000000001",
+    "uniqueName": "alex.example@example.test"
+  },
+  "creationDate": "2026-12-01T09:00:00Z",
+  "sourceRefName": "refs/heads/feature/csv-388",
+  "targetRefName": "refs/heads/master",
+  "mergeStatus": "notSet",
+  "repository": {
+    "id": "5a3c1e00-0000-4000-8000-000000000504",
+    "name": "customer-portal-old",
+    "project": {
+      "id": "5a3c1e00-0000-4000-8000-000000000101",
+      "name": "Sample Project"
+    }
+  },
+  "reviewers": [],
+  "url": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000504/pullRequests/388",
+  "labels": [],
+  "closedDate": "2026-11-24T10:00:00Z"
+}

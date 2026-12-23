@@ -1,0 +1,129 @@
+<!--
+  The Merge queue page: what it covers (the project, how many pull requests were looked at), the queue choice (all
+  queues or one, each with its count) and the filter box; then the queue in order, one group per repository and target
+  branch (each queue counts its own places; a queue seen earlier that holds nothing now stays, empty); the selected pull request's detail pane on the right (the queue's
+  strip with the priority actions above the pull request slice's own pane), and the one footer.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:design="using:DevOpsDeck.App.Shared.Design"
+             xmlns:pr="using:DevOpsDeck.App.Features.PullRequests"
+             xmlns:mq="using:DevOpsDeck.App.Features.MergeQueue"
+             x:Class="DevOpsDeck.App.Features.MergeQueue.MergeQueueView"
+             x:DataType="mq:MergeQueueViewModel">
+    <Grid x:Name="Panes" ColumnDefinitions="Auto,Auto,*" RowDefinitions="*,Auto">
+        <!-- List -->
+        <c:PaneFrame x:Name="ListFrame" IsActive="{Binding Panes.IsListFocused}" AutomationProperties.Name="List">
+            <Border Background="{DynamicResource Surface.Panel}"
+                    BorderBrush="{DynamicResource Border.Subtle}"
+                    BorderThickness="{StaticResource Edge.Right}">
+                <DockPanel>
+                    <c:PageToolbar DockPanel.Dock="Top" Title="Merge queue" Status="{Binding Panel.Status}" RefreshCommand="{Binding Panel.RefreshCommand}" />
+
+                    <!-- What the page covers, which queue it shows, and the filter. -->
+                    <Border DockPanel.Dock="Top"
+                            Padding="{StaticResource Inset.Panel}"
+                            BorderBrush="{DynamicResource Border.Subtle}"
+                            BorderThickness="{StaticResource Edge.Bottom}">
+                        <StackPanel Spacing="{StaticResource Space.2}">
+                            <TextBlock Classes="small muted" TextWrapping="Wrap"
+                                       Text="{Binding Panel.ScopeText}" IsVisible="{Binding Panel.ScopeText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.2}">
+                                <ComboBox x:Name="QueuePicker"
+                                          ItemsSource="{Binding Panel.Queues}"
+                                          SelectedItem="{Binding Panel.SelectedQueue}"
+                                          ToolTip.Tip="Which queue to show: the page keeps one for each repository and target branch; the counts are what each holds"
+                                          AutomationProperties.Name="Queue shown">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate x:DataType="mq:MergeQueueChoice">
+                                            <TextBlock Text="{Binding Text}" />
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+                                <TextBox x:Name="SearchBox"
+                                         Grid.Column="1"
+                                         MinWidth="{StaticResource Size.FilterBox.Min}"
+                                         Text="{Binding FilterText}"
+                                         PlaceholderText="Filter by repository, branch, title, id or author  ( / )"
+                                         AutomationProperties.Name="Filter by repository, branch, title, id or author" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <ScrollViewer>
+                        <StackPanel Margin="{StaticResource Inset.1}">
+                            <c:ErrorBanner Text="{Binding Panel.Error}" Margin="{StaticResource Inset.Row}" />
+                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{StaticResource Space.2}" Margin="{StaticResource Inset.Row}" IsVisible="{Binding Panel.IsNotDescribedShown}">
+                                <TextBlock Classes="small muted" TextWrapping="Wrap" VerticalAlignment="Center" Text="{x:Static mq:MergeQueueRules.NotDescribedText}" />
+                                <Button Grid.Column="1" Classes="ghost" Content="How" Command="{Binding Panel.OpenQueueHelpCommand}"
+                                        ToolTip.Tip="Open the help topic on describing the merge queue" />
+                                <Button Grid.Column="2" Classes="ghost" Content="Hide" Command="{Binding Panel.HideNotDescribedCommand}"
+                                        ToolTip.Tip="Hide this line until the app starts again or a team profile is applied" />
+                            </Grid>
+                            <TextBlock Classes="small muted" Margin="{StaticResource Inset.Row}" TextWrapping="Wrap"
+                                       Text="{Binding Panel.EmptyText}" IsVisible="{Binding Panel.EmptyText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                            <ItemsControl ItemsSource="{Binding Panel.Groups}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="mq:MergeQueueGroupViewModel">
+                                        <StackPanel>
+                                            <Panel Margin="{StaticResource Inset.ListGroupGap}" IsVisible="{Binding HasGapAbove}" />
+                                            <c:SectionHeader Title="{Binding Title}" Count="{Binding Count}" Padding="{StaticResource Inset.Row}" />
+                                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.2}" Margin="{StaticResource Inset.RowLine}" IsVisible="{Binding IsEmpty}">
+                                                <TextBlock Classes="small muted" TextWrapping="Wrap" VerticalAlignment="Center" Text="{Binding EmptyText}" />
+                                                <Button Grid.Column="1" Classes="ghost" Content="Forget" Command="{Binding ForgetCommand}"
+                                                        ToolTip.Tip="Stop showing this queue until a pull request joins it" />
+                                            </Grid>
+                                            <ListBox ItemsSource="{Binding Rows}"
+                                                     ItemsPanel="{StaticResource AllRowsPanel}"
+                                                     design:ListSelection.Rows="{Binding Selection}"
+                                                     AutomationProperties.Name="{Binding Title}">
+                                                <ListBox.ItemTemplate>
+                                                    <DataTemplate x:DataType="mq:MergeQueueRowViewModel">
+                                                        <mq:MergeQueueRow />
+                                                    </DataTemplate>
+                                                </ListBox.ItemTemplate>
+                                            </ListBox>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Classes="small muted" Margin="{StaticResource Inset.Row}" TextWrapping="Wrap"
+                                       Text="{Binding Panel.NoMatchText}" IsVisible="{Binding Panel.NoMatchText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                            <TextBlock Classes="small muted" Margin="{StaticResource Inset.Row}" TextWrapping="Wrap"
+                                       Text="{Binding Panel.HiddenText}" IsVisible="{Binding Panel.HiddenText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                            <TextBlock Classes="small muted" Margin="{StaticResource Inset.Row}" TextWrapping="Wrap"
+                                       Text="{Binding Panel.NotReadText}" IsVisible="{Binding Panel.NotReadText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                            <TextBlock Classes="small muted" Margin="{StaticResource Inset.Row}" TextWrapping="Wrap"
+                                       Text="{Binding Panel.CutText}" IsVisible="{Binding Panel.CutText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+        </c:PaneFrame>
+
+        <!-- The divider: drag to resize the list; the width is saved in settings (shared with the other list pages). -->
+        <GridSplitter x:Name="Splitter" Grid.Column="1" Classes="pane" ResizeDirection="Columns" />
+
+        <!-- Detail -->
+        <c:PaneFrame x:Name="DetailFrame" Grid.Column="2" IsActive="{Binding Panes.IsDetailFocused}" AutomationProperties.Name="Detail">
+            <DockPanel>
+                <!-- The user's pick while the filter or the queue chosen hides it: nothing is selected, and it comes back. -->
+                <TextBlock DockPanel.Dock="Top" Classes="small muted" Margin="{StaticResource Inset.6}" TextWrapping="Wrap"
+                           Text="{Binding Panel.HiddenPickText}" IsVisible="{Binding Panel.HiddenPickText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                <mq:MergeQueueDetailView DataContext="{Binding Panel.Detail}" />
+            </DockPanel>
+        </c:PaneFrame>
+
+        <!-- The footer: the selection's kind is a pull request, so its keys are the pull request slice's. -->
+        <c:PaneFooter Grid.Row="1" Grid.ColumnSpan="3" Panes="{Binding Panes}" Subject="{Binding SubjectName}" HasFilter="True">
+            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.4}">
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" IsVisible="{Binding !Panel.Detail.PullRequest.IsReadOnly}">
+                    <c:KeyHint Keys="A" />
+                    <TextBlock Classes="small muted" Text="approve" VerticalAlignment="Center" />
+                </StackPanel>
+                <pr:PullRequestKeyHints DataContext="{Binding Panel.Detail.PullRequest}" />
+            </StackPanel>
+        </c:PaneFooter>
+    </Grid>
+</UserControl>

@@ -1,0 +1,158 @@
+{
+  "taskBacklog": {
+    "id": "Microsoft.TaskCategory",
+    "name": "Tasks",
+    "rank": 0,
+    "workItemCountLimit": 1000,
+    "addPanelFields": [],
+    "columnFields": [],
+    "workItemTypes": [
+      {
+        "name": "Task",
+        "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItemTypes/Task"
+      },
+      {
+        "name": "Bug",
+        "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItemTypes/Bug"
+      }
+    ],
+    "defaultWorkItemType": {
+      "name": "Task",
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItemTypes/Task"
+    },
+    "color": "009ccc",
+    "isHidden": false,
+    "type": "task"
+  },
+  "requirementBacklog": {
+    "id": "Microsoft.RequirementCategory",
+    "name": "Stories",
+    "rank": 1,
+    "workItemCountLimit": 1000,
+    "addPanelFields": [],
+    "columnFields": [],
+    "workItemTypes": [
+      {
+        "name": "User Story",
+        "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItemTypes/User%20Story"
+      }
+    ],
+    "defaultWorkItemType": {
+      "name": "User Story",
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItemTypes/User%20Story"
+    },
+    "color": "009ccc",
+    "isHidden": false,
+    "type": "requirement"
+  },
+  "portfolioBacklogs": [
+    {
+      "id": "Microsoft.EpicCategory",
+      "name": "Epics",
+      "rank": 3,
+      "workItemCountLimit": 1000,
+      "addPanelFields": [],
+      "columnFields": [],
+      "workItemTypes": [
+        {
+          "name": "Epic",
+          "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItemTypes/Epic"
+        }
+      ],
+      "defaultWorkItemType": {
+        "name": "Epic",
+        "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItemTypes/Epic"
+      },
+      "color": "009ccc",
+      "isHidden": false,
+      "type": "portfolio"
+    },
+    {
+      "id": "Microsoft.FeatureCategory",
+      "name": "Features",
+      "rank": 2,
+      "workItemCountLimit": 1000,
+      "addPanelFields": [],
+      "columnFields": [],
+      "workItemTypes": [
+        {
+          "name": "Feature",
+          "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItemTypes/Feature"
+        }
+      ],
+      "defaultWorkItemType": {
+        "name": "Feature",
+        "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItemTypes/Feature"
+      },
+      "color": "009ccc",
+      "isHidden": false,
+      "type": "portfolio"
+    }
+  ],
+  "hiddenBacklogs": [],
+  "bugsBehavior": "asTasks",
+  "backlogFields": {
+    "typeFields": {
+      "Order": "Microsoft.VSTS.Common.StackRank",
+      "Effort": "Microsoft.VSTS.Scheduling.StoryPoints",
+      "RemainingWork": "Microsoft.VSTS.Scheduling.RemainingWork",
+      "Activity": "Microsoft.VSTS.Common.Activity"
+    }
+  },
+  "workItemTypeMappedStates": [
+    {
+      "workItemTypeName": "User Story",
+      "states": {
+        "New": "Proposed",
+        "Active": "InProgress",
+        "In review": "InProgress",
+        "Resolved": "Resolved",
+        "Ready to verify": "Resolved",
+        "Closed": "Completed",
+        "Removed": "Removed"
+      }
+    },
+    {
+      "workItemTypeName": "Task",
+      "states": {
+        "New": "Proposed",
+        "Active": "InProgress",
+        "In review": "InProgress",
+        "Closed": "Completed",
+        "Removed": "Removed"
+      }
+    },
+    {
+      "workItemTypeName": "Bug",
+      "states": {
+        "New": "Proposed",
+        "Active": "InProgress",
+        "In review": "InProgress",
+        "Resolved": "Resolved",
+        "Ready to verify": "Resolved",
+        "Closed": "Completed"
+      }
+    },
+    {
+      "workItemTypeName": "Feature",
+      "states": {
+        "New": "Proposed",
+        "Active": "InProgress",
+        "Resolved": "Resolved",
+        "Closed": "Completed",
+        "Removed": "Removed"
+      }
+    },
+    {
+      "workItemTypeName": "Epic",
+      "states": {
+        "New": "Proposed",
+        "Active": "InProgress",
+        "Resolved": "Resolved",
+        "Closed": "Completed",
+        "Removed": "Removed"
+      }
+    }
+  ],
+  "url": "https://dev.azure.com/fabrikam-sample/Sample%20Project/Sample%20Project%20Team/_apis/work/backlogconfiguration"
+}

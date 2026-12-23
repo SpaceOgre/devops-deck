@@ -1,0 +1,24 @@
+{
+  "count": 2,
+  "value": [
+    {
+      "id": "0a1b2c3d-0000-4000-8000-000000000101",
+      "name": "Sample Project",
+      "description": "An invented project for tests",
+      "url": "https://dev.azure.com/fabrikam-test/_apis/projects/0a1b2c3d-0000-4000-8000-000000000101",
+      "state": "wellFormed",
+      "revision": 41,
+      "visibility": "private",
+      "lastUpdateTime": "2026-10-01T08:30:00.123Z"
+    },
+    {
+      "id": "0a1b2c3d-0000-4000-8000-000000000102",
+      "name": "Projekt Ödla",
+      "url": "https://dev.azure.com/fabrikam-test/_apis/projects/0a1b2c3d-0000-4000-8000-000000000102",
+      "state": "createPending",
+      "revision": 7,
+      "visibility": "organization",
+      "lastUpdateTime": "0001-01-01T00:00:00"
+    }
+  ]
+}

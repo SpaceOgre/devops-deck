@@ -1,0 +1,7 @@
+{
+  "pipeline": { "id": 53, "name": "orders-api Redeploy", "folder": "\\Deploy", "revision": 3 },
+  "state": "unknown",
+  "id": -1,
+  "name": null,
+  "finalYaml": "parameters:\n- name: environment\n  type: string\n  values: [Test, Prod, Demo]\n- name: redeployOf\n  type: number\n- name: deployApi\n  type: boolean\n  default: true\n- name: deployWeb\n  type: boolean\n  default: false\nstages:\n- stage: check_source\n- stage: deploy_test\n- stage: deploy_prod\n- stage: deploy_demo\n"
+}

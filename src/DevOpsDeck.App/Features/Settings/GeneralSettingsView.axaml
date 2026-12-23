@@ -1,0 +1,52 @@
+<!-- Settings › General. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:d="using:DevOpsDeck.App.Shared.Design"
+             xmlns:st="using:DevOpsDeck.App.Shared.Settings"
+             xmlns:s="using:DevOpsDeck.App.Features.Settings"
+             x:Class="DevOpsDeck.App.Features.Settings.GeneralSettingsView"
+             x:DataType="s:GeneralSettingsViewModel">
+    <ScrollViewer>
+        <c:ReadableWidth MaxContentWidth="{StaticResource Size.SettingsPage.Max}">
+            <StackPanel Margin="{StaticResource Inset.6}" Spacing="{StaticResource Space.6}">
+                <TextBlock Classes="heading" Text="General" AutomationProperties.HeadingLevel="1" />
+                <c:SettingCard>
+                    <c:SettingRow Title="Theme">
+                        <c:ChoiceButtons>
+                            <c:ChoiceButton Title="As the system" IsSelected="{Binding IsSystemTheme}"
+                                            Command="{Binding SetThemeCommand}" CommandParameter="{x:Static d:ThemePreference.System}" />
+                            <c:ChoiceButton Title="Dark" IsSelected="{Binding IsDarkTheme}"
+                                            Command="{Binding SetThemeCommand}" CommandParameter="{x:Static d:ThemePreference.Dark}" />
+                            <c:ChoiceButton Title="Light" IsSelected="{Binding IsLightTheme}"
+                                            Command="{Binding SetThemeCommand}" CommandParameter="{x:Static d:ThemePreference.Light}" />
+                        </c:ChoiceButtons>
+                    </c:SettingRow>
+                    <c:SettingRow Title="When I close the window" Description="In the tray, notifications keep arriving">
+                        <c:ChoiceButtons>
+                            <c:ChoiceButton Title="Exit" IsSelected="{Binding ExitsOnClose}"
+                                            Command="{Binding SetCloseActionCommand}" CommandParameter="{x:Static st:CloseWindowAction.Exit}" />
+                            <c:ChoiceButton Title="Keep in the tray" IsSelected="{Binding KeepsRunningInTray}"
+                                            Command="{Binding SetCloseActionCommand}" CommandParameter="{x:Static st:CloseWindowAction.KeepRunningInTray}" />
+                        </c:ChoiceButtons>
+                    </c:SettingRow>
+                </c:SettingCard>
+
+                <c:SettingCard Title="When a pull request is completed" HelpCommand="{Binding OpenHelpCommand}" HelpTip="Help: General settings">
+                    <c:SettingRow Title="Delete the source branch">
+                        <c:Switch IsChecked="{Binding DeleteSourceBranch}" />
+                    </c:SettingRow>
+                    <c:SettingRow Title="Complete the linked work items">
+                        <c:Switch IsChecked="{Binding CompleteWorkItems}" />
+                    </c:SettingRow>
+                </c:SettingCard>
+
+                <c:SettingCard Title="Advanced">
+                    <c:SettingRow Title="Show technical details" Description="Dialogs also show the exact request that is sent">
+                        <c:Switch IsChecked="{Binding ShowTechnicalDetails}" />
+                    </c:SettingRow>
+                </c:SettingCard>
+            </StackPanel>
+        </c:ReadableWidth>
+    </ScrollViewer>
+</UserControl>

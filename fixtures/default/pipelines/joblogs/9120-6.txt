@@ -1,0 +1,19 @@
+2026-12-14T09:13:30.3000000Z ##[section]Starting: Run tests
+2026-12-14T09:13:30.5000000Z ==============================================================================
+2026-12-14T09:13:30.7000000Z Task         : .NET Core
+2026-12-14T09:13:30.9000000Z Description  : Build, test, package, or publish a dotnet application
+2026-12-14T09:13:31.1000000Z ==============================================================================
+2026-12-14T09:13:31.3000000Z ##[command]/usr/bin/dotnet test tests/Orders.Core.Tests/Orders.Core.Tests.csproj --configuration Release --no-build --logger trx
+2026-12-14T09:13:31.5000000Z [1mTest run for /home/vsts/work/1/s/tests/Orders.Core.Tests/bin/Release/net11.0/Orders.Core.Tests.dll (.NETCoreApp,Version=v11.0)[0m
+2026-12-14T09:13:31.7000000Z A total of 1 test files matched the specified pattern.
+2026-12-14T09:13:31.9000000Z ##[group]OrderTotalsTests
+2026-12-14T09:13:31.9100000Z   [32mPassed[0m OrderTotalsTests.Adds_line_totals [8 ms]
+2026-12-14T09:13:31.9200000Z   [32mPassed[0m OrderTotalsTests.Applies_discount [8 ms]
+2026-12-14T09:13:31.9300000Z   [32mPassed[0m OrderTotalsTests.Rounds_half_even [8 ms]
+2026-12-14T09:13:32.1300000Z ##[endgroup]
+2026-12-14T09:13:32.3300000Z ##[group]ReceiptTests
+2026-12-14T09:13:32.3400000Z   [32mPassed[0m ReceiptTests.Prints_vat_lines [8 ms]
+2026-12-14T09:13:32.3500000Z   [32mPassed[0m ReceiptTests.Prints_currency_code [8 ms]
+2026-12-14T09:13:32.5500000Z ##[endgroup]
+2026-12-14T09:13:32.7500000Z [32mPassed![0m - Failed:     0, Passed:     5, Skipped: 0, Total:     5
+2026-12-14T09:13:32.9500000Z ##[section]Finishing: Run tests

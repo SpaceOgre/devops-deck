@@ -1,0 +1,59 @@
+{
+  "count": 1,
+  "value": [
+    {
+      "configuration": {
+        "flavor": "Release",
+        "platform": "Any CPU"
+      },
+      "state": "finalized",
+      "modules": [
+        {
+          "name": "Sample.Orders.Api.dll",
+          "signature": "00000000-0000-0000-0000-000000000000",
+          "signatureAge": 1,
+          "statistics": {
+            "blocksCovered": 3930,
+            "blocksNotCovered": 559,
+            "linesCovered": 2808,
+            "linesNotCovered": 349,
+            "linesPartiallyCovered": 50
+          },
+          "functions": [],
+          "blockCount": 4489,
+          "blockData": ""
+        },
+        {
+          "name": "Sample.Orders.Domain.dll",
+          "signature": "00000000-0000-0000-0000-000000000000",
+          "signatureAge": 1,
+          "statistics": {
+            "blocksCovered": 4572,
+            "blocksNotCovered": 465,
+            "linesCovered": 3266,
+            "linesNotCovered": 293,
+            "linesPartiallyCovered": 39
+          },
+          "functions": [],
+          "blockCount": 5037,
+          "blockData": ""
+        },
+        {
+          "name": "Sample.Orders.Storage.dll",
+          "signature": "00000000-0000-0000-0000-000000000000",
+          "signatureAge": 1,
+          "statistics": {
+            "blocksCovered": 1340,
+            "blocksNotCovered": 579,
+            "linesCovered": 958,
+            "linesNotCovered": 360,
+            "linesPartiallyCovered": 53
+          },
+          "functions": [],
+          "blockCount": 1919,
+          "blockData": ""
+        }
+      ]
+    }
+  ]
+}

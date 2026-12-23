@@ -1,0 +1,150 @@
+<!--
+  A pull request's changed files as a collapsible tree (FileTreeViewModel), on the Files tab and beside an open diff:
+  a filter box with Expand all, Collapse all and Hide viewed, then the rows, indented by depth. Only the rows in view are
+  made (a VirtualizingStackPanel in the tree's own scroll viewer), so 1,000 files cost what a screenful does.
+  A folder row: chevron, viewed box (every file it shows), name, unresolved threads under it, files under it ("3/12"
+  once some are viewed). A file row: viewed box, the change letter, the name (muted once viewed), "from …" on a rename,
+  "Changed" when a push changed it since it was marked, its unresolved threads (a click shows them in Comments) and the
+  browser button.
+  Narrower than Size.FileTree the browser button goes (Shift+Enter still opens the file in the browser).
+  A name too long for the column is cut at its start ("…etryBudget.cs"), so a file keeps its extension and the end that
+  tells it from its neighbours, and a folder its deepest part; the row's tooltip is the full path (and a file's path
+  before a rename).
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:design="using:DevOpsDeck.App.Shared.Design"
+             xmlns:pr="using:DevOpsDeck.App.Features.PullRequests"
+             x:Class="DevOpsDeck.App.Features.PullRequests.FileTreeView"
+             x:DataType="pr:FileTreeViewModel"
+             Classes.no-viewed="{Binding !MarksViewed}">
+    <UserControl.Styles>
+        <!-- One commit's files have no viewed marks (FileTreeViewModel.MarksViewed): every box and Hide viewed go. -->
+        <Style Selector="pr|FileTreeView.no-viewed CheckBox, pr|FileTreeView.no-viewed Button.hide-viewed">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <!-- A column narrower than its default (see OnSizeChanged): the browser button goes, the name keeps its room. -->
+        <Style Selector="pr|FileTreeView.narrow Button.browser">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <!-- The editor button is the Files tab's: beside a diff the names keep the room, and the diff's header has the button. -->
+        <Style Selector="pr|FileTreeView.narrow Button.editor, pr|FileTreeView.beside Button.editor">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+    </UserControl.Styles>
+    <UserControl.DataTemplates>
+        <DataTemplate x:DataType="pr:FileFolderRow">
+            <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto" Height="{StaticResource Size.Row.Compact}" ToolTip.Tip="{Binding ToolTip}">
+                <Border Grid.Column="0" Width="{Binding Depth, Converter={x:Static pr:FileTreeView.Indent}, ConverterParameter={StaticResource Size.FileTree.Indent}}" />
+                <Button Grid.Column="1" Classes="ghost icon" Command="{Binding ToggleCommand}" ToolTip.Tip="{Binding ExpandToolTip}"
+                        AutomationProperties.Name="{Binding ExpandToolTip}" Focusable="False">
+                    <Panel>
+                        <c:GlyphIcon Data="{StaticResource Icon.ChevronRight}" IsVisible="{Binding !IsExpanded}" />
+                        <c:GlyphIcon Data="{StaticResource Icon.ChevronDown}" IsVisible="{Binding IsExpanded}" />
+                    </Panel>
+                </Button>
+                <CheckBox Grid.Column="2" IsThreeState="True" IsChecked="{Binding ViewedState, Mode=OneWay}" Command="{Binding ToggleViewedCommand}"
+                          ToolTip.Tip="{Binding ViewedToolTip}" AutomationProperties.Name="{Binding ViewedToolTip}" Focusable="False"
+                          VerticalAlignment="Center" />
+                <Button Grid.Column="3" Classes="ghost" Classes.link-cursor="{Binding IsCursor}" Command="{Binding ToggleCommand}"
+                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="{StaticResource Inset.Summary}"
+                        BorderThickness="0" Height="{StaticResource Size.Row.Compact}" AutomationProperties.Name="{Binding ToolTip}">
+                    <TextBlock Classes="mono secondary" Text="{Binding Name}" TextTrimming="LeadingCharacterEllipsis" VerticalAlignment="Center" />
+                </Button>
+                <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="{StaticResource Space.1}" Margin="{StaticResource Inset.Label}"
+                            IsVisible="{Binding HasComments}" ToolTip.Tip="{Binding CommentsToolTip}" VerticalAlignment="Center">
+                    <c:GlyphIcon Data="{StaticResource Icon.Comment}" />
+                    <TextBlock Classes="small" Text="{Binding CommentsText}" VerticalAlignment="Center" />
+                </StackPanel>
+                <TextBlock Grid.Column="5" Classes="small muted" Text="{Binding CountText}" ToolTip.Tip="{Binding CountToolTip}"
+                           Margin="{StaticResource Inset.Label}" VerticalAlignment="Center" />
+            </Grid>
+        </DataTemplate>
+        <DataTemplate x:DataType="pr:FileRow">
+            <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto,Auto" Height="{StaticResource Size.Row.Compact}" ToolTip.Tip="{Binding ToolTip}">
+                <Border Grid.Column="0" Width="{Binding Depth, Converter={x:Static pr:FileTreeView.Indent}, ConverterParameter={StaticResource Size.FileTree.Indent}}" />
+                <CheckBox Grid.Column="1" IsChecked="{Binding IsViewed, Mode=OneWay}" Command="{Binding ToggleViewed}" CommandParameter="{Binding}"
+                          ToolTip.Tip="{Binding ViewedToolTip}" AutomationProperties.Name="{Binding ViewedToolTip}" Focusable="False"
+                          VerticalAlignment="Center" Margin="{StaticResource Inset.Label}" />
+                <Button Grid.Column="2" Classes="ghost" Classes.link-cursor="{Binding IsCursor}" Classes.active="{Binding IsOpen}"
+                        Command="{Binding Open}" CommandParameter="{Binding}" AutomationProperties.Name="{Binding ToolTip}"
+                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="{StaticResource Inset.Summary}"
+                        BorderThickness="0" Height="{StaticResource Size.Row.Compact}">
+                    <c:TitleFirstRowPanel Spacing="{StaticResource Space.2}" MinimumMetadataWidth="{StaticResource Size.Row.Compact}">
+                        <StackPanel c:TitleFirstRowPanel.Role="Leading" Orientation="Horizontal" Spacing="{StaticResource Space.1}"
+                                    VerticalAlignment="Center">
+                            <c:FileIcon Kind="{Binding TypeKind}" Classes.muted="{Binding IsViewed}"
+                                        ToolTip.Tip="{Binding TypeName}" AutomationProperties.Name="{Binding TypeName}" />
+                            <c:Badge Text="{Binding KindLetter}" Tone="{Binding KindTone}" Classes="mono"
+                                     MinWidth="{StaticResource Size.Chip}" ToolTip.Tip="{Binding KindText}" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <TextBlock c:TitleFirstRowPanel.Role="Title" Classes="mono" Classes.muted="{Binding IsViewed}" Text="{Binding Name}"
+                                   TextTrimming="LeadingCharacterEllipsis" VerticalAlignment="Center" />
+                        <TextBlock c:TitleFirstRowPanel.Role="Metadata" Classes="small muted mono" Text="{Binding RenamedFrom}"
+                                   TextTrimming="LeadingCharacterEllipsis" VerticalAlignment="Center"
+                                   IsVisible="{Binding RenamedFrom, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    </c:TitleFirstRowPanel>
+                </Button>
+                <c:Badge Grid.Column="3" Text="Changed" Tone="Waiting" IsVisible="{Binding IsChangedSinceViewed}" VerticalAlignment="Center"
+                         Margin="{StaticResource Inset.Label}" ToolTip.Tip="Changed since you marked it viewed" />
+                <Button Grid.Column="4" Classes="ghost" Command="{Binding ShowComments}" CommandParameter="{Binding}" Focusable="False"
+                        IsVisible="{Binding HasComments}" ToolTip.Tip="{Binding CommentsToolTip}" AutomationProperties.Name="{Binding CommentsToolTip}">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}">
+                        <c:GlyphIcon Data="{StaticResource Icon.Comment}" />
+                        <TextBlock Classes="small" Text="{Binding CommentsText}" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+                <Panel Grid.Column="5" IsVisible="{Binding OpenInEditor, Converter={x:Static ObjectConverters.IsNotNull}}">
+                    <Button Classes="ghost icon editor" Command="{Binding OpenInEditor}" CommandParameter="{Binding}" Focusable="False"
+                            ToolTip.Tip="Open the file in your editor (Shift+O)" AutomationProperties.Name="Open the file in your editor">
+                        <c:GlyphIcon Data="{StaticResource Icon.Code}" />
+                    </Button>
+                </Panel>
+                <Button Grid.Column="6" Classes="ghost icon browser" Command="{Binding OpenInBrowser}" CommandParameter="{Binding}" Focusable="False"
+                        ToolTip.Tip="Open the file's diff in the browser" AutomationProperties.Name="Open the file's diff in the browser">
+                    <c:GlyphIcon Data="{StaticResource Icon.External}" />
+                </Button>
+            </Grid>
+        </DataTemplate>
+    </UserControl.DataTemplates>
+
+    <DockPanel>
+        <!-- On the Files tab of a wide pane the header and rows stop at a readable width (beside a diff the column is far
+             narrower, so nothing changes there); the scroll bar stays at the tree's edge. -->
+        <c:ReadableWidth DockPanel.Dock="Top">
+        <StackPanel x:Name="Header" Spacing="{StaticResource Space.1}">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="{StaticResource Space.1}" Margin="{StaticResource Inset.Label}">
+                    <!-- Hide viewed: an icon, so the filter box keeps its room in the narrow column beside a diff. -->
+                    <Button Classes="ghost icon hide-viewed" Classes.active="{Binding HideViewed}" Command="{Binding ToggleHideViewedCommand}"
+                            ToolTip.Tip="{Binding HideViewedText}" AutomationProperties.Name="Hide or show the viewed files">
+                        <c:GlyphIcon Data="{StaticResource Icon.Eye}" />
+                    </Button>
+                </StackPanel>
+                <TextBox x:Name="FilterBox" Text="{Binding FilterText}" PlaceholderText="Filter files" ToolTip.Tip="Every word anywhere in the path, ignoring case (Ctrl+F or / in the tree; Esc clears)"
+                         AutomationProperties.Name="Filter the changed files by path" />
+            </DockPanel>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{StaticResource Space.1}">
+                <Button Classes="ghost" Content="Expand all" Command="{Binding ExpandAllCommand}" IsEnabled="{Binding CanFoldAll}" />
+                <Button Classes="ghost" Content="Collapse all" Command="{Binding CollapseAllCommand}" IsEnabled="{Binding CanFoldAll}" />
+            </StackPanel>
+            <TextBlock Classes="small muted" Text="{Binding MatchText}"
+                       IsVisible="{Binding MatchText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <TextBlock Classes="small muted" Text="{Binding NoMatchText}"
+                       IsVisible="{Binding NoMatchText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        </StackPanel>
+        </c:ReadableWidth>
+        <ScrollViewer x:Name="Scroll" HorizontalScrollBarVisibility="Disabled">
+            <c:ReadableWidth>
+            <ItemsControl x:Name="Items" ItemsSource="{Binding Rows}" Focusable="True" AutomationProperties.Name="Changed files">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <VirtualizingStackPanel />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+            </ItemsControl>
+            </c:ReadableWidth>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

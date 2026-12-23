@@ -1,0 +1,13 @@
+{
+  "id": 46,
+  "name": "orders-api Merge queue",
+  "path": "\\Services",
+  "revision": 3,
+  "queueStatus": "enabled",
+  "repository": {
+    "name": "orders-api",
+    "type": "TfsGit",
+    "defaultBranch": "refs/heads/main"
+  },
+  "variables": {}
+}

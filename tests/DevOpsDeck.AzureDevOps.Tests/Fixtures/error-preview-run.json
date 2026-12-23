@@ -1,0 +1,10 @@
+{
+  "$id": "1",
+  "customProperties": { "ValidationResults": [ { "result": "error", "message": "internal stack: PipelineValidator.Validate at line 88" } ] },
+  "innerException": { "message": "Raw inner detail that is not shown", "typeName": "Inner.Exception" },
+  "message": "/azure-pipelines.yml: The 'environment' parameter value 'Staging' is not a valid value.",
+  "typeName": "Microsoft.Azure.Pipelines.WebApi.PipelineValidationException, Microsoft.Azure.Pipelines.WebApi",
+  "typeKey": "PipelineValidationException",
+  "errorCode": 0,
+  "eventId": 3000
+}

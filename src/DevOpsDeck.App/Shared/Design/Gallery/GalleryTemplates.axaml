@@ -1,0 +1,64 @@
+<!-- Templates and sizes shared by the gallery page and the composite. Gallery only, not part of the design system. -->
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+                    xmlns:g="using:DevOpsDeck.App.Shared.Design.Gallery">
+    <x:Double x:Key="Gallery.SwatchWidth">168</x:Double>
+    <x:Double x:Key="Gallery.CompositeHeight">760</x:Double>
+    <x:Double x:Key="Gallery.StateLabelWidth">112</x:Double>
+    <!-- The readable width sample: a detail pane this wide, drawn at this scale so it fits the gallery. -->
+    <x:Double x:Key="Gallery.WidePane">2000</x:Double>
+    <x:Double x:Key="Gallery.WidePaneHeight">340</x:Double>
+    <ScaleTransform x:Key="Gallery.WidePaneScale" ScaleX="0.6" ScaleY="0.6" />
+
+    <!-- The gallery lists are short; a plain StackPanel realises every row, also when the page is rendered taller
+         than the window for a full-height screenshot (a virtualising panel only realises what the window shows). -->
+    <ItemsPanelTemplate x:Key="AllRowsPanel">
+        <StackPanel />
+    </ItemsPanelTemplate>
+
+    <DataTemplate x:Key="SampleRowTemplate" x:DataType="g:SampleRow">
+        <c:ListRow Status="{Binding Status}"
+                   Title="{Binding Title}"
+                   Identifier="{Binding Identifier}"
+                   Metadata="{Binding Metadata}">
+            <c:ListRow.Trailing>
+                <ItemsControl ItemsSource="{Binding Badges}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="g:SampleBadge">
+                            <c:Badge Text="{Binding Text}" Tone="{Binding Tone}" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </c:ListRow.Trailing>
+        </c:ListRow>
+    </DataTemplate>
+
+    <ControlTheme x:Key="{x:Type g:TokenSwatch}" TargetType="g:TokenSwatch">
+        <Setter Property="Width" Value="{StaticResource Gallery.SwatchWidth}" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <StackPanel Spacing="{StaticResource Space.1}">
+                    <Border Height="{StaticResource Size.Toolbar}"
+                            Background="{TemplateBinding Fill}"
+                            BorderBrush="{DynamicResource Border.Default}"
+                            BorderThickness="{StaticResource Edge.All}"
+                            CornerRadius="{StaticResource Radius.Medium}">
+                        <TextBlock Text="{TemplateBinding Sample}"
+                                   Foreground="{TemplateBinding Ink}"
+                                   FontWeight="Medium"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center" />
+                    </Border>
+                    <TextBlock Classes="small" Text="{TemplateBinding Label}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Classes="small mono muted" Text="{TemplateBinding Value}" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+</ResourceDictionary>

@@ -1,0 +1,92 @@
+{
+  "records": [
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000e1111",
+      "parentId": null,
+      "type": "Stage",
+      "name": "Build",
+      "identifier": "build",
+      "order": 1,
+      "state": "completed",
+      "result": "succeeded",
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": [],
+      "startTime": "2026-12-12T14:11:05Z",
+      "finishTime": "2026-12-12T14:19:40Z"
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000e1112",
+      "parentId": "5a3c1e00-0000-4000-8000-0000000e1111",
+      "type": "Phase",
+      "name": "Build",
+      "order": 1,
+      "state": "completed",
+      "result": "succeeded",
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": [],
+      "startTime": "2026-12-12T14:11:05Z",
+      "finishTime": "2026-12-12T14:19:40Z"
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000e1113",
+      "parentId": "5a3c1e00-0000-4000-8000-0000000e1112",
+      "type": "Job",
+      "name": "Build",
+      "order": 1,
+      "state": "completed",
+      "result": "succeeded",
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": [],
+      "startTime": "2026-12-12T14:11:05Z",
+      "finishTime": "2026-12-12T14:19:40Z"
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000e1114",
+      "parentId": null,
+      "type": "Stage",
+      "name": "Test",
+      "identifier": "test",
+      "order": 2,
+      "state": "completed",
+      "result": "succeeded",
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": [],
+      "startTime": "2026-12-12T14:19:45Z",
+      "finishTime": "2026-12-12T14:39:50Z"
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000e1115",
+      "parentId": "5a3c1e00-0000-4000-8000-0000000e1114",
+      "type": "Phase",
+      "name": "Test",
+      "order": 1,
+      "state": "completed",
+      "result": "succeeded",
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": [],
+      "startTime": "2026-12-12T14:19:45Z",
+      "finishTime": "2026-12-12T14:39:50Z"
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000e1116",
+      "parentId": "5a3c1e00-0000-4000-8000-0000000e1115",
+      "type": "Job",
+      "name": "Test",
+      "order": 1,
+      "state": "completed",
+      "result": "succeeded",
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": [],
+      "startTime": "2026-12-12T14:19:45Z",
+      "finishTime": "2026-12-12T14:39:50Z"
+    }
+  ],
+  "lastChangedBy": "00000000-0000-0000-0000-000000000000",
+  "id": "5a3c1e00-0000-4000-8000-0000000e1110"
+}

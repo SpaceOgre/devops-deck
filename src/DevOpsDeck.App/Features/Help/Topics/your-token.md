@@ -1,0 +1,43 @@
+DevOpsDeck signs in with a personal access token that you make in Azure DevOps. It is kept by the system's secret store (Windows Credential Manager, or the macOS Keychain), never in a file, the team profile or the log.
+
+## What to tick when you make it
+
+Needed:
+
+- **Code**: read and write
+- **Build**: read and execute
+- **Work Items**: read and write
+- **Project and Team**: read
+
+Optional, and what you miss without it:
+
+- **Pipeline Resources**: use. Without it you cannot answer a deploy approval from the app.
+- **Identity**: read. Without it some mentioned people show as unknown users.
+- **Graph**: read. Without it you see initials instead of pictures.
+- **Test Management**: read. Without it there are no test results or coverage.
+- **Wiki**: read. Without it the search finds no wiki pages.
+
+Microsoft is retiring tokens made for all organisations. Make one for yours only.
+
+## What it can do
+
+[Settings › Connection](place:settings-connection) lists it. A check sends one small read per scope and changes nothing. It runs once by itself before you finish connecting, so you see what will be missing, once after you replace the token, and when you press **Check again**. The result and its time stay on this computer until the token changes, never the token itself.
+
+- **Works** means that reading works. **Writing is never tested**; **Show each scope** says so, or what you have done for real with the token.
+- **Refused**: Azure DevOps said no: the scope is missing, or your account lacks the permission. Azure DevOps does not always say which.
+- **Could not check** means that no clear answer came. Try again later.
+- **Deploy approvals** cannot be checked with a read. Once you have answered an approval it says when that worked. It stays "not certain", because another scope allows it too.
+
+To change what the token may do, edit it in Azure DevOps (**Add it** opens the page), then check again.
+
+## Connect to another organisation
+
+**Switch…** in [Settings › Connection](place:settings-connection) asks for that organisation, a token for it, and the project and team. Until the last step nothing changes: the connection you have, its token and its stored lists stay. The last step says what is then removed, and can export the team profile first.
+
+## Replace it
+
+**Replace…** checks the new token first. The old one is used until the new one has signed in and sees your project. If the new one belongs to someone else, the app says whose it is and asks once more.
+
+## Where it is sent
+
+To your organisation's own address, and to two Microsoft services: `vssps.dev.azure.com`, for profile pictures and for names of mentioned people, and `almsearch.dev.azure.com`, when you search work items, code or the wiki.

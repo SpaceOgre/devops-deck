@@ -1,0 +1,108 @@
+{
+  "count": 13,
+  "value": [
+    {
+      "identity": {
+        "id": "5a3c1e00-0000-4000-8000-000000000001",
+        "displayName": "Alex Example",
+        "uniqueName": "alex.example@example.test",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx"
+      }
+    },
+    {
+      "identity": {
+        "id": "5a3c1e00-0000-4000-8000-000000000002",
+        "displayName": "Robin Sample",
+        "uniqueName": "robin.sample@example.test",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAy"
+      }
+    },
+    {
+      "identity": {
+        "id": "5a3c1e00-0000-4000-8000-000000000011",
+        "displayName": "Noor Sample",
+        "uniqueName": "noor.sample@example.test",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx"
+      }
+    },
+    {
+      "identity": {
+        "id": "5a3c1e00-0000-4000-8000-000000000017",
+        "displayName": "Rosa Example",
+        "uniqueName": "rosa.example@example.test",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDE3"
+      }
+    },
+    {
+      "identity": {
+        "id": "5a3c1e00-0000-4000-8000-000000000018",
+        "displayName": "Tove Rosen",
+        "uniqueName": "tove.rosen@example.test",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDE4"
+      }
+    },
+    {
+      "identity": {
+        "id": "5a3c1e00-0000-4000-8000-000000000014",
+        "displayName": "Tove Sample",
+        "uniqueName": "tove@example.test",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDE0"
+      }
+    },
+    {
+      "identity": {
+        "id": "5a3c1e00-0000-4000-8000-000000000016",
+        "displayName": "Rui Sample",
+        "uniqueName": "rui.sample@example.test",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDE2"
+      }
+    },
+    {
+      "identity": {
+        "id": "5a3c1e00-0000-4000-8000-000000000021",
+        "displayName": "Kim Sample",
+        "uniqueName": "kim.sample@example.test",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDIx"
+      }
+    },
+    {
+      "identity": {
+        "id": "5a3c1e00-0000-4000-8000-000000000022",
+        "displayName": "Lee Sample",
+        "uniqueName": "lee.sample@example.test",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDIy"
+      }
+    },
+    {
+      "identity": {
+        "id": "5a3c1e00-0000-4000-8000-000000000023",
+        "displayName": "Jo Sample",
+        "uniqueName": "jo.sample@example.test",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDIz"
+      }
+    },
+    {
+      "identity": {
+        "id": "5a3c1e00-0000-4000-8000-000000000013",
+        "displayName": "Mika Sample",
+        "uniqueName": "mika@example.test",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEz"
+      }
+    },
+    {
+      "identity": {
+        "id": "5a3c1e00-0000-4000-8000-000000000302",
+        "displayName": "[Sample Project]\\Testers",
+        "descriptor": "vssgp.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMzAy",
+        "isContainer": true
+      }
+    },
+    {
+      "identity": {
+        "id": "5a3c1e00-0000-4000-8000-000000000501",
+        "displayName": "Sample Project Build Service",
+        "uniqueName": "Build\\5a3c1e00-0000-4000-8000-000000000101"
+      }
+    }
+  ]
+}

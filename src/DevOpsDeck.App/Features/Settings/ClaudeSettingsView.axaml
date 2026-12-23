@@ -1,0 +1,55 @@
+<!-- Settings › Claude: where "Send to Claude" opens, and the texts it fills in. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:claude="using:DevOpsDeck.App.Shared.Claude"
+             xmlns:s="using:DevOpsDeck.App.Features.Settings"
+             x:Class="DevOpsDeck.App.Features.Settings.ClaudeSettingsView"
+             x:DataType="s:ClaudeSettingsViewModel">
+    <ScrollViewer>
+        <c:ReadableWidth MaxContentWidth="{StaticResource Size.SettingsPage.Max}">
+            <StackPanel Margin="{StaticResource Inset.6}" Spacing="{StaticResource Space.6}">
+                <TextBlock Classes="heading" Text="Claude" AutomationProperties.HeadingLevel="1" />
+                <c:SettingCard>
+                    <c:SettingRow Title="Open &quot;Send to Claude&quot; in" Description="{Binding RouteNote}">
+                        <c:ChoiceButtons>
+                            <c:ChoiceButton Title="Desktop app" IsSelected="{Binding UsesDesktop}"
+                                            Command="{Binding UseRouteCommand}" CommandParameter="{x:Static claude:ClaudeRoute.Desktop}" />
+                            <c:ChoiceButton Title="Terminal" IsSelected="{Binding UsesTerminal}"
+                                            Command="{Binding UseRouteCommand}" CommandParameter="{x:Static claude:ClaudeRoute.Terminal}" />
+                            <c:ChoiceButton Title="VS Code" IsSelected="{Binding UsesVsCode}"
+                                            Command="{Binding UseRouteCommand}" CommandParameter="{x:Static claude:ClaudeRoute.VsCode}" />
+                        </c:ChoiceButtons>
+                    </c:SettingRow>
+                </c:SettingCard>
+
+                <c:SettingCard Title="Prompt texts" Note="Words in braces are filled in from what the pane shows. Text written by others is always quoted as data.">
+                    <ItemsControl ItemsSource="{Binding Texts}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <c:RuledStackPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="s:ClaudeTextRow">
+                                <c:SettingRow Title="{Binding Title}" TitleNote="{Binding Note}">
+                                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                                        <Button Classes="ghost" Content="Reset" IsVisible="{Binding IsChanged}" AutomationProperties.Name="{Binding ResetName}"
+                                                Command="{Binding $parent[s:ClaudeSettingsView].((s:ClaudeSettingsViewModel)DataContext).ResetCommand}" CommandParameter="{Binding Kind}" />
+                                        <Button Content="{Binding ButtonText}" AutomationProperties.Name="{Binding ButtonName}"
+                                                Command="{Binding $parent[s:ClaudeSettingsView].((s:ClaudeSettingsViewModel)DataContext).EditCommand}" CommandParameter="{Binding Kind}" />
+                                    </StackPanel>
+                                    <c:SettingRow.Detail>
+                                            <TextBox Classes="mono" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="{StaticResource Size.Dialog}"
+                                                     IsVisible="{Binding IsEditing}" AutomationProperties.Name="{Binding EditorName}"
+                                                     Text="{Binding Template, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
+                                    </c:SettingRow.Detail>
+                                </c:SettingRow>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </c:SettingCard>
+            </StackPanel>
+        </c:ReadableWidth>
+    </ScrollViewer>
+</UserControl>

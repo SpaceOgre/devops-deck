@@ -1,0 +1,38 @@
+{
+  "pullRequestId": 4760,
+  "title": "Move the deployment guide under docs/operations",
+  "status": "completed",
+  "isDraft": false,
+  "createdBy": {
+    "id": "5a3c1e00-0000-4000-8000-000000000012",
+    "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+    "displayName": "Ivo Sample",
+    "uniqueName": "ivo@example.test"
+  },
+  "creationDate": "2026-12-02T10:15:00Z",
+  "closedDate": "2026-12-03T14:40:00Z",
+  "sourceRefName": "refs/heads/docs/operations-guide",
+  "targetRefName": "refs/heads/main",
+  "mergeStatus": "succeeded",
+  "repository": {
+    "id": "5a3c1e00-0000-4000-8000-000000000504",
+    "name": "docs-site",
+    "webUrl": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_git/docs-site",
+    "project": {
+      "id": "5a3c1e00-0000-4000-8000-000000000101",
+      "name": "Sample Project"
+    }
+  },
+  "reviewers": [
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000011",
+      "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+      "displayName": "Noor Sample",
+      "uniqueName": "noor@example.test",
+      "vote": 10
+    }
+  ],
+  "url": "https://dev.azure.com/fabrikam-sample/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000504/pullRequests/4760",
+  "description": "Moves the deployment guide from the root of the site to docs/operations and fixes the links to it.",
+  "labels": []
+}

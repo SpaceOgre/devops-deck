@@ -1,0 +1,43 @@
+<!-- The work item groups of a WorkItemPanel: one header per relevant sprint (with its phase), then its rows. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:wi="using:DevOpsDeck.App.Features.WorkItems"
+             xmlns:design="using:DevOpsDeck.App.Shared.Design"
+             x:Class="DevOpsDeck.App.Features.WorkItems.WorkItemSections"
+             x:DataType="wi:WorkItemPanel">
+    <UserControl.Resources>
+        <DataTemplate x:Key="RowTemplate" x:DataType="wi:WorkItemRowViewModel">
+            <wi:WorkItemRow />
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <StackPanel>
+        <c:ErrorBanner Text="{Binding Error}" Margin="{StaticResource Inset.Row}" />
+
+        <ItemsControl ItemsSource="{Binding Groups}">
+            <!-- The sprint groups a little apart (two-line rows: Inset.ListGroupGap's 8 px, as the pull request groups). -->
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <StackPanel Spacing="{StaticResource Space.2}" />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="wi:WorkItemSprintGroup">
+                    <StackPanel>
+                        <c:SectionHeader Title="{Binding Title}" Count="{Binding Count}" Padding="{StaticResource Inset.Row}" />
+                        <ListBox ItemsSource="{Binding Rows}"
+                                 ItemTemplate="{StaticResource RowTemplate}"
+                                 ItemsPanel="{StaticResource AllRowsPanel}"
+                                 design:ListSelection.Rows="{Binding Detail.Selection}"
+                                 AutomationProperties.Name="{Binding Title}" />
+                        <TextBlock Classes="small muted" Margin="{StaticResource Inset.Row}" IsVisible="{Binding IsEmpty}"
+                                   Text="Nothing is assigned to you in this sprint." />
+                    </StackPanel>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Classes="small muted" Margin="{StaticResource Inset.Row}" IsVisible="{Binding ShowNoSprints}"
+                   Text="No sprint of the team is running or releasing today." />
+    </StackPanel>
+</UserControl>

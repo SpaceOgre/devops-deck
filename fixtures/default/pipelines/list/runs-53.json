@@ -1,0 +1,49 @@
+{
+  "count": 1,
+  "value": [
+    {
+      "id": 9112,
+      "buildNumber": "20261125.1",
+      "status": "completed",
+      "queueTime": "2026-11-25T10:00:00Z",
+      "startTime": "2026-11-25T10:00:30Z",
+      "sourceBranch": "refs/heads/main",
+      "sourceVersion": "4b8c2e33f6a7b8c9d0e1f2a3b4c5d6e7f8a91123",
+      "reason": "manual",
+      "requestedFor": {
+        "id": "5a3c1e00-0000-4000-8000-000000000011",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+        "displayName": "Noor Sample",
+        "uniqueName": "noor.sample@example.test"
+      },
+      "requestedBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000011",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+        "displayName": "Noor Sample",
+        "uniqueName": "noor.sample@example.test"
+      },
+      "definition": {
+        "id": 53,
+        "name": "orders-api Redeploy",
+        "path": "\\Deploy"
+      },
+      "tags": [
+        "Test"
+      ],
+      "templateParameters": {
+        "environment": "Test",
+        "redeployOf": "9071",
+        "deployApi": "true",
+        "deployWeb": "false"
+      },
+      "lastChangedDate": "2026-11-25T10:09:00Z",
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=9112"
+        }
+      },
+      "finishTime": "2026-11-25T10:09:00Z",
+      "result": "succeeded"
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+namespace DevOpsDeck.App.Shared.Actions;
+
+/// <summary>
+/// Work the user planned and has not sent, kept by a slice while the app runs (the Plan view's draft). The window asks
+/// before the app closes, and Connect asks before a change of project drops it; neither ever sends it.
+/// </summary>
+public interface IUnsentDraft
+{
+    /// <summary>What is not sent, in words (<c>4 stories moved, nothing sent yet</c>), or null when there is nothing.</summary>
+    string? Unsent { get; }
+
+    /// <summary>The page that shows it.</summary>
+    string PageKey { get; }
+
+    /// <summary>The <c>StartAction</c> name that shows it on its page.</summary>
+    string ShowAction { get; }
+
+    /// <summary>Whether it belongs to this organisation, project and team.</summary>
+    bool BelongsTo(Uri organization, Guid projectId, Guid teamId);
+
+    /// <summary>Drops it, without sending anything.</summary>
+    void Discard();
+
+    /// <summary>What it has planned for a work item (<c>moved to Sprint 25</c>), or null when it does not hold it.</summary>
+    string? PlannedFor(int workItemId);
+
+    /// <summary>Takes one work item out of it: it was moved on its own instead.</summary>
+    void Remove(int workItemId);
+}

@@ -1,0 +1,8 @@
+{
+  "count": 3,
+  "value": [
+    { "name": "refs/tags/v2.7.0", "objectId": "1111111111111111111111111111111111111111", "url": "https://dev.azure.com/contoso-test/_apis/git/repositories/x/refs?filter=tags%2Fv2.7.0" },
+    { "name": "refs/tags/v2.7.1", "objectId": "2222222222222222222222222222222222222222" },
+    { "name": "refs/tags/v2.8.0", "objectId": "aaaa0000aaaa0000aaaa0000aaaa0000aaaa0000", "peeledObjectId": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678", "creator": { "displayName": "Alex Example" } }
+  ]
+}

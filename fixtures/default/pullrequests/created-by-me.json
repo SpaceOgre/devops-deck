@@ -1,0 +1,224 @@
+{
+  "count": 4,
+  "value": [
+    {
+      "pullRequestId": 4821,
+      "title": "Add retry budget to the export worker",
+      "status": "active",
+      "isDraft": false,
+      "createdBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000001",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+        "displayName": "Alex Example",
+        "uniqueName": "alex.example@example.test"
+      },
+      "creationDate": "2026-12-14T07:02:00Z",
+      "sourceRefName": "refs/heads/feature/export-retry",
+      "targetRefName": "refs/heads/main",
+      "mergeStatus": "succeeded",
+      "repository": {
+        "id": "5a3c1e00-0000-4000-8000-000000000501",
+        "name": "orders-api",
+        "webUrl": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_git/orders-api",
+        "project": {
+          "id": "5a3c1e00-0000-4000-8000-000000000101",
+          "name": "Sample Project"
+        }
+      },
+      "reviewers": [
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000012",
+          "displayName": "Ivo Sample",
+          "uniqueName": "ivo@example.test",
+          "vote": 10
+        },
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000011",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+          "displayName": "Noor Sample",
+          "isFlagged": true,
+          "uniqueName": "noor@example.test",
+          "vote": 0,
+          "isRequired": true
+        },
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000901",
+          "descriptor": "vssgp.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwOTAx",
+          "displayName": "[Sample Project]\\Sample Project Team",
+          "isContainer": true,
+          "vote": 0
+        }
+      ],
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/pullRequests/4821",
+      "description": "Export jobs retried forever when the storage queue was throttled, so a busy night left hundreds of jobs spinning and the export page never showed an error. This adds a retry budget per job: five attempts, doubling the wait each time, starting at two seconds. Once the budget is spent the job is marked as failed with the last error, and the export page shows it with a Retry button.\n\nHow to test: que",
+      "autoCompleteSetBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000001",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+        "displayName": "Alex Example",
+        "uniqueName": "alex.example@example.test"
+      },
+      "completionOptions": {
+        "mergeStrategy": "squash",
+        "deleteSourceBranch": true,
+        "transitionWorkItems": true
+      },
+      "labels": [
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000901",
+          "name": "Frontend",
+          "active": true,
+          "url": "https://dev.azure.com/fabrikam-sample/_apis/tags/5a3c1e00-0000-4000-8000-000000000901"
+        },
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000902",
+          "name": "Backend",
+          "active": true,
+          "url": "https://dev.azure.com/fabrikam-sample/_apis/tags/5a3c1e00-0000-4000-8000-000000000902"
+        },
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000903",
+          "name": "Needs-design",
+          "active": false,
+          "url": "https://dev.azure.com/fabrikam-sample/_apis/tags/5a3c1e00-0000-4000-8000-000000000903"
+        }
+      ]
+    },
+    {
+      "pullRequestId": 4817,
+      "title": "Move invoice totals to decimal arithmetic",
+      "status": "active",
+      "isDraft": false,
+      "createdBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000001",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+        "displayName": "Alex Example",
+        "uniqueName": "alex.example@example.test"
+      },
+      "autoCompleteSetBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000001",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+        "displayName": "Alex Example",
+        "uniqueName": "alex.example@example.test"
+      },
+      "creationDate": "2026-12-14T04:10:00Z",
+      "sourceRefName": "refs/heads/feature/decimal-totals",
+      "targetRefName": "refs/heads/main",
+      "mergeStatus": "succeeded",
+      "repository": {
+        "id": "5a3c1e00-0000-4000-8000-000000000502",
+        "name": "billing-web",
+        "webUrl": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_git/billing-web",
+        "project": {
+          "id": "5a3c1e00-0000-4000-8000-000000000101",
+          "name": "Sample Project"
+        }
+      },
+      "reviewers": [
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000001",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+          "displayName": "Alex Example",
+          "uniqueName": "alex.example@example.test",
+          "vote": 10
+        },
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000012",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+          "displayName": "Ivo Sample",
+          "uniqueName": "ivo@example.test",
+          "vote": 0
+        },
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000015",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDE1",
+          "displayName": "Sam Sample",
+          "uniqueName": "sam@example.test",
+          "vote": 0
+        },
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000011",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+          "displayName": "Noor Sample",
+          "uniqueName": "noor@example.test",
+          "vote": 0
+        }
+      ],
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000502/pullRequests/4817",
+      "description": "Totals were summed as doubles, so some invoices were off by a cent. Everything money-related is decimal now.",
+      "labels": []
+    },
+    {
+      "pullRequestId": 4809,
+      "title": "Bump the HTTP client to the next major version",
+      "status": "active",
+      "isDraft": false,
+      "createdBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000001",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+        "displayName": "Alex Example",
+        "uniqueName": "alex.example@example.test"
+      },
+      "creationDate": "2026-12-13T09:30:00Z",
+      "sourceRefName": "refs/heads/chore/http-client-major",
+      "targetRefName": "refs/heads/main",
+      "mergeStatus": "conflicts",
+      "repository": {
+        "id": "5a3c1e00-0000-4000-8000-000000000501",
+        "name": "orders-api",
+        "webUrl": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_git/orders-api",
+        "project": {
+          "id": "5a3c1e00-0000-4000-8000-000000000101",
+          "name": "Sample Project"
+        }
+      },
+      "reviewers": [
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000013",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEz",
+          "displayName": "Mika Sample",
+          "uniqueName": "mika@example.test",
+          "vote": -10
+        },
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000012",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+          "displayName": "Ivo Sample",
+          "uniqueName": "ivo@example.test",
+          "vote": 0,
+          "isRequired": true
+        }
+      ],
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/pullRequests/4809",
+      "description": "## Why\n\nThe **new major version** of `Fabrikam.Http.Retry` drops the old retry handler, so this moves `export-worker` to the built-in *resilience pipeline*. Callers see no change. It builds on the retry budget of !4821 and closes #4114.\n\n## What changed\n\n1. The handler registration in `Startup.cs` is replaced by `AddResilienceHandler`.\n2. Retry settings move to `appsettings.json`:\n   - `Export:Ret",
+      "labels": []
+    },
+    {
+      "pullRequestId": 4802,
+      "title": "Dark theme tokens for the reporting view",
+      "status": "active",
+      "isDraft": true,
+      "createdBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000001",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+        "displayName": "Alex Example",
+        "uniqueName": "alex.example@example.test"
+      },
+      "creationDate": "2026-12-12T13:00:00Z",
+      "sourceRefName": "refs/heads/feature/reporting-dark",
+      "targetRefName": "refs/heads/main",
+      "mergeStatus": "succeeded",
+      "repository": {
+        "id": "5a3c1e00-0000-4000-8000-000000000503",
+        "name": "search-indexer",
+        "webUrl": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_git/search-indexer",
+        "project": {
+          "id": "5a3c1e00-0000-4000-8000-000000000101",
+          "name": "Sample Project"
+        }
+      },
+      "reviewers": [],
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000503/pullRequests/4802",
+      "labels": []
+    }
+  ]
+}

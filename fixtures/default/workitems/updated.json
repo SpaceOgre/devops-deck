@@ -1,0 +1,20 @@
+{
+  "id": 4101,
+  "rev": 10,
+  "fields": {
+    "System.Id": 4101,
+    "System.WorkItemType": "User Story",
+    "System.Title": "Export invoices as CSV",
+    "System.State": "Closed",
+    "System.IterationPath": "Sample Project\\Sprint 22",
+    "System.ChangedDate": "2026-12-11T15:20:00Z",
+    "System.AssignedTo": {
+      "displayName": "Alex Example",
+      "id": "5a3c1e00-0000-4000-8000-000000000001",
+      "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+      "uniqueName": "alex.example@example.test"
+    },
+    "System.Description": "<div>As an accountant I can export a month of invoices as CSV, so I can import them into the ledger.</div><div><br></div><div><b>Acceptance</b></div><ul><li>One row per invoice line</li><li>Dates in ISO 8601, in the customer's time zone</li></ul>"
+  },
+  "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4101"
+}

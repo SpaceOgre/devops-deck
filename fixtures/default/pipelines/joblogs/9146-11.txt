@@ -1,0 +1,17 @@
+2026-12-12T16:00:46.0500000Z ##[section]Starting: Initialize job
+2026-12-12T16:00:46.1000000Z Agent name: 'Hosted Agent 3'
+2026-12-12T16:00:46.1500000Z Agent machine name: 'sample-agent-03'
+2026-12-12T16:00:46.2000000Z Current agent version: '4.250.1'
+2026-12-12T16:00:46.2500000Z ##[group]Operating System
+2026-12-12T16:00:46.3000000Z Ubuntu
+2026-12-12T16:00:46.3500000Z 24.04.1
+2026-12-12T16:00:46.4000000Z LTS
+2026-12-12T16:00:46.4500000Z ##[endgroup]
+2026-12-12T16:00:46.5000000Z ##[group]Runner Image
+2026-12-12T16:00:46.5500000Z Image: ubuntu-24.04
+2026-12-12T16:00:46.6000000Z Version: 20261208.1.0
+2026-12-12T16:00:46.6500000Z ##[endgroup]
+2026-12-12T16:00:46.7000000Z Job preparation parameters: 'Check links'
+2026-12-12T16:00:46.7500000Z Downloading task: DotNetCoreCLI (2.250.0)
+2026-12-12T16:00:46.8000000Z Downloading task: PublishTestResults (2.250.0)
+2026-12-12T16:00:46.8500000Z ##[section]Finishing: Initialize job

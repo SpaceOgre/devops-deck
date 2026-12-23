@@ -1,0 +1,21 @@
+{
+  "id": "5a3c1e00-0000-4000-8000-0000000e9112",
+  "changeId": 5,
+  "records": [
+    {
+      "id": "5a3c1e00-0000-4000-8000-00d911200001",
+      "parentId": null,
+      "type": "Stage",
+      "name": "Deploy to Test",
+      "identifier": "deploy_test",
+      "order": 1,
+      "state": "completed",
+      "result": "succeeded",
+      "startTime": "2026-11-25T10:01:00Z",
+      "finishTime": "2026-11-25T10:09:00Z",
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": []
+    }
+  ]
+}

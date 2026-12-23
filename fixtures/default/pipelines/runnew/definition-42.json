@@ -1,0 +1,13 @@
+{
+  "id": 42,
+  "name": "billing-web CI",
+  "path": "\\Services",
+  "revision": 3,
+  "queueStatus": "enabled",
+  "repository": {
+    "name": "billing-web",
+    "type": "TfsGit",
+    "defaultBranch": "refs/heads/main"
+  },
+  "variables": {}
+}

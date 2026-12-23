@@ -1,0 +1,198 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Documents;
+using Avalonia.Controls.Primitives;
+using Avalonia.Layout;
+using Avalonia.Media;
+using DevOpsDeck.App.Shared.Design.Markdown;
+using DevOpsDeck.Phone.PullRequests;
+
+namespace DevOpsDeck.PhoneUi.Controls;
+
+/// <summary>
+/// A file's rows in one column (<see cref="RowsPanel"/> builds those near the screen), moved sideways with a finger
+/// (<see cref="SideDrag"/>) or wrapped. Rows that stay the same when a gap opens keep their place, and so does the screen.
+/// </summary>
+internal sealed class CodeList : Panel
+{
+    private const double SignWidth = 14;
+    private const double LinePadding = 1;
+
+    private readonly SideScroll _side = new();
+    private readonly Func<FileRow, Control> _between;
+    private readonly RowsPanel _rows;
+    private readonly Border _bar;
+    private readonly double _characterWidth;
+    private double _numberWidth;
+    private double _textWidth;
+
+    /// <param name="between">Draws every row that is not a line of code.</param>
+    internal CodeList(Func<FileRow, Control> between)
+    {
+        _between = between;
+        _characterWidth = new FormattedText("0", Ui.English, FlowDirection.LeftToRight, new Typeface(Mono), CodeSize, Brushes.Black).Width;
+        Background = Brushes.Transparent;
+
+        // Only up and down: the sideways direction is SideDrag's (why is written there).
+        var scroll = new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+        _rows = new RowsPanel(scroll, Draw, HeightOf);
+        scroll.Content = _rows;
+        _bar = new Border
+        {
+            Height = 3,
+            CornerRadius = new CornerRadius(2),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Bottom,
+            IsHitTestVisible = false,
+        }.Token(Border.BackgroundProperty, "Text.Muted");
+        Children.Add(scroll);
+        Children.Add(_bar);
+        SizeChanged += (_, _) => Fit();
+        _side.Changed += MoveBar;
+        SideDrag.Attach(this, _side);
+    }
+
+    internal bool Wraps
+    {
+        get;
+        set
+        {
+            if (field != value)
+            {
+                field = value;
+                _rows.RedrawLines();
+                Fit();
+            }
+        }
+    }
+
+    // A little under the text's size: code has more on a line than words.
+    private static double CodeSize => Math.Round(13 * PhoneType.Factor, 1);
+
+    // Said, not left to the font: another font for one character would make its line higher than was counted on.
+    private static double LineHeight => Math.Round(CodeSize * 1.4);
+
+    private static FontFamily Mono => Application.Current!.TryGetResource("Font.Mono", null, out var font) && font is FontFamily family ? family : FontFamily.Default;
+
+    /// <summary>Shows <paramref name="rows"/>, changing only the part of the list that is another.</summary>
+    internal void Show(IReadOnlyList<FileRow> rows)
+    {
+        // The widths first: the rows are built with them.
+        var code = rows.OfType<CodeRow>().ToList();
+        var numberWidth = ((code.Select(r => r.Number.Length).DefaultIfEmpty(0).Max() + 1) * _characterWidth) + Sizes.Gap;
+        _textWidth = (code.Select(r => r.Text.Length + (r.Text.Count(c => c == '\t') * 3)).DefaultIfEmpty(0).Max() + 3) * _characterWidth;
+        if (_numberWidth != numberWidth)
+        {
+            _numberWidth = numberWidth;
+            _rows.RedrawLines();
+        }
+
+        _rows.Show(rows);
+        Fit();
+    }
+
+    /// <summary>Scrolls to the first row that <paramref name="wanted"/> accepts.</summary>
+    internal void ScrollTo(Func<FileRow, bool> wanted) => _rows.ScrollTo(wanted);
+
+    private Control Draw(FileRow row) => row is CodeRow line ? Line(line) : _between(row);
+
+    private double HeightOf(CodeRow row, double width)
+    {
+        var columns = Math.Max(1, Math.Floor((width - _numberWidth - SignWidth) / _characterWidth));
+        var lines = Wraps ? Math.Max(1, Math.Ceiling(row.Text.Length / columns)) : 1;
+        return (lines * LineHeight) + (2 * LinePadding);
+    }
+
+    private void Fit()
+    {
+        _side.SetMax(Wraps ? 0 : _textWidth - (Bounds.Width - _numberWidth - SignWidth));
+        MoveBar();
+    }
+
+    private void MoveBar()
+    {
+        var track = Bounds.Width;
+        var shown = track - _numberWidth - SignWidth;
+        _bar.IsVisible = _side.Max > 0;
+        if (_side.Max > 0)
+        {
+            _bar.Width = Math.Max(24, track * shown / (shown + _side.Max));
+            _bar.Margin = new Thickness((track - _bar.Width) * _side.Offset / _side.Max, 0, 0, 0);
+        }
+    }
+
+    private Control Line(CodeRow row)
+    {
+        var (sign, line, word, spoken) = row.Change switch
+        {
+            LineChange.Added => ("+", "Diff.Added.Line", "Diff.Added.Word", "Added line"),
+            LineChange.Removed => ("-", "Diff.Removed.Line", "Diff.Removed.Word", "Removed line"),
+            _ => (" ", null, null, "Line"),
+        };
+        var grid = new Grid { ColumnDefinitions = [new ColumnDefinition(_numberWidth, GridUnitType.Pixel), new ColumnDefinition(SignWidth, GridUnitType.Pixel), new ColumnDefinition(GridLength.Star)] };
+        var number = Cell(row.Number, "Text.Muted");
+        number.TextAlignment = TextAlignment.Right;
+        number.Margin = new Thickness(0, 0, Sizes.Gap, 0);
+        grid.Children.Add(number);
+        grid.Children.Add(Cell(sign, "Text.Secondary").At(column: 1));
+        var text = Cell(string.Empty, "Text.Primary");
+        text.TextWrapping = Wraps ? TextWrapping.Wrap : TextWrapping.NoWrap;
+        Fill(text.Inlines!, row, word);
+        grid.Children.Add((Wraps ? text : (Control)new Slide(_side, text)).At(column: 2));
+        var border = new Border { Child = grid, Padding = new Thickness(0, LinePadding) }.Named($"{spoken} {row.Number}: {row.Text}");
+        return line is null ? border : border.Token(Border.BackgroundProperty, line);
+    }
+
+    private static TextBlock Cell(string value, string colour)
+    {
+        var block = new TextBlock { FontSize = CodeSize, LineHeight = LineHeight, Inlines = [] };
+        if (value.Length > 0)
+        {
+            block.Inlines.Add(new Run(value));
+        }
+
+        return block.Token(TextBlock.FontFamilyProperty, "Font.Mono").Token(TextBlock.ForegroundProperty, colour);
+    }
+
+    // Splits the line where a syntax colour or a changed word begins or ends.
+    private static void Fill(InlineCollection inlines, CodeRow row, string? wordBackground)
+    {
+        var cuts = new SortedSet<int> { 0, row.Text.Length };
+        var colours = new List<(int Start, int End, SyntaxKind Kind)>();
+        var at = 0;
+        foreach (var token in row.Tokens)
+        {
+            var start = Math.Min(at, row.Text.Length);
+            var end = Math.Min(at + token.Length, row.Text.Length);
+            colours.Add((start, end, token.Kind));
+            cuts.Add(start);
+            cuts.Add(end);
+            at += token.Length;
+        }
+
+        foreach (var word in row.Words)
+        {
+            cuts.Add(Math.Min(word.Start, row.Text.Length));
+            cuts.Add(Math.Min(word.Start + word.Length, row.Text.Length));
+        }
+
+        var points = cuts.ToArray();
+        for (var i = 0; i + 1 < points.Length; i++)
+        {
+            var (from, to) = (points[i], points[i + 1]);
+            var run = new Run(row.Text[from..to].Replace("\t", "    ", StringComparison.Ordinal));
+            var kind = colours.FirstOrDefault(c => from >= c.Start && from < c.End).Kind;
+            if (kind != SyntaxKind.Plain)
+            {
+                run.Token(TextElement.ForegroundProperty, "Syntax." + (kind == SyntaxKind.StringLiteral ? "String" : kind.ToString()));
+            }
+
+            if (wordBackground is not null && row.Words.Any(w => from >= w.Start && from < w.Start + w.Length))
+            {
+                run.Token(TextElement.BackgroundProperty, wordBackground);
+            }
+
+            inlines.Add(run);
+        }
+    }
+}

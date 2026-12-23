@@ -1,0 +1,19 @@
+{
+  "count": 2,
+  "value": [
+    {
+      "id": 100001,
+      "testCaseTitle": "Finds_couch_for_sofa",
+      "automatedTestName": "Sample.Search.Tests.SynonymSearchTests.Finds_couch_for_sofa",
+      "automatedTestStorage": "Sample.Search.Tests.dll",
+      "outcome": "Failed",
+      "durationInMs": 812.5,
+      "errorMessage": "Expected 3 results, got 0.",
+      "stackTrace": "   at Sample.Search.Tests.SynonymSearchTests.Finds_couch_for_sofa() in /src/SynonymSearchTests.cs:line 41",
+      "url": "https://dev.azure.com/contoso-test/5a3c1e00-0000-4000-8000-000000000101/_apis/test/Runs/30452/Results/100001",
+      "testRun": { "id": "30452" },
+      "state": "Completed"
+    },
+    { "id": 100002, "outcome": "Error" }
+  ]
+}

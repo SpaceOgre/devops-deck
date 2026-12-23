@@ -1,0 +1,23 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/DevOpsDeck.App/DevOpsDeck.App.csproj" />
+    <Project Path="src/DevOpsDeck.AzureDevOps/DevOpsDeck.AzureDevOps.csproj" />
+    <Project Path="src/DevOpsDeck.Core/DevOpsDeck.Core.csproj" />
+    <Project Path="src/DevOpsDeck.Phone/DevOpsDeck.Phone.csproj" />
+    <Project Path="src/DevOpsDeck.Phone.Fixtures/DevOpsDeck.Phone.Fixtures.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/DevOpsDeck.App.Tests/DevOpsDeck.App.Tests.csproj" />
+    <Project Path="tests/DevOpsDeck.App.UiTests/DevOpsDeck.App.UiTests.csproj" />
+    <Project Path="tests/DevOpsDeck.AzureDevOps.Tests/DevOpsDeck.AzureDevOps.Tests.csproj" />
+    <Project Path="tests/DevOpsDeck.Phone.Tests/DevOpsDeck.Phone.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Solution Items/">
+    <File Path=".editorconfig" />
+    <File Path="AGENTS.md" />
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Packages.props" />
+    <File Path="global.json" />
+    <File Path=".github/workflows/ci.yml" />
+  </Folder>
+</Solution>

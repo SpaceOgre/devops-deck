@@ -1,0 +1,101 @@
+{
+  "count": 3,
+  "value": [
+    {
+      "id": 1,
+      "isDeleted": false,
+      "status": "active",
+      "publishedDate": "2026-12-14T08:00:00Z",
+      "comments": [
+        {
+          "id": 1,
+          "parentCommentId": 0,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000013",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEz",
+            "displayName": "Mika Sample",
+            "uniqueName": "mika@example.test"
+          },
+          "content": "Could the diagram also show where a request goes once the retries are used up? A line in the table would do:\n\n| Step | After |\n|---|---|\n| retries used up | dead letter queue |",
+          "publishedDate": "2026-12-14T08:00:00Z",
+          "isDeleted": false
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "isDeleted": false,
+      "status": "closed",
+      "publishedDate": "2026-12-13T10:00:00Z",
+      "threadContext": {
+        "filePath": "/Directory.Packages.props",
+        "rightFileStart": {
+          "line": 12,
+          "offset": 1
+        },
+        "rightFileEnd": {
+          "line": 12,
+          "offset": 40
+        }
+      },
+      "comments": [
+        {
+          "id": 1,
+          "parentCommentId": 0,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000013",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEz",
+            "displayName": "Mika Sample",
+            "uniqueName": "mika@example.test"
+          },
+          "content": "Pin the minor version too?",
+          "publishedDate": "2026-12-13T10:00:00Z",
+          "isDeleted": false
+        },
+        {
+          "id": 2,
+          "parentCommentId": 1,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000001",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+            "displayName": "Alex Example",
+            "uniqueName": "alex.example@example.test"
+          },
+          "content": "Central versions pin it already.",
+          "publishedDate": "2026-12-13T11:00:00Z",
+          "isDeleted": false
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "isDeleted": false,
+      "publishedDate": "2026-12-14T08:00:00Z",
+      "properties": {
+        "CodeReviewThreadType": {
+          "$type": "System.String",
+          "$value": "VoteUpdate"
+        }
+      },
+      "comments": [
+        {
+          "id": 1,
+          "parentCommentId": 0,
+          "commentType": "system",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000013",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEz",
+            "displayName": "Mika Sample",
+            "uniqueName": "mika@example.test"
+          },
+          "content": "Mika Sample voted 10",
+          "publishedDate": "2026-12-14T08:00:00Z",
+          "isDeleted": false
+        }
+      ]
+    }
+  ]
+}

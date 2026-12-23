@@ -1,0 +1,84 @@
+<!--
+  Native AOT: leaves out of the published app the TextMate grammars and themes that DevOpsDeck never loads, about 5 MB
+  of JSON embedded in TextMateSharp.Grammars (passed to ILC as a substitution file, see DevOpsDeck.App.csproj). Kept:
+  the grammars of CodeLanguages (C#, TypeScript, JavaScript, JSON, YAML, XML, HTML with the CSS it embeds, SQL, shell,
+  PowerShell, diff in both of its folders) and the Dark+ theme the registry options load. Every package.json stays, so
+  the language list reads as before. Names are listed one by one: after a TextMateSharp upgrade a renamed resource is
+  simply kept, never a needed one dropped. Regenerate the list when CodeLanguages gains a language.
+-->
+<linker>
+  <assembly fullname="TextMateSharp.Grammars">
+    <resource name="TextMateSharp.Grammars.Resources.Grammars.asciidoc.syntaxes.asciidoc.tmLanguage.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Grammars.bat.syntaxes.batchfile.tmLanguage.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Grammars.clojure.syntaxes.clojure.tmLanguage.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Grammars.coffeescript.syntaxes.coffeescript.tmLanguage.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Grammars.cpp.syntaxes.c.tmLanguage.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Grammars.cpp.syntaxes.cpp.embedded.macro.tmLanguage.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Grammars.cpp.syntaxes.cpp.tmLanguage.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Grammars.cpp.syntaxes.cuda-cpp.tmLanguage.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Grammars.cpp.syntaxes.platform.tmLanguage.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Grammars.dart.syntaxes.dart.tmLanguage.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Grammars.docker.syntaxes.docker.tmLanguage.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Grammars.fsharp.syntaxes.fsharp.tmLanguage.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Grammars.go.syntaxes.go.tmLanguage.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Grammars.groovy.syntaxes.groovy.tmLanguage.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Grammars.handlebars.syntaxes.Handlebars.tmLanguage.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Grammars.hlsl.syntaxes.hlsl.tmLanguage.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Grammars.ini.syntaxes.ini.tmLanguage.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Grammars.java.syntaxes.java.tmLanguage.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Grammars.julia.syntaxes.julia.tmLanguage.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Grammars.latex.syntaxes.Bibtex.tmLanguage.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Grammars.latex.syntaxes.cpp-grammar-bailout.tmLanguage.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Grammars.latex.syntaxes.LaTeX.tmLanguage.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Grammars.latex.syntaxes.markdown-latex-combined.tmLanguage.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Grammars.latex.syntaxes.TeX.tmLanguage.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Grammars.less.syntaxes.less.tmLanguage.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Grammars.log.syntaxes.log.tmLanguage.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Grammars.lua.syntaxes.lua.tmLanguage.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Grammars.make.syntaxes.make.tmLanguage.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Grammars.markdownbasics.syntaxes.markdown.tmLanguage.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Grammars.markdownmath.syntaxes.md-math-block.tmLanguage.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Grammars.markdownmath.syntaxes.md-math-inline.tmLanguage.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Grammars.markdownmath.syntaxes.md-math.tmLanguage.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Grammars.objectivec.syntaxes.objective-c.tmLanguage.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Grammars.objectivec.syntaxes.objective-c++.tmLanguage.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Grammars.pascal.syntaxes.pascal.tmLanguage.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Grammars.perl.syntaxes.perl.tmLanguage.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Grammars.perl.syntaxes.perl6.tmLanguage.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Grammars.php.syntaxes.html.tmLanguage.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Grammars.php.syntaxes.php.tmLanguage.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Grammars.pug.syntaxes.pug.tmLanguage.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Grammars.python.syntaxes.MagicPython.tmLanguage.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Grammars.python.syntaxes.MagicRegExp.tmLanguage.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Grammars.r.syntaxes.r.tmLanguage.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Grammars.razor.syntaxes.cshtml.tmLanguage.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Grammars.ruby.syntaxes.ruby.tmLanguage.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Grammars.rust.syntaxes.rust.tmLanguage.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Grammars.scss.syntaxes.sassdoc.tmLanguage.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Grammars.scss.syntaxes.scss.tmLanguage.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Grammars.shaderlab.syntaxes.shaderlab.tmLanguage.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Grammars.swift.syntaxes.swift.tmLanguage.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Grammars.typst.syntaxes.typst-code.tmLanguage.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Grammars.typst.syntaxes.typst.tmLanguage.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Grammars.x86asm.syntaxes.x86asm.tmLanguage.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Themes.abyss-color-theme.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Themes.atom-one-dark-color-theme.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Themes.atom-one-light-color-theme.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Themes.dimmed-monokai-color-theme.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Themes.dracula-color-theme.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Themes.hc_black.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Themes.hc_light.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Themes.kimbie-dark-color-theme.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Themes.light_plus.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Themes.light_vs.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Themes.monokai-color-theme.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Themes.onedark-color-theme.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Themes.quietlight-color-theme.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Themes.Red-color-theme.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Themes.solarized-dark-color-theme.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Themes.solarized-light-color-theme.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Themes.tomorrow-night-blue-color-theme.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Themes.visual-studio-dark-theme.json" action="remove" />
+    <resource name="TextMateSharp.Grammars.Resources.Themes.visual-studio-light-theme.json" action="remove" />
+  </assembly>
+</linker>

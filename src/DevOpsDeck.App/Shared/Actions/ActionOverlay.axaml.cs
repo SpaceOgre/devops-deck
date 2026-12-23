@@ -1,0 +1,138 @@
+using System.ComponentModel;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using DevOpsDeck.App.Shared.Design.Controls;
+
+namespace DevOpsDeck.App.Shared.Actions;
+
+/// <summary>
+/// Draws <see cref="ActionPipeline"/>: the confirm dialog while an action waits, then the result. When the dialog
+/// opens it takes the keyboard focus (Enter confirms, Esc cancels through the window's key binding), and gives it
+/// back to where it was when it closes; when that is gone or hidden (the palette's box, for an action the palette
+/// started), to <see cref="FocusFallback"/>.
+/// </summary>
+public partial class ActionOverlay : UserControl
+{
+    private ActionPipeline? _pipeline;
+    private IInputElement? _focusBefore;
+    private readonly MentionInput _mentions;
+    private bool _reviewing;
+
+    public ActionOverlay()
+    {
+        InitializeComponent();
+        _mentions = new MentionInput(this, Dialog, MentionLayer, Mentions);
+    }
+
+    // A form's review step starts on Back, never on Confirm (a key repeating from the choices creates nothing); back on the
+    // choices, on the first of them.
+    private void OnReviewChanged()
+    {
+        var reviewing = _pipeline?.PendingCanGoBack == true;
+        if (reviewing == _reviewing || _pipeline?.IsConfirming != true)
+        {
+            _reviewing = reviewing;
+            return;
+        }
+
+        _reviewing = reviewing;
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                if (reviewing)
+                {
+                    Dialog.FocusBack();
+                }
+                else
+                {
+                    Dialog.FocusFirstChoice();
+                }
+            },
+            DispatcherPriority.Loaded);
+    }
+
+    /// <summary>
+    /// Gives the keyboard focus a place when the dialog closes and what had it before is gone, hidden or was nothing (the
+    /// window: what had it before the palette, else the page). Without it the focus is left as the dialog leaves it.
+    /// </summary>
+    public Action? FocusFallback { get; set; }
+
+    /// <summary>Whether <paramref name="element"/> can take the keyboard focus back: still in a window and shown.</summary>
+    public static bool CanTakeFocusBack(IInputElement? element) =>
+        element is Visual visual && TopLevel.GetTopLevel(visual) is not null && visual.IsAttachedToVisualTree()
+        && element is InputElement { IsEffectivelyVisible: true, IsEffectivelyEnabled: true };
+
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        _pipeline?.PropertyChanged -= OnPipelineChanged;
+        _pipeline = DataContext as ActionPipeline;
+        _pipeline?.PropertyChanged += OnPipelineChanged;
+        _mentions.SetPipeline(_pipeline);
+    }
+
+    private void OnPipelineChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ActionPipeline.PendingCanGoBack))
+        {
+            OnReviewChanged();
+        }
+
+        if (e.PropertyName != nameof(ActionPipeline.IsConfirming) || _pipeline is null)
+        {
+            return;
+        }
+
+        var top = TopLevel.GetTopLevel(this);
+        var focus = top?.FocusManager;
+
+        // While the dialog is open no person card opens (not even from a mention in its preview), and one open is
+        // closed first, so the focus kept below is what had it before the card.
+        if (top is not null)
+        {
+            PersonCard.SetIsHeld(top, _pipeline.IsConfirming);
+        }
+
+        if (_pipeline.IsConfirming)
+        {
+            _focusBefore = focus?.GetFocusedElement();
+
+            // The dialog's template exists once it has been laid out: focus its primary button then. A two-phase action
+            // (Deploy, Redeploy, Roll back) starts on its first choice instead, never on Confirm.
+            var hasForm = _pipeline.PendingForm is not null;
+            var onCancel = _pipeline.Pending?.StartsOnCancel == true;
+            Dispatcher.UIThread.Post(
+                () =>
+                {
+                    if (onCancel)
+                    {
+                        Dialog.FocusCancel();
+                        return;
+                    }
+
+                    // One that asks for a name (an older version onto production) starts in its box: Confirm is off.
+                    if (hasForm ? !Dialog.FocusFirstChoice() : !Dialog.FocusTypedName())
+                    {
+                        Dialog.GetVisualDescendants().OfType<Button>().LastOrDefault(b => b.IsEffectivelyVisible)?.Focus(NavigationMethod.Tab);
+                    }
+                },
+                DispatcherPriority.Loaded);
+        }
+        else
+        {
+            var previous = _focusBefore;
+            _focusBefore = null;
+            if (CanTakeFocusBack(previous))
+            {
+                previous!.Focus();
+            }
+            else
+            {
+                FocusFallback?.Invoke();
+            }
+        }
+    }
+}

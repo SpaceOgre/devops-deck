@@ -1,0 +1,25 @@
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace Sample.Export;
+
+/// <summary>Runs the queued exports one at a time.</summary>
+public sealed class ExportWorker(IExportQueue queue, RetryBudget budget, TimeProvider time)
+{
+    public async Task RunAsync(CancellationToken cancellationToken)
+    {
+        while (!cancellationToken.IsCancellationRequested)
+        {
+            var job = await queue.NextAsync(cancellationToken);
+            try
+            {
+                await job.RunAsync(cancellationToken);
+            }
+            catch (ExportFailedException) when (budget.TrySpend(job.TenantId, time.GetUtcNow()))
+            {
+                await queue.RequeueAsync(job, cancellationToken);
+            }
+        }
+    }
+}

@@ -1,0 +1,48 @@
+namespace DevOpsDeck.PhoneUi.Controls;
+
+/// <summary>The type scale's keys (Tokens.axaml), with a phone's sizes behind them (<see cref="PhoneType"/>).</summary>
+internal static class TextSize
+{
+    internal const string Small = "FontSize.Small";
+    internal const string Base = "FontSize.Base";
+    internal const string Large = "FontSize.Large";
+    internal const string Heading = "FontSize.Heading";
+}
+
+/// <summary>Sizes a finger needs, in Android's dp, beside the design's own tokens, which are a mouse's.</summary>
+internal static class Sizes
+{
+    /// <summary>The least a finger hits.</summary>
+    internal const double Touch = 48;
+
+    /// <summary>From the screen's side to the content.</summary>
+    internal const double Edge = 16;
+
+    internal const double Gap = 8;
+    internal const double SmallGap = 4;
+
+    /// <summary>Between a row's icon and its text.</summary>
+    internal const double IconGap = 12;
+
+    internal const double Icon = 18;
+    internal const double SmallIcon = 14;
+    internal const double BarIcon = 20;
+    internal const double Avatar = 22;
+
+    /// <summary>A switch's height; it is twice as wide.</summary>
+    internal const double Switch = 24;
+    internal const double Radius = 8;
+    internal const double SmallRadius = 5;
+
+    /// <summary>The bar of places at the bottom.</summary>
+    internal const double Places = 60;
+
+    /// <summary>A description this high or higher starts folded.</summary>
+    internal const double Folded = 300;
+
+    /// <summary>The widest text column on a tablet or a phone on its side.</summary>
+    internal const double Reading = 720;
+
+    /// <summary>The line under a chosen tab.</summary>
+    internal const double TabLine = 2;
+}

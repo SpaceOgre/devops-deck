@@ -1,0 +1,115 @@
+<!-- Settings › Folders and editor: repositories and their folders, Find clones, and what opens a file. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:checkouts="using:DevOpsDeck.App.Shared.Checkouts"
+             xmlns:s="using:DevOpsDeck.App.Features.Settings"
+             x:Class="DevOpsDeck.App.Features.Settings.LocalFoldersTabView"
+             x:DataType="s:LocalFoldersViewModel">
+    <UserControl.Styles>
+        <Style Selector="TextBlock.problem">
+            <Setter Property="Foreground" Value="{DynamicResource Status.Waiting.Foreground}" />
+        </Style>
+    </UserControl.Styles>
+    <ScrollViewer>
+        <c:ReadableWidth MaxContentWidth="{StaticResource Size.SettingsPage.Max}">
+            <StackPanel Margin="{StaticResource Inset.6}" Spacing="{StaticResource Space.6}">
+                <TextBlock Classes="heading" Text="Folders and editor" AutomationProperties.HeadingLevel="1" />
+                <c:SettingCard Title="Repositories"
+                               Note="The app opens files from these folders. The links are kept on this computer only: never in the team profile, and never sent to Azure DevOps.">
+                    <TextBlock Classes="secondary" Text="{Binding Status}" TextWrapping="Wrap" IsVisible="{Binding HasStatus}" Margin="{StaticResource Inset.Panel}" />
+                    <ItemsControl ItemsSource="{Binding Repositories}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <c:RuledStackPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="s:RepositoryFolderRow">
+                                <c:SettingRow Title="{Binding Name}" Description="{Binding Note}" IsProblem="{Binding IsProblem}">
+                                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}">
+                                        <Button Content="{Binding ButtonText}" AutomationProperties.Name="{Binding ChangeName}"
+                                                Command="{Binding $parent[s:LocalFoldersTabView].((s:LocalFoldersViewModel)DataContext).ChangeCommand}" CommandParameter="{Binding}" />
+                                        <Button Classes="ghost icon" IsVisible="{Binding IsLinked}"
+                                                Command="{Binding $parent[s:LocalFoldersTabView].((s:LocalFoldersViewModel)DataContext).RemoveCommand}" CommandParameter="{Binding}"
+                                                ToolTip.Tip="Remove the link (the folder stays as it is)" AutomationProperties.Name="{Binding RemoveName}">
+                                            <c:GlyphIcon Data="{StaticResource Icon.Close}" />
+                                        </Button>
+                                    </StackPanel>
+                                    <c:SettingRow.Detail>
+                                        <TextBlock Classes="small mono" IsVisible="{Binding IsLinked}" Text="{Binding FolderText}"
+                                                   TextTrimming="LeadingCharacterEllipsis" ToolTip.Tip="{Binding FolderText}" />
+                                    </c:SettingRow.Detail>
+                                </c:SettingRow>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </c:SettingCard>
+
+                <c:SettingCard Title="Find clones">
+                    <c:SettingRow Title="Look for clones on this computer" Description="Looks only in folders you name, and links nothing without asking">
+                        <Button Content="Find clones…" Command="{Binding FindClonesCommand}" />
+                    </c:SettingRow>
+                    <c:SettingRow Title="Looks under" IsVisible="{Binding HasSearchFolders}">
+                        <Button Content="Add a folder…" Command="{Binding AddSearchFolderCommand}" />
+                        <c:SettingRow.Detail>
+                            <ItemsControl ItemsSource="{Binding SearchFolders}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="x:String">
+                                        <DockPanel HorizontalSpacing="{StaticResource Space.2}">
+                                            <Button DockPanel.Dock="Right" Classes="ghost icon" CommandParameter="{Binding}"
+                                                    Command="{Binding $parent[s:LocalFoldersTabView].((s:LocalFoldersViewModel)DataContext).RemoveSearchFolderCommand}"
+                                                    ToolTip.Tip="Stop looking in this folder" AutomationProperties.Name="{Binding StringFormat='Stop looking in {0}'}">
+                                                <c:GlyphIcon Data="{StaticResource Icon.Close}" />
+                                            </Button>
+                                            <TextBlock Classes="small mono" Text="{Binding}" VerticalAlignment="Center" TextTrimming="LeadingCharacterEllipsis" ToolTip.Tip="{Binding}" />
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </c:SettingRow.Detail>
+                    </c:SettingRow>
+                    <StackPanel Spacing="{StaticResource Space.2}" IsVisible="{Binding HasSearchText}" Margin="{StaticResource Inset.Panel}">
+                        <TextBlock Classes="secondary" Text="{Binding SearchText}" TextWrapping="Wrap" />
+                        <ItemsControl ItemsSource="{Binding Clones}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="checkouts:CloneChoice">
+                                    <CheckBox IsChecked="{Binding IsChecked, Mode=TwoWay}">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Repository}" />
+                                            <TextBlock Classes="small mono secondary" Text="{Binding Text}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </CheckBox>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <WrapPanel ItemSpacing="{StaticResource Space.2}" LineSpacing="{StaticResource Space.2}">
+                            <Button Classes="primary" Content="Link selected" Command="{Binding LinkSelectedCommand}" IsVisible="{Binding HasClones}" />
+                            <Button Classes="ghost" Content="Cancel the search" Command="{Binding CancelSearchCommand}" IsVisible="{Binding IsSearching}" />
+                        </WrapPanel>
+                    </StackPanel>
+                </c:SettingCard>
+
+                <c:SettingCard Title="Editor">
+                    <c:SettingRow Title="Open files with" Description="{Binding EditorNote}">
+                        <c:ChoiceButtons>
+                            <c:ChoiceButton Title="Visual Studio Code" IsSelected="{Binding UsesVsCode}" Command="{Binding UseVsCodeCommand}" />
+                            <c:ChoiceButton Title="Another program" IsSelected="{Binding UsesProgram}" Command="{Binding UseProgramCommand}" />
+                        </c:ChoiceButtons>
+                    </c:SettingRow>
+                    <c:SettingRow Title="Program" Description="{Binding ProgramProblem}" IsProblem="{Binding HasProgramProblem}" IsVisible="{Binding UsesProgram}">
+                        <Button Content="Choose…" Command="{Binding ChooseProgramCommand}" AutomationProperties.Name="Choose the program" />
+                        <c:SettingRow.Detail>
+                            <TextBlock Classes="small mono secondary" Text="{Binding ProgramText}" TextWrapping="Wrap" />
+                        </c:SettingRow.Detail>
+                    </c:SettingRow>
+                    <c:SettingRow Title="Arguments" Description="{x:Static s:LocalFoldersViewModel.ArgumentsHint}" IsVisible="{Binding UsesProgram}">
+                        <c:SettingRow.Detail>
+                            <TextBox Classes="mono" AcceptsReturn="True" Text="{Binding Arguments, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" AutomationProperties.Name="Arguments" />
+                        </c:SettingRow.Detail>
+                    </c:SettingRow>
+                </c:SettingCard>
+            </StackPanel>
+        </c:ReadableWidth>
+    </ScrollViewer>
+</UserControl>

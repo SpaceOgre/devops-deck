@@ -1,0 +1,314 @@
+<!--
+  The Pipelines page, in two views chosen by the tabs in the toolbar's title place or Ctrl+1 and Ctrl+2 (remembered): Runs, the project's recent runs
+  (Everyone or Mine) with the scope switcher and the filter bar above the list, "Running" then "Completed", and the
+  selected run's detail pane on the right (the same pane as on home); or Pipelines, one row per pipeline grouped by
+  folder with its latest run, a filter box, and the selected pipeline's pane (its recent runs and Run new).
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:pl="using:DevOpsDeck.App.Features.Pipelines"
+             xmlns:design="using:DevOpsDeck.App.Shared.Design"
+             x:Class="DevOpsDeck.App.Features.Pipelines.PipelinesView"
+             x:DataType="pl:PipelinesViewModel">
+    <UserControl.Styles>
+        <!-- A "Show more" row: as tall as a run row, its text where a row's title starts. -->
+        <Style Selector="Button.more-row">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="Height" Value="{StaticResource Size.Row}" />
+            <Setter Property="Padding" Value="{StaticResource Inset.Row}" />
+        </Style>
+    </UserControl.Styles>
+
+    <UserControl.Resources>
+        <DataTemplate x:Key="RowTemplate" x:DataType="pl:PipelineRunRowViewModel">
+            <pl:PipelineRunPageRow />
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Grid x:Name="Panes" ColumnDefinitions="Auto,Auto,*" RowDefinitions="*,Auto">
+        <!-- List -->
+        <c:PaneFrame x:Name="ListFrame" IsActive="{Binding Panes.IsListFocused}" AutomationProperties.Name="List">
+            <Border Background="{DynamicResource Surface.Panel}"
+                    BorderBrush="{DynamicResource Border.Subtle}"
+                    BorderThickness="{StaticResource Edge.Right}">
+                <DockPanel>
+                    <c:PageToolbar DockPanel.Dock="Top" Title="Pipelines" Views="{Binding Views}" Status="{Binding Panel.Status}" RefreshCommand="{Binding Panel.RefreshCommand}"
+                                   IsVisible="{Binding IsRunsView}" />
+                    <c:PageToolbar DockPanel.Dock="Top" Title="Pipelines" Views="{Binding Views}" Status="{Binding PipelineList.Status}" RefreshCommand="{Binding PipelineList.RefreshCommand}"
+                                   IsVisible="{Binding IsPipelinesView}" />
+
+                    <!-- The scope switcher and the filters. -->
+                    <Border DockPanel.Dock="Top"
+                            Padding="{StaticResource Inset.Panel}"
+                            BorderBrush="{DynamicResource Border.Subtle}"
+                            BorderThickness="{StaticResource Edge.Bottom}">
+                        <StackPanel Spacing="{StaticResource Space.2}">
+                            <!-- The Pipelines view's filter box. -->
+                            <TextBox x:Name="PipelineSearchBox"
+                                     MinWidth="{StaticResource Size.FilterBox.Min}"
+                                     Text="{Binding PipelineList.Filter}"
+                                     IsVisible="{Binding IsPipelinesView}"
+                                     PlaceholderText="Filter by name  ( / )"
+                                     AutomationProperties.Name="Filter pipelines by name" />
+
+                            <StackPanel Spacing="{StaticResource Space.2}" IsVisible="{Binding IsRunsView}">
+                            <!-- What is read: whose runs, how far back, and which pipelines (the hidden ones are left out of the request). -->
+                            <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="{StaticResource Space.2}">
+                                <ComboBox x:Name="ScopePicker"
+                                          ItemsSource="{Binding ScopeOptions}"
+                                          SelectedItem="{Binding SelectedScope}"
+                                          ToolTip.Tip="Whose runs: everyone's in the project, or only yours"
+                                          AutomationProperties.Name="Scope">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate x:DataType="pl:PipelineRunScopeOption">
+                                            <TextBlock Text="{Binding Name}" />
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+                                <ComboBox x:Name="WindowPicker"
+                                          Grid.Column="1"
+                                          ItemsSource="{Binding WindowOptions}"
+                                          SelectedItem="{Binding SelectedWindow}"
+                                          ToolTip.Tip="How far back to read the runs, by the time they were queued"
+                                          AutomationProperties.Name="Window">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate x:DataType="pl:PipelineRunWindowOption">
+                                            <TextBlock Text="{Binding Name}" />
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+                                <c:CheckListPicker x:Name="PipelinePicker"
+                                                   Grid.Column="2"
+                                                   MinWidth="{StaticResource Size.ViewPicker.Min}"
+                                                   Items="{Binding Panel.Picker}"
+                                                   Text="{Binding Panel.PickerText}"
+                                                   IsDropDownOpen="{Binding Panel.IsPickerOpen}"
+                                                   PlaceholderText="Find a pipeline"
+                                                   TickAllText="Show all"
+                                                   ToolTip.Tip="Which pipelines to show: an unticked one is hidden here until you tick it again"
+                                                   AutomationProperties.Name="Pipelines shown" />
+                            </Grid>
+
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.2}">
+                                <TextBox x:Name="SearchBox"
+                                         MinWidth="{StaticResource Size.FilterBox.Min}"
+                                         Text="{Binding Filters.Text}"
+                                         PlaceholderText="Filter by pipeline, run or id  ( / )"
+                                         AutomationProperties.Name="Filter by pipeline, run or id" />
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{StaticResource Space.1}">
+                                    <Button Content="{Binding Filters.FiltersButtonText}"
+                                            Command="{Binding Filters.ToggleExpandedCommand}"
+                                            Classes.active="{Binding Filters.IsExpanded}"
+                                            ToolTip.Tip="Filter by pipeline, branch, requested by, result or reason" />
+                                    <Button Classes="ghost" Content="Clear" Command="{Binding Filters.ClearCommand}"
+                                            IsVisible="{Binding Filters.HasChips}"
+                                            ToolTip.Tip="Remove every filter" />
+                                </StackPanel>
+                            </Grid>
+
+                            <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto"
+                                  ColumnSpacing="{StaticResource Space.2}" RowSpacing="{StaticResource Space.2}"
+                                  IsVisible="{Binding Filters.IsExpanded}">
+                                <StackPanel Spacing="{StaticResource Space.1}">
+                                    <TextBlock Classes="small secondary" Text="Only pipeline" />
+                                    <c:SearchPicker ItemsSource="{Binding Filters.PipelineChoices.Matches}"
+                                                    SearchText="{Binding Filters.PipelineChoices.Query}"
+                                                    SelectedItem="{Binding Filters.Pipeline}"
+                                                    PlaceholderText="Any"
+                                                    AutomationProperties.Name="Pipeline" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Spacing="{StaticResource Space.1}">
+                                    <TextBlock Classes="small secondary" Text="Branch" />
+                                    <c:SearchPicker ItemsSource="{Binding Filters.BranchChoices.Matches}"
+                                                    SearchText="{Binding Filters.BranchChoices.Query}"
+                                                    SelectedItem="{Binding Filters.Branch}"
+                                                    PlaceholderText="Any"
+                                                    AutomationProperties.Name="Branch" />
+                                </StackPanel>
+                                <StackPanel Grid.Row="1" Spacing="{StaticResource Space.1}">
+                                    <TextBlock Classes="small secondary" Text="Requested by" />
+                                    <c:SearchPicker ItemsSource="{Binding Filters.RequestedByChoices.Matches}"
+                                                    SearchText="{Binding Filters.RequestedByChoices.Query}"
+                                                    SelectedItem="{Binding Filters.RequestedBy}"
+                                                    PlaceholderText="Anyone"
+                                                    AutomationProperties.Name="Requested by" />
+                                </StackPanel>
+                                <StackPanel Grid.Row="1" Grid.Column="1" Spacing="{StaticResource Space.1}">
+                                    <TextBlock Classes="small secondary" Text="Result" />
+                                    <ComboBox HorizontalAlignment="Stretch"
+                                              ItemsSource="{Binding Filters.ResultOptions}"
+                                              SelectedItem="{Binding Filters.SelectedResult}"
+                                              AutomationProperties.Name="Result">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate x:DataType="pl:RunOutcomeOption">
+                                                <TextBlock Text="{Binding Text}" />
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                </StackPanel>
+                                <StackPanel Grid.Row="2" Spacing="{StaticResource Space.1}">
+                                    <TextBlock Classes="small secondary" Text="Reason" />
+                                    <ComboBox HorizontalAlignment="Stretch"
+                                              ItemsSource="{Binding Filters.ReasonOptions}"
+                                              SelectedItem="{Binding Filters.SelectedReason}"
+                                              AutomationProperties.Name="Reason">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate x:DataType="pl:RunReasonOption">
+                                                <TextBlock Text="{Binding Text}" />
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                </StackPanel>
+                            </Grid>
+
+                            <!-- Never a silent filter: while pipelines are hidden, a chip says how many (a click opens the picker). -->
+                            <WrapPanel ItemSpacing="{StaticResource Space.1}" LineSpacing="{StaticResource Space.1}" IsVisible="{Binding Panel.HasHidden}">
+                                <c:FilterChip x:Name="HiddenChip"
+                                              Text="{Binding Panel.HiddenText}"
+                                              IsRemovable="False"
+                                              Command="{Binding Panel.OpenPickerCommand}"
+                                              ToolTip.Tip="Their runs are not read. Click to choose which pipelines show"
+                                              AutomationProperties.Name="{Binding Panel.HiddenText, StringFormat='{}{0}: choose which pipelines show'}" />
+                                <Button Classes="ghost" Content="Show all pipelines" Command="{Binding Panel.ShowAllPipelinesCommand}"
+                                        ToolTip.Tip="Show every pipeline again" />
+                            </WrapPanel>
+
+                            <ItemsControl ItemsSource="{Binding Filters.Chips}" IsVisible="{Binding Filters.HasChips}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel ItemSpacing="{StaticResource Space.1}" LineSpacing="{StaticResource Space.1}" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="pl:PipelineRunFilterChip">
+                                        <c:FilterChip Text="{Binding Text}" Command="{Binding Remove}"
+                                                      AutomationProperties.Name="{Binding Text, StringFormat='Remove the filter {0}'}" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <Panel>
+                    <!-- The Pipelines view: one row per pipeline, by folder (root first). -->
+                    <DockPanel IsVisible="{Binding IsPipelinesView}" Margin="{StaticResource Inset.1}">
+                        <c:ErrorBanner DockPanel.Dock="Top" Text="{Binding PipelineList.Error}" Margin="{StaticResource Inset.Row}" />
+                        <c:VirtualizedListBox x:Name="CatalogList" SelectableItemType="{x:Type pl:PipelineRowViewModel}"
+                                              ItemsSource="{Binding PipelineList.Entries}"
+                                              design:ListSelection.Rows="{Binding PipelineList.Detail.Selection}"
+                                              AutomationProperties.Name="Pipelines">
+                            <ListBox.DataTemplates>
+                                <DataTemplate DataType="pl:PipelineFolderGroup" x:DataType="pl:PipelineFolderGroup">
+                                    <StackPanel>
+                                        <Panel Margin="{StaticResource Inset.ListGroupGap}" IsVisible="{Binding HasGapAbove}" />
+                                        <c:SectionHeader Title="{Binding Title}" Count="{Binding Count, StringFormat={}{0}}" Padding="{StaticResource Inset.Row}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                                <DataTemplate DataType="pl:PipelineRowViewModel" x:DataType="pl:PipelineRowViewModel">
+                                    <pl:PipelineRow />
+                                </DataTemplate>
+                                <DataTemplate DataType="pl:PipelineListNotice" x:DataType="pl:PipelineListNotice">
+                                    <TextBlock Classes="small muted" Margin="{StaticResource Inset.RowLine}" TextWrapping="Wrap"
+                                               Text="{Binding Text}" />
+                                </DataTemplate>
+                            </ListBox.DataTemplates>
+                        </c:VirtualizedListBox>
+                    </DockPanel>
+
+                    <ScrollViewer IsVisible="{Binding IsRunsView}">
+                        <StackPanel Margin="{StaticResource Inset.1}">
+                            <c:ErrorBanner Text="{Binding Panel.Error}" Margin="{StaticResource Inset.Row}" />
+
+                            <StackPanel IsVisible="{Binding Panel.HasRunning}">
+                                <c:SectionHeader Title="Running" Count="{Binding Panel.RunningTotal, StringFormat={}{0}}" Padding="{StaticResource Inset.Row}" />
+                                <ListBox ItemsSource="{Binding Panel.Running}"
+                                         ItemTemplate="{StaticResource RowTemplate}"
+                                         ItemsPanel="{StaticResource AllRowsPanel}"
+                                         design:ListSelection.Rows="{Binding Panel.Detail.Selection}"
+                                         AutomationProperties.Name="Running pipeline runs" />
+                                <Button x:Name="RunningMoreButton" Classes="ghost more-row"
+                                        Content="{Binding Panel.RunningMore.Text}"
+                                        Command="{Binding Panel.RunningMore.ShowCommand}"
+                                        IsVisible="{Binding Panel.RunningMore.IsShown}" />
+                            </StackPanel>
+
+                            <StackPanel IsVisible="{Binding Panel.HasCompleted}">
+                                <c:SectionHeader Title="Completed" Count="{Binding Panel.CompletedTotal, StringFormat={}{0}}" Padding="{StaticResource Inset.Row}" />
+                                <ListBox ItemsSource="{Binding Panel.Completed}"
+                                         ItemTemplate="{StaticResource RowTemplate}"
+                                         ItemsPanel="{StaticResource AllRowsPanel}"
+                                         design:ListSelection.Rows="{Binding Panel.Detail.Selection}"
+                                         AutomationProperties.Name="Completed pipeline runs" />
+                                <Button x:Name="CompletedMoreButton" Classes="ghost more-row"
+                                        Content="{Binding Panel.CompletedMore.Text}"
+                                        Command="{Binding Panel.CompletedMore.ShowCommand}"
+                                        IsVisible="{Binding Panel.CompletedMore.IsShown}" />
+                            </StackPanel>
+
+                            <TextBlock Classes="small muted" Margin="{StaticResource Inset.RowLine}" TextWrapping="Wrap"
+                                       Text="{Binding Panel.ReadingText}"
+                                       IsVisible="{Binding Panel.ReadingText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                            <TextBlock Classes="small muted" Margin="{StaticResource Inset.RowLine}" TextWrapping="Wrap"
+                                       Text="{Binding Panel.HidingText}"
+                                       IsVisible="{Binding Panel.HidingText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                            <TextBlock Classes="small muted" Margin="{StaticResource Inset.RowLine}" TextWrapping="Wrap"
+                                       Text="{Binding Panel.NoMatchText}"
+                                       IsVisible="{Binding Panel.NoMatchText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                            <TextBlock Classes="small muted" Margin="{StaticResource Inset.RowLine}" TextWrapping="Wrap"
+                                       Text="{Binding Panel.EmptyText}"
+                                       IsVisible="{Binding Panel.EmptyText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                            <TextBlock Classes="small muted" Margin="{StaticResource Inset.RowLine}" TextWrapping="Wrap"
+                                       Text="{Binding Panel.CutText}"
+                                       IsVisible="{Binding Panel.CutText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                        </StackPanel>
+                    </ScrollViewer>
+                    </Panel>
+                </DockPanel>
+            </Border>
+        </c:PaneFrame>
+
+        <!-- The divider: drag to resize the list; the width is saved in settings. -->
+        <GridSplitter x:Name="Splitter" Grid.Column="1" Classes="pane" ResizeDirection="Columns" />
+
+        <!-- Detail -->
+        <c:PaneFrame x:Name="DetailFrame" Grid.Column="2" IsActive="{Binding Panes.IsDetailFocused}" AutomationProperties.Name="Detail">
+            <Panel>
+                <Panel IsVisible="{Binding IsRunsView}">
+                    <pl:PipelineRunDetailView DataContext="{Binding Panel.Detail}" />
+                </Panel>
+                <Panel IsVisible="{Binding IsPipelinesView}">
+                    <pl:PipelineDetailView DataContext="{Binding PipelineList.Detail}" />
+                </Panel>
+            </Panel>
+        </c:PaneFrame>
+
+        <!-- The footer, under every pane (it stays while the list is hidden): the notice, the chip, the focused pane's keys,
+             the selection's kind keys (below) and the hide keys, giving way in a stated order when narrow. -->
+        <c:PaneFooter Grid.Row="1" Grid.ColumnSpan="3" Panes="{Binding Panes}" Subject="{Binding SubjectName}" HasFilter="True"
+                      DetailEsc="{Binding DetailEscHint}">
+            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.4}" IsVisible="{Binding IsRunsView}">
+                <!-- The run pane's tabs (Stages, Tests, Coverage), while no job's log takes the pane. -->
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" IsVisible="{Binding !Panel.Detail.IsLogOpen}">
+                    <c:KeyHint Keys="1–3" />
+                    <TextBlock Classes="small muted" Text="tabs" VerticalAlignment="Center" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                    <c:KeyHint Keys="R" />
+                    <TextBlock Classes="small muted" Text="{Binding Panel.Detail.RerunHint}" VerticalAlignment="Center" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                    <c:KeyHint Keys="Shift+X" />
+                    <TextBlock Classes="small muted" Text="cancel" VerticalAlignment="Center" />
+                </StackPanel>
+                <!-- While a job's log is open: F moves the keyboard between its steps and its lines. -->
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" IsVisible="{Binding Panel.Detail.ShowsStepsKey}">
+                    <c:KeyHint Keys="F" />
+                    <TextBlock Classes="small muted" Text="steps / log" VerticalAlignment="Center" />
+                </StackPanel>
+            </StackPanel>
+        </c:PaneFooter>
+    </Grid>
+</UserControl>

@@ -1,0 +1,23 @@
+<!--
+  A work item linked to something else (a pull request): part of the slice's public contract. The type's icon in its
+  colour, the title, the id and the state, laid out as a work item row (the title trims last). It is a row's content:
+  the host puts it in a button or list item and opens the item in the browser on a click.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:design="using:DevOpsDeck.App.Shared.Design"
+             xmlns:wi="using:DevOpsDeck.App.Features.WorkItems"
+             x:Class="DevOpsDeck.App.Features.WorkItems.LinkedWorkItemRow"
+             x:DataType="wi:LinkedWorkItem"
+             Height="{StaticResource Size.Row}"
+             ToolTip.Tip="{Binding ToolTip}">
+    <c:TitleFirstRowPanel Spacing="{StaticResource Space.2}" MinimumMetadataWidth="{StaticResource Size.Row.Compact}" Background="Transparent">
+        <c:ColourIcon c:TitleFirstRowPanel.Role="Leading" Data="{Binding IconKey, Converter={x:Static design:ResourceGeometryConverter.Instance}}"
+                      Colour="{Binding TypeColour}" />
+        <TextBlock c:TitleFirstRowPanel.Role="Title" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+        <SelectableTextBlock c:TitleFirstRowPanel.Role="Id" Classes="small mono muted" Text="{Binding IdText}" VerticalAlignment="Center" />
+        <c:StateLabel c:TitleFirstRowPanel.Role="Badges" Text="{Binding State}" Status="{Binding StateStatus}"
+                      Colour="{Binding StateColour, Converter={x:Static design:HexColourBrushConverter.Instance}}" />
+    </c:TitleFirstRowPanel>
+</UserControl>

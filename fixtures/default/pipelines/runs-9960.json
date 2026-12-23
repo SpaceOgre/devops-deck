@@ -1,0 +1,40 @@
+{
+  "count": 1,
+  "value": [
+    {
+      "id": 9960,
+      "buildNumber": "20261214.7",
+      "status": "inProgress",
+      "queueTime": "2026-12-14T09:21:00Z",
+      "startTime": "2026-12-14T09:21:30Z",
+      "sourceBranch": "refs/pull/4840/merge",
+      "sourceVersion": "4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f70",
+      "reason": "pullRequest",
+      "requestedFor": {
+        "id": "5a3c1e00-0000-4000-8000-000000000001",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+        "displayName": "Alex Example",
+        "uniqueName": "alex.example@example.test"
+      },
+      "requestedBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000001",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+        "displayName": "Alex Example",
+        "uniqueName": "alex.example@example.test"
+      },
+      "definition": {
+        "id": 41,
+        "name": "orders-api CI",
+        "path": "\\Services"
+      },
+      "triggerInfo": {
+        "pr.number": "4840",
+        "pr.sourceBranch": "refs/heads/chore/http-client",
+        "pr.isFork": "False"
+      },
+      "tags": [
+        "train-run"
+      ]
+    }
+  ]
+}

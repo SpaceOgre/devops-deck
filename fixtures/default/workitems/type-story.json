@@ -1,0 +1,11 @@
+{
+  "name": "User Story",
+  "referenceName": "Sample.UserStory",
+  "description": "Invented for fixture mode.",
+  "color": "009CCC",
+  "icon": {
+    "id": "icon_book",
+    "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItemIcons/icon_book?color=009CCC&v=2"
+  },
+  "isDisabled": false
+}

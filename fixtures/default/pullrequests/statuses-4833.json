@@ -1,0 +1,17 @@
+{
+  "count": 1,
+  "value": [
+    {
+      "id": 1,
+      "state": "pending",
+      "description": "On the platform, missing: merge status conflicts",
+      "context": {
+        "genre": "release-train",
+        "name": "position"
+      },
+      "creationDate": "2026-12-14T09:05:00Z",
+      "targetUrl": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_build/results?buildId=9214",
+      "iterationId": 1
+    }
+  ]
+}

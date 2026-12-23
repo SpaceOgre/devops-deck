@@ -1,0 +1,30 @@
+<!--
+  One pipeline of the Pipelines view: 32 px on one line. The latest run's status dot, the pipeline's name, the latest run's
+  number, its branch and who it was for, then at the right how many runs are running or queued and a Paused or Disabled
+  badge, and the latest run's age. Narrow, the branch and who give way first, then the badges become one count of the
+  runs running or queued (the queue state stays in the tooltip and the pane); the title trims last,
+  and the dot, run number and age always stay. The folder, id, queue state and last completed run are the row's tooltip.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:pl="using:DevOpsDeck.App.Features.Pipelines"
+             x:Class="DevOpsDeck.App.Features.Pipelines.PipelineRow"
+             x:DataType="pl:PipelineRowViewModel"
+             Height="{StaticResource Size.Row}"
+             ToolTip.Tip="{Binding ToolTip}">
+    <c:TitleFirstRowPanel Spacing="{StaticResource Space.2}" MinimumMetadataWidth="{StaticResource Size.Row.Compact}" Background="Transparent">
+        <c:StatusDot c:TitleFirstRowPanel.Role="Leading" Status="{Binding Status}" ShowGlyph="True" VerticalAlignment="Center"
+                     ToolTip.Tip="{Binding StateText}" />
+        <TextBlock c:TitleFirstRowPanel.Role="Title" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+        <TextBlock c:TitleFirstRowPanel.Role="Id" Classes="small mono muted" Text="{Binding LatestRun}" VerticalAlignment="Center" />
+        <TextBlock c:TitleFirstRowPanel.Role="Metadata" Classes="small muted" Text="{Binding MetaText}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+        <StackPanel c:TitleFirstRowPanel.Role="Badges" Orientation="Horizontal" Spacing="{StaticResource Space.1}" IsVisible="{Binding HasBadges}" VerticalAlignment="Center">
+            <c:Badge Text="{Binding ActiveText}" Tone="Running" IsVisible="{Binding HasActive}" ToolTip.Tip="{Binding ActiveToolTip}" VerticalAlignment="Center" />
+            <c:Badge Text="{Binding QueueBadge}" Tone="{Binding QueueBadgeTone}" IsVisible="{Binding HasQueueBadge}" VerticalAlignment="Center" />
+        </StackPanel>
+        <c:Badge c:TitleFirstRowPanel.Role="CompactBadges" Text="{Binding CompactActiveText}" Tone="Running" ToolTip.Tip="{Binding ActiveToolTip}"
+                 IsVisible="{Binding HasActive}" VerticalAlignment="Center" />
+        <TextBlock c:TitleFirstRowPanel.Role="Age" Classes="small muted" Text="{Binding Age}" VerticalAlignment="Center" />
+    </c:TitleFirstRowPanel>
+</UserControl>

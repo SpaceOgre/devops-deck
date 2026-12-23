@@ -1,0 +1,173 @@
+using DevOpsDeck.AzureDevOps;
+
+namespace DevOpsDeck.Phone;
+
+/// <summary>
+/// One thing a screen reads: its value, whether it is being read, and what went wrong. A failure keeps the value from
+/// before. A new read stops the one before it. Used from the UI thread; the reading itself is not on it.
+/// </summary>
+public sealed class Load<T>(ReadSubject subject, TimeProvider time)
+    where T : class
+{
+    /// <summary>After this long without an answer the screen says that Azure DevOps is slow.</summary>
+    public static readonly TimeSpan SlowAfter = TimeSpan.FromSeconds(10);
+
+    /// <summary>A value this new is not read again when its screen is shown.</summary>
+    public static readonly TimeSpan FreshFor = TimeSpan.FromMinutes(2);
+
+    private CancellationTokenSource? _running;
+    private DateTimeOffset _failedAt;
+    private AdoApiException? _refusal;
+
+    /// <summary>Raised whenever a property changed, on the thread that called <see cref="RunAsync"/>.</summary>
+    public event Action? Changed;
+
+    public T? Value { get; private set; }
+
+    /// <summary>When <see cref="Value"/> was read.</summary>
+    public DateTimeOffset? ReadAt { get; private set; }
+
+    public bool IsReading => _running is not null;
+
+    /// <summary>The read has taken <see cref="SlowAfter"/> and goes on.</summary>
+    public bool IsSlow { get; private set; }
+
+    public Trouble? Trouble { get; private set; }
+
+    /// <summary>
+    /// Whether it is read when its screen is shown, which every tap on a tab and every return to the app does: not while it
+    /// is fresh, and after a failure only when another try can help. Pulling down always reads.
+    /// </summary>
+    public bool IsDue => Trouble switch
+    {
+        null => ReadAt is not { } read || time.GetUtcNow() - read >= FreshFor,
+        { } trouble when trouble.StopsReading(time) => false,
+
+        // The same answer for as long as nobody changes the token or the access: not at every tap.
+        { Kind: TroubleKind.MissingScope or TroubleKind.CannotBeRead } => time.GetUtcNow() - _failedAt >= FreshFor,
+        _ => true,
+    };
+
+    /// <summary>Shows a value from before (the phone's storage) until one is read.</summary>
+    public void Show(T value, DateTimeOffset readAt)
+    {
+        if (Value is null)
+        {
+            Value = value;
+            ReadAt = readAt;
+            Changed?.Invoke();
+        }
+    }
+
+    /// <summary>Takes a value that was read before for the same thing, as if it was read now.</summary>
+    public void Take(T value, DateTimeOffset readAt)
+    {
+        if (!ReferenceEquals(value, Value) || Trouble is not null)
+        {
+            Stop();
+            (Value, ReadAt, Trouble, IsSlow) = (value, readAt, null, false);
+            Changed?.Invoke();
+        }
+    }
+
+    /// <summary>Reads; false when it failed or another read took its place.</summary>
+    public async Task<bool> RunAsync(Func<CancellationToken, Task<T>> read)
+    {
+        ArgumentNullException.ThrowIfNull(read);
+        Stop();
+        using var running = new CancellationTokenSource();
+        _running = running;
+        IsSlow = false;
+        Changed?.Invoke();
+        try
+        {
+            _ = SayWhenSlowAsync(running);
+            var value = await read(running.Token);
+            if (ReferenceEquals(_running, running))
+            {
+                Value = value;
+                ReadAt = time.GetUtcNow();
+                Trouble = null;
+            }
+        }
+        catch (OperationCanceledException) when (running.IsCancellationRequested)
+        {
+            return false;
+        }
+#pragma warning disable CA1031 // Whatever a read throws is a line on the screen, never a crash.
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            if (ReferenceEquals(_running, running))
+            {
+                Trouble = Trouble.Of(ex, subject, time);
+                _failedAt = time.GetUtcNow();
+                _refusal = ex as AdoApiException;
+            }
+        }
+
+        if (!ReferenceEquals(_running, running))
+        {
+            return false;
+        }
+
+        _running = null;
+        IsSlow = false;
+        await running.CancelAsync();
+        Changed?.Invoke();
+        return Trouble is null;
+    }
+
+    /// <summary>
+    /// Something else was read with the same token just now. So a 401 here is not a token that is no longer accepted: it
+    /// may not read this, which Azure DevOps answers with either 401 or 403.
+    /// </summary>
+    public void TokenWorks()
+    {
+        if (!IsReading && Trouble is { Kind: TroubleKind.TokenRefused } && _refusal is { Kind: AdoErrorKind.Unauthorized } refusal)
+        {
+            Trouble = Trouble.Of(new AdoApiException(AdoErrorKind.Forbidden, refusal.Message, refusal.StatusCode), subject, time);
+            Changed?.Invoke();
+        }
+    }
+
+    /// <summary>
+    /// Forgets what was read, because now something else is wanted. Being told to wait, or that the token is refused, stays:
+    /// that is about whatever is asked next, too.
+    /// </summary>
+    public void Clear()
+    {
+        Stop();
+        (Value, ReadAt, IsSlow) = (null, null, false);
+        if (Trouble?.StopsReading(time) != true)
+        {
+            Trouble = null;
+        }
+
+        Changed?.Invoke();
+    }
+
+    public void Stop()
+    {
+        _running?.Cancel();
+        _running = null;
+    }
+
+    private async Task SayWhenSlowAsync(CancellationTokenSource running)
+    {
+        try
+        {
+            await Task.Delay(SlowAfter, time, running.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        if (ReferenceEquals(_running, running))
+        {
+            IsSlow = true;
+            Changed?.Invoke();
+        }
+    }
+}

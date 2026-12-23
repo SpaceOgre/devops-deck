@@ -1,0 +1,49 @@
+{
+  "count": 1,
+  "value": [
+    {
+      "pullRequestId": 4783,
+      "title": "Move the invoice footer into a component",
+      "status": "abandoned",
+      "isDraft": false,
+      "createdBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000011",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+        "displayName": "Noor Sample",
+        "uniqueName": "noor@example.test"
+      },
+      "creationDate": "2026-12-08T08:05:00Z",
+      "closedDate": "2026-12-12T16:20:00Z",
+      "closedBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000011",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+        "displayName": "Noor Sample",
+        "uniqueName": "noor@example.test"
+      },
+      "sourceRefName": "refs/heads/feature/invoice-footer",
+      "targetRefName": "refs/heads/main",
+      "mergeStatus": "succeeded",
+      "repository": {
+        "id": "5a3c1e00-0000-4000-8000-000000000502",
+        "name": "billing-web",
+        "webUrl": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_git/billing-web",
+        "project": {
+          "id": "5a3c1e00-0000-4000-8000-000000000101",
+          "name": "Sample Project"
+        }
+      },
+      "reviewers": [
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000001",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+          "displayName": "Alex Example",
+          "uniqueName": "alex.example@example.test",
+          "vote": -5
+        }
+      ],
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000502/pullRequests/4783",
+      "description": "Dropped: the footer is being redesigned first.",
+      "labels": []
+    }
+  ]
+}

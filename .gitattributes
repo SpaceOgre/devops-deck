@@ -1,0 +1,6 @@
+* text=auto
+*.sh text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+# File contents served as bytes in fixture mode (the diff viewer): kept exactly, CRLF and byte order marks included.
+*.blob binary

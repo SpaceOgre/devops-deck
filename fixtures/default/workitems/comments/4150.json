@@ -1,0 +1,22 @@
+{
+  "totalCount": 1,
+  "count": 1,
+  "comments": [
+    {
+      "workItemId": 4150,
+      "commentId": 221,
+      "version": 1,
+      "text": "<div>Draft steps are in the runbook.</div>",
+      "createdBy": {
+        "displayName": "Robin Sample",
+        "id": "5a3c1e00-0000-4000-8000-000000000002",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAy",
+        "uniqueName": "robin.sample@example.test"
+      },
+      "createdDate": "2026-12-13T09:00:00Z",
+      "modifiedDate": "2026-12-13T09:00:00Z",
+      "isDeleted": false,
+      "format": "html"
+    }
+  ]
+}

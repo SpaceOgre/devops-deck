@@ -1,0 +1,77 @@
+<!-- The "Change the project or team" dialog over the dimmed window (ChangeProjectPrompt). Esc cancels: nothing changed. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:connection="using:DevOpsDeck.App.Shared.Connection"
+             x:Class="DevOpsDeck.App.Shared.Connection.ChangeProjectOverlay"
+             x:DataType="connection:ChangeProjectPrompt">
+    <UserControl.KeyBindings>
+        <KeyBinding Gesture="Escape" Command="{Binding Current.CancelCommand}" />
+    </UserControl.KeyBindings>
+
+    <Panel Background="{DynamicResource Surface.Overlay}" IsVisible="{Binding IsOpen}">
+        <Border Width="{StaticResource Size.Dialog}"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Top"
+                Margin="{StaticResource Inset.Dialog}"
+                Padding="{StaticResource Inset.6}"
+                Background="{DynamicResource Surface.Raised}"
+                BorderBrush="{DynamicResource Border.Default}"
+                BorderThickness="{StaticResource Edge.All}"
+                CornerRadius="{StaticResource Radius.Large}"
+                BoxShadow="{StaticResource Shadow.Overlay}"
+                KeyboardNavigation.TabNavigation="Cycle">
+            <ContentControl Content="{Binding Current}">
+                <ContentControl.ContentTemplate>
+                    <DataTemplate x:DataType="connection:ChangeProjectViewModel">
+                        <Grid RowDefinitions="Auto,*,Auto" RowSpacing="{StaticResource Space.4}">
+                            <StackPanel Spacing="{StaticResource Space.2}">
+                                <TextBlock Classes="large title" Text="Change the project or team" />
+                                <TextBlock Classes="secondary" Text="Only what this app shows. Nothing is changed in Azure DevOps." TextWrapping="Wrap" />
+                            </StackPanel>
+                            <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+                                <StackPanel Spacing="{StaticResource Space.4}">
+                                    <StackPanel Spacing="{StaticResource Space.1}">
+                                        <TextBlock Classes="small secondary" Text="Project" />
+                                        <c:SearchPicker AutomationProperties.Name="Project" HorizontalAlignment="Stretch"
+                                                        ItemsSource="{Binding Projects.Matches}" SearchText="{Binding Projects.Query}"
+                                                        SelectedItem="{Binding SelectedProject}" IsEnabled="{Binding !IsSaving}"
+                                                        PlaceholderText="Type to search the projects" />
+                                    </StackPanel>
+                                    <StackPanel Spacing="{StaticResource Space.1}">
+                                        <TextBlock Classes="small secondary" Text="Team" />
+                                        <c:SearchPicker AutomationProperties.Name="Team" HorizontalAlignment="Stretch"
+                                                        ItemsSource="{Binding Teams.Matches}" SearchText="{Binding Teams.Query}"
+                                                        SelectedItem="{Binding SelectedTeam}" IsEnabled="{Binding !IsSaving}"
+                                                        PlaceholderText="Type to search the teams" />
+                                        <TextBlock Classes="small muted" Text="Decides which sprints and backlog you see" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" IsVisible="{Binding IsReading}">
+                                        <c:StatusDot Status="Running" ShowGlyph="True" />
+                                        <TextBlock Classes="small secondary" Text="Reading the teams…" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                    <c:ErrorBanner Text="{Binding Error}" />
+                                    <StackPanel Spacing="{StaticResource Space.2}" IsVisible="{Binding AsksAboutProfile}">
+                                        <TextBlock Text="{Binding ProfileQuestion}" TextWrapping="Wrap" />
+                                        <c:ChoiceButtons HorizontalAlignment="Left">
+                                            <c:ChoiceButton Title="Remove it" IsSelected="{Binding RemovesProfile}" Command="{Binding RemoveProfileCommand}" />
+                                            <c:ChoiceButton Title="Keep it" IsSelected="{Binding KeepsProfile}" Command="{Binding KeepProfileCommand}" />
+                                        </c:ChoiceButtons>
+                                        <TextBlock Classes="small secondary" Text="{Binding ProfileNote}" TextWrapping="Wrap"
+                                                   AutomationProperties.LiveSetting="Polite" />
+                                        <Button HorizontalAlignment="Left" Content="{x:Static connection:KeptProfile.OfferText}"
+                                                Command="{Binding ExportCommand}" IsVisible="{Binding RemovesProfile}" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </ScrollViewer>
+                            <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{StaticResource Space.2}">
+                                <Button Content="Cancel" Command="{Binding CancelCommand}" />
+                                <Button Classes="primary" Content="Change" Command="{Binding ApplyCommand}" />
+                            </StackPanel>
+                        </Grid>
+                    </DataTemplate>
+                </ContentControl.ContentTemplate>
+            </ContentControl>
+        </Border>
+    </Panel>
+</UserControl>

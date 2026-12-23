@@ -1,0 +1,224 @@
+{
+  "count": 5,
+  "value": [
+    {
+      "id": 1,
+      "isDeleted": false,
+      "publishedDate": "2026-12-14T08:00:00Z",
+      "comments": [
+        {
+          "id": 1,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000011",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+            "displayName": "Noor Sample",
+            "uniqueName": "noor@example.test"
+          },
+          "content": "The column header should use the same casing as the order id column."
+        }
+      ],
+      "status": "active"
+    },
+    {
+      "id": 2,
+      "isDeleted": false,
+      "publishedDate": "2026-12-14T08:00:00Z",
+      "comments": [
+        {
+          "id": 1,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000011",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+            "displayName": "Noor Sample",
+            "uniqueName": "noor@example.test"
+          },
+          "content": "Sorting by reference is case-sensitive here; the list's other columns are not.",
+          "publishedDate": "2026-12-13T09:00:00Z"
+        },
+        {
+          "id": 2,
+          "parentCommentId": 1,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000014",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDE0",
+            "displayName": "Tove Sample",
+            "uniqueName": "tove@example.test"
+          },
+          "content": "It uses the grid's default comparer. I can pass `StringComparer.OrdinalIgnoreCase` to the column.",
+          "publishedDate": "2026-12-13T09:20:00Z",
+          "isDeleted": false
+        },
+        {
+          "id": 3,
+          "parentCommentId": 1,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000011",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+            "displayName": "Noor Sample",
+            "uniqueName": "noor@example.test"
+          },
+          "content": "That fixes the header click, but the export sorts on its own.",
+          "publishedDate": "2026-12-13T09:40:00Z",
+          "isDeleted": false
+        },
+        {
+          "id": 4,
+          "parentCommentId": 1,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000014",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDE0",
+            "displayName": "Tove Sample",
+            "uniqueName": "tove@example.test"
+          },
+          "content": "Right, `LedgerExport` orders by reference before it writes the batches.",
+          "publishedDate": "2026-12-13T10:10:00Z",
+          "isDeleted": false
+        },
+        {
+          "id": 5,
+          "parentCommentId": 1,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000011",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+            "displayName": "Noor Sample",
+            "uniqueName": "noor@example.test"
+          },
+          "content": "Then both should share one comparer, or the screen and the file disagree.",
+          "publishedDate": "2026-12-13T10:30:00Z",
+          "isDeleted": false
+        },
+        {
+          "id": 6,
+          "parentCommentId": 1,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000014",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDE0",
+            "displayName": "Tove Sample",
+            "uniqueName": "tove@example.test"
+          },
+          "content": "Moved it to `ReferenceOrder.Comparer` and used it in both places.",
+          "publishedDate": "2026-12-13T13:00:00Z",
+          "isDeleted": false
+        },
+        {
+          "id": 7,
+          "parentCommentId": 1,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000011",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+            "displayName": "Noor Sample",
+            "uniqueName": "noor@example.test"
+          },
+          "content": "Thanks. Could you add a test with mixed-case references, such as `ab-12` and `AB-11`?",
+          "publishedDate": "2026-12-14T08:15:00Z",
+          "isDeleted": false
+        }
+      ],
+      "status": "active"
+    },
+    {
+      "id": 900,
+      "publishedDate": "2026-12-13T15:00:00Z",
+      "lastUpdatedDate": "2026-12-13T15:00:00Z",
+      "status": 0,
+      "isDeleted": false,
+      "comments": [
+        {
+          "id": 1,
+          "parentCommentId": 0,
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000014",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDE0",
+            "displayName": "Tove Sample",
+            "uniqueName": "tove@example.test"
+          },
+          "content": "",
+          "publishedDate": "2026-12-13T15:00:00Z",
+          "commentType": "system"
+        }
+      ],
+      "properties": {
+        "CodeReviewThreadType": {
+          "$type": "System.String",
+          "$value": "AutoCompleteUpdate"
+        },
+        "CodeReviewAutoCompleteNowSet": {
+          "$type": "System.Int32",
+          "$value": 1
+        }
+      }
+    },
+    {
+      "id": 901,
+      "publishedDate": "2026-12-13T16:00:00Z",
+      "lastUpdatedDate": "2026-12-13T16:00:00Z",
+      "status": 0,
+      "isDeleted": false,
+      "comments": [
+        {
+          "id": 1,
+          "parentCommentId": 0,
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000014",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDE0",
+            "displayName": "Tove Sample",
+            "uniqueName": "tove@example.test"
+          },
+          "content": "",
+          "publishedDate": "2026-12-13T16:00:00Z",
+          "commentType": "system"
+        }
+      ],
+      "properties": {
+        "CodeReviewThreadType": {
+          "$type": "System.String",
+          "$value": "AutoCompleteUpdate"
+        },
+        "CodeReviewAutoCompleteNowSet": {
+          "$type": "System.Int32",
+          "$value": 0
+        }
+      }
+    },
+    {
+      "id": 902,
+      "publishedDate": "2026-12-14T08:00:00Z",
+      "lastUpdatedDate": "2026-12-14T08:00:00Z",
+      "status": 0,
+      "isDeleted": false,
+      "comments": [
+        {
+          "id": 1,
+          "parentCommentId": 0,
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000014",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDE0",
+            "displayName": "Tove Sample",
+            "uniqueName": "tove@example.test"
+          },
+          "content": "",
+          "publishedDate": "2026-12-14T08:00:00Z",
+          "commentType": "system"
+        }
+      ],
+      "properties": {
+        "CodeReviewThreadType": {
+          "$type": "System.String",
+          "$value": "AutoCompleteUpdate"
+        },
+        "CodeReviewAutoCompleteNowSet": {
+          "$type": "System.Int32",
+          "$value": 1
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,60 @@
+<!--
+  The Sprints page's Plan view, over the page's whole width: the tabs, one filter row for both sides, the two sides, and
+  the bar with what is planned, Discard and Review and send. Too narrow for two sides, it shows the one the keys are on.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:sp="using:DevOpsDeck.App.Features.Sprints"
+             x:Class="DevOpsDeck.App.Features.Sprints.PlanView"
+             x:DataType="sp:SprintsViewModel">
+    <DockPanel>
+        <c:PageToolbar DockPanel.Dock="Top" Title="Sprints" Views="{Binding Views}"
+                       Status="{Binding Plan.Status}" RefreshCommand="{Binding Plan.RefreshCommand}" />
+        <DockPanel DockPanel.Dock="Top" Margin="{StaticResource Inset.Panel}" HorizontalSpacing="{StaticResource Space.2}">
+            <ComboBox DockPanel.Dock="Left" MinWidth="{StaticResource Size.ViewPicker.Min}"
+                      ItemsSource="{Binding Filters.ScopeOptions}" SelectedItem="{Binding Filters.SelectedScope}"
+                      AutomationProperties.Name="Whose stories">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="sp:SprintScopeOption">
+                        <TextBlock Text="{Binding Text}" />
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
+            <TextBox x:Name="SearchBox" Text="{Binding Filters.Text}" PlaceholderText="Filter both sides by title or id  ( / )"
+                     AutomationProperties.Name="Filter by title or id" />
+        </DockPanel>
+        <c:ErrorBanner DockPanel.Dock="Top" Text="{Binding Plan.Error}" Margin="{StaticResource Inset.Row}" />
+
+        <!-- The bar never gives way: it is what says nothing is sent yet. -->
+        <Border DockPanel.Dock="Bottom" Padding="{StaticResource Inset.Panel}" Background="{DynamicResource Surface.Panel}"
+                BorderBrush="{DynamicResource Border.Subtle}" BorderThickness="{StaticResource Edge.Top}">
+            <DockPanel HorizontalSpacing="{StaticResource Space.2}">
+                <Button DockPanel.Dock="Right" Classes="primary" Content="Review and send…" Command="{Binding Plan.ReviewCommand}"
+                        IsEnabled="{Binding Plan.CanReview}" />
+                <Button DockPanel.Dock="Right" Content="Discard" Command="{Binding Plan.DiscardCommand}" IsEnabled="{Binding Plan.HasDraft}" />
+                <TextBlock Text="{Binding Plan.BarText}" TextWrapping="Wrap" VerticalAlignment="Center" />
+            </DockPanel>
+        </Border>
+
+        <!-- The last send's report, above the bar until dismissed: the notice goes with the next action. -->
+        <Border x:Name="ReportBar" DockPanel.Dock="Bottom" Padding="{StaticResource Inset.Panel}" BorderBrush="{DynamicResource Border.Subtle}"
+                BorderThickness="{StaticResource Edge.Top}"
+                IsVisible="{Binding Plan.Report, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <DockPanel HorizontalSpacing="{StaticResource Space.2}">
+                <Button DockPanel.Dock="Right" Content="Dismiss" Command="{Binding Plan.DismissReportCommand}" VerticalAlignment="Top" />
+                <ScrollViewer MaxHeight="{StaticResource Size.PlanReport.Max}" HorizontalScrollBarVisibility="Disabled">
+                    <SelectableTextBlock Text="{Binding Plan.Report}" TextWrapping="Wrap" AutomationProperties.Name="Last send" />
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+        <TextBlock DockPanel.Dock="Bottom" Classes="small secondary" Text="{Binding Plan.Warning}" TextWrapping="Wrap"
+                   Margin="{StaticResource Inset.Panel}"
+                   IsVisible="{Binding Plan.Warning, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+        <Grid x:Name="Sides" ColumnDefinitions="*,*" ColumnSpacing="{StaticResource Space.3}" Margin="{StaticResource Inset.Row}">
+            <sp:PlanSideView x:Name="LeftSide" DataContext="{Binding Plan.Left}" />
+            <sp:PlanSideView x:Name="RightSide" Grid.Column="1" DataContext="{Binding Plan.Right}" />
+        </Grid>
+    </DockPanel>
+</UserControl>

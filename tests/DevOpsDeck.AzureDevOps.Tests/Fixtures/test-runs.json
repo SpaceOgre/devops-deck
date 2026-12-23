@@ -1,0 +1,39 @@
+{
+  "count": 2,
+  "value": [
+    {
+      "id": 30452,
+      "name": "Search API tests",
+      "url": "https://dev.azure.com/contoso-test/5a3c1e00-0000-4000-8000-000000000101/_apis/test/Runs/30452",
+      "build": { "id": "9117" },
+      "isAutomated": true,
+      "state": "Completed",
+      "totalTests": 145,
+      "incompleteTests": 0,
+      "notApplicableTests": 0,
+      "passedTests": 141,
+      "unanalyzedTests": 4,
+      "webAccessUrl": "https://dev.azure.com/contoso-test/Sample%20Project/_TestManagement/Runs?runId=30452&_a=runCharts",
+      "runStatistics": [
+        { "state": "Completed", "outcome": "Passed", "count": 141 },
+        { "state": "Completed", "outcome": "Failed", "count": 4 }
+      ],
+      "startedDate": "2026-12-14T07:04:02Z",
+      "completedDate": "2026-12-14T07:07:55Z",
+      "pipelineReference": {
+        "pipelineId": 9117,
+        "stageReference": { "stageName": "Build", "attempt": 1 },
+        "phaseReference": { "phaseName": "SearchApi", "attempt": 2 },
+        "jobReference": { "jobName": "__default", "attempt": 2 }
+      }
+    },
+    {
+      "id": 30454,
+      "name": "Contract tests",
+      "state": "InProgress",
+      "totalTests": 38,
+      "passedTests": 20,
+      "startedDate": "2026-12-14T07:04:09Z"
+    }
+  ]
+}

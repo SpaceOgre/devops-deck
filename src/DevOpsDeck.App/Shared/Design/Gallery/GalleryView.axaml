@@ -1,0 +1,1363 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:g="using:DevOpsDeck.App.Shared.Design.Gallery"
+             xmlns:design="using:DevOpsDeck.App.Shared.Design"
+             xmlns:a="using:DevOpsDeck.App.Shared.Actions"
+             x:Class="DevOpsDeck.App.Shared.Design.Gallery.GalleryView"
+             x:DataType="g:GalleryViewModel"
+             c:Avatar.Source="{Binding Avatars}"
+             c:PersonCard.Actions="{Binding PersonCardActions}">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceInclude Source="avares://DevOpsDeck/Shared/Design/Gallery/GalleryTemplates.axaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <UserControl.Styles>
+        <Style Selector="Border.card">
+            <Setter Property="Background" Value="{DynamicResource Surface.Panel}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Border.Subtle}" />
+            <Setter Property="BorderThickness" Value="{StaticResource Edge.All}" />
+            <Setter Property="CornerRadius" Value="{StaticResource Radius.Large}" />
+            <Setter Property="Padding" Value="{StaticResource Inset.4}" />
+        </Style>
+        <Style Selector="TextBlock.caption">
+            <Setter Property="FontSize" Value="{StaticResource FontSize.Small}" />
+            <Setter Property="Foreground" Value="{DynamicResource Text.Muted}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="TextBlock.state">
+            <Setter Property="FontSize" Value="{StaticResource FontSize.Small}" />
+            <Setter Property="Foreground" Value="{DynamicResource Text.Muted}" />
+            <Setter Property="Width" Value="{StaticResource Gallery.StateLabelWidth}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="WrapPanel.swatches">
+            <Setter Property="ItemSpacing" Value="{StaticResource Space.3}" />
+            <Setter Property="LineSpacing" Value="{StaticResource Space.3}" />
+        </Style>
+    </UserControl.Styles>
+
+    <ScrollViewer>
+        <StackPanel Margin="{StaticResource Inset.6}" Spacing="{StaticResource Space.4}">
+            <!-- Header -->
+            <Grid ColumnDefinitions="*,Auto">
+                <StackPanel Spacing="{StaticResource Space.1}">
+                    <TextBlock Classes="heading" Text="DevOpsDeck design system" />
+                    <TextBlock Classes="secondary"
+                               Text="Tokens and shared controls in every state. Colour is kept for status and environments; everything else is neutral." />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{StaticResource Space.2}" VerticalAlignment="Center">
+                    <TextBlock Classes="caption" Text="Theme" />
+                    <c:Badge Name="ThemeBadge" />
+                </StackPanel>
+            </Grid>
+
+            <!-- Colours -->
+            <Border Classes="card">
+                <StackPanel Spacing="{StaticResource Space.4}">
+                    <c:SectionHeader Title="Colours" Count="Aa = contrast of the text on its background (WCAG AA needs 4.5:1)" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="{StaticResource Space.6}" RowDefinitions="Auto,Auto,Auto" RowSpacing="{StaticResource Space.4}">
+                        <StackPanel Spacing="{StaticResource Space.2}">
+                            <TextBlock Classes="caption" Text="Surfaces" />
+                            <ItemsControl ItemsSource="{Binding Surfaces}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel Classes="swatches" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="x:String">
+                                        <g:TokenSwatch BackgroundKey="{Binding}" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Spacing="{StaticResource Space.2}">
+                            <TextBlock Classes="caption" Text="Accent, danger and focus" />
+                            <ItemsControl ItemsSource="{Binding Actions}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel Classes="swatches" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="x:String">
+                                        <g:TokenSwatch BackgroundKey="{Binding}" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                        <StackPanel Grid.Row="1" Spacing="{StaticResource Space.2}">
+                            <TextBlock Classes="caption" Text="Text levels" />
+                            <ItemsControl ItemsSource="{Binding TextLevels}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel Classes="swatches" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="g:TokenPair">
+                                        <g:TokenSwatch ForegroundKey="{Binding Foreground}" BackgroundKey="{Binding Background}" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                        <StackPanel Grid.Row="1" Grid.Column="1" Spacing="{StaticResource Space.2}">
+                            <TextBlock Classes="caption" Text="Borders" />
+                            <ItemsControl ItemsSource="{Binding Borders}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel Classes="swatches" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="x:String">
+                                        <g:TokenSwatch BackgroundKey="{Binding}" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                        <StackPanel Grid.Row="2" Spacing="{StaticResource Space.2}">
+                            <TextBlock Classes="caption" Text="Status: foreground on its subtle background" />
+                            <ItemsControl ItemsSource="{Binding Statuses}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel Classes="swatches" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="g:TokenPair">
+                                        <g:TokenSwatch ForegroundKey="{Binding Foreground}" BackgroundKey="{Binding Background}" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                        <StackPanel Grid.Row="2" Grid.Column="1" Spacing="{StaticResource Space.2}">
+                            <TextBlock Classes="caption" Text="Environments" />
+                            <ItemsControl ItemsSource="{Binding Environments}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel Classes="swatches" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="g:TokenPair">
+                                        <g:TokenSwatch ForegroundKey="{Binding Foreground}" BackgroundKey="{Binding Background}" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Grid>
+                    <StackPanel Spacing="{StaticResource Space.2}">
+                        <TextBlock Classes="caption" Text="File kinds: an icon's colour on the panel" />
+                        <ItemsControl ItemsSource="{Binding FileKindColours}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel Classes="swatches" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="g:TokenPair">
+                                    <g:TokenSwatch ForegroundKey="{Binding Foreground}" BackgroundKey="{Binding Background}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="{StaticResource Space.4}">
+                <!-- Typography -->
+                <Border Classes="card">
+                    <StackPanel Spacing="{StaticResource Space.3}">
+                        <c:SectionHeader Title="Type" Count="Inter, colour emoji, monospace fallback chain" />
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.3}" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="{StaticResource Space.2}">
+                            <TextBlock Classes="state" Text="Heading 20" />
+                            <TextBlock Grid.Column="1" Classes="heading" Text="Release 2.4 to Prod" />
+                            <TextBlock Grid.Row="1" Classes="state" Text="Large 15" />
+                            <TextBlock Grid.Row="1" Grid.Column="1" Classes="large" Text="Pipeline runs this week" />
+                            <TextBlock Grid.Row="2" Classes="state" Text="Base 13" />
+                            <TextBlock Grid.Row="2" Grid.Column="1" Text="Approve the pull request and queue the build" />
+                            <TextBlock Grid.Row="3" Classes="state" Text="Title 13" />
+                            <TextBlock Grid.Row="3" Grid.Column="1" Classes="title" Text="Needs your review" />
+                            <TextBlock Grid.Row="4" Classes="state" Text="Small 12" />
+                            <TextBlock Grid.Row="4" Grid.Column="1" Classes="small secondary" Text="Updated 4 minutes ago by Noor" />
+                            <TextBlock Grid.Row="5" Classes="state" Text="Mono 12" />
+                            <TextBlock Grid.Row="5" Grid.Column="1" Classes="mono small" Text="!4821  feature/export-retry  20261214.3" />
+                            <TextBlock Grid.Row="6" Classes="state" Text="Emoji 13" />
+                            <TextBlock Grid.Row="6" Grid.Column="1" Text="Ship it 🚀 tests ✅ 👍🏽 1️⃣ ⭐" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- Spacing and radii -->
+                <Border Grid.Column="1" Classes="card">
+                    <StackPanel Spacing="{StaticResource Space.3}">
+                        <c:SectionHeader Title="Spacing and radii" Count="4 px scale" />
+                        <StackPanel Spacing="{StaticResource Space.2}">
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.3}">
+                                <TextBlock Classes="state" Text="Space.1  4" />
+                                <Border Background="{DynamicResource Accent}" Height="{StaticResource Size.Dot}" Width="{StaticResource Space.1}" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.3}">
+                                <TextBlock Classes="state" Text="Space.2  8" />
+                                <Border Background="{DynamicResource Accent}" Height="{StaticResource Size.Dot}" Width="{StaticResource Space.2}" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.3}">
+                                <TextBlock Classes="state" Text="Space.3  12" />
+                                <Border Background="{DynamicResource Accent}" Height="{StaticResource Size.Dot}" Width="{StaticResource Space.3}" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.3}">
+                                <TextBlock Classes="state" Text="Space.4  16" />
+                                <Border Background="{DynamicResource Accent}" Height="{StaticResource Size.Dot}" Width="{StaticResource Space.4}" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.3}">
+                                <TextBlock Classes="state" Text="Space.6  24" />
+                                <Border Background="{DynamicResource Accent}" Height="{StaticResource Size.Dot}" Width="{StaticResource Space.6}" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.3}">
+                                <TextBlock Classes="state" Text="Space.8  32" />
+                                <Border Background="{DynamicResource Accent}" Height="{StaticResource Size.Dot}" Width="{StaticResource Space.8}" />
+                            </StackPanel>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.4}">
+                            <StackPanel Spacing="{StaticResource Space.1}">
+                                <Border Width="{StaticResource Size.Toolbar}" Height="{StaticResource Size.Row}" Background="{DynamicResource Surface.Raised}" BorderBrush="{DynamicResource Border.Strong}" BorderThickness="{StaticResource Edge.All}" CornerRadius="{StaticResource Radius.Small}" />
+                                <TextBlock Classes="caption" Text="Small 4" />
+                            </StackPanel>
+                            <StackPanel Spacing="{StaticResource Space.1}">
+                                <Border Width="{StaticResource Size.Toolbar}" Height="{StaticResource Size.Row}" Background="{DynamicResource Surface.Raised}" BorderBrush="{DynamicResource Border.Strong}" BorderThickness="{StaticResource Edge.All}" CornerRadius="{StaticResource Radius.Medium}" />
+                                <TextBlock Classes="caption" Text="Medium 6" />
+                            </StackPanel>
+                            <StackPanel Spacing="{StaticResource Space.1}">
+                                <Border Width="{StaticResource Size.Toolbar}" Height="{StaticResource Size.Row}" Background="{DynamicResource Surface.Raised}" BorderBrush="{DynamicResource Border.Strong}" BorderThickness="{StaticResource Edge.All}" CornerRadius="{StaticResource Radius.Large}" />
+                                <TextBlock Classes="caption" Text="Large 8" />
+                            </StackPanel>
+                            <StackPanel Spacing="{StaticResource Space.1}">
+                                <Border Width="{StaticResource Size.Toolbar}" Height="{StaticResource Size.Row}" Background="{DynamicResource Surface.Raised}" BorderBrush="{DynamicResource Border.Strong}" BorderThickness="{StaticResource Edge.All}" CornerRadius="{StaticResource Radius.Pill}" />
+                                <TextBlock Classes="caption" Text="Pill" />
+                            </StackPanel>
+                        </StackPanel>
+                        <TextBlock Classes="caption" Text="Rows 28 / 32 · controls 28 · icons 16 · rail 48 · palette 560 · form 480" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Icons -->
+                <Border Grid.Column="2" Classes="card">
+                    <StackPanel Spacing="{StaticResource Space.3}">
+                        <c:SectionHeader Title="Icons" Count="own outline set, 16 px grid" />
+                        <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="{StaticResource Space.2}" ColumnSpacing="{StaticResource Space.3}">
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                                <c:GlyphIcon Data="{StaticResource Icon.PullRequest}" />
+                                <TextBlock Classes="small" Text="Pull request" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                                <c:GlyphIcon Data="{StaticResource Icon.Pipelines}" />
+                                <TextBlock Classes="small" Text="Pipelines, run" />
+                            </StackPanel>
+                            <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                                <c:GlyphIcon Data="{StaticResource Icon.Deployment}" />
+                                <TextBlock Classes="small" Text="Deployment" />
+                            </StackPanel>
+                            <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                                <c:GlyphIcon Data="{StaticResource Icon.Sprint}" />
+                                <TextBlock Classes="small" Text="Sprint" />
+                            </StackPanel>
+                            <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                                <c:GlyphIcon Data="{StaticResource Icon.WorkItem}" />
+                                <TextBlock Classes="small" Text="Work item" />
+                            </StackPanel>
+                            <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                                <c:GlyphIcon Data="{StaticResource Icon.Settings}" />
+                                <TextBlock Classes="small" Text="Settings" />
+                            </StackPanel>
+                            <StackPanel Grid.Row="3" Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                                <c:GlyphIcon Data="{StaticResource Icon.Search}" />
+                                <TextBlock Classes="small" Text="Search" />
+                            </StackPanel>
+                            <StackPanel Grid.Row="3" Grid.Column="1" Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                                <c:GlyphIcon Data="{StaticResource Icon.Close}" />
+                                <TextBlock Classes="small" Text="Close" />
+                            </StackPanel>
+                            <StackPanel Grid.Row="4" Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                                <c:GlyphIcon Data="{StaticResource Icon.ChevronDown}" />
+                                <TextBlock Classes="small" Text="Chevron down" />
+                            </StackPanel>
+                            <StackPanel Grid.Row="4" Grid.Column="1" Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                                <c:GlyphIcon Data="{StaticResource Icon.ChevronRight}" />
+                                <TextBlock Classes="small" Text="Chevron right" />
+                            </StackPanel>
+                            <StackPanel Grid.Row="5" Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                                <c:GlyphIcon Data="{StaticResource Icon.Home}" />
+                                <TextBlock Classes="small" Text="Home" />
+                            </StackPanel>
+                            <StackPanel Grid.Row="5" Grid.Column="1" Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                                <c:GlyphIcon Data="{StaticResource Icon.Comment}" />
+                                <c:GlyphIcon Data="{StaticResource Icon.Like}" />
+                                <TextBlock Classes="small" Text="Comment, like" />
+                            </StackPanel>
+                            <StackPanel Grid.Row="6" Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                                <c:GlyphIcon Data="{StaticResource Icon.AutoComplete}" />
+                                <TextBlock Classes="small" Text="Auto-complete" />
+                            </StackPanel>
+                            <StackPanel Grid.Row="6" Grid.Column="1" Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                                <c:GlyphIcon Data="{StaticResource Icon.Story}" />
+                                <c:GlyphIcon Data="{StaticResource Icon.Task}" />
+                                <c:GlyphIcon Data="{StaticResource Icon.Bug}" />
+                                <TextBlock Classes="small" Text="Story, task, bug" />
+                            </StackPanel>
+                            <StackPanel Grid.Row="7" Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="{StaticResource Space.3}">
+                                <c:GlyphIcon Data="{StaticResource Icon.Succeeded}" Foreground="{DynamicResource Status.Succeeded.Foreground}" />
+                                <c:GlyphIcon Data="{StaticResource Icon.Failed}" Foreground="{DynamicResource Status.Failed.Foreground}" />
+                                <c:GlyphIcon Data="{StaticResource Icon.Running}" Foreground="{DynamicResource Status.Running.Foreground}" />
+                                <c:GlyphIcon Data="{StaticResource Icon.Waiting}" Foreground="{DynamicResource Status.Waiting.Foreground}" />
+                                <c:GlyphIcon Data="{StaticResource Icon.Neutral}" Foreground="{DynamicResource Status.Neutral.Foreground}" />
+                                <TextBlock Classes="small" Text="Status" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <StackPanel Grid.Row="8" Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="{StaticResource Space.3}">
+                                <c:GlyphIcon Data="{StaticResource Icon.PullRequest}" Width="{StaticResource Size.Icon.Large}" Height="{StaticResource Size.Icon.Large}" />
+                                <c:GlyphIcon Data="{StaticResource Icon.Pipelines}" Width="{StaticResource Size.Icon.Large}" Height="{StaticResource Size.Icon.Large}" />
+                                <c:GlyphIcon Data="{StaticResource Icon.Deployment}" Width="{StaticResource Size.Icon.Large}" Height="{StaticResource Size.Icon.Large}" />
+                                <TextBlock Classes="small" Text="At 20 px" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <StackPanel Grid.Row="9" Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                                <c:GlyphIcon Data="{StaticResource Icon.Group}" />
+                                <TextBlock Classes="small" Text="Group (an avatar's)" />
+                            </StackPanel>
+                            <StackPanel Grid.Row="9" Grid.Column="1" Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                                <c:GlyphIcon Data="{StaticResource Icon.MergeQueue}" />
+                                <TextBlock Classes="small" Text="Merge queue" />
+                            </StackPanel>
+                            <!-- The rail's pages in its order (the same ideas as Azure DevOps' own menu, our own drawings). -->
+                            <StackPanel x:Name="RailIcons" Grid.Row="10" Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="{StaticResource Space.3}">
+                                <c:GlyphIcon Data="{StaticResource Icon.Home}" ToolTip.Tip="My work" />
+                                <c:GlyphIcon Data="{StaticResource Icon.PullRequest}" ToolTip.Tip="Pull requests" />
+                                <c:GlyphIcon Data="{StaticResource Icon.MergeQueue}" ToolTip.Tip="Merge queue" />
+                                <c:GlyphIcon Data="{StaticResource Icon.Sprint}" ToolTip.Tip="Sprints" />
+                                <c:GlyphIcon Data="{StaticResource Icon.Release}" ToolTip.Tip="Releases" />
+                                <c:GlyphIcon Data="{StaticResource Icon.Pipelines}" ToolTip.Tip="Pipelines" />
+                                <c:GlyphIcon Data="{StaticResource Icon.Deployment}" ToolTip.Tip="Deployments" />
+                                <c:GlyphIcon Data="{StaticResource Icon.Settings}" ToolTip.Tip="Settings" />
+                                <!-- Short: a horizontal StackPanel measures with no width limit, so a long label cannot wrap
+                                     and runs past the card's edge. Each icon's tooltip names its page. -->
+                                <TextBlock Classes="small" Text="The rail, in its order" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <!-- The palette's rows: undo, open all, filter, new comment, approve, assign, rerun, run, full-page diff. -->
+                            <StackPanel Grid.Row="11" Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="{StaticResource Space.3}">
+                                <c:GlyphIcon Data="{StaticResource Icon.Undo}" />
+                                <c:GlyphIcon Data="{StaticResource Icon.More}" />
+                                <c:GlyphIcon Data="{StaticResource Icon.Filter}" />
+                                <c:GlyphIcon Data="{StaticResource Icon.CommentAdd}" />
+                                <c:GlyphIcon Data="{StaticResource Icon.Check}" />
+                                <c:GlyphIcon Data="{StaticResource Icon.Person}" />
+                                <c:GlyphIcon Data="{StaticResource Icon.Refresh}" />
+                                <c:GlyphIcon Data="{StaticResource Icon.Play}" />
+                                <c:GlyphIcon Data="{StaticResource Icon.FullPage}" />
+                                <TextBlock Classes="small" Text="Palette actions" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <StackPanel Grid.Row="12" Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="{StaticResource Space.3}">
+                                <c:GlyphIcon Data="{StaticResource Icon.Bell}" />
+                                <c:GlyphIcon Data="{StaticResource Icon.Plug}" />
+                                <c:GlyphIcon Data="{StaticResource Icon.Spark}" />
+                                <c:GlyphIcon Data="{StaticResource Icon.Info}" />
+                                <TextBlock Classes="small" Text="Settings' pages" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- File icons: every kind at the row's size and larger (the scaling a 125, 150 and 200 % screen draws). -->
+            <Border Classes="card">
+                <StackPanel x:Name="FileIcons" Spacing="{StaticResource Space.3}">
+                    <c:SectionHeader Title="File icons" Count="one shape and colour per kind; muted once viewed" />
+                    <ItemsControl ItemsSource="{Binding FileTypes}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel ItemSpacing="{StaticResource Space.4}" LineSpacing="{StaticResource Space.3}" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="design:FileType">
+                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                                    <c:FileIcon Kind="{Binding Kind}" />
+                                    <c:FileIcon Kind="{Binding Kind}" Width="{StaticResource Size.Icon.Large}" Height="{StaticResource Size.Icon.Large}" />
+                                    <c:FileIcon Kind="{Binding Kind}" Width="{StaticResource Size.Icon.Scaled150}" Height="{StaticResource Size.Icon.Scaled150}" />
+                                    <c:FileIcon Kind="{Binding Kind}" Width="{StaticResource Size.Icon.Scaled200}" Height="{StaticResource Size.Icon.Scaled200}" />
+                                    <c:FileIcon Kind="{Binding Kind}" Classes="muted" />
+                                    <TextBlock Classes="small secondary" Text="{Binding Name}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Classes="caption" Text="Each icon: 16, 20, 24 and 32 px, then muted" />
+                </StackPanel>
+            </Border>
+
+            <Grid ColumnDefinitions="2*,*" ColumnSpacing="{StaticResource Space.4}">
+                <!-- Buttons -->
+                <Border Classes="card">
+                    <StackPanel Spacing="{StaticResource Space.3}">
+                        <c:SectionHeader Title="Buttons" Count="28 px" />
+                        <Grid ColumnDefinitions="Auto,*,*,*,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="{StaticResource Space.3}" RowSpacing="{StaticResource Space.3}">
+                            <TextBlock Grid.Column="1" Classes="caption" Text="Rest" />
+                            <TextBlock Grid.Column="2" Classes="caption" Text="Hover" />
+                            <TextBlock Grid.Column="3" Classes="caption" Text="Keyboard focus" />
+                            <TextBlock Grid.Column="4" Classes="caption" Text="Disabled" />
+
+                            <TextBlock Grid.Row="1" Classes="state" Text="Primary" />
+                            <Button Grid.Row="1" Grid.Column="1" Classes="primary" Content="Approve" />
+                            <Button Grid.Row="1" Grid.Column="2" Classes="primary preview-hover" Content="Approve" />
+                            <Button Grid.Row="1" Grid.Column="3" Classes="primary preview-focus" Content="Approve" />
+                            <Button Grid.Row="1" Grid.Column="4" Classes="primary" Content="Approve" IsEnabled="False" />
+
+                            <TextBlock Grid.Row="2" Classes="state" Text="Secondary" />
+                            <Button Grid.Row="2" Grid.Column="1" Content="Request changes" />
+                            <Button Grid.Row="2" Grid.Column="2" Classes="preview-hover" Content="Request changes" />
+                            <Button Grid.Row="2" Grid.Column="3" Classes="preview-focus" Content="Request changes" />
+                            <Button Grid.Row="2" Grid.Column="4" Content="Request changes" IsEnabled="False" />
+
+                            <TextBlock Grid.Row="3" Classes="state" Text="Ghost" />
+                            <Button Grid.Row="3" Grid.Column="1" Classes="ghost" Content="Open in browser" />
+                            <Button Grid.Row="3" Grid.Column="2" Classes="ghost preview-hover" Content="Open in browser" />
+                            <Button Grid.Row="3" Grid.Column="3" Classes="ghost preview-focus" Content="Open in browser" />
+                            <Button Grid.Row="3" Grid.Column="4" Classes="ghost" Content="Open in browser" IsEnabled="False" />
+
+                            <TextBlock Grid.Row="4" Classes="state" Text="Danger" />
+                            <Button Grid.Row="4" Grid.Column="1" Classes="danger" Content="Abandon" />
+                            <Button Grid.Row="4" Grid.Column="2" Classes="danger preview-hover" Content="Abandon" />
+                            <Button Grid.Row="4" Grid.Column="3" Classes="danger preview-focus" Content="Abandon" />
+                            <Button Grid.Row="4" Grid.Column="4" Classes="danger" Content="Abandon" IsEnabled="False" />
+
+                            <TextBlock Grid.Row="5" Classes="state" Text="Icon" />
+                            <StackPanel Grid.Row="5" Grid.Column="1" Orientation="Horizontal" Spacing="{StaticResource Space.1}">
+                                <Button Classes="ghost icon"><c:GlyphIcon Data="{StaticResource Icon.Search}" /></Button>
+                                <Button Classes="ghost icon active"><c:GlyphIcon Data="{StaticResource Icon.PullRequest}" /></Button>
+                                <Button Classes="icon"><c:GlyphIcon Data="{StaticResource Icon.Settings}" /></Button>
+                            </StackPanel>
+                            <Button Grid.Row="5" Grid.Column="2" Classes="ghost icon preview-hover"><c:GlyphIcon Data="{StaticResource Icon.Search}" /></Button>
+                            <Button Grid.Row="5" Grid.Column="3" Classes="ghost icon preview-focus"><c:GlyphIcon Data="{StaticResource Icon.Search}" /></Button>
+                            <Button Grid.Row="5" Grid.Column="4">
+                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                                    <c:GlyphIcon Data="{StaticResource Icon.Deployment}" />
+                                    <TextBlock Text="Deploy to Test" />
+                                </StackPanel>
+                            </Button>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- Inputs -->
+                <Border Grid.Column="1" Classes="card">
+                    <StackPanel Spacing="{StaticResource Space.3}">
+                        <c:SectionHeader Title="Inputs" />
+                        <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="{StaticResource Space.3}" RowSpacing="{StaticResource Space.3}">
+                            <TextBlock Classes="state" Text="Placeholder" />
+                            <TextBox Grid.Column="1" PlaceholderText="Filter pull requests">
+                                <TextBox.InnerLeftContent>
+                                    <c:GlyphIcon Data="{StaticResource Icon.Search}" Foreground="{DynamicResource Text.Muted}" Margin="{StaticResource Inset.Label}" />
+                                </TextBox.InnerLeftContent>
+                                <TextBox.InnerRightContent>
+                                    <c:KeyHint Keys="Ctrl+K" Margin="{StaticResource Inset.Chip}" />
+                                </TextBox.InnerRightContent>
+                            </TextBox>
+                            <TextBlock Grid.Row="1" Classes="state" Text="Filled" />
+                            <TextBox Grid.Row="1" Grid.Column="1" Text="Release 2.4" />
+                            <TextBlock Grid.Row="2" Classes="state" Text="Focused" />
+                            <TextBox Grid.Row="2" Grid.Column="1" Name="FocusedSample" Text="orders-api" />
+                            <TextBlock Grid.Row="3" Classes="state" Text="Monospace" />
+                            <TextBox Grid.Row="3" Grid.Column="1" Classes="mono" Text="feature/export-retry" />
+                            <TextBlock Grid.Row="4" Classes="state" Text="Disabled" />
+                            <TextBox Grid.Row="4" Grid.Column="1" Text="Read only for now" IsEnabled="False" />
+                            <TextBlock Grid.Row="5" Classes="state" Text="ComboBox" />
+                            <StackPanel Grid.Row="5" Grid.Column="1" Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                                <ComboBox ItemsSource="{Binding Environment}" SelectedIndex="0" />
+                                <ComboBox ItemsSource="{Binding Environment}" SelectedIndex="2" IsEnabled="False" />
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- SettingCard and SettingRow, Switch, ChoiceButtons, SideMenu -->
+            <Grid ColumnDefinitions="2*,*" ColumnSpacing="{StaticResource Space.4}">
+                <Border Classes="card">
+                    <StackPanel Spacing="{StaticResource Space.3}">
+                        <c:SectionHeader Title="SettingCard and SettingRow" Count="a name, one line at most, the control at the right" />
+                        <c:SettingCard Title="A card's heading">
+                            <c:SettingRow Title="Two or three choices" Description="Buttons in a row; Left and Right move">
+                                <c:ChoiceButtons>
+                                    <c:ChoiceButton Title="First" IsSelected="True" />
+                                    <c:ChoiceButton Title="Second" />
+                                    <c:ChoiceButton Title="Third" />
+                                </c:ChoiceButtons>
+                            </c:SettingRow>
+                            <c:SettingRow Title="On or off" TitleNote="a note">
+                                <c:Switch IsChecked="True" />
+                            </c:SettingRow>
+                            <c:SettingRow Title="Something to do" Description="The line says that it needs attention" IsProblem="True">
+                                <Button Content="Do it…" />
+                            </c:SettingRow>
+                        </c:SettingCard>
+                    </StackPanel>
+                </Border>
+                <Border Grid.Column="1" Classes="card">
+                    <StackPanel Spacing="{StaticResource Space.3}">
+                        <c:SectionHeader Title="Switch and SideMenu" />
+                        <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="{StaticResource Space.3}" RowSpacing="{StaticResource Space.2}">
+                            <c:Switch AutomationProperties.Name="Off" />
+                            <c:Switch Grid.Column="1" Classes="preview-hover" AutomationProperties.Name="Off, hover" />
+                            <c:Switch Grid.Column="2" Classes="preview-focus" AutomationProperties.Name="Off, focus" />
+                            <c:Switch Grid.Column="3" IsEnabled="False" AutomationProperties.Name="Off, disabled" />
+                            <c:Switch Grid.Row="1" IsChecked="True" AutomationProperties.Name="On" />
+                            <c:Switch Grid.Row="1" Grid.Column="1" Classes="preview-hover" IsChecked="True" AutomationProperties.Name="On, hover" />
+                            <c:Switch Grid.Row="1" Grid.Column="2" Classes="preview-focus" IsChecked="True" AutomationProperties.Name="On, focus" />
+                            <c:Switch Grid.Row="1" Grid.Column="3" IsChecked="True" IsEnabled="False" AutomationProperties.Name="On, disabled" />
+                        </Grid>
+                        <c:SideMenu>
+                            <TextBlock Classes="menu-heading" Text="A group" />
+                            <c:SideMenuItem Title="The page shown" Icon="{StaticResource Icon.Settings}" IsSelected="True" />
+                            <c:SideMenuItem Title="Hover" Icon="{StaticResource Icon.Bell}" Classes="preview-hover" />
+                            <c:SideMenuItem Title="Keyboard focus" Icon="{StaticResource Icon.Info}" Classes="preview-focus" />
+                        </c:SideMenu>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- CodeBox, ColourChoice, ReorderRow (the profile editor's) -->
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="{StaticResource Space.4}">
+                <Border Classes="card">
+                    <StackPanel Spacing="{StaticResource Space.3}">
+                        <c:SectionHeader Title="CodeBox" Count="the app's TextBox in monospace with line numbers on the same lines; an error's line marked in its gutter" />
+                        <c:CodeBox Text="{Binding CodeSample}" ErrorLine="4" Height="{StaticResource Size.Code.Min}"
+                                   AutomationProperties.Name="Sample profile" />
+                    </StackPanel>
+                </Border>
+                <Border Grid.Column="1" Classes="card">
+                    <StackPanel Spacing="{StaticResource Space.3}">
+                        <c:SectionHeader Title="ColourChoice and ReorderRow" Count="swatches; a row ordered with Alt+Up and Alt+Down" />
+                        <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="{StaticResource Space.3}" RowSpacing="{StaticResource Space.3}">
+                            <TextBlock Classes="state" Text="Chosen" />
+                            <c:ColourChoice Grid.Column="1" ItemsSource="{Binding Swatches}" SelectedIndex="2" AutomationProperties.Name="Colour" />
+                            <TextBlock Grid.Row="1" Classes="state" Text="None" />
+                            <c:ColourChoice Grid.Row="1" Grid.Column="1" ItemsSource="{Binding Swatches}" SelectedIndex="0" AutomationProperties.Name="Colour" />
+                        </Grid>
+                        <StackPanel>
+                            <c:ReorderRow ItemName="Test" CanMoveUp="False" CanMoveDown="True">
+                                <TextBox Text="Test" Width="{StaticResource Size.FieldBox}" HorizontalAlignment="Left" />
+                            </c:ReorderRow>
+                            <c:ReorderRow ItemName="Prod" CanMoveUp="True" CanMoveDown="False">
+                                <TextBox Text="Prod" Width="{StaticResource Size.FieldBox}" HorizontalAlignment="Left" />
+                            </c:ReorderRow>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- SearchPicker -->
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="{StaticResource Space.4}">
+                <Border Classes="card">
+                    <StackPanel Spacing="{StaticResource Space.3}">
+                        <c:SectionHeader Title="SearchPicker" Count="type to filter, Up/Down and Enter pick, Esc closes" />
+                        <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="{StaticResource Space.3}" RowSpacing="{StaticResource Space.3}">
+                            <TextBlock Classes="state" Text="Placeholder" />
+                            <c:SearchPicker Grid.Column="1"
+                                            ItemsSource="{Binding PickerEmpty.Matches}"
+                                            SearchText="{Binding PickerEmpty.Query}"
+                                            PlaceholderText="Type to search the projects" />
+                            <TextBlock Grid.Row="1" Classes="state" Text="Picked" />
+                            <c:SearchPicker Grid.Row="1" Grid.Column="1"
+                                            ItemsSource="{Binding PickerPicked.Matches}"
+                                            SearchText="{Binding PickerPicked.Query}"
+                                            SelectedItem="{Binding PickerPickedItem}" />
+                            <TextBlock Grid.Row="2" Classes="state" Text="Disabled" />
+                            <c:SearchPicker Grid.Row="2" Grid.Column="1"
+                                            ItemsSource="{Binding PickerPicked.Matches}"
+                                            SelectedItem="{Binding PickerPickedItem}"
+                                            IsEnabled="False" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
+                <Border Grid.Column="1" Classes="card">
+                    <StackPanel Spacing="{StaticResource Space.3}">
+                        <c:SectionHeader Title="SearchPicker, open" Count="filtered by what is typed, ignoring case" />
+                        <!-- A popup is not drawn in a screenshot: the open list is shown here in the picker's own frame. -->
+                        <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="{StaticResource Space.3}" RowSpacing="{StaticResource Space.1}">
+                            <TextBlock Classes="state" Text="Typing" />
+                            <TextBox Grid.Column="1" Text="{Binding PickerOpen.Query}">
+                                <TextBox.InnerRightContent>
+                                    <Button Classes="ghost icon" Focusable="False" VerticalAlignment="Center">
+                                        <c:GlyphIcon Data="{StaticResource Icon.ChevronDown}" />
+                                    </Button>
+                                </TextBox.InnerRightContent>
+                            </TextBox>
+                            <ContentControl Grid.Row="1" Grid.Column="1" Theme="{StaticResource SearchPickerDropDown}">
+                                <ListBox ItemsSource="{Binding PickerOpen.Matches}"
+                                         ItemContainerTheme="{StaticResource SearchPickerItem}"
+                                         Background="Transparent"
+                                         Focusable="False"
+                                         SelectedIndex="1">
+                                    <ListBox.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel />
+                                        </ItemsPanelTemplate>
+                                    </ListBox.ItemsPanel>
+                                </ListBox>
+                            </ContentControl>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- ComboField -->
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="{StaticResource Space.4}">
+                <Border Classes="card">
+                    <StackPanel Spacing="{StaticResource Space.3}">
+                        <c:SectionHeader Title="ComboField" Count="a value typed or picked: the list suggests, never limits" />
+                        <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnSpacing="{StaticResource Space.3}" RowSpacing="{StaticResource Space.3}">
+                            <TextBlock Classes="state" Text="Placeholder" />
+                            <c:ComboField Grid.Column="1" ItemsSource="{Binding ComboPipelines}" PlaceholderText="Pipeline id or name" />
+                            <TextBlock Grid.Row="1" Classes="state" Text="Known value" />
+                            <c:ComboField Grid.Row="1" Grid.Column="1" ItemsSource="{Binding ComboPipelines}" Text="51" Hint="orders-api Deploy" />
+                            <TextBlock Grid.Row="2" Classes="state" Text="Unknown value" />
+                            <c:ComboField Grid.Row="2" Grid.Column="1" ItemsSource="{Binding ComboPipelines}" Text="77" Warning="{Binding ComboWarning}" />
+                            <TextBlock Grid.Row="3" Classes="state" Text="List unread" />
+                            <c:ComboField Grid.Row="3" Grid.Column="1" Text="51" Note="{Binding ComboNote}" />
+                            <TextBlock Grid.Row="4" Classes="state" Text="Disabled" />
+                            <c:ComboField Grid.Row="4" Grid.Column="1" ItemsSource="{Binding ComboPipelines}" Text="51" Hint="orders-api Deploy" IsEnabled="False" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
+                <Border Grid.Column="1" Classes="card">
+                    <StackPanel Spacing="{StaticResource Space.3}">
+                        <c:SectionHeader Title="ComboField, open" Count="filtered by what is typed; Enter keeps the typed text; groups under headings" />
+                        <!-- The open list shown in the field's own frame, as the SearchPicker's above. -->
+                        <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="{StaticResource Space.3}" RowSpacing="{StaticResource Space.1}">
+                            <TextBlock Classes="state" Text="Typing" />
+                            <TextBox Grid.Column="1" Text="deploy">
+                                <TextBox.InnerRightContent>
+                                    <Button Classes="ghost icon" Focusable="False" VerticalAlignment="Center">
+                                        <c:GlyphIcon Data="{StaticResource Icon.ChevronDown}" />
+                                    </Button>
+                                </TextBox.InnerRightContent>
+                            </TextBox>
+                            <ContentControl Grid.Row="1" Grid.Column="1" Theme="{StaticResource SearchPickerDropDown}">
+                                <ListBox ItemsSource="{Binding ComboTyped}"
+                                         ItemTemplate="{StaticResource PickOptionTemplate}"
+                                         ItemContainerTheme="{StaticResource SearchPickerItem}"
+                                         Background="Transparent"
+                                         Focusable="False"
+                                         SelectedIndex="0">
+                                    <ListBox.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel />
+                                        </ItemsPanelTemplate>
+                                    </ListBox.ItemsPanel>
+                                </ListBox>
+                            </ContentControl>
+                            <TextBlock Grid.Row="2" Classes="state" Text="Groups" />
+                            <ContentControl Grid.Row="2" Grid.Column="1" Theme="{StaticResource SearchPickerDropDown}">
+                                <ListBox ItemsSource="{Binding ComboGroups}"
+                                         ItemTemplate="{StaticResource PickOptionTemplate}"
+                                         ItemContainerTheme="{StaticResource SearchPickerItem}"
+                                         Background="Transparent"
+                                         Focusable="False"
+                                         SelectedIndex="3">
+                                    <ListBox.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel />
+                                        </ItemsPanelTemplate>
+                                    </ListBox.ItemsPanel>
+                                </ListBox>
+                            </ContentControl>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- CheckListPicker -->
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="{StaticResource Space.4}">
+                <Border Classes="card">
+                    <StackPanel Spacing="{StaticResource Space.3}">
+                        <c:SectionHeader Title="CheckListPicker" Count="tick several: the button says what is ticked" />
+                        <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="{StaticResource Space.3}" RowSpacing="{StaticResource Space.3}">
+                            <TextBlock Classes="state" Text="All ticked" />
+                            <c:CheckListPicker Grid.Column="1" Items="{Binding CheckListAll}" Text="All pipelines" />
+                            <TextBlock Grid.Row="1" Classes="state" Text="Some unticked" />
+                            <c:CheckListPicker Grid.Row="1" Grid.Column="1" Items="{Binding CheckListSome}" Text="5 of 7 pipelines" />
+                            <TextBlock Grid.Row="2" Classes="state" Text="Hover" />
+                            <c:CheckListPicker Grid.Row="2" Grid.Column="1" Classes="preview-hover" Items="{Binding CheckListSome}" Text="5 of 7 pipelines" />
+                            <TextBlock Grid.Row="3" Classes="state" Text="Disabled" />
+                            <c:CheckListPicker Grid.Row="3" Grid.Column="1" Items="{Binding CheckListAll}" Text="All pipelines" IsEnabled="False" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
+                <Border Grid.Column="1" Classes="card">
+                    <StackPanel Spacing="{StaticResource Space.3}">
+                        <c:SectionHeader Title="CheckListPicker, open" Count="filtered by typing; tick or untick what shows" />
+                        <!-- A popup is not drawn in a screenshot: the open list is shown here in the picker's own frame. -->
+                        <ContentControl Theme="{StaticResource SearchPickerDropDown}" Width="{StaticResource Size.CheckList}" HorizontalAlignment="Left">
+                            <StackPanel Spacing="{StaticResource Space.1}">
+                                <TextBox Text="{Binding CheckListOpen.Query}" PlaceholderText="Find a pipeline" />
+                                <WrapPanel ItemSpacing="{StaticResource Space.1}" LineSpacing="{StaticResource Space.1}">
+                                    <Button Classes="ghost" Content="Tick shown" />
+                                    <Button Classes="ghost" Content="Untick shown" />
+                                    <Button Classes="ghost" Content="Show all" />
+                                </WrapPanel>
+                                <ItemsControl ItemsSource="{Binding CheckListOpen.Matches}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="c:CheckListItem">
+                                            <CheckBox IsChecked="{Binding IsChecked}" Height="{StaticResource Size.Row}" Padding="{StaticResource Inset.Row}">
+                                                <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis" />
+                                            </CheckBox>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </ContentControl>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="{StaticResource Space.4}">
+                <!-- Status and badges -->
+                <Border Classes="card">
+                    <StackPanel Spacing="{StaticResource Space.3}">
+                        <c:SectionHeader Title="Status and badges" />
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.4}">
+                            <TextBlock Classes="state" Text="StatusDot" />
+                            <c:StatusDot Status="Succeeded" />
+                            <c:StatusDot Status="Failed" />
+                            <c:StatusDot Status="Running" />
+                            <c:StatusDot Status="Waiting" />
+                            <c:StatusDot Status="Neutral" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.4}">
+                            <TextBlock Classes="state" Text="With glyph" />
+                            <c:StatusDot Status="Succeeded" ShowGlyph="True" />
+                            <c:StatusDot Status="Failed" ShowGlyph="True" />
+                            <c:StatusDot Status="Running" ShowGlyph="True" />
+                            <c:StatusDot Status="Waiting" ShowGlyph="True" />
+                            <c:StatusDot Status="Neutral" ShowGlyph="True" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                            <TextBlock Classes="state" Text="Status" />
+                            <c:Badge Tone="Succeeded" Text="Succeeded" />
+                            <c:Badge Tone="Failed" Text="Failed" />
+                            <c:Badge Tone="Running" Text="Running" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                            <TextBlock Classes="state" Text="" />
+                            <c:Badge Tone="Waiting" Text="Waiting" />
+                            <c:Badge Tone="Neutral" Text="3 comments" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                            <TextBlock Classes="state" Text="Outlined" />
+                            <!-- A draft next to filled badges, as in a draft's detail header. -->
+                            <c:Badge Tone="Draft" Text="Draft" />
+                            <c:Badge Tone="Running" Text="Checks running" />
+                            <c:Badge Tone="Neutral" Text="Waiting for reviews" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                            <TextBlock Classes="state" Text="Environment" />
+                            <c:Badge Tone="Orange" Text="Test" />
+                            <c:Badge Tone="Green" Text="Prod" />
+                            <c:Badge Tone="Teal" Text="Demo" />
+                            <c:Badge Tone="Slate" Text="Staging" />
+                        </StackPanel>
+                        <!-- The one colour from data, not a token: a work item state's colour from Azure DevOps. -->
+                        <DockPanel HorizontalSpacing="{StaticResource Space.2}">
+                            <TextBlock DockPanel.Dock="Left" Classes="state" Text="StateLabel" VerticalAlignment="Top" />
+                            <ItemsControl ItemsSource="{Binding States}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel ItemSpacing="{StaticResource Space.3}" LineSpacing="{StaticResource Space.1}" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="g:SampleState">
+                                        <c:StateLabel Text="{Binding Name}" Status="{Binding Status}"
+                                                      Colour="{Binding Colour, Converter={x:Static design:HexColourBrushConverter.Instance}}" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </DockPanel>
+                        <!-- The second colour from data: a work item type's, as an outline icon kept at 3:1 on every surface. -->
+                        <DockPanel HorizontalSpacing="{StaticResource Space.2}">
+                            <TextBlock DockPanel.Dock="Left" Classes="state" Text="ColourIcon" VerticalAlignment="Top" />
+                            <ItemsControl ItemsSource="{Binding TypeIcons}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel ItemSpacing="{StaticResource Space.3}" LineSpacing="{StaticResource Space.1}" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="g:SampleTypeIcon">
+                                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}">
+                                            <c:ColourIcon Data="{Binding IconKey, Converter={x:Static design:ResourceGeometryConverter.Instance}}" Colour="{Binding Colour}" />
+                                            <TextBlock Classes="small secondary" Text="{Binding Name}" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </DockPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- Checkboxes and key hints -->
+                <Border Grid.Column="1" Classes="card">
+                    <StackPanel Spacing="{StaticResource Space.3}">
+                        <c:SectionHeader Title="CheckBox and KeyHint" />
+                        <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="{StaticResource Space.3}">
+                            <CheckBox Content="Unchecked" />
+                            <CheckBox Grid.Column="1" Content="Checked" IsChecked="True" />
+                            <CheckBox Grid.Row="1" Content="Indeterminate" IsChecked="{x:Null}" IsThreeState="True" />
+                            <CheckBox Grid.Row="1" Grid.Column="1" Classes="preview-hover" Content="Hover" />
+                            <CheckBox Grid.Row="2" Classes="preview-focus" Content="Keyboard focus" IsChecked="True" />
+                            <CheckBox Grid.Row="2" Grid.Column="1" Content="Disabled" IsChecked="True" IsEnabled="False" />
+                        </Grid>
+                        <Separator />
+                        <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="{StaticResource Space.3}" RowSpacing="{StaticResource Space.2}">
+                            <c:KeyHint Keys="Ctrl+K" />
+                            <TextBlock Grid.Column="1" Classes="small secondary" Text="Command palette" VerticalAlignment="Center" />
+                            <c:KeyHint Grid.Row="1" Keys="Ctrl+Shift+P" />
+                            <TextBlock Grid.Row="1" Grid.Column="1" Classes="small secondary" Text="Switch project" VerticalAlignment="Center" />
+                            <c:KeyHint Grid.Row="2" Keys="J" />
+                            <TextBlock Grid.Row="2" Grid.Column="1" Classes="small secondary" Text="Next row (K previous)" VerticalAlignment="Center" />
+                            <c:KeyHint Grid.Row="3" Keys="Enter" />
+                            <TextBlock Grid.Row="3" Grid.Column="1" Classes="small secondary" Text="Open" VerticalAlignment="Center" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- Tooltip, separator, scrollbar -->
+                <Border Grid.Column="2" Classes="card">
+                    <StackPanel Spacing="{StaticResource Space.3}">
+                        <c:SectionHeader Title="ToolTip, Separator, ScrollBar" />
+                        <ToolTip Opacity="1" Content="Approve (A)" HorizontalAlignment="Left" />
+                        <ToolTip Opacity="1" HorizontalAlignment="Left" Content="Queues the build on main and deploys to Test once it succeeds." />
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.3}" Height="{StaticResource Size.Row.Compact}">
+                            <TextBlock Classes="small secondary" Text="Ivo" VerticalAlignment="Center" />
+                            <Separator Classes="vertical" />
+                            <TextBlock Classes="small secondary" Text="5h" VerticalAlignment="Center" />
+                            <Separator Classes="vertical" />
+                            <TextBlock Classes="small mono secondary" Text="!4817" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <Separator />
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.3}" Height="{StaticResource Gallery.SwatchWidth}">
+                            <ScrollViewer AllowAutoHide="False">
+                                <ItemsControl ItemsSource="{Binding Rows}" ItemTemplate="{StaticResource SampleRowTemplate}" />
+                            </ScrollViewer>
+                            <ScrollBar Grid.Column="1" Classes="preview-hover" AllowAutoHide="False" Orientation="Vertical" ViewportSize="40" Maximum="100" Value="30" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- Avatars -->
+            <Border Classes="card">
+                <StackPanel Spacing="{StaticResource Space.3}">
+                    <c:SectionHeader Title="Avatar" Count="row 16, comment 20, header 28 px; the picture over the initials once loaded; a group's icon; the name as tooltip" />
+                    <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="{StaticResource Space.6}" RowSpacing="{StaticResource Space.3}">
+                        <TextBlock Classes="state" Text="Picture" Grid.Column="1" />
+                        <TextBlock Classes="state" Text="Initials" Grid.Column="2" />
+                        <TextBlock Classes="state" Text="One word" Grid.Column="3" />
+                        <TextBlock Classes="state" Text="No name" Grid.Column="4" />
+                        <TextBlock Classes="state" Text="Group" Grid.Column="5" />
+
+                        <TextBlock Classes="state" Text="Row" Grid.Row="1" />
+                        <c:Avatar Classes="row" Grid.Row="1" Grid.Column="1" Person="{Binding PersonWithPicture}" />
+                        <c:Avatar Classes="row" Grid.Row="1" Grid.Column="2" Person="{Binding PersonWithoutPicture}" />
+                        <c:Avatar Classes="row" Grid.Row="1" Grid.Column="3" Person="{Binding PersonOneWord}" />
+                        <c:Avatar Classes="row" Grid.Row="1" Grid.Column="4" Person="{Binding PersonUnknown}" />
+                        <c:Avatar Classes="row" Grid.Row="1" Grid.Column="5" Person="{Binding Group}" />
+
+                        <TextBlock Classes="state" Text="Comment" Grid.Row="2" />
+                        <c:Avatar Grid.Row="2" Grid.Column="1" Person="{Binding PersonWithPicture}" />
+                        <c:Avatar Grid.Row="2" Grid.Column="2" Person="{Binding PersonWithoutPicture}" />
+                        <c:Avatar Grid.Row="2" Grid.Column="3" Person="{Binding PersonOneWord}" />
+                        <c:Avatar Grid.Row="2" Grid.Column="4" Person="{Binding PersonUnknown}" />
+                        <c:Avatar Grid.Row="2" Grid.Column="5" Person="{Binding Group}" />
+
+                        <TextBlock Classes="state" Text="Header" Grid.Row="3" />
+                        <c:Avatar Classes="header" Grid.Row="3" Grid.Column="1" Person="{Binding PersonWithPicture}" />
+                        <c:Avatar Classes="header" Grid.Row="3" Grid.Column="2" Person="{Binding PersonWithoutPicture}" />
+                        <c:Avatar Classes="header" Grid.Row="3" Grid.Column="3" Person="{Binding PersonOneWord}" />
+                        <c:Avatar Classes="header" Grid.Row="3" Grid.Column="4" Person="{Binding PersonUnknown}" />
+                        <c:Avatar Classes="header" Grid.Row="3" Grid.Column="5" Person="{Binding Group}" />
+                    </Grid>
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                        <c:Avatar Person="{Binding PersonWithPicture}" />
+                        <TextBlock Classes="title" Text="Sasha Sample" VerticalAlignment="Center" />
+                        <TextBlock Classes="small muted" Text="2h" VerticalAlignment="Center" />
+                        <c:Avatar Person="{Binding PersonWithoutPicture}" />
+                        <TextBlock Classes="title" Text="Robin Sample" VerticalAlignment="Center" />
+                        <TextBlock Classes="small muted" Text="40m" VerticalAlignment="Center" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- Person card and person mentions -->
+            <Border Classes="card">
+                <StackPanel Spacing="{StaticResource Space.3}">
+                    <c:SectionHeader Title="PersonCard" Count="opens from a person mention or an avatar outside a list row; the picture large, the name, You or Group, the sign-in name when known; Esc or a click outside closes it" />
+                    <WrapPanel ItemSpacing="{StaticResource Space.4}" LineSpacing="{StaticResource Space.4}">
+                        <c:PersonCard Person="{Binding PersonWithPicture}" VerticalAlignment="Top" />
+                        <c:PersonCard Person="{Binding PersonWithoutPicture}" VerticalAlignment="Top" />
+                        <c:PersonCard Person="{Binding PersonMe}" VerticalAlignment="Top" />
+                        <c:PersonCard Person="{Binding Group}" VerticalAlignment="Top" />
+                        <c:PersonCard UnknownId="{Binding UnknownPersonId}" VerticalAlignment="Top" />
+                    </WrapPanel>
+                    <c:SectionHeader Title="PersonMention" Count="@Name as a button (no picture), semibold for you; @unknown user muted; hover and focus as a mention chip's" />
+                    <WrapPanel ItemSpacing="{StaticResource Space.3}" LineSpacing="{StaticResource Space.2}">
+                        <c:PersonMention Person="{Binding MentionedPerson}" />
+                        <c:PersonMention Person="{Binding MentionedPerson}" Classes="preview-hover" />
+                        <c:PersonMention Person="{Binding MentionedPerson}" Classes="preview-focus" />
+                        <c:PersonMention Person="{Binding MentionedMe}" />
+                        <c:PersonMention Id="7b1d2e00-0000-4000-8000-0000000009fe" />
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- A discussion's comments -->
+            <Border Classes="card">
+                <StackPanel Spacing="{StaticResource Space.3}">
+                    <c:SectionHeader Title="CommentBlock" Count="a discussion's comments: Space.Comment apart; replies after the first on a 2 px Border.Subtle rule" />
+                    <StackPanel Spacing="{StaticResource Space.Comment}" MaxWidth="560" HorizontalAlignment="Left">
+                        <c:CommentBlock Person="{Binding PersonWithPicture}" Author="Sasha Sample" Age="2h" AgeToolTip="14 Dec 2026 07:30">
+                            <TextBlock TextWrapping="Wrap" Text="Could the budget be per tenant? One stuck tenant uses it up for everyone." />
+                        </c:CommentBlock>
+                        <c:CommentBlock Person="{Binding PersonWithoutPicture}" Author="Robin Sample" Age="1h" IsReply="True">
+                            <TextBlock TextWrapping="Wrap" Text="Good catch. Keyed by tenant id now." />
+                        </c:CommentBlock>
+                        <c:CommentBlock IsReply="True">
+                            <Button Classes="ghost" HorizontalAlignment="Left">
+                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}">
+                                    <c:GlyphIcon Data="{StaticResource Icon.ChevronRight}" />
+                                    <TextBlock Text="2 earlier replies" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                        </c:CommentBlock>
+                        <c:CommentBlock Person="{Binding PersonWithPicture}" Author="Sasha Sample" Age="40m" IsReply="True">
+                            <TextBlock TextWrapping="Wrap" Text="Thanks. A test with two tenants would make the intent clear." />
+                        </c:CommentBlock>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- A file's diff -->
+            <Border Classes="card">
+                <StackPanel Spacing="{StaticResource Space.3}">
+                    <c:SectionHeader Title="DiffView" Count="unified and side by side; 20 px rows; changed words; a gap opens on a click; the current change's bar (F7); found places (the current one stronger) with their marks beside; the matching word on both sides" />
+                    <Border BorderBrush="{DynamicResource Border.Subtle}" BorderThickness="{StaticResource Edge.All}">
+                        <DockPanel>
+                            <c:DiffMarkStrip DockPanel.Dock="Right" Width="{StaticResource Size.Diff.Marks}" Source="{Binding #GalleryDiff}"
+                                             Marks="{Binding DiffMarksSample}" />
+                            <c:DiffView x:Name="GalleryDiff" Layout="{Binding DiffUnified}" OldTokens="{Binding DiffOldTokens}" NewTokens="{Binding DiffNewTokens}"
+                                        CurrentChange="1" FindMatches="{Binding DiffFound}" CurrentFind="1" />
+                        </DockPanel>
+                    </Border>
+                    <Border BorderBrush="{DynamicResource Border.Subtle}" BorderThickness="{StaticResource Edge.All}">
+                        <c:DiffView Layout="{Binding DiffSideBySide}" OldTokens="{Binding DiffOldTokens}" NewTokens="{Binding DiffNewTokens}"
+                                    WordMatches="{Binding DiffWord}" />
+                    </Border>
+                </StackPanel>
+            </Border>
+
+            <!-- List rows -->
+        <Border Classes="card">
+                <StackPanel Spacing="{StaticResource Space.3}">
+                    <c:SectionHeader Title="ListRow in a list" Count="32 px">
+                        <c:SectionHeader.Trailing>
+                            <Button Classes="ghost" Content="Mark all read" />
+                        </c:SectionHeader.Trailing>
+                    </c:SectionHeader>
+                    <StackPanel>
+                        <Grid ColumnDefinitions="Auto,*">
+                            <TextBlock Classes="state" Text="Rest" />
+                            <ListBoxItem Grid.Column="1" ContentTemplate="{StaticResource SampleRowTemplate}" Content="{Binding Rows[0]}" />
+                        </Grid>
+                        <Grid ColumnDefinitions="Auto,*">
+                            <TextBlock Classes="state" Text="Hover" />
+                            <ListBoxItem Grid.Column="1" Classes="preview-hover" ContentTemplate="{StaticResource SampleRowTemplate}" Content="{Binding Rows[1]}" />
+                        </Grid>
+                        <Grid ColumnDefinitions="Auto,*">
+                            <TextBlock Classes="state" Text="Selected" />
+                            <ListBoxItem Grid.Column="1" IsSelected="True" ContentTemplate="{StaticResource SampleRowTemplate}" Content="{Binding Rows[2]}" />
+                        </Grid>
+                        <Grid ColumnDefinitions="Auto,*">
+                            <TextBlock Classes="state" Text="Selected + focus" />
+                            <ListBoxItem Grid.Column="1" Classes="preview-focus" IsSelected="True" ContentTemplate="{StaticResource SampleRowTemplate}" Content="{Binding Rows[3]}" />
+                        </Grid>
+                        <Grid ColumnDefinitions="Auto,*">
+                            <TextBlock Classes="state" Text="Disabled" />
+                            <ListBoxItem Grid.Column="1" IsEnabled="False" ContentTemplate="{StaticResource SampleRowTemplate}" Content="{Binding Rows[4]}" />
+                        </Grid>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- Pane focus: which pane the keys go to -->
+            <Border Classes="card">
+                <StackPanel Spacing="{StaticResource Space.3}">
+                    <c:SectionHeader Title="Pane focus" Count="the focused pane's frame (FocusRing, 2 px on top); the selection and link cursor of the other pane turn neutral; the footer's subject chip" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="{StaticResource Space.4}">
+                        <StackPanel Spacing="{StaticResource Space.1}">
+                            <TextBlock Classes="small muted" Text="List focused" />
+                            <Grid ColumnDefinitions="*,*" Height="{StaticResource Size.Gallery.PanePreview}">
+                                <c:PaneFrame IsActive="True" Focusable="False">
+                                    <StackPanel Background="{DynamicResource Surface.Panel}">
+                                        <ListBoxItem ContentTemplate="{StaticResource SampleRowTemplate}" Content="{Binding Rows[0]}" />
+                                        <ListBoxItem IsSelected="True" ContentTemplate="{StaticResource SampleRowTemplate}" Content="{Binding Rows[1]}" />
+                                        <ListBoxItem ContentTemplate="{StaticResource SampleRowTemplate}" Content="{Binding Rows[2]}" />
+                                    </StackPanel>
+                                </c:PaneFrame>
+                                <c:PaneFrame Grid.Column="1" IsActive="False" Focusable="False">
+                                    <StackPanel Background="{DynamicResource Surface.App}" Margin="{StaticResource Inset.1}">
+                                        <TextBlock Classes="small secondary" Text="Linked work items" Margin="{StaticResource Inset.Row}" />
+                                        <Button Classes="ghost link-cursor" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Content="Task 4102 · Key the retry budget by tenant" />
+                                        <Button Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Content="Bug 4103 · Budget resets on restart" />
+                                    </StackPanel>
+                                </c:PaneFrame>
+                            </Grid>
+                            <c:PaneChip Pane="List" Subject="!4821" HorizontalAlignment="Left" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Spacing="{StaticResource Space.1}">
+                            <TextBlock Classes="small muted" Text="Detail focused" />
+                            <Grid ColumnDefinitions="*,*" Height="{StaticResource Size.Gallery.PanePreview}">
+                                <c:PaneFrame IsActive="False" Focusable="False">
+                                    <StackPanel Background="{DynamicResource Surface.Panel}">
+                                        <ListBoxItem ContentTemplate="{StaticResource SampleRowTemplate}" Content="{Binding Rows[0]}" />
+                                        <ListBoxItem IsSelected="True" ContentTemplate="{StaticResource SampleRowTemplate}" Content="{Binding Rows[1]}" />
+                                        <ListBoxItem ContentTemplate="{StaticResource SampleRowTemplate}" Content="{Binding Rows[2]}" />
+                                    </StackPanel>
+                                </c:PaneFrame>
+                                <c:PaneFrame Grid.Column="1" IsActive="True" Focusable="False">
+                                    <StackPanel Background="{DynamicResource Surface.App}" Margin="{StaticResource Inset.1}">
+                                        <TextBlock Classes="small secondary" Text="Linked work items" Margin="{StaticResource Inset.Row}" />
+                                        <Button Classes="ghost link-cursor" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Content="Task 4102 · Key the retry budget by tenant" />
+                                        <Button Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Content="Bug 4103 · Budget resets on restart" />
+                                    </StackPanel>
+                                </c:PaneFrame>
+                            </Grid>
+                            <c:PaneChip Pane="Detail" Subject="!4821" HorizontalAlignment="Left" />
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- Page parts: what list and detail pages share -->
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="{StaticResource Space.4}">
+                <Border Classes="card">
+                    <StackPanel Spacing="{StaticResource Space.3}">
+                        <c:SectionHeader Title="ActionButton" Count="text and shortcut; primary, secondary, ghost" />
+                        <WrapPanel ItemSpacing="{StaticResource Space.2}" LineSpacing="{StaticResource Space.2}">
+                            <c:ActionButton Classes="primary" Text="Approve" Keys="A" ToolTip.Tip="Approve (A)" />
+                            <c:ActionButton Text="Wait for author" Keys="W" />
+                            <c:ActionButton Classes="preview-focus" Text="Cancel auto-complete" Keys="Shift+C" />
+                            <c:ActionButton Classes="ghost" Text="Open in browser" Keys="O" />
+                            <c:ActionButton Text="Resolved">
+                                <c:ActionButton.Leading>
+                                    <c:ColourDot Status="Waiting" />
+                                </c:ActionButton.Leading>
+                            </c:ActionButton>
+                            <c:ActionButton Text="Reject" Keys="X" IsEnabled="False" />
+                        </WrapPanel>
+                        <Separator />
+                        <c:SectionHeader Title="PageToolbar and ErrorBanner" Count="above a page's list" />
+                        <Border BorderBrush="{DynamicResource Border.Subtle}" BorderThickness="{StaticResource Edge.All}">
+                            <c:PageToolbar Title="Pull requests" Status="Updated 09:41" />
+                        </Border>
+                        <c:SectionHeader Title="PageToolbar with views" Count="tabs as the title; narrow: no status, then an icon Refresh" />
+                        <Border BorderBrush="{DynamicResource Border.Subtle}" BorderThickness="{StaticResource Edge.All}">
+                            <c:PageToolbar Title="Pipelines" Views="{Binding TwoViews}" Status="Updated 09:41" />
+                        </Border>
+                        <Border BorderBrush="{DynamicResource Border.Subtle}" BorderThickness="{StaticResource Edge.All}">
+                            <c:PageToolbar Title="Sprints" Views="{Binding ThreeViews}" Status="Updated 09:41" />
+                        </Border>
+                        <Border Width="{StaticResource Size.ListPane}" HorizontalAlignment="Left"
+                                BorderBrush="{DynamicResource Border.Subtle}" BorderThickness="{StaticResource Edge.All}">
+                            <c:PageToolbar Title="Sprints" Views="{Binding BadgedViews}" Status="Updated 09:41" />
+                        </Border>
+                        <Border Width="{StaticResource Size.ListPane.Min}" HorizontalAlignment="Left"
+                                BorderBrush="{DynamicResource Border.Subtle}" BorderThickness="{StaticResource Edge.All}">
+                            <c:PageToolbar Title="Sprints" Views="{Binding BadgedViews}" Status="Updated 09:41" />
+                        </Border>
+                        <c:ErrorBanner Text="Azure DevOps did not answer (offline?); the list shows what was loaded at 09:41." />
+                        <Separator />
+                        <c:SectionHeader Title="TabBar" Count="a detail pane's tabs: keys 1 to 4, counts (one part may need attention); selected, hover, focus" />
+                        <c:TabBar>
+                            <c:TabBarItem Title="Overview" Shortcut="1" IsSelected="True" />
+                            <c:TabBarItem Title="Comments" Count="3" CountAttention="1" CountDescription="1 unresolved of 3 threads"
+                                          Shortcut="2" Classes="preview-hover" />
+                            <c:TabBarItem Title="Files" Count="12" Shortcut="3" Classes="preview-focus" />
+                            <c:TabBarItem Title="Commits" Count="20+" Shortcut="4" />
+                        </c:TabBar>
+                        <c:TabBar>
+                            <c:TabBarItem Title="Overview" Shortcut="1" />
+                            <c:TabBarItem Title="Comments" Count="3" CountDescription="3 threads, all resolved" Shortcut="2" IsSelected="True" />
+                            <c:TabBarItem Title="Files" Count="12" Shortcut="3" />
+                            <c:TabBarItem Title="Commits" Count="4" Shortcut="4" />
+                        </c:TabBar>
+                        <Separator />
+                        <c:SectionHeader Title="FilterChip" Count="an active filter; a click removes it; hover, focus; not removable (opens what it says)" />
+                        <WrapPanel ItemSpacing="{StaticResource Space.1}" LineSpacing="{StaticResource Space.1}">
+                            <c:FilterChip Text="Repository: orders-api" />
+                            <c:FilterChip Text="Draft: no drafts" Classes="preview-hover" />
+                            <c:FilterChip Text="Tag: Backend" Classes="preview-focus" />
+                            <c:FilterChip Text="3 pipelines hidden" IsRemovable="False" />
+                            <c:FilterChip Text="Text: “a long filter text that trims before it gets too wide for one chip”" />
+                        </WrapPanel>
+                        <Separator />
+                        <c:SectionHeader Title="ItemTab" Count="an item open in the side pane: active with the pane focused (accent bar), active without, inactive, hover, focus, compact, loading, pinned (the narrow stage's selection tab, shown with the detail pane focused)" />
+                        <WrapPanel ItemSpacing="{StaticResource Space.1}" LineSpacing="{StaticResource Space.2}">
+                            <c:ItemTab IconData="{StaticResource Icon.Task}" Label="4150" Title="Write the retry budget notes" Status="Running" IsActive="True" IsPaneFocused="True" />
+                            <c:ItemTab IconData="{StaticResource Icon.PullRequest}" Label="!4760" Title="Update the docs site navigation" Status="Succeeded" IsActive="True" />
+                            <c:ItemTab IconData="{StaticResource Icon.Pipelines}" Label="9132" Title="web Deploy release-20261214.3" Status="Waiting" />
+                            <c:ItemTab IconData="{StaticResource Icon.Story}" Label="4110" Title="Order search by customer reference" Status="Running" Classes="preview-hover" />
+                            <c:ItemTab IconData="{StaticResource Icon.PullRequest}" Label="!4817" Title="Squash-only merge for billing" Status="Failed" Classes="preview-focus" />
+                            <c:ItemTab IconData="{StaticResource Icon.Task}" Label="4114" Title="Clean up the export job" Status="Neutral" IsCompact="True" />
+                            <c:ItemTab IconData="{StaticResource Icon.Pipelines}" Label="9117" Title="Loading…" Status="Neutral" />
+                            <c:ItemTab IconData="{StaticResource Icon.PullRequest}" Label="!4821" Title="Retry budget per tenant" Status="Succeeded" IsActive="True" IsPaneFocused="True" IsPinned="True" />
+                        </WrapPanel>
+                        <c:SectionHeader Title="ItemTabStrip" Count="at 440 px: one tab, four (full while each gets 160 px, else compact), eight (compact, then +N with a menu; the active tab always shows)" />
+                        <Border Width="440" HorizontalAlignment="Left" BorderBrush="{DynamicResource Border.Subtle}" BorderThickness="{StaticResource Edge.All}">
+                            <c:ItemTabStrip>
+                                <c:ItemTab IconData="{StaticResource Icon.Task}" Label="4150" Title="Write the retry budget notes" Status="Running" IsActive="True" IsPaneFocused="True" />
+                            </c:ItemTabStrip>
+                        </Border>
+                        <Border Width="440" HorizontalAlignment="Left" BorderBrush="{DynamicResource Border.Subtle}" BorderThickness="{StaticResource Edge.All}">
+                            <c:ItemTabStrip>
+                                <c:ItemTab IconData="{StaticResource Icon.Task}" Label="4150" Title="Write the retry budget notes" Status="Running" IsPaneFocused="True" />
+                                <c:ItemTab IconData="{StaticResource Icon.PullRequest}" Label="!4760" Title="Update the docs site navigation" Status="Succeeded" IsActive="True" IsPaneFocused="True" />
+                                <c:ItemTab IconData="{StaticResource Icon.Pipelines}" Label="9132" Title="web Deploy release-20261214.3" Status="Waiting" IsPaneFocused="True" />
+                                <c:ItemTab IconData="{StaticResource Icon.Story}" Label="4110" Title="Order search by customer reference" Status="Running" IsPaneFocused="True" />
+                            </c:ItemTabStrip>
+                        </Border>
+                        <Border Width="440" HorizontalAlignment="Left" BorderBrush="{DynamicResource Border.Subtle}" BorderThickness="{StaticResource Edge.All}">
+                            <c:ItemTabStrip>
+                                <c:ItemTab IconData="{StaticResource Icon.Task}" Label="4150" Title="Write the retry budget notes" Status="Running" IsPaneFocused="True" />
+                                <c:ItemTab IconData="{StaticResource Icon.PullRequest}" Label="!4760" Title="Update the docs site navigation" Status="Succeeded" IsPaneFocused="True" />
+                                <c:ItemTab IconData="{StaticResource Icon.Pipelines}" Label="9132" Title="web Deploy release-20261214.3" Status="Waiting" IsPaneFocused="True" />
+                                <c:ItemTab IconData="{StaticResource Icon.Story}" Label="4110" Title="Order search by customer reference" Status="Running" IsPaneFocused="True" />
+                                <c:ItemTab IconData="{StaticResource Icon.PullRequest}" Label="!4817" Title="Squash-only merge for billing" Status="Failed" IsPaneFocused="True" />
+                                <c:ItemTab IconData="{StaticResource Icon.Task}" Label="4114" Title="Clean up the export job" Status="Neutral" IsPaneFocused="True" />
+                                <c:ItemTab IconData="{StaticResource Icon.Pipelines}" Label="9117" Title="search-indexer CI 20261214.1" Status="Failed" IsActive="True" IsPaneFocused="True" />
+                                <c:ItemTab IconData="{StaticResource Icon.Story}" Label="4101" Title="Receipts in the order view" Status="Waiting" IsPaneFocused="True" />
+                            </c:ItemTabStrip>
+                        </Border>
+                    </StackPanel>
+                </Border>
+                <Border Grid.Column="1" Classes="card">
+                    <StackPanel Spacing="{StaticResource Space.4}">
+                        <c:DescriptionBlock Text="Adds the customer reference to the order search.&#10;&#10;- Index the field&#10;- Show it in the results"
+                                            Note="Shown as plain text; open it in the browser for images, links and formatting." />
+                        <c:DescriptionBlock Text="" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- Markdown -->
+            <Border Classes="card">
+                <StackPanel Spacing="{StaticResource Space.4}">
+                    <c:SectionHeader Title="MarkdownView" Count="pull request descriptions: every element it renders" />
+                    <TextBlock Classes="small muted" TextWrapping="Wrap"
+                               Text="Rendered natively from the tokens; text selects across blocks. Only http(s) links and images are kept, every image goes through the view model's loader (one fails here, to show its placeholder), raw HTML shows as text (a details section with its summary is the one exception, drawn natively), a single newline is a line break, mentions become chips once known, long paths break at their separators, long code lines wrap and table columns are weighted by their content. A text that cannot be rendered shows as plain text with a muted note." />
+                    <Border Background="{DynamicResource Surface.App}" Padding="{StaticResource Inset.4}" CornerRadius="{StaticResource Radius.Medium}">
+                        <c:MarkdownView Markdown="{Binding MarkdownSample}" Images="{Binding MarkdownImages}" Mentions="{Binding MarkdownMentions}" />
+                    </Border>
+                </StackPanel>
+            </Border>
+
+            <!-- HTML translated to Markdown -->
+            <Border Classes="card">
+                <StackPanel Spacing="{StaticResource Space.4}">
+                    <c:SectionHeader Title="HTML to Markdown" Count="work item texts: never rendered as HTML" />
+                    <TextBlock Classes="small muted" TextWrapping="Wrap"
+                               Text="A work item's HTML field is translated tag by tag into the Markdown MarkdownView draws: headings, paragraphs, line breaks, bold, italic, strikethrough, inline code, preformatted code, nested lists, links (absolute http(s) only, opened on a click), tables, quotes, rules and images (through the image loader). Scripts, styles, frames and forms go with their content; every attribute but href, src and alt goes; unknown tags keep their text; text that looks like Markdown or HTML is escaped and shows as written. Left the HTML, right as rendered." />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="{StaticResource Space.4}">
+                        <Border Background="{DynamicResource Surface.App}" Padding="{StaticResource Inset.4}" CornerRadius="{StaticResource Radius.Medium}">
+                            <SelectableTextBlock Classes="small mono" TextWrapping="Wrap" Text="{Binding HtmlSample}" />
+                        </Border>
+                        <Border Grid.Column="1" Background="{DynamicResource Surface.App}" Padding="{StaticResource Inset.4}" CornerRadius="{StaticResource Radius.Medium}">
+                            <c:MarkdownView Markdown="{Binding HtmlSampleMarkdown}" Images="{Binding MarkdownImages}" Mentions="{Binding MarkdownMentions}" />
+                        </Border>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- Job log -->
+            <Border Classes="card">
+                <StackPanel Spacing="{StaticResource Space.4}">
+                    <c:SectionHeader Title="LogView" Count="a pipeline job's log: plain text, never Markdown or HTML" />
+                    <TextBlock Classes="small muted" TextWrapping="Wrap"
+                               Text="Monospace and virtualised (only the lines on screen are drawn), with line numbers and the time of each line (Times hides them). ##[section], ##[command], ##[warning] and ##[error] lines take the status colours; ##[group] folds (a group with a warning or an error starts open); ANSI codes are stripped. Long lines scroll sideways. Ctrl+F or the box finds (Enter, F3 and Shift+F3 move), First error jumps there, a drag selects and Ctrl+C copies, Copy all copies every line." />
+                    <c:LogView Height="{StaticResource Size.LogSample}" Document="{Binding LogSample}" SearchText="sofa"
+                               BorderBrush="{DynamicResource Border.Subtle}" />
+                </StackPanel>
+            </Border>
+
+            <!-- Confirm dialogs -->
+            <Border Classes="card">
+                <StackPanel Spacing="{StaticResource Space.4}">
+                    <c:SectionHeader Title="ConfirmDialog" Count="shown before anything is sent to Azure DevOps" />
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.6}">
+                        <c:ConfirmDialog Title="Approve pull request !4821?"
+                                         Subject="orders-api · Add retries to the export worker"
+                                         Description="Your vote is sent to Azure DevOps and the author is notified."
+                                         PrimaryText="Approve"
+                                         CancelText="Cancel">
+                            <c:ConfirmDialog.Details>
+                                <TextBlock Classes="mono small secondary" Text="vote: 10 (approved)&#10;reviewer: you&#10;pull request: !4821 orders-api" />
+                            </c:ConfirmDialog.Details>
+                        </c:ConfirmDialog>
+                        <c:ConfirmDialog Title="Abandon pull request !4809?"
+                                         Description="The pull request is closed without merging. Reviewers keep their comments; you can reactivate it later."
+                                         PrimaryText="Abandon"
+                                         CancelText="Keep open"
+                                         IsDestructive="True" />
+                    </StackPanel>
+                    <TextBlock Classes="small muted" TextWrapping="Wrap"
+                               Text="With a comment field (CommentLabel set): an optional comment sent with the request, which the details show as typed (with Show technical details on). Enter in the field confirms nothing; Esc cancels. A Warning shows under the title in the waiting tone." />
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.6}">
+                        <c:ConfirmDialog Title="Approve the deployment of web Deploy release-20261214.2?"
+                                         Description="Deploy to Prod starts on the Prod environment once the approval is complete."
+                                         Warning="A run queued later, web Deploy release-20261214.3, is also waiting at Deploy to Prod."
+                                         PrimaryText="Approve"
+                                         CancelText="Cancel"
+                                         CommentLabel="Comment (optional)"
+                                         CommentPlaceholder="Why, for the other approvers and the run's history">
+                            <c:ConfirmDialog.Details>
+                                <TextBlock Classes="mono small secondary" Text="PATCH …/_apis/pipelines/approvals&#10;[{&quot;approvalId&quot;:&quot;…&quot;,&quot;status&quot;:&quot;approved&quot;}]" />
+                            </c:ConfirmDialog.Details>
+                        </c:ConfirmDialog>
+                        <c:ConfirmDialog Title="Reject the deployment of web Deploy release-20261214.2?"
+                                         Description="Deploy to Prod fails and the stages after it are skipped."
+                                         PrimaryText="Reject"
+                                         CancelText="Cancel"
+                                         IsDestructive="True"
+                                         CommentLabel="Comment (optional)"
+                                         CommentText="Not before the freeze ends." />
+                    </StackPanel>
+                    <TextBlock Classes="small muted" TextWrapping="Wrap"
+                               Text="With a form (Form set, a two-phase action: Deploy, Redeploy): the choices, then the dry run's check and its answer. Confirm enables only once a dry run accepted exactly what would be sent; a refused one sends nothing else. On production Enter never confirms (PrimaryTakesEnter off) and a name may have to be typed exactly (TypedNameLabel)." />
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.6}">
+                        <c:ConfirmDialog Title="Deploy orders-api?"
+                                         Description="Queues a run that deploys the version you pick, stage by stage; each stage's checks and approvals still apply."
+                                         PrimaryText="Deploy"
+                                         CancelText="Cancel"
+                                         CheckText="Check (dry run)"
+                                         CheckPassed="True"
+                                         CheckMessage="Azure DevOps accepted the dry run: it created no run. Confirm now sends it for real.">
+                            <c:ConfirmDialog.Form>
+                                <StackPanel Spacing="{StaticResource Space.2}">
+                                    <TextBlock Classes="small secondary" Text="Mode" />
+                                    <ComboBox PlaceholderText="Release · tag · Test, Prod, Demo" />
+                                    <TextBlock Classes="small secondary" Text="Version" />
+                                    <ComboBox PlaceholderText="v2.8.0" />
+                                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.4}">
+                                        <CheckBox Content="API (deployApi)" IsChecked="True" />
+                                        <CheckBox Content="Docs site (includeDocs)" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </c:ConfirmDialog.Form>
+                            <c:ConfirmDialog.Details>
+                                <TextBlock Classes="mono small secondary" Text="POST …/_apis/pipelines/51/runs&#10;{&quot;resources&quot;:{…&quot;refName&quot;:&quot;refs/tags/v2.8.0&quot;},&quot;templateParameters&quot;:{…}}" />
+                            </c:ConfirmDialog.Details>
+                        </c:ConfirmDialog>
+                        <c:ConfirmDialog Title="Roll back orders-api on Prod?"
+                                         Description="Deploy to Prod of the run you pick runs again with all its jobs."
+                                         PrimaryText="Roll back"
+                                         CancelText="Cancel"
+                                         IsDestructive="True"
+                                         PrimaryTakesEnter="False"
+                                         NoCheckNote="A stage retry has no dry run: Azure DevOps checks it only when it is sent."
+                                         TypedNameLabel="Type Prod to confirm"
+                                         ReadyText="Type the environment's name, Prod, exactly to enable Confirm.">
+                            <c:ConfirmDialog.Form>
+                                <StackPanel Spacing="{StaticResource Space.2}">
+                                    <TextBlock Classes="small secondary" Text="Go back to" />
+                                    <ComboBox PlaceholderText="Pick the run to go back to" />
+                                </StackPanel>
+                            </c:ConfirmDialog.Form>
+                        </c:ConfirmDialog>
+                    </StackPanel>
+                    <c:ConfirmDialog Title="Deploy orders-api?"
+                                     Description="Queues a run that deploys the version you pick."
+                                     PrimaryText="Deploy"
+                                     CancelText="Cancel"
+                                     CheckText="Check (dry run)"
+                                     CheckRefused="True"
+                                     CheckMessage="Azure DevOps refused the dry run; nothing else was sent. The 'includeDocs' parameter value 'True' is not a valid value."
+                                     ReadyText="Azure DevOps refused the dry run, so nothing can be sent. Change the choices and check again."
+                                     HorizontalAlignment="Left">
+                        <c:ConfirmDialog.Form>
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.4}">
+                                <CheckBox Content="API (deployApi)" IsChecked="True" />
+                                <CheckBox Content="Docs site (includeDocs)" IsChecked="True" />
+                            </StackPanel>
+                        </c:ConfirmDialog.Form>
+                    </c:ConfirmDialog>
+                </StackPanel>
+            </Border>
+
+            <!-- Mention suggestions -->
+            <Border Classes="card">
+                <StackPanel Spacing="{StaticResource Space.3}">
+                    <c:SectionHeader Title="MentionList and TextHighlights" Count="people suggested while @ is typed in a comment; a chosen one is tinted in the box" />
+                    <Panel Width="{StaticResource Size.Dialog}" HorizontalAlignment="Left">
+                        <TextBox Name="MentionSampleBox" Text="{Binding MentionText, Mode=OneWay}" IsReadOnly="True" />
+                        <c:TextHighlights Target="{Binding #MentionSampleBox}" Ranges="{Binding MentionRanges}" Fill="{DynamicResource Mention.Highlight}" />
+                    </Panel>
+                    <a:MentionList DataContext="{Binding MentionList}" HorizontalAlignment="Left" />
+                </StackPanel>
+            </Border>
+
+            <!-- Readable width: a detail pane on a very wide window, drawn smaller. -->
+            <Border Classes="card">
+                <StackPanel Spacing="{StaticResource Space.3}">
+                    <c:SectionHeader Title="ReadableWidth" Count="a 2000 px detail pane at 60 %: the content stops at Size.PaneContent.Max (880) inside its insets, at the left" />
+                    <LayoutTransformControl LayoutTransform="{StaticResource Gallery.WidePaneScale}" HorizontalAlignment="Left">
+                        <Border Width="{StaticResource Gallery.WidePane}" Height="{StaticResource Gallery.WidePaneHeight}" ClipToBounds="True"
+                                Background="{DynamicResource Surface.App}" BorderBrush="{DynamicResource Border.Default}" BorderThickness="{StaticResource Edge.All}">
+                            <c:ReadableWidth>
+                                <StackPanel Margin="{StaticResource Inset.PaneBody}" Spacing="{StaticResource Space.4}">
+                                    <TextBlock Classes="heading" Text="Add retry budget to the export worker" />
+                                    <StackPanel>
+                                        <c:SectionHeader Title="Checks" Count="2" />
+                                        <Separator />
+                                        <ContentControl ContentTemplate="{StaticResource SampleRowTemplate}" Content="{Binding Rows[0]}" />
+                                        <ContentControl ContentTemplate="{StaticResource SampleRowTemplate}" Content="{Binding Rows[1]}" />
+                                    </StackPanel>
+                                    <StackPanel Spacing="{StaticResource Space.1}">
+                                        <c:SectionHeader Title="Description" />
+                                        <c:MarkdownView Markdown="{Binding ReadableSample}" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </c:ReadableWidth>
+                        </Border>
+                    </LayoutTransformControl>
+                </StackPanel>
+            </Border>
+
+            <!-- Sections a feature slice adds (App.axaml.cs): the gallery itself knows no slice. -->
+            <StackPanel x:Name="SliceSections" Spacing="{StaticResource Space.4}" />
+
+            <!-- Composite -->
+            <StackPanel Spacing="{StaticResource Space.2}">
+                <c:SectionHeader Title="Composite" Count="rail, list and detail with invented content" />
+                <Border BorderBrush="{DynamicResource Border.Default}"
+                        BorderThickness="{StaticResource Edge.All}"
+                        CornerRadius="{StaticResource Radius.Large}"
+                        ClipToBounds="True"
+                        Height="{StaticResource Gallery.CompositeHeight}">
+                    <g:CompositeView DataContext="{Binding Composite}" FocusSelectionOnLoad="False" />
+                </Border>
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

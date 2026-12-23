@@ -1,0 +1,222 @@
+{
+  "count": 5,
+  "value": [
+    {
+      "id": "5a3c1e00-0000-4000-8000-00000000a130",
+      "steps": [
+        {
+          "assignedApprover": {
+            "id": "5a3c1e00-0000-4000-8000-000000000301",
+            "descriptor": "vssgp.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMzAx",
+            "displayName": "[Sample Project]\\Release approvers",
+            "isContainer": true
+          },
+          "status": "pending",
+          "comment": null,
+          "initiatedOn": "2026-12-14T07:20:00Z",
+          "order": 1,
+          "permissions": "view, update"
+        }
+      ],
+      "status": "pending",
+      "createdOn": "2026-12-14T07:20:00Z",
+      "lastModifiedOn": "2026-12-14T07:20:00Z",
+      "executionOrder": "anyOrder",
+      "minRequiredApprovers": 1,
+      "instructions": "",
+      "blockedApprovers": [
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000002",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAy",
+          "displayName": "Robin Sample",
+          "uniqueName": "robin.sample@example.test"
+        }
+      ],
+      "permissions": "view, update",
+      "pipeline": {
+        "owner": {
+          "id": 9130,
+          "name": "release-20261214.2"
+        },
+        "id": "50",
+        "name": "web Deploy"
+      }
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-00000000a131",
+      "steps": [
+        {
+          "assignedApprover": {
+            "id": "5a3c1e00-0000-4000-8000-000000000001",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+            "displayName": "Alex Example",
+            "uniqueName": "alex.example@example.test"
+          },
+          "status": "pending",
+          "comment": null,
+          "initiatedOn": "2026-12-14T06:40:00Z",
+          "order": 1,
+          "permissions": "view, update"
+        },
+        {
+          "assignedApprover": {
+            "id": "5a3c1e00-0000-4000-8000-000000000002",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAy",
+            "displayName": "Robin Sample",
+            "uniqueName": "robin.sample@example.test"
+          },
+          "status": "pending",
+          "comment": null,
+          "initiatedOn": "2026-12-14T06:40:00Z",
+          "order": 1,
+          "permissions": "view"
+        }
+      ],
+      "status": "pending",
+      "createdOn": "2026-12-14T06:40:00Z",
+      "lastModifiedOn": "2026-12-14T06:40:00Z",
+      "executionOrder": "anyOrder",
+      "minRequiredApprovers": 0,
+      "instructions": "Check that the database migration in the release notes ran on Test first.\nThen approve; the API is redeployed with no downtime.",
+      "blockedApprovers": [],
+      "permissions": "view, update",
+      "pipeline": {
+        "owner": {
+          "id": 9131,
+          "name": "20261214.3"
+        },
+        "id": "51",
+        "name": "orders-api Deploy"
+      }
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-00000000a132",
+      "steps": [
+        {
+          "assignedApprover": {
+            "id": "5a3c1e00-0000-4000-8000-000000000022",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDIy",
+            "displayName": "Lee Sample",
+            "uniqueName": "lee.sample@example.test"
+          },
+          "status": "pending",
+          "comment": null,
+          "initiatedOn": "2026-12-14T08:50:00Z",
+          "order": 1,
+          "permissions": "view"
+        }
+      ],
+      "status": "pending",
+      "createdOn": "2026-12-14T08:50:00Z",
+      "lastModifiedOn": "2026-12-14T08:50:00Z",
+      "executionOrder": "anyOrder",
+      "minRequiredApprovers": 1,
+      "instructions": "",
+      "blockedApprovers": [
+        {
+          "id": "5a3c1e00-0000-4000-8000-000000000021",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDIx",
+          "displayName": "Kim Sample",
+          "uniqueName": "kim.sample@example.test"
+        }
+      ],
+      "permissions": "view",
+      "pipeline": {
+        "owner": {
+          "id": 9132,
+          "name": "release-20261214.3"
+        },
+        "id": "50",
+        "name": "web Deploy"
+      }
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-00000000a115",
+      "steps": [
+        {
+          "assignedApprover": {
+            "id": "5a3c1e00-0000-4000-8000-000000000022",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDIy",
+            "displayName": "Lee Sample",
+            "uniqueName": "lee.sample@example.test"
+          },
+          "status": "pending",
+          "comment": null,
+          "initiatedOn": "2026-12-09T07:31:00Z",
+          "order": 1,
+          "permissions": "view, update"
+        }
+      ],
+      "status": "pending",
+      "createdOn": "2026-12-09T07:31:00Z",
+      "lastModifiedOn": "2026-12-09T07:31:00Z",
+      "executionOrder": "anyOrder",
+      "minRequiredApprovers": 1,
+      "instructions": "",
+      "blockedApprovers": [],
+      "permissions": "view, update",
+      "pipeline": {
+        "owner": {
+          "id": 9115,
+          "name": "20261209.0"
+        },
+        "id": "51",
+        "name": "orders-api Deploy"
+      }
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-00000000a129",
+      "steps": [
+        {
+          "assignedApprover": {
+            "id": "5a3c1e00-0000-4000-8000-000000000023",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDIz",
+            "displayName": "Noor Sample",
+            "uniqueName": "noor.sample@example.test"
+          },
+          "status": "approved",
+          "comment": null,
+          "initiatedOn": "2026-12-14T09:20:00Z",
+          "order": 1,
+          "permissions": "view",
+          "actualApprover": {
+            "id": "5a3c1e00-0000-4000-8000-000000000023",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDIz",
+            "displayName": "Noor Sample",
+            "uniqueName": "noor.sample@example.test"
+          },
+          "lastModifiedOn": "2026-12-14T09:35:00Z"
+        },
+        {
+          "assignedApprover": {
+            "id": "5a3c1e00-0000-4000-8000-000000000024",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDI0",
+            "displayName": "Ivo Sample",
+            "uniqueName": "ivo.sample@example.test"
+          },
+          "status": "pending",
+          "comment": null,
+          "initiatedOn": "2026-12-14T09:20:00Z",
+          "order": 1,
+          "permissions": "view"
+        }
+      ],
+      "status": "pending",
+      "createdOn": "2026-12-14T09:20:00Z",
+      "lastModifiedOn": "2026-12-14T09:35:00Z",
+      "executionOrder": "anyOrder",
+      "minRequiredApprovers": 0,
+      "instructions": "",
+      "blockedApprovers": [],
+      "permissions": "view",
+      "pipeline": {
+        "owner": {
+          "id": 9129,
+          "name": "20261214.4"
+        },
+        "id": "51",
+        "name": "orders-api Deploy"
+      }
+    }
+  ]
+}

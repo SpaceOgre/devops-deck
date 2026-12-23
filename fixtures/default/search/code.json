@@ -1,0 +1,60 @@
+{
+  "count": 3,
+  "results": [
+    {
+      "fileName": "InvoiceExporter.cs",
+      "path": "/src/Orders.Api/Export/InvoiceExporter.cs",
+      "project": {
+        "name": "Sample Project",
+        "id": "5a3c1e00-0000-4000-8000-000000000101"
+      },
+      "repository": {
+        "name": "orders-api",
+        "type": "git"
+      },
+      "versions": [
+        {
+          "branchName": "main",
+          "changeId": "1111111111111111111111111111111111111111"
+        }
+      ]
+    },
+    {
+      "fileName": "invoice-table.ts",
+      "path": "/src/app/invoices/invoice-table.ts",
+      "project": {
+        "name": "Sample Project",
+        "id": "5a3c1e00-0000-4000-8000-000000000101"
+      },
+      "repository": {
+        "name": "billing-web",
+        "type": "git"
+      },
+      "versions": [
+        {
+          "branchName": "main",
+          "changeId": "1111111111111111111111111111111111111111"
+        }
+      ]
+    },
+    {
+      "fileName": "InvoiceIndexJob.cs",
+      "path": "/src/Jobs/InvoiceIndexJob.cs",
+      "project": {
+        "name": "Sample Project",
+        "id": "5a3c1e00-0000-4000-8000-000000000101"
+      },
+      "repository": {
+        "name": "search-indexer",
+        "type": "git"
+      },
+      "versions": [
+        {
+          "branchName": "main",
+          "changeId": "1111111111111111111111111111111111111111"
+        }
+      ]
+    }
+  ],
+  "infoCode": 0
+}

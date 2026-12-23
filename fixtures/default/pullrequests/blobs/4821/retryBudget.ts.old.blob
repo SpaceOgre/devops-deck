@@ -1,0 +1,11 @@
+export interface RetryBudgetView {
+	limit: number;
+	remaining: number;
+}
+
+export function describeBudget(view: RetryBudgetView): string {
+	if (view.remaining === 0) {
+		return "No retries left";
+	}
+	return `${view.remaining} of ${view.limit} retries left`;
+}

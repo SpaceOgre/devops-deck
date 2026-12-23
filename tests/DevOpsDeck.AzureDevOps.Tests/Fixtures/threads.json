@@ -1,0 +1,25 @@
+{
+  "count": 3,
+  "value": [
+    {
+      "id": 11,
+      "status": "active",
+      "isDeleted": false,
+      "publishedDate": "2026-12-14T08:00:00Z",
+      "comments": [ { "id": 1, "commentType": "text", "author": { "id": "0a1b2c3d-0000-4000-8000-000000000012", "displayName": "Ivo Sample" } } ],
+      "properties": {}
+    },
+    {
+      "id": 12,
+      "isDeleted": false,
+      "comments": [ { "id": 1, "commentType": "system", "author": { "displayName": "Microsoft.VisualStudio.Services.TFS" } } ],
+      "properties": { "CodeReviewThreadType": { "$type": "System.String", "$value": "VoteUpdate" } }
+    },
+    {
+      "id": 13,
+      "status": 6,
+      "isDeleted": false,
+      "comments": [ { "id": 1, "commentType": 1 } ]
+    }
+  ]
+}

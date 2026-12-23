@@ -1,0 +1,27 @@
+{
+  "pullRequestId": 1203,
+  "title": "Export orders from the legacy order screen",
+  "status": "abandoned",
+  "isDraft": false,
+  "createdBy": {
+    "displayName": "Alex Example",
+    "id": "5a3c1e00-0000-4000-8000-000000000001",
+    "uniqueName": "alex.example@example.test"
+  },
+  "creationDate": "2026-12-01T09:00:00Z",
+  "sourceRefName": "refs/heads/feature/csv-1203",
+  "targetRefName": "refs/heads/main",
+  "mergeStatus": "notSet",
+  "repository": {
+    "id": "5a3c1e00-0000-4000-8000-000000000503",
+    "name": "orders-legacy",
+    "project": {
+      "id": "5a3c1e00-0000-4000-8000-000000000101",
+      "name": "Sample Project"
+    }
+  },
+  "reviewers": [],
+  "url": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000503/pullRequests/1203",
+  "labels": [],
+  "closedDate": "2026-11-20T10:00:00Z"
+}

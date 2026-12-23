@@ -1,0 +1,61 @@
+{
+  "artifactUrisQueryResult": {
+    "vstfs:///Git/Commit/5a3c1e00-0000-4000-8000-000000000101%2F5a3c1e00-0000-4000-8000-000000000501%2F0d395fbca2989e2d974db5a7a52505dde38aeb7c": [],
+    "vstfs:///Git/Commit/5a3c1e00-0000-4000-8000-000000000101%2F5a3c1e00-0000-4000-8000-000000000501%2Fcaf058e8e250042881ff54a78439ba422789f504": [
+      {
+        "id": 4112,
+        "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4112"
+      }
+    ],
+    "vstfs:///Git/Commit/5a3c1e00-0000-4000-8000-000000000101%2F5a3c1e00-0000-4000-8000-000000000501%2Fd5ebf7512ccc38c001da6883b4abd4fe89cf6324": [
+      {
+        "id": 4111,
+        "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4111"
+      }
+    ],
+    "vstfs:///Git/Commit/5a3c1e00-0000-4000-8000-000000000101%2F5a3c1e00-0000-4000-8000-000000000501%2Fc2e81172ea4d8d636a342ea9589f1052671ba017": [
+      {
+        "id": 4103,
+        "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4103"
+      }
+    ],
+    "vstfs:///Git/Commit/5a3c1e00-0000-4000-8000-000000000101%2F5a3c1e00-0000-4000-8000-000000000501%2Fb59de77873763e6966e9c818a15ae489b4e084d8": [
+      {
+        "id": 4124,
+        "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4124"
+      }
+    ],
+    "vstfs:///Git/Commit/5a3c1e00-0000-4000-8000-000000000101%2F5a3c1e00-0000-4000-8000-000000000501%2Fe326a44ddc467e07cd62d032b9fb16d8a54c2633": [
+      {
+        "id": 4110,
+        "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4110"
+      }
+    ],
+    "vstfs:///Git/Commit/5a3c1e00-0000-4000-8000-000000000101%2F5a3c1e00-0000-4000-8000-000000000501%2Fe7e12a3314da4f2cecec30e6ecc8e251ca77f9f0": [
+      {
+        "id": 4130,
+        "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4130"
+      }
+    ],
+    "vstfs:///Git/Commit/5a3c1e00-0000-4000-8000-000000000101%2F5a3c1e00-0000-4000-8000-000000000501%2Fdf60fee75aea2c343ab64b38a67e167af4c411cc": [
+      {
+        "id": 4102,
+        "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4102"
+      }
+    ],
+    "vstfs:///Git/Commit/5a3c1e00-0000-4000-8000-000000000101%2F5a3c1e00-0000-4000-8000-000000000501%2F38af993380fbba1efbee5a0c9184bb841c9d6765": [
+      {
+        "id": 4139,
+        "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4139"
+      }
+    ],
+    "vstfs:///Git/Commit/5a3c1e00-0000-4000-8000-000000000101%2F5a3c1e00-0000-4000-8000-000000000501%2F29262c218865e646b67fa961e0a1dffe039ac8d6": [],
+    "vstfs:///Git/Commit/5a3c1e00-0000-4000-8000-000000000101%2F5a3c1e00-0000-4000-8000-000000000501%2F2fa7fd40e71a36284e6d99743cd97e19c9d8764d": [],
+    "vstfs:///Git/Commit/5a3c1e00-0000-4000-8000-000000000101%2F5a3c1e00-0000-4000-8000-000000000501%2F470f1fd6c5f2212f592df09f5cb01a601f6fbfd7": [
+      {
+        "id": 4103,
+        "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4103"
+      }
+    ]
+  }
+}

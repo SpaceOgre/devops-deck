@@ -1,0 +1,20 @@
+{
+  "count": 1,
+  "value": [
+    {
+      "id": 100616,
+      "testCaseTitle": "Stems_plurals",
+      "automatedTestName": "Sample.Indexer.Stemming.Tests.StemmerTests.Stems_plurals",
+      "automatedTestStorage": "Sample.Indexer.Stemming.Tests.dll",
+      "outcome": "Passed",
+      "durationInMs": 12.0,
+      "url": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_apis/test/Runs/30496/Results/100616",
+      "testRun": {
+        "id": "30496",
+        "name": "",
+        "url": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_apis/test/Runs/30496"
+      },
+      "state": "Completed"
+    }
+  ]
+}

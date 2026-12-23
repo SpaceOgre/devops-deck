@@ -1,0 +1,75 @@
+<!-- The "Replace the token" dialog over the dimmed window (ReplaceTokenPrompt). Esc cancels: the old token stays. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:connection="using:DevOpsDeck.App.Shared.Connection"
+             x:Class="DevOpsDeck.App.Shared.Connection.ReplaceTokenOverlay"
+             x:DataType="connection:ReplaceTokenPrompt">
+    <UserControl.KeyBindings>
+        <KeyBinding Gesture="Escape" Command="{Binding Current.CancelCommand}" />
+    </UserControl.KeyBindings>
+
+    <Panel Background="{DynamicResource Surface.Overlay}" IsVisible="{Binding IsOpen}">
+        <Border Width="{StaticResource Size.Dialog}"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Top"
+                Margin="{StaticResource Inset.Dialog}"
+                Padding="{StaticResource Inset.6}"
+                Background="{DynamicResource Surface.Raised}"
+                BorderBrush="{DynamicResource Border.Default}"
+                BorderThickness="{StaticResource Edge.All}"
+                CornerRadius="{StaticResource Radius.Large}"
+                BoxShadow="{StaticResource Shadow.Overlay}"
+                KeyboardNavigation.TabNavigation="Cycle">
+            <ContentControl Content="{Binding Current}">
+                <ContentControl.ContentTemplate>
+                    <DataTemplate x:DataType="connection:ReplaceTokenViewModel">
+                        <Grid RowDefinitions="Auto,*,Auto" RowSpacing="{StaticResource Space.4}">
+                            <StackPanel Spacing="{StaticResource Space.2}">
+                                <TextBlock Classes="large title" Text="Replace the token" />
+                                <TextBlock Classes="secondary" Text="{Binding Consequence}" TextWrapping="Wrap" />
+                            </StackPanel>
+
+                            <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+                                <StackPanel Spacing="{StaticResource Space.3}">
+                                    <connection:TokenGuideView DataContext="{Binding Guide}" />
+                                    <StackPanel Spacing="{StaticResource Space.1}">
+                                        <TextBlock Classes="small secondary" Text="Paste it here" />
+                                        <TextBox x:Name="TokenBox" Text="{Binding Token, Mode=TwoWay}" PasswordChar="•"
+                                                 PlaceholderText="The new token" AutomationProperties.Name="The new token">
+                                            <TextBox.KeyBindings>
+                                                <KeyBinding Gesture="Enter" Command="{Binding CheckCommand}" />
+                                            </TextBox.KeyBindings>
+                                        </TextBox>
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" IsVisible="{Binding IsChecking}">
+                                        <c:StatusDot Status="Running" ShowGlyph="True" />
+                                        <TextBlock Classes="small secondary" Text="Checking…" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                    <c:ErrorBanner Text="{Binding Error}" />
+                                    <Border IsVisible="{Binding OtherPerson, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                            Background="{DynamicResource Surface.App}"
+                                            BorderBrush="{DynamicResource Status.Waiting.Foreground}"
+                                            BorderThickness="{StaticResource Edge.All}"
+                                            CornerRadius="{StaticResource Radius.Medium}"
+                                            Padding="{StaticResource Inset.3}">
+                                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.2}">
+                                            <c:StatusDot Status="Waiting" ShowGlyph="True" VerticalAlignment="Top" />
+                                            <TextBlock Grid.Column="1" Text="{Binding OtherPerson}" TextWrapping="Wrap"
+                                                       AutomationProperties.LiveSetting="Assertive" />
+                                        </Grid>
+                                    </Border>
+                                </StackPanel>
+                            </ScrollViewer>
+
+                            <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{StaticResource Space.2}">
+                                <Button Content="Cancel" Command="{Binding CancelCommand}" />
+                                <Button Classes="primary" Content="{Binding PrimaryText}" Command="{Binding CheckCommand}" />
+                            </StackPanel>
+                        </Grid>
+                    </DataTemplate>
+                </ContentControl.ContentTemplate>
+            </ContentControl>
+        </Border>
+    </Panel>
+</UserControl>

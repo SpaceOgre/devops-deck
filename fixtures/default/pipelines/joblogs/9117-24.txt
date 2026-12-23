@@ -1,0 +1,4 @@
+2026-12-14T08:30:11.5860000Z ##[section]Starting: Finalize Job
+2026-12-14T08:30:11.6360000Z Cleaning up task key
+2026-12-14T08:30:11.6860000Z Start cleaning up orphan processes.
+2026-12-14T08:30:11.7360000Z ##[section]Finishing: Finalize Job

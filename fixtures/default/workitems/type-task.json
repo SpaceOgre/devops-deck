@@ -1,0 +1,11 @@
+{
+  "name": "Task",
+  "referenceName": "Sample.Task",
+  "description": "Invented for fixture mode.",
+  "color": "F2CB1D",
+  "icon": {
+    "id": "icon_clipboard",
+    "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItemIcons/icon_clipboard?color=F2CB1D&v=2"
+  },
+  "isDisabled": false
+}

@@ -1,0 +1,135 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:m="using:DevOpsDeck.App.Features.MyWork"
+             xmlns:pl="using:DevOpsDeck.App.Features.Pipelines"
+             xmlns:pr="using:DevOpsDeck.App.Features.PullRequests"
+             xmlns:wi="using:DevOpsDeck.App.Features.WorkItems"
+             x:Class="DevOpsDeck.App.Features.MyWork.MyWorkView"
+             x:DataType="m:MyWorkViewModel">
+    <Grid x:Name="Panes" ColumnDefinitions="Auto,Auto,*" RowDefinitions="*,Auto">
+        <!-- Lists: connection, approvals waiting for me, my pull requests, my pipeline runs, my work items by sprint -->
+        <c:PaneFrame x:Name="ListFrame" IsActive="{Binding Panes.IsListFocused}" AutomationProperties.Name="List">
+            <Border Background="{DynamicResource Surface.Panel}"
+                    BorderBrush="{DynamicResource Border.Subtle}"
+                    BorderThickness="{StaticResource Edge.Right}">
+                <DockPanel>
+                    <c:PageToolbar DockPanel.Dock="Top" Title="My work" Status="{Binding Status}" RefreshCommand="{Binding RefreshCommand}" />
+                    <ScrollViewer>
+                        <StackPanel x:Name="Blocks" Margin="{StaticResource Inset.1}" Spacing="{StaticResource Space.4}">
+                            <!-- Connection: who is signed in (their avatar), the organisation, project and team -->
+                            <DockPanel Margin="{StaticResource Inset.Row}" HorizontalSpacing="{StaticResource Space.3}">
+                                <c:Avatar DockPanel.Dock="Left" Classes="header" Person="{Binding Me}" VerticalAlignment="Top" />
+                                <StackPanel Spacing="{StaticResource Space.1}">
+                                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                                        <TextBlock Classes="large title" Text="{Binding SignedInAs}" />
+                                        <c:Badge Tone="Running" Text="Checking" IsVisible="{Binding IsChecking}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}">
+                                        <TextBlock Classes="small mono secondary" Text="{Binding Organization}" />
+                                        <TextBlock Classes="small muted" Text="/" />
+                                        <TextBlock Classes="small secondary" Text="{Binding Project}" />
+                                        <TextBlock Classes="small muted" Text="·" />
+                                        <TextBlock Classes="small secondary" Text="{Binding Team}" />
+                                    </StackPanel>
+                                    <c:ErrorBanner Text="{Binding ConnectionError}" />
+                                </StackPanel>
+                            </DockPanel>
+
+                            <!-- Deploy approvals waiting for me: first, and left out when none wait (the Pipelines slice's block) -->
+                            <Panel x:Name="ApprovalsBlock" IsVisible="{Binding Approvals, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                <pl:ApprovalSections DataContext="{Binding Approvals}" />
+                            </Panel>
+
+                            <!-- Pull requests (the Pull requests slice's groups, without "Other") -->
+                            <Panel x:Name="PullRequestsBlock" IsVisible="{Binding PullRequests, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                <pr:PullRequestSections DataContext="{Binding PullRequests}" />
+                            </Panel>
+
+                            <!-- My pipeline runs: running and recently failed (the Pipelines slice's groups) -->
+                            <StackPanel x:Name="RunsBlock" IsVisible="{Binding PipelineRuns, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                <TextBlock Classes="title" Text="My pipeline runs" Margin="{StaticResource Inset.Row}" />
+                                <pl:PipelineRunSections DataContext="{Binding PipelineRuns}" />
+                            </StackPanel>
+
+                            <!-- My work items, by sprint and story (the Work items slice's groups) -->
+                            <StackPanel x:Name="WorkItemsBlock" IsVisible="{Binding WorkItems, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                <TextBlock Classes="title" Text="My work items" Margin="{StaticResource Inset.Row}" />
+                                <wi:WorkItemSections DataContext="{Binding WorkItems}" />
+                            </StackPanel>
+
+                            <TextBlock Classes="muted" Margin="{StaticResource Inset.Row}" TextWrapping="Wrap" IsVisible="{Binding HasNoBlocks}"
+                                       Text="Every block of My work is turned off. Settings › Pages turns them on." />
+                        </StackPanel>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+        </c:PaneFrame>
+
+        <!-- The divider: drag to resize the list; the width is saved in settings. -->
+        <GridSplitter x:Name="Splitter" Grid.Column="1" Classes="pane" ResizeDirection="Columns" />
+
+        <!-- The selected approval, pull request, pipeline run or work item: one selection across the page. -->
+        <c:PaneFrame x:Name="DetailFrame" Grid.Column="2" IsActive="{Binding Panes.IsDetailFocused}" AutomationProperties.Name="Detail">
+            <Panel Background="{DynamicResource Surface.App}">
+                <Panel IsVisible="{Binding ShowsApproval}">
+                    <pl:ApprovalDetailView DataContext="{Binding Approvals.Detail}" />
+                </Panel>
+                <Panel IsVisible="{Binding ShowsPullRequest}">
+                    <pr:PullRequestDetailView DataContext="{Binding PullRequests.Detail}" />
+                </Panel>
+                <Panel IsVisible="{Binding ShowsPipelineRun}">
+                    <pl:PipelineRunDetailView DataContext="{Binding PipelineRuns.Detail}" />
+                </Panel>
+                <Panel IsVisible="{Binding ShowsWorkItem}">
+                    <wi:WorkItemDetailView DataContext="{Binding WorkItems.Detail}" />
+                </Panel>
+                <TextBlock Classes="muted" Margin="{StaticResource Inset.6}" TextWrapping="Wrap" IsVisible="{Binding ShowsNothing}"
+                           Text="{Binding SelectHint}" />
+            </Panel>
+        </c:PaneFrame>
+
+        <!-- The footer, under every pane (it stays while the list is hidden): the notice, the chip, the focused pane's keys,
+             the selection's kind keys (below) and the hide keys, giving way in a stated order when narrow. -->
+        <c:PaneFooter Grid.Row="1" Grid.ColumnSpan="3" Panes="{Binding Panes}" Subject="{Binding SubjectName}"
+                      DetailEsc="{Binding DetailEsc}">
+            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.4}">
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" IsVisible="{Binding ShowsApproval}">
+                    <c:KeyHint Keys="A" />
+                    <TextBlock Classes="small muted" Text="approve" VerticalAlignment="Center" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" IsVisible="{Binding ShowsApproval}">
+                    <c:KeyHint Keys="X" />
+                    <TextBlock Classes="small muted" Text="reject" VerticalAlignment="Center" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" IsVisible="{Binding ShowsWorkItemKeys}">
+                    <c:KeyHint Keys="T" />
+                    <TextBlock Classes="small muted" Text="next state" VerticalAlignment="Center" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" IsVisible="{Binding ShowsWorkItemKeys}">
+                    <c:KeyHint Keys="N" />
+                    <TextBlock Classes="small muted" Text="comment" VerticalAlignment="Center" />
+                </StackPanel>
+                <Panel IsVisible="{Binding ShowsPipelineRun}">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" IsVisible="{Binding !PipelineRuns.Detail.IsLogOpen, FallbackValue=False}">
+                        <c:KeyHint Keys="1–3" />
+                        <TextBlock Classes="small muted" Text="tabs" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Panel>
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" IsVisible="{Binding ShowsPipelineRun}">
+                    <c:KeyHint Keys="R" />
+                    <TextBlock Classes="small muted" Text="{Binding PipelineRuns.Detail.RerunHint, FallbackValue='rerun failed'}" VerticalAlignment="Center" />
+                </StackPanel>
+                <Panel IsVisible="{Binding ShowsPipelineRun}">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" IsVisible="{Binding PipelineRuns.Detail.ShowsStepsKey, FallbackValue=False}">
+                        <c:KeyHint Keys="F" />
+                        <TextBlock Classes="small muted" Text="steps / log" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Panel>
+                <Panel IsVisible="{Binding ShowsPullRequest}">
+                    <pr:PullRequestKeyHints DataContext="{Binding PullRequests.Detail}" />
+                </Panel>
+            </StackPanel>
+        </c:PaneFooter>
+    </Grid>
+</UserControl>

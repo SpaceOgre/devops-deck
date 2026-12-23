@@ -1,0 +1,43 @@
+{
+  "parents": [
+    "84a516841ba77a5b4648de2cd0dfcb30ea46dbb4",
+    "d000000000000000000000000000000000004821"
+  ],
+  "treeId": "79d71f5ee7c92d6dc9e92ffdad17b8bd49418f98",
+  "commitId": "e9d71f5ee7c92d6dc9e92ffdad17b8bd49418f98",
+  "author": {
+    "name": "Alex Example",
+    "email": "alex.example@example.test",
+    "date": "2026-12-13T16:25:00Z"
+  },
+  "committer": {
+    "name": "Alex Example",
+    "email": "alex.example@example.test",
+    "date": "2026-12-13T16:25:00Z"
+  },
+  "comment": "Merge branch 'main' into feature/export-retry",
+  "commentTruncated": false,
+  "changeCounts": {
+    "Edit": 2
+  },
+  "changes": [
+    {
+      "item": {
+        "gitObjectType": "blob",
+        "path": "/deploy/export-worker.yaml",
+        "url": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/items/deploy/export-worker.yaml?versionType=Commit"
+      },
+      "changeType": "edit"
+    },
+    {
+      "item": {
+        "gitObjectType": "blob",
+        "path": "/web/src/export/retryBudget.ts",
+        "url": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/items/web/src/export/retryBudget.ts?versionType=Commit"
+      },
+      "changeType": "edit"
+    }
+  ],
+  "url": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/commits/e9d71f5ee7c92d6dc9e92ffdad17b8bd49418f98",
+  "remoteUrl": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_git/orders-api/commit/e9d71f5ee7c92d6dc9e92ffdad17b8bd49418f98"
+}

@@ -1,0 +1,41 @@
+<!--
+  One run row of the Pipelines page (the project's runs): home's run row plus who requested it and how long it ran.
+  32 px on one line: the status dot, the pipeline's name, the run number, the branch, the requester's avatar and name,
+  and at the right the stage badge, how long a completed run took and the age (a running run's age counts from its
+  start, so it is its duration). Narrow, the parts give way in this order: the branch (trims, then goes), the duration,
+  the stage badge (to its compact form: "Approval", "Rejected", the stage's name), then the requester (the name trims down to the avatar, then both
+  go); the title trims last, and the dot, run number and age always stay. Pipeline, run number, reason and branch are
+  the row's tooltip.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:pl="using:DevOpsDeck.App.Features.Pipelines"
+             x:Class="DevOpsDeck.App.Features.Pipelines.PipelineRunPageRow"
+             x:DataType="pl:PipelineRunRowViewModel"
+             Height="{StaticResource Size.Row}"
+             ToolTip.Tip="{Binding ToolTip}">
+    <c:PriorityRowPanel Spacing="{StaticResource Space.2}" Background="Transparent">
+        <c:StatusDot Status="{Binding Status}" ShowGlyph="True" VerticalAlignment="Center" />
+        <TextBlock c:PriorityRowPanel.GiveWay="9" c:PriorityRowPanel.Minimum="0" c:PriorityRowPanel.Drops="False"
+                   Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+        <TextBlock Classes="small mono muted" Text="{Binding RunName}" VerticalAlignment="Center" />
+        <TextBlock c:PriorityRowPanel.GiveWay="1" c:PriorityRowPanel.Minimum="{StaticResource Size.Row.Compact}"
+                   Classes="small mono muted" Text="{Binding Branch}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+        <DockPanel c:PriorityRowPanel.GiveWay="4" c:PriorityRowPanel.Minimum="{StaticResource Size.Avatar.Row}"
+                   HorizontalSpacing="{StaticResource Space.1}" VerticalAlignment="Center"
+                   ToolTip.Tip="{Binding RequestedFor, StringFormat='Requested for {0}'}">
+            <c:Avatar DockPanel.Dock="Left" Classes="row" Person="{Binding RequestedForPerson}" />
+            <TextBlock Classes="small muted" Text="{Binding RequestedFor}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+        </DockPanel>
+        <c:FitSwitch c:PriorityRowPanel.GiveWay="3" c:PriorityRowPanel.Drops="False" c:PriorityRowPanel.DockRight="True"
+                     IsVisible="{Binding HasBadge}" VerticalAlignment="Center" ToolTip.Tip="{Binding StageBadgeToolTip}"
+                     AutomationProperties.Name="{Binding StageBadgeToolTip}">
+            <c:Badge Text="{Binding StageBadge}" Tone="{Binding StageBadgeTone}" VerticalAlignment="Center" />
+            <c:Badge Text="{Binding StageBadgeCompact}" Tone="{Binding StageBadgeTone}" VerticalAlignment="Center" />
+        </c:FitSwitch>
+        <TextBlock c:PriorityRowPanel.GiveWay="2" c:PriorityRowPanel.DockRight="True" Classes="small muted" Text="{Binding Duration}"
+                   IsVisible="{Binding HasDuration}" VerticalAlignment="Center" />
+        <TextBlock c:PriorityRowPanel.DockRight="True" Classes="small muted" Text="{Binding Age}" VerticalAlignment="Center" />
+    </c:PriorityRowPanel>
+</UserControl>

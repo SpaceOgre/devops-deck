@@ -1,0 +1,39 @@
+{
+  "count": 2,
+  "value": [
+    {
+      "id": 100011,
+      "testCaseTitle": "Rejects_a_map_with_a_cycle",
+      "automatedTestName": "Sample.Search.Indexer.Tests.SynonymMapLoaderTests.Rejects_a_map_with_a_cycle",
+      "automatedTestStorage": "Sample.Indexer.Tests.dll",
+      "outcome": "Failed",
+      "durationInMs": 1684.7,
+      "errorMessage": "Expected an InvalidSynonymMapException, but no exception was thrown.",
+      "stackTrace": "   at Sample.Search.Indexer.Tests.SynonymMapLoaderTests.Rejects_a_map_with_a_cycle() in /src/SynonymMapLoaderTests.cs:line 330\n   at Sample.Search.Indexer.Tests.Support.Fixture0.RunAsync(Func`1 body) in /src/Support/Fixture0.cs:line 13\n   at Sample.Search.Indexer.Tests.Support.Fixture1.RunAsync(Func`1 body) in /src/Support/Fixture1.cs:line 94\n   at Sample.Search.Indexer.Tests.Support.Fixture2.RunAsync(Func`1 body) in /src/Support/Fixture2.cs:line 59\n--- End of stack trace from previous location ---",
+      "url": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_apis/test/Runs/30453/Results/100011",
+      "testRun": {
+        "id": "30453",
+        "name": "",
+        "url": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_apis/test/Runs/30453"
+      },
+      "state": "Completed"
+    },
+    {
+      "id": 100012,
+      "testCaseTitle": "Flushes_after_five_hundred_documents",
+      "automatedTestName": "Sample.Search.Indexer.Tests.BatchWriterTests.Flushes_after_five_hundred_documents",
+      "automatedTestStorage": "Sample.Indexer.Tests.dll",
+      "outcome": "Error",
+      "durationInMs": 1877.2,
+      "errorMessage": "Object reference not set to an instance of an object.",
+      "stackTrace": "   at Sample.Search.Indexer.Tests.BatchWriterTests.Flushes_after_five_hundred_documents() in /src/BatchWriterTests.cs:line 348\n   at Sample.Search.Indexer.Tests.Support.Fixture0.RunAsync(Func`1 body) in /src/Support/Fixture0.cs:line 187\n   at Sample.Search.Indexer.Tests.Support.Fixture1.RunAsync(Func`1 body) in /src/Support/Fixture1.cs:line 50\n   at Sample.Search.Indexer.Tests.Support.Fixture2.RunAsync(Func`1 body) in /src/Support/Fixture2.cs:line 109\n--- End of stack trace from previous location ---",
+      "url": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_apis/test/Runs/30453/Results/100012",
+      "testRun": {
+        "id": "30453",
+        "name": "",
+        "url": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_apis/test/Runs/30453"
+      },
+      "state": "Completed"
+    }
+  ]
+}

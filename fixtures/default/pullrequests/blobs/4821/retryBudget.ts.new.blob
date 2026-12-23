@@ -1,0 +1,15 @@
+export interface RetryBudgetView {
+	tenantId: string;
+	limit: number;
+	remaining: number;
+}
+
+export function describeBudget(view: RetryBudgetView): string {
+	if (view.remaining === 0) {
+		return `No retries left for ${view.tenantId}`;
+	}
+	return `${view.remaining} of ${view.limit} retries left for ${view.tenantId}`;
+}
+
+export const byTenant = (views: RetryBudgetView[]): Map<string, RetryBudgetView> =>
+	new Map(views.map((v) => [v.tenantId, v]));

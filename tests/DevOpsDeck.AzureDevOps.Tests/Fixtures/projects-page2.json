@@ -1,0 +1,13 @@
+{
+  "count": 1,
+  "value": [
+    {
+      "id": "0a1b2c3d-0000-4000-8000-000000000103",
+      "name": "Third Project",
+      "url": "https://dev.azure.com/fabrikam-test/_apis/projects/0a1b2c3d-0000-4000-8000-000000000103",
+      "state": "someStateFromTheFuture",
+      "revision": 1,
+      "visibility": 2
+    }
+  ]
+}

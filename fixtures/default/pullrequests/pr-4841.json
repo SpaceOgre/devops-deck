@@ -1,0 +1,29 @@
+{
+  "pullRequestId": 4841,
+  "title": "Draft: try a smaller tokenizer",
+  "status": "active",
+  "isDraft": true,
+  "createdBy": {
+    "id": "5a3c1e00-0000-4000-8000-000000000013",
+    "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEz",
+    "displayName": "Mika Sample",
+    "uniqueName": "mika@example.test"
+  },
+  "creationDate": "2026-12-09T17:20:00Z",
+  "sourceRefName": "refs/heads/spike/small-tokenizer",
+  "targetRefName": "refs/heads/develop",
+  "mergeStatus": "succeeded",
+  "repository": {
+    "id": "5a3c1e00-0000-4000-8000-000000000503",
+    "name": "search-indexer",
+    "webUrl": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_git/search-indexer",
+    "project": {
+      "id": "5a3c1e00-0000-4000-8000-000000000101",
+      "name": "Sample Project"
+    }
+  },
+  "reviewers": [],
+  "url": "https://dev.azure.com/fabrikam-sample/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000503/pullRequests/4841",
+  "description": "",
+  "labels": []
+}

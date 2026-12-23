@@ -1,0 +1,25 @@
+{
+  "id": "5a3c1e00-0000-4000-8000-00000000c115",
+  "status": "running",
+  "message": "",
+  "checkRuns": [
+    {
+      "id": "5a3c1e00-0000-4000-8000-00000000a115",
+      "createdDate": "2026-12-09T07:31:00Z",
+      "checkConfigurationRef": {
+        "id": 19,
+        "type": {
+          "id": "8c6f20a7-a545-4486-9777-f762fafe0d4d",
+          "name": "Approval"
+        },
+        "resource": {
+          "type": "environment",
+          "id": "7",
+          "name": "Prod"
+        }
+      },
+      "status": "running",
+      "resultMessage": null
+    }
+  ]
+}

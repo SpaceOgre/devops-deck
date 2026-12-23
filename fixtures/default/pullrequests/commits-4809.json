@@ -1,0 +1,20 @@
+{
+  "count": 1,
+  "value": [
+    {
+      "commitId": "3c363836cf4e16666669a25da280a1865c2d2874",
+      "author": {
+        "name": "Alex Example",
+        "email": "alex.example@example.test",
+        "date": "2026-12-12T11:00:00Z"
+      },
+      "committer": {
+        "name": "Alex Example",
+        "email": "alex.example@example.test",
+        "date": "2026-12-12T11:00:00Z"
+      },
+      "comment": "Bump the HTTP client to the next major version",
+      "commentTruncated": false
+    }
+  ]
+}

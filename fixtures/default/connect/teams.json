@@ -1,0 +1,7 @@
+{
+  "count": 2,
+  "value": [
+    { "id": "5a3c1e00-0000-4000-8000-000000000312", "name": "Payments", "projectName": "Web Shop", "projectId": "5a3c1e00-0000-4000-8000-000000000301" },
+    { "id": "5a3c1e00-0000-4000-8000-000000000311", "name": "Web Shop Team", "projectName": "Web Shop", "projectId": "5a3c1e00-0000-4000-8000-000000000301" }
+  ]
+}

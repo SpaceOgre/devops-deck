@@ -1,0 +1,234 @@
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Layout;
+using DevOpsDeck.App.Features.WorkItems;
+using DevOpsDeck.App.Shared.Design;
+using DevOpsDeck.Phone;
+using DevOpsDeck.Phone.Connection;
+using DevOpsDeck.Phone.Lists;
+using DevOpsDeck.Phone.WorkItems;
+using DevOpsDeck.PhoneUi.Controls;
+
+namespace DevOpsDeck.PhoneUi.Screens;
+
+/// <summary>One work item: Overview and Discussion.</summary>
+internal sealed class WorkItemView : ScreenView
+{
+    private readonly Shell _shell;
+    private readonly PhoneSession _session;
+    private readonly WorkItemPage _page;
+    private readonly Border _header = new();
+    private readonly StackPanel _body;
+    private readonly StackPanel _tab = new();
+    private readonly TextBlock _updated = Ui.Small(string.Empty);
+    private WorkItemScreen _screen;
+
+    internal WorkItemView(Shell shell, PhoneSession session, int id)
+    {
+        _shell = shell;
+        _session = session;
+        _page = session.WorkItem(id);
+        _screen = new WorkItemScreen(id);
+        Children.Add(_header);
+        (var whole, _body) = Scrolled(_page.RefreshAsync);
+        Children.Add(whole.At(row: 1));
+        _page.Changed += Draw;
+    }
+
+    private Uri Address => _session.WorkItemAddress(_page.Id, _page.OtherProject);
+
+    internal override bool IsOf(Screen screen) => screen is WorkItemScreen { Id: var id } && id == _page.Id;
+
+    internal override void Show(Screen screen)
+    {
+        _screen = (WorkItemScreen)screen;
+        Draw();
+    }
+
+    internal override void Opened()
+    {
+        Draw();
+        _ = _page.OpenAsync();
+    }
+
+    internal override void Closed() => _page.Changed -= Draw;
+
+    private void Draw()
+    {
+        var item = _page.Shown;
+        _header.Child = Part("header", [item?.Type, item?.Title, _page.OtherProject], () => ItemHeader.Build(
+            _shell, $"{item?.Type ?? "Work item"} {_page.Id}", $"{_page.Id} {item?.Title}", Address));
+
+        List<Control> parts = [];
+        if (_page.Read.Trouble is { } trouble && !_page.Read.IsReading)
+        {
+            parts.Add(Part("trouble", [trouble], () => TroubleBanner(trouble, trouble.Kind switch
+            {
+                TroubleKind.NoNetwork when _page.Read.Value is null => "This work item can be read when there is one: pull down to try again.",
+                TroubleKind.NoNetwork => $"This is from {Trouble.Clock(_page.Read.ReadAt!.Value, _session.Time)}.",
+                _ => null,
+            })));
+        }
+        else if (_page.Read.IsSlow || _page.Family.IsSlow || _page.Discussion.IsSlow)
+        {
+            parts.Add(Part("slow", [], () => Line("Azure DevOps is slow to answer, still reading")));
+        }
+
+        var parent = _page.Family.Value?.Parent;
+        parts.Add(Part("facts", [item, _page.Read.Value, _page.Sprint, parent], () => Facts(item, parent)));
+        if (item is not null)
+        {
+            _updated.Text = _page.Read.ReadAt is { } read ? $"Updated {Trouble.Clock(read, _session.Time)}" : "From the list, not read yet";
+            parts.Add(Part("updated", [], () => Ui.Padded(_updated)));
+        }
+
+        if (_page.Read.Value is { } value)
+        {
+            var names = new[] { "Overview", _page.Discussion.Value is { } said ? $"Discussion {said.Total}" : "Discussion" };
+            parts.Add(Part("tabs", [_screen.Tab, .. names], () => Ui.Tabs(names, (int)_screen.Tab, i => _shell.Navigation.Replace(_screen with { Tab = (WorkItemTab)i }))));
+            Fill(_tab, _screen.Tab == WorkItemTab.Discussion ? Discussion() : Overview(value.Details));
+            parts.Add(_tab);
+        }
+        else if (_page.Read.Trouble is null || _page.Read.IsReading)
+        {
+            parts.Add(Part("reading", [], () => Line("Reading")));
+        }
+
+        Fill(_body, parts);
+    }
+
+    // What is not known is left out: before it is read, only what a list said.
+    private Control Facts(WorkItemRow? item, WorkItemRow? parent)
+    {
+        var title = Ui.Text(item?.Title ?? $"Work item {_page.Id}", TextSize.Heading, bold: true);
+        AutomationProperties.SetHeadingLevel(title, 1);
+        var facts = Ui.Column(Sizes.Gap, title);
+        if (item is not null)
+        {
+            var state = Ui.Wrapped(Ui.Badge(item.State, item.Status));
+            if (_page.Person is { } person)
+            {
+                state.Children.Add(Ui.Person(_session.Pictures, person));
+            }
+            else if (_page.Read.Value is not null)
+            {
+                state.Children.Add(Ui.Small("Nobody has it"));
+            }
+
+            facts.Children.Add(state);
+        }
+
+        if (_page.OtherProject is { } project)
+        {
+            facts.Children.Add(Ui.Small($"In the project {project}, not in yours", "Text.Secondary"));
+        }
+
+        if (_page.Sprint is { } sprint)
+        {
+            facts.Children.Add(Ui.Small(sprint, "Text.Secondary"));
+        }
+
+        if (parent is not null)
+        {
+            var link = Ui.Flat(Ui.Text($"Parent: {parent.Title}", colour: "Text.Accent"), () => _shell.Navigation.Push(new WorkItemScreen(parent.Id)), $"Parent, {parent.Type} {parent.Id}, {parent.Title}");
+            link.Padding = default;
+            link.HorizontalAlignment = HorizontalAlignment.Left;
+            facts.Children.Add(link);
+        }
+
+        if (_page.Read.Value?.Details.Tags is { Count: > 0 } tags)
+        {
+            facts.Children.Add(Ui.Wrapped([.. tags.Select(t => Ui.Badge(t, StatusKind.Neutral))]).Named($"Tags: {string.Join(", ", tags)}"));
+        }
+
+        return Ui.Padded(facts, Sizes.SmallGap);
+    }
+
+    private IReadOnlyList<Control> Overview(WorkItemDetails details)
+    {
+        var family = _page.Family;
+        var linked = _page.PullRequests;
+        List<Control> parts =
+        [
+            Part("description", [details.Description], () => Ui.Padded(
+                details.Description.IsEmpty ? Ui.Text("No description", colour: "Text.Muted") : new Folded(TextOf(details.Description)), Sizes.IconGap)),
+        ];
+        parts.AddRange(details.Sections.Select(s => Part($"text {s.Field}", [s], () =>
+            new StackPanel { Children = { Ui.Section(s.Title), Ui.Padded(new Folded(TextOf(s.Text)), Sizes.IconGap) } })));
+        parts.Add(Part("children", [family.Value, family.IsReading && family.Value is null, family.Trouble, _page.ChildrenTitle], () => Linked(
+            _page.ChildrenTitle,
+            family.Value?.Progress is { } done ? string.Create(Ui.English, $"{done.Done} of {done.Total} done") : null,
+            family,
+            family.Value?.Children.Select(c => ItemRows.WorkItem(_shell, c)),
+            "Nothing is under it.")));
+        parts.Add(Part("pull requests", [linked.Value, linked.IsReading && linked.Value is null, linked.Trouble], () => Linked(
+            "Pull requests",
+            linked.Value is { Count: > 0 } some ? Ui.Count(some.Count) : null,
+            linked,
+            linked.Value?.Select(p => ItemRows.Linked(_shell, p)),
+            "No pull request is linked.")));
+        return parts;
+    }
+
+    private static StackPanel Linked<T>(string title, string? beside, Load<T> load, IEnumerable<Control>? rows, string none)
+        where T : class
+    {
+        var section = new StackPanel { Children = { Ui.Section(title, beside) } };
+        if (load.Trouble is { } trouble && !load.IsReading)
+        {
+            section.Children.Add(Line(trouble.Text));
+        }
+
+        section.Children.AddRange(rows ?? []);
+        if (section.Children.Count == 1)
+        {
+            section.Children.Add(Line(rows is null ? "Reading" : none));
+        }
+
+        return section;
+    }
+
+    private IReadOnlyList<Control> Discussion()
+    {
+        var load = _page.Discussion;
+        List<Control> parts = [];
+        if (load.Trouble is { } trouble && !load.IsReading)
+        {
+            parts.Add(Part("no discussion", [trouble], () => TroubleBanner(trouble)));
+        }
+
+        if (load.Value is not { } said)
+        {
+            return parts.Count > 0 ? parts : [Part("reading discussion", [], () => Line("Reading"))];
+        }
+
+        parts.AddRange(said.Comments.Select(c => Part($"comment {c.Id}", [c], () =>
+        {
+            var top = Ui.Wrapped(Ui.Person(_session.Pictures, c.Author));
+            if (c.CreatedAt is { } at)
+            {
+                top.Children.Add(new AgeText(at, _session.Time));
+            }
+
+            return ThreadCard.Card(Ui.Column(6, top, TextOf(c.Text)));
+        })));
+        if (said.NotShown > 0)
+        {
+            parts.Add(Part("more", [said.NotShown, _page.OtherProject], () => Ui.Padded(
+                Ui.Secondary($"{Ui.Count(said.NotShown)} older in the browser", () => _shell.OpenInBrowser(Address)), Sizes.Gap)));
+        }
+        else if (said.Comments.Count == 0)
+        {
+            parts.Add(Part("nobody", [], () => Line("Nobody has said anything.")));
+        }
+
+        return parts;
+    }
+
+    private Control TextOf(WorkItemText text)
+    {
+        var content = text.IsPlain ? (Control)Ui.Text(text.PlainText) : ThreadCard.Markdown(_shell, _session, _page.Mentions, text.Markdown);
+        return text.IsPlain ? Ui.Column(Sizes.Gap, content, Ui.Small(WorkItemText.PlainNote)) : content;
+    }
+}

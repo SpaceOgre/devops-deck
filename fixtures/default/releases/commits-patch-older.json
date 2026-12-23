@@ -1,0 +1,20 @@
+{
+  "count": 1,
+  "value": [
+    {
+      "commitId": "9e1d0c2b3a4f5e6d7c8b9a0f1e2d3c4b5a6f7e81",
+      "author": {
+        "name": "Ivo Sample",
+        "email": "ivo@example.test",
+        "date": "2026-12-02T09:00:00Z"
+      },
+      "committer": {
+        "name": "Ivo Sample",
+        "email": "ivo@example.test",
+        "date": "2026-12-02T09:00:00Z"
+      },
+      "comment": "Hotfix: keep the older customer export format on release/2.6",
+      "commentTruncated": false
+    }
+  ]
+}

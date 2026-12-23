@@ -1,0 +1,274 @@
+# The phone app
+
+The Android companion of DevOpsDeck: it reads and never writes. What it has now: connecting, My work ("Mine"), the
+sprints and the backlog, the pull request lists, one pull request (Overview, Comments and Files), one work item (Overview
+and Discussion), the search and Settings. The root [AGENTS.md](../../AGENTS.md) rules apply: read it
+first, then [core.md](core.md).
+
+## The projects
+
+| Project | What it holds | In the solution |
+|---|---|---|
+| `src/DevOpsDeck.Core` | Loaders, models and rules shared with the desktop app | yes |
+| `src/DevOpsDeck.Phone` | The app without its screens: the connection, what each screen reads and when, storage, the back stack, errors in words, and the list of every request. No Avalonia, no Android | yes |
+| `src/DevOpsDeck.Phone.Fixtures` | The invented Azure DevOps behind a fixture build and the tests, from `fixtures/default` | yes |
+| `src/DevOpsDeck.Android` | Screens (Avalonia, written in C#), and what only Android has | **no**: the desktop app builds and tests without the Android workload |
+| `tests/DevOpsDeck.Phone.Tests` | Tests of `DevOpsDeck.Phone`, and of the Android project's text | yes, in the fast set |
+
+A rule, a state or a text that needs no Android goes in `DevOpsDeck.Phone`, where the normal tests reach it. Its state has no locks: it is
+used from the UI thread, and each test has one thread for the same reason (`Support/OneThread.cs`). A screen draws
+what a page there (`PhoneLists`, `SprintsPage`, `PullRequestPage`, `WorkItemPage`, `SearchPage`, `FilePage`) says and decides nothing.
+
+The Android project's namespace is `DevOpsDeck.PhoneUi`: in a namespace that ends in `Android`, Android's own cannot be
+written. The design (tokens, icons, Markdown) is linked from the desktop app; what a library would need is in
+[core.md](core.md#left-in-the-app-on-purpose).
+
+## Building it
+
+It needs the `android` workload, the Android SDK and a JDK. The app runs on Android 15 (API 35) and later. Set `$env:TEMP` and `$env:TMP` to a folder with room.
+
+```
+dotnet build src/DevOpsDeck.Android -c Release -p:PhoneFixtures=true -p:PhoneAbi=android-x64 "-p:AndroidSdkDirectory=<sdk>" "-p:JavaSdkDirectory=<jdk>"
+```
+
+| Property | Values |
+|---|---|
+| `PhoneFixtures` | `true`: a fixture build, invented data, its own id and name ("DevOpsDeck invented") beside a real one. Left out: a real build |
+| `PhoneAbi` | `android-arm64` (left out: a phone) or `android-x64` (the emulator) |
+
+- The APK is in `src/DevOpsDeck.Android/bin/[fixtures/]Release/net11.0-android/<abi>/<id>-Signed.apk`. It is signed with
+  this machine's own debug key, which the Android SDK made here. The key is not public, but its password is: whoever gets
+  the key's file can sign an update that Android accepts over the app, with access to what the app stored. For trying, not
+  for a release.
+- **A fixture build has no `INTERNET` permission** and says "Invented data, no network" on every screen. **A real build
+  has no fixtures.** After a change to the project file or manifest, check both with
+  `aapt2 dump permissions <apk>` and `aapt list <apk>`.
+- Agents run fixture builds on an emulator only, always with its serial (`adb -s emulator-<port>`), never on a phone. Start
+  the emulator with a data image of its own (`-data`), and take it offline, or a new image is busy with updates and
+  everything seems slow.
+- Settings has two rows in a fixture build only. **Pretend** gives a wrong state on every request from then on
+  (`InventedAzureDevOps.Pretends`: no network, an expired token, a missing Code scope, no pictures, a search that is refused, asked to wait, slow).
+  **What is stored of the token** shows the encrypted bytes and searches the app's private files for the plain token. The
+  first start is connected already; Disconnect leads to connecting, which takes any text as a token.
+- To look at the app's own files, or to take its Keystore key away, build a fixture build with `-c Debug
+  -p:EmbedAssembliesIntoApk=true`: only that one lets `adb shell run-as <id>` in. Copy its files out, `pm clear` it (that
+  deletes the key), and put them back: it must ask for a new token. A real build is never debuggable.
+- The first start after an install is slow (code is compiled on the spot); measure the second.
+
+## It only reads
+
+Three locks, each enough alone:
+
+1. **The screens cannot name a request.** The Android project has `DisableTransitiveProjectReferences` and refers to
+   `DevOpsDeck.Phone` and `DevOpsDeck.Core` only, so the compiler does not know the Azure DevOps client there.
+   `AndroidProjectTests` reads the project, its sources and the desktop's that are linked in: no reference to the client,
+   and nothing that sends by itself.
+2. **Every call is in a list.** `PhoneRequests.All` names each client method, its HTTP method, its path and what it is
+   for. `PhoneRequestsTests` reads which methods of the client library the compiled `DevOpsDeck.Phone` and
+   `DevOpsDeck.Core` name, of every type in it, and compares: a new call without a line fails, and so does any line that is
+   not a GET, or not a POST in `PhoneRequests.PostsThatRead` (WIQL, the two batch reads and the work item search, whose
+   question does not fit in an address). Its `_notRequests` are the methods that send nothing.
+3. **Nothing else leaves the phone.** `ReadOnlyHandler` is the outermost part of the only `HttpClient`: a request that is
+   not in the list, by host, method and path, or that has a header naming another method, is refused before it is sent. On
+   the search host only the search of the connected project passes, with the desktop's own check (`IsSearch`).
+
+**No redirect is followed** (`PhoneSession.Network`; the desktop app follows those of the
+organisation's own host): what is sent goes only where lock 3 checked it. A redirect to a sign-in page is a token that is not
+accepted; any other is an error in words (`Trouble`).
+
+A new read: call the client from `DevOpsDeck.Phone`, add its line, and add it to the table below. A host that is not
+there yet needs a decision in review ([Safety rules](../../AGENTS.md#safety-rules)).
+
+## What a screen reads
+
+Measured on the fixtures. Only what is on the screen is read; nothing is read in the background or on a timer.
+
+| Screen | Requests | When |
+|---|---|---|
+| Connecting: Check it | 8: who the token belongs to, the projects, the teams, the teams you are in, the repositories, the sprints, one picture, one name. Not tried again by themselves | The button; also "Change" in Settings |
+| Connecting: another project | 2: its teams, and the ones you are in | Chosen |
+| Settings | None | |
+| Mine | 2 lists, 3 for each pull request in them, 1 for the sprints, 1 query and 1 or 2 batches of work items, 2 for each work item type not seen before; 1 for who is signed in while that is not known. The fixtures' 7 pull requests and 9 work items: 36 | Opened or come back to when what is shown is older than 2 minutes; pulled down |
+| Pull requests | The same lists without the work items: nothing after Mine | As Mine |
+| A pull request | 4 for itself, 2 for its files, 1 or 2 for its work items, 2 for each new type, 1 for the mentioned people and 1 for each mentioned pull request, all at once: the tabs need no more. !4821: 17 | Opened or come back to when what is shown is older than 2 minutes; pulled down |
+| A file | At most 2 (before and after). None for one of the last 5 files read of an open pull request, while it is the same version | Opened, when it was not read yet; and what its pull request needs, as above |
+| Sprints | The sprints, who is signed in, the team's areas, 1 query, the team's settings and its backlog levels, 1 or 2 batches of work items, 1 query for all that is under the stories and 1 batch when some of it is in another sprint, 2 for each new type. The fixtures, as the first thing read: 17. Another sprint after that: 5. The backlog: 9 | Opened or come back to when what is shown is older than 2 minutes; pulled down; another sprint chosen. Everyone, Mine and the filter: none |
+| A work item | 2 for itself and its texts, 1 for its parent and what is under it, 1 for its comments, 1 for each linked pull request (at most 20), 2 for each new type, and the names of who and what its texts mention. As the first thing read: 9 to 14 | As a pull request |
+| A project's name | 1 (`_apis/projects/{id}`), once in a run: is it this project, renamed, or another one | A work item names another project than the one connected |
+| Search | None while typing. 1 for each time Azure DevOps is asked, 1 for Show more | Enter, or the button |
+| Code | None: it says that it comes later | |
+| Pictures of people | 1 for each person, once in a run; at most 3 at a time | When their row is drawn |
+| Pictures in a text | 1 each, only from the organisation's own host; others show a placeholder | When drawn |
+
+**When something is read again** is one rule, `Load.IsDue`, for the lists, a sprint, a pull request, a work item and a file. Every tap on a tab and
+every return to the app asks it (`ScreenView.Opened`), so what it lets through is sent at every tap:
+
+- What is younger than 2 minutes is not read again. The screens say "Updated 09:41", and ages move on by themselves
+  (`AgeText`); nothing is read by a timer.
+- A refused token is not tried again, and Azure DevOps is left alone until the time it named, or for a minute. In a pull
+  request that holds for all its parts, whichever was told so (`PullRequestPage.Stops`).
+- **A 401 is a refused token only when nothing else was read with it.** Azure DevOps may answer a missing scope with 401
+  as well as 403. So a 401 on the work items of a pull request that was read, or on one list while another was read in the
+  same refresh, is a missing scope (`Load.TokenWorks`): the files still open, and the screen names the scope.
+- A missing scope and an item that cannot be read wait 2 minutes as well. After any other failure only the part that
+  failed is read again.
+- Pulling down always asks.
+
+## Sprints, work items and search
+
+Every rule is the desktop's, from Core ([Work items and sprints](work-items-sprints.md)): a sprint's phase, which types are
+stories, where bugs sit, the backlog's order, what counts as done. Types, states and colours are what Azure DevOps
+says; the phone has no profile, so it says "Current sprint" and never names a release phase or an environment.
+
+- **`SprintsPage`** holds one sprint or the backlog. Without a choice it is the current sprint that began last,
+  else the next one, else the last one.
+  The team's areas and backlog levels go with the project and team they were read for.
+- **The chooser and the filter are screens on the stack** (`Screen.IsSheet`): `Shell` keeps the screen under them in sight, and
+  back closes them. The filter has one state, one person and one type, from what the sprint holds.
+- **What is done under a story** counts all that is under it, also in other sprints, as the item's own page does. When that
+  cannot be read, no number is shown.
+- **A sprint that began since the last read** is not read yet, and not empty (`SprintItems.Holds`).
+- **A list that Azure DevOps cuts says so** (`SprintsPage.MayHaveMore`), and the backlog's count shows only once it was read.
+- **`WorkItemPage`**: a fact that is not known is left out, not shown as empty or 0. An item of another project (`WorkItemRules.OtherProjectOf`, as on the desktop; a renamed project's own items are not) says so, shows no
+  status colours and no count of this project, and opens its own project in the browser. A linked pull request of another project opens in the
+  browser too, with the sign for it.
+- **`SearchPage`** looks in what the lists hold while the person types (at most 20). `4120` and `!4821` go straight to the item.
+  Azure DevOps is asked for work items only, on Enter or a tap, 10 at first and 50 after Show more. **What is typed is in
+  memory only**: `SearchScreen` has no text, so none is in Android's saved state, and the keyboard is asked to learn nothing.
+- **A token that may not search**: the search host answers 401 for a missing scope and for an expired token alike, so the screen
+  names both, offers a new token, and what is on the phone is still found. The rest of the app goes on: a 401 there says nothing about
+  the token elsewhere.
+
+## Connecting
+
+`ConnectFlow` (the steps) and `TokenCheck` (what the token gives) are in `DevOpsDeck.Phone/Connection`; `ConnectView` draws
+them.
+
+- **The address** is an organisation's address or any link of it; a project in the link is chosen from the start. The token
+  page is that organisation's `_usersSettings/tokens`, in the browser. When Android stops the app meanwhile, the address
+  comes back from the saved state; the token never does.
+- **The check** asks who the token belongs to first. That needs no scope, so a refused token is told apart from a missing
+  scope: after it, 401 and 403 both mean a scope (or access) that is missing. Code, Work Items, and Project and Team are
+  needed; without Graph or Identity the app shows initials, or mentions without a name. It cannot see whether a token can
+  also write, and says so.
+- **Nothing is chosen for the person**: with several projects and none in the link, the project is theirs to choose.
+- **A new token** keeps the settings and the screens that were open. **Another project** uses the stored token. The
+  connection there was stays until the last button, and the token until the new one is stored.
+- Whatever fails in a step is a line on the screen, and its button works again: each step ends in a last catch.
+
+## The token
+
+- `TokenStore` (in `DevOpsDeck.Phone`, so the tests run it) keeps the file, `KeystoreKeys` the keys: AES-256 in GCM, made in
+  Android's Keystore, which never gives them out. The file `token` in `NoBackupFilesDir` is which key, the IV's length, the
+  IV and the encrypted token. The organisation's address is bound to it (associated data), so it cannot be read for another
+  organisation. There is one token on the phone, whatever organisation it is for.
+- **Replacing** makes a new key under the other of two names (`devopsdeck-token-a`, `-b`), writes `token.new`, moves it over
+  `token`, and only then deletes the old key. Whatever fails before the move leaves the token there was.
+- **Deleting** goes key, key, `token`, `token.new`, each whatever the one before did. It is an error in words only when
+  both a key and a file are left.
+- **A start whose settings were read and hold no connection** deletes the token and the lists: no screen could remove them
+  otherwise. Before a first token is stored the settings are written, so a phone that stops in between ends there too.
+  **After settings that could not be read nothing is deleted**: it may be a passing error. The app tries once more after
+  the lock, and then says so on the first step of connecting, with Disconnect under it.
+- **A key that is gone** (a phone restored from another, storage Android repaired) is not a crash: the app says that Android
+  can no longer decrypt the token, asks for a new one and keeps the settings.
+- **A key that may only be closed for now** (`TokenKeyException.MayPass`: the phone is locked, or a passing error) is said
+  apart. The token is tried again at every return to the app, until it can be read or the person gives a new one.
+- The key asks for neither StrongBox (not every phone has it) nor a fingerprint: **the fingerprint closes the screens, not
+  the key**. It decrypts only while the phone is unlocked (`SetUnlockedDeviceRequired`). Someone who can run code as this app
+  on an unlocked phone could use the key.
+- **The app needs Android 15 (API 35)**, because of that key: it is safe to tie it to an unlocked phone from 15 on. Android's
+  own reference of the setting names what is wrong with it before.
+- The token is in memory while the app runs: in the check until the last button, then in the credential of `PhoneSession`.
+  A string in .NET cannot be wiped.
+- `TokenBox` shows dots, asks the keyboard to learn nothing, has no undo and gives a screen reader only "filled in". While
+  its step is on screen the whole app is out of screenshots and recent apps (`MainActivity.FollowSettings`), and Android's
+  password managers are never asked to keep what is typed.
+  **Paste empties the clipboard**, from the button and from the field's own menu, and the screen says so. A keyboard's own
+  suggestion of what was copied is no paste, only much text at once (`PastedToken`): the app then empties the clipboard when
+  the token is still on it, and else says that it was not emptied. Android itself or a keyboard with a clipboard history may
+  have kept a copy before that: the app cannot reach it, and says to delete it there.
+- No log and no crash service: errors reach the screen as words of the app's own (`Trouble`). `AndroidProjectTests` looks for
+  whatever writes to Android's log, for the lines that protect the token's step, and that other apps can start the one activity
+  and nothing else.
+
+## Whose certificates it trusts
+
+**Only the certificate authorities that came with Android, not one the user (or a company) installed.** A work phone may
+have one of the latter, for a proxy that reads what is sent: the app then connects to nothing through it, and the token does
+not reach it. Tried on 2026-12-23 on the emulator (API 36) with the network of a real build (`PhoneSession.Network`), a
+throwaway authority installed through Android's settings and a site of its own on the development machine:
+
+| Build | Answer |
+|---|---|
+| As it is | Refused: "certificate unknown", for .NET's handler as for Android's own |
+| The same with a `networkSecurityConfig` that trusts `user` certificates | 200, so the authority and the site were good |
+
+It is Android's rule for an app without a `networkSecurityConfig` that targets API 24 or later, and .NET's TLS on Android
+follows it. The app has no certificate code: keep it so, and add no `networkSecurityConfig` (`AndroidProjectTests`). A
+person whose network needs such an authority sees "No network" and has to use another one.
+
+## The lock and Settings
+
+- **Ask for fingerprint** (off at first): Android's own question, a fingerprint or a face, or the phone's PIN. The app locks
+  when it leaves the screen, and the token is not read before the answer. It is asked once before the switch turns on, so
+  that nobody is shut out. A phone that has no screen lock any more offers Disconnect. Settings that cannot be read count
+  as locked, and the switch is then on for a connection made after them.
+- **Hide the content** (off at first): `FLAG_SECURE`, so no screenshots and an empty picture in recent apps. With the
+  fingerprint on, recent apps shows no picture either, and screenshots still work (`PhoneApp.BlocksScreenshots`).
+- **Remember the lists** (on at first): off removes them at once.
+- **Disconnect** asks once more, then removes the token and its key first, and then the settings and the lists. What cannot
+  be removed does not keep the rest, and the screen says so. A read still under way writes nothing back: only what a read
+  brought is stored, and `ListStore` takes back a write that began before. The token itself works until it is revoked in Azure DevOps, and the question says so.
+- `Shell` shows the first of these that is there: the lock, connecting, the back stack. The screens wait under the lock.
+- Permissions: `INTERNET` (a real build only) and `USE_BIOMETRIC`.
+
+## When something is wrong
+
+Every failure goes through `Trouble`: what happened and what to do, in words. The banner stands above what was read before,
+which stays. An expired token and a missing scope have the button "Paste a new token"; no network and a request to wait
+need no button (pull down).
+
+## What is stored
+
+- **The token**, encrypted ([The token](#the-token)), and `settings.json`: the organisation, project and team, your id and
+  name, and the switches.
+- **The lists** (`ListStore`, one file per list): ids, titles, states, names and dates, so the app starts with something to
+  see. Of the sprints only the current ones, without their items' descriptions and people's sign-in names
+  (`SprintItems.ToStore`). In `NoBackupFilesDir`.
+- **Where you were** (`Navigation.Save`, in Android's saved state): the stack of screens as kinds, ids and a file's path, never search text.
+  It survives rotation, and Android stopping the app. While a token is asked for, the organisation's address too.
+- **Nothing else**: descriptions, comments, changes and files are in memory only and go when their pull request or
+  work item closes; search text goes with the search.
+- Nothing is backed up or moved to a new phone: `allowBackup` is off and `data_extraction_rules.xml` excludes everything.
+
+## Comments and long lines in a file
+
+- `FileRows` places comments by the desktop's rules (`DiffThreads` in Core; [what they are and
+  why](diff-viewer.md#comments-in-the-diff)): those on the file, on its old name or on a line this version does not have
+  are above the first line, and one whose line may have moved says so. The phone reads comments without asking Azure DevOps
+  to track them to the latest version, so it says that more often than the desktop does.
+- `FilePage` shows a file with the comments read with that version of it, never newer comments on an older file.
+- One line shows at most 3,000 characters, and a row under it says how many more there are: a minified file is one line.
+
+## Screens
+
+- `Shell` follows `Navigation`: one stack, the four places at the bottom, Android's back. A screen that is on the stack
+  keeps its view, and so its scroll place.
+- `ScreenView.Part` draws a part again only when what it is drawn from is another object or value. Without it every answer
+  would load pictures again and fold an opened description.
+- `RowsPanel` draws a file: Avalonia's own list guesses the height of rows that are not built, and with comments between
+  lines the screen jumped while scrolling. A line has a fixed height here, and comments and gaps are always built.
+- A finger that moves scrolls: `ThreadCard.Markdown` keeps the text viewer from selecting under it. Sideways in a file is
+  `SideDrag`.
+- Sizes: `PhoneType` sets the design's font sizes to a phone's, times Android's font size setting; when that changes the
+  activity is made anew. The words of the bar at the bottom stop growing at 1.3. Whatever is tapped is at least 48 dp.
+- A link to a pull request or work item of this project opens here, and anything else in the browser.
+- `SprintsView` draws 60 rows and more as they are scrolled to.
+
+## Not tried
+
+- On a real phone. TalkBack. A real fingerprint or face: the emulator was asked for its PIN. Under a sheet, what is
+  dimmed can still be reached by a screen reader.
+- A proxy of a Wi-Fi network: .NET sends the requests itself and may not follow it.
+- A pull request with thousands of changed files, or a file with hundreds of comments.

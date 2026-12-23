@@ -1,0 +1,28 @@
+<!-- The Settings page's menu: beside the page, and in the drop-down when it is folded. -->
+<c:SideMenu xmlns="https://github.com/avaloniaui"
+            xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+            xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+            xmlns:s="using:DevOpsDeck.App.Features.Settings"
+            x:Class="DevOpsDeck.App.Features.Settings.SettingsMenu"
+            x:DataType="s:SettingsViewModel"
+            AutomationProperties.Name="Settings">
+    <TextBlock Classes="menu-heading" Text="You" />
+    <c:SideMenuItem Title="General" Icon="{StaticResource Icon.Settings}" IsSelected="{Binding IsGeneralTab}"
+                    Command="{Binding SelectTabCommand}" CommandParameter="general" />
+    <c:SideMenuItem Title="Pages" Icon="{StaticResource Icon.Sidebar}" IsSelected="{Binding IsPagesTab}"
+                    Command="{Binding SelectTabCommand}" CommandParameter="pages" />
+    <c:SideMenuItem Title="Notifications" Icon="{StaticResource Icon.Bell}" IsSelected="{Binding IsNotificationsTab}"
+                    Command="{Binding SelectTabCommand}" CommandParameter="notifications" />
+    <TextBlock Classes="menu-heading" Text="Azure DevOps" />
+    <c:SideMenuItem Title="Connection" Icon="{StaticResource Icon.Plug}" IsSelected="{Binding IsConnectionTab}"
+                    Command="{Binding SelectTabCommand}" CommandParameter="connection" />
+    <c:SideMenuItem Title="Team profile" Icon="{StaticResource Icon.Group}" IsSelected="{Binding IsProfileTab}"
+                    Command="{Binding SelectTabCommand}" CommandParameter="profile" />
+    <TextBlock Classes="menu-heading" Text="This computer" />
+    <c:SideMenuItem Title="Folders and editor" Icon="{StaticResource Icon.Folder}" IsSelected="{Binding IsLocalFoldersTab}"
+                    Command="{Binding SelectTabCommand}" CommandParameter="localfolders" />
+    <c:SideMenuItem Title="Claude" Icon="{StaticResource Icon.Spark}" IsSelected="{Binding IsClaudeTab}"
+                    Command="{Binding SelectTabCommand}" CommandParameter="claude" />
+    <c:SideMenuItem Title="About" Icon="{StaticResource Icon.Info}" IsSelected="{Binding IsAboutTab}"
+                    Command="{Binding SelectTabCommand}" CommandParameter="about" Margin="{StaticResource Inset.MenuGap}" />
+</c:SideMenu>

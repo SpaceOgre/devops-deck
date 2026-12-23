@@ -1,0 +1,184 @@
+using System.Text.RegularExpressions;
+
+namespace DevOpsDeck.Phone.Tests;
+
+/// <summary>
+/// What the Android project must keep, read from its files: it is not in the solution, so nothing here compiles it.
+/// </summary>
+public sealed partial class AndroidProjectTests
+{
+    private static readonly string _folder = Path.Combine(AppContext.BaseDirectory, "android");
+
+    /// <summary>What sends to a network by itself, shows a web page in the app or runs without it: whole words.</summary>
+    private static readonly string[] _senders =
+    [
+        "HttpClient", "HttpClientHandler", "HttpMessageHandler", "HttpMessageInvoker", "SocketsHttpHandler", "AndroidMessageHandler", "AndroidClientHandler",
+        "HttpWebRequest", "WebRequest", "WebClient", "HttpURLConnection", "HttpsURLConnection", "URLConnection", "OpenConnection", "OpenStream",
+        "TcpClient", "TcpListener", "UdpClient", "Socket", "NetworkStream", "SslStream", "WebSocket", "ClientWebSocket", "QuicConnection", "SmtpClient", "Dns",
+        @"Java\.Net", @"Javax\.Net", @"Android\.Net\.Http", @"System\.Net", "OkHttp", "Cronet",
+        "WebView", "DownloadManager", "JobScheduler", "JobService", "WorkManager", "AlarmManager", "NotificationManager", "StartService", "StartForegroundService", "BroadcastReceiver",
+    ];
+
+    /// <summary>What writes to Android's log, which others can read: whole words.</summary>
+    private static readonly string[] _loggers =
+        [@"Android\.Util\.Log", @"Log\s*\.\s*(Debug|Info|Warn|Error|Verbose|Wtf|WriteLine)", @"Console\s*\.\s*(Write|WriteLine|Error|Out)", @"(Debug|Trace)\s*\.\s*(Write\w*|Print|Trace\w*)", "LogToTrace", "FileAppLog"];
+
+    /// <summary>The desktop files the project compiles in, as it names them.</summary>
+    private static readonly string[] _linked =
+    [
+        "$(Design)/Markdown/*.cs",
+        "$(Design)/Controls/MarkdownView.cs;$(Design)/Controls/MarkdownDetails.cs;$(Design)/Controls/LinkButton.cs",
+    ];
+
+    [Test]
+    public async Task Its_code_was_found()
+    {
+        await Assert.That(Files("android").Count()).IsGreaterThan(20);
+
+        // Another file linked in has to be copied beside these, or nothing here would read it.
+        var project = await File.ReadAllTextAsync(Path.Combine(_folder, "DevOpsDeck.Android.csproj"));
+        await Assert.That(Compiled().Matches(project).Select(m => m.Groups[1].Value)).IsEquivalentTo(_linked);
+        await Assert.That(Files("android-linked").Select(f => f.Name)).Contains("MarkdownView.cs").And.Contains("MarkdownDetails.cs").And.Contains("LinkButton.cs");
+        await Assert.That(Files("android-linked").Count()).IsGreaterThan(5);
+    }
+
+    /// <summary>The words are found when they are there, also inside a longer name's namespace.</summary>
+    [Test]
+    [Arguments("new SocketsHttpHandler()")]
+    [Arguments("new Java.Net.URL(address).OpenStream()")]
+    [Arguments("using System.Net.Http;")]
+    [Arguments("var client = new global::System.Net.Http.HttpClient();")]
+    public async Task What_sends_is_known(string code) => await Assert.That(SendersIn(code)).IsNotEmpty();
+
+    /// <summary>The compiler does not give it the client's types, so no screen can name one of its calls.</summary>
+    [Test]
+    public async Task It_does_not_reference_the_azure_devops_client()
+    {
+        var project = await File.ReadAllTextAsync(Path.Combine(_folder, "DevOpsDeck.Android.csproj"));
+        await Assert.That(project).Contains("<DisableTransitiveProjectReferences>true</DisableTransitiveProjectReferences>");
+        var references = References().Matches(project).Select(m => m.Groups[1].Value).ToList();
+        await Assert.That(references).IsEquivalentTo(["DevOpsDeck.Core", "DevOpsDeck.Phone", "DevOpsDeck.Phone.Fixtures"]);
+        await Assert.That(project.Split('\n').Single(l => l.Contains("DevOpsDeck.Phone.Fixtures.csproj", StringComparison.Ordinal))).Contains("Condition=\"'$(PhoneFixtures)' == 'true'\"");
+        await Assert.That(project.Split('\n').Single(l => l.Contains("<AndroidAsset", StringComparison.Ordinal))).Contains("Condition=\"'$(PhoneFixtures)' == 'true'\"");
+    }
+
+    [Test]
+    public async Task Its_code_sends_nothing_and_runs_nothing_in_the_background()
+    {
+        foreach (var (name, text) in Sources())
+        {
+            await Assert.That(SendersIn(text)).IsEmpty().Because(name);
+            await Assert.That(text).DoesNotContain("DevOpsDeck.AzureDevOps").Because(name);
+        }
+    }
+
+    [Test]
+    [Arguments("Android.Util.Log.Debug(Tag, token);")]
+    [Arguments("using Android.Util; Log.Info(Tag, token);")]
+    [Arguments("using Log = Android.Util.Log;")]
+    [Arguments("Console.WriteLine(token);")]
+    [Arguments("System.Diagnostics.Debug.WriteLine(token);")]
+    public async Task What_logs_is_known(string code) => await Assert.That(LoggersIn(code)).IsNotEmpty();
+
+    [Test]
+    public async Task Its_code_logs_nothing()
+    {
+        foreach (var (name, text) in Sources())
+        {
+            await Assert.That(LoggersIn(text)).IsEmpty().Because(name);
+        }
+    }
+
+    /// <summary>Another app can start its one screen, with nothing that it reads, and no other part of it.</summary>
+    [Test]
+    public async Task Other_apps_reach_its_one_activity_only()
+    {
+        foreach (var (name, text) in Files("android"))
+        {
+            await Assert.That(Regex.IsMatch(text, @"\b(IntentFilter|ContentProvider|IntentService|Debuggable)\b")).IsFalse().Because(name);
+        }
+
+        var exported = Files("android").SelectMany(f => Regex.Matches(f.Text, @"\bExported\s*=\s*\w+").Select(m => (f.Name, m.Value)));
+        await Assert.That(exported).IsEquivalentTo([("MainActivity.cs", "Exported = true")]);
+        await Assert.That(Files("android").Sum(f => Regex.Count(f.Text, @"\[Activity\b"))).IsEqualTo(1);
+
+        var manifest = await File.ReadAllTextAsync(Path.Combine(_folder, "Properties", "AndroidManifest.xml"));
+        foreach (var part in new[] { "intent-filter", "android:exported", "android:debuggable", "<activity", "<service", "<receiver", "<provider" })
+        {
+            await Assert.That(manifest).DoesNotContain(part);
+        }
+
+        await Assert.That(await File.ReadAllTextAsync(Path.Combine(_folder, "DevOpsDeck.Android.csproj"))).DoesNotContain("Debuggable");
+    }
+
+    /// <summary>The lines that keep a token on the screen from staying anywhere else.</summary>
+    [Test]
+    public async Task The_token_step_stays_protected()
+    {
+        var activity = Files("android").Single(f => f.Name == "MainActivity.cs").Text;
+        await Assert.That(activity).Contains("        base.OnCreate(null);");
+        await Assert.That(activity).DoesNotContain("base.OnCreate(savedInstanceState)");
+        await Assert.That(activity).Contains("        content.ImportantForAutofill = ImportantForAutofill.NoExcludeDescendants;");
+        await Assert.That(Body(activity, "private void FollowSettings()")).Contains("        var isHidden = Host.App.BlocksScreenshots;")
+            .And.Contains("        if (isHidden)").And.Contains("            Window!.AddFlags(WindowManagerFlags.Secure);")
+            .And.Contains("        SetRecentsScreenshotEnabled(!isHidden && !settings.AskFingerprint);");
+        await Assert.That(Regex.Count(activity, @"ClearFlags\(")).IsEqualTo(1);
+        await Assert.That(Body(activity, "protected override void OnCreate(")).Contains("        FollowSettings();").And.Contains("        Host.App.Changed += FollowSettings;");
+        await Assert.That(Body(activity, "protected override void OnStop()")).Contains("        if (!IsChangingConfigurations)").And.Contains("            Host.App.Left();");
+        await Assert.That(Files("android").Single(f => f.Name == "KeystoreKeys.cs").Text).Contains("            .SetUnlockedDeviceRequired(true)");
+    }
+
+    /// <summary>On 12 to 14 a key tied to an unlocked phone does not work as it should (docs/agents/android.md, "The token").</summary>
+    [Test]
+    public async Task It_needs_Android_15()
+    {
+        var project = await File.ReadAllTextAsync(Path.Combine(_folder, "DevOpsDeck.Android.csproj"));
+        await Assert.That(project).Contains("<SupportedOSPlatformVersion>35</SupportedOSPlatformVersion>");
+        await Assert.That(Regex.Count(project, "<SupportedOSPlatformVersion")).IsEqualTo(1);
+        await Assert.That(await File.ReadAllTextAsync(Path.Combine(_folder, "Properties", "AndroidManifest.xml"))).DoesNotContain("uses-sdk");
+    }
+
+    [Test]
+    public async Task Nothing_of_it_is_backed_up_and_it_asks_for_the_network_and_the_fingerprint_only()
+    {
+        var manifest = await File.ReadAllTextAsync(Path.Combine(_folder, "Properties", "AndroidManifest.xml"));
+        await Assert.That(manifest).Contains("android:allowBackup=\"false\"");
+        await Assert.That(manifest).Contains("android:dataExtractionRules=\"@xml/data_extraction_rules\"");
+        await Assert.That(manifest).Contains("android:usesCleartextTraffic=\"false\"");
+        await Assert.That(manifest).DoesNotContain("uses-permission");
+
+        // With one it could trust a certificate authority that the user or a company installed; without one it does not.
+        await Assert.That(manifest).DoesNotContain("networkSecurityConfig");
+        var asked = Sources().SelectMany(s => Permissions().Matches(s.Text).Select(m => m.Groups[1].Value));
+        await Assert.That(asked).IsEquivalentTo(["Internet", "UseBiometric"]);
+    }
+
+    private static IEnumerable<string> SendersIn(string text) => _senders.Where(s => Regex.IsMatch(text, $@"\b{s}\b"));
+
+    private static IEnumerable<string> LoggersIn(string text) => _loggers.Where(l => Regex.IsMatch(text, $@"\b{l}\b"));
+
+    // A member's text, to the brace that closes it.
+    private static string Body(string text, string start)
+    {
+        var body = text.ReplaceLineEndings("\n").Split(start) is [_, var rest] ? rest : throw new InvalidOperationException($"Not there once: {start}");
+        return body[..body.IndexOf("\n    }", StringComparison.Ordinal)];
+    }
+
+    // Its own code and the desktop's that is compiled in.
+    private static IEnumerable<(string Name, string Text)> Sources() => Files("android").Concat(Files("android-linked"));
+
+    private static IEnumerable<(string Name, string Text)> Files(string folder)
+    {
+        var root = Path.Combine(AppContext.BaseDirectory, folder);
+        return Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories).Select(f => (Path.GetRelativePath(root, f), File.ReadAllText(f)));
+    }
+
+    [GeneratedRegex(@"<Compile Include=""([^""]+)""")]
+    private static partial Regex Compiled();
+
+    [GeneratedRegex(@"<ProjectReference Include=""[^""]*/([^/""]+)\.csproj""")]
+    private static partial Regex References();
+
+    [GeneratedRegex(@"UsesPermission\(Android\.Manifest\.Permission\.(\w+)\)")]
+    private static partial Regex Permissions();
+}

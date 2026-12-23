@@ -1,0 +1,28 @@
+<!--
+  An approval's approvers as one list, each a line with its dot: the one who rejected first, then the others in the
+  approval's order (PipelineRunRules.ApproverRows). Used under a stopped stage and in the approval's detail pane, so
+  both look alike. The text is selectable (comments can be copied). A one-line approver is as tall as a reviewer's row
+  (Inset.PersonRow round a 20 px avatar: 32 px), so consecutive avatars are 12 px apart, also when a comment wraps.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:pl="using:DevOpsDeck.App.Features.Pipelines"
+             x:Class="DevOpsDeck.App.Features.Pipelines.ApproverList"
+             x:DataType="pl:ApproverList">
+    <ItemsControl ItemsSource="{Binding $parent[pl:ApproverList].Items}">
+        <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="pl:ApproverRow">
+                <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="{StaticResource Space.2}" MinHeight="{StaticResource Size.Chip}"
+                      Margin="{StaticResource Inset.PersonRow}">
+                    <!-- The dot and the avatar stay on the first line when the comment wraps. -->
+                    <Panel Height="{StaticResource Size.Chip}" VerticalAlignment="Top">
+                        <c:StatusDot Status="{Binding Status}" ShowGlyph="True" VerticalAlignment="Center" />
+                    </Panel>
+                    <c:Avatar Grid.Column="1" Person="{Binding Person}" VerticalAlignment="Top" />
+                    <SelectableTextBlock Grid.Column="2" Classes="small secondary" Text="{Binding Text}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                </Grid>
+            </DataTemplate>
+        </ItemsControl.ItemTemplate>
+    </ItemsControl>
+</UserControl>

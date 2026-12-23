@@ -1,0 +1,19 @@
+{
+  "value": [
+    {
+      "name": "refs/heads/release/2.7",
+      "objectId": "6c08f6c7a9b0d1e2435e6f708192a3b4c5d60f68",
+      "creator": {
+        "displayName": "Noor Sample"
+      }
+    },
+    {
+      "name": "refs/heads/release/2.8",
+      "objectId": "8a0b1c2d3e4f5061728394a5b6c7d8e9f0a1b2c3",
+      "creator": {
+        "displayName": "Robin Sample"
+      }
+    }
+  ],
+  "count": 2
+}

@@ -1,0 +1,170 @@
+{
+  "count": 11,
+  "value": [
+    {
+      "commitId": "70f3c9e294adc4891ee7ae0338e693968095f867",
+      "author": {
+        "name": "Alex Example",
+        "email": "alex@example.test",
+        "date": "2026-11-24T09:00:00Z"
+      },
+      "committer": {
+        "name": "Alex Example",
+        "email": "alex@example.test",
+        "date": "2026-11-24T09:00:00Z"
+      },
+      "comment": "Bump the version to 2.6.0",
+      "commentTruncated": false
+    },
+    {
+      "commitId": "6c03a1f2b4d5e6f708192a3b4c5d6e7f80910a63",
+      "author": {
+        "name": "Noor Sample",
+        "email": "noor@example.test",
+        "date": "2026-11-28T12:00:00Z"
+      },
+      "committer": {
+        "name": "Noor Sample",
+        "email": "noor@example.test",
+        "date": "2026-11-28T12:00:00Z"
+      },
+      "comment": "Bump the version to 2.6.3",
+      "commentTruncated": false
+    },
+    {
+      "commitId": "6c04b2e3c5d6f7a8091a2b3c4d5e6f7081920b64",
+      "author": {
+        "name": "Noor Sample",
+        "email": "noor@example.test",
+        "date": "2026-11-29T09:30:00Z"
+      },
+      "committer": {
+        "name": "Noor Sample",
+        "email": "noor@example.test",
+        "date": "2026-11-29T09:30:00Z"
+      },
+      "comment": "Bump the version to 2.6.4",
+      "commentTruncated": false
+    },
+    {
+      "commitId": "4d294c4152f46e83515fa66eba82c397f74cb8e2",
+      "author": {
+        "name": "Alex Example",
+        "email": "alex@example.test",
+        "date": "2026-11-26T14:00:00Z"
+      },
+      "committer": {
+        "name": "Alex Example",
+        "email": "alex@example.test",
+        "date": "2026-11-26T14:00:00Z"
+      },
+      "comment": "Bump the version to 2.6.1",
+      "commentTruncated": false
+    },
+    {
+      "commitId": "ce9f3e04821ba582622a4a594a4161be8d557a40",
+      "author": {
+        "name": "Alex Example",
+        "email": "alex@example.test",
+        "date": "2026-11-28T10:00:00Z"
+      },
+      "committer": {
+        "name": "Alex Example",
+        "email": "alex@example.test",
+        "date": "2026-11-28T10:00:00Z"
+      },
+      "comment": "Bump the version to 2.6.2",
+      "commentTruncated": false
+    },
+    {
+      "commitId": "6c05c3f4d6e7a8b9102b3c4d5e6f708192a30c65",
+      "author": {
+        "name": "Ivo Sample",
+        "email": "ivo@example.test",
+        "date": "2026-12-02T10:00:00Z"
+      },
+      "committer": {
+        "name": "Ivo Sample",
+        "email": "ivo@example.test",
+        "date": "2026-12-02T10:00:00Z"
+      },
+      "comment": "Bump the version to 2.6.5",
+      "commentTruncated": false
+    },
+    {
+      "commitId": "6c06d4a5e7f8b9c0213c4d5e6f708192a3b40d66",
+      "author": {
+        "name": "Ivo Sample",
+        "email": "ivo@example.test",
+        "date": "2026-12-04T14:00:00Z"
+      },
+      "committer": {
+        "name": "Ivo Sample",
+        "email": "ivo@example.test",
+        "date": "2026-12-04T14:00:00Z"
+      },
+      "comment": "Bump the version to 2.6.6",
+      "commentTruncated": false
+    },
+    {
+      "commitId": "1dcb83f2ebf518fc395954be9cadf2aa2092c221",
+      "author": {
+        "name": "Alex Example",
+        "email": "alex@example.test",
+        "date": "2026-12-09T15:20:00Z"
+      },
+      "committer": {
+        "name": "Alex Example",
+        "email": "alex@example.test",
+        "date": "2026-12-09T15:20:00Z"
+      },
+      "comment": "Bump the version to 2.7.1",
+      "commentTruncated": false
+    },
+    {
+      "commitId": "6c07e5b6f8a9c0d1324d5e6f708192a3b4c50e67",
+      "author": {
+        "name": "Noor Sample",
+        "email": "noor@example.test",
+        "date": "2026-12-10T09:00:00Z"
+      },
+      "committer": {
+        "name": "Noor Sample",
+        "email": "noor@example.test",
+        "date": "2026-12-10T09:00:00Z"
+      },
+      "comment": "Bump the version to 2.6.7",
+      "commentTruncated": false
+    },
+    {
+      "commitId": "541b2340a6242c6883b3e25b33bb9d368e1a795f",
+      "author": {
+        "name": "Alex Example",
+        "email": "alex@example.test",
+        "date": "2026-12-11T12:00:00Z"
+      },
+      "committer": {
+        "name": "Alex Example",
+        "email": "alex@example.test",
+        "date": "2026-12-11T12:00:00Z"
+      },
+      "comment": "Bump the version to 2.8.0-rc.1",
+      "commentTruncated": false
+    },
+    {
+      "commitId": "6c08f6c7a9b0d1e2435e6f708192a3b4c5d60f68",
+      "author": {
+        "name": "Ivo Sample",
+        "email": "ivo@example.test",
+        "date": "2026-12-11T16:00:00Z"
+      },
+      "committer": {
+        "name": "Ivo Sample",
+        "email": "ivo@example.test",
+        "date": "2026-12-11T16:00:00Z"
+      },
+      "comment": "Bump the version to 2.6.8",
+      "commentTruncated": false
+    }
+  ]
+}

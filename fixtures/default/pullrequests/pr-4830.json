@@ -1,0 +1,44 @@
+{
+  "pullRequestId": 4830,
+  "title": "Index work item tags for faster search",
+  "status": "active",
+  "isDraft": false,
+  "createdBy": {
+    "id": "5a3c1e00-0000-4000-8000-000000000011",
+    "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+    "displayName": "Noor Sample",
+    "uniqueName": "noor@example.test"
+  },
+  "creationDate": "2026-12-14T08:15:00Z",
+  "sourceRefName": "refs/heads/feature/tag-index",
+  "targetRefName": "refs/heads/main",
+  "mergeStatus": "succeeded",
+  "repository": {
+    "id": "5a3c1e00-0000-4000-8000-000000000503",
+    "name": "search-indexer",
+    "webUrl": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_git/search-indexer",
+    "project": {
+      "id": "5a3c1e00-0000-4000-8000-000000000101",
+      "name": "Sample Project"
+    }
+  },
+  "reviewers": [
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000001",
+      "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+      "displayName": "Alex Example",
+      "uniqueName": "alex.example@example.test",
+      "vote": 0
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000014",
+      "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDE0",
+      "displayName": "Tove Sample",
+      "uniqueName": "tove@example.test",
+      "vote": 0
+    }
+  ],
+  "url": "https://dev.azure.com/fabrikam-sample/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000503/pullRequests/4830",
+  "description": "Search by tag scanned every document. Tags now go into their own index field.",
+  "labels": []
+}

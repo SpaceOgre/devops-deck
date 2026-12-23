@@ -1,0 +1,19 @@
+{
+  "id": 52,
+  "name": "web Nightly",
+  "path": "\\Web",
+  "revision": 3,
+  "queueStatus": "paused",
+  "repository": {
+    "name": "web",
+    "type": "TfsGit",
+    "defaultBranch": "refs/heads/main"
+  },
+  "variables": {
+    "fullCrawl": {
+      "allowOverride": true,
+      "isSecret": false,
+      "value": "false"
+    }
+  }
+}

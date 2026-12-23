@@ -1,0 +1,89 @@
+{
+  "count": 2,
+  "value": [
+    {
+      "pullRequestId": 4821,
+      "title": "Add retry budget to the export worker",
+      "description": "Export jobs retried forever when the queue was throttled.",
+      "status": "active",
+      "isDraft": false,
+      "createdBy": {
+        "id": "0a1b2c3d-0000-4000-8000-000000000011",
+        "displayName": "Noor Sample",
+        "uniqueName": "noor@example.test"
+      },
+      "creationDate": "2026-12-14T07:00:00Z",
+      "sourceRefName": "refs/heads/feature/export-retry",
+      "targetRefName": "refs/heads/main",
+      "mergeStatus": "succeeded",
+      "repository": {
+        "id": "0a1b2c3d-0000-4000-8000-000000000501",
+        "name": "orders-api",
+        "webUrl": "https://dev.azure.com/fabrikam-test/Sample%20Project/_git/orders-api",
+        "project": {
+          "id": "0a1b2c3d-0000-4000-8000-000000000101",
+          "name": "Sample Project"
+        }
+      },
+      "reviewers": [
+        {
+          "id": "0a1b2c3d-0000-4000-8000-000000000001",
+          "displayName": "Test User",
+          "vote": 0,
+          "isRequired": true
+        },
+        {
+          "id": "0a1b2c3d-0000-4000-8000-000000000012",
+          "displayName": "Ivo Sample",
+          "vote": 10
+        },
+        {
+          "id": "0a1b2c3d-0000-4000-8000-000000000901",
+          "displayName": "[Sample Project]\\Reviewers",
+          "vote": -5,
+          "isContainer": true
+        }
+      ],
+      "autoCompleteSetBy": {
+        "id": "0a1b2c3d-0000-4000-8000-000000000011",
+        "displayName": "Noor Sample"
+      },
+      "completionOptions": {
+        "mergeStrategy": "squash",
+        "deleteSourceBranch": true
+      },
+      "url": "https://dev.azure.com/fabrikam-test/_apis/git/repositories/0a1b2c3d-0000-4000-8000-000000000501/pullRequests/4821",
+      "labels": [
+        {
+          "id": "0a1b2c3d-0000-4000-8000-000000000901",
+          "name": "Backend",
+          "active": true
+        },
+        {
+          "id": "0a1b2c3d-0000-4000-8000-000000000902",
+          "name": "Old tag",
+          "active": false
+        }
+      ]
+    },
+    {
+      "pullRequestId": 4802,
+      "title": "Dark theme tokens for the reporting view",
+      "status": 1,
+      "isDraft": true,
+      "createdBy": {
+        "id": "0a1b2c3d-0000-4000-8000-000000000013",
+        "displayName": "Tove Sample"
+      },
+      "creationDate": "2026-12-12T10:30:00",
+      "sourceRefName": "refs/heads/feature/reporting-dark",
+      "targetRefName": "refs/heads/main",
+      "mergeStatus": 2,
+      "repository": {
+        "id": "0a1b2c3d-0000-4000-8000-000000000502",
+        "name": "billing-web"
+      },
+      "reviewers": []
+    }
+  ]
+}

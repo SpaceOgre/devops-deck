@@ -1,0 +1,86 @@
+{
+  "count": 2,
+  "value": [
+    {
+      "id": 9131,
+      "buildNumber": "20261214.3",
+      "status": "inProgress",
+      "queueTime": "2026-12-14T06:20:00Z",
+      "startTime": "2026-12-14T06:20:30Z",
+      "sourceBranch": "refs/tags/v2.8.0",
+      "sourceVersion": "7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b",
+      "reason": "individualCI",
+      "requestedFor": {
+        "id": "5a3c1e00-0000-4000-8000-000000000002",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAy",
+        "displayName": "Robin Sample",
+        "uniqueName": "robin.sample@example.test"
+      },
+      "requestedBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000002",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAy",
+        "displayName": "Robin Sample",
+        "uniqueName": "robin.sample@example.test"
+      },
+      "definition": {
+        "id": 51,
+        "name": "orders-api Deploy",
+        "path": "\\Deploy"
+      },
+      "triggerInfo": {
+        "ci.message": "Release 2.8.0"
+      },
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=9131"
+        }
+      },
+      "tags": [
+        "Test"
+      ],
+      "lastChangedDate": "2026-12-14T06:20:30Z"
+    },
+    {
+      "id": 9115,
+      "buildNumber": "20261209.0",
+      "status": "inProgress",
+      "queueTime": "2026-12-09T07:00:00Z",
+      "startTime": "2026-12-09T07:00:30Z",
+      "sourceBranch": "refs/tags/v2.7.1",
+      "sourceVersion": "5c9d3f44a7b8c9d0e1f2a3b4c5d6e7f8a9b01194",
+      "reason": "manual",
+      "requestedFor": {
+        "id": "5a3c1e00-0000-4000-8000-000000000002",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAy",
+        "displayName": "Robin Sample",
+        "uniqueName": "robin.sample@example.test"
+      },
+      "requestedBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000002",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAy",
+        "displayName": "Robin Sample",
+        "uniqueName": "robin.sample@example.test"
+      },
+      "definition": {
+        "id": 51,
+        "name": "orders-api Deploy",
+        "path": "\\Deploy"
+      },
+      "tags": [
+        "Test"
+      ],
+      "templateParameters": {
+        "environment": "Release",
+        "deployApi": "true",
+        "deployWeb": "true",
+        "includeDocs": "false"
+      },
+      "lastChangedDate": "2026-12-09T07:31:00Z",
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=9115"
+        }
+      }
+    }
+  ]
+}

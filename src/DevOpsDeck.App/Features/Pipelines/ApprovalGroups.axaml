@@ -1,0 +1,57 @@
+<!--
+  The Deployments page's approvals of an ApprovalPanel: "Waiting for you" and "Waiting for others", each with its count and
+  left out when empty; the second starts closed and opens with its header (click, Space, Enter, Right and Left in the list,
+  or the palette). Two-line rows (home keeps its one-line ApprovalSections).
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:pl="using:DevOpsDeck.App.Features.Pipelines"
+             xmlns:design="using:DevOpsDeck.App.Shared.Design"
+             x:Class="DevOpsDeck.App.Features.Pipelines.ApprovalGroups"
+             x:DataType="pl:ApprovalPanel">
+    <StackPanel IsVisible="{Binding IsShown}" Spacing="{StaticResource Space.2}">
+        <c:ErrorBanner Text="{Binding Error}" Margin="{StaticResource Inset.Row}" />
+
+        <StackPanel IsVisible="{Binding HasRows}">
+            <c:SectionHeader Title="Waiting for you" Count="{Binding Rows.Listed, StringFormat={}{0}}" Padding="{StaticResource Inset.Row}" />
+            <ListBox ItemsSource="{Binding Rows}"
+                     ItemsPanel="{StaticResource AllRowsPanel}"
+                     design:ListSelection.Rows="{Binding Detail.Selection}"
+                     AutomationProperties.Name="Deploy approvals waiting for you">
+                <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="pl:ApprovalRowViewModel">
+                        <pl:ApprovalTwoLineRow />
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </StackPanel>
+
+        <StackPanel IsVisible="{Binding HasOthers}">
+            <Button x:Name="OthersHeader" Classes="ghost" HorizontalAlignment="Left" Padding="{StaticResource Inset.Row}"
+                    Click="OnHeaderClick" AutomationProperties.Name="Waiting for others: show or hide">
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                    <c:SectionHeader Title="Waiting for others" Count="{Binding OthersCount, StringFormat={}{0}}" VerticalAlignment="Center" />
+                    <Panel VerticalAlignment="Center">
+                        <c:GlyphIcon Data="{StaticResource Icon.ChevronRight}" IsVisible="{Binding !IsOthersOpen}" />
+                        <c:GlyphIcon Data="{StaticResource Icon.ChevronDown}" IsVisible="{Binding IsOthersOpen}" />
+                    </Panel>
+                </StackPanel>
+            </Button>
+            <c:ErrorBanner Text="{Binding OthersError}" Margin="{StaticResource Inset.Row}" />
+            <ListBox ItemsSource="{Binding OtherRows}"
+                     IsVisible="{Binding ShowsOtherRows}"
+                     ItemsPanel="{StaticResource AllRowsPanel}"
+                     design:ListSelection.Rows="{Binding Detail.Selection}"
+                     AutomationProperties.Name="Deploy approvals waiting for others">
+                <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="pl:ApprovalRowViewModel">
+                        <pl:ApprovalTwoLineRow />
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+            <TextBlock Classes="small muted" Margin="{StaticResource Inset.RowLine}" TextWrapping="Wrap"
+                       Text="{Binding OthersNote}" IsVisible="{Binding OthersNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        </StackPanel>
+    </StackPanel>
+</UserControl>

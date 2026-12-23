@@ -1,0 +1,44 @@
+{
+  "pullRequestId": 4843,
+  "title": "Release notes for 2026.12",
+  "status": "active",
+  "isDraft": false,
+  "createdBy": {
+    "id": "5a3c1e00-0000-4000-8000-000000000002",
+    "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAy",
+    "displayName": "Robin Sample",
+    "uniqueName": "robin@example.test"
+  },
+  "creationDate": "2026-12-11T10:00:00Z",
+  "sourceRefName": "refs/heads/docs/release-2026-12",
+  "targetRefName": "refs/heads/release/2026.12",
+  "mergeStatus": "succeeded",
+  "repository": {
+    "id": "5a3c1e00-0000-4000-8000-000000000504",
+    "name": "docs-site",
+    "webUrl": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_git/docs-site",
+    "project": {
+      "id": "5a3c1e00-0000-4000-8000-000000000101",
+      "name": "Sample Project"
+    }
+  },
+  "reviewers": [
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000012",
+      "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+      "displayName": "Ivo Sample",
+      "uniqueName": "ivo@example.test",
+      "vote": 10
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000014",
+      "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDE0",
+      "displayName": "Tove Sample",
+      "uniqueName": "tove@example.test",
+      "vote": 0
+    }
+  ],
+  "url": "https://dev.azure.com/fabrikam-sample/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000504/pullRequests/4843",
+  "description": "",
+  "labels": []
+}

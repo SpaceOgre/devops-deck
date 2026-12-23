@@ -1,0 +1,19 @@
+{
+  "queryType": "flat",
+  "queryResultType": "workItem",
+  "asOf": "2026-12-14T09:30:00Z",
+  "workItems": [
+    {
+      "id": 4136,
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4136"
+    },
+    {
+      "id": 4137,
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4137"
+    },
+    {
+      "id": 4138,
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4138"
+    }
+  ]
+}

@@ -1,0 +1,209 @@
+using DevOpsDeck.App.Features.Pipelines;
+using DevOpsDeck.App.Shared.Actions;
+using DevOpsDeck.App.Shared.Profiles;
+using DevOpsDeck.AzureDevOps;
+
+namespace DevOpsDeck.App.Features.Deployments;
+
+/// <summary>
+/// The rules that are the same for every way to production (docs/agents/ways-to-deploy.md, "Every way to
+/// production"): whether what would be deployed is older than what runs now, whether the profile allows it, what a rerun
+/// deploys, and what an approval needs. Pure functions over the targets as <see cref="DeploymentRules"/> judges them.
+/// </summary>
+public static class DeployGuards
+{
+    /// <summary>
+    /// The targets <paramref name="run"/> deploys when its failed stages run again, in profile order: those of its failed
+    /// stages and of every stage after the first of them (Azure DevOps runs what depends on a stage again, and the timeline
+    /// does not say what does), each with what runs there now.
+    /// </summary>
+    /// <param name="stages">The run's stages with how each ended.</param>
+    public static IReadOnlyList<RunDeploy> RerunDeploys(
+        DeployRunSnapshot run, IReadOnlyList<StageSnapshot> stages, IReadOnlyList<TargetDeployments> targets, DeploymentList list, ConnectionProfile profile)
+    {
+        ArgumentNullException.ThrowIfNull(run);
+        ArgumentNullException.ThrowIfNull(stages);
+        ArgumentNullException.ThrowIfNull(targets);
+        ArgumentNullException.ThrowIfNull(profile);
+        var reached = RerunFailedJobs.StagesThatRunAgain(stages).ToList();
+        return
+        [
+            .. from target in targets
+               // By the stage, not the ref: a pull request run that deploys does it again.
+               where MayDeploy(target.Target, run, profile)
+               let stage = reached.FirstOrDefault(s => string.Equals(s.RefName, target.Target.Stage, StringComparison.OrdinalIgnoreCase))
+               where stage is not null
+               select new RunDeploy(
+                   DeploymentPresenter.KeyText(target.Key),
+                   target.Target.Environment,
+                   profile.IsProduction(target.Target.Environment),
+                   DeploymentForm.Now(target),
+                   DeploymentRules.WhatItDeploys(run, list, profile).Label,
+                   AgeOf(run, target, list, profile),
+                   // One that only may go there is not there already.
+                   target.Incoming.FirstOrDefault(d => d.RunId != run.Id && d.MayGoTo is null) is { } other ? DeploymentForm.InFlight(other) : null,
+                   stage.Result == StageResult.Failed ? null : stage.Name,
+                   NotAllowed(run, target.Target, list, profile)),
+        ];
+    }
+
+    /// <summary>
+    /// That the profile would not let <paramref name="run"/> be queued from here for <paramref name="target"/>: a run of the
+    /// deploy pipeline (or a redeploy of one) at a ref that none of the modes for that environment deploys from
+    /// (<see cref="DeploymentActionRules.DeploysFrom"/>), so it was started elsewhere. Null when one does, or when the profile
+    /// does not say (another pipeline, no mode for that environment, a redeploy whose source is not known).
+    /// </summary>
+    public static string? NotAllowed(DeployRunSnapshot run, DeployTarget target, DeploymentList list, ConnectionProfile profile)
+    {
+        ArgumentNullException.ThrowIfNull(run);
+        ArgumentNullException.ThrowIfNull(target);
+        ArgumentNullException.ThrowIfNull(list);
+        ArgumentNullException.ThrowIfNull(profile);
+        (int? Pipeline, string Ref) source = (run.DefinitionId, run.SourceBranch);
+        if (DeploymentRules.SourceRunOf(run, profile.Deployments?.RedeployFor(run.DefinitionId)) is { } id)
+        {
+            source = list.Runs.FirstOrDefault(r => r.Id == id) is { } held ? (held.DefinitionId, held.SourceBranch)
+                : list.Sources?.FirstOrDefault(s => s.Id == id) is { } read ? (read.DefinitionId, read.SourceBranch)
+                : (null, string.Empty);
+        }
+
+        if (profile.Deployments?.Deploy is not { } deploy || deploy.Pipeline != source.Pipeline
+            || DeploymentActionRules.Modes(deploy, target.Environment) is not { Count: > 0 } modes
+            || modes.Any(m => DeploymentActionRules.DeploysFrom(m, source.Ref)))
+        {
+            return null;
+        }
+
+        var what = VersionNames.TagOfRef(source.Ref) is not null ? "this tag"
+            : source.Ref.StartsWith("refs/pull/", StringComparison.OrdinalIgnoreCase) ? "a pull request's code"
+            : "this branch";
+        return $"The profile does not allow {what} for {target.Environment}.";
+    }
+
+    /// <summary>The names of <paramref name="run"/>'s failed stages that deploy no target of the profile, in order.</summary>
+    public static IReadOnlyList<string> UnmatchedStages(DeployRunSnapshot run, IReadOnlyList<StageSnapshot> stages, ConnectionProfile profile)
+    {
+        ArgumentNullException.ThrowIfNull(run);
+        ArgumentNullException.ThrowIfNull(stages);
+        ArgumentNullException.ThrowIfNull(profile);
+        return
+        [
+            .. stages.OrderBy(s => s.Order)
+                .Where(s => s.Result == StageResult.Failed
+                    && !profile.Targets.Any(t => string.Equals(t.Stage, s.RefName, StringComparison.OrdinalIgnoreCase) && MayDeploy(t, run, profile)))
+                .Select(s => s.Name),
+        ];
+    }
+
+    private static bool MayDeploy(DeployTarget target, DeployRunSnapshot run, ConnectionProfile profile) =>
+        target.Pipelines.Contains(run.DefinitionId) && DeploymentRules.MeetsWhen(target.When, run.Parameters, profile.Deployments?.DefaultsFor(run.DefinitionId));
+
+    /// <summary>Whether <paramref name="run"/> deploys something older than what <paramref name="target"/> runs now (<see cref="AgeOf(RunSource, TargetDeployments, int?)"/>).</summary>
+    public static RunDeployAge AgeOf(DeployRunSnapshot run, TargetDeployments target, DeploymentList list, ConnectionProfile profile)
+    {
+        ArgumentNullException.ThrowIfNull(run);
+        ArgumentNullException.ThrowIfNull(target);
+        return AgeOf(DeploymentRules.WhatItDeploys(run, list, profile), target, run.Id);
+    }
+
+    /// <summary>
+    /// The one rule for "older" and "cannot be compared", whichever button deploys: by version when both have one; else the
+    /// same commit of the same ref is not older. Anything else cannot be compared and is never called newer: nothing deployed
+    /// in the runs read, a version over a branch, another branch, and another commit of the same branch, since a run can be
+    /// queued at any commit, so when it was queued does not say how old its code is.
+    /// </summary>
+    /// <param name="source">What would be deployed.</param>
+    /// <param name="target">The target it goes to; null when the profile has none there.</param>
+    /// <param name="runId">The run that deploys it, when there is one: over itself nothing is older.</param>
+    public static RunDeployAge AgeOf(RunSource source, TargetDeployments? target, int? runId = null)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        if (target?.Current is not { } current)
+        {
+            return RunDeployAge.Unknown;
+        }
+
+        var age = AgeOver(source, runId, current);
+
+        // A run whose stages could not be read, also one that has finished, may have deployed something newer since.
+        return age == RunDeployAge.NotOlder && target.UnknownRuns.Count > 0 ? RunDeployAge.Unknown : age;
+    }
+
+    private static RunDeployAge AgeOver(RunSource source, int? runId, Deployment current)
+    {
+        if ((source.RedeployOf ?? runId) == (current.RedeployOf ?? current.RunId))
+        {
+            return RunDeployAge.NotOlder;
+        }
+
+        if (source.Version is { } version && current.Version is { } now)
+        {
+            return version < now ? RunDeployAge.Older : RunDeployAge.NotOlder;
+        }
+
+        return !string.IsNullOrWhiteSpace(source.Ref) && !string.IsNullOrWhiteSpace(source.Commit)
+            && string.Equals(source.Ref, current.SourceRef, StringComparison.Ordinal)
+            && string.Equals(source.Commit, current.Commit, StringComparison.OrdinalIgnoreCase)
+                ? RunDeployAge.NotOlder
+                : RunDeployAge.Unknown;
+    }
+
+    /// <summary>
+    /// What approving <paramref name="approvalId"/> needs, by every production target that waits for it: the environment's
+    /// name (every one's, for several) when it puts an older version over what runs (or is being deployed) there, or one that cannot be compared with
+    /// it (<see cref="AgeOf(DeployRunSnapshot, TargetDeployments, DeploymentList, ConnectionProfile)"/>, the rule of every way), which the warning then says.
+    /// For any target, production or not, it says when the profile does not allow what the run deploys (<see cref="NotAllowed"/>), which needs no name. Null when there is nothing to say.
+    /// </summary>
+    public static ApprovalGuard? ApprovalGuardOf(IEnumerable<TargetDeployments> targets, Guid approvalId, DeploymentList list, ConnectionProfile profile)
+    {
+        ArgumentNullException.ThrowIfNull(targets);
+        ArgumentNullException.ThrowIfNull(list);
+        var environments = new List<string>();
+        var warnings = new List<string>();
+        var notAllowed = new List<string>();
+        foreach (var target in targets)
+        {
+            if (target.Deployments.FirstOrDefault(d => d.WaitsFor(approvalId)) is not { } waiting)
+            {
+                continue;
+            }
+
+            var run = list.Runs.FirstOrDefault(r => r.Id == waiting.RunId);
+            if (run is not null && NotAllowed(run, target.Target, list, profile) is { } refused)
+            {
+                notAllowed.Add(refused);
+            }
+
+            if (target.Environment?.Production != true)
+            {
+                continue;
+            }
+
+            if (target.Superseded.Any(s => s.Deployment.HasApproval(approvalId) && PutsOlderOver(s)))
+            {
+                environments.Add(target.Target.Environment);
+                continue;
+            }
+
+            var age = run is null ? RunDeployAge.Unknown : AgeOf(run, target, list, profile);
+            if (age != RunDeployAge.NotOlder)
+            {
+                environments.Add(target.Target.Environment);
+                var where = $"what {DeploymentPresenter.KeyText(target.Key)} runs now, {DeploymentForm.Now(target)}";
+                warnings.Add(age == RunDeployAge.Older
+                    ? $"{waiting.Label} is older than {where}."
+                    : $"{waiting.Label} could not be compared with {where}: it may be older.");
+            }
+        }
+
+        warnings.AddRange(notAllowed.Distinct(StringComparer.Ordinal));
+        var warning = warnings.Count == 0 ? null : string.Join('\n', warnings);
+        return TypedNames.For(environments) is { } names ? new ApprovalGuard(names.Text, warning, names.Of)
+            : warning is null ? null : new ApprovalGuard(null, warning);
+    }
+
+    // Over what runs there, or will once it is done; one that only waits or is queued comes after it anyway.
+    private static bool PutsOlderOver(SupersededDeployment superseded) =>
+        superseded.By.State is DeployStageState.Succeeded or DeployStageState.Running
+        && !string.Equals(superseded.Deployment.Label, superseded.By.Label, StringComparison.Ordinal);
+}

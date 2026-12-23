@@ -1,0 +1,233 @@
+# Pipelines guide
+
+My pipeline runs on home, a run's pane and its stages, the Pipelines page with its two views, and Run new. The root
+[AGENTS.md](../../AGENTS.md) rules apply: read it first.
+
+| You touch | Read also |
+|---|---|
+| A job's steps and log, the Tests or Coverage tab | [run-logs-and-tests.md](run-logs-and-tests.md) |
+| Approve, Reject, what waits for me or for others | [deploy-approvals.md](deploy-approvals.md) |
+| What an answer's field means, what is unverified | [quirks.md](quirks.md#quirks-found), Pipelines and approvals |
+
+`Features/Pipelines/`. Home composes `PipelineRunPanel`, `PipelineRunSections`, `PipelineRunRow`,
+`PipelineRunDetailView`, `PipelineKeyboard` and `IPipelineRunPage`: the slice's public contract. The same run pane is
+on home, on the Pipelines page and in a side tab, so a change is seen in three places. Every `--action` name is in the
+[arguments table](running-and-screenshots.md#fixture-mode-and-app-arguments).
+
+## My runs on home
+
+`PipelineRunRules.Select`. It is a **to-do list**: what runs, and what failed and still needs someone. (The Pipelines
+page is the history and leaves nothing out.)
+
+- **Running**: mine (`requestedFor`), not finished. **Failed**: mine that failed, were cancelled or partly succeeded.
+- **Rejected**, a small group of its own: every failed stage was stopped by a rejected approval. A rejection is
+  someone's decision, not a fault, so it is neutral and not counted as a failure. A run stopped by an approval's
+  timeout or a failed check stays in Failed in the waiting tone: nothing broke, but someone has to act.
+- At most `PipelineRunRules.MaxRuns`, hidden ones not counted.
+
+**A failure goes by itself** when:
+
+- its pull request is completed or abandoned;
+- a later run of the same pipeline on the same branch or tag replaces it (`PipelineRunRules.IsReplaced`): one that is
+  going, succeeded or failed. A cancelled, partly succeeded or rejected one replaces nothing, except that a rejected
+  one replaces an older rejected one;
+- it is older than the days chosen in Settings › Pages (`PipelineRunSettings.FailedRunDays`).
+
+**A picked run that left stays** in its place, with the reason (`RowSelection.Kept`, `KeptPipelineRun`), here and on the
+Pipelines page: [What the user reads stays](../../AGENTS.md#adding-a-list-slice).
+
+**For a pipeline the profile deploys with** (`RunPipelineRules.DeployPipelines`) the same tag goes to several
+environments, so the later run must also have the same template parameters (`PipelineRunSnapshot.ParametersKey`, a
+hash) and be going or have succeeded. Where the answer gives no parameters nothing replaces it.
+
+**The pull request's state** comes from a list the app holds, but only one that has refreshed since the start and
+whose last refresh did not fail (`SyncSource.HasRefreshed`): a list from disk may be out of date. Else it is read by
+id, a bounded number per refresh (`LoadPipelineRuns`), and remembered: completed for good, abandoned for a day, open
+for minutes. One not known counts as open, so nothing disappears by mistake.
+
+**A merge queue run** belongs to a pull request only when its branch is that pull request's (`refs/pull/{id}/merge`).
+
+A full answer means older failures may be missing, and a line says so (`PipelineRunList.OlderNotRead`).
+
+### Hiding a run on My work
+
+Hide (Delete, the row's button, the palette) takes a failed or rejected run off home on this computer. Nothing is
+sent; Undo is in the notice. Kept in `settings.json` by organisation, run id **and finish time**, never a name, so a
+run that is retried and finishes again comes back. Old entries are dropped, and Clear stored lists, Disconnect and a
+change of organisation forget them. Not offered on a running run or on the Pipelines page.
+
+## The run pane
+
+- A header with the state, the facts, the pull request it validates and the actions, then three tabs
+  (`RunPaneTab.cs`): **Stages**, [Tests and Coverage](run-logs-and-tests.md#tests).
+- **The result is shown as Azure DevOps gives it** ("Failed" also for a rejected run); a stage that a check stopped
+  says that.
+- The tab and each tab's scroll place are kept per run (`RunPaneMemory`). A refresh, a poll and F5 never change the
+  tab; the one exception is `show-tests`, a failed check that opens its run at the tests.
+- **Tests and Coverage are read when a run is selected, not when their tab is first shown**: the labels need the
+  numbers. Switching tabs reads nothing.
+- j/k walk the shown tab's links after the pull request's.
+- The times line keeps waiting for approval apart from working. Stages that wait side by side count once.
+- Expand and collapse all work on the shown tab's groups ("more jobs", the coverage tree), and a hidden cursor goes to
+  the nearest visible row.
+
+A build's own texts (errors, names, comments) are plain selectable text, cleaned (`RunFailure.Clean`), never HTML or
+Markdown.
+
+## Stages
+
+`PipelineRunRules.Stages`, from the run's timeline. **`TimelineIndex` is the one place that knows the timeline's
+record types and how records link.** The shape for jobs that never ran and for checks is not documented, so several
+are read there; do not read records anywhere else.
+
+- A stage's ref name (what a rerun takes) is its `identifier`, else its name. A job's error is its first error issue,
+  else the first of its tasks.
+- **The implicit stage**: a pipeline without stages gets one named `__default`, which Azure DevOps' own pages never
+  show (`PipelineRunRules.IsImplicitStage`). When it is the run's only stage, **nothing shows the stage level**: rows,
+  pane, approvals, dialogs and notifications speak of the run's jobs (`PipelineRunSnapshot.HasOnlyImplicitStage`;
+  decided). What acts on a stage still sends `stages/__default`. A run with real stages is
+  unchanged, also with only one. A new text that names a stage needs its form without one (`ImplicitStageTests`).
+- **Stopped stages** (`PipelineRunRules.StoppedBy`, the one place that decides): a failed stage whose check did not
+  pass was stopped by it. Rejected (neutral), approval timed out, or check failed (both waiting). An approval that
+  could not be read or says something else falls back to plain failed: **the app never calls something rejected
+  without knowing it.** The jobs that never ran are listed as "did not run".
+- **Unexplained failed stages** (`PipelineRunRules.Unexplained`): a failed stage with no failed job and no check that
+  explains it says why the app cannot tell, without a token, address or payload.
+- Jobs that need a look are listed, failed first; the rest fold into one line (`PipelineRunRules.SplitJobs`).
+
+**What a cached stage holds changed? Bump `PipelineRunList.CurrentStageVersion`** and say in its comment what the
+number means: a finished run's stages are never read again while the version and finish time are the same, so without
+it old runs keep their old stages.
+
+## What is read, and when
+
+`PipelineRunLists` (home) and `ProjectPipelineRunLists` (the page) are `SyncSource`s shared per connection.
+`RequestCountTests` holds the counts.
+
+- **Home**: active runs and recently finished ones, in parallel; pull requests not known; then one timeline per run
+  shown, except a finished run whose stages are kept; then the approval of each check that stopped a stage. A run
+  whose approval could not be read does not reuse its stages, so the next refresh tries again.
+- Successes are read too: they are what replaces an older failure.
+- A failed timeline leaves that run without stages; the rest of the refresh stands, and selecting the run reads it
+  again.
+- At most six at a time (`RequestGate.PerRefresh`). The lists stop at their `$top`; continuation tokens are not
+  followed.
+- The run's pull request is named from a held list, else read once when the run is selected.
+
+## Actions on a run
+
+- **Rerun failed jobs** (`RerunFailedJobs`; Retry stage on a stopped one, where the approval is asked for again): one
+  request per failed stage, in order. When one fails nothing after it is sent, and the toast says which were. No answer
+  or a 5xx says that it is not known whether the rerun started.
+- **On a run of a deploy pipeline a rerun deploys that run's version again**, so its dialog has the deploy rules, with
+  what each target runs now: [Every way to production](ways-to-deploy.md#every-way-to-production). That is
+  [compared again at Confirm](ways-to-deploy.md#compared-again-at-confirm).
+- **Cancel** (`CancelPipelineRun`): the dialog says that a cancelled run cannot be resumed.
+- Someone else's run has the same actions: Azure DevOps decides by the user's permissions, and a refusal is the toast.
+- **Run new** has no key, on purpose: it starts a build.
+- The browser address is `_links.web.href` only when it is https, else the run's results page.
+
+## Pipelines page
+
+Two views, tabs in the title's place ([Page views](shell-and-panes.md#page-views)), each with its own selection.
+**Only the shown view holds its lease.** While a view waits for its list again, nothing is emptied or selected anew
+(`PipelineListPanel.Apply`). An item opens beside as on every pane page.
+
+### Runs view
+
+Everyone's recent runs: Running, then Completed, with nothing hidden because a later success replaced it.
+
+- **One call** (`BuildClient.ListProjectRunsAsync`, `ProjectPipelineRunRules`). Azure DevOps does the window, the
+  pipelines not hidden, the order and the cap (`ProjectPipelineRunRules.MaxRuns`; a line says when it cut). The app
+  does scope, filters and groups, so Mine and Everyone share one call and one cache entry. `minTime` is rounded to
+  midnight UTC, so the request is the same all day.
+- **Hidden pipelines** are a remembered hide-list, not a choose-list, so a pipeline created later shows. By id, so a
+  renamed one stays hidden. Hiding is a server filter: a noisy pipeline must not use up the cap. It does not touch
+  home, approvals, notifications or side tabs.
+  - `definitions` is sent only while some are hidden. A list too long for an address
+    (`ProjectPipelineRunRules.MaxDefinitionsLength`), or pipelines not known yet: the call goes without it, and a line
+    says that fewer runs may show. With every known pipeline hidden there is no call, and a line says so. **Hidden runs are dropped in memory in every case**, so an answer that ignores the
+    parameter never shows one.
+  - A list read for another window or hide-list is never shown as the current one (`ProjectPipelineRunList.IsFor`).
+- **The project's pipelines** (`PipelineDefinitions`): read once a day, only when something needs them (one is hidden,
+  the picker or a pick list of Settings › Team profile opens).
+- **Timelines are not read per row**: only of the newest going runs and the newest that did not succeed, whose badge
+  needs them. Any other run reads its own when selected.
+- Each group shows its first screenful, then a "Show more" row, which is a stop for j/k. A refresh keeps how many are
+  shown; a selected run further down makes its group show enough.
+- A filter, scope or refresh keeps the selected run by id while it is shown. One the user picked also stays when a
+  refresh drops it ([My runs on home](#my-runs-on-home)).
+
+### Pipelines view
+
+The project's pipelines by folder (`PipelineListPanel`, `PipelineListRules`), from **one** call with the latest runs,
+never one per pipeline.
+
+- **Running and queued counts have no request of their own**: the runs the app already holds, plus the
+  latest run. The tooltip says "at least".
+- The queue state decides before any read: a disabled pipeline's Run new is off, a paused one's has a warning.
+- **Typing in the filter sends no request**: the first match is selected at once, but its runs are read only when the
+  box has been still (`PipelineListPanel.FilterQuiet`). A row the user picks is read at once.
+- The pane's recent runs are read when a pipeline is selected, on Refresh, after Run new, and when a refresh shows
+  another latest run; a poll that shows the same reads nothing.
+- Folders compare without case, as Azure DevOps does. A row that moves leaves the old group before it joins the new
+  one, so it is never in two.
+- A pipeline is not an item kind: no Copy id and not opened beside, and its only key is O
+  (`PipelineKeyboard.PipelineKind`).
+
+## Run new
+
+`RunPipeline`, `RunPipelineForm`, `RunPipelineRules`: a confirmed two-phase write ([Actions](actions.md#actions)),
+with a dry run first.
+
+- **Refused for the profile's deploy pipelines**, with nothing read: Deploy on the Deployments page is the way. The
+  form checks again against the connection as it is now, before the dry run and before the send, since a profile may
+  be applied while the dialog is open.
+- One read when the dialog opens. The branches offered are those of the runs already held. A pull request's merge ref
+  starts at the pipeline's default branch. If the read fails the dialog still opens and offers no variables.
+- **A variable is offered only when the answer says both `allowOverride: true` and `isSecret: false`.** Any other is
+  never shown, offered or sent; the dialog counts them. Only changed ones are sent. Template parameters keep their
+  defaults, since no documented read gives them.
+- An unseen branch is a warning, never a block. `main` stands for `refs/heads/main`. **A tag is typed as
+  `refs/tags/<name>`**: a known tag's name typed without it gets a warning that it is read as a branch.
+- A disabled pipeline is a problem: Confirm stays off and no dry run is sent. A paused one is a warning: the run waits
+  until it is resumed.
+- Confirm enables only for the body that passed the dry run.
+- **"Nothing was queued" is said only when Azure DevOps stated a refusal** (`RunPipelineRules.IsStatedRefusal`) or
+  answered a sign-in page. No answer, a 5xx, an answer that cannot be read or without a run id all say that it is not
+  known, and the form asks for a new dry run. The cause is never guessed from the message's words.
+- With another dialog open nothing is read and the toast says so. Leaving the page stops the read, so no dialog opens
+  late.
+
+## What must change together
+
+- **A row or pane field of a run**: `PipelineRunSnapshot` (cached, `PipelinesJsonContext`), `LoadPipelineRuns.Map` or
+  `PipelineRunRules.Stages` (then the stage version), `PipelineRunRowViewModel.Update`, the views, the fixtures.
+- **The selection rule**: `PipelineRunRules.IsReplaced` and `Select`, the `minTime` the finished call sends,
+  `PipelineRunRulesTests`, `RequestCountTests`.
+- **A new action**: [the list](actions.md#a-new-action), in `PipelineRunDetailViewModel` and `PipelineKeyboard`.
+- **A stopped or unexplained stage's words**: `StageCheckSnapshot`, `StageUnexplained`, `StoppedStageRulesTests`,
+  `StageCacheAndShapeTests`.
+- **The project call, window or hide-list**: `ProjectPipelineRunRules`, `PipelineRunQuery`, `PipelineRunSettings`,
+  `HiddenPipelines`, the fixtures' query entries, `BuildClientTests`, `PipelinesHiddenAndWindowTests`.
+- **A filter**: `PipelineRunFilter`, `PipelineRunFilterRules` with `TryApply`, `PipelineRunFilterBar`,
+  `PipelinesView`, `PipelinesPageTests`.
+- **A row's layout**: `PipelineRunPageRowLayoutTests`, `PipelineRowLayoutTests`.
+
+## Fixtures
+
+`fixtures/default/pipelines/`. Scripts write most of it: run them again after a change, never edit their outputs.
+
+| Runs | What they are for |
+|---|---|
+| 9120, 9121 | mine, running and queued |
+| 9117, 9113, 9124 | failed: two jobs, a pull request's run, an approval that timed out |
+| 9125 | rejected by me |
+| 9098, 9099, 9100, 9110 | gone by themselves, one per rule |
+| 9140 to 9149 | other people's; 9146 has no stages (`__default`) |
+| 9170 to 9175 | started by Run new |
+
+`make_pipeline_windows.py`: the pipelines and the 30- and 90-day answers, with a noisy merge queue that hits the cap.
+`make_pipeline_list.py`: the Pipelines view. `make_run_new.py`: definitions with settable, fixed and secret variables,
+a disabled and a paused pipeline. `make_logs.py`, `make_tests_coverage.py`: [logs and
+tests](run-logs-and-tests.md#fixtures).

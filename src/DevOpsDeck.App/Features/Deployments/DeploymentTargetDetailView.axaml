@@ -1,0 +1,136 @@
+<!--
+  The detail pane for the selected deploy target: the environment and the app, the current deployment in one line and
+  where its deployments come from (stage, pipelines, run tag), the actions, then every run that matters in reading order
+  (a waiting deployment a newer one supersedes said first, in a waiting box; current, incoming with the approval a
+  waiting one waits for, the last attempt that did not deploy, superseded,
+  history): the pane's link cursor walks them, a click or Enter opens one beside, Ctrl+click or Shift+Enter in the
+  browser. Then the shared-stage note, whether Roll back is offered (the Roll back… button says why not),
+  and the runs whose timeline could not be read.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:design="using:DevOpsDeck.App.Shared.Design"
+             xmlns:panes="using:DevOpsDeck.App.Shared.Panes"
+             xmlns:items="using:DevOpsDeck.App.Shared.Items"
+             xmlns:d="using:DevOpsDeck.App.Features.Deployments"
+             x:Class="DevOpsDeck.App.Features.Deployments.DeploymentTargetDetailView"
+             x:DataType="d:DeploymentTargetDetailViewModel">
+    <ScrollViewer Background="{DynamicResource Surface.App}">
+        <Panel>
+            <TextBlock Classes="muted" Margin="{StaticResource Inset.6}" TextWrapping="Wrap" IsVisible="{Binding !HasSelection}"
+                       Text="Select a deploy target to see what it runs and what is coming." />
+
+            <c:ReadableWidth>
+            <StackPanel Margin="{StaticResource Inset.6}" Spacing="{StaticResource Space.6}" IsVisible="{Binding HasSelection}">
+                <TextBlock Classes="small muted" Text="{Binding Selected.UpdatedText}"
+                           ToolTip.Tip="{Binding Selected.UpdatedToolTip}"
+                           IsVisible="{Binding Selected.UpdatedText, Converter={x:Static StringConverters.IsNotNullOrEmpty}, FallbackValue=False}" />
+                <!-- Header -->
+                <StackPanel Spacing="{StaticResource Space.2}">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                        <c:StatusDot Status="{Binding Selected.Status, FallbackValue=Neutral}" ShowGlyph="True" VerticalAlignment="Center" />
+                        <c:ColourDot Status="Neutral" IsVisible="{Binding Selected.HasEnvironmentColour, FallbackValue=False}" VerticalAlignment="Center"
+                                     Colour="{Binding Selected.EnvironmentColour, Converter={x:Static design:HexColourBrushConverter.Instance}, FallbackValue={x:Null}}" />
+                        <c:Badge Text="{Binding Selected.Environment, FallbackValue=''}" Tone="{Binding Selected.EnvironmentTone, FallbackValue=Neutral}" VerticalAlignment="Center" />
+                        <TextBlock Classes="small muted" Text="production" VerticalAlignment="Center"
+                                   IsVisible="{Binding Selected.IsProduction, FallbackValue=False}" />
+                    </StackPanel>
+                    <SelectableTextBlock Classes="heading" Text="{Binding Title}" TextWrapping="Wrap" />
+                    <SelectableTextBlock Classes="secondary" Text="{Binding CurrentLine}" TextWrapping="Wrap" />
+                    <SelectableTextBlock Classes="small mono muted" Text="{Binding SourceLine}" TextWrapping="Wrap" />
+                </StackPanel>
+
+                <!-- Actions: Deploy, Redeploy and Roll back only open their dialogs (no key starts them); then the run. -->
+                <StackPanel Spacing="{StaticResource Space.2}">
+                    <WrapPanel ItemSpacing="{StaticResource Space.2}" LineSpacing="{StaticResource Space.2}">
+                        <c:ActionButton For="{Binding DeployAction}" />
+                        <c:ActionButton For="{Binding RedeployAction}" />
+                        <c:ActionButton For="{Binding RollBackAction}" />
+                    </WrapPanel>
+                    <ItemsControl ItemsSource="{Binding DeployReasons}" IsVisible="{Binding HasDeployReasons}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                                <TextBlock Classes="small muted" Text="{Binding}" TextWrapping="Wrap" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <WrapPanel ItemSpacing="{StaticResource Space.2}" LineSpacing="{StaticResource Space.2}">
+                        <c:ActionButton For="{Binding OpenAction}" />
+                        <c:ActionButton Classes="ghost" For="{Binding CopyIdAction}" />
+                        <c:ActionButton Classes="ghost" For="{Binding CopyLinkAction}" />
+                    </WrapPanel>
+                    <TextBlock Classes="small muted" Text="{Binding OpenAction.UnavailableReason}" TextWrapping="Wrap"
+                               IsVisible="{Binding OpenAction.UnavailableReason, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                </StackPanel>
+
+                <!-- A waiting deployment a newer one on its way supersedes: approving it is pointless (as the approval says). -->
+                <Border Background="{DynamicResource Surface.Panel}"
+                        BorderBrush="{DynamicResource Status.Waiting.Foreground}"
+                        BorderThickness="{StaticResource Edge.All}"
+                        CornerRadius="{StaticResource Radius.Medium}"
+                        Padding="{StaticResource Inset.3}"
+                        IsVisible="{Binding HasSupersededLines}">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.2}">
+                        <c:StatusDot Status="Waiting" ShowGlyph="True" VerticalAlignment="Top" />
+                        <ItemsControl Grid.Column="1" ItemsSource="{Binding SupersededLines}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="x:String">
+                                    <SelectableTextBlock Text="{Binding}" TextWrapping="Wrap" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Grid>
+                </Border>
+
+                <!-- The runs, in reading order, each part under its heading. -->
+                <StackPanel Spacing="{StaticResource Space.2}">
+                    <TextBlock Classes="small muted" Text="{Binding EmptyLine}" TextWrapping="Wrap"
+                               IsVisible="{Binding EmptyLine, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <ItemsControl ItemsSource="{Binding Links.Items}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="panes:CursorItem">
+                                <StackPanel>
+                                    <TextBlock Classes="title" Margin="{StaticResource Inset.ListGroupGap}"
+                                               Text="{Binding ((d:DeploymentLink)Value).Header}"
+                                               IsVisible="{Binding ((d:DeploymentLink)Value).HasHeader}" />
+                                    <c:LinkButton Classes="ghost" Classes.link-cursor="{Binding IsCursor}" Click="OnLinkClick"
+                                                  AutomationProperties.Name="{Binding ((d:DeploymentLink)Value).Link.ToolTip}"
+                                                  ToolTip.Tip="{Binding ((d:DeploymentLink)Value).Link.ToolTip}"
+                                                  HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                                  Padding="0" BorderThickness="0" Height="{StaticResource Size.Row}">
+                                        <c:TitleFirstRowPanel DataContext="{Binding ((d:DeploymentLink)Value).Link}" x:DataType="items:ItemLink"
+                                                              Spacing="{StaticResource Space.2}" MinimumMetadataWidth="{StaticResource Size.Row.Compact}" Background="Transparent">
+                                            <c:ColourIcon c:TitleFirstRowPanel.Role="Leading" Data="{Binding IconKey, Converter={x:Static design:ResourceGeometryConverter.Instance}}"
+                                                          Colour="{Binding IconColour}" />
+                                            <TextBlock c:TitleFirstRowPanel.Role="Title" Classes="mono" Text="{Binding Label}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                            <TextBlock c:TitleFirstRowPanel.Role="Id" Classes="small muted" Text="{Binding Title}" VerticalAlignment="Center" />
+                                            <TextBlock c:TitleFirstRowPanel.Role="Metadata" Classes="small muted" Text="{Binding Note}"
+                                                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                        </c:TitleFirstRowPanel>
+                                    </c:LinkButton>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+
+                <!-- Notes: the shared stage, Roll back, the runs not read. -->
+                <StackPanel Spacing="{StaticResource Space.2}">
+                    <TextBlock Classes="title" Text="Notes" />
+                    <SelectableTextBlock Classes="secondary" Text="{Binding SharedStageLine}" TextWrapping="Wrap"
+                                         IsVisible="{Binding SharedStageLine, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <SelectableTextBlock Classes="secondary" Text="{Binding RollbackLine}" TextWrapping="Wrap" />
+                    <ItemsControl ItemsSource="{Binding UnknownLines}" IsVisible="{Binding HasUnknown}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                                <SelectableTextBlock Classes="small muted" Text="{Binding}" TextWrapping="Wrap" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </StackPanel>
+            </c:ReadableWidth>
+        </Panel>
+    </ScrollViewer>
+</UserControl>

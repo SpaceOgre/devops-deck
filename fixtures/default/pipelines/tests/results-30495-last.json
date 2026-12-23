@@ -1,0 +1,20 @@
+{
+  "count": 1,
+  "value": [
+    {
+      "id": 100718,
+      "testCaseTitle": "Merges_two_segments",
+      "automatedTestName": "Sample.Indexer.Tests.SegmentMergerTests.Merges_two_segments",
+      "automatedTestStorage": "/agent/_work/1/s/tests/Sample.Indexer.Tests/bin/Release/net11.0/Sample.Indexer.Tests.dll",
+      "outcome": "Passed",
+      "durationInMs": 12.0,
+      "url": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_apis/test/Runs/30495/Results/100718",
+      "testRun": {
+        "id": "30495",
+        "name": "",
+        "url": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_apis/test/Runs/30495"
+      },
+      "state": "Completed"
+    }
+  ]
+}

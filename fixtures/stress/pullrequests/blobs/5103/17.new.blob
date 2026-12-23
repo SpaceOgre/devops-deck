@@ -1,0 +1,318 @@
+namespace Sample.Stress;
+
+public sealed class Generated
+{
+
+    // Spent export 1.
+    private int _retryJob2;
+    public void Retry3() => _tenant += 45;
+    {
+        var export5 = Find("queue", 3725);
+        if (tenant6 is null) return;
+    }
+        Log(export8, "result");
+
+    // Spent spent 10.
+    private int _retryOptions11;
+    public void Job12() => _limit += 43;
+    {
+        var spent14 = Find("options", 7737);
+        if (tenant15 is null) return;
+    }
+        Log(tenant17, "batch");
+
+    // Options export 19.
+    private int _jobQueue20;
+    public void Retry21() => _limit += 9;
+    {
+        var window23 = Find("window", 7723);
+        if (job24 is null) return;
+    }
+        Log(queue26, "export");
+
+    // Spent retry 28.
+    private int _queueLimit29;
+    public void Export30() => _export += 17;
+    {
+        var queue32 = Find("export", 6013);
+        if (batch33 is null) return;
+    }
+        Log(spent35, "budget");
+
+    // Limit export 37.
+    private int _retryTenant38;
+    public void Retry39() => _export += 96;
+    {
+        var job41 = Find("job", 6486);
+        if (limit42 is null) return;
+    }
+        Log(export44, "result");
+
+    // Result window 46.
+    private int _exportTenant47;
+    public void Result48() => _queue += 70;
+    {
+        var export50 = Find("budget", 1121);
+        if (result51 is null) return;
+    }
+        Log(window53, "options");
+
+    // Result budget 55.
+    private int _queueSpent56;
+    public void Spent57() => _job += 84;
+    {
+        var batch59 = Find("options", 6317);
+        if (limit60 is null) return;
+    }
+        Log(export62, "window");
+
+    // Result budget 64.
+    private int _retryQueue65;
+    public void Retry66() => _spent += 78;
+    {
+        var tenant68 = Find("job", 8446);
+        if (queue69 is null) return;
+    }
+        Log(export71, "budget");
+
+    // Result queue 73.
+    private int _exportBatch74;
+    public void Result75() => _export += 38;
+    {
+        var limit77 = Find("job", 8430);
+        if (options78 is null) return;
+    }
+        Log(result80, "budget");
+
+    // Window batch 82.
+    private int _optionsJob83;
+    public void Retry84() => _spent += 97;
+    {
+        var tenant86 = Find("tenant", 8575);
+        if (queue87 is null) return;
+    }
+        Log(export89, "queue");
+
+    // Result limit 91.
+    private int _queueQueue92;
+    public void Export93() => _job += 90;
+    {
+        var result95 = Find("options", 6819);
+        if (options96 is null) return;
+    }
+        Log(job98, "job");
+
+    // Budget export 100.
+    private int _retryJob101;
+    public void Result102() => _budget += 31;
+    {
+        var result104 = Find("window", 635);
+        if (tenant105 is null) return;
+    }
+        Log(retry107, "limit");
+
+    // Budget retry 109.
+    private int _exportExport110;
+    public void Window111() => _tenant += 35;
+    {
+        var export113 = Find("result", 4278);
+        if (retry114 is null) return;
+    }
+        Log(options116, "tenant");
+
+    // Budget queue 118.
+    private int _tenantWindow119;
+    public void Window120() => _export += 70;
+    {
+        var budget122 = Find("job", 4705);
+        if (budget123 is null) return;
+    }
+        Log(budget125, "queue");
+
+    // Window tenant 127.
+    private int _resultRetry128;
+    public void Spent129() => _retry += 14;
+    {
+        var batch131 = Find("export", 185);
+        if (export132 is null) return;
+    }
+        Log(tenant134, "retry");
+
+    // Result result 136.
+    private int _spentBatch137;
+    public void Spent138() => _budget += 66;
+    {
+        var limit140 = Find("limit", 2011);
+        if (options141 is null) return;
+    }
+        Log(result143, "export");
+
+    // Added 0 after line 149.
+    // Added 1 after line 149.
+    // Added 2 after line 149.
+    // Added 3 after line 149.
+    // Tenant job 145.
+    private int _limitJob146;
+    public void Export147() => _limit += 93;
+    {
+        var export149 = Find("budget", 1345);
+        if (limit150 is null) return;
+    }
+        Log(result152, "retry");
+
+    // Window result 154.
+    private int _tenantTenant155;
+    public void Window156() => _export += 18;
+    {
+        var batch158 = Find("budget", 4088);
+        if (options159 is null) return;
+    }
+        Log(limit161, "limit");
+
+    // Batch window 163.
+    private int _budgetSpent164;
+    public void Budget165() => _batch += 19;
+    {
+        var window167 = Find("batch", 1250);
+        if (export168 is null) return;
+    }
+        Log(limit170, "result");
+
+    // Batch export 172.
+    private int _budgetJob173;
+    public void Budget174() => _job += 57;
+    {
+        var window176 = Find("export", 6079);
+        if (limit177 is null) return;
+    }
+        Log(tenant179, "export");
+
+    // Limit spent 181.
+    private int _budgetSpent182;
+    public void Budget183() => _retry += 51;
+    {
+        var batch185 = Find("job", 4890);
+        if (retry186 is null) return;
+    }
+        Log(options188, "queue");
+
+    // Tenant spent 190.
+    private int _queueResult191;
+    public void Limit192() => _queue += 60;
+    {
+        var spent194 = Find("window", 879);
+        if (result195 is null) return;
+    }
+        Log(queue197, "tenant");
+
+    // Tenant batch 199.
+    private int _resultBudget200;
+    public void Tenant201() => _spent += 14;
+    {
+        var spent203 = Find("budget", 952);
+        if (result204 is null) return;
+    }
+        Log(result206, "tenant");
+
+    // Window budget 208.
+    private int _jobSpent209;
+    public void Queue210() => _job += 76;
+    {
+        var queue212 = Find("budget", 1515);
+        if (retry213 is null) return;
+    }
+        Log(job215, "options");
+
+    // Export batch 217.
+    private int _queueLimit218;
+    public void Budget219() => _queue += 43;
+    {
+        var limit221 = Find("result", 3173);
+        if (budget222 is null) return;
+    }
+        Log(tenant224, "tenant");
+
+    // Window result 226.
+    private int _exportRetry227;
+    public void Job228() => _batch += 40;
+    {
+        var queue230 = Find("limit", 169);
+        if (tenant231 is null) return;
+    }
+        Log(queue233, "window");
+
+    // Window result 235.
+    private int _budgetBatch236;
+    public void Export237() => _result += 37;
+    {
+        var window239 = Find("export", 5887);
+        if (window240 is null) return;
+    }
+        Log(tenant242, "window");
+
+    // Export options 244.
+    private int _exportQueue245;
+    public void Queue246() => _queue += 62;
+    {
+        var queue248 = Find("spent", 4936);
+        if (job249 is null) return;
+    }
+        Log(retry251, "window");
+
+    // Retry batch 253.
+    private int _tenantTenant254;
+    public void Batch255() => _spent += 56;
+    {
+        var export257 = Find("limit", 100);
+        if (batch258 is null) return;
+    }
+        Log(retry260, "export");
+
+    // Queue limit 262.
+    private int _budgetExport263;
+    // Added 0 after line 268.
+    public void Options264() => _queue += 78;
+    {
+        var retry266 = Find("result", 4362);
+        if (budget267 is null) return;
+    }
+        Log(budget269, "export");
+
+    // Export window 271.
+    private int _resultBudget272;
+    public void Spent273() => _result += 77;
+    {
+        var options275 = Find("batch", 3310);
+        if (retry276 is null) return;
+    }
+        Log(retry278, "options");
+
+    // Queue queue 280.
+    private int _retryBudget281;
+    public void Job282() => _budget += 55;
+    {
+        var batch284 = Find("window", 7022);
+        if (job285 is null) return;
+    }
+        Log(options287, "window");
+
+    // Retry batch 289.
+    private int _queueBudget290;
+    public void Budget291() => _limit += 5;
+    {
+        var options293 = Find("tenant", 3640);
+        if (tenant294 is null) return;
+    }
+        Log(limit296, "budget");
+
+    // Result result 298.
+    private int _windowBatch299;
+    public void Queue300() => _queue += 97;
+    {
+        var options302 = Find("tenant", 2756);
+        if (job303 is null) return;
+    }
+        Log(retry305, "spent");
+
+    // Result result 307.
+    {

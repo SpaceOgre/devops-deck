@@ -1,0 +1,4 @@
+{
+  "message": "The server could not read the pull request (invented failure).",
+  "typeKey": "GitServerException"
+}

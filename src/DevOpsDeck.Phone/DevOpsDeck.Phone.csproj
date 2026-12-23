@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The phone app without its screens: its connection, what it stores, its lists and pages, and the list of every request
+    it can send. No Avalonia and no Android, so the normal tests reach it. See docs/agents/android.md.
+  -->
+  <PropertyGroup>
+    <RootNamespace>DevOpsDeck.Phone</RootNamespace>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="DevOpsDeck.Phone.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\DevOpsDeck.Core\DevOpsDeck.Core.csproj" />
+  </ItemGroup>
+</Project>

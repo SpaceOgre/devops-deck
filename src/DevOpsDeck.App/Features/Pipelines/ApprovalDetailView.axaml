@@ -1,0 +1,140 @@
+<!--
+  The detail pane for the selected deploy approval (part of the slice's public contract; the home page shows it): the
+  newer-run warning first when there is one, then pipeline, run, branch, commit, the stage and resource waiting, the
+  requirement in words, the instructions as plain selectable text (never rendered), the timeout, every approver with
+  their answer, the actions with their shortcuts, and the run's stages as the run detail shows them.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:pl="using:DevOpsDeck.App.Features.Pipelines"
+             xmlns:items="using:DevOpsDeck.App.Shared.Items"
+             x:Class="DevOpsDeck.App.Features.Pipelines.ApprovalDetailView"
+             x:DataType="pl:ApprovalDetailViewModel">
+    <ScrollViewer Background="{DynamicResource Surface.App}">
+        <Panel>
+            <TextBlock Classes="muted"
+                       Margin="{StaticResource Inset.6}"
+                       TextWrapping="Wrap"
+                       IsVisible="{Binding !HasSelection}"
+                       Text="Select a deploy approval to see what it waits for." />
+
+            <c:ReadableWidth>
+            <StackPanel Margin="{StaticResource Inset.6}" Spacing="{StaticResource Space.6}" IsVisible="{Binding HasSelection}">
+                <TextBlock Classes="small muted" Text="{Binding Selected.UpdatedText}"
+                           ToolTip.Tip="{Binding Selected.UpdatedToolTip}"
+                           IsVisible="{Binding Selected.UpdatedText, Converter={x:Static StringConverters.IsNotNullOrEmpty}, FallbackValue=False}" />
+                <!-- Header -->
+                <StackPanel Spacing="{StaticResource Space.2}">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                        <c:StatusDot Status="Waiting" ShowGlyph="True" />
+                        <TextBlock Classes="secondary" Text="{Binding Selected.HeaderText}" VerticalAlignment="Center" />
+                        <SelectableTextBlock Classes="mono muted" Text="{Binding Selected.RunName}" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <SelectableTextBlock Classes="heading" Text="{Binding Selected.Title}" TextWrapping="Wrap" />
+                    <TextBlock Classes="secondary" Text="{Binding Selected.Waiting}" TextWrapping="Wrap" />
+                    <TextBlock Classes="secondary" Text="{Binding Selected.DeploysText}" TextWrapping="Wrap"
+                               IsVisible="{Binding Selected.DeploysText, Converter={x:Static StringConverters.IsNotNullOrEmpty}, FallbackValue=False}" />
+                </StackPanel>
+
+                <!-- A newer run waits at, or passed, the same stage: said before anything else. -->
+                <Border Background="{DynamicResource Surface.Panel}"
+                        BorderBrush="{DynamicResource Status.Waiting.Foreground}"
+                        BorderThickness="{StaticResource Edge.All}"
+                        CornerRadius="{StaticResource Radius.Medium}"
+                        Padding="{StaticResource Inset.3}"
+                        IsVisible="{Binding Selected.HasNewer, FallbackValue=False}">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.2}">
+                        <c:StatusDot Status="Waiting" ShowGlyph="True" VerticalAlignment="Top" />
+                        <SelectableTextBlock Grid.Column="1" Text="{Binding Selected.NewerWarning}" TextWrapping="Wrap" />
+                    </Grid>
+                </Border>
+
+                <!-- Facts -->
+                <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="{StaticResource Space.4}" RowSpacing="{StaticResource Space.2}">
+                    <TextBlock Classes="muted" Text="Branch" />
+                    <SelectableTextBlock Grid.Column="1" Classes="mono secondary" Text="{Binding Selected.Branch}" TextWrapping="Wrap" />
+                    <TextBlock Grid.Row="1" Classes="muted" Text="Commit" />
+                    <SelectableTextBlock Grid.Row="1" Grid.Column="1" Classes="secondary" Text="{Binding Selected.CommitLine}" TextWrapping="Wrap"
+                                         IsVisible="{Binding Selected.HasCommit, FallbackValue=False}" />
+                    <TextBlock Grid.Row="1" Grid.Column="1" Classes="muted" Text="Not given" IsVisible="{Binding !Selected.HasCommit, FallbackValue=False}" />
+                    <TextBlock Grid.Row="2" Classes="muted" Text="Requested for" />
+                    <SelectableTextBlock Grid.Row="2" Grid.Column="1" Classes="secondary" Text="{Binding Selected.RequestedLine}" TextWrapping="Wrap" />
+                    <TextBlock Grid.Row="3" Classes="muted" Text="{Binding Selected.Snapshot.StageFactLabel, FallbackValue='Stage'}" />
+                    <SelectableTextBlock Grid.Row="3" Grid.Column="1" Classes="secondary" Text="{Binding Selected.Snapshot.StageLabel, FallbackValue=''}" TextWrapping="Wrap" />
+                    <TextBlock Grid.Row="4" Classes="muted" Text="Resource" />
+                    <SelectableTextBlock Grid.Row="4" Grid.Column="1" Classes="secondary" Text="{Binding Selected.ResourceLine}" TextWrapping="Wrap" />
+                    <TextBlock Grid.Row="5" Classes="muted" Text="Waiting since" />
+                    <TextBlock Grid.Row="5" Grid.Column="1" Classes="secondary" Text="{Binding Selected.WaitingLine}" TextWrapping="Wrap" />
+                    <TextBlock Grid.Row="6" Classes="muted" Text="Requires" />
+                    <TextBlock Grid.Row="6" Grid.Column="1" Classes="secondary" Text="{Binding Selected.Requirement}" TextWrapping="Wrap" />
+                    <TextBlock Grid.Row="7" Classes="muted" Text="Timeout" IsVisible="{Binding Selected.HasTimeout, FallbackValue=False}" />
+                    <TextBlock Grid.Row="7" Grid.Column="1" Classes="secondary" Text="{Binding Selected.Timeout}" TextWrapping="Wrap"
+                               IsVisible="{Binding Selected.HasTimeout, FallbackValue=False}" />
+                </Grid>
+
+                <!-- One that waits for others: who was asked, whether I may answer, and each approver's answer. -->
+                <StackPanel Spacing="{StaticResource Space.2}" IsVisible="{Binding Selected.ForOthers, FallbackValue=False}">
+                    <SelectableTextBlock Text="{Binding Selected.AskedSentence}" TextWrapping="Wrap" />
+                    <pl:ApproverList Items="{Binding Selected.Approvers, FallbackValue={x:Null}}" />
+                </StackPanel>
+
+                <!-- Actions: Approve and Reject go through the confirm dialog, each with an optional comment. -->
+                <StackPanel Spacing="{StaticResource Space.2}">
+                    <WrapPanel ItemSpacing="{StaticResource Space.2}" LineSpacing="{StaticResource Space.2}"
+                               IsVisible="{Binding Selected.ForOthers, FallbackValue=False}">
+                        <c:ActionButton Classes="primary" Text="Approve for them…" Keys="A" Command="{Binding ApproveAction.Command}" />
+                        <c:ActionButton Classes="danger" Text="Reject…" Keys="X" Command="{Binding RejectAction.Command}" />
+                        <c:ActionButton Classes="ghost" Text="Open in browser" Keys="O" Command="{Binding OpenAction.Command}" />
+                    </WrapPanel>
+                    <WrapPanel ItemSpacing="{StaticResource Space.2}" LineSpacing="{StaticResource Space.2}"
+                               IsVisible="{Binding !Selected.ForOthers, FallbackValue=True}">
+                        <c:ActionButton Classes="primary" For="{Binding ApproveAction}" />
+                        <c:ActionButton Classes="danger" For="{Binding RejectAction}" />
+                        <c:ActionButton Classes="ghost" For="{Binding OpenAction}" />
+                    </WrapPanel>
+                    <TextBlock Classes="small muted" Text="{Binding UnavailableReason}" TextWrapping="Wrap"
+                               IsVisible="{Binding UnavailableReason, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <TextBlock Classes="small muted" Text="{Binding OpenAction.UnavailableReason}" TextWrapping="Wrap"
+                               IsVisible="{Binding OpenAction.UnavailableReason, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                </StackPanel>
+
+                <!-- The pane's links: the run waiting and the newer run (j/k and Enter beside, Shift+Enter or Ctrl+click the browser). -->
+                <StackPanel IsVisible="{Binding Links.HasItems}">
+                    <c:SectionHeader Title="Runs" />
+                    <Separator />
+                    <items:ItemLinkList DataContext="{Binding Links}" />
+                </StackPanel>
+
+                <!-- Instructions, as written (plain text) -->
+                <StackPanel Spacing="{StaticResource Space.1}" IsVisible="{Binding Selected.HasInstructions, FallbackValue=False}">
+                    <c:SectionHeader Title="Instructions" />
+                    <SelectableTextBlock Classes="secondary" Text="{Binding Selected.Instructions}" TextWrapping="Wrap" />
+                </StackPanel>
+
+                <!-- Approvers and their answers (above, for one that waits for others) -->
+                <StackPanel IsVisible="{Binding !Selected.ForOthers, FallbackValue=True}">
+                    <c:SectionHeader Title="Approvers" Count="{Binding Selected.Approvers.Count, StringFormat={}{0}, FallbackValue=''}" />
+                    <Separator />
+                    <pl:ApproverList Items="{Binding Selected.Approvers, FallbackValue={x:Null}}" />
+                </StackPanel>
+
+                <!-- The run's stages -->
+                <StackPanel>
+                    <c:SectionHeader Title="Stages" Count="{Binding Selected.Stages.Count, StringFormat={}{0}, FallbackValue=''}" />
+                    <Separator />
+                    <ItemsControl ItemsSource="{Binding Selected.Stages}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="pl:StageRow">
+                                <c:ListRow Status="{Binding Status}" Title="{Binding Name}" Metadata="{Binding State}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Classes="small muted" Text="The run's stages are not known." TextWrapping="Wrap" Margin="{StaticResource Inset.RowLine}"
+                               IsVisible="{Binding Selected.HasNoStages, FallbackValue=False}" />
+                </StackPanel>
+            </StackPanel>
+            </c:ReadableWidth>
+        </Panel>
+    </ScrollViewer>
+</UserControl>

@@ -1,0 +1,34 @@
+<!-- Settings › About. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:s="using:DevOpsDeck.App.Features.Settings"
+             x:Class="DevOpsDeck.App.Features.Settings.AboutSettingsView"
+             x:DataType="s:AboutSettingsViewModel">
+    <ScrollViewer>
+        <c:ReadableWidth MaxContentWidth="{StaticResource Size.SettingsPage.Max}">
+            <StackPanel Margin="{StaticResource Inset.6}" Spacing="{StaticResource Space.6}">
+                <TextBlock Classes="heading" Text="About" AutomationProperties.HeadingLevel="1" />
+                <c:SettingCard>
+                    <c:SettingRow Title="Version">
+                        <SelectableTextBlock Classes="mono" Text="{Binding Version, Mode=OneTime}" />
+                    </c:SettingRow>
+                </c:SettingCard>
+
+                <c:SettingCard Title="On this computer" HelpCommand="{Binding OpenHelpCommand}" HelpTip="Help: What is stored, and where">
+                    <c:SettingRow Title="Data folder">
+                        <c:SettingRow.Detail>
+                            <SelectableTextBlock Text="{Binding DataDirectory, Mode=OneTime}" TextWrapping="Wrap" />
+                        </c:SettingRow.Detail>
+                    </c:SettingRow>
+                    <c:SettingRow Title="Log folder" Description="{x:Static s:AboutSettingsViewModel.LogNote}">
+                        <Button Content="Open" Command="{Binding OpenLogFolderCommand}" AutomationProperties.Name="Open the log folder" />
+                        <c:SettingRow.Detail>
+                            <SelectableTextBlock Text="{Binding LogDirectory, Mode=OneTime}" TextWrapping="Wrap" />
+                        </c:SettingRow.Detail>
+                    </c:SettingRow>
+                </c:SettingCard>
+            </StackPanel>
+        </c:ReadableWidth>
+    </ScrollViewer>
+</UserControl>

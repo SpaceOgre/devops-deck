@@ -1,0 +1,65 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- The exe's icon in Explorer and the taskbar; drawn by tools/app-icon/make_icon.py. -->
+    <ApplicationIcon>Assets\AppIcon.ico</ApplicationIcon>
+    <RootNamespace>DevOpsDeck.App</RootNamespace>
+    <AssemblyName>DevOpsDeck</AssemblyName>
+    <!-- [LibraryImport] (Shared/Secrets) generates unsafe marshalling code. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <PropertyGroup Label="Publishing">
+    <!-- Ship as Native AOT: `dotnet publish src/DevOpsDeck.App -c Release -r win-x64`. See AGENTS.md. -->
+    <PublishAot>true</PublishAot>
+    <!-- Run the trim, AOT and single-file analyzers on every build, so a warning fails the build
+         (TreatWarningsAsErrors) long before anyone publishes. -->
+    <IsAotCompatible>true</IsAotCompatible>
+    <!-- Keep debug symbols (ours ~75 MB, SkiaSharp's and HarfBuzz's ~100 MB) out of the folder we hand out.
+         Ours stay in obj/ for diagnosing a crash; the native packages' ones are removed below. -->
+    <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
+  </PropertyGroup>
+  <Target Name="RemoveNativeSymbolsFromPublish" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Extension)' == '.pdb'" />
+    </ItemGroup>
+  </Target>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="Avalonia.Fonts.Inter" />
+    <PackageReference Include="Avalonia.Themes.Fluent" />
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="MarkView.Avalonia" />
+    <PackageReference Include="MarkView.Avalonia.SyntaxHighlighting" />
+    <PackageReference Include="TextMateSharp" />
+    <PackageReference Include="TextMateSharp.Grammars" />
+    <PackageReference Include="Microsoft.Data.Sqlite" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The window's title bar and Alt+Tab icon (MainWindow.axaml). -->
+    <AvaloniaResource Include="Assets\AppIcon.ico" />
+    <!-- The gallery's Markdown image (Shared/Design/Gallery/GalleryImages). -->
+    <AvaloniaResource Include="Shared\Design\Gallery\sample-diagram.png" />
+    <AvaloniaResource Include="Shared\Design\Gallery\sample-avatar.png" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Help topics and their pictures (Features/Help/HelpTopics), read from the assembly so Native AOT and one folder still
+         work. A picture is named by its file name alone in a topic; docs/agents/help.md says how to add both. -->
+    <EmbeddedResource Include="Features\Help\Topics\*.md" LogicalName="help/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Features\Help\Pictures\*.png" LogicalName="help/pictures/%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Native AOT: drop the TextMate grammars and themes the app never loads (about 5 MB; see the file). -->
+    <IlcArg Include="--substitution:$(MSBuildThisFileDirectory)TextMateGrammars.Substitutions.xml" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="DevOpsDeck.App.Tests" />
+    <InternalsVisibleTo Include="DevOpsDeck.App.UiTests" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\DevOpsDeck.AzureDevOps\DevOpsDeck.AzureDevOps.csproj" />
+    <ProjectReference Include="..\DevOpsDeck.Core\DevOpsDeck.Core.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,89 @@
+using System.Text.Json.Serialization;
+
+namespace DevOpsDeck.App.Shell.Fixtures;
+
+/// <summary>
+/// <c>manifest.json</c> in a fixture folder: the connection the app starts with, and which file answers each
+/// Azure DevOps request (method plus path relative to the organisation, query ignored).
+/// </summary>
+/// <param name="Connection">The saved connection to start with.</param>
+/// <param name="Responses">The answers.</param>
+/// <param name="Now">
+/// The moment fixture mode starts at: the app's clock (<see cref="FixtureClock"/>) begins there and runs on, so ages,
+/// sprint phases and "days left" look the same whatever day the fixtures are used. Left out: the real time.
+/// </param>
+public sealed record FixtureManifest(FixtureConnection? Connection, IReadOnlyList<FixtureResponse>? Responses, DateTimeOffset? Now = null)
+{
+    /// <summary>The manifest's file name in a fixtures folder.</summary>
+    public const string FileName = "manifest.json";
+}
+
+/// <summary>The connection fixture mode starts with; the token is a dummy kept in memory.</summary>
+/// <param name="MergeQueue">The merge queue section, as an imported profile would give it.</param>
+/// <param name="PullRequests">The pull request section, as an imported profile would give it.</param>
+/// <param name="Release">The release section, as an imported profile would give it.</param>
+/// <param name="Environments">The environments, as an imported profile would give them.</param>
+/// <param name="Deployments">The deployments section, as an imported profile would give it.</param>
+/// <param name="Versioning">The versioning section, as an imported profile would give it.</param>
+/// <param name="ProfileFile">
+/// The profile file (relative to the fixture folder) whose text the connection keeps as if it had been imported: what
+/// Settings › Team profile shows and Export writes. Its sections must be the ones above (a test checks it); left out, the
+/// editor writes the document from the sections.
+/// </param>
+public sealed record FixtureConnection(
+    string OrganizationUrl,
+    string Project,
+    Guid ProjectId,
+    string Team,
+    Guid TeamId,
+    string? SignedInAs,
+    Shared.Profiles.MergeQueueSettings? MergeQueue = null,
+    Shared.Profiles.PullRequestSettings? PullRequests = null,
+    Shared.Profiles.ReleaseRhythm? Release = null,
+    IReadOnlyList<Shared.Profiles.EnvironmentSettings>? Environments = null,
+    Shared.Profiles.DeploymentSettings? Deployments = null,
+    Shared.Profiles.VersioningSettings? Versioning = null,
+    string? ProfileFile = null)
+{
+    /// <summary>The profile sections as one record, as an imported profile gives them.</summary>
+    [JsonIgnore]
+    public Shared.Profiles.ConnectionProfile Profile => new(MergeQueue, PullRequests, Release, Environments, Deployments, Versioning);
+}
+
+/// <summary>One answer: <paramref name="File"/> (relative to the folder) for <paramref name="Method"/> <paramref name="Path"/>.</summary>
+/// <param name="Method">The HTTP method, <c>GET</c> when left out; <c>PUT</c> and <c>PATCH</c> answer writes, <c>POST</c> queries (WIQL, batch reads; the body is not matched).</param>
+/// <param name="Path">The path relative to the organisation, unescaped (<c>Sample Project/_apis/...</c>).</param>
+/// <param name="File">The JSON file with the body, or an image (<c>.png</c>, <c>.jpg</c>, <c>.gif</c>) served as its bytes.</param>
+/// <param name="Status">The HTTP status, 200 when left out.</param>
+/// <param name="Query">
+/// Query parameters the request must carry, unescaped, as <c>name=value&amp;name=value</c>; when several entries
+/// share a method and path, the one with the most matching parameters answers. Left out: any query matches.
+/// </param>
+/// <param name="Host">
+/// Another host the entry answers on, such as <c>vssps.dev.azure.com</c> (the identity service, profile pictures); then
+/// <paramref name="Path"/> is relative to <c>/{organisation name}/</c> on that host. Left out: the organisation's host.
+/// </param>
+/// <param name="Body">
+/// Texts the request's body must each contain (exactly, as sent): a run's dry run (<c>"previewRun":true</c>) and the run
+/// itself share a path. Each one counts like a query parameter when the most specific entry is picked. Left out: any body.
+/// </param>
+/// <param name="Delay">
+/// Milliseconds to wait before answering, for a screenshot of a loading state (longer than a screenshot waits, it shows
+/// still loading). Left out: at once.
+/// </param>
+public sealed record FixtureResponse(
+    string? Method,
+    string Path,
+    string File,
+    int? Status,
+    string? Query = null,
+    string? Host = null,
+    IReadOnlyList<string>? Body = null,
+    int? Delay = null);
+
+[JsonSourceGenerationOptions(
+    PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
+    ReadCommentHandling = System.Text.Json.JsonCommentHandling.Skip,
+    AllowTrailingCommas = true)]
+[JsonSerializable(typeof(FixtureManifest))]
+internal sealed partial class FixtureJsonContext : JsonSerializerContext;

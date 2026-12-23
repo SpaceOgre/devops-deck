@@ -1,0 +1,428 @@
+{
+  "count": 12,
+  "value": [
+    {
+      "id": 9121,
+      "buildNumber": "20261214.2",
+      "status": "notStarted",
+      "queueTime": "2026-12-14T09:27:10Z",
+      "sourceBranch": "refs/heads/main",
+      "sourceVersion": "b7e1c2d3a4f5061728394a5b6c7d8e9f00112233",
+      "reason": "manual",
+      "requestedFor": {
+        "id": "5a3c1e00-0000-4000-8000-000000000001",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+        "displayName": "Alex Example",
+        "uniqueName": "alex.example@example.test"
+      },
+      "requestedBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000001",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+        "displayName": "Alex Example",
+        "uniqueName": "alex.example@example.test"
+      },
+      "definition": {
+        "id": 42,
+        "name": "billing-web CI",
+        "path": "\\Services"
+      },
+      "triggerInfo": {},
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=9121"
+        }
+      }
+    },
+    {
+      "id": 9140,
+      "buildNumber": "20261214.3",
+      "status": "completed",
+      "result": "succeeded",
+      "queueTime": "2026-12-14T08:50:00Z",
+      "startTime": "2026-12-14T08:51:00Z",
+      "finishTime": "2026-12-14T09:08:40Z",
+      "sourceBranch": "refs/heads/main",
+      "sourceVersion": "a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4",
+      "reason": "individualCI",
+      "requestedFor": {
+        "id": "5a3c1e00-0000-4000-8000-000000000011",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+        "displayName": "Noor Sample",
+        "uniqueName": "noor.sample@example.test"
+      },
+      "requestedBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000011",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+        "displayName": "Noor Sample",
+        "uniqueName": "noor.sample@example.test"
+      },
+      "definition": {
+        "id": 42,
+        "name": "billing-web CI",
+        "path": "\\Services"
+      },
+      "triggerInfo": {
+        "ci.message": "Show the invoice total with tax"
+      },
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=9140"
+        }
+      }
+    },
+    {
+      "id": 9144,
+      "buildNumber": "20261213.6",
+      "status": "completed",
+      "result": "failed",
+      "queueTime": "2026-12-13T12:40:00Z",
+      "startTime": "2026-12-13T12:41:00Z",
+      "finishTime": "2026-12-13T13:02:15Z",
+      "sourceBranch": "refs/heads/feature/invoice-pdf",
+      "sourceVersion": "d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7",
+      "reason": "manual",
+      "requestedFor": {
+        "id": "5a3c1e00-0000-4000-8000-000000000011",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+        "displayName": "Noor Sample",
+        "uniqueName": "noor.sample@example.test"
+      },
+      "requestedBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000011",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+        "displayName": "Noor Sample",
+        "uniqueName": "noor.sample@example.test"
+      },
+      "definition": {
+        "id": 42,
+        "name": "billing-web CI",
+        "path": "\\Services"
+      },
+      "triggerInfo": {
+        "ci.message": "Render the invoice as a PDF"
+      },
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=9144"
+        }
+      }
+    },
+    {
+      "id": 9114,
+      "buildNumber": "20261213.6",
+      "status": "completed",
+      "result": "canceled",
+      "queueTime": "2026-12-13T11:02:00Z",
+      "startTime": "2026-12-13T11:03:00Z",
+      "finishTime": "2026-12-13T11:20:45Z",
+      "sourceBranch": "refs/heads/feature/invoice-pdf",
+      "sourceVersion": "2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e",
+      "reason": "manual",
+      "requestedFor": {
+        "id": "5a3c1e00-0000-4000-8000-000000000001",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+        "displayName": "Alex Example",
+        "uniqueName": "alex.example@example.test"
+      },
+      "requestedBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000001",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+        "displayName": "Alex Example",
+        "uniqueName": "alex.example@example.test"
+      },
+      "definition": {
+        "id": 42,
+        "name": "billing-web CI",
+        "path": "\\Services"
+      },
+      "triggerInfo": {},
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=9114"
+        }
+      }
+    },
+    {
+      "id": 9100,
+      "buildNumber": "20261210.2",
+      "status": "completed",
+      "result": "failed",
+      "queueTime": "2026-12-10T08:00:00Z",
+      "startTime": "2026-12-10T08:01:00Z",
+      "finishTime": "2026-12-10T08:20:00Z",
+      "sourceBranch": "refs/heads/main",
+      "sourceVersion": "6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192",
+      "reason": "individualCI",
+      "requestedFor": {
+        "id": "5a3c1e00-0000-4000-8000-000000000001",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+        "displayName": "Alex Example",
+        "uniqueName": "alex.example@example.test"
+      },
+      "requestedBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000001",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+        "displayName": "Alex Example",
+        "uniqueName": "alex.example@example.test"
+      },
+      "definition": {
+        "id": 42,
+        "name": "billing-web CI",
+        "path": "\\Services"
+      },
+      "triggerInfo": {},
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=9100"
+        }
+      }
+    },
+    {
+      "id": 9149,
+      "buildNumber": "20261209.2",
+      "status": "completed",
+      "result": "succeeded",
+      "queueTime": "2026-12-09T14:00:00Z",
+      "startTime": "2026-12-09T14:00:50Z",
+      "finishTime": "2026-12-09T14:16:30Z",
+      "sourceBranch": "refs/heads/main",
+      "sourceVersion": "3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c",
+      "reason": "individualCI",
+      "requestedFor": {
+        "id": "5a3c1e00-0000-4000-8000-000000000011",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+        "displayName": "Noor Sample",
+        "uniqueName": "noor.sample@example.test"
+      },
+      "requestedBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000011",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+        "displayName": "Noor Sample",
+        "uniqueName": "noor.sample@example.test"
+      },
+      "definition": {
+        "id": 42,
+        "name": "billing-web CI",
+        "path": "\\Services"
+      },
+      "triggerInfo": {
+        "ci.message": "Update the payment provider client"
+      },
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=9149"
+        }
+      }
+    },
+    {
+      "id": 8354,
+      "buildNumber": "20261208.1",
+      "status": "completed",
+      "result": "succeeded",
+      "queueTime": "2026-12-08T00:00:00Z",
+      "startTime": "2026-12-08T00:01:00Z",
+      "finishTime": "2026-12-08T00:39:00Z",
+      "sourceBranch": "refs/heads/main",
+      "sourceVersion": "1f0cd65d83e4597ea8a415841554127d661ffec4",
+      "reason": "individualCI",
+      "requestedFor": {
+        "id": "5a3c1e00-0000-4000-8000-000000000011",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+        "displayName": "Noor Sample",
+        "uniqueName": "noor.sample@example.test"
+      },
+      "requestedBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000011",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+        "displayName": "Noor Sample",
+        "uniqueName": "noor.sample@example.test"
+      },
+      "definition": {
+        "id": 42,
+        "name": "billing-web CI",
+        "path": "\\Services"
+      },
+      "triggerInfo": {},
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=8354"
+        }
+      }
+    },
+    {
+      "id": 8336,
+      "buildNumber": "20261206.7",
+      "status": "completed",
+      "result": "succeeded",
+      "queueTime": "2026-12-06T07:07:00Z",
+      "startTime": "2026-12-06T07:07:00Z",
+      "finishTime": "2026-12-06T07:38:00Z",
+      "sourceBranch": "refs/heads/main",
+      "sourceVersion": "18fbd68ecf6928889562f07614ccf4853a5821d9",
+      "reason": "individualCI",
+      "requestedFor": {
+        "id": "5a3c1e00-0000-4000-8000-000000000002",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAy",
+        "displayName": "Robin Sample",
+        "uniqueName": "robin.sample@example.test"
+      },
+      "requestedBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000002",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAy",
+        "displayName": "Robin Sample",
+        "uniqueName": "robin.sample@example.test"
+      },
+      "definition": {
+        "id": 42,
+        "name": "billing-web CI",
+        "path": "\\Services"
+      },
+      "triggerInfo": {},
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=8336"
+        }
+      }
+    },
+    {
+      "id": 8310,
+      "buildNumber": "20261204.3",
+      "status": "completed",
+      "result": "succeeded",
+      "queueTime": "2026-12-04T15:51:00Z",
+      "startTime": "2026-12-04T15:51:00Z",
+      "finishTime": "2026-12-04T16:20:00Z",
+      "sourceBranch": "refs/heads/feature/invoice-pdf",
+      "sourceVersion": "d857a298b76269fc7c19a961815b38b747e0bca4",
+      "reason": "individualCI",
+      "requestedFor": {
+        "id": "5a3c1e00-0000-4000-8000-000000000012",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+        "displayName": "Ivo Sample",
+        "uniqueName": "ivo.sample@example.test"
+      },
+      "requestedBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000012",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+        "displayName": "Ivo Sample",
+        "uniqueName": "ivo.sample@example.test"
+      },
+      "definition": {
+        "id": 42,
+        "name": "billing-web CI",
+        "path": "\\Services"
+      },
+      "triggerInfo": {},
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=8310"
+        }
+      }
+    },
+    {
+      "id": 8285,
+      "buildNumber": "20261202.8",
+      "status": "completed",
+      "result": "succeeded",
+      "queueTime": "2026-12-02T23:48:00Z",
+      "startTime": "2026-12-02T23:48:00Z",
+      "finishTime": "2026-12-03T00:27:00Z",
+      "sourceBranch": "refs/heads/feature/invoice-pdf",
+      "sourceVersion": "9ba120cba2aadb9565e98a072286f06705c694b2",
+      "reason": "individualCI",
+      "requestedFor": {
+        "id": "5a3c1e00-0000-4000-8000-000000000011",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+        "displayName": "Noor Sample",
+        "uniqueName": "noor.sample@example.test"
+      },
+      "requestedBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000011",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+        "displayName": "Noor Sample",
+        "uniqueName": "noor.sample@example.test"
+      },
+      "definition": {
+        "id": 42,
+        "name": "billing-web CI",
+        "path": "\\Services"
+      },
+      "triggerInfo": {},
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=8285"
+        }
+      }
+    },
+    {
+      "id": 8257,
+      "buildNumber": "20261201.6",
+      "status": "completed",
+      "result": "succeeded",
+      "queueTime": "2026-12-01T07:03:00Z",
+      "startTime": "2026-12-01T07:06:00Z",
+      "finishTime": "2026-12-01T07:15:00Z",
+      "sourceBranch": "refs/heads/main",
+      "sourceVersion": "4ff9c441b1e01e0823ebe8c31a373d32eafdb3c3",
+      "reason": "individualCI",
+      "requestedFor": {
+        "id": "5a3c1e00-0000-4000-8000-000000000001",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+        "displayName": "Alex Example",
+        "uniqueName": "alex.example@example.test"
+      },
+      "requestedBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000001",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+        "displayName": "Alex Example",
+        "uniqueName": "alex.example@example.test"
+      },
+      "definition": {
+        "id": 42,
+        "name": "billing-web CI",
+        "path": "\\Services"
+      },
+      "triggerInfo": {},
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=8257"
+        }
+      }
+    },
+    {
+      "id": 8228,
+      "buildNumber": "20261129.9",
+      "status": "completed",
+      "result": "succeeded",
+      "queueTime": "2026-11-29T13:44:00Z",
+      "startTime": "2026-11-29T13:46:00Z",
+      "finishTime": "2026-11-29T13:50:00Z",
+      "sourceBranch": "refs/heads/main",
+      "sourceVersion": "7c8e084d0bf6f1ad2cffb3103a7aa4c7b532086a",
+      "reason": "individualCI",
+      "requestedFor": {
+        "id": "5a3c1e00-0000-4000-8000-000000000011",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+        "displayName": "Noor Sample",
+        "uniqueName": "noor.sample@example.test"
+      },
+      "requestedBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000011",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+        "displayName": "Noor Sample",
+        "uniqueName": "noor.sample@example.test"
+      },
+      "definition": {
+        "id": 42,
+        "name": "billing-web CI",
+        "path": "\\Services"
+      },
+      "triggerInfo": {},
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=8228"
+        }
+      }
+    }
+  ]
+}

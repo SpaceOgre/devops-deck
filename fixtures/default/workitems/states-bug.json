@@ -1,0 +1,34 @@
+{
+  "count": 6,
+  "value": [
+    {
+      "name": "New",
+      "category": "Proposed"
+    },
+    {
+      "name": "Active",
+      "color": "007acc",
+      "category": "InProgress"
+    },
+    {
+      "name": "In review",
+      "color": "773b93",
+      "category": "InProgress"
+    },
+    {
+      "name": "Resolved",
+      "color": "ff9d00",
+      "category": "Resolved"
+    },
+    {
+      "name": "Ready to verify",
+      "color": "f2cb1d",
+      "category": "Resolved"
+    },
+    {
+      "name": "Closed",
+      "color": "339933",
+      "category": "Completed"
+    }
+  ]
+}

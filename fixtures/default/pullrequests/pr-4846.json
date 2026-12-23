@@ -1,0 +1,55 @@
+{
+  "pullRequestId": 4846,
+  "title": "Limit login attempts per tenant",
+  "status": "active",
+  "isDraft": false,
+  "createdBy": {
+    "id": "5a3c1e00-0000-4000-8000-000000000013",
+    "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEz",
+    "displayName": "Mika Sample",
+    "uniqueName": "mika@example.test"
+  },
+  "creationDate": "2026-12-12T15:30:00Z",
+  "sourceRefName": "refs/heads/feature/login-limits",
+  "targetRefName": "refs/heads/develop",
+  "mergeStatus": "succeeded",
+  "repository": {
+    "id": "5a3c1e00-0000-4000-8000-000000000501",
+    "name": "orders-api",
+    "webUrl": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_git/orders-api",
+    "project": {
+      "id": "5a3c1e00-0000-4000-8000-000000000101",
+      "name": "Sample Project"
+    }
+  },
+  "reviewers": [
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000012",
+      "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+      "displayName": "Ivo Sample",
+      "uniqueName": "ivo@example.test",
+      "vote": -5
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000011",
+      "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+      "displayName": "Noor Sample",
+      "uniqueName": "noor@example.test",
+      "vote": 0
+    }
+  ],
+  "url": "https://dev.azure.com/fabrikam-sample/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/pullRequests/4846",
+  "description": "Five failed logins per tenant in ten minutes lock the tenant out for a quarter of an hour.",
+  "labels": [
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000900",
+      "name": "Backend",
+      "active": true
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000901",
+      "name": "Security",
+      "active": true
+    }
+  ]
+}

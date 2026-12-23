@@ -1,0 +1,43 @@
+using System;
+using System.Threading;
+
+namespace Sample.Export;
+
+/// <summary>One tenant's retries in the current window.</summary>
+internal sealed class TenantBudget(int limit, TimeSpan window)
+{
+    private readonly Lock _gate = new();
+    private int _spent;
+    private DateTimeOffset _windowStart = DateTimeOffset.MinValue;
+
+    public int Remaining
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return Math.Max(0, limit - _spent);
+            }
+        }
+    }
+
+    public bool TrySpend(DateTimeOffset now)
+    {
+        lock (_gate)
+        {
+            if (now - _windowStart >= window)
+            {
+                _windowStart = now;
+                _spent = 0;
+            }
+
+            if (_spent >= limit)
+            {
+                return false;
+            }
+
+            _spent++;
+            return true;
+        }
+    }
+}

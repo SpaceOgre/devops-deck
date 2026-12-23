@@ -1,0 +1,87 @@
+<!--
+  The detail pane for the selected pipeline of the Pipelines view: its name, folder and id, its queue state (paused or
+  disabled), Run new (refused with its reason for a deploy pipeline) and Open in browser, then its recent runs, newest
+  first, each a link that opens the run beside (Enter or a click; Shift+Enter or Ctrl+click in the browser).
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:pl="using:DevOpsDeck.App.Features.Pipelines"
+             xmlns:panes="using:DevOpsDeck.App.Shared.Panes"
+             x:Class="DevOpsDeck.App.Features.Pipelines.PipelineDetailView"
+             x:DataType="pl:PipelineDetailViewModel">
+    <ScrollViewer Background="{DynamicResource Surface.App}">
+        <Panel>
+            <TextBlock Classes="muted"
+                       Margin="{StaticResource Inset.6}"
+                       TextWrapping="Wrap"
+                       IsVisible="{Binding !HasSelection}"
+                       Text="Select a pipeline to see its recent runs." />
+
+            <c:ReadableWidth>
+            <StackPanel Margin="{StaticResource Inset.6}" Spacing="{StaticResource Space.6}" IsVisible="{Binding HasSelection}">
+                <TextBlock Classes="small muted" Text="{Binding Selected.UpdatedText}"
+                           ToolTip.Tip="{Binding Selected.UpdatedToolTip}"
+                           IsVisible="{Binding Selected.UpdatedText, Converter={x:Static StringConverters.IsNotNullOrEmpty}, FallbackValue=False}" />
+                <!-- Header -->
+                <StackPanel Spacing="{StaticResource Space.2}">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                        <c:StatusDot Status="{Binding Selected.Status, FallbackValue=Neutral}" ShowGlyph="True" />
+                        <TextBlock Classes="secondary" Text="{Binding Selected.StateText, FallbackValue=''}" VerticalAlignment="Center" />
+                        <TextBlock Classes="muted" Text="{Binding FolderText}" VerticalAlignment="Center" />
+                        <SelectableTextBlock Classes="mono muted" Text="{Binding Selected.IdText, StringFormat='#{0}', FallbackValue=''}" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <SelectableTextBlock Classes="heading" Text="{Binding Selected.Name, FallbackValue=''}" TextWrapping="Wrap" />
+                    <TextBlock Classes="small secondary" Text="{Binding QueueStateText}" TextWrapping="Wrap"
+                               IsVisible="{Binding QueueStateText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                </StackPanel>
+
+                <!-- Actions: Run new opens its dialog (nothing is sent before its dry run and Confirm); Open in browser. -->
+                <StackPanel Spacing="{StaticResource Space.2}">
+                    <WrapPanel ItemSpacing="{StaticResource Space.2}" LineSpacing="{StaticResource Space.2}">
+                        <c:ActionButton Classes="primary" For="{Binding RunNewAction}" />
+                        <c:ActionButton Classes="ghost" For="{Binding OpenAction}" />
+                    </WrapPanel>
+                    <!-- A deploy pipeline: "Use Deploy on the Deployments page"; a disabled one: why Run new is off. -->
+                    <TextBlock Classes="small muted" Text="{Binding RunNewAction.UnavailableReason}" TextWrapping="Wrap"
+                               IsVisible="{Binding RunNewAction.UnavailableReason, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <TextBlock Classes="small muted" Text="{Binding RunNewWarning}" TextWrapping="Wrap"
+                               IsVisible="{Binding RunNewWarning, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <TextBlock Classes="small muted" Text="{Binding RunNewPreparing}" TextWrapping="Wrap"
+                               IsVisible="{Binding RunNewPreparing, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                </StackPanel>
+
+                <!-- Recent runs: j/k and Enter beside, Shift+Enter or Ctrl+click in the browser. -->
+                <StackPanel>
+                    <c:SectionHeader Title="Recent runs" Count="{Binding RecentRuns.Count, StringFormat={}{0}}" />
+                    <Separator />
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" Margin="{StaticResource Inset.RowLine.Flush}"
+                                IsVisible="{Binding Recent.IsLoading}">
+                        <c:StatusDot Status="Running" ShowGlyph="True" />
+                        <TextBlock Classes="small secondary" Text="Loading the recent runs…" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" Margin="{StaticResource Inset.RowLine.Flush}"
+                                IsVisible="{Binding Recent.Error, Converter={x:Static ObjectConverters.IsNotNull}}">
+                        <c:StatusDot Status="Failed" ShowGlyph="True" VerticalAlignment="Top" />
+                        <TextBlock Classes="small" Text="{Binding Recent.Error}" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <TextBlock Classes="small muted" Text="{Binding NoRecentRunsText}" Margin="{StaticResource Inset.RowLine}"
+                               IsVisible="{Binding NoRecentRunsText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <ItemsControl ItemsSource="{Binding Links.Items}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="panes:CursorItem">
+                                <c:LinkButton Classes="ghost" Classes.link-cursor="{Binding IsCursor}" Click="OnRunClick"
+                                              HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                              Padding="0" BorderThickness="0" Height="{StaticResource Size.Row}"
+                                              AutomationProperties.Name="Open the run beside">
+                                    <pl:PipelineRunPageRow DataContext="{Binding Value}" />
+                                </c:LinkButton>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </StackPanel>
+            </c:ReadableWidth>
+        </Panel>
+    </ScrollViewer>
+</UserControl>

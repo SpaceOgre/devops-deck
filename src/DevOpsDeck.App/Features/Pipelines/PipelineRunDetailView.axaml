@@ -1,0 +1,671 @@
+<!--
+  The detail pane for the selected pipeline run (part of the slice's public contract; the home page shows it): pipeline,
+  run name and id, state and result, branch and commit, who requested it and why, its times, the actions with their
+  shortcuts, then three tabs: Stages (the stages in order with each failed job's first error as plain, selectable text,
+  never rendered), Tests and Coverage.
+  A run whose only stage is the implicit one (a pipeline whose YAML has no stages) shows "Jobs" instead: the stage's
+  line is hidden and what sits under a stage (the nested class) is not indented.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:pl="using:DevOpsDeck.App.Features.Pipelines"
+             xmlns:design="using:DevOpsDeck.App.Shared.Design"
+             x:Class="DevOpsDeck.App.Features.Pipelines.PipelineRunDetailView"
+             x:DataType="pl:PipelineRunDetailViewModel">
+    <UserControl.Styles>
+        <Style Selector="StackPanel.stage > :is(Control).nested">
+            <Setter Property="Margin" Value="{StaticResource Inset.Nested}" />
+        </Style>
+        <Style Selector="StackPanel.stage.implicit > :is(Control).nested">
+            <Setter Property="Margin" Value="0" />
+        </Style>
+    </UserControl.Styles>
+    <Panel>
+    <!-- The run: its header (state, title, facts, the pull request it validates, the actions) on top, then the tabs
+         Stages, Tests and Coverage (keys 1–3), each tab scrolling on its own (each run keeps its tab and each tab's place). -->
+    <DockPanel Background="{DynamicResource Surface.App}" IsVisible="{Binding !IsLogOpen}">
+        <TextBlock DockPanel.Dock="Top" Classes="muted"
+                   Margin="{StaticResource Inset.6}"
+                   TextWrapping="Wrap"
+                   IsVisible="{Binding !HasSelection}"
+                   Text="Select a pipeline run to see its stages." />
+        <c:ReadableWidth DockPanel.Dock="Top" IsVisible="{Binding HasSelection}">
+            <StackPanel Margin="{StaticResource Inset.PaneHeader}" Spacing="{StaticResource Space.6}">
+                <TextBlock Classes="small muted" Text="{Binding Selected.UpdatedText}"
+                           ToolTip.Tip="{Binding Selected.UpdatedToolTip}"
+                           IsVisible="{Binding Selected.UpdatedText, Converter={x:Static StringConverters.IsNotNullOrEmpty}, FallbackValue=False}" />
+                <!-- Header -->
+                <StackPanel Spacing="{StaticResource Space.2}">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                        <c:StatusDot Status="{Binding Selected.Status, FallbackValue=Neutral}" ShowGlyph="True" />
+                        <TextBlock Classes="secondary" Text="{Binding Selected.StateText}" VerticalAlignment="Center" />
+                        <SelectableTextBlock Classes="mono muted" Text="{Binding Selected.RunName}" VerticalAlignment="Center" />
+                        <SelectableTextBlock Classes="mono muted" Text="{Binding Selected.IdText, StringFormat='#{0}'}" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <SelectableTextBlock Classes="heading" Text="{Binding Selected.Title}" TextWrapping="Wrap" />
+                </StackPanel>
+
+                <!-- Facts -->
+                <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="{StaticResource Space.4}" RowSpacing="{StaticResource Space.2}">
+                    <TextBlock Classes="muted" Text="Branch" />
+                    <SelectableTextBlock Grid.Column="1" Classes="mono secondary" Text="{Binding Selected.Branch}" TextWrapping="Wrap" />
+                    <TextBlock Grid.Row="1" Classes="muted" Text="Commit" />
+                    <SelectableTextBlock Grid.Row="1" Grid.Column="1" Classes="secondary" Text="{Binding Selected.CommitLine}" TextWrapping="Wrap"
+                                         IsVisible="{Binding Selected.HasCommit}" />
+                    <TextBlock Grid.Row="1" Grid.Column="1" Classes="muted" Text="Not given" IsVisible="{Binding !Selected.HasCommit}" />
+                    <TextBlock Grid.Row="2" Classes="muted" Text="Requested for" />
+                    <DockPanel Grid.Row="2" Grid.Column="1" HorizontalSpacing="{StaticResource Space.2}">
+                        <c:Avatar DockPanel.Dock="Left" Person="{Binding Selected.RequestedForPerson, FallbackValue={x:Null}}" />
+                        <SelectableTextBlock Classes="secondary" Text="{Binding Selected.RequestedLine}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <TextBlock Grid.Row="3" Classes="muted" Text="Times" />
+                    <SelectableTextBlock Grid.Row="3" Grid.Column="1" Classes="secondary" Text="{Binding Selected.TimesLine}" TextWrapping="Wrap" />
+                </Grid>
+
+                <!-- The pull request a pull request run validates: a link (j/k and Enter, a click: beside; Shift+Enter, Ctrl+click: the run in the browser). -->
+                <StackPanel IsVisible="{Binding Selected.PullRequestLink, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}">
+                    <c:SectionHeader Title="Pull request" />
+                    <Separator />
+                    <c:LinkButton DataContext="{Binding Selected.PullRequestLink, FallbackValue={x:Null}}" x:DataType="pl:ItemLinkRow" Classes="ghost" Classes.link-cursor="{Binding IsCursor}" Click="OnLinkClick"
+                                      AutomationProperties.Name="{Binding ToolTip}" ToolTip.Tip="{Binding ToolTip}"
+                                      HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                      Padding="0" BorderThickness="0" Height="{StaticResource Size.Row}">
+                            <c:TitleFirstRowPanel Spacing="{StaticResource Space.2}" MinimumMetadataWidth="{StaticResource Size.Row.Compact}" Background="Transparent">
+                                <c:GlyphIcon c:TitleFirstRowPanel.Role="Leading" Data="{Binding IconKey, Converter={x:Static design:ResourceGeometryConverter.Instance}}" />
+                                <TextBlock c:TitleFirstRowPanel.Role="Title" Classes="small secondary" Text="{Binding Note}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                <TextBlock c:TitleFirstRowPanel.Role="Id" Classes="small mono" Text="{Binding Label}" VerticalAlignment="Center" />
+                            </c:TitleFirstRowPanel>
+                        </c:LinkButton>
+                </StackPanel>
+
+                <!-- Actions: each goes through the confirm dialog, except Open. -->
+                <StackPanel Spacing="{StaticResource Space.2}">
+                    <WrapPanel ItemSpacing="{StaticResource Space.2}" LineSpacing="{StaticResource Space.2}">
+                        <!-- Its wording follows the run ("Retry stage" on a run a check stopped), so it binds the command and the descriptor apart. -->
+                        <c:ActionButton Classes="primary" Command="{Binding RerunFailedJobsAction.Command}" IsVisible="{Binding !IsActive}"
+                                        Action="{Binding RerunAction}" />
+                        <c:ActionButton Classes="danger" For="{Binding CancelAction}" IsVisible="{Binding IsActive}" />
+                        <c:ActionButton Classes="ghost" For="{Binding RunNewAction}" />
+                        <c:ActionButton Classes="ghost" For="{Binding OpenAction}" />
+                        <Button Classes="ghost" Content="Send to Claude..." Command="{Binding SendToClaudeCommand}" IsVisible="{Binding CanSendToClaude}" />
+                    </WrapPanel>
+                    <TextBlock Classes="small muted" Text="{Binding UnavailableReason}" TextWrapping="Wrap"
+                               IsVisible="{Binding UnavailableReason, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <!-- Run new on a deploy pipeline: "Use Deploy on the Deployments page". -->
+                    <TextBlock Classes="small muted" Text="{Binding RunNewAction.UnavailableReason}" TextWrapping="Wrap"
+                               IsVisible="{Binding RunNewAction.UnavailableReason, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <TextBlock Classes="small muted" Text="{Binding RerunPreparing}" TextWrapping="Wrap"
+                               IsVisible="{Binding RerunPreparing, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <TextBlock Classes="small muted" Text="{Binding RunNewPreparing}" TextWrapping="Wrap"
+                               IsVisible="{Binding RunNewPreparing, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                </StackPanel>
+            </StackPanel>
+        </c:ReadableWidth>
+
+        <!-- The tabs, as the pull request pane's: "Tests 6 failed" (the count in the failed tone) or "Tests 1,102", "Coverage 77.3 %";
+             plain while unread, while the run is running or when nothing was published. -->
+        <c:TabBar x:Name="Tabs" DockPanel.Dock="Top" Margin="{StaticResource Inset.PaneTabs}" IsVisible="{Binding HasSelection}">
+            <c:TabBarItem Title="Stages" Shortcut="1" IsSelected="{Binding IsStagesTab}"
+                          Command="{Binding SelectTabCommand}" CommandParameter="stages" />
+            <c:TabBarItem Title="Tests" Shortcut="2" Count="{Binding Tests.TestsTab.Count}" IsCountFailed="{Binding Tests.TestsTab.IsFailed}"
+                          CountDescription="{Binding Tests.TestsTab.Description}" IsSelected="{Binding IsTestsTab}"
+                          Command="{Binding SelectTabCommand}" CommandParameter="tests" />
+            <c:TabBarItem Title="Coverage" Shortcut="3" Count="{Binding Tests.CoverageTab.Count}"
+                          CountDescription="{Binding Tests.CoverageTab.Description}" IsSelected="{Binding IsCoverageTab}"
+                          Command="{Binding SelectTabCommand}" CommandParameter="coverage" />
+        </c:TabBar>
+
+        <Panel IsVisible="{Binding HasSelection}">
+            <DockPanel IsVisible="{Binding IsStagesTab}">
+                <c:ReadableWidth DockPanel.Dock="Top" Margin="{StaticResource Inset.PaneBody}">
+                    <c:SectionHeader Title="{Binding Selected.SectionTitle, FallbackValue=Stages}"
+                                     Count="{Binding Selected.SectionCount, StringFormat={}{0}, FallbackValue=''}">
+                        <c:SectionHeader.Trailing>
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}" IsVisible="{Binding HasFoldableJobs}">
+                                <Button Classes="ghost" Content="Expand all" Command="{Binding ExpandAllJobsCommand}" />
+                                <Button Classes="ghost" Content="Collapse all" Command="{Binding CollapseAllJobsCommand}" />
+                            </StackPanel>
+                        </c:SectionHeader.Trailing>
+                    </c:SectionHeader>
+                </c:ReadableWidth>
+            <ScrollViewer x:Name="StagesScroll">
+                <c:ReadableWidth>
+                <StackPanel Margin="{StaticResource Inset.PaneBody}" Spacing="{StaticResource Space.6}">
+                <!-- Stages, with each failed job's first error; "Jobs" for a run whose only stage is the implicit one
+                     (a pipeline whose YAML has no stages): that stage's line is hidden and its jobs are not indented. -->
+                <StackPanel x:Name="StagesSection">
+                    <ItemsControl ItemsSource="{Binding Selected.Stages}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="pl:StageRow">
+                                <StackPanel Classes="stage" Classes.implicit="{Binding IsImplicit}">
+                                    <c:ListRow Status="{Binding Status}" Title="{Binding Name}" Metadata="{Binding State}" IsVisible="{Binding !IsImplicit}" />
+                                    <!-- The approval the stage waits for: a link, as the pull request above. -->
+                                    <Panel Classes="nested" IsVisible="{Binding HasApproval}">
+                        <c:LinkButton DataContext="{Binding Approval}" x:DataType="pl:ItemLinkRow" Classes="ghost" Classes.link-cursor="{Binding IsCursor}" Click="OnLinkClick"
+                                      AutomationProperties.Name="{Binding ToolTip}" ToolTip.Tip="{Binding ToolTip}"
+                                      HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                      Padding="0" BorderThickness="0" Height="{StaticResource Size.Row}">
+                            <c:TitleFirstRowPanel Spacing="{StaticResource Space.2}" MinimumMetadataWidth="{StaticResource Size.Row.Compact}" Background="Transparent">
+                                <c:GlyphIcon c:TitleFirstRowPanel.Role="Leading" Data="{Binding IconKey, Converter={x:Static design:ResourceGeometryConverter.Instance}}" />
+                                <TextBlock c:TitleFirstRowPanel.Role="Title" Classes="small secondary" Text="{Binding Note}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                <TextBlock c:TitleFirstRowPanel.Role="Id" Classes="small mono" Text="{Binding Label}" VerticalAlignment="Center" />
+                            </c:TitleFirstRowPanel>
+                        </c:LinkButton>
+                                    </Panel>
+                                    <!-- A stage a check stopped: every approver (who rejected first) or what else stopped it, and the jobs that did not run. -->
+                                    <StackPanel Classes="nested" Spacing="{StaticResource Space.1}"
+                                                IsVisible="{Binding IsStopped}">
+                                        <SelectableTextBlock Classes="small secondary" Text="{Binding StoppedLine}" TextWrapping="Wrap"
+                                                             Margin="{StaticResource Inset.Row}" IsVisible="{Binding HasStoppedLine}" />
+                                        <pl:ApproverList Items="{Binding Approvers}" IsVisible="{Binding HasApprovers}" />
+                                        <SelectableTextBlock Classes="small muted" Text="{Binding NoJobsLine}" TextWrapping="Wrap"
+                                                             Margin="{StaticResource Inset.Row}" IsVisible="{Binding HasNoJobsLine}" />
+                                        <ItemsControl ItemsSource="{Binding NotRunJobs}" IsVisible="{Binding HasNotRunJobs}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="x:String">
+                                                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" Margin="{StaticResource Inset.Row}">
+                                                        <c:StatusDot Status="Neutral" ShowGlyph="True" VerticalAlignment="Center" />
+                                                        <TextBlock Classes="small secondary" Text="{Binding}" VerticalAlignment="Center" />
+                                                        <TextBlock Classes="small muted" Text="did not run" VerticalAlignment="Center" />
+                                                    </StackPanel>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                    <!-- A failed stage nothing explains: why the app cannot tell, so a wrong guess is never shown. -->
+                                    <SelectableTextBlock Classes="small muted nested" Text="{Binding UnexplainedLine}" TextWrapping="Wrap"
+                                                         IsVisible="{Binding HasUnexplainedLine}" />
+                                    <!-- Jobs that need a look (failed first, running, with issues); each opens its steps and log. -->
+                                    <ItemsControl ItemsSource="{Binding Jobs}" IsVisible="{Binding HasJobs}" Classes="nested">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="pl:JobRow">
+                                                <StackPanel Spacing="{StaticResource Space.1}">
+                                                    <Button Classes="ghost" Classes.link-cursor="{Binding IsCursor}" Click="OnJobClick"
+                                                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                                            ToolTip.Tip="Open the job's steps and log (Enter)">
+                                                        <DockPanel HorizontalSpacing="{StaticResource Space.2}">
+                                                            <c:StatusDot DockPanel.Dock="Left" Status="{Binding Status}" ShowGlyph="True" VerticalAlignment="Center" />
+                                                            <TextBlock DockPanel.Dock="Right" Classes="small muted" Text="{Binding State}" VerticalAlignment="Center" />
+                                                            <TextBlock Classes="small title" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                        </DockPanel>
+                                                    </Button>
+                                                    <SelectableTextBlock Classes="small mono secondary" Text="{Binding Error}" TextWrapping="Wrap"
+                                                                         Margin="{StaticResource Inset.Row}" IsVisible="{Binding HasError}" />
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <!-- The other jobs (succeeded, skipped, not started) behind one line. -->
+                                    <StackPanel Classes="nested" IsVisible="{Binding HasMoreJobs}">
+                                        <Button Classes="ghost" Classes.link-cursor="{Binding MoreJobs.IsCursor, FallbackValue=False}" Click="OnMoreJobsClick"
+                                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                                ToolTip.Tip="Show or hide these jobs (Enter)">
+                                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                                                <c:GlyphIcon Data="{StaticResource Icon.ChevronRight}" VerticalAlignment="Center"
+                                                             IsVisible="{Binding !MoreJobs.IsExpanded, FallbackValue=True}" />
+                                                <c:GlyphIcon Data="{StaticResource Icon.ChevronDown}" VerticalAlignment="Center"
+                                                             IsVisible="{Binding MoreJobs.IsExpanded, FallbackValue=False}" />
+                                                <TextBlock Classes="small secondary" Text="{Binding MoreJobs.Text, FallbackValue=''}" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                        </Button>
+                                        <ItemsControl ItemsSource="{Binding MoreJobs.Jobs, FallbackValue={x:Null}}" IsVisible="{Binding MoreJobs.IsExpanded, FallbackValue=False}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="pl:JobRow">
+                                                    <Button Classes="ghost" Classes.link-cursor="{Binding IsCursor}" Click="OnJobClick"
+                                                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                                            ToolTip.Tip="Open the job's steps and log (Enter)">
+                                                        <DockPanel HorizontalSpacing="{StaticResource Space.2}">
+                                                            <c:StatusDot DockPanel.Dock="Left" Status="{Binding Status}" ShowGlyph="True" VerticalAlignment="Center" />
+                                                            <TextBlock DockPanel.Dock="Right" Classes="small muted" Text="{Binding State}" VerticalAlignment="Center" />
+                                                            <TextBlock Classes="small" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                        </DockPanel>
+                                                    </Button>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                    <ItemsControl ItemsSource="{Binding FailedJobs}" IsVisible="{Binding ShowsFailedJobsOnly}" Classes="nested">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <StackPanel Spacing="{StaticResource Space.2}" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="pl:FailedJobRow">
+                                                <StackPanel Spacing="{StaticResource Space.1}" Margin="{StaticResource Inset.Row}">
+                                                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                                                        <c:StatusDot Status="Failed" ShowGlyph="True" VerticalAlignment="Center" />
+                                                        <TextBlock Classes="small title" Text="{Binding Name}" VerticalAlignment="Center" />
+                                                    </StackPanel>
+                                                    <SelectableTextBlock Classes="small mono secondary" Text="{Binding Error}" TextWrapping="Wrap" />
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Classes="small muted" Text="{Binding NoStagesText}" TextWrapping="Wrap" Margin="{StaticResource Inset.RowLine}"
+                               IsVisible="{Binding NoStagesText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" Margin="{StaticResource Inset.RowLine}"
+                                IsVisible="{Binding IsLoadingTimeline}">
+                        <c:StatusDot Status="Running" ShowGlyph="True" />
+                        <TextBlock Classes="small secondary" Text="Loading the run's stages and failed jobs…" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" Margin="{StaticResource Inset.RowLine}"
+                                IsVisible="{Binding TimelineError, Converter={x:Static ObjectConverters.IsNotNull}}">
+                        <c:StatusDot Status="Failed" ShowGlyph="True" VerticalAlignment="Top" />
+                        <TextBlock Classes="small" Text="{Binding TimelineError}" TextWrapping="Wrap" />
+                    </StackPanel>
+                </StackPanel>
+                </StackPanel>
+                </c:ReadableWidth>
+            </ScrollViewer>
+            </DockPanel>
+            <ScrollViewer x:Name="TestsScroll" IsVisible="{Binding IsTestsTab}">
+                <c:ReadableWidth>
+                <StackPanel Margin="{StaticResource Inset.PaneBody}" Spacing="{StaticResource Space.6}">
+                <!-- Tests: the totals, the failed tests first, then each test run when there are several (on the pane's link cursor: Enter
+                     folds the stack, Shift+Enter or Ctrl+click opens the test run in the browser, Ctrl+C copies the name).
+                     Every text the build wrote is plain, selectable text, never rendered. -->
+                <StackPanel x:Name="TestsSection">
+                    <SelectableTextBlock Classes="secondary" Text="{Binding Tests.TotalsLine}" TextWrapping="Wrap" Margin="{StaticResource Inset.RowLine}"
+                                         IsVisible="{Binding Tests.TotalsLine, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <TextBlock Classes="small muted" Text="{Binding Tests.PartialText}" TextWrapping="Wrap" Margin="{StaticResource Inset.RowLine}"
+                               IsVisible="{Binding Tests.PartialText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <TextBlock x:Name="FailedTestsHeading" Classes="small title" Text="Failed tests" Margin="{StaticResource Inset.RowLine}" IsVisible="{Binding Tests.HasFailedTests}" />
+                    <ItemsControl ItemsSource="{Binding Tests.FailedTests}" IsVisible="{Binding Tests.HasFailedTests}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="pl:FailedTestRow">
+                                <StackPanel Spacing="{StaticResource Space.1}">
+                                    <c:LinkButton Classes="ghost" Classes.link-cursor="{Binding IsCursor}" Click="OnFailedTestClick" KeyDown="OnFailedTestKeyDown"
+                                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                            ToolTip.Tip="{Binding ToolTip}" AutomationProperties.Name="{Binding Name}">
+                                        <DockPanel HorizontalSpacing="{StaticResource Space.2}">
+                                            <c:StatusDot DockPanel.Dock="Left" Status="Failed" ShowGlyph="True" VerticalAlignment="Center" />
+                                            <TextBlock DockPanel.Dock="Right" Classes="small muted" Text="{Binding DurationText}" VerticalAlignment="Center" />
+                                            <TextBlock Classes="small title" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                        </DockPanel>
+                                    </c:LinkButton>
+                                    <SelectableTextBlock Classes="small muted" Text="{Binding Container}" TextWrapping="Wrap"
+                                                         Margin="{StaticResource Inset.Row}" IsVisible="{Binding HasContainer}" />
+                                    <SelectableTextBlock Classes="small mono secondary" Text="{Binding Message}" TextWrapping="Wrap"
+                                                         Margin="{StaticResource Inset.Row}" IsVisible="{Binding HasMessage}" />
+                                    <Button Classes="ghost" Command="{Binding ToggleStackCommand}" IsVisible="{Binding HasStack}"
+                                            Margin="{StaticResource Inset.Row}" HorizontalAlignment="Left" ToolTip.Tip="Show or hide the stack trace (Enter on the test)">
+                                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}">
+                                            <c:GlyphIcon Data="{StaticResource Icon.ChevronRight}" VerticalAlignment="Center" IsVisible="{Binding !IsStackOpen}" />
+                                            <c:GlyphIcon Data="{StaticResource Icon.ChevronDown}" VerticalAlignment="Center" IsVisible="{Binding IsStackOpen}" />
+                                            <TextBlock Classes="small secondary" Text="{Binding StackToggleText}" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Button>
+                                    <SelectableTextBlock Classes="small mono muted" Text="{Binding Stack}" TextWrapping="Wrap"
+                                                         Margin="{StaticResource Inset.Nested}" IsVisible="{Binding IsStackOpen}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Classes="small muted" Text="{Binding Tests.FailedCutText}" TextWrapping="Wrap" Margin="{StaticResource Inset.RowLine}"
+                               IsVisible="{Binding Tests.FailedCutText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <!-- The test runs after the failed tests: titled only when failed tests come before them. -->
+                    <TextBlock Classes="small title" Text="Test runs" Margin="{StaticResource Inset.RowLine}" IsVisible="{Binding Tests.ShowsTestRunsHeading}" />
+                    <ItemsControl ItemsSource="{Binding Tests.TestRuns}" IsVisible="{Binding Tests.HasTestRuns}" Margin="{StaticResource Inset.RowLine}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="pl:TestRunNumbers">
+                                <!-- One line when the name and the numbers fit; else the name on its own line (the room goes to it
+                                     first) and the numbers under it, wrapping, so an earlier attempt's "not counted" is always read. -->
+                                <!-- Led by the test assembly one of its results names (the run's name muted after it), else by
+                                     the run's name. -->
+                                <c:FitSwitch>
+                                    <DockPanel HorizontalSpacing="{StaticResource Space.4}" Height="{StaticResource Size.Row.Compact}">
+                                        <SelectableTextBlock DockPanel.Dock="Right" Classes="small muted" Text="{Binding Line}" VerticalAlignment="Center" />
+                                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                                            <SelectableTextBlock Classes="small secondary" Text="{Binding Title}" VerticalAlignment="Center" />
+                                            <TextBlock Classes="small muted" Text="·" VerticalAlignment="Center" IsVisible="{Binding HasSubtitle}" />
+                                            <SelectableTextBlock Classes="small muted" Text="{Binding Subtitle}" VerticalAlignment="Center" IsVisible="{Binding HasSubtitle}" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                    <StackPanel Margin="{StaticResource Inset.RowLine.Flush}">
+                                        <SelectableTextBlock Classes="small secondary" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                                        <SelectableTextBlock Classes="small muted" Text="{Binding Subtitle}" TextTrimming="CharacterEllipsis" IsVisible="{Binding HasSubtitle}" />
+                                        <SelectableTextBlock Classes="small muted" Text="{Binding Line}" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </c:FitSwitch>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Classes="small muted" Text="{Binding Tests.RunsCutText}" TextWrapping="Wrap" Margin="{StaticResource Inset.RowLine}"
+                               IsVisible="{Binding Tests.RunsCutText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <TextBlock Classes="small muted" Text="{Binding Tests.EarlierAttemptsText}" TextWrapping="Wrap" Margin="{StaticResource Inset.RowLine}"
+                               IsVisible="{Binding Tests.EarlierAttemptsText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <TextBlock Classes="small muted" Text="{Binding Tests.NoTestsText}" TextWrapping="Wrap" Margin="{StaticResource Inset.RowLine}"
+                               IsVisible="{Binding Tests.NoTestsText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" Margin="{StaticResource Inset.RowLine}"
+                                IsVisible="{Binding Tests.TestsLoad.IsLoading}">
+                        <c:StatusDot Status="Running" ShowGlyph="True" />
+                        <TextBlock Classes="small secondary" Text="Reading the test results…" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" Margin="{StaticResource Inset.RowLine}"
+                                IsVisible="{Binding Tests.TestsLoad.Error, Converter={x:Static ObjectConverters.IsNotNull}}">
+                        <c:StatusDot Status="Failed" ShowGlyph="True" VerticalAlignment="Top" />
+                        <TextBlock Classes="small" Text="{Binding Tests.TestsLoad.Error}" TextWrapping="Wrap" />
+                    </StackPanel>
+                </StackPanel>
+                </StackPanel>
+                </c:ReadableWidth>
+            </ScrollViewer>
+            <DockPanel IsVisible="{Binding IsCoverageTab}">
+                <c:ReadableWidth DockPanel.Dock="Top" Margin="{StaticResource Inset.Row}">
+                    <Grid IsVisible="{Binding Tests.CoverageTree.HasFolders}">
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{StaticResource Space.1}">
+                            <Button Classes="ghost" Content="Expand all" Command="{Binding Tests.CoverageTree.ExpandAllCommand}" />
+                            <Button Classes="ghost" Content="Collapse all" Command="{Binding Tests.CoverageTree.CollapseAllCommand}" />
+                        </StackPanel>
+                    </Grid>
+                </c:ReadableWidth>
+            <ScrollViewer x:Name="CoverageScroll">
+                <c:ReadableWidth>
+                <StackPanel Margin="{StaticResource Inset.PaneBody}" Spacing="{StaticResource Space.6}">
+                <!-- Coverage: the totals the build published (covered / total and the percent, only the kinds it gave), then every
+                     entry (files or modules) when it gave them. -->
+                <StackPanel x:Name="CoverageSection">
+                    <ItemsControl ItemsSource="{Binding Tests.CoverageTotals}" IsVisible="{Binding Tests.HasCoverageTotals}" Margin="{StaticResource Inset.RowLine}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="pl:CoverageNumber">
+                                <DockPanel HorizontalSpacing="{StaticResource Space.4}" Height="{StaticResource Size.Row.Compact}">
+                                    <SelectableTextBlock DockPanel.Dock="Right" Classes="small secondary" Text="{Binding PercentText}" VerticalAlignment="Center" />
+                                    <SelectableTextBlock DockPanel.Dock="Right" Classes="small mono muted" Text="{Binding CountText}" VerticalAlignment="Center" />
+                                    <SelectableTextBlock Classes="small secondary" Text="{Binding Label}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                </DockPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <!-- Every entry the build gave: a folder tree when they are paths (a report's source files, the agent's
+                         folder cut), else the modules flat; sorted by not covered, most first, at every level. The rows are on
+                         the pane's link cursor (j/k; Enter, Right and Left open and close a folder; Ctrl+C copies the path). A
+                         file is plain text: an agent's path cannot be mapped to a repository file safely. -->
+                    <StackPanel x:Name="CoverageRows" IsVisible="{Binding Tests.HasCoverageModules}" Spacing="{StaticResource Space.2}"
+                                Margin="{StaticResource Inset.RowLine}" Grid.IsSharedSizeScope="True">
+                        <TextBox x:Name="CoverageFilter" Text="{Binding Tests.CoverageTree.Filter}" PlaceholderText="{Binding Tests.CoverageTree.FilterPlaceholder}"
+                                 MinWidth="{StaticResource Size.FilterBox.Min}" HorizontalAlignment="Stretch"
+                                 ToolTip.Tip="Shows the entries whose path holds this, ignoring case, with their folders open"
+                                 AutomationProperties.Name="Filter the coverage by path" />
+                        <TextBlock Classes="small muted" Text="{Binding Tests.CoverageTree.Header}" TextWrapping="Wrap" />
+                        <Grid x:Name="CoverageColumns" Margin="{StaticResource Inset.Control}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="CoverageCount" />
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="CoverageNotCovered" />
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="CoveragePercent" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Classes="small muted" Text="Name" />
+                            <TextBlock Grid.Column="1" Classes="small muted" Text="Covered / total" TextAlignment="Right" Margin="{StaticResource Inset.Label}" />
+                            <TextBlock Grid.Column="2" Classes="small muted" Text="Not covered" TextAlignment="Right" Margin="{StaticResource Inset.Label}" />
+                            <TextBlock Grid.Column="3" Classes="small muted" Text="%" TextAlignment="Right" Margin="{StaticResource Inset.Label}" />
+                        </Grid>
+                        <ItemsControl x:Name="CoverageList" ItemsSource="{Binding Tests.CoverageTree.Rows}">
+                            <!-- Virtualised: a report can have thousands of files, and only the rows in view are made. -->
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <VirtualizingStackPanel />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="pl:CoverageRow">
+                                    <Button Classes="ghost" Classes.link-cursor="{Binding IsCursor}" Command="{Binding ToggleCommand}" KeyDown="OnCoverageRowKeyDown"
+                                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                            ToolTip.Tip="{Binding ToolTip}" AutomationProperties.Name="{Binding Name}">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" SharedSizeGroup="CoverageCount" />
+                                                <ColumnDefinition Width="Auto" SharedSizeGroup="CoverageNotCovered" />
+                                                <ColumnDefinition Width="Auto" SharedSizeGroup="CoveragePercent" />
+                                            </Grid.ColumnDefinitions>
+                                            <Border Grid.Column="0" Width="{Binding Depth, Converter={x:Static pl:PipelineRunDetailView.Indent}, ConverterParameter={StaticResource Size.FileTree.Indent}}" />
+                                            <Panel Grid.Column="1" Margin="{StaticResource Inset.Label}">
+                                                <c:GlyphIcon Data="{StaticResource Icon.ChevronRight}" IsVisible="{Binding IsClosedFolder}" />
+                                                <c:GlyphIcon Data="{StaticResource Icon.ChevronDown}" IsVisible="{Binding IsExpanded}" />
+                                                <c:GlyphIcon IsVisible="{Binding !IsFolder}" />
+                                            </Panel>
+                                            <TextBlock Grid.Column="2" Classes="small mono" Classes.secondary="{Binding IsFolder}" Text="{Binding Name}"
+                                                       TextTrimming="LeadingCharacterEllipsis" VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="3" Classes="small mono muted" Text="{Binding CountText}" TextAlignment="Right"
+                                                       VerticalAlignment="Center" Margin="{StaticResource Inset.Label}" />
+                                            <TextBlock Grid.Column="4" Classes="small mono secondary" Text="{Binding NotCoveredText}" TextAlignment="Right"
+                                                       VerticalAlignment="Center" Margin="{StaticResource Inset.Label}" />
+                                            <TextBlock Grid.Column="5" Classes="small secondary" Text="{Binding PercentText}" TextAlignment="Right"
+                                                       VerticalAlignment="Center" Margin="{StaticResource Inset.Label}" />
+                                        </Grid>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Classes="small muted" Text="{Binding Tests.CoverageTree.NoMatchText}" TextWrapping="Wrap"
+                                   IsVisible="{Binding Tests.CoverageTree.NoMatchText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    </StackPanel>
+                    <TextBlock Classes="small muted" Text="{Binding Tests.NoCoverageText}" TextWrapping="Wrap" Margin="{StaticResource Inset.RowLine}"
+                               IsVisible="{Binding Tests.NoCoverageText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <TextBlock Classes="small muted" Text="{Binding Tests.CoveragePartText}" TextWrapping="Wrap" Margin="{StaticResource Inset.RowLine}"
+                               IsVisible="{Binding Tests.CoveragePartText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" Margin="{StaticResource Inset.RowLine}"
+                                IsVisible="{Binding Tests.CoverageLoad.IsLoading}">
+                        <c:StatusDot Status="Running" ShowGlyph="True" />
+                        <TextBlock Classes="small secondary" Text="Reading the code coverage…" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" Margin="{StaticResource Inset.RowLine}"
+                                IsVisible="{Binding Tests.CoverageLoad.Error, Converter={x:Static ObjectConverters.IsNotNull}}">
+                        <c:StatusDot Status="Failed" ShowGlyph="True" VerticalAlignment="Top" />
+                        <TextBlock Classes="small" Text="{Binding Tests.CoverageLoad.Error}" TextWrapping="Wrap" />
+                    </StackPanel>
+                </StackPanel>
+                </StackPanel>
+                </c:ReadableWidth>
+            </ScrollViewer>
+            </DockPanel>
+        </Panel>
+    </DockPanel>
+
+    <!--
+      An open job. On top, always in sight, a compact header with the run's facts and actions (pipeline, run, state, branch;
+      Rerun or Cancel, Open in browser) and the job's line with Stages ‹ back (Esc). Then the steps and the selected step's
+      log, laid out by JobLogLayout (the code-behind places them): in a wide pane the steps are a full-height column left of
+      the log, with a divider that drags and is saved (as the file tree beside a diff); in a narrow one (the side pane,
+      narrow mode's stage) they are above the log, five rows and a cut-off one, with their count and Show more. The column
+      lists the run's jobs (by stage when there are several), the open one with its steps under it; j/k walk it, Enter shows
+      a step's log or opens another job, F moves the keyboard between it and the log's lines.
+    -->
+    <Grid x:Name="LogPane" Background="{DynamicResource Surface.App}" IsVisible="{Binding IsLogOpen}"
+          RowDefinitions="Auto,Auto,*" ColumnDefinitions="0,Auto,*"
+          design:ListKeyboard.EscapeCommand="{Binding JobLog.CloseCommand}">
+        <Grid.Styles>
+            <Style Selector="Border#StepsHost">
+                <Setter Property="BorderBrush" Value="{DynamicResource Border.Subtle}" />
+                <Setter Property="BorderThickness" Value="{StaticResource Edge.Bottom}" />
+            </Style>
+            <Style Selector="Border#StepsHost.beside">
+                <Setter Property="BorderThickness" Value="{StaticResource Edge.Right}" />
+            </Style>
+            <Style Selector="Border#StepsHost ItemsControl#OutlineList">
+                <Setter Property="Margin" Value="{StaticResource Inset.LogSteps}" />
+            </Style>
+            <Style Selector="Border#StepsHost.beside ItemsControl#OutlineList">
+                <Setter Property="Margin" Value="{StaticResource Inset.LogSteps.Column}" />
+            </Style>
+            <Style Selector="Border#StepsHost DockPanel#StepsHeading">
+                <Setter Property="Margin" Value="{StaticResource Inset.LogSteps.Heading}" />
+            </Style>
+            <Style Selector="Border#StepsHost.beside DockPanel#StepsHeading">
+                <Setter Property="Margin" Value="{StaticResource Inset.LogSteps.Heading.Column}" />
+            </Style>
+            <Style Selector="Button.outline-job.nested">
+                <Setter Property="Margin" Value="{StaticResource Inset.Nested}" />
+            </Style>
+            <Style Selector="Button.outline-step">
+                <Setter Property="Margin" Value="{StaticResource Inset.Nested}" />
+            </Style>
+            <Style Selector="Button.outline-step.nested">
+                <Setter Property="Margin" Value="{StaticResource Inset.Nested.Two}" />
+            </Style>
+            <!-- One strong highlight in the column: the shown step (active), or the open job while it shows no step (its IsMarked).
+                 The link cursor on any other row is a border, not the selected fill (before: the open job, the cursor's
+                 step and the shown step all looked selected). -->
+            <Style Selector="Button.outline-job.link-cursor, Button.outline-step.link-cursor:not(.active)">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderBrush" Value="{DynamicResource Border.Strong}" />
+            </Style>
+            <Style Selector="c|PaneFrame:not(:active) Button.outline-job.link-cursor, c|PaneFrame:not(:active) Button.outline-step.link-cursor:not(.active)">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderBrush" Value="{DynamicResource Border.Default}" />
+            </Style>
+            <Style Selector="Button.outline-job:pointerover, Button.outline-step:pointerover:not(.active)">
+                <Setter Property="Background" Value="{DynamicResource Surface.Hover}" />
+            </Style>
+        </Grid.Styles>
+
+        <!-- The header: the run, then the open job. -->
+        <StackPanel Grid.ColumnSpan="3" Margin="{StaticResource Inset.PaneHeader}" Spacing="{StaticResource Space.2}">
+            <TextBlock Classes="small muted" Text="{Binding JobLog.UpdatedText}" ToolTip.Tip="{Binding JobLog.UpdatedToolTip}"
+                       IsVisible="{Binding JobLog.UpdatedText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            <!-- The run's facts, and its actions: at the right of them in a wide pane, under them in a narrow one (the code-behind). -->
+            <Grid x:Name="RunHeader" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="{StaticResource Space.2}" RowSpacing="{StaticResource Space.2}">
+            <WrapPanel x:Name="RunActions" Grid.Column="1" ItemSpacing="{StaticResource Space.2}" LineSpacing="{StaticResource Space.2}" VerticalAlignment="Center">
+                <c:ActionButton Classes="ghost" Command="{Binding RerunFailedJobsAction.Command}" IsVisible="{Binding !IsActive}"
+                                Action="{Binding RerunAction}" />
+                <c:ActionButton Classes="ghost" For="{Binding CancelAction}" IsVisible="{Binding IsActive}" />
+                <c:ActionButton Classes="ghost" For="{Binding RunNewAction}" />
+                <c:ActionButton Classes="ghost" For="{Binding OpenAction}" />
+                <Button Classes="ghost" Content="Send to Claude..." Command="{Binding SendToClaudeCommand}" IsVisible="{Binding CanSendToClaude}" />
+            </WrapPanel>
+            <DockPanel HorizontalSpacing="{StaticResource Space.2}" VerticalAlignment="Center">
+                <c:StatusDot DockPanel.Dock="Left" Status="{Binding Selected.Status, FallbackValue=Neutral}" ShowGlyph="True" VerticalAlignment="Center"
+                             ToolTip.Tip="{Binding Selected.StateText, FallbackValue=''}" />
+                <TextBlock DockPanel.Dock="Left" Classes="secondary" Text="{Binding Selected.Title, FallbackValue=''}" FontWeight="SemiBold"
+                           TextTrimming="CharacterEllipsis" VerticalAlignment="Center" MaxWidth="{StaticResource Size.LogSteps.Column}" />
+                <SelectableTextBlock DockPanel.Dock="Left" Classes="mono muted" Text="{Binding Selected.RunName, FallbackValue=''}" VerticalAlignment="Center" />
+                <TextBlock DockPanel.Dock="Left" Classes="small muted" Text="{Binding Selected.StateText, FallbackValue=''}" VerticalAlignment="Center" />
+                <SelectableTextBlock Classes="mono muted" Text="{Binding Selected.Branch, FallbackValue=''}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+            </DockPanel>
+            </Grid>
+            <DockPanel HorizontalSpacing="{StaticResource Space.2}">
+                <Button DockPanel.Dock="Left" Classes="ghost" Command="{Binding JobLog.CloseCommand}" ToolTip.Tip="Back to the run (Esc)">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}">
+                        <c:GlyphIcon Data="{StaticResource Icon.ChevronDown}" RenderTransform="rotate(90deg)" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding Selected.SectionTitle, FallbackValue=Stages}" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+                <c:StatusDot DockPanel.Dock="Left" Status="{Binding JobLog.Job.Status, FallbackValue=Neutral}" ShowGlyph="True" VerticalAlignment="Center" />
+                <!-- Refresh: the run's timeline, then the shown step's log (F5 with the keys in this pane); also for a step without a log yet. -->
+                <c:ActionButton x:Name="JobRefresh" DockPanel.Dock="Right" Classes="ghost" Command="{Binding JobLog.RefreshCommand}"
+                                Text="Refresh" Keys="F5" ToolTip.Tip="Read the job's steps and the shown step's log again (F5)" />
+                <TextBlock DockPanel.Dock="Right" Classes="small muted" Text="{Binding JobLog.Job.State, FallbackValue=''}" VerticalAlignment="Center" />
+                <SelectableTextBlock Classes="title" Text="{Binding JobLog.Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+            </DockPanel>
+        </StackPanel>
+
+        <!-- The steps: a column beside the log (wide) or above it (narrow); the code-behind places it. -->
+        <Border x:Name="StepsHost" Grid.Row="1" Classes.beside="{Binding JobLog.IsStepsBeside}">
+            <DockPanel>
+                <DockPanel x:Name="StepsHeading" DockPanel.Dock="Top" HorizontalSpacing="{StaticResource Space.2}">
+                    <Button DockPanel.Dock="Right" Classes="ghost" Command="{Binding JobLog.ToggleStepsCommand}"
+                            IsVisible="{Binding JobLog.ShowsStepsToggle}" ToolTip.Tip="Grow or shrink the list of steps">
+                        <TextBlock Classes="small" Text="{Binding JobLog.ToggleStepsText}" />
+                    </Button>
+                    <TextBlock Classes="small muted" Text="{Binding JobLog.StepsHeader}" VerticalAlignment="Center" />
+                </DockPanel>
+                <ScrollViewer x:Name="StepsScroll" HorizontalScrollBarVisibility="Disabled">
+                    <!-- Virtualised: a run with hundreds of jobs builds only the rows in view (a review finding). -->
+                    <ItemsControl x:Name="OutlineList" ItemsSource="{Binding JobLog.Outline}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <VirtualizingStackPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.DataTemplates>
+                            <DataTemplate DataType="pl:LogStageRow">
+                                <Border Height="{StaticResource Size.Row.Compact}" Padding="{StaticResource Inset.Control}">
+                                    <TextBlock Classes="small muted" Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                </Border>
+                            </DataTemplate>
+                            <DataTemplate DataType="pl:LogJobRow">
+                                <Button Classes="ghost outline-job" Classes.nested="{Binding IsNested}" Classes.link-cursor="{Binding IsCursor}"
+                                        Classes.active="{Binding IsMarked}" Click="OnOutlineJobClick"
+                                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Height="{StaticResource Size.Row.Compact}"
+                                        ToolTip.Tip="{Binding ToolTip}">
+                                    <DockPanel HorizontalSpacing="{StaticResource Space.2}">
+                                        <c:StatusDot DockPanel.Dock="Left" Status="{Binding Status}" ShowGlyph="True" VerticalAlignment="Center" />
+                                        <TextBlock DockPanel.Dock="Right" Classes="small muted" Text="{Binding State}" VerticalAlignment="Center" />
+                                        <TextBlock Classes="small" Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                </Button>
+                            </DataTemplate>
+                            <DataTemplate DataType="pl:StepRow">
+                                <Button Classes="ghost outline-step" Classes.nested="{Binding IsNested}" Classes.link-cursor="{Binding IsCursor}"
+                                        Classes.active="{Binding IsSelected}" Click="OnStepClick"
+                                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Height="{StaticResource Size.Row.Compact}"
+                                        ToolTip.Tip="{Binding ToolTip}">
+                                    <DockPanel HorizontalSpacing="{StaticResource Space.2}">
+                                        <c:StatusDot DockPanel.Dock="Left" Status="{Binding Status}" ShowGlyph="True" VerticalAlignment="Center" />
+                                        <TextBlock DockPanel.Dock="Right" Classes="small muted" Text="{Binding State}" VerticalAlignment="Center" />
+                                        <TextBlock Classes="small" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.DataTemplates>
+                    </ItemsControl>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+
+        <!-- The divider beside the column: drag it to resize it (it takes no focus, as every pane divider); the width is saved in settings. -->
+        <GridSplitter x:Name="StepsSplitter" Grid.Row="1" Grid.RowSpan="2" Grid.Column="1" Classes="pane" ResizeDirection="Columns"
+                      MinWidth="{StaticResource Size.Splitter}" IsVisible="{Binding JobLog.IsStepsBeside}" />
+
+        <!-- The log: what was left out, the loading and error lines, the line for a step with no log, the lines. Focusable,
+             so F reaches it from the steps also when no log shows (its line says why), and F or Esc work from there. -->
+        <DockPanel x:Name="LogArea" Grid.Row="2" Grid.ColumnSpan="3" Focusable="True" Background="Transparent">
+            <TextBlock DockPanel.Dock="Top" Classes="small muted" Text="{Binding JobLog.Note}" TextWrapping="Wrap" Margin="{StaticResource Inset.LogToolbar.Pane}"
+                       IsVisible="{Binding JobLog.Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="{StaticResource Space.2}" Margin="{StaticResource Inset.LogToolbar.Pane}"
+                        IsVisible="{Binding JobLog.IsLoading}">
+                <c:StatusDot Status="Running" ShowGlyph="True" />
+                <TextBlock Classes="small secondary" Text="{Binding JobLog.LoadingText}" VerticalAlignment="Center" />
+            </StackPanel>
+            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="{StaticResource Space.2}" Margin="{StaticResource Inset.LogToolbar.Pane}"
+                        IsVisible="{Binding JobLog.Error, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <c:StatusDot Status="Failed" ShowGlyph="True" VerticalAlignment="Top" />
+                <TextBlock Classes="small" Text="{Binding JobLog.Error}" TextWrapping="Wrap" />
+            </StackPanel>
+            <!-- The run's timeline read again by Refresh (or a run beside following its job) failed: said here, as the stages are hidden. -->
+            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="{StaticResource Space.2}" Margin="{StaticResource Inset.LogToolbar.Pane}"
+                        IsVisible="{Binding TimelineError, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <c:StatusDot Status="Failed" ShowGlyph="True" VerticalAlignment="Top" />
+                <TextBlock Classes="small" Text="{Binding TimelineError}" TextWrapping="Wrap" />
+            </StackPanel>
+            <TextBlock x:Name="NoLogLine" DockPanel.Dock="Top" Classes="small muted" Text="{Binding JobLog.NoLogText}" TextWrapping="Wrap" Margin="{StaticResource Inset.LogToolbar.Pane}"
+                       >
+                <!-- A failed timeline read says so instead: the line rests on states that read could not bring up to date. -->
+                <TextBlock.IsVisible>
+                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                        <Binding Path="JobLog.NoLogText" Converter="{x:Static StringConverters.IsNotNullOrEmpty}" />
+                        <Binding Path="TimelineError" Converter="{x:Static ObjectConverters.IsNull}" />
+                    </MultiBinding>
+                </TextBlock.IsVisible>
+            </TextBlock>
+            <c:LogView x:Name="Log" Padding="{StaticResource Inset.LogToolbar.Pane}"
+                       Document="{Binding JobLog.Document}"
+                       ShowTimes="{Binding JobLog.ShowTimes}"
+                       SearchText="{Binding JobLog.SearchText}"
+                       Start="{Binding JobLog.Start}"
+                       CopyAllCommand="{Binding JobLog.CopyAllCommand}"
+                       OpenCommand="{Binding JobLog.OpenInBrowserCommand}"
+                       RefreshCommand="{Binding JobLog.RefreshCommand}"
+                       IsVisible="{Binding JobLog.Document, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        </DockPanel>
+    </Grid>
+    </Panel>
+</UserControl>

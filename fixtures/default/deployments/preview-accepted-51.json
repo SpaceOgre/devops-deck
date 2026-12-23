@@ -1,0 +1,7 @@
+{
+  "pipeline": { "id": 51, "name": "orders-api Deploy", "folder": "\\Deploy", "revision": 7 },
+  "state": "unknown",
+  "id": -1,
+  "name": null,
+  "finalYaml": "parameters:\n- name: environment\n  type: string\n  values: [Release, Hotfix]\n- name: deployApi\n  type: boolean\n  default: true\n- name: deployWeb\n  type: boolean\n  default: true\n- name: includeDocs\n  type: boolean\n  default: false\nstages:\n- stage: deploy_test\n- stage: deploy_prod\n- stage: deploy_demo\n"
+}

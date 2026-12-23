@@ -1,0 +1,50 @@
+{
+  "count": 3,
+  "value": [
+    {
+      "commitId": "86f7e437faa5a7fce15d1ddcb9eaeaea377667b8",
+      "author": {
+        "name": "Alex Example",
+        "email": "alex.example@example.test",
+        "date": "2026-12-14T09:05:00Z"
+      },
+      "committer": {
+        "name": "Alex Example",
+        "email": "alex.example@example.test",
+        "date": "2026-12-14T09:05:00Z"
+      },
+      "comment": "Keep one retry budget per tenant\n\nThe budget was shared by every export job.",
+      "commentTruncated": false
+    },
+    {
+      "commitId": "e9d71f5ee7c92d6dc9e92ffdad17b8bd49418f98",
+      "author": {
+        "name": "Alex Example",
+        "email": "alex.example@example.test",
+        "date": "2026-12-13T16:25:00Z"
+      },
+      "committer": {
+        "name": "Alex Example",
+        "email": "alex.example@example.test",
+        "date": "2026-12-13T16:25:00Z"
+      },
+      "comment": "Merge branch 'main' into feature/export-retry",
+      "commentTruncated": false
+    },
+    {
+      "commitId": "84a516841ba77a5b4648de2cd0dfcb30ea46dbb4",
+      "author": {
+        "name": "Alex Example",
+        "email": "alex.example@example.test",
+        "date": "2026-12-13T14:10:00Z"
+      },
+      "committer": {
+        "name": "Alex Example",
+        "email": "alex.example@example.test",
+        "date": "2026-12-13T14:10:00Z"
+      },
+      "comment": "Add a retry budget to the export worker",
+      "commentTruncated": false
+    }
+  ]
+}

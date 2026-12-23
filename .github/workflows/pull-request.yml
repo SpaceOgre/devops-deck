@@ -1,0 +1,142 @@
+name: Pull request
+
+# The checks of a pull request, side by side. They run in a public repository only, where Actions minutes are free; in a
+# private one every job is skipped and costs nothing (a skipped job counts as passed for a required check).
+#
+# `pull_request`, never `pull_request_target`: the code of a pull request is run here, so the run may hold no secret and
+# may only read. Actions are pinned to a commit, with the version it is beside it.
+on:
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+  NUGET_PACKAGES: ${{ github.workspace }}/.nuget/packages
+
+jobs:
+  build:
+    name: Build and fast tests
+    if: ${{ !github.event.repository.private }}
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - &dotnet
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: |
+            Directory.Packages.props
+            **/*.csproj
+
+      - name: Build
+        run: dotnet build DevOpsDeck.slnx -c Release
+
+      - name: Test the Azure DevOps client
+        run: dotnet test --project tests/DevOpsDeck.AzureDevOps.Tests -c Release --no-build
+
+      - name: Test the app
+        run: dotnet test --project tests/DevOpsDeck.App.Tests -c Release --no-build
+
+      - name: Test the phone app
+        run: dotnet test --project tests/DevOpsDeck.Phone.Tests -c Release --no-build
+
+  # The window tests wait for one UI thread per process, so each part of tools/tests/window-test-parts.json is a job.
+  # WindowTestPartsTests fails when the parts here are not the file's.
+  windows:
+    name: Window tests
+    if: ${{ !github.event.repository.private }}
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    steps:
+      - *checkout
+      - *dotnet
+
+      - name: Build
+        run: dotnet build tests/DevOpsDeck.App.UiTests -c Release
+
+      - name: Test
+        shell: pwsh
+        run: tools/tests/run-tests.ps1 -Part ${{ matrix.part }} -NoBuild -Configuration Release
+
+  format:
+    name: Format and links
+    if: ${{ !github.event.repository.private }}
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - *checkout
+      - *dotnet
+
+      - name: Restore
+        run: dotnet restore DevOpsDeck.slnx
+
+      - name: Format
+        run: dotnet format DevOpsDeck.slnx --verify-no-changes --no-restore
+
+      - name: Links between the guides
+        run: python tools/docs/check_agents_links.py
+
+  native:
+    name: Native build and start
+    if: ${{ !github.event.repository.private }}
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - *checkout
+      - *dotnet
+
+      - name: Publish (Native AOT)
+        run: dotnet publish src/DevOpsDeck.App -c Release -r win-x64 -o publish/win-x64
+
+      - name: Startup smoke test, plain and in fixture mode
+        shell: pwsh
+        run: |
+          foreach ($mode in @(), @('--fixtures', 'fixtures/default')) {
+            $out = Join-Path $env:RUNNER_TEMP "startup-$($mode.Count).txt"
+            $app = Start-Process publish/win-x64/DevOpsDeck.exe -ArgumentList ($mode + @('--startup-probe', $out)) -PassThru
+            if (-not $app.WaitForExit(60000)) { $app.Kill(); throw "No main window within 60 seconds ($mode)." }
+            if (-not (Test-Path $out)) { throw "The app exited with code $($app.ExitCode) before its main window opened ($mode)." }
+            "Started in $(Get-Content $out) ms $mode"
+          }
+
+  # The words we really look for are private, so they are checked on our own machine before a push. Here the check runs
+  # with one invented word, written so that this file does not hold it: that the script works, and that no *.local.* file
+  # is in the change.
+  words:
+    name: Words
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Test the check
+        run: python3 -B -m unittest discover tools/publish
+
+      - name: Check the change
+        env:
+          BASE: origin/${{ github.base_ref }}
+        run: |
+          printf 're:Zyxo[p]harm\n' > "$RUNNER_TEMP/words.txt"
+          python3 -B tools/publish/check_words.py "$RUNNER_TEMP/words.txt" --since "$BASE"

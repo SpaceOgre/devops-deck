@@ -1,0 +1,59 @@
+{
+  "count": 13,
+  "value": [
+    {
+      "name": "refs/tags/v2.6.0",
+      "objectId": "70f3c9e294adc4891ee7ae0338e693968095f867"
+    },
+    {
+      "name": "refs/tags/v2.6.1",
+      "objectId": "4d294c4152f46e83515fa66eba82c397f74cb8e2"
+    },
+    {
+      "name": "refs/tags/v2.6.2",
+      "objectId": "ce9f3e04821ba582622a4a594a4161be8d557a40"
+    },
+    {
+      "name": "refs/tags/v2.6.3",
+      "objectId": "6c03a1f2b4d5e6f708192a3b4c5d6e7f80910a63"
+    },
+    {
+      "name": "refs/tags/v2.6.4",
+      "objectId": "6c04b2e3c5d6f7a8091a2b3c4d5e6f7081920b64"
+    },
+    {
+      "name": "refs/tags/v2.6.5",
+      "objectId": "6c05c3f4d6e7a8b9102b3c4d5e6f708192a30c65"
+    },
+    {
+      "name": "refs/tags/v2.6.6",
+      "objectId": "6c06d4a5e7f8b9c0213c4d5e6f708192a3b40d66"
+    },
+    {
+      "name": "refs/tags/v2.6.7",
+      "objectId": "6c07e5b6f8a9c0d1324d5e6f708192a3b4c50e67"
+    },
+    {
+      "name": "refs/tags/v2.6.8",
+      "objectId": "6c08f6c7a9b0d1e2435e6f708192a3b4c5d60f68"
+    },
+    {
+      "name": "refs/tags/v2.7.0",
+      "objectId": "34d145ef1b44cb85491a8f6eaa73d4d455d72435",
+      "peeledObjectId": "1b8c2686888ac3aab7ef7f1d964c86ce201fd813"
+    },
+    {
+      "name": "refs/tags/v2.7.1",
+      "objectId": "1dcb83f2ebf518fc395954be9cadf2aa2092c221"
+    },
+    {
+      "name": "refs/tags/v2.8.0",
+      "objectId": "b81d203d1275159c3ebf0736c06c84e51da9b825",
+      "peeledObjectId": "10a94bb0429eaa3c54b3c4f9e15a7d5f8e761cab"
+    },
+    {
+      "name": "refs/tags/v2.8.0-rc.1",
+      "objectId": "541b2340a6242c6883b3e25b33bb9d368e1a795f"
+    }
+  ]
+}

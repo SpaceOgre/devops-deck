@@ -1,0 +1,91 @@
+<!-- Settings › Connection: where the app works, the token and what it can do, what is stored, and leaving. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:help="using:DevOpsDeck.App.Features.Help"
+             xmlns:s="using:DevOpsDeck.App.Features.Settings"
+             x:Class="DevOpsDeck.App.Features.Settings.ConnectionSettingsView"
+             x:DataType="s:ConnectionSettingsViewModel">
+    <UserControl.Resources>
+        <!-- The mark's shape and the words say it, never the colour alone. -->
+        <DataTemplate x:Key="Ability" x:DataType="s:TokenAbility">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.2}" MinHeight="{StaticResource Size.Control}">
+                <Panel VerticalAlignment="Center">
+                    <c:GlyphIcon Data="{StaticResource Icon.Check}" Foreground="{DynamicResource Status.Succeeded.Foreground}" IsVisible="{Binding IsGood}" />
+                    <c:GlyphIcon Data="{StaticResource Icon.Close}" Foreground="{DynamicResource Status.Waiting.Foreground}" IsVisible="{Binding IsMissing}" />
+                    <c:GlyphIcon Data="{StaticResource Icon.Neutral}" Foreground="{DynamicResource Text.Muted}" IsVisible="{Binding IsUnknown}" />
+                </Panel>
+                <WrapPanel Grid.Column="1" ItemSpacing="{StaticResource Space.2}" VerticalAlignment="Center">
+                    <!-- The result is a text of its own after the title, so a screen reader reads both; the mark is colour and shape only. -->
+                    <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
+                    <TextBlock Classes="small muted" Text="{Binding Note}" VerticalAlignment="Center" />
+                    <Button Classes="ghost link" Margin="{StaticResource Inset.FlushButton}" Content="Add it"
+                            IsVisible="{Binding IsMissing}" ToolTip.Tip="{Binding MissingTip}"
+                            AutomationProperties.Name="{Binding Title, StringFormat='Add it: {0}'}"
+                            Command="{Binding $parent[s:ConnectionSettingsView].((s:ConnectionSettingsViewModel)DataContext).Token.OpenTokensCommand}" />
+                </WrapPanel>
+            </Grid>
+        </DataTemplate>
+    </UserControl.Resources>
+    <ScrollViewer>
+        <c:ReadableWidth MaxContentWidth="{StaticResource Size.SettingsPage.Max}">
+            <StackPanel Margin="{StaticResource Inset.6}" Spacing="{StaticResource Space.6}">
+                <TextBlock Classes="heading" Text="Connection" AutomationProperties.HeadingLevel="1" />
+                <c:SettingCard IsVisible="{Binding !IsConnected}">
+                    <c:SettingRow Title="Not connected">
+                        <Button Classes="primary" Content="Connect…" Command="{Binding SwitchOrganizationCommand}" />
+                    </c:SettingRow>
+                </c:SettingCard>
+
+                <c:SettingCard IsVisible="{Binding IsConnected}">
+                    <c:SettingRow Title="Organisation" Description="{Binding Organization}">
+                        <Button Content="Switch…" Command="{Binding SwitchOrganizationCommand}" AutomationProperties.Name="Switch organisation" />
+                    </c:SettingRow>
+                    <c:SettingRow Title="{Binding Project.Name, FallbackValue={x:Null}}" Description="{Binding Project.Description, FallbackValue={x:Null}}">
+                        <Button Content="Change…" Command="{Binding ChangeProjectCommand}" AutomationProperties.Name="Change the project or team" />
+                    </c:SettingRow>
+                </c:SettingCard>
+
+                <c:SettingCard Title="Token" IsVisible="{Binding IsConnected}"
+                               HelpCommand="{Binding OpenHelpCommand}" HelpParameter="{x:Static help:HelpTopics.YourTokenId}" HelpTip="Help: Your token">
+                    <c:SettingRow Title="{Binding SignedInAs}" Description="{Binding TokenNote}" IsProblem="{Binding HasTokenProblem}">
+                        <Button Content="Replace…" Command="{Binding ReplaceTokenCommand}" AutomationProperties.Name="Replace the token" />
+                    </c:SettingRow>
+                    <c:SettingRow Title="What it can do" TitleNote="{Binding Token.CheckedText}" Description="{Binding Token.CheckNote}">
+                        <Button Content="{Binding Token.CheckText}" Command="{Binding Token.CheckCommand}" />
+                        <c:SettingRow.Detail>
+                            <StackPanel Spacing="{StaticResource Space.2}">
+                                <c:ErrorBanner Text="{Binding Token.TokenProblem}" />
+                                <Grid ColumnDefinitions="*,*" ColumnSpacing="{StaticResource Space.4}">
+                                    <ItemsControl ItemsSource="{Binding Token.FirstAbilities}" ItemTemplate="{StaticResource Ability}" />
+                                    <ItemsControl Grid.Column="1" ItemsSource="{Binding Token.OtherAbilities}" ItemTemplate="{StaticResource Ability}" />
+                                </Grid>
+                                <TextBlock Classes="small secondary" Text="{x:Static s:TokenTabViewModel.RefusedNote}" TextWrapping="Wrap"
+                                           IsVisible="{Binding Token.HasRefused}" />
+                                <TextBlock Classes="small muted" Text="{x:Static s:TokenTabViewModel.WriteNote}" TextWrapping="Wrap" />
+                                <Button Classes="ghost" Margin="{StaticResource Inset.FlushButton}" Foreground="{DynamicResource Text.Accent}"
+                                        HorizontalAlignment="Left" Content="{Binding Token.ScopesText}" Command="{Binding Token.ToggleScopesCommand}" />
+                                <Panel IsVisible="{Binding Token.ShowsScopes}">
+                                    <s:TokenTabView DataContext="{Binding Token}" />
+                                </Panel>
+                            </StackPanel>
+                        </c:SettingRow.Detail>
+                    </c:SettingRow>
+                </c:SettingCard>
+
+                <c:SettingCard Title="Stored on this computer" IsVisible="{Binding IsConnected}"
+                               HelpCommand="{Binding OpenHelpCommand}" HelpParameter="{x:Static help:HelpTopics.WhatIsStoredId}" HelpTip="Help: What is stored, and where">
+                    <c:SettingRow Title="Clear stored lists" Description="Lists and pictures are read again, and runs you hid show again. Your settings stay">
+                        <Button Content="Clear…" Command="{Binding ClearCacheCommand}" AutomationProperties.Name="Clear stored lists" />
+                    </c:SettingRow>
+                </c:SettingCard>
+
+                <c:SettingCard Title="Leave" IsVisible="{Binding IsConnected}">
+                    <c:SettingRow Title="Disconnect" Description="{Binding DisconnectNote}">
+                        <Button Content="Disconnect…" Foreground="{DynamicResource Status.Failed.Foreground}" Command="{Binding DisconnectCommand}" />
+                    </c:SettingRow>
+                </c:SettingCard>
+            </StackPanel>
+        </c:ReadableWidth>
+    </ScrollViewer>
+</UserControl>

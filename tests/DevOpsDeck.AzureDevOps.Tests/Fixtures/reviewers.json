@@ -1,0 +1,7 @@
+{
+  "count": 2,
+  "value": [
+    { "id": "0a1b2c3d-0000-4000-8000-000000000001", "displayName": "Test User", "uniqueName": "test.user@example.test", "vote": 5, "isRequired": true },
+    { "id": "0a1b2c3d-0000-4000-8000-000000000012", "displayName": "Ivo Sample", "vote": -10, "hasDeclined": false }
+  ]
+}

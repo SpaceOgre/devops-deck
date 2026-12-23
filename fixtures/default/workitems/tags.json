@@ -1,0 +1,80 @@
+{
+  "count": 15,
+  "value": [
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000902",
+      "name": "Backend",
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/tags/5a3c1e00-0000-4000-8000-000000000902"
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000930",
+      "name": "Billing",
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/tags/5a3c1e00-0000-4000-8000-000000000930"
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000931",
+      "name": "Experiment",
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/tags/5a3c1e00-0000-4000-8000-000000000931"
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000932",
+      "name": "Export",
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/tags/5a3c1e00-0000-4000-8000-000000000932"
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000901",
+      "name": "Frontend",
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/tags/5a3c1e00-0000-4000-8000-000000000901"
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000933",
+      "name": "Infra",
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/tags/5a3c1e00-0000-4000-8000-000000000933"
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000934",
+      "name": "Needs design",
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/tags/5a3c1e00-0000-4000-8000-000000000934"
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000935",
+      "name": "Needs-review",
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/tags/5a3c1e00-0000-4000-8000-000000000935"
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000936",
+      "name": "Performance",
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/tags/5a3c1e00-0000-4000-8000-000000000936"
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000937",
+      "name": "Reconciliation",
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/tags/5a3c1e00-0000-4000-8000-000000000937"
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000938",
+      "name": "Reliability",
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/tags/5a3c1e00-0000-4000-8000-000000000938"
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000939",
+      "name": "Search",
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/tags/5a3c1e00-0000-4000-8000-000000000939"
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000940",
+      "name": "Security",
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/tags/5a3c1e00-0000-4000-8000-000000000940"
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000941",
+      "name": "Överföring",
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/tags/5a3c1e00-0000-4000-8000-000000000941"
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000920",
+      "name": "express",
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/tags/5a3c1e00-0000-4000-8000-000000000920"
+    }
+  ]
+}

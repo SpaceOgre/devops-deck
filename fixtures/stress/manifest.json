@@ -1,0 +1,295 @@
+{
+  "now": "2026-12-14T09:30:00Z",
+  "connection": {
+    "organizationUrl": "https://dev.azure.com/fabrikam-sample",
+    "project": "Sample Project",
+    "projectId": "5a3c1e00-0000-4000-8000-000000000101",
+    "team": "Sample Project Team",
+    "teamId": "5a3c1e00-0000-4000-8000-000000000201",
+    "signedInAs": "Alex Example"
+  },
+  "responses": [
+    {
+      "path": "_apis/connectionData",
+      "file": "connectionData.json"
+    },
+    {
+      "path": "Sample Project/_apis/git/pullrequests",
+      "query": "searchCriteria.creatorId=5a3c1e00-0000-4000-8000-000000000001",
+      "file": "pullrequests/created-by-me.json"
+    },
+    {
+      "path": "Sample Project/_apis/git/pullrequests",
+      "query": "searchCriteria.reviewerId=5a3c1e00-0000-4000-8000-000000000001",
+      "file": "pullrequests/empty.json"
+    },
+    {
+      "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/pullRequests/5101/threads",
+      "file": "pullrequests/threads-5101.json"
+    },
+    {
+      "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/pullRequests/5101/statuses",
+      "file": "pullrequests/empty.json"
+    },
+    {
+      "path": "Sample Project/_apis/policy/evaluations",
+      "query": "artifactId=vstfs:///CodeReview/CodeReviewId/5a3c1e00-0000-4000-8000-000000000101/5101",
+      "file": "pullrequests/empty.json"
+    },
+    {
+      "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/pullRequests/5101/commits",
+      "file": "pullrequests/empty.json"
+    },
+    {
+      "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/pullRequests/5101/workitems",
+      "file": "pullrequests/empty.json"
+    },
+    {
+      "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/pullRequests/5101/iterations",
+      "file": "pullrequests/iterations.json"
+    },
+    {
+      "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/pullRequests/5101/iterations/2/changes",
+      "file": "pullrequests/changes-5101.json"
+    },
+    {
+      "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/pullRequests/5102/threads",
+      "file": "pullrequests/threads-5102.json"
+    },
+    {
+      "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/pullRequests/5102/statuses",
+      "file": "pullrequests/empty.json"
+    },
+    {
+      "path": "Sample Project/_apis/policy/evaluations",
+      "query": "artifactId=vstfs:///CodeReview/CodeReviewId/5a3c1e00-0000-4000-8000-000000000101/5102",
+      "file": "pullrequests/empty.json"
+    },
+    {
+      "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/pullRequests/5102/commits",
+      "file": "pullrequests/empty.json"
+    },
+    {
+      "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/pullRequests/5102/workitems",
+      "file": "pullrequests/empty.json"
+    },
+    {
+      "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/pullRequests/5102/iterations",
+      "file": "pullrequests/iterations.json"
+    },
+    {
+      "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/pullRequests/5102/iterations/2/changes",
+      "file": "pullrequests/changes-5102.json"
+    },
+    {
+      "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/blobs/0000000000000000000000000000000051030001",
+      "file": "pullrequests/blobs/5103/01.new.blob"
+    },
+    {
+      "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/blobs/0000000000000000000000000000000051031001",
+      "file": "pullrequests/blobs/5103/01.old.blob"
+    },
+    {
+      "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/blobs/0000000000000000000000000000000051030002",
+      "file": "pullrequests/blobs/5103/02.new.blob"
+    },
+    {
+      "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/blobs/0000000000000000000000000000000051031002",
+      "file": "pullrequests/blobs/5103/02.old.blob"
+    },
+    {
+      "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/blobs/0000000000000000000000000000000051030003",
+      "file": "pullrequests/blobs/5103/03.new.blob"
+    },
+    {
+      "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/blobs/0000000000000000000000000000000051031003",
+      "file": "pullrequests/blobs/5103/03.old.blob"
+    },
+    {
+      "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/blobs/0000000000000000000000000000000051030004",
+      "file": "pullrequests/blobs/5103/04.new.blob"
+    },
+    {
+      "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/blobs/0000000000000000000000000000000051031004",
+      "file": "pullrequests/blobs/5103/04.old.blob"
+    },
+    {
+      "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/blobs/0000000000000000000000000000000051030005",
+      "file": "pullrequests/blobs/5103/05.new.blob"
+    },
+    {
+      "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/blobs/0000000000000000000000000000000051031005",
+      "file": "pullrequests/blobs/5103/05.old.blob"
+    },
+    {
+      "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/blobs/0000000000000000000000000000000051030006",
+      "file": "pullrequests/blobs/5103/06.new.blob"
+    },
+    {
+      "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/blobs/0000000000000000000000000000000051031006",
+      "file": "pullrequests/blobs/5103/06.old.blob"
+    },
+    {
+      "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/blobs/0000000000000000000000000000000051030007",
+      "file": "pullrequests/blobs/5103/07.new.blob"
+    },
+    {
+      "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/blobs/0000000000000000000000000000000051031007",
+      "file": "pullrequests/blobs/5103/07.old.blob"
+    },
+    {
+      "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/blobs/0000000000000000000000000000000051030008",
+      "file": "pullrequests/blobs/5103/08.new.blob"
+    },
+    {
+      "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/blobs/0000000000000000000000000000000051031008",
+      "file": "pullrequests/blobs/5103/08.old.blob"
+    },
+    {
+      "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/blobs/0000000000000000000000000000000051030009",
+      "file": "pullrequests/blobs/5103/09.new.blob"
+    },
+    {
+      "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/blobs/0000000000000000000000000000000051031009",
+      "file": "pullrequests/blobs/5103/09.old.blob"
+    },
+    {
+      "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/blobs/000000000000000000000000000000005103000a",
+      "file": "pullrequests/blobs/5103/10.new.blob"
+    },
+    {
+      "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/blobs/000000000000000000000000000000005103100a",
+      "file": "pullrequests/blobs/5103/10.old.blob"
+    },
+    {
+      "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/blobs/000000000000000000000000000000005103000b",
+      "file": "pullrequests/blobs/5103/11.new.blob"
+    },
+    {
+      "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/blobs/000000000000000000000000000000005103100b",
+      "file": "pullrequests/blobs/5103/11.old.blob"
+    },
+    {
+      "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/blobs/000000000000000000000000000000005103000c",
+      "file": "pullrequests/blobs/5103/12.new.blob"
+    },
+    {
+      "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/blobs/000000000000000000000000000000005103100c",
+      "file": "pullrequests/blobs/5103/12.old.blob"
+    },
+    {
+      "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/blobs/000000000000000000000000000000005103000d",
+      "file": "pullrequests/blobs/5103/13.new.blob"
+    },
+    {
+      "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/blobs/000000000000000000000000000000005103100d",
+      "file": "pullrequests/blobs/5103/13.old.blob"
+    },
+    {
+      "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/blobs/000000000000000000000000000000005103000e",
+      "file": "pullrequests/blobs/5103/14.new.blob"
+    },
+    {
+      "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/blobs/000000000000000000000000000000005103100e",
+      "file": "pullrequests/blobs/5103/14.old.blob"
+    },
+    {
+      "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/blobs/000000000000000000000000000000005103000f",
+      "file": "pullrequests/blobs/5103/15.new.blob"
+    },
+    {
+      "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/blobs/000000000000000000000000000000005103100f",
+      "file": "pullrequests/blobs/5103/15.old.blob"
+    },
+    {
+      "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/blobs/0000000000000000000000000000000051030010",
+      "file": "pullrequests/blobs/5103/16.new.blob"
+    },
+    {
+      "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/blobs/0000000000000000000000000000000051031010",
+      "file": "pullrequests/blobs/5103/16.old.blob"
+    },
+    {
+      "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/blobs/0000000000000000000000000000000051030011",
+      "file": "pullrequests/blobs/5103/17.new.blob"
+    },
+    {
+      "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/blobs/0000000000000000000000000000000051031011",
+      "file": "pullrequests/blobs/5103/17.old.blob"
+    },
+    {
+      "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/blobs/0000000000000000000000000000000051030012",
+      "file": "pullrequests/blobs/5103/18.new.blob"
+    },
+    {
+      "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/blobs/0000000000000000000000000000000051031012",
+      "file": "pullrequests/blobs/5103/18.old.blob"
+    },
+    {
+      "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/blobs/0000000000000000000000000000000051030013",
+      "file": "pullrequests/blobs/5103/19.new.blob"
+    },
+    {
+      "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/blobs/0000000000000000000000000000000051031013",
+      "file": "pullrequests/blobs/5103/19.old.blob"
+    },
+    {
+      "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/blobs/0000000000000000000000000000000051030014",
+      "file": "pullrequests/blobs/5103/20.new.blob"
+    },
+    {
+      "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/blobs/0000000000000000000000000000000051031014",
+      "file": "pullrequests/blobs/5103/20.old.blob"
+    },
+    {
+      "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/pullRequests/5103/threads",
+      "file": "pullrequests/threads-5103.json"
+    },
+    {
+      "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/pullRequests/5103/statuses",
+      "file": "pullrequests/empty.json"
+    },
+    {
+      "path": "Sample Project/_apis/policy/evaluations",
+      "query": "artifactId=vstfs:///CodeReview/CodeReviewId/5a3c1e00-0000-4000-8000-000000000101/5103",
+      "file": "pullrequests/empty.json"
+    },
+    {
+      "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/pullRequests/5103/commits",
+      "file": "pullrequests/empty.json"
+    },
+    {
+      "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/pullRequests/5103/workitems",
+      "file": "pullrequests/empty.json"
+    },
+    {
+      "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/pullRequests/5103/iterations",
+      "file": "pullrequests/iterations.json"
+    },
+    {
+      "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/pullRequests/5103/iterations/2/changes",
+      "file": "pullrequests/changes-5103.json"
+    },
+    {
+      "host": "vssps.dev.azure.com",
+      "path": "_apis/graph/Subjects/aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx/avatars",
+      "file": "avatars/alex-example.json"
+    },
+    {
+      "host": "vssps.dev.azure.com",
+      "path": "_apis/graph/Subjects/aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx/avatars",
+      "file": "avatars/noor-sample.json"
+    },
+    {
+      "host": "vssps.dev.azure.com",
+      "path": "_apis/graph/Subjects/aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy/avatars",
+      "file": "avatars/ivo-sample.json"
+    },
+    {
+      "host": "vssps.dev.azure.com",
+      "path": "_apis/graph/Subjects/aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEz/avatars",
+      "file": "avatars/not-found.json",
+      "status": 404
+    }
+  ]
+}

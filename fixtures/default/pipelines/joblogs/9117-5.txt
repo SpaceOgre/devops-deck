@@ -1,0 +1,13 @@
+2026-12-14T08:06:29.1000000Z ##[section]Starting: Build
+2026-12-14T08:06:29.1500000Z ##[command]/usr/bin/dotnet build --configuration Release --no-restore
+2026-12-14T08:06:29.2000000Z MSBuild version 18.0.0+invented for .NET
+2026-12-14T08:06:32.2000000Z   Search.Core -> /home/vsts/work/1/s/src/Search.Core/bin/Release/net11.0/Search.Core.dll
+2026-12-14T08:06:35.2000000Z   Search.Api -> /home/vsts/work/1/s/src/Search.Api/bin/Release/net11.0/Search.Api.dll
+2026-12-14T08:06:38.2000000Z   Search.Indexer -> /home/vsts/work/1/s/src/Search.Indexer/bin/Release/net11.0/Search.Indexer.dll
+2026-12-14T08:06:38.2500000Z 
+2026-12-14T08:06:38.3000000Z Build succeeded.
+2026-12-14T08:06:38.3500000Z     0 Warning(s)
+2026-12-14T08:06:38.4000000Z     0 Error(s)
+2026-12-14T08:06:38.4500000Z 
+2026-12-14T08:06:38.5000000Z Time Elapsed 00:00:41.07
+2026-12-14T08:06:38.5500000Z ##[section]Finishing: Build

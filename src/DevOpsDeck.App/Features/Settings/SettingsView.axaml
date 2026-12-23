@@ -1,0 +1,75 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:s="using:DevOpsDeck.App.Features.Settings"
+             x:Class="DevOpsDeck.App.Features.Settings.SettingsView"
+             x:DataType="s:SettingsViewModel">
+    <!-- The page is one pane (no list): the side pane opens beside it, and while it has a tab the page shows the pane
+         focus and the one footer, as every page with a side pane does. The menu folds into a button where there is no room
+         for it beside the page (SettingsLayout). -->
+    <Grid RowDefinitions="*,Auto">
+        <c:PaneFrame x:Name="PageFrame" IsActive="{Binding IsPaneActive}" AutomationProperties.Name="Settings">
+            <DockPanel>
+                <Border x:Name="Bar" DockPanel.Dock="Top" IsVisible="False"
+                        Height="{StaticResource Size.Toolbar}"
+                        Padding="{StaticResource Inset.Row}"
+                        BorderBrush="{DynamicResource Border.Subtle}"
+                        BorderThickness="{StaticResource Edge.Bottom}">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                        <Button x:Name="MenuButton" VerticalAlignment="Center" AutomationProperties.Name="All settings">
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                                <TextBlock Text="All settings" VerticalAlignment="Center" />
+                                <c:GlyphIcon Data="{StaticResource Icon.ChevronDown}" />
+                            </StackPanel>
+                            <Button.Flyout>
+                                <Flyout Placement="BottomEdgeAlignedLeft">
+                                    <s:SettingsMenu x:Name="FoldedMenu" ShowsOnMove="False" Width="{StaticResource Size.SideMenu}" />
+                                </Flyout>
+                            </Button.Flyout>
+                        </Button>
+                        <Button Classes="ghost" Content="← Back" Command="{Binding BackCommand}" IsVisible="{Binding CanGoBack}" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Border>
+                <Border x:Name="MenuColumn" DockPanel.Dock="Left"
+                        Width="{StaticResource Size.SideMenu}"
+                        Background="{DynamicResource Surface.Panel}"
+                        BorderBrush="{DynamicResource Border.Subtle}"
+                        BorderThickness="{StaticResource Edge.Right}">
+                    <ScrollViewer>
+                        <StackPanel Margin="{StaticResource Inset.SideMenu}">
+                            <Button Classes="ghost" Content="← Back" Command="{Binding BackCommand}" IsVisible="{Binding CanGoBack}" />
+                            <s:SettingsMenu x:Name="Menu" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </Border>
+                <Panel>
+                    <Panel IsVisible="{Binding IsGeneralTab}">
+                        <s:GeneralSettingsView DataContext="{Binding General}" />
+                    </Panel>
+                    <Panel IsVisible="{Binding IsPagesTab}">
+                        <s:PagesTabView DataContext="{Binding Pages}" />
+                    </Panel>
+                    <Panel IsVisible="{Binding IsNotificationsTab}">
+                        <s:NotificationSettingsView DataContext="{Binding Notifications}" />
+                    </Panel>
+                    <Panel IsVisible="{Binding IsConnectionTab}">
+                        <s:ConnectionSettingsView DataContext="{Binding Connection}" />
+                    </Panel>
+                    <Panel IsVisible="{Binding IsProfileTab}">
+                        <s:ProfileTabView DataContext="{Binding Profile}" />
+                    </Panel>
+                    <Panel IsVisible="{Binding IsLocalFoldersTab}">
+                        <s:LocalFoldersTabView DataContext="{Binding LocalFolders}" />
+                    </Panel>
+                    <Panel IsVisible="{Binding IsClaudeTab}">
+                        <s:ClaudeSettingsView DataContext="{Binding Claude}" />
+                    </Panel>
+                    <Panel IsVisible="{Binding IsAboutTab}">
+                        <s:AboutSettingsView DataContext="{Binding About}" />
+                    </Panel>
+                </Panel>
+            </DockPanel>
+        </c:PaneFrame>
+        <c:PaneFooter Grid.Row="1" Panes="{Binding Panes}" Subject="{Binding SubjectName}" IsVisible="{Binding ShowsFooter}" />
+    </Grid>
+</UserControl>

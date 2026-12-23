@@ -1,0 +1,90 @@
+{
+  "id": "5a3c1e00-0000-4000-8000-0000000f4400",
+  "changeId": 9,
+  "records": [
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000f4410",
+      "parentId": null,
+      "type": "Stage",
+      "name": "Build",
+      "identifier": "build",
+      "order": 1,
+      "state": "completed",
+      "result": "failed",
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": []
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000f4411",
+      "parentId": "5a3c1e00-0000-4000-8000-0000000f4410",
+      "type": "Phase",
+      "name": "Build",
+      "identifier": "build.__default",
+      "order": 1,
+      "state": "completed",
+      "result": "failed",
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": []
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000f4412",
+      "parentId": "5a3c1e00-0000-4000-8000-0000000f4411",
+      "type": "Job",
+      "name": "Build",
+      "identifier": "build.Build",
+      "order": 1,
+      "state": "completed",
+      "result": "failed",
+      "attempt": 1,
+      "errorCount": 1,
+      "issues": [
+        {
+          "type": "error",
+          "category": "General",
+          "message": "InvoicePdf.cs(41,17): error CS0246: The type or namespace name 'PdfDocument' could not be found."
+        }
+      ]
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000f4420",
+      "parentId": null,
+      "type": "Stage",
+      "name": "Deploy to Test",
+      "identifier": "deploy_test",
+      "order": 2,
+      "state": "completed",
+      "result": "skipped",
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": []
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000f4421",
+      "parentId": "5a3c1e00-0000-4000-8000-0000000f4420",
+      "type": "Phase",
+      "name": "Deploy to Test",
+      "identifier": "deploy_test.__default",
+      "order": 1,
+      "state": "completed",
+      "result": "skipped",
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": []
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000f4422",
+      "parentId": "5a3c1e00-0000-4000-8000-0000000f4421",
+      "type": "Job",
+      "name": "Deploy",
+      "identifier": "deploy_test.Deploy",
+      "order": 1,
+      "state": "completed",
+      "result": "skipped",
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": []
+    }
+  ]
+}

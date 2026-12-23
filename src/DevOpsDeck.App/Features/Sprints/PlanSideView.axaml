@@ -1,0 +1,115 @@
+<!--
+  One side of the Plan view: the chooser and what it says about the place, how many stories each person has (the right
+  side), the stories, and what is ticked with the move button. The chooser's list is drawn in the side itself, not in a
+  popup, so a dragged story can be dropped onto a name in it.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:design="using:DevOpsDeck.App.Shared.Design"
+             xmlns:sp="using:DevOpsDeck.App.Features.Sprints"
+             x:Class="DevOpsDeck.App.Features.Sprints.PlanSideView"
+             x:DataType="sp:PlanSide">
+    <UserControl.Styles>
+        <Style Selector="Border.plan-side">
+            <Setter Property="BorderBrush" Value="{DynamicResource Border.Subtle}" />
+        </Style>
+        <Style Selector="Border.plan-side.active, Border.plan-side.drop">
+            <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+        </Style>
+        <Style Selector="Button.plan-drop">
+            <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+            <Setter Property="BorderThickness" Value="{StaticResource Edge.All}" />
+        </Style>
+    </UserControl.Styles>
+
+    <Border x:Name="Frame" Background="{DynamicResource Surface.Panel}" BorderThickness="{StaticResource Edge.All}"
+            CornerRadius="{StaticResource Radius.Large}" Classes="plan-side">
+        <DockPanel>
+            <StackPanel DockPanel.Dock="Top" Spacing="{StaticResource Space.1}" Margin="{StaticResource Inset.Panel}">
+                <c:PriorityRowPanel Spacing="{StaticResource Space.2}">
+                    <Button x:Name="ChooserButton" Command="{Binding ToggleChooserCommand}" VerticalAlignment="Center"
+                            AutomationProperties.Name="{Binding Name, StringFormat='Choose what this side shows, now {0}'}">
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                            <TextBlock Classes="title" Text="{Binding Name}" VerticalAlignment="Center" />
+                            <c:GlyphIcon Data="{StaticResource Icon.ChevronDown}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <TextBlock c:PriorityRowPanel.GiveWay="1" Classes="small muted" Text="{Binding Dates}" VerticalAlignment="Center" />
+                    <TextBlock c:PriorityRowPanel.GiveWay="2" c:PriorityRowPanel.DockRight="True" Classes="small muted" Text="{Binding Count}" VerticalAlignment="Center" />
+                </c:PriorityRowPanel>
+                <WrapPanel ItemSpacing="{StaticResource Space.2}" LineSpacing="{StaticResource Space.1}" IsVisible="{Binding HasPeople}">
+                    <ItemsControl ItemsSource="{Binding People}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel ItemSpacing="{StaticResource Space.2}" LineSpacing="{StaticResource Space.1}" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="sp:PlanPerson">
+                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}" Background="Transparent" ToolTip.Tip="{Binding ToolTip}">
+                                    <c:Avatar Classes="row" Person="{Binding Person}" />
+                                    <TextBlock Classes="small secondary" Text="{Binding Text}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <c:Badge Text="{Binding Nobody}" Tone="Waiting" IsVisible="{Binding HasNobody}" VerticalAlignment="Center" />
+                </WrapPanel>
+            </StackPanel>
+
+            <DockPanel DockPanel.Dock="Bottom" Margin="{StaticResource Inset.Row}" HorizontalSpacing="{StaticResource Space.2}">
+                <Button DockPanel.Dock="Right" x:Name="ClearButton" Classes="ghost" Content="Clear" IsVisible="{Binding HasTicks}" />
+                <Button DockPanel.Dock="Right" x:Name="MoveButton" IsVisible="{Binding CanMoveTicked}">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                        <TextBlock Text="{Binding MoveText}" VerticalAlignment="Center" />
+                        <c:KeyHint Keys="S" />
+                    </StackPanel>
+                </Button>
+                <TextBlock Classes="small muted" Text="{Binding TickedText}" TextWrapping="Wrap" VerticalAlignment="Center" />
+            </DockPanel>
+
+            <Panel>
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Classes="small muted" Margin="{StaticResource Inset.RowLine}" TextWrapping="Wrap"
+                               Text="{Binding Empty}" IsVisible="{Binding Empty, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    <c:VirtualizedListBox x:Name="List" SelectableItemType="{x:Type sp:PlanRow}"
+                                          ItemsSource="{Binding Rows}"
+                                          design:ListSelection.Rows="{Binding Selection}"
+                                          AutomationProperties.Name="{Binding Name, StringFormat='Stories of {0}'}">
+                        <ListBox.DataTemplates>
+                            <DataTemplate DataType="sp:PlanRow" x:DataType="sp:PlanRow">
+                                <sp:PlanRowView />
+                            </DataTemplate>
+                        </ListBox.DataTemplates>
+                    </c:VirtualizedListBox>
+                </DockPanel>
+                <Canvas IsHitTestVisible="False" ClipToBounds="True">
+                    <Border x:Name="DropLine" IsVisible="False" Height="{StaticResource Size.DropLine}" Background="{DynamicResource Accent}" />
+                </Canvas>
+                <Border x:Name="Chooser" IsVisible="{Binding IsChooserOpen}" VerticalAlignment="Top" HorizontalAlignment="Stretch"
+                        Margin="{StaticResource Inset.Row}" Padding="{StaticResource Inset.1}"
+                        Background="{DynamicResource Surface.Raised}" BorderBrush="{DynamicResource Border.Default}"
+                        BorderThickness="{StaticResource Edge.All}" CornerRadius="{StaticResource Radius.Large}"
+                        BoxShadow="{StaticResource Shadow.Overlay}">
+                    <ScrollViewer x:Name="ChooserScroll">
+                        <ItemsControl ItemsSource="{Binding Choices}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="sp:PlanChoice">
+                                    <Button Classes="ghost" Classes.active="{Binding IsChosen}" Classes.plan-drop="{Binding IsDropTarget}"
+                                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                            IsEnabled="{Binding IsEnabled}" Command="{Binding ChooseCommand}">
+                                        <DockPanel HorizontalSpacing="{StaticResource Space.3}">
+                                            <TextBlock DockPanel.Dock="Right" Classes="small muted" Text="{Binding Detail}" VerticalAlignment="Center" />
+                                            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                        </DockPanel>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Border>
+            </Panel>
+        </DockPanel>
+    </Border>
+</UserControl>

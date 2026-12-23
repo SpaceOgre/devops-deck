@@ -1,0 +1,72 @@
+<!-- Each scope of the token, on Settings › Connection. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:s="using:DevOpsDeck.App.Features.Settings"
+             x:Class="DevOpsDeck.App.Features.Settings.TokenTabView"
+             x:DataType="s:TokenTabViewModel">
+    <!-- The colour is never alone: a result is words, with a check or a cross beside the good and the bad. -->
+    <UserControl.Styles>
+        <Style Selector="TextBlock.good">
+            <Setter Property="Foreground" Value="{DynamicResource Status.Succeeded.Foreground}" />
+        </Style>
+        <Style Selector="TextBlock.bad">
+            <Setter Property="Foreground" Value="{DynamicResource Status.Failed.Foreground}" />
+        </Style>
+    </UserControl.Styles>
+    <StackPanel Spacing="{StaticResource Space.3}" Grid.IsSharedSizeScope="True">
+        <Border BorderBrush="{DynamicResource Border.Subtle}" BorderThickness="{StaticResource Edge.All}"
+                CornerRadius="{StaticResource Radius.Medium}">
+            <ItemsControl ItemsSource="{Binding Rows}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <c:RuledStackPanel />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="s:TokenScopeRow">
+                        <Border Padding="{StaticResource Inset.3}">
+                            <Grid ColumnSpacing="{StaticResource Space.4}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" SharedSizeGroup="Scope" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" SharedSizeGroup="Result" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Spacing="{StaticResource Space.1}">
+                                    <TextBlock Classes="title" Text="{Binding Name}" />
+                                    <TextBlock Classes="small muted" Text="{Binding Access}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Spacing="{StaticResource Space.1}">
+                                    <TextBlock TextWrapping="Wrap" Text="{Binding Purpose}" />
+                                    <TextBlock Classes="small muted" TextWrapping="Wrap" Text="{Binding Without}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2" Spacing="{StaticResource Space.1}" MaxWidth="{StaticResource Size.FieldBox}">
+                                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                                        <c:GlyphIcon Data="{StaticResource Icon.Check}" Foreground="{DynamicResource Status.Succeeded.Foreground}" IsVisible="{Binding IsGood}" />
+                                        <c:GlyphIcon Data="{StaticResource Icon.Failed}" Foreground="{DynamicResource Status.Failed.Foreground}" IsVisible="{Binding IsBad}" />
+                                        <TextBlock Classes.good="{Binding IsGood}" Classes.bad="{Binding IsBad}" VerticalAlignment="Center" Text="{Binding Result}" />
+                                    </StackPanel>
+                                    <TextBlock Classes="small muted" TextWrapping="Wrap" Text="{Binding Detail}"
+                                               IsVisible="{Binding Detail.Length}" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </Border>
+
+        <StackPanel Spacing="{StaticResource Space.2}">
+            <TextBlock Classes="small muted" TextWrapping="Wrap"
+                       Text="Refused means the scope is missing or your account lacks the permission. Azure DevOps does not always say which." />
+            <TextBlock Classes="small muted" TextWrapping="Wrap"
+                       Text="Write is never tested by the app. It shows as working once you have done something for real." />
+            <TextBlock Classes="small muted" TextWrapping="Wrap" Text="{Binding IdentityHostNote}" />
+            <TextBlock Classes="small muted" TextWrapping="Wrap"
+                       Text="To change scopes, edit the token in Azure DevOps. Then check it again." />
+            <Button Classes="ghost" HorizontalAlignment="Left" Margin="{StaticResource Inset.FlushButton}" Foreground="{DynamicResource Text.Accent}" Content="Open your tokens in the browser" Command="{Binding OpenTokensCommand}" />
+            <TextBlock Classes="small muted" TextWrapping="Wrap"
+                       Text="Microsoft is retiring tokens made for all organisations. Use one made for yours only." />
+        </StackPanel>
+    </StackPanel>
+</UserControl>

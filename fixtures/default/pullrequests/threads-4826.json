@@ -1,0 +1,158 @@
+{
+  "count": 6,
+  "value": [
+    {
+      "id": 1,
+      "isDeleted": false,
+      "publishedDate": "2026-12-14T08:00:00Z",
+      "comments": [
+        {
+          "id": 1,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000011",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+            "displayName": "Noor Sample",
+            "uniqueName": "noor@example.test"
+          },
+          "content": "Is the feature flag removed in a later change?"
+        }
+      ],
+      "status": "active"
+    },
+    {
+      "id": 2,
+      "isDeleted": false,
+      "publishedDate": "2026-12-14T08:00:00Z",
+      "comments": [
+        {
+          "id": 1,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000011",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+            "displayName": "Noor Sample",
+            "uniqueName": "noor@example.test"
+          },
+          "content": "Please add the new setting to the README."
+        }
+      ],
+      "status": "active"
+    },
+    {
+      "id": 3,
+      "isDeleted": false,
+      "publishedDate": "2026-12-14T08:00:00Z",
+      "comments": [
+        {
+          "id": 1,
+          "commentType": "text",
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000001",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+            "displayName": "Alex Example",
+            "uniqueName": "alex.example@example.test"
+          },
+          "content": "`ValidateAsync` returns before the queue status is posted; is that intended?"
+        }
+      ],
+      "status": "active"
+    },
+    {
+      "id": 900,
+      "publishedDate": "2026-12-13T15:00:00Z",
+      "lastUpdatedDate": "2026-12-13T15:00:00Z",
+      "status": 0,
+      "isDeleted": false,
+      "comments": [
+        {
+          "id": 1,
+          "parentCommentId": 0,
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000012",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+            "displayName": "Ivo Sample",
+            "uniqueName": "ivo@example.test"
+          },
+          "content": "",
+          "publishedDate": "2026-12-13T15:00:00Z",
+          "commentType": "system"
+        }
+      ],
+      "properties": {
+        "CodeReviewThreadType": {
+          "$type": "System.String",
+          "$value": "AutoCompleteUpdate"
+        },
+        "CodeReviewAutoCompleteNowSet": {
+          "$type": "System.Int32",
+          "$value": 1
+        }
+      }
+    },
+    {
+      "id": 901,
+      "publishedDate": "2026-12-13T16:00:00Z",
+      "lastUpdatedDate": "2026-12-13T16:00:00Z",
+      "status": 0,
+      "isDeleted": false,
+      "comments": [
+        {
+          "id": 1,
+          "parentCommentId": 0,
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000012",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+            "displayName": "Ivo Sample",
+            "uniqueName": "ivo@example.test"
+          },
+          "content": "",
+          "publishedDate": "2026-12-13T16:00:00Z",
+          "commentType": "system"
+        }
+      ],
+      "properties": {
+        "CodeReviewThreadType": {
+          "$type": "System.String",
+          "$value": "AutoCompleteUpdate"
+        },
+        "CodeReviewAutoCompleteNowSet": {
+          "$type": "System.Int32",
+          "$value": 0
+        }
+      }
+    },
+    {
+      "id": 902,
+      "publishedDate": "2026-12-14T09:20:00Z",
+      "lastUpdatedDate": "2026-12-14T09:20:00Z",
+      "status": 0,
+      "isDeleted": false,
+      "comments": [
+        {
+          "id": 1,
+          "parentCommentId": 0,
+          "author": {
+            "id": "5a3c1e00-0000-4000-8000-000000000012",
+            "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+            "displayName": "Ivo Sample",
+            "uniqueName": "ivo@example.test"
+          },
+          "content": "",
+          "publishedDate": "2026-12-14T09:20:00Z",
+          "commentType": "system"
+        }
+      ],
+      "properties": {
+        "CodeReviewThreadType": {
+          "$type": "System.String",
+          "$value": "AutoCompleteUpdate"
+        },
+        "CodeReviewAutoCompleteNowSet": {
+          "$type": "System.Int32",
+          "$value": 1
+        }
+      }
+    }
+  ]
+}

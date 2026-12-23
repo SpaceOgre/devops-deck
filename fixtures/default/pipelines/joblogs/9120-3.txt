@@ -1,0 +1,13 @@
+2026-12-14T09:13:16.9000000Z ##[section]Starting: Checkout orders-api@main to s
+2026-12-14T09:13:16.9500000Z ##[group]Run git fetch
+2026-12-14T09:13:17.0000000Z ##[command]git init "/home/vsts/work/1/s"
+2026-12-14T09:13:17.0500000Z Initialized empty Git repository in /home/vsts/work/1/s/.git/
+2026-12-14T09:13:17.1000000Z ##[command]git remote add origin https://dev.azure.com/sample-org/Sample%20Project/_git/orders-api
+2026-12-14T09:13:17.1500000Z ##[command]git -c http.extraheader="AUTHORIZATION: bearer ***" fetch --force --tags --prune --no-recurse-submodules --depth=1 origin
+2026-12-14T09:13:17.2000000Z remote: Azure Repos
+2026-12-14T09:13:17.2500000Z remote: Found 412 objects to send. (12 ms)
+2026-12-14T09:13:17.3000000Z Receiving objects: 100% (412/412), 1.21 MiB | 9.80 MiB/s, done.
+2026-12-14T09:13:17.3500000Z ##[endgroup]
+2026-12-14T09:13:17.4000000Z ##[command]git checkout --progress --force refs/remotes/origin/main
+2026-12-14T09:13:17.4500000Z HEAD is now at 3f9a2c1 Keep the synonym table in memory
+2026-12-14T09:13:17.5000000Z ##[section]Finishing: Checkout orders-api@main to s

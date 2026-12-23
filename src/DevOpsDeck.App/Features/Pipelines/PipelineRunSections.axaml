@@ -1,0 +1,90 @@
+<!--
+  My pipeline runs of a PipelineRunPanel: "Running", "Failed" and "Rejected" (runs approvers stopped: a decision, not a
+  failure), each with its count (an empty group is left out).
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:pl="using:DevOpsDeck.App.Features.Pipelines"
+             xmlns:design="using:DevOpsDeck.App.Shared.Design"
+             x:Class="DevOpsDeck.App.Features.Pipelines.PipelineRunSections"
+             x:DataType="pl:PipelineRunPanel">
+    <UserControl.Resources>
+        <DataTemplate x:Key="RowTemplate" x:DataType="pl:PipelineRunRowViewModel">
+            <pl:PipelineRunRow />
+        </DataTemplate>
+        <!-- A failed or rejected run: Hide on the selected or hovered row, Bring back on a hidden one. -->
+        <DataTemplate x:Key="FailedRowTemplate" x:DataType="pl:PipelineRunRowViewModel">
+            <DockPanel HorizontalSpacing="{StaticResource Space.2}">
+                <Panel DockPanel.Dock="Right" IsVisible="{Binding !IsHidden}" VerticalAlignment="Center">
+                    <Button Classes="ghost rowAction"
+                            Command="{Binding $parent[pl:PipelineRunSections].((pl:PipelineRunPanel)DataContext).HideRowCommand}"
+                            CommandParameter="{Binding}" AutomationProperties.Name="Hide from My work" ToolTip.Tip="Hide this run on this computer">
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}">
+                            <TextBlock Classes="small" Text="Hide" VerticalAlignment="Center" />
+                            <c:KeyHint Keys="Del" />
+                        </StackPanel>
+                    </Button>
+                </Panel>
+                <Button DockPanel.Dock="Right" Classes="ghost" IsVisible="{Binding IsHidden}" Content="Bring back"
+                        Command="{Binding $parent[pl:PipelineRunSections].((pl:PipelineRunPanel)DataContext).BringBackRowCommand}"
+                        CommandParameter="{Binding}" />
+                <pl:PipelineRunRow />
+            </DockPanel>
+        </DataTemplate>
+    </UserControl.Resources>
+    <UserControl.Styles>
+        <Style Selector="Button.rowAction">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="ListBoxItem:selected Button.rowAction">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="ListBoxItem:pointerover Button.rowAction">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+    </UserControl.Styles>
+
+    <StackPanel>
+        <c:ErrorBanner Text="{Binding Error}" Margin="{StaticResource Inset.Row}" />
+
+        <StackPanel IsVisible="{Binding HasRunning}">
+            <c:SectionHeader Title="Running" Count="{Binding Running.Listed, StringFormat={}{0}}" Padding="{StaticResource Inset.Row}" />
+            <ListBox ItemsSource="{Binding Running}"
+                     ItemTemplate="{StaticResource RowTemplate}"
+                     ItemsPanel="{StaticResource AllRowsPanel}"
+                     design:ListSelection.Rows="{Binding Detail.Selection}"
+                     AutomationProperties.Name="Running pipeline runs" />
+        </StackPanel>
+
+        <StackPanel IsVisible="{Binding HasFailed}">
+            <c:SectionHeader Title="Failed" Count="{Binding FailedCount, StringFormat={}{0}}" Padding="{StaticResource Inset.Row}" />
+            <ListBox ItemsSource="{Binding Failed}"
+                     ItemTemplate="{StaticResource FailedRowTemplate}"
+                     ItemsPanel="{StaticResource AllRowsPanel}"
+                     design:ListSelection.Rows="{Binding Detail.Selection}"
+                     AutomationProperties.Name="Failed pipeline runs" />
+        </StackPanel>
+
+        <StackPanel IsVisible="{Binding HasRejected}">
+            <c:SectionHeader Title="Rejected" Count="{Binding RejectedCount, StringFormat={}{0}}" Padding="{StaticResource Inset.Row}" />
+            <ListBox ItemsSource="{Binding Rejected}"
+                     ItemTemplate="{StaticResource FailedRowTemplate}"
+                     ItemsPanel="{StaticResource AllRowsPanel}"
+                     design:ListSelection.Rows="{Binding Detail.Selection}"
+                     AutomationProperties.Name="Rejected pipeline runs" />
+        </StackPanel>
+
+        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" Margin="{StaticResource Inset.Row}" IsVisible="{Binding HasHidden}">
+            <TextBlock Classes="small muted" Text="{Binding HiddenText}" VerticalAlignment="Center" />
+            <Button Classes="ghost" Content="{Binding ShowHiddenText}" Command="{Binding ToggleShowHiddenCommand}"
+                    AutomationProperties.Name="Show hidden runs" />
+        </StackPanel>
+
+        <TextBlock Classes="small muted" Margin="{StaticResource Inset.Row}" IsVisible="{Binding HasOlderNotRead}" TextWrapping="Wrap"
+                   Text="Older failed runs are not shown." />
+
+        <TextBlock Classes="small muted" Margin="{StaticResource Inset.Row}" IsVisible="{Binding IsEmpty}" TextWrapping="Wrap"
+                   Text="{Binding EmptyText}" />
+    </StackPanel>
+</UserControl>

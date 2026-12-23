@@ -1,0 +1,425 @@
+{
+  "count": 12,
+  "value": [
+    {
+      "id": 8349,
+      "buildNumber": "20261206.7",
+      "status": "completed",
+      "result": "succeeded",
+      "queueTime": "2026-12-06T23:00:00Z",
+      "startTime": "2026-12-06T23:00:00Z",
+      "finishTime": "2026-12-06T23:36:00Z",
+      "sourceBranch": "refs/heads/main",
+      "sourceVersion": "d59805879525b9f4ce90873310339fbfd4d08b1e",
+      "reason": "resourceTrigger",
+      "requestedFor": {
+        "id": "5a3c1e00-0000-4000-8000-000000000011",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+        "displayName": "Noor Sample",
+        "uniqueName": "noor.sample@example.test"
+      },
+      "requestedBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000011",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+        "displayName": "Noor Sample",
+        "uniqueName": "noor.sample@example.test"
+      },
+      "definition": {
+        "id": 46,
+        "name": "orders-api Merge queue",
+        "path": "\\Services"
+      },
+      "triggerInfo": {},
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=8349"
+        }
+      }
+    },
+    {
+      "id": 8348,
+      "buildNumber": "20261206.5",
+      "status": "completed",
+      "result": "succeeded",
+      "queueTime": "2026-12-06T21:14:00Z",
+      "startTime": "2026-12-06T21:17:00Z",
+      "finishTime": "2026-12-06T21:54:00Z",
+      "sourceBranch": "refs/heads/main",
+      "sourceVersion": "d353ebffa420271a60716f371e25d810c447d2d4",
+      "reason": "resourceTrigger",
+      "requestedFor": {
+        "id": "5a3c1e00-0000-4000-8000-000000000011",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+        "displayName": "Noor Sample",
+        "uniqueName": "noor.sample@example.test"
+      },
+      "requestedBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000011",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+        "displayName": "Noor Sample",
+        "uniqueName": "noor.sample@example.test"
+      },
+      "definition": {
+        "id": 46,
+        "name": "orders-api Merge queue",
+        "path": "\\Services"
+      },
+      "triggerInfo": {},
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=8348"
+        }
+      }
+    },
+    {
+      "id": 8346,
+      "buildNumber": "20261206.3",
+      "status": "completed",
+      "result": "succeeded",
+      "queueTime": "2026-12-06T19:19:00Z",
+      "startTime": "2026-12-06T19:22:00Z",
+      "finishTime": "2026-12-06T19:37:00Z",
+      "sourceBranch": "refs/heads/main",
+      "sourceVersion": "a735563a46b78fcc112857d095797b304e7bc453",
+      "reason": "resourceTrigger",
+      "requestedFor": {
+        "id": "5a3c1e00-0000-4000-8000-000000000012",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+        "displayName": "Ivo Sample",
+        "uniqueName": "ivo.sample@example.test"
+      },
+      "requestedBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000012",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+        "displayName": "Ivo Sample",
+        "uniqueName": "ivo.sample@example.test"
+      },
+      "definition": {
+        "id": 46,
+        "name": "orders-api Merge queue",
+        "path": "\\Services"
+      },
+      "triggerInfo": {},
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=8346"
+        }
+      }
+    },
+    {
+      "id": 8345,
+      "buildNumber": "20261206.4",
+      "status": "completed",
+      "result": "succeeded",
+      "queueTime": "2026-12-06T17:13:00Z",
+      "startTime": "2026-12-06T17:13:00Z",
+      "finishTime": "2026-12-06T17:28:00Z",
+      "sourceBranch": "refs/heads/main",
+      "sourceVersion": "db33c66cbbcbc519506e474ba5128969b11636fb",
+      "reason": "resourceTrigger",
+      "requestedFor": {
+        "id": "5a3c1e00-0000-4000-8000-000000000001",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+        "displayName": "Alex Example",
+        "uniqueName": "alex.example@example.test"
+      },
+      "requestedBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000001",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+        "displayName": "Alex Example",
+        "uniqueName": "alex.example@example.test"
+      },
+      "definition": {
+        "id": 46,
+        "name": "orders-api Merge queue",
+        "path": "\\Services"
+      },
+      "triggerInfo": {},
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=8345"
+        }
+      }
+    },
+    {
+      "id": 8344,
+      "buildNumber": "20261206.1",
+      "status": "completed",
+      "result": "succeeded",
+      "queueTime": "2026-12-06T15:18:00Z",
+      "startTime": "2026-12-06T15:18:00Z",
+      "finishTime": "2026-12-06T15:49:00Z",
+      "sourceBranch": "refs/heads/main",
+      "sourceVersion": "eedcdc4e4b5af4a3ea6a5559b184720a8799a4b8",
+      "reason": "resourceTrigger",
+      "requestedFor": {
+        "id": "5a3c1e00-0000-4000-8000-000000000001",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+        "displayName": "Alex Example",
+        "uniqueName": "alex.example@example.test"
+      },
+      "requestedBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000001",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+        "displayName": "Alex Example",
+        "uniqueName": "alex.example@example.test"
+      },
+      "definition": {
+        "id": 46,
+        "name": "orders-api Merge queue",
+        "path": "\\Services"
+      },
+      "triggerInfo": {},
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=8344"
+        }
+      }
+    },
+    {
+      "id": 8342,
+      "buildNumber": "20261206.7",
+      "status": "completed",
+      "result": "succeeded",
+      "queueTime": "2026-12-06T13:22:00Z",
+      "startTime": "2026-12-06T13:24:00Z",
+      "finishTime": "2026-12-06T13:44:00Z",
+      "sourceBranch": "refs/heads/main",
+      "sourceVersion": "53b2d6f9f87ad2ffeebe722c35a7956c3bfc0342",
+      "reason": "resourceTrigger",
+      "requestedFor": {
+        "id": "5a3c1e00-0000-4000-8000-000000000002",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAy",
+        "displayName": "Robin Sample",
+        "uniqueName": "robin.sample@example.test"
+      },
+      "requestedBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000002",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAy",
+        "displayName": "Robin Sample",
+        "uniqueName": "robin.sample@example.test"
+      },
+      "definition": {
+        "id": 46,
+        "name": "orders-api Merge queue",
+        "path": "\\Services"
+      },
+      "triggerInfo": {},
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=8342"
+        }
+      }
+    },
+    {
+      "id": 8339,
+      "buildNumber": "20261206.2",
+      "status": "completed",
+      "result": "succeeded",
+      "queueTime": "2026-12-06T11:19:00Z",
+      "startTime": "2026-12-06T11:20:00Z",
+      "finishTime": "2026-12-06T11:36:00Z",
+      "sourceBranch": "refs/heads/main",
+      "sourceVersion": "8bac80f65c0cd27a84a31b565c5f558ce7862d3d",
+      "reason": "resourceTrigger",
+      "requestedFor": {
+        "id": "5a3c1e00-0000-4000-8000-000000000002",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAy",
+        "displayName": "Robin Sample",
+        "uniqueName": "robin.sample@example.test"
+      },
+      "requestedBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000002",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAy",
+        "displayName": "Robin Sample",
+        "uniqueName": "robin.sample@example.test"
+      },
+      "definition": {
+        "id": 46,
+        "name": "orders-api Merge queue",
+        "path": "\\Services"
+      },
+      "triggerInfo": {},
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=8339"
+        }
+      }
+    },
+    {
+      "id": 8338,
+      "buildNumber": "20261206.3",
+      "status": "completed",
+      "result": "succeeded",
+      "queueTime": "2026-12-06T09:30:00Z",
+      "startTime": "2026-12-06T09:32:00Z",
+      "finishTime": "2026-12-06T10:05:00Z",
+      "sourceBranch": "refs/heads/main",
+      "sourceVersion": "2cc08af72453c74304ad0b701af3c86d8ca4aa35",
+      "reason": "resourceTrigger",
+      "requestedFor": {
+        "id": "5a3c1e00-0000-4000-8000-000000000012",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+        "displayName": "Ivo Sample",
+        "uniqueName": "ivo.sample@example.test"
+      },
+      "requestedBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000012",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+        "displayName": "Ivo Sample",
+        "uniqueName": "ivo.sample@example.test"
+      },
+      "definition": {
+        "id": 46,
+        "name": "orders-api Merge queue",
+        "path": "\\Services"
+      },
+      "triggerInfo": {},
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=8338"
+        }
+      }
+    },
+    {
+      "id": 8337,
+      "buildNumber": "20261206.5",
+      "status": "completed",
+      "result": "canceled",
+      "queueTime": "2026-12-06T07:18:00Z",
+      "startTime": "2026-12-06T07:18:00Z",
+      "finishTime": "2026-12-06T07:50:00Z",
+      "sourceBranch": "refs/heads/main",
+      "sourceVersion": "e09a35ddc6de222dc48d3d258f5b48df3f4d90d3",
+      "reason": "resourceTrigger",
+      "requestedFor": {
+        "id": "5a3c1e00-0000-4000-8000-000000000011",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+        "displayName": "Noor Sample",
+        "uniqueName": "noor.sample@example.test"
+      },
+      "requestedBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000011",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+        "displayName": "Noor Sample",
+        "uniqueName": "noor.sample@example.test"
+      },
+      "definition": {
+        "id": 46,
+        "name": "orders-api Merge queue",
+        "path": "\\Services"
+      },
+      "triggerInfo": {},
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=8337"
+        }
+      }
+    },
+    {
+      "id": 8335,
+      "buildNumber": "20261206.6",
+      "status": "completed",
+      "result": "canceled",
+      "queueTime": "2026-12-06T05:13:00Z",
+      "startTime": "2026-12-06T05:14:00Z",
+      "finishTime": "2026-12-06T05:45:00Z",
+      "sourceBranch": "refs/heads/main",
+      "sourceVersion": "94e6b2f4bbdaa120c44bcab82122f0f9bbf4014b",
+      "reason": "resourceTrigger",
+      "requestedFor": {
+        "id": "5a3c1e00-0000-4000-8000-000000000002",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAy",
+        "displayName": "Robin Sample",
+        "uniqueName": "robin.sample@example.test"
+      },
+      "requestedBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000002",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAy",
+        "displayName": "Robin Sample",
+        "uniqueName": "robin.sample@example.test"
+      },
+      "definition": {
+        "id": 46,
+        "name": "orders-api Merge queue",
+        "path": "\\Services"
+      },
+      "triggerInfo": {},
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=8335"
+        }
+      }
+    },
+    {
+      "id": 8334,
+      "buildNumber": "20261206.1",
+      "status": "completed",
+      "result": "failed",
+      "queueTime": "2026-12-06T03:07:00Z",
+      "startTime": "2026-12-06T03:09:00Z",
+      "finishTime": "2026-12-06T03:16:00Z",
+      "sourceBranch": "refs/heads/main",
+      "sourceVersion": "d2e3e93861bb4c895f1458ecbe8c0ec956b722bd",
+      "reason": "resourceTrigger",
+      "requestedFor": {
+        "id": "5a3c1e00-0000-4000-8000-000000000012",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+        "displayName": "Ivo Sample",
+        "uniqueName": "ivo.sample@example.test"
+      },
+      "requestedBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000012",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+        "displayName": "Ivo Sample",
+        "uniqueName": "ivo.sample@example.test"
+      },
+      "definition": {
+        "id": 46,
+        "name": "orders-api Merge queue",
+        "path": "\\Services"
+      },
+      "triggerInfo": {},
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=8334"
+        }
+      }
+    },
+    {
+      "id": 8333,
+      "buildNumber": "20261206.8",
+      "status": "completed",
+      "result": "succeeded",
+      "queueTime": "2026-12-06T01:09:00Z",
+      "startTime": "2026-12-06T01:10:00Z",
+      "finishTime": "2026-12-06T01:31:00Z",
+      "sourceBranch": "refs/heads/main",
+      "sourceVersion": "04b8ce73461e1e72f44228e70b11082dbc944e18",
+      "reason": "resourceTrigger",
+      "requestedFor": {
+        "id": "5a3c1e00-0000-4000-8000-000000000001",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+        "displayName": "Alex Example",
+        "uniqueName": "alex.example@example.test"
+      },
+      "requestedBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000001",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+        "displayName": "Alex Example",
+        "uniqueName": "alex.example@example.test"
+      },
+      "definition": {
+        "id": 46,
+        "name": "orders-api Merge queue",
+        "path": "\\Services"
+      },
+      "triggerInfo": {},
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=8333"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,47 @@
+{
+  "id": "5a3c1e00-0000-4000-8000-00000000a131",
+  "steps": [
+    {
+      "assignedApprover": {
+        "id": "5a3c1e00-0000-4000-8000-000000000001",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+        "displayName": "Alex Example",
+        "uniqueName": "alex.example@example.test"
+      },
+      "status": "pending",
+      "comment": null,
+      "initiatedOn": "2026-12-14T06:40:00Z",
+      "order": 1,
+      "permissions": "view, update"
+    },
+    {
+      "assignedApprover": {
+        "id": "5a3c1e00-0000-4000-8000-000000000002",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAy",
+        "displayName": "Robin Sample",
+        "uniqueName": "robin.sample@example.test"
+      },
+      "status": "pending",
+      "comment": null,
+      "initiatedOn": "2026-12-14T06:40:00Z",
+      "order": 1,
+      "permissions": "view"
+    }
+  ],
+  "status": "pending",
+  "createdOn": "2026-12-14T06:40:00Z",
+  "lastModifiedOn": "2026-12-14T06:40:00Z",
+  "executionOrder": "anyOrder",
+  "minRequiredApprovers": 0,
+  "instructions": "Check that the database migration in the release notes ran on Test first.\nThen approve; the API is redeployed with no downtime.",
+  "blockedApprovers": [],
+  "permissions": "view, update",
+  "pipeline": {
+    "owner": {
+      "id": 9131,
+      "name": "20261214.3"
+    },
+    "id": "51",
+    "name": "orders-api Deploy"
+  }
+}

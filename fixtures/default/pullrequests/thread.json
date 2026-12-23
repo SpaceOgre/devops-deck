@@ -1,0 +1,21 @@
+{
+  "id": 7,
+  "isDeleted": false,
+  "publishedDate": "2026-12-14T09:30:00Z",
+  "comments": [
+    {
+      "id": 1,
+      "parentCommentId": 0,
+      "commentType": "text",
+      "author": {
+        "id": "5a3c1e00-0000-4000-8000-000000000001",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+        "displayName": "Alex Example",
+        "uniqueName": "alex.example@example.test"
+      },
+      "content": "New comment sent from the app.",
+      "publishedDate": "2026-12-14T09:30:00Z",
+      "isDeleted": false
+    }
+  ]
+}

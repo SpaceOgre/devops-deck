@@ -1,0 +1,75 @@
+<!--
+  The Review and send dialog's content, drawn inside the confirm dialog (ConfirmDialog.Form): the stories grouped by where
+  they go, each with where it comes from, its place and the tasks and bugs that go along, then what is left out and why.
+  It says in words everything that is sent, so it does not rest on the request block.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:sp="using:DevOpsDeck.App.Features.Sprints"
+             x:Class="DevOpsDeck.App.Features.Sprints.PlanReviewView"
+             x:DataType="sp:PlanReviewForm">
+    <StackPanel Spacing="{StaticResource Space.3}">
+        <ItemsControl ItemsSource="{Binding Groups}">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="sp:PlanReviewGroup">
+                    <StackPanel Spacing="{StaticResource Space.2}" Margin="{StaticResource Inset.1}">
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                            <TextBlock Classes="strong" Text="{Binding Title}" />
+                            <TextBlock Classes="muted" Text="{Binding Count}" />
+                        </StackPanel>
+                        <ItemsControl ItemsSource="{Binding Lines}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="sp:PlanReviewLine">
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.2}" Margin="{StaticResource Inset.1}">
+                                        <c:Avatar Classes="row" Person="{Binding Person}" VerticalAlignment="Top" />
+                                        <StackPanel Grid.Column="1" Spacing="{StaticResource Space.1}">
+                                            <TextBlock Text="{Binding Title}" TextWrapping="Wrap" />
+                                            <TextBlock Classes="small strong" Text="{Binding Mark}" TextWrapping="Wrap"
+                                                       IsVisible="{Binding Mark, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                            <TextBlock Classes="small secondary" Text="{Binding Detail}" TextWrapping="Wrap" />
+                                            <ItemsControl ItemsSource="{Binding Children}" IsVisible="{Binding HasChildren}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="x:String">
+                                                        <TextBlock Classes="small secondary" Text="{Binding}" TextWrapping="Wrap" />
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                            <ItemsControl ItemsSource="{Binding Notes}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="x:String">
+                                                        <TextBlock Classes="small muted" Text="{Binding}" TextWrapping="Wrap" />
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <StackPanel Spacing="{StaticResource Space.1}" IsVisible="{Binding HasTakenOut}">
+            <TextBlock Classes="strong" Text="Nothing left to do, taken out of your plan" />
+            <ItemsControl ItemsSource="{Binding TakenOut}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                        <TextBlock Classes="small secondary" Text="{Binding}" TextWrapping="Wrap" />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+        <StackPanel Spacing="{StaticResource Space.1}" IsVisible="{Binding HasLeftOut}">
+            <TextBlock Classes="strong" Text="Not sent, still in your plan" />
+            <ItemsControl ItemsSource="{Binding LeftOut}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                        <TextBlock Classes="small secondary" Text="{Binding}" TextWrapping="Wrap" />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

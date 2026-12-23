@@ -1,0 +1,12 @@
+{
+  "pipeline": {
+    "id": 42,
+    "name": "billing-web CI",
+    "folder": "\\Services",
+    "revision": 3
+  },
+  "state": "unknown",
+  "id": -1,
+  "name": null,
+  "finalYaml": "trigger:\n- main\nstages:\n- stage: build\n  jobs:\n  - job: build\n"
+}

@@ -1,0 +1,92 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The Android app: screens and what only Android has. It is not in the solution, so the desktop app builds and tests
+    without the Android workload; docs/agents/android.md says how to build it. Rules and state are in DevOpsDeck.Phone,
+    where the normal tests reach them.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net11.0-android</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <!-- Not the assembly's name: inside a namespace that ends in Android, Android's own cannot be written. -->
+    <RootNamespace>DevOpsDeck.PhoneUi</RootNamespace>
+    <!-- -p:PhoneFixtures=true: the invented data of fixtures/default, and no permission to use the network. -->
+    <PhoneFixtures Condition="'$(PhoneFixtures)' == ''">false</PhoneFixtures>
+    <!-- -p:PhoneAbi=android-x64 for the emulator. -->
+    <PhoneAbi Condition="'$(PhoneAbi)' == ''">android-arm64</PhoneAbi>
+    <RuntimeIdentifier>$(PhoneAbi)</RuntimeIdentifier>
+    <!-- Android 15: from there on the token's key can be tied to an unlocked phone (docs/agents/android.md, "The token"). -->
+    <SupportedOSPlatformVersion>35</SupportedOSPlatformVersion>
+    <ApplicationId>org.devopsdeck.phone</ApplicationId>
+    <ApplicationTitle>DevOpsDeck</ApplicationTitle>
+    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationDisplayVersion>$(Version)</ApplicationDisplayVersion>
+    <UseMonoRuntime>false</UseMonoRuntime>
+    <PublishAot>false</PublishAot>
+    <AndroidPackageFormats>apk</AndroidPackageFormats>
+    <EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
+    <!-- Only DevOpsDeck.Phone and Core: the compiler does not know the Azure DevOps client here, so no screen can name
+         one of its calls, reads or writes (PhoneRequests has the rest of that rule). -->
+    <DisableTransitiveProjectReferences>true</DisableTransitiveProjectReferences>
+    <!-- The linked files' comments name parts of the desktop app that are not here. -->
+    <NoWarn>$(NoWarn);CS1574;CS0419;CA1859</NoWarn>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(PhoneFixtures)' == 'true'">
+    <DefineConstants>$(DefineConstants);FIXTURES</DefineConstants>
+    <ApplicationId>org.devopsdeck.phone.fixtures</ApplicationId>
+    <ApplicationTitle>DevOpsDeck invented</ApplicationTitle>
+    <IntermediateOutputPath>$(BaseIntermediateOutputPath)fixtures/$(Configuration)/</IntermediateOutputPath>
+    <OutputPath>bin/fixtures/$(Configuration)/</OutputPath>
+  </PropertyGroup>
+  <!-- Signed with this machine's own debug key, which the Android SDK made here. Its password is the same on every machine
+       (below), so whoever has the key's file can sign an update of the app: good for trying it, not for a release. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <AndroidKeyStore>true</AndroidKeyStore>
+    <AndroidSigningKeyStore>$(USERPROFILE)/.android/debug.keystore</AndroidSigningKeyStore>
+    <AndroidSigningKeyAlias>androiddebugkey</AndroidSigningKeyAlias>
+    <AndroidSigningKeyPass>android</AndroidSigningKeyPass>
+    <AndroidSigningStorePass>android</AndroidSigningStorePass>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Android" />
+    <PackageReference Include="Avalonia.Themes.Fluent" />
+    <PackageReference Include="MarkView.Avalonia.SyntaxHighlighting" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../DevOpsDeck.Core/DevOpsDeck.Core.csproj" />
+    <ProjectReference Include="../DevOpsDeck.Phone/DevOpsDeck.Phone.csproj" />
+    <ProjectReference Include="../DevOpsDeck.Phone.Fixtures/DevOpsDeck.Phone.Fixtures.csproj" Condition="'$(PhoneFixtures)' == 'true'" />
+    <AndroidAsset Include="../../fixtures/default/**/*" Link="fixtures/%(RecursiveDir)%(Filename)%(Extension)" Condition="'$(PhoneFixtures)' == 'true'" />
+  </ItemGroup>
+
+  <!-- The desktop app's design, linked: one place for colours, icons and Markdown (docs/agents/core.md says why it is not
+       a library yet). -->
+  <PropertyGroup>
+    <Design>../DevOpsDeck.App/Shared/Design</Design>
+  </PropertyGroup>
+  <ItemGroup>
+    <AvaloniaResource Include="$(Design)/Tokens.axaml" Link="Design/Tokens.axaml" />
+    <AvaloniaResource Include="$(Design)/Icons.axaml" Link="Design/Icons.axaml" />
+    <AvaloniaResource Include="$(Design)/Markdown/MarkdownTheme.axaml" Link="Design/MarkdownTheme.axaml" />
+    <Compile Include="$(Design)/Markdown/*.cs" Link="Design/Markdown/%(Filename)%(Extension)" />
+    <Compile Include="$(Design)/Controls/MarkdownView.cs;$(Design)/Controls/MarkdownDetails.cs;$(Design)/Controls/LinkButton.cs" Link="Design/%(Filename)%(Extension)" />
+    <Using Remove="Android.Widget;Android.App" />
+  </ItemGroup>
+
+  <!-- Compiling everything ahead makes the APK a third larger. These are compiled when they are used: the first screen
+       needs little of them. -->
+  <ItemGroup>
+    <PublishReadyToRunExclude Include="System.Private.Xml.dll;System.Data.Common.dll;System.Linq.Expressions.dll;System.Text.RegularExpressions.dll;System.ComponentModel.TypeConverter.dll;System.Runtime.Numerics.dll;System.Formats.Asn1.dll" />
+    <PublishReadyToRunExclude Include="System.Net.Http.dll;System.Net.Security.dll;System.Net.Sockets.dll;System.Net.Primitives.dll;System.Security.Cryptography.dll" />
+    <PublishReadyToRunExclude Include="Avalonia.Dialogs.dll;Avalonia.Vulkan.dll;Markdig.dll;MarkView.Avalonia.dll;GregsEx.dll;TextMateSharp.dll;TextMateSharp.Grammars.dll;DevOpsDeck.AzureDevOps.dll" />
+  </ItemGroup>
+  <!-- The compiler still has to read what it leaves out. -->
+  <Target Name="ReferencesForReadyToRun" BeforeTargets="_PrepareForReadyToRunCompilation;_CreateR2RImages;CreateReadyToRunImages">
+    <ItemGroup>
+      <_LeftOut Include="@(PublishReadyToRunExclude->'$(MSBuildProjectDirectory)/$(IntermediateOutputPath)linked/%(Identity)')" />
+    </ItemGroup>
+    <PropertyGroup>
+      <PublishReadyToRunCrossgen2ExtraArgs>$(PublishReadyToRunCrossgen2ExtraArgs);@(_LeftOut->'-r:%(Identity)', ';')</PublishReadyToRunCrossgen2ExtraArgs>
+    </PropertyGroup>
+  </Target>
+</Project>

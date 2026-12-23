@@ -1,0 +1,72 @@
+<!--
+  The pull request keys for a page's footer (part of the slice's public contract; the Pull requests page and home show
+  it while a pull request is selected): 1–4 for the tabs, then the Comments tab's keys while it is shown, else N; while
+  a file's diff is open, its keys instead (F7 change, F8 file, Esc back to the files, N comment on the line,
+  Shift+J / Shift+K the file's threads, Shift+V viewed, Shift+W whole file, Ctrl+F find (F3 next match while the find box
+  is open, Ctrl+Shift+Down/Up while a word is highlighted), B the file tree; one commit's diff names the same less N,
+  Shift+J/K and Shift+V, and its list of files Enter and Esc commits); Q while the check under the Overview's cursor can
+  be queued again. A completed or abandoned pull request's write keys (N, R, E; Q is off by its action, which refuses a
+  closed pull request; A on the pages' footers binds IsReadOnly too) are left out: nothing can be sent to it. Shift+V
+  stays: viewed marks are kept in the app, not sent.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:pr="using:DevOpsDeck.App.Features.PullRequests"
+             x:Class="DevOpsDeck.App.Features.PullRequests.PullRequestKeyHints"
+             x:DataType="pr:PullRequestDetailViewModel">
+    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+        <c:KeyHint Keys="1–4" IsVisible="{Binding !IsDiffAreaShown}" />
+        <TextBlock Classes="small muted" Text="tabs" VerticalAlignment="Center" IsVisible="{Binding !IsDiffAreaShown}" />
+        <c:KeyHint Keys="F7" IsVisible="{Binding IsAnyDiffShown}" />
+        <TextBlock Classes="small muted" Text="change" VerticalAlignment="Center" IsVisible="{Binding IsAnyDiffShown}" />
+        <c:KeyHint Keys="F8" IsVisible="{Binding IsAnyDiffShown}" />
+        <TextBlock Classes="small muted" Text="file" VerticalAlignment="Center" IsVisible="{Binding IsAnyDiffShown}" />
+        <c:KeyHint Keys="Esc" IsVisible="{Binding IsAnyDiffShown}" />
+        <TextBlock Classes="small muted" Text="files" VerticalAlignment="Center" IsVisible="{Binding ShowsEscToFiles}" />
+        <TextBlock Classes="small muted" Text="back" VerticalAlignment="Center" IsVisible="{Binding IsFullPageDiff}" />
+        <c:KeyHint Keys="Z" IsVisible="{Binding IsDiffOpen}" />
+        <TextBlock Classes="small muted" Text="full page" VerticalAlignment="Center" IsVisible="{Binding CanEnterFullPageDiff}" />
+        <TextBlock Classes="small muted" Text="leave full page" VerticalAlignment="Center" IsVisible="{Binding IsFullPageDiff}" />
+        <c:KeyHint Keys="Enter" IsVisible="{Binding IsCommitListKeys}" />
+        <TextBlock Classes="small muted" Text="file's diff" VerticalAlignment="Center" IsVisible="{Binding IsCommitListKeys}" />
+        <c:KeyHint Keys="Esc" IsVisible="{Binding IsCommitListKeys}" />
+        <TextBlock Classes="small muted" Text="commits" VerticalAlignment="Center" IsVisible="{Binding IsCommitListKeys}" />
+        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" IsVisible="{Binding !IsReadOnly}">
+            <c:KeyHint Keys="N" IsVisible="{Binding IsDiffOpen}" />
+            <TextBlock Classes="small muted" Text="comment" VerticalAlignment="Center" IsVisible="{Binding IsDiffOpen}" />
+        </StackPanel>
+        <c:KeyHint Keys="Shift+O" IsVisible="{Binding ShowsEditorKey}" />
+        <TextBlock Classes="small muted" Text="editor" VerticalAlignment="Center" IsVisible="{Binding ShowsEditorKey}" />
+        <c:KeyHint Keys="Shift+J/K" IsVisible="{Binding IsDiffOpen}" />
+        <TextBlock Classes="small muted" Text="thread" VerticalAlignment="Center" IsVisible="{Binding IsDiffOpen}" />
+        <c:KeyHint Keys="Shift+V" IsVisible="{Binding IsDiffOpen}" />
+        <TextBlock Classes="small muted" Text="viewed" VerticalAlignment="Center" IsVisible="{Binding IsDiffOpen}" />
+        <c:KeyHint Keys="Shift+W" IsVisible="{Binding IsAnyDiffShown}" />
+        <TextBlock Classes="small muted" Text="whole file" VerticalAlignment="Center" IsVisible="{Binding IsAnyDiffShown}" />
+        <c:KeyHint Keys="Ctrl+F" IsVisible="{Binding IsAnyDiffShown}" />
+        <TextBlock Classes="small muted" Text="find" VerticalAlignment="Center" IsVisible="{Binding IsAnyDiffShown}" />
+        <c:KeyHint Keys="F3" IsVisible="{Binding ShownFileDiff.Find.IsFindOpen}" />
+        <TextBlock Classes="small muted" Text="next match" VerticalAlignment="Center" IsVisible="{Binding ShownFileDiff.Find.IsFindOpen}" />
+        <c:KeyHint Keys="Ctrl+Shift+↓/↑" IsVisible="{Binding ShownFileDiff.Find.MatchWord, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <TextBlock Classes="small muted" Text="word" VerticalAlignment="Center"
+                   IsVisible="{Binding ShownFileDiff.Find.MatchWord, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <c:KeyHint Keys="B" IsVisible="{Binding IsAnyDiffShown}" />
+        <TextBlock Classes="small muted" Text="tree" VerticalAlignment="Center" IsVisible="{Binding IsAnyDiffShown}" />
+        <c:KeyHint Keys="Q" IsVisible="{Binding Checks.RequeueAction.CanRun}" />
+        <TextBlock Classes="small muted" Text="re-queue" VerticalAlignment="Center" IsVisible="{Binding Checks.RequeueAction.CanRun}" />
+        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" IsVisible="{Binding !IsReadOnly}">
+            <c:KeyHint Keys="N" IsVisible="{Binding ShowsNewCommentKey}" />
+            <TextBlock Classes="small muted" Text="comment" VerticalAlignment="Center" IsVisible="{Binding ShowsNewCommentKey}" />
+        </StackPanel>
+        <c:KeyHint Keys="Shift+J" IsVisible="{Binding ShowsCommentKeys}" />
+        <c:KeyHint Keys="Shift+K" IsVisible="{Binding ShowsCommentKeys}" />
+        <TextBlock Classes="small muted" Text="thread" VerticalAlignment="Center" IsVisible="{Binding ShowsCommentKeys}" />
+        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" IsVisible="{Binding !IsReadOnly}">
+            <c:KeyHint Keys="R" IsVisible="{Binding ShowsCommentKeys}" />
+            <TextBlock Classes="small muted" Text="reply" VerticalAlignment="Center" IsVisible="{Binding ShowsCommentKeys}" />
+            <c:KeyHint Keys="E" IsVisible="{Binding ShowsCommentKeys}" />
+            <TextBlock Classes="small muted" Text="resolve" VerticalAlignment="Center" IsVisible="{Binding ShowsCommentKeys}" />
+        </StackPanel>
+    </StackPanel>
+</UserControl>

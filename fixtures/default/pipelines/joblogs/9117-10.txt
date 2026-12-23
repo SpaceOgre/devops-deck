@@ -1,0 +1,4 @@
+2026-12-14T08:10:05.0500000Z ##[section]Starting: Search API tests
+2026-12-14T08:10:05.1000000Z Pool: Azure Pipelines
+2026-12-14T08:10:05.1500000Z Image: ubuntu-24.04
+2026-12-14T08:10:24.6000000Z ##[section]Finishing: Search API tests

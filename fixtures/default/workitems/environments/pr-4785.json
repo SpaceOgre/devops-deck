@@ -1,0 +1,31 @@
+{
+  "pullRequestId": 4785,
+  "title": "Write invoice dates in the customer's time zone",
+  "status": "completed",
+  "isDraft": false,
+  "createdBy": {
+    "displayName": "Alex Example",
+    "id": "5a3c1e00-0000-4000-8000-000000000001",
+    "uniqueName": "alex.example@example.test"
+  },
+  "creationDate": "2026-12-01T09:00:00Z",
+  "sourceRefName": "refs/heads/feature/csv-4785",
+  "targetRefName": "refs/heads/release/2.7",
+  "mergeStatus": "succeeded",
+  "repository": {
+    "id": "5a3c1e00-0000-4000-8000-000000000501",
+    "name": "orders-api",
+    "project": {
+      "id": "5a3c1e00-0000-4000-8000-000000000101",
+      "name": "Sample Project"
+    }
+  },
+  "reviewers": [],
+  "url": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/pullRequests/4785",
+  "labels": [],
+  "lastMergeCommit": {
+    "commitId": "e47901a2b3c4d5e6f708192a3b4c5d6e7f809102",
+    "url": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/commits/e47901a2b3c4d5e6f708192a3b4c5d6e7f809102"
+  },
+  "closedDate": "2026-12-08T10:00:00Z"
+}

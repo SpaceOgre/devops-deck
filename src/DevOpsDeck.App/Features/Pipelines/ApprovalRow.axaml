@@ -1,0 +1,30 @@
+<!--
+  One deploy approval waiting for me (part of the slice's public contract). The parts give way in TitleFirstRowPanel's
+  order when the row is narrow: the requester first, then the badges (what waits, and "Newer run" or "Later run" when another run waits
+  at or passed the same stage), the pipeline's name last; the dot, run name and how long it has waited stay (on a kept row,
+  RowSelection.Kept, the reason it left). The full
+  names are the row's tooltip.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:pl="using:DevOpsDeck.App.Features.Pipelines"
+             x:Class="DevOpsDeck.App.Features.Pipelines.ApprovalRow"
+             x:DataType="pl:ApprovalRowViewModel"
+             Height="{StaticResource Size.Row}"
+             ToolTip.Tip="{Binding ToolTip}">
+    <c:TitleFirstRowPanel Spacing="{StaticResource Space.2}" MinimumMetadataWidth="{StaticResource Size.Row.Compact}" Background="Transparent">
+        <c:StatusDot c:TitleFirstRowPanel.Role="Leading" Status="Waiting" ShowGlyph="True" VerticalAlignment="Center" />
+        <TextBlock c:TitleFirstRowPanel.Role="Title" Text="{Binding Title}" Classes.muted="{Binding IsMuted}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+        <TextBlock c:TitleFirstRowPanel.Role="Id" Classes="small mono muted" Text="{Binding RunName}" VerticalAlignment="Center" />
+        <TextBlock c:TitleFirstRowPanel.Role="Metadata" Classes="small muted" Text="{Binding RequestedFor}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+        <StackPanel c:TitleFirstRowPanel.Role="Badges" Orientation="Horizontal" Spacing="{StaticResource Space.1}" VerticalAlignment="Center">
+            <c:Badge Text="{Binding Waiting}" Tone="Neutral" ToolTip.Tip="{Binding Waiting, StringFormat='Waiting: {0}'}" />
+            <c:Badge Text="{Binding NewerText}" Tone="Waiting" IsVisible="{Binding HasNewer}" ToolTip.Tip="{Binding NewerWarning}" />
+        </StackPanel>
+        <Panel c:TitleFirstRowPanel.Role="Age" VerticalAlignment="Center">
+            <TextBlock Classes="small muted" Text="{Binding Age}" IsVisible="{Binding !IsKept}" VerticalAlignment="Center" />
+            <c:Badge Text="{Binding KeptReason}" IsVisible="{Binding IsKept}" />
+        </Panel>
+    </c:TitleFirstRowPanel>
+</UserControl>

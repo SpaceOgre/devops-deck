@@ -1,0 +1,57 @@
+<!--
+  One merge queue row, 48 px on two lines like the pull request row. Line 1: the status dot (the queue's state: running
+  with a place, waiting without one, failed), the place (1st), the title, the id and how long it has been in the queue.
+  Line 2, under the title: the author's avatar and name ("You" in semibold on mine), what the queue is doing in its own
+  words, the repository and target branch, and at the right a flag when you flagged it and the Priority and Yours badges.
+  Narrow, line 1 only trims the title; line 2 gives way the flag first, then the target branch, then the repository, then
+  the author (name, then avatar), and the
+  activity trims last. The full title and the queue's sentence are the row's tooltip.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:mq="using:DevOpsDeck.App.Features.MergeQueue"
+             xmlns:pr="using:DevOpsDeck.App.Features.PullRequests"
+             x:Class="DevOpsDeck.App.Features.MergeQueue.MergeQueueRow"
+             x:DataType="mq:MergeQueueRowViewModel"
+             Height="{StaticResource Size.Row.Double}"
+             ToolTip.Tip="{Binding ToolTip}">
+    <StackPanel Spacing="{StaticResource Space.1}" VerticalAlignment="Center" Background="Transparent">
+        <c:PriorityRowPanel Spacing="{StaticResource Space.2}">
+            <c:StatusDot Status="{Binding Status}" ShowGlyph="True" VerticalAlignment="Center" />
+            <c:Badge Text="{Binding Place}" Tone="{Binding ActivityTone}" VerticalAlignment="Center" ToolTip.Tip="{Binding ActivityToolTip}"
+                     IsVisible="{Binding !IsKept}" />
+            <TextBlock c:PriorityRowPanel.GiveWay="9" c:PriorityRowPanel.Minimum="0" c:PriorityRowPanel.Drops="False"
+                       Classes.muted="{Binding IsMuted}" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+            <TextBlock Classes="small mono muted" Text="{Binding IdText}" VerticalAlignment="Center" />
+            <TextBlock c:PriorityRowPanel.DockRight="True" Classes="small muted" Text="{Binding Age}" VerticalAlignment="Center"
+                       Background="Transparent" ToolTip.Tip="{Binding AgeToolTip}" />
+        </c:PriorityRowPanel>
+        <c:PriorityRowPanel Spacing="{StaticResource Space.2}" Margin="{StaticResource Inset.UnderTitle}" MinHeight="{StaticResource Size.Chip}">
+            <DockPanel c:PriorityRowPanel.GiveWay="4" c:PriorityRowPanel.Minimum="{StaticResource Size.Avatar.Row}"
+                       HorizontalSpacing="{StaticResource Space.1}" VerticalAlignment="Center">
+                <c:Avatar DockPanel.Dock="Left" Classes="row" Person="{Binding AuthorPerson}" />
+                <TextBlock Classes="small muted" Classes.title="{Binding IsMine}" Text="{Binding Author}"
+                           TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+            </DockPanel>
+            <TextBlock c:PriorityRowPanel.GiveWay="6" c:PriorityRowPanel.Minimum="{StaticResource Size.Row.Compact}" c:PriorityRowPanel.Drops="False"
+                       Classes="small secondary" Text="{Binding Activity}" IsVisible="{Binding !IsKept}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                       ToolTip.Tip="{Binding ActivityToolTip}" />
+            <TextBlock c:PriorityRowPanel.GiveWay="3" c:PriorityRowPanel.Minimum="{StaticResource Size.Row.Compact}"
+                       Classes="small muted" Text="{Binding Repository}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+            <TextBlock c:PriorityRowPanel.GiveWay="2" c:PriorityRowPanel.Minimum="{StaticResource Size.Row.Compact}"
+                       Classes="small mono muted" Text="{Binding TargetNote}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                       ToolTip.Tip="{Binding TargetBranch, StringFormat='Into {0}'}" />
+            <c:GlyphIcon c:PriorityRowPanel.GiveWay="1" c:PriorityRowPanel.DockRight="True" Data="{StaticResource Icon.Flag}"
+                         Foreground="{DynamicResource Text.Secondary}" IsVisible="{Binding FlaggedByMe}" Background="Transparent"
+                         VerticalAlignment="Center" ToolTip.Tip="{x:Static pr:PullRequestPresenter.FlaggedByMeTip}"
+                         AutomationProperties.Name="Flagged by you" />
+            <StackPanel c:PriorityRowPanel.DockRight="True" c:PriorityRowPanel.Drops="False" Orientation="Horizontal"
+                        Spacing="{StaticResource Space.1}" VerticalAlignment="Center">
+                <c:Badge Text="{Binding KeptReason}" Tone="Neutral" IsVisible="{Binding IsKept}" />
+                <c:Badge Text="Priority" Tone="Waiting" IsVisible="{Binding IsPriority}" ToolTip.Tip="{Binding PriorityToolTip}" />
+                <c:Badge Text="Yours" Tone="Neutral" IsVisible="{Binding IsMine}" ToolTip.Tip="You opened this pull request" />
+            </StackPanel>
+        </c:PriorityRowPanel>
+    </StackPanel>
+</UserControl>

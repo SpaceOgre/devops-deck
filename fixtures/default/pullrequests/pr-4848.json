@@ -1,0 +1,56 @@
+{
+  "pullRequestId": 4848,
+  "title": "Hotfix: dates in the December statement",
+  "status": "active",
+  "isDraft": false,
+  "createdBy": {
+    "id": "5a3c1e00-0000-4000-8000-000000000012",
+    "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+    "displayName": "Ivo Sample",
+    "uniqueName": "ivo@example.test"
+  },
+  "autoCompleteSetBy": {
+    "id": "5a3c1e00-0000-4000-8000-000000000012",
+    "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+    "displayName": "Ivo Sample",
+    "uniqueName": "ivo@example.test"
+  },
+  "creationDate": "2026-12-13T14:25:00Z",
+  "sourceRefName": "refs/heads/hotfix/december-statement",
+  "targetRefName": "refs/heads/release/2026.12",
+  "mergeStatus": "succeeded",
+  "repository": {
+    "id": "5a3c1e00-0000-4000-8000-000000000501",
+    "name": "orders-api",
+    "webUrl": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_git/orders-api",
+    "project": {
+      "id": "5a3c1e00-0000-4000-8000-000000000101",
+      "name": "Sample Project"
+    }
+  },
+  "reviewers": [
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000002",
+      "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAy",
+      "displayName": "Robin Sample",
+      "uniqueName": "robin@example.test",
+      "vote": 10
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000013",
+      "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEz",
+      "displayName": "Mika Sample",
+      "uniqueName": "mika@example.test",
+      "vote": 0
+    }
+  ],
+  "url": "https://dev.azure.com/fabrikam-sample/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/pullRequests/4848",
+  "description": "",
+  "labels": [
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000900",
+      "name": "Backend",
+      "active": true
+    }
+  ]
+}

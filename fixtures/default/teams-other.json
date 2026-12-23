@@ -1,0 +1,19 @@
+{
+  "count": 2,
+  "value": [
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000301",
+      "name": "Delivery",
+      "description": "Builds and ships the project.",
+      "projectName": "Other",
+      "projectId": "00000000-0000-0000-0000-000000000000"
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000302",
+      "name": "Grön våg",
+      "description": "Operations and monitoring.",
+      "projectName": "Other",
+      "projectId": "00000000-0000-0000-0000-000000000000"
+    }
+  ]
+}

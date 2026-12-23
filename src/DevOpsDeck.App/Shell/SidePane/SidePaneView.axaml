@@ -1,0 +1,45 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:design="using:DevOpsDeck.App.Shared.Design"
+             xmlns:items="using:DevOpsDeck.App.Shared.Items"
+             x:Class="DevOpsDeck.App.Shell.SidePane.SidePaneView"
+             x:DataType="items:SidePaneViewModel">
+    <!-- The side pane: the items opened beside the selection, one tab each, the shown one's detail pane under them. In a
+         narrow window it is the stage over the detail pane: while the selection's tab is shown only the strip is drawn
+         (the window aligns it to the top) and the page's own detail pane shows under it. -->
+    <c:PaneFrame x:Name="Frame" IsActive="{Binding IsFocused}" AutomationProperties.Name="Side pane">
+        <!-- A rule on its left: the detail pane beside it has the same surface. -->
+        <Border Background="{DynamicResource Surface.App}" BorderBrush="{DynamicResource Border.Subtle}" BorderThickness="{StaticResource Edge.Left}">
+            <DockPanel>
+                <c:ItemTabStrip x:Name="Strip" DockPanel.Dock="Top" ItemsSource="{Binding StripTabs}">
+                    <c:ItemTabStrip.Styles>
+                        <!-- The item tabs, and in a narrow window the list's selection first (pinned: no close command). -->
+                        <Style Selector="c|ItemTab" x:DataType="items:StripTab">
+                            <Setter Property="Label" Value="{Binding Label}" />
+                            <Setter Property="Title" Value="{Binding DisplayTitle}" />
+                            <Setter Property="IconData" Value="{Binding IconKey, Converter={x:Static design:ResourceGeometryConverter.Instance}}" />
+                            <Setter Property="IconColour" Value="{Binding IconColour}" />
+                            <Setter Property="Status" Value="{Binding Status}" />
+                            <Setter Property="IsActive" Value="{Binding IsShown}" />
+                            <Setter Property="Focusable" Value="{Binding IsFocusable}" />
+                            <Setter Property="IsPaneFocused" Value="{Binding IsPaneFocused}" />
+                            <Setter Property="Tip" Value="{Binding ToolTip}" />
+                            <Setter Property="Command" Value="{Binding ActivateCommand}" />
+                            <Setter Property="CloseCommand" Value="{Binding CloseCommand}" />
+                            <Setter Property="IsPinned" Value="{Binding IsPinned}" />
+                        </Style>
+                    </c:ItemTabStrip.Styles>
+                </c:ItemTabStrip>
+
+                <!-- The shown tab: a line while it is read for the first time, its error, then the slice's detail pane. -->
+                <StackPanel DockPanel.Dock="Top">
+                    <TextBlock Classes="muted" Margin="{StaticResource Inset.PaneHeader}" TextWrapping="Wrap"
+                               IsVisible="{Binding ShowsLoading}" Text="{Binding LoadingText}" />
+                    <c:ErrorBanner Text="{Binding ShownErrorText}" />
+                </StackPanel>
+                <ContentControl x:Name="ContentHost" Content="{Binding Content}" IsVisible="{Binding ShowsContent}" />
+            </DockPanel>
+        </Border>
+    </c:PaneFrame>
+</UserControl>

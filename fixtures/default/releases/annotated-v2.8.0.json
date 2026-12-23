@@ -1,0 +1,14 @@
+{
+  "name": "v2.8.0",
+  "objectId": "b81d203d1275159c3ebf0736c06c84e51da9b825",
+  "taggedObject": {
+    "objectId": "10a94bb0429eaa3c54b3c4f9e15a7d5f8e761cab",
+    "objectType": "commit"
+  },
+  "taggedBy": {
+    "name": "Alex Example",
+    "email": "alex@example.test",
+    "date": "2026-12-14T08:05:00Z"
+  },
+  "message": "Release v2.8.0"
+}

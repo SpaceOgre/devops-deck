@@ -1,0 +1,232 @@
+# Ways to deploy guide
+
+Deploying a branch, and the guards that every way to production shares, and what the app knows of what runs now. The targets, the page and the dialogs they belong
+to are in [Deployments and Releases](deployments-releases.md). The root [AGENTS.md](../../AGENTS.md) rules apply: read it first.
+
+## Deploy from a branch
+
+A deploy mode says what may be chosen ("some deploys should only be from tags"). `ref` is
+`"tag"` (a version, as before), `"branch"`, `"any"` (a version or a branch) or a full `refs/…` (always that one, as before).
+`"branch"` and `"any"` need `branches`, the names allowed, and may name `defaultBranch`, the one suggested first. A mode
+without them offers no branch, so every older profile means what it did. An older app refuses a profile with `"branch"` or
+`"any"`; `branches` beside another ref is ignored and kept.
+
+In Settings › Team profile, choosing one of the two first allows the mode's fixed branch, or the main one, and another choice
+removes the property (the form keeps the names until it is closed).
+
+- **The patterns** (`BranchPatterns`, Core): a name, or one with `*` for any text (slashes too); case counts, as in Git;
+  everything else is literal. A name with a character that cannot be seen (formatting, blank letters, variation selectors)
+  or that is no valid Unicode is never allowed. `*` alone allows every branch: Settings warns, nothing more. Checked at three places by the same `DeployMode.AllowsBranch`: the list, what is typed, and
+  the send. A branch's name is untrusted text: shown as it is, escaped as one query value, never read as a pattern.
+- **The field** (`DeploySourceField`, a `ComboField`): the allowed branches, `defaultBranch` first, then the newest commit
+  first, each with its commit's age and author; for `any` the versions (at most 10, more by typing) and the branches under
+  their own headings. Text that is no allowed branch says why. A name that is both a version and a branch must be picked from the list (it is
+  then kept as a full ref); a `defaultBranch` with a version's name starts as the branch, as a full ref. A read of the
+  branches that failed leaves **Read the branches again** under the field.
+- **Reads** (`DeployBranches`), only once a mode that offers branches is chosen: Definitions - Get (which repository the
+  pipeline builds), one Refs - List per different start of the patterns (at most 10, else one for every branch; 1000
+  names each), then the commits in batches of 100 when there are at most 300 branches: no request per branch. When a list
+  was cut, the field says so and a typed name is read alone, 400 ms after typing pauses. A repository outside Azure Repos
+  has no branches here, with the reason.
+- **What is shown is what is deployed**: the dialog names the branch and its latest commit (title, short id, author, time)
+  in plain words. Check reads the branch again first (`PrepareDryRunAsync`), shows a newer commit with "has moved since",
+  and the dry run and the run both name that commit (`version` beside `refName`). Right before the send
+  (`DeployForm.BeforeSendAsync`) the body's own branch is held against the mode's patterns and read once more: moved, gone,
+  unreadable or not allowed means nothing is sent (`ActionNotSentException`) and a new dry run is needed. So does a profile
+  or connection changed since the dialog opened, asked before and after that read, for every run queued
+  (`QueuedRunForm.SendCoreAsync`: a version, a fixed ref, an app's own pipeline and Redeploy too). When Azure DevOps answers that the run has
+  another commit, the toast says so and the page shows the one that is built; when it names none, the toast says that.
+  The order before a send, for every run queued: the connection, what runs there now (that read can take 30 s), the branch,
+  the connection again, the send. The branch's read stays the last one.
+- **Production**: a branch has no version, so it cannot be compared with what runs now (`DeployGuards.AgeOf`), unless
+  that is the same commit of the same branch; the dialog says which, is a danger one, and always asks for the production
+  environment's name (every one's, for several). The other way round, a version over a branch on production, asks for it too. A mode with a fixed ref (`refs/heads/main`) is as before:
+  the profile chose the branch, not the user, and no name is asked for while what production runs is known.
+- **The branch's own pipeline file** decides where the run deploys: "production" in the dialog is the mode's `environments`,
+  and a branch whose YAML has a production stage would reach production from a mode for Test without the name. The dialog
+  says so among the branch's facts (`DeployForm.BranchFacts`), and the help topic advises a branch check on the production
+  environment and narrow patterns. Not built: reading the stages from the final YAML the dry run answers with.
+- **Requests**: 1 definition, 1 to 10 refs and 0 to 3 commit batches when such a mode is first shown; Check 1 refs (and 1
+  commit when it moved) and the dry run; Confirm what [Compared again at Confirm](#compared-again-at-confirm) says, 1 refs and the run.
+- **Never logged**: a branch's name, a commit's title or author (`LogSafetyTests`).
+- **Fixtures**: mode Trial (`branch`, main, release/* and feature/*, to Test) and `deployments/branches/`.
+
+What must change together: `BranchPatterns`, `ProfileValidation`, the Deploy form's fields (`DeployModeEditor`) and
+`BranchPatternsTests`; the field and `DeployFromBranchTests`; the body's commit, `DeploymentsClientTests` and
+[Quirks found](quirks.md#quirks-found).
+
+- **Already on its way** (`QueuedRunForm.QueuedAsWell`): the dialog names what waits or runs on each environment it
+  deploys, or may go there, and every run whose stages could not be read, since those may be deploying too; one that
+  has finished (`UnknownRun.IsFinished`) as "Whether run 9200 deployed Test is not known".
+
+## A run started elsewhere
+
+- **Another person's run** with none of the targets' run tags, read without a tag: CI and every other run of the pipelines
+  come with it, so a stage it has not reached (pending, which the timeline mapping reads as queued) counts only when its
+  `templateParameters` tell where it goes (`DeploymentOverlay.EnvironmentsOf`: an app's own pipeline by its entry, only at
+  the main branch, a tag or, when it is the pipeline the modes queue, a branch one of them allows; a redeploy by its environment parameter; the deploy pipeline by the modes whose parameters
+  other than parts, and ref, fit). When several modes fit, only the environments none of them deploys are ruled out, and
+  those not every one of them names are said as unsure (`DeploymentOverlay.MayGoTo`, `Deployment.MayGoTo`: "may go to Prod" in
+  place of "queued", until the run reaches it; it then supersedes no approval, and never stands before what is sure: it is last in `Incoming` and
+  in `WorkItemEnvironmentsRule.Runs`, and a version's cell is `MayCome` only without another attempt there); a mode
+  that sets no parameter of its own fits every run at its ref, so it adds its environments but tells nothing alone. It is
+  asked of the run and the profile on every apply, tagged or not: a run shows the same whenever it was first seen, and an
+  applied profile changes it at once. When the parameters do not tell, only the stages it has reached show, and an
+  unreadable timeline adds no "unknown" note. Untagged targets list every run and are as before.
+- **A run of `refs/pull/…`** is never told: a stage of it that ran deployed (it counts as any other), one it has not
+  reached, or that was cancelled before it started, shows nowhere, on tagged and untagged targets alike. On a target of a
+  pipeline without stages (`__default`) it never counts: every run has that stage, so a validation would show as deployed.
+- **A timeline that could not be read** leaves a run that has not started queued (it has done nothing yet); one already
+  running keeps its error ("unknown" on the target), sent from here or not, never "queued".
+
+## What is known to run now
+
+- **What runs now, kept by its run** (`DeploymentList.Running`: the target's key and a run's id, ids alone, so valid in a
+  cache of any version): only the newest runs by queue time are listed, so a rollback, or production's last deploy, drops
+  out of them behind later runs. While no list holds that run it is read by id, until a newer success takes its place
+  (`LoadDeployments.RunningOf`). A failed read, or one Azure DevOps answers without (its retention deleted the run), keeps
+  it as it was read before (a deleted one says "the run is no longer in Azure DevOps": `DeployRunSnapshot.IsDeleted`);
+  known by its id alone, a deleted one is given up. It must still count for the target
+  (`Counts`): after a profile change it may not. A run read outside the lists says nothing of how far back they go
+  (`IsOutsideTheLists`, `ReleaseAttempts.Coverage`). **Not seen**: a rollback made elsewhere, of a run outside the lists, that
+  started and ended while the app was not reading. The page then shows the version from before the rollback, and the
+  guards compare with it.
+- **Runs missed** (`LoadDeployments.MissedOf`, `DeploymentList.Missed`): the targets are read only while a page or an
+  approval needs them, so after two weeks a list can hold only newer runs. When no list of the target holds its kept run and
+  one of them came back full (`$top` runs) with its oldest run queued after `ReadUntil` (the newest queue time any list
+  had held; the server's times, never this computer's clock), what ran between them is not known: `Current` is null and
+  `LastKnown` is the kept run, shown as "not known" on the row and "not known (v2.8.0 on 1 Dec 09:12, later runs not all
+  read)" in dialogs. It stays so until a success is in a list of the target. A run queued after that oldest one (its tag
+  is not there yet) is behind no gap.
+- **Not known, never "nothing deployed"**: a target without a success among the runs read shows "not known"
+  (`TargetDeployments.Current` null; the work item pane too), and so does one with runs missed. An older version cannot be
+  told from a newer one then, so on production the environment's name is typed (Deploy, Redeploy, a rerun, Approve).
+- **A pull request's run** among the unfinished ones costs its timeline at each refresh while it runs, as every run that
+  `Counts` does, and nothing once it has finished without reaching a target. Its queue time counts for `ReadUntil`.
+
+## What is assumed
+
+- A chosen branch's commit (`resources.repositories.self.version` beside `refName`): the 7.1 page lists `version` (a
+  string) in the request with no description, and in the answer too; that it pins the run to that commit is assumed. It is
+  how Microsoft's own command line sends `az pipelines run --commit-id` (checked 2026-12-22). What `previewRun` does with it is not
+  documented. So the app does not rest on it alone: it reads the branch right before the dry run and right before the send
+  and sends nothing when it moved, and it compares the commit in the answer, and says so when
+  there is none. Not seen on a real
+  organisation. Between the last read and the send the branch can still move; then `version` decides.
+- A pipeline's repository (Definitions - Get, `repository.id`, `name`, `type`): `TfsGit` is taken as Azure Repos, and the
+  repository is assumed to be in the connected project; one in another project fails to read (404) and offers no branch.
+- The redeploy pipeline's ref: the profile names none, so the run is queued at `refs/heads/{versioning.mainBranch}`
+  (`main` without it); that the redeploy pipeline lives in that branch is an assumption of the app. Without a ref Azure
+  DevOps takes the pipeline's default branch, so both send the same run unless the default branch differs. Revisit when
+  the profile can name a ref per pipeline.
+- An app's own pipeline queued as it is (`deployments.appDeploys`, body `{}`, its dry run `{"previewRun":true}`): Runs -
+  Run Pipeline marks no field of the body as required (checked against the 7.1 page on 2026-12-17), so an empty body is
+  documented as allowed; that Azure DevOps then runs the pipeline's default branch with each parameter's default, and
+  that a dry run with nothing else answers as one with a ref does, is assumed (as Run pipeline in the web UI does), not
+  seen. Not verified against Azure DevOps; the fixture answers are invented.
+- That a mode's `environments` are the environments one run deploys stage by stage (so a Release deploy from Test goes
+  on to Prod, and the dialog is production) is [ext].
+- Refs - List: `filter` is "starts with" (so `filter=tags/v` returns every tag starting with `v`), `peelTags` fills
+  `peeledObjectId` for annotated tags only (a lightweight tag's is absent or empty), `$top` "cannot be bigger than 1000".
+  Its answer has no commit date or author. Branch statistics - List has them, but documents no filter or paging and counts
+  ahead and behind for every branch, so the app reads the branches' commits in batches instead.
+
+## Every way to production
+
+The same result needs the same guard, whichever button leads to it. A new write that can start or approve a run gets its
+row here, with its guards, before it is merged: `WaysToProductionTests` reads the sources, `WriteScopes` and this table,
+and `DeployGuardTests` checks the guards. Where the table says the environment's name, it is every
+production environment's that the action may take back (`TypedNames`), typed as the box's label writes them ("Prod-EU and
+Prod-US"); the line under the box says to type it exactly as written.
+
+"Older" and "cannot be compared" are one rule, `DeployGuards.AgeOf`, for Deploy, a rerun and an approval (through
+`DeployGuards.ApprovalGuardOf`); Redeploy has its own list of sources (`DeploymentActionRules.IsOlderSource`):
+
+- Both have a version: the lower one is older.
+- The same commit of the same ref: not older.
+- Anything else cannot be compared, and is never called newer: what runs there not known (no success in the runs read, or runs missed since), a version over a branch,
+  another branch, and **another commit of the same branch**. A run can be queued at any commit (Deploy from a branch names
+  one, and so can the web), so the run queued later may have the older code; its queue time is not used.
+- In words: a run is "newer" only by a higher version (`SupersededDeployment.IsByVersion`, `NewerRunSnapshot.IsByVersion`);
+  one that only came later is "queued later" in the warnings and tooltips, and "Later run" in the badge.
+- A run of the target whose stages could not be read makes "not older" unknown, whether it has finished or not: a finished
+  one may be what runs there now.
+
+| Way | Action | Says what runs now | On production | Older over newer on production | Cannot be compared | Sent twice |
+|---|---|---|---|---|---|---|
+| Deploy a version | `deploy` | per environment | Enter never confirms | the environment's name typed | on production the environment's name; a dry run is always needed first | never |
+| Deploy a branch the user chose | `deploy` | per environment, and the branch's latest commit | Enter never confirms | the environment's name always typed | the same: always typed; a dry run is always needed first, and the branch is read again right before the send | never |
+| Deploy a mode's fixed ref, or an app's own pipeline | `deploy` | per environment | Enter never confirms | does not apply: the profile chose what is deployed, and there is no version to compare | the environment's name when what runs there is not known; a dry run is always needed first | never |
+| Redeploy | `redeploy` | the target | Enter never confirms | the environment's name typed | a source not newest counts as older; the environment's name when what runs there is not known | never |
+| Roll back | `roll-back` | the target, and the later stages that may run again | Enter never confirms | the environment's name always typed, also for a later stage's | the same: always typed | never |
+| Rerun failed jobs, Retry stage or jobs (a run of a deploy pipeline) | `rerun-failed` | per target of the failed stages and those after them | Enter never confirms | the environment's name typed | on production the environment's name; no target read or found: the first failed stage's name (the pipeline's, for the implicit stage); a failed stage that fits none beside one that does is only named in the warning | never |
+| Approve, in a list or opened beside | `approve-deployment` | the verdict of every target the stage deploys | Enter confirms, unless it is older or cannot be compared | Enter never confirms, the environment's name typed | on production the environment's name; no target waits for it: the stage's name (the pipeline's, for the implicit stage); it cannot be answered until the approval and the targets are read | never |
+| Reject | `reject-deployment` | the same | starts nothing | starts nothing | as Approve | never |
+| Run new, from a run or a pipeline | `run-new`, `pipeline-run-new` | does not apply | refused for a pipeline the profile deploys with (`RunPipelineRules.DeployPipelines`); any other is not known to deploy | does not apply | does not apply | never |
+| Queue a pull request's check again | `Re-queue a check` | names the targets its pipeline's stages deploy, and says that what runs there was not compared; nothing for a pipeline with none | Enter never confirms | not known: the next column | the environment's name typed when one of those targets is production | never |
+| Cancel a run | `cancel-run` | does not apply | starts nothing | does not apply | does not apply | may be: the same result |
+
+**A run the profile does not allow** (`DeployGuards.NotAllowed`), started in the web for example: a rerun and an approval
+warn "The profile does not allow this branch for Prod." (or "this tag", "a pull request's code") when no mode for that
+environment deploys from the run's ref (`DeploymentActionRules.DeploysFrom`), on any environment. It is a warning only, with
+no name to type of its own. A redeploy is judged by its source; a run of another pipeline than `deploy.pipeline`, or an
+environment without a mode, says nothing.
+
+**No production environment** (`ConnectionProfile.NoProductionWarning`): every guard here depends on a profile
+environment marked `production`, so with deploy targets and none marked, a line above the targets on the Deployments page
+and one at Environments in Settings › Team profile say that nothing is guarded.
+
+Not a write that starts a run, and so not guarded: completing a pull request, after which a pipeline's own trigger may
+run (its approvals still apply). "Never sent twice": the real run, a stage's retry, an approval and a re-queue are not
+sent again after a 503 with `Retry-After` (`AdoHttp.PostOnceAsync`, `PatchOnceAsync`, `PatchOnceWithoutBodyAsync`); the dialog then says that it is not known
+whether it arrived. A dry run starts nothing and is retried.
+
+### Compared again at Confirm
+
+Deploy, Redeploy, Roll back, a rerun and Approve (Reject starts nothing): just before the request, what each target runs is
+compared with what the dialog said. Deploy, Redeploy and Roll back compare the runs on their way there too (the ids of
+`Incoming`, those that only may go there included), and stop at a run whose stages could not be read since, which may have
+deployed something newer. `DeploymentLists.ReadLatelyAsync` gives the targets:
+
+| Where it deploys | Read at Confirm | Requests |
+|---|---|---|
+| production (any environment of the dialog; a roll back's later stages too) | always, right then | one read of the targets ([its requests](deployments-releases.md#deployments-core)) |
+| elsewhere | only when they were read more than a minute ago (`MaxAge`), or came only from the cache | none, or the same one read |
+
+A read takes at most 30 s (`MaxWait`), and opening a dialog never forces one. Changed, or not read: nothing is sent, the
+toast says what runs there now or why it is not known, and the dialog has to be opened again
+(`DeploymentForm.RequireSameRunningAsync`, `RerunFailedJobs`' `readAgain`, `IDeployTargetSource.RequireSameAsync`). What
+took the stage's name because nothing could be compared is not compared again. `DeployConfirmTests` checks each.
+
+### Rules of single ways
+
+**A rerun** (`RerunFailedJobs.Deploys`: a run of one of the profile's deploy pipelines; one that validates a pull request
+only when a stage that runs again is a target's, which the stage decides and never the ref alone)
+reads the targets before its dialog opens (`RerunStarter`, `IDeployTargetSource`, implemented here by
+`DeployTargetSource`; the pane says "Reading what runs now where … deploys…", and leaving the page stops it). It uses the
+targets a page holds when they were read at most a minute ago, else reads them (the targets' own requests), then the run
+by id when no list holds it (1) and a redeploy's source (1). What it reaches (`DeployGuards.RerunDeploys`): the
+targets of the failed stages and of every stage after the first of them, since the timeline does not say which stage
+depends on which. An older version elsewhere than on production warns and turns to the danger style, as Deploy does. "Has
+v2.8.0 waiting for approval already" names a deployment that is there for sure, never one that only may go there
+(`Deployment.MayGoTo`).
+
+**A pull request's check queued again** (`RequeueCheck.MayDeploy`) is judged as a rerun of a pull request's run is, by the
+stage: a target counts when its pipeline is the check's and its stage is one of the pipeline's named stages. Whether that
+stage runs for a pull request is the pipeline's own condition, which the app cannot know, so the dialog says "if they run".
+
+What must change together: an action's rule or reason (`DeploymentActionRules`, the action's `Check`,
+`DeploymentActionsTests.Each_action_says_why_it_does_not_apply`); a body (`DeploymentActionRules.DeployRun` or
+`RedeployParameters`, `PipelinesClient.RunBody` or `PlainRunBody`, `BuildClient.RetryStage`, the manifest's `body` texts,
+`DeploymentActionsTests` and `AppDeployActionsTests`); a choice (`DeploymentForm`, the form's `Fill`, `DeploymentFormView`, the arguments above);
+the production rules (the table above, the forms' and `ActionRequest`'s `ConfirmsOnEnter` and `RequiredName`, `DeployGuardTests`, `ActionPipeline.IsTypedName`,
+`ConfirmDialog.PrimaryTakesEnter`, `ActionFormTests` and `ActionFormDialogTests`); what is logged (`LogSafetyTests`);
+the profile fields they read (`DeploymentSettings.cs` and `DeploymentProfileTests`); what shows before a read
+(`StartedRuns`, `DeploymentOverlay`, `QueuedRunForm.Queued`, `StartedRunsTests`).
+
+What must change together: the row (`DeploymentTargetRow`, `DeploymentTargetRowViewModel`, `DeploymentPresenter` and
+`DeploymentTargetRowLayoutTests`); the detail pane's links (`DeploymentTargetDetailViewModel.LinksOf`, its view and
+`DeploymentsPageTests`); a target action (`DeploymentActions`, `OpenDeployTarget`, `DeploymentsKeyboard`, the detail
+view's buttons); an approval judged by the targets (`IApprovalTargets`, `ApprovalLists.UseTargets`, `ApprovalRules.WithTargets`,
+`DeploymentApprovalTargets`, `DeploymentRules.ApprovalVerdictOf`, `ApprovalRulesTests`, `LoadDeploymentsTests`); the
+page's requests (`RequestCountTests`).

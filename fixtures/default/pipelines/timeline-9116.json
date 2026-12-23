@@ -1,0 +1,110 @@
+{
+  "id": "5a3c1e00-0000-4000-8000-0000000e0028",
+  "changeId": 12,
+  "records": [
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000e0020",
+      "parentId": null,
+      "type": "Stage",
+      "name": "Build",
+      "identifier": "build",
+      "order": 1,
+      "state": "completed",
+      "result": "succeededWithIssues",
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": []
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000e0021",
+      "parentId": "5a3c1e00-0000-4000-8000-0000000e0020",
+      "type": "Phase",
+      "name": "Build",
+      "identifier": "build.__default",
+      "order": 1,
+      "state": "completed",
+      "result": "succeededWithIssues",
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": []
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000e0022",
+      "parentId": "5a3c1e00-0000-4000-8000-0000000e0021",
+      "type": "Job",
+      "name": "Build",
+      "identifier": "build.Build",
+      "order": 1,
+      "state": "completed",
+      "result": "succeededWithIssues",
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": []
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000e0023",
+      "parentId": "5a3c1e00-0000-4000-8000-0000000e0022",
+      "type": "Task",
+      "name": "Run tests",
+      "identifier": null,
+      "order": 1,
+      "state": "completed",
+      "result": "succeededWithIssues",
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": []
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000e0024",
+      "parentId": null,
+      "type": "Stage",
+      "name": "Test",
+      "identifier": "test",
+      "order": 2,
+      "state": "completed",
+      "result": "succeeded",
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": []
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000e0025",
+      "parentId": "5a3c1e00-0000-4000-8000-0000000e0024",
+      "type": "Phase",
+      "name": "Test",
+      "identifier": "test.__default",
+      "order": 1,
+      "state": "completed",
+      "result": "succeeded",
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": []
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000e0026",
+      "parentId": null,
+      "type": "Stage",
+      "name": "Deploy to Test",
+      "identifier": "deploy_test",
+      "order": 3,
+      "state": "completed",
+      "result": "succeeded",
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": []
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000e0027",
+      "parentId": "5a3c1e00-0000-4000-8000-0000000e0026",
+      "type": "Phase",
+      "name": "Deploy to Test",
+      "identifier": "deploy_test.__default",
+      "order": 1,
+      "state": "completed",
+      "result": "succeeded",
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": []
+    }
+  ]
+}

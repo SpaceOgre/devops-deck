@@ -1,0 +1,17 @@
+{
+  "_links": {
+    "web": {
+      "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=9174"
+    }
+  },
+  "pipeline": {
+    "id": 46,
+    "name": "orders-api Merge queue",
+    "folder": "\\Services",
+    "revision": 3
+  },
+  "state": "inProgress",
+  "createdDate": "2026-12-14T09:31:00Z",
+  "id": 9174,
+  "name": "20261214.9"
+}

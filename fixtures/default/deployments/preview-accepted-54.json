@@ -1,0 +1,7 @@
+{
+  "pipeline": { "id": 54, "name": "search-indexer Deploy", "folder": "\\Deploy", "revision": 7 },
+  "state": "unknown",
+  "id": -1,
+  "name": null,
+  "finalYaml": "trigger:\n- main\nstages:\n- stage: build\n- stage: deploy_test\n- stage: deploy_prod\n"
+}

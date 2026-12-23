@@ -1,0 +1,49 @@
+{
+  "count": 2,
+  "value": [
+    {
+      "id": "5a3c1e00-0000-4000-8000-00000000a001",
+      "steps": [
+        {
+          "assignedApprover": { "displayName": "Release approvers", "id": "5a3c1e00-0000-4000-8000-000000000301", "isContainer": true },
+          "status": "pending",
+          "comment": null,
+          "initiatedOn": "2026-12-14T08:00:00Z",
+          "order": 1,
+          "permissions": "view, update",
+          "history": []
+        },
+        {
+          "assignedApprover": { "displayName": "Robin Sample", "id": "5a3c1e00-0000-4000-8000-000000000002" },
+          "actualApprover": { "displayName": "Robin Sample", "id": "5a3c1e00-0000-4000-8000-000000000002" },
+          "status": "approved",
+          "comment": "Looks fine.",
+          "lastModifiedOn": "2026-12-14T08:20:00Z",
+          "order": 1,
+          "permissions": 1
+        }
+      ],
+      "status": "pending",
+      "createdOn": "2026-12-14T08:00:00Z",
+      "lastModifiedOn": "2026-12-14T08:20:00Z",
+      "executionOrder": "anyOrder",
+      "minRequiredApprovers": 2,
+      "instructions": "Check the release notes first.",
+      "blockedApprovers": [ { "displayName": "Alex Example", "id": "5a3c1e00-0000-4000-8000-000000000001" } ],
+      "permissions": "view,update,someNewPermission",
+      "pipeline": {
+        "owner": { "_links": {}, "id": 9131, "name": "20261214.2" },
+        "id": "44",
+        "name": "orders-api Deploy"
+      },
+      "_links": { "self": { "href": "https://dev.azure.com/contoso-test/x/_apis/pipelines/approvals/5a3c1e00-0000-4000-8000-00000000a001" } }
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-00000000a002",
+      "status": 2,
+      "executionOrder": 2,
+      "minRequiredApprovers": 0,
+      "permissions": 3
+    }
+  ]
+}

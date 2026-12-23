@@ -1,0 +1,30 @@
+<!--
+  A Backlog view group's header: the whole header opens or closes the group (a chevron, then the title and the count of
+  stories), as one button whose name says what a click does.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:sp="using:DevOpsDeck.App.Features.Sprints"
+             x:Class="DevOpsDeck.App.Features.Sprints.BacklogGroupHeader"
+             x:DataType="sp:BacklogGroup">
+    <DockPanel>
+    <Button DockPanel.Dock="Right" Classes="ghost" Content="Plan" Command="{Binding PlanCommand}" IsVisible="{Binding CanPlan}"
+            Focusable="False" VerticalAlignment="Center"
+            ToolTip.Tip="{Binding PlanText}" AutomationProperties.Name="{Binding PlanText}" />
+    <Button Classes="ghost"
+            Command="{Binding ToggleCommand}"
+            HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+            Padding="{StaticResource Inset.Row}"
+            ToolTip.Tip="{Binding ToggleText}"
+            AutomationProperties.Name="{Binding ToggleText}">
+        <DockPanel HorizontalSpacing="{StaticResource Space.2}">
+            <Panel DockPanel.Dock="Left" VerticalAlignment="Center">
+                <c:GlyphIcon x:Name="Closed" Data="{StaticResource Icon.ChevronRight}" IsVisible="{Binding !IsExpanded}" />
+                <c:GlyphIcon x:Name="Open" Data="{StaticResource Icon.ChevronDown}" IsVisible="{Binding IsExpanded}" />
+            </Panel>
+            <c:SectionHeader Title="{Binding Title}" Count="{Binding Count}" ClipToBounds="True" />
+        </DockPanel>
+    </Button>
+    </DockPanel>
+</UserControl>

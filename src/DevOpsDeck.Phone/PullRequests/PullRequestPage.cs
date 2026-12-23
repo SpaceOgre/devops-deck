@@ -1,0 +1,215 @@
+using DevOpsDeck.App.Features.PullRequests;
+using DevOpsDeck.App.Features.WorkItems;
+using DevOpsDeck.App.Shared.Connection;
+using DevOpsDeck.App.Shared.Logging;
+using DevOpsDeck.App.Shared.Settings;
+using DevOpsDeck.Phone.Lists;
+
+namespace DevOpsDeck.Phone.PullRequests;
+
+/// <summary>
+/// One pull request: read when it is opened or come back to and what is shown is old (<see cref="Load{T}.IsDue"/>), and when
+/// pulled down. Four requests for the pull request with its checks and comments, then two for its files and at least one
+/// for its work items; names of mentioned people and pull requests only when its texts mention some that nothing read so
+/// far names. Kept in memory only, with the last files read.
+/// </summary>
+public sealed class PullRequestPage
+{
+    /// <summary>How many files stay in memory while the pull request is open; each is at most 1 MB a side.</summary>
+    public const int MaxKeptFiles = 5;
+
+    private readonly ActiveConnection _connection;
+    private readonly PhoneLists _lists;
+    private readonly LinkedWorkItems _linked;
+    private readonly TimeProvider _time;
+    private readonly List<KeptFile> _files = [];
+    private Task? _reading;
+    private bool _isClosed;
+
+    internal PullRequestPage(int id, ActiveConnection connection, PhoneLists lists, TimeProvider time)
+    {
+        Id = id;
+        _connection = connection;
+        _lists = lists;
+        _time = time;
+        _linked = new LinkedWorkItems(connection, lists.States);
+        Details = new(ReadSubject.PullRequest, time);
+        Files = new(ReadSubject.Files, time);
+        WorkItems = new(ReadSubject.WorkItems, time);
+        Details.Changed += () => Changed?.Invoke();
+        Files.Changed += () => Changed?.Invoke();
+        WorkItems.Changed += () => Changed?.Invoke();
+    }
+
+    public event Action? Changed;
+
+    public int Id { get; }
+
+    /// <summary>The pull request with its checks, reviewers, description and threads.</summary>
+    public Load<PullRequestDetails> Details { get; }
+
+    public Load<PullRequestFiles> Files { get; }
+
+    /// <summary>The work items linked to it.</summary>
+    public Load<IReadOnlyList<WorkItemRow>> WorkItems { get; }
+
+    /// <summary>What keeps the app from asking Azure DevOps anything more for this pull request by itself, or null.</summary>
+    public Trouble? Stops => new[] { Details.Trouble, Files.Trouble, WorkItems.Trouble }.FirstOrDefault(t => t?.StopsReading(_time) == true);
+
+    /// <summary>The people, work items and pull requests its texts mention.</summary>
+    public PullRequestMentions Mentions { get; } = new();
+
+    /// <summary>The pull request as far as it is known: read here, else from a list.</summary>
+    public PullRequestSnapshot? Shown => Details.Value?.Snapshot ?? _lists.Find(Id);
+
+    /// <summary>Its title before anything was read, from a list kept on the phone.</summary>
+    public string? Title => Shown?.Title ?? _lists.Row(Id)?.Title;
+
+    public string? Repository => Shown?.Repository ?? _lists.Row(Id)?.Repository;
+
+    /// <summary>Its page in the browser; null until the repository is known.</summary>
+    public Uri? Address => Shown is { } pr ? PullRequestAddress.Url(_connection, pr) : null;
+
+    public IReadOnlyList<PullRequestThread> Threads => Details.Value?.Threads ?? [];
+
+    public int OpenThreads => Threads.Count(t => t.IsUnresolved);
+
+    /// <summary>The threads the Comments tab shows, the latest said first. Not chosen yet: the open ones, or all when none is open.</summary>
+    public IReadOnlyList<PullRequestThread> ThreadsShown(bool? all) =>
+        PullRequestRules.InOrder(ShowsAll(all) ? Threads : Threads.Where(t => t.IsUnresolved), ThreadOrder.NewestFirst, t => t);
+
+    public bool ShowsAll(bool? all) => all ?? OpenThreads == 0;
+
+    /// <summary>The changed file at <paramref name="path"/>, or null.</summary>
+    public ChangedFile? File(string? path) =>
+        Files.Value?.Shown.FirstOrDefault(f => string.Equals(f.Path, path, StringComparison.Ordinal))
+        ?? Files.Value?.Shown.FirstOrDefault(f => path is not null && string.Equals(f.OriginalPath, path, StringComparison.Ordinal))
+        // A link can have another case; a thread cannot (FileOf).
+        ?? Files.Value?.Shown.FirstOrDefault(f => string.Equals(f.Path, path, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>The changed file <paramref name="thread"/> is on, or null.</summary>
+    public ChangedFile? FileOf(PullRequestThread thread) => Files.Value?.Shown.FirstOrDefault(f => DiffThreads.IsOn(thread, f));
+
+    /// <summary>How many open threads are on <paramref name="file"/>.</summary>
+    public int OpenThreadsOn(ChangedFile file) => Threads.Count(t => t.IsUnresolved && DiffThreads.IsOn(t, file));
+
+    /// <summary>
+    /// Reads what is due, however often it is asked: every tap on a tab asks. Nothing at all while the token is refused or
+    /// Azure DevOps asks to wait, whichever part was told so.
+    /// </summary>
+    public Task OpenAsync() => ReadAsync(pulled: false);
+
+    /// <summary>Reads it again (pulled down).</summary>
+    public Task RefreshAsync() => ReadAsync(pulled: true);
+
+    /// <summary>It is on no screen any more: nothing more is read for it.</summary>
+    internal void Close()
+    {
+        _isClosed = true;
+        Details.Stop();
+        Files.Stop();
+        WorkItems.Stop();
+        _files.Clear();
+    }
+
+    /// <summary>What was read of <paramref name="file"/>, when it is still the same version.</summary>
+    internal (LoadedFileDiff Diff, DateTimeOffset ReadAt)? Kept(ChangedFile file, FileVersions? versions) =>
+        _files.Find(k => k.Of == VersionOf(file, versions)) is { } kept ? (kept.Diff, kept.ReadAt) : null;
+
+    /// <summary>Keeps the last <see cref="MaxKeptFiles"/> files read, so going back to one needs no request.</summary>
+    internal void Keep(ChangedFile file, FileVersions? versions, LoadedFileDiff diff, DateTimeOffset readAt)
+    {
+        if (_isClosed)
+        {
+            return;
+        }
+
+        _files.RemoveAll(k => k.Of.File.Path == file.Path);
+        _files.Add(new(VersionOf(file, versions), diff, readAt));
+        if (_files.Count > MaxKeptFiles)
+        {
+            _files.RemoveAt(0);
+        }
+    }
+
+    // The ids of its two sides say which version it is; without one the commits do.
+    private static (ChangedFile File, FileVersions? Versions) VersionOf(ChangedFile file, FileVersions? versions)
+    {
+        var isKnown = (file.ObjectId is not null || file.Kind == FileChangeKind.Deleted) && (file.OriginalObjectId is not null || file.Kind == FileChangeKind.Added);
+        return (file, isKnown ? null : versions);
+    }
+
+    private Task ReadAsync(bool pulled)
+    {
+        if (_isClosed)
+        {
+            return Task.CompletedTask;
+        }
+
+        // One read at a time: whoever asks meanwhile waits for the same one.
+        return _reading is { IsCompleted: false } running ? running : _reading = RunAsync();
+
+        async Task RunAsync()
+        {
+            if (!pulled && Stops is not null)
+            {
+                return;
+            }
+
+            var isNew = pulled || Details.IsDue;
+            if (isNew)
+            {
+                if (!await Details.RunAsync(ct => LoadPullRequests.ByIdAsync(_connection, Id, ct)) || _isClosed)
+                {
+                    return;
+                }
+
+                ShowMentions([], []);
+            }
+
+            if (Details is not { Trouble: null, Value: { } details })
+            {
+                return;
+            }
+
+            // Of the same moment as the pull request: read again with it, else only what failed.
+            await Task.WhenAll(
+                isNew || Files.IsDue ? Files.RunAsync(ct => LoadPullRequestFiles.LoadAsync(_connection, details.Snapshot, ct)) : Task.CompletedTask,
+                isNew || WorkItems.IsDue ? RunWorkItemsAsync(details) : Task.CompletedTask);
+        }
+    }
+
+    // Another scope than the pull request itself, which this token has just read.
+    private async Task RunWorkItemsAsync(PullRequestDetails details)
+    {
+        await WorkItems.RunAsync(ct => ReadWorkItemsAsync(details, ct));
+        WorkItems.TokenWorks();
+    }
+
+    // The linked work items and those the texts mention in one batch; then the other mentions.
+    private async Task<IReadOnlyList<WorkItemRow>> ReadWorkItemsAsync(PullRequestDetails details, CancellationToken cancellationToken)
+    {
+        var (mentionedItems, mentionedPullRequests) = PullRequestMentions.Ids(details.Snapshot.Description, details.Threads);
+        var linked = await LoadPullRequestConversation.WorkItemIdsAsync(_connection, details.Snapshot, cancellationToken);
+        var items = await _linked.LoadAsync([.. linked.Union(mentionedItems)], cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        ShowMentions(items, []);
+
+        var known = PullRequestMentions.People(details.Snapshot, details.Threads, _connection.UserId, _connection.UserName).Select(p => p.Id);
+        await PullRequestMentions.ReadPeopleAsync(
+            _connection, PullRequestMentions.PeopleIds(details.Snapshot.Description, details.Threads), known, NullAppLog.Instance, cancellationToken);
+        var pullRequests = await PullRequestMentions.LoadPullRequestsAsync(
+            _connection, [.. mentionedPullRequests.Where(i => i != Id)], _lists.Find, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        ShowMentions(items, pullRequests);
+        return [.. items.Where(i => linked.Contains(i.Id)).Select(WorkItemRow.Of)];
+    }
+
+    private void ShowMentions(IReadOnlyList<LinkedWorkItem> items, IReadOnlyList<MentionedPullRequest> pullRequests) => Mentions.Show(
+        items,
+        pullRequests,
+        PullRequestMentions.People(Details.Value?.Snapshot, Details.Value?.Threads, _connection.UserId, _connection.UserName,
+            _connection.UserDescriptor, _connection.Descriptors, _connection.IdentityNames));
+
+    private sealed record KeptFile((ChangedFile File, FileVersions? Versions) Of, LoadedFileDiff Diff, DateTimeOffset ReadAt);
+}

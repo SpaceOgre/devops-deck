@@ -1,0 +1,33 @@
+{
+  "id": 41,
+  "name": "orders-api CI",
+  "path": "\\Services",
+  "revision": 3,
+  "queueStatus": "enabled",
+  "repository": {
+    "name": "orders-api",
+    "type": "TfsGit",
+    "defaultBranch": "refs/heads/main"
+  },
+  "variables": {
+    "buildConfiguration": {
+      "allowOverride": true,
+      "isSecret": false,
+      "value": "Release"
+    },
+    "runIntegrationTests": {
+      "allowOverride": true,
+      "isSecret": false,
+      "value": "false"
+    },
+    "packageFeed": {
+      "allowOverride": false,
+      "isSecret": false,
+      "value": "sample-feed"
+    },
+    "signingKey": {
+      "allowOverride": true,
+      "isSecret": true
+    }
+  }
+}

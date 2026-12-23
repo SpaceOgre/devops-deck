@@ -1,0 +1,113 @@
+<!--
+  An item's tags: a chip each, with a button that removes it, then "+ Tag" and its picker (type to filter the project's
+  tags, Enter or a click ticks, closing sends; a name no tag has is offered as "Create the tag", which asks first).
+  Shared by the pull request and the work item pane.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:t="using:DevOpsDeck.App.Shared.Tags"
+             x:Class="DevOpsDeck.App.Shared.Tags.TagEditorView"
+             x:DataType="t:TagEditor"
+             AutomationProperties.Name="Tags">
+    <UserControl.Styles>
+        <Style Selector="Button.tag-remove">
+            <Setter Property="Width" Value="{StaticResource Size.Chip}" />
+            <Setter Property="Height" Value="{StaticResource Size.Chip}" />
+            <Setter Property="MinHeight" Value="{StaticResource Size.Chip}" />
+        </Style>
+        <Style Selector="TextBlock.tag-name">
+            <Setter Property="Foreground" Value="{DynamicResource Status.Neutral.Foreground}" />
+            <Setter Property="FontWeight" Value="Medium" />
+        </Style>
+        <Style Selector="Border.tag-choice.highlight">
+            <Setter Property="Background" Value="{DynamicResource Surface.Selected}" />
+        </Style>
+    </UserControl.Styles>
+
+    <WrapPanel ItemSpacing="{StaticResource Space.2}" LineSpacing="{StaticResource Space.1}" IsVisible="{Binding IsShown}">
+        <ItemsControl ItemsSource="{Binding Chips}" VerticalAlignment="Center">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <WrapPanel ItemSpacing="{StaticResource Space.2}" LineSpacing="{StaticResource Space.1}" />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="t:TagChip">
+                    <!-- A neutral badge's colours, holding its remove button too. -->
+                    <Border Background="{DynamicResource Status.Neutral.Background}" CornerRadius="{StaticResource Radius.Small}"
+                            MinHeight="{StaticResource Size.Chip}" ToolTip.Tip="{Binding ToolTip}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Classes="small tag-name" Text="{Binding Name}" Margin="{StaticResource Inset.Chip}"
+                                       VerticalAlignment="Center" />
+                            <Button Classes="ghost icon tag-remove" Command="{Binding Remove}" IsVisible="{Binding CanRemove}"
+                                    ToolTip.Tip="{Binding RemoveName}" AutomationProperties.Name="{Binding RemoveName}">
+                                <c:GlyphIcon Data="{StaticResource Icon.Close}" />
+                            </Button>
+                        </StackPanel>
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <Button x:Name="AddButton" IsVisible="{Binding IsAddShown}" IsEnabled="{Binding CanEdit}" AutomationProperties.Name="Add a tag"
+                ToolTip.Tip="{Binding AddToolTip}" ToolTip.ShowOnDisabled="True">
+            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}">
+                <TextBlock Text="+ Tag" VerticalAlignment="Center" />
+                <c:KeyHint Keys="Shift+T" />
+            </StackPanel>
+        </Button>
+
+        <Popup x:Name="Picker"
+               IsOpen="{Binding IsPickerOpen, Mode=TwoWay}"
+               PlacementTarget="{Binding #AddButton}"
+               Placement="BottomEdgeAlignedLeft"
+               VerticalOffset="4"
+               IsLightDismissEnabled="False"
+               ShouldUseOverlayLayer="True">
+            <ContentControl Theme="{StaticResource SearchPickerDropDown}" Width="{StaticResource Size.CheckList}">
+                <StackPanel Spacing="{StaticResource Space.1}" KeyboardNavigation.TabNavigation="Cycle">
+                    <TextBox x:Name="Search" Text="{Binding Query}" PlaceholderText="Find or name a tag"
+                             AutomationProperties.Name="Find or name a tag" />
+                    <ScrollViewer MaxHeight="{StaticResource Size.DropDown}" HorizontalScrollBarVisibility="Disabled">
+                        <ItemsControl ItemsSource="{Binding Choices}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="t:TagChoice">
+                                    <Border Classes="tag-choice" Classes.highlight="{Binding IsHighlighted}"
+                                            CornerRadius="{StaticResource Radius.Small}" Padding="{StaticResource Inset.Row}">
+                                        <CheckBox IsChecked="{Binding IsTicked}" Focusable="False" Click="OnTickClick"
+                                                  MinHeight="{StaticResource Size.Row}" HorizontalAlignment="Stretch"
+                                                  AutomationProperties.Name="{Binding AccessibleName}">
+                                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                                                <c:Badge Text="{Binding Name}" Tone="Neutral" />
+                                                <TextBlock Classes="small muted" Text="{Binding Detail}" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                        </CheckBox>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                    <TextBlock Classes="muted" Text="No tags match." Margin="{StaticResource Inset.Row}" IsVisible="{Binding HasNoChoices}" />
+                    <Separator IsVisible="{Binding CreateText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    <Border Classes="tag-choice" Classes.highlight="{Binding IsCreateHighlighted}" CornerRadius="{StaticResource Radius.Small}"
+                            IsVisible="{Binding CreateText, Converter={x:Static ObjectConverters.IsNotNull}}">
+                        <Button Classes="ghost" Focusable="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                Command="{Binding ChooseCreateCommand}">
+                            <DockPanel HorizontalSpacing="{StaticResource Space.2}">
+                                <TextBlock Classes="small muted" Text="asks first" DockPanel.Dock="Right" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding CreateText}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                            </DockPanel>
+                        </Button>
+                    </Border>
+                    <TextBlock Classes="small muted" Text="{Binding Note}" TextWrapping="Wrap" Margin="{StaticResource Inset.Row}"
+                               IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    <TextBlock Classes="small secondary" Text="{Binding TickedText}" TextWrapping="Wrap" Margin="{StaticResource Inset.Row}"
+                               IsVisible="{Binding TickedText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    <TextBlock Classes="small muted" Text="Enter ticks · Esc or a click outside adds the ticked tags" TextWrapping="Wrap"
+                               Margin="{StaticResource Inset.Row}" />
+                </StackPanel>
+            </ContentControl>
+        </Popup>
+    </WrapPanel>
+</UserControl>

@@ -1,0 +1,369 @@
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Threading;
+using DevOpsDeck.App.Shared.Design;
+using DevOpsDeck.App.Shared.Panes;
+
+namespace DevOpsDeck.App.Features.Sprints;
+
+/// <summary>
+/// The Plan view: its two sides, their keys (Space tick, S move, H and L switch side, Right and Left open and close,
+/// Alt+arrows order, Delete take back, Enter open beside), and dragging stories across, within a side and onto a name in
+/// an open chooser. Narrower than two sides need, it shows the side the keys are on.
+/// </summary>
+public partial class PlanView : UserControl, IRowDragHandler
+{
+    private SprintsViewModel? _page;
+    private IReadOnlyList<int> _dragged = [];
+    private PlanSide? _from;
+    private PlanDrop? _drop;
+    private PlanChoice? _choice;
+    private PlanSideView? _area;
+
+    public PlanView()
+    {
+        InitializeComponent();
+        RowDrag.Attach(this, [LeftSide.Stories, RightSide.Stories], this);
+        AddHandler(Button.ClickEvent, OnClick);
+        Sides.SizeChanged += (_, _) => ShowSides();
+    }
+
+    private PlanBoard? Board => _page?.Plan;
+
+    /// <summary>Gives the keyboard to the selected row of the side the keys are on.</summary>
+    public void FocusRows()
+    {
+        ShowSides();
+        if (Board is not { } board || !IsEffectivelyVisible)
+        {
+            return;
+        }
+
+        var view = board.ActiveSide.IsLeft ? LeftSide : RightSide;
+        if (board.Selected is { } row)
+        {
+            ListKeyboard.FocusRow(view, row);
+        }
+        else
+        {
+            view.Stories.Focus();
+        }
+    }
+
+    public void FocusSearch()
+    {
+        SearchBox.Focus(NavigationMethod.Tab);
+        SearchBox.SelectAll();
+    }
+
+    /// <summary>A key of the Plan view, before the pane router sees it.</summary>
+    public void HandleKey(KeyEventArgs e)
+    {
+        ArgumentNullException.ThrowIfNull(e);
+        if (Board is not { } board || _page is not { } page || page.Panes.IsSideFocused || e.Source is TextBox)
+        {
+            if (e.Key == Key.Escape && ReferenceEquals(e.Source, SearchBox))
+            {
+                FocusRows();
+                e.Handled = true;
+            }
+
+            return;
+        }
+
+        // A drop-down that has the focus keeps every key.
+        if (e.Source is ComboBox or ComboBoxItem)
+        {
+            return;
+        }
+
+        // A held S, Space or Delete acts once, as the other action keys do.
+        if (e.Key is Key.S or Key.Space or Key.Delete && e.KeyModifiers == KeyModifiers.None && e.Source is not Button && KeyRepeat.IsRepeat(this, e))
+        {
+            e.Handled = true;
+            return;
+        }
+
+        // A button keeps its own Space, Enter and arrows.
+        var onControl = e.Source is Button or Shared.Design.Controls.TabBarItem;
+        var handled = true;
+        switch (e.Key, e.KeyModifiers)
+        {
+            case (Key.Down or Key.J, KeyModifiers.None) when !onControl:
+                board.MoveSelection(1);
+                FocusRows();
+                break;
+            case (Key.Up or Key.K, KeyModifiers.None) when !onControl:
+                board.MoveSelection(-1);
+                FocusRows();
+                break;
+            case (Key.H, KeyModifiers.None):
+                board.SwitchSide(right: false);
+                FocusRows();
+                break;
+
+            // L on the right side goes on to the side pane, when there is one.
+            case (Key.L, KeyModifiers.None):
+                handled = board.SwitchSide(right: true);
+                if (handled)
+                {
+                    FocusRows();
+                }
+
+                break;
+            case (Key.Space, KeyModifiers.None) when !onControl:
+                board.Tick(board.Selected);
+                break;
+            case (Key.S, KeyModifiers.None):
+                board.MoveAcross();
+                FocusRows();
+                break;
+            case (Key.Right, KeyModifiers.None) when !onControl:
+                board.Fold(1);
+                break;
+            case (Key.Left, KeyModifiers.None) when !onControl:
+                board.Fold(-1);
+                FocusRows();
+                break;
+            case (Key.Up, KeyModifiers.Alt):
+                Order(board, BacklogOrder.Up);
+                break;
+            case (Key.Down, KeyModifiers.Alt):
+                Order(board, BacklogOrder.Down);
+                break;
+            case (Key.Home, KeyModifiers.Alt):
+                Order(board, BacklogOrder.Top);
+                break;
+            case (Key.End, KeyModifiers.Alt):
+                Order(board, BacklogOrder.Bottom);
+                break;
+            case (Key.Delete, KeyModifiers.None) when !onControl:
+                handled = board.RemoveSelected();
+                break;
+            case (Key.Enter, KeyModifiers.None) when !onControl:
+                handled = board.OpenSelected(inBrowser: false);
+                break;
+            case (Key.Enter, KeyModifiers.Shift) when !onControl:
+            case (Key.O, KeyModifiers.None):
+                handled = board.OpenSelected(inBrowser: true);
+                break;
+            case (Key.Enter, KeyModifiers.Control):
+                _ = board.ReviewAsync();
+                break;
+            case (Key.Escape, KeyModifiers.None):
+                if (board.Left.IsChooserOpen || board.Right.IsChooserOpen)
+                {
+                    board.Left.IsChooserOpen = board.Right.IsChooserOpen = false;
+                    FocusRows();
+                }
+                else if (board.ActiveSide.Ticked.Count > 0)
+                {
+                    board.ClearTicks(board.ActiveSide);
+                }
+                else
+                {
+                    handled = false;
+                }
+
+                break;
+            default:
+                handled = false;
+                break;
+        }
+
+        e.Handled = handled;
+    }
+
+    bool IRowDragHandler.CanStart(object item) => item is PlanRow { IsStory: true } && Board is { IsSending: false };
+
+    void IRowDragHandler.Refused(object item)
+    {
+        if (item is PlanRow { IsChild: true } && _page is { } page)
+        {
+            page.Panes.Notice = BacklogBoard.ChildReason;
+        }
+    }
+
+    bool IRowDragHandler.Start(object item)
+    {
+        if (Board is not { } board || item is not PlanRow row || board.SideOf(row) is not { } side)
+        {
+            return false;
+        }
+
+        _page!.Panes.Notice = null;
+        side.Selection.SelectRow(row);
+        board.Activate(side);
+        _from = side;
+        _dragged = board.Dragged(row);
+        return true;
+    }
+
+    void IRowDragHandler.Over(ListBox list, object overItem, bool lowerHalf)
+    {
+        ClearTargets();
+        if (Board is { } board && _from is { } from && overItem is PlanRow row && board.DropAt(_dragged, from, row, lowerHalf) is { } drop)
+        {
+            _drop = drop;
+            (drop.Side.IsLeft ? LeftSide : RightSide).Drop = drop;
+        }
+    }
+
+    void IRowDragHandler.Outside() => ClearTargets();
+
+    // An open chooser lies over its side's rows: only its names take a drop there.
+    bool IRowDragHandler.Covers(PointerEventArgs at) =>
+        new[] { LeftSide, RightSide }.Any(v => v.Side is { IsChooserOpen: true } && v.IsOver(at));
+
+    void IRowDragHandler.OutsideAt(PointerEventArgs at)
+    {
+        ClearTargets();
+        if (_from is not { } from)
+        {
+            return;
+        }
+
+        foreach (var view in new[] { LeftSide, RightSide })
+        {
+            if (view.Side is not { } side || !view.IsOver(at))
+            {
+                continue;
+            }
+
+            if (view.ChoiceUnder(at) is { } choice)
+            {
+                if (!choice.Place.IsFinished && choice.Place.Key != from.Place?.Key)
+                {
+                    _choice = choice;
+                    choice.IsDropTarget = true;
+                }
+            }
+            else if (view.IsOverChooserButton(at))
+            {
+                side.IsChooserOpen = true;
+            }
+            else if (!side.IsChooserOpen && !ReferenceEquals(side, from) && side.Place is { IsFinished: false })
+            {
+                _area = view;
+                view.SetDropTarget(true);
+            }
+        }
+    }
+
+    void IRowDragHandler.Drop()
+    {
+        var (dragged, from, drop, choice, area) = (_dragged, _from, _drop, _choice, _area);
+        ((IRowDragHandler)this).Cancel();
+        if (Board is not { } board || from is null)
+        {
+            return;
+        }
+
+        if (choice is not null)
+        {
+            board.MoveTo(dragged, from, choice.Place);
+        }
+        else if (drop is not null)
+        {
+            board.Drop(dragged, from, drop);
+        }
+        else if (area?.Side?.Place is { } place)
+        {
+            board.MoveTo(dragged, from, place);
+        }
+
+        board.Left.IsChooserOpen = board.Right.IsChooserOpen = false;
+        FocusRows();
+    }
+
+    void IRowDragHandler.Cancel()
+    {
+        ClearTargets();
+        _from = null;
+        _dragged = [];
+    }
+
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        if (_page is { } old)
+        {
+            old.Plan.SelectionChanged -= OnSelectionChanged;
+            old.Plan.Notice -= OnNotice;
+        }
+
+        _page = DataContext as SprintsViewModel;
+        if (_page is { } page)
+        {
+            page.Plan.SelectionChanged += OnSelectionChanged;
+            page.Plan.Notice += OnNotice;
+        }
+
+        ShowSides();
+    }
+
+    private void OnSelectionChanged(object? sender, EventArgs e) => Dispatcher.UIThread.Post(ShowSides);
+
+    private void OnNotice(object? sender, string message)
+    {
+        if (_page is { } page)
+        {
+            page.Panes.Notice = message;
+        }
+    }
+
+    private void Order(PlanBoard board, int step)
+    {
+        board.Reorder(step);
+        FocusRows();
+    }
+
+    private void ClearTargets()
+    {
+        _drop = null;
+        _area = null;
+        _choice?.IsDropTarget = false;
+        _choice = null;
+        foreach (var view in new[] { LeftSide, RightSide })
+        {
+            view.Drop = null;
+            view.SetDropTarget(false);
+        }
+    }
+
+    // The Clear and move buttons of the sides: their commands are the board's, which a side does not know.
+    private void OnClick(object? sender, RoutedEventArgs e)
+    {
+        if (Board is not { } board || e.Source is not Button { Name: "ClearButton" or "MoveButton" } button
+            || button.DataContext is not PlanSide side)
+        {
+            return;
+        }
+
+        board.Activate(side);
+        if (button.Name == "ClearButton")
+        {
+            board.ClearTicks(side);
+        }
+        else
+        {
+            board.MoveAcross();
+        }
+
+        FocusRows();
+    }
+
+    // Two sides while each gets its smallest width; else the one the keys are on, over the whole width.
+    private void ShowSides()
+    {
+        var min = this.TryFindResource("Size.PlanSide.Min", out var value) && value is double width ? width : 360;
+        var both = Sides.Bounds.Width <= 0 || Sides.Bounds.Width >= (2 * min) + Sides.ColumnSpacing;
+        var right = Board?.Right.IsActive == true;
+        LeftSide.IsVisible = both || !right;
+        RightSide.IsVisible = both || right;
+        Grid.SetColumnSpan(LeftSide, both ? 1 : 2);
+        Grid.SetColumn(RightSide, both ? 1 : 0);
+        Grid.SetColumnSpan(RightSide, both ? 1 : 2);
+    }
+}

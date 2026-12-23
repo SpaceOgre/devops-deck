@@ -1,0 +1,271 @@
+name: Release
+
+# Pushing a tag v<major>.<minor>.<patch> builds the app and puts the Windows build on a draft GitHub release.
+# A manual run (workflow_dispatch) is a dry run: it builds the same files and uploads them as workflow
+# artifacts only; it never creates or changes a release. See "Releasing" in AGENTS.md.
+# Actions are pinned to a commit, with the version it is beside it: a tag can be moved, a commit cannot.
+
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to stamp, without the v (for example 0.2.0 or 0.0.0-test)'
+        required: true
+        type: string
+      macos:
+        description: 'Also publish osx-arm64 (macOS minutes are billed at 10x in a private repository)'
+        required: false
+        type: boolean
+        default: false
+
+# One run per tag or branch. A tag's run is never cancelled; a newer dry run on the same branch replaces an older one.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' }}
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+  NUGET_PACKAGES: ${{ github.workspace }}/.nuget/packages
+
+jobs:
+  version:
+    name: Version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+    steps:
+      # The tag (v1.2.3) or the dispatch input (1.2.3) becomes the app's version; anything else fails here,
+      # before any build minutes are spent. A suffix (1.2.3-rc.1) is allowed and makes a prerelease.
+      - name: Read version
+        id: version
+        env:
+          EVENT: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if [ "$EVENT" = "push" ]; then raw="${REF_NAME#v}"; else raw="$INPUT_VERSION"; fi
+          if ! [[ "$raw" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::'$raw' is not a version of the form 1.2.3 or 1.2.3-suffix."
+            exit 1
+          fi
+          prerelease=false
+          if [[ "$raw" == *-* ]]; then prerelease=true; fi
+          echo "version=$raw" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
+          echo "Version $raw (prerelease: $prerelease)"
+
+  windows:
+    name: Windows
+    needs: version
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: |
+            Directory.Packages.props
+            **/*.csproj
+
+      - name: Restore
+        run: dotnet restore DevOpsDeck.slnx
+
+      # -p:Version sets the assembly, file and informational versions of every project, which the app
+      # shows in its title bar and in Settings (Shell/AppVersion). Without it Directory.Build.props's stays.
+      - name: Build
+        run: dotnet build DevOpsDeck.slnx -c Release --no-restore -p:Version=${{ env.VERSION }}
+
+      - name: Test
+        run: dotnet test --solution DevOpsDeck.slnx -c Release --no-build
+
+      - name: Publish (Native AOT)
+        run: dotnet publish src/DevOpsDeck.App -c Release -r win-x64 -o publish/win-x64 -p:Version=${{ env.VERSION }}
+
+      - name: Startup smoke test
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'startup.txt'
+          $app = Start-Process publish/win-x64/DevOpsDeck.exe -ArgumentList '--startup-probe', $out -PassThru
+          if (-not $app.WaitForExit(60000)) { $app.Kill(); throw 'The app did not open its main window within 60 seconds.' }
+          if (-not (Test-Path $out)) { throw "The app exited with code $($app.ExitCode) before its main window opened." }
+          "Started in $(Get-Content $out) ms"
+
+      - name: Fixture-mode smoke test
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'startup-fixtures.txt'
+          $app = Start-Process publish/win-x64/DevOpsDeck.exe -ArgumentList '--fixtures', 'fixtures/default', '--startup-probe', $out -PassThru
+          if (-not $app.WaitForExit(60000)) { $app.Kill(); throw 'The app did not open its main window in fixture mode within 60 seconds.' }
+          if (-not (Test-Path $out)) { throw "The app exited with code $($app.ExitCode) before its main window opened in fixture mode." }
+          "Started in fixture mode in $(Get-Content $out) ms"
+
+      - name: Check the exe's version
+        shell: pwsh
+        run: |
+          $info = (Get-Item publish/win-x64/DevOpsDeck.exe).VersionInfo
+          "File version $($info.FileVersion), product version $($info.ProductVersion)"
+          if (-not $info.ProductVersion.StartsWith($env:VERSION)) { throw "The exe's product version is not $env:VERSION." }
+
+      # The csproj already keeps debug symbols out of the publish folder; *.pdb and *.dbg are dropped again here
+      # so a change there can never put 100+ MB of symbols in the download.
+      - name: Zip
+        shell: pwsh
+        run: |
+          $name = "DevOpsDeck-$env:VERSION-win-x64"
+          $stage = Join-Path 'dist' $name
+          New-Item -ItemType Directory -Force $stage | Out-Null
+          Get-ChildItem publish/win-x64 -File | Where-Object { $_.Extension -notin '.pdb', '.dbg' } | Copy-Item -Destination $stage
+          Copy-Item LICENSE, THIRD-PARTY-NOTICES.md -Destination $stage
+          Get-ChildItem publish/win-x64 | Format-Table Name, Length
+          Compress-Archive -Path $stage -DestinationPath "dist/$name.zip" -CompressionLevel Optimal
+          $hash = (Get-FileHash "dist/$name.zip" -Algorithm SHA256).Hash.ToLowerInvariant()
+          # sha256sum format, so `sha256sum -c` checks it; on Windows compare with Get-FileHash.
+          Set-Content -Path "dist/$name.zip.sha256" -Value "$hash  $name.zip" -NoNewline -Encoding ascii
+          Remove-Item -Recurse $stage
+          Get-ChildItem dist | Format-Table Name, Length
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: win-x64
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 14
+
+  # Off unless asked for: macOS minutes are billed at 10x in a private repository. A dry run turns it on with
+  # the `macos` input; a tag push only when the repository variable RELEASE_MACOS is 'true' (unset by default).
+  # The binary is not signed or notarised (that needs a paid Apple Developer ID), so the release says so.
+  macos:
+    name: macOS (unsigned)
+    needs: version
+    if: inputs.macos || (github.event_name == 'push' && vars.RELEASE_MACOS == 'true')
+    runs-on: macos-latest
+    timeout-minutes: 30
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: |
+            Directory.Packages.props
+            **/*.csproj
+
+      - name: Restore
+        run: dotnet restore DevOpsDeck.slnx
+
+      - name: Publish (Native AOT)
+        run: dotnet publish src/DevOpsDeck.App -c Release -r osx-arm64 -o publish/osx-arm64 -p:Version=${{ env.VERSION }}
+
+      # Not a gate: CI has never started the app on a macOS runner, so a failure here is reported, not fatal.
+      - name: Startup smoke test
+        continue-on-error: true
+        run: |
+          out="$RUNNER_TEMP/startup.txt"
+          publish/osx-arm64/DevOpsDeck --startup-probe "$out" &
+          pid=$!
+          for _ in $(seq 60); do kill -0 $pid 2>/dev/null || break; sleep 1; done
+          if kill -0 $pid 2>/dev/null; then kill $pid; echo "::warning::The app did not open its window within 60 seconds."; exit 1; fi
+          if [ ! -f "$out" ]; then echo "::warning::The app exited before its window opened."; exit 1; fi
+          echo "Started in $(cat "$out") ms"
+
+      # ditto keeps the executable bit, which a plain zip from some tools drops.
+      - name: Zip
+        run: |
+          name="DevOpsDeck-$VERSION-osx-arm64"
+          mkdir -p "dist/$name"
+          ls -la publish/osx-arm64
+          find publish/osx-arm64 -maxdepth 1 -type f ! -name '*.pdb' ! -name '*.dbg' -exec cp {} "dist/$name/" \;
+          cp LICENSE THIRD-PARTY-NOTICES.md "dist/$name/"
+          ditto -c -k --keepParent "dist/$name" "dist/$name.zip"
+          (cd dist && shasum -a 256 "$name.zip" > "$name.zip.sha256")
+          rm -rf "dist/$name"
+          ls -la dist
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: osx-arm64
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    name: Draft release
+    needs: [version, windows, macos]
+    # Only for a tag push, never for a dry run. Waits for macOS when it ran; a skipped macOS job is fine.
+    if: >-
+      always() && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+      && needs.windows.result == 'success'
+      && (needs.macos.result == 'success' || needs.macos.result == 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # create the draft release and upload its files; nothing else
+    steps:
+      # Only for docs/releases. First, since a checkout empties the folder the files are downloaded to.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: dist
+          merge-multiple: true
+
+      # The text is the version's own file, docs/releases/<major>.<minor>.md (1.0.md for 1.0.0, 1.0.2 and 1.0.0-rc.1),
+      # then how to install the files attached. Without such a file it is the install text alone. GitHub puts its
+      # generated list below either.
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.version.outputs.version }}
+          PRERELEASE: ${{ needs.version.outputs.prerelease }}
+        run: |
+          core="${VERSION%%-*}"
+          about="docs/releases/${core%.*}.md"
+          {
+            if [ -f "$about" ]; then
+              cat "$about"
+              echo
+              echo "## Download"
+              echo
+            else
+              echo "::notice::No $about: the draft gets the install text only." >&2
+            fi
+            echo "Windows: download \`DevOpsDeck-$VERSION-win-x64.zip\`, extract it and run \`DevOpsDeck.exe\`; no .NET install is needed."
+            echo "The exe is not code-signed, so SmartScreen may say \"Windows protected your PC\": choose More info, then Run anyway."
+            if [ -f "dist/DevOpsDeck-$VERSION-osx-arm64.zip" ]; then
+              echo
+              echo "macOS (Apple Silicon): \`DevOpsDeck-$VERSION-osx-arm64.zip\` is **unsigned and not notarised**."
+              echo "Gatekeeper blocks it on first start (\"DevOpsDeck\" cannot be opened / Apple could not verify it is free of malware)."
+              echo "To run it anyway: try to open it once, then System Settings > Privacy & Security > Open Anyway;"
+              echo "or remove the quarantine flag: \`xattr -dr com.apple.quarantine DevOpsDeck-$VERSION-osx-arm64\`."
+            fi
+            echo
+            echo "Each zip has a \`.sha256\` file (\`sha256sum -c\`, or compare with \`Get-FileHash\` on Windows)."
+          } > notes.md
+          flags=(--draft --verify-tag --generate-notes --title "DevOpsDeck $VERSION" --notes-file notes.md)
+          if [ "$PRERELEASE" = "true" ]; then flags+=(--prerelease); fi
+          gh release create "$TAG" "${flags[@]}" dist/*.zip dist/*.sha256

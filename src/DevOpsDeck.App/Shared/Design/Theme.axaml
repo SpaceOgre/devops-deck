@@ -1,0 +1,115 @@
+<!--
+  App-wide styles on top of Fluent: window defaults, text classes and the focus ring for controls that keep
+  Fluent's focus adorner. Included in App.axaml after <FluentTheme />.
+
+  Text classes: .heading .large .small (sizes), .title (semibold), .secondary .muted (colours),
+  .mono (ids, branches, versions). They apply to TextBlock and SelectableTextBlock alike (:is).
+-->
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls">
+    <Style Selector="Window">
+        <Setter Property="Background" Value="{DynamicResource Surface.App}" />
+        <Setter Property="Foreground" Value="{DynamicResource Text.Primary}" />
+        <Setter Property="FontFamily" Value="{StaticResource Font.Ui}" />
+        <Setter Property="FontSize" Value="{StaticResource FontSize.Base}" />
+    </Style>
+
+    <!-- A detail pane's content stops at a readable width (see ReadableWidth). -->
+    <Style Selector="c|ReadableWidth">
+        <Setter Property="MaxContentWidth" Value="{StaticResource Size.PaneContent.Max}" />
+    </Style>
+
+    <!-- The rule between a card's rows, also of a list inside the card. -->
+    <Style Selector="c|RuledStackPanel">
+        <Setter Property="RuleBrush" Value="{DynamicResource Border.Subtle}" />
+    </Style>
+
+    <!-- A group heading of a SideMenu. -->
+    <Style Selector="c|SideMenu > TextBlock.menu-heading">
+        <Setter Property="FontSize" Value="{StaticResource FontSize.Small}" />
+        <Setter Property="Foreground" Value="{DynamicResource Text.Muted}" />
+        <Setter Property="Margin" Value="{StaticResource Inset.MenuHeading}" />
+    </Style>
+
+    <!-- Selected text sits on Accent (TextControlSelectionHighlightColor), so it takes the on-accent colour. -->
+    <Style Selector="TextBox">
+        <Setter Property="SelectionForegroundBrush" Value="{DynamicResource Text.OnAccent}" />
+    </Style>
+
+    <Style Selector=":is(TextBlock).heading">
+        <Setter Property="FontSize" Value="{StaticResource FontSize.Heading}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector=":is(TextBlock).large">
+        <Setter Property="FontSize" Value="{StaticResource FontSize.Large}" />
+    </Style>
+    <Style Selector=":is(TextBlock).small">
+        <Setter Property="FontSize" Value="{StaticResource FontSize.Small}" />
+    </Style>
+    <Style Selector=":is(TextBlock).title">
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector=":is(TextBlock).secondary">
+        <Setter Property="Foreground" Value="{DynamicResource Text.Secondary}" />
+    </Style>
+    <Style Selector=":is(TextBlock).muted">
+        <Setter Property="Foreground" Value="{DynamicResource Text.Muted}" />
+    </Style>
+    <Style Selector=":is(TextBlock).mono">
+        <Setter Property="FontFamily" Value="{StaticResource Font.Mono}" />
+    </Style>
+    <Style Selector="TextBox.mono">
+        <Setter Property="FontFamily" Value="{StaticResource Font.Mono}" />
+    </Style>
+
+    <!-- GridSplitter.pane: the draggable divider between a list pane and its detail pane. -->
+    <Style Selector="GridSplitter.pane">
+        <Setter Property="Width" Value="{StaticResource Size.Splitter}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Focusable" Value="False" />
+    </Style>
+    <Style Selector="GridSplitter.pane:pointerover">
+        <Setter Property="Background" Value="{DynamicResource Border.Strong}" />
+    </Style>
+
+    <Style Selector="TextBox">
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="ComboBox">
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <Style Selector="ListBox">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="0" />
+    </Style>
+
+    <!-- The focus ring Fluent draws around every other control: rounded, in the FocusRing colour. -->
+    <Style Selector="AdornerLayer">
+        <Setter Property="DefaultFocusAdorner">
+            <FocusAdornerTemplate>
+                <Border Margin="{StaticResource Inset.FocusRing}"
+                        BorderThickness="{StaticResource Size.FocusRing}"
+                        BorderBrush="{DynamicResource FocusRing}"
+                        CornerRadius="{StaticResource Radius.Medium}" />
+            </FocusAdornerTemplate>
+        </Setter>
+    </Style>
+
+    <!--
+      Pane focus (PaneFrame): the link cursor (a Button.link-cursor in a detail pane) shows as a selected row; in a
+      pane without the focus the cursor and the selected list row turn neutral, so only the focused pane shows Accent.
+    -->
+    <Style Selector="Button.link-cursor">
+        <Setter Property="Background" Value="{DynamicResource Surface.Selected}" />
+    </Style>
+    <Style Selector="c|PaneFrame:not(:active) Button.link-cursor">
+        <Setter Property="Background" Value="{DynamicResource Surface.Selected.Inactive}" />
+    </Style>
+    <Style Selector="c|PaneFrame:not(:active) ListBoxItem:selected">
+        <Setter Property="Background" Value="{DynamicResource Surface.Selected.Inactive}" />
+    </Style>
+</Styles>

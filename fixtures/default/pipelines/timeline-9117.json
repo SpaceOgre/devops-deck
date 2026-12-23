@@ -1,0 +1,581 @@
+{
+  "id": "5a3c1e00-0000-4000-8000-0000000e001f",
+  "changeId": 12,
+  "records": [
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000e0011",
+      "parentId": null,
+      "type": "Stage",
+      "name": "Build",
+      "identifier": "build",
+      "order": 1,
+      "state": "completed",
+      "result": "succeeded",
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": []
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000e0012",
+      "parentId": "5a3c1e00-0000-4000-8000-0000000e0011",
+      "type": "Phase",
+      "name": "Build",
+      "identifier": "build.__default",
+      "order": 1,
+      "state": "completed",
+      "result": "succeeded",
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": []
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000e0013",
+      "parentId": "5a3c1e00-0000-4000-8000-0000000e0012",
+      "type": "Job",
+      "name": "Build",
+      "identifier": "build.Build",
+      "order": 1,
+      "state": "completed",
+      "result": "succeeded",
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": [],
+      "startTime": "2026-12-14T08:06:20Z",
+      "finishTime": "2026-12-14T08:06:44Z",
+      "log": {
+        "id": 1,
+        "type": "Container",
+        "url": "https://dev.azure.com/sample-org/5a3c1e00-0000-4000-8000-000000000101/_apis/build/builds/9117/logs/1"
+      }
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000e0014",
+      "parentId": "5a3c1e00-0000-4000-8000-0000000e0013",
+      "type": "Task",
+      "name": "Run tests",
+      "identifier": null,
+      "order": 5,
+      "state": "completed",
+      "result": "succeeded",
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": [],
+      "startTime": "2026-12-14T08:06:39Z",
+      "finishTime": "2026-12-14T08:06:42Z",
+      "log": {
+        "id": 6,
+        "type": "Container",
+        "url": "https://dev.azure.com/sample-org/5a3c1e00-0000-4000-8000-000000000101/_apis/build/builds/9117/logs/6"
+      }
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000e0015",
+      "parentId": null,
+      "type": "Stage",
+      "name": "Integration tests",
+      "identifier": "integration_tests",
+      "order": 2,
+      "state": "completed",
+      "result": "failed",
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": []
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000e0016",
+      "parentId": "5a3c1e00-0000-4000-8000-0000000e0015",
+      "type": "Phase",
+      "name": "Integration tests",
+      "identifier": "integration_tests.__default",
+      "order": 1,
+      "state": "completed",
+      "result": "failed",
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": []
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000e0017",
+      "parentId": "5a3c1e00-0000-4000-8000-0000000e0016",
+      "type": "Job",
+      "name": "Search API tests",
+      "identifier": "integration_tests.Search_API_tests",
+      "order": 1,
+      "state": "completed",
+      "result": "failed",
+      "attempt": 1,
+      "errorCount": 1,
+      "issues": [
+        {
+          "type": "error",
+          "category": "General",
+          "message": "Process 'dotnet' exited with code 1.",
+          "data": {
+            "type": "error"
+          }
+        }
+      ],
+      "startTime": "2026-12-14T08:10:05Z",
+      "finishTime": "2026-12-14T08:10:24Z",
+      "log": {
+        "id": 10,
+        "type": "Container",
+        "url": "https://dev.azure.com/sample-org/5a3c1e00-0000-4000-8000-000000000101/_apis/build/builds/9117/logs/10"
+      }
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000e0018",
+      "parentId": "5a3c1e00-0000-4000-8000-0000000e0017",
+      "type": "Task",
+      "name": "Run tests",
+      "identifier": null,
+      "order": 4,
+      "state": "completed",
+      "result": "failed",
+      "attempt": 1,
+      "errorCount": 1,
+      "issues": [
+        {
+          "type": "error",
+          "category": "General",
+          "message": "SynonymSearchTests.Finds_couch_for_sofa: expected 3 results, got 0.",
+          "data": {
+            "type": "error"
+          }
+        }
+      ],
+      "startTime": "2026-12-14T08:10:17Z",
+      "finishTime": "2026-12-14T08:10:22Z",
+      "log": {
+        "id": 14,
+        "type": "Container",
+        "url": "https://dev.azure.com/sample-org/5a3c1e00-0000-4000-8000-000000000101/_apis/build/builds/9117/logs/14"
+      }
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000e0019",
+      "parentId": "5a3c1e00-0000-4000-8000-0000000e0016",
+      "type": "Job",
+      "name": "Indexer tests",
+      "identifier": "integration_tests.Indexer_tests",
+      "order": 2,
+      "state": "completed",
+      "result": "failed",
+      "attempt": 1,
+      "errorCount": 1,
+      "issues": [
+        {
+          "type": "error",
+          "category": "General",
+          "message": "The job running on agent Hosted Agent ran longer than the maximum time of 20 minutes.",
+          "data": {
+            "type": "error"
+          }
+        }
+      ],
+      "startTime": "2026-12-14T08:10:07Z",
+      "finishTime": "2026-12-14T08:30:12Z",
+      "log": {
+        "id": 20,
+        "type": "Container",
+        "url": "https://dev.azure.com/sample-org/5a3c1e00-0000-4000-8000-000000000101/_apis/build/builds/9117/logs/20"
+      }
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000e001a",
+      "parentId": "5a3c1e00-0000-4000-8000-0000000e0019",
+      "type": "Task",
+      "name": "Run tests",
+      "identifier": null,
+      "order": 3,
+      "state": "completed",
+      "result": "failed",
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": [],
+      "startTime": "2026-12-14T08:10:10Z",
+      "finishTime": "2026-12-14T08:30:10Z",
+      "log": {
+        "id": 23,
+        "type": "Container",
+        "url": "https://dev.azure.com/sample-org/5a3c1e00-0000-4000-8000-000000000101/_apis/build/builds/9117/logs/23"
+      }
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000e001b",
+      "parentId": "5a3c1e00-0000-4000-8000-0000000e0016",
+      "type": "Job",
+      "name": "Contract tests",
+      "identifier": "integration_tests.Contract_tests",
+      "order": 3,
+      "state": "completed",
+      "result": "succeeded",
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": [],
+      "startTime": "2026-12-14T08:10:09Z",
+      "finishTime": "2026-12-14T08:10:15Z",
+      "log": {
+        "id": 30,
+        "type": "Container",
+        "url": "https://dev.azure.com/sample-org/5a3c1e00-0000-4000-8000-000000000101/_apis/build/builds/9117/logs/30"
+      }
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000e001c",
+      "parentId": "5a3c1e00-0000-4000-8000-0000000e001b",
+      "type": "Task",
+      "name": "Run tests",
+      "identifier": null,
+      "order": 2,
+      "state": "completed",
+      "result": "succeeded",
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": [],
+      "startTime": "2026-12-14T08:10:11Z",
+      "finishTime": "2026-12-14T08:10:13Z",
+      "log": {
+        "id": 32,
+        "type": "Container",
+        "url": "https://dev.azure.com/sample-org/5a3c1e00-0000-4000-8000-000000000101/_apis/build/builds/9117/logs/32"
+      }
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000e001d",
+      "parentId": null,
+      "type": "Stage",
+      "name": "Package",
+      "identifier": "package",
+      "order": 3,
+      "state": "completed",
+      "result": "skipped",
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": []
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000e001e",
+      "parentId": "5a3c1e00-0000-4000-8000-0000000e001d",
+      "type": "Phase",
+      "name": "Package",
+      "identifier": "package.__default",
+      "order": 1,
+      "state": "completed",
+      "result": "skipped",
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": []
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000f1701",
+      "parentId": "5a3c1e00-0000-4000-8000-0000000e0013",
+      "type": "Task",
+      "name": "Initialize job",
+      "identifier": null,
+      "order": 1,
+      "state": "completed",
+      "result": "succeeded",
+      "startTime": "2026-12-14T08:06:20Z",
+      "finishTime": "2026-12-14T08:06:20Z",
+      "attempt": 1,
+      "errorCount": 0,
+      "warningCount": 0,
+      "issues": [],
+      "log": {
+        "id": 2,
+        "type": "Container",
+        "url": "https://dev.azure.com/sample-org/5a3c1e00-0000-4000-8000-000000000101/_apis/build/builds/9117/logs/2"
+      }
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000f1702",
+      "parentId": "5a3c1e00-0000-4000-8000-0000000e0013",
+      "type": "Task",
+      "name": "Checkout search-indexer@main to s",
+      "identifier": null,
+      "order": 2,
+      "state": "completed",
+      "result": "succeeded",
+      "startTime": "2026-12-14T08:06:21Z",
+      "finishTime": "2026-12-14T08:06:22Z",
+      "attempt": 1,
+      "errorCount": 0,
+      "warningCount": 0,
+      "issues": [],
+      "log": {
+        "id": 3,
+        "type": "Container",
+        "url": "https://dev.azure.com/sample-org/5a3c1e00-0000-4000-8000-000000000101/_apis/build/builds/9117/logs/3"
+      }
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000f1703",
+      "parentId": "5a3c1e00-0000-4000-8000-0000000e0013",
+      "type": "Task",
+      "name": "Restore",
+      "identifier": null,
+      "order": 3,
+      "state": "completed",
+      "result": "succeeded",
+      "startTime": "2026-12-14T08:06:23Z",
+      "finishTime": "2026-12-14T08:06:28Z",
+      "attempt": 1,
+      "errorCount": 0,
+      "warningCount": 0,
+      "issues": [],
+      "log": {
+        "id": 4,
+        "type": "Container",
+        "url": "https://dev.azure.com/sample-org/5a3c1e00-0000-4000-8000-000000000101/_apis/build/builds/9117/logs/4"
+      }
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000f1704",
+      "parentId": "5a3c1e00-0000-4000-8000-0000000e0013",
+      "type": "Task",
+      "name": "Build",
+      "identifier": null,
+      "order": 4,
+      "state": "completed",
+      "result": "succeeded",
+      "startTime": "2026-12-14T08:06:29Z",
+      "finishTime": "2026-12-14T08:06:38Z",
+      "attempt": 1,
+      "errorCount": 0,
+      "warningCount": 0,
+      "issues": [],
+      "log": {
+        "id": 5,
+        "type": "Container",
+        "url": "https://dev.azure.com/sample-org/5a3c1e00-0000-4000-8000-000000000101/_apis/build/builds/9117/logs/5"
+      }
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000f1705",
+      "parentId": "5a3c1e00-0000-4000-8000-0000000e0013",
+      "type": "Task",
+      "name": "Finalize Job",
+      "identifier": null,
+      "order": 6,
+      "state": "completed",
+      "result": "succeeded",
+      "startTime": "2026-12-14T08:06:43Z",
+      "finishTime": "2026-12-14T08:06:43Z",
+      "attempt": 1,
+      "errorCount": 0,
+      "warningCount": 0,
+      "issues": [],
+      "log": {
+        "id": 7,
+        "type": "Container",
+        "url": "https://dev.azure.com/sample-org/5a3c1e00-0000-4000-8000-000000000101/_apis/build/builds/9117/logs/7"
+      }
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000f1706",
+      "parentId": "5a3c1e00-0000-4000-8000-0000000e0017",
+      "type": "Task",
+      "name": "Initialize job",
+      "identifier": null,
+      "order": 1,
+      "state": "completed",
+      "result": "succeeded",
+      "startTime": "2026-12-14T08:10:05Z",
+      "finishTime": "2026-12-14T08:10:05Z",
+      "attempt": 1,
+      "errorCount": 0,
+      "warningCount": 0,
+      "issues": [],
+      "log": {
+        "id": 11,
+        "type": "Container",
+        "url": "https://dev.azure.com/sample-org/5a3c1e00-0000-4000-8000-000000000101/_apis/build/builds/9117/logs/11"
+      }
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000f1707",
+      "parentId": "5a3c1e00-0000-4000-8000-0000000e0017",
+      "type": "Task",
+      "name": "Checkout search-indexer@main to s",
+      "identifier": null,
+      "order": 2,
+      "state": "completed",
+      "result": "succeeded",
+      "startTime": "2026-12-14T08:10:06Z",
+      "finishTime": "2026-12-14T08:10:07Z",
+      "attempt": 1,
+      "errorCount": 0,
+      "warningCount": 0,
+      "issues": [],
+      "log": {
+        "id": 12,
+        "type": "Container",
+        "url": "https://dev.azure.com/sample-org/5a3c1e00-0000-4000-8000-000000000101/_apis/build/builds/9117/logs/12"
+      }
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000f1708",
+      "parentId": "5a3c1e00-0000-4000-8000-0000000e0017",
+      "type": "Task",
+      "name": "Start the test services",
+      "identifier": null,
+      "order": 3,
+      "state": "completed",
+      "result": "succeeded",
+      "startTime": "2026-12-14T08:10:08Z",
+      "finishTime": "2026-12-14T08:10:16Z",
+      "attempt": 1,
+      "errorCount": 0,
+      "warningCount": 0,
+      "issues": [],
+      "log": {
+        "id": 13,
+        "type": "Container",
+        "url": "https://dev.azure.com/sample-org/5a3c1e00-0000-4000-8000-000000000101/_apis/build/builds/9117/logs/13"
+      }
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000f1709",
+      "parentId": "5a3c1e00-0000-4000-8000-0000000e0017",
+      "type": "Task",
+      "name": "Publish test results",
+      "identifier": null,
+      "order": 5,
+      "state": "completed",
+      "result": "skipped",
+      "startTime": null,
+      "finishTime": null,
+      "attempt": 1,
+      "errorCount": 0,
+      "warningCount": 0,
+      "issues": []
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000f1710",
+      "parentId": "5a3c1e00-0000-4000-8000-0000000e0017",
+      "type": "Task",
+      "name": "Finalize Job",
+      "identifier": null,
+      "order": 6,
+      "state": "completed",
+      "result": "succeeded",
+      "startTime": "2026-12-14T08:10:23Z",
+      "finishTime": "2026-12-14T08:10:23Z",
+      "attempt": 1,
+      "errorCount": 0,
+      "warningCount": 0,
+      "issues": [],
+      "log": {
+        "id": 15,
+        "type": "Container",
+        "url": "https://dev.azure.com/sample-org/5a3c1e00-0000-4000-8000-000000000101/_apis/build/builds/9117/logs/15"
+      }
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000f1711",
+      "parentId": "5a3c1e00-0000-4000-8000-0000000e0019",
+      "type": "Task",
+      "name": "Initialize job",
+      "identifier": null,
+      "order": 1,
+      "state": "completed",
+      "result": "succeeded",
+      "startTime": "2026-12-14T08:10:07Z",
+      "finishTime": "2026-12-14T08:10:07Z",
+      "attempt": 1,
+      "errorCount": 0,
+      "warningCount": 0,
+      "issues": [],
+      "log": {
+        "id": 21,
+        "type": "Container",
+        "url": "https://dev.azure.com/sample-org/5a3c1e00-0000-4000-8000-000000000101/_apis/build/builds/9117/logs/21"
+      }
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000f1712",
+      "parentId": "5a3c1e00-0000-4000-8000-0000000e0019",
+      "type": "Task",
+      "name": "Checkout search-indexer@main to s",
+      "identifier": null,
+      "order": 2,
+      "state": "completed",
+      "result": "succeeded",
+      "startTime": "2026-12-14T08:10:08Z",
+      "finishTime": "2026-12-14T08:10:09Z",
+      "attempt": 1,
+      "errorCount": 0,
+      "warningCount": 0,
+      "issues": [],
+      "log": {
+        "id": 22,
+        "type": "Container",
+        "url": "https://dev.azure.com/sample-org/5a3c1e00-0000-4000-8000-000000000101/_apis/build/builds/9117/logs/22"
+      }
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000f1713",
+      "parentId": "5a3c1e00-0000-4000-8000-0000000e0019",
+      "type": "Task",
+      "name": "Finalize Job",
+      "identifier": null,
+      "order": 4,
+      "state": "completed",
+      "result": "succeeded",
+      "startTime": "2026-12-14T08:30:11Z",
+      "finishTime": "2026-12-14T08:30:11Z",
+      "attempt": 1,
+      "errorCount": 0,
+      "warningCount": 0,
+      "issues": [],
+      "log": {
+        "id": 24,
+        "type": "Container",
+        "url": "https://dev.azure.com/sample-org/5a3c1e00-0000-4000-8000-000000000101/_apis/build/builds/9117/logs/24"
+      }
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000f1714",
+      "parentId": "5a3c1e00-0000-4000-8000-0000000e001b",
+      "type": "Task",
+      "name": "Initialize job",
+      "identifier": null,
+      "order": 1,
+      "state": "completed",
+      "result": "succeeded",
+      "startTime": "2026-12-14T08:10:09Z",
+      "finishTime": "2026-12-14T08:10:09Z",
+      "attempt": 1,
+      "errorCount": 0,
+      "warningCount": 0,
+      "issues": [],
+      "log": {
+        "id": 31,
+        "type": "Container",
+        "url": "https://dev.azure.com/sample-org/5a3c1e00-0000-4000-8000-000000000101/_apis/build/builds/9117/logs/31"
+      }
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-0000000f1715",
+      "parentId": "5a3c1e00-0000-4000-8000-0000000e001b",
+      "type": "Task",
+      "name": "Finalize Job",
+      "identifier": null,
+      "order": 3,
+      "state": "completed",
+      "result": "succeeded",
+      "startTime": "2026-12-14T08:10:14Z",
+      "finishTime": "2026-12-14T08:10:14Z",
+      "attempt": 1,
+      "errorCount": 0,
+      "warningCount": 0,
+      "issues": [],
+      "log": {
+        "id": 33,
+        "type": "Container",
+        "url": "https://dev.azure.com/sample-org/5a3c1e00-0000-4000-8000-000000000101/_apis/build/builds/9117/logs/33"
+      }
+    }
+  ]
+}

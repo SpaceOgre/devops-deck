@@ -1,0 +1,30 @@
+{
+  "count": 2,
+  "value": [
+    {
+      "evaluationId": "0a1b2c3d-0000-4000-8000-000000000701",
+      "status": "running",
+      "artifactId": "vstfs:///CodeReview/CodeReviewId/0a1b2c3d-0000-4000-8000-000000000101/4821",
+      "startedDate": "2026-12-14T08:10:00Z",
+      "context": { "buildId": 7342, "buildDefinitionId": 7, "isExpired": false, "buildIsNotCurrent": false, "buildStartedUtc": "2026-12-14T08:10:00Z" },
+      "configuration": {
+        "id": 21,
+        "isBlocking": true,
+        "isEnabled": true,
+        "type": { "id": "0609b952-1397-4640-95ec-e00a01b2c241", "displayName": "Build" },
+        "settings": { "buildDefinitionId": 7, "displayName": "orders-api CI", "queueOnSourceUpdateOnly": true, "validDuration": 720 }
+      }
+    },
+    {
+      "evaluationId": "0a1b2c3d-0000-4000-8000-000000000702",
+      "status": 3,
+      "configuration": {
+        "id": 22,
+        "isBlocking": true,
+        "isEnabled": true,
+        "type": { "id": "fa4e907d-c16b-4a4c-9dfa-4906e5d171dd", "displayName": "Minimum number of reviewers" },
+        "settings": { "minimumApproverCount": 2, "creatorVoteCounts": false, "scope": [ { "repositoryId": null } ] }
+      }
+    }
+  ]
+}

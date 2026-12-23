@@ -1,0 +1,108 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:shell="using:DevOpsDeck.App.Shell"
+             xmlns:design="using:DevOpsDeck.App.Shared.Design"
+             x:Class="DevOpsDeck.App.Shell.PaletteView"
+             x:DataType="shell:PaletteViewModel"
+             Name="Root"
+             Background="{DynamicResource Surface.Overlay}">
+    <!-- A scrim over the window: a click outside the card closes the palette. -->
+    <Border Name="Card"
+            Width="{StaticResource Size.Palette}"
+            Margin="{StaticResource Inset.Palette}"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Top"
+            Background="{DynamicResource Surface.Raised}"
+            BorderBrush="{DynamicResource Border.Default}"
+            BorderThickness="{StaticResource Edge.All}"
+            CornerRadius="{StaticResource Radius.Large}"
+            BoxShadow="{StaticResource Shadow.Overlay}"
+            Padding="{StaticResource Inset.2}">
+        <!-- The box and the list's last line keep their height; the list takes the rest and scrolls. -->
+        <Grid RowDefinitions="Auto,*,Auto" RowSpacing="{StaticResource Space.2}">
+            <TextBox Name="FilterBox"
+                     Text="{Binding Filter}"
+                     PlaceholderText="{Binding Placeholder}"
+                     AutomationProperties.Name="Filter commands, or paste an Azure DevOps link or an id">
+                <TextBox.InnerLeftContent>
+                    <c:GlyphIcon Data="{StaticResource Icon.Search}"
+                                 Foreground="{DynamicResource Text.Muted}"
+                                 Margin="{StaticResource Inset.Label}" />
+                </TextBox.InnerLeftContent>
+                <TextBox.InnerRightContent>
+                    <c:KeyHint Keys="Esc" Margin="{StaticResource Inset.Chip}" />
+                </TextBox.InnerRightContent>
+            </TextBox>
+            <!-- The items the text names (a pasted link, an id) first, then the commands that match. -->
+            <ListBox Name="CommandList"
+                     Grid.Row="1"
+                     ItemsSource="{Binding Rows}"
+                     SelectedItem="{Binding Current}"
+                     Focusable="False">
+                <!-- Every row has its own container, never one used again: a press keeps its row, and its release, when a search
+                     group answers above it. -->
+                <ListBox.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <StackPanel />
+                    </ItemsPanelTemplate>
+                </ListBox.ItemsPanel>
+                <ListBox.DataTemplates>
+                    <DataTemplate x:DataType="shell:PaletteItemResult">
+                        <!-- Icon, id, then the title and the quiet note trimmed together, the state, and Shift+Enter. -->
+                        <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto" ColumnSpacing="{StaticResource Space.2}" Margin="{StaticResource Inset.Row}"
+                              Background="Transparent"
+                              ToolTip.Tip="{Binding ToolTip}" AutomationProperties.Name="{Binding ToolTip}">
+                            <c:ColourIcon Data="{Binding IconKey, Converter={x:Static design:ResourceGeometryConverter.Instance}}"
+                                          Colour="{Binding IconColour}" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" Classes="mono" Text="{Binding Label}" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="2" TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
+                                <Run Text="{Binding Title}" />
+                                <Run Text="{Binding NoteAfterTitle}" Foreground="{DynamicResource Text.Muted}" FontSize="{StaticResource FontSize.Small}" />
+                            </TextBlock>
+                            <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="{StaticResource Space.1}" VerticalAlignment="Center"
+                                        IsVisible="{Binding HasState}">
+                                <c:StatusDot Status="{Binding Status}" VerticalAlignment="Center" />
+                                <TextBlock Classes="small muted" Text="{Binding State}" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="{StaticResource Space.1}" VerticalAlignment="Center"
+                                        IsVisible="{Binding ShowsBrowserHint}">
+                                <c:KeyHint Keys="Shift+Enter" VerticalAlignment="Center" />
+                                <TextBlock Classes="small muted" Text="browser" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Grid>
+                    </DataTemplate>
+                    <DataTemplate x:DataType="shell:PaletteHeading">
+                        <TextBlock Classes="small muted" Text="{Binding Text}" TextTrimming="CharacterEllipsis"
+                                   VerticalAlignment="Bottom" Margin="{StaticResource Inset.Row}" />
+                    </DataTemplate>
+                    <DataTemplate x:DataType="shell:PaletteNote">
+                        <TextBlock Classes="small muted" Text="{Binding Text}" TextWrapping="Wrap" VerticalAlignment="Center"
+                                   Margin="{StaticResource Inset.Row}" />
+                    </DataTemplate>
+                    <DataTemplate x:DataType="shell:PaletteEntry">
+                        <!-- Icon, the title with what matched emphasised, a quiet detail or age, the key. -->
+                        <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="{StaticResource Space.2}" Margin="{StaticResource Inset.Row}"
+                              Background="Transparent" ToolTip.Tip="{Binding ToolTip}">
+                            <c:ColourIcon Data="{Binding IconKey, Converter={x:Static design:ResourceGeometryConverter.Instance}}"
+                                          Colour="{Binding Command.IconColour}" Foreground="{DynamicResource Text.Muted}"
+                                          VerticalAlignment="Center"
+                                          IsVisible="{Binding Command.FileKind, Converter={x:Static ObjectConverters.IsNull}}" />
+                            <c:FileIcon Kind="{Binding Command.FileKind, FallbackValue=Other, TargetNullValue=Other}"
+                                        IsVisible="{Binding Command.FileKind, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                            <shell:PaletteTitle Grid.Column="1" Segments="{Binding Segments}" TextTrimming="CharacterEllipsis"
+                                                VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="2" Classes="small muted" Text="{Binding Detail}" IsVisible="{Binding HasDetail}"
+                                       MaxWidth="{StaticResource Size.PaletteDetail}"
+                                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                            <c:KeyHint Grid.Column="3" Keys="{Binding Command.Shortcut}" IsVisible="{Binding HasShortcut}"
+                                       VerticalAlignment="Center" />
+                        </Grid>
+                    </DataTemplate>
+                </ListBox.DataTemplates>
+            </ListBox>
+            <TextBlock Grid.Row="2" Classes="muted" Text="Nothing matches." IsVisible="{Binding HasNoMatches}"
+                       Margin="{StaticResource Inset.Row}" />
+        </Grid>
+    </Border>
+</UserControl>

@@ -1,0 +1,66 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using DevOpsDeck.App.Shared.Connection;
+using DevOpsDeck.App.Shared.Sync;
+
+namespace DevOpsDeck.App.Features.PullRequests;
+
+/// <summary>
+/// Every active pull request of the connection's project ("All active" on the Pull requests page): one sync source
+/// (visible 60 s, background 5 min) diffed in place into <see cref="Rows"/>, newest first. It is apart from
+/// <see cref="PullRequestLists"/> so that it runs only while a page shows that view: a page acquires a lease when the
+/// view is chosen and disposes it when another is (<see cref="ConnectionShared{T}"/>), so nobody who never opens it polls
+/// it. One to three list calls per refresh (100 each, at most <see cref="LoadPullRequests.MaxAllActive"/>) and no detail
+/// calls; a selected row loads its own details as an Other row does.
+/// </summary>
+public sealed partial class AllPullRequestLists : ConnectionList<PullRequestList>
+{
+    public static readonly TimeSpan VisibleInterval = TimeSpan.FromSeconds(60);
+    public static readonly TimeSpan BackgroundInterval = TimeSpan.FromMinutes(5);
+
+    private static readonly ConnectionShared<AllPullRequestLists> _shared = new();
+
+    private readonly RepositoryDefaultBranches _defaults;
+
+    private AllPullRequestLists(ActiveConnection connection, SyncEngine sync)
+        : base(connection, sync, new SyncSourceOptions(LoadPullRequests.AllActiveKey(connection), VisibleInterval, BackgroundInterval), PullRequestsJsonContext.Default.PullRequestList)
+    {
+        _defaults = RepositoryDefaultBranches.For(connection, sync);
+    }
+
+    protected override Task<PullRequestList> LoadAsync(CancellationToken cancellationToken) =>
+        LoadPullRequests.AllActiveAsync(Connection, _defaults, cancellationToken);
+
+    protected override void Apply(PullRequestList value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        PullRequestSightings.Report(Connection, value.Items, Source.LastUpdated);
+        PullRequestRows.Apply(Rows, value.Items, Now, Source.LastUpdated, keepOutdated: true);
+        MayHaveMore = value.MayHaveMore;
+        RowsChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Raised once a refresh is applied to <see cref="Rows"/>: the moment to keep a selection.</summary>
+    public event EventHandler? RowsChanged;
+
+    /// <summary>Every active pull request, newest first.</summary>
+    public ObservableCollection<PullRequestRowViewModel> Rows { get; } = [];
+
+    /// <summary>The list stopped at <see cref="LoadPullRequests.MaxAllActive"/>: more may exist.</summary>
+    [ObservableProperty]
+    public partial bool MayHaveMore { get; private set; }
+
+    /// <summary>The lists of <paramref name="connection"/> while a page shows them, else null; takes no lease (an item tab reads a row from them).</summary>
+    public static AllPullRequestLists? Peek(ActiveConnection connection) => _shared.Peek(connection);
+
+    /// <summary>
+    /// A lease on the list of <paramref name="connection"/>: the first lease starts the source (call on the UI thread), the
+    /// last one disposed stops it.
+    /// </summary>
+    public static ConnectionShared<AllPullRequestLists>.Lease Acquire(ActiveConnection connection, SyncEngine sync)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+        ArgumentNullException.ThrowIfNull(sync);
+        return _shared.Acquire(connection, () => new AllPullRequestLists(connection, sync));
+    }
+}

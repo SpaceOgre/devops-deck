@@ -1,0 +1,64 @@
+{
+  "pullRequestId": 4833,
+  "title": "Split the nightly ledger reconciliation job into smaller batches so one bad account no longer stops the whole run",
+  "status": "active",
+  "isDraft": false,
+  "createdBy": {
+    "id": "5a3c1e00-0000-4000-8000-000000000014",
+    "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDE0",
+    "displayName": "Tove Sample",
+    "uniqueName": "tove@example.test"
+  },
+  "autoCompleteSetBy": {
+    "id": "5a3c1e00-0000-4000-8000-000000000014",
+    "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDE0",
+    "displayName": "Tove Sample",
+    "uniqueName": "tove@example.test"
+  },
+  "creationDate": "2026-12-12T10:20:00Z",
+  "sourceRefName": "refs/heads/feature/reconciliation-batches",
+  "targetRefName": "refs/heads/main",
+  "mergeStatus": "conflicts",
+  "repository": {
+    "id": "5a3c1e00-0000-4000-8000-000000000501",
+    "name": "orders-api",
+    "webUrl": "https://dev.azure.com/fabrikam-sample/Sample%20Project/_git/orders-api",
+    "project": {
+      "id": "5a3c1e00-0000-4000-8000-000000000101",
+      "name": "Sample Project"
+    }
+  },
+  "reviewers": [
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000001",
+      "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+      "displayName": "Alex Example",
+      "isFlagged": true,
+      "uniqueName": "alex.example@example.test",
+      "vote": 0,
+      "isRequired": true
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000011",
+      "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+      "displayName": "Noor Sample",
+      "uniqueName": "noor@example.test",
+      "vote": -5
+    }
+  ],
+  "url": "https://dev.azure.com/fabrikam-sample/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/pullRequests/4833",
+  "description": "The nightly job reconciled every account in one transaction, so one bad account rolled back the whole run. Accounts now go in batches of 200 and a failed batch is retried on its own.",
+  "labels": [
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000910",
+      "name": "Reconciliation",
+      "active": true,
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/tags/5a3c1e00-0000-4000-8000-000000000910"
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000920",
+      "name": "express",
+      "active": true
+    }
+  ]
+}

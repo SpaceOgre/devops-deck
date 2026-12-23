@@ -1,0 +1,27 @@
+{
+  "backlogIteration": {
+    "id": "5a3c1e00-0000-4000-8000-000000000300",
+    "name": "Sample Project",
+    "path": ""
+  },
+  "bugsBehavior": "asTasks",
+  "workingDays": [
+    "monday",
+    "tuesday",
+    "wednesday",
+    "thursday",
+    "friday"
+  ],
+  "backlogVisibilities": {
+    "Microsoft.EpicCategory": false,
+    "Microsoft.FeatureCategory": true,
+    "Microsoft.RequirementCategory": true
+  },
+  "defaultIteration": {
+    "id": "5a3c1e00-0000-4000-8000-000000000304",
+    "name": "Sprint 24",
+    "path": "Sprint 24"
+  },
+  "defaultIterationMacro": "@currentIteration",
+  "url": "https://dev.azure.com/fabrikam-sample/Sample%20Project/Sample%20Project%20Team/_apis/work/teamsettings"
+}

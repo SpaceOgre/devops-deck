@@ -1,0 +1,89 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using DevOpsDeck.Phone.Connection;
+
+namespace DevOpsDeck.Phone.Storage;
+
+public enum ThemeChoice
+{
+    AsThePhone,
+    Light,
+    Dark,
+}
+
+/// <summary>What the person chose, and what the phone is connected to. Never the token.</summary>
+public sealed record PhoneSettings
+{
+    public PhoneConnection? Connection { get; init; }
+
+    /// <summary>Android asks who it is each time the app is opened.</summary>
+    public bool AskFingerprint { get; init; }
+
+    /// <summary>Nothing of the app in the list of recent apps, and no screenshots.</summary>
+    public bool HideContent { get; init; }
+
+    public ThemeChoice Theme { get; init; }
+
+    /// <summary>Keep the lists between two starts (<see cref="ListStore"/>).</summary>
+    public bool RememberLists { get; init; } = true;
+}
+
+public enum SettingsState
+{
+    /// <summary>There is no file: the app was not used before.</summary>
+    None,
+
+    Read,
+
+    /// <summary>There is a file, and it could not be read now. Another try may work, so nothing is deleted for it.</summary>
+    Unreadable,
+}
+
+/// <summary>The settings as a small file in the app's private folder that no backup takes.</summary>
+public sealed class SettingsFile(string file)
+{
+    /// <summary>
+    /// The settings, and whether that is what the file says. One that cannot be read asks who it is before anything else:
+    /// it may have said so, and a damaged file must not open what was closed.
+    /// </summary>
+    public (PhoneSettings Settings, SettingsState State) Read()
+    {
+        if (!File.Exists(file))
+        {
+            return (new PhoneSettings(), SettingsState.None);
+        }
+
+        try
+        {
+            if (JsonSerializer.Deserialize(File.ReadAllBytes(file), SettingsJsonContext.Default.PhoneSettings) is { } settings)
+            {
+                return (settings, SettingsState.Read);
+            }
+        }
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
+        {
+            // Said by the state.
+        }
+
+        return (new PhoneSettings { AskFingerprint = true }, SettingsState.Unreadable);
+    }
+
+    public void Write(PhoneSettings settings)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        var half = file + ".new";
+        using (var stream = new FileStream(half, FileMode.Create))
+        {
+            JsonSerializer.Serialize(stream, settings, SettingsJsonContext.Default.PhoneSettings);
+
+            // Else a phone that stops now can have the new name without what is in the file.
+            stream.Flush(flushToDisk: true);
+        }
+
+        File.Move(half, file, overwrite: true);
+    }
+}
+
+[JsonSourceGenerationOptions(RespectNullableAnnotations = true, RespectRequiredConstructorParameters = true, UseStringEnumConverter = true)]
+[JsonSerializable(typeof(PhoneSettings))]
+internal sealed partial class SettingsJsonContext : JsonSerializerContext;
