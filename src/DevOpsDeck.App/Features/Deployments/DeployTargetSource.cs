@@ -1,6 +1,7 @@
 using DevOpsDeck.App.Features.Pipelines;
 using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Connection;
+using DevOpsDeck.App.Shared.Settings;
 using DevOpsDeck.App.Shared.Sync;
 using DevOpsDeck.AzureDevOps;
 
@@ -11,9 +12,9 @@ namespace DevOpsDeck.App.Features.Deployments;
 /// contract. What a rerun or an approval deploys is compared with targets read at most <see cref="DeploymentLists.MaxAge"/>
 /// ago, at Confirm on production with targets read right then, by a lease held only while they are read.
 /// </summary>
-public sealed class DeployTargetSource(SyncEngine sync) : IDeployTargetSource
+public sealed class DeployTargetSource(SyncEngine sync, SettingsStore settings) : IDeployTargetSource
 {
-    public IApprovalTargetsLease? ApprovalsOf(ActiveConnection connection) => DeploymentApprovalTargets.For(connection, sync);
+    public IApprovalTargetsLease? ApprovalsOf(ActiveConnection connection) => DeploymentApprovalTargets.For(connection, sync, settings);
 
     public async Task<RunDeploys> DeploysOfAsync(ActiveConnection connection, PipelineRunSnapshot run, bool readNow, CancellationToken cancellationToken)
     {

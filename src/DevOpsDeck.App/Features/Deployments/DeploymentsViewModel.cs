@@ -14,7 +14,7 @@ namespace DevOpsDeck.App.Features.Deployments;
 /// left out when none wait), then every deploy target of the profile, one group per app, one row per environment
 /// (<see cref="DeploymentTargetPanel"/>), and the selected approval's or target's detail pane. One selection across both
 /// kinds, as on home. The targets and the approvals are leased only while the page is shown; the approvals' "newer run"
-/// is judged by the targets.
+/// is judged by the targets. While Azure DevOps refuses the approvals they are neither shown nor read here.
 /// </summary>
 public sealed partial class DeploymentsViewModel : ObservableObject, IPageLifecycle, IRefreshable, ILoadingPage, IActionPage, IApprovalPage, IPanePage, IDisposable
 {
@@ -25,8 +25,8 @@ public sealed partial class DeploymentsViewModel : ObservableObject, IPageLifecy
 
     private readonly ActiveConnection _connection;
     private readonly AppServices _services;
-    private readonly DeploymentApprovalTargets _approvalTargets;
-    private readonly IRowSelection[] _selections;
+    private DeploymentApprovalTargets? _approvalTargets;
+    private IRowSelection[] _selections = [];
     private bool _isShown;
 
     /// <param name="connection">The connection whose deploy targets it shows (its profile has some).</param>
@@ -42,16 +42,66 @@ public sealed partial class DeploymentsViewModel : ObservableObject, IPageLifecy
         Targets.Detail.Selection.AutoSelect = false;
         Targets.RowsChanged += OnRowsChanged;
         Targets.PropertyChanged += OnTargetsChanged;
-        _approvalTargets = DeploymentApprovalTargets.For(connection, services.Sync)
-            ?? throw new InvalidOperationException("The Deployments page needs a profile with deploy targets.");
-        Approvals = new ApprovalPanel(connection, services, Targets.Refresh, Panes.Opener, _approvalTargets, showsOthers: true) { AutoSelect = false };
-        Approvals.RowsChanged += OnRowsChanged;
-        _selections = [Approvals.Detail.Selection, Targets.Detail.Selection];
-        Approvals.Detail.Selection.SelectedRowChanged += OnApprovalRowChanged;
-        foreach (var selection in _selections)
+        // After the panel's own detail view model has seen the change (it subscribed first).
+        Targets.Detail.Selection.SelectionChanged += OnSelectionChanged;
+        ShowApprovals(services.Settings.Current);
+        services.Settings.Changed += OnSettingsChanged;
+    }
+
+    // Gives the page its approvals, or takes them, as home's block of them: refused, unless that block is shown anyway.
+    private void ShowApprovals(AppSettings settings)
+    {
+        var leftOut = PipelinesFeature.AreApprovalsLeftOut(settings);
+        if (!leftOut && Approvals is null)
         {
-            // After the panels' own detail view models have seen the change (they subscribed first).
-            selection.SelectionChanged += OnSelectionChanged;
+            _approvalTargets = DeploymentApprovalTargets.For(_connection, _services.Sync, _services.Settings)
+                ?? throw new InvalidOperationException("The Deployments page needs a profile with deploy targets.");
+            _approvalTargets.IsPageVisible = _isShown;
+            _approvalTargets.IsNeeded = _isShown;
+            var panel = new ApprovalPanel(_connection, _services, Targets.Refresh, Panes.Opener, _approvalTargets, showsOthers: true) { AutoSelect = false, IsPageVisible = _isShown };
+            panel.RowsChanged += OnRowsChanged;
+            panel.Detail.Selection.SelectedRowChanged += OnApprovalRowChanged;
+            panel.Detail.Selection.SelectionChanged += OnSelectionChanged;
+            Approvals = panel;
+        }
+        else if (leftOut)
+        {
+            RemoveApprovals();
+        }
+
+        _selections = Approvals is { } approvals ? [approvals.Detail.Selection, Targets.Detail.Selection] : [Targets.Detail.Selection];
+    }
+
+    private void RemoveApprovals()
+    {
+        if (Approvals is not { } panel)
+        {
+            return;
+        }
+
+        Approvals = null;
+        panel.RowsChanged -= OnRowsChanged;
+        panel.Detail.Selection.SelectedRowChanged -= OnApprovalRowChanged;
+        panel.Detail.Selection.SelectionChanged -= OnSelectionChanged;
+        panel.Dispose();
+        _approvalTargets?.Dispose();
+        _approvalTargets = null;
+    }
+
+    private void OnSettingsChanged(object? sender, AppSettings settings)
+    {
+        // The settings of another connection say nothing of this one's.
+        if (_services.Connection.Current is { } current && !ReferenceEquals(current, _connection))
+        {
+            return;
+        }
+
+        var before = Approvals;
+        ShowApprovals(settings);
+        if (!ReferenceEquals(before, Approvals))
+        {
+            KeepSelection();
+            Changed();
         }
     }
 
@@ -66,11 +116,10 @@ public sealed partial class DeploymentsViewModel : ObservableObject, IPageLifecy
 
     /// <summary>
     /// The deploy approvals waiting for me (the list home shows too, shared per connection: on this page they poll on
-    /// their visible interval while it is shown).
+    /// their visible interval while it is shown). Null while they are left out for lack of access.
     /// </summary>
-    public ApprovalPanel Approvals { get; }
-
-    ApprovalPanel? IApprovalPage.Approvals => Approvals;
+    [ObservableProperty]
+    public partial ApprovalPanel? Approvals { get; private set; }
 
     /// <summary>The text filter (bound to the box).</summary>
     public string FilterText
@@ -82,7 +131,7 @@ public sealed partial class DeploymentsViewModel : ObservableObject, IPageLifecy
     public string Status => Targets.Status;
 
     /// <summary>Whether the detail pane shows a deploy approval.</summary>
-    public bool ShowsApproval => Approvals.Detail.HasSelection;
+    public bool ShowsApproval => Approvals?.Detail.HasSelection == true;
 
     /// <summary>Whether the detail pane shows a deploy target.</summary>
     public bool ShowsTarget => Targets.Detail.HasSelection;
@@ -103,30 +152,30 @@ public sealed partial class DeploymentsViewModel : ObservableObject, IPageLifecy
 
     public IPaneSubject? Subject => Selected as IPaneSubject;
 
-    public object? SubjectContent => ShowsApproval ? Approvals.Detail : ShowsTarget ? Targets.Detail : null;
+    public object? SubjectContent => ShowsApproval ? Approvals!.Detail : ShowsTarget ? Targets.Detail : null;
 
-    public IPaneLinks? Links => ShowsApproval ? Approvals.Detail.Links : ShowsTarget ? Targets.Detail.Links : null;
+    public IPaneLinks? Links => ShowsApproval ? Approvals!.Detail.Links : ShowsTarget ? Targets.Detail.Links : null;
 
     public object? MoveSelection(int delta) => RowSelection.Move(_selections, delta);
 
     /// <summary>Right opens "Waiting for others" and Left closes it, when something waits there.</summary>
     public bool FoldSelection(int direction)
     {
-        if (!Approvals.HasOthers || Approvals.IsOthersOpen == direction > 0)
+        if (Approvals is not { HasOthers: true } approvals || approvals.IsOthersOpen == direction > 0)
         {
             return false;
         }
 
-        Approvals.IsOthersOpen = direction > 0;
+        approvals.IsOthersOpen = direction > 0;
         return true;
     }
 
     public void OnShown()
     {
         _isShown = true;
-        _approvalTargets.IsPageVisible = true;
-        _approvalTargets.IsNeeded = true;
-        Approvals.IsPageVisible = true;
+        _approvalTargets?.IsPageVisible = true;
+        _approvalTargets?.IsNeeded = true;
+        Approvals?.IsPageVisible = true;
         Targets.IsPageVisible = true;
         KeepSelection();
     }
@@ -135,21 +184,21 @@ public sealed partial class DeploymentsViewModel : ObservableObject, IPageLifecy
     {
         _isShown = false;
         Targets.IsPageVisible = false;
-        _approvalTargets.IsNeeded = false;
-        _approvalTargets.IsPageVisible = false;
-        Approvals.IsPageVisible = false;
+        _approvalTargets?.IsNeeded = false;
+        _approvalTargets?.IsPageVisible = false;
+        Approvals?.IsPageVisible = false;
     }
 
     [RelayCommand]
     public void Refresh()
     {
         Targets.Refresh();
-        Approvals.Refresh();
+        Approvals?.Refresh();
     }
 
     public async Task WhenLoadedAsync()
     {
-        await Task.WhenAll(Targets.WhenLoadedAsync(), Approvals.WhenLoadedAsync());
+        await Task.WhenAll(Targets.WhenLoadedAsync(), Approvals?.WhenLoadedAsync() ?? Task.CompletedTask);
 
         // Deploy reads the version tags before its dialog shows.
         await Targets.Detail.WhenPreparedAsync();
@@ -189,10 +238,10 @@ public sealed partial class DeploymentsViewModel : ObservableObject, IPageLifecy
 
         if (ApprovalPanel.IsSelectAction(name))
         {
-            return Approvals.StartAction(name);
+            return Approvals?.StartAction(name) == true;
         }
 
-        return ShowsApproval ? Approvals.StartAction(name) : ShowsTarget && Targets.StartAction(name);
+        return ShowsApproval ? Approvals!.StartAction(name) : ShowsTarget && Targets.StartAction(name);
     }
 
     /// <summary>Raised when the filter box should take the keyboard (the palette's "filter").</summary>
@@ -202,18 +251,12 @@ public sealed partial class DeploymentsViewModel : ObservableObject, IPageLifecy
 
     public void Dispose()
     {
-        foreach (var selection in _selections)
-        {
-            selection.SelectionChanged -= OnSelectionChanged;
-        }
-
-        Approvals.RowsChanged -= OnRowsChanged;
-        Approvals.Detail.Selection.SelectedRowChanged -= OnApprovalRowChanged;
-        Approvals.Dispose();
+        _services.Settings.Changed -= OnSettingsChanged;
+        Targets.Detail.Selection.SelectionChanged -= OnSelectionChanged;
+        RemoveApprovals();
         Targets.RowsChanged -= OnRowsChanged;
         Targets.PropertyChanged -= OnTargetsChanged;
         Targets.Dispose();
-        _approvalTargets.Dispose();
     }
 
     // The first row is selected until the user picks one; a selected row that left the lists (the panels then clear

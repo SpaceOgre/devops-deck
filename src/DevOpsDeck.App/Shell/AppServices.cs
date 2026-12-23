@@ -1,5 +1,6 @@
 using DevOpsDeck.App.Features.Deployments;
 using DevOpsDeck.App.Features.Pipelines;
+using DevOpsDeck.App.Shared.Access;
 using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Checkouts;
 using DevOpsDeck.App.Shared.Claude;
@@ -99,6 +100,9 @@ public sealed class AppServices
     /// <summary>The "Change the project or team" dialog.</summary>
     public ChangeProjectPrompt ChangeProject => field ??= new ChangeProjectPrompt(Connection, Switcher, KeptProfile);
 
+    /// <summary>What the signed-in person may not see, which the app leaves out.</summary>
+    public AccessKeeper Access => field ??= new AccessKeeper(Settings, Connection, Sync, Time, Log);
+
     /// <summary>Whether a dialog that is not the actions' own is open: it is modal, as the confirm dialog is.</summary>
     public bool IsDialogOpen => Checkouts.Prompt.IsOpen || Claude.IsOpen || ReplaceToken.IsOpen || ChangeProject.IsOpen;
 
@@ -133,7 +137,7 @@ public sealed class AppServices
     /// </summary>
     public IDeployTargetSource DeployTargets
     {
-        get => field ??= new DeployTargetSource(Sync);
+        get => field ??= new DeployTargetSource(Sync, Settings);
         init;
     }
 

@@ -81,7 +81,7 @@ public sealed partial class SidePaneViewModel : ObservableObject, ISidePane, IPa
     /// pane then takes the detail pane's place, with the selection as its first tab.
     /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsSelection), nameof(ShowsItem), nameof(ShowsLoading), nameof(ShowsContent), nameof(ShownErrorText))]
+    [NotifyPropertyChangedFor(nameof(ShowsSelection), nameof(ShowsItem), nameof(ShowsLoading), nameof(ShowsContent), nameof(ShownErrorText), nameof(ShownRefusal))]
     public partial bool IsStage { get; set; }
 
     /// <summary>
@@ -95,7 +95,7 @@ public sealed partial class SidePaneViewModel : ObservableObject, ISidePane, IPa
 
     /// <summary>The tab shown, or null without tabs.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ActiveTab), nameof(SubjectName), nameof(Content), nameof(ShowsLoading), nameof(LoadingText), nameof(ShowsContent), nameof(ShownErrorText))]
+    [NotifyPropertyChangedFor(nameof(ActiveTab), nameof(SubjectName), nameof(Content), nameof(ShowsLoading), nameof(LoadingText), nameof(ShowsContent), nameof(ShownErrorText), nameof(ShownRefusal))]
     public partial SidePaneTab? Active { get; private set; }
 
     /// <summary>The item shown.</summary>
@@ -116,7 +116,26 @@ public sealed partial class SidePaneViewModel : ObservableObject, ISidePane, IPa
     public bool ShowsContent => ShowsItem && Active?.Tab.LoadedAt is not null;
 
     /// <summary>The shown item's error line; none while the stage shows the selection's tab.</summary>
-    public string? ShownErrorText => ShowsItem ? Active?.Tab.ErrorText : null;
+    public string? ShownErrorText => ShowsItem && ShownRefusal is null ? Active?.Tab.ErrorText : null;
+
+    /// <summary>What is shown in place of the shown item when this person may not see it, else null.</summary>
+    public ItemRefusal? ShownRefusal => ShowsItem ? Active?.Refusal : null;
+
+    /// <summary>
+    /// Has <paramref name="explain"/> say when <paramref name="tab"/>'s item may not be seen; <paramref name="inBrowser"/>
+    /// is the link it was opened by, which an open tab keeps when it is opened again without one.
+    /// </summary>
+    public void Explain(IItemTab tab, Func<IItemTab, Func<Task>?, ItemRefusal?> explain, Func<Task>? inBrowser)
+    {
+        if (Tabs.FirstOrDefault(t => ReferenceEquals(t.Tab, tab)) is { } open)
+        {
+            open.Explains = explain;
+            open.InBrowser = inBrowser ?? open.InBrowser;
+            open.RaiseTitle();
+            OnPropertyChanged(nameof(ShownRefusal));
+            OnPropertyChanged(nameof(ShownErrorText));
+        }
+    }
 
     public int Count => Tabs.Count;
 
@@ -398,6 +417,7 @@ public sealed partial class SidePaneViewModel : ObservableObject, ISidePane, IPa
                 break;
             case nameof(IItemTab.ErrorText):
                 OnPropertyChanged(nameof(ShownErrorText));
+                OnPropertyChanged(nameof(ShownRefusal));
                 break;
         }
     }
@@ -481,6 +501,7 @@ public sealed partial class SidePaneViewModel : ObservableObject, ISidePane, IPa
         OnPropertyChanged(nameof(ShowsLoading));
         OnPropertyChanged(nameof(ShowsContent));
         OnPropertyChanged(nameof(ShownErrorText));
+        OnPropertyChanged(nameof(ShownRefusal));
     }
 }
 
@@ -664,6 +685,16 @@ public sealed partial class SidePaneTab : StripTab
     /// <summary>The kind's keys, or null.</summary>
     public KeyKind? Keys { get; }
 
+    internal Func<IItemTab, Func<Task>?, ItemRefusal?>? Explains { get; set; }
+
+    /// <summary>Opens the link the item was opened by in the browser; null when it was opened by its id.</summary>
+    internal Func<Task>? InBrowser { get; set; }
+
+    internal void RaiseTitle() => OnPropertyChanged(nameof(DisplayTitle));
+
+    /// <summary>Why the item may not be seen, or null.</summary>
+    internal ItemRefusal? Refusal => Explains?.Invoke(Tab, InBrowser);
+
     /// <summary>The side pane's active tab: the one it shows (in a narrow window, while the side pane has the focus).</summary>
     [ObservableProperty]
     public partial bool IsActive { get; internal set; }
@@ -685,6 +716,7 @@ public sealed partial class SidePaneTab : StripTab
     /// <summary>What the tab shows as its title: the item's, else "Loading…" while it is read, else "Could not load".</summary>
     public override string? DisplayTitle => Tab.Title is { Length: > 0 } title ? title
         : Tab.IsLoading ? "Loading…"
+        : Refusal is not null ? "No access"
         : Tab.ErrorText is not null ? "Could not load"
         : null;
 

@@ -28,6 +28,9 @@ public sealed partial class SelectionLoad : ObservableObject, IDisposable
     [ObservableProperty]
     public partial string? Error { get; private set; }
 
+    /// <summary>What kind of failure <see cref="Error"/> tells of, or null.</summary>
+    public AdoErrorKind? FailureKind { get; private set; }
+
     /// <summary>The load started last; completes when it has ended in any way (tests and screenshots wait for it).</summary>
     public Task Loaded { get; private set; } = Task.CompletedTask;
 
@@ -70,9 +73,9 @@ public sealed partial class SelectionLoad : ObservableObject, IDisposable
         ArgumentNullException.ThrowIfNull(load);
         ArgumentNullException.ThrowIfNull(apply);
         ArgumentNullException.ThrowIfNull(failure);
-        var error = quiet ? Error : null;
+        var (error, kind) = quiet ? (Error, FailureKind) : (null, null);
         Stop();
-        Error = error;
+        (FailureKind, Error) = (kind, error);
         _load = new CancellationTokenSource();
         _startedAt = Interlocked.Increment(ref _starts);
         Loaded = RunAsync(load, apply, failure, ended, quiet, _load.Token);
@@ -85,6 +88,7 @@ public sealed partial class SelectionLoad : ObservableObject, IDisposable
         _load?.Dispose();
         _load = null;
         IsLoading = false;
+        FailureKind = null;
         Error = null;
     }
 
@@ -95,6 +99,7 @@ public sealed partial class SelectionLoad : ObservableObject, IDisposable
         if (!quiet)
         {
             IsLoading = true;
+            FailureKind = null;
             Error = null;
         }
         var end = SelectionLoadEnd.Stopped;
@@ -105,6 +110,7 @@ public sealed partial class SelectionLoad : ObservableObject, IDisposable
             {
                 IsLoading = false;
                 end = SelectionLoadEnd.Failed;
+                FailureKind = null;
                 Error = null;
                 apply(value);
                 end = SelectionLoadEnd.Applied;
@@ -112,6 +118,7 @@ public sealed partial class SelectionLoad : ObservableObject, IDisposable
         }
         catch (AdoApiException ex) when (!cancellationToken.IsCancellationRequested)
         {
+            FailureKind = ex.Kind;
             Error = $"{failure}: {ex.Message}";
             end = SelectionLoadEnd.Failed;
         }

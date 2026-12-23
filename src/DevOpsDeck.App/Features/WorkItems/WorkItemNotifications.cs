@@ -1,6 +1,7 @@
 using System.Globalization;
 using DevOpsDeck.App.Features.MyWork;
 using DevOpsDeck.App.Features.Sprints;
+using DevOpsDeck.App.Shared.Access;
 using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Shared.Notifications;
 using DevOpsDeck.App.Shell;
@@ -61,5 +62,6 @@ public static class WorkItemNotifications
     {
         OtherPages = [SprintsFeature.PageKey],
         HomeBlock = HomeBlocks.WorkItems,
+        Area = AccessArea.WorkItems,
     };
 }

@@ -1,15 +1,15 @@
 using Avalonia.Controls;
+using DevOpsDeck.Phone;
 using DevOpsDeck.PhoneUi.Controls;
 
 namespace DevOpsDeck.PhoneUi.Screens;
 
-/// <summary>The switch "Ask for fingerprint", in connecting and in Settings.</summary>
+/// <summary>The switch "Ask for fingerprint" with what it is for, in connecting and in Settings.</summary>
 internal static class Protection
 {
-    internal static Control Fingerprint(Shell shell, Phone.PhoneApp app, string when) =>
-        Ui.Switch("Ask for fingerprint", when, app.Settings.AskFingerprint, () => _ = ToggleAsync(shell, app));
+    internal static Control Fingerprint(Shell shell, Phone.PhoneApp app) =>
+        Ui.Switch(LockWords.Ask, LockWords.Under(app.Settings.AskFingerprint), app.Settings.AskFingerprint, () => _ = ToggleAsync(shell, app));
 
-    // Asked once before it is on: a phone whose question does not work would close the app for good.
     private static async Task ToggleAsync(Shell shell, Phone.PhoneApp app)
     {
         if (app.Settings.AskFingerprint)
@@ -20,9 +20,9 @@ internal static class Protection
         {
             shell.Notice("Set a fingerprint or a screen lock in Android's settings first.");
         }
-        else if (await PhoneUi.Fingerprint.AskAsync(activity, "Ask each time DevOpsDeck opens"))
+        else
         {
-            app.Set(s => s with { AskFingerprint = true });
+            await app.TurnLockOnAsync(() => PhoneUi.Fingerprint.AskAsync(activity, "Ask when DevOpsDeck opens"));
         }
     }
 }

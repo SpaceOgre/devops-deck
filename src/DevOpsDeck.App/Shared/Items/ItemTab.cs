@@ -56,6 +56,7 @@ public abstract partial class ItemTab<TData> : ObservableObject, IItemTab
         _load.PropertyChanged += (_, _) =>
         {
             OnPropertyChanged(nameof(IsLoading));
+            OnPropertyChanged(nameof(FailureKind));
             OnPropertyChanged(nameof(ErrorText));
         };
     }
@@ -89,6 +90,8 @@ public abstract partial class ItemTab<TData> : ObservableObject, IItemTab
     public string? ErrorText => _load.Error is { } error && _quietFailed && LoadedAt is { } at
         ? $"{error} Shown as read at {TimeZoneInfo.ConvertTime(at, _time.LocalTimeZone).ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture)}."
         : _load.Error;
+
+    public AdoErrorKind? FailureKind => _load.FailureKind;
 
     public abstract object Content { get; }
 

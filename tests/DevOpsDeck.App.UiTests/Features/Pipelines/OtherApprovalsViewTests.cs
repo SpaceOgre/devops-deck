@@ -123,7 +123,7 @@ public class OtherApprovalsViewTests
             window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
             window.KeyRelease(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
             Dispatcher.UIThread.RunJobs();
-            var entered = page.Approvals.IsOthersOpen;
+            var entered = page.Approvals!.IsOthersOpen;
             await page.WhenLoadedAsync();
             Dispatcher.UIThread.RunJobs();
             var shown = window.GetVisualDescendants().OfType<ApprovalTwoLineRow>().Count(r => r.IsEffectivelyVisible);
@@ -132,13 +132,13 @@ public class OtherApprovalsViewTests
             window.KeyPress(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
             window.KeyRelease(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
             Dispatcher.UIThread.RunJobs();
-            var spaced = page.Approvals.IsOthersOpen;
+            var spaced = page.Approvals!.IsOthersOpen;
 
             var at = header.TranslatePoint(new Point(header.Bounds.Width / 2, header.Bounds.Height / 2), window)!.Value;
             window.MouseDown(at, MouseButton.Left);
             window.MouseUp(at, MouseButton.Left);
             Dispatcher.UIThread.RunJobs();
-            var clicked = page.Approvals.IsOthersOpen;
+            var clicked = page.Approvals!.IsOthersOpen;
 
             page.OnHidden();
             window.Close();

@@ -16,8 +16,24 @@ internal static class Fingerprint
     internal static bool IsPossible(Context context) =>
         context.GetSystemService(Context.BiometricService) is BiometricManager manager && manager.CanAuthenticate(Allowed) == BiometricCode.Success;
 
+    /// <summary>The question is over the app, which was not left for it.</summary>
+    internal static bool IsAsking { get; private set; }
+
     /// <summary>Asks; false when the person stopped it or Android did.</summary>
-    internal static Task<bool> AskAsync(Context context, string title)
+    internal static async Task<bool> AskAsync(Context context, string title)
+    {
+        IsAsking = true;
+        try
+        {
+            return await Ask(context, title);
+        }
+        finally
+        {
+            IsAsking = false;
+        }
+    }
+
+    private static Task<bool> Ask(Context context, string title)
     {
         var answer = new Answer();
         new BiometricPrompt.Builder(context)

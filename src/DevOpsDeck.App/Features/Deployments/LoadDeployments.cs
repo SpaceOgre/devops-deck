@@ -63,7 +63,7 @@ public static class LoadDeployments
         return [.. tagged.Concat(untagged).Where(q => q.Pipelines.Count > 0)];
     }
 
-    /// <inheritdoc cref="RunAsync(ActiveConnection, DeploymentList?, StartedRuns?, CancellationToken, Func{ApprovalRound}?)"/>
+    /// <inheritdoc cref="RunAsync(ActiveConnection, DeploymentList?, StartedRuns?, CancellationToken, Func{ApprovalRound}?, bool)"/>
     public static Task<DeploymentList> RunAsync(ActiveConnection connection, DeploymentList? previous, CancellationToken cancellationToken) =>
         RunAsync(connection, previous, null, cancellationToken);
 
@@ -72,12 +72,14 @@ public static class LoadDeployments
     /// <param name="started">The runs the app sent: those no list holds are read by id; one that is gone (404) is dropped.</param>
     /// <param name="cancellationToken">Cancels the refresh.</param>
     /// <param name="join">The round whose pending approvals, waiting runs and their timelines the approvals' list reads too, asked for once they are needed; null reads all of it here.</param>
+    /// <param name="approvalsRefused">Whether the pending approvals are known to be refused: they are not asked for then, as if that failed.</param>
     public static async Task<DeploymentList> RunAsync(
         ActiveConnection connection,
         DeploymentList? previous,
         StartedRuns? started,
         CancellationToken cancellationToken,
-        Func<ApprovalRound>? join = null)
+        Func<ApprovalRound>? join = null,
+        bool approvalsRefused = false)
     {
         ArgumentNullException.ThrowIfNull(connection);
         var profile = connection.Profile;
@@ -100,7 +102,7 @@ public static class LoadDeployments
         var round = join?.Invoke() ?? new ApprovalRound(connection, TimeProvider.System);
         var followed = started?.Sent.Select(s => s.Run.Id).ToHashSet() ?? [];
         var (waiting, kept, running) = await RunsNoListFoundAsync(
-            connection, round, previous, [.. listed.Select(b => b.Id)], followed, cancellationToken);
+            connection, round, previous, [.. listed.Select(b => b.Id)], followed, approvalsRefused, cancellationToken);
         var sent = await StartedRunsAsync(connection, started, listed.Concat(waiting).Select(b => b.Id).ToHashSet(), cancellationToken);
         var found = listed
             .Concat(waiting)
@@ -332,6 +334,7 @@ public static class LoadDeployments
         DeploymentList? previous,
         IReadOnlyCollection<int> found,
         HashSet<int> following,
+        bool approvalsRefused,
         CancellationToken cancellationToken)
     {
         var profile = connection.Profile;
@@ -341,7 +344,7 @@ public static class LoadDeployments
         var onTheirWay = (known?.Runs ?? [])
             .Where(r => !found.Contains(r.Id) && !following.Contains(r.Id) && DeploymentOverlay.IsOnItsWay(r, profile))
             .Select(r => r.Id);
-        List<int> ids = [.. (await WaitingIdsAsync(connection, round, found, cancellationToken)).Concat(missing).Concat(onTheirWay).Distinct().Order()];
+        List<int> ids = [.. (approvalsRefused ? [] : await WaitingIdsAsync(connection, round, found, cancellationToken)).Concat(missing).Concat(onTheirWay).Distinct().Order()];
         if (ids.Count == 0)
         {
             return ([], [], running);

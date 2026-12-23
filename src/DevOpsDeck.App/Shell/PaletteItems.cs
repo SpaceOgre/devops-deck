@@ -137,7 +137,7 @@ public sealed class PaletteItems
             return true;
         }
 
-        if (result.IsUnavailable || _context.Navigator.OpenBeside(result.Ref!.Value) is not { } tab)
+        if (result.IsUnavailable || OpenBeside(result) is not { } tab)
         {
             return false;
         }
@@ -149,6 +149,11 @@ public sealed class PaletteItems
 
         return true;
     }
+
+    // A pasted address is also where the item opens in the browser, should this person not see it here.
+    private IItemTab? OpenBeside(PaletteItemResult result) => result.Address is { } pasted
+        ? _context.Navigator.OpenBeside(result.Ref!.Value, () => _context.Services.Launcher.OpenAsync(pasted.Uri))
+        : _context.Navigator.OpenBeside(result.Ref!.Value);
 
     // The part of the item the address names, once the tab has read the item (its content has it selected then).
     private static async Task ShowPartAsync(IItemTab tab, string action)

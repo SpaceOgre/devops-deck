@@ -24,10 +24,10 @@ public class OtherApprovalsPageTests
         using var test = fixtures.Services();
         using var page = await OpenAsync(test);
 
-        await Assert.That(page.Approvals.HasOthers).IsTrue();
-        await Assert.That(page.Approvals.OthersCount).IsEqualTo(3);
-        await Assert.That(page.Approvals.IsOthersOpen).IsFalse();
-        await Assert.That(page.Approvals.VisibleRows().Count).IsEqualTo(2);
+        await Assert.That(page.Approvals!.HasOthers).IsTrue();
+        await Assert.That(page.Approvals!.OthersCount).IsEqualTo(3);
+        await Assert.That(page.Approvals!.IsOthersOpen).IsFalse();
+        await Assert.That(page.Approvals!.VisibleRows().Count).IsEqualTo(2);
         await Assert.That(fixtures.Requests.Any(r => r.Contains("c115", StringComparison.Ordinal) || r.Contains("buildIds=9115%2C9129", StringComparison.Ordinal))).IsFalse();
 
         // j goes from my approvals straight into the targets.
@@ -47,19 +47,19 @@ public class OtherApprovalsPageTests
         await page.WhenLoadedAsync();
 
         await Assert.That(fixtures.Handler.Unmapped).IsEmpty();
-        await Assert.That(page.Approvals.VisibleRows().Count).IsEqualTo(5);
-        await Assert.That(page.Approvals.OtherRows.Select(r => (r.TargetLine, r.PermissionText))).IsEquivalentTo(
+        await Assert.That(page.Approvals!.VisibleRows().Count).IsEqualTo(5);
+        await Assert.That(page.Approvals!.OtherRows.Select(r => (r.TargetLine, r.PermissionText))).IsEquivalentTo(
         [
             ("orders-api to Prod, v2.7.1", "You can approve"),
             ("web to Prod, release-20261214.3", "Only see"),
             ("orders-api to Prod, v2.7.2", "Only see"),
         ], CollectionOrdering.Matching);
-        await Assert.That(page.Approvals.OthersNote).IsNull();
-        await Assert.That(page.Approvals.OthersError).IsNull();
+        await Assert.That(page.Approvals!.OthersNote).IsNull();
+        await Assert.That(page.Approvals!.OthersError).IsNull();
 
         page.MoveSelection(1);
         page.MoveSelection(1);
-        await Assert.That(page.Approvals.Detail.Selected!.Id).IsEqualTo(_a115);
+        await Assert.That(page.Approvals!.Detail.Selected!.Id).IsEqualTo(_a115);
         await Assert.That(page.ShowsApproval).IsTrue();
         await Assert.That(page.SubjectName).IsEqualTo("Deploy to Prod of orders-api Deploy 20261209.0");
         page.MoveSelection(1);
@@ -69,7 +69,7 @@ public class OtherApprovalsPageTests
 
         await Assert.That(page.FoldSelection(1)).IsFalse();
         await Assert.That(page.FoldSelection(-1)).IsTrue();
-        await Assert.That(page.Approvals.VisibleRows().Count).IsEqualTo(2);
+        await Assert.That(page.Approvals!.VisibleRows().Count).IsEqualTo(2);
     }
 
     [Test]
@@ -85,8 +85,8 @@ public class OtherApprovalsPageTests
 
         using var page = await OpenAsync(test);
 
-        await Assert.That(page.Approvals.IsOthersOpen).IsTrue();
-        await Assert.That(page.Approvals.OtherRows.Count).IsEqualTo(3);
+        await Assert.That(page.Approvals!.IsOthersOpen).IsTrue();
+        await Assert.That(page.Approvals!.OtherRows.Count).IsEqualTo(3);
 
         page.OnHidden();
         var before = fixtures.Requests.Count;
@@ -104,11 +104,11 @@ public class OtherApprovalsPageTests
 
         await Assert.That(page.StartAction("select-other-approval:2")).IsTrue();
         await page.WhenLoadedAsync();
-        await Assert.That(page.Approvals.Detail.Selected!.Id).IsEqualTo(_a132);
+        await Assert.That(page.Approvals!.Detail.Selected!.Id).IsEqualTo(_a132);
 
         page.Refresh();
         await page.WhenLoadedAsync();
-        await Assert.That(page.Approvals.Detail.Selected!.Id).IsEqualTo(_a132);
+        await Assert.That(page.Approvals!.Detail.Selected!.Id).IsEqualTo(_a132);
         await Assert.That(page.StartAction("select-other-approval:9")).IsFalse();
     }
 
@@ -120,7 +120,7 @@ public class OtherApprovalsPageTests
         using var page = await OpenAsync(test);
         await Assert.That(page.StartAction("select-approval")).IsTrue();
         page.MoveSelection(-5);
-        await Assert.That(page.Approvals.Detail.Selected!.Id).IsEqualTo(_a131);
+        await Assert.That(page.Approvals!.Detail.Selected!.Id).IsEqualTo(_a131);
 
         // Meanwhile I approved a131 elsewhere: Robin Sample is still waited for.
         fixtures.Capture.MapBody = (uri, body) =>
@@ -137,13 +137,13 @@ public class OtherApprovalsPageTests
             return json.ToJsonString();
         };
         page.Refresh();
-        await Wait.UntilAsync(() => page.Approvals.Rows.Count == 1 && page.Approvals.IsOthersOpen);
+        await Wait.UntilAsync(() => page.Approvals!.Rows.Count == 1 && page.Approvals!.IsOthersOpen);
         await page.WhenLoadedAsync();
 
-        await Assert.That(page.Approvals.IsOthersOpen).IsTrue();
-        await Assert.That(page.Approvals.Detail.Selected!.Id).IsEqualTo(_a131);
-        await Assert.That(page.Approvals.Detail.Selected.ForOthers).IsTrue();
-        await Assert.That(page.Approvals.Detail.Selected.PermissionText).IsEqualTo("Only see");
+        await Assert.That(page.Approvals!.IsOthersOpen).IsTrue();
+        await Assert.That(page.Approvals!.Detail.Selected!.Id).IsEqualTo(_a131);
+        await Assert.That(page.Approvals!.Detail.Selected.ForOthers).IsTrue();
+        await Assert.That(page.Approvals!.Detail.Selected.PermissionText).IsEqualTo("Only see");
     }
 
     [Test]
@@ -155,7 +155,7 @@ public class OtherApprovalsPageTests
 
         page.StartAction("select-other-approval:2");
         await page.WhenLoadedAsync();
-        var detail = page.Approvals.Detail;
+        var detail = page.Approvals!.Detail;
         await Assert.That(detail.ApproveAction.Command.CanExecute(null)).IsFalse();
         await Assert.That(detail.RejectAction.Command.CanExecute(null)).IsFalse();
         await Assert.That(detail.UnavailableReason).StartsWith("Azure DevOps does not let you answer it");
@@ -188,8 +188,8 @@ public class OtherApprovalsPageTests
         await AssertOffAsync(page, test, "Reading…", "Its run and stage are still being read.");
         release.SetResult();
         await page.WhenLoadedAsync();
-        await Wait.UntilAsync(() => page.Approvals.Detail.Selected!.PermissionText == "You can approve");
-        await Assert.That(page.Approvals.Detail.ApproveAction.Command.CanExecute(null)).IsTrue();
+        await Wait.UntilAsync(() => page.Approvals!.Detail.Selected!.PermissionText == "You can approve");
+        await Assert.That(page.Approvals!.Detail.ApproveAction.Command.CanExecute(null)).IsTrue();
     }
 
     [Test]
@@ -201,7 +201,7 @@ public class OtherApprovalsPageTests
         {
             first.StartAction("show-other-approvals");
             await first.WhenLoadedAsync();
-            await Assert.That(first.Approvals.OtherRows[0].MayAnswer).IsTrue();
+            await Assert.That(first.Approvals!.OtherRows[0].MayAnswer).IsTrue();
         }
 
         var release = new TaskCompletionSource();
@@ -209,12 +209,12 @@ public class OtherApprovalsPageTests
         test.Services.Connection.LoadSaved();
         using var page = new DeploymentsViewModel(test.Services.Connection.Current!, test.Services, null);
         page.OnShown();
-        await Wait.UntilAsync(() => page.Approvals.OtherRows.Count == 3);
+        await Wait.UntilAsync(() => page.Approvals!.OtherRows.Count == 3);
         await Assert.That(page.StartAction("select-other-approval")).IsTrue();
 
         await AssertOffAsync(page, test, "Reading…", "Its run and stage are still being read.");
         release.SetResult();
-        await Wait.UntilAsync(() => page.Approvals.Detail.Selected!.PermissionText == "You can approve");
+        await Wait.UntilAsync(() => page.Approvals!.Detail.Selected!.PermissionText == "You can approve");
     }
 
     [Test]
@@ -227,7 +227,7 @@ public class OtherApprovalsPageTests
 
         await Assert.That(page.StartAction("select-other-approval")).IsTrue();
         await page.WhenLoadedAsync();
-        await Wait.UntilAsync(() => page.Approvals.OthersError is not null);
+        await Wait.UntilAsync(() => page.Approvals!.OthersError is not null);
 
         await AssertOffAsync(page, test, "Not read", "Its run and stage could not be read, so it cannot be answered here now. It is tried again within a minute, or open it in the browser.");
     }
@@ -240,11 +240,11 @@ public class OtherApprovalsPageTests
         using var page = await OpenAsync(test);
         page.StartAction("select-other-approval");
         await page.WhenLoadedAsync();
-        await Wait.UntilAsync(() => page.Approvals.Detail.Selected!.MayAnswer);
+        await Wait.UntilAsync(() => page.Approvals!.Detail.Selected!.MayAnswer);
 
         fixtures.Capture.Status = (_, uri) => uri.Contains("/approvals?state=pending", StringComparison.Ordinal) ? System.Net.HttpStatusCode.Forbidden : null;
         page.Refresh();
-        await Wait.UntilAsync(() => !page.Approvals.Detail.Selected!.MayAnswer);
+        await Wait.UntilAsync(() => !page.Approvals!.Detail.Selected!.MayAnswer);
 
         await AssertOffAsync(page, test, "Not read", "Its run and stage could not be read, so it cannot be answered here now. It is tried again within a minute, or open it in the browser.");
     }
@@ -272,7 +272,7 @@ public class OtherApprovalsPageTests
     // A, X, the palette, the buttons and --action all go through these commands and StartAction.
     private static async Task AssertOffAsync(DeploymentsViewModel page, TestServices test, string badge, string reason)
     {
-        var detail = page.Approvals.Detail;
+        var detail = page.Approvals!.Detail;
         await Assert.That(detail.Selected!.PermissionText).IsEqualTo(badge);
         await Assert.That(detail.ApproveAction.Command.CanExecute(null)).IsFalse();
         await Assert.That(detail.RejectAction.Command.CanExecute(null)).IsFalse();
@@ -293,8 +293,8 @@ public class OtherApprovalsPageTests
         using var test = fixtures.Services();
         using var page = await OpenAsync(test);
 
-        await Assert.That(page.Approvals.HasOthers).IsFalse();
-        await Assert.That(page.Approvals.IsShown).IsFalse();
+        await Assert.That(page.Approvals!.HasOthers).IsFalse();
+        await Assert.That(page.Approvals!.IsShown).IsFalse();
         await Assert.That(page.StartAction("show-other-approvals")).IsFalse();
         await Assert.That(page.FoldSelection(1)).IsFalse();
     }

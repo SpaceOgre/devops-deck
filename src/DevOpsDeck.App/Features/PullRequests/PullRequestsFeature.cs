@@ -1,5 +1,6 @@
 using System.Globalization;
 using DevOpsDeck.App.Features.WorkItems;
+using DevOpsDeck.App.Shared.Access;
 using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Shared.Settings;
@@ -43,11 +44,13 @@ public static class PullRequestsFeature
             context => new PullRequestsViewModel(context.Services.Connection.Current!, context.Services, context.Panes))
         {
             RequiresConnection = true,
+            Area = AccessArea.PullRequests,
         });
         shell.AddView<PullRequestsViewModel>(() => new PullRequestsView());
         shell.AddItemKind(new ItemKindDefinition(ItemKind, "pull request", OpenItem)
         {
             Keys = PullRequestKeyboard.Kind,
+            Area = AccessArea.PullRequests,
             Address = Shared.Items.ItemAddressKind.PullRequest,
             Peek = PullRequestPeek.ReadAsync,
             PartAction = PartAction,

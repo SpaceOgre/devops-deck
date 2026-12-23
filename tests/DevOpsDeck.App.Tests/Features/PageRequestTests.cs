@@ -31,8 +31,8 @@ public class PageRequestTests
         await Assert.That(await PollAndF5Async(fixtures, test, page.Refresh, page.WhenLoadedAsync, Sources())).IsEqualTo((17, 17));
 
         // With "Waiting for others" open, both read the others' runs and stages too.
-        page.Approvals.IsOthersOpen = true;
-        await page.Approvals.Lists.OthersRead;
+        page.Approvals!.IsOthersOpen = true;
+        await page.Approvals!.Lists.OthersRead;
         await page.WhenLoadedAsync();
         var before = Pending();
         await Assert.That(await PollAndF5Async(fixtures, test, page.Refresh, page.WhenLoadedAsync, Sources())).IsEqualTo((19, 19));
@@ -40,7 +40,7 @@ public class PageRequestTests
         await Assert.That(fixtures.Handler.Unmapped).IsEmpty();
 
         int Pending() => fixtures.Requests.Count(r => r.Contains("/approvals?state=pending", StringComparison.Ordinal));
-        ISyncSourceControl[] Sources() => [page.Targets.Lists!.Source, page.Approvals.Lists.Source];
+        ISyncSourceControl[] Sources() => [page.Targets.Lists!.Source, page.Approvals!.Lists.Source];
     }
 
     [Test]

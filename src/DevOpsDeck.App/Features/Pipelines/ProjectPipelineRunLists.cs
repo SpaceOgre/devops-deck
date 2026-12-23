@@ -1,3 +1,4 @@
+using DevOpsDeck.App.Shared.Access;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Lists;
 using DevOpsDeck.App.Shared.Sync;
@@ -19,7 +20,7 @@ public sealed partial class ProjectPipelineRunLists : ConnectionList<ProjectPipe
     private static readonly ConnectionShared<ProjectPipelineRunLists> _shared = new();
 
     private ProjectPipelineRunLists(ActiveConnection connection, SyncEngine sync, PipelineRunQuery query)
-        : base(connection, sync, new SyncSourceOptions(LoadProjectPipelineRuns.SourceKey(connection), VisibleInterval, BackgroundInterval), PipelinesJsonContext.Default.ProjectPipelineRunList)
+        : base(connection, sync, new SyncSourceOptions(LoadProjectPipelineRuns.SourceKey(connection), VisibleInterval, BackgroundInterval) { Area = AccessArea.Runs, ReadsPartOfArea = true }, PipelinesJsonContext.Default.ProjectPipelineRunList)
     {
         Query = query;
         Definitions = PipelineDefinitions.For(connection, sync);

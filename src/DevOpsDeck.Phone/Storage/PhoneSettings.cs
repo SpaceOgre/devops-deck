@@ -16,7 +16,7 @@ public sealed record PhoneSettings
 {
     public PhoneConnection? Connection { get; init; }
 
-    /// <summary>Android asks who it is each time the app is opened.</summary>
+    /// <summary>Android asks who it is when the app is opened, and after a minute away from it (<see cref="LockRule"/>).</summary>
     public bool AskFingerprint { get; init; }
 
     /// <summary>Nothing of the app in the list of recent apps, and no screenshots.</summary>

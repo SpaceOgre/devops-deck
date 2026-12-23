@@ -86,6 +86,7 @@ The root [AGENTS.md](../../AGENTS.md) rules apply: read it first. Every `--actio
   (the pull request, pipeline and work item panels are null then), and j/k follow the shown order. A change builds home
   again (`PageDefinition.Shape`). The empty detail text and the key map (`MyWorkKeyboard.ShownKinds`) name only the shown
   blocks' kinds, so a key of a kind that is off does nothing. With every block off the page says where to turn them on.
+  A block Azure DevOps refuses to show goes too, in place ([Limited access](limited-access.md#where-it-shows)).
   The `runs` block's row also has "Show failed runs for" (1, 3, 7 days, or until I hide them, at most 30 days;
   `pipelineRuns.failedRunDays`), which Reset to default puts back to 3; hidden runs stay hidden. A failed run can be
   [hidden on this computer](pipelines.md#hiding-a-run-on-my-work).

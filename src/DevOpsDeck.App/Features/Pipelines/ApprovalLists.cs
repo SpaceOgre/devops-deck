@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using DevOpsDeck.App.Shared.Access;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Sync;
 
@@ -26,7 +27,7 @@ public sealed partial class ApprovalLists : ConnectionList<ApprovalList>, IPipel
     private ApprovalList? _notificationApprovals;
 
     private ApprovalLists(ActiveConnection connection, SyncEngine sync)
-        : base(connection, sync, new SyncSourceOptions(LoadApprovals.SourceKey(connection), VisibleInterval, BackgroundInterval), ApprovalsJsonContext.Default.ApprovalList, readsWhileHidden: true)
+        : base(connection, sync, new SyncSourceOptions(LoadApprovals.SourceKey(connection), VisibleInterval, BackgroundInterval) { Area = AccessArea.Approvals }, ApprovalsJsonContext.Default.ApprovalList, readsWhileHidden: true)
     {
         _rounds = ApprovalRounds.For(connection, sync.Time);
         _answered = AnsweredApprovals.For(connection);

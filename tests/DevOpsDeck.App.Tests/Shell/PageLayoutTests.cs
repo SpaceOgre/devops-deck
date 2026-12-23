@@ -60,7 +60,7 @@ public class PageLayoutTests
         var read = store.Current;
         await Assert.That(store.LoadError).IsNull();
         await Assert.That(read.PageOptions.IsOff("releases")).IsTrue();
-        await Assert.That(HomeBlocks.Shown(read.PageOptions).Count).IsEqualTo(HomeBlocks.All.Count);
+        await Assert.That(HomeBlocks.Shown(read).Count).IsEqualTo(HomeBlocks.All.Count);
 
         store.Update(s => s with { Pages = s.PageOptions.WithPage("releases", on: true).WithBlock("runs", on: false) });
         var again = new SettingsStore(path).Current;
