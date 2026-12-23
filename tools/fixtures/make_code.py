@@ -247,7 +247,7 @@ def main():
                 answer(items, file, query=query(path="/" + path, **version))
                 if path.endswith("README.md"):
                     answer(f"{API}{IDS[repository]}/blobs/{sha('blob', data)}", file)
-                if path.endswith("OrderValidator.cs"):
+                if path.endswith(("OrderValidator.cs", "Så här gör vi.md", "Täckning.md")):
                     # A link may lead to a file: its path as a folder gives that file alone.
                     alone = f"{place}/alone-{n:02}.json"
                     write(DEFAULT / alone, {"count": 1, "value": [{"objectId": sha("blob", data), "gitObjectType": "blob", "path": "/" + path}]})

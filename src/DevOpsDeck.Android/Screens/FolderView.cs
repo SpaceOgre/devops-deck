@@ -233,7 +233,8 @@ internal sealed class BranchSheetView : SheetView
             rows.Add(Part("reading", [_page.All.IsSlow], () => Line(_page.All.IsSlow ? "Azure DevOps is slow to answer, still reading" : "Reading")));
         }
 
-        var shown = _page.Shown;
+        // The one that is shown comes after the default one, or it would be far down among two hundred.
+        var shown = _page.Shown.OrderBy(b => b == _page.Default ? 0 : b == _screen.Branch ? 1 : 2).ToList();
         rows.AddRange(shown.Take(Drawn).Select(b => Part($"branch {b}", [], () =>
             Choice(b, b == _page.Default ? "default" : null, b == _screen.Branch, () => Shell.Navigation.Switch(b)))));
         if (shown.Count > Drawn)

@@ -1,6 +1,5 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Layout;
 using DevOpsDeck.Phone;
 using DevOpsDeck.Phone.Code;
 using DevOpsDeck.Phone.Connection;
@@ -81,17 +80,17 @@ internal sealed class CodeView : ScreenView
 
     private Control Row(Guid id, string name, string branch, bool isRecent)
     {
-        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = Sizes.IconGap };
+        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), ColumnSpacing = Sizes.IconGap };
         row.Children.Add(Ui.Icon("Icon.Folder", colour: isRecent ? "Text.Accent" : "Text.Secondary"));
-
-        // The branch goes under the name when both do not fit beside each other.
-        var words = new WrapPanel { ItemSpacing = Sizes.IconGap, Children = { Ui.Text(name) }, VerticalAlignment = VerticalAlignment.Center };
+        row.Children.Add(Ui.Text(name).At(column: 1));
         if (isRecent)
         {
-            words.Children.Add(Ui.Small(branch));
+            // A long branch is cut before the name is.
+            var on = Ui.Text(branch, TextSize.Small, "Text.Muted", wrap: false);
+            on.MaxWidth = Sizes.Beside;
+            row.Children.Add(on.At(column: 2));
         }
 
-        row.Children.Add(words.At(column: 1));
         return Ui.RowOf(row, isRecent ? $"{name}, branch {branch}, opened recently" : name, () => _shell.Navigation.Push(new CodeFolderScreen(id, branch, "/")));
     }
 }
