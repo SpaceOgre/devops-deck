@@ -135,7 +135,7 @@ public sealed partial class BacklogBoard : ObservableObject, IWorkItemDetailHost
                 _lease.Value.Changed += OnListsChanged;
                 _lease.Value.PropertyChanged += OnListsPropertyChanged;
                 _moved.Restart(_lease.Value.Marks);
-                RestartShownMoves();
+                _orders.Restart();
                 Apply();
             }
             else if (!value && _lease is { } lease)
@@ -498,7 +498,7 @@ public sealed partial class BacklogBoard : ObservableObject, IWorkItemDetailHost
     }
 
     // The moves sent since the last read, shown before the refresh confirms them.
-    private BacklogList WithMoves(BacklogList list) => _moved.IsEmpty && _orders.Count == 0
+    private BacklogList WithMoves(BacklogList list) => _moved.IsEmpty && _orders.IsEmpty
         ? list
         : list with
         {

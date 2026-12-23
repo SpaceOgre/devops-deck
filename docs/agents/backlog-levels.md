@@ -92,12 +92,19 @@ As [Rearranging the backlog](work-items-sprints.md#rearranging-the-backlog), wit
   back, so it is not a direct action. The dialog says where it goes and that the app cannot take the place away; the toast
   has no Undo. The row stands where it would go meanwhile and goes back on Cancel. Until it is confirmed there is nothing
   to send when the app closes. From then on the item moves directly, with Undo, as any other.
-- While the placement waits for another send, a further key or drop on the item changes that same placement: one question,
-  one request. Once the dialog is open nothing moves the item behind it (`OrderReasons.AskedReason`). A placement that is
+- While the placement waits for another send, a further key or drop on the item makes it anew, after the moves made since
+  (which are reworked without it): still one question, one request. Once the dialog is open nothing moves the item behind it (`OrderReasons.AskedReason`). A placement that is
   cancelled, refused or dropped takes the item's later moves with it. No direct move is ever sent for an item without a
   place in the list last read, unless its placement was accepted; nor a placement for one somebody has placed meanwhile.
 - When the read after it still shows no value, the notice says that Azure DevOps gave none (`StillUnplaced`). In fixture
   mode it always does: the fixtures never change.
+- **A move that was not made** (`OrderQueue.TakeBack`: cancelled, refused, not answered) is taken out of the waiting ones
+  after it. Each keeps the order it was made in (`OrderChange.Before`, `After`) and is made again on the order without that
+  move: first or last if it was, else beside the nearest item it passed. One that then changes nothing goes too, and one
+  that cannot be made without it says which move it was made after. Only our own changes are reworked so, never from a list
+  read since, so the check below still finds a colleague's. After a send that failed the next one reads the list first.
+- **The first reason stays**: the notice of a move sent or refused right after a failure keeps that failure as its first
+  line (`ActionPipeline.KeepFailure`), also while the next question is open.
 - **Undo after another level or view was shown** reads that level's list first; a changed order, or a list that cannot be
   read, sends nothing and says so.
 - **Where the item itself stands** is checked for every move and Undo (`BacklogMoveSend.WhyNot`): with our accepted moves

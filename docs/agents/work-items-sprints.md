@@ -345,7 +345,7 @@ The drag is `Shared/Design/RowDrag` (`IRowDragHandler`; lists and drop line are 
 move-up|move-down|move-top|move-bottom` moves the selected story (sent at once by the screenshot's wait; fixture mode
 only) and `drop-line:<id>` shows the drop line above that story and sends nothing.
 
-What must change together: `BacklogOrder`, `ReorderBacklogStory`, `BacklogBoard.Reorder`, `BacklogMoveSend`, `SprintsViewModel.MoveRow`,
+What must change together: `BacklogOrder`, `OrderQueue`, `ReorderBacklogStory`, `BacklogBoard.Reorder`, `BacklogMoveSend`, `SprintsViewModel.MoveRow`,
 `PaneKeys.RowMoveFor`, `SprintsView` (the drop line), `RowDrag`, `DirectActions.Names`, the help topic,
 `BacklogReorderTests`, `BacklogExitTests`, `BacklogOrderListsTests`, `BacklogDragWindowTests` and the fixtures' order values and `PATCH`
 lines (`tools/fixtures/make_backlog.py`).

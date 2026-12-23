@@ -871,6 +871,15 @@ public sealed partial class ActionPipeline : ObservableObject
         LastResult = new ActionResult(false, message);
     }
 
+    /// <summary>Puts <paramref name="earlier"/>, when it is a failure, first in the notice of what a caller ran right after it.</summary>
+    public void KeepFailure(ActionResult? earlier)
+    {
+        if (earlier is { Succeeded: false } && earlier.Message != FinishTheOpenActionFirst && LastResult?.Message.StartsWith(earlier.Message, StringComparison.Ordinal) != true)
+        {
+            LastResult = LastResult is { } last ? last with { Succeeded = false, Message = $"{earlier.Message}\n{last.Message}" } : earlier;
+        }
+    }
+
     /// <summary>
     /// Reports something done on this computer only (a run hidden), with Undo in the notice and the palette
     /// (<see cref="PendingUndo"/>): <paramref name="undo"/> is refused after the connection or profile changed, as a

@@ -26,15 +26,24 @@ internal sealed class OrderChange
     /// <summary>Its parent: as read just before the move was sent, once it was.</summary>
     public required int ParentId { get; set; }
 
-    public required int FromIndex { get; init; }
+    /// <summary>Its group's order as the move was made in, with our moves before it: ids of what has a place.</summary>
+    public required IReadOnlyList<int> Before { get; set; }
 
-    public required StoryNeighbours From { get; init; }
+    /// <summary>The same order with this move made.</summary>
+    public required IReadOnlyList<int> After { get; set; }
 
-    public int ToIndex { get; set; }
+    public int FromIndex => WasUnplaced ? After.Count - 1 : Before.ToList().IndexOf(Id);
 
-    public required StoryNeighbours To { get; set; }
+    public StoryNeighbours From => BacklogOrder.NeighboursOf(Before, Id);
 
-    public required int Count { get; init; }
+    public int ToIndex => After.ToList().IndexOf(Id);
+
+    public StoryNeighbours To => BacklogOrder.NeighboursOf(After, Id);
+
+    public int Count => After.Count;
+
+    /// <summary>The move it was made after was not made, and it cannot be made without it.</summary>
+    public string? Lost { get; private set; }
 
     /// <summary>It had no place in the order before. The app cannot take a place away again, so this move asks first.</summary>
     public bool WasUnplaced { get; init; }
@@ -57,7 +66,7 @@ internal sealed class OrderChange
     public long? SentAfter { get; set; }
 
     /// <summary>The first move of item <paramref name="id"/> of <paramref name="list"/>, from its place in <paramref name="order"/>.</summary>
-    public static OrderChange Of(BacklogList list, StoryOrder order, int id, StoryNeighbours to)
+    public static OrderChange Of(BacklogList list, StoryOrder order, int id, IReadOnlyList<int> after)
     {
         var story = list.Stories.First(s => s.Id == id);
         var sprint = list.Sprints.FirstOrDefault(s => BacklogRules.KeyOf(s) == order.Key);
@@ -69,13 +78,36 @@ internal sealed class OrderChange
             IterationId = sprint?.Id,
             IterationPath = sprint?.Path,
             ParentId = story.ParentId ?? 0,
-            FromIndex = Math.Min(order.Index, order.Ids.Count - 1),
-            From = BacklogOrder.NeighboursOf(order.Ids, id),
-            To = to,
-            Count = order.Ids.Count,
+            Before = order.IsUnplaced ? [.. order.Ids.Where(i => i != id)] : order.Ids,
+            After = after,
             WasUnplaced = order.IsUnplaced,
             IsUnanswered = order.IsUnplaced,
         };
+    }
+
+    /// <summary>
+    /// Makes this move again on <paramref name="before"/>, the order without <paramref name="gone"/>: first or last if it was,
+    /// else beside the nearest item it passed. False when the item is not in that order.
+    /// </summary>
+    public bool Rework(IReadOnlyList<int> before, OrderChange gone)
+    {
+        if (!WasUnplaced && !before.Contains(Id))
+        {
+            // It is taken back when its turn comes; until then it moves nothing.
+            Lost = gone.Name;
+            (Before, After) = (before, before);
+            return false;
+        }
+
+        var others = before.Where(i => i != Id).ToList();
+        var known = After.Where(i => i == Id || (i != gone.Id && others.Contains(i))).ToList();
+        var (previous, next) = BacklogOrder.NeighboursOf(known, Id);
+        var at = ToIndex == 0 ? 0
+            : ToIndex == Count - 1 ? others.Count
+            : next != 0 && (previous == 0 || ToIndex < FromIndex) ? others.IndexOf(next)
+            : others.IndexOf(previous) + 1;
+        (Before, After) = (before, BacklogOrder.Moved(before, Id, at));
+        return true;
     }
 
     /// <summary>The move back: its Undo, and Undo's own Undo.</summary>
@@ -87,11 +119,8 @@ internal sealed class OrderChange
         IterationId = IterationId,
         IterationPath = IterationPath,
         ParentId = ParentId,
-        FromIndex = ToIndex,
-        From = To,
-        ToIndex = FromIndex,
-        To = From,
-        Count = Count,
+        Before = After,
+        After = Before,
         Action = IsUndo ? (FromIndex > ToIndex ? ReorderBacklogStory.Down : ReorderBacklogStory.Up) : ReorderBacklogStory.Restore,
         IsUndo = !IsUndo,
         IsSealed = true,

@@ -650,13 +650,15 @@ public class BacklogReorderTests
     }
 
     [Test]
-    public async Task A_second_move_is_not_sent_when_the_first_failed_and_left_its_neighbours_apart()
+    public async Task A_second_move_is_sent_without_the_first_one_that_was_refused_and_the_refusal_stays_readable()
     {
         await using var page = await Backlog.OpenAsync(4166);
         var release = page.HoldWrites();
-        page.Fixtures.Capture.Status = (method, _) => method == "PATCH" ? HttpStatusCode.Forbidden : null;
+        var patches = 0;
+        page.Fixtures.Capture.Status = (method, _) => method == "PATCH" && Interlocked.Increment(ref patches) == 1 ? HttpStatusCode.Forbidden : null;
+        var parent = page.ParentOf(4165);
 
-        // 4166 to the top, then 4165 between it and 4160: without the first move, 4160 comes before 4166.
+        // 4166 to the top, then 4165 between it and 4160: without the first move that is before 4160.
         page.Page.MoveRow(BacklogOrder.Up);
         page.Select(4165);
         page.Page.MoveRow(BacklogOrder.Up);
@@ -664,8 +666,10 @@ public class BacklogReorderTests
         release.SetResult();
         await page.Page.Backlog.WhenMovesSettledAsync();
 
-        await Assert.That(page.Sent.Count).IsEqualTo(1);
-        await Assert.That(page.Actions.LastResult!.Message).IsEqualTo("The move of User Story 4165 was not sent: the list has changed since.");
+        await Assert.That(page.Actions.LastResult!.Message).StartsWith("User Story 4166 was not moved. ").And.EndsWith("\nMoved User Story 4165 up 2 places, now 1 of 5.");
+        await Assert.That(page.Actions.LastResult!.Succeeded).IsFalse();
+        await Assert.That(page.Sent[^1].Body).IsEqualTo(Body(4165, parent, 0, 4160));
+        await Assert.That(page.Actions.PendingUndo).IsNotNull();
     }
 
     private static string WithParent(string text, int id, int parent)

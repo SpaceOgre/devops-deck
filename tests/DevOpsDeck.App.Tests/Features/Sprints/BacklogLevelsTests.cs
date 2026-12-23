@@ -304,6 +304,7 @@ public class BacklogLevelsTests
             await page.Services.Sync.WhenSettledAsync();
             page.GivePlace(4326);
             await page.ConfirmAsync();
+            await Assert.That(page.Actions.LastResult!.Message).IsEqualTo("Placed Idea 4326, now 5 of 6.");
             await Assert.That(page.Sent.Count).IsEqualTo(2);
             await Assert.That(page.Sent[1].Body).IsEqualTo(Body(4326, 0, 4323, 4324));
             await Assert.That(page.Actions.PendingUndo).IsNull();
@@ -317,6 +318,87 @@ public class BacklogLevelsTests
         await Assert.That(page.Sent.Count).IsEqualTo(1);
         await BacklogViewTests.RefreshAsync(page.Board.Lists!.Source);
         await Assert.That(page.Groups()[1]).IsEqualTo("Not placed yet | 2, newest last | 4325 4326");
+    }
+
+    // While 4321 is being moved up (the order is then 4321 4320 4322 4323 4324): 4326 to the bottom, 4324 up over 4323.
+    private static async Task<(Level Page, TaskCompletionSource Release)> PlacedThenMovedAsync()
+    {
+        var page = await Level.OpenAsync("Ideas", 4321);
+        var release = await page.HoldFirstMoveAsync();
+        page.Select(4326);
+        page.Page.MoveRow(BacklogOrder.Bottom);
+        page.Select(4324);
+        page.Page.MoveRow(BacklogOrder.Up);
+        await Assert.That(page.Placed()).IsEquivalentTo([4321, 4320, 4322, 4324, 4323, 4326], CollectionOrdering.Matching);
+        return (page, release);
+    }
+
+    [Test]
+    public async Task A_press_on_a_waiting_placement_after_another_move_sends_both()
+    {
+        var (page, release) = await PlacedThenMovedAsync();
+        await using var disposing = page;
+        page.Select(4326);
+        page.Page.MoveRow(BacklogOrder.Up);
+        await Assert.That(page.Placed()).IsEquivalentTo([4321, 4320, 4322, 4324, 4326, 4323], CollectionOrdering.Matching);
+
+        release.SetResult();
+        await Wait.UntilAsync(() => page.Actions.Pending is not null, "the placement is asked about");
+        await Assert.That(page.Sent.Select(s => s.Body)).IsEquivalentTo([Body(4321, 4090, 0, 4320), Body(4324, 0, 4322, 4323)], CollectionOrdering.Matching);
+        await Assert.That(page.Actions.Pending!.Consequence).StartsWith("It goes between Idea 4324 (").And.Contains(" and Idea 4323 (");
+        await page.ConfirmAsync();
+        await Assert.That(page.Sent.Count).IsEqualTo(3);
+        await Assert.That(page.Sent[2].Body).IsEqualTo(Body(4326, 0, 4324, 4323));
+    }
+
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task A_move_made_after_a_placement_that_is_cancelled_goes_without_it_unless_a_colleague_moved_its_item(bool moved)
+    {
+        var (page, release) = await PlacedThenMovedAsync();
+        await using var disposing = page;
+        release.SetResult();
+        await Wait.UntilAsync(() => page.Actions.Pending is not null, "the placement is asked about");
+        page.Reorder(moved ? [4321, 4324, 4320, 4322, 4323, 4325, 4326] : [4321, 4320, 4322, 4323, 4324, 4325, 4326]);
+        await BacklogViewTests.RefreshAsync(page.Board.Lists!.Source);
+        page.Actions.CancelCommand.Execute(null);
+        await page.PauseAsync();
+
+        if (moved)
+        {
+            await Assert.That(page.Actions.LastResult!.Message).IsEqualTo("The move of Idea 4324 was not sent: Idea 4324 has been moved since, or an item beside it has.");
+            await Assert.That(page.Sent.Count).IsEqualTo(1);
+            await Assert.That(page.Placed()).IsEquivalentTo([4321, 4324, 4320, 4322, 4323], CollectionOrdering.Matching);
+            return;
+        }
+
+        await Assert.That(page.Actions.LastResult!.Message).IsEqualTo("Moved Idea 4324 up 1 place, now 4 of 5.");
+        await Assert.That(page.Sent.Count).IsEqualTo(2);
+        await Assert.That(page.Sent[1].Body).IsEqualTo(Body(4324, 0, 4322, 4323));
+        await Assert.That(page.Groups()[1]).IsEqualTo("Not placed yet | 2, newest last | 4325 4326");
+    }
+
+    [Test]
+    public async Task A_second_placement_is_asked_about_when_the_first_is_cancelled()
+    {
+        await using var page = await Level.OpenAsync("Ideas", 4322);
+        var release = await page.HoldFirstMoveAsync();
+        page.Select(4325);
+        page.Page.MoveRow(BacklogOrder.Bottom);
+        page.Select(4326);
+        page.Page.MoveRow(BacklogOrder.Bottom);
+        release.SetResult();
+        await Wait.UntilAsync(() => page.Actions.Pending is not null, "the first is asked about");
+        await Assert.That(page.Actions.Pending!.Title).Contains("4325");
+        page.Actions.CancelCommand.Execute(null);
+        await Wait.UntilAsync(() => page.Actions.Pending?.Title.Contains("4326", StringComparison.Ordinal) == true, "the second is asked about");
+        await Assert.That(page.Actions.Pending!.Consequence).StartsWith("It goes last of those that have a place, after Idea 4324 (");
+        await page.ConfirmAsync();
+
+        await Assert.That(page.Sent.Count).IsEqualTo(2);
+        await Assert.That(page.Sent[1].Body).IsEqualTo(Body(4326, 0, 4324, 0));
+        await Assert.That(page.Groups()[1]).Contains("4325");
     }
 
     [Test]
