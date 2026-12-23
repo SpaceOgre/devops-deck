@@ -75,6 +75,13 @@ unknown and not yet compared.
 
 `--action`: `save-draft` in an open comment dialog, `publish-drafts` and `show-drafts` on a pull request with drafts.
 
+## Not verified
+
+The REST API documents no draft of a comment, and the web keeps its own in the browser, so these drafts are the app's alone.
+Assumed, and not checked on a real organisation: a thread with `threadContext.filePath` and no positions is a comment on
+the file; one created on an earlier iteration is tracked to the latest; a text comes back as it was sent but for line ends,
+which is how one without a clear answer is found again.
+
 ## What must change together
 
 - **What is stored**: `CommentDraft`, `DraftsFile`, `CommentDraftStoreTests`, the help topic `what-is-stored.md`.
