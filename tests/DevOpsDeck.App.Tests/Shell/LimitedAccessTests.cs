@@ -462,7 +462,9 @@ public class LimitedAccessTests
     }
 
     [Test]
-    public async Task A_refused_kind_of_notification_is_quiet_and_comes_back_with_the_access()
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task A_refused_kind_of_notification_is_quiet_and_comes_back_with_the_access(bool whileRunning)
     {
         using var fixtures = new DefaultFixtures();
         using var test = fixtures.Services();
@@ -473,10 +475,21 @@ public class LimitedAccessTests
         var name = NotificationKinds.Name(NotificationKind.ReviewRequested);
         var connection = test.Services.Connection.Current!.CacheKey;
         await test.Snapshots.RecordNotificationsAsync(connection, name, ["review:1"], test.Time.GetUtcNow());
-        Know(test, AccessArea.PullRequests);
+        if (!whileRunning)
+        {
+            Know(test, AccessArea.PullRequests);
+        }
+
         using var service = new NotificationService(
             [.. PullRequestNotifications.Feeds(), .. PipelineNotifications.Feeds()], test.Services, new RecordingNavigator());
         service.Start();
+        if (whileRunning)
+        {
+            Know(test, AccessArea.PullRequests);
+        }
+
+        await service.WhenIdleAsync();
+        await Assert.That((await test.Snapshots.GetNotificationsAsync(connection, name)).HasBaseline).IsFalse();
         await Assert.That(service.Subscribed).IsEquivalentTo([NotificationKind.MyRunFailed, NotificationKind.ApprovalWaiting]);
         await Assert.That(PullRequestLists.Peek(test.Services.Connection.Current!)).IsNull();
 
