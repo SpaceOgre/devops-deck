@@ -29,8 +29,11 @@ internal static class ItemRows
             () => shell.Navigation.Push(new PullRequestScreen(pr.Id)));
     }
 
-    internal static Control WorkItem(Shell shell, WorkItemRow item) =>
-        Ui.ListRow(TypeIcon(item), Ui.Text(item.Title), Ui.Wrapped(Ui.Small(Ui.Count(item.Id)), Ui.Badge(item.State, item.Status)),
+    /// <param name="shell">The shell.</param>
+    /// <param name="item">The work item.</param>
+    /// <param name="withType">Its number has its type's name before it: where work items of any type are linked.</param>
+    internal static Control WorkItem(Shell shell, WorkItemRow item, bool withType = false) =>
+        Ui.ListRow(TypeIcon(item), Ui.Text(item.Title), Ui.Wrapped(Ui.Small(withType ? $"{item.Type} {Ui.Count(item.Id)}" : Ui.Count(item.Id)), Ui.Badge(item.State, item.Status)),
             $"{item.Type} {item.Id}, {item.Title}, {item.State}", () => Open(shell, item));
 
     /// <summary>A pull request linked to a work item; one of another project opens in the browser, and shows that it does.</summary>
@@ -117,6 +120,21 @@ internal static class ItemRows
     }
 
     private static void Open(Shell shell, WorkItemRow item) => shell.Navigation.Push(new WorkItemScreen(item.Id));
+
+    /// <summary>A work item's type and number for the bar over its page. A long type is cut, not the number after it.</summary>
+    /// <param name="type">The type's name.</param>
+    /// <param name="id">The number.</param>
+    /// <param name="item">The work item, or null while it is not known: the icon is then the one of a type without its own.</param>
+    internal static Control TypeAndNumber(string type, int id, WorkItemRow? item)
+    {
+        var icon = item is null ? Ui.Icon(WorkItemRules.IconKey(type)) : TypeIcon(item);
+        var name = Ui.Text(type, TextSize.Type, bold: true, wrap: false);
+        var number = Ui.Text(Ui.Count(id), TextSize.Number, "Text.Muted", wrap: false);
+        icon.Margin = new Thickness(0, 0, Sizes.SmallGap, 0);
+        DockPanel.SetDock(icon, Dock.Left);
+        DockPanel.SetDock(number, Dock.Right);
+        return new SpokenLine { HorizontalAlignment = HorizontalAlignment.Left, HorizontalSpacing = Sizes.Gap, Children = { icon, number, name } }.Named($"{type} {id}");
+    }
 
     private static Viewbox TypeIcon(WorkItemRow item, double size = Sizes.Icon) =>
         Ui.Icon(item.Icon, size, brush: Color.TryParse(item.TypeColour, out var colour) ? new SolidColorBrush(colour) : null);

@@ -36,6 +36,19 @@ public sealed class WorkItemPageTests
         await Assert.That(_watched.Asked.Count).IsEqualTo(requests).Because(string.Join('\n', _watched.Asked));
     }
 
+    /// <summary>The bar over the page names the type as Azure DevOps does, and something true until it is known.</summary>
+    [Test]
+    public async Task Its_type_is_named_once_it_is_known()
+    {
+        using var phone = _watched.Open();
+        var page = phone.Session.WorkItem(4124);
+        await Assert.That(page.TypeName).IsEqualTo("Work item");
+        await page.OpenAsync();
+        await Assert.That(page.TypeName).IsEqualTo("Bug");
+        await Assert.That(page.Shown!.TypeColour).IsNotNull();
+        await Assert.That(page.Family.Value!.Parent!.Type).IsEqualTo("Feature");
+    }
+
     [Test]
     public async Task A_story_has_its_tasks_and_its_texts()
     {

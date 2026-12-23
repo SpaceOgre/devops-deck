@@ -55,8 +55,8 @@ internal sealed class WorkItemView : ScreenView
     private void Draw()
     {
         var item = _page.Shown;
-        _header.Child = Part("header", [item?.Type, item?.Title, _page.OtherProject], () => ItemHeader.Build(
-            _shell, $"{item?.Type ?? "Work item"} {_page.Id}", $"{_page.Id} {item?.Title}", Address));
+        _header.Child = Part("header", [_page.TypeName, item?.TypeColour, item?.Title, _page.OtherProject], () => ItemHeader.Build(
+            _shell, ItemRows.TypeAndNumber(_page.TypeName, _page.Id, item), $"{_page.Id} {item?.Title}", Address));
 
         List<Control> parts = [];
         if (_page.Read.Trouble is { } trouble && !_page.Read.IsReading)
@@ -70,7 +70,7 @@ internal sealed class WorkItemView : ScreenView
         }
         else if (_page.Read.IsSlow || _page.Family.IsSlow || _page.Discussion.IsSlow)
         {
-            parts.Add(Part("slow", [], () => Line("Azure DevOps is slow to answer, still reading")));
+            parts.Add(Slow());
         }
 
         parts.Add(Part("facts", [item, _page.Read.Value, _page.Sprint], () => Facts(item)));
@@ -141,7 +141,7 @@ internal sealed class WorkItemView : ScreenView
         List<Control> parts = [];
         if (family.Value?.Parent is { } parent)
         {
-            parts.Add(Part("parent", [parent], () => new StackPanel { Children = { Ui.Section("Parent"), ItemRows.WorkItem(_shell, parent) } }));
+            parts.Add(Part("parent", [parent], () => new StackPanel { Children = { Ui.Section("Parent"), ItemRows.WorkItem(_shell, parent, withType: true) } }));
         }
 
         parts.Add(Part("description", [details.Description], () => Ui.Padded(
@@ -152,7 +152,7 @@ internal sealed class WorkItemView : ScreenView
             _page.ChildrenTitle,
             family.Value?.Progress is { } done ? string.Create(Ui.English, $"{done.Done} of {done.Total} done") : null,
             family,
-            family.Value?.Children.Select(c => ItemRows.WorkItem(_shell, c)),
+            family.Value?.Children.Select(c => ItemRows.WorkItem(_shell, c, withType: true)),
             "Nothing is under it.")));
         parts.Add(Part("pull requests", [linked.Value, linked.IsReading && linked.Value is null, linked.Trouble], () => Linked(
             "Pull requests",
