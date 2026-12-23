@@ -121,7 +121,8 @@ every return to the app asks it (`ScreenView.Opened`), so what it lets through i
 
 Every rule is the desktop's, from Core ([Work items and sprints](work-items-sprints.md)): a sprint's phase, which types are
 stories, where bugs sit, the backlog's order, what counts as done. Types, states and colours are what Azure DevOps
-says; the phone has no profile, so it says "Current sprint" and never names a release phase or an environment.
+says; the phone has no profile, so it says how many days a sprint has left, when it ended or when it starts, and never
+names a release phase or an environment.
 
 - **`SprintsPage`** holds one sprint or the backlog. Without a choice it is the current sprint that began last,
   else the next one, else the last one.
@@ -290,15 +291,22 @@ need no button (pull down).
 - Sizes: `PhoneType` sets the design's font sizes to a phone's, times Android's font size setting; when that changes the
   activity is made anew. The words of the bar at the bottom stop growing at 1.3, with a size of their own (`TextSize.InBar`):
   a size set on a text goes when the theme changes. Whatever is tapped is at least 48 dp.
-- The search and Settings are over each of the four places (`PlaceHeader`); a long sprint name gives way to them. A page opened
-  from a place has back, share and the browser there.
+- **The four places begin at the same height** (`PlaceHeader`): a title and one line under it (`PlaceLine`), each on one line
+  at every font size, with the search and Settings beside them. The title stops growing at 1.3 (`TextSize.Place`), and a long
+  sprint name is cut in its middle. When the line is too long its time goes first, whole, and only then is the rest cut. What
+  went wrong, and that an answer takes long, stands under the header (`ScreenView.Says`), never in the line.
+- A page opened from a place has back, share and the browser in a bar that stays when it scrolls (`ItemHeader`). A work item's
+  has its type's icon, name and number there (`ItemRows.TypeAndNumber`): the icon and colour of the lists, and the lists' icon
+  for an unknown type until it is known, in the same place. A long type name is cut, not the
+  number, and both stop growing at 1.3 (`TextSize.Type`): `User Story` is whole on a phone 360 dp wide.
 - A link to a pull request or work item of this project opens here, and anything else in the browser.
 - **A work item or pull request named in a text** (`#4102`, `!4817`) is one line: icon, number, title, state (`MentionChip` in
   `Controls/Mentions.cs`). Its title is cut first, then its state (`MentionLine.Share`), so it is never wider than the text, and
   it stands on the baseline of the words around it. The marks right after it are drawn with it (`MentionLine.After`): the text
   could begin a line with them otherwise. These renderers go over the desktop's through `MarkdownView.Own`, which the
   desktop leaves empty. What is not known stays as it was written.
-- On a page a linked item is a row (`ItemRows`): a work item's parent is the first of its Overview.
+- On a page a linked item is a row (`ItemRows`), and a work item's row names its type there (`Epic 4080`), which the lists leave
+  to its icon. A work item's parent is the first of its Overview.
 - `SprintsView` draws 60 rows and more as they are scrolled to.
 
 ## Not tried

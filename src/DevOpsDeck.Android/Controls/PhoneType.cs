@@ -39,9 +39,13 @@ internal static class PhoneType
             app.Resources[key] = Math.Round(size * factor, 1);
         }
 
-        // The small size where there is no room for the largest settings. A size of its own, not one set on the words: a
+        // Sizes where there is no room for the largest settings. They are sizes of their own, not ones set on the words: a
         // new theme gives every text its token's size again.
-        app.Resources[TextSize.InBar] = Math.Round(13 * Math.Min(factor, 1.3), 1);
+        foreach (var (key, size) in new[] { (TextSize.InBar, 13), (TextSize.Place, 22), (TextSize.Type, 17), (TextSize.Number, 15) })
+        {
+            app.Resources[key] = Math.Round(size * Math.Min(factor, 1.3), 1);
+        }
+
         app.Resources[TextSize.Name] = Name;
 
         // Inter is not in the app: Android's own font, which also has every alphabet a name is written in.

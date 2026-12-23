@@ -11,6 +11,13 @@ internal static class TextSize
     /// <summary>The app's name under its logo.</summary>
     internal const string Name = "FontSize.Phone.Name";
 
+    /// <summary>A place's title, on one line.</summary>
+    internal const string Place = "FontSize.Phone.Place";
+
+    /// <summary>A work item's type and its number, in the bar over its page.</summary>
+    internal const string Type = "FontSize.Phone.Type";
+    internal const string Number = "FontSize.Phone.Number";
+
     /// <summary>The words of the bar at the bottom.</summary>
     internal const string InBar = "FontSize.Phone.InBar";
 }
