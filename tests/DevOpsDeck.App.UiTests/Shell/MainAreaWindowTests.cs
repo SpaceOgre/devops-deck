@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using DevOpsDeck.App.Features.Help;
 using DevOpsDeck.App.Features.PullRequests;
@@ -352,13 +353,20 @@ public class MainAreaWindowTests
 
                 async Task Click(Control control, int times = 1)
                 {
+                    // A double click is two presses within the system's time for one. A busy machine can be slower than
+                    // that, which makes them two single clicks: pressed again until the platform counts them.
+                    var counted = 0;
+                    void Count(object? sender, PointerPressedEventArgs e) => counted = e.ClickCount;
+                    window.AddHandler(InputElement.PointerPressedEvent, Count, RoutingStrategies.Tunnel);
                     var at = Boxes.Of(control, window).Center;
-                    for (var i = 0; i < times; i++)
+                    for (var i = 0; i < 10 && counted < times; i++)
                     {
                         window.MouseDown(at, MouseButton.Left);
                         window.MouseUp(at, MouseButton.Left);
                     }
 
+                    window.RemoveHandler(InputElement.PointerPressedEvent, Count);
+                    Is(counted == times, $"{times} clicks counted as {counted}");
                     await shell.WhenIdleAsync();
                     await Layouts.SettleAsync(window);
                 }
