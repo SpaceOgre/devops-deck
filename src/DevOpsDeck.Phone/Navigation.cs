@@ -6,7 +6,7 @@ namespace DevOpsDeck.Phone;
 /// <summary>The places at the bottom, in their order.</summary>
 public enum Place
 {
-    Mine,
+    MyWork,
     Sprints,
     PullRequests,
     Code,
@@ -79,11 +79,11 @@ public sealed record SettingsScreen : Screen;
 
 /// <summary>
 /// The one back stack: a place at its bottom, what was opened from it above. Another place starts a new stack; back from
-/// a place goes to Mine, and from Mine out of the app.
+/// a place goes to My work, and from My work out of the app.
 /// </summary>
 public sealed class Navigation
 {
-    private readonly List<Screen> _stack = [new PlaceScreen(Place.Mine)];
+    private readonly List<Screen> _stack = [new PlaceScreen(Place.MyWork)];
 
     /// <summary>Raised when the screen on top is another one, or changed.</summary>
     public event Action? Changed;
@@ -94,7 +94,17 @@ public sealed class Navigation
 
     public Place Place => ((PlaceScreen)_stack[0]).Place;
 
-    public bool CanGoBack => _stack.Count > 1 || Place != Place.Mine;
+    public bool CanGoBack => _stack.Count > 1 || Place != Place.MyWork;
+
+    /// <summary>What a place is called: in the bar, over its screen and for a screen reader.</summary>
+    public static string NameOf(Place place) => place switch
+    {
+        Place.MyWork => "My work",
+        Place.Sprints => "Sprints",
+        Place.PullRequests => "Pull requests",
+        Place.Code => "Code",
+        _ => throw new ArgumentOutOfRangeException(nameof(place)),
+    };
 
     public void Go(Place place)
     {
@@ -134,12 +144,12 @@ public sealed class Navigation
             return true;
         }
 
-        if (Place == Place.Mine)
+        if (Place == Place.MyWork)
         {
             return false;
         }
 
-        Go(Place.Mine);
+        Go(Place.MyWork);
         return true;
     }
 
@@ -167,7 +177,7 @@ public sealed class Navigation
         }
         catch (JsonException)
         {
-            // Of another version of the app: start at Mine.
+            // Of another version of the app: start at My work.
         }
     }
 }

@@ -7,7 +7,7 @@ using DevOpsDeck.App.Shared.Sync;
 namespace DevOpsDeck.Phone.Lists;
 
 /// <summary>
-/// The lists of the Mine and Pull requests places, which share them. Read when a place is shown and they are older than
+/// The lists of the My work and Pull requests places, which share them. Read when a place is shown and they are older than
 /// <see cref="Load{T}.FreshFor"/>, and when pulled down; never in the background. What was read last is shown meanwhile.
 /// </summary>
 public sealed class PhoneLists
@@ -59,7 +59,7 @@ public sealed class PhoneLists
     public async Task RefreshAsync(Place place, bool pulled)
     {
         var wanted = new List<Task<bool>>();
-        if (place is Place.Mine or Place.PullRequests)
+        if (place is Place.MyWork or Place.PullRequests)
         {
             wanted.Add(ReadAsync<IReadOnlyList<PullRequestRow>>(ToReview, "to-review", RowsJsonContext.Default.IReadOnlyListPullRequestRow, pulled, async ct =>
                 Rows((await LoadPullRequests.ReviewingAsync(_connection, ct)).Items.Where(p => p.Group == PullRequestGroup.NeedsMyReview))));
@@ -67,7 +67,7 @@ public sealed class PhoneLists
                 Rows((await LoadPullRequests.CreatedByMeAsync(_connection, ct)).Items)));
         }
 
-        if (place == Place.Mine)
+        if (place == Place.MyWork)
         {
             wanted.Add(ReadAsync(WorkItems, "my-work-items", RowsJsonContext.Default.IReadOnlyListWorkItemRow, pulled, async ct =>
                 WorkItemRow.Mine(await LoadWorkItems.RunAsync(_connection, _states, _time, ct))));
@@ -123,7 +123,7 @@ public sealed class PhoneLists
     {
         yield return (ToReview.Trouble, ToReview.ReadAt, ToReview.IsReading, ToReview.IsSlow);
         yield return (Created.Trouble, Created.ReadAt, Created.IsReading, Created.IsSlow);
-        if (place == Place.Mine)
+        if (place == Place.MyWork)
         {
             yield return (WorkItems.Trouble, WorkItems.ReadAt, WorkItems.IsReading, WorkItems.IsSlow);
         }

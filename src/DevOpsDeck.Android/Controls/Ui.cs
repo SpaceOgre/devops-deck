@@ -104,16 +104,16 @@ internal static class Ui
     internal static Border Padded(Control content, double top = 0, double bottom = Sizes.Gap) =>
         new() { Child = content, Padding = new Thickness(Sizes.Edge, top, Sizes.Edge, bottom) };
 
-    internal static Border Badge(string text, string tone) => new Border
+    internal static Border Badge(string text, string tone, bool wrap = true) => new Border
     {
         CornerRadius = new CornerRadius(Sizes.SmallRadius),
         Padding = new Thickness(Sizes.Gap, 2),
-        Child = Small(text, $"Status.{tone}.Foreground"),
+        Child = Text(text, TextSize.Small, $"Status.{tone}.Foreground", wrap: wrap),
         VerticalAlignment = VerticalAlignment.Center,
         HorizontalAlignment = HorizontalAlignment.Left,
     }.Token(Border.BackgroundProperty, $"Status.{tone}.Background");
 
-    internal static Border Badge(string text, StatusKind status) => Badge(text, status.ToString());
+    internal static Border Badge(string text, StatusKind status, bool wrap = true) => Badge(text, status.ToString(), wrap);
 
     /// <summary>A person with their name; the name is cut before it makes the row wider.</summary>
     internal static Control Person(Phone.Connection.PersonPictures? pictures, App.Shared.People.PersonKey person, string? after = null) =>

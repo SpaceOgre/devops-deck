@@ -13,15 +13,15 @@ public sealed class PhoneListsTests
     {
         using var phone = new InventedPhone();
         var lists = phone.Session.Lists;
-        await lists.RefreshAsync(Place.Mine, pulled: false);
+        await lists.RefreshAsync(Place.MyWork, pulled: false);
 
-        await Assert.That(lists.TroubleOf(Place.Mine)).IsNull();
+        await Assert.That(lists.TroubleOf(Place.MyWork)).IsNull();
         await Assert.That(lists.ToReview.Value!).IsNotEmpty();
         await Assert.That(lists.Created.Value!).IsNotEmpty();
         await Assert.That(lists.WorkItems.Value!).IsNotEmpty();
         await Assert.That(phone.Unanswered).IsEmpty();
         await Assert.That(phone.Requests.GroupBy(r => r).Where(r => r.Count() > 1 && !r.Key.StartsWith("POST ", StringComparison.Ordinal)).Select(r => r.Key)).IsEmpty();
-        Console.WriteLine($"Mine: {phone.Requests.Count} requests, {lists.ToReview.Value!.Count} + {lists.Created.Value!.Count} pull requests, {lists.WorkItems.Value!.Count} work items");
+        Console.WriteLine($"My work: {phone.Requests.Count} requests, {lists.ToReview.Value!.Count} + {lists.Created.Value!.Count} pull requests, {lists.WorkItems.Value!.Count} work items");
         Console.WriteLine(string.Join('\n', phone.Requests));
 
         // Fresh, so the place that shares two of them reads nothing.
@@ -48,7 +48,7 @@ public sealed class PhoneListsTests
                 Interlocked.Increment(ref elsewhere);
             }
         };
-        await phone.Session.Lists.RefreshAsync(Place.Mine, pulled: false);
+        await phone.Session.Lists.RefreshAsync(Place.MyWork, pulled: false);
         await Assert.That(changes).IsGreaterThan(0);
         await Assert.That(elsewhere).IsEqualTo(0);
     }
@@ -97,7 +97,7 @@ public sealed class PhoneListsTests
     public async Task My_done_work_items_are_not_shown()
     {
         using var phone = new InventedPhone();
-        await phone.Session.Lists.RefreshAsync(Place.Mine, pulled: false);
+        await phone.Session.Lists.RefreshAsync(Place.MyWork, pulled: false);
         await Assert.That(phone.Session.Lists.WorkItems.Value!.Select(w => w.State)).DoesNotContain("Closed");
     }
 
@@ -141,16 +141,16 @@ public sealed class PhoneListsTests
                 : null,
         });
         var lists = phone.Session.Lists;
-        await lists.RefreshAsync(Place.Mine, pulled: false);
-        await Assert.That(lists.TroubleOf(Place.Mine)!.Kind).IsEqualTo(TroubleKind.MissingScope);
+        await lists.RefreshAsync(Place.MyWork, pulled: false);
+        await Assert.That(lists.TroubleOf(Place.MyWork)!.Kind).IsEqualTo(TroubleKind.MissingScope);
         await Assert.That(lists.WorkItems.Trouble!.Text).Contains("Work Items: Read");
         await Assert.That(lists.Created.Value!).IsNotEmpty();
 
         // What was read a moment ago does not count: now nothing is.
         refusesAll = true;
-        await lists.RefreshAsync(Place.Mine, pulled: true);
+        await lists.RefreshAsync(Place.MyWork, pulled: true);
         await Assert.That(lists.WorkItems.Trouble!.Kind).IsEqualTo(TroubleKind.TokenRefused);
-        await Assert.That(lists.TroubleOf(Place.Mine)!.Kind).IsEqualTo(TroubleKind.TokenRefused);
+        await Assert.That(lists.TroubleOf(Place.MyWork)!.Kind).IsEqualTo(TroubleKind.TokenRefused);
     }
 
     [Test]
