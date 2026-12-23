@@ -118,6 +118,7 @@ src/
   DevOpsDeck.Android/           the phone app's screens (Avalonia); not in the solution, needs the Android workload
 fixtures/default/               invented Azure DevOps responses for fixture mode (see "Fixture mode")
 fixtures/work-items-only/       the default set for a person who may only see work items (it refuses the rest)
+fixtures/other-team/            a second project whose team works in another way: its own process, no profile (generated)
 fixtures/stress/                three invented pull requests with many threads and files, for --timing-probe (generated)
 profiles/                       example.profile.json (invented)
 docs/design/                    the eighteen committed pictures and app-icon-sizes.png (see "Screenshots")
@@ -140,6 +141,7 @@ tools/
   fixtures/                     make_attachment.py: draws the invented pull request attachment in fixtures/default;
                                 make_avatars.py: draws the invented profile pictures (abstract faces, fixed seed);
                                 make_stress.py: writes fixtures/stress (fixed seed, so it is the same every run);
+                                make_other_team.py: writes fixtures/other-team;
                                 make_workitem_details.py: the work item pane's texts, relations and comments;
                                 make_workitem_environments.py: the work items' environment fields and links;
                                 make_diff_4821.py: !4821's file contents for the diff viewer;
@@ -385,6 +387,8 @@ The app is for any Azure DevOps project, not for one team's way of working. This
 - What Azure DevOps does not know (environments, deploy targets, release rhythm, merge queue) comes from the **profile**.
 - One team's choice is never a default in the code. Without a profile, or with another process, a page shows **less, never
   something wrong**: a fact that is not known is left out, not shown as empty or 0.
+- `fixtures/other-team` is such a team: look at a changed page with it too, and give a new page or dialog a stop in
+  `OtherTeamTour` ([its fixtures](docs/agents/running-and-screenshots.md#another-teams-fixtures)).
 
 ## Safety rules
 

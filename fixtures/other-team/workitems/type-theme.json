@@ -1,0 +1,10 @@
+{
+  "name": "Theme",
+  "referenceName": "BillingProcess.Theme",
+  "color": "773B93",
+  "icon": {
+    "id": "icon_trophy",
+    "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItemIcons/icon_trophy?color=773B93&v=2"
+  },
+  "isDisabled": false
+}

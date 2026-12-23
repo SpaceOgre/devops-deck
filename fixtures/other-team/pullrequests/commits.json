@@ -1,0 +1,20 @@
+{
+  "count": 1,
+  "value": [
+    {
+      "commitId": "e9ff793cc9db025df046eeaeadd4abefa6571649",
+      "author": {
+        "name": "Alex Example",
+        "email": "alex.example@example.test",
+        "date": "2026-12-11T08:00:00Z"
+      },
+      "committer": {
+        "name": "Alex Example",
+        "email": "alex.example@example.test",
+        "date": "2026-12-11T08:00:00Z"
+      },
+      "comment": "Match by reference first",
+      "commentTruncated": false
+    }
+  ]
+}

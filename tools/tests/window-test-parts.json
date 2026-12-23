@@ -49,6 +49,7 @@
     "MergeQueueRowLayoutTests",
     "NavigationKeysTests",
     "OpenInEditorKeyTests",
+    "OtherTeamWindowTests",
     "PersonCardDialogTests",
     "PipelineCatalogWindowTests",
     "PipelineRunPageRowLayoutTests",

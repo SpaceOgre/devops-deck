@@ -1,0 +1,35 @@
+{
+  "count": 6,
+  "value": [
+    {
+      "name": "Idea",
+      "color": "b2b2b2",
+      "category": "Proposed"
+    },
+    {
+      "name": "In analysis",
+      "color": "5688e0",
+      "category": "InProgress"
+    },
+    {
+      "name": "Building",
+      "color": "007acc",
+      "category": "InProgress"
+    },
+    {
+      "name": "Trying out",
+      "color": "ff9d00",
+      "category": "Resolved"
+    },
+    {
+      "name": "Shipped",
+      "color": "339933",
+      "category": "Completed"
+    },
+    {
+      "name": "Dropped",
+      "color": "ffffff",
+      "category": "Removed"
+    }
+  ]
+}

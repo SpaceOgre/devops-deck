@@ -1,0 +1,16 @@
+{
+  "changeEntries": [
+    {
+      "changeTrackingId": 1,
+      "changeId": 1,
+      "changeType": "edit",
+      "item": {
+        "objectId": "0000000000000000000000000000000000006101",
+        "originalObjectId": "0000000000000000000000000000000000006100",
+        "path": "/src/Ledger/PaymentMatcher.cs"
+      }
+    }
+  ],
+  "nextSkip": 0,
+  "nextTop": 0
+}

@@ -1,0 +1,19 @@
+{
+  "count": 2,
+  "value": [
+    {
+      "id": 62,
+      "name": "ledger-service ship",
+      "path": "\\",
+      "queueStatus": "enabled",
+      "type": "build"
+    },
+    {
+      "id": 61,
+      "name": "orders-api CI",
+      "path": "\\",
+      "queueStatus": "enabled",
+      "type": "build"
+    }
+  ]
+}

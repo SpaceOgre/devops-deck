@@ -1,0 +1,179 @@
+{
+  "count": 2,
+  "value": [
+    {
+      "id": 62,
+      "name": "ledger-service ship",
+      "path": "\\",
+      "queueStatus": "enabled",
+      "type": "build",
+      "latestBuild": {
+        "id": 6203,
+        "buildNumber": "2026.50.1",
+        "status": "inProgress",
+        "queueTime": "2026-12-14T07:00:00Z",
+        "startTime": "2026-12-14T07:00:00Z",
+        "sourceBranch": "refs/heads/main",
+        "sourceVersion": "df85ef0fb2d334b013cca06c9ef591a1224843a8",
+        "reason": "individualCI",
+        "requestedFor": {
+          "id": "5a3c1e00-0000-4000-8000-000000000011",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+          "displayName": "Noor Sample",
+          "uniqueName": "noor.sample@example.test"
+        },
+        "requestedBy": {
+          "id": "5a3c1e00-0000-4000-8000-000000000011",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+          "displayName": "Noor Sample",
+          "uniqueName": "noor.sample@example.test"
+        },
+        "definition": {
+          "id": 62,
+          "name": "ledger-service ship",
+          "path": "\\"
+        },
+        "repository": {
+          "id": "5a3c1e00-0000-4000-8000-000000000612",
+          "type": "TfsGit"
+        },
+        "triggerInfo": {
+          "ci.message": "Match by reference first"
+        },
+        "_links": {
+          "web": {
+            "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000112/_build/results?buildId=6203"
+          }
+        }
+      },
+      "latestCompletedBuild": {
+        "id": 6201,
+        "buildNumber": "2026.49.4",
+        "status": "completed",
+        "result": "succeeded",
+        "queueTime": "2026-12-11T12:00:00Z",
+        "startTime": "2026-12-11T12:00:00Z",
+        "finishTime": "2026-12-11T12:31:00Z",
+        "sourceBranch": "refs/heads/main",
+        "sourceVersion": "c4391337a54c36338554e1249275d29a07840847",
+        "reason": "individualCI",
+        "requestedFor": {
+          "id": "5a3c1e00-0000-4000-8000-000000000011",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+          "displayName": "Noor Sample",
+          "uniqueName": "noor.sample@example.test"
+        },
+        "requestedBy": {
+          "id": "5a3c1e00-0000-4000-8000-000000000011",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+          "displayName": "Noor Sample",
+          "uniqueName": "noor.sample@example.test"
+        },
+        "definition": {
+          "id": 62,
+          "name": "ledger-service ship",
+          "path": "\\"
+        },
+        "repository": {
+          "id": "5a3c1e00-0000-4000-8000-000000000612",
+          "type": "TfsGit"
+        },
+        "triggerInfo": {
+          "ci.message": "Match by reference first"
+        },
+        "_links": {
+          "web": {
+            "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000112/_build/results?buildId=6201"
+          }
+        }
+      }
+    },
+    {
+      "id": 61,
+      "name": "orders-api CI",
+      "path": "\\",
+      "queueStatus": "enabled",
+      "type": "build",
+      "latestBuild": {
+        "id": 6204,
+        "buildNumber": "812",
+        "status": "inProgress",
+        "queueTime": "2026-12-14T09:21:00Z",
+        "startTime": "2026-12-14T09:21:00Z",
+        "sourceBranch": "refs/heads/payments/reference",
+        "sourceVersion": "4971c2d8242b515f3d02cb7bf1c65e4391c58953",
+        "reason": "individualCI",
+        "requestedFor": {
+          "id": "5a3c1e00-0000-4000-8000-000000000001",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+          "displayName": "Alex Example",
+          "uniqueName": "alex.example@example.test"
+        },
+        "requestedBy": {
+          "id": "5a3c1e00-0000-4000-8000-000000000001",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+          "displayName": "Alex Example",
+          "uniqueName": "alex.example@example.test"
+        },
+        "definition": {
+          "id": 61,
+          "name": "orders-api CI",
+          "path": "\\"
+        },
+        "repository": {
+          "id": "5a3c1e00-0000-4000-8000-000000000611",
+          "type": "TfsGit"
+        },
+        "triggerInfo": {
+          "ci.message": "Match by reference first"
+        },
+        "_links": {
+          "web": {
+            "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000112/_build/results?buildId=6204"
+          }
+        }
+      },
+      "latestCompletedBuild": {
+        "id": 6202,
+        "buildNumber": "811",
+        "status": "completed",
+        "result": "failed",
+        "queueTime": "2026-12-14T06:40:00Z",
+        "startTime": "2026-12-14T06:40:00Z",
+        "finishTime": "2026-12-14T06:52:00Z",
+        "sourceBranch": "refs/heads/main",
+        "sourceVersion": "ede6a9533e6105832a4533d5d782d1f4e3334f14",
+        "reason": "individualCI",
+        "requestedFor": {
+          "id": "5a3c1e00-0000-4000-8000-000000000001",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+          "displayName": "Alex Example",
+          "uniqueName": "alex.example@example.test"
+        },
+        "requestedBy": {
+          "id": "5a3c1e00-0000-4000-8000-000000000001",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+          "displayName": "Alex Example",
+          "uniqueName": "alex.example@example.test"
+        },
+        "definition": {
+          "id": 61,
+          "name": "orders-api CI",
+          "path": "\\"
+        },
+        "repository": {
+          "id": "5a3c1e00-0000-4000-8000-000000000611",
+          "type": "TfsGit"
+        },
+        "triggerInfo": {
+          "ci.message": "Match by reference first"
+        },
+        "_links": {
+          "web": {
+            "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000112/_build/results?buildId=6202"
+          }
+        }
+      }
+    }
+  ]
+}

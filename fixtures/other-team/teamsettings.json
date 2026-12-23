@@ -1,0 +1,21 @@
+{
+  "backlogIteration": {
+    "id": "5a3c1e00-0000-4000-8000-000000000320",
+    "name": "Billing Engine",
+    "path": ""
+  },
+  "bugsBehavior": "asRequirements",
+  "workingDays": [
+    "monday",
+    "tuesday",
+    "wednesday",
+    "thursday",
+    "friday"
+  ],
+  "backlogVisibilities": {
+    "Custom.InitiativeCategory": true,
+    "Custom.ThemeCategory": true,
+    "Microsoft.RequirementCategory": true
+  },
+  "defaultIterationMacro": "@currentIteration"
+}
