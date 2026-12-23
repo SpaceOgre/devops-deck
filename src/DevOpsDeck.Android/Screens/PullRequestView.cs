@@ -71,7 +71,7 @@ internal sealed class PullRequestView : ScreenView
         }
         else if (_page.Details.IsSlow || _page.Files.IsSlow)
         {
-            parts.Add(Part("slow", [], () => Line("Azure DevOps is slow to answer, still reading")));
+            parts.Add(Slow());
         }
 
         // Checks and votes are of that moment.
@@ -146,7 +146,7 @@ internal sealed class PullRequestView : ScreenView
                 var section = new StackPanel { Children = { Ui.Section("Work items", work.Value is { Count: > 0 } some ? Ui.Count(some.Count) : null) } };
                 section.Children.AddRange(work.Value switch
                 {
-                    { Count: > 0 } items => items.Select(i => ItemRows.WorkItem(_shell, i)),
+                    { Count: > 0 } items => items.Select(i => ItemRows.WorkItem(_shell, i, withType: true)),
                     { } => [Line("No work item is linked.")],
                     null => [Line(work.Trouble is { } trouble && !work.IsReading ? trouble.Text : "Reading")],
                 });
