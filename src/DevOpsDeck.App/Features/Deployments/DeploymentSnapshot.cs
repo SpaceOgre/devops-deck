@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using DevOpsDeck.App.Features.Pipelines;
+using DevOpsDeck.App.Shared.Sync;
 
 namespace DevOpsDeck.App.Features.Deployments;
 
@@ -17,8 +18,12 @@ namespace DevOpsDeck.App.Features.Deployments;
 public sealed record DeploymentList(
     IReadOnlyList<DeployRunSnapshot> Runs,
     IReadOnlyList<SourceRunSnapshot>? Sources = null,
-    int Version = 0)
+    int Version = 0) : IReadEarlier
 {
+    /// <summary>When the approvals' list read the pending approvals this refresh used (<see cref="ApprovalRounds"/>); null when it read them itself.</summary>
+    [JsonIgnore]
+    public DateTimeOffset? ReadAt { get; init; }
+
     /// <summary>
     /// The version of what a cached run holds. 1: each run's stages with their state (succeeded, failed, canceled, not
     /// run, waiting, running, queued) by the rule of <see cref="DeploymentRules.StateOf"/>, and a waiting stage's approval id.

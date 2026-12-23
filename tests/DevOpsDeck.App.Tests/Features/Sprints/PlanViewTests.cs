@@ -575,6 +575,8 @@ public class PlanViewTests
         page.Fixtures.Capture.MapBody = (uri, text) =>
             uri.Contains("/teamsettings/iterations?", StringComparison.Ordinal) ? WithoutIteration(text, "Sprint 25") : text;
 
+        // F5: a poll uses the sprints read in the last minutes.
+        TeamReads.For(page.Board.Lists!.Connection, page.Services.Services.Time).Outdate();
         await BacklogViewTests.RefreshAsync(page.Board.Lists!.Source);
 
         await Assert.That(Plan.Stories(page.Board.Left)).Contains(4165);
@@ -1112,7 +1114,7 @@ public class PlanViewTests
     }
 
     // The page on the Plan view.
-    private sealed class Plan : IAsyncDisposable
+    internal sealed class Plan : IAsyncDisposable
     {
         public required DefaultFixtures Fixtures { get; init; }
 

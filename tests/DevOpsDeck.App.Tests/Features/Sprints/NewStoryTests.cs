@@ -505,6 +505,7 @@ public class NewStoryTests
         fixtures.Capture.Hold = uri => uri.Contains("teamfieldvalues", StringComparison.Ordinal)
             ? Task.FromException(new InvalidOperationException("SECRET-DETAIL"))
             : Task.CompletedTask;
+        TeamReads.For(page.Backlog.Connection, test.Services.Time).Outdate();
 
         await page.Backlog.CreateStory();
 

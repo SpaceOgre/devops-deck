@@ -18,17 +18,21 @@ public sealed partial class WorkItemLists : ConnectionList<WorkItemList>, IWorkI
     private static readonly ConnectionShared<WorkItemLists> _shared = new();
 
     private readonly WorkItemStatesCache _states;
+    private readonly TeamReads _team;
     private readonly Task _order;
 
     private WorkItemLists(ActiveConnection connection, SyncEngine sync)
         : base(connection, sync, new SyncSourceOptions(LoadWorkItems.SourceKey(connection), VisibleInterval, BackgroundInterval), WorkItemsJsonContext.Default.WorkItemList)
     {
-        _states = new WorkItemStatesCache(connection, sync.Store, sync.Time);
+        _states = WorkItemStatesCache.For(connection, sync.Store, sync.Time);
+        _team = TeamReads.For(connection, sync.Time);
         _order = ReadOrderAsync();
     }
 
     protected override Task<WorkItemList> LoadAsync(CancellationToken cancellationToken) =>
-        LoadWorkItems.RunAsync(Connection, _states, Time, cancellationToken, Value?.OrderField);
+        LoadWorkItems.RunAsync(Connection, _states, Time, cancellationToken, Value?.OrderField, _team);
+
+    protected override void OutdateKept() => _team.Outdate();
 
     /// <summary>Raised after <see cref="Sections"/> changed (a refresh applied).</summary>
     public event EventHandler? Changed;

@@ -19,15 +19,22 @@ public sealed partial class ReleaseLists : ConnectionList<ReleaseData>
 
     private static readonly ConnectionShared<ReleaseLists> _shared = new();
 
+    private readonly TeamReads _team;
+    private readonly ProjectRepositories _repositories;
+
     private ReleaseLists(ActiveConnection connection, SyncEngine sync)
         : base(connection, sync, new SyncSourceOptions(LoadVersionTags.SourceKey(connection), VisibleInterval, BackgroundInterval), ReleasesJsonContext.Default.ReleaseData)
     {
+        _team = TeamReads.For(connection, sync.Time);
+        _repositories = ProjectRepositories.For(connection, sync.Time);
         Contents = new LoadVersionContents(connection, sync.Store, sync.Time);
         Ancestry = new CommitAncestry(connection);
     }
 
     protected override Task<ReleaseData> LoadAsync(CancellationToken cancellationToken) =>
-        LoadVersionTags.RunAsync(Connection, Value, cancellationToken);
+        LoadVersionTags.RunAsync(Connection, Value, cancellationToken, _team, _repositories);
+
+    protected override void OutdateKept() => _team.Outdate();
 
     /// <summary>Raised after <see cref="Value"/> changed.</summary>
     public event EventHandler? Changed;

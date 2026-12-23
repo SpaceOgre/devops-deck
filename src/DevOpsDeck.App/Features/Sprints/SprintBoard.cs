@@ -214,7 +214,7 @@ public sealed partial class SprintBoard : ObservableObject, IWorkItemDetailHost,
     }
 
     [RelayCommand]
-    public void Refresh() => Lists?.RefreshNow();
+    public void Refresh() => Lists?.RefreshAll();
 
     /// <summary>
     /// The team's backlog settings have arrived (<see cref="TeamBacklog.ReadAsync"/>): the rows are grouped again from the
@@ -222,7 +222,7 @@ public sealed partial class SprintBoard : ObservableObject, IWorkItemDetailHost,
     /// </summary>
     public void BacklogSettingsRead() => Apply();
 
-    void IWorkItemDetailHost.RefreshNow() => Refresh();
+    void IWorkItemDetailHost.RefreshNow() => Lists?.RefreshNow();
 
     /// <summary>Completes once the team's list has loaded (at once while the page is hidden).</summary>
     /// <summary>Completes once the team's list has loaded and the detail pane has read what it shows for the selection.</summary>

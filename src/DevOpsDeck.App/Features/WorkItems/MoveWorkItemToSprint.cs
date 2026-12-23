@@ -3,6 +3,7 @@ using System.Text;
 using DevOpsDeck.App.Features.Sprints;
 using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Connection;
+using DevOpsDeck.App.Shared.Sync;
 using DevOpsDeck.AzureDevOps;
 
 namespace DevOpsDeck.App.Features.WorkItems;
@@ -237,6 +238,50 @@ public static class MoveWorkItemToSprint
         return targets.Count == 0
             ? ActionAvailability.Unavailable("The team has no current or coming sprint to move it to.")
             : ActionAvailability.Available;
+    }
+
+    /// <summary>
+    /// What a move depends on, read now and never taken from what the lists keep: the team's backlog settings and iterations
+    /// (3 requests, <see cref="TeamReads"/>), then the story's children (<see cref="LoadStoryChildren"/>), split by
+    /// <see cref="Split"/>. Throws <see cref="ActionFailedException"/>, for the user, when something cannot be read or
+    /// <paramref name="target"/> is no longer a place <paramref name="item"/> can be moved to.
+    /// </summary>
+    public static async Task<(TeamBacklog Backlog, IReadOnlyList<Sprint> Sprints, ChildSplit Split)> ReadAsync(
+        ActiveConnection connection,
+        WorkItemSnapshot item,
+        MoveTarget target,
+        ISnapshotStore? store,
+        TimeProvider time)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+        ArgumentNullException.ThrowIfNull(item);
+        ArgumentNullException.ThrowIfNull(target);
+        var what = "the team's sprints";
+        try
+        {
+            var reading = TeamReads.For(connection, time).ReadSprintsAsync(CancellationToken.None);
+            var backlog = await TeamBacklog.ReadAsync(connection, CancellationToken.None);
+            var sprints = await reading;
+            var targets = Targets(backlog, sprints, SprintPhaseRules.Today(time), item);
+            if (Check(item, backlog, targets) is { CanRun: false, Reason: var reason })
+            {
+                throw new ActionFailedException($"Nothing was moved. {reason}");
+            }
+
+            if (!targets.Any(t => t.IsBacklog == target.IsBacklog && string.Equals(t.Path, target.Path, StringComparison.OrdinalIgnoreCase)))
+            {
+                throw new ActionFailedException($"Nothing was moved. {target.Display} is no longer a place the team can move {item.Name} to.");
+            }
+
+            what = $"the child items of {item.Name}";
+            var states = store is null ? null : WorkItemStatesCache.For(connection, store, time);
+            var children = await LoadStoryChildren.RunAsync(connection, item.Id, Guid.Empty, states, backlog.UnmappedTypes, CancellationToken.None);
+            return (backlog, sprints, Split(children, backlog, target));
+        }
+        catch (Exception ex) when (ex is AdoApiException or HttpRequestException)
+        {
+            throw new ActionFailedException($"Could not read {what}, so nothing was moved: {(ex is HttpRequestException ? "the request failed." : ex.Message)}");
+        }
     }
 
     /// <summary>

@@ -8,7 +8,7 @@ namespace DevOpsDeck.App.Features.Sprints;
 
 /// <summary>
 /// New user story, from the Backlog view: what is read when its form opens and the request it becomes. Opening reads the
-/// team's area paths, the type's fields and the open items of the level above stories (nothing is read per keystroke, and
+/// team's iterations now, its area paths (<see cref="TeamReads"/>), the type's fields and the open items of the level above stories (nothing is read per keystroke, and
 /// nothing is sent before Create). Always confirmed, never direct: the app cannot take a create back.
 /// </summary>
 public static class NewStory
@@ -45,7 +45,8 @@ public static class NewStory
         ArgumentNullException.ThrowIfNull(states);
         var backlog = list.Backlog;
         var type = NewStoryRules.TypeOf(backlog) ?? throw new ActionFailedException(NoLevelReason);
-        var areas = await connection.Work.GetTeamFieldValuesAsync(connection.Project, connection.Team, cancellationToken);
+        var team = TeamReads.For(connection, time);
+        var areas = await team.AreasAsync(cancellationToken);
         var areaPath = !string.IsNullOrWhiteSpace(areas.DefaultValue) ? areas.DefaultValue
             : areas.Values?.FirstOrDefault(v => !string.IsNullOrWhiteSpace(v.Value))?.Value
             ?? throw new ActionFailedException("The team has no default area path, so a new story would have no area of the team's.");
@@ -74,6 +75,8 @@ public static class NewStory
             // Me is then not offered; the others still are.
         }
 
+        // The story is created in the sprint chosen here: never one the list read a while ago.
+        list = list with { Sprints = await team.ReadSprintsAsync(cancellationToken) };
         var today = SprintPhaseRules.Today(time);
         return new NewStoryContext(
             connection,

@@ -116,7 +116,8 @@ the 6 runs not completed). A run sent from here costs one more per refresh while
 general: one list per run tag and per untagged pipeline, the pending approvals and 0 or 1 call for the runs they wait
 in, then one timeline per counting run not kept (and one per approval that stopped a target stage of it), then 0 or 1
 for the sources. The report's budget for a realistic team is about 75
-the first time (the timelines dominate) and 7 to 9 a refresh, now 8 to 11; `runs` per target is the knob.
+the first time (the timelines dominate) and 7 to 9 a refresh, now 8 to 11; `runs` per target is the knob. With
+the approvals' list running, what both read is [read once](deploy-approvals.md#what-is-read-and-when).
 
 Rules (`DeploymentRules`), each a pure function tested in `DeploymentRulesTests`:
 
@@ -543,8 +544,8 @@ Requests (`RequestCountTests`, `LoadVersionTagsTests`, `LoadVersionContentsTests
 
 | What | Call | Requests |
 |---|---|---|
-| Iterations | `GET {project}/{team}/_apis/work/teamsettings/iterations` | 1 per refresh |
-| The repository's id | `GET {project}/_apis/git/repositories` | 1, only when the value has none (first load, a cache of another version) |
+| Iterations | `GET {project}/{team}/_apis/work/teamsettings/iterations` | [shared](platform.md#sync): at most 1 in 10 minutes, and at F5 |
+| The repository's id | `GET {project}/_apis/git/repositories` | 1, only when the value has none (first load, a cache of another version); shared likewise |
 | Version tags | `GET {project}/_apis/git/repositories/{repository}/refs?filter=tags/{prefix}&peelTags=true&$top=1000` | 1 per refresh (1 per 1000 tags, at most 2) |
 | Lightweight tags' dates | `POST …/repositories/{repository}/commitsbatch` `{ids}` | 1 per 100 new tags among the newest 30, once |
 | Annotated tags' dates | `GET …/repositories/{repository}/annotatedtags/{objectId}` | 1 per new annotated tag among the newest 30, once, 6 at a time |
@@ -555,8 +556,7 @@ Requests (`RequestCountTests`, `LoadVersionTagsTests`, `LoadVersionContentsTests
 | Does A contain B | `GET …/repositories/{repository}/diffs/commits?baseVersion=B&…&targetVersion=A&…&$top=1` | 1 per pair, once per run |
 
 With `fixtures/default`: the first load 6 (iterations, repositories, tags, one dates batch for the 4 lightweight tags,
-2 annotated tags), then 2 per refresh (1 for the tags; the iterations are the Releases page's own,
-which the design leaves with the Sprints contract). v2.8.0's contents: 5 (its range, v2.7.1's, one artifact query, the
+2 annotated tags), then 1 per poll (the tags) and 2 at F5. v2.8.0's contents: 5 (its range, v2.7.1's, one artifact query, the
 work items, their stories; 9 since the fixtures hold five older lines' patches in its window) once the work item types'
 states are in the store, as the work item lists leave them (17 on an empty store), then 0; main since v2.8.0: 4 each
 time. The report's 3 to 6 per selection holds.

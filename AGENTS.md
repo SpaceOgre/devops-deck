@@ -90,7 +90,8 @@ src/
                                 (see "Local folders")
       Logging/                  IAppLog, FileAppLog, LogText (the log file; see "Logging")
       Sync/                     snapshot cache, polling sync sources, ConnectionShared<T> leases (IPollingLease), ConnectionList<T>
-                                (the base of every polled list), DailyList (read once a day), keyed list differ,
+                                (the base of every polled list), DailyList (read once a day), SharedRead (one answer for several
+                                lists), keyed list differ,
                                 AppVisibility and PowerStatus (window seen, battery saver),
                                 RequestGate (a refresh's request limit), INotificationMemory (what was notified),
                                 ReadMarks (which read an applied value came from)

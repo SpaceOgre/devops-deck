@@ -42,6 +42,7 @@ public abstract class ConnectionList<TValue> : ObservableObject, ISharedSources
             readsWhileHidden ? LoadWhileHiddenAsync : null);
         Source.ValueChanged += (_, value) => Apply(value);
         Source.PropertyChanged += (_, e) => OnSourceChanged(e);
+        Source.RefreshAsked += (_, _) => OnRefreshAsked();
         Sources = [Source];
     }
 
@@ -65,7 +66,20 @@ public abstract class ConnectionList<TValue> : ObservableObject, ISharedSources
     /// <summary>The sync engine's clock.</summary>
     protected TimeProvider Time { get; }
 
+    /// <summary>Reads the list again: after a write, which changes nothing of what it shares with other lists and keeps.</summary>
     public void RefreshNow() => Source.RefreshNow();
+
+    /// <summary>Reads everything the list shows again, also what it shares with other lists and keeps: F5 and Refresh.</summary>
+    public void RefreshAll()
+    {
+        OutdateKept();
+        RefreshNow();
+    }
+
+    /// <summary>Lets go of what the list keeps between its refreshes, so the next one reads it.</summary>
+    protected virtual void OutdateKept()
+    {
+    }
 
     /// <summary>Completes once the list has finished its first refresh.</summary>
     public virtual Task WhenLoadedAsync() => Source.FirstLoad;
@@ -75,6 +89,13 @@ public abstract class ConnectionList<TValue> : ObservableObject, ISharedSources
 
     /// <summary>What a refresh reads instead while the window is hidden, for notifications alone; its value is not applied.</summary>
     protected virtual Task<TValue> LoadWhileHiddenAsync(CancellationToken cancellationToken) => LoadAsync(cancellationToken);
+
+    /// <summary>
+    /// A refresh was asked for (not a poll): a list that takes a part of its value from another list's read lets go of it here.
+    /// </summary>
+    protected virtual void OnRefreshAsked()
+    {
+    }
 
     /// <summary>Shows a value read or cached. <see cref="Source"/> already says when it was read.</summary>
     protected abstract void Apply(TValue value);

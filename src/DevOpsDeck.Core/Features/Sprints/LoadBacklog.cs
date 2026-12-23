@@ -100,25 +100,27 @@ public static class LoadBacklog
     /// <param name="cancellationToken">Stops the read.</param>
     /// <param name="withSprints">With the stories of the current and coming sprints; else only those in no sprint.</param>
     /// <param name="childrenOf">Read the tasks and bugs of these stories only; null reads every story's.</param>
+    /// <param name="team">The connection's shared team reads; null (the phone) reads the iterations, settings and areas here.</param>
     public static async Task<BacklogList> RunAsync(
         ActiveConnection connection,
         WorkItemStatesCache states,
         TimeProvider time,
         CancellationToken cancellationToken,
         bool withSprints = true,
-        IReadOnlySet<int>? childrenOf = null)
+        IReadOnlySet<int>? childrenOf = null,
+        TeamReads? team = null)
     {
         ArgumentNullException.ThrowIfNull(connection);
         ArgumentNullException.ThrowIfNull(states);
         ArgumentNullException.ThrowIfNull(time);
-        var sprints = await LoadSprints.RunAsync(connection, cancellationToken);
-        var backlog = await TeamBacklog.ReadAsync(connection, cancellationToken);
+        var sprints = await (team?.SprintsAsync(cancellationToken) ?? LoadSprints.RunAsync(connection, cancellationToken));
+        var backlog = await (team?.BacklogAsync(cancellationToken) ?? TeamBacklog.ReadAsync(connection, cancellationToken));
         if (backlog.RequirementTypes.Count == 0)
         {
             return new BacklogList(sprints, backlog, [], [], []);
         }
 
-        var areas = await connection.Work.GetTeamFieldValuesAsync(connection.Project, connection.Team, cancellationToken);
+        var areas = await (team?.AreasAsync(cancellationToken) ?? connection.Work.GetTeamFieldValuesAsync(connection.Project, connection.Team, cancellationToken));
         var today = SprintPhaseRules.Today(time);
         var past = sprints
             .Where(s => !withSprints || s.Finish is { } finish && SprintPhaseRules.Day(finish) < today)
@@ -145,7 +147,8 @@ public static class LoadBacklog
         BacklogList read,
         string sprintPath,
         CancellationToken cancellationToken,
-        IReadOnlySet<int>? childrenOf = null)
+        IReadOnlySet<int>? childrenOf = null,
+        TeamReads? team = null)
     {
         ArgumentNullException.ThrowIfNull(connection);
         ArgumentNullException.ThrowIfNull(states);
@@ -156,7 +159,7 @@ public static class LoadBacklog
             return new BacklogList(read.Sprints, read.Backlog, [], [], []);
         }
 
-        var areas = await connection.Work.GetTeamFieldValuesAsync(connection.Project, connection.Team, cancellationToken);
+        var areas = await (team?.AreasAsync(cancellationToken) ?? connection.Work.GetTeamFieldValuesAsync(connection.Project, connection.Team, cancellationToken));
         var me = await connection.GetUserIdAsync(cancellationToken);
         var requirementStates = await states.ForAsync(read.Backlog.UnmappedTypes(read.Backlog.RequirementTypes), cancellationToken);
         var wiql = StoriesWiql(read.Backlog, [], LoadWorkItems.AreaClause(areas), requirementStates, sprintPath);

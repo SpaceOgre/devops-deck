@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using DevOpsDeck.App.Shared.Sync;
 
 namespace DevOpsDeck.App.Features.Pipelines;
 
@@ -212,9 +213,13 @@ public sealed record ApprovalList(
     IReadOnlyList<ApprovalSnapshot> Approvals,
     IReadOnlyList<ApprovalSnapshot>? Others = null,
     int OthersTotal = 0,
-    bool ListCapped = false)
+    bool ListCapped = false) : IReadEarlier
 {
     public static ApprovalList Empty { get; } = new([]);
+
+    /// <summary>When the deploy targets read the pending approvals this refresh used (<see cref="ApprovalRounds"/>); null when it read them itself.</summary>
+    [JsonIgnore]
+    public DateTimeOffset? ReadAt { get; init; }
 
     /// <summary>Whether this refresh read the others' runs, stages and checks. Never cached.</summary>
     [JsonIgnore]

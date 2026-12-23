@@ -563,10 +563,9 @@ public sealed partial class WorkItemDetailViewModel : ObservableObject, IPaneRef
     private TaskCompletionSource _moveAsked = new();
 
     /// <summary>
-    /// Moves the selected story to <paramref name="target"/>: its children are read fresh, on every surface (one WIQL and
-    /// a batch, and the states of a type the configuration does not map), never taken from a list a poll old; then
-    /// <see cref="MoveWorkItemToSprint.Split"/> decides, and the move is direct when none follows, else the dialog that
-    /// lists them. A failure to read the children sends nothing and says so.
+    /// Moves the selected story to <paramref name="target"/>: what it depends on is read fresh, on every
+    /// surface, never taken from a list (<see cref="MoveWorkItemToSprint.ReadAsync"/>), and the move is direct when no
+    /// child follows, else the dialog that lists them. A failed read sends nothing and says so.
     /// </summary>
     public async Task MoveToAsync(MoveTarget target)
     {
@@ -601,26 +600,19 @@ public sealed partial class WorkItemDetailViewModel : ObservableObject, IPaneRef
         }
 
         var connection = _lists.Connection;
-        var sprints = _lists.TeamSprints;
-        StoryChildren children;
+        IReadOnlyList<Sprints.Sprint> sprints;
+        ChildSplit split;
         try
         {
-            var states = Services is { } services ? new WorkItemStatesCache(connection, services.Store, services.Time) : null;
-            children = await LoadStoryChildren.RunAsync(
-                connection,
-                item.Id,
-                Guid.Empty,
-                states,
-                backlog.UnmappedTypes,
-                CancellationToken.None);
+            (backlog, sprints, split) = await MoveWorkItemToSprint.ReadAsync(connection, item, target, Services?.Store, Services?.Time ?? TimeProvider.System);
         }
-        catch (Exception ex) when (ex is AdoApiException or ActionFailedException or HttpRequestException)
+        catch (ActionFailedException ex)
         {
-            _actions.ReportFailure($"Could not read the child items of {item.Name}, so nothing was moved: {(ex is HttpRequestException ? "the request failed." : ex.Message)}");
+            _actions.ReportFailure(ex.Message);
+            _lists.RefreshNow();
             return;
         }
 
-        var split = MoveWorkItemToSprint.Split(children, backlog, target);
         // Handed to the pipeline, not awaited: a confirmed move waits for the user, and Moving says only that the read is done.
         _ = _actions.RunAsync(MoveWorkItemToSprint.Create(
             connection,

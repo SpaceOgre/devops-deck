@@ -251,8 +251,8 @@ public class NotificationFeedsTests
         return [.. parks.Select(p => p.Number)];
     }
 
-    /// <summary>Requests in one hour hidden, every kind on, default fixtures: 12 rounds of 12 (5-minute polling).</summary>
-    private const int HiddenRequestsPerHour = 144;
+    /// <summary>Requests in one hour hidden, every kind on, default fixtures: 12 rounds of 11, and the iterations in every second one (5-minute polling; TeamReads keeps them 10).</summary>
+    private const int HiddenRequestsPerHour = 138;
 
     /// <summary>The same on battery saver: 6 rounds of 12.</summary>
     private const int HiddenRequestsPerHourOnBatterySaver = 72;

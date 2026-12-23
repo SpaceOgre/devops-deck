@@ -87,7 +87,7 @@ public sealed partial class WorkItemPanel : ObservableObject, IDisposable
     public IReadOnlyList<WorkItemRowViewModel> VisibleRows() => [.. Groups.SelectMany(g => g.Rows)];
 
     [RelayCommand]
-    public void Refresh() => Lists.RefreshNow();
+    public void Refresh() => Lists.RefreshAll();
 
     /// <summary>Completes once the list has loaded and the detail pane has read what it shows for the selection.</summary>
     public async Task WhenLoadedAsync()

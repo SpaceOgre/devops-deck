@@ -53,6 +53,19 @@ The root [AGENTS.md](../../AGENTS.md) rules apply: read it first.
 - `DailyList<TStored, TKnown, TKey>` is for what hardly changes and is asked for, not polled (the project's pipelines, the
   repositories' default branches): stored and used for a day (`DailyList.MaxAge`), read again for something it lacks at
   most once an hour (`MissingRetry`), one read at a time; a failed read keeps what was known.
+- **One answer for several lists** (`SharedRead<T>`): one read at a time, everyone who asks meanwhile waits for it, a
+  failure reaches them all and is not kept, and its age counts from when it started. One instance per `ActiveConnection`
+  object, whose project and team never change, so a change of connection, project or team starts empty; in memory only.
+  - `TeamReads`: the team's iterations (at most 10 minutes old), areas and backlog settings (until F5).
+  - `ProjectRepositories`: the project's repositories, at most 10 minutes old.
+  - `ApprovalRounds`: what the approvals and the deploy targets both read of pending approvals
+    ([Deploy approvals](deploy-approvals.md#what-is-read-and-when)).
+
+  **F5 reads them again**: a page's `Refresh` calls `RefreshAll` (which drops what its list keeps, `OutdateKept`), any
+  other refresh `RefreshNow`. **A write is never checked against one**: it reads what it depends on itself. Days are worked
+  out from the clock at every refresh, not from an answer. A value part of which another list read earlier says so
+  (`IReadEarlier`), and "Updated" shows that time. The phone's lists read the team's
+  settings each time.
 - `SyncSource.Hurry(interval, until)` shortens a shown page's interval until a time (the deployment list while a run sent
   from the app is unfinished); hidden windows and the rate limit are as always.
 - Every cache JSON context uses `UseStringEnumConverter`, so a renumbered enum never misreads a snapshot (numbers

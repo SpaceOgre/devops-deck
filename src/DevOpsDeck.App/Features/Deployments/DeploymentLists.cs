@@ -30,6 +30,7 @@ public sealed partial class DeploymentLists : ConnectionList<DeploymentList>, ID
     private readonly StartedRuns _started;
     private readonly Func<CancellationToken, Task<DeploymentList>> _load;
     private readonly AnsweredApprovals _answered;
+    private readonly ApprovalRounds _rounds;
     private readonly Dictionary<Guid, long> _firstAsked = [];
     private DeploymentList? _read;
 
@@ -38,7 +39,8 @@ public sealed partial class DeploymentLists : ConnectionList<DeploymentList>, ID
     {
         _started = StartedRuns.For(connection);
         _started.Time = sync.Time;
-        _load = _started.Marks.Wrap(ct => LoadDeployments.RunAsync(connection, Value, _started, ct));
+        _rounds = ApprovalRounds.For(connection, sync.Time);
+        _load = _started.Marks.Wrap(ReadAsync);
         _answered = AnsweredApprovals.For(connection);
         _answered.Changed += OnAnswered;
         Source.Refreshed += (_, _) => HasRead = true;
@@ -47,6 +49,22 @@ public sealed partial class DeploymentLists : ConnectionList<DeploymentList>, ID
 
     protected override Task<DeploymentList> LoadAsync(CancellationToken cancellationToken) =>
         _load(cancellationToken);
+
+    // What the approvals' list just read of the pending approvals is not read again, except when a refresh was asked for.
+    private async Task<DeploymentList> ReadAsync(CancellationToken cancellationToken)
+    {
+        DateTimeOffset? readAt = null;
+        var list = await LoadDeployments.RunAsync(Connection, Value, _started, cancellationToken, Join);
+        return list with { ReadAt = readAt };
+
+        ApprovalRound Join()
+        {
+            (var round, readAt) = _rounds.Join(this);
+            return round;
+        }
+    }
+
+    protected override void OnRefreshAsked() => _rounds.Outdate();
 
     /// <summary>Raised once a refresh (or the cached list) is applied to <see cref="Targets"/>.</summary>
     public event EventHandler? TargetsChanged;
@@ -87,6 +105,9 @@ public sealed partial class DeploymentLists : ConnectionList<DeploymentList>, ID
         if (!_firstAsked.TryGetValue(approvalId, out var before))
         {
             _firstAsked[approvalId] = before = _started.Marks.Started;
+
+            // Nor does a list of approvals without it: the next read asks for them again.
+            _rounds.OutdateWithout(approvalId);
         }
 
         if (!HasRead)
@@ -131,6 +152,9 @@ public sealed partial class DeploymentLists : ConnectionList<DeploymentList>, ID
     /// <summary>Shows a run the app just sent (<see cref="StartedRuns"/>) without waiting for a read.</summary>
     public void ShowStarted()
     {
+        // What was read of a run before the app sent something to it says nothing any more.
+        _rounds.Outdate();
+
         // Before the first list there is nothing to add to: it would show every target as empty.
         if (_read is not null)
         {

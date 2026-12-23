@@ -174,7 +174,7 @@ public sealed partial class PlanBoard : ObservableObject, IDisposable
     {
         _finished = null;
         _finishedPath = null;
-        Lists?.RefreshNow();
+        Lists?.RefreshAll();
     }
 
     public async Task WhenLoadedAsync()
@@ -681,16 +681,19 @@ public sealed partial class PlanBoard : ObservableObject, IDisposable
     // Everything the review needs, read now: the Backlog view's reads, and the finished sprint when the plan holds one of its stories.
     private async Task<BacklogList> ReadFreshAsync(CancellationToken cancellationToken)
     {
-        var states = new WorkItemStatesCache(_connection, _services.Sync.Store, _services.Time);
+        var states = WorkItemStatesCache.For(_connection, _services.Sync.Store, _services.Time);
 
+        // Nothing kept: what is reviewed here is what is sent.
+        var team = TeamReads.For(_connection, _services.Time);
+        team.Outdate();
         // Only the drafted moves' tasks and bugs: those of a whole backlog are more than one read holds.
         var moving = Draft.Items.Where(i => i.IsMove).Select(i => i.Id).ToHashSet();
-        var list = await LoadBacklog.RunAsync(_connection, states, _services.Time, cancellationToken, childrenOf: moving);
+        var list = await LoadBacklog.RunAsync(_connection, states, _services.Time, cancellationToken, childrenOf: moving, team: team);
         var finished = PlanRules.LatestFinished(list.Sprints, SprintPhaseRules.Today(_services.Time));
         if (finished is not null && NeedsFinished(PlanRules.PlaceOf(finished)))
         {
             // Not kept for the view: it holds the tasks and bugs of the planned stories only.
-            var more = await LoadBacklog.RunSprintAsync(_connection, states, list, finished.Path, cancellationToken, childrenOf: moving);
+            var more = await LoadBacklog.RunSprintAsync(_connection, states, list, finished.Path, cancellationToken, childrenOf: moving, team: team);
             list = PlanRules.Merge(list, more);
         }
 
@@ -706,8 +709,8 @@ public sealed partial class PlanBoard : ObservableObject, IDisposable
         _finishedError = null;
         try
         {
-            var states = new WorkItemStatesCache(_connection, _services.Sync.Store, _services.Time);
-            var finished = await LoadBacklog.RunSprintAsync(_connection, states, read, place.Path, CancellationToken.None);
+            var states = WorkItemStatesCache.For(_connection, _services.Sync.Store, _services.Time);
+            var finished = await LoadBacklog.RunSprintAsync(_connection, states, read, place.Path, CancellationToken.None, team: TeamReads.For(_connection, _services.Time));
             if (!_disposed && _finishedPath == place.Path)
             {
                 _finished = finished;

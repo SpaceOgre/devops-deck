@@ -12,7 +12,7 @@ The Sprints and Backlog lists put **Expand all** and **Collapse all** below the 
 `Features/Sprints/` holds the sprint rules with a small public contract, `Sprint` (id, name, path, dates),
 `SprintPhase`, `SprintInPhase` (phase, dates, the phase's last day, days left, `Title`), `LoadSprints` (reads the
 team's iterations; `ReleasingDays(connection)`) and `SprintPhaseRules`, and the Sprints page (see [Sprints page](#sprints-page)
-below). The Work items and Releases slices use the rules and `LoadSprints`; nothing else reads iterations.
+below). The lists [share one read](platform.md#sync) of the iterations (`TeamReads`).
 
 What it works out (`SprintPhaseRules.Relevant(sprints, today, releasingDays)`), from the iterations' dates alone,
 because `teamsettings/iterations?$timeframe=current` returns only one sprint when two overlap:
@@ -59,7 +59,7 @@ What it shows:
 - **Order** (here and on home): the stories of a sprint in the team's backlog order, the backlog configuration's order
   field (`WorkItemSnapshot.Order`, `WorkItemList.OrderField`, read with the batch already sent), then the id; a story
   without a value last. Tasks, bugs and items without a story stay by id. The field's name comes from the backlog
-  settings (`TeamBacklog.TryEnsureAsync`, once a connection). The Sprints view waits for them; home never does: its
+  settings (`TeamBacklog.TryEnsureAsync`, kept until F5). The Sprints view waits for them; home never does: its
   first read uses the name only when already known, `WorkItemLists` reads it after that first read, and the order shows
   from the next read (at most a minute later). A read that fails leaves the lists by id and is tried again by the next
   caller.
@@ -102,16 +102,15 @@ Data and requests (`LoadWorkItems.RunTeamAsync`, `TeamWorkItemLists`):
 
 | What | Endpoint | Notes |
 |---|---|---|
-| Iterations | `GET {project}/{team}/_apis/work/teamsettings/iterations` | as for my items |
-| The team's areas | `GET {project}/{team}/_apis/work/teamsettings/teamfieldvalues` | Team Field Values - Get 7.1: the team field (usually `System.AreaPath`) and its values, each with `includeChildren` |
+| Iterations | `GET {project}/{team}/_apis/work/teamsettings/iterations` | shared, as for my items |
+| The team's areas | `GET {project}/{team}/_apis/work/teamsettings/teamfieldvalues` | Team Field Values - Get 7.1: the team field (usually `System.AreaPath`) and its values, each with `includeChildren`; kept until F5 |
 | The team's items | `POST {project}/_apis/wit/wiql?$top=501` body `{"query": ...}` | `[System.IterationPath] IN (...)` over the relevant sprints' paths, `AND ([field] UNDER 'a' OR [field] = 'b')` for the team's areas, by id |
 | Fields, parents, states, types | as for my items | at most 200 ids per batch; states and types from the same cache |
 
 - **Which items are the team's**: those in the relevant sprints' iteration paths **and** the team's area paths (its
   team field values; `UNDER` when a value includes children, `=` otherwise), as a team's backlog and sprint boards
   choose them. When the team has no values, or a field name that is not a plain reference name, the query falls back to
-  the iteration paths alone. The alternative, iteration paths only, saves one request per refresh but shows every team
-  that shares the iterations. WIQL's `@TeamAreas` macro is not used: Microsoft documents it for the web portal only.
+  the iteration paths alone. Iteration paths only would show every team that shares the iterations. WIQL's `@TeamAreas` macro is not used: Microsoft documents it for the web portal only.
 - **Cap**: at most `LoadWorkItems.MaxTeamItems` (500) items, the first by id: the WIQL asks for 501 (`$top`) so the app
   knows when more exist (`WorkItemList.MayHaveMore`), reads 500 in 3 batches and shows "Showing the team's first 500 work
   items by id. Filters apply to these." above the list.
@@ -120,8 +119,8 @@ Data and requests (`LoadWorkItems.RunTeamAsync`, `TeamWorkItemLists`):
   (`OnShown`/`OnHidden`): the page's data is not polled while another page is shown. Home's `WorkItemLists` is separate,
   so home's request count is unchanged.
 - Calls per refresh with the default fixture: 15 the first time (iterations, team areas, WIQL, 2 batches, the states
-  and type of 4 types, and once a connection the team settings and backlog configuration), then 5
-  (`RequestCountTests.The_sprints_pages_team_items_take_15_requests_then_5`). In general: 3, then ceil(n / 200) batches for n items (at most 3)
+  and type of 4 types, and once a connection the team settings and backlog configuration), then 3 at a poll and 7 at F5
+  (`RequestCountTests.The_sprints_pages_team_items_take_15_requests_then_5`). In general: 1 (3 at F5, and the settings' 2), then ceil(n / 200) batches for n items (at most 3)
   and ceil(p / 200) for the parents outside the sprints, and a states and a type call per type not read in the last day.
 
 What must change together: the team query: `LoadWorkItems.TeamWiql` and `RunTeamAsync`, `WorkClient.
@@ -218,9 +217,8 @@ visible 60 s, background 5 min, leased only while the Backlog view is shown; a n
 | States, types | as for my items, the parents' types too | the same cache |
 
 Calls with the default fixture: 17 the first time (the 9 of a refresh and the states and type of 4 types; the parents' batch reads
-the Feature 4090, story 4165's), then 9 on a refresh or a poll (`RequestCountTests.The_backlog_view_takes_17_requests_then_9`). The Sprints view and home read the team settings and the
-backlog configuration once per connection (2 requests), for Move to sprint and the order inside a sprint; the Backlog view
-reads them with every refresh and keeps the last (`TeamBacklog.Remember`, in memory, per connection).
+the Feature 4090, story 4165's), then 9 at F5 (`RequestCountTests.The_backlog_view_takes_17_requests_then_9`) and 5 at a poll (`PageRequestTests`). Every list shares the team settings
+and backlog configuration ([kept until F5](platform.md#sync)), for Move to sprint and the order inside a sprint.
 `RequestCountTests.The_sprints_view_reads_the_backlog_settings_once_and_the_backlog_view_reads_only_while_shown` pins it.
 F5 on the Backlog view follows [the pane rule](shell-and-panes.md#shell): the list's 9 first (the Sprints view's list is not
 read), then the selected story's pane once: its texts and relations, its comments and its child items (3)
@@ -249,8 +247,8 @@ when the parent moves.", another type with "…; Feature is not on the team's re
   move to <next sprint>" (the first target starting after the item's sprint; from the backlog the first not in test) and
   "Work item: move to the backlog" when they apply; `--action move-to-sprint:<sprint name|picker title|backlog>` moves to
   that target (`MoveWorkItemToSprint.Find`), and refuses a name two sprints share, saying which titles to use.
-- **Children, read fresh**: every move reads the story's children at the moment it starts, on every surface (the Backlog
-  view too: its copy may be a poll old, or a cached snapshot): `LoadStoryChildren` (a WIQL by `[System.Parent]` with $top
+- **Read fresh** (`MoveWorkItemToSprint.ReadAsync`): every move, on every surface, first reads the team's iterations and
+  backlog settings (a target that is gone moves nothing), then the story's children: `LoadStoryChildren` (a WIQL by `[System.Parent]` with $top
   201, then a batch when there are any; more than 200 refuses the move), then the states of a child type the backlog
   configuration does not map (the states cache). A failed read moves nothing and says why. Pinned in
   `RequestCountTests.A_move_reads_the_storys_children_fresh_then_sends_one_patch_per_item_and_reads_the_list_again`.
@@ -431,7 +429,7 @@ Off, with the reason, until a backlog list has been read on this connection (nev
 type (the button says "New <type>"). It is always confirmed, never direct (`Features/Sprints/NewStory*.cs`,
 `BacklogBoard.NewStory.cs`).
 
-Read once when the form opens (nothing while typing): the team's field values (the default area, else the first; none
+Read once when the form opens (nothing while typing): the iterations, the team's field values (kept; the default area, else the first; none
 fails with a notice), the type's fields (whether it has Acceptance Criteria), the open items of the level above stories
 in the team's areas (the portfolio level with the lowest rank above the requirement one; at most 200, the last changed
 first, with a note when there are more), and who is signed in (for "Me"). A failed read of the parents or the fields
@@ -517,7 +515,7 @@ What it shows:
   test · 5 days left", another of the team's sprints by its plain name, "Backlog (no sprint)" for the project's root, no
   path, or the team's backlog iteration (`TeamBacklog.BacklogIterationPath`, ignoring case, below the project too, such as
   `Sample Project\Web team`; a path below it keeps its path; the backlog iteration is known only once the team's settings are
-  read (`TeamBacklog`, once a connection, 2 requests), so whoever worked the line out before works it out again when they
+  read (`TeamBacklog`), so whoever worked the line out before works it out again when they
   arrive: my work items are grouped again once they are read after the first list (`WorkItemLists`), the Sprints view
   likewise (`SprintBoard.BacklogSettingsRead`), and a side pane tab reads them itself when its line would otherwise show a
   path (opened from a link before any page read them)), and any other path's last part (another team's sprint, "Sprint 9", or an iteration when no running list knows
@@ -655,7 +653,7 @@ Data and requests (`WorkItemsClient`):
 
 | What | Endpoint | Notes |
 |---|---|---|
-| Iterations | `GET {project}/{team}/_apis/work/teamsettings/iterations` | all of them |
+| Iterations | `GET {project}/{team}/_apis/work/teamsettings/iterations` | all of them; [shared](platform.md#sync), at most 10 minutes old |
 | My items | `POST {project}/_apis/wit/wiql` body `{"query": ...}` | `[System.AssignedTo] = @Me AND [System.IterationPath] IN (...)` over the relevant sprints' paths, by id |
 | Fields | `POST _apis/wit/workitemsbatch` body `{"ids", "fields", "errorPolicy": "omit"}` | at most 200 ids per call; id, type, title, state, assigned to, iteration path, `System.Parent`, changed date, `System.ChangedBy` (for notifications), description |
 | Parents | the same, for parent ids not already read | so items group by story |
@@ -670,16 +668,16 @@ Data and requests (`WorkItemsClient`):
 - One `SyncSource` (`WorkItemLists`, visible 60 s, background 5 min), shared per connection by every page that shows
   it (a lease each); each `WorkItemPanel` diffs the groups and rows in place with `KeyedListDiffer`, so a refresh keeps
   the selection and scroll position.
-- Calls per refresh: 1 (iterations), then nothing more when no sprint is relevant; else 1 WIQL, ceil(n / 200) batch
+- Calls per refresh: 1 (iterations, when due), then nothing more when no sprint is relevant; else 1 WIQL, ceil(n / 200) batch
   calls for my n items, ceil(p / 200) for the p parents not among them (none when there are none), and one states call
-  and one type call per type not read in the last day. With the default fixture: 12 the first time, then 4. The type
+  and one type call per type not read in the last day. With the default fixture: 12 the first time, then 3, and 6 at F5 (the settings too). The type
   is read one at a time, not with the list call (`workitemtypes`), because that answers every type of the process
   with its whole form layout (`xmlForm`), hundreds of kilobytes, for a colour per type.
 - `WorkItem.Fields` is the client's one dictionary (`IReadOnlyDictionary<string, JsonElement>`, since custom fields
   vary per project), read through typed accessors (`Type`, `State`, `AssignedTo`, `Parent`, `GetString`, `GetDate`,
   `GetIdentity`). Identity fields come as an object with `displayName` and `id`.
 - `WorkItemStatesCache` keeps each type's states and colour in the snapshot store (`wit/states/{projectId}/{TYPE}`,
-  `WorkItemTypeStates`) and asks again after `MaxAge` (1 day). An entry written before the colour was read
+  `WorkItemTypeStates`) and, one per connection, in memory, and asks again after `MaxAge` (1 day). An entry written before the colour was read
   (`WorkItemTypeStates.IsCurrent` false, see [Sync](platform.md#sync)) still reads, and is read again at once rather than shown without
   its colour for a day. State names are never hardcoded.
 

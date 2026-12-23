@@ -113,6 +113,7 @@ public class NewStoryRulesTests
         using var test = fixtures.Services();
         using var page = await BacklogViewTests.OpenBacklogAsync(test);
         fixtures.Capture.Status = (_, uri) => uri.Contains("teamfieldvalues", StringComparison.Ordinal) ? HttpStatusCode.Forbidden : null;
+        TeamReads.For(page.Backlog.Connection, test.Services.Time).Outdate();
 
         await page.Backlog.CreateStory();
 
