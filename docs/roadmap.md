@@ -14,7 +14,6 @@ What is planned, in rough order. It is a direction and not a promise, and it has
 - **Fewer requests** to Azure DevOps for the same pages.
 - **Works for any project.** Story types, states, estimates and backlog levels come from the project's own process, and
   environments from the team profile. Without them a page shows less, never something wrong.
-- **Every backlog level**, not only stories: features, epics and the levels a team has added.
 - **Several projects at once**, with My work over all of them. One organisation at a time.
 
 ## After that

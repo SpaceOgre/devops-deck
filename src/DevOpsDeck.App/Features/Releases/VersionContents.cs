@@ -74,20 +74,21 @@ public static class VersionContentsRules
     /// <summary>
     /// Folds <paramref name="linked"/> into groups: a story heads its group; a task, bug or any item whose parent is a
     /// story (found in <paramref name="linked"/> or <paramref name="parents"/>) goes under it; anything else stands alone.
-    /// Groups by head id, children by id.
+    /// Groups by head id, children by id. Which types are stories is <paramref name="isStory"/>'s to say.
     /// </summary>
-    public static IReadOnlyList<ContentsGroup> Fold(IReadOnlyList<LinkedWorkItem> linked, IReadOnlyDictionary<int, LinkedWorkItem> parents)
+    public static IReadOnlyList<ContentsGroup> Fold(IReadOnlyList<LinkedWorkItem> linked, IReadOnlyDictionary<int, LinkedWorkItem> parents, Func<string, bool> isStory)
     {
         ArgumentNullException.ThrowIfNull(linked);
         ArgumentNullException.ThrowIfNull(parents);
+        ArgumentNullException.ThrowIfNull(isStory);
         var byId = linked.GroupBy(i => i.Id).ToDictionary(g => g.Key, g => g.First());
         var heads = new SortedDictionary<int, (LinkedWorkItem Head, bool IsLinked, List<LinkedWorkItem> Children)>();
         foreach (var item in byId.Values)
         {
             if (item.Snapshot.ParentId is { } parentId
-                && !WorkItemRules.IsStory(item.Snapshot.Type)
+                && !isStory(item.Snapshot.Type)
                 && (byId.GetValueOrDefault(parentId) ?? parents.GetValueOrDefault(parentId)) is { } parent
-                && WorkItemRules.IsStory(parent.Snapshot.Type))
+                && isStory(parent.Snapshot.Type))
             {
                 if (!heads.TryGetValue(parentId, out var group))
                 {

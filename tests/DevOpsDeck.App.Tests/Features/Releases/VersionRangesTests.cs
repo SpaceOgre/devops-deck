@@ -125,7 +125,7 @@ public class VersionContentsRulesTests
         var linked = new[] { Item(4103, "Bug", 4101), Item(4102, "Task", 4101), Item(4110, "User Story"), Item(4112, "Task", 4110), Item(4124, "Bug", 4090), Item(4114, "Task") };
         var parents = new Dictionary<int, LinkedWorkItem> { [4101] = Item(4101, "User Story"), [4090] = Item(4090, "Feature") };
 
-        var groups = VersionContentsRules.Fold(linked, parents);
+        var groups = VersionContentsRules.Fold(linked, parents, WorkItemRules.IsStory);
 
         await Assert.That(groups.Select(g => g.Head.Id)).IsEquivalentTo([4101, 4110, 4114, 4124], TUnit.Assertions.Enums.CollectionOrdering.Matching);
         await Assert.That(groups[0].IsLinked).IsFalse();
@@ -138,7 +138,7 @@ public class VersionContentsRulesTests
     [Test]
     public async Task A_child_whose_parent_was_not_read_stands_alone()
     {
-        var groups = VersionContentsRules.Fold([Item(4102, "Task", 4101)], new Dictionary<int, LinkedWorkItem>());
+        var groups = VersionContentsRules.Fold([Item(4102, "Task", 4101)], new Dictionary<int, LinkedWorkItem>(), WorkItemRules.IsStory);
 
         await Assert.That(groups.Single().Head.Id).IsEqualTo(4102);
     }

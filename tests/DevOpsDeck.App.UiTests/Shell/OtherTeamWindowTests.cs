@@ -23,9 +23,9 @@ public partial class OtherTeamWindowTests
     /// </summary>
     private static readonly (string Name, Regex Words)[] _known =
     [
-        // "7 stories", "new story", "move the story again": Features/Sprints and MoveWorkItemToSprint.
+        // "7 stories", "move the story again": the Plan view (Plan*.cs) and MoveWorkItemToSprint.
         ("story", StoryWords()),
-        // "Hide the tasks and bugs of", "1 closed task or bug": WorkItemRowViewModel, StoryProgress, MoveWorkItemToSprint.
+        // "Hide its tasks and bugs", "1 closed task or bug": the Plan view and MoveWorkItemToSprint.
         ("tasks and bugs", TaskWords()),
         // "Sprint 23 · development", "in the releasing, test or development sprint", without a release rhythm: Sprint.PhaseText,
         // NotificationKind, ProfileEditorViewModel.

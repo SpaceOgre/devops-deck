@@ -35,6 +35,9 @@ internal sealed class OrderChange
 
     public required int Count { get; init; }
 
+    /// <summary>It had no place in the order before: the way back is the end of the list, never no place.</summary>
+    public bool WasUnplaced { get; init; }
+
     /// <summary>The action's name, one of <see cref="DirectActions.Names"/>.</summary>
     public string Action { get; set; } = ReorderBacklogStory.Up;
 
@@ -92,7 +95,7 @@ internal static class ReorderBacklogStory
     {
         return ActionRequest.ForDirectWrite(
             change.Action,
-            BacklogOrder.Notice(change.Name, change.FromIndex, change.ToIndex, change.Count, change.IsUndo),
+            BacklogOrder.Notice(change.Name, change.FromIndex, change.ToIndex, change.Count, change.IsUndo, change.WasUnplaced),
             Request(connection, Operation(change), change.IterationId),
             string.Create(CultureInfo.InvariantCulture, $"{change.Name}"),
             send,

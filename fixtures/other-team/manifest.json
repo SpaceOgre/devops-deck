@@ -198,6 +198,46 @@
     {
       "method": "POST",
       "path": "Billing Engine/_apis/wit/wiql",
+      "file": "workitems/wiql-level-initiative.json",
+      "query": "$top=401",
+      "body": [
+        "IN (\\u0027Initiative\\u0027)"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "Billing Engine/_apis/wit/wiql",
+      "file": "workitems/wiql-level-initiative-finished.json",
+      "query": "$top=201",
+      "body": [
+        "IN (\\u0027Initiative\\u0027)",
+        "[System.State] IN (",
+        "ORDER BY [System.ChangedDate] DESC"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "Billing Engine/_apis/wit/wiql",
+      "file": "workitems/wiql-level-theme.json",
+      "query": "$top=401",
+      "body": [
+        "IN (\\u0027Theme\\u0027)"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "Billing Engine/_apis/wit/wiql",
+      "file": "workitems/wiql-level-theme-finished.json",
+      "query": "$top=201",
+      "body": [
+        "IN (\\u0027Theme\\u0027)",
+        "[System.State] IN (",
+        "ORDER BY [System.ChangedDate] DESC"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "Billing Engine/_apis/wit/wiql",
       "file": "workitems/wiql-parents.json",
       "query": "$top=201",
       "body": [
@@ -301,6 +341,18 @@
     },
     {
       "path": "Billing Engine/_apis/wit/workItems/6002/comments",
+      "file": "workitems/comments-none.json"
+    },
+    {
+      "path": "Billing Engine/_apis/wit/workItems/6003/comments",
+      "file": "workitems/comments-none.json"
+    },
+    {
+      "path": "Billing Engine/_apis/wit/workItems/6004/comments",
+      "file": "workitems/comments-none.json"
+    },
+    {
+      "path": "Billing Engine/_apis/wit/workItems/6005/comments",
       "file": "workitems/comments-none.json"
     },
     {

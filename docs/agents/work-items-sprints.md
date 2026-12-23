@@ -64,7 +64,7 @@ What it shows:
   from the next read (at most a minute later). A read that fails leaves the lists by id and is tried again by the next
   caller.
 - Rows are `WorkItemRow` in `WorkItemRowStyle.Team`: the assignee (avatar and name, or "Unassigned") on every row, and on
-  a story its children's progress as a neutral badge before the state, "1/3 done" (tooltip "1 of 3 tasks and bugs
+  a story its children's progress as a neutral badge before the state, "1/3 done" (tooltip "1 of 3 items under it
   done"): `WorkItemRules.Progress` counts the story's children in all the relevant sprints loaded, done meaning the
   state's category is Completed and Removed children left out, so no state name is assumed. Home's rows
   (`WorkItemRowStyle.Mine`) show no progress; the assignee shows on every row of both pages, mine too (home's rows hid
@@ -147,7 +147,8 @@ has its own list and selection and its own detail pane (the Work items slice's);
 one, so the keys, the footer, the palette and the side pane follow the view shown. Only the shown view's list is leased:
 the Sprints view's `TeamWorkItemLists` or the Backlog view's `BacklogLists`. It lives in `Features/Sprints/`
 (`LoadBacklog`, `BacklogLists`, `BacklogRules`, `BacklogBoard` with `BacklogGroup`, `BacklogGroupHeader`) and reads the team's
-backlog settings through the Work items slice's `TeamBacklog`.
+backlog settings through the Work items slice's `TeamBacklog`. This section is about the requirement level; the levels above
+it are chosen in the same view: [Backlog levels](backlog-levels.md).
 
 What it shows:
 
@@ -173,7 +174,7 @@ What it shows:
   closed ones too, whichever iteration they are in). Which rows show is `BacklogRules.Rows` (`BacklogRow`: the entry,
   whether it has children to fold, whether it is open, whether that is forced). The rows of this view have a fold column
   (`WorkItemRowViewModel.SetFold`, `HasFoldColumn`; `Size.Control` wide, before the icon): a story with children has a
-  chevron there (right closed, down open; its tooltip and name "Show the tasks and bugs of User Story 4160"), a story
+  chevron there (right closed, down open; its tooltip and name "Show the items under User Story 4160"), a story
   without has the column empty, and a child is indented `Inset.Nested` after it. The Sprints view's and home's rows have
   no fold column and are unchanged. Stories are moved within their group: [Rearranging the backlog](#rearranging-the-backlog).
 - **Open and close a story**: a click on its chevron (which also selects the row, as any click does); **Right** with the
@@ -192,7 +193,7 @@ What it shows:
   opened, only its children that are mine); a story that is not mine but has a child of mine is listed as context,
   open to that child. The Filters button, its pickers and chips belong to the
   Sprints view and are hidden here.
-- **Count and cap**: one line "11 stories: 5 on the backlog, 6 in current and coming sprints. Completed and removed ones
+- **Count and cap**: one line "11 items: 5 on the backlog, 6 in current and coming sprints. Completed and removed ones
   are not listed."; at most `LoadBacklog.MaxStories` (400) stories ($top 401) and `MaxChildren` (1000) children ($top
   1001), each with its "Showing the first N" line. A team without a requirement level says so in place of the list.
 - **List and selection**: one `VirtualizedListBox` scrolls group headers and the open groups' work item rows.
@@ -475,13 +476,13 @@ What it shows:
 - In a group: each story (header row, semibold) followed by its tasks and bugs (indented, `Inset.Nested`), by id;
   then the items without a parent, or whose parent is not a story, by id. A story that is not mine but has children of
   mine is still the header and shows its assignee. A story with children in two sprints heads its group in both; in
-  the sprint that is not its own its line 2 says why, "Story in Sprint 23" (`WorkItemEntry.StorySprint`, the story's
+  the sprint that is not its own its line 2 says why, "User Story in Sprint 23" (`WorkItemEntry.StorySprint`, the story's
   own sprint by name: a shown sprint's, else one of the team's other sprints by the team's name for it; an iteration
-  that is none of the team's sprints, such as the project's root or another path, or no path at all, says "Story in the backlog"
+  that is none of the team's sprints, such as the project's root or another path, or no path at all, says "User Story in the backlog"
   (`WorkItemRules.Backlog`);
   `WorkItemRowViewModel.SprintNote`; `WorkItemRulesTests.A_story_shown_outside_its_sprint_names_its_own_sprint_or_the_backlog`), its title is greyed (`Text.Muted`, as Azure DevOps greys a parent from
   another sprint or the backlog; the icon and state keep their colours), and so does its
-  tooltip ("The story is in Sprint 23; it heads its tasks and bugs in this sprint too."). Fixture: 4135.
+  tooltip ("It is in Sprint 23, and heads the items under it in this sprint too."). Fixture: 4135.
 - Each row (`WorkItemRow`, the same on home and the Sprints page) is 48 px (`Size.Row.Double`) on two lines, as the pull
   request row (one line cut the titles). Line 1: the type's icon
   (`WorkItemRules.IconKey`) in the type's colour from Azure DevOps (see **Type
@@ -494,7 +495,7 @@ What it shows:
   story is indented by `Inset.Nested` on both lines, so a story (flush, semibold, with the story icon) and its children
   are told apart by place and weight, not colour. The tooltip is type, id and full title (and the environments).
 - **Give-way order** (each line a `PriorityRowPanel`): line 1 only trims the title (icon, id and age always whole).
-  Line 2 gives way: (1) the "Story in Sprint 23" note, gone at once (the tooltip keeps it); (2) the environment badges,
+  Line 2 gives way: (1) the "User Story in Sprint 23" note, gone at once (the tooltip keeps it); (2) the environment badges,
   to their compact form (the last environment by name, `FitSwitch`; the tooltip names them all), then gone; (3) the
   assignee, whose name trims down to the avatar and then goes with it (one part, so an avatar never shows without its
   name's slot); (4) the progress, to its compact form ("1/3", `StoryProgress.Compact`), never gone; the state label
@@ -520,7 +521,7 @@ What it shows:
   likewise (`SprintBoard.BacklogSettingsRead`), and a side pane tab reads them itself when its line would otherwise show a
   path (opened from a link before any page read them)), and any other path's last part (another team's sprint, "Sprint 9", or an iteration when no running list knows
   the team's sprints; before: another team's sprint said "Backlog (no sprint)"); a
-  story listed outside its own sprint adds the muted line "Listed here for its tasks and bugs in Sprint 24."), parent
+  story listed outside its own sprint adds the muted line "Listed here for the items under it in Sprint 24."), parent
   (its type's icon and colour, type, id, title), "Move to" and the actions; then
   two tabs, **Overview** (the description, the acceptance criteria and a bug's repro steps and system info, each
   formatted, then the child items and, with deploy targets and versioning, the **Environments** section) and

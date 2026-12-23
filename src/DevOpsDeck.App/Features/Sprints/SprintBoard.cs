@@ -256,7 +256,8 @@ public sealed partial class SprintBoard : ObservableObject, IWorkItemDetailHost,
         var list = WithMoves(read);
         var scope = Scope;
         var filter = Filter;
-        var sections = WorkItemRules.Group(list, lists.Sprints, item => SprintFilterRules.Matches(filter, scope, item), TeamBacklog.Known(Connection)?.BacklogIterationPath)
+        var sections = WorkItemRules.Group(list, lists.Sprints, item => SprintFilterRules.Matches(filter, scope, item), TeamBacklog.Known(Connection)?.BacklogIterationPath,
+                type => TeamBacklog.IsStory(Connection, type))
             .Where(s => SprintFilterRules.ShowsSprint(filter, s.Sprint.Sprint.Name))
             .Where(s => !IsFiltered || s.Entries.Count > 0)
             .ToList();

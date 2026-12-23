@@ -78,10 +78,10 @@ public class BacklogViewTests
         // The current sprints open, the coming one closed until opened: its rows are not built.
         await Assert.That(groups.Select(g => g.IsExpanded)).IsEquivalentTo([true, true, true, false], CollectionOrdering.Matching);
         await Assert.That(groups[3].Rows).IsEmpty();
-        await Assert.That(groups[3].ToggleText).IsEqualTo("Show the stories of Sprint 25");
+        await Assert.That(groups[3].ToggleText).IsEqualTo("Show the items of Sprint 25");
         groups[3].Toggle();
         await Assert.That(groups[3].Rows.All(row => row.IsStoryHeader)).IsTrue();
-        await Assert.That(groups[3].ToggleText).IsEqualTo("Hide the stories of Sprint 25");
+        await Assert.That(groups[3].ToggleText).IsEqualTo("Hide the items of Sprint 25");
 
         await Assert.That(page.StartAction("expand-all")).IsTrue();
         await Assert.That(groups[3].Rows.Select(r => r.Id)).IsEquivalentTo([4170, 4171, 4172, 4173], CollectionOrdering.Matching);
@@ -91,7 +91,7 @@ public class BacklogViewTests
             [4160, 4166, 4165, 4169, 4168], CollectionOrdering.Matching);
 
         await Assert.That(page.Backlog.CountText).IsEqualTo(
-            "11 stories: 5 on the backlog, 6 in current and coming sprints. Completed and removed ones are not listed.");
+            "11 items: 5 on the backlog, 6 in current and coming sprints. Completed and removed ones are not listed.");
         await Assert.That(page.Backlog.CutText).IsNull();
         await Assert.That(page.Backlog.Detail.Selected?.Id).IsEqualTo(4160);
         await Assert.That(page.SubjectName).IsEqualTo("User Story 4160");

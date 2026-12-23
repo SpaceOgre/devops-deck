@@ -181,7 +181,7 @@ public partial class PlanView : UserControl, IRowDragHandler
     {
         if (item is PlanRow { IsChild: true } && _page is { } page)
         {
-            page.Panes.Notice = BacklogBoard.ChildReason;
+            page.Panes.Notice = OrderReasons.ChildReason;
         }
     }
 

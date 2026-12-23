@@ -60,9 +60,9 @@ internal static class BacklogMoveSend
     public static bool StillFits(BacklogList read, DateOnly today, IEnumerable<OrderChange> moves, OrderChange change)
     {
         var list = read with { Stories = WithOrder(read.Stories, moves) };
-        return BacklogOrder.GroupOf(list, today, change.Id) is var (key, ids)
-            && key == change.GroupKey
-            && BacklogOrder.CanGoBetween(ids, change.Id, change.To);
+        return BacklogOrder.GroupOf(list, today, change.Id) is { } order
+            && order.Key == change.GroupKey
+            && BacklogOrder.CanGoBetween(order.Ids, change.Id, change.To);
     }
 
     /// <summary>The stories with <paramref name="moves"/> made, one after the other.</summary>

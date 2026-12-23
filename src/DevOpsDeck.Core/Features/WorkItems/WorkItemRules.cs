@@ -49,7 +49,7 @@ public sealed record StoryProgress(int Done, int Total)
     public string Compact => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{Done}/{Total}");
 
     /// <summary>In words, for the tooltip: <c>3 of 5 tasks and bugs done</c>.</summary>
-    public string Description => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{Done} of {Total} tasks and bugs done");
+    public string Description => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{Done} of {Total} items under it done");
 }
 
 /// <summary>A relevant sprint and its rows.</summary>

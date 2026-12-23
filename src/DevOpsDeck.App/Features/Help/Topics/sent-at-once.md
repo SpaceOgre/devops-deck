@@ -10,7 +10,7 @@ Most actions open a dialog that says what will happen in Azure DevOps and wait f
 | Assign a work item to me | M | gives it back to whoever had it, or leaves it unassigned |
 | Move a work item to a state | T, the "Move to" buttons | moves it back to the state it had |
 | Move a story to a sprint or the backlog, when no open task or bug goes with it | S, "Move to sprint…" | moves it back to where it was |
-| Move a story up or down the backlog or a sprint (Sprints page, Backlog tab) | Alt+Up, Alt+Down, Alt+Home, Alt+End, or drag | puts it back between the stories it was between |
+| Move an item up or down a level of the backlog or a sprint (Sprints page, Backlog tab) | Alt+Up, Alt+Down, Alt+Home, Alt+End, or drag | puts it back between the items it was between; one that had no place yet goes last |
 | Make priority, Remove priority (Merge queue page) | none | removes or adds the priority label again |
 | Flag a pull request you review, remove your flag | G, Shift+G | removes or sets your flag again |
 | Add a tag that exists, remove a tag (pull request, work item) | Shift+T, the × on a tag | removes or adds that tag again |
@@ -41,7 +41,7 @@ Undo sends the opposite request. What Azure DevOps did by itself in between stay
 - on a thread, the line Azure DevOps adds when a status changes;
 - in the merge queue, what the queue did with the label in between;
 - on a flag, a notification, if Azure DevOps sends one (not documented);
-- on a move up or down, a history entry. If the two stories it was between are gone or have moved, Undo is not sent and the notice says so.
+- on a move up or down, a history entry. If the two items it was between are gone or have moved, Undo is not sent and the notice says so.
 
 ## When it is not possible
 

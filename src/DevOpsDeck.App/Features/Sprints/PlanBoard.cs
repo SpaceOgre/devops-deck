@@ -1021,7 +1021,7 @@ public sealed partial class PlanBoard : ObservableObject, IDisposable
     {
         ArgumentNullException.ThrowIfNull(place);
         return place.IsFinished ? $"{place.Name} is over: its order is not changed."
-            : BacklogBoard.OrderOffReason(Text, Scope, Data is { MayHaveMore: true }, Data?.Backlog);
+            : OrderReasons.OffReason(Text, Scope, Data is { MayHaveMore: true }, Data?.Backlog);
     }
 
     private void UpdateFooters()

@@ -1,7 +1,8 @@
 <!--
   The Sprints page, in one of two views (the switcher above the list): Sprints, the team's work in the relevant sprints
   (scope and filters above, one group per sprint), or Backlog, the stories in no sprint and those of the current and coming
-  sprints in backlog order (one group each, coming sprints closed until opened). The shown view's selected work item's
+  sprints in backlog order (one group each, coming sprints closed until opened), or another level of the team's backlog in
+  one list. The shown view's selected work item's
   detail pane (the Work items slice's) is on the right, with the shared list/detail divider.
 -->
 <UserControl xmlns="https://github.com/avaloniaui"
@@ -39,6 +40,41 @@
                             BorderThickness="{StaticResource Edge.Bottom}">
                         <StackPanel Spacing="{StaticResource Space.2}">
                             <DockPanel HorizontalSpacing="{StaticResource Space.2}">
+                                <!-- The team's own levels, by its process: read from Azure DevOps, never written here. -->
+                                <ComboBox DockPanel.Dock="Left"
+                                          MaxWidth="{StaticResource Size.ViewPicker.Max}"
+                                          ItemsSource="{Binding Levels.Options}"
+                                          SelectedItem="{Binding Levels.Selected}"
+                                          IsDropDownOpen="{Binding Levels.IsOpen, Mode=TwoWay}"
+                                          ToolTip.Tip="The backlog level shown"
+                                          AutomationProperties.Name="Backlog level">
+                                    <ComboBox.Styles>
+                                        <!-- In the window's overlay, so a screenshot draws the open list. -->
+                                        <Style Selector="Popup#PART_Popup">
+                                            <Setter Property="ShouldUseOverlayLayer" Value="True" />
+                                        </Style>
+                                    </ComboBox.Styles>
+                                    <ComboBox.IsVisible>
+                                        <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                            <Binding Path="IsBacklogView" />
+                                            <Binding Path="Levels.HasChoice" />
+                                        </MultiBinding>
+                                    </ComboBox.IsVisible>
+                                    <ComboBox.SelectionBoxItemTemplate>
+                                        <DataTemplate x:DataType="sp:BacklogLevelOption">
+                                            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                        </DataTemplate>
+                                    </ComboBox.SelectionBoxItemTemplate>
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate x:DataType="sp:BacklogLevelOption">
+                                            <DockPanel HorizontalSpacing="{StaticResource Space.2}">
+                                                <c:ColourIcon DockPanel.Dock="Left" Colour="{Binding Colour}" VerticalAlignment="Center"
+                                                              Data="{Binding IconKey, Converter={x:Static design:ResourceGeometryConverter.Instance}}" />
+                                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
                                 <ComboBox DockPanel.Dock="Left"
                                           MinWidth="{StaticResource Size.ViewPicker.Min}"
                                           ItemsSource="{Binding Filters.ScopeOptions}"
@@ -57,6 +93,16 @@
                                             Classes.active="{Binding Filters.IsExpanded}"
                                             ToolTip.Tip="Filter by sprint, assignee, type or state" />
                                 </StackPanel>
+                                <c:ActionButton DockPanel.Dock="Right" Classes="primary" Text="{Binding Backlog.NewStoryText}" Keys="C"
+                                                Command="{Binding Backlog.CreateStoryCommand}" IsEnabled="{Binding Backlog.CanCreateStory}"
+                                                ToolTip.Tip="{Binding Backlog.NewStoryTip}" ToolTip.ShowOnDisabled="True">
+                                    <c:ActionButton.IsVisible>
+                                        <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                            <Binding Path="IsBacklogView" />
+                                            <Binding Path="Levels.IsWide" />
+                                        </MultiBinding>
+                                    </c:ActionButton.IsVisible>
+                                </c:ActionButton>
                                 <!-- No smallest width: it takes what the row leaves, so the row fits the narrowest list. -->
                                 <TextBox x:Name="SearchBox"
                                          Text="{Binding Filters.Text}"
@@ -130,15 +176,29 @@
                     <Grid>
                         <!-- The list owns the scroll viewport so large groups only realise rows near it. -->
                         <DockPanel IsVisible="{Binding IsBacklogView}" Margin="{StaticResource Inset.1}">
+                            <!-- What the level shown can hide: its completed and removed items, by its own states' names. -->
+                            <Border DockPanel.Dock="Bottom" Padding="{StaticResource Inset.Row}"
+                                    BorderBrush="{DynamicResource Border.Subtle}" BorderThickness="{StaticResource Edge.Top}"
+                                    IsVisible="{Binding Backlog.FinishedText, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                <CheckBox IsChecked="{Binding Backlog.ShowsFinished, Mode=TwoWay}" AutomationProperties.Name="{Binding Backlog.FinishedText}">
+                                    <TextBlock Text="{Binding Backlog.FinishedText}" TextWrapping="Wrap" />
+                                </CheckBox>
+                            </Border>
                             <!-- No title: the tab above says Backlog, and the three buttons need the room when the list is narrow. -->
                             <c:SectionHeader DockPanel.Dock="Top" Padding="{StaticResource Inset.Row}">
+                                <c:SectionHeader.IsVisible>
+                                    <MultiBinding Converter="{x:Static BoolConverters.Or}">
+                                        <Binding Path="Levels.IsRequirement" />
+                                        <Binding Path="!Levels.IsWide" />
+                                    </MultiBinding>
+                                </c:SectionHeader.IsVisible>
                                 <c:SectionHeader.Trailing>
                                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{StaticResource Space.1}">
                                         <Button Content="{Binding Backlog.NewStoryText}" Command="{Binding Backlog.CreateStoryCommand}"
-                                                IsEnabled="{Binding Backlog.CanCreateStory}"
+                                                IsEnabled="{Binding Backlog.CanCreateStory}" IsVisible="{Binding !Levels.IsWide}"
                                                 ToolTip.Tip="{Binding Backlog.NewStoryTip}" ToolTip.ShowOnDisabled="True" />
-                                        <Button Classes="ghost" Content="Expand all" Command="{Binding Backlog.ExpandAllCommand}" />
-                                        <Button Classes="ghost" Content="Collapse all" Command="{Binding Backlog.CollapseAllCommand}" />
+                                        <Button Classes="ghost" Content="Expand all" Command="{Binding Backlog.ExpandAllCommand}" IsVisible="{Binding Levels.IsRequirement}" />
+                                        <Button Classes="ghost" Content="Collapse all" Command="{Binding Backlog.CollapseAllCommand}" IsVisible="{Binding Levels.IsRequirement}" />
                                     </StackPanel>
                                 </c:SectionHeader.Trailing>
                             </c:SectionHeader>
@@ -280,11 +340,11 @@
             <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.4}" IsVisible="{Binding !IsPlanView}">
                 <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" IsVisible="{Binding IsBacklogView}">
                     <c:KeyHint Keys="C" />
-                    <TextBlock Classes="small muted" Text="new story" VerticalAlignment="Center" />
+                    <TextBlock Classes="small muted" Text="new item" VerticalAlignment="Center" />
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" IsVisible="{Binding IsBacklogView}">
                     <c:KeyHint Keys="Alt+↑↓" />
-                    <TextBlock Classes="small muted" Text="move story" VerticalAlignment="Center" />
+                    <TextBlock Classes="small muted" Text="move item" VerticalAlignment="Center" />
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
                     <c:KeyHint Keys="T" />

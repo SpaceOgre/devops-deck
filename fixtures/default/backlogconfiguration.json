@@ -47,6 +47,27 @@
   },
   "portfolioBacklogs": [
     {
+      "id": "Custom.IdeaCategory",
+      "name": "Ideas",
+      "rank": 4,
+      "workItemCountLimit": 1000,
+      "addPanelFields": [],
+      "columnFields": [],
+      "workItemTypes": [
+        {
+          "name": "Idea",
+          "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItemTypes/Idea"
+        }
+      ],
+      "defaultWorkItemType": {
+        "name": "Idea",
+        "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItemTypes/Idea"
+      },
+      "color": "009ccc",
+      "isHidden": false,
+      "type": "portfolio"
+    },
+    {
       "id": "Microsoft.EpicCategory",
       "name": "Epics",
       "rank": 3,
@@ -141,6 +162,15 @@
         "Resolved": "Resolved",
         "Closed": "Completed",
         "Removed": "Removed"
+      }
+    },
+    {
+      "workItemTypeName": "Idea",
+      "states": {
+        "New": "Proposed",
+        "Under review": "InProgress",
+        "Approved": "Completed",
+        "Rejected": "Removed"
       }
     },
     {

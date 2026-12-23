@@ -3,7 +3,8 @@
 - teamsettings.json: Teamsettings - Get. The backlog iteration is the project's root ("Sample Project"), bugs sit at task
   level ("asTasks"), the default iteration is Sprint 24.
 - backlogconfiguration.json: Backlog Configuration - Get. Stories (User Story) at requirement level, Task and Bug at task
-  level, Features and Epics above; the order field is Microsoft.VSTS.Common.StackRank (Agile); each type's states by
+  level, Features and Epics above, and on top a level of the team's own, Ideas (type Idea, with its own states; the app
+  knows neither name); the order field is Microsoft.VSTS.Common.StackRank (Agile); each type's states by
   category. A Task's "Blocked" state is left out of the mapping on purpose, so the app meets a state of unknown category.
 - workitems/batch.json: the new items below are upserted (ids 4160 to 4179), and each story of the backlog gets its value
   of the order field (Microsoft.VSTS.Common.StackRank), ascending in backlog order; the closed stories have none, so the
@@ -20,6 +21,11 @@
   workitems/wiql-parents.json (the open Features, $top=201), workitems/created.json (the create and its validateOnly
   check: the new item 4301), workitems/create-refused.json (the check of a title containing "Refused": a process rule,
   400) and workitems/reordered.json (the placing).
+- The levels above stories: workitems/wiql-level-{level}.json (its open items: those with an order value, in that order,
+  then those without, by id, though a real WIQL may give them first) and wiql-level-{level}-finished.json (completed and
+  removed, asked for by the tick), type-idea.json, type-epic.json, states-idea.json, fields-level.json (no acceptance
+  criteria), created-{level}.json and the parents a new Feature or Epic may have. Idea 4321 has a parent on a LOWER level
+  (the Feature 4090), as a real team has it; 4325, 4326 and 4312 have no place yet.
 - Rearranging: the same answer for Reorder Backlog Work Items and for Reorder Iteration Work Items of each sprint of
   iterations.json (the app reads the status, not the body).
 
@@ -84,6 +90,30 @@ ITEMS = [
     (4173, "User Story", "Customer statements as PDF", "New", S25, None, "alex", "2026-12-11T09:00:00Z", 2),
 ]
 
+# The levels above stories: (level, type, its items with an order value in order, its open ones without, its finished ones).
+LEVELS = [
+    ("ideas", "Idea", [4320, 4321, 4322, 4323, 4324], [4325, 4326], [4328, 4327]),
+    ("epics", "Epic", [4310, 4311], [4312], [4313]),
+    ("features", "Feature", [4314, 4090, 4315], [], []),
+]
+ITEMS += [
+    (4310, "Epic", "Billing without paper", "Active", BACKLOG, 4320, "robin", "2026-12-11T09:00:00Z", 7),
+    (4311, "Epic", "A portal customers like to open", "New", BACKLOG, None, "tove", "2026-12-07T09:00:00Z", 3),
+    (4312, "Epic", "Fewer manual steps at month end", "New", BACKLOG, None, None, "2026-12-12T09:00:00Z", 1),
+    (4313, "Epic", "Move billing to the new ledger", "Closed", BACKLOG, None, "ivo", "2026-10-02T09:00:00Z", 12),
+    (4314, "Feature", "Statements customers can read", "Active", BACKLOG, 4310, "noor", "2026-12-10T09:00:00Z", 4),
+    (4315, "Feature", "Checkout without surprises", "New", BACKLOG, 4311, None, "2026-12-03T09:00:00Z", 2),
+    (4320, "Idea", "Let customers pay in instalments without calling us", "Under review", BACKLOG, None, "tove", "2026-12-13T12:00:00Z", 5),
+    (4321, "Idea", "Show the delivery days on the invoice", "Under review", BACKLOG, 4090, "alex", "2026-12-14T07:30:00Z", 4),
+    (4322, "Idea", "One page with everything a customer owes", "New", BACKLOG, None, None, "2026-12-09T12:00:00Z", 2),
+    (4323, "Idea", "Send the quarterly price letter by e-mail", "New", BACKLOG, None, "noor", "2026-12-08T12:00:00Z", 2),
+    (4324, "Idea", "Let resellers see their own customers", "New", BACKLOG, None, None, "2026-11-30T12:00:00Z", 1),
+    (4325, "Idea", "A quiet mode for reminders during holidays", "New", BACKLOG, None, "alex", "2026-12-13T15:00:00Z", 1),
+    (4326, "Idea", "Suggest a due date from how a customer usually pays", "New", BACKLOG, None, None, "2026-12-14T06:10:00Z", 1),
+    (4327, "Idea", "Receipts in the customer's own language", "Approved", BACKLOG, None, "robin", "2026-11-20T12:00:00Z", 6),
+    (4328, "Idea", "Print invoices on coloured paper", "Rejected", BACKLOG, None, "ivo", "2026-12-01T12:00:00Z", 3),
+]
+
 # The stories the stories WIQL answers, in backlog order: the open stories of the current and coming sprints (already in
 # batch.json: 4110 and 4135 in Sprint 23, 4120 and 4140 in Sprint 24) and the new ones.
 STORY_ORDER = [4110, 4120, 4135, 4140, 4170, 4173, 4160, 4166, 4165, 4169, 4168]
@@ -112,6 +142,7 @@ STATES = {
             "Ready to verify": "Resolved", "Closed": "Completed"},
     "Feature": {"New": "Proposed", "Active": "InProgress", "Resolved": "Resolved", "Closed": "Completed",
                 "Removed": "Removed"},
+    "Idea": {"New": "Proposed", "Under review": "InProgress", "Approved": "Completed", "Rejected": "Removed"},
     "Epic": {"New": "Proposed", "Active": "InProgress", "Resolved": "Resolved", "Closed": "Completed",
              "Removed": "Removed"},
 }
@@ -169,6 +200,7 @@ def backlog_configuration():
         "taskBacklog": level("Microsoft.TaskCategory", "Tasks", 0, "task", ["Task", "Bug"], "Task"),
         "requirementBacklog": level("Microsoft.RequirementCategory", "Stories", 1, "requirement", ["User Story"], "User Story"),
         "portfolioBacklogs": [
+            level("Custom.IdeaCategory", "Ideas", 4, "portfolio", ["Idea"], "Idea"),
             level("Microsoft.EpicCategory", "Epics", 3, "portfolio", ["Epic"], "Epic"),
             level("Microsoft.FeatureCategory", "Features", 2, "portfolio", ["Feature"], "Feature"),
         ],
@@ -193,7 +225,8 @@ def team_settings():
         "bugsBehavior": "asTasks",
         "workingDays": ["monday", "tuesday", "wednesday", "thursday", "friday"],
         "backlogVisibilities": {
-            "Microsoft.EpicCategory": False,
+            "Custom.IdeaCategory": True,
+            "Microsoft.EpicCategory": True,
             "Microsoft.FeatureCategory": True,
             "Microsoft.RequirementCategory": True,
         },
@@ -224,6 +257,9 @@ def upsert_items():
     for entry in batch["value"]:
         if entry["id"] in STORY_ORDER:
             entry["fields"][ORDER_FIELD] = float(1000 * (STORY_ORDER.index(entry["id"]) + 1))
+        for _, _, placed, _, _ in LEVELS:
+            if entry["id"] in placed:
+                entry["fields"][ORDER_FIELD] = float(1000 * (placed.index(entry["id"]) + 1))
     write_json(path, batch)
     return {i["id"] for i in batch["value"]}
 
@@ -245,6 +281,50 @@ def write_new_story():
                {"$id": "1", "message": "TF401320: Rule Error for field Value Area. Error code: Required, InvalidEmpty.",
                 "typeKey": "RuleValidationException"})
     write_json(WORKITEMS / "reordered.json", {"count": 1, "value": [{"id": NEW_ID, "order": 1.0}]})
+
+
+def write_levels():
+    for number, (name, kind, placed, unplaced, finished) in enumerate(LEVELS):
+        write_json(WORKITEMS / f"wiql-level-{name}.json", wiql(placed + unplaced))
+        write_json(WORKITEMS / f"wiql-level-{name}-finished.json", wiql(finished))
+        write_json(WORKITEMS / f"created-{name}.json",
+                   item((NEW_ID + 1 + number, kind, f"A new {kind.lower()}", "New", BACKLOG, None, None, "2026-12-14T09:30:00Z", 1)))
+    write_json(WORKITEMS / "fields-level.json", {"count": 3, "value": [
+        {"referenceName": "System.Title", "name": "Title"}, {"referenceName": "System.Description", "name": "Description"},
+        {"referenceName": "System.AreaPath", "name": "Area Path"}]})
+    colours = {"New": "b2b2b2", "Under review": "007acc", "Approved": "339933", "Rejected": "ffffff"}
+    write_json(WORKITEMS / "states-idea.json", {"count": len(STATES["Idea"]), "value": [
+        {"name": s, "color": colours[s], "category": c} for s, c in STATES["Idea"].items()]})
+    for name, colour, icon in (("Idea", "FBBC3D", "icon_chat_bubble"), ("Epic", "E06C00", "icon_crown")):
+        write_json(WORKITEMS / f"type-{name.lower()}.json", {
+            "name": name, "referenceName": f"Sample.{name}", "description": "Invented for fixture mode.", "color": colour,
+            "icon": {"id": icon, "url": f"{ORG}/_apis/wit/workItemIcons/{icon}?color={colour}&v=2"}, "isDisabled": False})
+
+
+def level_lines():
+    post = f'"method": "POST", "path": "{PROJECT}/_apis/wit/wiql"'
+    types = f"{PROJECT}/_apis/wit/workitemtypes"
+    lines = []
+    # A request's body is JSON, in which the app writes a ' as \u0027.
+    for index, (name, kind, _, _, _) in enumerate(LEVELS):
+        create = f'"method": "POST", "path": "{PROJECT}/_apis/wit/workitems/${kind}"'
+        lines += [
+            f'    {{ {post}, "query": "$top=401", "body": ["IN (\\\\u0027{kind}\\\\u0027)"], "file": "workitems/wiql-level-{name}.json" }},',
+            f'    {{ {post}, "query": "$top=201", "body": ["IN (\\\\u0027{kind}\\\\u0027)", "[System.State] IN (", "ORDER BY [System.ChangedDate] DESC"], "file": "workitems/wiql-level-{name}-finished.json" }},',
+            f'    {{ "path": "{types}/{kind}/fields", "file": "workitems/fields-level.json" }},',
+            f'    {{ {create}, "file": "workitems/created-{name}.json" }},',
+            f'    {{ {create}, "query": "validateOnly=true", "file": "workitems/created-{name}.json" }},',
+        ]
+        if index < len(LEVELS) - 1:
+            # The parents a new item of the level below may have: this level's open items.
+            lines.append(f'    {{ {post}, "query": "$top=201", "body": ["IN (\\\\u0027{kind}\\\\u0027)", "ORDER BY [System.ChangedDate] DESC"], "file": "workitems/wiql-level-{name}.json" }},')
+    lines += [
+        f'    {{ "path": "{types}/Idea", "file": "workitems/type-idea.json" }},',
+        f'    {{ "path": "{types}/Idea/states", "file": "workitems/states-idea.json" }},',
+        f'    {{ "path": "{types}/Epic", "file": "workitems/type-epic.json" }},',
+        f'    {{ "path": "{types}/Epic/states", "file": "workitems/states-story.json" }},',
+    ]
+    return lines
 
 
 def write_manifest(known_patches):
@@ -269,6 +349,7 @@ def write_manifest(known_patches):
         f'    {{ {create}, "query": "validateOnly=true", "body": ["Refused"], "file": "workitems/create-refused.json", "status": 400 }},',
         f'    {{ "method": "PATCH", "path": "{PROJECT}/{TEAM}/_apis/work/workitemsorder", "file": "workitems/reordered.json" }},',
     ]
+    lines += level_lines()
     for sprint in sprint_ids():
         lines.append(f'    {{ "method": "PATCH", "path": "{PROJECT}/{TEAM}/_apis/work/iterations/{sprint}/workitemsorder", '
                      f'"file": "workitems/reordered.json" }},')
@@ -326,6 +407,7 @@ def main():
     for story in STORY_ORDER:
         write_json(WORKITEMS / f"wiql-children-{story}.json", wiql(CHILDREN.get(story, [])))
     write_new_story()
+    write_levels()
     write_manifest(patched_elsewhere())
 
 

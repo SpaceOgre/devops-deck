@@ -24,6 +24,8 @@ namespace DevOpsDeck.App.Features.Sprints;
 /// <param name="People">Nobody, me, then the people the page knows.</param>
 /// <param name="Wheres">The backlog, then the current and coming sprints.</param>
 /// <param name="Ends">The backlog's first and last story when the form opened.</param>
+/// <param name="Level">The portfolio level it is created on; null: the requirement level.</param>
+/// <param name="HasDescription">Whether the type has the description field.</param>
 public sealed record NewStoryContext(
     ActiveConnection Connection,
     TeamBacklog Backlog,
@@ -36,7 +38,9 @@ public sealed record NewStoryContext(
     string? ParentNote,
     IReadOnlyList<StoryPerson> People,
     IReadOnlyList<MoveTarget> Wheres,
-    BacklogEnds Ends);
+    BacklogEnds Ends,
+    BacklogLevel? Level = null,
+    bool HasDescription = true);
 
 /// <summary>
 /// The New user story dialog (a two-phase <see cref="ActionForm"/>): the fields, then a review with what is sent, a check
@@ -78,7 +82,7 @@ public sealed partial class NewStoryForm : ActionForm
         Parent = context.Parents.FirstOrDefault(p => p.Id == draft.Parent?.Id) ?? context.Parents[0];
         Assignee = context.People.FirstOrDefault(p => string.Equals(p.UniqueName, draft.AssigneeUniqueName, StringComparison.OrdinalIgnoreCase))
             ?? context.People[0];
-        Description = draft.Description;
+        Description = context.HasDescription ? draft.Description : string.Empty;
         AcceptanceCriteria = context.HasAcceptanceCriteria ? draft.AcceptanceCriteria : string.Empty;
         _ready = true;
         BuildTexts();
@@ -109,13 +113,21 @@ public sealed partial class NewStoryForm : ActionForm
 
     public IReadOnlyList<MoveTarget> Wheres => _context.Wheres;
 
+    /// <summary>Whether there is a choice of sprint: only requirement-level items go into one.</summary>
+    public bool HasWheres => Wheres.Count > 1;
+
     public IReadOnlyList<StoryPlaceOption> Places { get; } = _places;
 
     public SearchPickerItems<StoryParent> Parents { get; } = new(p => p.ToString());
 
+    /// <summary>Whether the team has a level above, whose items can be its parent.</summary>
+    public bool HasParents => _context.Backlog.ParentTypes is { Count: > 0 };
+
     public string? ParentNote => _context.ParentNote;
 
     public IReadOnlyList<StoryPerson> People => _context.People;
+
+    public bool HasDescription => _context.HasDescription;
 
     public bool HasAcceptanceCriteria => _context.HasAcceptanceCriteria;
 
@@ -158,7 +170,7 @@ public sealed partial class NewStoryForm : ActionForm
     /// <summary>Why Place is off, or null when it can be chosen.</summary>
     public string? PlaceNote => NewStoryRules.PlaceOffReason(Target, _context.Backlog, _ends)
         ?? (PlaceChoice?.Place == StoryPlace.Bottom && _ends.MayHaveMore
-            ? "Only the first stories were read, so the bottom is after the last one read."
+            ? "Only the first items were read, so the bottom is after the last one read."
             : null);
 
     public bool CanPlace => NewStoryRules.PlaceOffReason(Target, _context.Backlog, _ends) is null;
@@ -180,7 +192,7 @@ public sealed partial class NewStoryForm : ActionForm
     public override string ReviewConsequence => "It cannot be undone from the app. Azure DevOps may notify people.";
 
     public override string? Warning => Kept ?? (_backlogChanged
-        ? "The backlog changed while this was open. The story is now placed against the list as it is."
+        ? "The backlog changed while this was open. The new item is now placed against the list as it is."
         : null);
 
     public override string DryRunText => "Check (dry run)";
@@ -207,10 +219,14 @@ public sealed partial class NewStoryForm : ActionForm
                 $"Title: {TitleText.Trim()}",
                 $"Area: {_context.AreaPath}",
                 $"Iteration: {Target.Path} ({(Target.IsBacklog ? "no sprint" : Target.Display)})",
-                $"Parent: {(Parent ?? StoryParent.None)}",
                 $"Assigned to: {(Assignee ?? People[0])}",
                 $"Place: {(Placing(0) is not null ? Places.First(p => p.Place == Place).Name : "not set (Azure DevOps decides where it goes)")}",
             };
+            if (HasParents)
+            {
+                facts.Insert(3, $"Parent: {(Parent ?? StoryParent.None)}");
+            }
+
             return facts;
         }
     }
@@ -321,7 +337,7 @@ public sealed partial class NewStoryForm : ActionForm
             case "assignee" when People.FirstOrDefault(p => string.Equals(p.Name, value, StringComparison.OrdinalIgnoreCase)) is { } person:
                 Assignee = person;
                 return true;
-            case "description":
+            case "description" when HasDescription:
                 Description = text;
                 return true;
             case "acceptance" when HasAcceptanceCriteria:

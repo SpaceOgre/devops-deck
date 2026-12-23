@@ -119,10 +119,12 @@ that add names to different pages do not touch the same line.
   `move-to-sprint:<sprint name|backlog>` (that move: at once with no open child, else its dialog); the four tag names
   of a pull request, the same.
 - **Sprints**: `view:sprints|backlog|plan` (the page's view, saved; the Plan view's names are listed under
-  [Plan view](work-items-sprints.md#plan-view), and `plan-review` opens its review) and, in the Backlog view, `backlog-group:<sprint
+  [Plan view](work-items-sprints.md#plan-view), and `plan-review` opens its review) and, in the Backlog view, `level:<name>` (the level
+  shown, by its name; opens the view), `levels` (the level chooser, open), `show-finished` (a level's completed and removed
+  items, on or off), `backlog-group:<sprint
   name|backlog>` opens or closes that group, `move-up|move-down|move-top|move-bottom` moves the selected story in its
   group (sent; fixture mode only), `drop-line:<id>` shows the drop line above that story (nothing is sent), and
-  `new-story` opens New user story. With its form open: `title:<text>`,
+  `new-story` opens the form for a new item of the level shown. With its form open: `title:<text>`,
   `where:<backlog|sprint name>`, `place:top|bottom`, `parent:<id>`, `assignee:<name>`, `description:<text>`,
   `acceptance:<text>` (`\n` for a line break; no comma in a text), `review`, `back`, `check`; nothing creates it. A title
   with "Refused" shows the fixture's refused check. `expand-all` and `collapse-all` bulk fold the current Sprints or Backlog

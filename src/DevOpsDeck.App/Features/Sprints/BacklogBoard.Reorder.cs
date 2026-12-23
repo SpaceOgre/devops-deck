@@ -16,22 +16,6 @@ public sealed partial class BacklogBoard
 {
     public static readonly TimeSpan ReorderPause = TimeSpan.FromSeconds(0.8);
 
-    public const string SelectStoryReason = "Select a story to move it.";
-
-    public const string ChildReason = "Tasks and bugs are not moved on their own: they stay under their story, by id.";
-
-    public const string OrderNotReadReason = "The backlog has not been read on this connection yet.";
-
-    public const string FilterReason = "A filter hides stories: clear it to change the order.";
-
-    public const string MineReason = "Mine hides stories: choose Everyone to change the order.";
-
-    public const string FormReason = "Finish or close the new story first.";
-
-    public const string CutReason = "The list stopped at its cap, so not every story is known: change the order in Azure DevOps.";
-
-    public const string NoOrderFieldReason = "The team's backlog configuration names no order field.";
-
     private readonly List<OrderChange> _orders = [];
     private BacklogList? _lastRead;
     private CancellationTokenSource? _pause;
@@ -57,49 +41,39 @@ public sealed partial class BacklogBoard
         }
     }
 
-    /// <summary>
-    /// Why the order cannot be changed in a list as it is shown, here and in the plan, or null: stories hidden by the
-    /// filter's <paramref name="text"/> or by Mine, a list that stopped at its cap, or a backlog without an order field.
-    /// </summary>
-    internal static string? OrderOffReason(string? text, Shared.Settings.SprintsScope scope, bool mayHaveMore, TeamBacklog? backlog) =>
-        !string.IsNullOrWhiteSpace(text) ? FilterReason
-        : scope == Shared.Settings.SprintsScope.Mine ? MineReason
-        : mayHaveMore ? CutReason
-        : backlog is not null && !LoadWorkItems.IsPlainReferenceName(backlog.OrderField) ? NoOrderFieldReason
-        : null;
-
     /// <summary>Why the order of <paramref name="row"/> cannot be changed now, or null.</summary>
     public string? ReorderOffReason(WorkItemRowViewModel? row)
     {
         if (row is null)
         {
-            return SelectStoryReason;
+            return OrderReasons.SelectStoryReason;
         }
 
         if (row.IsChild)
         {
-            return ChildReason;
+            return OrderReasons.ChildReason;
         }
 
         // From a list read on this connection only: a cached one's order may be days old.
         if (Lists is not { Marks.Applied: > 0, Value: { } list })
         {
-            return OrderNotReadReason;
+            return OrderReasons.OrderNotReadReason;
         }
 
         // Being read or open: the form places a new story against the order as it is.
         if (_openStory is not null || NewStoryPreparing is not null)
         {
-            return FormReason;
+            return OrderReasons.FormReason;
         }
 
-        if (OrderOffReason(Text, Scope, list.MayHaveMore, list.Backlog) is { } off)
+        if (OrderReasons.OffReason(Text, Scope, list.MayHaveMore, list.Backlog) is { } off)
         {
             return off;
         }
 
-        return row.Snapshot is { } item && !list.Backlog.IsRequirement(item.Type)
-            ? $"{item.Type} is not on the backlog level, so its place cannot be changed."
+        return row.Snapshot is not { } item ? null
+            : !list.Backlog.IsRequirement(item.Type) ? $"{item.Type} is not on the backlog level, so its place cannot be changed."
+            : list.Finished?.Any(f => f.Id == item.Id) == true ? $"{row.Name} is finished ({item.State}), so its place cannot be changed."
             : null;
     }
 
@@ -116,16 +90,20 @@ public sealed partial class BacklogBoard
         }
 
         var list = WithMoves(Lists!.Value!);
-        if (BacklogOrder.GroupOf(list, Today, row!.Id) is not var (key, ids))
+        if (BacklogOrder.GroupOf(list, Today, row!.Id) is not { } order)
         {
-            return OrderNotReadReason;
+            return OrderReasons.OrderNotReadReason;
         }
 
-        var index = ids.ToList().IndexOf(row.Id);
-        var target = BacklogOrder.Target(index, ids.Count, step);
-        if (target == index)
+        if (order.IsUnplaced && step == BacklogOrder.Down)
         {
-            var group = Groups.FirstOrDefault(g => g.Key == key)?.Name ?? "its group";
+            return OrderReasons.UnplacedReason;
+        }
+
+        var target = BacklogOrder.Target(order.Index, order.Ids.Count, step);
+        if (target == order.Index)
+        {
+            var group = Groups.FirstOrDefault(g => g.Key == order.Key)?.Name ?? "its group";
             return $"{row.Name} is already {(step < 0 ? "first" : "last")} in {group}.";
         }
 
@@ -135,7 +113,7 @@ public sealed partial class BacklogBoard
             BacklogOrder.Bottom => ReorderBacklogStory.Bottom,
             _ => null,
         };
-        Move(list, key, ids, row.Id, target, action);
+        Move(list, order, row.Id, target, action);
         return null;
     }
 
@@ -146,8 +124,8 @@ public sealed partial class BacklogBoard
     /// </summary>
     public StoryDrop? DropAt(int dragged, int overId, bool lowerHalf)
     {
-        if (Lists?.Value is not { } read || Groups.FirstOrDefault(g => g.Rows.Any(r => r.Id == dragged)) is not { } group
-            || BacklogOrder.GroupOf(WithMoves(read), Today, dragged) is not var (_, ids))
+        if (Lists?.Value is not { } read || BacklogOrder.GroupOf(WithMoves(read), Today, dragged) is not { } order
+            || Groups.FirstOrDefault(g => g.Key == order.Key) is not { } group)
         {
             return null;
         }
@@ -171,7 +149,7 @@ public sealed partial class BacklogBoard
             return null;
         }
 
-        if (PlaceBeside(ids, dragged, story, below) == ids.ToList().IndexOf(dragged))
+        if (PlaceBeside(order.Ids, dragged, story, below) == order.Index)
         {
             return null;
         }
@@ -185,10 +163,6 @@ public sealed partial class BacklogBoard
         return new StoryDrop(dragged, story, below, rows[end].Id);
     }
 
-    public const string DroppedByGoneReason = "The story it was dropped by is no longer there, so nothing was moved.";
-
-    public const string DraggedGoneReason = "The dragged story is no longer there, so nothing was moved.";
-
     /// <summary>
     /// Puts the story where <see cref="Drop"/> shows, by the list as it is now (a refresh may have changed it since the
     /// line was drawn), and sends it at once; returns why not, or null.
@@ -200,20 +174,20 @@ public sealed partial class BacklogBoard
         var row = VisibleRows().FirstOrDefault(r => r.Id == drop.StoryId);
         if (ReorderOffReason(row) is { } reason)
         {
-            return row is null ? DraggedGoneReason : reason;
+            return row is null ? OrderReasons.DraggedGoneReason : reason;
         }
 
         var list = WithMoves(Lists!.Value!);
-        if (BacklogOrder.GroupOf(list, Today, drop.StoryId) is not var (key, ids) || !ids.Contains(drop.TargetStoryId))
+        if (BacklogOrder.GroupOf(list, Today, drop.StoryId) is not { } order || !order.Ids.Contains(drop.TargetStoryId))
         {
-            return DroppedByGoneReason;
+            return OrderReasons.DroppedByGoneReason;
         }
 
-        var index = PlaceBeside(ids, drop.StoryId, drop.TargetStoryId, drop.Below);
-        if (index != ids.ToList().IndexOf(drop.StoryId))
+        var index = PlaceBeside(order.Ids, drop.StoryId, drop.TargetStoryId, drop.Below);
+        if (index != order.Index)
         {
             Detail.Selection.SelectRow(row!);
-            Move(list, key, ids, drop.StoryId, index, null);
+            Move(list, order, drop.StoryId, index, null);
             SendWaitingMove();
         }
 
@@ -242,7 +216,7 @@ public sealed partial class BacklogBoard
 
     private DateOnly Today => SprintPhaseRules.Today(_time);
 
-    private void Move(BacklogList list, string key, IReadOnlyList<int> ids, int id, int target, string? action)
+    private void Move(BacklogList list, StoryOrder order, int id, int target, string? action)
     {
         var waiting = _orders.FirstOrDefault(o => !o.IsSealed);
         if (waiting is not null && waiting.Id != id)
@@ -252,7 +226,7 @@ public sealed partial class BacklogBoard
             waiting = null;
         }
 
-        var index = ids.ToList().IndexOf(id);
+        var (key, ids, index) = order;
         var to = BacklogOrder.NeighboursOf(BacklogOrder.Moved(ids, id, target), id);
         if (waiting is null)
         {
@@ -266,19 +240,20 @@ public sealed partial class BacklogBoard
                 IterationId = sprint?.Id,
                 IterationPath = sprint?.Path,
                 ParentId = story.ParentId ?? 0,
-                FromIndex = index,
+                FromIndex = Math.Min(index, ids.Count - 1),
                 From = BacklogOrder.NeighboursOf(ids, id),
                 To = to,
                 Count = ids.Count,
+                WasUnplaced = order.IsUnplaced,
             };
             _orders.Add(waiting);
         }
 
         waiting.To = to;
         waiting.ToIndex = target;
-        waiting.Action = action is not null ? action : target < waiting.FromIndex ? ReorderBacklogStory.Up : ReorderBacklogStory.Down;
+        waiting.Action = action is not null ? action : waiting.WasUnplaced || target < waiting.FromIndex ? ReorderBacklogStory.Up : ReorderBacklogStory.Down;
         StopPause();
-        if (waiting.To == waiting.From)
+        if (waiting.To == waiting.From && !waiting.WasUnplaced)
         {
             // Back where it started: nothing to send.
             _orders.Remove(waiting);
@@ -440,15 +415,20 @@ public sealed partial class BacklogBoard
             return $"{change.Name} has been moved again since.";
         }
 
+        if (change.WasUnplaced && change.To == change.From)
+        {
+            return "it had no place before, so it stays last.";
+        }
+
         return StoriesOf(change) is { } ids && BacklogOrder.CanGoBetween(ids, change.Id, change.From)
             ? null
-            : "the stories it was between are gone or have moved.";
+            : "the items it was between are gone or have moved.";
     }
 
     // The stories of the change's group as last read, with the moves since; null when it is no longer in that group.
     private IReadOnlyList<int>? StoriesOf(OrderChange change) =>
-        _lastRead is { } read && BacklogOrder.GroupOf(WithMoves(read), Today, change.Id) is var (key, ids) && key == change.GroupKey
-            ? ids
+        _lastRead is { } read && BacklogOrder.GroupOf(WithMoves(read), Today, change.Id) is { } order && order.Key == change.GroupKey
+            ? order.Ids
             : null;
 
     private IReadOnlyList<WorkItemSnapshot> WithOrder(IReadOnlyList<WorkItemSnapshot> stories) => BacklogMoveSend.WithOrder(stories, _orders);

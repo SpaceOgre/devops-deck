@@ -1,3 +1,4 @@
+using DevOpsDeck.App.Features.Sprints;
 using DevOpsDeck.App.Shell;
 
 namespace DevOpsDeck.App.Tests.Support;
@@ -35,6 +36,9 @@ internal static class OtherTeamTour
         new("sprints, a chore", "sprints", "view:sprints", "select-work-item:6011"),
         new("sprints, the discussion", "sprints", "view:sprints", "select-work-item:6010", "tab:discussion"),
         new("backlog", "sprints", "view:backlog", "expand-all", "select-work-item:6040", "tab:overview"),
+        new("backlog, a level of the team's own", "sprints", "level:Initiatives", "select-work-item:6005"),
+        new("backlog, another level with its finished items", "sprints", "level:Themes", "show-finished"),
+        new("backlog, the choice of level", "sprints", "level:Requirements", "levels") { OverThePage = true },
         new("plan", "sprints", "view:plan"),
         new("runs", "pipelines", "view:runs", "scope:everyone", "select-run:6202", "tab:stages"),
         new("a run's tests", "pipelines", "select-run:6202", "tab:tests"),
@@ -47,7 +51,8 @@ internal static class OtherTeamTour
         new("a run beside", "sprints", "open-beside:pipelinerun:6201"),
         new("an approval beside", "sprints", "open-beside:approval:5a3c1e00-0000-4000-8000-00000000a620"),
         new("a help topic beside", "sprints", "open-beside:help:team-profile"),
-        new("the dialog for a new requirement", "sprints", "hide-side", "focus:list", "view:backlog", "new-story") { OverThePage = true },
+        new("the dialog for a new requirement", "sprints", "hide-side", "focus:list", "level:Requirements", "new-story") { OverThePage = true },
+        new("the dialog for a new initiative", "sprints", "level:Initiatives", "new-story") { OverThePage = true },
         new("the dialog that moves a requirement", "sprints", "view:sprints", "select-work-item:6010", "move-to-sprint:Sprint 24") { OverThePage = true },
         new("the dialog of an approval", "home", "select-approval", "approve-deployment") { OverThePage = true },
         new("the dialog that votes", "pullrequests", "select-pull-request:6102", "approve") { OverThePage = true },
@@ -67,7 +72,8 @@ internal static class OtherTeamTour
 
     /// <summary>Whether something is open over the page.</summary>
     public static bool HasDialog(MainWindowViewModel shell) =>
-        shell.Services.Actions.IsConfirming || shell.Services.Claude.IsOpen || shell.Palette.IsOpen;
+        shell.Services.Actions.IsConfirming || shell.Services.Claude.IsOpen || shell.Palette.IsOpen
+        || shell.CurrentPage is SprintsViewModel { Levels.IsOpen: true };
 
     /// <summary>Closes what a stop left open over the page: a dialog, the text for Claude, the palette. Nothing is sent.</summary>
     public static void CloseDialogs(MainWindowViewModel shell)
@@ -75,5 +81,9 @@ internal static class OtherTeamTour
         shell.Services.Actions.Cancel();
         shell.Services.Claude.Close();
         shell.Palette.Close();
+        if (shell.CurrentPage is SprintsViewModel sprints)
+        {
+            sprints.Levels.IsOpen = false;
+        }
     }
 }

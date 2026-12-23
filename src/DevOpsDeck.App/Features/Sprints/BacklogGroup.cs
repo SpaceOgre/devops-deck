@@ -23,7 +23,7 @@ public sealed partial class BacklogGroup(
     [ObservableProperty]
     public partial string Title { get; private set; } = string.Empty;
 
-    /// <summary>The number of stories it holds that match the scope and the filter.</summary>
+    /// <summary>The number of stories it holds that match the scope and the filter; on a portfolio level with what they are (<c>5 open</c>).</summary>
     [ObservableProperty]
     public partial string Count { get; private set; } = "0";
 
@@ -32,8 +32,8 @@ public sealed partial class BacklogGroup(
     [NotifyPropertyChangedFor(nameof(ToggleText))]
     public partial bool IsExpanded { get; set; }
 
-    /// <summary>The header button's text, for screen readers and the tooltip: <c>Hide the stories of Sprint 25</c>.</summary>
-    public string ToggleText => IsExpanded ? $"Hide the stories of {Name}" : $"Show the stories of {Name}";
+    /// <summary>The header button's text, for screen readers and the tooltip: <c>Hide the items of Sprint 25</c>.</summary>
+    public string ToggleText => IsExpanded ? $"Hide the items of {Name}" : $"Show the items of {Name}";
 
     /// <summary>The group's name without its dates or phase: <c>Backlog</c>, <c>Sprint 25</c>.</summary>
     public string Name { get; private set; } = string.Empty;
@@ -77,11 +77,12 @@ public sealed partial class BacklogGroup(
     {
         ArgumentNullException.ThrowIfNull(section);
         Title = section.Title;
-        Name = section.IsBacklog ? "the backlog" : section.Name;
+        Name = section.IsBacklog && !section.IsLevel ? "the backlog" : section.Name;
         OnPropertyChanged(nameof(ToggleText));
         CanPlan = !section.IsBacklog && !section.IsUndated;
         OnPropertyChanged(nameof(PlanText));
-        Count = section.Count.ToString(CultureInfo.InvariantCulture);
+        var note = section.CountNote is { Length: > 0 } words && char.IsLetter(words[0]) ? $" {words}" : section.CountNote;
+        Count = string.Create(CultureInfo.InvariantCulture, $"{section.Count}{note}");
         IsExpanded = isExpanded;
         _content = new(section, backlog, items, now, scope, isFiltered,
             SprintPhaseRules.Relevant(items.Sprints, DateOnly.FromDateTime(now.UtcDateTime), 0), fetchedAt);
@@ -143,19 +144,25 @@ public sealed partial class BacklogGroup(
             }
         }
 
-        string? Note(WorkItemEntry entry) => section.IsBacklog ? BacklogRules.IterationNote(entry.Item, backlog) : null;
+        string? Note(WorkItemEntry entry) => section.IsLevel ? BacklogRules.ParentNote(entry.Item, items)
+            : section.IsBacklog ? BacklogRules.IterationNote(entry.Item, backlog) : null;
         void Show(WorkItemRowViewModel row, BacklogRow shown)
         {
             row.UpdateListed(shown.Entry, WorkItemRules.SprintLine(shown.Entry.Item.IterationPath, relevant, items.Sprints, backlog.BacklogIterationPath), items, now, WorkItemRowStyle.Team, Note(shown.Entry));
             row.RecordFetch(fetchedAt);
-            row.SetFold(shown.CanFold, shown.IsOpen, shown.IsForced, storyToggled);
+            if (!section.IsLevel)
+            {
+                // A portfolio level lists no children, so its rows need no room for a chevron.
+                row.SetFold(shown.CanFold, shown.IsOpen, shown.IsForced, storyToggled);
+            }
         }
 
         EmptyText = !IsExpanded || section.Entries.Count > 0 || Rows.Count > 0
             ? null
-            : isFiltered ? "No story here matches the filter."
+            : isFiltered ? "Nothing here matches the filter."
             : scope == SprintsScope.Mine ? "Nothing here is assigned to you."
-            : section.IsBacklog ? "No story is waiting on the backlog." : "No story is planned in this sprint yet.";
+            : section.IsLevel ? section.Key == BacklogRules.BacklogKey ? "Nothing open has a place here yet." : "None."
+            : section.IsBacklog ? "Nothing is waiting on the backlog." : "Nothing is planned in this sprint yet.";
     }
 
     /// <summary>Shows the kept row as read by id; it has no tasks to open here.</summary>
@@ -165,7 +172,10 @@ public sealed partial class BacklogGroup(
         {
             row.UpdateListed(entry, WorkItemRules.SprintLine(entry.Item.IterationPath, content.Relevant, list.Sprints, content.Backlog.BacklogIterationPath), list, now, WorkItemRowStyle.Team);
             row.RecordFetch(now);
-            row.SetFold(false, false, false, storyToggled);
+            if (!content.Section.IsLevel)
+            {
+                row.SetFold(false, false, false, storyToggled);
+            }
         }
     }
 

@@ -1,5 +1,5 @@
 {
-  "count": 46,
+  "count": 61,
   "value": [
     {
       "id": 4101,
@@ -514,7 +514,8 @@
           "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAy",
           "uniqueName": "robin.sample@example.test"
         },
-        "System.TeamProject": "Sample Project"
+        "System.TeamProject": "Sample Project",
+        "Microsoft.VSTS.Common.StackRank": 2000.0
       },
       "relations": [
         {
@@ -528,6 +529,14 @@
         {
           "rel": "System.LinkTypes.Hierarchy-Forward",
           "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4165",
+          "attributes": {
+            "isLocked": false,
+            "name": "Child"
+          }
+        },
+        {
+          "rel": "System.LinkTypes.Hierarchy-Forward",
+          "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4321",
           "attributes": {
             "isLocked": false,
             "name": "Child"
@@ -1706,6 +1715,366 @@
       },
       "relations": [],
       "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4173"
+    },
+    {
+      "id": 4310,
+      "rev": 7,
+      "fields": {
+        "System.Id": 4310,
+        "System.WorkItemType": "Epic",
+        "System.Title": "Billing without paper",
+        "System.State": "Active",
+        "System.IterationPath": "Sample Project",
+        "System.ChangedDate": "2026-12-11T09:00:00Z",
+        "System.AssignedTo": {
+          "displayName": "Robin Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000002",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAy",
+          "uniqueName": "robin@example.test"
+        },
+        "System.Parent": 4320,
+        "Microsoft.VSTS.Common.StackRank": 1000.0,
+        "System.TeamProject": "Sample Project"
+      },
+      "relations": [
+        {
+          "rel": "System.LinkTypes.Hierarchy-Reverse",
+          "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4320",
+          "attributes": {
+            "isLocked": false,
+            "name": "Parent"
+          }
+        },
+        {
+          "rel": "System.LinkTypes.Hierarchy-Forward",
+          "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4314",
+          "attributes": {
+            "isLocked": false,
+            "name": "Child"
+          }
+        }
+      ],
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4310"
+    },
+    {
+      "id": 4311,
+      "rev": 3,
+      "fields": {
+        "System.Id": 4311,
+        "System.WorkItemType": "Epic",
+        "System.Title": "A portal customers like to open",
+        "System.State": "New",
+        "System.IterationPath": "Sample Project",
+        "System.ChangedDate": "2026-12-07T09:00:00Z",
+        "System.AssignedTo": {
+          "displayName": "Tove Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000014",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDE0",
+          "uniqueName": "tove@example.test"
+        },
+        "Microsoft.VSTS.Common.StackRank": 2000.0,
+        "System.TeamProject": "Sample Project"
+      },
+      "relations": [
+        {
+          "rel": "System.LinkTypes.Hierarchy-Forward",
+          "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4315",
+          "attributes": {
+            "isLocked": false,
+            "name": "Child"
+          }
+        }
+      ],
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4311"
+    },
+    {
+      "id": 4312,
+      "rev": 1,
+      "fields": {
+        "System.Id": 4312,
+        "System.WorkItemType": "Epic",
+        "System.Title": "Fewer manual steps at month end",
+        "System.State": "New",
+        "System.IterationPath": "Sample Project",
+        "System.ChangedDate": "2026-12-12T09:00:00Z",
+        "System.TeamProject": "Sample Project"
+      },
+      "relations": [],
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4312"
+    },
+    {
+      "id": 4313,
+      "rev": 12,
+      "fields": {
+        "System.Id": 4313,
+        "System.WorkItemType": "Epic",
+        "System.Title": "Move billing to the new ledger",
+        "System.State": "Closed",
+        "System.IterationPath": "Sample Project",
+        "System.ChangedDate": "2026-10-02T09:00:00Z",
+        "System.AssignedTo": {
+          "displayName": "Ivo Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000012",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+          "uniqueName": "ivo@example.test"
+        },
+        "System.TeamProject": "Sample Project"
+      },
+      "relations": [],
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4313"
+    },
+    {
+      "id": 4314,
+      "rev": 4,
+      "fields": {
+        "System.Id": 4314,
+        "System.WorkItemType": "Feature",
+        "System.Title": "Statements customers can read",
+        "System.State": "Active",
+        "System.IterationPath": "Sample Project",
+        "System.ChangedDate": "2026-12-10T09:00:00Z",
+        "System.AssignedTo": {
+          "displayName": "Noor Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000011",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+          "uniqueName": "noor@example.test"
+        },
+        "System.Parent": 4310,
+        "Microsoft.VSTS.Common.StackRank": 1000.0,
+        "System.TeamProject": "Sample Project"
+      },
+      "relations": [
+        {
+          "rel": "System.LinkTypes.Hierarchy-Reverse",
+          "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4310",
+          "attributes": {
+            "isLocked": false,
+            "name": "Parent"
+          }
+        }
+      ],
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4314"
+    },
+    {
+      "id": 4315,
+      "rev": 2,
+      "fields": {
+        "System.Id": 4315,
+        "System.WorkItemType": "Feature",
+        "System.Title": "Checkout without surprises",
+        "System.State": "New",
+        "System.IterationPath": "Sample Project",
+        "System.ChangedDate": "2026-12-03T09:00:00Z",
+        "System.Parent": 4311,
+        "Microsoft.VSTS.Common.StackRank": 3000.0,
+        "System.TeamProject": "Sample Project"
+      },
+      "relations": [
+        {
+          "rel": "System.LinkTypes.Hierarchy-Reverse",
+          "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4311",
+          "attributes": {
+            "isLocked": false,
+            "name": "Parent"
+          }
+        }
+      ],
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4315"
+    },
+    {
+      "id": 4320,
+      "rev": 5,
+      "fields": {
+        "System.Id": 4320,
+        "System.WorkItemType": "Idea",
+        "System.Title": "Let customers pay in instalments without calling us",
+        "System.State": "Under review",
+        "System.IterationPath": "Sample Project",
+        "System.ChangedDate": "2026-12-13T12:00:00Z",
+        "System.AssignedTo": {
+          "displayName": "Tove Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000014",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDE0",
+          "uniqueName": "tove@example.test"
+        },
+        "Microsoft.VSTS.Common.StackRank": 1000.0,
+        "System.TeamProject": "Sample Project"
+      },
+      "relations": [
+        {
+          "rel": "System.LinkTypes.Hierarchy-Forward",
+          "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4310",
+          "attributes": {
+            "isLocked": false,
+            "name": "Child"
+          }
+        }
+      ],
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4320"
+    },
+    {
+      "id": 4321,
+      "rev": 4,
+      "fields": {
+        "System.Id": 4321,
+        "System.WorkItemType": "Idea",
+        "System.Title": "Show the delivery days on the invoice",
+        "System.State": "Under review",
+        "System.IterationPath": "Sample Project",
+        "System.ChangedDate": "2026-12-14T07:30:00Z",
+        "System.AssignedTo": {
+          "displayName": "Alex Example",
+          "id": "5a3c1e00-0000-4000-8000-000000000001",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+          "uniqueName": "alex.example@example.test"
+        },
+        "System.Parent": 4090,
+        "Microsoft.VSTS.Common.StackRank": 2000.0,
+        "System.TeamProject": "Sample Project"
+      },
+      "relations": [
+        {
+          "rel": "System.LinkTypes.Hierarchy-Reverse",
+          "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4090",
+          "attributes": {
+            "isLocked": false,
+            "name": "Parent"
+          }
+        }
+      ],
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4321"
+    },
+    {
+      "id": 4322,
+      "rev": 2,
+      "fields": {
+        "System.Id": 4322,
+        "System.WorkItemType": "Idea",
+        "System.Title": "One page with everything a customer owes",
+        "System.State": "New",
+        "System.IterationPath": "Sample Project",
+        "System.ChangedDate": "2026-12-09T12:00:00Z",
+        "Microsoft.VSTS.Common.StackRank": 3000.0,
+        "System.TeamProject": "Sample Project"
+      },
+      "relations": [],
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4322"
+    },
+    {
+      "id": 4323,
+      "rev": 2,
+      "fields": {
+        "System.Id": 4323,
+        "System.WorkItemType": "Idea",
+        "System.Title": "Send the quarterly price letter by e-mail",
+        "System.State": "New",
+        "System.IterationPath": "Sample Project",
+        "System.ChangedDate": "2026-12-08T12:00:00Z",
+        "System.AssignedTo": {
+          "displayName": "Noor Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000011",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+          "uniqueName": "noor@example.test"
+        },
+        "Microsoft.VSTS.Common.StackRank": 4000.0,
+        "System.TeamProject": "Sample Project"
+      },
+      "relations": [],
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4323"
+    },
+    {
+      "id": 4324,
+      "rev": 1,
+      "fields": {
+        "System.Id": 4324,
+        "System.WorkItemType": "Idea",
+        "System.Title": "Let resellers see their own customers",
+        "System.State": "New",
+        "System.IterationPath": "Sample Project",
+        "System.ChangedDate": "2026-11-30T12:00:00Z",
+        "Microsoft.VSTS.Common.StackRank": 5000.0,
+        "System.TeamProject": "Sample Project"
+      },
+      "relations": [],
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4324"
+    },
+    {
+      "id": 4325,
+      "rev": 1,
+      "fields": {
+        "System.Id": 4325,
+        "System.WorkItemType": "Idea",
+        "System.Title": "A quiet mode for reminders during holidays",
+        "System.State": "New",
+        "System.IterationPath": "Sample Project",
+        "System.ChangedDate": "2026-12-13T15:00:00Z",
+        "System.AssignedTo": {
+          "displayName": "Alex Example",
+          "id": "5a3c1e00-0000-4000-8000-000000000001",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+          "uniqueName": "alex.example@example.test"
+        },
+        "System.TeamProject": "Sample Project"
+      },
+      "relations": [],
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4325"
+    },
+    {
+      "id": 4326,
+      "rev": 1,
+      "fields": {
+        "System.Id": 4326,
+        "System.WorkItemType": "Idea",
+        "System.Title": "Suggest a due date from how a customer usually pays",
+        "System.State": "New",
+        "System.IterationPath": "Sample Project",
+        "System.ChangedDate": "2026-12-14T06:10:00Z",
+        "System.TeamProject": "Sample Project"
+      },
+      "relations": [],
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4326"
+    },
+    {
+      "id": 4327,
+      "rev": 6,
+      "fields": {
+        "System.Id": 4327,
+        "System.WorkItemType": "Idea",
+        "System.Title": "Receipts in the customer's own language",
+        "System.State": "Approved",
+        "System.IterationPath": "Sample Project",
+        "System.ChangedDate": "2026-11-20T12:00:00Z",
+        "System.AssignedTo": {
+          "displayName": "Robin Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000002",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAy",
+          "uniqueName": "robin@example.test"
+        },
+        "System.TeamProject": "Sample Project"
+      },
+      "relations": [],
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4327"
+    },
+    {
+      "id": 4328,
+      "rev": 3,
+      "fields": {
+        "System.Id": 4328,
+        "System.WorkItemType": "Idea",
+        "System.Title": "Print invoices on coloured paper",
+        "System.State": "Rejected",
+        "System.IterationPath": "Sample Project",
+        "System.ChangedDate": "2026-12-01T12:00:00Z",
+        "System.AssignedTo": {
+          "displayName": "Ivo Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000012",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+          "uniqueName": "ivo@example.test"
+        },
+        "System.TeamProject": "Sample Project"
+      },
+      "relations": [],
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4328"
     },
     {
       "id": 4190,

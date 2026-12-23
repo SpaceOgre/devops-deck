@@ -13,6 +13,16 @@ namespace DevOpsDeck.App.Features.WorkItems;
 /// <param name="Category">Its category.</param>
 public sealed record TypeStateCategory(string Type, string State, WorkItemStateCategory Category);
 
+/// <summary>One level of the team's backlog, as its configuration names it: the requirement level, or a portfolio level above it.</summary>
+/// <param name="Id">The level's category (<c>Custom.IdeaCategory</c>): what the app remembers, since the name can change.</param>
+/// <param name="Name">Its name (<c>Ideas</c>).</param>
+/// <param name="Types">The types on it.</param>
+/// <param name="DefaultType">The type a new item on it gets; null when not sent.</param>
+/// <param name="IsRequirement">Whether it is the requirement level, whose items go into sprints.</param>
+/// <param name="IsHidden">Whether the team hides it: it is no choice, but still the parents of the level below.</param>
+public sealed record BacklogLevel(
+    string Id, string Name, IReadOnlyList<string> Types, string? DefaultType, bool IsRequirement = false, bool IsHidden = false);
+
 /// <summary>
 /// The team's backlog as its own configuration says (never a hardcoded type list): which types are on the requirement
 /// level (stories) and the task level (tasks, and bugs when the team keeps them there), the field the backlog is ordered
@@ -32,6 +42,7 @@ public sealed record TypeStateCategory(string Type, string State, WorkItemStateC
 /// <param name="States">Each type's states and their categories.</param>
 /// <param name="DefaultRequirementType">The type a new story gets (<c>requirementBacklog.defaultWorkItemType</c>); null when not sent.</param>
 /// <param name="ParentTypes">The types of the portfolio level right above the requirement level (Feature); null or empty when none.</param>
+/// <param name="Levels">Every level but the task level, highest first; null in a value cached before levels were read.</param>
 public sealed record TeamBacklog(
     IReadOnlyList<string> RequirementTypes,
     IReadOnlyList<string> TaskTypes,
@@ -40,7 +51,8 @@ public sealed record TeamBacklog(
     string? BugsBehavior,
     IReadOnlyList<TypeStateCategory> States,
     string? DefaultRequirementType = null,
-    IReadOnlyList<string>? ParentTypes = null)
+    IReadOnlyList<string>? ParentTypes = null,
+    IReadOnlyList<BacklogLevel>? Levels = null)
 {
     /// <summary>How long the team's settings are used before they are read again without F5: the app stays open for weeks.</summary>
     public static readonly TimeSpan MaxAge = TimeSpan.FromHours(1);
@@ -50,6 +62,33 @@ public sealed record TeamBacklog(
 
     /// <summary>Whether <paramref name="type"/> is on the requirement level (what Move to sprint moves).</summary>
     public bool IsRequirement(string type) => RequirementTypes.Contains(type, StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The settings as portfolio level <paramref name="levelId"/> sees them: its types, default type and the types of the
+    /// level above take the requirement level's place, so the backlog's rules (what is listed, what is finished, what a new
+    /// item is, what can be its parent) are the same functions for every level. Null when the team has no such level, hides
+    /// it, or it is the requirement level itself.
+    /// </summary>
+    public TeamBacklog? At(string levelId)
+    {
+        var levels = (Levels ?? []).ToList();
+        var index = levels.FindIndex(l => string.Equals(l.Id, levelId, StringComparison.OrdinalIgnoreCase));
+        return index < 0 || levels[index] is { IsHidden: true } or { IsRequirement: true }
+            ? null
+            : this with
+            {
+                RequirementTypes = levels[index].Types,
+                DefaultRequirementType = levels[index].DefaultType,
+                ParentTypes = index == 0 ? [] : levels[index - 1].Types,
+            };
+    }
+
+    /// <summary>
+    /// Whether an item of <paramref name="type"/> heads the items under it: its type is on the team's own requirement level.
+    /// Until the team's settings are known on <paramref name="connection"/>, the types the standard processes have there say.
+    /// </summary>
+    public static bool IsStory(ActiveConnection connection, string type) =>
+        Known(connection)?.IsRequirement(type) ?? WorkItemRules.IsStory(type);
 
     /// <summary>The requirement level's types in words: <c>User Story</c>, <c>User Story or Bug</c>.</summary>
     public string RequirementWords => RequirementTypes.Count == 0 ? "requirement-level items" : string.Join(" or ", RequirementTypes);
@@ -216,6 +255,14 @@ public sealed record TeamBacklog(
             }
         }
 
+        var hidden = (configuration.HiddenBacklogs ?? []).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        BacklogLevel? Level(BacklogLevelConfiguration? level, bool isRequirement) =>
+            Types(level) is { Count: > 0 } types && (level!.Id ?? level.Name) is { Length: > 0 } id
+                ? new(id, level.Name is { Length: > 0 } name ? name : types[0], types, level.DefaultWorkItemType?.Name, isRequirement,
+                    level.IsHidden == true || hidden.Contains(id))
+                : null;
+        var portfolio = (configuration.PortfolioBacklogs ?? []).OrderByDescending(l => l.Rank ?? int.MinValue).Select(l => Level(l, false));
+
         return new TeamBacklog(
             Types(configuration.RequirementBacklog),
             Types(configuration.TaskBacklog),
@@ -226,7 +273,8 @@ public sealed record TeamBacklog(
             configuration.RequirementBacklog?.DefaultWorkItemType?.Name,
             Types(configuration.PortfolioBacklogs?
                 .Where(l => l.Rank is { } rank && rank > (configuration.RequirementBacklog?.Rank ?? 0))
-                .MinBy(l => l.Rank)));
+                .MinBy(l => l.Rank)),
+            [.. portfolio.Append(Level(configuration.RequirementBacklog, true)).OfType<BacklogLevel>()]);
     }
 
     /// <summary>Reads the team's settings and backlog configuration now (2 requests), for every other caller too.</summary>

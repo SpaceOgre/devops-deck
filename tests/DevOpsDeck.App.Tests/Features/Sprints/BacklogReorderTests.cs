@@ -134,7 +134,7 @@ public class BacklogReorderTests
         var child = after.First(r => r.IsChild);
         page.Page.Backlog.Detail.Selection.SelectRow(child);
         page.Page.MoveRow(BacklogOrder.Up);
-        await Assert.That(page.Page.Panes.Notice).IsEqualTo(BacklogBoard.ChildReason);
+        await Assert.That(page.Page.Panes.Notice).IsEqualTo(OrderReasons.ChildReason);
     }
 
     [Test]
@@ -256,13 +256,13 @@ public class BacklogReorderTests
         page.Page.StartAction("filter:text=4165");
         page.Select(4165);
         page.Page.MoveRow(BacklogOrder.Up);
-        await Assert.That(page.Page.Panes.Notice).IsEqualTo(BacklogBoard.FilterReason);
+        await Assert.That(page.Page.Panes.Notice).IsEqualTo(OrderReasons.FilterReason);
         page.Page.StartAction("filter:text=");
 
         page.Page.StartAction("scope:mine");
         var mine = page.Page.Backlog.VisibleRows().First(r => !r.IsChild);
-        await Assert.That(page.Page.Backlog.ReorderOffReason(mine)).IsEqualTo(BacklogBoard.MineReason);
-        await Assert.That(page.Page.Backlog.ReorderOffReason(null)).IsEqualTo(BacklogBoard.SelectStoryReason);
+        await Assert.That(page.Page.Backlog.ReorderOffReason(mine)).IsEqualTo(OrderReasons.MineReason);
+        await Assert.That(page.Page.Backlog.ReorderOffReason(null)).IsEqualTo(OrderReasons.SelectStoryReason);
         page.Page.StartAction("scope:everyone");
         await page.PauseAsync();
 
@@ -280,7 +280,7 @@ public class BacklogReorderTests
         using var page = await BacklogViewTests.OpenBacklogAsync(test);
         var row = page.Backlog.Groups[0].Rows.First(r => !r.IsChild);
 
-        await Assert.That(page.Backlog.ReorderOffReason(row)).IsEqualTo(BacklogBoard.OrderNotReadReason);
+        await Assert.That(page.Backlog.ReorderOffReason(row)).IsEqualTo(OrderReasons.OrderNotReadReason);
     }
 
     [Test]
@@ -294,7 +294,7 @@ public class BacklogReorderTests
         using var page = await BacklogViewTests.OpenBacklogAsync(test);
         var row = page.Backlog.Groups[0].Rows.First(r => !r.IsChild);
 
-        await Assert.That(page.Backlog.ReorderOffReason(row)).IsEqualTo(BacklogBoard.NoOrderFieldReason);
+        await Assert.That(page.Backlog.ReorderOffReason(row)).IsEqualTo(OrderReasons.NoOrderFieldReason);
     }
 
     [Test]
@@ -309,7 +309,7 @@ public class BacklogReorderTests
         using var page = await BacklogViewTests.OpenBacklogAsync(test);
         var row = page.Backlog.VisibleRows().First(r => !r.IsChild);
 
-        await Assert.That(page.Backlog.ReorderOffReason(row)).IsEqualTo(BacklogBoard.CutReason);
+        await Assert.That(page.Backlog.ReorderOffReason(row)).IsEqualTo(OrderReasons.CutReason);
     }
 
     [Test]
@@ -478,7 +478,7 @@ public class BacklogReorderTests
 
         var why = page.Page.Backlog.DropStory(new StoryDrop(4165, 999_999, false, 999_999));
 
-        await Assert.That(why).IsEqualTo(BacklogBoard.DroppedByGoneReason);
+        await Assert.That(why).IsEqualTo(OrderReasons.DroppedByGoneReason);
         await Assert.That(page.Sent).IsEmpty();
         await Assert.That(page.Order()).IsEquivalentTo(_asRead, CollectionOrdering.Matching);
     }
@@ -492,8 +492,8 @@ public class BacklogReorderTests
 
         page.Page.MoveRow(BacklogOrder.Up);
 
-        await Assert.That(page.Page.Panes.Notice).IsEqualTo(BacklogBoard.FormReason);
-        await Assert.That(page.Page.Backlog.DropStory(new StoryDrop(4165, 4160, false, 4160))).IsEqualTo(BacklogBoard.FormReason);
+        await Assert.That(page.Page.Panes.Notice).IsEqualTo(OrderReasons.FormReason);
+        await Assert.That(page.Page.Backlog.DropStory(new StoryDrop(4165, 4160, false, 4160))).IsEqualTo(OrderReasons.FormReason);
         await Assert.That(page.Page.HasUnsent).IsFalse();
         page.Actions.CancelCommand.Execute(null);
         await create;

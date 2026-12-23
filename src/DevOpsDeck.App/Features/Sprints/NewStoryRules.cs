@@ -75,9 +75,9 @@ public static class NewStoryRules
 
     public const string AcceptanceCriteriaField = "Microsoft.VSTS.Common.AcceptanceCriteria";
 
-    public const string PlaceOffSprint = "A story in a sprint is not placed on the backlog; the sprint lists it in backlog order.";
+    public const string PlaceOffSprint = "An item in a sprint is not placed on the backlog; the sprint lists it in backlog order.";
 
-    public const string PlaceOffEmpty = "The backlog holds no story to place it against.";
+    public const string PlaceOffEmpty = "The backlog holds nothing to place it against.";
 
     public const string PlaceOffOrder = "The team's backlog configuration names no order field.";
 
@@ -114,11 +114,16 @@ public static class NewStoryRules
         return people;
     }
 
-    /// <summary>The ends of the backlog group (no sprint), from the whole list, not the filtered view.</summary>
+    /// <summary>
+    /// The ends of the backlog group (no sprint), or of a portfolio level's items that have a place, from the whole list, not
+    /// the filtered view.
+    /// </summary>
     public static BacklogEnds Ends(BacklogList list)
     {
         ArgumentNullException.ThrowIfNull(list);
-        var ids = list.Stories.Where(s => list.Backlog.InBacklog(s.IterationPath, list.Sprints)).Select(s => s.Id).ToList();
+        var ids = list.Stories
+            .Where(s => list.Level is null ? list.Backlog.InBacklog(s.IterationPath, list.Sprints) : BacklogRules.IsPlaced(s, list.Backlog))
+            .Select(s => s.Id).ToList();
         return ids.Count == 0 ? new BacklogEnds(null, null, list.MayHaveMore) : new BacklogEnds(ids[0], ids[^1], list.MayHaveMore);
     }
 

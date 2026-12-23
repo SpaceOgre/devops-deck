@@ -7,9 +7,9 @@ using DevOpsDeck.AzureDevOps;
 namespace DevOpsDeck.App.Features.Sprints;
 
 /// <summary>
-/// New user story, from the Backlog view: what is read when its form opens and the request it becomes. Opening reads the
+/// A new item of the level the Backlog view shows (New user story, New idea): what is read when its form opens and the request it becomes. Opening reads the
 /// team's iterations, areas and backlog settings now, never what the lists keep of them (<see cref="TeamReads"/>), then the
-/// type's fields and the open items of the level above stories (nothing is read per keystroke, and
+/// type's fields and the open items of the level above (nothing is read per keystroke, and
 /// nothing is sent before Create). Always confirmed, never direct: the app cannot take a create back.
 /// </summary>
 public static class NewStory
@@ -23,6 +23,9 @@ public static class NewStory
     public const string NotReadReason = "The team's backlog settings are not read yet.";
 
     public const string NoLevelReason = "The team's backlog configuration has no requirement level.";
+
+    /// <summary>The level was removed or hidden since the list was read.</summary>
+    public const string LevelGoneReason = "The team's backlog configuration no longer has this level.";
 
     /// <summary>Whether a story can be created from what the Backlog view has read.</summary>
     public static ActionAvailability Check(BacklogList? list) =>
@@ -50,19 +53,27 @@ public static class NewStory
         var readingBacklog = team.ReadBacklogAsync(cancellationToken);
         await Task.WhenAll(readingSprints, readingAreas, readingBacklog);
         var (areas, backlog) = (await readingAreas, await readingBacklog);
+        if (list.Level is { } level)
+        {
+            backlog = backlog.At(level.Id) ?? throw new ActionFailedException(LevelGoneReason);
+        }
+
         list = list with { Sprints = await readingSprints, Backlog = backlog };
         var type = NewStoryRules.TypeOf(backlog) ?? throw new ActionFailedException(NoLevelReason);
         var areaPath = !string.IsNullOrWhiteSpace(areas.DefaultValue) ? areas.DefaultValue
             : areas.Values?.FirstOrDefault(v => !string.IsNullOrWhiteSpace(v.Value))?.Value
-            ?? throw new ActionFailedException("The team has no default area path, so a new story would have no area of the team's.");
+            ?? throw new ActionFailedException("The team has no default area path, so a new item would have no area of the team's.");
         var areaField = LoadWorkItems.IsPlainReferenceName(areas.Field?.ReferenceName) ? areas.Field!.ReferenceName! : "System.AreaPath";
 
+        var hasDescription = true;
         var hasAcceptance = false;
         string? acceptanceNote = null;
         try
         {
             var fields = await connection.WorkItems.ListTypeFieldsAsync(connection.Project, type, cancellationToken);
-            hasAcceptance = fields.Any(f => string.Equals(f.ReferenceName, NewStoryRules.AcceptanceCriteriaField, StringComparison.OrdinalIgnoreCase));
+            bool Has(string field) => fields.Any(f => string.Equals(f.ReferenceName, field, StringComparison.OrdinalIgnoreCase));
+            hasDescription = Has(NewStoryRules.DescriptionField);
+            hasAcceptance = Has(NewStoryRules.AcceptanceCriteriaField);
         }
         catch (AdoApiException ex)
         {
@@ -92,8 +103,10 @@ public static class NewStory
             parents,
             parentNote,
             NewStoryRules.People(me, list.Stories.Concat(list.Children).Concat(list.ParentItems)),
-            NewStoryRules.WhereChoices(backlog, list.Sprints, today),
-            NewStoryRules.Ends(list));
+            list.Level is null ? NewStoryRules.WhereChoices(backlog, list.Sprints, today) : NewStoryRules.WhereChoices(backlog, [], today),
+            NewStoryRules.Ends(list),
+            list.Level,
+            hasDescription);
     }
 
     /// <summary>The create as an action: the dialog draws <paramref name="form"/> and confirms what it sends.</summary>
@@ -118,7 +131,7 @@ public static class NewStory
     {
         if (backlog.ParentTypes is not { Count: > 0 } types)
         {
-            return ([StoryParent.None], "The team's backlog configuration has no level above stories.");
+            return ([StoryParent.None], null);
         }
 
         try

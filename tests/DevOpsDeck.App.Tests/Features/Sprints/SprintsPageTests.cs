@@ -43,15 +43,15 @@ public class SprintsPageTests
         await Assert.That(own.IsStoryHeader && other.IsStoryHeader).IsTrue();
         await Assert.That(own.HasSprintNote).IsFalse();
         await Assert.That(own.ToolTip).DoesNotContain("The story is in");
-        await Assert.That(other.SprintNote).IsEqualTo("Story in Sprint 23");
-        await Assert.That(other.ToolTip).EndsWith("The story is in Sprint 23; it heads its tasks and bugs in this sprint too.");
+        await Assert.That(other.SprintNote).IsEqualTo("User Story in Sprint 23");
+        await Assert.That(other.ToolTip).EndsWith("It is in Sprint 23, and heads the items under it in this sprint too.");
         await Assert.That(groups.SelectMany(g => g.Rows).Count(r => r.HasSprintNote)).IsEqualTo(1);
 
         // The pane's Sprint line is the story's own sprint, with its phase, in both groups; the second says why it is there.
         await Assert.That(own.Sprint).StartsWith("Sprint 23 · test");
         await Assert.That(other.Sprint).IsEqualTo(own.Sprint);
         await Assert.That(own.HasSprintListedNote).IsFalse();
-        await Assert.That(other.SprintListedNote).IsEqualTo("Listed here for its tasks and bugs in Sprint 24.");
+        await Assert.That(other.SprintListedNote).IsEqualTo("Listed here for the items under it in Sprint 24.");
         await Assert.That(groups[2].Rows.Single(r => r.Id == 4138).Sprint).StartsWith("Sprint 24 · development");
 
         // The first row is selected; the page's subject is it.

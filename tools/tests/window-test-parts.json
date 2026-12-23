@@ -33,6 +33,7 @@
   [
     "AvatarLayoutTests",
     "BacklogDragWindowTests",
+    "BacklogLevelsWindowTests",
     "BacklogStoryFoldWindowTests",
     "BundledMarkdownViewTests",
     "CommentLikeViewTests",

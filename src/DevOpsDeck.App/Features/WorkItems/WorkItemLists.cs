@@ -99,7 +99,7 @@ public sealed partial class WorkItemLists : ConnectionList<WorkItemList>, IWorkI
         var phases = SprintPhaseRules.Relevant(value.Sprints, SprintPhaseRules.Today(Time), LoadSprints.ReleasingDays(Connection));
         Value = value;
         AppliedAt = Time.GetUtcNow();
-        Sections = WorkItemRules.Group(value, phases, null, TeamBacklog.Known(Connection)?.BacklogIterationPath);
+        Sections = WorkItemRules.Group(value, phases, null, TeamBacklog.Known(Connection)?.BacklogIterationPath, type => TeamBacklog.IsStory(Connection, type));
         Changed?.Invoke(this, EventArgs.Empty);
     }
 }

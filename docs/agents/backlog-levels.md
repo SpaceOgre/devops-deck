@@ -1,0 +1,92 @@
+# Backlog levels
+
+The Backlog view of the Sprints page shows one level of the team's backlog at a time: the requirement level (stories, with
+its sprints: [Backlog view](work-items-sprints.md#backlog-view)) or a **portfolio level** above it: features, epics, or a
+level of the team's own, such as ideas. This guide is about what the levels add; what is not said here is as on the
+requirement level.
+
+## Where the levels come from
+
+`TeamBacklog.Levels` (`BacklogLevel`: id, name, types, default type), read with the team's other backlog settings
+([one answer for several lists](platform.md#sync)): the configuration's `portfolioBacklogs` by `rank`, highest
+first, then `requirementBacklog`. The task level is no choice. A level the configuration marks `isHidden` or lists in
+`hiddenBacklogs` is no choice either, but its types are still the parents of the level below. No level, type or state name
+is in the code.
+
+**`TeamBacklog.At(levelId)`** is the same settings as that level sees them: its types, default type and the types of the
+level above take the requirement level's place. So the WIQL, the finished states, "can its order be changed", "what is a
+new item" and "what can be its parent" are the same functions on every level. Such a view is never remembered as the
+team's settings (`BacklogLists.Apply`). `null` for a level that is gone, hidden, or the requirement level itself.
+
+**What is a story** (an item that heads those under it, on the Sprints view, home and a version's contents) is
+`TeamBacklog.IsStory`: the types of the team's requirement level. `WorkItemRules.StoryTypes`, the standard processes'
+types, answers only until the team's settings are known on the connection. The icon of a type
+(`WorkItemRules.IconKey`) goes by its name and is decoration: an unknown type has the neutral icon. The icon id of the
+type's definition is not used, since the states cache does not keep it.
+
+## Choosing a level
+
+`BacklogLevels` (the page's `Levels`) owns one `BacklogBoard` per level shown so far; `SprintsViewModel.Backlog` is the
+shown one's. So the selection, a move still waiting, its Undo and a started new item belong to their level, and the view
+only follows `Backlog`. Leaving a level gives its lease back and sends its waiting move; what closes the page or the app
+asks every board (`HasUnsentMove`, `FlushMovesAsync`).
+
+- The chooser is first in the filter row, with each level's default type's icon and colour; hidden for a team with one level. It is drawn in the
+  window's overlay, so a screenshot shows it open.
+- Palette: "Backlog: show Epics", from any view of the page. `--action level:<name>`, `levels` (the chooser, open),
+  `show-finished` (the tick).
+- Remembered per team in `settings.json` as `sprints.levels` (`ChosenBacklogLevel`: organisation, project and team id, and
+  the level's id, never its name); the requirement level has no entry. A level the team no longer has or shows gives way to the
+  requirement level, and its entry goes.
+- The New button is beside the filter from `Size.ListPane` up, else in the line below (`BacklogLevels.IsWide`).
+
+## What a portfolio level shows
+
+`BacklogRules.Group` for a list with a `Level`:
+
+- One group named as the level, "5 open": its items under the backlog iteration, **whatever iteration they are in**, in
+  the order field's order, then id. No sprint groups, children, Plan button or count line.
+- **Not placed yet**, "2, newest last": the items without a value of the order field, by id; only when there are any.
+- With the tick on, the completed and removed ones, changed last first, in a group named by the level's own states
+  ("Approved and rejected", `BacklogRules.FinishedWords`). The tick's text uses the same words.
+- A row says its parent on line 2, "in Billing revamp" (`BacklogRules.ParentNote`), on whichever level the parent is:
+  **nothing assumes that a parent is on a higher level.** A parent that could not be read is its id.
+
+## Requests
+
+`LoadBacklog.RunLevelAsync`, one source per level (`SourceKey` with the level's id), read only while that level is shown
+and polled as the requirement level:
+
+| When | Requests |
+|---|---|
+| A refresh | 1 WIQL ($top 401) and 1 batch per 200 items; 1 batch for parents not in the list, when there are any |
+| With the tick on | 1 WIQL more ($top 201) and 1 batch, and 1 for their parents |
+| A type not read that day | 2 (its definition and states) |
+| The team's settings | none: shared with the other lists for an hour |
+| Opening the chooser | 2 per level whose default type was not read that day, once |
+
+At most `MaxStories` (400) open and `MaxFinished` (200) finished items; past the first cap the "Showing the first N" line shows and the
+order cannot be changed, as on the requirement level. The finished ones have a WIQL of their own so they never push an open one out.
+
+## Create
+
+The [New user story](work-items-sprints.md#new-user-story) form and check, on `At(level)` of settings read anew. The title names the level's
+default type ("New idea"). Left out: Where (only the requirement level goes into sprints), Parent on the top level, and
+Description or Acceptance criteria when the type's fields do not have them. Parents are the open items of the level
+right above. It is placed against the first or last item that has a place. A level removed since says so.
+
+## Rearrange
+
+As [Rearranging the backlog](work-items-sprints.md#rearranging-the-backlog), with the same request and the same one place for `parentId`
+(`BacklogMoveSend`: the item's own parent as read just before, 0 without one), also when that parent is on a lower level.
+
+- An item not placed yet counts as after the last place (`StoryOrder.IsUnplaced`): Alt+Up or Alt+End puts it last,
+  Alt+Home first, a drop between two that have a place; Alt+Down says why not. Only items with a place are named as neighbours.
+- Undo of such a move puts it last: "no place" cannot be sent. When it was put last, Undo is not offered.
+- A finished item is not moved, and says so. A refusal puts the item back, as everywhere.
+
+**Move to sprint and the Plan** are the requirement level's: on another level the button is off with its reason.
+
+What must change together: `BacklogLevelsTests`, `BacklogLevelsWindowTests`, the stops in `OtherTeamTour`, and the levels
+in `tools/fixtures/make_backlog.py` (Ideas, Epics, Features; idea 4321's parent is the Feature 4090, on a lower level) and
+`make_other_team.py` (Initiatives, Themes; 6005's parent is a Compliance check).

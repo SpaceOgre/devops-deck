@@ -47,6 +47,32 @@ public class TeamBacklogTests
         return TeamBacklog.Of("Orchard", settings, config);
     }
 
+    [Test]
+    public async Task The_levels_are_the_configurations_own_highest_first_and_a_hidden_one_is_no_choice()
+    {
+        static BacklogLevelConfiguration At(string name, int rank, bool hidden = false) =>
+            new(name + "Category", name, [new WorkItemTypeReference("A " + name)], rank, new WorkItemTypeReference("A " + name), hidden);
+        var config = new BacklogConfiguration(
+            null, null, At("Orders", 1), At("Steps", 0), [At("Bets", 2), At("Dreams", 5), At("Quarters", 4, hidden: true), At("Aims", 3), new("Empty", "Empty", [], 6)],
+            [States("A Aims", ("Open", "Proposed"), ("Met", "Completed"), ("Given up", "Removed"))], ["aimsCategory"]);
+
+        var backlog = TeamBacklog.Of("Orchard", new TeamSetting(null, null, null, null), config);
+
+        await Assert.That(backlog.Levels!.Select(l => l.Name)).IsEquivalentTo(["Dreams", "Quarters", "Aims", "Bets", "Orders"], CollectionOrdering.Matching);
+        await Assert.That(backlog.Levels!.Where(l => l.IsHidden).Select(l => l.Name)).IsEquivalentTo(["Quarters", "Aims"]);
+        await Assert.That(backlog.Levels!.Single(l => l.IsRequirement).Name).IsEqualTo("Orders");
+        await Assert.That(backlog.At("QuartersCategory")).IsNull();
+        await Assert.That(backlog.At("OrdersCategory")).IsNull();
+        await Assert.That(backlog.At("Gone")).IsNull();
+
+        // Seen from a level: its own types, and the level right above for the parents, hidden or not.
+        var bets = backlog.At("BetsCategory")!;
+        await Assert.That(bets.RequirementTypes).IsEquivalentTo(["A Bets"]);
+        await Assert.That(bets.DefaultRequirementType).IsEqualTo("A Bets");
+        await Assert.That(bets.ParentTypes!).IsEquivalentTo(["A Aims"]);
+        await Assert.That(backlog.At("DreamsCategory")!.ParentTypes!).IsEmpty();
+    }
+
     // Scrum-like: product backlog items, tasks and bugs; BacklogPriority; a "Done" category name the app does not know.
     private static TeamBacklog Scrum(string bugs = "asRequirements")
     {
@@ -265,7 +291,7 @@ public class TeamBacklogTests
         await Assert.That(sections[^1].IsCurrent).IsFalse();
         await Assert.That(sections[^1].Entries.Select(e => e.Item.Id)).IsEquivalentTo([2], CollectionOrdering.Matching);
         await Assert.That(BacklogRules.CountText(sections)).IsEqualTo(
-            "3 stories: 1 on the backlog, 1 in current and coming sprints, 1 in sprints with no dates. Completed and removed ones are not listed.");
+            "3 items: 1 on the backlog, 1 in current and coming sprints, 1 in sprints with no dates. Completed and removed ones are not listed.");
 
         // With no story in it, it is not listed.
         var none = BacklogRules.Group(list with { Stories = [.. list.Stories.Where(s => s.Id != 2)] }, _today, null);

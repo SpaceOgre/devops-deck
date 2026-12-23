@@ -134,7 +134,7 @@ public sealed class LoadVersionContents
 
         var items = (await _workItems.LoadAsync(keptIds, cancellationToken)).ToList();
         var parentIds = items
-            .Where(i => !WorkItemRules.IsStory(i.Snapshot.Type) && i.Snapshot.ParentId is not null)
+            .Where(i => !TeamBacklog.IsStory(_connection, i.Snapshot.Type) && i.Snapshot.ParentId is not null)
             .Select(i => i.Snapshot.ParentId!.Value)
             .Where(id => items.All(i => i.Id != id))
             .Distinct()
@@ -146,7 +146,7 @@ public sealed class LoadVersionContents
             commitIds.Count,
             commits.MayHaveMore,
             unlinked,
-            VersionContentsRules.Fold(items, parents),
+            VersionContentsRules.Fold(items, parents, type => TeamBacklog.IsStory(_connection, type)),
             [.. leftOut.Select(l => new EarlierRelease(l.Tag, l.Ids))],
             null,
             check));
