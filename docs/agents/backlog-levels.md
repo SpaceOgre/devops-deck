@@ -92,10 +92,18 @@ As [Rearranging the backlog](work-items-sprints.md#rearranging-the-backlog), wit
   back, so it is not a direct action. The dialog says where it goes and that the app cannot take the place away; the toast
   has no Undo. The row stands where it would go meanwhile and goes back on Cancel. Until it is confirmed there is nothing
   to send when the app closes. From then on the item moves directly, with Undo, as any other.
+- While the placement waits for another send, a further key or drop on the item changes that same placement: one question,
+  one request. Once the dialog is open nothing moves the item behind it (`OrderReasons.AskedReason`). A placement that is
+  cancelled, refused or dropped takes the item's later moves with it. No direct move is ever sent for an item without a
+  place in the list last read, unless its placement was accepted; nor a placement for one somebody has placed meanwhile.
 - When the read after it still shows no value, the notice says that Azure DevOps gave none (`StillUnplaced`). In fixture
   mode it always does: the fixtures never change.
 - **Undo after another level or view was shown** reads that level's list first; a changed order, or a list that cannot be
   read, sends nothing and says so.
+- **Where the item itself stands** is checked for every move and Undo (`BacklogMoveSend.WhyNot`): with our accepted moves
+  counted, it must stand between the neighbours the change starts from, else a colleague's later move of it would be
+  overwritten. An item beside it that moved, closed or came in between refuses it too: the notice says either. Standing
+  already where it is sent to is no reason to refuse (nothing changes; fixture mode always reads so after a move).
 - A finished item is not moved, and says so. A refusal puts the item back, as everywhere.
 
 **Move to sprint and the Plan** are the requirement level's: on another level the button is off with its reason.

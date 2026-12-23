@@ -87,9 +87,9 @@ internal static class BacklogMoveSend
             throw NotSent(change, "the list stopped at its cap, so not every item is known.");
         }
 
-        if (!StillFits(now, SprintPhaseRules.Today(time), [], change))
+        if (WhyNot(now, SprintPhaseRules.Today(time), [], change) is { } why)
         {
-            throw NotSent(change, change.IsUndo ? NeighboursGone : ListChanged);
+            throw NotSent(change, why);
         }
     }
 
@@ -119,16 +119,34 @@ internal static class BacklogMoveSend
     }
 
     /// <summary>
-    /// Whether the story can still go where <paramref name="change"/> says, in the list as last read with
-    /// <paramref name="moves"/> made: those before this one, and itself. A later one may stand between its neighbours; a
-    /// failed one before it leaves them apart.
+    /// Why <paramref name="change"/> is not sent, or null: in the list as last read, with our own <paramref name="accepted"/>
+    /// moves made, the neighbours it goes between must still follow each other, and the item must stand where the change
+    /// starts from, so that a colleague's later move of the same item is not overwritten. An item that stands where it is
+    /// sent to is no reason (nothing changes; the fixtures, which never change, read so after a move). A first place needs an
+    /// item that still has none, and any other move one that has.
     /// </summary>
-    public static bool StillFits(BacklogList read, DateOnly today, IEnumerable<OrderChange> moves, OrderChange change)
+    public static string? WhyNot(BacklogList read, DateOnly today, IEnumerable<OrderChange> accepted, OrderChange change)
     {
-        var list = read with { Stories = WithOrder(read.Stories, moves) };
-        return BacklogOrder.GroupOf(list, today, change.Id) is { } order
-            && order.Key == change.GroupKey
-            && BacklogOrder.CanGoBetween(order.Ids, change.Id, change.To);
+        var list = read with { Stories = WithOrder(read.Stories, accepted) };
+        if (BacklogOrder.GroupOf(list, today, change.Id) is not { } order || order.Key != change.GroupKey)
+        {
+            return change.IsUndo ? NeighboursGone : ListChanged;
+        }
+
+        if (order.IsUnplaced != change.WasUnplaced)
+        {
+            return change.WasUnplaced ? $"{change.Name} has been given a place since." : $"{change.Name} has no place in the order now.";
+        }
+
+        if (!BacklogOrder.CanGoBetween(order.Ids, change.Id, change.To))
+        {
+            return change.IsUndo ? NeighboursGone : ListChanged;
+        }
+
+        var stands = BacklogOrder.NeighboursOf(order.Ids, change.Id);
+        return change.WasUnplaced || stands == change.From || stands == change.To
+            ? null
+            : $"{change.Name} has been moved since, or an item beside it has.";
     }
 
     /// <summary>The stories with <paramref name="moves"/> made, one after the other.</summary>

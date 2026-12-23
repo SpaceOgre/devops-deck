@@ -78,6 +78,10 @@ public static class BacklogOrder
         _ => Math.Clamp(index + step, 0, count - 1),
     };
 
+    /// <summary>The place of <paramref name="dragged"/> when put above or below <paramref name="target"/>, another of its group.</summary>
+    public static int PlaceBeside(IReadOnlyList<int> ids, int dragged, int target, bool below) =>
+        ids.Where(i => i != dragged).ToList().IndexOf(target) + (below ? 1 : 0);
+
     /// <summary><paramref name="ids"/> with <paramref name="id"/> at <paramref name="index"/>.</summary>
     public static IReadOnlyList<int> Moved(IReadOnlyList<int> ids, int id, int index)
     {

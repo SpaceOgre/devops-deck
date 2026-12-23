@@ -24,6 +24,8 @@ internal static class OrderReasons
 
     public const string UnplacedReason = "Items not placed yet are listed by id: move it up, or to the top or bottom, to give it a place.";
 
+    public const string AskedReason = "Answer the question about its place first.";
+
     public const string DroppedByGoneReason = "The item it was dropped by is no longer there, so nothing was moved.";
 
     public const string DraggedGoneReason = "The dragged item is no longer there, so nothing was moved.";

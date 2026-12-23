@@ -310,7 +310,7 @@ reached with Move to sprint (S).
   ten presses are one request; a drop at once; moving back to where it was sends nothing. A move of another story sends
   the first one first. A waiting move is sent when the view or the page is left and before the app exits. While another
   dialog is open or something is being sent it waits for it, and is then checked again. A move whose neighbours are gone
-  or apart is not sent and says so. **A list not shown, or read longer ago than a poll** (`BacklogLists.IsFresh`), is read
+  or apart, or whose story [no longer stands where it started](backlog-levels.md#rearrange), is not sent and says so. **A list not shown, or read longer ago than a poll** (`BacklogLists.IsFresh`), is read
   before a move or Undo goes (`CheckNowAsync`). `parentId` is read just before
   the request, never from a poll. A
   drop is placed beside the same story in the list as it is at the drop; if that story has gone, nothing moves.
@@ -320,8 +320,8 @@ reached with Move to sprint (S).
   being sent is waited for while its "n of m" moves (`ExitGuard.ExitStallLimit`).
 - **A connection change or Disconnect** with a move waiting sends it to the connection it was made in, never the new one.
 - **Direct** (`move-up`, `move-down`, `move-top`, `move-bottom`; Undo `restore-order`): "Moved User Story 4165 up 1
-  place, now 2 of 5." Undo sends it back between the neighbours it had; when they are gone or no longer next to each
-  other, or the story was moved again or has another parent, nothing is sent.
+  place, now 2 of 5." Undo sends it back between the neighbours it had; when they are gone or apart,
+  or the story was moved since or has another parent, nothing is sent.
 - **Off, with the reason** as the footer's notice: no story selected; a task or bug; a list not read on this connection
   (a cached one may be days old); a text filter or Mine (stories are hidden); a list cut at its cap; no order field; a
   type that is not on the backlog level; the New user story form being read or open. A drag that cannot start says why

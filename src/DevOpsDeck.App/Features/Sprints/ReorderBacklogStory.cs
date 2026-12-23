@@ -42,6 +42,9 @@ internal sealed class OrderChange
     /// <summary>It waits for the answer in its dialog (or for the dialog): nothing to send before that.</summary>
     public bool IsUnanswered { get; set; }
 
+    /// <summary>Its dialog has been opened, and says where it goes: a further move cannot change that behind it.</summary>
+    public bool IsAsked { get; set; }
+
     /// <summary>The action's name, one of <see cref="DirectActions.Names"/>.</summary>
     public string Action { get; set; } = ReorderBacklogStory.Up;
 
@@ -114,6 +117,14 @@ internal static class ReorderBacklogStory
 
     /// <summary>Undo's name: it has no button or key of its own.</summary>
     public const string Restore = "restore-order";
+
+    /// <summary>The name of a move to an end; null for one place, whose name follows from where it ends up.</summary>
+    public static string? EndName(int step) => step switch
+    {
+        BacklogOrder.Top => Top,
+        BacklogOrder.Bottom => Bottom,
+        _ => null,
+    };
 
     public static ReorderOperation Operation(OrderChange change) =>
         new([change.Id], change.ParentId, change.To.PreviousId, change.To.NextId, change.IterationPath);

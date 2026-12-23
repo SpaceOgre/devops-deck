@@ -72,6 +72,11 @@ public sealed partial class BacklogBoard
             return off;
         }
 
+        if (_orders.Any(o => o.Id == row.Id && o is { IsUnanswered: true, IsAsked: true }))
+        {
+            return OrderReasons.AskedReason;
+        }
+
         return row.Snapshot is not { } item ? null
             : !list.Backlog.IsRequirement(item.Type) ? $"{item.Type} is not on the backlog level, so its place cannot be changed."
             : list.Finished?.Any(f => f.Id == item.Id) == true ? $"{row.Name} is finished ({item.State}), so its place cannot be changed."
@@ -108,13 +113,7 @@ public sealed partial class BacklogBoard
             return $"{row.Name} is already {(step < 0 ? "first" : "last")} in {group}.";
         }
 
-        var action = step switch
-        {
-            BacklogOrder.Top => ReorderBacklogStory.Top,
-            BacklogOrder.Bottom => ReorderBacklogStory.Bottom,
-            _ => null,
-        };
-        Move(list, order, row.Id, target, action);
+        Move(list, order, row.Id, target, ReorderBacklogStory.EndName(step));
         return null;
     }
 
@@ -150,7 +149,7 @@ public sealed partial class BacklogBoard
             return null;
         }
 
-        if (PlaceBeside(order.Ids, dragged, story, below) == order.Index)
+        if (BacklogOrder.PlaceBeside(order.Ids, dragged, story, below) == order.Index)
         {
             return null;
         }
@@ -184,7 +183,7 @@ public sealed partial class BacklogBoard
             return OrderReasons.DroppedByGoneReason;
         }
 
-        var index = PlaceBeside(order.Ids, drop.StoryId, drop.TargetStoryId, drop.Below);
+        var index = BacklogOrder.PlaceBeside(order.Ids, drop.StoryId, drop.TargetStoryId, drop.Below);
         if (index != order.Index)
         {
             Detail.Selection.SelectRow(row!);
@@ -194,10 +193,6 @@ public sealed partial class BacklogBoard
 
         return null;
     }
-
-    // The place of the dragged story when put above or below another of its group.
-    private static int PlaceBeside(IReadOnlyList<int> ids, int dragged, int target, bool below) =>
-        ids.Where(i => i != dragged).ToList().IndexOf(target) + (below ? 1 : 0);
 
     /// <summary>Sends a waiting move now; false when one of those it sent or waited for failed.</summary>
     public async Task<bool> FlushMovesAsync()
@@ -219,12 +214,13 @@ public sealed partial class BacklogBoard
 
     private void Move(BacklogList list, StoryOrder order, int id, int target, string? action)
     {
-        var waiting = _orders.FirstOrDefault(o => !o.IsSealed);
+        // A placement not asked about yet takes the later presses too: it stays one change, and one question.
+        var waiting = _orders.Find(o => !o.IsSealed) ?? _orders.Find(o => o.Id == id && o.IsUnanswered);
         if (waiting is not null && waiting.Id != id)
         {
             // Another story: the first one's place is settled now, and it is sent first.
             SendWaitingMove();
-            waiting = null;
+            waiting = _orders.Find(o => o.Id == id && o.IsUnanswered);
         }
 
         var to = BacklogOrder.NeighboursOf(BacklogOrder.Moved(order.Ids, id, target), id);
@@ -321,7 +317,7 @@ public sealed partial class BacklogBoard
             // Never asked over another view.
             if (change.IsUnanswered && Lists is null)
             {
-                _orders.Remove(change);
+                TakeBack(change);
                 actions.ReportFailure($"{change.Name} was not given a place: its list was left before the question.");
                 continue;
             }
@@ -333,17 +329,18 @@ public sealed partial class BacklogBoard
                 continue;
             }
 
+            change.IsAsked = true;
             var outcome = await actions.RunAsync(RequestFor(change));
             if (outcome == ActionOutcome.Busy)
             {
+                change.IsAsked = false;
                 continue;
             }
 
             if (outcome == ActionOutcome.Cancelled)
             {
                 // Not placed: the row goes back, and nothing failed.
-                _orders.Remove(change);
-                Apply();
+                TakeBack(change);
                 continue;
             }
 
@@ -398,19 +395,29 @@ public sealed partial class BacklogBoard
     // The row goes back, and the list is read again.
     private void Failed(OrderChange change)
     {
-        if (_orders.Remove(change))
+        if (TakeBack(change))
         {
             _failedMoves++;
-            Apply();
             ReadAgain();
         }
     }
 
-    // Why a move that waited no longer fits the list, or null. A list that is not fresh does not say: it is read before the send.
+    // With it go the later moves of the same item not sent yet: they start from where this one would have put it.
+    private bool TakeBack(OrderChange change)
+    {
+        var held = _orders.Contains(change);
+        _orders.RemoveAll(o => held && o.Id == change.Id && o.SentAfter is null);
+        Apply();
+        return held;
+    }
+
+    // Why a move is not sent by the list as last read with our accepted moves, or null. A list that is not fresh does not
+    // say: it is read before the send.
     private string? NotSendable(OrderChange change) =>
-        Lists?.IsFresh != true || _lastRead is { } read && BacklogMoveSend.StillFits(read, Today, _orders.TakeWhile(o => !ReferenceEquals(o, change)).Append(change), change)
-            ? null
-            : BacklogMoveSend.ListChanged;
+        Lists?.IsFresh != true ? null
+        : _lastRead is not { } read ? BacklogMoveSend.ListChanged
+        : BacklogMoveSend.WhyNot(
+            read with { Stories = [.. read.Stories.Select(_moved.Apply)] }, Today, _orders.Where(o => o.SentAfter is not null), change);
 
     private string? UndoBlocked(OrderChange change)
     {
@@ -424,17 +431,8 @@ public sealed partial class BacklogBoard
             return $"{change.Name} has been moved again since.";
         }
 
-        // Not shown, or read too long ago: the list is read before it is sent, and says then.
-        return Lists?.IsFresh != true || StoriesOf(change) is { } ids && BacklogOrder.CanGoBetween(ids, change.Id, change.From)
-            ? null
-            : BacklogMoveSend.NeighboursGone;
+        return NotSendable(change.Reverse());
     }
-
-    // The stories of the change's group as last read, with the moves since; null when it is no longer in that group.
-    private IReadOnlyList<int>? StoriesOf(OrderChange change) =>
-        _lastRead is { } read && BacklogOrder.GroupOf(WithMoves(read), Today, change.Id) is { } order && order.Key == change.GroupKey
-            ? order.Ids
-            : null;
 
     private IReadOnlyList<WorkItemSnapshot> WithOrder(IReadOnlyList<WorkItemSnapshot> stories) => BacklogMoveSend.WithOrder(stories, _orders);
 
