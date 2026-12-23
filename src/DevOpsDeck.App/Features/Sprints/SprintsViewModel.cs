@@ -3,6 +3,7 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using DevOpsDeck.App.Features.WorkItems;
 using DevOpsDeck.App.Shared.Connection;
+using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Shared.Panes;
 using DevOpsDeck.App.Shared.Settings;
 using DevOpsDeck.App.Shell;
@@ -25,7 +26,7 @@ public sealed record SprintsViewOption(SprintsPageView View, string Name)
 /// Each view has its own selection and the selected work item's detail pane on the right (the Work items slice's, with its
 /// actions); the keys, the footer and the palette follow the view shown, and only the shown view's list is read.
 /// </summary>
-public sealed class SprintsViewModel : ObservableObject, IPageLifecycle, IRefreshable, ILoadingPage, IActionPage, IWorkItemPage, IPanePage, IHoldsSend, IDisposable
+public sealed class SprintsViewModel : ObservableObject, IPageLifecycle, IRefreshable, ILoadingPage, IActionPage, IWorkItemPage, IPanePage, IItemListPage, IHoldsSend, IDisposable
 {
     /// <summary><c>--action filter:&lt;field&gt;=&lt;value&gt;</c>: sprint, assignee, type, state or text (empty removes it).</summary>
     public const string FilterActionPrefix = "filter:";
@@ -198,6 +199,13 @@ public sealed class SprintsViewModel : ObservableObject, IPageLifecycle, IRefres
 
     /// <summary>Moves the selection by <paramref name="delta"/> rows across the groups; returns the new row.</summary>
     public object? MoveSelection(int delta) => IsPlanView ? Plan.MoveSelection(delta) : Detail.MoveSelection(delta);
+
+    /// <inheritdoc />
+    public bool Lists(ItemRef item) =>
+        !IsPlanView && (IsBacklogView ? Backlog.VisibleRows() : Board.VisibleRows()).Any(r => ((IPaneSubject)r).Ref == item);
+
+    /// <inheritdoc />
+    public bool SelectItem(ItemRef item) => !IsPlanView && Select(":" + item.Id);
 
     /// <inheritdoc />
     public bool FoldSelection(int direction) =>

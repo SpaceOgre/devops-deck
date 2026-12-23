@@ -1,0 +1,38 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:items="using:DevOpsDeck.App.Shared.Items"
+             xmlns:side="using:DevOpsDeck.App.Shell.SidePane"
+             x:Class="DevOpsDeck.App.Shell.SidePane.MainItemView"
+             x:DataType="items:MainItemViewModel">
+    <!-- An item moved from the side pane to the main area: a bar with the way back, then the slice's own detail pane. -->
+    <c:PaneFrame x:Name="Frame" IsActive="{Binding Panes.IsMainFocused}" AutomationProperties.Name="Main area">
+        <DockPanel Background="{DynamicResource Surface.App}">
+            <Border x:Name="Bar" DockPanel.Dock="Top" Background="{DynamicResource Surface.Panel}" BorderBrush="{DynamicResource Border.Subtle}"
+                    BorderThickness="{StaticResource Edge.Bottom}" Padding="{StaticResource Inset.TabStrip}">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space.2}">
+                    <Button x:Name="BackButton" Classes="ghost" Command="{Binding BackCommand}" ToolTip.Tip="Back to where it was (Esc)"
+                            AutomationProperties.Name="{Binding BackName}">
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}">
+                            <c:GlyphIcon Data="{StaticResource Icon.ChevronLeft}" Foreground="{DynamicResource Accent}" />
+                            <TextBlock Text="{Binding BackText}" Foreground="{DynamicResource Accent}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <c:KeyHint Grid.Column="1" Keys="Esc" HorizontalAlignment="Left" VerticalAlignment="Center" />
+                    <Button x:Name="ShowInButton" Grid.Column="2" Classes="ghost" Command="{Binding ShowInListCommand}"
+                            IsVisible="{Binding ShowInText, Converter={x:Static ObjectConverters.IsNotNull}}"
+                            ToolTip.Tip="Goes to that page with this selected" AutomationProperties.Name="{Binding ShowInText}">
+                        <TextBlock Classes="muted" Text="{Binding ShowInText}" />
+                    </Button>
+                </Grid>
+            </Border>
+            <StackPanel DockPanel.Dock="Top">
+                <TextBlock Classes="muted" Margin="{StaticResource Inset.PaneHeader}" TextWrapping="Wrap"
+                           IsVisible="{Binding ShowsLoading}" Text="{Binding LoadingText}" />
+                <c:ErrorBanner Text="{Binding ErrorText}" />
+                <side:ItemRefusalView DataContext="{Binding Refusal}" />
+            </StackPanel>
+            <ContentControl x:Name="ContentHost" IsVisible="{Binding ShowsContent}" />
+        </DockPanel>
+    </c:PaneFrame>
+</UserControl>

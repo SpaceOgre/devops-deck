@@ -140,14 +140,14 @@ public class SidePaneStep6Tests
     {
         var command = new PaletteCommand("Pull request: approve", () => { }) { Detail = "Key the retry budget", Shortcut = "A", Keywords = "vote" };
 
-        var named = ShellCommands.Named(command, "!4821", inSide: true, keysReach: false);
+        var named = ShellCommands.Named(command, "!4821", place: "side pane", keysReach: false);
 
         await Assert.That(named.Title).IsEqualTo("!4821: approve");
         await Assert.That(named.Detail).IsEqualTo("side pane");
         await Assert.That(named.Shortcut).IsNull();
         await Assert.That(named.Keywords).IsEqualTo("Pull request: approve Key the retry budget vote");
-        await Assert.That(ShellCommands.Named(command, "!4821", inSide: false, keysReach: true).Shortcut).IsEqualTo("A");
-        await Assert.That(ShellCommands.Named(new PaletteCommand("Refresh", () => { }), "!4821", false, true).Title).IsEqualTo("!4821: Refresh");
+        await Assert.That(ShellCommands.Named(command, "!4821", place: "selection", keysReach: true).Shortcut).IsEqualTo("A");
+        await Assert.That(ShellCommands.Named(new PaletteCommand("Refresh", () => { }), "!4821", "selection", true).Title).IsEqualTo("!4821: Refresh");
     }
 
     [Test]
