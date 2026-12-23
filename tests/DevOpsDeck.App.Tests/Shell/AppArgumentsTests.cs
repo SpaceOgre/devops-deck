@@ -53,6 +53,7 @@ public class AppArgumentsTests
     {
         await Assert.That(AppArguments.Parse(["--gallery", "composite"]).Gallery).IsEqualTo(GalleryPage.Composite);
         await Assert.That(AppArguments.Parse(["--gallery", "rows"]).Gallery).IsEqualTo(GalleryPage.Rows);
+        await Assert.That(AppArguments.Parse(["--gallery", "details"]).Gallery).IsEqualTo(GalleryPage.Details);
         await Assert.That(AppArguments.Parse(["--gallery", "FULL"]).Gallery).IsEqualTo(GalleryPage.Full);
     }
 

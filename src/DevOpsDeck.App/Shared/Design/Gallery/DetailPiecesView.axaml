@@ -1,0 +1,55 @@
+<!--
+  The gallery's section of detail pane pieces: the sample panes at a detail pane's readable width, at the side pane's
+  narrowest, and there with large text, and the open menus.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:g="using:DevOpsDeck.App.Shared.Design.Gallery"
+             x:Class="DevOpsDeck.App.Shared.Design.Gallery.DetailPiecesView">
+    <UserControl.Styles>
+        <Style Selector="Border.pane">
+            <Setter Property="Background" Value="{DynamicResource Surface.App}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Border.Subtle}" />
+            <Setter Property="BorderThickness" Value="{StaticResource Edge.All}" />
+            <Setter Property="Padding" Value="{StaticResource Inset.6}" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+        </Style>
+        <Style Selector="Border.side">
+            <Setter Property="Width" Value="{StaticResource Size.SidePane.Min}" />
+        </Style>
+        <Style Selector="StackPanel.sample">
+            <Setter Property="Spacing" Value="{StaticResource Space.2}" />
+        </Style>
+    </UserControl.Styles>
+
+    <StackPanel Spacing="{StaticResource Space.6}">
+        <StackPanel Classes="sample">
+            <c:SectionHeader Title="Detail pane pieces" Count="PaneHeader, AttentionBox, ActionRow, FactsGrid, SectionPair in a detail pane" />
+            <Border Classes="pane">
+                <c:ReadableWidth>
+                    <g:DetailPaneSamples />
+                </c:ReadableWidth>
+            </Border>
+        </StackPanel>
+        <WrapPanel ItemSpacing="{StaticResource Space.4}" LineSpacing="{StaticResource Space.4}">
+            <StackPanel Classes="sample">
+                <c:SectionHeader Title="In the side pane" Count="at its narrowest" />
+                <Border Classes="pane side">
+                    <g:DetailPaneSamples />
+                </Border>
+            </StackPanel>
+            <StackPanel Classes="sample">
+                <c:SectionHeader Title="With large text" Count="half as large again" />
+                <Border Classes="pane side">
+                    <g:DetailPaneSamples Classes="large-text" />
+                </Border>
+            </StackPanel>
+            <!-- A menu is not drawn in a screenshot: its lines are shown here in the menu's own frame. -->
+            <StackPanel Classes="sample">
+                <c:SectionHeader Title="ActionMenuButton's menus" Count="votes, a vote given, auto-complete, states, More" />
+                <StackPanel x:Name="Menus" Spacing="{StaticResource Space.3}" />
+            </StackPanel>
+        </WrapPanel>
+    </StackPanel>
+</UserControl>

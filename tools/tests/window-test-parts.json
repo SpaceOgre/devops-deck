@@ -63,7 +63,9 @@
   ],
   [
     "ActionFormDialogTests",
+    "ActionRowKeysTests",
     "BacklogGroupHeaderLayoutTests",
+    "DetailPiecesLayoutTests",
     "DiffFindKeysTests",
     "EmojiTests",
     "FileIconTests",

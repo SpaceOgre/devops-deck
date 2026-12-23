@@ -155,7 +155,7 @@ public static class ListKeyboard
         ArgumentNullException.ThrowIfNull(target);
         ArgumentNullException.ThrowIfNull(map);
         ArgumentNullException.ThrowIfNull(e);
-        if (e.Handled || (KeepsKeys(e.Source) && !PassesTextBoxes(e)))
+        if (e.Handled || InMenu(e.Source) || (KeepsKeys(e.Source) && !PassesTextBoxes(e)))
         {
             return;
         }
@@ -167,7 +167,7 @@ public static class ListKeyboard
             return;
         }
 
-        if (PressesTab(e))
+        if (PressesTab(e) || PressesRowButton(e))
         {
             return;
         }
@@ -225,6 +225,11 @@ public static class ListKeyboard
         {
             FocusRow(root, row);
         }
+        else if (e.Handled && route.Kind == KeyRouteKind.MoveLink && (e.Source as Visual)?.FindAncestorOfType<ActionRow>() is { } buttons)
+        {
+            // The cursor went to a link: from here Enter opens that, not the button that had the keyboard.
+            _ = buttons.FindAncestorOfType<PaneFrame>()?.Focus(NavigationMethod.Directional);
+        }
     }
 
     // A text box, and a drop-down (IsDropDown, open or closed: its arrows, Enter, Space, F6 and type-ahead letters such as
@@ -254,6 +259,17 @@ public static class ListKeyboard
             ? !item.IsActive
             : source is Button && source.FindAncestorOfType<ItemTabStrip>() is not null;
     }
+
+    // An open menu's keys are the menu's: its arrows and Enter choose, its Esc closes it and nothing else. (A menu is a
+    // window of its own, but its keys pass the page it was opened from.)
+    private static bool InMenu(object? source) => (source as Visual)?.GetSelfAndVisualAncestors().Any(v => v is MenuBase) == true;
+
+    // A button of a pane's ActionRow that shows the focus ring (reached with Tab) is pressed by Enter, and Alt+Down opens
+    // its menu. After a click it has no ring, and the keys stay the pane's.
+    private static bool PressesRowButton(KeyEventArgs e) =>
+        e.Source is Button button && button.FindAncestorOfType<ActionRow>() is not null
+        && (((e.Key, e.KeyModifiers) == (Key.Enter, KeyModifiers.None) && button.Classes.Contains(":focus-visible"))
+            || (ActionMenuButton.IsOpenKey(e) && button.FindAncestorOfType<ActionMenuButton>() is not null));
 
     private static bool InFindBox(object? source) =>
         source is Visual visual && visual.GetSelfAndVisualAncestors().Any(v => v is FindBox);

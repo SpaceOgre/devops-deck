@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using DevOpsDeck.App.Features.Pipelines;
 using DevOpsDeck.App.Features.PullRequests;
 using DevOpsDeck.App.Features.Settings;
+using DevOpsDeck.App.Shared.Design.Controls;
 using DevOpsDeck.App.Shared.Panes;
 using DevOpsDeck.App.Shell;
 
@@ -24,7 +25,8 @@ internal static class LayoutWidths
     /// detail pane's minimum, side by side diffs, the pull request pane that holds the file tree beside a diff (unified, and
     /// side by side), the run pane that holds a job's steps beside its log, the window's minimum, the screenshot width, a detail pane's readable maximum (the content's, and the pane's with its
     /// insets), and the page area (and the
-    /// window, with the rail) where three columns fit, with and without the list, and where the Settings page folds its menu. Call on the headless UI thread.
+    /// window, with the rail) where three columns fit, with and without the list, where the Settings page folds its menu, and the detail panes that hold
+    /// three and four columns of facts and two sections beside each other. Call on the headless UI thread.
     /// </summary>
     public static IReadOnlyList<double> Named()
     {
@@ -54,6 +56,9 @@ internal static class LayoutWidths
             SettingsMenu().MenuFrom(isWidePage: false),
             SettingsMenu().MenuFrom(isWidePage: true),
             SettingsMenu().MenuFrom(isWidePage: true) + rail,
+            FactColumnsFrom(3) + PaneBodyInsets(),
+            FactColumnsFrom(FactsGrid.MaxColumns) + PaneBodyInsets(),
+            PairFrom() + PaneBodyInsets(),
         ];
     }
 
@@ -65,6 +70,18 @@ internal static class LayoutWidths
 
     /// <summary>The narrowest page area that shows both sides of the Sprints page's Plan view.</summary>
     public static double PlanBothSidesFrom() => (2 * Token("Size.PlanSide.Min")) + Token("Space.3") + (2 * Token("Space.3"));
+
+    /// <summary>The narrowest content that shows a detail pane's facts in <paramref name="columns"/> columns.</summary>
+    public static double FactColumnsFrom(int columns) => (columns * Token("Size.Fact.Min")) + ((columns - 1) * Token("Space.6"));
+
+    /// <summary>The narrowest content that shows a detail pane's two sections beside each other.</summary>
+    public static double PairFrom() => SectionPair.BesideFrom(Token("Size.Section.Min"), Token("Space.6"));
+
+    /// <summary>A detail pane's insets at both sides of its content together (Inset.PaneBody; the header and the other panes use the same 24 px).</summary>
+    public static double PaneBodyInsets() =>
+        Application.Current!.FindResource("Inset.PaneBody") is Thickness inset
+            ? inset.Left + inset.Right
+            : throw new InvalidOperationException("The token Inset.PaneBody is not a thickness in App.axaml.");
 
     /// <summary>When the Settings page folds its menu, from the tokens as the page reads them.</summary>
     public static SettingsLayout SettingsMenu() => SettingsView.LayoutFrom(key => Application.Current!.FindResource(key));
@@ -128,12 +145,6 @@ internal static class LayoutWidths
 
         return [.. widths];
     }
-
-    // A detail pane's insets either side of its content (Inset.PaneBody; the header and the other panes use the same 24 px).
-    private static double PaneBodyInsets() =>
-        Application.Current!.FindResource("Inset.PaneBody") is Thickness inset
-            ? inset.Left + inset.Right
-            : throw new InvalidOperationException("The token Inset.PaneBody is not a thickness in App.axaml.");
 
     internal static double Token(string key) =>
         Application.Current!.FindResource(key) is double number
