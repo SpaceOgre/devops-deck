@@ -67,6 +67,7 @@
     "BacklogGroupHeaderLayoutTests",
     "DetailPiecesLayoutTests",
     "DiffFindKeysTests",
+    "DraftsWindowTests",
     "EmojiTests",
     "FileIconTests",
     "FocusReturnTests",

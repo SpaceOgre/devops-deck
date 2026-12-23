@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using DevOpsDeck.App.Shared.Design.Markdown;
+using DevOpsDeck.App.Shared.Drafts;
 using DevOpsDeck.App.Shared.Mentions;
 using DevOpsDeck.AzureDevOps;
 
@@ -204,6 +205,42 @@ public sealed record ActionRequest(
     /// <summary>This request with people suggested while <c>@</c> is typed in its message (<see cref="ActionComment.Mentions"/>).</summary>
     public ActionRequest WithMentions(MentionLookup? mentions) =>
         Comment is { } comment && mentions is not null ? this with { Comment = comment with { Mentions = mentions } } : this;
+
+    /// <summary>
+    /// This request with "Save as draft" in its dialog. A send that fails keeps the text with <see cref="MessageDraft.Keep"/>
+    /// before the failure is said, so what was typed is never lost.
+    /// </summary>
+    public ActionRequest WithDraft(MessageDraft? draft)
+    {
+        if (Comment is not { } comment || draft is null)
+        {
+            return this;
+        }
+
+        async Task SendOrKeepAsync(string text, CancellationToken cancellationToken)
+        {
+            try
+            {
+                await comment.Send(text, cancellationToken);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException && ex is not AdoApiException { WriteWasAccepted: true } && draft.Keep is not null)
+            {
+                var failure = ex as AdoApiException;
+                var kept = draft.Keep(draft.Typed ?? new DraftText(text, []), text, ex);
+                if (ex is ActionNotSentException)
+                {
+                    throw new ActionNotSentException($"{ex.Message} {kept}");
+                }
+
+                throw new ActionFailedException($"{failure?.Message ?? $"It failed unexpectedly ({ex.GetType().Name})."} {kept}", ex)
+                {
+                    ReadAgain = failure?.WriteMayHaveArrived ?? true,
+                };
+            }
+        }
+
+        return this with { Comment = comment with { Draft = draft, Send = SendOrKeepAsync } };
+    }
 
     /// <summary>
     /// A write whose body is a message typed in the dialog (a reply, a new comment): as
@@ -430,6 +467,9 @@ public sealed record ActionComment(
     /// </summary>
     public MentionLookup? Mentions { get; init; }
 
+    /// <summary>Lets the dialog keep the message on this computer ("Save as draft"); null: it can only be sent.</summary>
+    public MessageDraft? Draft { get; init; }
+
     /// <summary>Whether <paramref name="text"/> can be sent: anything, unless <see cref="IsRequired"/>.</summary>
     public bool Accepts(string? text) => !IsRequired || !string.IsNullOrWhiteSpace(text);
 }
@@ -520,4 +560,11 @@ public sealed record ActionResult(bool Succeeded, string Message)
 /// <summary>A button in a confirm dialog that does something beside the action (<see cref="ActionRequest.Offer"/>).</summary>
 /// <param name="Text">The button's text.</param>
 /// <param name="Run">Does it; it reports how it went itself.</param>
-public sealed record ActionOffer(string Text, Func<Task> Run);
+public sealed record ActionOffer(string Text, Func<Task> Run)
+{
+    /// <summary>What the user should know before confirming, in a box with the button; null: the button alone.</summary>
+    public string? Heading { get; init; }
+
+    /// <summary>The line under <see cref="Heading"/>.</summary>
+    public string? Line { get; init; }
+}

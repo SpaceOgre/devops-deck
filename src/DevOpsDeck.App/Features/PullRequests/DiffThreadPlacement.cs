@@ -1,4 +1,5 @@
 using System.Globalization;
+using DevOpsDeck.App.Shared.Design.Controls;
 using DevOpsDeck.App.Shared.Design.Diff;
 
 namespace DevOpsDeck.App.Features.PullRequests;
@@ -13,6 +14,9 @@ internal sealed class DiffThreadPlacement
     private IReadOnlyList<ThreadRow> _threads = [];
     private DiffPosition[] _pins = [];
     private bool _linesUnknown;
+
+    /// <summary>The drafts on a file; none where there are no drafts (a commit's changes).</summary>
+    public Func<ChangedFile, IReadOnlyList<DiffDraft>>? Drafts { get; set; }
 
     /// <summary>Where the threads show now.</summary>
     public DiffThreadLayout Placed { get; private set; } = DiffThreadLayout.Empty;
@@ -101,10 +105,30 @@ internal sealed class DiffThreadPlacement
         }
 
         Placed = DiffThreadLayout.Place(layout, file, LatestIteration, items, Selected, _linesUnknown);
+        PlaceDrafts(layout, file);
         ResolvedCount = onFile.Count(t => !t.IsUnresolved);
         var unresolved = onFile.Count - ResolvedCount;
         Text = onFile.Count == 0 ? null
             : $"{(onFile.Count == 1 ? "1 thread" : $"{onFile.Count.ToString(CultureInfo.InvariantCulture)} threads")}, {unresolved.ToString(CultureInfo.InvariantCulture)} unresolved";
+    }
+
+    // Under the threads of its line; above the rows, before the threads there, when its line is not known here.
+    private void PlaceDrafts(DiffLayout layout, ChangedFile file)
+    {
+        if (Drafts?.Invoke(file) is not { Count: > 0 } drafts)
+        {
+            return;
+        }
+
+        var placed = drafts.Select(d => new DiffAnnotation(d.Row, d.At is { } at ? layout.RowOf(at) : -1, d.At?.Side)).ToList();
+        Placed = Placed with
+        {
+            Annotations =
+            [
+                .. placed.Where(d => d.Row < 0).Select(d => d with { Side = null }),
+                .. Placed.Annotations.Concat(placed.Where(d => d.Row >= 0)).OrderBy(a => a.Row),
+            ],
+        };
     }
 
     /// <summary>Each thread's row (-1: the block above the first row) and the line a click goes to (a region hiding it opens).</summary>
@@ -116,6 +140,7 @@ internal sealed class DiffThreadPlacement
     private DiffPosition[] Pins(ChangedFile? shown, bool showResolved) => shown is not { } file
         ? []
         : [.. DiffThreads.Pins(_threads.Where(t => DiffThreads.IsOn(t.Thread, file) && (showResolved || t.IsUnresolved)).Select(t => t.Thread), file, LatestIteration, _linesUnknown)
+            .Concat((Drafts?.Invoke(file) ?? []).Where(d => d.At is not null).Select(d => d.At!.Value))
             .Distinct().OrderBy(p => p.Side).ThenBy(p => p.Line)];
 
     private static int IndexOfThread(IReadOnlyList<DiffThreadItem> order, int id)

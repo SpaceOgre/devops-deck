@@ -46,6 +46,7 @@ public sealed partial class PullRequestPanel : ObservableObject, IDisposable
     // A pull request just reactivated: until the lists asked again have answered, one of them may have dropped it before
     // the other has it, so the selection stays on it.
     private int? _reactivated;
+    private readonly DraftMarks _drafts;
     private int _reactivationWait;
 
     /// <param name="connection">The active connection.</param>
@@ -68,9 +69,11 @@ public sealed partial class PullRequestPanel : ObservableObject, IDisposable
             DescriptionImages = new DescriptionImages(connection.Http, services.AnonymousHttp, services.Time),
             WorkItemLinks = new LinkedWorkItems(connection, services.Sync.Store, services.Time),
             ViewedFiles = services.ViewedFiles,
+            CommentDrafts = services.CommentDrafts.For(connection.CacheKey),
             DetailsReadSince = mark => _kept?.ReadByIdSince(mark) == true,
         };
         _kept = new KeptPullRequest(this, connection);
+        _drafts = new DraftMarks(services.CommentDrafts.For(connection.CacheKey));
         Detail.Selection.ReadKeptWith(services.Sync.Visibility, ListRead, _kept.ReadAsync, KeptPullRequest.IsFinal);
         Detail.Selection.KeptLeft += OnKeptLeft;
         Lists.PropertyChanged += OnListsChanged;
@@ -432,6 +435,7 @@ public sealed partial class PullRequestPanel : ObservableObject, IDisposable
         ReleaseAllActive();
         ReleaseAbandoned();
         Detail.Dispose();
+        _drafts.Dispose();
         _lease.Dispose();
     }
 
@@ -571,6 +575,7 @@ public sealed partial class PullRequestPanel : ObservableObject, IDisposable
         var other = Matching(mine && ShowOther ? Lists.Other : []);
         var allActive = Matching(mine ? [] : (IReadOnlyList<PullRequestRowViewModel>?)AllLists?.Rows ?? []);
         var abandonedRows = AbandonedRows(mine);
+        _drafts.Mark([.. needsMyReview, .. createdByMe, .. other, .. allActive, .. abandonedRows]);
         IEnumerable<PullRequestRowViewModel> shown = [.. needsMyReview, .. createdByMe, .. IsOtherExpanded ? other : [], .. allActive, .. abandonedRows];
 
         // One just reactivated is waited for as it always was (_reactivated), not kept.

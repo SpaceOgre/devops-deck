@@ -184,6 +184,12 @@ Every write to Azure DevOps goes through `Shared/Actions/ActionPipeline` (`AppSe
 Every write also names its token scope in `WriteScopes`, which Settings › Connection reads
 ([What is kept of a write](platform.md#what-is-kept-of-a-write)).
 
+## Drafts and offers
+
+- **Save as draft** (`ActionRequest.WithDraft`): a pull request comment's dialog can keep the message on this computer
+  (Ctrl+S), and a send that fails keeps it by itself ([Draft comments](draft-comments.md#writing-one)).
+- **An offer with a heading** (`ActionOffer.Heading`, `Line`): the offer's button stands in a box that says what to know first.
+
 ## Direct actions
 
 The confirm is for what matters (destructive, or not easily undone), not for every

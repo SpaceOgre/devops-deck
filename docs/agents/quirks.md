@@ -112,6 +112,11 @@ what a team's own pipelines or extensions may do, which Azure DevOps does not pr
     Not yet confirmed.
   - Assumed: an expired build's run is not worth opening from the pull request (it ran on an older source), so an
     expired check shows no link and says to queue it again.
+- **Draft comments** (see [Draft comments](draft-comments.md)): the REST API documents no draft of a comment, and the web keeps
+  its own in the browser, so drafts are the app's alone. Assumed: a thread created with `threadContext.filePath` and no
+  positions is a comment on the file ("Publish on the file instead"), as the threads read on whole files look; a comment
+  created on an earlier iteration is tracked to the latest as one written then; and a comment's text comes back as it was
+  sent but for line ends, by which one without a clear answer is found again. **Not verified on a real organisation.**
 - **Likes on a comment** (see [Likes](pull-request-threads.md#likes)). **Not verified on a real
   organisation**: neither call has been sent to one.
   - Documented ([Pull Request Comment Likes](https://learn.microsoft.com/en-us/rest/api/azure/devops/git/pull-request-comment-likes?view=azure-devops-rest-7.1),

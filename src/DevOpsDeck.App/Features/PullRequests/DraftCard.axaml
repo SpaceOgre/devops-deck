@@ -1,0 +1,59 @@
+<!--
+  A comment written and not published (DraftRow): under its line in the diff, in its thread, on the Comments tab. A dashed
+  accent edge and the pencil set it apart from what others see, not the colour alone. What it offers follows what is known
+  of it; the buttons wrap in a narrow pane.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:pr="using:DevOpsDeck.App.Features.PullRequests"
+             x:Class="DevOpsDeck.App.Features.PullRequests.DraftCard"
+             x:Name="Card"
+             x:DataType="pr:DraftRow">
+    <Panel>
+        <Rectangle Fill="{DynamicResource Surface.Selected}" Opacity="0.5" RadiusX="6" RadiusY="6" />
+        <Rectangle Stroke="{DynamicResource Accent}" StrokeThickness="1" StrokeDashArray="4,3"
+                   RadiusX="6" RadiusY="6" />
+        <StackPanel Spacing="{StaticResource Space.2}" Margin="{StaticResource Inset.DiffThread}">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space.2}">
+                <c:GlyphIcon Data="{StaticResource Icon.Draft}" Foreground="{DynamicResource Text.Accent}" VerticalAlignment="Center" />
+                <Panel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock Classes="small strong" Foreground="{DynamicResource Text.Accent}" Text="{Binding Heading}" TextWrapping="Wrap"
+                               ToolTip.Tip="{Binding Where}" IsVisible="{Binding !#Card.IsInPlace}" />
+                    <TextBlock Classes="small strong" Foreground="{DynamicResource Text.Accent}" Text="{Binding HeadingInPlace}" TextWrapping="Wrap"
+                               ToolTip.Tip="{Binding Where}" IsVisible="{Binding #Card.IsInPlace}" />
+                </Panel>
+                <TextBlock Grid.Column="2" Classes="small secondary" Text="{Binding SavedText}" VerticalAlignment="Center" />
+            </Grid>
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.2}" IsVisible="{Binding HasNote}">
+                <c:StatusDot Status="Failed" ShowGlyph="True" VerticalAlignment="Top" IsVisible="{Binding IsNoteFailure}" />
+                <c:GlyphIcon Data="{StaticResource Icon.Info}" Foreground="{DynamicResource Text.Secondary}" VerticalAlignment="Top" IsVisible="{Binding !IsNoteFailure}" />
+                <TextBlock Grid.Column="1" Classes="small" Text="{Binding Note}" TextWrapping="Wrap" />
+            </Grid>
+            <SelectableTextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+            <WrapPanel Margin="{StaticResource Inset.FlushButton}">
+                <Button Classes="ghost link" Content="Edit" Command="{Binding EditCommand}" IsVisible="{Binding CanEdit}" />
+                <Button Classes="ghost link" Content="Publish…" Command="{Binding PublishCommand}" IsVisible="{Binding CanPublish}" />
+                <Button Classes="ghost link" Content="{Binding ShowLineText}" Command="{Binding ShowLineCommand}">
+                    <Button.IsVisible>
+                        <MultiBinding Converter="{x:Static BoolConverters.And}">
+                            <Binding Path="CanShowLine" />
+                            <Binding Path="!#Card.IsInDiff" />
+                        </MultiBinding>
+                    </Button.IsVisible>
+                </Button>
+                <Button Classes="ghost link" Content="Publish on the file instead…" Command="{Binding PublishOnFileCommand}" IsVisible="{Binding CanPublishOnFile}" />
+                <Button Classes="ghost link" Content="Make it a new comment" Command="{Binding MakeNewCommand}" IsVisible="{Binding CanMakeNew}"
+                        ToolTip.Tip="A draft of a comment on the pull request itself; nothing is sent" />
+                <Button Classes="ghost link" Content="Keep as draft" Command="{Binding KeepAsDraftCommand}" IsVisible="{Binding CanKeepAsDraft}"
+                        ToolTip.Tip="It did not arrive: a draft again, that you can publish; nothing is sent now" />
+                <Button Classes="ghost link" Content="Check again" Command="{Binding CheckAgainCommand}" IsVisible="{Binding CanCheckAgain}"
+                        ToolTip.Tip="Read the comments again" />
+                <Button Classes="ghost link" Content="Copy text" Command="{Binding CopyCommand}" IsVisible="{Binding CanCopy}" />
+                <Button Classes="ghost" Command="{Binding DiscardCommand}" IsVisible="{Binding CanDiscard}">
+                    <TextBlock Text="{Binding DiscardText}" Foreground="{DynamicResource Status.Failed.Foreground}" />
+                </Button>
+            </WrapPanel>
+        </StackPanel>
+    </Panel>
+</UserControl>

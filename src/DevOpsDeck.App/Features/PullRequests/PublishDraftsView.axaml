@@ -1,0 +1,41 @@
+<!--
+  The publish dialog's content (ConfirmDialog.Form): every draft that goes, where it goes and its whole text, each with a
+  tick when there are several; then those that cannot go now, with why. It rests on no request block.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:pr="using:DevOpsDeck.App.Features.PullRequests"
+             x:Class="DevOpsDeck.App.Features.PullRequests.PublishDraftsView"
+             x:Name="View"
+             x:DataType="pr:PublishDraftsForm">
+    <StackPanel Spacing="{StaticResource Space.3}">
+        <Border BorderBrush="{DynamicResource Border.Default}" BorderThickness="{StaticResource Edge.All}" CornerRadius="{StaticResource Radius.Medium}">
+            <ItemsControl ItemsSource="{Binding Choices}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="pr:DraftChoice">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.2}" Margin="{StaticResource Inset.3}">
+                            <CheckBox IsChecked="{Binding IsTicked}" VerticalAlignment="Top" AutomationProperties.Name="{Binding Where}"
+                                      IsVisible="{Binding #View.((pr:PublishDraftsForm)DataContext).HasChoice}" />
+                            <StackPanel Grid.Column="1" Spacing="{StaticResource Space.1}">
+                                <TextBlock Classes="small secondary" Text="{Binding Where}" TextWrapping="Wrap" />
+                                <SelectableTextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+                                <TextBlock Classes="small muted" Text="{Binding Refusal}" TextWrapping="Wrap"
+                                           IsVisible="{Binding Refusal, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                            </StackPanel>
+                        </Grid>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </Border>
+        <StackPanel Spacing="{StaticResource Space.1}" IsVisible="{Binding HasLeftOut}">
+            <TextBlock Classes="strong" Text="These stay drafts for now" />
+            <ItemsControl ItemsSource="{Binding LeftOut}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                        <TextBlock Classes="small secondary" Text="{Binding}" TextWrapping="Wrap" />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

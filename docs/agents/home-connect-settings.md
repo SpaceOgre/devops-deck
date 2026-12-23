@@ -175,7 +175,7 @@ this computer, and leaving. Opening the page sends nothing.
   `ConnectionService.DisconnectAsync`; `--action disconnect` shows its dialog) whose text names what goes: the token,
   the saved organisation, project and team, the team profile when there is one, and the connection's stored lists. With a
   profile the dialog offers "Export the team profile first…" (`ActionRequest.Offer`, `KeptProfile.ExportAsync`), and the
-  row says that the profile goes. Changes to the profile that are not applied are named too (`KeptProfile.HasUnapplied`, which
+  row says that the profile goes. [Draft comments](draft-comments.md#the-store) are counted in the text and deleted too. Changes to the profile that are not applied are named too (`KeptProfile.HasUnapplied`, which
   Settings › Team profile answers). The keyboard starts on Cancel (`ActionRequest.StartsOnCancel`), so a quick Enter removes
   nothing. Connect says and offers the same before it replaces a connection (`ReplaceNotice`).
 

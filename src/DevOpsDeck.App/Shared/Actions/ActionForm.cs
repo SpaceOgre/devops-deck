@@ -83,6 +83,9 @@ public abstract partial class ActionForm : ObservableObject
     /// <summary>What the dialog calls its cancel button, or null for "Cancel" (<c>Back to the plan</c>).</summary>
     public virtual string? CancelText => null;
 
+    /// <summary>The confirm button's text while it follows the choices (<c>Publish 3</c>), or null for the action's.</summary>
+    public virtual string? ConfirmText => null;
+
     /// <summary>Why the current choices cannot be sent (nothing picked, a part the source run did not build), or null.</summary>
     public virtual string? Problem => null;
 

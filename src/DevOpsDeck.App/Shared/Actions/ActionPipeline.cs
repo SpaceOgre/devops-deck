@@ -176,7 +176,7 @@ public sealed partial class ActionPipeline : ObservableObject
     public string? PendingConsequence => Pending?.Form is { IsReviewing: true, ReviewConsequence: { } text } ? text : Pending?.Consequence;
 
     /// <summary>The confirm button's text: the form's review button in its first step, else the action's.</summary>
-    public string? PendingConfirmText => Pending?.Form is { IsReviewing: false, ReviewText: { } review } ? review : Pending?.ConfirmText;
+    public string? PendingConfirmText => Pending?.Form is { IsReviewing: false, ReviewText: { } review } ? review : Pending?.Form?.ConfirmText ?? Pending?.ConfirmText;
 
     /// <summary>Whether the request shows: not while a form with a review step still shows its choices.</summary>
     public bool PendingShowsDetails => Pending?.Form is not { IsReviewing: false, ReviewText: not null };
@@ -202,7 +202,12 @@ public sealed partial class ActionPipeline : ObservableObject
     private Task RunOfferAsync() => Pending?.Offer?.Run() ?? Task.CompletedTask;
 
     /// <summary>The pending action's warning: its form's for the current choices, else its own.</summary>
-    public string? PendingWarning => Pending is { Form: { } form } ? form.Warning : Pending?.Warning;
+    public string? PendingWarning => Drafting.Problem ?? (Pending is { Form: { } form } ? form.Warning : Pending?.Warning);
+
+    internal void WarningChanged() => OnPropertyChanged(nameof(PendingWarning));
+
+    /// <summary>"Save as draft" of the dialog shown.</summary>
+    public DialogDraft Drafting => field ??= new DialogDraft(this);
 
     /// <summary>Whether the pending action shows as a danger action: its form's for the current choices, else its own.</summary>
     public bool PendingIsDestructive => Pending is { Form: { } form } ? form.IsDestructive : Pending?.IsDestructive == true;
@@ -440,6 +445,7 @@ public sealed partial class ActionPipeline : ObservableObject
             PreviewMentions = Mentions is { } session
                 ? new ChosenMentions(session.Draft, action.Comment!.PreviewMentions)
                 : action.Comment?.PreviewMentions;
+            Drafting.Open(action.Comment?.Draft);
             TypedName = string.Empty;
             IsPreviewing = false;
             Watch(action.Form);
@@ -665,7 +671,7 @@ public sealed partial class ActionPipeline : ObservableObject
     }
 
     /// <summary>Completes when the pending form's dry run, if one runs, has ended (screenshots wait for it).</summary>
-    public Task WhenFormIdleAsync() => Pending?.Form?.WhenCheckedAsync() ?? Mentions?.Suggestions.WhenLoadedAsync() ?? Task.CompletedTask;
+    public Task WhenFormIdleAsync() => Drafting.Ending is { IsCompleted: false } ending ? ending : Pending?.Form?.WhenCheckedAsync() ?? Mentions?.Suggestions.WhenLoadedAsync() ?? Task.CompletedTask;
 
     /// <summary>
     /// Told a write's name (or its <see cref="ActionRequest.ScopeKey"/>) before it is sent; what it returns is told how it ended (<c>TokenAccess.Track</c>: which
@@ -741,7 +747,10 @@ public sealed partial class ActionPipeline : ObservableObject
             return;
         }
 
-        _decision?.TrySetResult(true);
+        if (!Drafting.Confirmed())
+        {
+            _decision?.TrySetResult(true);
+        }
     }
 
     /// <summary>Drops the pending action; nothing is sent.</summary>

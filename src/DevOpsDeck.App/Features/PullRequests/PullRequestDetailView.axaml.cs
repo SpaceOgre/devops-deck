@@ -59,6 +59,7 @@ public partial class PullRequestDetailView : UserControl
             _detail.ExitFullPageDiff();
             _detail.PropertyChanged -= OnDetailChanged;
             _detail.Comments.ThreadMoved -= OnThreadMoved;
+            _detail.Comments.Drafts.Revealed -= OnDraftRevealed;
             _detail.Comments.ThreadsReordering -= OnThreadsReordering;
             _detail.Comments.ThreadsReordered -= OnThreadsReordered;
             _detail.FileTreeFocusRequested -= OnFileTreeFocusRequested;
@@ -69,6 +70,7 @@ public partial class PullRequestDetailView : UserControl
         {
             _detail.PropertyChanged += OnDetailChanged;
             _detail.Comments.ThreadMoved += OnThreadMoved;
+            _detail.Comments.Drafts.Revealed += OnDraftRevealed;
             _detail.Comments.ThreadsReordering += OnThreadsReordering;
             _detail.Comments.ThreadsReordered += OnThreadsReordered;
             _detail.FileTreeFocusRequested += OnFileTreeFocusRequested;
@@ -449,6 +451,11 @@ public partial class PullRequestDetailView : UserControl
 
     private void OnThreadMoved(object? sender, ThreadRow thread) =>
         Dispatcher.UIThread.Post(() => BringIntoView(thread), DispatcherPriority.Loaded);
+
+    private void OnDraftRevealed(object? sender, DraftRow draft) =>
+        Dispatcher.UIThread.Post(
+            () => CommentsScroll.GetVisualDescendants().OfType<DraftCard>().FirstOrDefault(c => ReferenceEquals(c.DataContext, draft))?.BringIntoView(),
+            DispatcherPriority.Loaded);
 
     private void BringIntoView(ThreadRow thread)
     {

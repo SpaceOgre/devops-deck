@@ -33,21 +33,46 @@ public sealed partial class PullRequestComments : ObservableObject
         _settings = settings;
         _mentions = mentions;
         _settings.Changed += OnSettingsChanged;
+        Drafts = new PullRequestDrafts(pane, lists, actions, mentions);
 
         // The second subject: the selected thread of the selected pull request. After a write the list refreshes, and
         // the refresh loads the threads again (ReloadOutdated), so the thread and the row's comment count agree.
         _bound = new BoundActions<ThreadSubject>(actions, () =>
             _pane.Selected?.Snapshot is { } pr && SelectedThread is { } thread ? new ThreadSubject(pr, thread.Thread) : null, pane.Selection.Claim);
-        ReplyAction = _bound.Add(PullRequestActions.Reply, ReplyToThread.Check, t => ReplyToThread.Create(_lists.Connection, t, _pane.RefreshOf(_pane.Selected!), _mentions.PeopleOnly, _pane.MentionLookup()));
+        ReplyAction = _bound.Add(PullRequestActions.Reply, ReplyToThread.Check, t => ReplyToThread.Create(_lists.Connection, t, _pane.RefreshOf(_pane.Selected!), _mentions.PeopleOnly, _pane.MentionLookup()).WithDraft(Drafts.ForReply(t)));
         ResolveThreadAction = _bound.Add(PullRequestActions.ResolveThread, ResolveThread.Check, t => ResolveThread.Create(_lists.Connection, t, _pane.RefreshOf(_pane.Selected!), ThreadStatusOf(_pane.Selected!)) with { UndoBlocked = _pane.UndoBlockedOf(_pane.Selected!) });
         ReactivateThreadAction = _bound.Add(PullRequestActions.ReactivateThread, ReactivateThread.Check, t => ReactivateThread.Create(_lists.Connection, t, _pane.RefreshOf(_pane.Selected!), ThreadStatusOf(_pane.Selected!)) with { UndoBlocked = _pane.UndoBlockedOf(_pane.Selected!) });
     }
 
     /// <summary>What it reads for the selected pull request; the pane stops, awaits and disposes them with its own.</summary>
-    internal SelectionLoad[] Loads => [Threads, TrackedThreads];
+    internal SelectionLoad[] Loads => [Threads, TrackedThreads, Drafts.Check];
 
     /// <summary>The pane is gone: the order set elsewhere is not followed any more.</summary>
-    internal void Detach() => _settings.Changed -= OnSettingsChanged;
+    internal void Detach()
+    {
+        _settings.Changed -= OnSettingsChanged;
+        Drafts.Detach();
+    }
+
+    /// <summary>The comments written and not published: on this computer only, never counted as threads.</summary>
+    public PullRequestDrafts Drafts { get; }
+
+    internal ThreadRow? RowOf(int? threadId) => threadId is { } id ? _threadRows.GetValueOrDefault(id) : null;
+
+    /// <summary>Puts the draft replies in their threads; returns those that are in one.</summary>
+    internal HashSet<Guid> ShowDrafts(IReadOnlyList<DraftRow> drafts)
+    {
+        var shown = new HashSet<Guid>();
+        foreach (var thread in _threadRows.Values)
+        {
+            var replies = drafts.Where(d => d.Draft.ThreadId == thread.Id).ToList();
+            KeyedListDiffer.Apply(thread.Drafts, replies, d => d.Id, d => d.Id, d => d, (_, _) => { });
+            shown.UnionWith(replies.Select(d => d.Id));
+        }
+
+        OnPropertyChanged(nameof(ResolvedToggleText));
+        return shown;
+    }
 
     /// <summary>The selected pull request's comment threads.</summary>
     public SelectionLoad Threads { get; } = new();
@@ -260,7 +285,8 @@ public sealed partial class PullRequestComments : ObservableObject
     public event EventHandler<ThreadRow>? ThreadMoved;
 
     /// <summary>The resolved group's toggle: <c>Resolved · 2</c>.</summary>
-    public string ResolvedToggleText => $"Resolved · {ResolvedThreads.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)}";
+    public string ResolvedToggleText => $"Resolved · {ResolvedThreads.Count.ToString(CultureInfo.InvariantCulture)}"
+        + (ResolvedThreads.Sum(t => t.Drafts.Count) is > 0 and var drafts ? $" · {DraftRules.Count(drafts)}" : string.Empty);
 
     public bool HasResolvedThreads => ResolvedThreads.Count > 0;
 
@@ -295,6 +321,11 @@ public sealed partial class PullRequestComments : ObservableObject
     /// <summary>A like by <c>--action</c> or the palette, or the threads' order; null for every other name.</summary>
     internal bool? StartAction(string name)
     {
+        if (Drafts.StartAction(name) is { } drafted)
+        {
+            return drafted;
+        }
+
         if (LikeTarget(name) is { } like)
         {
             return StartLike(like.Thread, like.Comment, like.Like);
@@ -599,6 +630,7 @@ public sealed partial class PullRequestComments : ObservableObject
             ThreadsReordered?.Invoke(this, EventArgs.Empty);
         }
 
+        Drafts.Show(row);
         OnPropertyChanged(nameof(ThreadOrder));
         OnPropertyChanged(nameof(SelectedThreadOrder));
         OnPropertyChanged(nameof(ShowThreadsLoading));

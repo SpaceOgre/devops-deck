@@ -83,6 +83,10 @@ public static class AddPullRequestLineComment
             anchor.SecondIteration);
     }
 
+    /// <summary>The same thread on the file as a whole, without lines: for a draft whose line is gone.</summary>
+    public static AzureDevOps.Dtos.ThreadCreate FileBody(DiffThreadAnchor anchor, string text) =>
+        Body(anchor, text) with { ThreadContext = new AzureDevOps.Dtos.CommentThreadContext(anchor.FilePath, null, null) };
+
     // Which version of the file the lines are of: the iteration the diff was read with, which a push since may have passed.
     private static string Lines(DiffThreadAnchor anchor)
     {

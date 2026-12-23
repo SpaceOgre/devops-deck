@@ -68,6 +68,8 @@ public partial class ConfirmDialogPlainWordsTests
         new("reply", [typeof(ReplyToThread)], "pullrequests", ["select-pull-request:4821", "tab:comments", "reply", "comment:Done"], ["!4821", "orders-api · "]),
         new("line comment", [typeof(AddPullRequestLineComment)], "pullrequests", ["select-pull-request:4821", "open-file:src/Export/RetryBudget.cs", "line:2", "comment-on-line", "comment:Needed?"],
             ["!4821 · orders-api", "src/Export/RetryBudget.cs, line 2", "using System.Collections.Concurrent;"]),
+        new("publish a draft", [typeof(PublishDrafts)], "pullrequests", ["select-pull-request:4821", "tab:comments", "new-comment", "comment:Invented draft", "save-draft", "publish-drafts"],
+            ["!4821", "New comment on the pull request", "Invented draft", "Everyone who can see"]),
         new("thread of unknown status", [typeof(ThreadStatusChange)], "pullrequests", ["select-pull-request:4821"], ["!4821", "orders-api · "])
         {
             Ask = async shell =>
