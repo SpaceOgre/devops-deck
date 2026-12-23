@@ -99,9 +99,6 @@ internal static class BacklogMoveSend
     /// <summary>Why a move is not sent.</summary>
     public const string ListChanged = "the list has changed since.";
 
-    /// <summary>Why a move is not sent that was made after one that was not made.</summary>
-    public static string BuiltOn(string name) => $"it was made after the move of {name}, which was not made.";
-
     /// <summary>What a move that is not sent says.</summary>
     public static ActionNotSentException NotSent(OrderChange change, string why) =>
         new(change.IsUndo ? $"Undo is not sent: {why}" : $"The move of {change.Name} was not sent: {why}");

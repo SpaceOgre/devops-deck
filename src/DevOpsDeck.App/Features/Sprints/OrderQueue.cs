@@ -1,10 +1,10 @@
 namespace DevOpsDeck.App.Features.Sprints;
 
 /// <summary>
-/// The moves of a <see cref="BacklogBoard"/>, in the order they were made, each until a read shows it. Every move was made on
-/// top of the ones before it. When one of those is taken back, the later ones not sent yet are reworked as if it had never been
-/// made (<see cref="TakeBack"/>): from the orders the moves themselves kept, never from a list read since, so that what
-/// someone else changed is still found when a move is checked.
+/// The moves of a <see cref="BacklogBoard"/>, in the order they are sent, each until a read shows it. Every move was made on
+/// top of the ones before it; only an Undo goes ahead of moves made before it. When a move is taken back, or an Undo is
+/// accepted, the later ones not sent yet are reworked: from the orders the moves themselves kept, never from a list read
+/// since, so that what someone else changed is still found when a move is checked.
 /// </summary>
 internal sealed class OrderQueue
 {
@@ -36,17 +36,71 @@ internal sealed class OrderQueue
 
     public bool Contains(OrderChange change) => _changes.Contains(change);
 
-    public void Add(OrderChange change) => _changes.Add(change);
+    /// <summary>
+    /// A press or a drop puts item <paramref name="id"/> at <paramref name="target"/> of the order <paramref name="shown"/>
+    /// gives. It changes the open move of the item, or is a new one made with <paramref name="make"/>. Returns that move, or
+    /// null when it came to nothing and is gone.
+    /// </summary>
+    public OrderChange? Press(int id, int target, Func<StoryOrder> shown, Func<StoryOrder, IReadOnlyList<int>, OrderChange> make)
+    {
+        var order = shown();
+        if (Placement(id) is { } placement)
+        {
+            // Not asked about yet: it is made anew where the item is put now, after the moves made since, which go without it.
+            var previous = BacklogOrder.NeighboursOf(BacklogOrder.Moved(order.Ids, id, target), id).PreviousId;
+            TakeBack(placement);
+            order = shown();
+            target = BacklogOrder.PlaceBeside(order.Ids, id, previous, below: true);
+        }
 
-    /// <summary>Adds an Undo that is being sent: ahead of the moves that wait, which are sent after it.</summary>
-    public void AddSending(OrderChange change) =>
-        _changes.Insert(_changes.FindIndex(o => o.SentAfter is null) is var at and >= 0 ? at : _changes.Count, change);
+        var after = BacklogOrder.Moved(order.Ids, id, target);
+        if (Open is not { } open)
+        {
+            open = make(order, after);
+            _changes.Add(open);
+        }
+
+        open.After = after;
+        if (!open.WasUnplaced && open.To == open.From)
+        {
+            // Back where this one started; an earlier move of the item stays.
+            _changes.Remove(open);
+            return null;
+        }
+
+        return open;
+    }
+
+    /// <summary>
+    /// Adds an Undo that is being sent, ahead of the moves that wait. They were made without it, and a press on one of their
+    /// items is from now on a move of its own, made on top of it.
+    /// </summary>
+    public void AddSending(OrderChange undo)
+    {
+        Seal();
+        undo.Ahead = [.. _changes.Where(o => o.SentAfter is null)];
+        _changes.Insert(_changes.Count - undo.Ahead.Count, undo);
+    }
 
     public void Seal() => _changes.ForEach(o => o.IsSealed = true);
 
     /// <summary>
-    /// Takes a move back that was not made, with the later moves of the same item: they start from where it would have put it.
-    /// The later moves of other items are reworked without it; one that then changes nothing goes too. False when it was gone.
+    /// Azure DevOps accepted it: a read numbered above <paramref name="after"/> shows it. The moves an Undo went ahead of are
+    /// made again on the order it leaves.
+    /// </summary>
+    public void Accept(OrderChange change, long after)
+    {
+        change.SentAfter = after;
+        if (change.Ahead.Count > 0 && Later(change) is [var first, ..] later)
+        {
+            Rework(later, BacklogOrder.Put(first.Before, change.Id, change.To), change.Id);
+        }
+    }
+
+    /// <summary>
+    /// Takes a move back that was not made, with the moves of the same item made after it: they start from where it would have
+    /// put it. The later moves of other items are reworked without it, but for those an Undo only went ahead of. False when it
+    /// was gone.
     /// </summary>
     public bool TakeBack(OrderChange change)
     {
@@ -56,26 +110,42 @@ internal sealed class OrderQueue
             return false;
         }
 
-        _changes.RemoveAt(at);
-        _changes.RemoveAll(o => o.Id == change.Id && o.SentAfter is null);
-        var before = change.Before;
-        foreach (var later in _changes.Skip(at).Where(o => o.SentAfter is null && o.GroupKey == change.GroupKey).ToList())
+        _changes.RemoveAll(o => o.Id == change.Id && o.SentAfter is null && _changes.IndexOf(o) > at);
+        var later = Later(change);
+        _changes.Remove(change);
+        if (change.WasUnplaced)
         {
-            // An item that had no place is only left out of what the later move saw. One that had is back in its place, which
-            // the later moves may have changed around it: they are made again on the order it was moved in.
-            if (!later.Rework(change.WasUnplaced ? [.. later.Before.Where(i => i != change.Id)] : before, change))
-            {
-                continue;
-            }
+            // It had no place: it is only left out of what each later move saw.
+            later.ForEach(o => Rework([o], [.. o.Before.Where(i => i != change.Id)], change.Id));
+            return true;
+        }
 
-            before = later.After;
-            if (!later.WasUnplaced && later.After.SequenceEqual(later.Before))
-            {
-                _changes.Remove(later);
-            }
+        var ahead = later.Where(change.Ahead.Contains).ToList();
+        var built = later.Except(ahead).ToList();
+        if (built.Count > 0)
+        {
+            Rework(built, ahead.Count > 0 ? ahead[^1].After : BacklogOrder.Put(built[0].Before, change.Id, change.From), change.Id);
         }
 
         return true;
+    }
+
+    // The moves of the same group sent after this one.
+    private List<OrderChange> Later(OrderChange change) =>
+        [.. _changes.Skip(_changes.IndexOf(change) + 1).Where(o => o.SentAfter is null && o.GroupKey == change.GroupKey)];
+
+    // Makes the moves again one after the other, the first on `before`; one that then changes nothing goes.
+    private void Rework(List<OrderChange> moves, IReadOnlyList<int> before, int moved)
+    {
+        foreach (var move in moves)
+        {
+            move.Rework(BacklogOrder.WithItemsOf(before, move.Before, moved), moved);
+            before = move.After;
+            if (!move.WasUnplaced && move.After.SequenceEqual(move.Before))
+            {
+                _changes.Remove(move);
+            }
+        }
     }
 
     /// <summary>Removes and returns the accepted moves that a read numbered <paramref name="applied"/> shows.</summary>

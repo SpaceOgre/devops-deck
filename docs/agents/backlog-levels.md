@@ -98,11 +98,14 @@ As [Rearranging the backlog](work-items-sprints.md#rearranging-the-backlog), wit
   place in the list last read, unless its placement was accepted; nor a placement for one somebody has placed meanwhile.
 - When the read after it still shows no value, the notice says that Azure DevOps gave none (`StillUnplaced`). In fixture
   mode it always does: the fixtures never change.
-- **A move that was not made** (`OrderQueue.TakeBack`: cancelled, refused, not answered) is taken out of the waiting ones
-  after it. Each keeps the order it was made in (`OrderChange.Before`, `After`) and is made again on the order without that
-  move: first or last if it was, else beside the nearest item it passed. One that then changes nothing goes too, and one
-  that cannot be made without it says which move it was made after. Only our own changes are reworked so, never from a list
+- **A move that was not made** (`OrderQueue.TakeBack`: cancelled, refused, not answered) is taken out of the moves made after
+  it, and the later moves of the same item go with it; an earlier one never does. Each keeps the order it was made in
+  (`OrderChange.Before`, `After`) and is made again on the order without that move: first or last if it was, else beside the
+  nearest item it passed. One that then changes nothing goes too. Only our own changes are reworked so, never from a list
   read since, so the check below still finds a colleague's. After a send that failed the next one reads the list first.
+- **An Undo goes ahead of the moves that wait** (`AddSending`), which were made without it: refused, it leaves them as they
+  are; accepted, they are made again on the order it leaves (`Accept`). `OrderQueueTests` walks every short sequence of moves,
+  Undos and answers: a new rule of the queue goes in its model too.
 - **The first reason stays**: the notice of a move sent or refused right after a failure keeps that failure as its first
   line (`ActionPipeline.KeepFailure`), also while the next question is open.
 - **Undo after another level or view was shown** reads that level's list first; a changed order, or a list that cannot be

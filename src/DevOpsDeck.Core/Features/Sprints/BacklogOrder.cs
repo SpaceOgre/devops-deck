@@ -90,6 +90,36 @@ public static class BacklogOrder
         return moved;
     }
 
+    /// <summary><paramref name="ids"/> with <paramref name="id"/> put beside <paramref name="neighbours"/>: after the one before it, else before the other.</summary>
+    public static IReadOnlyList<int> Put(IReadOnlyList<int> ids, int id, StoryNeighbours neighbours)
+    {
+        ArgumentNullException.ThrowIfNull(neighbours);
+        var others = ids.Where(i => i != id).ToList();
+        var next = others.IndexOf(neighbours.NextId);
+        return Moved(ids, id, others.IndexOf(neighbours.PreviousId) is var previous and >= 0 ? previous + 1 : Math.Max(next, 0));
+    }
+
+    /// <summary>
+    /// <paramref name="ids"/> with the items of <paramref name="seen"/>, a later sight of the same list: one that is new there
+    /// comes after the one it followed (<paramref name="moved"/> aside: it stands elsewhere here, or is not here), one that left is gone.
+    /// </summary>
+    public static IReadOnlyList<int> WithItemsOf(IReadOnlyList<int> ids, IReadOnlyList<int> seen, int moved)
+    {
+        var merged = ids.Where(seen.Contains).ToList();
+        var previous = -1;
+        foreach (var id in seen.Where(i => i != moved))
+        {
+            if (!merged.Contains(id))
+            {
+                merged.Insert(previous + 1, id);
+            }
+
+            previous = merged.IndexOf(id);
+        }
+
+        return merged;
+    }
+
     /// <summary>The neighbours of <paramref name="id"/> in <paramref name="ids"/>, which holds it.</summary>
     public static StoryNeighbours NeighboursOf(IReadOnlyList<int> ids, int id)
     {

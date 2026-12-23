@@ -42,8 +42,11 @@ internal sealed class OrderChange
 
     public int Count => After.Count;
 
-    /// <summary>The move it was made after was not made, and it cannot be made without it.</summary>
-    public string? Lost { get; private set; }
+    /// <summary>For an Undo: the moves it went ahead of, which were made without it.</summary>
+    public IReadOnlyList<OrderChange> Ahead { get; set; } = [];
+
+    /// <summary>How many moves had failed when it was made: the reason of a later failure is still to be read when it goes.</summary>
+    public int FailedBefore { get; set; }
 
     /// <summary>It had no place in the order before. The app cannot take a place away again, so this move asks first.</summary>
     public bool WasUnplaced { get; init; }
@@ -66,7 +69,7 @@ internal sealed class OrderChange
     public long? SentAfter { get; set; }
 
     /// <summary>The first move of item <paramref name="id"/> of <paramref name="list"/>, from its place in <paramref name="order"/>.</summary>
-    public static OrderChange Of(BacklogList list, StoryOrder order, int id, IReadOnlyList<int> after)
+    public static OrderChange Of(BacklogList list, StoryOrder order, int id, IReadOnlyList<int> after, int failed)
     {
         var story = list.Stories.First(s => s.Id == id);
         var sprint = list.Sprints.FirstOrDefault(s => BacklogRules.KeyOf(s) == order.Key);
@@ -82,32 +85,24 @@ internal sealed class OrderChange
             After = after,
             WasUnplaced = order.IsUnplaced,
             IsUnanswered = order.IsUnplaced,
+            FailedBefore = failed,
         };
     }
 
     /// <summary>
-    /// Makes this move again on <paramref name="before"/>, the order without <paramref name="gone"/>: first or last if it was,
-    /// else beside the nearest item it passed. False when the item is not in that order.
+    /// Makes this move again on <paramref name="before"/>, in which only item <paramref name="moved"/> stands elsewhere: first or
+    /// last if it was, else beside the nearest item it passed, that one aside.
     /// </summary>
-    public bool Rework(IReadOnlyList<int> before, OrderChange gone)
+    public void Rework(IReadOnlyList<int> before, int moved)
     {
-        if (!WasUnplaced && !before.Contains(Id))
-        {
-            // It is taken back when its turn comes; until then it moves nothing.
-            Lost = gone.Name;
-            (Before, After) = (before, before);
-            return false;
-        }
-
         var others = before.Where(i => i != Id).ToList();
-        var known = After.Where(i => i == Id || (i != gone.Id && others.Contains(i))).ToList();
+        var known = After.Where(i => i == Id || (i != moved && others.Contains(i))).ToList();
         var (previous, next) = BacklogOrder.NeighboursOf(known, Id);
         var at = ToIndex == 0 ? 0
             : ToIndex == Count - 1 ? others.Count
             : next != 0 && (previous == 0 || ToIndex < FromIndex) ? others.IndexOf(next)
             : others.IndexOf(previous) + 1;
         (Before, After) = (before, BacklogOrder.Moved(before, Id, at));
-        return true;
     }
 
     /// <summary>The move back: its Undo, and Undo's own Undo.</summary>

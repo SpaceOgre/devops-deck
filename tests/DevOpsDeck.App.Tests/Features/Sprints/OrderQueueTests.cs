@@ -27,8 +27,8 @@ public class OrderQueueTests
         var queue = new OrderQueue();
         var gone = Change(order, first, firstTo);
         var later = Change(gone.After, second, secondTo);
-        queue.Add(gone);
-        queue.Add(later);
+        Add(queue, gone);
+        Add(queue, later);
 
         await Assert.That(queue.TakeBack(gone)).IsTrue();
 
@@ -41,7 +41,6 @@ public class OrderQueueTests
         await Assert.That(queue.All.Single()).IsSameReferenceAs(later);
         await Assert.That(later.Before).IsEquivalentTo(order, CollectionOrdering.Matching);
         await Assert.That(later.After).IsEquivalentTo(after, CollectionOrdering.Matching);
-        await Assert.That(later.Lost).IsNull();
     }
 
     [Test]
@@ -54,7 +53,7 @@ public class OrderQueueTests
         var third = Change(second.After, 1, 3);
         foreach (var change in new[] { gone, second, same, third })
         {
-            queue.Add(change);
+            Add(queue, change);
         }
 
         queue.TakeBack(gone);
@@ -67,36 +66,277 @@ public class OrderQueueTests
     }
 
     [Test]
-    public async Task A_move_of_an_item_the_earlier_order_did_not_have_says_which_move_it_was_made_after()
+    public async Task A_move_of_an_item_that_a_read_brought_in_since_goes_without_the_one_taken_back()
     {
         var queue = new OrderQueue();
         var gone = Change([1, 2, 3], 3, 0);
-        var later = Change([3, 1, 7, 2], 7, 1);
-        var last = Change([3, 7, 1, 2], 2, 2);
-        queue.Add(gone);
-        queue.Add(later);
-        queue.Add(last);
+        var first = Change(gone.After, 1, 2);
+        var later = Change([3, 2, 7, 1], 7, 1);
+        Add(queue, gone);
+        Add(queue, first);
+        Add(queue, later);
 
         queue.TakeBack(gone);
 
-        await Assert.That(later.Lost).IsEqualTo("Idea 3");
-        await Assert.That(BacklogMoveSend.BuiltOn(later.Lost!)).IsEqualTo("it was made after the move of Idea 3, which was not made.");
-        await Assert.That(last.After).IsEquivalentTo([2, 1, 3], CollectionOrdering.Matching);
-        await Assert.That(queue.TakeBack(later)).IsTrue();
-        await Assert.That(last.After).IsEquivalentTo([2, 1, 3], CollectionOrdering.Matching);
-        await Assert.That(queue.TakeBack(later)).IsFalse();
+        await Assert.That(first.After).IsEquivalentTo([2, 3, 1], CollectionOrdering.Matching);
+        await Assert.That(later.Before.Order()).IsEquivalentTo([1, 2, 3, 7]);
+        await Assert.That(later.To.NextId).IsEqualTo(2);
+    }
+
+    /// <summary>
+    /// Every sequence of up to three moves (an Undo among them) of three items with a place and one without, each accepted or
+    /// not, before or after the next is made. A list of numbers is Azure DevOps. Each move sent must start from where the item
+    /// stands there and go between two that follow each other; and in the end every two items that no refused move and no Undo
+    /// is about stand as the user last saw them, so no other move was lost.
+    /// </summary>
+    [Test]
+    public async Task No_sequence_of_moves_loses_one_or_sends_one_that_does_not_fit()
+    {
+        var walk = new Walk();
+        walk.Go([], 0);
+
+        await Assert.That(walk.Wrong).IsEmpty();
+        await Assert.That(walk.Ends).IsGreaterThan(10_000);
+    }
+
+    // A step: a press (item, target), the pause running out (S), Undo of the last accepted move, or the next one's answer.
+    private readonly record struct Step(char Kind, int Id = 0, int Target = 0)
+    {
+        public override string ToString() => Kind == 'P' ? $"{Id}to{Target}" : Kind.ToString();
+    }
+
+    private sealed class Walk
+    {
+        private const int Moves = 3;
+
+        private static readonly int[] _items = [1, 2, 3, 9];
+
+        public List<string> Wrong { get; } = [];
+
+        public int Ends { get; private set; }
+
+        // The state is made again from its steps: the queue changes its moves in place.
+        public void Go(List<Step> steps, int moves)
+        {
+            var state = new State();
+            foreach (var step in steps)
+            {
+                if (!state.Do(step))
+                {
+                    return;
+                }
+            }
+
+            if (Wrong.Count > 5)
+            {
+                return;
+            }
+
+            if (state.Wrong is { } wrong)
+            {
+                Wrong.Add($"{string.Join(' ', steps)}: {wrong}");
+                return;
+            }
+
+            if (moves == Moves && !state.Waits)
+            {
+                Ends++;
+                if (state.AtEnd() is { } lost)
+                {
+                    Wrong.Add($"{string.Join(' ', steps)}: {lost}");
+                }
+
+                return;
+            }
+
+            List<Step> next = [];
+            if (state.Waits)
+            {
+                next.AddRange([new('A'), new('R')]);
+            }
+
+            if (moves < Moves)
+            {
+                if (state.IsOpen)
+                {
+                    next.Add(new('S'));
+                }
+
+                next.Add(new('U'));
+                next.AddRange(from id in _items from target in Enumerable.Range(0, 4) select new Step('P', id, target));
+            }
+
+            foreach (var step in next)
+            {
+                Go([.. steps, step], moves + (step.Kind is 'P' or 'U' ? 1 : 0));
+            }
+        }
+    }
+
+    private sealed class State
+    {
+        private readonly OrderQueue _queue = new();
+        private readonly HashSet<int> _about = [];
+        private List<int> _server = [1, 2, 3];
+        private List<int> _seen = [1, 2, 3];
+        private List<int>? _seenBeforeUndo;
+        private OrderChange? _undoable;
+        private OrderChange? _undo;
+        private bool _otherRefused;
+
+        public string? Wrong { get; private set; }
+
+        public bool IsOpen => _queue.Open is not null;
+
+        public bool Waits => _queue.All.Count > 0;
+
+        // False for a step that cannot be taken now.
+        public bool Do(Step step)
+        {
+            switch (step.Kind)
+            {
+                case 'P':
+                    return Press(step.Id, step.Target);
+                case 'U':
+                    return Undo();
+                case 'S':
+                    _queue.Seal();
+                    return true;
+                default:
+                    Answer(step.Kind == 'A');
+                    return true;
+            }
+        }
+
+        public string? AtEnd()
+        {
+            var left = _seen.Where(i => !_about.Contains(i)).ToList();
+            if (!left.SequenceEqual(_server.Where(i => !_about.Contains(i))))
+            {
+                return $"seen {Text(_seen)}, but it became {Text(_server)}";
+            }
+
+            // An Undo that is refused changes nothing at all.
+            return _seenBeforeUndo is { } before && !_otherRefused && !before.SequenceEqual(_server) ? $"seen {Text(before)}, but it became {Text(_server)}" : null;
+        }
+
+        private bool Press(int id, int target)
+        {
+            if (_queue.Open is { } open && open.Id != id)
+            {
+                _queue.Seal();
+            }
+
+            var order = Shown(id);
+            if (target >= order.Ids.Count || target == order.Index)
+            {
+                return false;
+            }
+
+            var made = _queue.Press(id, target, () => Shown(id), (at, after) => Change(at.IsUnplaced ? [.. at.Ids.Where(i => i != id)] : at.Ids, id, after));
+            if (made?.WasUnplaced == true)
+            {
+                _queue.Seal();
+            }
+
+            var wanted = BacklogOrder.Moved(order.Ids, id, target);
+            _seen = Overlay();
+            _seenBeforeUndo = null;
+            if (!_seen.SequenceEqual(wanted))
+            {
+                Wrong = $"put {id} at {target}: shows {Text(_seen)}, not {Text(wanted)}";
+            }
+
+            return true;
+        }
+
+        private bool Undo()
+        {
+            // Offered after the last accepted move, and refused by the board when the item waits to be moved again.
+            if (_undo is not null || _undoable is not { } done || _queue.HasUnsent(done.Id)
+                || BacklogOrder.NeighboursOf(_server, done.Id) != done.To || !BacklogOrder.CanGoBetween(_server, done.Id, done.From))
+            {
+                return false;
+            }
+
+            _seenBeforeUndo = Overlay();
+            _undo = done.Reverse();
+            _undoable = null;
+            _queue.AddSending(_undo);
+            return true;
+        }
+
+        private void Answer(bool accepted)
+        {
+            _queue.Seal();
+            var change = _queue.Next!;
+            if (change.WasUnplaced == _server.Contains(change.Id)
+                || (!change.WasUnplaced && BacklogOrder.NeighboursOf(_server, change.Id) != change.From)
+                || !BacklogOrder.CanGoBetween(_server, change.Id, change.To))
+            {
+                Wrong = $"{change.Id} from {change.From} to {change.To} does not fit {Text(_server)}";
+                return;
+            }
+
+            var isUndo = ReferenceEquals(change, _undo);
+            if (isUndo)
+            {
+                _undo = null;
+            }
+
+            if (!accepted)
+            {
+                _about.Add(change.Id);
+                _otherRefused |= !isUndo;
+                _queue.TakeBack(change);
+                return;
+            }
+
+            _server = [.. BacklogOrder.Put(_server.Contains(change.Id) ? _server : [.. _server, change.Id], change.Id, change.To)];
+            _queue.Accept(change, 0);
+            _queue.TakeShown(1);
+            _undoable = change.WasUnplaced || isUndo ? null : change;
+            if (isUndo)
+            {
+                _about.Add(change.Id);
+                _seenBeforeUndo = null;
+            }
+        }
+
+        private StoryOrder Shown(int id)
+        {
+            var ids = Overlay();
+            return ids.Contains(id) ? new("backlog", ids, ids.IndexOf(id)) : new("backlog", [.. ids, id], ids.Count + 1);
+        }
+
+        // What the list shows: the moves on top of what was read, as the board does.
+        private List<int> Overlay() => _queue.All.Aggregate(
+            _server, (ids, change) => [.. BacklogOrder.Put(ids.Contains(change.Id) ? ids : [.. ids, change.Id], change.Id, change.To)]);
+
+        private static string Text(IEnumerable<int> ids) => string.Join('-', ids);
+    }
+
+    // Through the queue's own way in: a press on the order as given.
+    private static void Add(OrderQueue queue, OrderChange change)
+    {
+        queue.Seal();
+        queue.Press(change.Id, change.ToIndex, () => new("backlog", change.WasUnplaced ? [.. change.Before, change.Id] : change.Before, 0), (_, _) => change);
+        queue.Seal();
     }
 
     // An item that is not in the order has no place yet.
-    private static OrderChange Change(IReadOnlyList<int> order, int id, int to) => new()
+    private static OrderChange Change(IReadOnlyList<int> order, int id, int to) =>
+        Change(order, id, BacklogOrder.Moved(order, id, to));
+
+    private static OrderChange Change(IReadOnlyList<int> order, int id, IReadOnlyList<int> after) => new()
     {
         Id = id,
         Name = $"Idea {id}",
         GroupKey = "backlog",
         ParentId = 0,
         Before = order,
-        After = BacklogOrder.Moved(order, id, to),
+        After = after,
         WasUnplaced = !order.Contains(id),
-        IsSealed = true,
+        IsUnanswered = !order.Contains(id),
     };
 }
