@@ -696,7 +696,7 @@ Settings (`Shared/Settings/`) are `settings.json` in `%APPDATA%/DevOpsDeck` or
 `~/Library/Application Support/DevOpsDeck`, written through `SettingsJsonContext`; they never hold a secret. The
 snapshot cache `snapshots.db` sits next to it. Groups added later are optional, so an older file still reads (with
 their defaults): `autoComplete` (`AutoCompleteDefaults`, read through `AppSettings.AutoCompleteOptions`),
-`sprints` (`SprintsPageSettings`, read through `AppSettings.SprintsOptions`: the Sprints page's scope, Everyone or Mine, and the [backlog level](backlog-levels.md#choosing-a-level))
+`sprints` (`SprintsPageSettings`, read through `AppSettings.SprintsOptions`: its scope, Everyone or Mine, and [backlog level](backlog-levels.md#choosing-a-level))
 and `pullRequestViews` (`PullRequestViewSettings`, read through `AppSettings.PullRequestViewOptions`: the saved pull request
 views, each a name, a scope and the filters, and `lastView`, the view the Pull requests page showed last), and `pipelineRuns`
 (`PipelineRunSettings`, read through `AppSettings.PipelineRunOptions`: the Pipelines page's scope, `everyone` or `mine`,
