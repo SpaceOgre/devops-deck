@@ -99,13 +99,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
             Panes,
             () => CurrentPage as IPanePage,
             [.. registry.ItemKinds.Select(k => k.Keys).OfType<KeyKind>()]);
-        SidePane.Tabs.CollectionChanged += (_, e) =>
-        {
-            foreach (var tab in e.OldItems?.OfType<SidePaneTab>() ?? [])
-            {
-                _recent.Closed(tab.Tab);
-            }
-        };
+        SidePane.TabClosed += (_, tab) => _recent.Closed(tab);
+        SidePane.Main.PageTitle = () => CurrentPageKey is { } key ? registry.FindPage(key)?.Title : null;
+        SidePane.Main.ListPageOf = new ItemListPages(this, registry, key => _pageViewModels.GetValueOrDefault(key)).Find;
         SidePane.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(SidePaneViewModel.HasTabs))
@@ -258,7 +254,11 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
             page = connect;
         }
 
-        if (string.Equals(CurrentPageKey, page.Key, StringComparison.OrdinalIgnoreCase))
+        var stays = string.Equals(CurrentPageKey, page.Key, StringComparison.OrdinalIgnoreCase);
+
+        // A page is always shown in the normal layout, also the one an item had the main area of.
+        SidePane.Main.Leave(show: stays);
+        if (stays)
         {
             PageShown?.Invoke(this, new PageShownEventArgs(byUser));
             return;
@@ -389,45 +389,42 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
         var lists = Services.Sync.RefreshedAsync(() => (page as IRefreshable)?.Refresh());
         if ((page as IPanePage)?.SubjectContent is IPaneRefresh subject)
         {
-            RefreshLater(lists, subject, since, () => press == _refreshes && ReferenceEquals((CurrentPage as IPanePage)?.SubjectContent, subject));
+            _paneRefreshes.Later(lists, subject, since, () => press == _refreshes && ReferenceEquals((CurrentPage as IPanePage)?.SubjectContent, subject));
         }
 
-        if (ShowsSidePane && SidePane.ActiveTab is { } tab)
+        var tabRefresh = ++_tabRefreshes;
+        foreach (var tab in ShownTabs())
         {
             tab.Reload();
-            RefreshTabContent(tab, Task.WhenAll(lists, tab.Loaded), since);
+            RefreshTabContent(tab, Task.WhenAll(lists, tab.Loaded), since, tabRefresh);
         }
     }
+
+    /// <summary>The item tabs on screen: the one in the main area, and the side pane's shown one.</summary>
+    internal IEnumerable<IItemTab> ShownTabs() =>
+        new[] { SidePane.Main.Tab, ShowsSidePane ? SidePane.ActiveTab : null }.OfType<IItemTab>();
 
     // F5 presses so far: a pane's refresh still waiting when another press comes is left to that one.
     private long _refreshes;
     private long _tabRefreshes;
 
-    // The pane refreshes still waiting for what F5 asked for first: WhenIdleAsync waits for them, or it would answer
-    // before a pane has started its reads.
-    private Task _paneRefreshes = Task.CompletedTask;
+    private readonly PaneRefreshes _paneRefreshes = new();
 
-    private void RefreshLater(Task first, IPaneRefresh pane, long since, Func<bool> stillFor)
-    {
-        var refresh = RefreshAfterAsync(first, pane, since, stillFor);
-        _paneRefreshes = _paneRefreshes.IsCompleted ? refresh : Task.WhenAll(_paneRefreshes, refresh);
-    }
-
-    private void RefreshTabContent(IItemTab tab, Task first, long since)
+    private void RefreshTabContent(IItemTab tab, Task first, long since, long tabRefresh)
     {
         var refresh = _refreshes;
-        var tabRefresh = ++_tabRefreshes;
         if (tab.Content is IPaneRefresh pane)
         {
-            RefreshLater(first, pane, since, () => refresh == _refreshes && tabRefresh == _tabRefreshes
-                && ShowsSidePane && ReferenceEquals(SidePane.ActiveTab, tab) && ReferenceEquals(tab.Content, pane));
+            _paneRefreshes.Later(first, pane, since, () => refresh == _refreshes && tabRefresh == _tabRefreshes
+                && ShownTabs().Contains(tab) && ReferenceEquals(tab.Content, pane));
         }
     }
 
     private Action? FocusedRefresh() => Panes.Focused switch
     {
+        Pane.Detail when SidePane.Main.Tab is { } main => () => RefreshFocusedTab(main),
         Pane.List when CurrentPage is IPanePage { HasList: true } and IRefreshable page => page.Refresh,
-        Pane.Detail when (CurrentPage as IPanePage)?.SubjectContent is IPaneRefresh pane =>
+        Pane.Detail or Pane.Side when Panes.IsDetailFocused && (CurrentPage as IPanePage)?.SubjectContent is IPaneRefresh pane =>
             () => pane.RefreshFocused(SelectionLoad.Mark()),
         Pane.Side when ShowsSidePane && SidePane.ActiveTab is { } tab => () => RefreshFocusedTab(tab),
         _ => null,
@@ -440,7 +437,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
     {
         var since = SelectionLoad.Mark();
         tab.ReloadItem();
-        RefreshTabContent(tab, tab.Loaded, since);
+        RefreshTabContent(tab, tab.Loaded, since, ++_tabRefreshes);
     }
 
     public void RefreshFocusedPane()
@@ -452,25 +449,6 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
         else if (CurrentPage is IPanePage { HasList: true, SubjectContent: not null } && Panes.IsDetailFocused)
         {
             Panes.Notice = "This detail uses the list's data. F5 refreshes the list.";
-        }
-    }
-
-    // A pane reads again once what F5 asked for first is in (a list read that failed or stopped counts as in), if it is
-    // still the pane F5 was pressed for (stillFor).
-    private static async Task RefreshAfterAsync(Task first, IPaneRefresh pane, long since, Func<bool> stillFor)
-    {
-        try
-        {
-            await first;
-        }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
-        {
-            // A read that failed shows its own error; the pane still reads what it read.
-        }
-
-        if (stillFor())
-        {
-            pane.RefreshInPane(since);
         }
     }
 
@@ -519,7 +497,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
     }
 
     /// <inheritdoc />
-    public bool IsShowing(IItemTab tab) => ReferenceEquals(SidePane.Active?.Tab, tab);
+    public bool IsShowing(IItemTab tab) => SidePane.IsShowing(tab);
 
     /// <summary>
     /// Hides or shows the list of the page shown (Ctrl+B does the same through the router): only hidden, nothing in it
@@ -528,7 +506,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
     /// </summary>
     public bool SetListHidden(bool hidden)
     {
-        if (CurrentPage is not IPanePage { HasList: true } page)
+        if (CurrentPage is not IPanePage { HasList: true } page || Panes.IsItemInMain)
         {
             return false;
         }
@@ -594,7 +572,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
         if (CurrentPage is IPanePage { Subject: { } subject } && subject.Ref == tab.Ref)
         {
             tab.Dispose();
-            Panes.Focus(Pane.Detail);
+
+            // The detail pane, or the selection's tab beside an item in the main area.
+            Panes.SetSideHidden(Panes.IsSideHidden && !Panes.IsItemInMain, Panes.Focused);
+            SidePane.ShowSelection();
             return (Opened.Selection, null);
         }
 
@@ -615,14 +596,14 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
         await Services.Access.Checked;
 
         // First: the loads awaited below include the ones these start.
-        await _paneRefreshes;
+        await _paneRefreshes.Waiting;
 
         if (CurrentPage is ILoadingPage loading)
         {
             await loading.WhenLoadedAsync();
         }
 
-        if (ShowsSidePane && SidePane.ActiveTab is { } tab)
+        foreach (var tab in ShownTabs().ToList())
         {
             await tab.WhenIdleAsync();
             await ((tab.Content as IPaneRefresh)?.WhenReadAsync() ?? Task.CompletedTask);
@@ -657,6 +638,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
     /// <summary>Drops the cached view models of pages tied to the connection (after connecting or disconnecting).</summary>
     public void ResetConnectionPages()
     {
+        SidePane.Main.Leave(show: false);
+
         // An open item's id belongs to the old organisation and project; the app's own items (help topics) stay.
         SidePane.CloseAll(keep: tab => _registry.FindItemKind(tab.Tab.Ref.Kind) is { IsLocal: true });
         _recent.Clear();
@@ -722,6 +705,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
             _pageViewModels.Remove(page.Key, out var viewModel);
             if (ReferenceEquals(viewModel, CurrentPage))
             {
+                SidePane.Main.Leave(show: false);
                 shown = page.Key;
                 (viewModel as IPageLifecycle)?.OnHidden();
                 CurrentPage = null;

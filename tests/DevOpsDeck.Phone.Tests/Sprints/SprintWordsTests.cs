@@ -9,8 +9,8 @@ public sealed class SprintWordsTests
     private static readonly DateOnly _today = new(2026, 12, 14);
 
     [Test]
-    [Arguments("2026-12-14", "2027-01-01", "Current sprint, 19 days left, to 1 Jan", "current, 19 days left")]
-    [Arguments("2026-12-01", "2026-12-14", "Current sprint, last day", "current, last day")]
+    [Arguments("2026-12-14", "2027-01-01", "19 days left, to 1 Jan", "current, 19 days left")]
+    [Arguments("2026-12-01", "2026-12-14", "Last day", "current, last day")]
     [Arguments("2026-11-23", "2026-12-11", "Ended 11 Dec", "ended 11 Dec")]
     [Arguments("2027-01-04", "2027-01-22", "Starts 4 Jan, to 22 Jan", "starts 4 Jan")]
     [Arguments(null, null, "No dates", "no dates")]

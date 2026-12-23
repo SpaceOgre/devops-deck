@@ -44,6 +44,15 @@ public sealed class ShellActions(MainWindowViewModel shell, FeatureRegistry regi
     /// <summary>The <c>--action</c> prefix that opens an item beside the selection: <c>open-beside:workitem:4150</c>.</summary>
     public const string OpenBesideActionPrefix = "open-beside:";
 
+    /// <summary>The <c>--action</c> name that moves the side pane's shown item to the main area, as Shift+Z does.</summary>
+    public const string OpenInMainActionName = "open-in-main";
+
+    /// <summary>The <c>--action</c> name that goes back one step from the item in the main area, as Esc does.</summary>
+    public const string BackFromMainActionName = "back-from-main";
+
+    /// <summary>The <c>--action</c> name that shows the item in the main area in its page's list ("Show in Pull requests").</summary>
+    public const string ShowInListActionName = "show-in-list";
+
     /// <summary>The <c>--action</c> names that hide, show or toggle the list (Ctrl+B) and the side pane (Ctrl+Alt+B).</summary>
     public const string HideListActionName = "hide-list";
 
@@ -91,6 +100,8 @@ public sealed class ShellActions(MainWindowViewModel shell, FeatureRegistry regi
     /// and <c>focus:list</c> focus a pane of a page with a list and a detail pane, as Enter and Esc do; <c>next-link</c>
     /// moves the focused pane's link cursor, as j does there, and <c>open-link</c> opens the link under it, as Enter does;
     /// <c>open-beside:&lt;kind&gt;:&lt;id&gt;</c> opens an item in the side pane (<see cref="MainWindowViewModel.OpenBeside"/>), as a link does;
+    /// <c>open-in-main</c> moves the side pane's shown item to the main area, <c>back-from-main</c> goes back one step and
+    /// <c>show-in-list</c> shows it in its page's list;
     /// <c>hide-list</c>, <c>show-list</c>, <c>toggle-list</c>, <c>hide-side</c>, <c>show-side</c> and <c>toggle-side</c> hide
     /// or show a pane, as Ctrl+B and Ctrl+Alt+B do; <c>open-palette</c> opens the palette; <c>palette:&lt;text&gt;</c> types
     /// into it (a link or an id), <c>palette-search:&lt;text&gt;</c> searches Azure DevOps and <c>palette-enter</c> (<c>palette-enter:browser</c>) presses Enter (Shift+Enter) there. While the side pane has the focus,
@@ -199,6 +210,11 @@ public sealed class ShellActions(MainWindowViewModel shell, FeatureRegistry regi
             return hide();
         }
 
+        if (MainAction(name) is { } main)
+        {
+            return main();
+        }
+
         if (string.Equals(name, OpenPaletteActionName, StringComparison.OrdinalIgnoreCase))
         {
             shell.OpenPalette();
@@ -261,18 +277,41 @@ public sealed class ShellActions(MainWindowViewModel shell, FeatureRegistry regi
             return true;
         }
 
-        var side = shell.Panes.IsSideFocused && shell.ShowsSidePane;
+        // The focused pane's: the side pane's tab, the item in the main area, else the page's.
+        IPanePage? tab = shell.Panes.IsSideFocused && shell.ShowsSidePane ? shell.SidePane : shell.Panes.IsMainFocused ? shell.SidePane.Main : null;
+        var links = (tab ?? shell.CurrentPage as IPanePage)?.Links;
         if (string.Equals(name, NextLinkActionName, StringComparison.OrdinalIgnoreCase))
         {
-            return (side ? shell.SidePane.Links : (shell.CurrentPage as IPanePage)?.Links) is { } links && links.Move(1);
+            return links?.Move(1) == true;
         }
 
         if (string.Equals(name, OpenLinkActionName, StringComparison.OrdinalIgnoreCase))
         {
-            return (side ? shell.SidePane.Links : (shell.CurrentPage as IPanePage)?.Links) is { } links && links.OpenCurrent();
+            return links?.OpenCurrent() == true;
         }
 
-        return side ? shell.SidePane.StartAction(name) : shell.CurrentPage is IActionPage page && page.StartAction(name);
+        return tab is not null ? tab.StartAction(name) : shell.CurrentPage is IActionPage page && page.StartAction(name);
+    }
+
+    // open-in-main, back-from-main, show-in-list; null for any other name.
+    private Func<bool>? MainAction(string name)
+    {
+        bool Is(string action) => string.Equals(name, action, StringComparison.OrdinalIgnoreCase);
+        var main = shell.SidePane.Main;
+        return Is(OpenInMainActionName) ? () => shell.ShowsSidePane && shell.SidePane.Active is { } tab && main.Move(tab)
+            : Is(BackFromMainActionName) ? () => Do(main.IsShown, main.Back)
+            : Is(ShowInListActionName) ? () => Do(main.ShowInText is not null, main.ShowInList)
+            : null;
+
+        static bool Do(bool can, Action act)
+        {
+            if (can)
+            {
+                act();
+            }
+
+            return can;
+        }
     }
 
     // hide-list, show-list, toggle-list, hide-side, show-side, toggle-side; null for any other name.
@@ -292,8 +331,8 @@ public sealed class ShellActions(MainWindowViewModel shell, FeatureRegistry regi
     private bool FocusPane(string pane)
     {
         if (shell.CurrentPage is not IPanePage page || !Enum.TryParse<Pane>(pane, ignoreCase: true, out var target)
-            || (target == Pane.Detail && page.SubjectName is null && !shell.Panes.IsListHidden) || (target == Pane.Side && !shell.ShowsSidePane)
-            || (target == Pane.List && (shell.Panes.IsListHidden || !page.HasList)))
+            || (target == Pane.Detail && page.SubjectName is null && !shell.Panes.IsListHidden && !shell.Panes.IsItemInMain) || (target == Pane.Side && !shell.ShowsSidePane)
+            || (target == Pane.List && (shell.Panes.IsListHidden || shell.Panes.IsItemInMain || !page.HasList)))
         {
             return false;
         }

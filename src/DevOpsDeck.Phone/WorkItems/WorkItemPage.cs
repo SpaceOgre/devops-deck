@@ -93,6 +93,9 @@ public sealed class WorkItemPage
         ? WorkItemRow.Of(LinkedWorkItem.Create(read.Item, read.Type))
         : _sprints.Find(Id) ?? _lists.WorkItems.Value?.FirstOrDefault(r => r.Id == Id);
 
+    /// <summary>Its type's name, as Azure DevOps gives it; before that is known, what it is all the same.</summary>
+    public string TypeName => Shown?.Type ?? "Work item";
+
     public PersonKey? Person => Read.Value is { Item: var item } ? SprintsPage.PersonOf(item) : null;
 
     /// <summary>The project it is in, when that is not the connected one, else null.</summary>

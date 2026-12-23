@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DevOpsDeck.App.Features.Pipelines;
 using DevOpsDeck.App.Shared.Connection;
+using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Shared.Lists;
 using DevOpsDeck.App.Shared.Panes;
 using DevOpsDeck.App.Shared.Settings;
@@ -16,7 +17,7 @@ namespace DevOpsDeck.App.Features.Deployments;
 /// kinds, as on home. The targets and the approvals are leased only while the page is shown; the approvals' "newer run"
 /// is judged by the targets. While Azure DevOps refuses the approvals they are neither shown nor read here.
 /// </summary>
-public sealed partial class DeploymentsViewModel : ObservableObject, IPageLifecycle, IRefreshable, ILoadingPage, IActionPage, IApprovalPage, IPanePage, IDisposable
+public sealed partial class DeploymentsViewModel : ObservableObject, IPageLifecycle, IRefreshable, ILoadingPage, IActionPage, IApprovalPage, IPanePage, IItemListPage, IDisposable
 {
     /// <summary><c>--action filter:&lt;text&gt;</c> (or <c>filter:text=&lt;text&gt;</c>) sets the text filter; empty clears it.</summary>
     public const string FilterActionPrefix = "filter:";
@@ -157,6 +158,27 @@ public sealed partial class DeploymentsViewModel : ObservableObject, IPageLifecy
     public IPaneLinks? Links => ShowsApproval ? Approvals!.Detail.Links : ShowsTarget ? Targets.Detail.Links : null;
 
     public object? MoveSelection(int delta) => RowSelection.Move(_selections, delta);
+
+    /// <inheritdoc />
+    public bool Lists(ItemRef item) => ApprovalRow(item) is not null;
+
+    /// <inheritdoc />
+    public bool SelectItem(ItemRef item)
+    {
+        if (Approvals is not { } approvals || ApprovalRow(item) is not { } row)
+        {
+            return false;
+        }
+
+        approvals.IsOthersOpen |= !approvals.Rows.Contains(row);
+        approvals.Detail.Selection.SelectRow(row);
+        return true;
+    }
+
+    private ApprovalRowViewModel? ApprovalRow(ItemRef item) =>
+        Approvals is { } approvals
+            ? approvals.Rows.Concat(approvals.HasOthers ? approvals.OtherRows : []).FirstOrDefault(r => ((IPaneSubject)r).Ref == item)
+            : null;
 
     /// <summary>Right opens "Waiting for others" and Left closes it, when something waits there.</summary>
     public bool FoldSelection(int direction)

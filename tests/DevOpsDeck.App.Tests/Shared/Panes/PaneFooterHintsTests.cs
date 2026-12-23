@@ -97,4 +97,31 @@ public class PaneFooterHintsTests
 
         await Assert.That(raised).IsEqualTo(0);
     }
+
+    [Test]
+    public async Task An_item_in_the_main_area_is_the_chip_s_detail_with_its_own_keys_and_no_list_key()
+    {
+        var panes = new PaneFocus { SideSubject = "Story 4101", IsPageBeside = true };
+        panes.Main = new MainItemFacts("Run 9132", [new FooterKey("R", "rerun")], Esc: null, HasLinks: true);
+        panes.Focus(Pane.Detail);
+        using var hints = new PaneFooterHints(panes);
+
+        await Assert.That(hints.ChipPane).IsEqualTo("Detail");
+        await Assert.That(hints.ChipSubject).IsEqualTo("Run 9132");
+        await Assert.That(hints.EscText).IsEqualTo("back");
+        await Assert.That(hints.ShowsCloseKey).IsTrue();
+        await Assert.That(hints.ShowsLinkKeys).IsTrue();
+        await Assert.That(hints.ShowsListToggle).IsFalse();
+        await Assert.That(hints.SideKindKeys.Select(k => k.Text)).IsEquivalentTo(["rerun"]);
+
+        // What Esc closes first in the item is said instead.
+        panes.Main = panes.Main with { Esc = "stages" };
+        await Assert.That(hints.EscText).IsEqualTo("stages");
+
+        // The page's selection beside: its tab stays, so no Ctrl+W.
+        panes.Focus(Pane.Side);
+        await Assert.That(hints.ChipSubject).IsEqualTo("Story 4101");
+        await Assert.That(hints.ShowsCloseKey).IsFalse();
+        await Assert.That(panes.IsDetailFocused).IsTrue();
+    }
 }

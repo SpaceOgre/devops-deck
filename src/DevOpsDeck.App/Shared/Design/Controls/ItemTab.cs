@@ -15,7 +15,7 @@ namespace DevOpsDeck.App.Shared.Design.Controls;
 /// pane's surface (it joins the pane under it) and a 2 px bar on top: <c>Accent</c> while the side pane has the focus,
 /// <c>Border.Strong</c> otherwise. Unlike a <see cref="TabBarItem"/> (a section of one item: flat words with an underline),
 /// it names an item. A click shows it (<see cref="Command"/>), the close button or a middle click closes it
-/// (<see cref="CloseCommand"/>); Enter or Space show it, Delete closes it. <see cref="ItemTabStrip"/> sets
+/// (<see cref="CloseCommand"/>), a double click moves it to the main area (<see cref="MoveCommand"/>); Enter or Space show it, Delete closes it. <see cref="ItemTabStrip"/> sets
 /// <see cref="IsCompact"/> (icon, id and state only, no close button) and hides the
 /// tabs that do not fit. <see cref="IsPinned"/> (<c>:pinned</c>: no close button) is the list's selection as the narrow
 /// stage's first tab, which has no <see cref="CloseCommand"/>, so a middle click and Delete do nothing either. Pseudo-classes: <c>:active</c>,
@@ -59,6 +59,9 @@ public class ItemTab : TemplatedControl
 
     public static readonly StyledProperty<ICommand?> CloseCommandProperty =
         AvaloniaProperty.Register<ItemTab, ICommand?>(nameof(CloseCommand));
+
+    public static readonly StyledProperty<ICommand?> MoveCommandProperty =
+        AvaloniaProperty.Register<ItemTab, ICommand?>(nameof(MoveCommand));
 
     static ItemTab()
     {
@@ -164,6 +167,13 @@ public class ItemTab : TemplatedControl
         set => SetValue(CloseCommandProperty, value);
     }
 
+    /// <summary>Moves the tab's item to the main area: a double click.</summary>
+    public ICommand? MoveCommand
+    {
+        get => GetValue(MoveCommandProperty);
+        set => SetValue(MoveCommandProperty, value);
+    }
+
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         ArgumentNullException.ThrowIfNull(e);
@@ -181,7 +191,7 @@ public class ItemTab : TemplatedControl
         }
         else if (point.IsLeftButtonPressed)
         {
-            Run(Command);
+            Run(e.ClickCount == 2 && MoveCommand is not null ? MoveCommand : Command);
             e.Handled = true;
         }
     }

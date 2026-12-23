@@ -102,6 +102,11 @@ public sealed class PhoneLists
         return all.Contains(null) ? null : all.Min();
     }
 
+    /// <summary>The line under the title of <paramref name="place"/>.</summary>
+    public PlaceLine Line(Place place) => new(null, ReadAt(place) is null && !IsReading(place) && TroubleOf(place) is not null
+        ? "Not everything was read"
+        : PlaceLine.ReadText(ReadAt(place), IsReading(place), _time));
+
     public bool IsReading(Place place) => Shown(place).Any(l => l.IsReading);
 
     public bool IsSlow(Place place) => Shown(place).Any(l => l.IsSlow);

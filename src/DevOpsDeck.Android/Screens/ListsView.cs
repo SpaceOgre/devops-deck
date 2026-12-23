@@ -1,4 +1,3 @@
-using Avalonia.Automation;
 using Avalonia.Controls;
 using DevOpsDeck.Phone;
 using DevOpsDeck.Phone.Connection;
@@ -13,8 +12,8 @@ internal sealed class ListsView : ScreenView
     private readonly Shell _shell;
     private readonly PhoneSession _session;
     private readonly Place _place;
-    private readonly TextBlock _status = Ui.Small(string.Empty);
-    private readonly Border _trouble = new();
+    private readonly PlaceLineView _line = new();
+    private readonly StackPanel _says = new();
     private readonly StackPanel _rows;
 
     internal ListsView(Shell shell, PhoneSession session, Place place)
@@ -22,9 +21,7 @@ internal sealed class ListsView : ScreenView
         _shell = shell;
         _session = session;
         _place = place;
-        AutomationProperties.SetLiveSetting(_status, AutomationLiveSetting.Polite);
-        var top = PlaceHeader.Build(shell, place, _status);
-        var header = Ui.Column(0, top, _trouble);
+        var header = Ui.Column(0, PlaceHeader.Build(shell, place, _line), _says);
         header.MaxWidth = Sizes.Reading;
         Children.Add(header);
         var (whole, rows) = Scrolled(() => session.Lists.RefreshAsync(place, pulled: true));
@@ -44,18 +41,14 @@ internal sealed class ListsView : ScreenView
     {
         var lists = _session.Lists;
         var at = lists.ReadAt(_place) is { } read ? Trouble.Clock(read, _session.Time) : null;
-        var isReading = lists.IsReading(_place);
-        _status.Text = lists.IsSlow(_place) ? "Azure DevOps is slow to answer, still reading"
-            : at is not null ? $"Updated {at}"
-            : isReading ? "Reading" : lists.TroubleOf(_place) is null ? "Not read yet" : "Not everything was read";
-
-        var trouble = isReading && lists.ReadAt(_place) is null ? null : lists.TroubleOf(_place);
-        _trouble.Child = trouble is null ? null : Part("trouble", [trouble, at], () => TroubleBanner(trouble, trouble.Kind switch
+        _line.Line = lists.Line(_place);
+        var trouble = lists.IsReading(_place) && at is null ? null : lists.TroubleOf(_place);
+        Fill(_says, Says(lists.IsSlow(_place), trouble is null ? null : Part("trouble", [trouble, at], () => TroubleBanner(trouble, trouble.Kind switch
         {
             TroubleKind.NoNetwork when at is not null => $"These lists are from {at}. Descriptions, comments, changes and files need a network.",
             TroubleKind.NoNetwork => "Pull down to try again.",
             _ => null,
-        }));
+        }))));
 
         List<Control> parts =
         [

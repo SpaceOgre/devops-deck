@@ -32,6 +32,11 @@ namespace DevOpsDeck.App.Shared.Items;
 /// else (<see cref="ShowsSelection"/>): the list and the detail pane show the selection's tab, the side pane its active
 /// item tab. So the keys always act on the tab shown, and crossing the threshold changes no tab and no focus.
 /// </para>
+/// <para>
+/// A tab can be moved to the main area (<see cref="Main"/>): its item takes the page's place and leaves <see cref="Tabs"/>,
+/// and the page's selection is a tab here, after the items that had the main area before and before the others. It is shown
+/// like an item tab then (<see cref="IsSelectionShown"/>), whatever has the focus.
+/// </para>
 /// </remarks>
 public sealed partial class SidePaneViewModel : ObservableObject, ISidePane, IPanePage, IDisposable
 {
@@ -41,6 +46,9 @@ public sealed partial class SidePaneViewModel : ObservableObject, ISidePane, IPa
     private readonly Func<IPanePage?> _page;
     private readonly IReadOnlyList<KeyKind> _kinds;
     private long _clock;
+
+    // While an item has the main area: the tab shown is the page's selection, not an item's.
+    private bool _showsPage;
 
     /// <param name="panes">The window's pane focus; the side pane registers itself as its <see cref="PaneFocus.Side"/>.</param>
     /// <param name="page">The page shown, when it has a list and a detail pane (where Esc and closing the last tab go back to).</param>
@@ -53,16 +61,32 @@ public sealed partial class SidePaneViewModel : ObservableObject, ISidePane, IPa
         Panes.Side = this;
         Panes.PropertyChanged += OnPanesChanged;
         Selection = new SelectionTab(this);
+        Main = new MainItemViewModel(this, page);
         Tabs.CollectionChanged += (_, _) =>
         {
-            OnPropertyChanged(nameof(HasTabs));
-            OnPropertyChanged(nameof(Count));
-            UpdateStrip();
+            if (!IsArranging)
+            {
+                RaiseTabs();
+            }
         };
         PageShown();
     }
 
     public PaneFocus Panes { get; }
+
+    /// <summary>The main area while a tab's item has it.</summary>
+    public MainItemViewModel Main { get; }
+
+    IPanePage? ISidePane.Main => Main.IsShown ? Main : null;
+
+    /// <summary>A tab was closed, its item not disposed yet (a tab moved to the main area is not).</summary>
+    public event EventHandler<IItemTab>? TabClosed;
+
+    /// <summary>A tab went to the main area or came back: the window places the views once, after everything else changed.</summary>
+    public event EventHandler? Arranged;
+
+    /// <summary>While the tabs and the main area are being changed together: nothing should be laid out from what is half done.</summary>
+    public bool IsArranging { get; private set; }
 
     /// <summary>The open tabs, in the order they were opened (a tab opened from the side pane goes right after the one shown).</summary>
     public ObservableCollection<SidePaneTab> Tabs { get; } = [];
@@ -85,13 +109,27 @@ public sealed partial class SidePaneViewModel : ObservableObject, ISidePane, IPa
     public partial bool IsStage { get; set; }
 
     /// <summary>
-    /// The stage shows the selection's tab, so the page's detail pane is seen under the strip: a narrow window with an
-    /// item tab open, and the list or the detail pane focused (the side pane focused shows its active item tab).
+    /// While an item has the main area: the page's selection is the tab chosen beside it, not an item's (<see cref="Active"/>
+    /// is null then). Never in the normal layout, nor while nothing is selected.
     /// </summary>
-    public bool ShowsSelection => IsStage && HasTabs && !Panes.IsSideFocused;
+    public bool IsSelectionShown => _showsPage && HasSelectionBeside;
+
+    // The page's selection is a tab beside the item in the main area.
+    internal bool HasSelectionBeside => Main.IsShown && Selection.Subject is not null;
+
+    // Whether the side pane's place shows the side pane's tab: always in a wide window; in a narrow one, where the item in
+    // the main area shares it, while the side pane has the focus.
+    private bool HasPlace => !IsStage || Panes.IsSideFocused;
+
+    /// <summary>
+    /// The page's own detail pane is seen under the strip. In the normal layout: a narrow window with an item tab open, and
+    /// the list or the detail pane focused (the side pane focused shows its active item tab). While an item has the main
+    /// area: the selection is the tab shown.
+    /// </summary>
+    public bool ShowsSelection => Main.IsShown ? IsSelectionShown && HasPlace : IsStage && HasTabs && !Panes.IsSideFocused;
 
     /// <summary>The pane shows its active item tab (always in a wide window; in a narrow one while the side pane has the focus).</summary>
-    public bool ShowsItem => HasTabs && !ShowsSelection;
+    public bool ShowsItem => Main.IsShown ? Active is not null && HasPlace : HasTabs && !ShowsSelection;
 
     /// <summary>The tab shown, or null without tabs.</summary>
     [ObservableProperty]
@@ -104,7 +142,8 @@ public sealed partial class SidePaneViewModel : ObservableObject, ISidePane, IPa
     /// <summary>The shown item's content (the slice's detail view model), which the shell's view map draws.</summary>
     public object? Content => Active?.Tab.Content;
 
-    public bool HasTabs => Tabs.Count > 0;
+    /// <summary>Whether there is anything to show beside: an item's tab, or the page's selection beside the item in the main area.</summary>
+    public bool HasTabs => Tabs.Count > 0 || HasSelectionBeside;
 
     /// <summary>The shown item is being read for the first time (its content has nothing to show yet).</summary>
     public bool ShowsLoading => ShowsItem && Active?.Tab is { IsLoading: true, LoadedAt: null };
@@ -127,40 +166,50 @@ public sealed partial class SidePaneViewModel : ObservableObject, ISidePane, IPa
     /// </summary>
     public void Explain(IItemTab tab, Func<IItemTab, Func<Task>?, ItemRefusal?> explain, Func<Task>? inBrowser)
     {
-        if (Tabs.FirstOrDefault(t => ReferenceEquals(t.Tab, tab)) is { } open)
-        {
-            open.Explains = explain;
-            open.InBrowser = inBrowser ?? open.InBrowser;
-            open.RaiseTitle();
-            OnPropertyChanged(nameof(ShownRefusal));
-            OnPropertyChanged(nameof(ShownErrorText));
-        }
+        Tabs.Append(Main.Active).FirstOrDefault(t => ReferenceEquals(t?.Tab, tab))?.Explain(explain, inBrowser);
+        Main.RaiseItem();
+        OnPropertyChanged(nameof(ShownRefusal));
+        OnPropertyChanged(nameof(ShownErrorText));
     }
 
     public int Count => Tabs.Count;
 
-    /// <summary>Whether the side pane has the focus (its active tab's bar is drawn in the accent then).</summary>
-    public bool IsFocused => Panes.IsSideFocused;
+    /// <summary>Whether the pane draws the focus: not while it shows the page's selection, whose own frame does.</summary>
+    public bool IsFocused => Panes.IsSideFocused && !IsSelectionShown;
 
     /// <summary>The shown item as the footer and the notices name it (<c>Task 4150</c>).</summary>
-    public string? SubjectName => Active?.Tab.Name;
+    public string? SubjectName => IsSelectionShown ? _page()?.SubjectName : Active?.Tab.Name;
 
-    public IPaneLinks? Links => Active?.Tab.Links;
+    public IPaneLinks? Links => IsSelectionShown ? _page()?.Links : Active?.Tab.Links;
 
-    public SideKeyMap? Keys => Active is { } active ? new SideKeyMap(active.Tab.Name, active.Keys, _kinds, Panes.SideReturn) { Stage = IsStage } : null;
+    public SideKeyMap? Keys => IsSelectionShown ? SelectionKeys() : Active is { } active ? new SideKeyMap(active.Tab.Name, active.Keys, _kinds, Panes.SideReturn) { Stage = IsStage } : null;
+
+    // The page's selection beside the item in the main area: the page's own keys on it.
+    private SideKeyMap SelectionKeys()
+    {
+        var keys = Panes.PageKeys?.Invoke();
+        return new SideKeyMap(SubjectName ?? Selection.Label, keys?.Kind, keys?.Kinds ?? [])
+        {
+            Stage = IsStage,
+            IsSelection = true,
+            KeepsKeys = _page() is { HasList: false },
+        };
+    }
 
     /// <summary>
-    /// The router's map while the side pane has the focus: the page's selection (whether there is one to go back to) and
-    /// the side pane's keys.
+    /// The router's map while the side pane has the focus: the page's selection (whether there is one to go back to), or the
+    /// item in the main area, and the side pane's keys.
     /// </summary>
-    public PaneKeyMap KeyMap() => new(_page()?.SubjectName, null, [])
-    {
-        Side = Keys,
-        ListHidden = Panes.IsListHidden,
-        SideHidden = Panes.IsSideHidden,
-        NoList = _page() is { HasList: false },
-        ViewCount = _page()?.Views?.Tabs.Count ?? 0,
-    };
+    public PaneKeyMap KeyMap() => Main.Active is { } main
+        ? new(main.Tab.Name, main.Keys, _kinds) { Side = Keys, SideHidden = Panes.IsSideHidden, BackTo = Main.BackText }
+        : new(_page()?.SubjectName, null, [])
+        {
+            Side = Keys,
+            ListHidden = Panes.IsListHidden,
+            SideHidden = Panes.IsSideHidden,
+            NoList = _page() is { HasList: false },
+            ViewCount = _page()?.Views?.Tabs.Count ?? 0,
+        };
 
     /// <summary>The shown page's views: Ctrl+1 to Ctrl+3 choose them from the side pane too.</summary>
     public PageViews? Views => _page()?.Views;
@@ -177,11 +226,28 @@ public sealed partial class SidePaneViewModel : ObservableObject, ISidePane, IPa
     public IItemTab Open(IItemTab tab, KeyKind? keys, bool focus = true)
     {
         ArgumentNullException.ThrowIfNull(tab);
+        if (Main.Tab is { } main && main.Ref == tab.Ref)
+        {
+            // It has the main area.
+            if (!ReferenceEquals(main, tab))
+            {
+                tab.Dispose();
+            }
+
+            main.OnShown();
+            if (focus)
+            {
+                Panes.Focus(Pane.Detail);
+            }
+
+            return main;
+        }
+
         Panes.SetSideHidden(false, Panes.Focused);
         string? closed = null;
         if (Tabs.FirstOrDefault(t => t.Tab.Ref == tab.Ref) is not { } entry)
         {
-            if (Tabs.Count >= MaxTabs && Tabs.Where(t => t != Active).MinBy(t => t.LastShown) is { } oldest)
+            if (Tabs.Count + (Main.IsShown ? 1 : 0) >= MaxTabs && Tabs.Where(t => t != Active).MinBy(t => t.LastShown) is { } oldest)
             {
                 closed = oldest.Tab.Name;
                 Remove(oldest);
@@ -225,6 +291,7 @@ public sealed partial class SidePaneViewModel : ObservableObject, ISidePane, IPa
             previous.Tab.OnHidden();
         }
 
+        _showsPage = false;
         tab.IsActive = true;
         tab.LastShown = ++_clock;
         Active = tab;
@@ -240,9 +307,93 @@ public sealed partial class SidePaneViewModel : ObservableObject, ISidePane, IPa
 
     /// <summary>
     /// Shows the selection's tab (a click on it, Ctrl+Tab onto it): the focus goes to the detail pane, or to the list while
-    /// nothing is selected. In a wide window the selection is the detail pane itself, so it is the same move.
+    /// nothing is selected. In a wide window the selection is the detail pane itself, so it is the same move. While an item
+    /// has the main area the selection is shown beside it, and the side pane takes the focus.
     /// </summary>
-    public void ShowSelection() => Panes.Focus(_page()?.SubjectName is null ? Pane.List : Pane.Detail);
+    public void ShowSelection()
+    {
+        if (!Main.IsShown)
+        {
+            Panes.Focus(_page()?.SubjectName is null ? Pane.List : Pane.Detail);
+        }
+        else if (ShowPage())
+        {
+            Panes.Focus(Pane.Side);
+        }
+    }
+
+    // The page's selection as the tab shown beside the item in the main area; false when nothing is selected.
+    private bool ShowPage()
+    {
+        if (!HasSelectionBeside)
+        {
+            return false;
+        }
+
+        if (Active is { } active)
+        {
+            active.IsActive = false;
+            active.Tab.OnHidden();
+        }
+
+        _showsPage = true;
+        Active = null;
+        UpdateShown();
+        return true;
+    }
+
+    /// <summary>Shows <paramref name="tab"/> and focuses it (a click), beside or in the main area.</summary>
+    internal void Show(SidePaneTab tab)
+    {
+        if (tab == Main.Active)
+        {
+            Panes.Focus(Pane.Detail);
+            return;
+        }
+
+        Activate(tab);
+        Panes.Focus(Pane.Side);
+    }
+
+    /// <summary>Moves <paramref name="tab"/>'s item to the main area; the item there goes back one step.</summary>
+    internal void ToggleMain(SidePaneTab tab)
+    {
+        if (tab == Main.Active)
+        {
+            Main.Back();
+        }
+        else
+        {
+            Main.Move(tab);
+        }
+    }
+
+    /// <inheritdoc />
+    [RelayCommand]
+    public void ToggleMain()
+    {
+        if (Panes.IsMainFocused)
+        {
+            Main.Back();
+        }
+        else if (IsSelectionShown)
+        {
+            // The page's selection goes to the main area: that is the page as it was.
+            Main.Leave();
+        }
+        else if (Active is { } active)
+        {
+            Main.Move(active);
+        }
+    }
+
+    public void BackFromMain() => Main.Back();
+
+    public bool HasFocus(ItemRef item) =>
+        Panes.IsMainFocused ? Main.Tab?.Ref == item : Panes.IsSideFocused && Active?.Tab.Ref == item;
+
+    /// <summary>Whether <paramref name="tab"/> is on screen as far as the tabs go: the one shown beside, or the one in the main area.</summary>
+    public bool IsShowing(IItemTab tab) => ReferenceEquals(Active?.Tab, tab) || ReferenceEquals(Main.Tab, tab);
 
     /// <summary>The side pane is shown again (another page with a side pane): the tab shown is read if stale.</summary>
     public void OnShown() => Active?.Tab.OnShown();
@@ -253,38 +404,40 @@ public sealed partial class SidePaneViewModel : ObservableObject, ISidePane, IPa
     /// <summary>
     /// Shows the tab <paramref name="delta"/> places on, wrapping round, and says which pane takes the focus: the side
     /// pane for an item tab, or, in a narrow window where the selection's tab is the first of the cycle, the detail pane
-    /// (the list while nothing is selected) for it. Null without tabs.
+    /// (the list while nothing is selected) for it. While an item has the main area the selection's tab is the side pane's,
+    /// and in a narrow window that item is the first of the cycle, the detail pane. Null without tabs.
     /// </summary>
     public Pane? MoveTab(int delta)
     {
-        if (Tabs.Count == 0)
+        if (!HasTabs)
         {
             return null;
         }
 
-        if (!IsStage)
+        // The cycle is the strip: in a narrow window with the selection's tab, and the item in the main area first.
+        var from = StripTabs.ToList().FindIndex(t => t.IsShown);
+        switch (StripTabs[Wrap(Math.Max(0, from) + delta, StripTabs.Count)])
         {
-            var at = Active is { } active ? Tabs.IndexOf(active) : 0;
-            Activate(Tabs[Wrap(at + delta, Tabs.Count)]);
-            return Pane.Side;
+            case SidePaneTab main when main == Main.Active:
+                return Pane.Detail;
+            case SidePaneTab item:
+                Activate(item);
+                return Pane.Side;
+            default:
+                return ShowPage() ? Pane.Side : _page()?.SubjectName is null ? Pane.List : Pane.Detail;
         }
-
-        // The cycle is the strip: the selection (0), then the item tabs.
-        var from = ShowsSelection ? 0 : (Active is { } shown ? Tabs.IndexOf(shown) : 0) + 1;
-        var to = Wrap(from + delta, Tabs.Count + 1);
-        if (to == 0)
-        {
-            return _page()?.SubjectName is null ? Pane.List : Pane.Detail;
-        }
-
-        Activate(Tabs[to - 1]);
-        return Pane.Side;
     }
 
     private static int Wrap(int index, int count) => ((index % count) + count) % count;
 
     public bool CloseActive()
     {
+        if (Panes.IsMainFocused)
+        {
+            Main.Close();
+            return true;
+        }
+
         if (Active is not { } active)
         {
             return false;
@@ -296,11 +449,18 @@ public sealed partial class SidePaneViewModel : ObservableObject, ISidePane, IPa
 
     /// <summary>
     /// Closes <paramref name="tab"/> and disposes its item. Closing the one shown shows the tab to its right, else to its
-    /// left; closing the last gives the focus back to the pane the side pane was entered from.
+    /// left; closing the last gives the focus back to the pane the side pane was entered from (beside an item in the main
+    /// area it shows the page's selection). Closing the item in the main area goes back one step first.
     /// </summary>
     public void Close(SidePaneTab tab)
     {
         ArgumentNullException.ThrowIfNull(tab);
+        if (tab == Main.Active)
+        {
+            Main.Close();
+            return;
+        }
+
         var at = Tabs.IndexOf(tab);
         if (at < 0)
         {
@@ -317,16 +477,28 @@ public sealed partial class SidePaneViewModel : ObservableObject, ISidePane, IPa
             else
             {
                 Active = null;
+                _showsPage = true;
+                UpdateShown();
             }
         }
 
         LeaveIfEmpty();
     }
 
-    /// <summary>Closes every tab but <paramref name="tab"/>, and shows it.</summary>
+    /// <summary>
+    /// Closes every tab beside but <paramref name="tab"/>, and shows it. An item in the main area stays; its own tab (a
+    /// narrow window's) closes all those beside.
+    /// </summary>
     public void CloseOthers(SidePaneTab tab)
     {
         ArgumentNullException.ThrowIfNull(tab);
+        if (tab == Main.Active)
+        {
+            CloseAll();
+            Panes.Focus(Pane.Detail);
+            return;
+        }
+
         if (!Tabs.Contains(tab))
         {
             return;
@@ -343,7 +515,8 @@ public sealed partial class SidePaneViewModel : ObservableObject, ISidePane, IPa
     /// <summary>
     /// Closes every tab, or every tab but those <paramref name="keep"/> keeps (a connection change closes the tabs whose ids
     /// belong to the old organisation and project, and keeps the app's own: help topics). A kept tab that was not shown
-    /// stays in the background; the one shown stays shown.
+    /// stays in the background; the one shown stays shown. An item in the main area stays: a connection change leaves the
+    /// main area first (<see cref="MainItemViewModel.Leave"/>).
     /// </summary>
     public void CloseAll(Func<SidePaneTab, bool>? keep = null)
     {
@@ -357,16 +530,25 @@ public sealed partial class SidePaneViewModel : ObservableObject, ISidePane, IPa
             Active = null;
         }
 
-        if (Active is null && Tabs.Count > 0)
+        if (Active is null && !IsSelectionShown)
         {
-            Activate(Tabs[0]);
+            if (Tabs.Count > 0)
+            {
+                Activate(Tabs[0]);
+            }
+            else
+            {
+                _showsPage = true;
+                UpdateShown();
+            }
         }
 
         LeaveIfEmpty();
     }
 
     /// <summary>A key or the palette on the shown item: its kind's action.</summary>
-    public bool StartAction(string name) => Active?.Tab.StartAction(name) ?? false;
+    public bool StartAction(string name) =>
+        IsSelectionShown ? _page()?.StartAction(name) == true : Active?.Tab.StartAction(name) ?? false;
 
     /// <summary>The side pane has no selection to move: j/k move its link cursor instead.</summary>
     public object? MoveSelection(int delta) => null;
@@ -374,6 +556,7 @@ public sealed partial class SidePaneViewModel : ObservableObject, ISidePane, IPa
     public void Dispose()
     {
         Panes.PropertyChanged -= OnPanesChanged;
+        Main.Leave(show: false);
         Selection.Watch(null);
         foreach (var tab in Tabs.ToList())
         {
@@ -391,10 +574,107 @@ public sealed partial class SidePaneViewModel : ObservableObject, ISidePane, IPa
     {
         oldValue?.Tab.PropertyChanged -= OnActiveTabChanged;
         newValue?.Tab.PropertyChanged += OnActiveTabChanged;
-        Panes.SideSubject = newValue?.Tab.Name;
-        Panes.SideKeys = newValue?.Tab.FooterKeys ?? [];
-        Panes.SideEsc = newValue?.Tab.EscHint;
-        Panes.SideHasLinks = newValue?.Tab.HasLinkKeys ?? true;
+        if (!IsArranging)
+        {
+            UpdateFacts();
+        }
+    }
+
+    // What the footer and the pages read of the side pane and the main area.
+    private void UpdateFacts()
+    {
+        var page = IsSelectionShown ? _page() : null;
+        Panes.Main = Main.Facts();
+        Panes.IsPageBeside = page is not null;
+        Panes.SideSubject = page is not null ? page.SubjectName ?? Selection.Label : Active?.Tab.Name;
+        Panes.SideKeys = Active?.Tab.FooterKeys ?? [];
+        Panes.SideEsc = Active?.Tab.EscHint;
+        Panes.SideHasLinks = page?.HasList ?? Active?.Tab.HasLinkKeys ?? true;
+    }
+
+    /// <summary>
+    /// Gives the main area to <paramref name="main"/> (null: the page) with <paramref name="order"/> beside it, all at once,
+    /// and shows <paramref name="shown"/> there, or the page's selection (<paramref name="showsPage"/>). A tab that stays on
+    /// screen is not shown again, so it reads nothing; one that comes on screen is read if stale (<paramref name="show"/>).
+    /// </summary>
+    internal void Arrange(SidePaneTab? main, IReadOnlyList<SidePaneTab> order, SidePaneTab? shown, bool showsPage, bool show)
+    {
+        var before = new[] { Main.Active, Active }.OfType<SidePaneTab>().ToList();
+        IsArranging = true;
+        Main.Set(main);
+        for (var i = 0; i < order.Count; i++)
+        {
+            var at = Tabs.IndexOf(order[i]);
+            if (at < 0)
+            {
+                Tabs.Insert(i, order[i]);
+            }
+            else if (at != i)
+            {
+                Tabs.Move(at, i);
+            }
+        }
+
+        while (Tabs.Count > order.Count)
+        {
+            Tabs.RemoveAt(Tabs.Count - 1);
+        }
+
+        foreach (var tab in Tabs.Append(main).OfType<SidePaneTab>())
+        {
+            tab.IsActive = tab == shown;
+        }
+
+        shown?.LastShown = ++_clock;
+        _showsPage = showsPage;
+        Active = shown;
+        UpdateFacts();
+        MarkFocus();
+        RaiseTabs();
+        IsArranging = false;
+        Main.RaiseBar();
+        Arranged?.Invoke(this, EventArgs.Empty);
+
+        var after = new[] { main, shown }.OfType<SidePaneTab>().ToList();
+        foreach (var hidden in before.Except(after))
+        {
+            hidden.Tab.OnHidden();
+        }
+
+        foreach (var tab in show ? after.Except(before) : [])
+        {
+            tab.Tab.OnShown();
+        }
+    }
+
+    private void RaiseTabs()
+    {
+        OnPropertyChanged(nameof(HasTabs));
+        OnPropertyChanged(nameof(Count));
+        UpdateStrip();
+    }
+
+    /// <summary>The page's selection changed (another row, its name, or nothing selected any more).</summary>
+    internal void OnSelectionChanged(bool cameOrWent)
+    {
+        if (!Main.IsShown || IsArranging)
+        {
+            return;
+        }
+
+        if (cameOrWent)
+        {
+            if (_showsPage && !HasSelectionBeside && Tabs.Count > 0)
+            {
+                // Its tab is gone with it: the first item's instead.
+                Activate(Tabs[0]);
+            }
+
+            RaiseTabs();
+            LeaveIfEmpty();
+        }
+
+        UpdateFacts();
     }
 
     // The item's name and content change once it is read (a placeholder until then).
@@ -424,8 +704,10 @@ public sealed partial class SidePaneViewModel : ObservableObject, ISidePane, IPa
 
     private void Remove(SidePaneTab tab)
     {
+        Main.Forget(tab);
         Tabs.Remove(tab);
         tab.IsActive = false;
+        TabClosed?.Invoke(this, tab.Tab);
         tab.Tab.Dispose();
     }
 
@@ -433,7 +715,7 @@ public sealed partial class SidePaneViewModel : ObservableObject, ISidePane, IPa
     // something).
     private void LeaveIfEmpty()
     {
-        if (Tabs.Count > 0 || !Panes.IsSideFocused)
+        if (HasTabs || !Panes.IsSideFocused)
         {
             return;
         }
@@ -446,15 +728,20 @@ public sealed partial class SidePaneViewModel : ObservableObject, ISidePane, IPa
     {
         if (e.PropertyName == nameof(PaneFocus.Focused))
         {
-            OnPropertyChanged(nameof(IsFocused));
-            foreach (var tab in Tabs)
-            {
-                tab.IsPaneFocused = Panes.IsSideFocused;
-            }
-
-            Selection.IsPaneFocused = Panes.IsDetailFocused;
+            MarkFocus();
             UpdateShown();
         }
+    }
+
+    private void MarkFocus()
+    {
+        foreach (var tab in Tabs)
+        {
+            tab.IsPaneFocused = Panes.IsSideFocused;
+        }
+
+        Main.Active?.IsPaneFocused = Panes.IsMainFocused;
+        Selection.IsPaneFocused = Panes.IsDetailFocused;
     }
 
     partial void OnIsStageChanged(bool value)
@@ -464,16 +751,9 @@ public sealed partial class SidePaneViewModel : ObservableObject, ISidePane, IPa
         UpdateShown();
     }
 
-    // The strip: the selection's tab first in a narrow window while there is an item tab; the item tabs.
     private void UpdateStrip()
     {
-        var wanted = new List<StripTab>(Tabs.Count + 1);
-        if (IsStage && Tabs.Count > 0)
-        {
-            wanted.Add(Selection);
-        }
-
-        wanted.AddRange(Tabs);
+        var wanted = Main.Strip().ToList();
         if (!StripTabs.SequenceEqual(wanted))
         {
             StripTabs.Clear();
@@ -493,9 +773,16 @@ public sealed partial class SidePaneViewModel : ObservableObject, ISidePane, IPa
         Selection.IsShown = selection;
         foreach (var tab in Tabs)
         {
-            tab.IsShown = tab.IsActive && !selection;
+            tab.IsShown = tab.IsActive && ShowsItem;
         }
 
+        Main.Active?.IsShown = !HasPlace || !HasTabs;
+        if (!IsArranging)
+        {
+            UpdateFacts();
+        }
+
+        OnPropertyChanged(nameof(IsFocused));
         OnPropertyChanged(nameof(ShowsSelection));
         OnPropertyChanged(nameof(ShowsItem));
         OnPropertyChanged(nameof(ShowsLoading));
@@ -503,230 +790,4 @@ public sealed partial class SidePaneViewModel : ObservableObject, ISidePane, IPa
         OnPropertyChanged(nameof(ShownErrorText));
         OnPropertyChanged(nameof(ShownRefusal));
     }
-}
-
-/// <summary>
-/// A tab on the side pane's strip as the strip draws it: the list's selection (<see cref="SelectionTab"/>, narrow windows
-/// only) or an item (<see cref="SidePaneTab"/>).
-/// </summary>
-public abstract partial class StripTab : ObservableObject
-{
-    /// <summary>The id as people write it (<c>!4821</c>, <c>4102</c>).</summary>
-    public abstract string Label { get; }
-
-    /// <summary>The title shown after the id.</summary>
-    public abstract string? DisplayTitle { get; }
-
-    /// <summary>The kind's icon in <c>Icons.axaml</c>.</summary>
-    public abstract string IconKey { get; }
-
-    /// <summary>The icon's colour from data, or null.</summary>
-    public abstract HexColour? IconColour { get; }
-
-    /// <summary>The state's dot.</summary>
-    public abstract StatusKind Status { get; }
-
-    /// <summary>The tab's tooltip and accessible name.</summary>
-    public abstract string ToolTip { get; }
-
-    /// <summary>Shows the tab (a click, Enter or Space).</summary>
-    public abstract IRelayCommand ActivateCommand { get; }
-
-    /// <summary>Closes the tab; null for one that cannot be closed (the selection's), which then has no close button.</summary>
-    public abstract IRelayCommand? CloseCommand { get; }
-
-    /// <summary>Whether the tab takes the keyboard focus (the selection's does not: showing it focuses the detail pane).</summary>
-    public virtual bool IsFocusable => true;
-
-    /// <summary>Drawn without a close button: a tab that cannot be closed (the selection's).</summary>
-    public bool IsPinned => CloseCommand is null;
-
-    /// <summary>Drawn as the tab shown (raised, with its bar).</summary>
-    [ObservableProperty]
-    public partial bool IsShown { get; internal set; }
-
-    /// <summary>The pane the tab stands for has the focus (its bar is in the accent).</summary>
-    [ObservableProperty]
-    public partial bool IsPaneFocused { get; internal set; }
-}
-
-/// <summary>
-/// The list's selection as the stage's first tab in a narrow window: named, iconed and coloured as the selected row
-/// (<see cref="IPaneSubject"/>), following the selection as it changes. Not closable and not counted in
-/// <see cref="SidePaneViewModel.MaxTabs"/>; showing it focuses the detail pane, where the page's own detail pane shows the
-/// selection under the strip.
-/// </summary>
-public sealed class SelectionTab : StripTab
-{
-    private INotifyPropertyChanged? _page;
-
-    internal SelectionTab(SidePaneViewModel pane)
-    {
-        ActivateCommand = new RelayCommand(pane.ShowSelection);
-    }
-
-    /// <summary>The selected row, or null when nothing is selected (or the page shown has no list).</summary>
-    public IPaneSubject? Subject { get; private set; }
-
-    public override string Label => Subject?.ShortLabel ?? "None";
-
-    public override string? DisplayTitle => Subject is { } subject ? subject.Title : "Nothing selected";
-
-    public override string IconKey => Subject?.IconKey ?? "Icon.Neutral";
-
-    public override HexColour? IconColour => Subject?.IconColour;
-
-    public override StatusKind Status => Subject?.Status ?? StatusKind.Neutral;
-
-    public override string ToolTip => Subject is { } subject
-        ? (subject.Title is { Length: > 0 } title ? $"{subject.SubjectName} · {title}" : subject.SubjectName) + " (the list's selection)"
-        : "The list's selection: nothing is selected";
-
-    public override IRelayCommand ActivateCommand { get; }
-
-    public override IRelayCommand? CloseCommand => null;
-
-    public override bool IsFocusable => false;
-
-    /// <summary>Follows <paramref name="page"/>'s selection (null: none).</summary>
-    internal void Watch(IPanePage? page)
-    {
-        _page?.PropertyChanged -= OnPageChanged;
-        _page = page as INotifyPropertyChanged;
-        _page?.PropertyChanged += OnPageChanged;
-        SetSubject(page?.Subject);
-    }
-
-    private void OnPageChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName is nameof(IPanePage.Subject) or null or "")
-        {
-            SetSubject((sender as IPanePage)?.Subject);
-        }
-    }
-
-    private void SetSubject(IPaneSubject? subject)
-    {
-        if (ReferenceEquals(subject, Subject))
-        {
-            return;
-        }
-
-        Subject?.PropertyChanged -= OnSubjectChanged;
-        Subject = subject;
-        Subject?.PropertyChanged += OnSubjectChanged;
-        OnPropertyChanged(nameof(Subject));
-        RaiseFace();
-    }
-
-    // The row's data changed (a refresh, its details): read every part of the tab again.
-    private void OnSubjectChanged(object? sender, PropertyChangedEventArgs e) => RaiseFace();
-
-    private void RaiseFace()
-    {
-        OnPropertyChanged(nameof(Label));
-        OnPropertyChanged(nameof(DisplayTitle));
-        OnPropertyChanged(nameof(IconKey));
-        OnPropertyChanged(nameof(IconColour));
-        OnPropertyChanged(nameof(Status));
-        OnPropertyChanged(nameof(ToolTip));
-    }
-}
-
-/// <summary>One tab of the side pane: its item, its kind's keys, and whether it is the one shown.</summary>
-public sealed partial class SidePaneTab : StripTab
-{
-    internal SidePaneTab(IItemTab tab, KeyKind? keys, SidePaneViewModel pane)
-    {
-        Tab = tab;
-        Keys = keys;
-        IsPaneFocused = pane.Panes.IsSideFocused;
-        ActivateCommand = new RelayCommand(() =>
-        {
-            pane.Activate(this);
-            pane.Panes.Focus(Pane.Side);
-        });
-        CloseCommand = new RelayCommand(() => pane.Close(this));
-        CloseOthersCommand = new RelayCommand(() => pane.CloseOthers(this));
-        CloseAllCommand = new RelayCommand(() => pane.CloseAll());
-        tab.PropertyChanged += (_, e) =>
-        {
-            switch (e.PropertyName)
-            {
-                case nameof(IItemTab.ShortLabel):
-                    OnPropertyChanged(nameof(Label));
-                    break;
-                case nameof(IItemTab.IconKey):
-                    OnPropertyChanged(nameof(IconKey));
-                    break;
-                case nameof(IItemTab.IconColour):
-                    OnPropertyChanged(nameof(IconColour));
-                    break;
-                case nameof(IItemTab.Status):
-                    OnPropertyChanged(nameof(Status));
-                    break;
-            }
-
-            if (e.PropertyName is nameof(IItemTab.Title) or nameof(IItemTab.Name))
-            {
-                OnPropertyChanged(nameof(ToolTip));
-            }
-
-            if (e.PropertyName is nameof(IItemTab.Title) or nameof(IItemTab.IsLoading) or nameof(IItemTab.ErrorText))
-            {
-                OnPropertyChanged(nameof(DisplayTitle));
-            }
-        };
-    }
-
-    /// <summary>The item.</summary>
-    public IItemTab Tab { get; }
-
-    /// <summary>The kind's keys, or null.</summary>
-    public KeyKind? Keys { get; }
-
-    internal Func<IItemTab, Func<Task>?, ItemRefusal?>? Explains { get; set; }
-
-    /// <summary>Opens the link the item was opened by in the browser; null when it was opened by its id.</summary>
-    internal Func<Task>? InBrowser { get; set; }
-
-    internal void RaiseTitle() => OnPropertyChanged(nameof(DisplayTitle));
-
-    /// <summary>Why the item may not be seen, or null.</summary>
-    internal ItemRefusal? Refusal => Explains?.Invoke(Tab, InBrowser);
-
-    /// <summary>The side pane's active tab: the one it shows (in a narrow window, while the side pane has the focus).</summary>
-    [ObservableProperty]
-    public partial bool IsActive { get; internal set; }
-
-    /// <summary>When it was last shown, by the side pane's own count (the cap closes the smallest).</summary>
-    internal long LastShown { get; set; }
-
-    public override string Label => Tab.ShortLabel;
-
-    public override string IconKey => Tab.IconKey;
-
-    public override HexColour? IconColour => Tab.IconColour;
-
-    public override StatusKind Status => Tab.Status;
-
-    /// <summary>The tab's tooltip: <c>Task 4150 · Add retry budget…</c>.</summary>
-    public override string ToolTip => Tab.Title is { Length: > 0 } title ? $"{Tab.Name} · {title}" : Tab.Name;
-
-    /// <summary>What the tab shows as its title: the item's, else "Loading…" while it is read, else "Could not load".</summary>
-    public override string? DisplayTitle => Tab.Title is { Length: > 0 } title ? title
-        : Tab.IsLoading ? "Loading…"
-        : Refusal is not null ? "No access"
-        : Tab.ErrorText is not null ? "Could not load"
-        : null;
-
-    /// <summary>Shows the tab and focuses the side pane (a click).</summary>
-    public override IRelayCommand ActivateCommand { get; }
-
-    /// <summary>Closes the tab (its button, a middle click, Ctrl+W on the shown one).</summary>
-    public override IRelayCommand CloseCommand { get; }
-
-    public IRelayCommand CloseOthersCommand { get; }
-
-    public IRelayCommand CloseAllCommand { get; }
 }

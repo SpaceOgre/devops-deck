@@ -22,9 +22,9 @@ internal sealed class SprintsView : ScreenView
     private readonly PhoneSession _session;
     private readonly SprintsPage _page;
     private readonly Border _title = new();
-    private readonly TextBlock _line = Ui.Small(string.Empty, "Text.Secondary");
-    private readonly TextBlock _status = Ui.Small(string.Empty);
-    private readonly Border _trouble = new();
+    private readonly Border _choose = new();
+    private readonly PlaceLineView _line = new();
+    private readonly StackPanel _says = new();
     private readonly StackPanel _body;
     private readonly ScrollViewer _scroll;
     private int _drawn = Drawn;
@@ -35,10 +35,11 @@ internal sealed class SprintsView : ScreenView
         _shell = shell;
         _session = session;
         _page = session.Sprints;
-        AutomationProperties.SetLiveSetting(_status, AutomationLiveSetting.Polite);
-        var words = Ui.Column(2, _line, _status);
-        words.Margin = new Thickness(Sizes.Edge, 0, 0, Sizes.Gap);
-        var header = Ui.Column(0, PlaceHeader.Around(shell, Ui.Column(0, _title, words)), _trouble);
+
+        // The button is behind the title and its line, where they are in every place: a finger needs more height than a title has.
+        var words = PlaceHeader.Words(_title, _line);
+        words.IsHitTestVisible = false;
+        var header = Ui.Column(0, PlaceHeader.Around(shell, new Panel { Children = { _choose, words } }), _says);
         header.MaxWidth = Sizes.Reading;
         Children.Add(header);
         (var whole, _body) = Scrolled(_page.RefreshAsync);
@@ -73,20 +74,16 @@ internal sealed class SprintsView : ScreenView
 
         var load = _page.Shown;
         _title.Child = Part("title", [_page.Title], () => Title(_page.Title));
-        _line.Text = _page.Sprint is { } sprint ? SprintWords.Line(sprint, _page.Today)
-            : _page.IsBacklog ? _page.BacklogCount ?? "What is in no sprint" : string.Empty;
-        _line.IsVisible = _line.Text.Length > 0;
+        _choose.Child = Part("choose", [_page.Title], () => Choose(_page.Title));
+        _line.Line = _page.Line;
         var at = load.ReadAt is { } read ? Trouble.Clock(read, _session.Time) : null;
-        _status.Text = load.IsSlow ? "Azure DevOps is slow to answer, still reading"
-            : at is not null ? $"Updated {at}"
-            : load.IsReading ? "Reading" : "Not read yet";
         var trouble = load.IsReading && at is null ? null : _page.Trouble;
-        _trouble.Child = trouble is null ? null : Part("trouble", [trouble, at], () => TroubleBanner(trouble, trouble.Kind switch
+        Fill(_says, Says(load.IsSlow, trouble is null ? null : Part("trouble", [trouble, at], () => TroubleBanner(trouble, trouble.Kind switch
         {
             TroubleKind.NoNetwork when at is not null => $"This list is from {at}.",
             TroubleKind.NoNetwork => "Pull down to try again.",
             _ => null,
-        }));
+        }))));
 
         List<Control> parts = [Part("scope", [_page.Scope, _page.Filter.IsEmpty], Scope)];
         if (!_page.Filter.IsEmpty)
@@ -122,18 +119,23 @@ internal sealed class SprintsView : ScreenView
         Fill(_body, parts);
     }
 
-    private Control Title(string title)
+    // The button behind it says the name to a screen reader, whole: read here too, it would come twice.
+    private static SpokenLine Title(string title)
     {
-        // A long name gives way, on a second line and then cut: what is beside it never does.
-        var words = Ui.Text(title, TextSize.Heading, bold: true);
-        words.MaxLines = 2;
-        words.TextTrimming = TextTrimming.CharacterEllipsis;
-        AutomationProperties.SetHeadingLevel(words, 1);
-        var name = new DockPanel { HorizontalSpacing = Sizes.Gap, Children = { Ui.Icon("Icon.ChevronDown"), words } };
-        DockPanel.SetDock(name.Children[0], Dock.Right);
-        var button = Ui.Flat(name, () => _shell.Navigation.Push(new SprintSheet()), $"{title}, choose another sprint");
-        button.HorizontalAlignment = HorizontalAlignment.Left;
-        button.Padding = new Thickness(Sizes.Edge, Sizes.IconGap, Sizes.Gap, 2);
+        // A long name gives way in its middle: what tells one sprint from another is often at its end.
+        var words = PlaceHeader.Title(title);
+        words.TextTrimming = TextTrimming.PrefixCharacterEllipsis;
+        var chevron = Ui.Icon("Icon.ChevronDown");
+        DockPanel.SetDock(chevron, Dock.Right);
+        return new SpokenLine { HorizontalSpacing = Sizes.Gap, HorizontalAlignment = HorizontalAlignment.Left, Children = { chevron, words } };
+    }
+
+    private Button Choose(string title)
+    {
+        var button = Ui.Flat(new Panel(), () => _shell.Navigation.Push(new SprintSheet()), $"{title}, choose another sprint");
+        button.HorizontalAlignment = HorizontalAlignment.Stretch;
+        button.VerticalAlignment = VerticalAlignment.Stretch;
+        AutomationProperties.SetHeadingLevel(button, 1);
         return button;
     }
 

@@ -77,6 +77,11 @@ public class PaneKeysTests
                         await Assert.That(route.Notice).Contains(stage ? "on the selection's tab (Subject 1)" : "closes the side pane's tab (Side 1)");
                     }
                 }
+                else if ((key, modifiers) == (Key.Z, KeyModifiers.Shift))
+                {
+                    // Shift+Z moves the shown tab to the main area, from any pane; not the selection's tab of a narrow window.
+                    await Assert.That(route.Kind).IsEqualTo(!hasSide || (stage && pane != Pane.Side) ? KeyRouteKind.Refused : KeyRouteKind.ToggleMain);
+                }
                 else if ((key, modifiers) == (Key.B, KeyModifiers.Control | KeyModifiers.Alt))
                 {
                     // Ctrl+Alt+B hides or shows the side pane; without one it says there is none.
@@ -703,9 +708,92 @@ public class PaneKeysTests
         await Assert.That(panes.Focused).IsEqualTo(Pane.Detail);
     }
 
+    [Test]
+    public async Task No_kind_maps_Shift_Z()
+    {
+        KeyKind[] kinds = [.. MyWorkKeyboard.Kinds, DeploymentsKeyboard.Kind, ReleasesKeyboard.Kind];
+        foreach (var kind in kinds)
+        {
+            await Assert.That(kind.ActionFor(Key.Z, KeyModifiers.Shift)).IsNull();
+        }
+    }
+
+    // !4821 in the main area over the Sprints page, beside it a tab: Task 4150, or the page's selection (Story 4101).
+    private static PaneKeyMap Moved(bool selectionBeside, bool sideHidden = false) => new("!4821", PullRequestKeyboard.Kind, MyWorkKeyboard.Kinds)
+    {
+        Side = new SideKeyMap(selectionBeside ? "Story 4101" : "Task 4150", WorkItemKeyboard.Kind, MyWorkKeyboard.Kinds) { IsSelection = selectionBeside },
+        SideHidden = sideHidden,
+        BackTo = "Sprints",
+    };
+
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task With_an_item_in_the_main_area_it_is_the_detail_pane_and_no_key_reaches_the_list(bool selectionBeside)
+    {
+        var map = Moved(selectionBeside);
+        foreach (var pane in new[] { Pane.Detail, Pane.Side })
+        {
+            foreach (var (key, modifiers) in _routerKeys)
+            {
+                var route = PaneKeys.Route(pane, key, modifiers, map);
+                await Assert.That(route.Kind == KeyRouteKind.FocusPane && route.Pane == Pane.List).IsFalse();
+                await Assert.That(route.Kind).IsNotEqualTo(KeyRouteKind.MoveSelection);
+                await Assert.That(route.Kind).IsNotEqualTo(KeyRouteKind.ToggleList);
+            }
+        }
+
+        await Assert.That(PaneKeys.Route(Pane.Detail, Key.A, KeyModifiers.None, map).Kind).IsEqualTo(KeyRouteKind.Action);
+        await Assert.That(PaneKeys.Route(Pane.Detail, Key.L, KeyModifiers.None, map).Pane).IsEqualTo(Pane.Side);
+        await Assert.That(PaneKeys.Route(Pane.Side, Key.H, KeyModifiers.None, map).Pane).IsEqualTo(Pane.Detail);
+        await Assert.That(PaneKeys.Route(Pane.Detail, Key.F6, KeyModifiers.None, map).Pane).IsEqualTo(Pane.Side);
+        await Assert.That(PaneKeys.Route(Pane.Side, Key.F6, KeyModifiers.None, map).Pane).IsEqualTo(Pane.Detail);
+        await Assert.That(PaneKeys.Route(Pane.Detail, Key.J, KeyModifiers.None, map).Kind).IsEqualTo(KeyRouteKind.MoveLink);
+    }
+
+    [Test]
+    public async Task With_an_item_in_the_main_area_Esc_and_Shift_Z_go_back_Ctrl_W_closes_it_and_Ctrl_B_says_why_not()
+    {
+        var map = Moved(selectionBeside: true);
+
+        await Assert.That(PaneKeys.Route(Pane.Detail, Key.Escape, KeyModifiers.None, map).Kind).IsEqualTo(KeyRouteKind.BackFromMain);
+        await Assert.That(PaneKeys.Route(Pane.Side, Key.Escape, KeyModifiers.None, map).Pane).IsEqualTo(Pane.Detail);
+        await Assert.That(PaneKeys.Route(Pane.Detail, Key.Z, KeyModifiers.Shift, map).Kind).IsEqualTo(KeyRouteKind.ToggleMain);
+        await Assert.That(PaneKeys.Route(Pane.Side, Key.Z, KeyModifiers.Shift, map).Kind).IsEqualTo(KeyRouteKind.ToggleMain);
+        await Assert.That(PaneKeys.Route(Pane.Detail, Key.W, KeyModifiers.Control, map).Kind).IsEqualTo(KeyRouteKind.CloseTab);
+        await Assert.That(PaneKeys.Route(Pane.Side, Key.W, KeyModifiers.Control, Moved(selectionBeside: false)).Kind).IsEqualTo(KeyRouteKind.CloseTab);
+
+        // The page's selection has no close.
+        var selection = PaneKeys.Route(Pane.Side, Key.W, KeyModifiers.Control, map);
+        await Assert.That(selection.Kind).IsEqualTo(KeyRouteKind.Refused);
+        await Assert.That(selection.Notice).IsEqualTo("Ctrl+W does nothing on the selection's tab (Story 4101): it shows the list's selection and stays.");
+
+        foreach (var pane in new[] { Pane.Detail, Pane.Side })
+        {
+            var list = PaneKeys.Route(pane, Key.B, KeyModifiers.Control, map);
+            await Assert.That(list.Kind).IsEqualTo(KeyRouteKind.Refused);
+            await Assert.That(list.Notice).IsEqualTo("Ctrl+B does nothing here: !4821 has the main area. Going back (Esc) shows Sprints with its list.");
+        }
+
+        await Assert.That(PaneKeys.Route(Pane.Detail, Key.H, KeyModifiers.None, map).Notice)
+            .IsEqualTo("h does nothing here: !4821 has the main area and nothing is left of it. Esc goes back to Sprints.");
+    }
+
+    [Test]
+    public async Task Shift_Z_without_a_tab_or_with_the_side_pane_hidden_says_why_nothing_moved()
+    {
+        await Assert.That(PaneKeys.Route(Pane.List, Key.Z, KeyModifiers.Shift, Hidden(true, false, false, false)).Notice)
+            .IsEqualTo("Shift+Z moves the side pane's tab to the main area: nothing is open beside.");
+        await Assert.That(PaneKeys.Route(Pane.List, Key.Z, KeyModifiers.Shift, Hidden(true, true, false, true)).Notice)
+            .IsEqualTo("Shift+Z moves the side pane's tab (Task 4150) to the main area, and the side pane is hidden: Ctrl+Alt+B shows it.");
+        await Assert.That(PaneKeys.Route(Pane.Detail, Key.Z, KeyModifiers.Shift, Moved(true, sideHidden: true)).Kind).IsEqualTo(KeyRouteKind.ToggleMain);
+    }
+
     private sealed class FakeSide : ISidePane
     {
         public SideKeyMap? Keys { get; } = new("Task 4150", WorkItemKeyboard.Kind, MyWorkKeyboard.Kinds);
+
+        public PaneKeyMap KeyMap() => new(null, null, []) { Side = Keys };
 
         public List<int> Moves { get; } = [];
 
