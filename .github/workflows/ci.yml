@@ -1,7 +1,7 @@
 name: CI
 
-# Started by hand only, for a branch without a pull request and for macOS. A pull request's checks in a public repository
-# are pull-request.yml (see "CI" in AGENTS.md). A private repository pays for Actions minutes. To run it:
+# Started by hand only, for a branch without a pull request and for macOS. A pull request's checks are
+# pull-request.yml (see "CI" in AGENTS.md). To run it:
 #
 # Actions are pinned to a commit, with the version it is beside it: a tag can be moved, a commit cannot.
 #

@@ -423,11 +423,11 @@ These bind every change, whatever it touches. Each is stated here in short; the 
 
 ## CI
 
-**`.github/workflows/pull-request.yml`** checks every pull request in a **public** repository, where Actions minutes are
-free: build and fast tests, the window tests as one job per part (`tools/tests/window-test-parts.json`), format and links, the Native AOT build with both startup smoke tests, and the
+**`.github/workflows/pull-request.yml`** checks every pull request:
+build and fast tests, the window tests as one job per part (`tools/tests/window-test-parts.json`), format and links, the Native AOT build with both startup smoke tests, and the
 words check, as jobs side by side. It runs the code of a pull request, so it is `pull_request` and never
-`pull_request_target`, only reads, and holds no secret. In a private repository every job is skipped, and a pull request
-shows no real check.
+`pull_request_target`, only reads, and holds no secret. In a private
+copy, where minutes cost money, every job is skipped.
 
 **`.github/workflows/ci.yml`** is started by hand only, for a branch without a pull request and for macOS.
 
@@ -443,7 +443,7 @@ puts the two stage tables in the description; the reviewer checks them against t
 - **Windows** job: `gh workflow run ci.yml --ref <branch>`. Build, test, format check, Native AOT
   publish and two startup smoke tests of the published app: plain, and in fixture mode.
 - **macOS** job: only with `gh workflow run ci.yml --ref <branch> -f macos=true`,
-  because a private repository pays ten times the Linux rate for macOS minutes. It builds, tests and
+  since it is seldom needed. It builds, tests and
   publishes osx-arm64 with Native AOT. Run it before a release and after a change that could behave
   differently on a Mac (native interop, secrets, fonts, file paths).
 
@@ -463,11 +463,10 @@ git -C <repo> push origin v0.2.0
   checks the exe's version and zips the published files (no symbols) with `LICENSE` and `THIRD-PARTY-NOTICES.md` as `DevOpsDeck-<version>-win-x64.zip` with a
   `.sha256` file. A last job creates a **draft** release for the tag with those files attached. Its
   text is the version's file in `docs/releases/`, when there is one, then how to install, then GitHub's generated list.
-  Find it under the repository's Releases, read it, and publish it yourself. In a private
-  repository only people with access to it see its releases: give others the zip by hand. A second run for the same tag fails while that draft exists;
+  Find it under the repository's Releases, read it, and publish it yourself. A second run for the same tag fails while that draft exists;
   delete the draft first.
 - Dry run, no release: `gh workflow run release.yml --ref <branch> -f version=0.0.0-test`; the zip is the run's
-  `win-x64` artifact (GitHub dispatches only workflows that are on `main`). Add `-f macos=true` for an osx-arm64 zip (billed at 10x in a private repository). On a tag push macOS runs only when the
+  `win-x64` artifact (GitHub dispatches only workflows that are on `main`). Add `-f macos=true` for an osx-arm64 zip. On a tag push macOS runs only when the
   repository variable `RELEASE_MACOS` is `true`; its zip is unsigned and the release notes say how Gatekeeper reacts.
 - What a version can do, for the person who uses it, is in `docs/releases/<major.minor>.md` (now [1.0](docs/releases/1.0.md)).
 - A change a user notices adds **one line** to the file of the coming version, in the same pull request.
