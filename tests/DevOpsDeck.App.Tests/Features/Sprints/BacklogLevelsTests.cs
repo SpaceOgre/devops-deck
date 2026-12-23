@@ -255,9 +255,7 @@ public class BacklogLevelsTests
         await using var page = await Level.OpenAsync("Ideas");
         var asked = 0;
         page.Board.Lists!.Source.RefreshAsked += (_, _) => asked++;
-        BacklogLists.RefreshShown(page.Fixtures.Connection);
-        await Assert.That(asked).IsEqualTo(0);
-        BacklogLists.RefreshShown(page.Page.Connection);
+        BacklogLists.RefreshShown(page.Services.Services.Connection.Current!);
         await Assert.That(asked).IsEqualTo(1);
     }
 

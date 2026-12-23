@@ -176,15 +176,9 @@
                     <Grid>
                         <!-- The list owns the scroll viewport so large groups only realise rows near it. -->
                         <DockPanel IsVisible="{Binding IsBacklogView}" Margin="{StaticResource Inset.1}">
-                            <!-- What the level shown can hide: its completed and removed items, by its own states' names. -->
-                            <Border DockPanel.Dock="Bottom" Padding="{StaticResource Inset.Row}"
-                                    BorderBrush="{DynamicResource Border.Subtle}" BorderThickness="{StaticResource Edge.Top}"
-                                    IsVisible="{Binding Backlog.FinishedText, Converter={x:Static ObjectConverters.IsNotNull}}">
-                                <CheckBox IsChecked="{Binding Backlog.ShowsFinished, Mode=TwoWay}" AutomationProperties.Name="{Binding Backlog.FinishedText}">
-                                    <TextBlock Text="{Binding Backlog.FinishedText}" TextWrapping="Wrap" />
-                                </CheckBox>
-                            </Border>
-                            <!-- No title: the tab above says Backlog, and the three buttons need the room when the list is narrow. -->
+                            <!-- No title: the tab above says Backlog, and the three buttons need the room when the list is narrow.
+                                 Docked before the bar below: that one comes and goes with the level, and a row whose room changes while its
+                                 button gets another text is measured but not arranged again, so the text would be cut. -->
                             <c:SectionHeader DockPanel.Dock="Top" Padding="{StaticResource Inset.Row}">
                                 <c:SectionHeader.IsVisible>
                                     <MultiBinding Converter="{x:Static BoolConverters.Or}">
@@ -202,6 +196,14 @@
                                     </StackPanel>
                                 </c:SectionHeader.Trailing>
                             </c:SectionHeader>
+                            <!-- What the level shown can hide: its completed and removed items, by its own states' names. -->
+                            <Border DockPanel.Dock="Bottom" Padding="{StaticResource Inset.Row}"
+                                    BorderBrush="{DynamicResource Border.Subtle}" BorderThickness="{StaticResource Edge.Top}"
+                                    IsVisible="{Binding Backlog.FinishedText, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                <CheckBox IsChecked="{Binding Backlog.ShowsFinished, Mode=TwoWay}" AutomationProperties.Name="{Binding Backlog.FinishedText}">
+                                    <TextBlock Text="{Binding Backlog.FinishedText}" TextWrapping="Wrap" />
+                                </CheckBox>
+                            </Border>
                             <StackPanel DockPanel.Dock="Top">
                                 <c:ErrorBanner Text="{Binding Backlog.Error}" Margin="{StaticResource Inset.Row}" />
                                 <TextBlock Classes="small muted" Margin="{StaticResource Inset.RowLine}" TextWrapping="Wrap"

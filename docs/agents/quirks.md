@@ -464,19 +464,11 @@ what a team's own pipelines or extensions may do, which Azure DevOps does not pr
     `parentId` ("Parent ID for all of the work items involved in this operation. Can use 0 to indicate the items don't
     have a parent."), `previousId` (0 = beginning), `nextId` (0 = end) and `iterationPath` ("only used when we reorder
     from the Iteration Backlog"); the answer lists `id` and `order`.
-  - Assumed: `parentId` is the moved story's own parent (0 without one) also when its neighbours have other parents, as
+  - Assumed: `parentId` is the moved story's own parent (0 without one) also when its neighbours have other parents
+    or is on a [lower level](backlog-levels.md#documented-and-assumed), as
     New user story sends it; the documentation reads as if all the items share it. The iteration endpoint places stories
-    (its sample reorders a task). The same placement sent twice leaves the same order (so a 503 retry is harmless). The
+    (its sample reorders a task). The same placement sent twice leaves the same order. The
     order field's new values are Azure DevOps's; the app reads them and never sets them.
-  - Not yet tried against Azure DevOps.
-- The levels above stories (see [Backlog levels](backlog-levels.md)):
-  - Documented: Backlog Configuration's `portfolioBacklogs` with `rank`, `isHidden` and `defaultWorkItemType`, and
-    `hiddenBacklogs`.
-  - Assumed: a hidden level is in one of those two (the team settings' `backlogVisibilities` is not read); Reorder Backlog
-    Work Items takes a portfolio item too (its page does not limit it to one level); it takes the item's own parent as
-    `parentId` also when that parent is on a **lower** level (an idea under a feature), which Azure DevOps's own backlog
-    page may not show; an item without a value of the order field gets one when it is placed, also with `previousId` and
-    `nextId` both 0 when nothing on the level has a place. A refusal puts the item back.
   - Not yet tried against Azure DevOps.
 - New user story (see [New user story](work-items-sprints.md#new-user-story)):
   - Documented (REST 7.1): Work Items - Create, `POST {project}/_apis/wit/workitems/${type}` with

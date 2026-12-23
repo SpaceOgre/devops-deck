@@ -147,8 +147,8 @@ has its own list and selection and its own detail pane (the Work items slice's);
 one, so the keys, the footer, the palette and the side pane follow the view shown. Only the shown view's list is leased:
 the Sprints view's `TeamWorkItemLists` or the Backlog view's `BacklogLists`. It lives in `Features/Sprints/`
 (`LoadBacklog`, `BacklogLists`, `BacklogRules`, `BacklogBoard` with `BacklogGroup`, `BacklogGroupHeader`) and reads the team's
-backlog settings through the Work items slice's `TeamBacklog`. This section is about the requirement level; the levels above
-it are chosen in the same view: [Backlog levels](backlog-levels.md).
+backlog settings through the Work items slice's `TeamBacklog`. The levels
+above: [Backlog levels](backlog-levels.md).
 
 What it shows:
 

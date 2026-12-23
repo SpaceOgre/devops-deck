@@ -13,6 +13,7 @@ namespace DevOpsDeck.App.UiTests.Features.Sprints;
 public class BacklogLevelsWindowTests
 {
     private static readonly string[] _levels = ["level:Ideas", "level:Stories"];
+    private static readonly string[] _everyLevel = ["level:Epics", "level:Features", "level:Ideas", "level:Stories"];
 
     [Test]
     public async Task The_filter_row_holds_the_level_and_one_new_button_at_every_width_of_the_list()
@@ -57,6 +58,39 @@ public class BacklogLevelsWindowTests
 
         await Assert.That(problems).IsEmpty();
         await Assert.That(swept).IsEqualTo(6);
+    }
+
+    [Test]
+    public async Task The_new_buttons_text_is_never_cut_when_a_level_with_a_longer_name_is_shown_in_a_narrow_window()
+    {
+        var problems = await ShellWindow.RunAsync(
+            async (window, shell, _, found) =>
+            {
+                shell.NavigateTo("sprints");
+                foreach (var level in _everyLevel)
+                {
+                    shell.StartAction(level);
+                    await shell.WhenIdleAsync();
+                    await Layouts.SettleAsync(window);
+                    var page = (SprintsViewModel)shell.CurrentPage!;
+                    var button = window.GetVisualDescendants().OfType<Button>().Single(b => b.IsEffectivelyVisible && b.Content as string == page.Backlog.NewStoryText);
+                    var given = button.Bounds.Width;
+                    button.InvalidateMeasure();
+                    foreach (var part in button.GetVisualDescendants().OfType<Control>())
+                    {
+                        part.InvalidateMeasure();
+                    }
+
+                    await Layouts.SettleAsync(window);
+                    if (Math.Abs(button.Bounds.Width - given) > 0.5)
+                    {
+                        found.Add($"{level}: {page.Backlog.NewStoryText} had {given:0} px and needs {button.Bounds.Width:0}");
+                    }
+                }
+            },
+            width: 1000);
+
+        await Assert.That(problems).IsEmpty();
     }
 
     [Test]

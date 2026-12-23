@@ -87,6 +87,18 @@ As [Rearranging the backlog](work-items-sprints.md#rearranging-the-backlog), wit
 
 **Move to sprint and the Plan** are the requirement level's: on another level the button is off with its reason.
 
+## Documented and assumed
+
+- Documented: Backlog Configuration's `portfolioBacklogs` with `rank`, `isHidden` and `defaultWorkItemType`, and
+  `hiddenBacklogs`.
+- Assumed: a hidden level is in one of those two (the team settings' `backlogVisibilities` is not read).
+- Assumed: Reorder Backlog Work Items takes a portfolio item too (its page does not limit it to one level), and the
+  item's own parent as `parentId` also when that parent is on a **lower** level (an idea under a feature). A refusal puts
+  the item back.
+- Assumed: an item without a value of the order field gets one when it is placed, also with `previousId` and `nextId` both 0
+  when nothing on the level has a place.
+- Not yet tried against Azure DevOps.
+
 What must change together: `BacklogLevelsTests`, `BacklogLevelsWindowTests`, the stops in `OtherTeamTour`, and the levels
 in `tools/fixtures/make_backlog.py` (Ideas, Epics, Features; idea 4321's parent is the Feature 4090, on a lower level) and
 `make_other_team.py` (Initiatives, Themes; 6005's parent is a Compliance check).
