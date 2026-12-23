@@ -277,7 +277,7 @@ public class MergeQueueScopeTests
         await Assert.That(page.StartAction("make-priority")).IsFalse();
         await Assert.That(fixtures.Requests.Count(IsById)).IsEqualTo(reads + 1);
 
-        // Once the queue says that it removed it, the strip has the queue's words.
+        // Once the queue says that it removed it, the pane has the queue's words.
         fixtures.Capture.MapBody = (uri, body) => IsActiveList(uri) ? Change(body, 4851, pr => pr.AsObject().Remove("autoCompleteSetBy"))
             : uri.Contains("/pullRequests/4851/statuses", StringComparison.OrdinalIgnoreCase)
                 ? body.Replace("pending", "failed", StringComparison.Ordinal).Replace("Car 2: next departure, once main is clear", "Put off: the brakes failed", StringComparison.Ordinal)

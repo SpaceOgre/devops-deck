@@ -143,6 +143,9 @@ internal sealed class ActionFace : Panel
         }
     }
 
+    /// <summary>Its whole text can be read: not shortened, left out or cut.</summary>
+    public bool ShowsWholeText => Parts(Form).Contains(_text) && !_text.TextLayout.TextLines.Any(line => line.HasCollapsed);
+
     /// <summary>The width it needs in <paramref name="form"/>; valid once measured.</summary>
     public double WidthIn(ActionForm form)
     {

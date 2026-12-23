@@ -143,7 +143,7 @@ public class ReactivatePullRequestTests
         var actions = test.Services.Actions;
 
         await Assert.That(page.Panel.Detail.IsAbandoned).IsTrue();
-        await Assert.That(page.Panel.Detail.IsApprovePrimary).IsFalse();
+        await Assert.That(page.Panel.Detail.Top.OffersVote).IsFalse();
         await Assert.That(page.StartAction("reactivate")).IsTrue();
         var dialog = await actions.WhenConfirmingAsync();
 
