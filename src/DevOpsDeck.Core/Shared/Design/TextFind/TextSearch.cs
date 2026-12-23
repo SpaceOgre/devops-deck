@@ -4,7 +4,7 @@ using DevOpsDeck.App.Shared.Design.Diff;
 namespace DevOpsDeck.App.Shared.Design.TextFind;
 
 /// <summary>
-/// The find box's search, shared by the job log (<c>LogSearch</c>) and the diff viewer (<see cref="DiffMatches"/>): every
+/// The find box's search, shared by the job log (<c>LogSearch</c>), the diff viewer (<c>DiffMatches</c>) and the phone's files: every
 /// place a text appears in a line, ignoring case unless asked, at most <see cref="MaxMatches"/> in all; and the count
 /// beside the box. Pure; tests call it.
 /// </summary>

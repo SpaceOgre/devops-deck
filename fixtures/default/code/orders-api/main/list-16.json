@@ -1,0 +1,16 @@
+{
+  "count": 2,
+  "value": [
+    {
+      "objectId": "3972a64a633ad0d5f86f4e6bdc82243a3f8df40e",
+      "gitObjectType": "tree",
+      "path": "/src/Orders.Api/Validation",
+      "isFolder": true
+    },
+    {
+      "objectId": "25e93293fa26ae3e6b2b71c69f48a9495eb1b4a9",
+      "gitObjectType": "blob",
+      "path": "/src/Orders.Api/Validation/OrderValidator.cs"
+    }
+  ]
+}

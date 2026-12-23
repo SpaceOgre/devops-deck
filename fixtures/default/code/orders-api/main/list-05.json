@@ -1,0 +1,16 @@
+{
+  "count": 2,
+  "value": [
+    {
+      "objectId": "5d9b6231da984a5e75f47594af72721d869add32",
+      "gitObjectType": "tree",
+      "path": "/external",
+      "isFolder": true
+    },
+    {
+      "objectId": "7f9f9c003571d3ee0041ff6bf6e41ced498caf93",
+      "gitObjectType": "commit",
+      "path": "/external/shared-rules"
+    }
+  ]
+}

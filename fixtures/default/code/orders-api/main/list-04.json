@@ -1,0 +1,16 @@
+{
+  "count": 2,
+  "value": [
+    {
+      "objectId": "a7ba39837136e8cda4385a59a1d206ba2177cec5",
+      "gitObjectType": "tree",
+      "path": "/docs/C# och 100 %",
+      "isFolder": true
+    },
+    {
+      "objectId": "65457b341e35fa283bf8cda4467d10518a4a9997",
+      "gitObjectType": "blob",
+      "path": "/docs/C# och 100 %/Täckning.md"
+    }
+  ]
+}

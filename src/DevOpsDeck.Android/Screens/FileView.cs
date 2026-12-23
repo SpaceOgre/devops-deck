@@ -23,6 +23,7 @@ internal sealed class FileView : ScreenView
     private readonly StackPanel _state = new() { VerticalAlignment = VerticalAlignment.Top };
     private readonly StackPanel _above = new();
     private readonly Border _footer = new();
+    private readonly CodeTools _tools;
     private bool _wentToThread;
 
     internal FileView(Shell shell, PhoneSession session, FileScreen screen)
@@ -32,9 +33,10 @@ internal sealed class FileView : ScreenView
         _screen = screen;
         _page = session.File(screen.PullRequestId, screen.Path);
         _code = new CodeList(Between);
+        _tools = new CodeTools(_code, _page.Find);
         Children.Add(_header);
         Children.Add(new Panel { Children = { Pulled(_code, _page.RefreshAsync), _state } }.At(row: 1));
-        Children.Add(_footer.At(row: 2));
+        Children.Add(Ui.Column(0, _tools, _footer).At(row: 2));
         _page.Changed += Draw;
         Draw();
     }
@@ -84,6 +86,11 @@ internal sealed class FileView : ScreenView
             Dispatcher.UIThread.Post(() => _code.ScrollTo(r => r is ThreadRow { Thread.Id: var id } && id == thread), DispatcherPriority.Background);
         }
 
+        _tools.IsVisible = _page.Rows.Any(r => r is CodeRow);
+        _tools.Follow();
+
+        // While something is looked for, the keyboard has the room.
+        _footer.IsVisible = !_page.Find.IsOpen;
         _footer.Child = Part("footer", [index, count], Footer);
     }
 
@@ -105,14 +112,7 @@ internal sealed class FileView : ScreenView
             facts.Children.Add(Ui.Small($"\u2212{diff.Removed}", "Status.Failed.Foreground").Named($"{diff.Removed} lines removed"));
         }
 
-        var wrap = new ToggleSwitch { IsChecked = _code.Wraps, OnContent = "Wrap", OffContent = "Wrap", MinWidth = 0, MinHeight = Sizes.Touch }.Named("Wrap long lines");
-        wrap.IsCheckedChanged += (_, _) => _code.Wraps = wrap.IsChecked == true;
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = Sizes.Gap };
-        var text = Ui.Column(2, name, facts);
-        text.VerticalAlignment = VerticalAlignment.Center;
-        grid.Children.Add(text);
-        grid.Children.Add(wrap.At(column: 1));
-        return new Border { Child = grid, Padding = new Thickness(Sizes.Edge, 0, Sizes.Gap, Sizes.SmallGap), BorderThickness = new Thickness(0, 0, 0, 1) }
+        return new Border { Child = Ui.Column(2, name, facts), Padding = new Thickness(Sizes.Edge, 0, Sizes.Edge, Sizes.Gap), BorderThickness = new Thickness(0, 0, 0, 1) }
             .Token(Border.BorderBrushProperty, "Border.Subtle");
     }
 

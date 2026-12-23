@@ -1,0 +1,91 @@
+{
+  "count": 3,
+  "infoCode": 0,
+  "results": [
+    {
+      "fileName": "OrderValidator.cs",
+      "path": "/src/Orders.Api/Validation/OrderValidator.cs",
+      "matches": {
+        "content": [
+          {
+            "charOffset": 214,
+            "length": 7,
+            "type": "",
+            "line": 8,
+            "codeSnippet": "    public bool IsValid(string code) => code.Length is > 3 and <= 12 && code.All(char.IsAsciiLetterOrDigit);\n"
+          },
+          {
+            "charOffset": 653,
+            "length": 7,
+            "type": "",
+            "line": 15,
+            "codeSnippet": "        if (!IsValid(order.Code))\n"
+          },
+          {
+            "charOffset": 1352,
+            "length": 7,
+            "type": "",
+            "line": 42,
+            "codeSnippet": "    public bool IsValid(OrderRequest order) => Problems(order).Count == 0;\n"
+          }
+        ],
+        "fileName": []
+      },
+      "repository": {
+        "name": "orders-api",
+        "id": "5a3c1e00-0000-4000-8000-000000000501",
+        "type": "git"
+      },
+      "versions": [
+        {
+          "branchName": "main",
+          "changeId": "1111111111111111111111111111111111111111"
+        }
+      ]
+    },
+    {
+      "fileName": "OrderValidator.cs",
+      "path": "/src/Orders.Api/Validation/OrderValidator.cs",
+      "matches": {
+        "content": [
+          {
+            "charOffset": 1352,
+            "length": 7,
+            "type": ""
+          }
+        ],
+        "fileName": []
+      },
+      "repository": {
+        "name": "orders-api",
+        "id": "5a3c1e00-0000-4000-8000-000000000501",
+        "type": "git"
+      },
+      "versions": [
+        {
+          "branchName": "main",
+          "changeId": "1111111111111111111111111111111111111111"
+        }
+      ]
+    },
+    {
+      "fileName": "invoice-table.ts",
+      "path": "/src/app/invoices/invoice-table.ts",
+      "matches": {
+        "content": [],
+        "fileName": []
+      },
+      "repository": {
+        "name": "billing-web",
+        "id": "5a3c1e00-0000-4000-8000-000000000502",
+        "type": "git"
+      },
+      "versions": [
+        {
+          "branchName": "main",
+          "changeId": "1111111111111111111111111111111111111111"
+        }
+      ]
+    }
+  ]
+}

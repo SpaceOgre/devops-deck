@@ -168,7 +168,8 @@ public static class LoadFileDiff
         return new LoadedFileDiff(file, FileDiffState.Shown, diff, oldTokens, newTokens, null, notes, requests);
     }
 
-    private static bool Colourable(DiffText text)
+    /// <summary>Whether <paramref name="text"/> is small enough for syntax colours.</summary>
+    public static bool Colourable(DiffText text)
     {
         if (text.Lines.Count > MaxColouredLines)
         {

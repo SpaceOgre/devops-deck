@@ -21,9 +21,9 @@ public sealed class SearchClient(AdoHttp http)
     public Task<WorkItemSearchResponse> SearchWorkItemsAsync(string project, string text, int top, CancellationToken cancellationToken) =>
         SendAsync(AdoSearchKind.WorkItems, "System.TeamProject", project, text, top, AdoJsonContext.Default.WorkItemSearchResponse, cancellationToken);
 
-    /// <summary>Files of <paramref name="project"/> matching <paramref name="text"/>, at most <paramref name="top"/>.</summary>
-    public Task<CodeSearchResponse> SearchCodeAsync(string project, string text, int top, CancellationToken cancellationToken) =>
-        SendAsync(AdoSearchKind.Code, "Project", project, text, top, AdoJsonContext.Default.CodeSearchResponse, cancellationToken);
+    /// <summary>Files of <paramref name="project"/> matching <paramref name="text"/>, at most <paramref name="top"/>; with the code around each hit when asked for.</summary>
+    public Task<CodeSearchResponse> SearchCodeAsync(string project, string text, int top, CancellationToken cancellationToken, bool withSnippets = false) =>
+        SendAsync(AdoSearchKind.Code, "Project", project, text, top, AdoJsonContext.Default.CodeSearchResponse, cancellationToken, withSnippets ? true : null);
 
     /// <summary>Wiki pages of <paramref name="project"/> matching <paramref name="text"/>, at most <paramref name="top"/>.</summary>
     public Task<WikiSearchResponse> SearchWikiAsync(string project, string text, int top, CancellationToken cancellationToken) =>
@@ -36,11 +36,12 @@ public sealed class SearchClient(AdoHttp http)
         string text,
         int top,
         JsonTypeInfo<T> resultType,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool? includeSnippet = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(text);
         ArgumentOutOfRangeException.ThrowIfLessThan(top, 1);
-        var body = new SearchRequest(text, 0, top, new Dictionary<string, IReadOnlyList<string>> { [projectFilter] = [project] });
+        var body = new SearchRequest(text, 0, top, new Dictionary<string, IReadOnlyList<string>> { [projectFilter] = [project] }, includeSnippet);
         return _http.PostSearchAsync(_http.Organization.SearchUri(project, kind), project, body, resultType, MaxResponseBytes, cancellationToken);
     }
 }

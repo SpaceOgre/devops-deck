@@ -1,0 +1,16 @@
+{
+  "count": 2,
+  "value": [
+    {
+      "objectId": "7642578404803bba15d50e68399e531a3138ef77",
+      "gitObjectType": "tree",
+      "path": "/pages",
+      "isFolder": true
+    },
+    {
+      "objectId": "ba4b1a4407de9fb6748a96a1cf16ebd00b46c2be",
+      "gitObjectType": "blob",
+      "path": "/pages/start.html"
+    }
+  ]
+}

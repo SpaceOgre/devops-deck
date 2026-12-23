@@ -77,11 +77,30 @@ internal sealed class RowsPanel : Panel
         }
     }
 
+    /// <summary>Draws the lines that <paramref name="wanted"/> accepts again; they stay as high as they are.</summary>
+    internal void Redraw(Func<CodeRow, bool> wanted)
+    {
+        var any = false;
+        foreach (var item in _items.Where(i => i.Control is not null && i.Row is CodeRow line && wanted(line)))
+        {
+            Remove(item);
+            any = true;
+        }
+
+        if (any)
+        {
+            Again();
+        }
+    }
+
     /// <summary>Scrolls to the first row that <paramref name="wanted"/> accepts, with some of what is above it.</summary>
-    internal void ScrollTo(Func<FileRow, bool> wanted)
+    /// <param name="wanted">Which row.</param>
+    /// <param name="onlyWhenOut">Stay when the whole row is on the screen.</param>
+    internal void ScrollTo(Func<FileRow, bool> wanted, bool onlyWhenOut = false)
     {
         _scroll.UpdateLayout();
-        if (_items.FirstOrDefault(i => wanted(i.Row)) is { } item)
+        if (_items.FirstOrDefault(i => wanted(i.Row)) is { } item
+            && !(onlyWhenOut && item.Top >= _scroll.Offset.Y && item.Top + item.Height <= _scroll.Offset.Y + _scroll.Viewport.Height))
         {
             _scroll.Offset = new Vector(0, Math.Max(0, item.Top - (_scroll.Viewport.Height / 4)));
         }

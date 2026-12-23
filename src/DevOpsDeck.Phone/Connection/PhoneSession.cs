@@ -5,6 +5,7 @@ using DevOpsDeck.App.Shared.Design.Markdown;
 using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.AzureDevOps;
 using DevOpsDeck.AzureDevOps.Auth;
+using DevOpsDeck.Phone.Code;
 using DevOpsDeck.Phone.Lists;
 using DevOpsDeck.Phone.PullRequests;
 using DevOpsDeck.Phone.Requests;
@@ -25,6 +26,9 @@ public sealed class PhoneSession : IDisposable
     private readonly ActiveConnection _connection;
     private readonly Dictionary<int, PullRequestPage> _pullRequests = [];
     private readonly Dictionary<int, WorkItemPage> _workItems = [];
+    private readonly Dictionary<CodeFolderScreen, FolderPage> _folders = [];
+    private readonly Dictionary<CodeFileScreen, CodeFilePage> _files = [];
+    private readonly Dictionary<Guid, BranchesPage> _branches = [];
     private SearchPage? _search;
 
     private PhoneSession(PhoneConnection saved, AdoOrganization organisation, string token, HttpMessageHandler network, ListStore store, TimeProvider time)
@@ -36,6 +40,7 @@ public sealed class PhoneSession : IDisposable
         _connection = new ActiveConnection(http, saved.Project, saved.ProjectId, saved.Team, saved.TeamId, saved.UserId, userName: saved.UserName);
         Lists = new PhoneLists(_connection, store, time);
         Sprints = new SprintsPage(_connection, Lists, store, time);
+        Code = new RepositoriesPage(_connection, Lists, store, time);
         Images = new OrganisationImages(http);
         Pictures = new PersonPictures(_connection);
     }
@@ -50,6 +55,9 @@ public sealed class PhoneSession : IDisposable
 
     /// <summary>The Sprints place.</summary>
     public SprintsPage Sprints { get; }
+
+    /// <summary>The Code place.</summary>
+    public RepositoriesPage Code { get; }
 
     /// <summary>The pictures of descriptions and comments.</summary>
     public IMarkdownImages Images { get; }
@@ -105,11 +113,45 @@ public sealed class PhoneSession : IDisposable
     }
 
     /// <summary>The search: the same one, with its text, while its screen is open.</summary>
-    public SearchPage Search() => _search ??= new SearchPage(_connection, Lists, Sprints, ScreenFor, Time);
+    public SearchPage Search() => _search ??= new SearchPage(_connection, Lists, Sprints, Code, ScreenFor, Time);
 
     public FilePage File(int pullRequest, string path) => new(PullRequest(pullRequest), path, _connection, Time);
 
-    /// <summary>Forgets the pull requests, the work items and the search that are on no screen of <paramref name="stack"/>.</summary>
+    /// <summary>A folder of a repository: the same page while it is open.</summary>
+    public FolderPage Folder(CodeFolderScreen screen)
+    {
+        if (!_folders.TryGetValue(screen, out var page))
+        {
+            _folders[screen] = page = new FolderPage(screen, _connection, Code);
+        }
+
+        return page;
+    }
+
+    /// <summary>A file of a repository: the same page while it is open.</summary>
+    public CodeFilePage CodeFile(CodeFileScreen screen)
+    {
+        ArgumentNullException.ThrowIfNull(screen);
+        if (!_files.TryGetValue(screen, out var page))
+        {
+            _files[screen] = page = new CodeFilePage(screen, screen is { Line: null, Offset: null } ? null : _search?.Text, _connection, Code);
+        }
+
+        return page;
+    }
+
+    /// <summary>The branches of a repository: the same page while something of it is open.</summary>
+    public BranchesPage Branches(Guid repository)
+    {
+        if (!_branches.TryGetValue(repository, out var page))
+        {
+            _branches[repository] = page = new BranchesPage(repository, _connection, Code);
+        }
+
+        return page;
+    }
+
+    /// <summary>Forgets the pull requests, the work items, the code and the search that are on no screen of <paramref name="stack"/>.</summary>
     public void Keep(IEnumerable<Screen> stack)
     {
         var screens = stack.ToList();
@@ -117,6 +159,24 @@ public sealed class PhoneSession : IDisposable
         {
             _search?.Close();
             _search = null;
+        }
+
+        foreach (var (screen, page) in _folders.Where(p => !screens.Contains(p.Key)).ToList())
+        {
+            page.Close();
+            _folders.Remove(screen);
+        }
+
+        foreach (var (screen, page) in _files.Where(p => !screens.Contains(p.Key)).ToList())
+        {
+            page.Close();
+            _files.Remove(screen);
+        }
+
+        foreach (var (id, page) in _branches.Where(p => !screens.Exists(s => s is CodeFolderScreen f && f.Repository == p.Key)).ToList())
+        {
+            page.Close();
+            _branches.Remove(id);
         }
 
         var items = screens.OfType<WorkItemScreen>().Select(s => s.Id).ToHashSet();
@@ -139,10 +199,23 @@ public sealed class PhoneSession : IDisposable
         }
     }
 
-    /// <summary>The screen for a link in a text: a pull request or work item of this project, or null for the browser.</summary>
+    /// <summary>
+    /// The screen for a link in a text: a pull request, a work item, or a file or folder on a branch of this project, or null
+    /// for the browser. Whether a path is a file's is not in its address: the folder's screen finds out.
+    /// </summary>
     public Screen? ScreenFor(Uri link)
     {
         var address = ItemAddresses.Parse(_connection.Organization, _connection.Project, _connection.ProjectId, link);
+        if (address?.Code is { } code)
+        {
+            var branch = code.Version is { } version
+                ? version.StartsWith("GB", StringComparison.Ordinal) ? version[2..] : null
+                : Code.IdOf(code.Repository) is { } known ? Code.DefaultBranchOf(known) : null;
+            return branch is { Length: > 0 } && Code.IdOf(code.Repository) is { } repository
+                ? new CodeFolderScreen(repository, branch, CodePaths.Folder(code.Path ?? "/"))
+                : null;
+        }
+
         return address is not { Scope: ItemAddressScope.ThisProject, Number: { } id } ? null
             : address.Kind switch
             {
@@ -161,6 +234,22 @@ public sealed class PhoneSession : IDisposable
     {
         Lists.Stop();
         Sprints.Stop();
+        Code.Stop();
+        foreach (var page in _folders.Values)
+        {
+            page.Close();
+        }
+
+        foreach (var page in _files.Values)
+        {
+            page.Close();
+        }
+
+        foreach (var page in _branches.Values)
+        {
+            page.Close();
+        }
+
         _search?.Close();
         foreach (var page in _workItems.Values)
         {

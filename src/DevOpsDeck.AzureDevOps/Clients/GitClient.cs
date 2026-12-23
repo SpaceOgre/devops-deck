@@ -333,6 +333,60 @@ public sealed partial class GitClient(AdoHttp http, Guid ownProjectId = default)
     }
 
     /// <summary>
+    /// What is directly in the folder <paramref name="path"/> on <paramref name="branch"/> (Items - List,
+    /// <c>…/items?scopePath=…&amp;recursionLevel=oneLevel&amp;versionDescriptor.version={branch}&amp;versionDescriptor.versionType=branch</c>):
+    /// one level, never the whole repository. The folder itself is among them, and a file's path gives that file alone.
+    /// </summary>
+    public Task<IReadOnlyList<GitItem>> ListItemsAsync(
+        string project,
+        Guid repositoryId,
+        string path,
+        string branch,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        ArgumentException.ThrowIfNullOrWhiteSpace(branch);
+        return _http.GetListAsync(
+            $"{RepositoryPath(project, repositoryId)}/items",
+            AdoJsonContext.Default.AdoListGitItem,
+            new AdoQuery
+            {
+                { "scopePath", path },
+                { "recursionLevel", "oneLevel" },
+                { "versionDescriptor.version", branch },
+                { "versionDescriptor.versionType", "branch" },
+            },
+            cancellationToken: cancellationToken);
+    }
+
+    /// <summary>
+    /// The content of the file at <paramref name="path"/> as it is on <paramref name="branch"/> now, as
+    /// <see cref="GetItemContentAsync"/> reads it at a commit; null when it is larger than <paramref name="maxBytes"/>.
+    /// </summary>
+    public Task<byte[]?> GetBranchItemContentAsync(
+        string project,
+        Guid repositoryId,
+        string path,
+        string branch,
+        long maxBytes,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        ArgumentException.ThrowIfNullOrWhiteSpace(branch);
+        return _http.GetBytesAsync(
+            $"{RepositoryPath(project, repositoryId)}/items",
+            new AdoQuery
+            {
+                { "path", path },
+                { "versionDescriptor.version", branch },
+                { "versionDescriptor.versionType", "branch" },
+                { "download", "false" },
+            },
+            maxBytes,
+            cancellationToken: cancellationToken);
+    }
+
+    /// <summary>
     /// One commit with its parents and at most <paramref name="changeCount"/> of its changes (Commits - Get,
     /// <c>…/repositories/{repositoryId}/commits/{commitId}?changeCount=n</c>): what the commit's diff lists. A commit is
     /// named by its 40 hex digit SHA-1; anything else is refused before a request.

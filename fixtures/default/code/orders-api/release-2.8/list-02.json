@@ -1,0 +1,17 @@
+{
+  "count": 2,
+  "value": [
+    {
+      "objectId": "4207b4ac08dacdfaa771edf06affa4e0d7bf185a",
+      "gitObjectType": "tree",
+      "path": "/src",
+      "isFolder": true
+    },
+    {
+      "objectId": "6809464e76f93e0813c1248135107ef273d7eb47",
+      "gitObjectType": "tree",
+      "path": "/src/Orders.Api",
+      "isFolder": true
+    }
+  ]
+}

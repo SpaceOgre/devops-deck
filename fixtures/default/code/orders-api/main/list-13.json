@@ -1,0 +1,17 @@
+{
+  "count": 2,
+  "value": [
+    {
+      "objectId": "7484e3954f2d3651cbc91f16ec82fd75b123b3d4",
+      "gitObjectType": "tree",
+      "path": "/src/Orders.Api/Contracts/V2/Internal/Serialization/Converters/Json",
+      "isFolder": true
+    },
+    {
+      "objectId": "e521fe48b73f54eed0d36cf814b08c002df11a81",
+      "gitObjectType": "tree",
+      "path": "/src/Orders.Api/Contracts/V2/Internal/Serialization/Converters/Json/Numbers",
+      "isFolder": true
+    }
+  ]
+}
