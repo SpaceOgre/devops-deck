@@ -193,7 +193,7 @@ Gallery/                the style gallery (--gallery) and the three-pane composi
   never shorten or go (`ToolbarViewsPanel`; three with a badge fit `Size.ListPane.Min`). The tab list's automation name
   is the page's title, and a `TabBar` and its items report as a tab list and tabs with a selected state, each named by
   its title, count (`CountDescription` when set) and badge, unless the view sets `AutomationProperties.Name`.
-- A detail pane with more than one kind of content splits it with `TabBar` (items `TabBarItem`: `Title`, `Count`, `CountAttention` (a leading part in `Status.Waiting.Foreground`, "1/3"), `Notice` (the user's own, in `Text.Accent`),
+- A detail pane with more than one kind of content splits it with `TabBar` (items `TabBarItem`: `Title`, `Count`, `CountAttention` (a leading part in `Status.Waiting.Foreground`, "1/3"), `Notice`,
   `CountDescription` (the count in words, for the tooltip),
   `Shortcut` for the tooltip, `IsSelected`, `Command`): a bottom rule in `Border.Subtle`, the selected tab in semibold
   with a 2 px `Accent` bar, hover `Surface.Hover`, the focus ring on `:focus-visible`, Left/Right move between tabs and
