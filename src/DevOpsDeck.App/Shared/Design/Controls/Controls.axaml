@@ -435,7 +435,7 @@
                             <c:KeyHint Keys="Ctrl+Tab" />
                             <TextBlock Classes="small muted" Text="next tab" VerticalAlignment="Center" />
                         </StackPanel>
-                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" c:PriorityRowPanel.GiveWay="{x:Static panes:PaneFooterGiveWay.CloseTab}" IsVisible="{Binding Hints.ShowsSideKeys, RelativeSource={RelativeSource TemplatedParent}}">
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" c:PriorityRowPanel.GiveWay="{x:Static panes:PaneFooterGiveWay.CloseTab}" IsVisible="{Binding Hints.ShowsCloseKey, RelativeSource={RelativeSource TemplatedParent}}">
                             <c:KeyHint Keys="Ctrl+W" />
                             <TextBlock Classes="small muted" Text="close tab" VerticalAlignment="Center" />
                         </StackPanel>

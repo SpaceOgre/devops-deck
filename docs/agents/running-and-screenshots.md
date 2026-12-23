@@ -159,9 +159,11 @@ that add names to different pages do not touch the same line.
   person's card as a click would: the first person mention shown, or the mention of that name, else the avatar of that
   name outside a list row; `person-card:avatar:<name>` an avatar only, `person-card:unknown` an unknown user's mention;
   see [Person card](people-notifications.md#person-card)), `copy-id` and `copy-link` on any selected row (fixture mode
-  prints what it would copy), `focus:detail`, `focus:list` and `focus:side` (the pane with the focus, as Enter, Esc and
-  l), `hide-list`, `show-list`, `toggle-list`, `hide-side`, `show-side` and `toggle-side` on a pane page (as Ctrl+B and
-  Ctrl+Alt+B, see [Side pane](shell-and-panes.md#side-pane)), `open-palette` (the palette as it is then, for a
+  prints what it would copy), `focus:detail`, `focus:list` and `focus:side` (the focused pane, as Enter, Esc and
+  l), `hide-list`, `show-list`, `toggle-list`, `hide-side`, `show-side` and `toggle-side` (as Ctrl+B and
+  Ctrl+Alt+B, see [Side pane](shell-and-panes.md#side-pane)), `open-in-main`,
+  `back-from-main` and `show-in-list` (see [An item in the main area](main-area.md#an-item-in-the-main-area)),
+  `open-palette` (the palette as it is then, for a
   screenshot), `palette:<text>` (opens the palette and types the text, as a paste does: a link or an id; a comma ends it;
   the screenshot waits for its results' reads), `palette-enter` and `palette-enter:browser` (Enter and Shift+Enter in the
   open palette; see [Palette text mode](shell-and-panes.md#palette-text-mode)), `palette-search:<text>` (opens the palette

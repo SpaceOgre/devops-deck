@@ -27,6 +27,7 @@ public static class SprintsFeature
             context => new SprintsViewModel(context.Services.Connection.Current!, context.Services, context.Panes))
         {
             RequiresConnection = true,
+            ListsKinds = [WorkItems.WorkItemsFeature.ItemKind],
             Area = AccessArea.WorkItems,
         });
         shell.AddView<SprintsViewModel>(() => new SprintsView());

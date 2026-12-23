@@ -48,6 +48,15 @@ public enum KeyRouteKind
     /// <summary>Closes the side pane's active tab.</summary>
     CloseTab,
 
+    /// <summary>
+    /// Moves the side pane's shown tab to the main area, or, in the item there or on the page's selection beside it, goes
+    /// back (Shift+Z).
+    /// </summary>
+    ToggleMain,
+
+    /// <summary>Esc in the item in the main area: its links take it back first, then the window goes back one step.</summary>
+    BackFromMain,
+
     /// <summary>Hides or shows the list (Ctrl+B); hiding it while focused moves the focus to <see cref="KeyRoute.Pane"/>.</summary>
     ToggleList,
 
@@ -105,6 +114,13 @@ public sealed record PaneKeyMap(string? Subject, KeyKind? Kind, IReadOnlyList<Ke
 
     /// <summary>How many views the page has (<see cref="IPanePage.Views"/>): Ctrl+1 to Ctrl+3 choose one; 0 without.</summary>
     public int ViewCount { get; init; }
+
+    /// <summary>
+    /// A side tab's item has the main area (<see cref="PaneFocus.Main"/>): what going back shows (<c>Sprints</c>). The
+    /// subject, kind and kinds are the item's then, and the page's selection is one of the side pane's tabs. Null: the
+    /// normal layout.
+    /// </summary>
+    public string? BackTo { get; init; }
 }
 
 /// <summary>The side pane's keys now.</summary>
@@ -119,6 +135,15 @@ public sealed record SideKeyMap(string Subject, KeyKind? Kind, IReadOnlyList<Key
     /// goes round it too; Ctrl+W on it is refused).
     /// </summary>
     public bool Stage { get; init; }
+
+    /// <summary>The tab shown is the page's selection, beside the item in the main area: it cannot be closed.</summary>
+    public bool IsSelection { get; init; }
+
+    /// <summary>
+    /// The selection shown is a page without a list (Settings): its own controls keep every key but those that move
+    /// between the panes, as they do in the normal layout.
+    /// </summary>
+    public bool KeepsKeys { get; init; }
 }
 
 /// <summary>
@@ -146,6 +171,8 @@ public sealed record SideKeyMap(string Subject, KeyKind? Kind, IReadOnlyList<Key
 /// <item><term>Ctrl+C, Ctrl+Shift+C</term><description>copy the focused subject's id or link (selected text first)</description></item>
 /// <item><term>Ctrl+B</term><description>any pane: hide or show the list (hiding it while focused moves the focus, see <see cref="FocusAfterHide"/>)</description></item>
 /// <item><term>Ctrl+Alt+B</term><description>any pane: hide or show the side pane while it has a tab (refused with a notice without one)</description></item>
+/// <item><term>Shift+Z</term><description>any pane: the side pane's shown tab to the main area; in the item there, or on the page's
+/// selection beside it: back (refused with a notice without a tab, or with the side pane hidden)</description></item>
 /// <item><term>Ctrl+1, Ctrl+2, Ctrl+3</term><description>any pane: the page's first, second or third view, where it has that
 /// many (<see cref="PaneKeyMap.ViewCount"/>); elsewhere not the router's</description></item>
 /// <item><term>every other key</term><description>the focused subject's kind (O, A, T, R, 1–4, Shift+J, …); a key of
@@ -156,6 +183,8 @@ public sealed record SideKeyMap(string Subject, KeyKind? Kind, IReadOnlyList<Key
 /// A page without a list (<see cref="PaneKeyMap.NoList"/>: Settings) routes only the side pane's keys while it has the
 /// focus (l, F6, Ctrl+Tab, Ctrl+W, Ctrl+Alt+B), and only while the side pane has a tab; its own controls keep the rest,
 /// and it has no Ctrl+B.
+/// While an item has the main area (<see cref="PaneKeyMap.BackTo"/>) it is the detail pane: Esc there goes back one step,
+/// Ctrl+W goes back and closes it, h and Ctrl+B are refused with the reason, and the page has no view keys.
 /// Text boxes, the palette and dialogs keep their keys (Ctrl+B excepted, see <c>ListKeyboard.HandleKey</c>): the views do
 /// not ask the router for them. Pure: tests call it.
 /// </summary>
@@ -196,6 +225,21 @@ public static class PaneKeys
             return KeyRoute.None;
         }
 
+        var inMain = map.BackTo is not null && !inSide;
+        if (inSide && side!.KeepsKeys && !IsSidePaneKey(key, modifiers) && (key, modifiers) is not ((Key.Escape or Key.H, KeyModifiers.None) or (Key.B, KeyModifiers.Control)))
+        {
+            return KeyRoute.None;
+        }
+
+        if ((key, modifiers) == (Key.Z, KeyModifiers.Shift))
+        {
+            return inMain || (inSide && side!.IsSelection) ? new KeyRoute(KeyRouteKind.ToggleMain)
+                : side is null ? new KeyRoute(KeyRouteKind.Refused, Notice: "Shift+Z moves the side pane's tab to the main area: nothing is open beside.")
+                : map.SideHidden ? new KeyRoute(KeyRouteKind.Refused, Notice: $"Shift+Z moves the side pane's tab ({side.Subject}) to the main area, and the side pane is hidden: Ctrl+Alt+B shows it.")
+                : side.Stage && !inSide ? new KeyRoute(KeyRouteKind.Refused, Notice: $"Shift+Z moves an item's tab to the main area, not the selection's: Ctrl+Tab or l goes to {side.Subject}.")
+                : new KeyRoute(KeyRouteKind.ToggleMain);
+        }
+
         if (CopyFor(key, modifiers) is { } copy)
         {
             return subject is not null ? new KeyRoute(KeyRouteKind.Copy, Name: copy) : KeyRoute.None;
@@ -208,7 +252,8 @@ public static class PaneKeys
 
         if ((key, modifiers) == (Key.W, KeyModifiers.Control))
         {
-            return inSide ? new KeyRoute(KeyRouteKind.CloseTab)
+            return inSide && side!.IsSelection ? new KeyRoute(KeyRouteKind.Refused, Notice: $"Ctrl+W does nothing on the selection's tab ({side.Subject}): it shows the list's selection and stays.")
+                : inSide || inMain ? new KeyRoute(KeyRouteKind.CloseTab)
                 : side is not null && map.SideHidden ? new KeyRoute(KeyRouteKind.Refused, Notice: $"Ctrl+W closes the side pane's tab ({side.Subject}), and the side pane is hidden: Ctrl+Alt+B shows it.")
                 : side is { Stage: true } ? new KeyRoute(KeyRouteKind.Refused, Notice: $"Ctrl+W does nothing on the selection's tab ({map.Subject ?? "nothing selected"}): it shows the list's selection and stays. Ctrl+Tab or l goes to {side.Subject}.")
                 : side is not null ? new KeyRoute(KeyRouteKind.Refused, Notice: $"Ctrl+W closes the side pane's tab ({side.Subject}): l or F6 goes there first.")
@@ -216,10 +261,15 @@ public static class PaneKeys
         }
 
         var hasSide = side is not null;
-        var listHidden = map.ListHidden || map.NoList;
+        var listHidden = map.ListHidden || map.NoList || map.BackTo is not null;
         var sideShown = hasSide && !map.SideHidden;
         if ((key, modifiers) == (Key.B, KeyModifiers.Control))
         {
+            if (map.BackTo is { } page)
+            {
+                return new KeyRoute(KeyRouteKind.Refused, Notice: $"Ctrl+B does nothing here: {map.Subject} has the main area. Going back (Esc) shows {page} with its list.");
+            }
+
             if (map.NoList)
             {
                 return KeyRoute.None;
@@ -263,6 +313,8 @@ public static class PaneKeys
             case (Key.Escape, KeyModifiers.None):
                 return focused switch
                 {
+                    Pane.Detail when inMain => new KeyRoute(KeyRouteKind.BackFromMain, Name: BackName),
+
                     // The list hidden: Esc stays (an open diff still closes first) and says how to bring the list back.
                     Pane.Detail when map.NoList => KeyRoute.None,
                     Pane.Detail when listHidden => Focus(Pane.Detail) with { Name = BackName, Notice = ListHiddenNotice("Esc") },
@@ -273,6 +325,7 @@ public static class PaneKeys
             case (Key.H, KeyModifiers.None):
                 return focused switch
                 {
+                    Pane.Detail when inMain => new KeyRoute(KeyRouteKind.Refused, Notice: $"h does nothing here: {map.Subject} has the main area and nothing is left of it. Esc goes back to {map.BackTo}."),
                     Pane.Detail when listHidden => new KeyRoute(KeyRouteKind.Refused, Notice: ListHiddenNotice("h")),
                     Pane.Detail => Focus(Pane.List),
                     Pane.Side => Focus(selected || listHidden ? Pane.Detail : Pane.List),
@@ -311,6 +364,7 @@ public static class PaneKeys
 
         var notice = inSide
             ? $"{KeyText(key, modifiers)} does nothing on {subject}: it is a {other.Name} key. Keys act on the side pane's tab only; Esc goes back."
+            : inMain ? $"{KeyText(key, modifiers)} does nothing on {subject}: it is a {other.Name} key. Keys act on the item in the main area only."
             : $"{KeyText(key, modifiers)} does nothing on {subject}: it is a {other.Name} key. Keys act on the selection only.";
         return new KeyRoute(KeyRouteKind.Refused, Notice: notice);
     }
@@ -372,7 +426,7 @@ public static class PaneKeys
         }
 
         panes.Notice = null;
-        var where = panes.Focused == Pane.Side ? "side pane's tab" : "detail pane";
+        var where = panes.Focused == Pane.Side ? "side pane's tab" : panes.IsItemInMain ? "main area" : "detail pane";
         switch (route.Kind)
         {
             case KeyRouteKind.MoveSelection:
@@ -382,7 +436,7 @@ public static class PaneKeys
                 if (page.Links is not { Count: > 0 } links || !links.Move(route.Delta))
                 {
                     panes.Notice = $"The {where} of {page.SubjectName ?? "this item"} has no links here to move between. "
-                        + (panes.Focused == Pane.Side ? "Esc goes back." : "h or Esc goes back to the list.");
+                        + (panes.Focused == Pane.Side || panes.IsItemInMain ? "Esc goes back." : "h or Esc goes back to the list.");
                 }
 
                 break;
@@ -432,6 +486,16 @@ public static class PaneKeys
             case KeyRouteKind.ToggleSide:
                 panes.SetSideHidden(!panes.IsSideHidden, route.Pane);
                 break;
+            case KeyRouteKind.ToggleMain:
+                panes.Side?.ToggleMain();
+                break;
+            case KeyRouteKind.BackFromMain:
+                if (page.Links?.Back() != true)
+                {
+                    panes.Side?.BackFromMain();
+                }
+
+                break;
             case KeyRouteKind.CloseTab:
                 panes.Side?.CloseActive();
                 break;
@@ -451,7 +515,7 @@ public static class PaneKeys
     private static bool IsSidePaneKey(Key key, KeyModifiers modifiers) =>
         TabMoveFor(key, modifiers) != 0
         || (key, modifiers) is (Key.W, KeyModifiers.Control) or (Key.B, KeyModifiers.Control | KeyModifiers.Alt) or (Key.L, KeyModifiers.None)
-            or (Key.F6, KeyModifiers.None) or (Key.F6, KeyModifiers.Shift);
+            or (Key.F6, KeyModifiers.None) or (Key.F6, KeyModifiers.Shift) or (Key.Z, KeyModifiers.Shift);
 
     /// <summary>How far a key moves a cursor (the selection or the link cursor): j or Down one on, k or Up one back, else 0.</summary>
     public static int MoveFor(Key key, KeyModifiers modifiers) => (key, modifiers) switch

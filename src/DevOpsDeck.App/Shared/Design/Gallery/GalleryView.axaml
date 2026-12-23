@@ -357,6 +357,7 @@
                                 <c:GlyphIcon Data="{StaticResource Icon.Refresh}" />
                                 <c:GlyphIcon Data="{StaticResource Icon.Play}" />
                                 <c:GlyphIcon Data="{StaticResource Icon.FullPage}" />
+                                <c:GlyphIcon Data="{StaticResource Icon.MainArea}" />
                                 <TextBlock Classes="small" Text="Palette actions" VerticalAlignment="Center" />
                             </StackPanel>
                             <StackPanel Grid.Row="12" Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="{StaticResource Space.3}">
