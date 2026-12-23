@@ -159,8 +159,9 @@ public sealed partial class MergeQueueDetailViewModel : ObservableObject, IDispo
             return;
         }
 
+        // From the entry, never the row's own texts: the row sets those after the entry, whose change brings us here.
         PullRequest.Top.SetQueue(
-            new PullRequestQueueWords(row.IsKept ? StatusKind.Neutral : PullRequestAttention.ToStatus(entry.Queue.Tone), line, QueueNote, row.IsPriority),
-            [MenuEntry.For(row.IsPriority ? RemovePriorityAction : MakePriorityAction), MenuEntry.For(QueueRunAction)]);
+            new PullRequestQueueWords(row.IsKept ? StatusKind.Neutral : PullRequestAttention.ToStatus(entry.Queue.Tone), line, QueueNote, entry.IsPriority),
+            [MenuEntry.For(entry.IsPriority ? RemovePriorityAction : MakePriorityAction), MenuEntry.For(QueueRunAction)]);
     }
 }
