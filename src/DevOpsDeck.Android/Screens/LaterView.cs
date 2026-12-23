@@ -11,7 +11,7 @@ internal sealed class LaterView : ScreenView
     internal LaterView(Shell shell, Place place)
     {
         _place = place;
-        Children.Add(PlaceHeader.Build(shell, "Code"));
+        Children.Add(PlaceHeader.Build(shell, place));
         Children.Add(Line("Browsing the code of your repositories comes in a later version of this app.").At(row: 1));
     }
 

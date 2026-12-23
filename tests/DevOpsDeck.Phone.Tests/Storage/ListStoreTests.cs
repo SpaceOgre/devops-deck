@@ -11,14 +11,14 @@ public sealed class ListStoreTests
     public async Task What_was_read_is_there_at_the_next_start()
     {
         using var phone = new InventedPhone();
-        await phone.Session.Lists.RefreshAsync(Place.Mine, pulled: false);
+        await phone.Session.Lists.RefreshAsync(Place.MyWork, pulled: false);
 
         using var next = Again(phone);
         await next.Lists.ShowStoredAsync();
         await Assert.That(next.Lists.ToReview.Value!.Select(r => r.Id)).IsEquivalentTo(phone.Session.Lists.ToReview.Value!.Select(r => r.Id));
         await Assert.That(next.Lists.Created.Value!.Count).IsEqualTo(phone.Session.Lists.Created.Value!.Count);
         await Assert.That(next.Lists.WorkItems.Value!).IsEquivalentTo(phone.Session.Lists.WorkItems.Value!);
-        await Assert.That(next.Lists.ReadAt(Place.Mine)).IsEqualTo(phone.Session.Lists.ReadAt(Place.Mine));
+        await Assert.That(next.Lists.ReadAt(Place.MyWork)).IsEqualTo(phone.Session.Lists.ReadAt(Place.MyWork));
     }
 
     /// <summary>Only lists are kept: opening a pull request and its files leaves no word of them on the phone.</summary>
@@ -26,7 +26,7 @@ public sealed class ListStoreTests
     public async Task No_description_comment_or_file_is_kept()
     {
         using var phone = new InventedPhone();
-        await phone.Session.Lists.RefreshAsync(Place.Mine, pulled: false);
+        await phone.Session.Lists.RefreshAsync(Place.MyWork, pulled: false);
         var page = phone.Session.PullRequest(4821);
         await page.OpenAsync();
         var file = phone.Session.File(4821, page.Files.Value!.Shown[0].Path);
@@ -64,7 +64,7 @@ public sealed class ListStoreTests
     public async Task A_file_it_cannot_read_is_as_none()
     {
         using var phone = new InventedPhone();
-        await phone.Session.Lists.RefreshAsync(Place.Mine, pulled: false);
+        await phone.Session.Lists.RefreshAsync(Place.MyWork, pulled: false);
         foreach (var (file, i) in Directory.GetFiles(phone.Folder).Select((f, i) => (f, i)))
         {
             await File.WriteAllBytesAsync(file, i % 2 == 0 ? [1, 2] : [.. new byte[8], .. "{ not json"u8]);
@@ -73,7 +73,7 @@ public sealed class ListStoreTests
         using var next = Again(phone);
         await next.Lists.ShowStoredAsync();
         await Assert.That(next.Lists.ToReview.Value).IsNull();
-        await Assert.That(next.Lists.ReadAt(Place.Mine)).IsNull();
+        await Assert.That(next.Lists.ReadAt(Place.MyWork)).IsNull();
     }
 
     private static DevOpsDeck.Phone.Connection.PhoneSession Again(InventedPhone phone) => DevOpsDeck.Phone.Connection.PhoneSession.Open(

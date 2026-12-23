@@ -160,9 +160,9 @@ public sealed class PullRequestPageTests
     {
         using var phone = new InventedPhone();
         var page = phone.Session.PullRequest(4821);
-        phone.Session.Keep([new PlaceScreen(Place.Mine), new FileScreen(4821, "/a")]);
+        phone.Session.Keep([new PlaceScreen(Place.MyWork), new FileScreen(4821, "/a")]);
         await Assert.That(phone.Session.PullRequest(4821)).IsEqualTo(page);
-        phone.Session.Keep([new PlaceScreen(Place.Mine)]);
+        phone.Session.Keep([new PlaceScreen(Place.MyWork)]);
         await Assert.That(phone.Session.PullRequest(4821)).IsNotEqualTo(page);
     }
 }

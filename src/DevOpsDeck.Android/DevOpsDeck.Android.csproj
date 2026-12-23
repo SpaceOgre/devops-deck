@@ -16,7 +16,8 @@
     <RuntimeIdentifier>$(PhoneAbi)</RuntimeIdentifier>
     <!-- Android 15: from there on the token's key can be tied to an unlocked phone (docs/agents/android.md, "The token"). -->
     <SupportedOSPlatformVersion>35</SupportedOSPlatformVersion>
-    <ApplicationId>org.devopsdeck.phone</ApplicationId>
+    <!-- For good: Android takes another id for another app, which finds nothing of what this one stored. -->
+    <ApplicationId>io.github.spaceogre.devopsdeck</ApplicationId>
     <ApplicationTitle>DevOpsDeck</ApplicationTitle>
     <ApplicationVersion>1</ApplicationVersion>
     <ApplicationDisplayVersion>$(Version)</ApplicationDisplayVersion>
@@ -32,7 +33,7 @@
   </PropertyGroup>
   <PropertyGroup Condition="'$(PhoneFixtures)' == 'true'">
     <DefineConstants>$(DefineConstants);FIXTURES</DefineConstants>
-    <ApplicationId>org.devopsdeck.phone.fixtures</ApplicationId>
+    <ApplicationId>io.github.spaceogre.devopsdeck.fixtures</ApplicationId>
     <ApplicationTitle>DevOpsDeck invented</ApplicationTitle>
     <IntermediateOutputPath>$(BaseIntermediateOutputPath)fixtures/$(Configuration)/</IntermediateOutputPath>
     <OutputPath>bin/fixtures/$(Configuration)/</OutputPath>

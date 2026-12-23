@@ -319,14 +319,14 @@ public sealed class SprintsPageTests
         await Assert.That(_watched.Asked).IsNotEmpty();
     }
 
-    /// <summary>Mine was read with this token and says that work items are not: the same here, and not a refused token.</summary>
+    /// <summary>My work was read with this token and says that work items are not: the same here, and not a refused token.</summary>
     [Test]
     public async Task Without_the_scope_it_says_the_same_as_mine()
     {
         using var phone = _watched.Open(p => p.Contains("/_apis/wit/", StringComparison.OrdinalIgnoreCase) || p.Contains("/_apis/work/", StringComparison.OrdinalIgnoreCase)
             ? new HttpResponseMessage(HttpStatusCode.Unauthorized)
             : null);
-        await phone.Session.Lists.RefreshAsync(Place.Mine, pulled: false);
+        await phone.Session.Lists.RefreshAsync(Place.MyWork, pulled: false);
         await Assert.That(phone.Session.Lists.WorkItems.Trouble!.Kind).IsEqualTo(TroubleKind.MissingScope);
         await phone.Session.Sprints.OpenAsync();
         await Assert.That(phone.Session.Sprints.Trouble!.Kind).IsEqualTo(TroubleKind.MissingScope);

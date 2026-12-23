@@ -1,5 +1,5 @@
 {
-  "count": 45,
+  "count": 46,
   "value": [
     {
       "id": 4101,
@@ -20,6 +20,7 @@
         "System.Description": "As an accountant I can export a month of invoices as **CSV**, so I can import them into the ledger.\n\n## What the file holds\n\n- One row per invoice *line*, not per invoice\n- Dates in ISO 8601, in the customer's time zone\n  - `2026-12-01T00:00:00+02:00` for a customer in UTC+2\n  - ~~UTC for everyone~~ (dropped after review)\n- [x] Columns agreed with finance\n- [ ] Sample file signed off\n\n> The ledger import rejects a file with a byte order mark.\n\n| Column | Example | Notes |\n| --- | --- | --- |\n| invoice | `INV-20261201-0042` | the invoice number |\n| amount | 1 249.50 | two decimals, a dot |\n\n```csharp\nvar rows = invoices.SelectMany(i => i.Lines).Select(CsvRow.From);\n```\n\nSee the [CSV format notes](https://docs.example.test/csv-format) and the task #4102. @<5A3C1E00-0000-4000-8000-000000000011> owns the ledger side.\n\n---\n\n![Sample export](https://images.example.test/invoice-export.png =480x)",
         "Custom.OnTest": "v2.7.1",
         "Custom.OnProd": "v2.7.1",
+        "System.TeamProject": "Sample Project",
         "Microsoft.VSTS.Common.AcceptanceCriteria": "1. A month with **no invoices** gives a file with the header row only.\n2. An invoice line with a comma in its text is quoted.\n3. The file downloads as `invoices-2026-11.csv`.",
         "System.Tags": "Billing; Export"
       },
@@ -74,6 +75,7 @@
         "System.Parent": 4101,
         "Custom.OnTest": "v2.7.1",
         "Custom.OnProd": "v2.7.1",
+        "System.TeamProject": "Sample Project",
         "System.Tags": "Backend; Needs design"
       },
       "relations": [
@@ -95,6 +97,7 @@
         "System.Id": 4103,
         "System.WorkItemType": "Bug",
         "System.Title": "Dates in the export use the server's time zone",
+        "System.TeamProject": "sample project",
         "System.State": "Resolved",
         "System.IterationPath": "Sample Project\\Sprint 22",
         "System.ChangedDate": "2026-12-11T14:45:00Z",
@@ -138,7 +141,8 @@
           "uniqueName": "alex.example@example.test"
         },
         "System.Parent": 4110,
-        "Custom.OnTest": "20261212.1"
+        "Custom.OnTest": "20261212.1",
+        "System.TeamProject": "Sample Project"
       },
       "relations": [
         {
@@ -170,6 +174,7 @@
         },
         "System.Parent": 4110,
         "System.Description": "<div>Show the customer reference after the order id.</div><ul><li>Sortable</li><li>Filter box matches anywhere in the reference</li></ul><p>See <a href=\"https://example.test/spec/orders\">the spec</a> &amp; the mock-up.</p>",
+        "System.TeamProject": "Sample Project",
         "System.Tags": "Frontend; Överföring"
       },
       "multilineFieldsFormat": {
@@ -204,7 +209,8 @@
           "uniqueName": "alex.example@example.test"
         },
         "System.Parent": 4110,
-        "System.Description": "<div>Searching for <code>AB-1024</code> finds nothing; <code>AB1024</code> works.</div>"
+        "System.Description": "<div>Searching for <code>AB-1024</code> finds nothing; <code>AB1024</code> works.</div>",
+        "System.TeamProject": "Sample Project"
       },
       "multilineFieldsFormat": {
         "System.Description": "html"
@@ -236,7 +242,8 @@
           "id": "5a3c1e00-0000-4000-8000-000000000001",
           "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
           "uniqueName": "alex.example@example.test"
-        }
+        },
+        "System.TeamProject": "Sample Project"
       },
       "relations": [],
       "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4114"
@@ -258,7 +265,8 @@
           "uniqueName": "alex.example@example.test"
         },
         "System.Description": "<div>Customers who saved a card can pay an invoice in <b>one step</b>.</div><ul><li>Saved cards only</li><li>3-D Secure still applies</li></ul>",
-        "Microsoft.VSTS.Common.StackRank": 2000.0
+        "Microsoft.VSTS.Common.StackRank": 2000.0,
+        "System.TeamProject": "Sample Project"
       },
       "relations": [
         {
@@ -312,7 +320,8 @@
           "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
           "uniqueName": "alex.example@example.test"
         },
-        "System.Parent": 4120
+        "System.Parent": 4120,
+        "System.TeamProject": "Sample Project"
       },
       "relations": [
         {
@@ -342,7 +351,8 @@
           "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
           "uniqueName": "alex.example@example.test"
         },
-        "System.Parent": 4120
+        "System.Parent": 4120,
+        "System.TeamProject": "Sample Project"
       },
       "relations": [
         {
@@ -372,7 +382,8 @@
           "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
           "uniqueName": "alex.example@example.test"
         },
-        "System.Parent": 4120
+        "System.Parent": 4120,
+        "System.TeamProject": "Sample Project"
       },
       "relations": [
         {
@@ -403,6 +414,7 @@
           "uniqueName": "alex.example@example.test"
         },
         "System.Parent": 4090,
+        "System.TeamProject": "Sample Project",
         "System.Description": "Paying with a saved card fails when the card **expired** this month.\n\n- Seen in Sprint 24\n- Workaround: add the card again"
       },
       "relations": [
@@ -435,6 +447,7 @@
         },
         "System.Description": "<h2>Find an order by its reference</h2><p>Support staff can find an order by the reference the <b>customer</b> quotes, <i>not only</i> by the order id. <s>Search by e-mail</s> is out of scope. <u>Underlined</u> text shows as plain text.<br>A line break, then <code>ORD-2026-0042</code> and <kbd>Ctrl+K</kbd>.</p><div>Asked for by <a href=\"#\" data-vss-mention=\"version:2.0,5a3c1e00-0000-4000-8000-000000000011\">@Noor Sample</a> after the review on <a href=\"https://wiki.example.test/support/order-search\">the support wiki</a>; see <a href=\"https://dev.azure.com/fabrikam-sample/Sample%20Project/_workitems/edit/4112\">#4112</a>.</div><ol><li>Search by the reference<ul><li>exact match first</li><li>then a prefix match</li></ul></li><li>Show the order's status</li></ol><blockquote>Customers read the reference from their confirmation e-mail.</blockquote><pre>GET /orders?reference=AB-1024\n  200 OK\n  [ { \"id\": 4711 } ]</pre><table><thead><tr><th>Reference</th><th>Finds</th></tr></thead><tbody><tr><td>AB-1024</td><td>order 4711</td></tr><tr><td>ab-1024</td><td><i>the same</i></td></tr></tbody></table><hr><p><img src=\"https://images.example.test/order-search.png\" alt=\"The search box\" width=\"400\" style=\"border:1px\"></p><script>alert('never runs')</script><style>p { color: red }</style><iframe src=\"https://evil.example.test/frame\"></iframe><p onclick=\"steal()\">A paragraph with an event handler, shown as text.</p><p><a href=\"javascript:alert(1)\">A script link</a>, <a href=\"file:///C:/secrets.txt\">a file link</a> and <img src=\"data:image/png;base64,iVBORw0KGgo=\" alt=\"a data image\"> stay text.</p><p><img src=\"https://vssps.dev.azure.com/fabrikam-sample/_apis/graph/Subjects/x/avatars\" alt=\"An image on the identity service\"></p><form action=\"https://evil.example.test/\"><input value=\"secret\"><button>Send</button></form><!-- a comment that is never shown --><custom-tag>Unknown tags keep their text.</custom-tag><p>Text that looks like Markdown stays as written: **not bold**, # not a heading, [not](a link).</p><div><b>Unclosed bold <i>and italic</div>",
         "Microsoft.VSTS.Common.StackRank": 1000.0,
+        "System.TeamProject": "Sample Project",
         "Microsoft.VSTS.Common.AcceptanceCriteria": "<ul><li>A reference finds its order in <b>under a second</b>.</li><li>No match says so.</li></ul><div>Measured as in <a href=\"https://wiki.example.test/support/search-timing\">the timing notes</a>.</div>"
       },
       "multilineFieldsFormat": {
@@ -500,7 +513,8 @@
           "id": "5a3c1e00-0000-4000-8000-000000000002",
           "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAy",
           "uniqueName": "robin.sample@example.test"
-        }
+        },
+        "System.TeamProject": "Sample Project"
       },
       "relations": [
         {
@@ -539,7 +553,8 @@
           "uniqueName": "noor@example.test"
         },
         "System.Parent": 4101,
-        "System.Description": "<div>Headers in the user's language.</div>"
+        "System.Description": "<div>Headers in the user's language.</div>",
+        "System.TeamProject": "Sample Project"
       },
       "multilineFieldsFormat": {
         "System.Description": "html"
@@ -593,7 +608,8 @@
         "System.Description": "<div>Customers can download any invoice as a PDF from the billing page.</div>",
         "Custom.OnTest": "v2.7.1",
         "Custom.OnProd": "v2.7.1",
-        "Custom.OnDemo": "v2.7.1"
+        "Custom.OnDemo": "v2.7.1",
+        "System.TeamProject": "Sample Project"
       },
       "multilineFieldsFormat": {
         "System.Description": "html"
@@ -699,7 +715,8 @@
         },
         "System.Parent": 4131,
         "Custom.OnTest": "v2.7.1",
-        "Custom.OnProd": "v2.7.1"
+        "Custom.OnProd": "v2.7.1",
+        "System.TeamProject": "Sample Project"
       },
       "relations": [
         {
@@ -742,7 +759,8 @@
         "System.IterationPath": "Sample Project\\Sprint 22",
         "System.ChangedDate": "2026-12-12T08:45:00Z",
         "System.Parent": 4131,
-        "System.Description": "<div>Seen with more than 40 lines.</div>"
+        "System.Description": "<div>Seen with more than 40 lines.</div>",
+        "System.TeamProject": "Sample Project"
       },
       "multilineFieldsFormat": {
         "System.Description": "html"
@@ -775,7 +793,8 @@
           "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEz",
           "uniqueName": "mika@example.test"
         },
-        "System.Parent": 4110
+        "System.Parent": 4110,
+        "System.TeamProject": "Sample Project"
       },
       "relations": [
         {
@@ -815,7 +834,8 @@
           "uniqueName": "ivo@example.test"
         },
         "System.Description": "<div>Support staff can export a customer's orders as CSV.</div>",
-        "Microsoft.VSTS.Common.StackRank": 3000.0
+        "Microsoft.VSTS.Common.StackRank": 3000.0,
+        "System.TeamProject": "Sample Project"
       },
       "multilineFieldsFormat": {
         "System.Description": "html"
@@ -864,7 +884,8 @@
           "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
           "uniqueName": "ivo@example.test"
         },
-        "System.Parent": 4135
+        "System.Parent": 4135,
+        "System.TeamProject": "Sample Project"
       },
       "relations": [
         {
@@ -897,7 +918,8 @@
         "System.State": "New",
         "System.IterationPath": "Sample Project\\Sprint 23",
         "System.ChangedDate": "2026-12-11T09:00:00Z",
-        "System.Parent": 4135
+        "System.Parent": 4135,
+        "System.TeamProject": "Sample Project"
       },
       "relations": [
         {
@@ -973,7 +995,8 @@
           "uniqueName": "tove@example.test"
         },
         "System.Parent": 4135,
-        "System.Description": "<div>Moved to Sprint 24.</div>"
+        "System.Description": "<div>Moved to Sprint 24.</div>",
+        "System.TeamProject": "Sample Project"
       },
       "multilineFieldsFormat": {
         "System.Description": "html"
@@ -1024,7 +1047,8 @@
           "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDE0",
           "uniqueName": "tove@example.test"
         },
-        "Custom.OnTest": "v2.7.1"
+        "Custom.OnTest": "v2.7.1",
+        "System.TeamProject": "Sample Project"
       },
       "relations": [
         {
@@ -1065,7 +1089,8 @@
           "uniqueName": "noor@example.test"
         },
         "System.Description": "<div>Duplicates come from guest checkouts.</div>",
-        "Microsoft.VSTS.Common.StackRank": 4000.0
+        "Microsoft.VSTS.Common.StackRank": 4000.0,
+        "System.TeamProject": "Sample Project"
       },
       "multilineFieldsFormat": {
         "System.Description": "html"
@@ -1114,7 +1139,8 @@
           "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
           "uniqueName": "noor@example.test"
         },
-        "System.Parent": 4140
+        "System.Parent": 4140,
+        "System.TeamProject": "Sample Project"
       },
       "relations": [
         {
@@ -1144,7 +1170,8 @@
           "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAy",
           "uniqueName": "robin.sample@example.test"
         },
-        "System.Parent": 4140
+        "System.Parent": 4140,
+        "System.TeamProject": "Sample Project"
       },
       "relations": [
         {
@@ -1168,7 +1195,8 @@
         "System.State": "New",
         "System.IterationPath": "Sample Project\\Sprint 24",
         "System.ChangedDate": "2026-12-14T09:10:00Z",
-        "System.Parent": 4140
+        "System.Parent": 4140,
+        "System.TeamProject": "Sample Project"
       },
       "relations": [
         {
@@ -1191,7 +1219,8 @@
         "System.Title": "Rotate the staging signing key",
         "System.State": "New",
         "System.IterationPath": "Sample Project\\Sprint 24",
-        "System.ChangedDate": "2026-12-13T12:00:00Z"
+        "System.ChangedDate": "2026-12-13T12:00:00Z",
+        "System.TeamProject": "Sample Project"
       },
       "relations": [],
       "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4144"
@@ -1212,7 +1241,8 @@
           "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
           "uniqueName": "ivo@example.test"
         },
-        "System.Parent": 4120
+        "System.Parent": 4120,
+        "System.TeamProject": "Sample Project"
       },
       "relations": [
         {
@@ -1243,7 +1273,8 @@
           "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAy",
           "uniqueName": "robin@example.test"
         },
-        "System.Description": "<p>List the steps to roll the receipts service back to the previous release, and who to call.</p>"
+        "System.Description": "<p>List the steps to roll the receipts service back to the previous release, and who to call.</p>",
+        "System.TeamProject": "Sample Project"
       },
       "multilineFieldsFormat": {
         "System.Description": "html"
@@ -1276,7 +1307,8 @@
           "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
           "uniqueName": "alex.example@example.test"
         },
-        "Microsoft.VSTS.Common.StackRank": 7000.0
+        "Microsoft.VSTS.Common.StackRank": 7000.0,
+        "System.TeamProject": "Sample Project"
       },
       "relations": [
         {
@@ -1324,7 +1356,8 @@
         "System.State": "New",
         "System.IterationPath": "Sample Project",
         "System.ChangedDate": "2026-12-10T10:05:00Z",
-        "System.Parent": 4160
+        "System.Parent": 4160,
+        "System.TeamProject": "Sample Project"
       },
       "relations": [
         {
@@ -1354,7 +1387,8 @@
           "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
           "uniqueName": "ivo@example.test"
         },
-        "System.Parent": 4160
+        "System.Parent": 4160,
+        "System.TeamProject": "Sample Project"
       },
       "relations": [
         {
@@ -1384,7 +1418,8 @@
           "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
           "uniqueName": "alex.example@example.test"
         },
-        "System.Parent": 4160
+        "System.Parent": 4160,
+        "System.TeamProject": "Sample Project"
       },
       "relations": [
         {
@@ -1414,7 +1449,8 @@
           "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
           "uniqueName": "noor@example.test"
         },
-        "System.Parent": 4160
+        "System.Parent": 4160,
+        "System.TeamProject": "Sample Project"
       },
       "relations": [
         {
@@ -1439,7 +1475,8 @@
         "System.IterationPath": "Sample Project",
         "System.ChangedDate": "2026-12-08T08:30:00Z",
         "System.Parent": 4090,
-        "Microsoft.VSTS.Common.StackRank": 9000.0
+        "Microsoft.VSTS.Common.StackRank": 9000.0,
+        "System.TeamProject": "Sample Project"
       },
       "relations": [
         {
@@ -1469,7 +1506,8 @@
           "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
           "uniqueName": "noor@example.test"
         },
-        "Microsoft.VSTS.Common.StackRank": 8000.0
+        "Microsoft.VSTS.Common.StackRank": 8000.0,
+        "System.TeamProject": "Sample Project"
       },
       "relations": [
         {
@@ -1493,7 +1531,8 @@
         "System.State": "New",
         "System.IterationPath": "Sample Project",
         "System.ChangedDate": "2026-12-13T16:50:00Z",
-        "System.Parent": 4166
+        "System.Parent": 4166,
+        "System.TeamProject": "Sample Project"
       },
       "relations": [
         {
@@ -1523,7 +1562,8 @@
           "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
           "uniqueName": "ivo@example.test"
         },
-        "Microsoft.VSTS.Common.StackRank": 11000.0
+        "Microsoft.VSTS.Common.StackRank": 11000.0,
+        "System.TeamProject": "Sample Project"
       },
       "relations": [],
       "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4168"
@@ -1544,7 +1584,8 @@
           "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAy",
           "uniqueName": "robin@example.test"
         },
-        "Microsoft.VSTS.Common.StackRank": 10000.0
+        "Microsoft.VSTS.Common.StackRank": 10000.0,
+        "System.TeamProject": "Sample Project"
       },
       "relations": [],
       "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4169"
@@ -1565,7 +1606,8 @@
           "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDE0",
           "uniqueName": "tove@example.test"
         },
-        "Microsoft.VSTS.Common.StackRank": 5000.0
+        "Microsoft.VSTS.Common.StackRank": 5000.0,
+        "System.TeamProject": "Sample Project"
       },
       "relations": [
         {
@@ -1603,7 +1645,8 @@
           "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDE0",
           "uniqueName": "tove@example.test"
         },
-        "System.Parent": 4170
+        "System.Parent": 4170,
+        "System.TeamProject": "Sample Project"
       },
       "relations": [
         {
@@ -1627,7 +1670,8 @@
         "System.State": "New",
         "System.IterationPath": "Sample Project\\Sprint 25",
         "System.ChangedDate": "2026-12-12T10:20:00Z",
-        "System.Parent": 4170
+        "System.Parent": 4170,
+        "System.TeamProject": "Sample Project"
       },
       "relations": [
         {
@@ -1657,10 +1701,37 @@
           "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
           "uniqueName": "alex.example@example.test"
         },
-        "Microsoft.VSTS.Common.StackRank": 6000.0
+        "Microsoft.VSTS.Common.StackRank": 6000.0,
+        "System.TeamProject": "Sample Project"
       },
       "relations": [],
       "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4173"
+    },
+    {
+      "id": 4190,
+      "rev": 3,
+      "fields": {
+        "System.Id": 4190,
+        "System.WorkItemType": "Requirement",
+        "System.Title": "Send paid invoices to the archive",
+        "System.TeamProject": "Billing Engine",
+        "System.State": "In analysis",
+        "System.IterationPath": "Billing Engine\\Sprint 23",
+        "System.ChangedDate": "2026-12-12T10:05:00Z",
+        "System.AssignedTo": {
+          "displayName": "Robin Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000002",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAy",
+          "uniqueName": "robin@example.test"
+        },
+        "System.Description": "<p>The archive takes every paid invoice as a PDF, within a day of the payment.</p>",
+        "Custom.OnTest": "v1.4.0"
+      },
+      "multilineFieldsFormat": {
+        "System.Description": "html"
+      },
+      "relations": [],
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4190"
     }
   ]
 }

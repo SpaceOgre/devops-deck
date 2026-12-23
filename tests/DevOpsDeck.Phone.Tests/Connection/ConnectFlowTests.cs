@@ -43,8 +43,8 @@ public sealed class ConnectFlowTests
         await flow.FinishAsync();
         await Assert.That(phone.App.Connecting).IsNull();
         await Assert.That(phone.App.Session!.Saved.Team).IsEqualTo("Sample Project Team");
-        await phone.App.Session.Lists.RefreshAsync(Place.Mine, pulled: false);
-        await Assert.That(phone.App.Session.Lists.TroubleOf(Place.Mine)).IsNull();
+        await phone.App.Session.Lists.RefreshAsync(Place.MyWork, pulled: false);
+        await Assert.That(phone.App.Session.Lists.TroubleOf(Place.MyWork)).IsNull();
     }
 
     [Test]

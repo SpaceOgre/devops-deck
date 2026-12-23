@@ -124,7 +124,17 @@ public static class NewStory
             var items = kept.Count == 0
                 ? []
                 : await connection.WorkItems.GetBatchAsync(kept, WorkItemEnvironmentFields.BatchFields(connection.Profile), cancellationToken);
-            var byId = items.ToDictionary(i => i.Id, i => LoadWorkItems.Map(i, Guid.Empty));
+
+            // The new story is linked to it, which changes the parent too: only one known to be in this project is offered.
+            var byId = new Dictionary<int, WorkItemSnapshot>();
+            foreach (var item in items)
+            {
+                if (await connection.WorkItems.IsOwnProjectAsync(item.TeamProject, cancellationToken))
+                {
+                    byId[item.Id] = LoadWorkItems.Map(item, Guid.Empty);
+                }
+            }
+
             List<StoryParent> parents =
                 [StoryParent.None, .. kept.Where(byId.ContainsKey).Select(id => new StoryParent(id, byId[id].Type, byId[id].Title))];
             return (parents, ids.Count > NewStoryRules.MaxParents

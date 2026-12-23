@@ -7,7 +7,7 @@ using DevOpsDeck.PhoneUi.Controls;
 
 namespace DevOpsDeck.PhoneUi.Screens;
 
-/// <summary>Mine (to review, mine, my work items) and Pull requests (to review, created by me).</summary>
+/// <summary>My work (to review, mine, my work items) and Pull requests (to review, created by me).</summary>
 internal sealed class ListsView : ScreenView
 {
     private readonly Shell _shell;
@@ -23,7 +23,7 @@ internal sealed class ListsView : ScreenView
         _session = session;
         _place = place;
         AutomationProperties.SetLiveSetting(_status, AutomationLiveSetting.Polite);
-        var top = PlaceHeader.Build(shell, place == Place.Mine ? "Mine" : "Pull requests", _status, withSettings: place == Place.Mine);
+        var top = PlaceHeader.Build(shell, place, _status);
         var header = Ui.Column(0, top, _trouble);
         header.MaxWidth = Sizes.Reading;
         Children.Add(header);
@@ -60,10 +60,10 @@ internal sealed class ListsView : ScreenView
         List<Control> parts =
         [
             Section("Needs my review", lists.ToReview, "Nothing waits for your review.", r => ItemRows.PullRequest(_shell, _session, r, withAuthor: true)),
-            Section(_place == Place.Mine ? "My pull requests" : "Created by me", lists.Created, "You have no open pull requests.",
+            Section(_place == Place.MyWork ? "My pull requests" : "Created by me", lists.Created, "You have no open pull requests.",
                 r => ItemRows.PullRequest(_shell, _session, r, withAuthor: _place == Place.PullRequests)),
         ];
-        if (_place == Place.Mine)
+        if (_place == Place.MyWork)
         {
             parts.Add(Section("My work items", lists.WorkItems, "You have no open work items in the current sprints.", r => ItemRows.WorkItem(_shell, r)));
         }

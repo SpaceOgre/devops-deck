@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
+using Avalonia.Media;
 using DevOpsDeck.App.Features.Sprints;
 using DevOpsDeck.App.Shared.Settings;
 using DevOpsDeck.Phone;
@@ -123,10 +124,14 @@ internal sealed class SprintsView : ScreenView
 
     private Control Title(string title)
     {
+        // A long name gives way, on a second line and then cut: what is beside it never does.
         var words = Ui.Text(title, TextSize.Heading, bold: true);
+        words.MaxLines = 2;
+        words.TextTrimming = TextTrimming.CharacterEllipsis;
         AutomationProperties.SetHeadingLevel(words, 1);
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto"), ColumnSpacing = Sizes.Gap, Children = { words, Ui.Icon("Icon.ChevronDown").At(column: 1) } };
-        var button = Ui.Flat(grid, () => _shell.Navigation.Push(new SprintSheet()), $"{title}, choose another sprint");
+        var name = new DockPanel { HorizontalSpacing = Sizes.Gap, Children = { Ui.Icon("Icon.ChevronDown"), words } };
+        DockPanel.SetDock(name.Children[0], Dock.Right);
+        var button = Ui.Flat(name, () => _shell.Navigation.Push(new SprintSheet()), $"{title}, choose another sprint");
         button.HorizontalAlignment = HorizontalAlignment.Left;
         button.Padding = new Thickness(Sizes.Edge, Sizes.IconGap, Sizes.Gap, 2);
         return button;
