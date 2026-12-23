@@ -280,7 +280,6 @@ public class BacklogLevelsTests
     public async Task A_second_move_of_an_item_whose_placement_waits_stays_one_question(bool drop, bool confirm)
     {
         await using var page = await Level.OpenAsync("Ideas", 4322);
-        page.GivePlace(4326);
         var release = await page.HoldFirstMoveAsync();
         page.Select(4326);
         page.Page.MoveRow(BacklogOrder.Up);
@@ -301,6 +300,9 @@ public class BacklogLevelsTests
         await Assert.That(page.Board.MoveStory(BacklogOrder.Top)).IsEqualTo(OrderReasons.AskedReason);
         if (confirm)
         {
+            // The read after the first move is done, so only the one after the placement shows its place.
+            await page.Services.Sync.WhenSettledAsync();
+            page.GivePlace(4326);
             await page.ConfirmAsync();
             await Assert.That(page.Sent.Count).IsEqualTo(2);
             await Assert.That(page.Sent[1].Body).IsEqualTo(Body(4326, 0, 4323, 4324));
@@ -308,7 +310,6 @@ public class BacklogLevelsTests
             return;
         }
 
-        page.Fixtures.Capture.MapBody = null;
         page.Actions.CancelCommand.Execute(null);
         await page.PauseAsync();
         await page.Services.Sync.WhenSettledAsync();
