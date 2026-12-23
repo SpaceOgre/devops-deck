@@ -129,15 +129,13 @@ there or what Azure DevOps shows (auto-complete, labels, a status's state). Its 
   queue (merged, or auto-complete cancelled) stays in its place, uncounted and read by id after each refresh, until another
   is selected, a filter or queue is chosen or the page is left (`RowSelection.Kept`); it cannot be given priority, and the
   attention box says "No longer in the merge queue", with the queue's own words when it removed it. The priority actions act on the selection as before.
-- **Detail pane**: the pull request slice's own pane, given the queue's words (`PullRequestPaneTop.SetQueue`): its
+- **Detail pane**: the pull request slice's own (`PullRequestDetailView` on an inner `PullRequestDetailViewModel` whose host
+  is `MergeQueuePanel`), given the queue's words (`PullRequestPaneTop.SetQueue`): its
   [attention box](pull-requests.md#above-the-tabs) always says the queue's sentence (`MergeQueueDetailViewModel.QueueLine`)
-  and note (the age's tooltip), first when the queue is what the pull request waits for, else after what stops it, with the
-  Priority badge. More starts with Make priority or Remove priority, and **Last queue run** (the latest status's `targetUrl`,
-  opened in the browser through `ActionRequest.OpenInBrowser`, off when the status has none). It is
-  (`PullRequestDetailView` on an inner `PullRequestDetailViewModel` whose host is `MergeQueuePanel`): its tabs, actions,
-  keys, Copy and links are the pull request slice's. The selection is the page's own `RowSelection`; the inner pane's
-  selection follows it (it never auto-selects by itself). `SubjectContent` is the inner pane, so the palette's pull
-  request commands act on it; the page's keys are the pull request kind's (`MergeQueueKeyboard`).
+  and note, with the Priority badge. More starts with Make priority or Remove priority, and **Last queue run** (the latest
+  status's `targetUrl`, opened through `ActionRequest.OpenInBrowser`, off without one). The selection is the page's own
+  `RowSelection`; the inner pane's follows it. `SubjectContent` is the inner pane, so the palette's pull request commands act
+  on it; the page's keys are the pull request kind's (`MergeQueueKeyboard`).
 - **Footer and palette**: the one footer with the pull request kind's keys and the filter's `/` (`HasFilter`). The page's
   palette commands (`MergeQueueFeature.Commands`, only on this page): "Merge queue: show only orders-api → main" for each
   other known queue (and "show all queues" when one is chosen), each with its count, "Merge queue: forget the empty queue
