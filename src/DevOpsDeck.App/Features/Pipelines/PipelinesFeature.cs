@@ -1,4 +1,6 @@
 using System.Globalization;
+using DevOpsDeck.App.Features.MyWork;
+using DevOpsDeck.App.Shared.Access;
 using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Shared.Settings;
 using DevOpsDeck.App.Shell;
@@ -39,6 +41,13 @@ public static class PipelinesFeature
     /// <summary>The kind of item a deploy approval is beside the selection: id the approval's GUID.</summary>
     public const string ApprovalItemKind = "approval";
 
+    /// <summary>
+    /// Whether the deploy approvals are left out, because Azure DevOps refused them and the user does not show home's block
+    /// of them anyway: no page then reads them.
+    /// </summary>
+    public static bool AreApprovalsLeftOut(AppSettings settings) =>
+        AccessSettings.Of(settings).LeavesOut(AccessSettings.BlockKey(HomeBlocks.Approvals), AccessArea.Approvals);
+
     public static void Register(ShellBuilder shell)
     {
         ArgumentNullException.ThrowIfNull(shell);
@@ -51,6 +60,7 @@ public static class PipelinesFeature
         {
             RequiresConnection = true,
             ListsKinds = [RunItemKind],
+            Area = AccessArea.Runs,
         });
         shell.AddView<PipelinesViewModel>(() => new PipelinesView());
         shell.AddPageCommands(PageKey, Commands);
@@ -58,10 +68,12 @@ public static class PipelinesFeature
         shell.AddItemKind(new ItemKindDefinition(RunItemKind, "pipeline run", OpenRun)
         {
             Keys = PipelineKeyboard.Kind,
+            Area = AccessArea.Runs,
+            WebAddress = (connection, id) => ItemAddresses.IdOf(id) is { } run ? OpenPipelineRunInBrowser.Url(connection, run) : null,
             Address = Shared.Items.ItemAddressKind.PipelineRun,
             Peek = PipelineRunPeek.ReadAsync,
         });
-        shell.AddItemKind(new ItemKindDefinition(ApprovalItemKind, "deploy approval", OpenApproval) { Keys = ApprovalKeyboard.Kind });
+        shell.AddItemKind(new ItemKindDefinition(ApprovalItemKind, "deploy approval", OpenApproval) { Area = AccessArea.Approvals, Keys = ApprovalKeyboard.Kind });
         foreach (var feed in PipelineNotifications.Feeds())
         {
             shell.AddNotificationKind(feed);

@@ -1,6 +1,8 @@
 using DevOpsDeck.App.Features.Pipelines;
+using DevOpsDeck.App.Shared.Access;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Items;
+using DevOpsDeck.App.Shared.Settings;
 using DevOpsDeck.App.Shell;
 
 namespace DevOpsDeck.App.Features.Deployments;
@@ -18,6 +20,13 @@ public static class DeploymentsFeature
     /// <summary>Whether <paramref name="connection"/> has the page: its profile has at least one deploy target.</summary>
     public static bool IsAvailable(ActiveConnection? connection) => connection?.Profile.HasDeployments == true;
 
+    /// <summary>
+    /// Whether the deployments are left out, because Azure DevOps refused to show the runs and the user does not show this
+    /// page anyway: nothing holds <see cref="DeploymentLists"/> then, on any page.
+    /// </summary>
+    public static bool IsLeftOut(AppSettings settings) =>
+        AccessSettings.Of(settings).LeavesOut(AccessSettings.PageKey(PageKey), AccessArea.Runs);
+
     public static void Register(ShellBuilder shell)
     {
         ArgumentNullException.ThrowIfNull(shell);
@@ -30,6 +39,7 @@ public static class DeploymentsFeature
         {
             RequiresConnection = true,
             ListsKinds = [Pipelines.PipelinesFeature.ApprovalItemKind],
+            Area = AccessArea.Runs,
             IsAvailable = IsAvailable,
             Needs = "a profile with a deployments section",
         });
@@ -52,9 +62,9 @@ public static class DeploymentsFeature
             yield break;
         }
 
-        if (page.Approvals.HasOthers)
+        if (page.Approvals is { HasOthers: true } approvals)
         {
-            var open = page.Approvals.IsOthersOpen;
+            var open = approvals.IsOthersOpen;
             yield return new PaletteCommand(
                 open ? "Deployments: hide approvals waiting for others" : "Deployments: show approvals waiting for others",
                 () => page.StartAction(open ? ApprovalPanel.HideOthersAction : ApprovalPanel.ShowOthersAction))

@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using DevOpsDeck.App.Features.Sprints;
+using DevOpsDeck.App.Shared.Access;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Sync;
 
@@ -23,7 +24,7 @@ public sealed partial class ReleaseLists : ConnectionList<ReleaseData>
     private readonly ProjectRepositories _repositories;
 
     private ReleaseLists(ActiveConnection connection, SyncEngine sync)
-        : base(connection, sync, new SyncSourceOptions(LoadVersionTags.SourceKey(connection), VisibleInterval, BackgroundInterval), ReleasesJsonContext.Default.ReleaseData)
+        : base(connection, sync, new SyncSourceOptions(LoadVersionTags.SourceKey(connection), VisibleInterval, BackgroundInterval) { Area = AccessArea.Releases }, ReleasesJsonContext.Default.ReleaseData)
     {
         _team = TeamReads.For(connection, sync.Time);
         _repositories = ProjectRepositories.For(connection, sync.Time);

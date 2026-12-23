@@ -44,7 +44,8 @@ has the main area the window shows the one footer under all the panes (`MainFoot
 
 **Reads**: none. The tab, its content and its view are the same objects, moved (`ItemViews` keeps the views of the tabs
 shown and of those a step back shows), and a tab that stays on screen is not shown again (`SidePaneViewModel.Arrange`). It
-is read, kept up and refreshed as beside: F5 reads the item, the selection and the lists.
+is read, kept up and refreshed as beside: F5 reads the item, the selection and the lists. An item this person may not see
+is explained as beside (`ItemRefusalView`, in both places), and a page that gets left out under an item gives it back first.
 
 **"Show in …"** (`MainItemViewModel.ListPageOf`, `Shell/ItemListPages`): a page that lists a kind names it in
 `PageDefinition.ListsKinds` and answers `IItemListPage.Lists` from the rows it shows, with its filters, and `SelectItem`.

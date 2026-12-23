@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
              xmlns:items="using:DevOpsDeck.App.Shared.Items"
+             xmlns:side="using:DevOpsDeck.App.Shell.SidePane"
              x:Class="DevOpsDeck.App.Shell.SidePane.MainItemView"
              x:DataType="items:MainItemViewModel">
     <!-- An item moved from the side pane to the main area: a bar with the way back, then the slice's own detail pane. -->
@@ -28,6 +29,7 @@
                 <TextBlock Classes="muted" Margin="{StaticResource Inset.PaneHeader}" TextWrapping="Wrap"
                            IsVisible="{Binding ShowsLoading}" Text="{Binding LoadingText}" />
                 <c:ErrorBanner Text="{Binding ErrorText}" />
+                <side:ItemRefusalView DataContext="{Binding Refusal}" />
             </StackPanel>
             <ContentControl x:Name="ContentHost" IsVisible="{Binding ShowsContent}" />
         </DockPanel>

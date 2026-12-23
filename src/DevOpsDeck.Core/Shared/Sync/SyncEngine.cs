@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization.Metadata;
+using DevOpsDeck.App.Shared.Access;
 using DevOpsDeck.App.Shared.Logging;
 using DevOpsDeck.AzureDevOps;
 
@@ -24,6 +25,18 @@ public sealed class SyncEngine(ISnapshotStore store, TimeProvider time, AppVisib
     public IAppLog Log { get; set; } = NullAppLog.Instance;
 
     /// <summary>
+    /// Whether an area is known to be refused, for a list that reads a part of another area besides its own and can do
+    /// without it. Set by what keeps that.
+    /// </summary>
+    public Func<AccessArea, bool> IsRefused { get; set; } = _ => false;
+
+    /// <summary>
+    /// Raised after every read of a source with an <see cref="SyncSourceOptions.Area"/>, the reads of a hidden window
+    /// included, once all of its own work is done: the handler may stop the source. On the thread the source runs on.
+    /// </summary>
+    public event EventHandler<SyncReadEnd>? ReadEnded;
+
+    /// <summary>
     /// A source for <paramref name="options"/>.Key under <paramref name="connection"/> that loads with
     /// <paramref name="fetch"/>. Pass <paramref name="rateLimit"/> (<c>() =&gt; http.LastRateLimit</c>) so it
     /// slows down when Azure DevOps asks. Call <see cref="SyncSource{T}.Start"/> on the UI thread.
@@ -38,7 +51,7 @@ public sealed class SyncEngine(ISnapshotStore store, TimeProvider time, AppVisib
         Func<CancellationToken, Task<T>>? fetchWhileHidden = null)
         where T : class
     {
-        var source = new SyncSource<T>(options, connection, type, fetch, Store, Time, Visibility, rateLimit, Forget, Log, Asked, fetchWhileHidden);
+        var source = new SyncSource<T>(options, connection, type, fetch, Store, Time, Visibility, rateLimit, Forget, Log, Asked, fetchWhileHidden, end => ReadEnded?.Invoke(this, end));
         lock (_gate)
         {
             _sources.Add(source);

@@ -24,6 +24,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
     private readonly Dictionary<string, object> _pageViewModels = new(StringComparer.OrdinalIgnoreCase);
     private readonly FeatureContext _context;
     private readonly ShellActions _actions;
+    private readonly ItemRefusals _refusals;
     private readonly ShellCommands _commands;
     private readonly ExitGuard _exitGuard;
     private readonly PaletteRecent _recent;
@@ -37,7 +38,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
     /// <inheritdoc />
     public bool CanBack => BackTarget() is not null;
 
-    // Where Back goes: the page Settings was opened from, or the start page when that one has been turned off; null when
+    // Where Back goes: the page Settings was opened from, or the start page when that one is off or left out; null when
     // there is nowhere to go.
     private PageDefinition? BackTarget()
     {
@@ -46,7 +47,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
             return null;
         }
 
-        if (!page.SwitchedOnIn(Services.Settings.Current))
+        if (!FeatureRegistry.IsShownIn(page, Services.Settings.Current))
         {
             page = _registry.StartPage(Services.Connection.Current) is { } start ? _registry.FindPage(start) : null;
             if (page is null || string.Equals(page.Key, SettingsPage, StringComparison.OrdinalIgnoreCase))
@@ -84,9 +85,12 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
             Time = services.Time,
         };
 
+        _refusals = new ItemRefusals(registry, services);
         _actions = new ShellActions(this, registry);
         _commands = new ShellCommands(this, registry, _context, _recent, _visited, exit);
         _exitGuard = new ExitGuard(this, () => _pageViewModels.Values, services);
+        services.Access.IsHeld = () => services.Actions.IsBusy || services.Drafts.Any(d => d.Unsent is not null)
+            || _pageViewModels.Values.OfType<IHoldsSend>().Any(p => p.HasUnsent);
         _exitGuard.PropertyChanged += (_, e) => OnPropertyChanged(e);
 
         // Pages hand it to their panels, so a link in a detail pane opens beside.
@@ -333,6 +337,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
         var settings = Services.Settings.Current;
         var connection = Services.Connection.Current;
         string? off = null;
+        string? leftOut = null;
         foreach (var key in feed.OtherPages.Prepend(feed.SummaryPage))
         {
             if (_registry.FindPage(key) is not { } page || !page.AvailableFor(connection))
@@ -347,11 +352,13 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
                 return;
             }
 
+            leftOut ??= off is null && page.SwitchedOnIn(settings) && page.LeftOutIn(settings) ? page.LeftOutNotice : null;
+
             // Only the first page is named: the summary's own.
             off ??= _registry.IsAvailable(page, connection) ? $"The {block} block of {page.Title}" : page.Title;
         }
 
-        Panes.Notice = $"{off ?? "The page"} is turned off. Settings › Pages turns it on.";
+        Panes.Notice = leftOut ?? $"{off ?? "The page"} is turned off. Settings › Pages turns it on.";
     }
 
     [RelayCommand]
@@ -382,7 +389,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
         var lists = Services.Sync.RefreshedAsync(() => (page as IRefreshable)?.Refresh());
         if ((page as IPanePage)?.SubjectContent is IPaneRefresh subject)
         {
-            RefreshLater(lists, subject, since, () => press == _refreshes && ReferenceEquals((CurrentPage as IPanePage)?.SubjectContent, subject));
+            _paneRefreshes.Later(lists, subject, since, () => press == _refreshes && ReferenceEquals((CurrentPage as IPanePage)?.SubjectContent, subject));
         }
 
         var tabRefresh = ++_tabRefreshes;
@@ -401,22 +408,14 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
     private long _refreshes;
     private long _tabRefreshes;
 
-    // The pane refreshes still waiting for what F5 asked for first: WhenIdleAsync waits for them, or it would answer
-    // before a pane has started its reads.
-    private Task _paneRefreshes = Task.CompletedTask;
-
-    private void RefreshLater(Task first, IPaneRefresh pane, long since, Func<bool> stillFor)
-    {
-        var refresh = RefreshAfterAsync(first, pane, since, stillFor);
-        _paneRefreshes = _paneRefreshes.IsCompleted ? refresh : Task.WhenAll(_paneRefreshes, refresh);
-    }
+    private readonly PaneRefreshes _paneRefreshes = new();
 
     private void RefreshTabContent(IItemTab tab, Task first, long since, long tabRefresh)
     {
         var refresh = _refreshes;
         if (tab.Content is IPaneRefresh pane)
         {
-            RefreshLater(first, pane, since, () => refresh == _refreshes && tabRefresh == _tabRefreshes
+            _paneRefreshes.Later(first, pane, since, () => refresh == _refreshes && tabRefresh == _tabRefreshes
                 && ShownTabs().Contains(tab) && ReferenceEquals(tab.Content, pane));
         }
     }
@@ -453,25 +452,6 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
         }
     }
 
-    // A pane reads again once what F5 asked for first is in (a list read that failed or stopped counts as in), if it is
-    // still the pane F5 was pressed for (stillFor).
-    private static async Task RefreshAfterAsync(Task first, IPaneRefresh pane, long since, Func<bool> stillFor)
-    {
-        try
-        {
-            await first;
-        }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
-        {
-            // A read that failed shows its own error; the pane still reads what it read.
-        }
-
-        if (stillFor())
-        {
-            pane.RefreshInPane(since);
-        }
-    }
-
     /// <summary>
     /// F5 refreshes the page and Shift+F5 refreshes the focused pane, except while a confirm dialog or a form is open (or an
     /// action is being sent) or the palette is open, when it does nothing, so nothing changes behind what the user is
@@ -503,6 +483,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
 
     /// <inheritdoc />
     public IItemTab? OpenBeside(ItemRef item) => Open(item).Tab;
+
+    /// <inheritdoc />
+    public IItemTab? OpenBeside(ItemRef item, Func<Task> inBrowser) => Open(item, inBrowser).Tab;
 
     /// <inheritdoc />
     public bool ShowChoices(string prompt, IReadOnlyList<ItemChoice> choices)
@@ -561,7 +544,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
 
     // Opens a tab for the item, or, when the item is the list's selection (the detail pane shows it already), focuses the
     // detail pane: one item is never shown twice side by side by a link.
-    private (Opened How, IItemTab? Tab) Open(ItemRef item)
+    private (Opened How, IItemTab? Tab) Open(ItemRef item, Func<Task>? inBrowser = null)
     {
         if (_registry.FindItemKind(item.Kind) is not { } kind)
         {
@@ -598,6 +581,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
 
         // The side pane takes the focus where it is drawn (a page with a list and a detail pane).
         var shown = SidePane.Open(tab, kind.Keys, focus: CurrentPage is IPanePage);
+        SidePane.Explain(shown, _refusals.Explain, inBrowser);
         _recent.Opened(shown, kind.IsLocal);
         return (Opened.Tab, shown);
     }
@@ -608,8 +592,11 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
     /// </summary>
     public async Task WhenIdleAsync()
     {
+        // What is checked again may bring a page back.
+        await Services.Access.Checked;
+
         // First: the loads awaited below include the ones these start.
-        await _paneRefreshes;
+        await _paneRefreshes.Waiting;
 
         if (CurrentPage is ILoadingPage loading)
         {
@@ -706,7 +693,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
         string? shown = null;
         foreach (var page in _registry.Pages.Where(p => _pageViewModels.ContainsKey(p.Key)).ToList())
         {
-            var off = !page.SwitchedOnIn(settings);
+            var off = !FeatureRegistry.IsShownIn(page, settings);
             if (!off && (page.Shape?.Invoke(settings) ?? string.Empty) == _shapes.GetValueOrDefault(page.Key, string.Empty))
             {
                 continue;
@@ -736,6 +723,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
         if (shown is not null)
         {
             Show(shown, byUser: false);
+            if (_registry.FindPage(shown) is { } left && left.SwitchedOnIn(settings) && left.LeftOutIn(settings))
+            {
+                Panes.Notice = left.LeftOutNotice;
+            }
         }
     }
 

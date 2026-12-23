@@ -2,6 +2,8 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DevOpsDeck.App.Features.MyWork;
+using DevOpsDeck.App.Shared.Access;
+using DevOpsDeck.App.Shared.Lists;
 using DevOpsDeck.App.Shared.Settings;
 using DevOpsDeck.App.Shared.Sync;
 using DevOpsDeck.App.Shell;
@@ -14,10 +16,10 @@ namespace DevOpsDeck.App.Features.Settings;
 /// </summary>
 public sealed partial class PagesViewModel : ObservableObject
 {
-    /// <summary><c>--action page:&lt;key&gt;:on|off|up|down</c>.</summary>
+    /// <summary><c>--action page:&lt;key&gt;:on|off|up|down|anyway|leave-out</c>.</summary>
     public const string PageActionPrefix = "page:";
 
-    /// <summary><c>--action block:&lt;key&gt;:on|off|up|down</c> (a block of home).</summary>
+    /// <summary><c>--action block:&lt;key&gt;:on|off|up|down|anyway|leave-out</c> (a block of home).</summary>
     public const string BlockActionPrefix = "block:";
 
     /// <summary><c>--action start:&lt;key&gt;</c> sets "Start on".</summary>
@@ -25,6 +27,9 @@ public sealed partial class PagesViewModel : ObservableObject
 
     /// <summary><c>--action reset-pages</c> is "Reset to default".</summary>
     public const string ResetActionName = "reset-pages";
+
+    /// <summary><c>--action check-access</c> is "Check again".</summary>
+    public const string CheckActionName = "check-access";
 
     private readonly AppServices _services;
     private readonly FeatureRegistry _registry;
@@ -36,8 +41,23 @@ public sealed partial class PagesViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(registry);
         _services = services;
         _registry = registry;
+        Access = services.Access;
         Read();
     }
+
+    /// <summary>What Azure DevOps refuses, and its "Check again".</summary>
+    public AccessKeeper Access { get; }
+
+    /// <summary>Whether anything is refused, left out or shown anyway: "Check again" is there.</summary>
+    [ObservableProperty]
+    public partial bool HasRefusals { get; private set; }
+
+    /// <summary>What Azure DevOps refused, also what no row on this tab shows, and when it is asked again.</summary>
+    [ObservableProperty]
+    public partial string RefusedText { get; private set; } = string.Empty;
+
+    [RelayCommand]
+    public void CheckAgain() => _ = Access.CheckAsync();
 
     /// <summary>Raised after a row's own Move button or key moved it, so the view keeps the focus on that row.</summary>
     public event EventHandler<RowMovedEventArgs>? RowMoved;
@@ -89,6 +109,7 @@ public sealed partial class PagesViewModel : ObservableObject
                 row.IsAvailable = available;
                 row.IsOn = page.SwitchedOnIn(settings);
                 row.Note = available ? null : $"Needs {page.Needs ?? "something this connection does not have"}.";
+                ReadAccess(row, AccessSettings.PageKey(page.Key), page.Area);
             }
 
             Sync(Blocks, HomeBlocks.Ordered(settings.PageOptions), key =>
@@ -105,12 +126,19 @@ public sealed partial class PagesViewModel : ObservableObject
             {
                 row.IsAvailable = true;
                 row.IsOn = !settings.PageOptions.IsBlockOff(row.Key);
+                row.Note = null;
+                ReadAccess(row, AccessSettings.BlockKey(row.Key), HomeBlocks.All.First(b => b.Key == row.Key).Area);
                 if (row.HasRunDays)
                 {
                     row.SelectedRunDays = row.RunDayChoices.First(c => c.Days == settings.PipelineRunOptions.FailedDays);
                 }
             }
 
+            var refused = Access.Current.Areas;
+            HasRefusals = refused.Count > 0;
+            RefusedText = HasRefusals
+                ? $"Azure DevOps refused to show {WordText.Join([.. refused.Select(a => a.Refused)])}. It is asked again at each start, so new access shows by itself."
+                : string.Empty;
             var choices = _registry.AvailablePages(connection).Where(p => p.IsListed).Select(p => new StartChoice(p.Key, p.Title)).ToList();
             if (!choices.SequenceEqual(StartChoices))
             {
@@ -136,6 +164,21 @@ public sealed partial class PagesViewModel : ObservableObject
         }
     }
 
+    // Says why a row the user has on is left out, or that it shows although it is refused. The switch stays the user's own.
+    private void ReadAccess(PlaceRow row, string place, AccessArea? area)
+    {
+        var known = Access.Current;
+        var refusedAt = row is { IsAvailable: true, IsOn: true } ? known.RefusedAt(area) : null;
+        row.IsLeftOut = refusedAt is not null && !known.IsShownAnyway(place);
+        row.IsShownAnyway = refusedAt is not null && known.IsShownAnyway(place);
+        row.ShowAnyway = shown => Access.ShowAnyway(place, shown);
+        if (refusedAt is { } at)
+        {
+            var refused = $"Azure DevOps refused to show {area!.Refused} ({Access.TimeOf(at)})";
+            row.Note = row.IsLeftOut ? $"Left out: {refused}" : $"Shown anyway: {refused}";
+        }
+    }
+
     /// <summary>The <c>--action</c> names of the tab; false for another name, an unknown key or a change that cannot be made.</summary>
     public bool StartAction(string name)
     {
@@ -144,6 +187,12 @@ public sealed partial class PagesViewModel : ObservableObject
         {
             Reset();
             return true;
+        }
+
+        if (string.Equals(name, CheckActionName, StringComparison.OrdinalIgnoreCase))
+        {
+            CheckAgain();
+            return HasRefusals;
         }
 
         if (name.StartsWith(StartActionPrefix, StringComparison.OrdinalIgnoreCase))
@@ -177,6 +226,12 @@ public sealed partial class PagesViewModel : ObservableObject
             case "ON" or "OFF" when row.IsAvailable:
                 row.IsOn = string.Equals(parts[2], "on", StringComparison.OrdinalIgnoreCase);
                 return true;
+            case "ANYWAY" when row.IsLeftOut:
+                row.ShowAnywayNow();
+                return true;
+            case "LEAVE-OUT" when row.IsShownAnyway:
+                row.LeaveOut();
+                return true;
             case "UP" when row.CanMoveUp:
                 row.MoveUp();
                 return true;
@@ -192,6 +247,7 @@ public sealed partial class PagesViewModel : ObservableObject
         name is not null && (name.StartsWith(PageActionPrefix, StringComparison.OrdinalIgnoreCase)
             || name.StartsWith(BlockActionPrefix, StringComparison.OrdinalIgnoreCase)
             || name.StartsWith(StartActionPrefix, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(name, CheckActionName, StringComparison.OrdinalIgnoreCase)
             || string.Equals(name, ResetActionName, StringComparison.OrdinalIgnoreCase));
 
     partial void OnSelectedStartChanged(StartChoice? value)
@@ -320,6 +376,22 @@ public sealed partial class PlaceRow : ObservableObject
     public partial string? Note { get; set; }
 
     public bool HasNote => Note is not null;
+
+    /// <summary>On, and left out all the same: Azure DevOps refused it. "Show anyway" stands where the switch does.</summary>
+    [ObservableProperty]
+    public partial bool IsLeftOut { get; set; }
+
+    /// <summary>Refused, and shown because the user asked for it: "Leave out" undoes that.</summary>
+    [ObservableProperty]
+    public partial bool IsShownAnyway { get; set; }
+
+    internal Action<bool>? ShowAnyway { get; set; }
+
+    [RelayCommand]
+    public void ShowAnywayNow() => ShowAnyway?.Invoke(true);
+
+    [RelayCommand]
+    public void LeaveOut() => ShowAnyway?.Invoke(false);
 
     /// <summary>"Show failed runs for", on the pipeline runs block only; empty on every other row.</summary>
     public IReadOnlyList<RunDaysChoice> RunDayChoices { get; init; } = [];

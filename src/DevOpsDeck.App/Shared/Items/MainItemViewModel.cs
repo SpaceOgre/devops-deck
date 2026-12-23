@@ -77,7 +77,10 @@ public sealed partial class MainItemViewModel : ObservableObject, IPanePage
 
     public bool ShowsContent => Active?.Tab.LoadedAt is not null;
 
-    public string? ErrorText => Active?.Tab.ErrorText;
+    public string? ErrorText => Refusal is null ? Active?.Tab.ErrorText : null;
+
+    /// <summary>What is shown in place of an item this person may not see, else null.</summary>
+    public ItemRefusal? Refusal => Active?.Refusal;
 
     /// <summary>What going back shows: the page's name, or the item that had the main area before this one.</summary>
     public string? BackText => _steps is [.., var step] ? step.Previous?.Tab.Name ?? PageTitle?.Invoke() ?? "the page" : null;
@@ -87,8 +90,23 @@ public sealed partial class MainItemViewModel : ObservableObject, IPanePage
 
     private ItemListPage? ListPage => Active is { } active ? ListPageOf?.Invoke(active.Tab.Ref) : null;
 
-    /// <summary>The tabs that had the main area before the item there now: they stand before the page's selection beside.</summary>
-    internal IEnumerable<SidePaneTab> Earlier => _steps.Select(s => s.Previous).OfType<SidePaneTab>().Reverse().Distinct();
+    /// <summary>
+    /// The side pane's strip: the item tabs, after the selection's tab in a narrow window. While an item has the main area:
+    /// the items that had it before, the selection's tab, the others; in a narrow window that item is first.
+    /// </summary>
+    internal IEnumerable<StripTab> Strip()
+    {
+        var narrow = _side is { IsStage: true, HasTabs: true };
+        if (Active is not { } main)
+        {
+            return narrow ? _side.Tabs.Prepend<StripTab>(_side.Selection) : _side.Tabs;
+        }
+
+        var earlier = _steps.Select(s => s.Previous).ToHashSet();
+        IEnumerable<StripTab> page = _side.HasSelectionBeside ? [_side.Selection] : [];
+        var strip = _side.Tabs.Where(earlier.Contains).Concat(page).Concat(_side.Tabs.Where(t => !earlier.Contains(t)));
+        return narrow ? strip.Prepend(main) : strip;
+    }
 
     /// <summary>The tabs whose views are kept as they are: going back shows them with their scroll places.</summary>
     internal IEnumerable<SidePaneTab> Kept => _steps.SelectMany(s => new[] { s.Moved, s.Previous, s.Shown }).OfType<SidePaneTab>().Distinct();
@@ -257,11 +275,12 @@ public sealed partial class MainItemViewModel : ObservableObject, IPanePage
         }
     }
 
-    private void RaiseItem()
+    internal void RaiseItem()
     {
         OnPropertyChanged(nameof(ShowsLoading));
         OnPropertyChanged(nameof(ShowsContent));
         OnPropertyChanged(nameof(ErrorText));
+        OnPropertyChanged(nameof(Refusal));
     }
 }
 

@@ -195,6 +195,21 @@ public sealed partial class SidePaneTab : StripTab
     /// <summary>The kind's keys, or null.</summary>
     public KeyKind? Keys { get; }
 
+    // Says when the item may not be seen, given what opens the link it was opened by (null when it was opened by its id).
+    private Func<IItemTab, Func<Task>?, ItemRefusal?>? _explain;
+    private Func<Task>? _inBrowser;
+
+    /// <summary>Why the item may not be seen, or null.</summary>
+    internal ItemRefusal? Refusal => _explain?.Invoke(Tab, _inBrowser);
+
+    /// <summary>See <see cref="SidePaneViewModel.Explain"/>.</summary>
+    internal void Explain(Func<IItemTab, Func<Task>?, ItemRefusal?> explain, Func<Task>? inBrowser)
+    {
+        _explain = explain;
+        _inBrowser = inBrowser ?? _inBrowser;
+        OnPropertyChanged(nameof(DisplayTitle));
+    }
+
     /// <summary>The side pane's active tab: the one it shows (in a narrow window, while the side pane has the focus).</summary>
     [ObservableProperty]
     public partial bool IsActive { get; internal set; }
@@ -216,6 +231,7 @@ public sealed partial class SidePaneTab : StripTab
     /// <summary>What the tab shows as its title: the item's, else "Loading…" while it is read, else "Could not load".</summary>
     public override string? DisplayTitle => Tab.Title is { Length: > 0 } title ? title
         : Tab.IsLoading ? "Loading…"
+        : Refusal is not null ? "No access"
         : Tab.ErrorText is not null ? "Could not load"
         : null;
 

@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
+using DevOpsDeck.App.Shared.Access;
 using DevOpsDeck.App.Shared.Checkouts;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Secrets;
@@ -27,7 +28,7 @@ public sealed class FixtureMode : IDisposable
         Manifest = manifest;
         Organization = organization;
         Paths = paths;
-        Handler = new FixtureHandler(folder, organization.BaseUri, manifest.Responses ?? [], organization.Name);
+        Handler = new FixtureHandler(folder, organization.BaseUri, manifest.Responses ?? [], organization.Name) { Refused = manifest.Refused ?? [] };
         Time = manifest.Now is { } now ? new FixtureClock(now, TimeProvider.System) : TimeProvider.System;
     }
 
@@ -62,23 +63,24 @@ public sealed class FixtureMode : IDisposable
     {
         mode = null;
         var full = Path.GetFullPath(folder);
-        var manifestPath = Path.Combine(full, ManifestName);
-        if (!File.Exists(manifestPath))
+        if (!TryRead(full, out var manifest, out error))
         {
-            error = $"--fixtures: {manifestPath} does not exist.";
             return false;
         }
 
-        FixtureManifest? manifest;
-        try
+        if (manifest?.BasedOn is { } other)
         {
-            manifest = JsonSerializer.Deserialize(File.ReadAllText(manifestPath), FixtureJsonContext.Default.FixtureManifest);
+            var own = manifest;
+            full = Path.GetFullPath(Path.Combine(full, other));
+            if (!TryRead(full, out manifest, out error))
+            {
+                return false;
+            }
+
+            manifest = manifest is null ? null : manifest with { Refused = own.Refused, LeftOut = own.LeftOut };
         }
-        catch (JsonException ex)
-        {
-            error = $"--fixtures: {manifestPath} is not valid (line {ex.LineNumber + 1}): {ex.Message}";
-            return false;
-        }
+
+        var manifestPath = Path.Combine(full, ManifestName);
 
         if (manifest?.Connection is not { } connection)
         {
@@ -104,6 +106,29 @@ public sealed class FixtureMode : IDisposable
         mode = new FixtureMode(full, now is null ? manifest : manifest with { Now = now }, organization, new AppPaths(data));
         error = null;
         return true;
+    }
+
+    private static bool TryRead(string folder, out FixtureManifest? manifest, [NotNullWhen(false)] out string? error)
+    {
+        manifest = null;
+        error = null;
+        var path = Path.Combine(folder, ManifestName);
+        if (!File.Exists(path))
+        {
+            error = $"--fixtures: {path} does not exist.";
+            return false;
+        }
+
+        try
+        {
+            manifest = JsonSerializer.Deserialize(File.ReadAllText(path), FixtureJsonContext.Default.FixtureManifest);
+            return true;
+        }
+        catch (JsonException ex)
+        {
+            error = $"--fixtures: {path} is not valid (line {ex.LineNumber + 1}): {ex.Message}";
+            return false;
+        }
     }
 
     /// <summary>The text of the manifest's <see cref="FixtureConnection.ProfileFile"/>, or null without one.</summary>
@@ -146,6 +171,11 @@ public sealed class FixtureMode : IDisposable
             userId: null,
             withProfile ? connection.Profile : null,
             profileDocument: withProfile ? ProfileText : null)));
+        if (Manifest.LeftOut is { Count: > 0 } known)
+        {
+            settings.Update(s => s with { Access = AccessSettings.Of(s).WithRefused([.. known.Select(AccessArea.Find).OfType<AccessArea>()], Time.GetUtcNow()) });
+        }
+
         secrets.Write(ConnectionService.SecretKey(Organization), Token);
     }
 

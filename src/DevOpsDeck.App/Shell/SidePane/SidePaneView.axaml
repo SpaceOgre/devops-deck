@@ -3,6 +3,7 @@
              xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
              xmlns:design="using:DevOpsDeck.App.Shared.Design"
              xmlns:items="using:DevOpsDeck.App.Shared.Items"
+             xmlns:side="using:DevOpsDeck.App.Shell.SidePane"
              x:Class="DevOpsDeck.App.Shell.SidePane.SidePaneView"
              x:DataType="items:SidePaneViewModel">
     <!-- The side pane: the items opened beside the selection, one tab each, the shown one's detail pane under them. In a
@@ -48,6 +49,7 @@
                     <TextBlock Classes="muted" Margin="{StaticResource Inset.PaneHeader}" TextWrapping="Wrap"
                                IsVisible="{Binding ShowsLoading}" Text="{Binding LoadingText}" />
                     <c:ErrorBanner Text="{Binding ShownErrorText}" />
+                    <side:ItemRefusalView DataContext="{Binding ShownRefusal}" />
                 </StackPanel>
                 <ContentControl x:Name="ContentHost" IsVisible="{Binding ShowsContent}" />
             </DockPanel>

@@ -33,6 +33,9 @@ contract is `ApprovalPanel`, `ApprovalSections` (home), `ApprovalGroups` (the De
   (`IApprovalTargets.State`, `IApprovalTargets.Covers`). When no target waits for a pending one, targets read before it
   was first seen know nothing of it, so they count as not read for it (`IApprovalTargets.StateOf`,
   `DeploymentLists.IsReadSince`).
+- While Azure DevOps refuses the runs the targets are not read at all
+  ([Limited access](limited-access.md#what-is-kept-and-asked-again)). They then count as failed, not as "nothing to say"
+  (`DeploymentApprovalTargets.State`), and the reason names the refusal (`ApprovalSnapshot.TargetsRefused`).
 - An approval opened beside, also from a notification, follows the same rules: it is read by id or taken from the list,
   and its tab holds its own lease on the targets while the approval waits (`AppServices.DeployTargets`).
 - Before the `PATCH` for others the approval is read again; no longer pending or allowed, and nothing is sent.

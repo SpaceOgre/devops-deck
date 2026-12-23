@@ -24,6 +24,7 @@ guide and [quirks.md](docs/agents/quirks.md), which says what is and is not veri
 | [pull-request-checks.md](docs/agents/pull-request-checks.md) | A pull request's checks: which count, where one leads, why it failed, its tests, a newer run, Re-queue, Make optional | `PullRequestChecks`, `PullRequestRules.Checks`, `CheckLinks`, `CheckTests`, `RunFailure`, `NewerRuns`, `RequeueCheck`, `MakeCheckOptional` |
 | [pull-request-threads.md](docs/agents/pull-request-threads.md) | The Comments tab: which threads show, their order, steady reloads, thread actions, likes, mentions, suggesting people while typing | `PullRequestComments`, `ThreadRow`, `PullRequestMentions`, `PullRequestMentionSources`, `Shared/Mentions/`; anything that sends or shows a comment |
 | [diff-viewer.md](docs/agents/diff-viewer.md) | The Files tab, the file tree and viewed marks, a file's diff, find and the matching word, comments in the diff, the changes since my last review, one commit's changes, measuring them | `DiffFiles`, `FileDiffViewModel`, `DiffThreads`, `FileTree`, `ReviewSince`, `CommitDiffViewModel`, `DiffView`, `Shared/Design/Diff/`, `tools/fixtures/make_diff_4821.py`, `make_commits_4821.py`, `make_stress.py` |
+| [limited-access.md](docs/agents/limited-access.md) | A person who may not see everything: when a page or block is left out (the rule, the areas), what is kept and asked again, home's line, Settings › Pages, notifications, an item one may not see | `Shared/Access/`, `LeftOutLine`, `ItemRefusals`, `fixtures/work-items-only/`; **a new list, page, home block, notification kind or item kind** |
 | [merge-queue.md](docs/agents/merge-queue.md) | The Merge queue page: when it exists (profile and Settings switch), what it covers, groups per queue (known queues kept empty), the queue choice and filter, the row, the read and its request counts, Make priority and Remove priority, what notifications would need | `Features/MergeQueue/`, `Shared/Settings/MergeQueuePageSettings.cs`, `LoadPullRequests.MergeQueueAsync`, the label calls in `GitClient`, `fixtures/default/pullrequests/statuses-48*.json` and `label-*.json` |
 | [work-items-sprints.md](docs/agents/work-items-sprints.md) | Sprint phase rules, the Sprints page (team items, scope, filters), work items (rows, the pane, its tabs, comments, actions, states and colours), environments of a work item | `Features/Sprints/`, `Features/WorkItems/`, `fixtures/default/workitems/`, `iterations.json`, `tools/fixtures/make_workitem_*.py` |
 | [pipelines.md](docs/agents/pipelines.md) | My runs on home and when a failure goes, hiding a run, the run pane, stages and stopped stages, rerun and cancel, the Pipelines page and its two views, Run new | `Features/Pipelines/`, `fixtures/default/pipelines/`, `tools/fixtures/make_pipeline_windows.py`, `make_pipeline_list.py`, `make_run_new.py` |
@@ -108,6 +109,7 @@ src/
                                 VersionNames (a version tag read with versioning.tag: the one parser both slices use)
       Mentions/                 suggesting people while @ is typed in a comment: the text model and the list's state
       Tags/                     the tag editor and picker of a pull request and a work item, the tags' names and colours
+      Access/                   what the signed-in person may not see: the areas and the rule (Core), what is kept, asking again
       Actions/                  the confirm-then-send pipeline for every write to Azure DevOps (see "Actions")
     Shell/                      main window, rail, navigation, command palette, arguments, Fixtures/ (fixture mode),
                                 SidePane/ (its view), the notification service, tray and single instance, the probes
@@ -116,6 +118,7 @@ src/
   DevOpsDeck.Phone.Fixtures/    the invented Azure DevOps of the phone app's fixture build and tests
   DevOpsDeck.Android/           the phone app's screens (Avalonia); not in the solution, needs the Android workload
 fixtures/default/               invented Azure DevOps responses for fixture mode (see "Fixture mode")
+fixtures/work-items-only/       the default set for a person who may only see work items (it refuses the rest)
 fixtures/other-team/            a second project whose team works in another way: its own process, no profile (generated)
 fixtures/stress/                three invented pull requests with many threads and files, for --timing-probe (generated)
 profiles/                       example.profile.json (invented)

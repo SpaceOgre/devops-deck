@@ -1,5 +1,6 @@
 using DevOpsDeck.App.Features.Pipelines;
 using DevOpsDeck.App.Shared.Connection;
+using DevOpsDeck.App.Shared.Settings;
 using DevOpsDeck.App.Shared.Sync;
 
 namespace DevOpsDeck.App.Features.Deployments;
@@ -12,58 +13,99 @@ namespace DevOpsDeck.App.Features.Deployments;
 /// while <see cref="IsNeeded"/> (home: while an approval waits for me; the Deployments page: while it is shown; an approval
 /// opened beside: while it waits for an answer), so a page with no approval waiting reads no deploy target. Until the
 /// targets are read it judges nothing, and an approval of a pipeline they cover cannot be answered
-/// (<see cref="ApprovalRules.WithTargets"/>).
+/// (<see cref="ApprovalRules.WithTargets"/>). While the deployments are left out (<see cref="DeploymentsFeature.IsLeftOut"/>)
+/// it holds no lease and counts as failed, so such an approval says that it was not compared and cannot be answered.
 /// </summary>
 public sealed class DeploymentApprovalTargets : IApprovalTargetsLease
 {
     private readonly ActiveConnection _connection;
     private readonly SyncEngine _sync;
     private Shared.Sync.ConnectionShared<DeploymentLists>.Lease? _lease;
+    private readonly SettingsStore _settings;
     private bool _isPageVisible;
+    private bool _isNeeded;
 
-    private DeploymentApprovalTargets(ActiveConnection connection, SyncEngine sync)
+    private DeploymentApprovalTargets(ActiveConnection connection, SyncEngine sync, SettingsStore settings)
     {
         _connection = connection;
         _sync = sync;
+        _settings = settings;
     }
 
     public event EventHandler? Changed;
 
     /// <summary>The targets of <paramref name="connection"/>'s profile, or null when it has none (the approvals' own rule then stands).</summary>
-    public static DeploymentApprovalTargets? For(ActiveConnection connection, SyncEngine sync)
+    public static DeploymentApprovalTargets? For(ActiveConnection connection, SyncEngine sync, SettingsStore settings)
     {
         ArgumentNullException.ThrowIfNull(connection);
         ArgumentNullException.ThrowIfNull(sync);
-        return connection.Profile.HasDeployments ? new DeploymentApprovalTargets(connection, sync) : null;
+        ArgumentNullException.ThrowIfNull(settings);
+        return connection.Profile.HasDeployments ? new DeploymentApprovalTargets(connection, sync, settings) : null;
     }
 
     /// <summary>The targets, while needed; null otherwise.</summary>
     public DeploymentLists? Lists => _lease?.Value;
 
-    /// <summary>Whether something must be judged: holds a lease on the targets while true, gives it back when false.</summary>
+    /// <summary>Whether something must be judged: holds a lease on the targets while true and they are not left out, gives it back when false.</summary>
     public bool IsNeeded
     {
-        get => _lease is not null;
+        get => _isNeeded;
         set
         {
-            if (value && _lease is null)
+            if (_isNeeded == value)
             {
-                _lease = DeploymentLists.Acquire(_connection, _sync);
-                _lease.IsPageVisible = _isPageVisible;
-                _lease.Value.TargetsChanged += OnTargetsChanged;
-                _lease.Value.Source.Refreshed += OnRefreshed;
-                _lease.Value.Source.PropertyChanged += OnSourceChanged;
-                Changed?.Invoke(this, EventArgs.Empty);
+                return;
             }
-            else if (!value && _lease is { } lease)
+
+            _isNeeded = value;
+            if (value)
             {
-                lease.Value.TargetsChanged -= OnTargetsChanged;
-                lease.Value.Source.Refreshed -= OnRefreshed;
-                lease.Value.Source.PropertyChanged -= OnSourceChanged;
-                _lease = null;
-                lease.Dispose();
-                Changed?.Invoke(this, EventArgs.Empty);
+                _settings.Changed += OnSettingsChanged;
             }
+            else
+            {
+                _settings.Changed -= OnSettingsChanged;
+            }
+
+            Follow(_settings.Current);
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    public bool IsLeftOut => DeploymentsFeature.IsLeftOut(_settings.Current);
+
+    // Holds the lease while it is needed and may be read. Whether that changed.
+    private bool Follow(AppSettings settings)
+    {
+        var wanted = _isNeeded && !DeploymentsFeature.IsLeftOut(settings);
+        if (wanted && _lease is null)
+        {
+            _lease = DeploymentLists.Acquire(_connection, _sync);
+            _lease.IsPageVisible = _isPageVisible;
+            _lease.Value.TargetsChanged += OnTargetsChanged;
+            _lease.Value.Source.Refreshed += OnRefreshed;
+            _lease.Value.Source.PropertyChanged += OnSourceChanged;
+            return true;
+        }
+
+        if (!wanted && _lease is { } lease)
+        {
+            lease.Value.TargetsChanged -= OnTargetsChanged;
+            lease.Value.Source.Refreshed -= OnRefreshed;
+            lease.Value.Source.PropertyChanged -= OnSourceChanged;
+            _lease = null;
+            lease.Dispose();
+            return true;
+        }
+
+        return false;
+    }
+
+    private void OnSettingsChanged(object? sender, AppSettings settings)
+    {
+        if (Follow(settings))
+        {
+            Changed?.Invoke(this, EventArgs.Empty);
         }
     }
 
@@ -121,6 +163,7 @@ public sealed class DeploymentApprovalTargets : IApprovalTargetsLease
     // While nothing is needed nothing is judged: that is not read, so no approval of theirs is answered on it.
     public ApprovalReadState State => _lease?.Value switch
     {
+        null when _isNeeded && IsLeftOut => ApprovalReadState.Failed,
         null => ApprovalReadState.Reading,
         { Source.LastError: not null } => ApprovalReadState.Failed,
         { HasRead: true } => ApprovalReadState.Read,

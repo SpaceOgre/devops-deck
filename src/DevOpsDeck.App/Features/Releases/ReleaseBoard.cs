@@ -8,6 +8,7 @@ using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Design;
 using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Shared.Profiles;
+using DevOpsDeck.App.Shared.Settings;
 using DevOpsDeck.App.Shared.Sync;
 using DevOpsDeck.App.Shell;
 
@@ -34,6 +35,7 @@ public sealed partial class ReleaseBoard : ObservableObject, IReleaseDetailHost,
     private Guid? _nextLater;
     private ConnectionShared<ReleaseLists>.Lease? _lease;
     private ConnectionShared<DeploymentLists>.Lease? _deployments;
+    private readonly SettingsStore _settings;
 
     /// <param name="connection">The active connection (its profile has <c>versioning</c>).</param>
     /// <param name="services">The app's services.</param>
@@ -44,6 +46,7 @@ public sealed partial class ReleaseBoard : ObservableObject, IReleaseDetailHost,
         Connection = connection ?? throw new ArgumentNullException(nameof(connection));
         Opener = opener;
         _sync = services.Sync;
+        _settings = services.Settings;
         Environments = ReleaseAttempts.Environments(connection.Profile);
         Headers = [.. Environments.Select(e => new EnvironmentHeader(e, EnvironmentTone.Of(connection.Profile, e), EnvironmentTone.ColourOf(connection.Profile, e)))];
         Detail = new ReleaseDetailViewModel(this, services.Actions, services.Launcher, services.Clipboard, VisibleRows);
@@ -93,7 +96,7 @@ public sealed partial class ReleaseBoard : ObservableObject, IReleaseDetailHost,
 
     /// <summary>
     /// What the page cannot tell about production (<see cref="ProductionAttempts.Why"/>: no environment marked production,
-    /// none with a deployment read, or some not checked), once the deployments are read; else null.
+    /// none with a deployment read, or some not checked), once the deployments are read, or that they are refused; else null.
     /// </summary>
     [ObservableProperty]
     public partial string? ProductionText { get; private set; }
@@ -139,14 +142,8 @@ public sealed partial class ReleaseBoard : ObservableObject, IReleaseDetailHost,
                 _lease.IsPageVisible = true;
                 _lease.Value.Changed += OnListsChanged;
                 _lease.Value.PropertyChanged += OnSourcePropertyChanged;
-                if (ReleaseAttempts.NeedsDeployments(Connection))
-                {
-                    _deployments = DevOpsDeck.App.Features.Deployments.DeploymentLists.Acquire(Connection, _sync);
-                    _deployments.IsPageVisible = true;
-                    _deployments.Value.TargetsChanged += OnTargetsChanged;
-                    _deployments.Value.PropertyChanged += OnSourcePropertyChanged;
-                }
-
+                FollowDeployments(_settings.Current);
+                _settings.Changed += OnSettingsChanged;
                 Apply(contents: true);
             }
             else if (!value && _lease is { } lease)
@@ -155,18 +152,59 @@ public sealed partial class ReleaseBoard : ObservableObject, IReleaseDetailHost,
                 lease.Value.PropertyChanged -= OnSourcePropertyChanged;
                 _lease = null;
                 lease.Dispose();
-                if (_deployments is { } deployments)
-                {
-                    deployments.Value.TargetsChanged -= OnTargetsChanged;
-                    deployments.Value.PropertyChanged -= OnSourcePropertyChanged;
-                    _deployments = null;
-                    deployments.Dispose();
-                }
+                _settings.Changed -= OnSettingsChanged;
+                ReleaseDeployments();
             }
 
             OnPropertyChanged(nameof(Lists));
             OnPropertyChanged(nameof(Error));
             OnPropertyChanged(nameof(Status));
+        }
+    }
+
+    // The page needs the deploy targets, and Azure DevOps refuses the runs they are read from.
+    private bool AreDeploymentsLeftOut(AppSettings settings) =>
+        ReleaseAttempts.NeedsDeployments(Connection) && DeploymentsFeature.IsLeftOut(settings);
+
+    // Holds the lease on the deploy targets while the page needs them and they may be read. Whether that changed.
+    private bool FollowDeployments(AppSettings settings)
+    {
+        var wanted = ReleaseAttempts.NeedsDeployments(Connection) && !DeploymentsFeature.IsLeftOut(settings);
+        if (wanted == _deployments is not null)
+        {
+            return false;
+        }
+
+        if (!wanted)
+        {
+            ReleaseDeployments();
+            return true;
+        }
+
+        _deployments = DeploymentLists.Acquire(Connection, _sync);
+        _deployments.IsPageVisible = true;
+        _deployments.Value.TargetsChanged += OnTargetsChanged;
+        _deployments.Value.PropertyChanged += OnSourcePropertyChanged;
+        return true;
+    }
+
+    private void ReleaseDeployments()
+    {
+        if (_deployments is { } deployments)
+        {
+            deployments.Value.TargetsChanged -= OnTargetsChanged;
+            deployments.Value.PropertyChanged -= OnSourcePropertyChanged;
+            _deployments = null;
+            deployments.Dispose();
+        }
+    }
+
+    private void OnSettingsChanged(object? sender, AppSettings settings)
+    {
+        if (FollowDeployments(settings))
+        {
+            Apply(contents: true);
+            OnPropertyChanged(nameof(Error));
         }
     }
 
@@ -263,7 +301,9 @@ public sealed partial class ReleaseBoard : ObservableObject, IReleaseDetailHost,
             ? Environments.Max(e => coverage.SinceOf(e)!.Value)
             : null;
         var production = deploymentsRead ? ProductionAttempts.Of(Connection.Profile, Environments, attempts) : null;
-        ProductionText = production?.Why;
+        ProductionText = AreDeploymentsLeftOut(_settings.Current)
+            ? "Where each version is deployed is not known: Azure DevOps refused to show the runs."
+            : production?.Why;
 
         // One reading of the clock for everything below.
         var local = _sync.Time.GetLocalNow();

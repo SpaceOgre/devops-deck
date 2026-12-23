@@ -1,3 +1,4 @@
+using DevOpsDeck.App.Shared.Access;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Settings;
 using DevOpsDeck.App.Shared.Sync;
@@ -19,6 +20,9 @@ public sealed record NotificationFeed(NotificationKind Kind, string SummaryPage,
     /// is turned off (Settings › Pages).
     /// </summary>
     public IReadOnlyList<string> OtherPages { get; init; } = [];
+
+    /// <summary>The part of Azure DevOps the kind is found in: while that is refused the kind is quiet.</summary>
+    public AccessArea? Area { get; init; }
 
     /// <summary>The home block that shows the kind's data: home counts for a summary only while the block is on.</summary>
     public string? HomeBlock { get; init; }

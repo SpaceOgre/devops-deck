@@ -137,8 +137,8 @@ that add names to different pages do not touch the same line.
   the notes`, `select-approval,reject-deployment`.
 - **Settings**: `disconnect`, `clear-cache`, `switch-organisation`, `tab:general`, `tab:pages`, `tab:notifications`, `tab:connection`, `tab:profile`, `tab:claude`, `tab:about`, `tab:localfolders` (then `local-find-clones`, `local-tick:<n>`,
   `local-editor:vscode|program`; see [Local folders](local-checkouts.md#--action-and-fixtures)), `claude-route:desktop|terminal|vscode`,
-  `claude-template:pull-request|comment|failed-job|story|selection` (on the Claude page), `tab:token` (Connection), `token:scopes`, `token:replace`, `project:change`, `token:check` (see [Settings › Connection](home-connect-settings.md#what-the-token-can-do)), `page:<key>:on|off|up|down` and
-  `block:<key>:on|off|up|down` (Settings › Pages; a block of home), `start:<key>`, `reset-pages`, `close:exit|tray` (what
+  `claude-template:pull-request|comment|failed-job|story|selection` (on the Claude page), `tab:token` (Connection), `token:scopes`, `token:replace`, `project:change`, `token:check` (see [Settings › Connection](home-connect-settings.md#what-the-token-can-do)), `page:<key>:on|off|up|down|anyway|leave-out` and
+  `block:<key>:on|off|up|down|anyway|leave-out` (Settings › Pages; a block of home), `check-access`, `start:<key>`, `reset-pages`, `close:exit|tray` (what
   the close button does), `notifications:on|off`, `technical-details:on|off`, `merge-queue-page:on|off` (only with a merge queue in the profile), `test-notification` and
   `remove-notification-registration` (its dialog), and Settings › Team profile's `profile:edit:<section>` (`environments`,
   `versioning`, `merge-queue`, `pull-requests`, `deployments`; another section, such as `repositories`, opens the JSON
@@ -158,7 +158,7 @@ that add names to different pages do not touch the same line.
   person's card as a click would: the first person mention shown, or the mention of that name, else the avatar of that
   name outside a list row; `person-card:avatar:<name>` an avatar only, `person-card:unknown` an unknown user's mention;
   see [Person card](people-notifications.md#person-card)), `copy-id` and `copy-link` on any selected row (fixture mode
-  prints what it would copy), `focus:detail`, `focus:list` and `focus:side` (the pane with the focus, as Enter, Esc and
+  prints what it would copy), `focus:detail`, `focus:list` and `focus:side` (the focused pane, as Enter, Esc and
   l), `hide-list`, `show-list`, `toggle-list`, `hide-side`, `show-side` and `toggle-side` (as Ctrl+B and
   Ctrl+Alt+B, see [Side pane](shell-and-panes.md#side-pane)), `open-in-main`,
   `back-from-main` and `show-in-list` (see [An item in the main area](main-area.md#an-item-in-the-main-area)),

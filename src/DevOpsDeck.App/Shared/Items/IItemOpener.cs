@@ -15,6 +15,12 @@ public interface IItemOpener
     IItemTab? OpenBeside(ItemRef item);
 
     /// <summary>
+    /// The same for a link that knows its item's page in the browser: <paramref name="inBrowser"/> opens it, for an item
+    /// this person may not see.
+    /// </summary>
+    IItemTab? OpenBeside(ItemRef item, Func<Task> inBrowser) => OpenBeside(item);
+
+    /// <summary>
     /// Whether <paramref name="tab"/> is still the one shown beside (a follow-up such as opening a failed job applies only
     /// while it is: the user may have moved to another tab meanwhile). True when the opener does not know.
     /// </summary>
@@ -49,7 +55,7 @@ public static class ItemLinks
             return inBrowser();
         }
 
-        opener.OpenBeside(item);
+        opener.OpenBeside(item, inBrowser);
         return Task.CompletedTask;
     }
 }

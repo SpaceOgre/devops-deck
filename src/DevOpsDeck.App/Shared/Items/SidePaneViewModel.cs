@@ -105,7 +105,7 @@ public sealed partial class SidePaneViewModel : ObservableObject, ISidePane, IPa
     /// pane then takes the detail pane's place, with the selection as its first tab.
     /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsSelection), nameof(ShowsItem), nameof(ShowsLoading), nameof(ShowsContent), nameof(ShownErrorText))]
+    [NotifyPropertyChangedFor(nameof(ShowsSelection), nameof(ShowsItem), nameof(ShowsLoading), nameof(ShowsContent), nameof(ShownErrorText), nameof(ShownRefusal))]
     public partial bool IsStage { get; set; }
 
     /// <summary>
@@ -115,7 +115,7 @@ public sealed partial class SidePaneViewModel : ObservableObject, ISidePane, IPa
     public bool IsSelectionShown => _showsPage && HasSelectionBeside;
 
     // The page's selection is a tab beside the item in the main area.
-    private bool HasSelectionBeside => Main.IsShown && Selection.Subject is not null;
+    internal bool HasSelectionBeside => Main.IsShown && Selection.Subject is not null;
 
     // Whether the side pane's place shows the side pane's tab: always in a wide window; in a narrow one, where the item in
     // the main area shares it, while the side pane has the focus.
@@ -133,7 +133,7 @@ public sealed partial class SidePaneViewModel : ObservableObject, ISidePane, IPa
 
     /// <summary>The tab shown, or null without tabs.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ActiveTab), nameof(SubjectName), nameof(Content), nameof(ShowsLoading), nameof(LoadingText), nameof(ShowsContent), nameof(ShownErrorText))]
+    [NotifyPropertyChangedFor(nameof(ActiveTab), nameof(SubjectName), nameof(Content), nameof(ShowsLoading), nameof(LoadingText), nameof(ShowsContent), nameof(ShownErrorText), nameof(ShownRefusal))]
     public partial SidePaneTab? Active { get; private set; }
 
     /// <summary>The item shown.</summary>
@@ -155,7 +155,22 @@ public sealed partial class SidePaneViewModel : ObservableObject, ISidePane, IPa
     public bool ShowsContent => ShowsItem && Active?.Tab.LoadedAt is not null;
 
     /// <summary>The shown item's error line; none while the stage shows the selection's tab.</summary>
-    public string? ShownErrorText => ShowsItem ? Active?.Tab.ErrorText : null;
+    public string? ShownErrorText => ShowsItem && ShownRefusal is null ? Active?.Tab.ErrorText : null;
+
+    /// <summary>What is shown in place of the shown item when this person may not see it, else null.</summary>
+    public ItemRefusal? ShownRefusal => ShowsItem ? Active?.Refusal : null;
+
+    /// <summary>
+    /// Has <paramref name="explain"/> say when <paramref name="tab"/>'s item may not be seen; <paramref name="inBrowser"/>
+    /// is the link it was opened by, which an open tab keeps when it is opened again without one.
+    /// </summary>
+    public void Explain(IItemTab tab, Func<IItemTab, Func<Task>?, ItemRefusal?> explain, Func<Task>? inBrowser)
+    {
+        Tabs.Append(Main.Active).FirstOrDefault(t => ReferenceEquals(t?.Tab, tab))?.Explain(explain, inBrowser);
+        Main.RaiseItem();
+        OnPropertyChanged(nameof(ShownRefusal));
+        OnPropertyChanged(nameof(ShownErrorText));
+    }
 
     public int Count => Tabs.Count;
 
@@ -672,6 +687,7 @@ public sealed partial class SidePaneViewModel : ObservableObject, ISidePane, IPa
                 break;
             case nameof(IItemTab.ErrorText):
                 OnPropertyChanged(nameof(ShownErrorText));
+                OnPropertyChanged(nameof(ShownRefusal));
                 break;
         }
     }
@@ -725,37 +741,9 @@ public sealed partial class SidePaneViewModel : ObservableObject, ISidePane, IPa
         UpdateShown();
     }
 
-    // The strip: the item tabs, after the selection's tab in a narrow window. While an item has the main area: the items
-    // that had it before, the selection's tab, the others; in a narrow window that item is first.
     private void UpdateStrip()
     {
-        var wanted = new List<StripTab>(Tabs.Count + 2);
-        if (Main.Active is { } main)
-        {
-            if (IsStage && HasTabs)
-            {
-                wanted.Add(main);
-            }
-
-            var earlier = Main.Earlier.ToList();
-            wanted.AddRange(Tabs.Where(earlier.Contains));
-            if (HasSelectionBeside)
-            {
-                wanted.Add(Selection);
-            }
-
-            wanted.AddRange(Tabs.Where(t => !earlier.Contains(t)));
-        }
-        else
-        {
-            if (IsStage && Tabs.Count > 0)
-            {
-                wanted.Add(Selection);
-            }
-
-            wanted.AddRange(Tabs);
-        }
-
+        var wanted = Main.Strip().ToList();
         if (!StripTabs.SequenceEqual(wanted))
         {
             StripTabs.Clear();
@@ -790,5 +778,6 @@ public sealed partial class SidePaneViewModel : ObservableObject, ISidePane, IPa
         OnPropertyChanged(nameof(ShowsLoading));
         OnPropertyChanged(nameof(ShowsContent));
         OnPropertyChanged(nameof(ShownErrorText));
+        OnPropertyChanged(nameof(ShownRefusal));
     }
 }

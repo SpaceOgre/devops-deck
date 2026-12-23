@@ -3,6 +3,7 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using DevOpsDeck.App.Features.Deployments;
 using DevOpsDeck.App.Features.Releases;
+using DevOpsDeck.App.Shared.Access;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Design;
 using DevOpsDeck.App.Shared.Items;
@@ -210,7 +211,8 @@ public sealed class EnvironmentChangeRow
 /// <summary>
 /// The work item pane's Environments section: which environment has the selected item, worked out live
 /// for that item only. Exists only with deploy targets and a versioned repository in the profile
-/// (<see cref="WorkItemEnvironmentsRule.Applies"/>) and an item with pull request or commit links. Holds the leases on
+/// (<see cref="WorkItemEnvironmentsRule.Applies"/>), an item with pull request or commit links, and while Azure DevOps
+/// refuses neither the runs nor the repositories it is worked out from. Holds the leases on
 /// the deploy targets (<see cref="DeploymentLists"/>) and the version tags (<see cref="ReleaseLists"/>) only while such an
 /// item is selected and its page shown (<see cref="IsPageVisible"/>); a side pane tab releases them once its answer is in
 /// (<see cref="ReleasesLeasesWhenDone"/>), so nothing polls for a tab in the background.
@@ -321,10 +323,11 @@ public sealed partial class WorkItemEnvironmentsPane : ObservableObject, IDispos
         var applies = services?.Sync is not null && row?.Snapshot is not null
             && WorkItemEnvironmentsRule.Applies(connection.Profile) && links is { Any: true }
             && WorkItemRules.OtherProjectOf(row.Snapshot, connection.Project) is null;
-        if (!applies)
+        var leftOut = services?.Settings is { } settings && IsLeftOut(settings.Current);
+        if (!applies || leftOut)
         {
             Clear(isShown: false);
-            if (row?.PaneData?.Details is not null || row is null)
+            if (leftOut || row?.PaneData?.Details is not null || row is null)
             {
                 // The selected item has no git links (or nothing is selected): nothing to hold the lists for.
                 ReleaseLeases();
@@ -477,6 +480,10 @@ public sealed partial class WorkItemEnvironmentsPane : ObservableObject, IDispos
         EnvironmentPresence.Unknown => "not known",
         _ => string.Empty,
     };
+
+    private static bool IsLeftOut(Shared.Settings.AppSettings settings) =>
+        DeploymentsFeature.IsLeftOut(settings)
+        || AccessSettings.Of(settings).LeavesOut(AccessSettings.PageKey(ReleasesFeature.PageKey), AccessArea.Releases);
 
     private void AcquireLeases(ActiveConnection connection, SyncEngine sync)
     {
