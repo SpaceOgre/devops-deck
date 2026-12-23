@@ -266,7 +266,7 @@ public sealed class SprintsPage
 
             if (!isRead)
             {
-                // Mine was told the same beside lists that were read: it is the scope, not the token.
+                // My work was told the same beside lists that were read: it is the scope, not the token.
                 if (_lists.WorkItems.Trouble is { Kind: TroubleKind.MissingScope })
                 {
                     load.TokenWorks();

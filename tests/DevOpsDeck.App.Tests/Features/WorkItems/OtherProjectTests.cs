@@ -59,6 +59,32 @@ public class OtherProjectTests
     }
 
     [Test]
+    public async Task The_fixtures_item_of_another_project_shows_its_own_facts_and_nothing_of_this_team()
+    {
+        using var fixtures = new DefaultFixtures(withApprovals: false);
+        using var test = fixtures.Services();
+        using var tab = new WorkItemItemTab(4190, fixtures.Connection, test.Services);
+        tab.OnShown();
+        await tab.WhenIdleAsync();
+        var row = tab.Detail.Selected!;
+
+        await Assert.That(tab.ErrorText).IsNull();
+        await Assert.That(tab.Detail.OtherProjectNote).Contains("Billing Engine").And.Contains("open it in the browser");
+        await Assert.That(row.Type).IsEqualTo("Requirement");
+        await Assert.That(row.State).IsEqualTo("In analysis");
+        // A sprint of this team's has the same name: no phase and no days left are taken from it.
+        await Assert.That(row.Sprint).IsEqualTo("Sprint 23");
+        await Assert.That(row.Snapshot!.Deployed).IsNull();
+        await Assert.That(tab.Detail.StateOptions).IsEmpty();
+        await Assert.That(tab.Detail.MoveTargets).IsEmpty();
+
+        // Nothing of this team or its process is asked for it, and every request had an answer.
+        await Assert.That(fixtures.Requests.Where(r => r.Contains("/_apis/work/", StringComparison.Ordinal) || r.Contains("/workitemtypes/", StringComparison.Ordinal))).IsEmpty();
+        await Assert.That(fixtures.Handler.Unmapped).IsEmpty();
+        await Assert.That(fixtures.Bodies).IsEmpty();
+    }
+
+    [Test]
     [Arguments("next-state")]
     [Arguments("assign-to-me")]
     [Arguments("new-comment")]
@@ -238,18 +264,22 @@ public class OtherProjectTests
 
     // Every batch read answers that this item is in the other project.
     private static void InOtherProject(DefaultFixtures fixtures, int id) => fixtures.Capture.MapBody = (uri, text) =>
-    {
-        if (!uri.Contains("workitemsbatch", StringComparison.Ordinal))
-        {
-            return text;
-        }
+        uri.Contains("workitemsbatch", StringComparison.Ordinal) ? WithProject(text, id, Other) : text;
 
+    /// <summary>A batch answer in which item <paramref name="id"/> is in <paramref name="project"/>; null: the answer names none.</summary>
+    internal static string WithProject(string text, int id, string? project)
+    {
         var answer = JsonNode.Parse(text)!;
         foreach (var item in answer["value"]!.AsArray().Where(i => (int)i!["id"]! == id))
         {
-            item!["fields"]!["System.TeamProject"] = Other;
+            var fields = item!["fields"]!.AsObject();
+            fields.Remove("System.TeamProject");
+            if (project is not null)
+            {
+                fields["System.TeamProject"] = project;
+            }
         }
 
         return answer.ToJsonString();
-    };
+    }
 }

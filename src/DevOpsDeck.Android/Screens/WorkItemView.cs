@@ -1,7 +1,5 @@
-using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
-using Avalonia.Layout;
 using DevOpsDeck.App.Features.WorkItems;
 using DevOpsDeck.App.Shared.Design;
 using DevOpsDeck.Phone;
@@ -75,8 +73,7 @@ internal sealed class WorkItemView : ScreenView
             parts.Add(Part("slow", [], () => Line("Azure DevOps is slow to answer, still reading")));
         }
 
-        var parent = _page.Family.Value?.Parent;
-        parts.Add(Part("facts", [item, _page.Read.Value, _page.Sprint, parent], () => Facts(item, parent)));
+        parts.Add(Part("facts", [item, _page.Read.Value, _page.Sprint], () => Facts(item)));
         if (item is not null)
         {
             _updated.Text = _page.Read.ReadAt is { } read ? $"Updated {Trouble.Clock(read, _session.Time)}" : "From the list, not read yet";
@@ -99,7 +96,7 @@ internal sealed class WorkItemView : ScreenView
     }
 
     // What is not known is left out: before it is read, only what a list said.
-    private Control Facts(WorkItemRow? item, WorkItemRow? parent)
+    private Control Facts(WorkItemRow? item)
     {
         var title = Ui.Text(item?.Title ?? $"Work item {_page.Id}", TextSize.Heading, bold: true);
         AutomationProperties.SetHeadingLevel(title, 1);
@@ -129,14 +126,6 @@ internal sealed class WorkItemView : ScreenView
             facts.Children.Add(Ui.Small(sprint, "Text.Secondary"));
         }
 
-        if (parent is not null)
-        {
-            var link = Ui.Flat(Ui.Text($"Parent: {parent.Title}", colour: "Text.Accent"), () => _shell.Navigation.Push(new WorkItemScreen(parent.Id)), $"Parent, {parent.Type} {parent.Id}, {parent.Title}");
-            link.Padding = default;
-            link.HorizontalAlignment = HorizontalAlignment.Left;
-            facts.Children.Add(link);
-        }
-
         if (_page.Read.Value?.Details.Tags is { Count: > 0 } tags)
         {
             facts.Children.Add(Ui.Wrapped([.. tags.Select(t => Ui.Badge(t, StatusKind.Neutral))]).Named($"Tags: {string.Join(", ", tags)}"));
@@ -149,11 +138,14 @@ internal sealed class WorkItemView : ScreenView
     {
         var family = _page.Family;
         var linked = _page.PullRequests;
-        List<Control> parts =
-        [
-            Part("description", [details.Description], () => Ui.Padded(
-                details.Description.IsEmpty ? Ui.Text("No description", colour: "Text.Muted") : new Folded(TextOf(details.Description)), Sizes.IconGap)),
-        ];
+        List<Control> parts = [];
+        if (family.Value?.Parent is { } parent)
+        {
+            parts.Add(Part("parent", [parent], () => new StackPanel { Children = { Ui.Section("Parent"), ItemRows.WorkItem(_shell, parent) } }));
+        }
+
+        parts.Add(Part("description", [details.Description], () => Ui.Padded(
+            details.Description.IsEmpty ? Ui.Text("No description", colour: "Text.Muted") : new Folded(TextOf(details.Description)), Sizes.IconGap)));
         parts.AddRange(details.Sections.Select(s => Part($"text {s.Field}", [s], () =>
             new StackPanel { Children = { Ui.Section(s.Title), Ui.Padded(new Folded(TextOf(s.Text)), Sizes.IconGap) } })));
         parts.Add(Part("children", [family.Value, family.IsReading && family.Value is null, family.Trouble, _page.ChildrenTitle], () => Linked(

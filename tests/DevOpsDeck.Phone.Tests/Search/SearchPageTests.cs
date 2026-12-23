@@ -11,7 +11,7 @@ public sealed class SearchPageTests
     public async Task Typing_looks_in_what_the_phone_holds_and_sends_nothing()
     {
         using var phone = _watched.Open();
-        await phone.Session.Lists.RefreshAsync(Place.Mine, pulled: false);
+        await phone.Session.Lists.RefreshAsync(Place.MyWork, pulled: false);
         await phone.Session.Sprints.OpenAsync();
         _watched.Clear();
         var page = phone.Session.Search();
@@ -147,7 +147,7 @@ public sealed class SearchPageTests
     {
         const string Text = "a-word-nobody-else-writes";
         using var phone = _watched.Open();
-        await phone.Session.Lists.RefreshAsync(Place.Mine, pulled: false);
+        await phone.Session.Lists.RefreshAsync(Place.MyWork, pulled: false);
         var navigation = new Navigation();
         navigation.Push(new SearchScreen());
         var page = phone.Session.Search();
@@ -159,9 +159,9 @@ public sealed class SearchPageTests
         await Assert.That(kept).DoesNotContain(Text);
 
         // Still there under a work item opened from it; gone once its screen is.
-        phone.Session.Keep([new PlaceScreen(Place.Mine), new SearchScreen(), new WorkItemScreen(4101)]);
+        phone.Session.Keep([new PlaceScreen(Place.MyWork), new SearchScreen(), new WorkItemScreen(4101)]);
         await Assert.That(phone.Session.Search().Text).IsEqualTo(Text);
-        phone.Session.Keep([new PlaceScreen(Place.Mine)]);
+        phone.Session.Keep([new PlaceScreen(Place.MyWork)]);
         await Assert.That(page.Text).IsEmpty();
         await Assert.That(phone.Session.Search().Text).IsEmpty();
     }

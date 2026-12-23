@@ -15,12 +15,12 @@ namespace DevOpsDeck.PhoneUi;
 /// </summary>
 internal sealed class Shell : Grid
 {
-    private static readonly (Place Place, string Name, string Icon)[] Places =
+    private static readonly (Place Place, string Icon)[] Places =
     [
-        (Place.Mine, "Mine", "Icon.Home"),
-        (Place.Sprints, "Sprints", "Icon.Sprint"),
-        (Place.PullRequests, "Pull requests", "Icon.PullRequest"),
-        (Place.Code, "Code", "Icon.FileCode"),
+        (Place.MyWork, "Icon.Home"),
+        (Place.Sprints, "Icon.Sprint"),
+        (Place.PullRequests, "Icon.PullRequest"),
+        (Place.Code, "Icon.FileCode"),
     ];
 
     private readonly Phone.PhoneApp _app;
@@ -259,7 +259,7 @@ internal sealed class Shell : Grid
 
     private ScreenView Create(Phone.Connection.PhoneSession session, Screen screen) => screen switch
     {
-        PlaceScreen { Place: Place.Mine or Place.PullRequests } place => new ListsView(this, session, place.Place),
+        PlaceScreen { Place: Place.MyWork or Place.PullRequests } place => new ListsView(this, session, place.Place),
         PlaceScreen { Place: Place.Sprints } => new SprintsView(this, session),
         PlaceScreen place => new LaterView(this, place.Place),
         WorkItemScreen item => new WorkItemView(this, session, item.Id),
@@ -287,8 +287,9 @@ internal sealed class Shell : Grid
     private void DrawPlaces()
     {
         _places.Children.Clear();
-        foreach (var (place, name, icon) in Places)
+        foreach (var (place, icon) in Places)
         {
+            var name = Navigation.NameOf(place);
             var here = place == Navigation.Place;
             var colour = here ? "Text.Primary" : "Text.Muted";
             var label = Ui.Text(name, TextSize.Small, colour, bold: here, wrap: false);

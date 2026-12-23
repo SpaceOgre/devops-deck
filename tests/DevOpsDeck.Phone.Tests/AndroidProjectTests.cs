@@ -128,6 +128,24 @@ public sealed partial class AndroidProjectTests
         await Assert.That(Files("android").Single(f => f.Name == "KeystoreKeys.cs").Text).Contains("            .SetUnlockedDeviceRequired(true)");
     }
 
+    /// <summary>Its id for good: with another one Android has another app, beside this one and without its token and lists.</summary>
+    [Test]
+    public async Task Its_id_is_the_permanent_one()
+    {
+        const string Id = "io.github.spaceogre.devopsdeck";
+        var project = await File.ReadAllTextAsync(Path.Combine(_folder, "DevOpsDeck.Android.csproj"));
+        await Assert.That(Regex.Matches(project, "<ApplicationId>(.*)</ApplicationId>").Select(m => m.Groups[1].Value)).IsEquivalentTo([Id, $"{Id}.fixtures"]);
+        var fixtures = project[project.IndexOf("<PropertyGroup Condition=\"'$(PhoneFixtures)' == 'true'\">", StringComparison.Ordinal)..];
+        await Assert.That(fixtures[..fixtures.IndexOf("</PropertyGroup>", StringComparison.Ordinal)]).Contains($"<ApplicationId>{Id}.fixtures</ApplicationId>");
+        await Assert.That(Files("android").Single(f => f.Name == "MainActivity.cs").Text).Contains($"[Activity(Name = \"{Id}.MainActivity\"");
+
+        // The one it had before is nowhere, and the manifest names none.
+        const string Before = "org.devops" + "deck";
+        var manifest = await File.ReadAllTextAsync(Path.Combine(_folder, "Properties", "AndroidManifest.xml"));
+        await Assert.That(Files("android").Select(f => f.Text).Append(project).Append(manifest).Where(t => t.Contains(Before, StringComparison.OrdinalIgnoreCase))).IsEmpty();
+        await Assert.That(manifest).DoesNotContain("package=");
+    }
+
     /// <summary>On 12 to 14 a key tied to an unlocked phone does not work as it should (docs/agents/android.md, "The token").</summary>
     [Test]
     public async Task It_needs_Android_15()

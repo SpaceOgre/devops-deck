@@ -79,13 +79,14 @@ internal static class ThreadCard
     /// </summary>
     internal static MarkdownView Markdown(Shell shell, PhoneSession session, IMarkdownMentions mentions, string text)
     {
+        var open = new Run<MarkdownMention>(mention => shell.Navigation.Push(
+            mention.Kind == MentionKind.PullRequest ? new PullRequestScreen(mention.Id) : new WorkItemScreen(mention.Id)));
         var view = new MarkdownView
         {
             Images = session.Images,
             Mentions = mentions,
             LinkCommand = new Run<Uri>(shell.OpenLink),
-            MentionCommand = new Run<MarkdownMention>(mention => shell.Navigation.Push(
-                mention.Kind == MentionKind.PullRequest ? new PullRequestScreen(mention.Id) : new WorkItemScreen(mention.Id))),
+            Own = new MentionLines(mentions, open),
             Markdown = text,
         };
 

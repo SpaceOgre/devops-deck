@@ -2,6 +2,7 @@ using System.Net;
 using DevOpsDeck.App.Features.Sprints;
 using DevOpsDeck.App.Features.WorkItems;
 using DevOpsDeck.App.Shared.Actions;
+using DevOpsDeck.App.Tests.Features.WorkItems;
 using DevOpsDeck.App.Tests.Support;
 using TUnit.Assertions.Enums;
 using TUnit.Core.Executors;
@@ -43,6 +44,23 @@ public class NewStoryTests
         await Assert.That(form.IsReviewing).IsFalse();
         await Assert.That(story.Actions.ConfirmCommand.CanExecute(null)).IsFalse();
         await Assert.That(story.Fixtures.Handler.Unmapped).IsEmpty();
+    }
+
+    [Test]
+    [Arguments("Other Project")]
+    [Arguments(null)]
+    public async Task A_parent_that_is_not_known_to_be_in_this_project_is_not_offered(string? project)
+    {
+        await using var story = await Story.OpenAsync();
+        story.Actions.CancelCommand.Execute(null);
+        await story.Run;
+        story.Fixtures.Capture.MapBody = (uri, text) =>
+            uri.Contains("workitemsbatch", StringComparison.Ordinal) ? OtherProjectTests.WithProject(text, 4090, project) : text;
+
+        await story.ReopenAsync();
+
+        await Assert.That(story.Form.Parents.All.Select(p => p.ToString())).IsEquivalentTo(["None"]);
+        await Assert.That(story.Form.Fill("parent:4090")).IsFalse();
     }
 
     [Test]

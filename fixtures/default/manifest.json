@@ -680,7 +680,7 @@
     { "method": "PATCH", "path": "_apis/wit/workitems/4173", "file": "workitems/updated.json" },
     // End of the Backlog view.
     { "method": "POST", "path": "_apis/wit/workitemsbatch", "file": "workitems/batch.json" },
-    // The project check before every change of a work item: every fixture work item is in the sample project.
+    // The project check before every change of a work item: all are in the sample project but 4190 (make_workitem_details.py).
     { "method": "POST", "path": "_apis/wit/workitemsbatch", "body": ["\"fields\":[\"System.TeamProject\"]"], "file": "workitems/projects.json" },
     // Work item pane (written by tools/fixtures/make_workitem_details.py): details, comments and new comments.
     { "method": "POST", "path": "_apis/wit/workitemsbatch", "query": "api-version=7.2-preview.1", "file": "workitems/details.json" },
@@ -774,6 +774,7 @@
     { "method": "POST", "path": "Sample Project/_apis/wit/workItems/4172/comments", "file": "workitems/comment-added.json" },
     { "path": "Sample Project/_apis/wit/workItems/4173/comments", "file": "workitems/comments/none.json" },
     { "method": "POST", "path": "Sample Project/_apis/wit/workItems/4173/comments", "file": "workitems/comment-added.json" },
+    { "path": "Billing Engine/_apis/wit/workItems/4190/comments", "file": "workitems/comments/none.json" },
     { "method": "POST", "path": "_apis/wit/workitemsbatch", "body": ["\"ids\":[4101]", "System.Tags"], "file": "workitems/tags/4101.json" },
     { "method": "PATCH", "path": "_apis/wit/workitems/4101", "body": ["/fields/System.Tags"], "file": "workitems/updated.json" },
     { "method": "POST", "path": "_apis/wit/workitemsbatch", "body": ["\"ids\":[4102]", "System.Tags"], "file": "workitems/tags/4102.json" },

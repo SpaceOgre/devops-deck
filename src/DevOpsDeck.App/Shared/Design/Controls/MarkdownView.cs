@@ -132,6 +132,9 @@ public class MarkdownView : TemplatedControl, IMarkdownRenderHost
     /// <summary>What turns the text into what MarkView renders; a test replaces it with one that throws.</summary>
     internal Func<string?, string> Prepare { get; init; } = MarkdownText.Prepare;
 
+    /// <summary>Draws parts of a text in its own way, over this view's renderers: the phone app's links. The desktop has none.</summary>
+    internal IMarkViewExtension? Own { get; init; }
+
     /// <summary>The Markdown text.</summary>
     public string? Markdown
     {
@@ -250,6 +253,11 @@ public class MarkdownView : TemplatedControl, IMarkdownRenderHost
         _viewer.Extensions.Add(new WeightedTablesExtension());
         _viewer.Extensions.Add(new MarkdownRenderersExtension(this));
         _viewer.Extensions.Add(new CodeColoursExtension(_codeHighlighter));
+        if (Own is { } own)
+        {
+            _viewer.Extensions.Add(own);
+        }
+
         _viewer.LinkClicked += OnLinkClicked;
         _viewer.CopyingToClipboard += OnCopying;
         Render();
