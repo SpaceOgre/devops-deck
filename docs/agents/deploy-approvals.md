@@ -99,7 +99,8 @@ then the newest.
   reads in the first one's `ApprovalRound`: its list, the runs by id and the timelines of unfinished runs. A finished run's
   timeline is always read anew, because the targets keep it for good. A list never gets the same round twice. F5, an
   answer, and a run the app started, reran or cancelled end the round, so nothing from before them is shown after. Answering reads
-  the approval itself, never the round.
+  the approval itself, never the round. A run both ask for is sent once or twice, by which of them asks first: a test of
+  the count makes the order (`PageRequestTests`).
 - For mine: their runs, newer runs per pipeline, timelines, and the resource and timeout once per approval. A failed
   part is unknown and the rest stands.
 - **The others cost nothing more until their group is open** and the page shown (`ApprovalLists.WantOthers`). Then
