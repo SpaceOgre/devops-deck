@@ -121,8 +121,8 @@ that add names to different pages do not touch the same line.
 - **Sprints**: `view:sprints|backlog|plan` (the page's view, saved; the Plan view's names are listed under
   [Plan view](work-items-sprints.md#plan-view), and `plan-review` opens its review) and, in the Backlog view, `level:<name>`, `levels`, `show-finished` ([Backlog levels](backlog-levels.md#choosing-a-level)), `backlog-group:<sprint
   name|backlog>` opens or closes that group, `move-up|move-down|move-top|move-bottom` moves the selected story in its
-  group (sent; fixture mode only), `drop-line:<id>` shows the drop line above that story (nothing is sent), and
-  `new-story` opens the new item form. With its form open: `title:<text>`,
+  group (sent; fixture mode only), `drop-line:<id>` shows the drop line above it (sends nothing), and
+  `new-story` opens the new item form. There: `title:<text>`,
   `where:<backlog|sprint name>`, `place:top|bottom`, `parent:<id>`, `assignee:<name>`, `description:<text>`,
   `acceptance:<text>` (`\n` for a line break; no comma in a text), `review`, `back`, `check`; nothing creates it. A title
   with "Refused" shows the fixture's refused check. `expand-all` and `collapse-all` bulk fold the current Sprints or Backlog
