@@ -247,7 +247,7 @@ public sealed class WorkItemPageTests
         using var phone = _watched.OpenWaiting(answers.Task);
         var page = phone.Session.WorkItem(Story);
         var reading = page.OpenAsync();
-        phone.Session.Keep([new PlaceScreen(Place.Mine)]);
+        phone.Session.Keep([new PlaceScreen(Place.MyWork)]);
         var before = _watched.Asked.Count;
         answers.SetResult();
         await reading;

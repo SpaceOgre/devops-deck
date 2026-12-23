@@ -18,7 +18,7 @@ namespace DevOpsDeck.PhoneUi;
 /// font size makes a new activity, which finds the state in <see cref="Host"/>. When Android stops the whole app, only
 /// which screens were open is saved (<see cref="Phone.Navigation.Save"/>), or the address when a token was asked for: never a token and nothing that was read.
 /// </summary>
-[Activity(Name = "org.devopsdeck.phone.MainActivity", MainLauncher = true, Exported = true, LaunchMode = LaunchMode.SingleTask,
+[Activity(Name = "io.github.spaceogre.devopsdeck.MainActivity", MainLauncher = true, Exported = true, LaunchMode = LaunchMode.SingleTask,
     ConfigurationChanges = ConfigChanges.Orientation | ConfigChanges.ScreenSize | ConfigChanges.UiMode | ConfigChanges.ScreenLayout
         | ConfigChanges.SmallestScreenSize | ConfigChanges.Density | ConfigChanges.Keyboard | ConfigChanges.KeyboardHidden,
     WindowSoftInputMode = SoftInput.AdjustResize,

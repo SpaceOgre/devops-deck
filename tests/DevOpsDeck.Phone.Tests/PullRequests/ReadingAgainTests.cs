@@ -249,7 +249,7 @@ public sealed class ReadingAgainTests
         var file = phone.Session.File(4821, File);
         var reading = Task.WhenAll(page.OpenAsync(), file.OpenAsync());
         file.Close();
-        phone.Session.Keep([new PlaceScreen(Place.Mine)]);
+        phone.Session.Keep([new PlaceScreen(Place.MyWork)]);
         var before = _asked.Count;
         answers.SetResult();
         await reading;

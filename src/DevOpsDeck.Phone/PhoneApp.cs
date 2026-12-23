@@ -231,7 +231,7 @@ public sealed class PhoneApp : IDisposable
         Settings = new PhoneSettings();
         var isRestGone = Try(() => Write(Settings)) & Try(Lists.DeleteAll);
         Lists.Turn(Settings.RememberLists);
-        Navigation.Go(Place.Mine);
+        Navigation.Go(Place.MyWork);
 
         // Also from the lock, on a phone without a screen lock any more: there is nothing left to lock.
         (IsLocked, _isStarted) = (false, true);
@@ -266,7 +266,7 @@ public sealed class PhoneApp : IDisposable
         if (wasUnknown || before is not null && before with { UserName = null } != connection with { UserName = null })
         {
             Lists.DeleteAll();
-            Navigation.Go(Place.Mine);
+            Navigation.Go(Place.MyWork);
         }
 
         var settings = Settings with { Connection = connection };

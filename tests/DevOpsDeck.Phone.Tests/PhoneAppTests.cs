@@ -13,7 +13,7 @@ public sealed class PhoneAppTests
     {
         using var phone = new InventedApp(startsConnected: true);
         await phone.App.StartAsync();
-        await phone.App.Session!.Lists.RefreshAsync(Place.Mine, pulled: false);
+        await phone.App.Session!.Lists.RefreshAsync(Place.MyWork, pulled: false);
         phone.App.Set(s => s with { Theme = ThemeChoice.Dark });
 
         var next = phone.Again();
@@ -29,7 +29,7 @@ public sealed class PhoneAppTests
     {
         using var phone = new InventedApp(startsConnected: true);
         await phone.App.StartAsync();
-        await phone.App.Session!.Lists.RefreshAsync(Place.Mine, pulled: false);
+        await phone.App.Session!.Lists.RefreshAsync(Place.MyWork, pulled: false);
         await phone.App.Session.PullRequest(4821).OpenAsync();
         var (found, read, notRead) = PlainText.Find(phone.Folder, InventedAzureDevOps.Token);
         await Assert.That(read).IsGreaterThan(3);
@@ -66,7 +66,7 @@ public sealed class PhoneAppTests
     {
         using var phone = new InventedApp(startsConnected: true);
         await phone.App.StartAsync();
-        await phone.App.Session!.Lists.RefreshAsync(Place.Mine, pulled: false);
+        await phone.App.Session!.Lists.RefreshAsync(Place.MyWork, pulled: false);
         var key = "token " + (InventedApp.Address + "/").ToUpperInvariant();
         await Assert.That(phone.Secrets.Read(key)).IsEqualTo(InventedAzureDevOps.Token);
 
@@ -92,9 +92,9 @@ public sealed class PhoneAppTests
         using var phone = new InventedApp(startsConnected: true);
         await phone.App.StartAsync();
         var lists = phone.App.Session!.Lists;
-        await lists.RefreshAsync(Place.Mine, pulled: false);
+        await lists.RefreshAsync(Place.MyWork, pulled: false);
         phone.Invented.Pretends = Pretend.Slow;
-        var running = lists.RefreshAsync(Place.Mine, pulled: true);
+        var running = lists.RefreshAsync(Place.MyWork, pulled: true);
         phone.App.Disconnect();
         await running;
         await Assert.That(Directory.EnumerateFiles(phone.Folder, "*", SearchOption.AllDirectories).Select(f => Path.GetFileName(f)!)).IsEquivalentTo(["settings.json"]);
@@ -108,10 +108,10 @@ public sealed class PhoneAppTests
         using var phone = new InventedApp(startsConnected: true, network: inner => new WaitingNetwork(inner, _ => answers));
         await phone.App.StartAsync();
         var lists = phone.App.Session!.Lists;
-        await lists.RefreshAsync(Place.Mine, pulled: false);
+        await lists.RefreshAsync(Place.MyWork, pulled: false);
         var late = new TaskCompletionSource();
         answers = late.Task;
-        var running = lists.RefreshAsync(Place.Mine, pulled: true);
+        var running = lists.RefreshAsync(Place.MyWork, pulled: true);
         phone.App.Disconnect();
         late.SetResult();
         await running;
@@ -123,7 +123,7 @@ public sealed class PhoneAppTests
     {
         using var phone = new InventedApp(startsConnected: true);
         await phone.App.StartAsync();
-        await phone.App.Session!.Lists.RefreshAsync(Place.Mine, pulled: false);
+        await phone.App.Session!.Lists.RefreshAsync(Place.MyWork, pulled: false);
         var wasAllThere = false;
         phone.Keys.Deleting = _ => wasAllThere = phone.App.Session is not null && phone.App.Settings.Connection is not null
             && Directory.Exists(Path.Combine(phone.Folder, "lists"));
@@ -138,7 +138,7 @@ public sealed class PhoneAppTests
     {
         using var phone = new InventedApp(startsConnected: true);
         await phone.App.StartAsync();
-        await phone.App.Session!.Lists.RefreshAsync(Place.Mine, pulled: false);
+        await phone.App.Session!.Lists.RefreshAsync(Place.MyWork, pulled: false);
         Directory.CreateDirectory(Path.Combine(phone.Folder, "settings.json.new"));
         phone.App.Disconnect();
         await Assert.That(phone.App.Connecting!.Reason!).StartsWith("The token is removed, but");
@@ -151,7 +151,7 @@ public sealed class PhoneAppTests
     {
         using var phone = new InventedApp(startsConnected: true, secrets: store => new WatchedSecrets(store) { Deleting = () => throw new SecretStoreException("no") });
         await phone.App.StartAsync();
-        await phone.App.Session!.Lists.RefreshAsync(Place.Mine, pulled: false);
+        await phone.App.Session!.Lists.RefreshAsync(Place.MyWork, pulled: false);
         phone.App.Disconnect();
         await Assert.That(phone.App.Connecting!.Reason!).Contains("Revoke it in Azure DevOps");
         await Assert.That(phone.App.Session).IsNull();
@@ -359,7 +359,7 @@ public sealed class PhoneAppTests
     {
         using var phone = new InventedApp(startsConnected: true);
         await phone.App.StartAsync();
-        await phone.App.Session!.Lists.RefreshAsync(Place.Mine, pulled: false);
+        await phone.App.Session!.Lists.RefreshAsync(Place.MyWork, pulled: false);
         var file = Path.Combine(phone.Folder, "settings.json");
         var good = await File.ReadAllBytesAsync(file);
         await File.WriteAllBytesAsync(file, good[..^5]);
@@ -402,7 +402,7 @@ public sealed class PhoneAppTests
         await File.WriteAllBytesAsync(file, good);
         await next.UnlockAsync();
         await Assert.That(next.Session!.Saved).IsEqualTo(phone.Invented.Connection);
-        await next.Session.Lists.RefreshAsync(Place.Mine, pulled: false);
+        await next.Session.Lists.RefreshAsync(Place.MyWork, pulled: false);
         await Assert.That(FilesOf(phone)).IsEquivalentTo(["settings.json"]);
     }
 
@@ -412,7 +412,7 @@ public sealed class PhoneAppTests
     {
         using var phone = new InventedApp(startsConnected: true);
         await phone.App.StartAsync();
-        await phone.App.Session!.Lists.RefreshAsync(Place.Mine, pulled: false);
+        await phone.App.Session!.Lists.RefreshAsync(Place.MyWork, pulled: false);
         await File.WriteAllTextAsync(Path.Combine(phone.Folder, "settings.json"), "{");
         var next = phone.Again();
         await next.UnlockAsync();
@@ -432,7 +432,7 @@ public sealed class PhoneAppTests
     {
         using var phone = new InventedApp(startsConnected: true);
         await phone.App.StartAsync();
-        await phone.App.Session!.Lists.RefreshAsync(Place.Mine, pulled: false);
+        await phone.App.Session!.Lists.RefreshAsync(Place.MyWork, pulled: false);
         await File.WriteAllTextAsync(Path.Combine(phone.Folder, "settings.json"), "{ \"Theme\": \"Dark\" }");
         var next = phone.Again();
         await next.StartAsync();
@@ -511,11 +511,11 @@ public sealed class PhoneAppTests
     {
         using var phone = new InventedApp(startsConnected: true);
         await phone.App.StartAsync();
-        await phone.App.Session!.Lists.RefreshAsync(Place.Mine, pulled: false);
+        await phone.App.Session!.Lists.RefreshAsync(Place.MyWork, pulled: false);
         await Assert.That(Directory.GetFiles(Path.Combine(phone.Folder, "lists"))).IsNotEmpty();
         phone.App.Set(s => s with { RememberLists = false });
         await Assert.That(Directory.Exists(Path.Combine(phone.Folder, "lists"))).IsFalse();
-        await phone.App.Session.Lists.RefreshAsync(Place.Mine, pulled: true);
+        await phone.App.Session.Lists.RefreshAsync(Place.MyWork, pulled: true);
         await Assert.That(Directory.Exists(Path.Combine(phone.Folder, "lists"))).IsFalse();
     }
 

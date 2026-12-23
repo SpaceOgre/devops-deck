@@ -1,6 +1,6 @@
 # The phone app
 
-The Android companion of DevOpsDeck: it reads and never writes. What it has now: connecting, My work ("Mine"), the
+The Android companion of DevOpsDeck: it reads and never writes. What it has now: connecting, My work, the
 sprints and the backlog, the pull request lists, one pull request (Overview, Comments and Files), one work item (Overview
 and Discussion), the search and Settings. The root [AGENTS.md](../../AGENTS.md) rules apply: read it
 first, then [core.md](core.md).
@@ -36,6 +36,9 @@ dotnet build src/DevOpsDeck.Android -c Release -p:PhoneFixtures=true -p:PhoneAbi
 | `PhoneFixtures` | `true`: a fixture build, invented data, its own id and name ("DevOpsDeck invented") beside a real one. Left out: a real build |
 | `PhoneAbi` | `android-arm64` (left out: a phone) or `android-x64` (the emulator) |
 
+- **The application id is `io.github.spaceogre.devopsdeck`**, for good, and `io.github.spaceogre.devopsdeck.fixtures` for a
+  fixture build. The activity's name begins with the first in both. Android takes another id for another app, without the
+  token and lists of this one (`AndroidProjectTests`).
 - The APK is in `src/DevOpsDeck.Android/bin/[fixtures/]Release/net11.0-android/<abi>/<id>-Signed.apk`. It is signed with
   this machine's own debug key, which the Android SDK made here. The key is not public, but its password is: whoever gets
   the key's file can sign an update that Android accepts over the app, with access to what the app stored. For trying, not
@@ -88,8 +91,8 @@ Measured on the fixtures. Only what is on the screen is read; nothing is read in
 | Connecting: Check it | 8: who the token belongs to, the projects, the teams, the teams you are in, the repositories, the sprints, one picture, one name. Not tried again by themselves | The button; also "Change" in Settings |
 | Connecting: another project | 2: its teams, and the ones you are in | Chosen |
 | Settings | None | |
-| Mine | 2 lists, 3 for each pull request in them, 1 for the sprints, 1 query and 1 or 2 batches of work items, 2 for each work item type not seen before; 1 for who is signed in while that is not known. The fixtures' 7 pull requests and 9 work items: 36 | Opened or come back to when what is shown is older than 2 minutes; pulled down |
-| Pull requests | The same lists without the work items: nothing after Mine | As Mine |
+| My work | 2 lists, 3 for each pull request in them, 1 for the sprints, 1 query and 1 or 2 batches of work items, 2 for each work item type not seen before; 1 for who is signed in while that is not known. The fixtures' 7 pull requests and 9 work items: 36 | Opened or come back to when what is shown is older than 2 minutes; pulled down |
+| Pull requests | The same lists without the work items: nothing after My work | As My work |
 | A pull request | 4 for itself, 2 for its files, 1 or 2 for its work items, 2 for each new type, 1 for the mentioned people and 1 for each mentioned pull request, all at once: the tabs need no more. !4821: 17 | Opened or come back to when what is shown is older than 2 minutes; pulled down |
 | A file | At most 2 (before and after). None for one of the last 5 files read of an open pull request, while it is the same version | Opened, when it was not read yet; and what its pull request needs, as above |
 | Sprints | The sprints, who is signed in, the team's areas, 1 query, the team's settings and its backlog levels, 1 or 2 batches of work items, 1 query for all that is under the stories and 1 batch when some of it is in another sprint, 2 for each new type. The fixtures, as the first thing read: 17. Another sprint after that: 5. The backlog: 9 | Opened or come back to when what is shown is older than 2 minutes; pulled down; another sprint chosen. Everyone, Mine and the filter: none |
@@ -263,7 +266,15 @@ need no button (pull down).
   `SideDrag`.
 - Sizes: `PhoneType` sets the design's font sizes to a phone's, times Android's font size setting; when that changes the
   activity is made anew. The words of the bar at the bottom stop growing at 1.3. Whatever is tapped is at least 48 dp.
+- The search and Settings are over each of the four places (`PlaceHeader`); a long sprint name gives way to them. A page opened
+  from a place has back, share and the browser there.
 - A link to a pull request or work item of this project opens here, and anything else in the browser.
+- **A work item or pull request named in a text** (`#4102`, `!4817`) is one line: icon, number, title, state (`MentionChip` in
+  `Controls/Mentions.cs`). Its title is cut first, then its state (`MentionLine.Share`), so it is never wider than the text, and
+  it stands on the baseline of the words around it. The marks right after it are drawn with it (`MentionLine.After`): the text
+  could begin a line with them otherwise. These renderers go over the desktop's through `MarkdownView.Own`, which the
+  desktop leaves empty. What is not known stays as it was written.
+- On a page a linked item is a row (`ItemRows`): a work item's parent is the first of its Overview.
 - `SprintsView` draws 60 rows and more as they are scrolled to.
 
 ## Not tried

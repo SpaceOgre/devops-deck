@@ -15,7 +15,7 @@ public sealed class NavigationTests
         await Assert.That(navigation.Back()).IsTrue();
         await Assert.That(navigation.Top).IsEqualTo(new PlaceScreen(Place.PullRequests));
         await Assert.That(navigation.Back()).IsTrue();
-        await Assert.That(navigation.Top).IsEqualTo(new PlaceScreen(Place.Mine));
+        await Assert.That(navigation.Top).IsEqualTo(new PlaceScreen(Place.MyWork));
         await Assert.That(navigation.CanGoBack).IsFalse();
         await Assert.That(navigation.Back()).IsFalse();
     }
@@ -29,6 +29,22 @@ public sealed class NavigationTests
         await Assert.That(navigation.Stack).IsEquivalentTo(new Screen[] { new PlaceScreen(Place.Code) });
     }
 
+    /// <summary>Settings opens from every place, and back from it is that place.</summary>
+    [Test]
+    [Arguments(Place.MyWork, "My work")]
+    [Arguments(Place.Sprints, "Sprints")]
+    [Arguments(Place.PullRequests, "Pull requests")]
+    [Arguments(Place.Code, "Code")]
+    public async Task Settings_goes_back_to_the_place_it_was_opened_from(Place place, string name)
+    {
+        var navigation = new Navigation();
+        navigation.Go(place);
+        navigation.Push(new SettingsScreen());
+        await Assert.That(navigation.Back()).IsTrue();
+        await Assert.That(navigation.Stack).IsEquivalentTo(new Screen[] { new PlaceScreen(place) });
+        await Assert.That(Navigation.NameOf(place)).IsEqualTo(name);
+    }
+
     [Test]
     public async Task A_tab_is_not_a_step_back()
     {
@@ -36,7 +52,7 @@ public sealed class NavigationTests
         navigation.Push(new PullRequestScreen(4821));
         navigation.Replace(new PullRequestScreen(4821, PullRequestTab.Files));
         navigation.Back();
-        await Assert.That(navigation.Top).IsEqualTo(new PlaceScreen(Place.Mine));
+        await Assert.That(navigation.Top).IsEqualTo(new PlaceScreen(Place.MyWork));
     }
 
     [Test]
@@ -68,10 +84,10 @@ public sealed class NavigationTests
     [Arguments("""[{"$type":"other"}]""")]
     [Arguments("""[{"$type":"place","Place":0},{"$type":"place","Place":1}]""")]
     [Arguments("""[{"$type":"place","Place":0},{"$type":"file","PullRequestId":1}]""")]
-    public async Task A_text_it_cannot_read_starts_at_mine(string? saved)
+    public async Task A_text_it_cannot_read_starts_at_my_work(string? saved)
     {
         var navigation = new Navigation();
         navigation.Restore(saved);
-        await Assert.That(navigation.Stack).IsEquivalentTo(new Screen[] { new PlaceScreen(Place.Mine) });
+        await Assert.That(navigation.Stack).IsEquivalentTo(new Screen[] { new PlaceScreen(Place.MyWork) });
     }
 }
