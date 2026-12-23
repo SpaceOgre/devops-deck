@@ -220,6 +220,8 @@ person whose network needs such an authority sees "No network" and has to use an
   (`LockRule`). It asks at once, within the minute too, when the phone was locked meanwhile. Whatever is not known asks.
   - Away begins when something else has the focus: another app, recent apps, a sheet of Android's, the notifications. The
     app's own question is not away, and in split screen only leaving the screen is.
+  - A phone may ask on a screen of its own, which the app is left for. An answer that comes before the app is back does not end
+    the time away, or an app off the screen would be open for good: the time counts from the answer (`PhoneApp.IsKnownAsync`).
   - The time is Android's `elapsedRealtime`, which goes on while the phone sleeps and which no changed date moves.
   - "Locked meanwhile" is what Android tells without another permission or a receiver (`PhoneState`): the screen was off or
     the phone's lock on it when the app left or came back; someone gave the phone a finger, a strong face or the PIN since

@@ -5,6 +5,12 @@ using DevOpsDeck.Phone.Storage;
 
 namespace DevOpsDeck.Phone.Tests.Support;
 
+internal static class Answers
+{
+    /// <summary>Android asked, and knew who it is.</summary>
+    internal static Task UnlockAsync(this PhoneApp app) => app.UnlockAsync(() => Task.FromResult(true));
+}
+
 /// <summary>The whole app without its screens, on the invented organisation, with a folder and a secret store of its own.</summary>
 internal sealed class InventedApp : IDisposable
 {

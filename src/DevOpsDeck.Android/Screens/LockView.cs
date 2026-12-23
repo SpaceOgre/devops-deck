@@ -109,11 +109,7 @@ internal sealed class LockView : ScreenView
         }
 
         _isAsking = true;
-        var isKnown = await Fingerprint.AskAsync(activity, "Open DevOpsDeck");
+        await _app.UnlockAsync(() => Fingerprint.AskAsync(activity, "Open DevOpsDeck"));
         _isAsking = false;
-        if (isKnown)
-        {
-            await _app.UnlockAsync();
-        }
     }
 }

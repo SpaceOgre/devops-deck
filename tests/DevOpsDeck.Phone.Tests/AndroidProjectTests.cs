@@ -142,6 +142,11 @@ public sealed partial class AndroidProjectTests
         await Assert.That(resumed.IndexOf("Host.App.Returned();", StringComparison.Ordinal)).IsPositive().And.IsLessThan(resumed.IndexOf("Shell.Current?.Resumed();", StringComparison.Ordinal));
         await Assert.That(activity).Contains("IsCoverNeeded => Host.App.IsCovered || Shell.Current is not { HasContent: true };");
 
+        // The lock is what is shown when nothing else is named, and only Android's answer opens it.
+        await Assert.That(Files("android").Single(f => f.Name == "Shell.cs").Text).Contains("Front(_app.Front switch").And.Contains("_ => _front as LockView ?? new LockView(_app),");
+        await Assert.That(Files("android").Single(f => f.Name == "LockView.cs").Text).Contains("_app.UnlockAsync(() => Fingerprint.AskAsync(activity, ");
+        await Assert.That(Files("android").Single(f => f.Name == "Protection.cs").Text).Contains("app.TurnLockOnAsync(() => PhoneUi.Fingerprint.AskAsync(activity, ");
+
         var state = Files("android").Single(f => f.Name == "PhoneState.cs").Text;
         await Assert.That(state).Contains("SystemClock.ElapsedRealtime()").And.Contains("GetLastAuthenticationTime(").And.Contains("IsKeyguardLocked").And.Contains("!power.IsInteractive");
         await Assert.That(Regex.IsMatch(state, @"DateTime|TimeProvider|CurrentTimeMillis")).IsFalse();

@@ -174,22 +174,16 @@ internal sealed class Shell : Grid
             _shown = _app.Session;
         }
 
-        if (_app.IsLocked)
+        var wasBehind = _front is not null;
+        Front(_app.Front switch
         {
-            Front(_front as LockView ?? new LockView(_app));
-        }
-        else if (_app.Connecting is { } flow)
+            Phone.PhoneFront.Screens => null,
+            Phone.PhoneFront.Connecting => _front is ConnectView view && view.Flow == _app.Connecting ? view : new ConnectView(this, _app, _app.Connecting!),
+            _ => _front as LockView ?? new LockView(_app),
+        });
+        if (_front is null && (wasBehind || _views.Count == 0))
         {
-            Front(_front is ConnectView view && view.Flow == flow ? view : new ConnectView(this, _app, flow));
-        }
-        else
-        {
-            var wasBehind = _front is not null;
-            Front(null);
-            if (wasBehind || _views.Count == 0)
-            {
-                ShowTop();
-            }
+            ShowTop();
         }
 
         MainActivity.Current?.FollowCover();

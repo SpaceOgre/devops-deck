@@ -188,6 +188,104 @@ public sealed class LockTests
         await Assert.That(phone.App.IsLocked).IsTrue();
     }
 
+    /// <summary>A stopped question, or a finger that is not known, opens nothing and turns nothing on.</summary>
+    [Test]
+    public async Task Only_a_known_person_opens_it()
+    {
+        using var phone = await OpenAsync();
+        phone.App.OpenedAnew();
+        await phone.App.UnlockAsync(() => Task.FromResult(false));
+        await Assert.That(phone.App.IsLocked).IsTrue();
+        await phone.App.UnlockAsync();
+        await Assert.That(phone.App.IsLocked).IsFalse();
+
+        phone.App.Set(s => s with { AskFingerprint = false });
+        await phone.App.TurnLockOnAsync(() => Task.FromResult(false));
+        await Assert.That(phone.App.Settings.AskFingerprint).IsFalse();
+        await phone.App.TurnLockOnAsync(() => Task.FromResult(true));
+        await Assert.That(phone.App.Settings.AskFingerprint).IsTrue();
+    }
+
+    /// <summary>
+    /// A phone that asks for the PIN on a screen of its own: the app is left for it, and the answer comes before it is back.
+    /// It asks no second time, stays covered until it is back, and a later time away counts as ever.
+    /// </summary>
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task An_answer_on_a_screen_of_the_phones_own_is_not_asked_for_again(bool isLocked)
+    {
+        using var phone = await OpenAsync();
+        if (isLocked)
+        {
+            phone.App.OpenedAnew();
+        }
+        else
+        {
+            phone.App.Set(s => s with { AskFingerprint = false });
+        }
+
+        Task<bool> Ask()
+        {
+            phone.App.Left();
+            phone.Wait(70);
+            phone.Moment = phone.Moment! with { LastKnown = phone.Moment.SinceBoot };
+            phone.App.Left();
+            return Task.FromResult(true);
+        }
+
+        await (isLocked ? phone.App.UnlockAsync(Ask) : phone.App.TurnLockOnAsync(Ask));
+        await Assert.That(phone.App.IsCovered).IsTrue();
+        phone.App.Returned();
+        await Assert.That(phone.App.IsCovered).IsFalse();
+        await Assert.That(phone.App.IsLocked).IsFalse();
+
+        phone.App.Left();
+        phone.Wait(61);
+        phone.App.Returned();
+        await Assert.That(phone.App.IsLocked).IsTrue();
+    }
+
+    /// <summary>Notifications in front of it first, then left: its time away is from the first.</summary>
+    [Test]
+    public async Task The_first_time_it_left_counts()
+    {
+        using var phone = await OpenAsync();
+        phone.App.Left();
+        phone.Wait(61);
+        phone.App.Left();
+        phone.App.Returned();
+        await Assert.That(phone.App.IsLocked).IsTrue();
+    }
+
+    /// <summary>The lock is in front of the screens and of connecting.</summary>
+    [Test]
+    public async Task The_lock_is_in_front_of_everything()
+    {
+        using var phone = await OpenAsync();
+        await Assert.That(phone.App.Front).IsEqualTo(PhoneFront.Screens);
+        phone.App.PasteNewToken();
+        await Assert.That(phone.App.Front).IsEqualTo(PhoneFront.Connecting);
+        phone.App.OpenedAnew();
+        await Assert.That(phone.App.Front).IsEqualTo(PhoneFront.Lock);
+        await phone.App.UnlockAsync();
+        await Assert.That(phone.App.Front).IsEqualTo(PhoneFront.Connecting);
+    }
+
+    /// <summary>Something was in front of it at its very start, so that the start did nothing: it starts when that is gone.</summary>
+    [Test]
+    public async Task A_start_while_it_is_covered_is_made_up_for()
+    {
+        using var phone = await OpenAsync();
+        phone.App.Set(s => s with { AskFingerprint = false, HideContent = true });
+        var next = phone.Again();
+        next.Left();
+        await next.StartAsync();
+        await Assert.That(next.Session).IsNull();
+        next.Returned();
+        await Assert.That(next.Session).IsNotNull();
+    }
+
     [Test]
     public async Task Without_the_fingerprint_it_never_covers_or_asks()
     {

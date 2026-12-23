@@ -22,10 +22,18 @@ public sealed record PhoneEnvironment(string Folder, ISecretStore Secrets, TimeP
     public Func<PhoneMoment?> Moment { get; init; } = static () => null;
 }
 
+/// <summary>What is on screen.</summary>
+public enum PhoneFront
+{
+    Lock,
+    Connecting,
+    Screens,
+}
+
 /// <summary>
 /// The app without its screens: one for the process, so a screen Android makes anew shows what was there. What is on
-/// screen is the first of these that is there: the lock (<see cref="IsLocked"/>), connecting (<see cref="Connecting"/>),
-/// the screens of <see cref="Navigation"/>.
+/// screen is the first of these that is there (<see cref="Front"/>): the lock (<see cref="IsLocked"/>), connecting
+/// (<see cref="Connecting"/>), the screens of <see cref="Navigation"/>.
 /// </summary>
 public sealed class PhoneApp : IDisposable
 {
@@ -70,6 +78,9 @@ public sealed class PhoneApp : IDisposable
 
     /// <summary>Android has to say who it is first: nothing is shown, and the token is not read.</summary>
     public bool IsLocked { get; private set; }
+
+    /// <summary>The lock is in front of everything.</summary>
+    public PhoneFront Front => IsLocked ? PhoneFront.Lock : Connecting is not null ? PhoneFront.Connecting : PhoneFront.Screens;
 
     /// <summary>
     /// Left, and with the fingerprint on not decided yet whether it asks: nothing of it may be seen, and the token is not
@@ -154,12 +165,28 @@ public sealed class PhoneApp : IDisposable
         }
     }
 
-    /// <summary>Android said who it is.</summary>
-    public async Task UnlockAsync()
+    /// <summary>Opens the app when Android says who it is.</summary>
+    /// <param name="ask">Android's own question; false when nobody was known.</param>
+    public async Task UnlockAsync(Func<Task<bool>> ask)
     {
-        IsLocked = false;
-        await StartAsync();
-        Changed?.Invoke();
+        if (await IsKnownAsync(ask))
+        {
+            IsLocked = false;
+            await StartAsync();
+            Changed?.Invoke();
+        }
+    }
+
+    /// <summary>
+    /// Turns the lock on when Android says who it is: a phone whose question does not work would close the app for good.
+    /// </summary>
+    /// <param name="ask">Android's own question; false when nobody was known.</param>
+    public async Task TurnLockOnAsync(Func<Task<bool>> ask)
+    {
+        if (await IsKnownAsync(ask))
+        {
+            Set(s => s with { AskFingerprint = true });
+        }
     }
 
     /// <summary>
@@ -189,6 +216,9 @@ public sealed class PhoneApp : IDisposable
             IsLocked |= Settings.AskFingerprint && LockRule.Asks(_left, Environment.Moment());
             (_isAway, _left) = (false, null);
             Changed?.Invoke();
+
+            // A start that came while it was covered did nothing.
+            _ = StartAsync();
         }
     }
 
@@ -212,6 +242,19 @@ public sealed class PhoneApp : IDisposable
                 Navigation.Back();
             }
         }
+    }
+
+    // Some phones ask with a screen of their own, which the app is left for, and the answer can come before the app is back:
+    // that answer is no reason to ask again. The app stays away and covered, and its time away counts from the answer.
+    private async Task<bool> IsKnownAsync(Func<Task<bool>> ask)
+    {
+        var isKnown = await ask();
+        if (isKnown && _isAway)
+        {
+            _left = Environment.Moment();
+        }
+
+        return isKnown;
     }
 
     /// <summary>A new token for the same connection.</summary>
