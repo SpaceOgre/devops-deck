@@ -2,8 +2,8 @@ using DevOpsDeck.App.Shared.Drafts;
 
 namespace DevOpsDeck.App.Features.PullRequests;
 
-/// <summary>Keeps the pencil and its number right on the rows a list shows.</summary>
-internal sealed class DraftMarks : IDisposable
+/// <summary>Keeps the pencil and its number right on the rows a list shows, on every page that has the pull request row.</summary>
+public sealed class DraftMarks : IDisposable
 {
     private readonly ConnectionDrafts _drafts;
     private IReadOnlyList<PullRequestRowViewModel> _rows = [];

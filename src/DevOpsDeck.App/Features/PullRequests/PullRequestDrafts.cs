@@ -29,7 +29,7 @@ public sealed partial class PullRequestDrafts : ObservableObject
     private readonly Dictionary<Guid, DraftRow> _rows = [];
 
     // What the threads said of the drafts not known to have arrived, by draft and when it was sent.
-    private readonly Dictionary<(Guid Id, DateTimeOffset? SentAt), (DraftCheck Check, DateTimeOffset At)> _checks = [];
+    private readonly DraftChecks _checks = new();
     private ConnectionDrafts? _store;
     private DiffPosition? _pendingLine;
     private int _shownPullRequest;
@@ -119,7 +119,7 @@ public sealed partial class PullRequestDrafts : ObservableObject
     /// <inheritdoc cref="ForNewComment"/>
     internal MessageDraft? ForLine(LineCommentSubject subject)
     {
-        var lines = DraftRules.Lines(subject.Anchor, DraftRules.TextOf(_pane.FileDiff.Loaded?.Diff, subject.Anchor));
+        var lines = DraftRules.Lines(subject.Anchor, _pane.FileDiff.Loaded?.Diff);
         return Offer(subject.PullRequest, CommentDraftKind.Line, d => d with { Lines = lines });
     }
 
@@ -269,7 +269,9 @@ public sealed partial class PullRequestDrafts : ObservableObject
         Try(store =>
         {
             store.Discard(draft.Id);
-            _actions.ReportLocal("Draft discarded.", () => Try(s => s.Save(draft)));
+
+            // The store as it is now: the pane may be closed when Undo is pressed, and this is the only copy.
+            _actions.ReportLocal("Draft discarded.", () => Try(store, s => s.Save(draft)));
         });
     }
 
@@ -333,18 +335,57 @@ public sealed partial class PullRequestDrafts : ObservableObject
 
     /// <summary>A reply whose thread is gone becomes a draft of a new comment on the pull request.</summary>
     internal void MakeNew(DraftRow row) => Try(store =>
-        store.Save(row.Draft with { Kind = CommentDraftKind.New, ThreadId = null, ThreadName = null, Refusal = null }));
+        store.Save(row.Draft with { Kind = CommentDraftKind.New, ThreadId = null, ThreadName = null, Refusal = null, SentText = null, SentAt = null }));
 
-    /// <summary>The user decided that it did not arrive: a draft again, which says that it was sent once.</summary>
-    internal void KeepAsDraft(DraftRow row) => Try(store => store.Save(row.Draft with
+    /// <summary>
+    /// The user decided that it did not arrive: a draft again, which says that it was sent once. The threads are read first,
+    /// and nothing changes when they cannot be, or when they show something the card did not say. What was sent stays with
+    /// the draft: publishing looks for it once more.
+    /// </summary>
+    internal async Task KeepAsDraftAsync(DraftRow row)
     {
-        State = CommentDraftState.Kept,
-        Refusal = "It was sent once without a clear answer; look at the comments before you publish it again.",
-        SentText = null,
-        SentAt = null,
-        SentLine = null,
-        SentOnFile = false,
-    }));
+        if (_store is not { } store || _pane.Selected?.Snapshot is not { } pr || !row.CanKeepAsDraft)
+        {
+            return;
+        }
+
+        var connection = _lists.Connection;
+        var (draft, said) = (row.Draft, row.Finding);
+        DraftFinding finding;
+        try
+        {
+            var me = await connection.GetUserIdAsync();
+            var threads = await LoadPullRequestConversation.ThreadsAsync(connection, pr, CancellationToken.None);
+            finding = DraftRules.Judge(draft, threads, me, store.On(pr.RepositoryId, pr.Id), _lists.Now);
+        }
+        catch (AdoApiException ex)
+        {
+            _actions.ReportFailure($"Nothing changed: the comments could not be read to see whether it arrived. {ex.Message}");
+            return;
+        }
+
+        if (store.Find(draft.Id) is not { State: CommentDraftState.Unknown } now || now.SentAt != draft.SentAt)
+        {
+            return;
+        }
+
+        if (finding.Check == DraftCheck.Arrived || finding.Comments.Except(said.Comments).Any())
+        {
+            _checks.Set(draft, finding);
+            Show(_pane.Selected);
+            _actions.ReportFailure(finding.Check == DraftCheck.Arrived
+                ? "It arrived after all: the comment is on the pull request. Nothing changed; you can remove the draft."
+                : "Nothing changed: a comment with the same text from you is on the pull request now. Look at it before you decide.");
+            return;
+        }
+
+        Try(store, s => s.Save(now with
+        {
+            State = CommentDraftState.Kept,
+            Refusal = "It was sent once without a clear answer; look at the comments before you publish it again.",
+            NotThis = [.. (now.NotThis ?? []).Union(finding.Comments)],
+        }));
+    }
 
     internal void CheckAgain()
     {
@@ -354,11 +395,14 @@ public sealed partial class PullRequestDrafts : ObservableObject
 
     private void Try(Action<ConnectionDrafts> change)
     {
-        if (_store is not { } store)
+        if (_store is { } store)
         {
-            return;
+            Try(store, change);
         }
+    }
 
+    private void Try(ConnectionDrafts store, Action<ConnectionDrafts> change)
+    {
         try
         {
             change(store);
@@ -388,19 +432,22 @@ public sealed partial class PullRequestDrafts : ObservableObject
             SavedAt = _lists.Now,
         });
 
+        // What the pane showed when the dialog opened; it may have been read a while ago, so it does not tell all others.
+        var there = _pane.Selected?.Threads ?? [];
         return new MessageDraft(typed =>
         {
             store.Save(Draft(typed));
             return "Saved as a draft. Only you see it, in this app on this computer.";
         })
         {
+            Sent = sent => store.SentDirectly(pr.RepositoryId, pr.Id, sent),
             Keep = (typed, sent, error) =>
             {
                 // Refused: a draft again. Anything else may have arrived, and the threads are read to see.
                 var refused = error is AdoApiException { WriteMayHaveArrived: false } or ActionNotSentException;
                 var kept = store.Keep(refused
                     ? Draft(typed) with { Refusal = error is ActionNotSentException ? error.Message : $"Azure DevOps did not take it: {error.Message}" }
-                    : Draft(typed) with { State = CommentDraftState.Unknown, SentText = sent, SentAt = _lists.Now });
+                    : Draft(typed) with { State = CommentDraftState.Unknown, SentText = sent, SentAt = _lists.Now, NotThis = DraftRules.WithText(there, sent) });
                 return kept
                     ? "Your text is kept as a draft."
                     : "Your text is kept as a draft until the app closes; it could not be saved on this computer.";
@@ -473,12 +520,20 @@ public sealed partial class PullRequestDrafts : ObservableObject
             return [];
         }
 
+        var before = Publishable;
+
         // The file's diff may have been read since the cards were shown: where their lines stand now is known from it.
         var drafts = All.Where(d => d.Draft.Lines?.FilePath == file.Path).ToList();
         var closed = PullRequestRules.Closed(pr)?.Reason;
         foreach (var draft in drafts)
         {
             draft.Update(draft.Draft, SituationOf(draft.Draft, row, closed));
+        }
+
+        if (Publishable != before)
+        {
+            OnPropertyChanged(string.Empty);
+            _pane.Top.Refresh();
         }
 
         return [.. drafts.Select(d => new DiffDraft(
@@ -490,33 +545,50 @@ public sealed partial class PullRequestDrafts : ObservableObject
     {
         var file = draft.Lines is { } on ? _pane.ShownFile(on.FilePath) : null;
         var place = draft.Lines is { } lines ? DraftRules.Place(lines, _pane.LatestIteration, file, file is null ? null : _pane.FileDiff.ReadOf(file)?.Diff) : null;
-        var gone = draft.Kind == CommentDraftKind.Reply && row.Threads is { } threads && threads.All(t => t.Id != draft.ThreadId);
-        var (check, at) = Check.IsLoading ? (DraftCheck.Reading, null)
-            : _checks.TryGetValue((draft.Id, draft.SentAt), out var known) ? (known.Check, (DateTimeOffset?)known.At)
-            : Check.Failed ? (DraftCheck.Failed, null)
-            : (DraftCheck.NotRead, null);
-        return draft.State == CommentDraftState.Unknown
-            ? new DraftSituation(place, gone, closed, check, at, file is not null || _pane.LatestIteration == 0)
-            : new DraftSituation(place, gone, closed, DraftCheck.NotRead, null, file is not null || _pane.LatestIteration == 0);
+        var thread = draft.Kind == CommentDraftKind.Reply ? row.Threads?.FirstOrDefault(t => t.Id == draft.ThreadId) : null;
+        var gone = draft.Kind == CommentDraftKind.Reply && row.Threads is not null && thread is null;
+        var finding = draft.State != CommentDraftState.Unknown ? _notRead
+            : _checks.Of(draft) is { Check: DraftCheck.Arrived or DraftCheck.Alike } seen ? seen
+            : Check.IsLoading ? _reading
+            : _checks.Of(draft) ?? (Check.Failed ? _failed : _notRead);
+        return new DraftSituation(place, gone, thread is { IsUnresolved: false }, closed, finding, file is not null || _pane.LatestIteration == 0);
     }
 
-    // The read starts after the sending ended, so a comment that arrived is in it.
+    private static readonly DraftFinding _notRead = DraftFinding.Of(DraftCheck.NotRead);
+    private static readonly DraftFinding _reading = DraftFinding.Of(DraftCheck.Reading);
+    private static readonly DraftFinding _failed = DraftFinding.Of(DraftCheck.Failed);
+
+    /// <summary>
+    /// The pane read the threads, for whatever reason: the drafts not known to have arrived are settled again.
+    /// <paramref name="startedAt"/>: when that read began, when it is known.
+    /// </summary>
+    internal void ThreadsRead(PullRequestRowViewModel row, IReadOnlyList<PullRequestThread> threads, DateTimeOffset? startedAt)
+    {
+        if (_store is { } store && row.Id == _shownPullRequest && row.Snapshot is { } pr && _lists.Connection.UserId is { } me
+            && _checks.Settle(store.On(pr.RepositoryId, pr.Id), threads, me, _lists.Now, startedAt))
+        {
+            Show(_pane.Selected);
+            _pane.Top.Refresh();
+        }
+    }
+
+    // The read starts after the sending ended, so a comment that arrived by then is in it.
     private void StartCheck(PullRequestRowViewModel? row, IReadOnlyList<CommentDraft> drafts)
     {
-        var unknown = drafts.Where(d => d.State == CommentDraftState.Unknown && !_checks.ContainsKey((d.Id, d.SentAt))).ToList();
-        if (unknown.Count == 0 || Check.IsLoading || row?.Snapshot is not { } pr || _lists.Connection.UserId is not { } me)
+        var unknown = drafts.Where(d => d.State == CommentDraftState.Unknown && _checks.Of(d) is null).ToList();
+        if (unknown.Count == 0 || Check.IsLoading || row?.Snapshot is not { } pr)
         {
             return;
         }
 
         var connection = _lists.Connection;
         Check.Start(
-            ct => LoadPullRequestConversation.ThreadsAsync(connection, pr, ct),
-            threads =>
+            async ct => (Me: await connection.GetUserIdAsync(ct), Threads: await LoadPullRequestConversation.ThreadsAsync(connection, pr, ct)),
+            read =>
             {
                 foreach (var draft in unknown)
                 {
-                    _checks[(draft.Id, draft.SentAt)] = (DraftRules.Arrived(draft, threads, me) ? DraftCheck.Arrived : DraftCheck.NotThere, _lists.Now);
+                    _checks.Set(draft, DraftRules.Judge(draft, read.Threads, read.Me, drafts, _lists.Now));
                 }
             },
             "Could not read the comments",
@@ -524,9 +596,9 @@ public sealed partial class PullRequestDrafts : ObservableObject
             {
                 if (end == SelectionLoadEnd.Failed)
                 {
-                    foreach (var draft in unknown)
+                    foreach (var draft in unknown.Where(d => _checks.Of(d) is null))
                     {
-                        _checks[(draft.Id, draft.SentAt)] = (DraftCheck.Failed, _lists.Now);
+                        _checks.Set(draft, _failed with { At = _lists.Now });
                     }
                 }
 

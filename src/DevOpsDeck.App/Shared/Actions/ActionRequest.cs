@@ -222,8 +222,14 @@ public sealed record ActionRequest(
             try
             {
                 await comment.Send(text, cancellationToken);
+                draft.Sent?.Invoke(text);
             }
-            catch (Exception ex) when (ex is not OutOfMemoryException && ex is not AdoApiException { WriteWasAccepted: true } && draft.Keep is not null)
+            catch (AdoApiException ex) when (ex.WriteWasAccepted)
+            {
+                draft.Sent?.Invoke(text);
+                throw;
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException && draft.Keep is not null)
             {
                 var failure = ex as AdoApiException;
                 var kept = draft.Keep(draft.Typed ?? new DraftText(text, []), text, ex);

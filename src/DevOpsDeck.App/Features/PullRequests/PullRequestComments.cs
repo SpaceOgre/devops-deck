@@ -488,17 +488,19 @@ public sealed partial class PullRequestComments : ObservableObject
         var iteration = TrackingIteration(row);
         _threadsReadIteration = iteration;
         var reuseListThreads = iteration == 0 && listedThreads is not null;
+        DateTimeOffset? started = reuseListThreads ? null : _lists.Now;
         Threads.Start(
             ct => reuseListThreads
                 ? Task.FromResult(listedThreads!.Value)
                 : LoadPullRequestConversation.ThreadsAsync(connection, pr, ct, iteration),
-            threads => ApplyThreads(row, threads, iteration, reuseListThreads ? null : _lists.Now, read: !reuseListThreads),
+            threads => ApplyThreads(row, threads, iteration, reuseListThreads ? null : _lists.Now, read: !reuseListThreads, startedAt: started),
             "Could not load the comments");
     }
 
     /// <summary>A tab's poll read them: shown when they changed (tracked ones are read again, one request).</summary>
     internal void ApplyPolled(PullRequestRowViewModel row, IReadOnlyList<PullRequestThread> threads)
     {
+        Drafts.ThreadsRead(row, threads, startedAt: null);
         if (ThreadsSignature(threads) == ThreadsSignature(row.Threads ?? []))
         {
             return;
@@ -528,8 +530,9 @@ public sealed partial class PullRequestComments : ObservableObject
 
     // Keeps the threads the pane shows: an untracked answer (on selection, with an Other row's details, from a refresh)
     // never replaces a tracked one, whose positions are the latest iteration's (the diff's).
-    internal void ApplyThreads(PullRequestRowViewModel row, IReadOnlyList<PullRequestThread> threads, int iteration, DateTimeOffset? fetchedAt = null, bool read = true)
+    internal void ApplyThreads(PullRequestRowViewModel row, IReadOnlyList<PullRequestThread> threads, int iteration, DateTimeOffset? fetchedAt = null, bool read = true, DateTimeOffset? startedAt = null)
     {
+        Drafts.ThreadsRead(row, threads, startedAt);
         if (read)
         {
             _pane.TakeReview(row, threads);
@@ -559,7 +562,8 @@ public sealed partial class PullRequestComments : ObservableObject
         }
 
         var connection = _lists.Connection;
-        TrackedThreads.Start(ct => LoadPullRequestConversation.ThreadsAsync(connection, pr, ct, iteration), threads => ApplyThreads(row, threads, iteration, _lists.Now), "Could not load the comments");
+        var started = _lists.Now;
+        TrackedThreads.Start(ct => LoadPullRequestConversation.ThreadsAsync(connection, pr, ct, iteration), threads => ApplyThreads(row, threads, iteration, _lists.Now, startedAt: started), "Could not load the comments");
     }
 
     // Shows the row's threads (or none), updating the thread rows in place by id: a thread or comment that did not change

@@ -94,6 +94,35 @@ public class PullRequestDraftsTests
         open.Store.Save(Draft(open, CommentDraftKind.New, "Third"));
     }
 
+    // The threads read have these comments of the user's own too, each a new thread, written now.
+    private static void ShowComments(Opened open, Func<IReadOnlyList<(int Thread, string Text)>> comments) => open.Fixtures.Capture.MapBody = (uri, body) =>
+    {
+        if (!uri.Contains("/pullRequests/4821/threads", StringComparison.OrdinalIgnoreCase) || JsonNode.Parse(body)!["value"] is not JsonArray value)
+        {
+            return body;
+        }
+
+        foreach (var (thread, text) in comments())
+        {
+            var at = open.Test.Time.GetUtcNow().ToString("O", System.Globalization.CultureInfo.InvariantCulture);
+            value.Add(JsonNode.Parse($$$"""
+                {"id":{{{thread}}},"status":"active","publishedDate":"{{{at}}}","lastUpdatedDate":"{{{at}}}",
+                 "comments":[{"id":1,"parentCommentId":0,"content":"{{{text}}}","commentType":"text","publishedDate":"{{{at}}}",
+                 "author":{"id":"5a3c1e00-0000-4000-8000-000000000001","displayName":"Alex Example"}}]}
+                """));
+        }
+
+        return value.Parent!.ToJsonString();
+    };
+
+    private static bool IsComment(string method, string uri) => method == "POST" && uri.Contains("/threads", StringComparison.Ordinal);
+
+    private static async Task RefreshAsync(Opened open)
+    {
+        await open.Test.Sync.RefreshedAsync(open.Panel.Refresh);
+        await open.SettleAsync();
+    }
+
     private static async Task PublishAsync(Opened open)
     {
         await Assert.That(open.Detail.StartAction("publish-drafts")).IsTrue();
@@ -246,7 +275,8 @@ public class PullRequestDraftsTests
         IReadOnlyList<CommentDraft> onDisk = [];
         open.Fixtures.Capture.Hold = uri =>
         {
-            if (!uri.EndsWith("/threads?api-version=7.1", StringComparison.Ordinal) || sending.Task.IsCompleted)
+            // The comment itself, not the read of the threads before it.
+            if (sending.Task.IsCompleted || open.Sent.Count == 0)
             {
                 return Task.CompletedTask;
             }
@@ -338,7 +368,7 @@ public class PullRequestDraftsTests
         await Assert.That(open.AfterRestart().Single().State).IsEqualTo(CommentDraftState.Unknown);
 
         // The user says that it did not arrive: a draft again, which is sent only when they publish it.
-        open.Drafts.All.Single().KeepAsDraftCommand.Execute(null);
+        await open.Drafts.All.Single().KeepAsDraftCommand.ExecuteAsync(null);
         await Assert.That(open.Drafts.All.Single().CanPublish).IsTrue();
         await Assert.That(open.Sent.Count).IsEqualTo(3);
     }
@@ -349,21 +379,7 @@ public class PullRequestDraftsTests
         using var open = await OpenAsync();
         open.Store.Save(Draft(open, CommentDraftKind.New, "Did it arrive?"));
         open.Fixtures.Capture.NoAnswer = (method, uri) => method == "POST" && uri.Contains("/threads", StringComparison.Ordinal);
-        open.Fixtures.Capture.MapBody = (uri, body) =>
-        {
-            if (!uri.Contains("/pullRequests/4821/threads", StringComparison.Ordinal))
-            {
-                return body;
-            }
-
-            var json = JsonNode.Parse(body)!;
-            json["value"]!.AsArray().Add(JsonNode.Parse("""
-                {"id":990,"status":"active","publishedDate":"2026-12-14T09:00:05Z","lastUpdatedDate":"2026-12-14T09:00:05Z",
-                 "comments":[{"id":1,"parentCommentId":0,"content":"Did it arrive?","commentType":"text","publishedDate":"2026-12-14T09:00:05Z",
-                 "author":{"id":"5a3c1e00-0000-4000-8000-000000000001","displayName":"Alex Example"}}]}
-                """));
-            return json.ToJsonString();
-        };
+        ShowComments(open, () => open.Sent.Count == 0 ? [] : [(990, "Did it arrive?")]);
 
         await PublishAsync(open);
 
@@ -373,6 +389,270 @@ public class PullRequestDraftsTests
         await Assert.That(row.CanKeepAsDraft).IsFalse();
         await Assert.That(row.CanPublish).IsFalse();
         await Assert.That(open.Sent.Count).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task One_that_arrives_after_the_first_look_is_found_by_the_next_read()
+    {
+        using var open = await OpenAsync();
+        open.Store.Save(Draft(open, CommentDraftKind.New, "Late"));
+        var arrived = false;
+        ShowComments(open, () => arrived ? [(990, "Late")] : []);
+        open.Fixtures.Capture.NoAnswer = IsComment;
+        await PublishAsync(open);
+        var row = open.Drafts.All.Single();
+        await Assert.That(row.CanKeepAsDraft).IsTrue();
+
+        arrived = true;
+        await RefreshAsync(open);
+
+        await Assert.That(row.Note).StartsWith("It was sent, and it arrived");
+        await Assert.That((row.CanKeepAsDraft, row.CanPublish)).IsEqualTo((false, false));
+
+        // A read that does not show it (an older answer) does not take that back.
+        arrived = false;
+        await RefreshAsync(open);
+        await Assert.That(row.CanKeepAsDraft).IsFalse();
+        await Assert.That(open.Sent.Count).IsEqualTo(1);
+    }
+
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task Keep_as_draft_looks_first_and_changes_nothing_when_it_is_there_or_cannot_be_read(bool readable)
+    {
+        using var open = await OpenAsync();
+        open.Store.Save(Draft(open, CommentDraftKind.New, "Late"));
+        var arrived = false;
+        ShowComments(open, () => arrived ? [(990, "Late")] : []);
+        open.Fixtures.Capture.NoAnswer = IsComment;
+        await PublishAsync(open);
+        var row = open.Drafts.All.Single();
+
+        arrived = true;
+        open.Fixtures.Capture.NoAnswer = (_, uri) => !readable && uri.Contains("/threads", StringComparison.Ordinal);
+        await row.KeepAsDraftCommand.ExecuteAsync(null);
+
+        await Assert.That(open.AfterRestart().Single().State).IsEqualTo(CommentDraftState.Unknown);
+        await Assert.That(row.CanPublish).IsFalse();
+        await Assert.That(open.Actions.LastResult!.Message).StartsWith(readable ? "It arrived after all" : "Nothing changed: the comments could not be read");
+    }
+
+    [Test]
+    public async Task One_kept_as_a_draft_that_arrives_after_that_is_not_sent_again()
+    {
+        using var open = await OpenAsync();
+        open.Store.Save(Draft(open, CommentDraftKind.New, "Very late"));
+        open.Store.Save(Draft(open, CommentDraftKind.New, "The other"));
+        var arrived = false;
+        ShowComments(open, () => arrived ? [(990, "Very late")] : []);
+        open.Fixtures.Capture.NoAnswer = IsComment;
+        await PublishAsync(open);
+        open.Fixtures.Capture.NoAnswer = null;
+        await open.Drafts.All[0].KeepAsDraftCommand.ExecuteAsync(null);
+        await Assert.That(open.Drafts.All[0].CanPublish).IsTrue();
+
+        arrived = true;
+        await PublishAsync(open);
+
+        await Assert.That(open.Sent.Count).IsEqualTo(2);
+        await Assert.That(open.Fixtures.Bodies.Count(b => b.Body.Contains("Very late", StringComparison.Ordinal))).IsEqualTo(1);
+        await Assert.That(open.AfterRestart().Single().State).IsEqualTo(CommentDraftState.Unknown);
+        await Assert.That(open.Drafts.Result!.Reason).StartsWith("It was sent once before, and a comment with the same text");
+    }
+
+    [Test]
+    public async Task Of_two_with_the_same_text_the_one_published_is_not_taken_for_the_other()
+    {
+        using var open = await OpenAsync();
+        open.Store.Save(Draft(open, CommentDraftKind.New, "Done."));
+        open.Store.Save(Draft(open, CommentDraftKind.New, "Done."));
+
+        // Azure DevOps gives the first the fixture's answer; the second gets none, and never arrives.
+        int thread = 0;
+        open.Fixtures.Capture.NoAnswer = (method, uri) => IsComment(method, uri) && open.Sent.Count > 1;
+        ShowComments(open, () => thread == 0 ? [] : [(thread, "Done.")]);
+        var map = open.Fixtures.Capture.MapBody!;
+        open.Fixtures.Capture.MapBody = (uri, body) =>
+        {
+            if (thread == 0 && open.Sent.Count == 1 && JsonNode.Parse(body) is JsonObject answer && answer["comments"] is JsonArray && answer["id"] is { } id)
+            {
+                thread = id.GetValue<int>();
+            }
+
+            return map(uri, body);
+        };
+
+        await PublishAsync(open);
+
+        await Assert.That(thread).IsNotEqualTo(0);
+        var row = open.Drafts.All.Single();
+        await Assert.That(row.Note).Contains("It was not among the comments read at");
+        await Assert.That(row.DiscardText).IsEqualTo("Discard");
+    }
+
+    [Test]
+    public async Task A_comment_that_was_there_before_is_not_taken_for_the_one_sent()
+    {
+        using var open = await OpenAsync();
+        ShowComments(open, () => [(990, "Done.")]);
+        open.Store.Save(Draft(open, CommentDraftKind.New, "Done."));
+        open.Fixtures.Capture.NoAnswer = IsComment;
+        await PublishAsync(open);
+        await Assert.That(open.Drafts.All.Single().Note).Contains("It was not among the comments read at");
+    }
+
+    [Test]
+    public async Task One_that_may_be_another_leaves_the_choice_to_the_user()
+    {
+        using var open = await OpenAsync();
+        open.Fixtures.Capture.NoAnswer = IsComment;
+        ShowComments(open, () => open.Sent.Count == 0 ? [] : [(990, "Typed and sent")]);
+        open.Detail.StartAction("new-comment");
+        open.Actions.Comment = "Typed and sent";
+        open.Actions.Confirm();
+        await open.Actions.LastRun;
+        await open.SettleAsync();
+
+        // What was there before a comment sent directly was not read just before it, so the app is not sure.
+        var row = open.Drafts.All.Single();
+        await Assert.That(row.Note).Contains("A comment with the same text from you is there, written ");
+        await Assert.That(row.Note).DoesNotContain("arrived");
+        await Assert.That((row.CanKeepAsDraft, row.DiscardText)).IsEqualTo((true, "Discard"));
+
+        // Told that it is there, the user may still say that it is another: then it can be published.
+        await row.KeepAsDraftCommand.ExecuteAsync(null);
+        open.Fixtures.Capture.NoAnswer = null;
+        await PublishAsync(open);
+        await Assert.That(open.AfterRestart()).IsEmpty();
+        await Assert.That(open.Sent.Count).IsEqualTo(2);
+    }
+
+    [Test]
+    public async Task When_what_is_there_cannot_be_read_nothing_is_sent()
+    {
+        using var open = await OpenAsync();
+        SaveThree(open);
+        open.Fixtures.Capture.NoAnswer = (_, uri) => uri.Contains("/threads", StringComparison.Ordinal);
+        open.Detail.StartAction("publish-drafts");
+        open.Actions.Confirm();
+        await Assert.That(await open.Actions.LastRun).IsEqualTo(ActionOutcome.NotSent);
+
+        await Assert.That(open.Sent).IsEmpty();
+        await Assert.That(open.AfterRestart().Select(d => d.State).Distinct()).IsEquivalentTo([CommentDraftState.Kept]);
+        await Assert.That(open.Actions.LastResult!.Message).StartsWith("Nothing was sent: the comments that are there could not be read first.");
+    }
+
+    [Test]
+    public async Task The_result_names_the_one_not_known_to_have_arrived_and_not_the_refused_one()
+    {
+        using var open = await OpenAsync();
+        SaveThree(open);
+        open.Fixtures.Capture.Status = (method, uri) => IsComment(method, uri) ? open.Sent.Count == 1 ? HttpStatusCode.NotFound : HttpStatusCode.BadGateway : null;
+
+        await PublishAsync(open);
+
+        await Assert.That(open.Drafts.Result!.Title).IsEqualTo("1 is not known to have arrived, 2 drafts not sent or not taken");
+        await Assert.That(open.Drafts.Result.Reason).IsEqualTo(
+            "It is not known whether the reply to Noor Sample's thread arrived: Azure DevOps gave no clear answer. Another was not taken: its card says why.");
+        await Assert.That(open.Drafts.Result.DraftId).IsEqualTo(open.Store.All.Single(d => d.Text == "Second").Id);
+        await Assert.That(open.Store.All.Single(d => d.Text == "First").Refusal).IsNotNull();
+    }
+
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task One_discarded_or_changed_while_the_others_are_sent_is_skipped_alone(bool discarded)
+    {
+        using var open = await OpenAsync();
+        SaveThree(open);
+        var second = open.Store.All.Single(d => d.Text == "Second");
+        open.Fixtures.Capture.Hold = _ =>
+        {
+            if (open.Sent.Count == 1 && open.Store.Find(second.Id) is { Text: "Second" })
+            {
+                if (discarded)
+                {
+                    open.Store.Discard(second.Id);
+                }
+                else
+                {
+                    open.Store.Save(second with { Text = "Second, changed" });
+                }
+            }
+
+            return Task.CompletedTask;
+        };
+
+        await PublishAsync(open);
+
+        await Assert.That(open.Sent.Count).IsEqualTo(2);
+        await Assert.That(open.AfterRestart().Select(d => d.Text)).IsEquivalentTo(discarded ? Array.Empty<string>() : ["Second, changed"]);
+        await Assert.That(open.Actions.LastResult!.Message).StartsWith(discarded
+            ? "Published 2 comments on !4821. 1 draft discarded meanwhile was not sent."
+            : "2 published, 1 is still a draft. The draft changed after the dialog opened");
+    }
+
+    [Test]
+    public async Task Undo_of_a_discard_brings_it_back_after_the_pane_is_closed_and_says_when_it_cannot()
+    {
+        using var open = await OpenAsync();
+        var tab = new PullRequestItemTab(4821, open.Fixtures.Connection, open.Test.Services);
+        tab.OnShown();
+        await tab.WhenIdleAsync();
+        open.Store.Save(Draft(open, CommentDraftKind.New, "The only copy"));
+        tab.Detail.Comments.Drafts.All.Single().DiscardCommand.Execute(null);
+        await Assert.That(open.Store.All).IsEmpty();
+        tab.Dispose();
+
+        // The disk does not take it: said, though the pane is gone.
+        var folder = open.Test.Services.Paths.DraftsDirectory;
+        Directory.Delete(folder, recursive: true);
+        File.WriteAllText(folder, "a file where the folder should be");
+        var undo = open.Actions.PendingUndo!;
+        undo.Run();
+        await Assert.That(open.Actions.LastResult!.Succeeded).IsFalse();
+        await Assert.That(open.Actions.LastResult.Message).Contains("could not be saved");
+
+        File.Delete(folder);
+        undo.Run();
+        await Assert.That(open.AfterRestart().Single().Text).IsEqualTo("The only copy");
+    }
+
+    [Test]
+    public async Task A_reply_to_a_resolved_thread_says_that_it_is_resolved_and_can_be_published()
+    {
+        using var open = await OpenAsync();
+        var resolved = open.Detail.Comments.ResolvedThreads.First().Id;
+        open.Store.Save(Draft(open, CommentDraftKind.Reply, "Still true", resolved));
+
+        var row = open.Drafts.All.Single();
+        await Assert.That(row.Note).IsEqualTo("The thread is resolved. A reply leaves it resolved.");
+        await Assert.That((row.CanPublish, row.IsNoteFailure)).IsEqualTo((true, false));
+        open.Detail.StartAction("publish-drafts");
+        await Assert.That(((PublishDraftsForm)open.Actions.Pending!.Form!).Choices.Single().Where).IsEqualTo("Reply to Noor Sample's thread (resolved, and stays so)");
+        open.Actions.Cancel();
+        await open.Actions.LastRun;
+    }
+
+    [Test]
+    public async Task A_diff_read_later_brings_the_count_to_publish_up_to_date()
+    {
+        using var open = await OpenAsync();
+        open.Store.Save(Draft(open, CommentDraftKind.New, "Whole"));
+        open.Store.Save(Draft(open, CommentDraftKind.Line, "This line") with
+        {
+            Lines = new DraftLines(RetryBudget, IsLeft: false, 42, 1, 42, 10, 2, 1, 2, "a line that is not there any more", IsUnique: true),
+        });
+        await Assert.That(open.Drafts.PublishText).IsEqualTo("Publish 2…");
+        var told = 0;
+        open.Drafts.PropertyChanged += (_, _) => told = open.Drafts.PublishText == "Publish 1…" ? told + 1 : told;
+
+        open.Detail.StartAction("open-file:" + RetryBudget);
+        await open.Detail.AllLoaded;
+
+        await Assert.That(told).IsGreaterThan(0);
+        await Assert.That(open.Detail.Top.More.Select(m => m.Text)).Contains("Publish my drafts (1)…");
     }
 
     [Test]

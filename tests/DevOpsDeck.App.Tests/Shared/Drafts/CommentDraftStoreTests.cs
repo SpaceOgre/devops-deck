@@ -22,7 +22,7 @@ public sealed class CommentDraftStoreTests : IDisposable
         var draft = Draft("Why **three** retries?") with
         {
             Kind = CommentDraftKind.Line,
-            Lines = new DraftLines("/src/A.cs", false, 42, 1, 43, 9, 3, 1, 4, "one\ntwo"),
+            Lines = new DraftLines("/src/A.cs", false, 42, 1, 43, 9, 3, 1, 4, "one\ntwo", IsUnique: true),
             Mentions = [new DraftMention(4, Guid.NewGuid(), "Ada Sample")],
         };
         Open().Save(draft);

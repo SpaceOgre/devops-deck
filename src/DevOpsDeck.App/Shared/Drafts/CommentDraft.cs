@@ -36,6 +36,7 @@ public sealed record DraftMention(int Start, Guid Id, string Name);
 /// whether a newer push changed them.
 /// </summary>
 /// <param name="Text">The anchored lines whole, joined by a line feed; null when it was not known.</param>
+/// <param name="IsUnique">The file had that text once when it was written: only then is one match in a newer version the same lines.</param>
 public sealed record DraftLines(
     string FilePath,
     bool IsLeft,
@@ -46,7 +47,11 @@ public sealed record DraftLines(
     int ChangeTrackingId,
     int FirstIteration,
     int SecondIteration,
-    string? Text);
+    string? Text,
+    bool IsUnique = false);
+
+/// <summary>A comment on Azure DevOps, by its thread and its number there.</summary>
+public sealed record SentComment(int ThreadId, int CommentId);
 
 /// <summary>A comment written and not published: kept on this computer only (<see cref="CommentDraftStore"/>).</summary>
 public sealed record CommentDraft
@@ -83,7 +88,10 @@ public sealed record CommentDraft
     /// <summary>Why it was not taken the last time it was sent, or null.</summary>
     public string? Refusal { get; init; }
 
-    /// <summary>What was sent, to find it again among the threads while <see cref="CommentDraftState.Unknown"/>.</summary>
+    /// <summary>
+    /// What was sent, to find it again among the threads while <see cref="CommentDraftState.Unknown"/>. Kept with
+    /// <see cref="SentAt"/> when the user makes it a draft again: publishing looks for it once more before it sends.
+    /// </summary>
     public string? SentText { get; init; }
 
     public DateTimeOffset? SentAt { get; init; }
@@ -93,6 +101,15 @@ public sealed record CommentDraft
 
     /// <summary>It was sent as a comment on the file, not on its lines.</summary>
     public bool SentOnFile { get; init; }
+
+    /// <summary>Comments with the same text that are not this one: there before it was sent, or what another draft became.</summary>
+    public IReadOnlyList<SentComment>? NotThis { get; init; }
+
+    /// <summary>
+    /// <see cref="NotThis"/> has all of them: the threads were read just before the sending, and nothing with the same text
+    /// was sent since without its number being known. Only then can a comment be told to be this one.
+    /// </summary>
+    public bool KnowsOthers { get; init; }
 }
 
 /// <summary>A connection's drafts on disk. A change an older version cannot read raises <see cref="CurrentVersion"/>.</summary>

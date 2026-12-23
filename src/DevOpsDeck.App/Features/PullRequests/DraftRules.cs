@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using DevOpsDeck.App.Shared.Design.Diff;
 using DevOpsDeck.App.Shared.Drafts;
 using DevOpsDeck.App.Shared.Mentions;
@@ -41,10 +42,13 @@ public sealed record DraftPlace(DraftLineState State, DiffThreadAnchor Anchor)
 }
 
 /// <summary>What became of a draft that was sent without a clear answer, read from the threads. Pure functions.</summary>
-public static class DraftRules
+public static partial class DraftRules
 {
-    /// <summary>How far the two computers' clocks may differ when a comment's time is compared with when a draft was sent.</summary>
-    public static readonly TimeSpan ClockSlack = TimeSpan.FromMinutes(10);
+    /// <summary>
+    /// How far a comment's time may be from when a draft was sent for it to be that one: the two computers' clocks and the
+    /// wait for an answer. One further off may still be it, and is said to be alike.
+    /// </summary>
+    public static readonly TimeSpan ClockSlack = TimeSpan.FromMinutes(3);
 
     /// <summary><c>3 drafts</c>.</summary>
     public static string Count(int drafts) => drafts == 1 ? "1 draft" : $"{drafts.ToString(CultureInfo.InvariantCulture)} drafts";
@@ -73,15 +77,19 @@ public static class DraftRules
             : string.Join('\n', lines.Skip(anchor.StartLine - 1).Take(anchor.EndLine - anchor.StartLine + 1));
     }
 
-    public static DraftLines Lines(DiffThreadAnchor anchor, string? text)
+    /// <summary>The lines of <paramref name="anchor"/> with their text in <paramref name="diff"/>, and whether it is there once.</summary>
+    public static DraftLines Lines(DiffThreadAnchor anchor, FileDiff? diff)
     {
         ArgumentNullException.ThrowIfNull(anchor);
-        return new(anchor.FilePath, anchor.Side == DiffSide.Left, anchor.StartLine, anchor.StartOffset, anchor.EndLine, anchor.EndOffset, anchor.ChangeTrackingId, anchor.FirstIteration, anchor.SecondIteration, text);
+        var text = TextOf(diff, anchor);
+        var isUnique = !string.IsNullOrWhiteSpace(text) && Find(text, (anchor.Side == DiffSide.Left ? diff!.Old : diff!.New).Lines).Count == 1;
+        return new(anchor.FilePath, anchor.Side == DiffSide.Left, anchor.StartLine, anchor.StartOffset, anchor.EndLine, anchor.EndOffset, anchor.ChangeTrackingId, anchor.FirstIteration, anchor.SecondIteration, text, isUnique);
     }
 
     /// <summary>
     /// Where the lines stand in the version shown. A newer version counts only when its diff is read and has the lines'
-    /// text exactly once; the line's number alone is never taken for the same line.
+    /// text exactly once, and so had the version it was written on: of two alike, the one left may be the other. The line's
+    /// number alone is never taken for the same line.
     /// </summary>
     /// <param name="lines">The draft's lines.</param>
     /// <param name="latestIteration">The iteration the files shown are of; 0 while unknown.</param>
@@ -104,32 +112,14 @@ public static class DraftRules
             return new DraftPlace(DraftLineState.AsWritten, written);
         }
 
-        var wanted = lines.Text.Split('\n');
-        var now = lines.IsLeft ? diff.Old.Lines : diff.New.Lines;
-        var found = 0;
-        var count = 0;
-        for (var at = 0; at + wanted.Length <= now.Count && count < 2; at++)
-        {
-            var same = true;
-            for (var i = 0; i < wanted.Length && same; i++)
-            {
-                same = string.Equals(now[at + i], wanted[i], StringComparison.Ordinal);
-            }
-
-            if (same)
-            {
-                found = at + 1;
-                count++;
-            }
-        }
-
+        var (found, count) = Find(lines.Text, lines.IsLeft ? diff.Old.Lines : diff.New.Lines);
         return count switch
         {
             0 => new DraftPlace(DraftLineState.Changed, written),
-            1 => new DraftPlace(DraftLineState.Known, written with
+            1 when lines.IsUnique => new DraftPlace(DraftLineState.Known, written with
             {
                 StartLine = found,
-                EndLine = found + wanted.Length - 1,
+                EndLine = found + lines.EndLine - lines.StartLine,
                 ChangeTrackingId = file.ChangeTrackingId > 0 ? file.ChangeTrackingId : lines.ChangeTrackingId,
                 SecondIteration = latestIteration,
             }),
@@ -137,31 +127,111 @@ public static class DraftRules
         };
     }
 
+    // The first line of the first place that has the text, and how many have it (2: more than one).
+    private static (int Line, int Count) Find(string text, IReadOnlyList<string> lines)
+    {
+        var wanted = text.Split('\n');
+        var (found, count) = (0, 0);
+        for (var at = 0; at + wanted.Length <= lines.Count && count < 2; at++)
+        {
+            var same = true;
+            for (var i = 0; i < wanted.Length && same; i++)
+            {
+                same = string.Equals(lines[at + i], wanted[i], StringComparison.Ordinal);
+            }
+
+            if (same)
+            {
+                found = count == 0 ? at + 1 : found;
+                count++;
+            }
+        }
+
+        return (found, count);
+    }
+
+    /// <summary>The comments with the text <paramref name="sentText"/>, whoever wrote them and wherever they are.</summary>
+    public static IReadOnlyList<SentComment> WithText(IReadOnlyList<PullRequestThread> threads, string sentText)
+    {
+        ArgumentNullException.ThrowIfNull(threads);
+        ArgumentNullException.ThrowIfNull(sentText);
+        var sent = Plain(sentText);
+        return [.. threads.SelectMany(t => t.Comments.Where(c => string.Equals(Plain(c.Content), sent, StringComparison.Ordinal)).Select(c => new SentComment(t.Id, c.Id)))];
+    }
+
     /// <summary>
-    /// Whether what was sent is among <paramref name="threads"/>: a comment by the same person with the same text at the
-    /// same place, not older than the sending.
+    /// What <paramref name="threads"/> say of a draft that was sent: <see cref="DraftCheck.Arrived"/> only when one comment
+    /// can be nothing else, <see cref="DraftCheck.Alike"/> when there is one that may be it, else
+    /// <see cref="DraftCheck.NotThere"/>.
     /// </summary>
-    public static bool Arrived(CommentDraft draft, IReadOnlyList<PullRequestThread> threads, Guid me)
+    /// <param name="draft">The draft, with what was sent.</param>
+    /// <param name="threads">The threads read.</param>
+    /// <param name="me">The signed-in user.</param>
+    /// <param name="drafts">The drafts on the pull request: another one not known to have arrived may be the comment too.</param>
+    /// <param name="now">When they were read.</param>
+    public static DraftFinding Judge(CommentDraft draft, IReadOnlyList<PullRequestThread> threads, Guid me, IReadOnlyList<CommentDraft> drafts, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(draft);
         ArgumentNullException.ThrowIfNull(threads);
-        var sent = Plain(draft.SentText ?? SentText(draft));
-        var candidates = draft.Kind switch
+        ArgumentNullException.ThrowIfNull(drafts);
+        var alike = Candidates(draft, threads, me);
+        if (alike.Count == 0)
         {
-            CommentDraftKind.Reply => threads.Where(t => t.Id == draft.ThreadId).SelectMany(t => t.Comments),
-            CommentDraftKind.Line => threads.Where(t => string.Equals(t.FilePath, draft.Lines?.FilePath, StringComparison.OrdinalIgnoreCase) && IsWhereSent(draft, t)).SelectMany(t => t.Comments.Take(1)),
-            _ => threads.Where(t => t.FilePath is null).SelectMany(t => t.Comments.Take(1)),
-        };
-        return candidates.Any(c => Guid.TryParse(c.AuthorId, out var author) && author == me
-            && string.Equals(Plain(c.Content), sent, StringComparison.OrdinalIgnoreCase)
-            && (c.PublishedAt is not { } published || draft.SentAt is not { } at || published >= at - ClockSlack));
+            return new DraftFinding(DraftCheck.NotThere, now, [], null);
+        }
+
+        var comments = alike.Select(a => new SentComment(a.Thread.Id, a.Comment.Id)).ToList();
+        var sure = alike is [var only] && draft.KnowsOthers && IsItsLine(draft, only.Thread) == true
+            && only.Comment.PublishedAt is { } published && draft.SentAt is { } sentAt && (published - sentAt).Duration() <= ClockSlack
+            && !drafts.Any(d => d.Id != draft.Id && d.State == CommentDraftState.Unknown && Candidates(d, threads, me).Any(c => ReferenceEquals(c.Comment, only.Comment)));
+        return new DraftFinding(sure ? DraftCheck.Arrived : DraftCheck.Alike, now, comments, alike.Max(a => a.Comment.PublishedAt));
     }
 
-    // Two drafts may say the same on two lines of a file: only the one on this line is this one.
-    private static bool IsWhereSent(CommentDraft draft, PullRequestThread thread) => draft.SentOnFile
-        ? thread.Anchor is null
-        : (draft.SentLine ?? draft.Lines?.StartLine) is not { } line || thread.Anchor?.StartLine == line || thread.Tracking?.OriginalLine == line;
+    // The user's comments with the same text where it was sent, but for those known to be others.
+    private static List<(PullRequestThread Thread, ThreadComment Comment)> Candidates(CommentDraft draft, IReadOnlyList<PullRequestThread> threads, Guid me)
+    {
+        var sent = Plain(draft.SentText ?? SentText(draft));
+        var places = draft.Kind switch
+        {
+            CommentDraftKind.Reply => threads.Where(t => t.Id == draft.ThreadId).SelectMany(t => t.Comments.Select(c => (Thread: t, Comment: c))),
+            CommentDraftKind.Line => threads.Where(t => IsOnFile(t, draft.Lines?.FilePath) && IsItsLine(draft, t) != false).SelectMany(t => t.Comments.Take(1).Select(c => (Thread: t, Comment: c))),
+            _ => threads.Where(t => t.FilePath is null).SelectMany(t => t.Comments.Take(1).Select(c => (Thread: t, Comment: c))),
+        };
+        return [.. places.Where(p => Guid.TryParse(p.Comment.AuthorId, out var author) && author == me
+            && string.Equals(Plain(p.Comment.Content), sent, StringComparison.Ordinal)
+            && draft.NotThis?.Contains(new SentComment(p.Thread.Id, p.Comment.Id)) != true)];
+    }
+
+    private static bool IsOnFile(PullRequestThread thread, string? path) =>
+        string.Equals(thread.FilePath, path, StringComparison.OrdinalIgnoreCase)
+        || (thread.Tracking?.OriginalPath is { } original && string.Equals(original, path, StringComparison.OrdinalIgnoreCase));
+
+    // Whether a thread is where a draft on lines was sent; null when Azure DevOps moved it and does not say that it was from there.
+    private static bool? IsItsLine(CommentDraft draft, PullRequestThread thread)
+    {
+        if (draft.Kind != CommentDraftKind.Line)
+        {
+            return true;
+        }
+
+        if (draft.SentOnFile || thread.Anchor is null)
+        {
+            return draft.SentOnFile && thread.Anchor is null;
+        }
+
+        if (thread.Anchor.Side != (draft.Lines!.IsLeft ? DiffSide.Left : DiffSide.Right))
+        {
+            return false;
+        }
+
+        var line = draft.SentLine ?? draft.Lines.StartLine;
+        return thread.Tracking is not { } tracking ? thread.Anchor.StartLine == line
+            : tracking.OriginalLine == line ? true : null;
+    }
 
     // Azure DevOps may send line ends and a mention's id back written in another way.
-    private static string Plain(string text) => text.ReplaceLineEndings("\n").Trim();
+    private static string Plain(string text) => MentionId().Replace(text.ReplaceLineEndings("\n").Trim(), m => m.Value.ToUpperInvariant());
+
+    [GeneratedRegex("@<[0-9a-fA-F-]{36}>")]
+    private static partial Regex MentionId();
 }

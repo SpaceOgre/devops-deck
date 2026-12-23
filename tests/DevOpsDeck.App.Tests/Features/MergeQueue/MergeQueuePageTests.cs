@@ -26,6 +26,35 @@ namespace DevOpsDeck.App.Tests.Features.MergeQueue;
 public class MergeQueuePageTests
 {
     [Test]
+    public async Task A_row_has_the_number_of_my_drafts_as_on_the_other_pages()
+    {
+        using var fixtures = new DefaultFixtures();
+        using var test = fixtures.Services();
+        using var page = await OpenAsync(test);
+        var row = page.Panel.VisibleRows().Single(r => r.Id == 4821).PullRequest;
+        var drafts = test.Services.CommentDrafts.For(test.Services.Connection.Current!.CacheKey);
+        var draft = new DevOpsDeck.App.Shared.Drafts.CommentDraft
+        {
+            Id = Guid.NewGuid(),
+            Project = "Sample Project",
+            RepositoryId = row.Snapshot!.RepositoryId,
+            PullRequestId = 4821,
+            Kind = DevOpsDeck.App.Shared.Drafts.CommentDraftKind.New,
+            Text = "Invented",
+            SavedAt = test.Time.GetUtcNow(),
+        };
+        await Assert.That(row.DraftCount).IsEqualTo(0);
+        drafts.Save(draft);
+        await Assert.That(row.DraftCount).IsEqualTo(1);
+        page.OnHidden();
+        page.OnShown();
+        await page.WhenLoadedAsync();
+        await Assert.That(page.Panel.VisibleRows().Sum(r => r.PullRequest.DraftCount)).IsEqualTo(1);
+        drafts.Discard(draft.Id);
+        await Assert.That(row.DraftCount).IsEqualTo(0);
+    }
+
+    [Test]
     public async Task The_queues_come_in_order_with_mine_marked()
     {
         using var fixtures = new DefaultFixtures();

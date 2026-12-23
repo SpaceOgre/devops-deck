@@ -119,7 +119,7 @@ public sealed class ConnectionDrafts
     /// </summary>
     /// <returns>The draft marked, or null when it must not be sent (gone, or not known whether it arrived).</returns>
     /// <exception cref="DraftsNotSavedException">The mark is not on disk: the request must not go out.</exception>
-    public CommentDraft? BeginSending(Guid id, string sentText, bool onFile, int? line = null)
+    public CommentDraft? BeginSending(Guid id, string sentText, bool onFile, int? line = null, IReadOnlyList<SentComment>? notThis = null, bool knowsOthers = false)
     {
         CommentDraft? marked = null;
         Change(
@@ -134,6 +134,8 @@ public sealed class ConnectionDrafts
                         SentAt = _time.GetUtcNow(),
                         SentOnFile = onFile,
                         SentLine = line,
+                        NotThis = notThis,
+                        KnowsOthers = knowsOthers,
                         Refusal = null,
                     };
                     Put(drafts, marked);
@@ -145,8 +147,30 @@ public sealed class ConnectionDrafts
         return marked;
     }
 
-    /// <summary>It arrived: the draft is gone, whether or not the disk takes that now.</summary>
-    public void Published(Guid id) => Settle(id, null);
+    /// <summary>
+    /// It arrived: the draft is gone, whether or not the disk takes that now. <paramref name="became"/> is not what became
+    /// of another draft with the same text (null: its number could not be read).
+    /// </summary>
+    public void Published(Guid id, SentComment? became = null) => Settle(id, null, became);
+
+    /// <summary>A comment with <paramref name="sentText"/> was sent that was no draft: it is not what became of one.</summary>
+    public void SentDirectly(Guid repositoryId, int pullRequestId, string sentText)
+    {
+        lock (_gate)
+        {
+            ReadIfChanged();
+            var next = new List<CommentDraft>(_drafts);
+            var touched = TellOthers(next, repositoryId, pullRequestId, sentText, null);
+            if (touched.Count == 0)
+            {
+                return;
+            }
+
+            WriteSettled(next, touched);
+        }
+
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
 
     /// <summary>Azure DevOps did not take it: a draft again, with the reason.</summary>
     public void Refused(Guid id, string reason) => Settle(id, d => d with
@@ -157,6 +181,8 @@ public sealed class ConnectionDrafts
         SentAt = null,
         SentOnFile = false,
         SentLine = null,
+        NotThis = null,
+        KnowsOthers = false,
     });
 
     /// <summary>No clear answer: it may have arrived.</summary>
@@ -263,37 +289,67 @@ public sealed class ConnectionDrafts
     }
 
     // What an answer changed holds in this run also when the disk does not take it.
-    private void Settle(Guid id, Func<CommentDraft, CommentDraft>? change)
+    private void Settle(Guid id, Func<CommentDraft, CommentDraft>? change, SentComment? became = null)
     {
         lock (_gate)
         {
             ReadIfChanged();
             _sending.Remove(id);
             var next = new List<CommentDraft>(_drafts);
-            var settled = next.Find(d => d.Id == id) is { } draft ? change?.Invoke(draft) : null;
+            var before = next.Find(d => d.Id == id);
+            var settled = before is null ? null : change?.Invoke(before);
+            var touched = new Dictionary<Guid, CommentDraft?>();
             if (settled is null)
             {
                 next.RemoveAll(d => d.Id == id);
+                if (before is { SentText: { } sent })
+                {
+                    touched = TellOthers(next, before.RepositoryId, before.PullRequestId, sent, became);
+                }
             }
             else
             {
                 Put(next, settled);
             }
 
-            try
-            {
-                Write(next);
-            }
-            catch (DraftsNotSavedException)
-            {
-                _unwritten[id] = settled;
-                _log.Warning("drafts", "What became of a draft that was sent could not be written; it reads as unknown after a restart.");
-            }
-
-            _drafts = next;
+            touched[id] = settled;
+            WriteSettled(next, touched);
         }
 
         Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    // The drafts sent with the same text on the same pull request, whose answer is not known: that comment is not theirs.
+    private static Dictionary<Guid, CommentDraft?> TellOthers(List<CommentDraft> drafts, Guid repositoryId, int pullRequestId, string sentText, SentComment? comment)
+    {
+        var touched = new Dictionary<Guid, CommentDraft?>();
+        foreach (var other in drafts.Where(d => d.RepositoryId == repositoryId && d.PullRequestId == pullRequestId && d.SentAt is not null && string.Equals(d.SentText, sentText, StringComparison.Ordinal)).ToList())
+        {
+            var told = comment is null ? other with { KnowsOthers = false } : other with { NotThis = [.. other.NotThis ?? [], comment] };
+            touched[other.Id] = told;
+            Put(drafts, told);
+        }
+
+        return touched;
+    }
+
+    private void WriteSettled(List<CommentDraft> next, Dictionary<Guid, CommentDraft?> touched)
+    {
+        try
+        {
+            Write(next);
+        }
+        catch (DraftsNotSavedException)
+        {
+            foreach (var (id, settled) in touched)
+            {
+                _unwritten[id] = settled;
+            }
+
+            _log.Warning("drafts", "What became of a draft that was sent could not be written; it reads as unknown after a restart.");
+        }
+
+        _drafts = next;
     }
 
     // Another window of the app may have written the file: read again when it is not as this one left it. A file that is

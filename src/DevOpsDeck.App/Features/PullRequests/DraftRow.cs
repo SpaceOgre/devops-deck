@@ -12,17 +12,20 @@ public enum DraftCheck
     Reading,
     Failed,
     Arrived,
+
+    /// <summary>A comment that may be it, or another with the same text: only the user can tell.</summary>
+    Alike,
     NotThere,
 }
 
 /// <summary>What is around a draft: what it may do depends on it.</summary>
 /// <param name="Place">Where its lines are; null for one on no line.</param>
 /// <param name="ThreadGone">A reply whose thread is not among those read.</param>
+/// <param name="ThreadResolved">A reply to a thread that is resolved.</param>
 /// <param name="Closed">Why the pull request takes no comments (completed, abandoned), or null.</param>
-/// <param name="Check">What the threads said, for one not known to have arrived.</param>
-/// <param name="CheckedAt">When they were read.</param>
+/// <param name="Finding">What the threads said, for one not known to have arrived.</param>
 /// <param name="CanShowFile">Its file is among those shown, or the files are not read yet.</param>
-public sealed record DraftSituation(DraftPlace? Place, bool ThreadGone, string? Closed, DraftCheck Check, DateTimeOffset? CheckedAt, bool CanShowFile);
+public sealed record DraftSituation(DraftPlace? Place, bool ThreadGone, bool ThreadResolved, string? Closed, DraftFinding Finding, bool CanShowFile);
 
 /// <summary>
 /// A draft as a card: under its line in the diff, in its thread, or on the Comments tab. The same object in all of them,
@@ -63,13 +66,18 @@ public sealed partial class DraftRow : ObservableObject
     public string? Where => Draft.Lines is { } lines ? $"{lines.FilePath.TrimStart('/')}, {Place!.Lines}" : null;
 
     /// <summary><c>saved 10:12</c>, with the date when it was another day.</summary>
-    public string SavedText
+    public string SavedText => $"saved {Clock(Draft.SavedAt)}";
+
+    /// <summary>It answers a thread that is resolved: said before it is published, as in the reply's own dialog.</summary>
+    internal bool IsThreadResolved => _around.ThreadResolved;
+
+    /// <summary>What the last read of the threads said, while it is not known whether it arrived.</summary>
+    internal DraftFinding Finding => _around.Finding;
+
+    private string Clock(DateTimeOffset time)
     {
-        get
-        {
-            var at = Draft.SavedAt.ToLocalTime();
-            return $"saved {at.ToString(at.Date == _owner.Now.ToLocalTime().Date ? "HH:mm" : "d MMM HH:mm", CultureInfo.InvariantCulture)}";
-        }
+        var at = time.ToLocalTime();
+        return at.ToString(at.Date == _owner.Now.ToLocalTime().Date ? "HH:mm" : "d MMM HH:mm", CultureInfo.InvariantCulture);
     }
 
     public bool IsKept => Draft.State == CommentDraftState.Kept;
@@ -93,10 +101,11 @@ public sealed partial class DraftRow : ObservableObject
 
             if (IsUnknown)
             {
-                return _around.Check switch
+                return Finding.Check switch
                 {
                     DraftCheck.Arrived => "It was sent, and it arrived: the same text from you is among the comments.",
-                    DraftCheck.NotThere => $"It was sent without a clear answer. It was not among the comments read at {_around.CheckedAt?.ToLocalTime().ToString("HH:mm", CultureInfo.InvariantCulture)}. The app does not send it again by itself.",
+                    DraftCheck.Alike => $"It was sent without a clear answer. {(Finding.Comments.Count == 1 ? "A comment" : $"{Finding.Comments.Count.ToString(CultureInfo.InvariantCulture)} comments")} with the same text from you {(Finding.Comments.Count == 1 ? "is" : "are")} there{(Finding.WrittenAt is { } written ? $"{(Finding.Comments.Count == 1 ? ", written" : ", the latest written")} {Clock(written)}" : string.Empty)}. The app cannot tell whether that is this one: look before you decide.",
+                    DraftCheck.NotThere => $"It was sent without a clear answer. It was not among the comments read at {Clock(Finding.At!.Value)}. The app does not send it again by itself.",
                     DraftCheck.Failed => "It is not known whether it arrived: it was sent without a clear answer, and the comments could not be read.",
                     _ => "It is not known whether it arrived: it was sent without a clear answer. Reading the comments to see…",
                 };
@@ -105,7 +114,7 @@ public sealed partial class DraftRow : ObservableObject
             return _around.Closed is { } closed ? $"{closed} You can copy it or discard it."
                 : _around.ThreadGone ? "The thread it replies to is gone."
                 : IsLineChanged ? "This line changed in a newer push."
-                : Draft.Refusal;
+                : Draft.Refusal ?? (IsThreadResolved ? "The thread is resolved. A reply leaves it resolved." : null);
         }
     }
 
@@ -138,12 +147,12 @@ public sealed partial class DraftRow : ObservableObject
 
     public bool CanDiscard => Draft.State != CommentDraftState.Sending;
 
-    public string DiscardText => IsUnknown && _around.Check == DraftCheck.Arrived ? "Remove the draft" : "Discard";
+    public string DiscardText => IsUnknown && Finding.Check == DraftCheck.Arrived ? "Remove the draft" : "Discard";
 
-    public bool CanCheckAgain => IsUnknown && _around.Check is DraftCheck.Failed or DraftCheck.NotThere;
+    public bool CanCheckAgain => IsUnknown && Finding.Check is DraftCheck.Failed or DraftCheck.NotThere or DraftCheck.Alike;
 
-    /// <summary>Only the user makes it a draft that can be sent again, once the comments were read without it.</summary>
-    public bool CanKeepAsDraft => IsUnknown && _around.Check == DraftCheck.NotThere && _around.Closed is null;
+    /// <summary>Only the user makes it a draft that can be sent again, and not when it is known to have arrived.</summary>
+    public bool CanKeepAsDraft => IsUnknown && Finding.Check is DraftCheck.NotThere or DraftCheck.Alike && _around.Closed is null;
 
     [RelayCommand]
     private Task EditAsync() => _owner.EditAsync(this);
@@ -170,7 +179,7 @@ public sealed partial class DraftRow : ObservableObject
     private void CheckAgain() => _owner.CheckAgain();
 
     [RelayCommand]
-    private void KeepAsDraft() => _owner.KeepAsDraft(this);
+    private Task KeepAsDraftAsync() => _owner.KeepAsDraftAsync(this);
 
     internal void Update(CommentDraft draft, DraftSituation around)
     {

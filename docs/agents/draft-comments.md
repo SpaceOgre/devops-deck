@@ -30,11 +30,13 @@ itself**: refused, with the reason; without a clear answer, as one that may have
 
 `DraftRow` is one draft as a card (`DraftCard`), the same object in every place: under its line in the diff, in its thread
 (`ThreadRow.Drafts`), else above the threads on the Comments tab with `DraftsBanner`. The tab says "3 drafts" after its
-count (a pencil and the number in a narrow pane) and the list's row has a pencil with the number (`DraftMarks`).
+count (a pencil and the number in a narrow pane) and the list's row has a pencil with the number (`DraftMarks`), on Pull requests, My work and
+Merge queue.
 `PullRequestDrafts` (`PullRequestComments.Drafts`) owns them for the pull request shown. Drafts are not threads: no count
 of unresolved comments, notification or order of threads knows them.
 
-- Edit opens the dialog, which then can only save. Discard is done at once with Undo; Discard all asks.
+- Edit opens the dialog, which then can only save. Discard is done at once with Undo, which works after the pane is closed
+  too; Discard all asks.
 - A vote and Set auto-complete name the drafts in their dialog (`PullRequestDrafts.Naming`) and never publish them.
 - A completed or abandoned pull request keeps its drafts, to copy or discard.
 
@@ -46,11 +48,12 @@ the diff has already read:
 | What is known | It says | Published |
 |---|---|---|
 | The latest iteration is the one it was written on | line 42 | there |
-| A newer one is read and has the text exactly once | its line there | there, with the newer iteration |
+| A newer one is read, and both it and the one written on have the text exactly once (`DraftLines.IsUnique`) | its line there | there, with the newer iteration |
 | A newer one is read without the text | "This line changed in a newer push" | only on the file ("Publish on the file instead") |
-| Not read, or the text is there several times | line 42 as of iteration 3 | on the iteration it was written on |
+| Not read, or the text is or was there several times | line 42 as of iteration 3 | on the iteration it was written on |
 
-The number alone is never taken for the same line. A reply whose thread is gone can become a new comment.
+The number alone is never taken for the same line, and of two lines alike the one left may be the other. A reply whose
+thread is gone can become a new comment; one to a resolved thread says that it leaves it resolved.
 
 ## Publishing
 
@@ -58,20 +61,35 @@ The number alone is never taken for the same line. A reply whose thread is gone 
 several. It sends the same three requests as writing directly; there is no new kind. `PublishDraftsForm` sends one
 after another, in the order shown:
 
-1. The draft must still be as the dialog showed it. `ConnectionDrafts.BeginSending` marks it as being sent, **on disk,
+0. The threads are read once, before the first: what is there already can then never be taken for what is sent now. When
+   they cannot be read, nothing is sent (so without a network a draft stays a draft).
+1. The draft must still be as the dialog showed it; one discarded or changed meanwhile is skipped alone. `ConnectionDrafts.BeginSending` marks it as being sent, **on disk,
    before the request goes out**; when that fails, nothing is sent.
 2. Taken: the draft is deleted. Refused: a draft again, with the reason. The others go on only when the refusal is about
    that comment alone (`PublishDrafts.IsItsOwn`), not on 401, 403, 429 or without a network.
 3. **No clear answer**: `CommentDraftState.Unknown`, and the rest is not sent. A mark found on disk at the start (the app
    closed in between) reads as the same.
 
-For an unknown one the threads are read once and compared (`DraftRules.Arrived`: my comment, the same text and place, not
-older than the sending). The card says what was found. **The app never sends it again**: the user removes it, or says
-"Keep as draft", which only makes it publishable again. The client does not repeat these POSTs after a 503 either
-([errors](platform.md#errors)); after a 429, which was not processed, it does.
+The banner names the unknown one before any refused one.
 
-Requests: none for saving, showing or discarding; one per comment published; one read of the threads while a draft is
-unknown and not yet compared.
+An unknown one is looked for in the threads at once, and again in **every later read of them** (`DraftChecks.Settle`): a
+comment can arrive after its answer was given up. `DraftRules.Judge` compares my comments with the same text at the same
+place (thread; or file, side and line), leaving out those known to be others (`CommentDraft.NotThis`: there before the
+sending, or what another draft became):
+
+| Found | The card |
+|---|---|
+| One, that can be nothing else: written within `ClockSlack` of the sending, all others known (`KnowsOthers`), no other unknown draft like it | It arrived; "Remove the draft" |
+| Some, but it may be another | says so, with when it was written; the user decides |
+| None | not among the comments read at that time; the user decides |
+
+A comment sent directly was not preceded by a read, so it is never said to have arrived, only that one like it is there.
+**The app never sends it again**: "Keep as draft" reads the threads first, and changes nothing when the comment is there now
+or they cannot be read. What was sent stays with the draft, and publishing looks for it once more. The client does not
+repeat these POSTs after a 503 either ([errors](platform.md#errors)); after a 429, which was not processed, it does.
+
+Requests: none for saving, showing or discarding; one read of the threads per Publish and one request per comment; one read
+of the threads for an unknown draft not yet compared, and one for Keep as draft.
 
 `--action`: `save-draft` in an open comment dialog, `publish-drafts` and `show-drafts` on a pull request with drafts.
 
@@ -85,5 +103,5 @@ which is how one without a clear answer is found again.
 ## What must change together
 
 - **What is stored**: `CommentDraft`, `DraftsFile`, `CommentDraftStoreTests`, the help topic `what-is-stored.md`.
-- **How a sending ends**: `PublishDraftsForm`, `ConnectionDrafts`, `ActionRequest.WithDraft`, `PullRequestDraftsTests`.
+- **How a sending ends**: `PublishDraftsForm`, `DraftRules.Judge`, `DraftChecks`, `ConnectionDrafts`, `ActionRequest.WithDraft`, `PullRequestDraftsTests`.
 - **The cards**: `DraftRow`, `DraftCard`, `DraftsBanner`, `PublishDraftsView`, `DraftsWindowTests`.
