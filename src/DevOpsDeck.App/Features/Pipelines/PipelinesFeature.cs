@@ -1,4 +1,5 @@
 using System.Globalization;
+using DevOpsDeck.App.Features.MyWork;
 using DevOpsDeck.App.Shared.Access;
 using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Shared.Settings;
@@ -39,6 +40,13 @@ public static class PipelinesFeature
 
     /// <summary>The kind of item a deploy approval is beside the selection: id the approval's GUID.</summary>
     public const string ApprovalItemKind = "approval";
+
+    /// <summary>
+    /// Whether the deploy approvals are left out, because Azure DevOps refused them and the user does not show home's block
+    /// of them anyway: no page then reads them.
+    /// </summary>
+    public static bool AreApprovalsLeftOut(AppSettings settings) =>
+        AccessSettings.Of(settings).LeavesOut(AccessSettings.BlockKey(HomeBlocks.Approvals), AccessArea.Approvals);
 
     public static void Register(ShellBuilder shell)
     {

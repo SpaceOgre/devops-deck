@@ -55,6 +55,22 @@ public class LeftOutLineLayoutTests
                 found.Add("an error shows for something left out");
             }
 
+            // Everything refused and the line closed: one text, whole, in place of the blocks.
+            var empty = view.FindControl<TextBlock>("AllLeftOutText")!;
+            if (empty.IsEffectivelyVisible)
+            {
+                found.Add("the text shows beside a block");
+            }
+
+            test.Services.Settings.Update(s => s with { Access = AccessSettings.Of(s).WithRefused(AccessArea.All, test.Time.GetUtcNow()) });
+            ((MyWorkViewModel)view.DataContext!).LeftOut!.Close();
+            window.Width = MainWindowMinWidth;
+            await Layouts.SettleAsync(window);
+            if (line.IsEffectivelyVisible || !empty.IsEffectivelyVisible || empty.Bounds.Height <= 0 || Shown(view).Count > 0)
+            {
+                found.Add($"all refused: line {line.IsEffectivelyVisible}, text {empty.IsEffectivelyVisible}, {string.Join(", ", Shown(view))}");
+            }
+
             await test.Services.Access.CheckAsync();
             await shell.WhenIdleAsync();
             await Layouts.SettleAsync(window);

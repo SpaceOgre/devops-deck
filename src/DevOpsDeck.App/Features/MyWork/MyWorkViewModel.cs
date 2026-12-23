@@ -52,6 +52,7 @@ public sealed partial class MyWorkViewModel : ObservableObject, IPageLifecycle, 
         ListPane = new ListPaneWidth(services.Settings);
 
         LeftOut = leftOut;
+        LeftOut?.PropertyChanged += OnLeftOutChanged;
         _services = services;
         _current = connection.Current;
         Blocks = [];
@@ -116,7 +117,7 @@ public sealed partial class MyWorkViewModel : ObservableObject, IPageLifecycle, 
             case HomeBlocks.Approvals:
                 // Decision 10: with deploy targets in the profile, the targets judge the approvals' newer run (read only
                 // while an approval waits for me).
-                ApprovalTargets = DeploymentApprovalTargets.For(connection, _services.Sync);
+                ApprovalTargets = DeploymentApprovalTargets.For(connection, _services.Sync, _services.Settings);
                 ApprovalTargets?.IsPageVisible = _isShown;
                 Approvals = new ApprovalPanel(connection, _services, () => PipelineRuns?.Refresh(), Panes.Opener, ApprovalTargets) { AutoSelect = false, IsPageVisible = _isShown };
                 Approvals.RowsChanged += OnRowsChanged;
@@ -181,11 +182,14 @@ public sealed partial class MyWorkViewModel : ObservableObject, IPageLifecycle, 
 
     /// <summary>The keys of the blocks shown, in order (<see cref="HomeBlocks.Shown"/>).</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasNoBlocks), nameof(SelectHint), nameof(ShowsWorkItemKeys))]
+    [NotifyPropertyChangedFor(nameof(HasNoBlocks), nameof(AllLeftOut), nameof(SelectHint), nameof(ShowsWorkItemKeys))]
     public partial IReadOnlyList<string> Blocks { get; private set; }
 
     /// <summary>Whether the user turned every block off, so the list says where to turn one on.</summary>
     public bool HasNoBlocks => HomeBlocks.SwitchedOn(_services.Settings.Current.PageOptions).Count == 0;
+
+    /// <summary>Whether every block the user has on is left out for lack of access, and the line that says so was closed.</summary>
+    public bool AllLeftOut => _current is not null && Blocks.Count == 0 && !HasNoBlocks && LeftOut?.Text is null;
 
     /// <summary>What the detail pane says with nothing selected: the kinds whose blocks are on; empty with none.</summary>
     public string SelectHint
@@ -400,6 +404,7 @@ public sealed partial class MyWorkViewModel : ObservableObject, IPageLifecycle, 
     {
         _isDisposed = true;
         _services.Settings.Changed -= OnSettingsChanged;
+        LeftOut?.PropertyChanged -= OnLeftOutChanged;
         LeftOut?.Dispose();
         _connection.PropertyChanged -= OnConnectionChanged;
         foreach (var selection in _selections)
@@ -439,6 +444,8 @@ public sealed partial class MyWorkViewModel : ObservableObject, IPageLifecycle, 
         ApprovalTargets?.IsNeeded = Approvals?.Rows.Listed > 0;
         KeepSelection();
     }
+
+    private void OnLeftOutChanged(object? sender, PropertyChangedEventArgs e) => OnPropertyChanged(nameof(AllLeftOut));
 
     private void OnRunDetailChanged(object? sender, PropertyChangedEventArgs e)
     {

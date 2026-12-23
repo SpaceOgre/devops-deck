@@ -73,6 +73,8 @@
 
                             <TextBlock Classes="muted" Margin="{StaticResource Inset.Row}" TextWrapping="Wrap" IsVisible="{Binding HasNoBlocks}"
                                        Text="Every block of My work is turned off. Settings › Pages turns them on." />
+                            <TextBlock x:Name="AllLeftOutText" Classes="muted" Margin="{StaticResource Inset.Row}" TextWrapping="Wrap" IsVisible="{Binding AllLeftOut}"
+                                       Text="Nothing to show here: Azure DevOps refused to show what My work lists. Settings › Pages says more." />
                         </StackPanel>
                     </ScrollViewer>
                 </DockPanel>

@@ -28,6 +28,7 @@ public sealed partial class DeploymentLists : ConnectionList<DeploymentList>, ID
 
     private static readonly ConnectionShared<DeploymentLists> _shared = new();
 
+    private readonly SyncEngine _sync;
     private readonly StartedRuns _started;
     private readonly Func<CancellationToken, Task<DeploymentList>> _load;
     private readonly AnsweredApprovals _answered;
@@ -38,6 +39,7 @@ public sealed partial class DeploymentLists : ConnectionList<DeploymentList>, ID
     private DeploymentLists(ActiveConnection connection, SyncEngine sync)
         : base(connection, sync, new SyncSourceOptions(LoadDeployments.SourceKey(connection), VisibleInterval, BackgroundInterval) { Area = AccessArea.Runs, ReadsPartOfArea = true }, DeploymentsJsonContext.Default.DeploymentList)
     {
+        _sync = sync;
         _started = StartedRuns.For(connection);
         _started.Time = sync.Time;
         _rounds = ApprovalRounds.For(connection, sync.Time);
@@ -55,7 +57,7 @@ public sealed partial class DeploymentLists : ConnectionList<DeploymentList>, ID
     private async Task<DeploymentList> ReadAsync(CancellationToken cancellationToken)
     {
         DateTimeOffset? readAt = null;
-        var list = await LoadDeployments.RunAsync(Connection, Value, _started, cancellationToken, Join);
+        var list = await LoadDeployments.RunAsync(Connection, Value, _started, cancellationToken, Join, _sync.IsRefused(AccessArea.Approvals));
         return list with { ReadAt = readAt };
 
         ApprovalRound Join()

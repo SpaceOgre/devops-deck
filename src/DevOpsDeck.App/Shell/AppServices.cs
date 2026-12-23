@@ -133,7 +133,7 @@ public sealed class AppServices
     /// </summary>
     public IDeployTargetSource DeployTargets
     {
-        get => field ??= new DeployTargetSource(Sync);
+        get => field ??= new DeployTargetSource(Sync, Settings);
         init;
     }
 

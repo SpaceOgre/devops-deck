@@ -67,7 +67,7 @@
                 </c:SettingCard>
 
                 <c:SettingCard IsVisible="{Binding HasRefusals}">
-                    <c:SettingRow Title="What you may not see" Description="Also checked at each start, so new access shows by itself">
+                    <c:SettingRow Title="What you may not see" Description="{Binding RefusedText}">
                         <Button Content="Check again" Command="{Binding CheckAgainCommand}" IsEnabled="{Binding !Access.IsChecking}"
                                 AutomationProperties.Name="Check again what you may see" />
                         <c:SettingRow.Detail>

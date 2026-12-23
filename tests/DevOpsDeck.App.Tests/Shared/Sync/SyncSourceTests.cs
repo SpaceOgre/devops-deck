@@ -1,3 +1,4 @@
+using DevOpsDeck.App.Shared.Access;
 using DevOpsDeck.App.Shared.Sync;
 using DevOpsDeck.App.Tests.Support;
 using DevOpsDeck.AzureDevOps;
@@ -332,6 +333,29 @@ public class SyncSourceTests
     private static Task Within(Task task) => task.WaitAsync(TimeSpan.FromSeconds(10));
 
     private static Task<T> Within<T>(Task<T> task) => task.WaitAsync(TimeSpan.FromSeconds(10));
+
+    [Test]
+    public async Task A_handler_of_a_reads_end_that_throws_is_logged_by_type_and_the_next_poll_still_comes()
+    {
+        await using var harness = new Harness();
+        var log = new MemoryLog();
+        var engine = new SyncEngine(harness.Store, harness.Time, harness.Visibility) { Log = log };
+        engine.ReadEnded += (_, _) => throw new IOException("Secret path");
+        var calls = 0;
+        var source = engine.Create(
+            _options with { Area = AccessArea.Runs }, "org", SyncTestJsonContext.Default.ItemList, _ => Task.FromResult(List($"v{++calls}")));
+
+        source.Start();
+        await Within(source.ParkedAsync(0));
+        var parked = ((ISyncSourceControl)source).NextParkAsync();
+        harness.Time.Advance(TimeSpan.FromMinutes(5));
+        await Within(parked);
+        await source.StopAsync();
+
+        await Assert.That(calls).IsEqualTo(2);
+        await Assert.That(log.Lines.Count(l => l.Contains("What follows from reading items failed unexpectedly: IOException", StringComparison.Ordinal))).IsEqualTo(2);
+        await Assert.That(log.ToString()).DoesNotContain("Secret path");
+    }
 
     private sealed class Harness : IAsyncDisposable
     {

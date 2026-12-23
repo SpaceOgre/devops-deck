@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization.Metadata;
+using DevOpsDeck.App.Shared.Access;
 using DevOpsDeck.App.Shared.Logging;
 using DevOpsDeck.AzureDevOps;
 
@@ -22,6 +23,12 @@ public sealed class SyncEngine(ISnapshotStore store, TimeProvider time, AppVisib
 
     /// <summary>Where the sources created from now on log a failed refresh (by key and kind, never a payload).</summary>
     public IAppLog Log { get; set; } = NullAppLog.Instance;
+
+    /// <summary>
+    /// Whether an area is known to be refused, for a list that reads a part of another area besides its own and can do
+    /// without it. Set by what keeps that.
+    /// </summary>
+    public Func<AccessArea, bool> IsRefused { get; set; } = _ => false;
 
     /// <summary>
     /// Raised after every read of a source with an <see cref="SyncSourceOptions.Area"/>, the reads of a hidden window

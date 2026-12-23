@@ -32,6 +32,7 @@ public sealed partial class AccessKeeper : ObservableObject
         _time = time ?? throw new ArgumentNullException(nameof(time));
         _log = log ?? throw new ArgumentNullException(nameof(log));
         sync.ReadEnded += OnReadEnded;
+        sync.IsRefused = area => Current.IsRefused(area);
         connection.Changed += OnConnectionChanged;
     }
 
@@ -90,6 +91,7 @@ public sealed partial class AccessKeeper : ObservableObject
 
             foreach (var area in open)
             {
+                _refusals.Forget(area);
                 _log.Info("access", $"Shown again: {area}.");
             }
         }
@@ -131,16 +133,19 @@ public sealed partial class AccessKeeper : ObservableObject
             {
                 // Shown anyway, and it can be read now.
                 Keep(known => known.WithOpen([end.Area]));
+                _refusals.Forget(end.Area);
                 _log.Info("access", $"Shown again: {end.Area}.");
             }
         }
 
-        // A check that failed as a whole (a token that expired) has its own message for the whole connection.
-        if (_refusals.Ended(end.Source, end.Area, end.Failure)
-            && _connection.State != ConnectionState.Failed
-            && !Current.IsRefused(end.Area))
+        if (_refusals.Ended(end.Source, end.Area, end.Failure) && !Current.IsRefused(end.Area))
         {
-            if (end.ReadsPartOfArea)
+            if (_connection.State == ConnectionState.Failed)
+            {
+                // A check that failed as a whole (a token that expired) has its own message for the whole connection.
+                _refusals.Forget(end.Area);
+            }
+            else if (end.ReadsPartOfArea)
             {
                 _ = AskWholeAsync(connection, end.Area);
             }
@@ -163,10 +168,21 @@ public sealed partial class AccessKeeper : ObservableObject
 
         try
         {
-            if (area.IsRefusedBy(await AskAsync(connection, area)) && ReferenceEquals(connection, _connection.Current))
+            var failure = await AskAsync(connection, area);
+            if (!ReferenceEquals(connection, _connection.Current))
+            {
+                return;
+            }
+
+            if (area.IsRefusedBy(failure))
             {
                 _waiting.Add(area);
                 LeaveOutWaiting();
+            }
+            else if (failure is not null)
+            {
+                // No answer: two new refusals ask again, not every one.
+                _refusals.Forget(area);
             }
         }
         finally
@@ -183,8 +199,18 @@ public sealed partial class AccessKeeper : ObservableObject
         }
 
         AccessArea[] areas = [.. _waiting];
-        _waiting.Clear();
-        Keep(known => known.WithRefused(areas, _time.GetUtcNow()));
+        try
+        {
+            Keep(known => known.WithRefused(areas, _time.GetUtcNow()));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // The settings could not be saved: they wait for the next read that ends.
+            _log.Error("access", $"What is refused could not be saved: {ex.GetType().Name}");
+            return;
+        }
+
+        _waiting.ExceptWith(areas);
         foreach (var area in areas)
         {
             _log.Info("access", $"Left out, Azure DevOps refused it: {area}.");

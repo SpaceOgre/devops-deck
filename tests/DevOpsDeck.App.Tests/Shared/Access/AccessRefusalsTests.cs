@@ -64,6 +64,23 @@ public class AccessRefusalsTests
     }
 
     [Test]
+    public async Task An_area_forgotten_counts_again_from_the_start_and_the_others_go_on()
+    {
+        var rule = new AccessRefusals();
+        for (var i = 0; i < 4; i++)
+        {
+            _ = rule.Ended("mine", AccessArea.PullRequests, Failure(AdoErrorKind.Forbidden));
+        }
+
+        _ = rule.Ended("runs", AccessArea.Runs, Failure(AdoErrorKind.Forbidden, "Sample Project/_apis/build/builds"));
+        rule.Forget(AccessArea.PullRequests);
+
+        await Assert.That(rule.Ended("mine", AccessArea.PullRequests, Failure(AdoErrorKind.Forbidden))).IsFalse();
+        await Assert.That(rule.Ended("mine", AccessArea.PullRequests, Failure(AdoErrorKind.Forbidden))).IsTrue();
+        await Assert.That(rule.Ended("runs", AccessArea.Runs, Failure(AdoErrorKind.Forbidden, "Sample Project/_apis/build/builds"))).IsTrue();
+    }
+
+    [Test]
     [Arguments("Sample Project/_apis/git/repositories/orders-api/pullRequests/4821")]
     [Arguments("Sample Project/_apis/git/repositories/orders-api/pullRequests/4821/threads")]
     [Arguments("Sample Project/_apis/build/builds")]

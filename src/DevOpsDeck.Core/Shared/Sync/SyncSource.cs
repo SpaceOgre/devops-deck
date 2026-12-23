@@ -435,8 +435,15 @@ public sealed partial class SyncSource<T> : ObservableObject, ISyncSource, ISync
             Answer(waiting, fetched);
             if (_options.Area is { } area && !cancellationToken.IsCancellationRequested)
             {
-                // Last of all: whoever hears it may stop this source.
-                _ended?.Invoke(new SyncReadEnd(_connection, _options.Key, area, _options.ReadsPartOfArea, read, failure));
+                // Last of all: whoever hears it may stop this source. What they fail at never ends the polling.
+                try
+                {
+                    _ended?.Invoke(new SyncReadEnd(_connection, _options.Key, area, _options.ReadsPartOfArea, read, failure));
+                }
+                catch (Exception ex) when (ex is not OutOfMemoryException)
+                {
+                    _log.Error("sync", $"What follows from reading {_options.Key} failed unexpectedly: {ex.GetType().Name}");
+                }
             }
         }
     }

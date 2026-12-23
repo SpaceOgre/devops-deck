@@ -4,6 +4,7 @@ using DevOpsDeck.App.Features.Pipelines;
 using DevOpsDeck.App.Features.PullRequests;
 using DevOpsDeck.App.Features.Settings;
 using DevOpsDeck.App.Shared.Access;
+using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Shared.Notifications;
 using DevOpsDeck.App.Shared.Settings;
@@ -96,14 +97,16 @@ public class LimitedAccessTests
     }
 
     [Test]
-    public async Task A_closed_pipeline_among_others_hides_nothing_and_all_of_them_refused_does()
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task A_closed_pipeline_among_others_hides_nothing_and_all_of_them_refused_does(bool all)
     {
         using var fixtures = new DefaultFixtures();
         using var test = fixtures.Services();
         var (shell, _) = Shell(test);
 
         // The deploy targets read chosen pipelines; the runs without a choice are open.
-        fixtures.Capture.Status = (_, uri) => uri.Contains(Runs, StringComparison.Ordinal) && uri.Contains("definitions=", StringComparison.Ordinal) ? HttpStatusCode.Forbidden : null;
+        fixtures.Capture.Status = (_, uri) => uri.Contains(Runs, StringComparison.Ordinal) && (all || uri.Contains("definitions=", StringComparison.Ordinal)) ? HttpStatusCode.Forbidden : null;
         shell.Start("deployments");
         for (var i = 0; i < 3; i++)
         {
@@ -112,8 +115,8 @@ public class LimitedAccessTests
         }
 
         await Settle(shell, test);
-        await Assert.That(shell.CurrentPageKey).IsEqualTo("deployments");
-        await Assert.That(test.Services.Access.Current.Areas).IsEmpty();
+        await Assert.That(shell.CurrentPageKey).IsEqualTo(all ? "home" : "deployments");
+        await Assert.That(test.Services.Access.Current.Areas).IsEquivalentTo(all ? [AccessArea.Runs] : Array.Empty<AccessArea>());
     }
 
     [Test]
@@ -245,6 +248,189 @@ public class LimitedAccessTests
     }
 
     [Test]
+    public async Task With_every_block_refused_and_the_line_closed_home_still_says_why_it_is_empty()
+    {
+        using var fixtures = new DefaultFixtures();
+        using var test = fixtures.Services();
+        Know(test, AccessArea.PullRequests, AccessArea.Runs, AccessArea.Approvals, AccessArea.WorkItems);
+        var (shell, _) = Shell(test);
+        shell.Start("home");
+        var home = Home(shell);
+        await Assert.That(home.Blocks).IsEmpty();
+        await Assert.That(home.AllLeftOut).IsFalse();
+        List<string?> raised = [];
+        home.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
+
+        home.LeftOut!.Close();
+        await Assert.That(home.AllLeftOut).IsTrue();
+        await Assert.That(raised).Contains(nameof(home.AllLeftOut));
+        await Assert.That(home.HasNoBlocks).IsFalse();
+
+        // Something shows again.
+        test.Services.Settings.Update(s => s with { Access = AccessSettings.Of(s).WithOpen([AccessArea.WorkItems]) });
+        await Assert.That(home.AllLeftOut).IsFalse();
+    }
+
+    [Test]
+    public async Task Settings_names_what_is_refused_also_when_no_row_does()
+    {
+        using var fixtures = new DefaultFixtures();
+        using var test = fixtures.Services();
+        test.Services.Settings.Update(s => s with { Pages = s.PageOptions.WithBlock("approvals", on: false) });
+        var (_, registry) = Shell(test);
+        var pages = new PagesViewModel(test.Services, registry);
+        await Assert.That(pages.RefusedText).IsEmpty();
+
+        Know(test, AccessArea.Approvals);
+        pages.Read();
+        await Assert.That(pages.RefusedText).IsEqualTo("Azure DevOps refused to show the approvals. It is asked again at each start, so new access shows by itself.");
+        Know(test, AccessArea.Runs);
+        pages.Read();
+        await Assert.That(pages.RefusedText).StartsWith("Azure DevOps refused to show the runs and the approvals.");
+    }
+
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task A_refusal_waits_while_something_is_confirmed_or_unsent_and_comes_after(bool confirming)
+    {
+        using var fixtures = new DefaultFixtures();
+        using var test = fixtures.Services();
+        var (shell, _) = Shell(test);
+        shell.Start("home");
+        await Settle(shell, test);
+        var draft = new Unsent();
+        Task? asked = null;
+        if (confirming)
+        {
+            var approval = Home(shell).Approvals!.Rows[0].Snapshot!;
+            asked = test.Services.Actions.RunAsync(RejectDeployment.Create(test.Services.Connection.Current!, approval, null));
+            await Assert.That(test.Services.Actions.IsBusy).IsTrue();
+        }
+        else
+        {
+            test.Services.Drafts.Add(draft);
+        }
+
+        Refuse(fixtures, Code);
+        for (var i = 0; i < 3; i++)
+        {
+            shell.Refresh();
+            await Settle(shell, test);
+        }
+
+        await Assert.That(Rail(shell)).Contains("pullrequests");
+        await Assert.That(test.Services.Access.Current.Areas).IsEmpty();
+
+        if (asked is not null)
+        {
+            test.Services.Actions.CancelCommand.Execute(null);
+            await asked;
+        }
+
+        test.Services.Drafts.Remove(draft);
+        shell.Refresh();
+        await Settle(shell, test);
+        await Assert.That(Rail(shell)).DoesNotContain("pullrequests");
+        await Assert.That(test.Services.Access.Current.Areas).IsEquivalentTo([AccessArea.PullRequests]);
+    }
+
+    [Test]
+    public async Task A_question_without_an_answer_is_asked_again_after_two_new_refusals_and_not_at_every_poll()
+    {
+        using var fixtures = new DefaultFixtures();
+        using var test = fixtures.Services();
+        var (shell, _) = Shell(test);
+        var answers = false;
+        fixtures.Capture.Status = (_, uri) => uri.Contains(Runs, StringComparison.Ordinal) ? HttpStatusCode.Forbidden : null;
+        fixtures.Capture.NoAnswer = (_, uri) => !answers && IsProbe(uri);
+        shell.Start("deployments");
+        List<int> asked = [];
+        for (var i = 0; i < 4; i++)
+        {
+            if (i > 0)
+            {
+                shell.Refresh();
+            }
+
+            await Settle(shell, test);
+            asked.Add(fixtures.Capture.Sent.Count(r => IsProbe(r.Uri)));
+        }
+
+        await Assert.That(asked).IsEquivalentTo([0, 1, 1, 2], CollectionOrdering.Matching);
+        await Assert.That(shell.CurrentPageKey).IsEqualTo("deployments");
+
+        answers = true;
+        shell.Refresh();
+        await Settle(shell, test);
+        shell.Refresh();
+        await Settle(shell, test);
+        await Assert.That(test.Services.Access.Current.Areas).IsEquivalentTo([AccessArea.Runs]);
+        await Assert.That(shell.CurrentPageKey).IsEqualTo("home");
+
+        static bool IsProbe(string uri) => uri.Contains("/_apis/build/builds?", StringComparison.Ordinal) && uri.Contains("top=1&", StringComparison.Ordinal);
+    }
+
+    [Test]
+    public async Task What_is_refused_again_after_a_check_opened_it_is_left_out_again()
+    {
+        using var fixtures = new DefaultFixtures();
+        using var test = fixtures.Services();
+        var (shell, _) = Shell(test);
+        Refuse(fixtures, Code);
+        shell.Start();
+        await Settle(shell, test);
+        shell.Refresh();
+        await Settle(shell, test);
+        await Assert.That(test.Services.Access.Current.Areas).IsEquivalentTo([AccessArea.PullRequests]);
+
+        // The check alone is answered: the lists it brings back are refused from their first read.
+        var answered = false;
+        fixtures.Capture.Status = (_, uri) =>
+        {
+            if (!uri.Contains(Code, StringComparison.OrdinalIgnoreCase))
+            {
+                return null;
+            }
+
+            var first = !answered;
+            answered = true;
+            return first ? null : HttpStatusCode.Forbidden;
+        };
+        await test.Services.Access.CheckAsync();
+        await Assert.That(Rail(shell)).Contains("pullrequests");
+        await Settle(shell, test);
+        await Assert.That(Rail(shell)).Contains("pullrequests");
+
+        shell.Refresh();
+        await Settle(shell, test);
+        await Assert.That(Rail(shell)).DoesNotContain("pullrequests");
+    }
+
+    [Test]
+    public async Task A_refusal_that_cannot_be_saved_is_not_lost()
+    {
+        using var fixtures = new DefaultFixtures();
+        using var test = fixtures.Services();
+        var (shell, _) = Shell(test);
+        Refuse(fixtures, Code);
+        shell.Start();
+        await Settle(shell, test);
+
+        // A folder where the settings file is written first.
+        var blocked = Directory.CreateDirectory(test.Services.Paths.SettingsFile + ".tmp");
+        shell.Refresh();
+        await Settle(shell, test);
+        await Assert.That(test.Services.Access.Current.Areas).IsEmpty();
+
+        blocked.Delete();
+        shell.Refresh();
+        await Settle(shell, test);
+        await Assert.That(test.Services.Access.Current.Areas).IsEquivalentTo([AccessArea.PullRequests]);
+        await Assert.That(test.ReadLog()).Contains("What is refused could not be saved: UnauthorizedAccessException");
+    }
+
+    [Test]
     public async Task Settings_says_why_and_show_anyway_shows_the_page_with_its_error_until_undone()
     {
         using var fixtures = new DefaultFixtures();
@@ -280,9 +466,14 @@ public class LimitedAccessTests
     {
         using var fixtures = new DefaultFixtures();
         using var test = fixtures.Services();
-        Know(test, AccessArea.PullRequests);
         test.Services.Settings.Update(s => s with { Notifications = new NotificationSettings(true) });
         test.Services.Connection.LoadSaved();
+
+        // It remembers an earlier start, without what waits for me now.
+        var name = NotificationKinds.Name(NotificationKind.ReviewRequested);
+        var connection = test.Services.Connection.Current!.CacheKey;
+        await test.Snapshots.RecordNotificationsAsync(connection, name, ["review:1"], test.Time.GetUtcNow());
+        Know(test, AccessArea.PullRequests);
         using var service = new NotificationService(
             [.. PullRequestNotifications.Feeds(), .. PipelineNotifications.Feeds()], test.Services, new RecordingNavigator());
         service.Start();
@@ -292,7 +483,9 @@ public class LimitedAccessTests
         await test.Services.Access.CheckAsync();
 
         await Assert.That(service.Subscribed).Contains(NotificationKind.ReviewRequested);
+        await test.Sync.WhenSettledAsync();
         await service.WhenIdleAsync();
+        await Assert.That((await test.Snapshots.GetNotificationsAsync(connection, name)).Seen).Contains("review:4833");
         await Assert.That(test.Notifier.Shown).IsEmpty();
     }
 
@@ -378,6 +571,27 @@ public class LimitedAccessTests
 
         await test.Services.Access.CheckAsync();
         await Assert.That(Rail(shell)).IsEquivalentTo(["home", "sprints"], CollectionOrdering.Matching);
+    }
+
+    private sealed class Unsent : IUnsentDraft
+    {
+        string? IUnsentDraft.Unsent => "1 story moved, nothing sent yet";
+
+        public string PageKey => "sprints";
+
+        public string ShowAction => "view:plan";
+
+        public bool BelongsTo(Uri organization, Guid projectId, Guid teamId) => true;
+
+        public string? PlannedFor(int id) => null;
+
+        public void Remove(int id)
+        {
+        }
+
+        public void Discard()
+        {
+        }
     }
 
     private static void Refuse(DefaultFixtures fixtures, params string[] parts) =>

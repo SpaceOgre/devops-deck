@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DevOpsDeck.App.Features.MyWork;
 using DevOpsDeck.App.Shared.Access;
+using DevOpsDeck.App.Shared.Lists;
 using DevOpsDeck.App.Shared.Settings;
 using DevOpsDeck.App.Shared.Sync;
 using DevOpsDeck.App.Shell;
@@ -50,6 +51,10 @@ public sealed partial class PagesViewModel : ObservableObject
     /// <summary>Whether anything is refused, left out or shown anyway: "Check again" is there.</summary>
     [ObservableProperty]
     public partial bool HasRefusals { get; private set; }
+
+    /// <summary>What Azure DevOps refused, also what no row on this tab shows, and when it is asked again.</summary>
+    [ObservableProperty]
+    public partial string RefusedText { get; private set; } = string.Empty;
 
     [RelayCommand]
     public void CheckAgain() => _ = Access.CheckAsync();
@@ -129,7 +134,11 @@ public sealed partial class PagesViewModel : ObservableObject
                 }
             }
 
-            HasRefusals = Access.Current.Areas.Count > 0;
+            var refused = Access.Current.Areas;
+            HasRefusals = refused.Count > 0;
+            RefusedText = HasRefusals
+                ? $"Azure DevOps refused to show {WordText.Join([.. refused.Select(a => a.Refused)])}. It is asked again at each start, so new access shows by itself."
+                : string.Empty;
             var choices = _registry.AvailablePages(connection).Where(p => p.IsListed).Select(p => new StartChoice(p.Key, p.Title)).ToList();
             if (!choices.SequenceEqual(StartChoices))
             {
