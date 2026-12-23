@@ -37,7 +37,37 @@ public sealed class KeptUndos
     public void Clear() => _undos.Clear();
 
     /// <summary>A notice of only what can still be undone, or null: after something that says nothing itself (cancelled).</summary>
-    public ActionResult? Notice() => Needed() is [var last, ..] needed ? new ActionResult(true, last.Kept!.Done) { MoreUndos = needed } : null;
+    public ActionResult? Notice() => Needed() is [var last, ..] needed ? new ActionResult(true, last.Kept!.Done) { MoreUndos = needed, IsOnlyKept = true } : null;
+
+    /// <summary>
+    /// The notice after <paramref name="undo"/> brought its own back, which says nothing itself: the direct writes' Undos
+    /// that were beside it, under what those did. Null when there are none, or for any other Undo.
+    /// </summary>
+    public static ActionResult? After(ActionFollowUp undo, IReadOnlyList<ActionFollowUp> others)
+    {
+        ArgumentNullException.ThrowIfNull(undo);
+        List<ActionFollowUp> writes = [.. others.Where(u => u.Kept is null)];
+        return undo.Kept is null || writes.Count == 0
+            ? null
+            : new ActionResult(true, string.Join("\n", writes.Select(u => u.Done).OfType<string>())) { FollowUp = writes[0], MoreUndos = [.. writes.Skip(1)] };
+    }
+
+    /// <summary>
+    /// <paramref name="result"/> after a change of connection or profile: without the direct writes' Undos, which are
+    /// refused now, and null when it had such and nothing else is offered. Its message stays as it was.
+    /// </summary>
+    public ActionResult? WithoutRefused(ActionResult? result)
+    {
+        static bool IsRefused(ActionFollowUp? undo) => undo is { IsUndo: true, Kept: null };
+        if (result is null || !result.MoreUndos.Prepend(result.FollowUp).Any(IsRefused))
+        {
+            return On(result);
+        }
+
+        return Needed().Count == 0
+            ? null
+            : On(result with { FollowUp = IsRefused(result.FollowUp) ? null : result.FollowUp, MoreUndos = [.. result.MoreUndos.Where(u => !IsRefused(u))] });
+    }
 
     /// <summary>
     /// <paramref name="result"/> with every Undo still needed, after its own; the same object when it has them. One that is

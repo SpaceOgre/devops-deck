@@ -278,6 +278,92 @@ public partial class DirectActionsTests
         await Assert.That(pipeline.LastResult!.Message).IsEqualTo("Applied the profile.");
     }
 
+    // A discarded draft's Undo, which later notices keep.
+    private static void Discard(ActionPipeline pipeline, string name)
+    {
+        var gone = true;
+        pipeline.ReportSuccess("Draft discarded.", pipeline.Kept.Add("Draft discarded.", $"discard “{name}”", () => gone, () => gone = false));
+    }
+
+    private static string Labels(ActionPipeline pipeline) => string.Join("|", pipeline.PendingUndos.Select(u => u.Label));
+
+    [Test]
+    public async Task Undo_of_a_discard_leaves_a_direct_writes_undo_under_its_own_words()
+    {
+        var pipeline = new ActionPipeline();
+        var unliked = 0;
+        ActionRequest Like() => Direct("like-comment", () => { }, Unlike);
+        ActionRequest Unlike() => Direct("remove-like", () => unliked++, Like);
+        Discard(pipeline, "A");
+        Discard(pipeline, "B");
+        await pipeline.RunAsync(Like());
+        var liked = pipeline.LastResult!.Message;
+        await Assert.That(Labels(pipeline)).IsEqualTo("Undo|Undo discard “B”|Undo discard “A”");
+
+        pipeline.RunUndo(pipeline.PendingUndos[1]);
+        await Assert.That(pipeline.LastResult!.Message).IsEqualTo(liked);
+        await Assert.That(Labels(pipeline)).IsEqualTo("Undo|Undo discard “A”");
+        pipeline.RunUndo(pipeline.PendingUndos[1]);
+        await Assert.That(pipeline.LastResult!.Message).IsEqualTo(liked);
+        await Assert.That(Labels(pipeline)).IsEqualTo("Undo");
+
+        pipeline.RunFollowUp();
+        await pipeline.LastRun;
+        await Assert.That(unliked).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task A_connection_change_takes_only_the_refused_undos_and_leaves_the_message()
+    {
+        var pipeline = new ActionPipeline();
+        Discard(pipeline, "A");
+        pipeline.ReportFailure("The vote was refused.");
+        pipeline.ForgetUndo();
+        await Assert.That(pipeline.LastResult!.Message).IsEqualTo("The vote was refused.");
+        await Assert.That(pipeline.LastResult.Succeeded).IsFalse();
+        await Assert.That(Labels(pipeline)).IsEqualTo("Undo discard “A”");
+
+        ActionRequest Like() => Direct("like-comment", () => { }, Like);
+        await pipeline.RunAsync(Like());
+        var liked = pipeline.LastResult!.Message;
+        pipeline.ForgetUndo();
+        await Assert.That(pipeline.LastResult!.Message).IsEqualTo(liked);
+        await Assert.That(Labels(pipeline)).IsEqualTo("Undo discard “A”");
+    }
+
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task A_batchs_not_sent_notice_comes_back_after_a_cancelled_action_or_a_question_beside_a_discards_undo(bool question)
+    {
+        var pipeline = new ActionPipeline();
+        Discard(pipeline, "A");
+        var between = pipeline.RunAsync(ActionRequest.ForWrite("Approve?", "Approves.", new WriteRequest("PUT", _uri, "{}"), "subject", "Approve", _ => Task.CompletedTask) with { IsQuestion = question });
+        ActionRequest Add() => Direct("add-tag", () => { }, Add);
+        await pipeline.RunEachAsync([("Export", Add()), ("Experiment", Add())]);
+        const string NotSent = "Another action was open. Not sent: Export, Experiment.";
+        await Assert.That(pipeline.LastResult!.Message).IsEqualTo(NotSent);
+
+        // Another notice takes its place and its button is pressed: nothing is shown when the open action ends.
+        pipeline.ReportSuccess("Kept the profile draft.", new ActionFollowUp("Discard", () => { }));
+        pipeline.RunFollowUp();
+        await Assert.That(pipeline.LastResult).IsNull();
+
+        if (question)
+        {
+            pipeline.Confirm();
+        }
+        else
+        {
+            pipeline.Cancel();
+        }
+
+        await between;
+        await Wait.UntilAsync(() => pipeline.LastResult?.Message == NotSent);
+        await Assert.That(pipeline.LastResult!.Succeeded).IsFalse();
+        await Assert.That(Labels(pipeline)).IsEqualTo("Undo discard “A”");
+    }
+
     [Test]
     public async Task A_confirmed_action_still_sends_nothing_before_confirm_and_nothing_after_cancel()
     {

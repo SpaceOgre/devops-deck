@@ -562,6 +562,9 @@ public sealed record ActionResult(bool Succeeded, string Message)
     /// <summary>The send failed on the connection itself (no answer, the sign-in): a batch sends no more.</summary>
     public bool ConnectionFailed { get; init; }
 
+    /// <summary>It only offers the Undos that stay (<see cref="KeptUndos.Notice"/>): a notice that waited takes its place.</summary>
+    internal bool IsOnlyKept { get; init; }
+
     internal static bool IsAboutTheConnection(AdoApiException? ex) =>
         ex?.Kind is AdoErrorKind.Network or AdoErrorKind.Unauthorized or AdoErrorKind.SignInRequired;
 }

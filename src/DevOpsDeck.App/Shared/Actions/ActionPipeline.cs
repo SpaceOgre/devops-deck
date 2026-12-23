@@ -623,7 +623,7 @@ public sealed partial class ActionPipeline : ObservableObject
     public void ForgetUndo()
     {
         _undoEra++;
-        LastResult = PendingUndo is null ? LastResult : Kept.Notice();
+        LastResult = Kept.WithoutRefused(LastResult);
     }
 
     /// <summary>
@@ -838,7 +838,7 @@ public sealed partial class ActionPipeline : ObservableObject
         var others = PendingUndos.Where(u => !ReferenceEquals(u, undo)).ToList();
         LastResult = null;
         undo.Run();
-        _ = KeepUndosAsync(LastRun, others, _undoEra, notice: null, label: undo.Label);
+        _ = KeepUndosAsync(LastRun, others, _undoEra, KeptUndos.After(undo, others), undo.Label);
     }
 
     /// <summary>Runs one of a batch's other Undos (the toast's buttons beside the first).</summary>
@@ -862,7 +862,7 @@ public sealed partial class ActionPipeline : ObservableObject
             return;
         }
 
-        if (LastResult is not { } result)
+        if (LastResult is not { } result || (result.IsOnlyKept && notice is not null))
         {
             LastResult = notice ?? Kept.Notice();
             return;
