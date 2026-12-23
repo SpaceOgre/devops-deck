@@ -12,7 +12,19 @@ namespace DevOpsDeck.App.Shell.Fixtures;
 /// The moment fixture mode starts at: the app's clock (<see cref="FixtureClock"/>) begins there and runs on, so ages,
 /// sprint phases and "days left" look the same whatever day the fixtures are used. Left out: the real time.
 /// </param>
-public sealed record FixtureManifest(FixtureConnection? Connection, IReadOnlyList<FixtureResponse>? Responses, DateTimeOffset? Now = null)
+/// <param name="BasedOn">
+/// Another fixture folder, relative to this one, whose files, connection, clock and answers this set takes over: a set that
+/// only refuses something has nothing else of its own. That folder may not be based on a third.
+/// </param>
+/// <param name="Refused">Parts of an address (<c>/_apis/git/</c>): a request with one is answered 403, as to a person without access.</param>
+/// <param name="LeftOut">The areas (<see cref="Shared.Access.AccessArea.Key"/>) the settings know as refused from an earlier start.</param>
+public sealed record FixtureManifest(
+    FixtureConnection? Connection,
+    IReadOnlyList<FixtureResponse>? Responses,
+    DateTimeOffset? Now = null,
+    string? BasedOn = null,
+    IReadOnlyList<string>? Refused = null,
+    IReadOnlyList<string>? LeftOut = null)
 {
     /// <summary>The manifest's file name in a fixtures folder.</summary>
     public const string FileName = "manifest.json";

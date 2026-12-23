@@ -307,7 +307,7 @@ another organisation) records everything present and notifies nothing; the log s
 
 **Service** (`Shell/NotificationService`, one per window, `MainWindowViewModel.Notifications`, started with the window):
 for each kind that is on, and only while connected, it holds the slice's `NotificationFeed`: a lease on the slice's list
-(`ConnectionShared<T>`, the same instance home uses) and a subscription to its source's `Refreshed`. With everything off
+(`ConnectionShared<T>`, the same instance home uses) and a subscription to its source's `Refreshed`. With everything off (or [refused](limited-access.md#where-it-shows))
 it holds no lease and makes no request. Checks run one at a time in order; a kind turned off or a connection changed
 meanwhile records nothing. More than `MaxSeparate` (3) events of one kind in one check become one summary ("5 pull requests need your review") that opens the kind's page (Pull requests, or home; while that page or the home block with the data is off, the next of
 `NotificationFeed.OtherPages` that is on: home for pull requests, Pipelines then Deployments for runs and approvals,

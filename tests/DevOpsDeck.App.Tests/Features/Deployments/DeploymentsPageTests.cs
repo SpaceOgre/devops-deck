@@ -26,14 +26,14 @@ public class DeploymentsPageTests
         using var test = fixtures.Services();
         using var page = await OpenAsync(test);
 
-        await Assert.That(page.Approvals.HasRows).IsTrue();
+        await Assert.That(page.Approvals!.HasRows).IsTrue();
         await Assert.That(page.Targets.Groups.Select(g => g.App)).IsEquivalentTo(["orders-api", "orders-api docs", "web", "search-indexer"], CollectionOrdering.Matching);
         await Assert.That(page.Targets.Groups[0].Rows.Select(r => r.Environment)).IsEquivalentTo(["Test", "Prod", "Demo"], CollectionOrdering.Matching);
 
         // The page's first row is the first approval; j/k go from the approvals into the targets.
         await Assert.That(page.ShowsApproval).IsTrue();
         await Assert.That(page.SubjectName).IsNotNull();
-        var approvals = page.Approvals.Detail.Selection.Rows().Count;
+        var approvals = page.Approvals!.Detail.Selection.Rows().Count;
         for (var i = 0; i < approvals; i++)
         {
             page.MoveSelection(1);
@@ -119,7 +119,7 @@ public class DeploymentsPageTests
         using var test = fixtures.Services();
         using var page = await OpenAsync(test);
 
-        await Assert.That(page.Approvals.HasRows).IsFalse();
+        await Assert.That(page.Approvals!.HasRows).IsFalse();
         await Assert.That(page.Targets.Detail.Selected!.Key).IsEqualTo("orders-api/Test");
         page.Panes.Focus(Pane.Detail);
 

@@ -63,6 +63,9 @@ public sealed class FixtureHandler : HttpMessageHandler
     /// </summary>
     public bool HonoursDelays { get; set; } = true;
 
+    /// <summary>Parts of an address whose requests are answered 403 (<see cref="FixtureManifest.Refused"/>).</summary>
+    public IReadOnlyList<string> Refused { get; init; } = [];
+
     /// <summary>The requests that had no fixture, for tests.</summary>
     public IReadOnlyCollection<string> Unmapped
     {
@@ -99,6 +102,11 @@ public sealed class FixtureHandler : HttpMessageHandler
         lock (_gate)
         {
             _requests.Add($"{request.Method.Method} {shown}{uri.Query}");
+        }
+
+        if (Refused.Any(part => path.Contains(part, StringComparison.OrdinalIgnoreCase)))
+        {
+            return Json(HttpStatusCode.Forbidden, """{ "message": "You do not have permission to view this.", "typeKey": "FixtureRefused" }""");
         }
 
         var body = Candidates(key) is { } list && list.Any(c => c.Body is { Count: > 0 }) && request.Content is { } content

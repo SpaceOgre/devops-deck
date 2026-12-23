@@ -1,5 +1,6 @@
 using DevOpsDeck.App.Features.Sprints;
 using DevOpsDeck.App.Features.WorkItems;
+using DevOpsDeck.App.Shared.Access;
 using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Tests.Support;
 using TUnit.Core.Executors;
@@ -234,6 +235,24 @@ public class WorkItemEnvironmentsPaneTests
         await Assert.That(tab.Detail.Environments.Answer).IsNotNull();
         await Assert.That(tab.Detail.Environments.Overall).IsEqualTo("On Test (since v2.7.1, run 20261209.0) and Prod (since v2.7.1, run 20261209.1). Not on Demo. On its way to Demo: v2.7.2, queued, contains !4785.");
         await Assert.That(tab.Detail.Environments.HoldsLeases).IsFalse();
+    }
+
+    [Test]
+    [Arguments("runs")]
+    [Arguments("releases")]
+    public async Task With_the_runs_or_the_repositories_refused_the_section_is_absent_and_reads_nothing(string area)
+    {
+        using var fixtures = new DefaultFixtures();
+        using var test = fixtures.Services();
+        using var board = await ShownBoardAsync(fixtures, test);
+        await SelectAsync(board, 4131);
+        test.Services.Settings.Update(s => s with { Access = AccessSettings.Of(s).WithRefused([AccessArea.Find(area)!], test.Time.GetUtcNow()) });
+
+        await SelectAsync(board, 4133);
+        await SelectAsync(board, 4131);
+
+        await Assert.That(board.Detail.Environments.IsShown).IsFalse();
+        await Assert.That(board.Detail.Environments.HoldsLeases).IsFalse();
     }
 
     [Test]

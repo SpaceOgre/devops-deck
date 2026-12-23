@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Avalonia.Controls;
 using DevOpsDeck.App.Shared.Design;
 using DevOpsDeck.App.Shared.Panes;
@@ -17,12 +18,25 @@ public partial class MyWorkView : UserControl
         ListKeyboard.Attach(this, () => Page, () => Page is { } page ? MyWorkKeyboard.MapFor(page) : new PaneKeyMap(null, null, []), ListFrame, DetailFrame);
     }
 
+    private MyWorkViewModel? _ordered;
+
     private MyWorkViewModel? Page => DataContext as MyWorkViewModel;
 
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
+        _ordered?.PropertyChanged -= OnPageChanged;
+        _ordered = Page;
+        _ordered?.PropertyChanged += OnPageChanged;
         OrderBlocks();
+    }
+
+    private void OnPageChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(MyWorkViewModel.Blocks))
+        {
+            OrderBlocks();
+        }
     }
 
     // The blocks in the user's order (Settings › Pages), under the connection; one that is off stays where it is, hidden.

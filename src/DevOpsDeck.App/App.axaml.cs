@@ -222,6 +222,8 @@ public partial class App : Application
         window.Activated += (_, _) => services.Checkouts.Refocus();
         // "Send to Claude" files older than a day go, off the UI thread and after the window is up.
         window.Opened += (_, _) => Dispatcher.UIThread.Post(() => _ = Task.Run(services.Claude.Files.DeleteOld), DispatcherPriority.Background);
+        // What Azure DevOps refused is asked for once more, so access that came back shows; nothing refused: no request.
+        window.Opened += (_, _) => Dispatcher.UIThread.Post(() => _ = services.Access.CheckAsync(), DispatcherPriority.Background);
         window.Closing += (_, e) =>
         {
             // The close button (or Alt+F4) with "keep running in the tray" chosen hides the window instead; Exit (the

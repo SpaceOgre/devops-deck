@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using DevOpsDeck.App.Shared.Access;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Sync;
 
@@ -24,7 +25,7 @@ public sealed partial class AbandonedPullRequestLists : ConnectionList<PullReque
     private readonly RepositoryDefaultBranches _defaults;
 
     private AbandonedPullRequestLists(ActiveConnection connection, SyncEngine sync, bool wholeProject)
-        : base(connection, sync, new SyncSourceOptions(LoadPullRequests.AbandonedKey(connection, wholeProject), VisibleInterval, BackgroundInterval), PullRequestsJsonContext.Default.PullRequestList)
+        : base(connection, sync, new SyncSourceOptions(LoadPullRequests.AbandonedKey(connection, wholeProject), VisibleInterval, BackgroundInterval) { Area = AccessArea.PullRequests }, PullRequestsJsonContext.Default.PullRequestList)
     {
         WholeProject = wholeProject;
         _defaults = RepositoryDefaultBranches.For(connection, sync);

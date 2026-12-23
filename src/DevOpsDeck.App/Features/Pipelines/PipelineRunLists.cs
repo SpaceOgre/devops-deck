@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using DevOpsDeck.App.Shared.Access;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Lists;
 using DevOpsDeck.App.Shared.Settings;
@@ -23,7 +24,7 @@ public sealed partial class PipelineRunLists : ConnectionList<PipelineRunList>, 
     private int _readDays;
 
     private PipelineRunLists(ActiveConnection connection, SyncEngine sync, SettingsStore settings)
-        : base(connection, sync, new SyncSourceOptions(LoadPipelineRuns.SourceKey(connection), VisibleInterval, BackgroundInterval), PipelinesJsonContext.Default.PipelineRunList, readsWhileHidden: true)
+        : base(connection, sync, new SyncSourceOptions(LoadPipelineRuns.SourceKey(connection), VisibleInterval, BackgroundInterval) { Area = AccessArea.Runs }, PipelinesJsonContext.Default.PipelineRunList, readsWhileHidden: true)
     {
         _settings = settings;
         _readDays = Days;

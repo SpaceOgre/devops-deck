@@ -1,4 +1,5 @@
 using DevOpsDeck.App.Features.WorkItems;
+using DevOpsDeck.App.Shared.Access;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Sync;
 
@@ -21,7 +22,7 @@ public sealed partial class BacklogLists : ConnectionList<BacklogList>
     private readonly TeamReads _team;
 
     private BacklogLists(ActiveConnection connection, SyncEngine sync)
-        : base(connection, sync, new SyncSourceOptions(LoadBacklog.SourceKey(connection), VisibleInterval, BackgroundInterval), BacklogJsonContext.Default.BacklogList)
+        : base(connection, sync, new SyncSourceOptions(LoadBacklog.SourceKey(connection), VisibleInterval, BackgroundInterval) { Area = AccessArea.WorkItems }, BacklogJsonContext.Default.BacklogList)
     {
         var states = WorkItemStatesCache.For(connection, sync.Store, sync.Time);
         _team = TeamReads.For(connection, sync.Time);

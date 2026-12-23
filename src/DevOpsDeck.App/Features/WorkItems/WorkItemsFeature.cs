@@ -1,4 +1,6 @@
 using System.Globalization;
+using DevOpsDeck.App.Shared.Access;
+using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Shared.Tags;
 using DevOpsDeck.App.Shell;
 
@@ -33,6 +35,8 @@ public static class WorkItemsFeature
         shell.AddItemKind(new ItemKindDefinition(ItemKind, "work item", OpenItem)
         {
             Keys = WorkItemKeyboard.Kind,
+            Area = AccessArea.WorkItems,
+            WebAddress = (connection, id) => ItemAddresses.IdOf(id) is { } item ? OpenWorkItemInBrowser.Url(connection, item) : null,
             Address = Shared.Items.ItemAddressKind.WorkItem,
             Peek = WorkItemPeek.ReadAsync,
         });

@@ -123,6 +123,7 @@ public static class ApprovalRules
         return approval.Details switch
         {
             ApprovalReadState.Read => null,
+            ApprovalReadState.Failed when approval.TargetsRefused => "Azure DevOps refused to show the runs, so what runs now where it deploys is not known. It could not be compared and cannot be answered here. Open it in the browser.",
             ApprovalReadState.Failed when approval.TargetsNotRead => "What runs now where it deploys could not be read, so it could not be compared and cannot be answered here now. It is tried again within a minute, or open it in the browser.",
             ApprovalReadState.Reading when approval.TargetsNotRead => "What runs now where it deploys is still being read.",
             ApprovalReadState.Failed => "Its run and stage could not be read, so it cannot be answered here now. It is tried again within a minute, or open it in the browser.",
@@ -288,7 +289,7 @@ public static class ApprovalRules
             && targets.StateOf(approval) is var state and not ApprovalReadState.Read
             && (approval.Run is not { } run || targets.Covers(run.PipelineId)))
         {
-            approval = approval with { Details = state, TargetsNotRead = true };
+            approval = approval with { Details = state, TargetsNotRead = true, TargetsRefused = targets.IsLeftOut };
         }
 
         return targets.TryNewer(approval.Id, out var newer) ? approval with { Newer = newer } : approval;

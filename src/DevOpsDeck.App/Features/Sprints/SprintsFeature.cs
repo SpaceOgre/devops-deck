@@ -1,3 +1,4 @@
+using DevOpsDeck.App.Shared.Access;
 using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Shared.Settings;
 using DevOpsDeck.App.Shell;
@@ -26,6 +27,7 @@ public static class SprintsFeature
             context => new SprintsViewModel(context.Services.Connection.Current!, context.Services, context.Panes))
         {
             RequiresConnection = true,
+            Area = AccessArea.WorkItems,
         });
         shell.AddView<SprintsViewModel>(() => new SprintsView());
         shell.AddView<NewStoryForm>(() => new NewStoryFormView());

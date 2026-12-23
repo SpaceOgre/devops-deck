@@ -35,7 +35,9 @@
                     <ScrollViewer>
                         <StackPanel Margin="{StaticResource Inset.1}" Spacing="{StaticResource Space.4}">
                             <!-- Deploy approvals: those waiting for me, then for others (closed until opened); each left out when empty. -->
-                            <pl:ApprovalGroups DataContext="{Binding Approvals}" />
+                            <Panel IsVisible="{Binding Approvals, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                <pl:ApprovalGroups DataContext="{Binding Approvals}" />
+                            </Panel>
 
                             <StackPanel>
                                 <c:ErrorBanner Text="{Binding Targets.Error}" Margin="{StaticResource Inset.Row}" />

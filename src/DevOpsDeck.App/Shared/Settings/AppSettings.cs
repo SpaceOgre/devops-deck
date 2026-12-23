@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using DevOpsDeck.App.Shared.Access;
 using DevOpsDeck.App.Shared.Checkouts;
 using DevOpsDeck.App.Shared.Claude;
 using DevOpsDeck.App.Shared.Design;
@@ -26,6 +27,7 @@ namespace DevOpsDeck.App.Shared.Settings;
 /// <param name="LocalCheckouts">The repositories linked to folders on this computer and the editor; null: none.</param>
 /// <param name="Pages">The pages and home blocks chosen in Settings › Pages; null (an older file): all on, in the app's order.</param>
 /// <param name="Claude">"Send to Claude"'s route and changed prompt texts; null: the defaults.</param>
+/// <param name="Access">What the signed-in person may not see here, which is left out; null: nothing (read it with <see cref="AccessSettings.Of"/>).</param>
 /// <param name="ShowTechnicalDetails">
 /// Whether confirm dialogs show the exact request (Settings › General › Advanced); off by default, also in an older file.
 /// </param>
@@ -46,7 +48,8 @@ public sealed record AppSettings(
     PageLayoutSettings? Pages = null,
     bool ShowTechnicalDetails = false,
     LocalCheckoutSettings? LocalCheckouts = null,
-    ClaudeSettings? Claude = null)
+    ClaudeSettings? Claude = null,
+    AccessSettings? Access = null)
 {
     public static AppSettings Default { get; } = new();
 

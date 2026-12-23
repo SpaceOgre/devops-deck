@@ -50,9 +50,9 @@ public partial class DeploymentsView : UserControl
 
     private void OnHeaderKey(object? sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.None && e.Source is Button { Name: "OthersHeader" } && Page is { } page)
+        if (e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.None && e.Source is Button { Name: "OthersHeader" } && Page?.Approvals is { } approvals)
         {
-            page.Approvals.IsOthersOpen = !page.Approvals.IsOthersOpen;
+            approvals.IsOthersOpen = !approvals.IsOthersOpen;
             e.Handled = true;
         }
     }

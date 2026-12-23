@@ -1,3 +1,4 @@
+using DevOpsDeck.App.Shared.Access;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Logging;
 using DevOpsDeck.App.Shared.Notifications;
@@ -108,6 +109,11 @@ public sealed class NotificationService : IDisposable
                 return "Every kind is off: nothing is checked.";
             }
 
+            if (KindsOn(_settings.Current).Count == 0)
+            {
+                return "Nothing is checked: Azure DevOps refuses to show what the kinds that are on are about.";
+            }
+
             if (_registrar.Outcome == RegistrationOutcome.OtherInstance)
             {
                 return OtherInstanceText;
@@ -205,9 +211,8 @@ public sealed class NotificationService : IDisposable
         _started = true;
         _settings.Changed += OnSettingsChanged;
         _connections.Changed += OnConnectionChanged;
-        var settings = _settings.Current.NotificationOptions;
-        _on = [.. NotificationKinds.All.Where(settings.IsOn)];
-        _enabled = settings.Enabled;
+        _on = KindsOn(_settings.Current);
+        _enabled = _settings.Current.NotificationOptions.Enabled;
         _shownFor = _connections.Current?.CacheKey;
         foreach (var kind in NotificationKinds.All.Where(k => !_on.Contains(k)))
         {
@@ -404,11 +409,11 @@ public sealed class NotificationService : IDisposable
         }
 
         _enabled = enabled;
-        var on = NotificationKinds.All.Where(settings.NotificationOptions.IsOn).ToHashSet();
+        var on = KindsOn(settings);
         foreach (var kind in _on.Where(k => !on.Contains(k)))
         {
-            // Turned off: what it remembered goes, so turning it on again sets a new baseline instead of telling about
-            // everything that happened meanwhile.
+            // Turned off, or refused by Azure DevOps: what it remembered goes, so when it is back it sets a new baseline
+            // instead of telling about everything that happened meanwhile.
             Forget(kind);
         }
 
@@ -431,6 +436,14 @@ public sealed class NotificationService : IDisposable
 
         Reconcile();
         StatusChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    // The kinds to check: on, and not found in a part of Azure DevOps that is refused.
+    private HashSet<NotificationKind> KindsOn(AppSettings settings)
+    {
+        var access = AccessSettings.Of(settings);
+        return [.. NotificationKinds.All.Where(settings.NotificationOptions.IsOn)
+            .Where(k => _feeds.FirstOrDefault(f => f.Kind == k)?.Area is not { } area || !access.IsRefused(area))];
     }
 
     // Holds a feed for each kind that is on, on the current connection; drops the others (a connection change drops
