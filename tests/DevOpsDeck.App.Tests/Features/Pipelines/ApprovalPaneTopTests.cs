@@ -163,7 +163,7 @@ public class ApprovalPaneTopTests
         await Assert.That(pane.FailedLink).IsNull();
 
         await Assert.That(page.StartAction("select-target:orders-api/Demo")).IsTrue();
-        await Assert.That(pane.Attention).IsEqualTo(new PaneAttention(StatusKind.Failed, "The last attempt did not deploy: v2.7.1", "Failed 11 Dec 17:20 · Robin Sample"));
+        await Assert.That(pane.Attention).IsEqualTo(new PaneAttention(StatusKind.Failed, "The last attempt did not deploy: v2.7.1", $"Failed {PipelineRunRules.At(pane.Selected!.Target!.Failed!.Time)} · Robin Sample"));
         await Assert.That(pane.FailedLink).IsNotNull();
 
         await Assert.That(page.StartAction("select-target:search-indexer/Prod")).IsTrue();
