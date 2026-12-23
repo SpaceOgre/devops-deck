@@ -2,7 +2,7 @@
 
 The Android companion of DevOpsDeck: it reads and never writes. What it has now: connecting, My work, the
 sprints and the backlog, the pull request lists, one pull request (Overview, Comments and Files), one work item (Overview
-and Discussion), the search and Settings. The root [AGENTS.md](../../AGENTS.md) rules apply: read it
+and Discussion), the code (repositories, folders and files on a branch), the search in work items and in code, and Settings. The root [AGENTS.md](../../AGENTS.md) rules apply: read it
 first, then [core.md](core.md).
 
 ## The projects
@@ -17,7 +17,8 @@ first, then [core.md](core.md).
 
 A rule, a state or a text that needs no Android goes in `DevOpsDeck.Phone`, where the normal tests reach it. Its state has no locks: it is
 used from the UI thread, and each test has one thread for the same reason (`Support/OneThread.cs`). A screen draws
-what a page there (`PhoneLists`, `SprintsPage`, `PullRequestPage`, `WorkItemPage`, `SearchPage`, `FilePage`) says and decides nothing.
+what a page there (`PhoneLists`, `SprintsPage`, `PullRequestPage`, `WorkItemPage`, `SearchPage`, `FilePage`,
+`RepositoriesPage`, `FolderPage`, `BranchesPage`, `CodeFilePage`) says and decides nothing.
 
 The Android project's namespace is `DevOpsDeck.PhoneUi`: in a namespace that ends in `Android`, Android's own cannot be
 written. The design (tokens, icons, Markdown) is linked from the desktop app; what a library would need is in
@@ -69,11 +70,11 @@ Three locks, each enough alone:
 2. **Every call is in a list.** `PhoneRequests.All` names each client method, its HTTP method, its path and what it is
    for. `PhoneRequestsTests` reads which methods of the client library the compiled `DevOpsDeck.Phone` and
    `DevOpsDeck.Core` name, of every type in it, and compares: a new call without a line fails, and so does any line that is
-   not a GET, or not a POST in `PhoneRequests.PostsThatRead` (WIQL, the two batch reads and the work item search, whose
+   not a GET, or not a POST in `PhoneRequests.PostsThatRead` (WIQL, the two batch reads and the searches for work items and for code, whose
    question does not fit in an address). Its `_notRequests` are the methods that send nothing.
 3. **Nothing else leaves the phone.** `ReadOnlyHandler` is the outermost part of the only `HttpClient`: a request that is
    not in the list, by host, method and path, or that has a header naming another method, is refused before it is sent. On
-   the search host only the search of the connected project passes, with the desktop's own check (`IsSearch`).
+   the search host only the listed searches of the connected project pass, with the desktop's own check (`IsSearch`).
 
 **No redirect is followed** (`PhoneSession.Network`; the desktop app follows those of the
 organisation's own host): what is sent goes only where lock 3 checked it. A redirect to a sign-in page is a token that is not
@@ -98,18 +99,21 @@ Measured on the fixtures. Only what is on the screen is read; nothing is read in
 | Sprints | The sprints, who is signed in, the team's areas, 1 query, the team's settings and its backlog levels, 1 or 2 batches of work items, 1 query for all that is under the stories and 1 batch when some of it is in another sprint, 2 for each new type. The fixtures, as the first thing read: 17. Another sprint after that: 5. The backlog: 9 | Opened or come back to when what is shown is older than 2 minutes; pulled down; another sprint chosen. Everyone, Mine and the filter: none |
 | A work item | 2 for itself and its texts, 1 for its parent and what is under it, 1 for its comments, 1 for each linked pull request (at most 20), 2 for each new type, and the names of who and what its texts mention. As the first thing read: 9 to 14 | As a pull request |
 | A project's name | 1 (`_apis/projects/{id}`), once in a run: is it this project, renamed, or another one | A work item names another project than the one connected |
-| Search | None while typing. 1 for each time Azure DevOps is asked, 1 for Show more | Enter, or the button |
-| Code | None: it says that it comes later | |
+| Search | None while typing, and none when a tab is chosen. 1 for each time Azure DevOps is asked, 1 for Show more, and only for the tab that is shown | Enter, or the button |
+| Code | 1: the repositories | Opened or come back to when what is shown is older than 2 minutes; pulled down |
+| A folder | 1 for the folder, never what is in the folders under it, and 1 for its README when there is one and it is another than the one read. 1 for the repositories when its name is not known yet (from a link, or after a restart) | As Code |
+| The branches | 1 | The chooser is opened, by the same rule |
+| A file on a branch | 1 (at most 1 MB is read), and the repositories as for a folder. A link to a path is asked for as a folder first, because it does not say which it is: 1 more | As Code |
 | Pictures of people | 1 for each person, once in a run; at most 3 at a time | When their row is drawn |
 | Pictures in a text | 1 each, only from the organisation's own host; others show a placeholder | When drawn |
 
-**When something is read again** is one rule, `Load.IsDue`, for the lists, a sprint, a pull request, a work item and a file. Every tap on a tab and
+**When something is read again** is one rule, `Load.IsDue`, for the lists, a sprint, a pull request, a work item, the code and a file. Every tap on a tab and
 every return to the app asks it (`ScreenView.Opened`), so what it lets through is sent at every tap:
 
 - What is younger than 2 minutes is not read again. The screens say "Updated 09:41", and ages move on by themselves
   (`AgeText`); nothing is read by a timer.
 - A refused token is not tried again, and Azure DevOps is left alone until the time it named, or for a minute. In a pull
-  request that holds for all its parts, whichever was told so (`PullRequestPage.Stops`).
+  request that holds for all its parts, whichever was told so (`PullRequestPage.Stops`), and in the code for all of it (`CodeStops`).
 - **A 401 is a refused token only when nothing else was read with it.** Azure DevOps may answer a missing scope with 401
   as well as 403. So a 401 on the work items of a pull request that was read, or on one list while another was read in the
   same refresh, is a missing scope (`Load.TokenWorks`): the files still open, and the screen names the scope.
@@ -137,11 +141,29 @@ names a release phase or an environment.
   status colours and no count of this project, and opens its own project in the browser. A linked pull request of another project opens in the
   browser too, with the sign for it.
 - **`SearchPage`** looks in what the lists hold while the person types (at most 20). `4120` and `!4821` go straight to the item.
-  Azure DevOps is asked for work items only, on Enter or a tap, 10 at first and 50 after Show more. **What is typed is in
+  Azure DevOps is asked on Enter or a tap, for what the chosen tab names (work items or code), 10 at first and 50 after Show more. **What is typed is in
   memory only**: `SearchScreen` has no text, so none is in Android's saved state, and the keyboard is asked to learn nothing.
 - **A token that may not search**: the search host answers 401 for a missing scope and for an expired token alike, so the screen
-  names both, offers a new token, and what is on the phone is still found. The rest of the app goes on: a 401 there says nothing about
+  names both, offers a new token, and what is on the phone is still found. The tabs do not stop each other: an organisation without
+  code search still finds work items. The rest of the app goes on: a 401 there says nothing about
   the token elsewhere.
+
+## Code
+
+- **`RepositoriesPage`**: "Opened recently" (at most 5, only without a filter), then all by name. A disabled repository is left
+  out. One without a default branch is empty, and says so without a request.
+- **`FolderPage`**: folders before files, and the folder's README under them, through `MarkdownView` with
+  [its rules](markdown.md#markdown). `CodePaths` turns its relative links into the web's addresses, which `PhoneSession.ScreenFor`
+  opens here when they name this project's repository and a branch. A commit, a tag, another project, a repository that is not
+  known, and what leads out of the repository are never guessed. A README over 256 KB is not shown under the folder.
+- **A branch chosen** (`BranchSheet`, `Navigation.Switch`) moves the folders under it on the stack as well, so back stays on it. A path
+  that is not on the branch says so and keeps the button. The shown branch is second in the chooser, after the default one.
+- **`CodeFilePage`** gives the same rows as a pull request's file (`FileRows`), without changes. A file that is binary, larger than 1 MB, empty or
+  not on the branch says so.
+- **Find in file and Wrap** (`FindInFile`, `CodeTools`) are the same in both kinds of file. In a pull request's file, finding opens the lines
+  that were left out.
+- **A hit of the code search** opens the file on the hit's branch at its line. The line comes from what the answer says, else from
+  the place it names when the word stands there, else it is the first line with the word (see **Search** in [quirks](quirks.md)).
 
 ## Connecting
 
@@ -259,10 +281,12 @@ need no button (pull down).
 - **The lists** (`ListStore`, one file per list): ids, titles, states, names and dates, so the app starts with something to
   see. Of the sprints only the current ones, without their items' descriptions and people's sign-in names
   (`SprintItems.ToStore`). In `NoBackupFilesDir`.
-- **Where you were** (`Navigation.Save`, in Android's saved state): the stack of screens as kinds, ids and a file's path, never search text.
+- **The repositories opened last** (at most 5, in the same place): id, name and the branch they were left on. No path, folder, file or README.
+- **Where you were** (`Navigation.Save`, in Android's saved state): the stack of screens as kinds, ids, a file's or folder's path
+  and its branch, never search text.
   It survives rotation, and Android stopping the app. While a token is asked for, the organisation's address too.
-- **Nothing else**: descriptions, comments, changes and files are in memory only and go when their pull request or
-  work item closes; search text goes with the search.
+- **Nothing else**: descriptions, comments, changes, folders, READMEs and files are in memory only and go when their pull request,
+  work item, folder or file closes; search text goes with the search.
 - Nothing is backed up or moved to a new phone: `allowBackup` is off and `data_extraction_rules.xml` excludes everything.
 
 ## Comments and long lines in a file
@@ -299,7 +323,9 @@ need no button (pull down).
   has its type's icon, name and number there (`ItemRows.TypeAndNumber`): the icon and colour of the lists, and the lists' icon
   for an unknown type until it is known, in the same place. A long type name is cut, not the
   number, and both stop growing at 1.3 (`TextSize.Type`): `User Story` is whole on a phone 360 dp wide.
-- A link to a pull request or work item of this project opens here, and anything else in the browser.
+- A link to a pull request, a work item or code on a branch of this project opens here, and anything else in the browser.
+- While a finger is down, nothing scrolls itself into view (`ScreenView.Scrolled`): a long text takes the focus when it is touched,
+  and moved the link away from under the finger.
 - **A work item or pull request named in a text** (`#4102`, `!4817`) is one line: icon, number, title, state (`MentionChip` in
   `Controls/Mentions.cs`). Its title is cut first, then its state (`MentionLine.Share`), so it is never wider than the text, and
   it stands on the baseline of the words around it. The marks right after it are drawn with it (`MentionLine.After`): the text
@@ -311,6 +337,7 @@ need no button (pull down).
 
 ## Not tried
 
+- The code search, and folders and files on a branch, against Azure DevOps: only with the invented data.
 - On a real phone. TalkBack. A real fingerprint or face: the emulator was asked for its PIN. The lock in split screen. Under a sheet, what is
   dimmed can still be reached by a screen reader.
 - A proxy of a Wi-Fi network: .NET sends the requests itself and may not follow it.

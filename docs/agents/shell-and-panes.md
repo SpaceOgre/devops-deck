@@ -836,7 +836,8 @@ the sources at once (`Shell/PaletteSearch`, `PaletteSearchSource`; the three req
 
 `PaletteSearchTests` (the requests, the groups, what opens where, cancelling), `PaletteViewTests` (one press of Enter),
 `AdoHttpSearchTests` and `LogSafetyTests` check these. What must change together: a source: its slice's registration, its
-client call in `SearchClient`, its fixture and these tests; the addresses: `Features/Search/SearchAddresses` and the
+client call in `SearchClient`, its fixture and these tests; the addresses: `Features/Search/SearchAddresses`; the code search's answer: `SearchCode` (both in
+Core, the phone app uses them too); and the
 **Search** quirks.
 
 What must change together: an address form: `ItemAddresses` and `ItemAddressesTests`, the table under **Item addresses**

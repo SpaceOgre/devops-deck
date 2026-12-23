@@ -96,6 +96,13 @@ the app connected. Agents use fixture mode, never a real organisation; see `.cla
 | `--timing-probe <file>` | With `--action`: times each action from its start to the page being idle and laid out at 1440 x 900, then when its code colours were done (if any) and the longest UI pause meanwhile (`name: N ms, code coloured at M ms, longest UI pause P ms`), then, on a page that can (`IMeasuredRefresh`: Pull requests), runs 5 refreshes and records each one's time and the longest UI pause during it (`refresh 1: N ms, longest UI pause M ms`, from a heartbeat on the UI thread); appends the lines to `<file>` and exits. A `memory` step (an action name only the probe knows) collects the garbage (compacting) and records `memory: heap N MB, private M MB`. For `fixtures/stress`: `--view pullrequests --action tab:comments,select-pull-request:5101,select-pull-request:5102`; for the diff viewer see [Diff viewer](diff-viewer.md#measuring). |
 | `--gallery [composite\|rows\|details]` | The design system gallery (see [Gallery and screenshots](design-system.md#gallery-and-screenshots)); `rows`: only the sections slices add (the pull request and work item rows at three list widths); `details`: only the [detail pane pieces](design-system.md#detail-pane-pieces). |
 
+### The code of the invented repositories
+
+`fixtures/default/code/` and the manifest's block between its two `make_code.py` lines are written by `tools/fixtures/make_code.py`, for the
+phone app: five repositories (one empty, one without a README), 200 branches, deep folders, names with spaces, `#`, `%` and `å`, a
+submodule, a binary file and one of 3 MB. Of the branches only `main`, `develop` and `release/2.8` have files. The code
+search answers `IsValid` with three hits: one with its line, one with only a place, one with neither.
+
 ### Another team's fixtures
 
 `fixtures/other-team` (`make_other_team.py`) is **another team**: the project Billing Engine of the same organisation, with

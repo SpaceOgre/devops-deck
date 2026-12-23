@@ -356,6 +356,12 @@ what a team's own pipelines or extensions may do, which Azure DevOps does not pr
   - Whether an LFS pointer is answered as the pointer text (assumed; it then shows as a small text diff) is not checked.
   - The read stops at 1 MB (`AdoHttp.GetBytesAsync`: a declared `Content-Length` over the cap, or a body that streams
     past it, gives "too large" without reading the rest). A sign-in page (203 or HTML) is the usual SignInRequired.
+- The phone app's folders and files on a branch: Items - List (`{repo}/items`, `scopePath`, `recursionLevel=oneLevel`,
+  `versionDescriptor.version` = the branch, `versionType=branch`) answers `path`, `isFolder`, `gitObjectType` and `objectId`,
+  and Items - Get with the same branch the content (documented). Assumed: that the folder itself is in the list (it is left
+  out by its path), that a file's path as `scopePath` answers that file alone, that a submodule is `gitObjectType` `commit`,
+  and that a path or branch that is not there is a 404. `isDisabled` is documented on `GitRepository`; that an
+  empty repository has no `defaultBranch` is assumed.
 - One commit's changes (Commits - Get, `{repo}/commits/{commitId}?changeCount=n`, read only when a commit is opened from
   a pull request's Commits tab):
   - Documented: `changeCount` ("The number of changes to include in the result"), and on `GitCommit` the `parents`
@@ -764,6 +770,11 @@ one environment is confirmed: Redeploy and Roll back have only been answered by 
   `{project}/_wiki/wikis/{wiki}?pagePath=…&wikiVersion=GB{branch}` (the page's path is the file's path below
   `mappedPath`, without `.md`, hyphens as spaces, escapes read back) and `{project}/_search?text=…&type=workitem|code|wiki`
   for all of them. A repository that is not Git has no file address: its row opens the search page.
+- The phone app's code search also needs a hit's line and repository id. Documented: `repository.id`; `includeSnippet` in the
+  body; `matches`, by field, with `charOffset` and `length`. Assumed: that a match also has `line` and `codeSnippet` when
+  `includeSnippet` is true, and that `charOffset` counts characters from the start of the file. So all three are read
+  leniently (`SearchCode`): without a line the offset gives it, and only when the word stands there. The desktop does not send
+  `includeSnippet`.
 - An `infoCode` that explains an empty answer (still indexing, a prefix wildcard, items not accessible) replaces the
   group's "No results".
 

@@ -150,6 +150,7 @@ tools/
                                 make_pipeline_list.py: the pipelines and their folders;
                                 make_run_new.py: the Run new dialog's answers;
                                 make_tests_coverage.py: test results and coverage;
+                                make_code.py: the repositories' folders, files and branches, and a code search;
                                 make_logs.py: the job logs; make_pipeline_windows.py: the Pipelines page's pipelines
                                 and its 30- and 90-day answers
   help/                         make_pictures.py: the help topics' pictures, cropped from --screenshot in fixture mode
