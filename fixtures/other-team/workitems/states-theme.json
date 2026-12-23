@@ -1,0 +1,20 @@
+{
+  "count": 3,
+  "value": [
+    {
+      "name": "Idea",
+      "color": "b2b2b2",
+      "category": "Proposed"
+    },
+    {
+      "name": "Funded",
+      "color": "007acc",
+      "category": "InProgress"
+    },
+    {
+      "name": "Reached",
+      "color": "339933",
+      "category": "Completed"
+    }
+  ]
+}

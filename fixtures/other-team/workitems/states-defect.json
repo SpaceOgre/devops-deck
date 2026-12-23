@@ -1,0 +1,20 @@
+{
+  "count": 3,
+  "value": [
+    {
+      "name": "Reported",
+      "color": "b2b2b2",
+      "category": "Proposed"
+    },
+    {
+      "name": "Fixing",
+      "color": "007acc",
+      "category": "InProgress"
+    },
+    {
+      "name": "Fixed",
+      "color": "339933",
+      "category": "Completed"
+    }
+  ]
+}

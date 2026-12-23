@@ -1,0 +1,128 @@
+{
+  "id": "5a3c1e00-0000-4000-8000-000000183c00",
+  "changeId": 4,
+  "records": [
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000183c10",
+      "parentId": null,
+      "type": "Stage",
+      "name": "Compile",
+      "identifier": "compile",
+      "order": 1,
+      "state": "inProgress",
+      "result": null,
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": [],
+      "startTime": "2026-12-14T06:41:00Z",
+      "finishTime": null
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000183c11",
+      "parentId": "5a3c1e00-0000-4000-8000-000000183c10",
+      "type": "Phase",
+      "name": "Compile",
+      "identifier": "compile.__default",
+      "order": 1,
+      "state": "inProgress",
+      "result": null,
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": [],
+      "startTime": "2026-12-14T06:41:00Z",
+      "finishTime": null
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000183c12",
+      "parentId": "5a3c1e00-0000-4000-8000-000000183c11",
+      "type": "Job",
+      "name": "Compile",
+      "identifier": "compile.job",
+      "order": 1,
+      "state": "inProgress",
+      "result": null,
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": [],
+      "startTime": "2026-12-14T06:41:00Z",
+      "finishTime": null,
+      "log": {
+        "id": 1,
+        "type": "Container",
+        "url": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000112/_apis/build/builds/6204/logs/1"
+      }
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000183c13",
+      "parentId": "5a3c1e00-0000-4000-8000-000000183c12",
+      "type": "Task",
+      "name": "Compile step",
+      "identifier": null,
+      "order": 1,
+      "state": "inProgress",
+      "result": null,
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": [],
+      "startTime": "2026-12-14T06:41:00Z",
+      "finishTime": null,
+      "log": {
+        "id": 1,
+        "type": "Container",
+        "url": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000112/_apis/build/builds/6204/logs/1"
+      }
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000183c20",
+      "parentId": null,
+      "type": "Stage",
+      "name": "Verify",
+      "identifier": "verify",
+      "order": 2,
+      "state": "pending",
+      "result": null,
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": []
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000183c21",
+      "parentId": "5a3c1e00-0000-4000-8000-000000183c20",
+      "type": "Phase",
+      "name": "Verify",
+      "identifier": "verify.__default",
+      "order": 2,
+      "state": "pending",
+      "result": null,
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": []
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000183c22",
+      "parentId": "5a3c1e00-0000-4000-8000-000000183c21",
+      "type": "Job",
+      "name": "Verify",
+      "identifier": "verify.job",
+      "order": 2,
+      "state": "pending",
+      "result": null,
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": []
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000183c23",
+      "parentId": "5a3c1e00-0000-4000-8000-000000183c22",
+      "type": "Task",
+      "name": "Verify step",
+      "identifier": null,
+      "order": 2,
+      "state": "pending",
+      "result": null,
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": []
+    }
+  ]
+}

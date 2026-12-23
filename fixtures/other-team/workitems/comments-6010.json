@@ -1,0 +1,22 @@
+{
+  "totalCount": 1,
+  "count": 1,
+  "comments": [
+    {
+      "workItemId": 6010,
+      "commentId": 301,
+      "version": 1,
+      "text": "The bank confirmed the column for all its files.",
+      "createdBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000011",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+        "displayName": "Noor Sample",
+        "uniqueName": "noor.sample@example.test"
+      },
+      "createdDate": "2026-12-11T13:20:00Z",
+      "modifiedDate": "2026-12-11T13:20:00Z",
+      "isDeleted": false,
+      "format": "markdown"
+    }
+  ]
+}

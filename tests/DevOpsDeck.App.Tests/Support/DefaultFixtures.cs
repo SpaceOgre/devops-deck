@@ -21,9 +21,12 @@ internal sealed class DefaultFixtures : IDisposable
     // The manifest is read, and its files looked for, once per process: a thousand tests make one of these, and nothing of
     // it changes (records). Only its handler and temporary folder belong to one start; both are given up at once, and
     // each instance makes its own handler, with its own requests.
-    private static readonly Lazy<FixtureMode> _shared = new(() =>
+    private static readonly Lazy<FixtureMode> _default = Shared("default");
+    private static readonly Lazy<FixtureMode> _otherTeam = Shared("other-team");
+
+    private static Lazy<FixtureMode> Shared(string name) => new(() =>
     {
-        var folder = Path.Combine(AppContext.BaseDirectory, "fixtures", "default");
+        var folder = Path.Combine(AppContext.BaseDirectory, "fixtures", name);
         if (!FixtureMode.TryLoad(folder, out var loaded, out var error))
         {
             throw new InvalidOperationException(error);
@@ -43,15 +46,20 @@ internal sealed class DefaultFixtures : IDisposable
     /// other blocks (the approvals come first and would take its first row).
     /// </param>
     /// <param name="withDeployments">Whether <see cref="Connection"/>'s profile has the fixtures' deploy targets (false: versioning without them).</param>
+    /// <param name="otherTeam">
+    /// The second invented team instead (fixtures/other-team: another process, one sprint at a time, no profile), which every
+    /// page must show as well as the first.
+    /// </param>
     /// <param name="profile">Changes the connection's profile last (a test's own environment names, say), when given.</param>
     public DefaultFixtures(
         bool knowsUserId = true,
         bool withMergeQueue = true,
         bool withApprovals = true,
         bool withDeployments = true,
+        bool otherTeam = false,
         Func<ConnectionProfile, ConnectionProfile>? profile = null)
     {
-        var fixtures = _shared.Value;
+        var fixtures = (otherTeam ? _otherTeam : _default).Value;
         _fixtures = fixtures;
         // The manifest's delays are for screenshots of a loading state (!4874: 30 s): no test waits for them.
         Handler = new FixtureHandler(fixtures.Folder, fixtures.Organization.BaseUri, fixtures.Manifest.Responses!, fixtures.Organization.Name) { HonoursDelays = false };

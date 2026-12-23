@@ -1,0 +1,10 @@
+{
+  "name": "Chore",
+  "referenceName": "BillingProcess.Chore",
+  "color": "A4880A",
+  "icon": {
+    "id": "icon_clipboard",
+    "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItemIcons/icon_clipboard?color=A4880A&v=2"
+  },
+  "isDisabled": false
+}

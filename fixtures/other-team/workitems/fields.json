@@ -1,0 +1,23 @@
+{
+  "count": 3,
+  "value": [
+    {
+      "name": "Title",
+      "referenceName": "System.Title",
+      "type": "string",
+      "readOnly": false
+    },
+    {
+      "name": "State",
+      "referenceName": "System.State",
+      "type": "string",
+      "readOnly": false
+    },
+    {
+      "name": "Effort",
+      "referenceName": "Microsoft.VSTS.Scheduling.Effort",
+      "type": "double",
+      "readOnly": false
+    }
+  ]
+}

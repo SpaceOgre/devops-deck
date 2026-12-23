@@ -1,0 +1,44 @@
+{
+  "count": 1,
+  "value": [
+    {
+      "id": 6203,
+      "buildNumber": "2026.50.1",
+      "status": "inProgress",
+      "queueTime": "2026-12-14T07:00:00Z",
+      "startTime": "2026-12-14T07:00:00Z",
+      "sourceBranch": "refs/heads/main",
+      "sourceVersion": "df85ef0fb2d334b013cca06c9ef591a1224843a8",
+      "reason": "individualCI",
+      "requestedFor": {
+        "id": "5a3c1e00-0000-4000-8000-000000000011",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+        "displayName": "Noor Sample",
+        "uniqueName": "noor.sample@example.test"
+      },
+      "requestedBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000011",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+        "displayName": "Noor Sample",
+        "uniqueName": "noor.sample@example.test"
+      },
+      "definition": {
+        "id": 62,
+        "name": "ledger-service ship",
+        "path": "\\"
+      },
+      "repository": {
+        "id": "5a3c1e00-0000-4000-8000-000000000612",
+        "type": "TfsGit"
+      },
+      "triggerInfo": {
+        "ci.message": "Match by reference first"
+      },
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000112/_build/results?buildId=6203"
+        }
+      }
+    }
+  ]
+}

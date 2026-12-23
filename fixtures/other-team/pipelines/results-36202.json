@@ -1,0 +1,19 @@
+{
+  "count": 1,
+  "value": [
+    {
+      "id": 100001,
+      "testCaseTitle": "Finds_the_invoice_by_reference",
+      "automatedTestName": "Ledger.Tests.PaymentMatcherTests.Finds_the_invoice_by_reference",
+      "automatedTestStorage": "Ledger.Tests.dll",
+      "outcome": "Failed",
+      "durationInMs": 12.5,
+      "errorMessage": "Expected invoice 1042, found none.",
+      "stackTrace": "   at Ledger.Tests.PaymentMatcherTests.Finds_the_invoice_by_reference()",
+      "testRun": {
+        "id": "36202",
+        "name": "Ledger checks"
+      }
+    }
+  ]
+}
