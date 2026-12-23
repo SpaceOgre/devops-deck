@@ -26,7 +26,9 @@ public sealed partial class ApprovalNews : ObservableObject, IDisposable
     private TaskCompletionSource _hurry = new();
     private Guid? _id;
     private IReadOnlyList<(string Running, string Coming)> _pairs = [];
+    // It waits to be shown before the rest starts; it rests: nothing is sent yet.
     private bool _waits;
+    private bool _rests;
 
     public ApprovalNews(ActiveConnection connection, IApprovalContents contents, TimeProvider time, AppVisibility visibility)
     {
@@ -72,7 +74,7 @@ public sealed partial class ApprovalNews : ObservableObject, IDisposable
         set
         {
             field = value;
-            StartWaiting();
+            FollowShown();
         }
     } = true;
 
@@ -101,7 +103,7 @@ public sealed partial class ApprovalNews : ObservableObject, IDisposable
             Forget();
             _pairs = pairs;
             _waits = pairs.Count > 0;
-            StartWaiting();
+            FollowShown();
         }
     }
 
@@ -145,20 +147,28 @@ public sealed partial class ApprovalNews : ObservableObject, IDisposable
         Load.Dispose();
     }
 
-    private void OnVisibilityChanged(object? sender, EventArgs e) => StartWaiting();
+    private void OnVisibilityChanged(object? sender, EventArgs e) => FollowShown();
 
     private void Forget()
     {
         _pairs = [];
-        _waits = false;
+        (_waits, _rests) = (false, false);
         Load.Stop();
         Blocks = [];
         Changed();
     }
 
-    private void StartWaiting()
+    // Shown: the rest starts. Hidden during the rest: nothing is sent, and it starts anew once shown again.
+    private void FollowShown()
     {
-        if (_waits && IsShown && _visibility.IsWindowVisible && !_contents.IsLeftOut)
+        var isSeen = IsShown && _visibility.IsWindowVisible;
+        if (_rests && !isSeen)
+        {
+            (_waits, _rests) = (true, false);
+            Load.Stop();
+        }
+
+        if (_waits && isSeen && !_contents.IsLeftOut)
         {
             _waits = false;
             Start(again: false);
@@ -171,6 +181,7 @@ public sealed partial class ApprovalNews : ObservableObject, IDisposable
     {
         var pairs = _pairs;
         var rests = !again && !pairs.All(p => _contents.IsKept(_connection, p.Running, p.Coming));
+        _rests = rests;
         _hurry = new TaskCompletionSource();
         var hurry = _hurry.Task;
         Load.Start(
@@ -180,6 +191,7 @@ public sealed partial class ApprovalNews : ObservableObject, IDisposable
                 {
                     await Task.WhenAny(Task.Delay(Rest, _time, ct), hurry);
                     ct.ThrowIfCancellationRequested();
+                    _rests = false;
                 }
 
                 var read = new List<ApprovalNewsBlock>();

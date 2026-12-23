@@ -69,6 +69,9 @@ public sealed class ApprovalItemTab : ItemTab<Snapshot<ApprovalSnapshot>>, IPipe
 
     DateTimeOffset IPipelineDetailHost.Now => Now;
 
+    /// <summary>A shown list that holds it, and this tab's own read.</summary>
+    public (DateTimeOffset? At, bool Failed) LastRead => (ShownListReadAt, ErrorText is not null);
+
     /// <summary>The item reference of approval <paramref name="id"/>.</summary>
     public static ItemRef RefOf(Guid id) => new(PipelinesFeature.ApprovalItemKind, id.ToString("D"));
 
@@ -137,6 +140,11 @@ public sealed class ApprovalItemTab : ItemTab<Snapshot<ApprovalSnapshot>>, IPipe
         {
             _readFailed = true;
             row.Update(Judged(shown), Now);
+        }
+
+        if (e.PropertyName == nameof(ErrorText))
+        {
+            Detail.Top.RefreshRead();
         }
     }
 

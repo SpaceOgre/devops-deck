@@ -8,6 +8,9 @@ namespace DevOpsDeck.App.Shared.Panes;
 /// <param name="Detail">What comes under it, a line each; null for nothing.</param>
 public sealed record PaneAttention(StatusKind Status, string Title, string? Detail = null)
 {
+    /// <summary>How much older than its list what a pane shows may be before its time stands out.</summary>
+    public static readonly TimeSpan OldAfter = TimeSpan.FromMinutes(2);
+
     /// <summary>
     /// The box for <paramref name="lines"/>, the most important first; null without any. A long first line keeps its first
     /// sentence as the title. Nothing is left out.

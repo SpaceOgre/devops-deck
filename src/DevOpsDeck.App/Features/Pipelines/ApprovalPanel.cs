@@ -66,6 +66,7 @@ public sealed partial class ApprovalPanel : ObservableObject, IDisposable
             News = new ApprovalNews(connection, services.ApprovalContents, services.Time, services.Sync.Visibility) { IsShown = false },
         };
         Lists.PropertyChanged += OnListsChanged;
+        Detail.Selection.KeptRead.PropertyChanged += (_, _) => Detail.Top.RefreshRead();
         Lists.RowsChanged += OnListRowsChanged;
         Detail.Selection.ReadKeptWith(services.Sync.Visibility, () => Lists.Source.Value, ReadKeptAsync, row => row.Snapshot is { Status: not (ApproverStatus.Pending or ApproverStatus.NotYet) });
         Rows.CollectionChanged += OnRowsChanged;
@@ -335,5 +336,6 @@ public sealed partial class ApprovalPanel : ObservableObject, IDisposable
     {
         OnPropertyChanged(nameof(Error));
         OnPropertyChanged(nameof(IsShown));
+        Detail.Top.RefreshRead();
     }
 }

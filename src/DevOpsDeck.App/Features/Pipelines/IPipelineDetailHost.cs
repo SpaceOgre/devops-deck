@@ -24,6 +24,9 @@ public interface IPipelineDetailHost
     /// pane, or the tab's); null: the links open in the browser (a pane built alone, as some tests do).
     /// </summary>
     IItemOpener? Opener => null;
+
+    /// <summary>When the list that holds the rows was last read, and whether its latest read failed; not known: neither.</summary>
+    (DateTimeOffset? At, bool Failed) LastRead => (null, false);
 }
 
 /// <summary>
@@ -39,6 +42,8 @@ public sealed class PipelineDetailHostWithOpener(IPipelineDetailHost lists, IIte
     public DateTimeOffset Now => lists.Now;
 
     public IItemOpener? Opener => opener;
+
+    public (DateTimeOffset? At, bool Failed) LastRead => lists.LastRead;
 
     public void RefreshNow() => lists.RefreshNow();
 }

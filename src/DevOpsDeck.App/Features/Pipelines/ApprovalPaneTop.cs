@@ -32,8 +32,25 @@ public sealed class ApprovalPaneTop : ObservableObject
     public string Place => Approval is not { } approval ? string.Empty
         : approval.Targets.Count > 0 ? $"{approval.Pipeline} · {approval.Waiting}" : approval.Waiting;
 
-    /// <summary>The latest read of it failed: the time in the header stands out.</summary>
-    public bool IsReadOld => Approval is { Status: ApproverStatus.Pending, Details: ApprovalReadState.Failed, TargetsNotRead: false };
+    /// <summary>
+    /// The latest read of it failed, or it is much older than its list, as a kept row is whose own reads fail: the time in the
+    /// header stands out. Never one that is over, which is not read again.
+    /// </summary>
+    public bool IsReadOld
+    {
+        get
+        {
+            if (Approval is not { Status: ApproverStatus.Pending } approval)
+            {
+                return false;
+            }
+
+            var (at, failed) = _pane.LastRead;
+            var kept = _pane.Selection.KeptRead;
+            return failed || kept.Failed || approval is { Details: ApprovalReadState.Failed, TargetsNotRead: false }
+                || (at - _pane.Selected!.FetchedAt > PaneAttention.OldAfter && !kept.IsLoading);
+        }
+    }
 
     /// <summary>What needs attention first, or null.</summary>
     public PaneAttention? Attention => Approval is { } approval
@@ -68,6 +85,9 @@ public sealed class ApprovalPaneTop : ObservableObject
 
     public bool HasTargets => Targets.Count > 0;
 
+    /// <summary>The list was read again, or could not be.</summary>
+    internal void RefreshRead() => OnPropertyChanged(nameof(IsReadOld));
+
     /// <summary>Another approval, or what is known of it changed.</summary>
     internal void Refresh() => OnPropertyChanged(string.Empty);
 }
@@ -75,9 +95,18 @@ public sealed class ApprovalPaneTop : ObservableObject
 /// <summary>What an approval's pane says first.</summary>
 public static class ApprovalAttention
 {
+    /// <summary>Whether someone can still approve it, also after my answer: not over, and not rejected by me.</summary>
+    public static bool CanStillDeploy(ApprovalSnapshot approval)
+    {
+        ArgumentNullException.ThrowIfNull(approval);
+        return approval.Status is ApproverStatus.Pending or ApproverStatus.NotYet
+            && (approval.Answer?.Mine ?? approval.MyAnswer) != ApproverStatus.Rejected;
+    }
+
     /// <summary>
-    /// In this order: that it needs no answer any more, or has mine (then nothing else matters); a newer run; why it cannot
-    /// be answered; whom it waits for; what the targets warn of. Nothing that keeps it from being answered is ever left out.
+    /// In this order: that it is over (then nothing else matters), or has my answer; a newer run; why it cannot be answered;
+    /// whom it waits for; what the targets warn of. Nothing that keeps it from being answered is ever left out, and the
+    /// warnings stay while anyone can still approve it.
     /// </summary>
     /// <param name="approval">The approval.</param>
     /// <param name="unavailable">Why Approve is off (<see cref="AnswerApproval.Check"/>), or null.</param>
@@ -88,9 +117,11 @@ public static class ApprovalAttention
         if (isKept || approval.IsSending || approval.Answer is not null || approval.MyAnswer is not null || approval.Status != ApproverStatus.Pending)
         {
             var stillWaits = approval is { Status: ApproverStatus.Pending, IsSending: false, Answer: null } && !isKept;
+            string?[] warnings = CanStillDeploy(approval) ? [ApprovalRules.NewerWarning(approval), approval.Guard?.Warning] : [];
             return PaneAttention.Of(
-                (approval.Answer?.Mine ?? approval.MyAnswer ?? approval.Status) == ApproverStatus.Approved ? StatusKind.Succeeded : StatusKind.Neutral,
-                [unavailable, stillWaits ? $"It waits for {ApprovalRules.AskedInOrder(approval)}." : null]);
+                warnings.Any(w => w is not null) ? StatusKind.Waiting
+                    : (approval.Answer?.Mine ?? approval.MyAnswer ?? approval.Status) == ApproverStatus.Approved ? StatusKind.Succeeded : StatusKind.Neutral,
+                [unavailable, stillWaits ? $"It waits for {ApprovalRules.AskedInOrder(approval)}." : null, .. warnings]);
         }
 
         // Of the reasons, one that I may not answer is in the sentence about whom it waits for.

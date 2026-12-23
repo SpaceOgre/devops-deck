@@ -95,6 +95,35 @@ public class DeployGuardTests
     }
 
     [Test]
+    public async Task What_an_approval_brings_is_called_newer_only_by_version_and_the_same_only_when_it_is()
+    {
+        async Task Is(ApprovalChange expected, DeployRunSnapshot waiting, params DeployRunSnapshot[] others)
+        {
+            var target = State(_prod, [waiting, .. others]);
+            await Assert.That(DeployGuards.ChangeOf(target.Deployments.First(d => d.RunId == waiting.Id), target)).IsEqualTo(expected);
+        }
+
+        DeployRunSnapshot Waits(string branch) => Run(3, branch, 48, ("deploy_prod", DeployStageState.Waiting));
+        DeployRunSnapshot Done(int id, string branch, int hours = 24) => Run(id, branch, hours, ("deploy_prod", DeployStageState.Succeeded));
+        var unread = Done(4, "refs/tags/v3.0.0", 60) with { Stages = null, TimelineError = "No answer." };
+
+        await Is(ApprovalChange.Older, Waits("refs/tags/v2.7.1"), Done(2, "refs/tags/v2.8.0"));
+        await Is(ApprovalChange.Same, Waits("refs/tags/v2.8.0"), Done(2, "refs/tags/v2.8.0"));
+        await Is(ApprovalChange.Newer, Waits("refs/tags/v2.9.0"), Done(2, "refs/tags/v2.8.0"));
+        await Is(ApprovalChange.Same, Waits("refs/heads/main"), Done(2, "refs/heads/main"));
+        await Is(ApprovalChange.Unknown, Waits("refs/heads/main") with { Commit = Other }, Done(2, "refs/heads/main"));
+        await Is(ApprovalChange.Unknown, Waits("refs/heads/hotfix"), Done(2, "refs/heads/main"));
+        await Is(ApprovalChange.Unknown, Waits("refs/tags/v2.9.0"), Done(2, "refs/heads/main"));
+        await Is(ApprovalChange.Unknown, Waits("refs/tags/v2.9.0"));
+
+        // A run whose stages could not be read may have put something else there: never newer or the same, still older.
+        await Is(ApprovalChange.Unknown, Waits("refs/tags/v2.9.0"), Done(2, "refs/tags/v2.8.0"), unread);
+        await Is(ApprovalChange.Unknown, Waits("refs/tags/v2.8.0"), Done(2, "refs/tags/v2.8.0"), unread);
+        await Is(ApprovalChange.Unknown, Waits("refs/heads/main"), Done(2, "refs/heads/main"), unread);
+        await Is(ApprovalChange.Older, Waits("refs/tags/v2.7.1"), Done(2, "refs/tags/v2.8.0"), unread);
+    }
+
+    [Test]
     public async Task A_rerun_says_what_is_there_already_and_not_what_only_may_come()
     {
         var old = Run(1, "refs/tags/v2.7.1", 0, ("deploy_prod", DeployStageState.Failed));

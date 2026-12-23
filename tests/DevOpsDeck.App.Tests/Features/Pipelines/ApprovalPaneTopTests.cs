@@ -1,8 +1,11 @@
+using System.Text.Json.Nodes;
 using DevOpsDeck.App.Features.Deployments;
 using DevOpsDeck.App.Features.Pipelines;
 using DevOpsDeck.App.Shared.Actions;
+using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Design;
 using DevOpsDeck.App.Shared.Panes;
+using DevOpsDeck.App.Shared.Sync;
 using DevOpsDeck.App.Tests.Support;
 using TUnit.Core.Executors;
 
@@ -68,11 +71,129 @@ public class ApprovalPaneTopTests
         await Assert.That(Said(ApprovalAttention.Of(warned, null, false))).IsEqualTo("Newer. Not compared.");
         await Assert.That(Said(ApprovalAttention.Of(open with { Details = ApprovalReadState.Failed }, "Not read.", false))).IsEqualTo("Not read.");
 
-        // Answered, or over: the rest does not matter any more.
+        // Answered by me while another approver can still let it through: the warnings stay, under my answer.
+        var answered = warned with { Answer = new ApprovalAnswer(ApproverStatus.Approved, ApproverStatus.Pending, 1, DateTimeOffset.UnixEpoch) };
+        foreach (var kept in new[] { false, true })
+        {
+            var box = ApprovalAttention.Of(answered, "You approved this.", kept);
+            await Assert.That(Said(box)).IsEqualTo("You approved this. Newer. Not compared.");
+            await Assert.That(box!.Status).IsEqualTo(StatusKind.Waiting);
+        }
+
+        await Assert.That(Said(ApprovalAttention.Of(warned with { IsSending = true }, "Being sent.", false))).IsEqualTo("Being sent. Newer. Not compared.");
         await Assert.That(Said(ApprovalAttention.Of(warned with { MyAnswer = ApproverStatus.Approved }, "You already answered it.", false)))
-            .StartsWith("You already answered it.");
-        await Assert.That(Said(ApprovalAttention.Of(warned with { Status = ApproverStatus.TimedOut }, "It is no longer pending.", false)))
-            .IsEqualTo("It is no longer pending.");
+            .IsEqualTo("You already answered it. It waits for Alex Example. Newer. Not compared.");
+        await Assert.That(ApprovalAttention.Of(open with { Answer = answered.Answer }, "You approved this.", false)!.Status).IsEqualTo(StatusKind.Succeeded);
+
+        // Over: the rest does not matter any more.
+        foreach (var status in new[] { ApproverStatus.Approved, ApproverStatus.Rejected, ApproverStatus.TimedOut })
+        {
+            await Assert.That(Said(ApprovalAttention.Of(warned with { Status = status }, "It is no longer pending.", false))).IsEqualTo("It is no longer pending.");
+            await Assert.That(Said(ApprovalAttention.Of(answered with { Status = status }, "You approved this.", true))).IsEqualTo("You approved this.");
+        }
+
+        await Assert.That(Said(ApprovalAttention.Of(warned with { MyAnswer = ApproverStatus.Rejected }, "You rejected this.", true))).IsEqualTo("You rejected this.");
+    }
+
+    [Test]
+    public async Task After_my_answer_the_newer_run_is_said_while_others_can_still_approve_and_not_once_it_is_over()
+    {
+        foreach (var isLast in new[] { false, true })
+        {
+            using var fixtures = new DefaultFixtures();
+            using var test = fixtures.Services();
+            // Two approvers are asked, in the read and in the answer to mine.
+            fixtures.Capture.MapBody = (uri, body) => isLast ? body
+                : uri.Contains("/approvals/5a3c1e00-0000-4000-8000-00000000a130", StringComparison.Ordinal) ? WithOneMore(JsonNode.Parse(body)!).ToJsonString()
+                : uri.Contains("/approvals?", StringComparison.Ordinal) && !uri.Contains("state=", StringComparison.Ordinal) ? Answered(body)
+                : body;
+            using var tab = new ApprovalItemTab(Guid.Parse("5a3c1e00-0000-4000-8000-00000000a130"), fixtures.Connection, test.Services);
+            tab.OnShown();
+            await tab.WhenIdleAsync();
+            var pane = tab.Detail;
+            var warning = Flat(ApprovalRules.NewerWarning(pane.Selected!.Snapshot!)!);
+            await Assert.That(pane.NewerLink).IsNotNull();
+
+            // Nothing is read after it: what shows is what the answer said.
+            await ApproveDeployment.Create(fixtures.Connection, pane.Selected.Snapshot!, null).Send(CancellationToken.None);
+            var answer = AnsweredApprovals.For(fixtures.Connection).Answer(tab.Id)!;
+            var guard = answer.Guard?.Warning is { } more ? " " + Flat(more) : string.Empty;
+            await Assert.That(Said(pane.Top.Attention)).IsEqualTo(isLast ? answer.Text : $"{answer.Text} {warning}{guard}");
+            await Assert.That(pane.NewerLink is null).IsEqualTo(isLast);
+            await Assert.That(answer.Text.Contains("waiting for 1 more approver", StringComparison.Ordinal)).IsEqualTo(!isLast);
+
+            // The approvers agree with it before anything is read again.
+            await Assert.That(pane.Top.Approvals).IsEqualTo(isLast ? "1 of 1" : "1 of 2");
+        }
+
+        static string Answered(string body)
+        {
+            var root = JsonNode.Parse(body)!;
+            WithOneMore(root["value"]![0]!);
+            return root.ToJsonString();
+        }
+
+        static JsonNode WithOneMore(JsonNode approval)
+        {
+            approval["status"] = "pending";
+            approval["minRequiredApprovers"] = 2;
+            var other = approval["steps"]![0]!.DeepClone();
+            other["status"] = "pending";
+            other.AsObject().Remove("actualApprover");
+            approval["steps"]!.AsArray().Add(other);
+            return approval;
+        }
+    }
+
+    [Test]
+    public async Task The_new_work_items_are_links_only_while_their_card_shows()
+    {
+        using var fixtures = new DefaultFixtures();
+        using var test = fixtures.Services();
+        using var tab = new ApprovalItemTab(Guid.Parse("5a3c1e00-0000-4000-8000-00000000a131"), fixtures.Connection, test.Services);
+        tab.OnShown();
+        await tab.WhenIdleAsync();
+        var pane = tab.Detail;
+        await pane.WhenReadAsync();
+        await Assert.That(pane.StartAction(ApprovalDetailViewModel.ShowNewAction)).IsTrue();
+        await Assert.That(pane.Links.Count).IsEqualTo(8);
+
+        await ApproveDeployment.Create(fixtures.Connection, pane.Selected!.Snapshot!, null).Send(CancellationToken.None);
+
+        await Assert.That(pane.Top.HasTargets).IsFalse();
+        await Assert.That(pane.Links.Count).IsEqualTo(pane.RunLinks.Count);
+        await Assert.That(pane.News.Blocks.All(b => b.Links.Count == 0)).IsTrue();
+        await Assert.That(pane.StartAction(ApprovalDetailViewModel.ShowNewAction)).IsFalse();
+    }
+
+    [Test]
+    public async Task The_time_stands_out_when_the_pane_is_older_than_its_list_or_a_read_failed()
+    {
+        using var fixtures = new DefaultFixtures();
+        using var test = fixtures.Services();
+        var read = new DateTimeOffset(2026, 12, 14, 9, 30, 0, TimeSpan.Zero);
+        var row = new ApprovalRowViewModel(SampleApproval.Pending.Id);
+        row.Update(SampleApproval.Pending, read);
+        row.RecordFetch(read);
+        var host = new Host(fixtures.Connection) { LastRead = (read + PaneAttention.OldAfter, false) };
+        using var pane = new ApprovalDetailViewModel(host, test.Services.Actions, test.Launcher, test.Services.Clipboard, () => [row])
+        {
+            DeployTargets = test.Services.DeployTargets,
+            News = new ApprovalNews(fixtures.Connection, test.Services.ApprovalContents, fixtures.Time, new AppVisibility()),
+        };
+        pane.Selected = row;
+
+        await Assert.That(pane.Top.IsReadOld).IsFalse();
+        host.LastRead = (read + PaneAttention.OldAfter + TimeSpan.FromSeconds(1), false);
+        await Assert.That(pane.Top.IsReadOld).IsTrue();
+        row.RecordFetch(host.LastRead.At);
+        await Assert.That(pane.Top.IsReadOld).IsFalse();
+        host.LastRead = (read, true);
+        await Assert.That(pane.Top.IsReadOld).IsTrue();
+
+        // One that is over is not read again: its time is right however old it is.
+        row.Update(SampleApproval.Pending with { Status = ApproverStatus.TimedOut }, read);
+        await Assert.That(pane.Top.IsReadOld).IsFalse();
     }
 
     [Test]
@@ -168,6 +289,19 @@ public class ApprovalPaneTopTests
 
         await Assert.That(page.StartAction("select-target:search-indexer/Prod")).IsTrue();
         await Assert.That(pane.Attention).IsNull();
+    }
+
+    private sealed class Host(ActiveConnection connection) : IPipelineDetailHost
+    {
+        public ActiveConnection Connection => connection;
+
+        public DateTimeOffset Now => DateTimeOffset.UnixEpoch;
+
+        public (DateTimeOffset? At, bool Failed) LastRead { get; set; }
+
+        public void RefreshNow()
+        {
+        }
     }
 
     private static string Flat(string text) => text.Replace('\n', ' ');

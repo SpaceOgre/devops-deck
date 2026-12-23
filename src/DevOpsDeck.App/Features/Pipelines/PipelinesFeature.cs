@@ -202,7 +202,7 @@ public static class PipelinesFeature
                     .For(action, approvalDetail.CanStart(action.Name));
             }
 
-            if (approvalDetail.News is { IsOpen: false } news && news.Blocks.Any(b => b.HasItems))
+            if (approvalDetail.Top.HasTargets && approvalDetail.News is { IsOpen: false } news && news.Blocks.Any(b => b.HasItems))
             {
                 yield return new PaletteCommand("Deploy approval: show the work items that are new", () => approvalDetail.StartAction(ApprovalDetailViewModel.ShowNewAction))
                 { Detail = approval.Name, IconKey = KindIcons.WorkItem };

@@ -302,6 +302,12 @@ public static class ApprovalRules
             approval = approval with { Details = state, TargetsNotRead = true, TargetsRefused = targets.IsLeftOut };
         }
 
+        // Once answered the targets may be read no more, while others can still approve: what was known then stays said.
+        if (approval is { Status: ApproverStatus.Pending, Answer: { } answer } && targets.StateOf(approval) != ApprovalReadState.Read)
+        {
+            return approval with { Newer = answer.Newer ?? approval.Newer, Guard = answer.Guard };
+        }
+
         return targets.TryNewer(approval.Id, out var newer) ? approval with { Newer = newer } : approval;
     }
 

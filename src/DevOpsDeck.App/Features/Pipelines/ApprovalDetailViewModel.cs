@@ -126,9 +126,18 @@ public sealed partial class ApprovalDetailViewModel : ObservableObject, IPaneRef
             return _bound.Start(name);
         }
 
+        // They are in the card of the versions: without it there is nowhere to show them.
+        if (!Top.HasTargets || !News.HasAny)
+        {
+            return false;
+        }
+
         News.IsOpen = true;
-        return News.HasAny;
+        return true;
     }
+
+    /// <summary>When the approval's list was last read, and whether that failed.</summary>
+    internal (DateTimeOffset? At, bool Failed) LastRead => _lists.LastRead;
 
     internal bool CanStart(string name) => _bound.CanRun(name);
 
@@ -221,7 +230,8 @@ public sealed partial class ApprovalDetailViewModel : ObservableObject, IPaneRef
                 runs = 1;
             }
 
-            if (approval.Newer is { } newer)
+            // The box says why while it can still deploy: without that there is no button either.
+            if (approval.Newer is { } newer && ApprovalAttention.CanStillDeploy(approval))
             {
                 // Its name is the pipeline's and the run's: the row shows the run's alone beside the pipeline.
                 var prefix = approval.Pipeline + " ";
@@ -233,7 +243,9 @@ public sealed partial class ApprovalDetailViewModel : ObservableObject, IPaneRef
             }
         }
 
-        var news = News.IsOpen ? News.Blocks : [];
+        // Only what can be seen: the card is gone while the targets are not read, as after my answer.
+        var isListed = News.IsOpen && Top.HasTargets;
+        var news = isListed ? News.Blocks : [];
         links.AddRange(news.SelectMany(b => b.Contents.Items).Select(LinkOf));
         Links.Reset(links, keep, (a, b) => a is ItemLink x && b is ItemLink y && x.Ref == y.Ref);
 
@@ -243,7 +255,7 @@ public sealed partial class ApprovalDetailViewModel : ObservableObject, IPaneRef
         var from = runs + newerRuns;
         foreach (var block in News.Blocks)
         {
-            block.Links = News.IsOpen ? [.. Links.Items.Skip(from).Take(block.Contents.Items.Count)] : [];
+            block.Links = isListed ? [.. Links.Items.Skip(from).Take(block.Contents.Items.Count)] : [];
             from += block.Links.Count;
         }
 

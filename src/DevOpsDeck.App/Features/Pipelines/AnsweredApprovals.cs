@@ -11,6 +11,15 @@ namespace DevOpsDeck.App.Features.Pipelines;
 /// <param name="At">When.</param>
 public sealed record ApprovalAnswer(ApproverStatus Mine, ApproverStatus Overall, int? Waiting, DateTimeOffset At)
 {
+    /// <summary>Every approver with their answer, as the answer to mine gave them; null when it did not.</summary>
+    public IReadOnlyList<ApproverSnapshot>? Approvers { get; init; }
+
+    /// <summary>The newer run there was when I answered: it matters while others can still approve (<see cref="ApprovalRules.WithTargets"/>).</summary>
+    public NewerRunSnapshot? Newer { get; init; }
+
+    /// <summary>What the deploy targets warned of when I answered.</summary>
+    public ApprovalGuard? Guard { get; init; }
+
     /// <summary><c>You approved this at 14:44, waiting for 1 more approver.</c></summary>
     public string Text
     {
@@ -105,7 +114,10 @@ public sealed class AnsweredApprovals
             waiting = Math.Max(1, needed - steps.Count(s => s.Status == ApprovalStatus.Approved));
         }
 
-        return new ApprovalAnswer(mine, overall, waiting, at);
+        return new ApprovalAnswer(mine, overall, waiting, at)
+        {
+            Approvers = updated.Steps is { Count: > 0 } ? PipelineRunRules.Approvers(updated) : null,
+        };
     }
 
     /// <summary>The approval as it is to be shown: with my answer, or that it is being sent.</summary>
@@ -126,6 +138,8 @@ public sealed class AnsweredApprovals
                 Answer = answer,
                 IsSending = false,
                 MyAnswer = approval.MyAnswer ?? answer.Mine,
+                // A read from before my answer still has me as pending.
+                Approvers = approval is { MyAnswer: null, Status: ApproverStatus.Pending } && answer.Approvers is { } approvers ? approvers : approval.Approvers,
                 Status = approval.Status == ApproverStatus.Pending && answer.Overall != ApproverStatus.Pending ? answer.Overall : approval.Status,
             };
         }

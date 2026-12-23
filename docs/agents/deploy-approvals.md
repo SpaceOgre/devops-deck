@@ -121,9 +121,11 @@ then the newest.
 **The pane** (`ApprovalPaneTop`, `ApprovalDetailView`), from the top:
 
 - **The box above the buttons** (`ApprovalAttention.Of`), the most important first: it is answered or over; the newer run,
-  with its button; why it cannot be answered; whom it waits for; what the targets warn of. Nothing is cut or left out.
+  with its button; why it cannot be answered; whom it waits for; what the targets warn of. Nothing is cut or left out. After
+  my answer the warnings and the button stay while anyone can still approve it (`CanStillDeploy`), as they were when I
+  answered if the targets are read no more (`ApprovalAnswer.Newer`, `Guard`: no request); once it is over they go.
 - **The buttons**: Approve, Reject (red words only: the filled red button is the dialog's), Open the run (beside). Approve is
-  coloured only while it waits for me; for others they read "Approve for them…" and "Reject…". More: the copies and Open in
+  coloured only while it waits for me; for others they read "Approve for them…", at every width, and "Reject…". More: the copies and Open in
   browser (O).
 - **What runs now and what comes** (`ApprovalTargetRow`), a row per target, once the approval is read in full; the verdict
   is the guard's own (`DeployGuards.ChangeOf`). Not known is said, never shown as newer. No known target: no card.
@@ -138,8 +140,8 @@ button reads it, and what could not be read says so.
   one coming is newer. Read once for each different version running.
 - Read by `IApprovalContents`, which the Releases slice implements (`ApprovalContentsSource`), handed over by `AppServices`:
   Pipelines may not use Releases.
-- Read after the selection has **rested a second** (`ApprovalNews.Rest`) with the pane and the window shown; kept for each pair
-  of tags. `IPaneRefresh.WhenReadAsync` ends the rest at once, for a screenshot or a test.
+- Read after the selection has **rested a second** (`ApprovalNews.Rest`) with the pane and the window shown; leaving or hiding
+  within it sends nothing, and it starts anew. Kept for each pair of tags. `IPaneRefresh.WhenReadAsync` ends the rest at once, for a screenshot or a test.
 - Requests: the version tags, when no page holds them (6), the range, the same range the other way round, one artifact query
   and the work items; the stories above them once their level is known (`TeamBacklog.Known`; until then the items are flat,
   and no request asks for it). Then none; F5 in the pane reads the work items again
@@ -148,7 +150,9 @@ button reads it, and what could not be read says so.
   not counted.
 - [Refused](limited-access.md): with the repositories refused nothing is sent; with the work items refused only the commits
   are counted. Both say so.
-- The work items are links of the pane while they are listed (Show them, `show-new-items`), so j/k walks them.
+- A work item Azure DevOps leaves out of its answer (deleted, or not shown to me) is counted and said; "linked to no work
+  item" only when the artifact query gave none.
+- The work items are links of the pane while they are listed and their card shows (Show them, `show-new-items`), so j/k walks them.
 
 ## What must change together
 

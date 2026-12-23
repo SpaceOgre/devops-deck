@@ -41,8 +41,7 @@
 
                         <!-- One row, then More. Approve and Reject go through the confirm dialog, each with an optional comment. -->
                         <c:ActionRow Subject="{Binding Selected.Id}" More="{Binding Top.More}">
-                            <c:ActionButton Classes.primary="{Binding Top.IsApprovePrimary}" Text="{Binding Top.ApproveText}" ShortText="Approve…"
-                                            For="{Binding ApproveAction}" c:ActionRow.Shortens="2" />
+                            <c:ActionButton Classes.primary="{Binding Top.IsApprovePrimary}" Text="{Binding Top.ApproveText}" For="{Binding ApproveAction}" />
                             <c:ActionButton Classes="danger-text" Text="{Binding Top.RejectText}" For="{Binding RejectAction}" c:ActionRow.Leaves="3" />
                             <c:ActionButton Text="Open the run" Command="{Binding OpenRunCommand}" ToolTip.Tip="Open the run beside"
                                             c:ActionRow.IsOffered="{Binding Top.KnowsRun}" c:ActionRow.Leaves="1" />

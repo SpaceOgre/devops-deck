@@ -4,6 +4,7 @@ using DevOpsDeck.App.Features.Pipelines;
 using DevOpsDeck.App.Features.WorkItems;
 using DevOpsDeck.App.Shared.Access;
 using DevOpsDeck.App.Shared.Connection;
+using DevOpsDeck.App.Shared.Lists;
 using DevOpsDeck.App.Shared.Settings;
 using DevOpsDeck.App.Shared.Sync;
 using DevOpsDeck.AzureDevOps;
@@ -168,6 +169,11 @@ public sealed class ApprovalContentsSource(SyncEngine sync, SettingsStore settin
         NewWorkItem Row(LinkedWorkItem item, bool isNew, string? under) => new(
             item.Id, item.Snapshot.Type, item.Title, item.IconKey, item.TypeColour, OpenWorkItemInBrowser.Url(connection, item.Snapshot), isNew, under);
 
+        // Deleted, or not for this person to see: Azure DevOps leaves them out of its answer without a word.
+        var unread = pair.Items is { } items ? pair.Ids.Except(items.Select(i => i.Id)).Count() : 0;
+        var notShown = unread == 0 ? null
+            : $"{(unread == pair.Ids.Count ? WordText.Count(unread, "work item") : WordText.Count(unread, "more work item"))} of these commits could not be read: deleted, or not shown to you.";
+        var problems = string.Join(' ', new[] { pair.Problem, notShown, pair.MoreThere }.OfType<string>());
         return new ApprovalContents(
             running,
             coming,
@@ -176,7 +182,7 @@ public sealed class ApprovalContentsSource(SyncEngine sync, SettingsStore settin
             pair.MayHaveMoreCommits,
             [.. groups.SelectMany(g => g.Children.Select(c => Row(c, true, g.Head.Snapshot.Name)).Prepend(Row(g.Head, g.IsLinked, null)))],
             pair.AlreadyThere,
-            pair.Problem ?? pair.MoreThere);
+            problems.Length > 0 ? problems : null);
     }
 
     // What was read for two tags. Ids: the new work items; Items: them, null until read; Heads: those they hang under, null
