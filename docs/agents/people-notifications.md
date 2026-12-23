@@ -467,9 +467,9 @@ for 1 hour" in the tray.
   Pull requests page's All active, the Sprints and Pipelines pages, the Deployments page's `DeploymentLists`, the Releases
   page's `ReleaseLists`, a side pane's tab) stay paused, as before
   (`While_hidden_the_deployments_and_release_lists_stay_paused_while_the_kinds_lists_poll`).
-- **Requests while hidden**, every kind on, `fixtures/default` after the initial load: **12 per 5 minutes, 144 per hour**
-  (72 on battery saver). This comprises six PR requests (two lists and four threads), one completed-build list, one
-  pending-approval list and four work-item requests (iterations, WIQL and two batches). New failures and approvals add
+- **Requests while hidden**, every kind on, `fixtures/default` after the initial load: **11 or 12 per 5 minutes, 140 per hour**
+  (74 on battery saver; both with the backlog settings, 2 an hour). This comprises six PR requests (two lists and four threads), one completed-build list, one
+  pending-approval list and three or four work-item requests (WIQL, two batches and, every second time, the iterations). New failures and approvals add
   their own detail reads. `NotificationFeedsTests.While_hidden_the_kinds_lists_poll_every_five_minutes` counts the
   recurring requests with `FakeTimeProvider`.
 - **Single instance** (`Shell/SingleInstance`, `InstanceMessage`, `InstanceHandOver`; started in `Program.Main` before

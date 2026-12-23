@@ -343,7 +343,7 @@ public class MoveToSprintTests
         var noState = noPlace with { Id = 4163, Title = "Preview", State = string.Empty, IterationPath = @"Sample Project\Sprint 22" };
         var neither = noPlace with { Id = 4164, Title = "Text", State = string.Empty };
         var target = new MoveTarget("Sprint 24", @"Sample Project\Sprint 24", false, string.Empty);
-        var backlog = TeamBacklog.Known(fixtures.Connection) ?? await TeamBacklog.ReadAsync(fixtures.Connection, CancellationToken.None);
+        var backlog = TeamBacklog.Known(fixtures.Connection) ?? await TeamBacklog.ReadAsync(fixtures.Connection, fixtures.Time, CancellationToken.None);
         var split = MoveWorkItemToSprint.Split(new StoryChildren([noPlace, noState, neither]), backlog, target);
 
         var action = MoveWorkItemToSprint.Create(fixtures.Connection, story, split, Place, target, null, null);
@@ -360,7 +360,7 @@ public class MoveToSprintTests
         var elsewhere = new WorkItemSnapshot(4161, 1, "Task", "Settings", "New", null, null, @"Sample Project\Sprint 22", 4160, null, string.Empty, false);
         var there = elsewhere with { Id = 4163, Type = "Bug", Title = "Preview", State = "Active", IterationPath = @"Sample Project\Sprint 24" };
         var target = new MoveTarget("Sprint 24", @"Sample Project\Sprint 24", false, string.Empty);
-        var backlog = TeamBacklog.Known(fixtures.Connection) ?? await TeamBacklog.ReadAsync(fixtures.Connection, CancellationToken.None);
+        var backlog = TeamBacklog.Known(fixtures.Connection) ?? await TeamBacklog.ReadAsync(fixtures.Connection, fixtures.Time, CancellationToken.None);
         var split = MoveWorkItemToSprint.Split(new StoryChildren([elsewhere, there]), backlog, target);
 
         var action = MoveWorkItemToSprint.Create(fixtures.Connection, story, split, Place, target, null, null);

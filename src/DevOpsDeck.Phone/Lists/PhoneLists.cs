@@ -24,7 +24,7 @@ public sealed class PhoneLists
         _connection = connection;
         _store = store;
         _time = time;
-        _states = new WorkItemStatesCache(connection, store, time);
+        _states = WorkItemStatesCache.For(connection, store, time);
         ToReview = new(ReadSubject.PullRequests, time);
         Created = new(ReadSubject.PullRequests, time);
         WorkItems = new(ReadSubject.WorkItems, time);

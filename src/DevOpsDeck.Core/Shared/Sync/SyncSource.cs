@@ -82,11 +82,17 @@ public sealed partial class SyncSource<T> : ObservableObject, ISyncSource, ISync
     /// </summary>
     public event EventHandler<T>? Refreshed;
 
+    /// <summary>
+    /// Raised, on the caller's thread, when a refresh is asked for (<see cref="RefreshNow"/>, <see cref="RefreshNowAsync"/>)
+    /// and before it starts: a list then lets go of what it would otherwise take from another list's read. Never for a poll.
+    /// </summary>
+    public event EventHandler? RefreshAsked;
+
     /// <summary>The latest value, or null before the cache or the first refresh answered.</summary>
     [ObservableProperty]
     public partial T? Value { get; private set; }
 
-    /// <summary>When <see cref="Value"/> was fetched from Azure DevOps.</summary>
+    /// <summary>When <see cref="Value"/> was fetched from Azure DevOps; its oldest part when it says so (<see cref="IReadEarlier"/>).</summary>
     [ObservableProperty]
     public partial DateTimeOffset? LastUpdated { get; private set; }
 
@@ -217,6 +223,7 @@ public sealed partial class SyncSource<T> : ObservableObject, ISyncSource, ISync
     /// <summary>Refreshes as soon as the rate limit allows.</summary>
     public void RefreshNow()
     {
+        RefreshAsked?.Invoke(this, EventArgs.Empty);
         _asked?.Invoke(this);
         lock (_waitGate)
         {
@@ -233,6 +240,7 @@ public sealed partial class SyncSource<T> : ObservableObject, ISyncSource, ISync
     /// </summary>
     public Task<bool> RefreshNowAsync()
     {
+        RefreshAsked?.Invoke(this, EventArgs.Empty);
         var done = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         lock (_waitGate)
         {
@@ -378,7 +386,7 @@ public sealed partial class SyncSource<T> : ObservableObject, ISyncSource, ISync
                 return;
             }
 
-            var fetchedAt = _time.GetUtcNow();
+            var fetchedAt = (value as IReadEarlier)?.ReadAt ?? _time.GetUtcNow();
             HasRefreshed = true;
             SetValue(value, fetchedAt);
             LastError = null;
