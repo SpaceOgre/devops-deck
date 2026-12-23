@@ -111,30 +111,20 @@ public sealed record TeamBacklog(
             .FirstOrDefault(s => string.Equals(s.Name, state, StringComparison.OrdinalIgnoreCase))?.Category ?? WorkItemStateCategory.Unknown;
     }
 
-    /// <summary>The types of <paramref name="types"/> whose states the configuration does not map at all (read from the type).</summary>
-    public IReadOnlyList<string> UnmappedTypes(IEnumerable<string> types)
-    {
-        ArgumentNullException.ThrowIfNull(types);
-        return [.. types
-            .Where(t => t.Length > 0 && !States.Any(s => string.Equals(s.Type, t, StringComparison.OrdinalIgnoreCase)))
-            .Distinct(StringComparer.OrdinalIgnoreCase)];
-    }
-
     /// <summary>
-    /// The states of <paramref name="types"/> that are completed or removed (left out of the backlog): the configuration's
-    /// mapped states, and for a type it does not map, the type's own (<paramref name="typeStates"/>).
+    /// The states of <paramref name="types"/> that are completed or removed (left out of the backlog), decided state by state
+    /// (<see cref="CategoryOf"/>): the configuration's mapping, and for a state it does not map, the type's own
+    /// (<paramref name="typeStates"/>). A configuration may map a type and still leave its Removed state out.
     /// </summary>
     public IReadOnlyList<string> ClosedStates(IEnumerable<string> types, IReadOnlyList<WorkItemTypeStates>? typeStates = null)
     {
         ArgumentNullException.ThrowIfNull(types);
         var wanted = types.ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var fromTypes = (typeStates ?? [])
-            .Where(t => wanted.Contains(t.Type) && !States.Any(s => string.Equals(s.Type, t.Type, StringComparison.OrdinalIgnoreCase)))
-            .SelectMany(t => t.States.Where(s => s.Category is WorkItemStateCategory.Completed or WorkItemStateCategory.Removed).Select(s => s.Name));
-        return [.. States
-            .Where(s => wanted.Contains(s.Type) && s.Category is WorkItemStateCategory.Completed or WorkItemStateCategory.Removed)
+        return [.. States.Select(s => (s.Type, s.State))
+            .Concat((typeStates ?? []).SelectMany(t => t.States.Select(s => (t.Type, State: s.Name))))
+            .Where(s => wanted.Contains(s.Type)
+                && CategoryOf(s.Type, s.State, typeStates) is WorkItemStateCategory.Completed or WorkItemStateCategory.Removed)
             .Select(s => s.State)
-            .Concat(fromTypes)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Order(StringComparer.Ordinal)];
     }

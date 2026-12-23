@@ -183,53 +183,250 @@ public class BacklogLevelsTests
         await page.PauseAsync();
 
         await Assert.That(page.Placed()).IsEquivalentTo([4320, 4321, 4322, 4323, 4324], CollectionOrdering.Matching);
-        await Assert.That(page.Services.Services.Actions.LastResult!.Message).Contains("Idea 4321");
+        await Assert.That(page.Actions.LastResult!.Succeeded).IsFalse();
+        await Assert.That(page.Actions.LastResult!.Message).StartsWith("Idea 4321 was not moved. ");
     }
 
     [Test]
-    [Arguments(BacklogOrder.Up, 4324, 0, new[] { 4320, 4321, 4322, 4323, 4324, 4326 }, "Placed Idea 4326, now 6 of 6.")]
-    [Arguments(BacklogOrder.Bottom, 4324, 0, new[] { 4320, 4321, 4322, 4323, 4324, 4326 }, "Placed Idea 4326, now 6 of 6.")]
-    [Arguments(BacklogOrder.Top, 0, 4320, new[] { 4326, 4320, 4321, 4322, 4323, 4324 }, "Placed Idea 4326, now 1 of 6.")]
-    public async Task An_item_without_a_place_gets_one(int step, int previous, int next, int[] order, string notice)
+    [Arguments(BacklogOrder.Up, 4324, 0, new[] { 4320, 4321, 4322, 4323, 4324, 4326 }, "It goes last of those that have a place, after Idea 4324 (Let resellers see their own customers).", "Placed Idea 4326, now 6 of 6.")]
+    [Arguments(BacklogOrder.Bottom, 4324, 0, new[] { 4320, 4321, 4322, 4323, 4324, 4326 }, "It goes last of those that have a place, after Idea 4324 (Let resellers see their own customers).", "Placed Idea 4326, now 6 of 6.")]
+    [Arguments(BacklogOrder.Top, 0, 4320, new[] { 4326, 4320, 4321, 4322, 4323, 4324 }, "It goes first, before Idea 4320 (Let customers pay in instalments without calling us).", "Placed Idea 4326, now 1 of 6.")]
+    public async Task An_item_without_a_place_gets_one_once_confirmed_and_without_undo(int step, int previous, int next, int[] order, string where, string notice)
     {
         await using var page = await Level.OpenAsync("Ideas", 4326);
+        page.GivePlace(4326);
         page.Page.MoveRow(step);
+
+        // Asked at once, with the row where it would go; nothing is sent, and there is nothing a close would have to send.
         await Assert.That(page.Placed()).IsEquivalentTo(order, CollectionOrdering.Matching);
         await Assert.That(page.Board.Detail.Selected!.Id).IsEqualTo(4326);
-        await page.PauseAsync();
+        await Assert.That(page.Sent).IsEmpty();
+        await Assert.That(page.Page.HasUnsent).IsFalse();
+        await Assert.That(page.Actions.Pending!.Consequence).StartsWith(where).And.Contains("cannot take the place away again");
+        await Assert.That(page.Actions.PendingDetails).Contains(Body(4326, 0, previous, next));
+
+        await page.ConfirmAsync();
 
         // Only items that have a place are named as neighbours: Azure DevOps knows no place beside the others.
         await Assert.That(page.Sent.Single().Body).IsEqualTo(Body(4326, 0, previous, next));
-        await Assert.That(page.Services.Services.Actions.LastResult!.Message).IsEqualTo(notice);
+        await Assert.That(page.Actions.LastResult!.Message).IsEqualTo(notice);
+        await Assert.That(page.Actions.LastResult!.Succeeded).IsTrue();
+        await Assert.That(page.Actions.PendingUndo).IsNull();
     }
 
     [Test]
-    public async Task An_item_without_a_place_does_not_go_down_and_its_undo_leaves_it_last()
+    public async Task An_item_without_a_place_does_not_go_down_and_goes_back_when_the_question_is_cancelled()
     {
         await using var page = await Level.OpenAsync("Ideas", 4325);
         page.Page.MoveRow(BacklogOrder.Down);
         await Assert.That(page.Page.Panes.Notice).IsEqualTo(OrderReasons.UnplacedReason);
-        await Assert.That(page.Page.HasUnsent).IsFalse();
+        await Assert.That(page.Actions.Pending).IsNull();
 
         page.Page.MoveRow(BacklogOrder.Top);
-        await page.PauseAsync();
-        var actions = page.Services.Services.Actions;
-        actions.RunUndo(actions.PendingUndo!);
-        await actions.LastRun;
+        page.Actions.CancelCommand.Execute(null);
         await page.Board.WhenMovesSettledAsync();
-        await Assert.That(page.Sent[^1].Body).IsEqualTo(Body(4325, 0, 4324, 0));
-        await Assert.That(page.Placed()).IsEquivalentTo([4320, 4321, 4322, 4323, 4324, 4325], CollectionOrdering.Matching);
+        await Assert.That(page.Sent).IsEmpty();
+        await Assert.That(page.Groups()[1]).IsEqualTo("Not placed yet | 2, newest last | 4325 4326");
+        await Assert.That(page.Board.Detail.Selected!.Id).IsEqualTo(4325);
+        await Assert.That(page.Actions.LastResult).IsNull();
     }
 
     [Test]
-    public async Task An_item_without_a_place_is_dropped_between_two_that_have_one_and_not_the_other_way()
+    public async Task An_item_without_a_place_dropped_between_two_that_have_one_asks_too()
     {
         await using var page = await Level.OpenAsync("Ideas", 4325);
         await Assert.That(page.Board.DropAt(4322, 4325, lowerHalf: true)).IsNull();
         var drop = page.Board.DropAt(4325, 4321, lowerHalf: true)!;
         await Assert.That(page.Board.DropStory(drop)).IsNull();
+        await Assert.That(page.Sent).IsEmpty();
+        await Assert.That(page.Actions.Pending!.Consequence).StartsWith(
+            "It goes between Idea 4321 (Show the delivery days on the invoice) and Idea 4322 (One page with everything a customer owes).");
+        page.Actions.CancelCommand.Execute(null);
         await page.Board.WhenMovesSettledAsync();
+        await Assert.That(page.Placed()).IsEquivalentTo([4320, 4321, 4322, 4323, 4324], CollectionOrdering.Matching);
+
+        await Assert.That(page.Board.DropStory(drop)).IsNull();
+        await page.ConfirmAsync();
         await Assert.That(page.Sent.Single().Body).IsEqualTo(Body(4325, 0, 4321, 4322));
+    }
+
+    [Test]
+    public async Task A_placement_that_waits_for_another_send_is_not_asked_once_its_level_is_left()
+    {
+        await using var page = await Level.OpenAsync("Ideas", 4322);
+        var release = new TaskCompletionSource();
+        page.Fixtures.Capture.Hold = uri => uri.Contains("workitemsorder", StringComparison.Ordinal) ? release.Task : Task.CompletedTask;
+        page.Page.MoveRow(BacklogOrder.Up);
+        page.Services.Time.Advance(BacklogBoard.ReorderPause);
+        await Wait.UntilAsync(() => page.Actions.IsBusy, "the first move is being sent");
+        page.Select(4326);
+        page.Page.MoveRow(BacklogOrder.Top);
+        var ideas = page.Board;
+        await Assert.That(page.Page.StartAction("level:Epics")).IsTrue();
+        release.SetResult();
+        await ideas.WhenMovesSettledAsync();
+        await page.Page.WhenLoadedAsync();
+
+        await Assert.That(page.Actions.Pending).IsNull();
+        await Assert.That(page.Sent.Count).IsEqualTo(1);
+        await Assert.That(page.Actions.LastResult!.Message).IsEqualTo("Idea 4326 was not given a place: its list was left before the question.");
+    }
+
+    [Test]
+    public async Task A_placement_whose_neighbours_moved_while_it_was_asked_is_not_sent()
+    {
+        await using var page = await Level.OpenAsync("Ideas", 4325);
+        page.Board.DropStory(page.Board.DropAt(4325, 4321, lowerHalf: true)!);
+        page.SwapInList(4322, 4323);
+        await BacklogViewTests.RefreshAsync(page.Board.Lists!.Source);
+        await page.ConfirmAsync();
+
+        await Assert.That(page.Sent).IsEmpty();
+        await Assert.That(page.Actions.LastResult!.Message).IsEqualTo("The move of Idea 4325 was not sent: the list has changed since.");
+        await Assert.That(page.Groups()[1]).IsEqualTo("Not placed yet | 2, newest last | 4325 4326");
+    }
+
+    [Test]
+    public async Task A_first_place_on_a_level_where_nothing_has_one_that_azure_devops_does_not_give_is_said()
+    {
+        await using var page = await Level.OpenAsync("Ideas");
+        page.Fixtures.Capture.MapBody = (uri, text) => uri.Contains("workitemsbatch", StringComparison.Ordinal)
+            ? System.Text.RegularExpressions.Regex.Replace(text, "\"Microsoft.VSTS.Common.StackRank\": *[0-9.]+", "\"Sample.None\": 0") : text;
+        await BacklogViewTests.RefreshAsync(page.Board.Lists!.Source);
+        await Assert.That(page.Groups()[^1]).StartsWith("Not placed yet | 7, newest last");
+        page.Select(4326);
+        page.Page.MoveRow(BacklogOrder.Top);
+        await Assert.That(page.Actions.Pending!.Consequence).StartsWith("It gets the first place: no other item here has one yet.");
+        await page.ConfirmAsync();
+
+        await Assert.That(page.Sent.Single().Body).IsEqualTo(Body(4326, 0, 0, 0));
+        await Assert.That(page.Actions.LastResult!.Succeeded).IsFalse();
+        await Assert.That(page.Actions.LastResult!.Message).IsEqualTo(ReorderBacklogStory.StillUnplaced("Idea 4326"));
+        await Assert.That(page.Groups()[^1]).StartsWith("Not placed yet | 7, newest last");
+    }
+
+    [Test]
+    public async Task Undo_after_leaving_the_level_reads_it_first_and_is_not_sent_over_a_later_order()
+    {
+        await using var page = await Level.OpenAsync("Ideas", 4322);
+        page.Page.MoveRow(BacklogOrder.Up);
+        await page.PauseAsync();
+        var undo = page.Actions.PendingUndo!;
+        await page.ShowAsync("Epics");
+
+        // A colleague put 4323 between the two 4322 stood between.
+        page.SwapInList(4321, 4323);
+        page.Actions.RunUndo(undo);
+        await page.Actions.LastRun;
+
+        await Assert.That(page.Sent.Count).IsEqualTo(1);
+        await Assert.That(page.Actions.LastResult!.Succeeded).IsFalse();
+        await Assert.That(page.Actions.LastResult!.Message).IsEqualTo("Undo is not sent: the items it was between are gone or have moved.");
+    }
+
+    [Test]
+    public async Task Undo_after_leaving_the_level_is_sent_when_the_order_is_as_it_was_and_not_when_it_cannot_be_read()
+    {
+        await using var page = await Level.OpenAsync("Ideas", 4322);
+        page.Page.MoveRow(BacklogOrder.Up);
+        await page.PauseAsync();
+        var undo = page.Actions.PendingUndo!;
+        await page.ShowAsync("Epics");
+
+        page.Fixtures.Capture.Status = (_, uri) => uri.Contains("/wiql", StringComparison.Ordinal) ? HttpStatusCode.BadRequest : null;
+        page.Actions.RunUndo(undo);
+        await page.Actions.LastRun;
+        await Assert.That(page.Sent.Count).IsEqualTo(1);
+        await Assert.That(page.Actions.LastResult!.Message).StartsWith("Undo is not sent: the list could not be read. ");
+
+        page.Fixtures.Capture.Status = null;
+        var before = page.Fixtures.Requests.Count;
+        page.Actions.RunUndo(undo);
+        await page.Actions.LastRun;
+        await Assert.That(page.Sent[^1].Body).IsEqualTo(Body(4322, 0, 4321, 4323));
+        await Assert.That(page.Fixtures.Requests.Skip(before).Count(r => r.Contains("top=401", StringComparison.Ordinal))).IsEqualTo(1);
+        await Assert.That(page.Actions.LastResult!.Succeeded).IsTrue();
+    }
+
+    [Test]
+    public async Task Undo_on_a_shown_list_read_longer_ago_than_a_poll_reads_it_first()
+    {
+        await using var page = await Level.OpenAsync("Ideas", 4322);
+        page.Page.MoveRow(BacklogOrder.Up);
+        await page.PauseAsync();
+        await page.Services.Sync.WhenSettledAsync();
+        var undo = page.Actions.PendingUndo!;
+        page.SwapInList(4321, 4323);
+
+        // The polls since then do not come through.
+        var release = new TaskCompletionSource();
+        page.Fixtures.Capture.Hold = uri => uri.Contains("top=401", StringComparison.Ordinal) ? release.Task : Task.CompletedTask;
+        page.Services.Time.Advance(BacklogLists.VisibleInterval + TimeSpan.FromSeconds(1));
+        page.Actions.RunUndo(undo);
+        release.SetResult();
+        await page.Actions.LastRun;
+
+        await Assert.That(page.Sent.Count).IsEqualTo(1);
+        await Assert.That(page.Actions.LastResult!.Message).IsEqualTo("Undo is not sent: the items it was between are gone or have moved.");
+    }
+
+    [Test]
+    public async Task A_level_that_stopped_at_its_cap_turns_moves_off()
+    {
+        using var fixtures = new DefaultFixtures(withApprovals: false);
+        fixtures.Capture.MapBody = (uri, text) => uri.Contains("top=401", StringComparison.Ordinal) && text.Contains("4320", StringComparison.Ordinal)
+            ? $$"""{"queryType":"flat","workItems":[{{string.Join(',', Enumerable.Range(0, 401).Select(i => $$"""{"id":{{4320 + i}}}"""))}}]}""" : text;
+        using var test = fixtures.Services();
+        using var page = await BacklogViewTests.OpenBacklogAsync(test);
+        page.StartAction("level:Ideas");
+        await page.WhenLoadedAsync();
+        page.Backlog.Detail.Selection.SelectRow(page.Backlog.VisibleRows().Single(r => r.Id == 4322));
+
+        page.MoveRow(BacklogOrder.Up);
+        await Assert.That(page.Panes.Notice).IsEqualTo(OrderReasons.CutReason);
+        await Assert.That(page.HasUnsent).IsFalse();
+    }
+
+    [Test]
+    public async Task An_item_finished_between_the_two_reads_is_listed_once_as_finished()
+    {
+        await using var page = await Level.OpenAsync("Ideas");
+        page.Fixtures.Capture.MapBody = (uri, text) => uri.Contains("top=201", StringComparison.Ordinal) && text.Contains("4328", StringComparison.Ordinal)
+            ? """{"queryType":"flat","workItems":[{"id":4321},{"id":4328},{"id":4327}]}""" : text;
+        page.Page.StartAction("show-finished");
+        await page.Page.WhenLoadedAsync();
+
+        await Assert.That(page.Groups()).IsEquivalentTo(
+            ["Ideas | 4 open | 4320 4322 4323 4324", "Not placed yet | 2, newest last | 4325 4326", "Approved and rejected | 3 | 4321 4328 4327"], CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task A_state_the_configuration_leaves_out_is_not_listed_as_open()
+    {
+        await using var page = await Level.OpenAsync("Ideas");
+        await Assert.That(page.Board.Lists!.Value!.Backlog.States.Any(s => s.State == "Rejected")).IsFalse();
+        var open = page.Fixtures.Capture.Bodies.Last(b => b.Uri.Contains("top=401", StringComparison.Ordinal)).Body;
+        await Assert.That(open).Contains("NOT IN (\\u0027Approved\\u0027, \\u0027Rejected\\u0027)");
+    }
+
+    [Test]
+    public async Task A_team_that_hides_its_requirement_level_can_still_choose_it()
+    {
+        using var fixtures = new DefaultFixtures(withApprovals: false);
+        fixtures.Capture.MapBody = (uri, text) => uri.Contains("/backlogconfiguration", StringComparison.Ordinal)
+            ? System.Text.RegularExpressions.Regex.Replace(
+                text, "\"hiddenBacklogs\": *\\[[^\\]]*\\]", "\"hiddenBacklogs\": [\"Microsoft.RequirementCategory\", \"Microsoft.EpicCategory\", \"Microsoft.FeatureCategory\"]") : text;
+        using var test = fixtures.Services();
+        using var page = await BacklogViewTests.OpenBacklogAsync(test);
+
+        await Assert.That(page.Levels.Options.Select(o => o.Name)).IsEquivalentTo(["Ideas", "Stories"], CollectionOrdering.Matching);
+        await Assert.That(page.Levels.HasChoice).IsTrue();
+        page.StartAction("level:Ideas");
+        await page.WhenLoadedAsync();
+        await Assert.That(page.StartAction("level:Stories")).IsTrue();
+        await page.WhenLoadedAsync();
+        await Assert.That(page.Levels.IsRequirement).IsTrue();
+        await Assert.That(page.Backlog.Groups[0].Title).IsEqualTo("Backlog");
     }
 
     [Test]
@@ -343,6 +540,8 @@ public class BacklogLevelsTests
 
         public BacklogBoard Board => Page.Backlog;
 
+        public ActionPipeline Actions => Services.Services.Actions;
+
         public IReadOnlyList<(string Method, string Uri, string Body)> Sent =>
             [.. Fixtures.Bodies.Where(b => b.Uri.Contains("/workitemsorder", StringComparison.Ordinal))];
 
@@ -385,6 +584,22 @@ public class BacklogLevelsTests
         // The reads of finished items.
         public List<string> Finished() =>
             [.. Fixtures.Capture.Bodies.Where(b => b.Uri.Contains("/wiql", StringComparison.Ordinal) && b.Body.Contains("[System.State] IN (", StringComparison.Ordinal)).Select(b => b.Body)];
+
+        // Azure DevOps gives the item a value once it is placed: every read from now on has one.
+        public void GivePlace(int id) => Fixtures.Capture.MapBody = (uri, text) => uri.Contains("workitemsbatch", StringComparison.Ordinal)
+            ? text.Replace($"\"System.Id\": {id},", $"\"System.Id\": {id}, \"Microsoft.VSTS.Common.StackRank\": 9999.0,", StringComparison.Ordinal) : text;
+
+        // The two have changed places in every read of the level's order from now on.
+        public void SwapInList(int one, int other) => Fixtures.Capture.MapBody = (uri, text) => uri.Contains("top=401", StringComparison.Ordinal)
+            ? text.Replace($"{one}", "#", StringComparison.Ordinal).Replace($"{other}", $"{one}", StringComparison.Ordinal).Replace("#", $"{other}", StringComparison.Ordinal) : text;
+
+        public async Task ConfirmAsync()
+        {
+            Actions.ConfirmCommand.Execute(null);
+            await Actions.LastRun;
+            await Board.WhenMovesSettledAsync();
+            await Services.Sync.WhenSettledAsync();
+        }
 
         public async Task PauseAsync()
         {

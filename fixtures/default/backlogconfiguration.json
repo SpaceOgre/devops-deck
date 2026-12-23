@@ -129,8 +129,7 @@
         "In review": "InProgress",
         "Resolved": "Resolved",
         "Ready to verify": "Resolved",
-        "Closed": "Completed",
-        "Removed": "Removed"
+        "Closed": "Completed"
       }
     },
     {
@@ -169,8 +168,7 @@
       "states": {
         "New": "Proposed",
         "Under review": "InProgress",
-        "Approved": "Completed",
-        "Rejected": "Removed"
+        "Approved": "Completed"
       }
     },
     {

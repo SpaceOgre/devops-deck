@@ -1156,6 +1156,31 @@ public class RequestCountTests
     }
 
     [Test]
+    public async Task A_level_above_the_stories_takes_7_requests_with_its_types_states_then_3_and_the_tick_2_more()
+    {
+        using var fixtures = new DefaultFixtures();
+        var states = new WorkItemStatesCache(fixtures.Connection, fixtures.Snapshots, fixtures.Time);
+        var team = DevOpsDeck.App.Features.Sprints.TeamReads.For(fixtures.Connection, fixtures.Time);
+        await team.SprintsAsync(CancellationToken.None);
+        await team.BacklogAsync(CancellationToken.None);
+        await team.AreasAsync(CancellationToken.None);
+        async Task<int> ReadAsync(bool withFinished)
+        {
+            var before = fixtures.Requests.Count;
+            await DevOpsDeck.App.Features.Sprints.LoadBacklog.RunLevelAsync(
+                fixtures.Connection, states, "Custom.IdeaCategory", withFinished, team, CancellationToken.None);
+            return fixtures.Requests.Count - before;
+        }
+
+        // The items' WIQL and batch and their parents' batch; once a day the states and type of Idea (which the
+        // configuration maps in part) and of the parent's type. A poll reads no states.
+        await Assert.That(await ReadAsync(withFinished: false)).IsEqualTo(7);
+        await Assert.That(await ReadAsync(withFinished: false)).IsEqualTo(3);
+        await Assert.That(await ReadAsync(withFinished: true)).IsEqualTo(5);
+        await Assert.That(fixtures.Handler.Unmapped).IsEmpty();
+    }
+
+    [Test]
     // On one thread, as the app's UI thread: without it the page's reads (the board's list and backlog settings, the
     // pane's comments and children) are applied on pool threads at once, and two of them can change one list together.
     [TestExecutor<DedicatedThreadExecutor>]

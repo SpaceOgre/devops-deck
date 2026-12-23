@@ -1,4 +1,5 @@
 using System.Globalization;
+using DevOpsDeck.App.Features.WorkItems;
 using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.AzureDevOps;
@@ -35,8 +36,11 @@ internal sealed class OrderChange
 
     public required int Count { get; init; }
 
-    /// <summary>It had no place in the order before: the way back is the end of the list, never no place.</summary>
+    /// <summary>It had no place in the order before. The app cannot take a place away again, so this move asks first.</summary>
     public bool WasUnplaced { get; init; }
+
+    /// <summary>It waits for the answer in its dialog (or for the dialog): nothing to send before that.</summary>
+    public bool IsUnanswered { get; set; }
 
     /// <summary>The action's name, one of <see cref="DirectActions.Names"/>.</summary>
     public string Action { get; set; } = ReorderBacklogStory.Up;
@@ -48,6 +52,28 @@ internal sealed class OrderChange
 
     /// <summary>Set once Azure DevOps accepted it: a read numbered above this shows it.</summary>
     public long? SentAfter { get; set; }
+
+    /// <summary>The first move of item <paramref name="id"/> of <paramref name="list"/>, from its place in <paramref name="order"/>.</summary>
+    public static OrderChange Of(BacklogList list, StoryOrder order, int id, StoryNeighbours to)
+    {
+        var story = list.Stories.First(s => s.Id == id);
+        var sprint = list.Sprints.FirstOrDefault(s => BacklogRules.KeyOf(s) == order.Key);
+        return new()
+        {
+            Id = id,
+            Name = story.Name,
+            GroupKey = order.Key,
+            IterationId = sprint?.Id,
+            IterationPath = sprint?.Path,
+            ParentId = story.ParentId ?? 0,
+            FromIndex = Math.Min(order.Index, order.Ids.Count - 1),
+            From = BacklogOrder.NeighboursOf(order.Ids, id),
+            To = to,
+            Count = order.Ids.Count,
+            WasUnplaced = order.IsUnplaced,
+            IsUnanswered = order.IsUnplaced,
+        };
+    }
 
     /// <summary>The move back: its Undo, and Undo's own Undo.</summary>
     public OrderChange Reverse() => new()
@@ -73,7 +99,8 @@ internal sealed class OrderChange
 /// Rearranging the backlog: one story moved between two others of its group, sent without a dialog with Undo. The
 /// backlog's stories go to Reorder Backlog Work Items, a sprint's to Reorder Iteration
 /// Work Items. Only the order changes. Undo sends the story back between the neighbours it had; it cannot restore the
-/// order field's old value, only the place.
+/// order field's old value, only the place. An item that had no place is asked about first and has no Undo
+/// (<see cref="Placement"/>).
 /// </summary>
 internal static class ReorderBacklogStory
 {
@@ -95,12 +122,48 @@ internal static class ReorderBacklogStory
     {
         return ActionRequest.ForDirectWrite(
             change.Action,
-            BacklogOrder.Notice(change.Name, change.FromIndex, change.ToIndex, change.Count, change.IsUndo, change.WasUnplaced),
+            BacklogOrder.Notice(change.Name, change.FromIndex, change.ToIndex, change.Count, change.IsUndo),
             Request(connection, Operation(change), change.IterationId),
             string.Create(CultureInfo.InvariantCulture, $"{change.Name}"),
             send,
             undo);
     }
+
+    /// <summary>
+    /// The first place of an item that had none: confirmed, since "no place" cannot be sent back. The dialog says where it
+    /// goes, by the names in <paramref name="stories"/>.
+    /// </summary>
+    public static ActionRequest Placement(
+        ActiveConnection connection, OrderChange change, IReadOnlyList<WorkItemSnapshot> stories, Func<CancellationToken, Task> send)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        ArgumentNullException.ThrowIfNull(stories);
+        string Named(int id) => stories.FirstOrDefault(s => s.Id == id) is { } item
+            ? $"{item.Name} ({item.Title})"
+            : id.ToString(CultureInfo.InvariantCulture);
+        var where = change.To switch
+        {
+            { PreviousId: 0, NextId: 0 } => "It gets the first place: no other item here has one yet.",
+            { PreviousId: 0, NextId: var next } => $"It goes first, before {Named(next)}.",
+            { PreviousId: var previous, NextId: 0 } => $"It goes last of those that have a place, after {Named(previous)}.",
+            var (previous, next) => $"It goes between {Named(previous)} and {Named(next)}.",
+        };
+        return ActionRequest.ForWrite(
+            $"Give {change.Name} a place in the backlog?",
+            $"{where} Everyone in the team sees the new order. The app cannot take the place away again, so there is no Undo; you can still move the item.",
+            Request(connection, Operation(change), change.IterationId),
+            stories.FirstOrDefault(s => s.Id == change.Id)?.Title ?? change.Name,
+            "Give it a place",
+            send) with
+        {
+            Name = change.Action,
+            SuccessMessage = string.Create(CultureInfo.InvariantCulture, $"Placed {change.Name}, now {change.ToIndex + 1} of {change.Count}."),
+        };
+    }
+
+    /// <summary>What is said when the read after an accepted placement shows no place.</summary>
+    public static string StillUnplaced(string name) =>
+        $"Azure DevOps accepted the place of {name} but gave it none: it is still not placed. Try again, or place it in Azure DevOps.";
 
     /// <summary>The request that sends an order: a sprint's own, or the backlog's without <paramref name="sprint"/>.</summary>
     public static WriteRequest Request(ActiveConnection connection, ReorderOperation operation, Guid? sprint)

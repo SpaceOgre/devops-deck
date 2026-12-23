@@ -133,16 +133,18 @@ CHILDREN = {
     4170: [4171, 4172],
 }
 
+# As the backlog configuration maps them. User Story's Removed and Idea's Rejected are left out on purpose, as Microsoft's
+# own sample leaves Removed out: the types' own states say what those are.
 STATES = {
     "User Story": {"New": "Proposed", "Active": "InProgress", "In review": "InProgress", "Resolved": "Resolved",
-                   "Ready to verify": "Resolved", "Closed": "Completed", "Removed": "Removed"},
+                   "Ready to verify": "Resolved", "Closed": "Completed"},
     "Task": {"New": "Proposed", "Active": "InProgress", "In review": "InProgress", "Closed": "Completed",
              "Removed": "Removed"},
     "Bug": {"New": "Proposed", "Active": "InProgress", "In review": "InProgress", "Resolved": "Resolved",
             "Ready to verify": "Resolved", "Closed": "Completed"},
     "Feature": {"New": "Proposed", "Active": "InProgress", "Resolved": "Resolved", "Closed": "Completed",
                 "Removed": "Removed"},
-    "Idea": {"New": "Proposed", "Under review": "InProgress", "Approved": "Completed", "Rejected": "Removed"},
+    "Idea": {"New": "Proposed", "Under review": "InProgress", "Approved": "Completed"},
     "Epic": {"New": "Proposed", "Active": "InProgress", "Resolved": "Resolved", "Closed": "Completed",
              "Removed": "Removed"},
 }
@@ -292,9 +294,10 @@ def write_levels():
     write_json(WORKITEMS / "fields-level.json", {"count": 3, "value": [
         {"referenceName": "System.Title", "name": "Title"}, {"referenceName": "System.Description", "name": "Description"},
         {"referenceName": "System.AreaPath", "name": "Area Path"}]})
+    own = {**STATES["Idea"], "Rejected": "Removed"}
     colours = {"New": "b2b2b2", "Under review": "007acc", "Approved": "339933", "Rejected": "ffffff"}
-    write_json(WORKITEMS / "states-idea.json", {"count": len(STATES["Idea"]), "value": [
-        {"name": s, "color": colours[s], "category": c} for s, c in STATES["Idea"].items()]})
+    write_json(WORKITEMS / "states-idea.json", {"count": len(own), "value": [
+        {"name": s, "color": colours[s], "category": c} for s, c in own.items()]})
     for name, colour, icon in (("Idea", "FBBC3D", "icon_chat_bubble"), ("Epic", "E06C00", "icon_crown")):
         write_json(WORKITEMS / f"type-{name.lower()}.json", {
             "name": name, "referenceName": f"Sample.{name}", "description": "Invented for fixture mode.", "color": colour,

@@ -131,19 +131,14 @@ public static class BacklogOrder
 
     /// <summary>
     /// The notice of a move: <c>Moved User Story 4165 up 1 place, now 2 of 5.</c>, of its Undo <c>Moved User Story 4165
-    /// back, now 4 of 5.</c> One that had no place: <c>Placed Idea 4323, now 3 of 6.</c>
+    /// back, now 4 of 5.</c>
     /// </summary>
-    public static string Notice(string name, int from, int to, int count, bool isUndo, bool wasUnplaced = false)
+    public static string Notice(string name, int from, int to, int count, bool isUndo)
     {
         var now = string.Create(CultureInfo.InvariantCulture, $"now {to + 1} of {count}.");
         if (isUndo)
         {
             return $"Moved {name} back, {now}";
-        }
-
-        if (wasUnplaced)
-        {
-            return $"Placed {name}, {now}";
         }
 
         var places = Math.Abs(to - from);

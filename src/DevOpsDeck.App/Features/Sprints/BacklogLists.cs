@@ -29,9 +29,15 @@ public sealed partial class BacklogLists : ConnectionList<BacklogList>
     {
         var states = WorkItemStatesCache.For(connection, sync.Store, sync.Time);
         _team = TeamReads.For(connection, sync.Time);
-        _load = Marks.Wrap(ct => levelId is null
-            ? LoadBacklog.RunAsync(connection, states, Time, ct, team: _team)
-            : LoadBacklog.RunLevelAsync(connection, states, levelId, WithFinished, _team, ct));
+        _load = Marks.Wrap(async ct =>
+        {
+            var began = Time.GetUtcNow();
+            var list = levelId is null
+                ? await LoadBacklog.RunAsync(connection, states, Time, ct, team: _team)
+                : await LoadBacklog.RunLevelAsync(connection, states, levelId, WithFinished, _team, ct);
+            _began = began;
+            return list;
+        });
     }
 
     protected override Task<BacklogList> LoadAsync(CancellationToken cancellationToken) =>
@@ -44,6 +50,15 @@ public sealed partial class BacklogLists : ConnectionList<BacklogList>
 
     /// <summary>Which read the applied value came from (a moved item's overlay waits for a read started after the move).</summary>
     public Shared.Sync.ReadMarks Marks { get; } = new();
+
+    // When the read that completed last began.
+    private DateTimeOffset _began;
+
+    /// <summary>
+    /// Whether <see cref="Value"/> is what Azure DevOps said within the last poll (<see cref="VisibleInterval"/>), by when its
+    /// read began; never so for a cached one. What a move is checked against must be.
+    /// </summary>
+    public bool IsFresh => Marks.Applied > 0 && Time.GetUtcNow() - _began <= VisibleInterval;
 
     /// <summary>Whether a portfolio level's completed and removed items are read too, from the next read on.</summary>
     public bool WithFinished { get; set; }

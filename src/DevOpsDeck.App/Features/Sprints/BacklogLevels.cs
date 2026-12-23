@@ -161,7 +161,8 @@ public sealed partial class BacklogLevels : ObservableObject, IDisposable
             return;
         }
 
-        var shown = levels.Where(l => !l.IsHidden).ToList();
+        // Sprints and Plan are about the requirement level, so it stays a choice also when the team hides it.
+        var shown = levels.Where(l => l.IsRequirement || !l.IsHidden).ToList();
         if (!Options.Select(o => (o.Level.Id, o.Name, o.Type)).SequenceEqual(shown.Select(l => new BacklogLevelOption(l)).Select(o => (o.Level.Id, o.Name, o.Type))))
         {
             Options = [.. shown.Select(l => new BacklogLevelOption(l))];

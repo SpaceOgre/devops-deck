@@ -1,6 +1,8 @@
+using System.ComponentModel;
 using DevOpsDeck.App.Features.WorkItems;
 using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Connection;
+using DevOpsDeck.App.Shared.Sync;
 using DevOpsDeck.AzureDevOps;
 using DevOpsDeck.AzureDevOps.Dtos;
 
@@ -41,6 +43,12 @@ internal static class BacklogMoveSend
             throw NotMoved(change, "Its parent changed since it was moved.");
         }
 
+        // The dialog showed the request with the parent as last read.
+        if (change.WasUnplaced && parent != change.ParentId)
+        {
+            throw NotMoved(change, "Its parent changed meanwhile: move it again.");
+        }
+
         change.ParentId = parent;
         try
         {
@@ -50,6 +58,64 @@ internal static class BacklogMoveSend
         {
             throw new ActionFailedException(ReorderBacklogStory.Failure(change.Name, ex), ex);
         }
+    }
+
+    /// <summary>
+    /// Reads the level's list now and fails, with nothing sent, when <paramref name="change"/> no longer fits it: for a move
+    /// whose list is not shown, or was read longer ago than a poll, so that a colleague's later order is not overwritten.
+    /// Children are not read. Moves sent before are in what is read.
+    /// </summary>
+    public static async Task CheckNowAsync(
+        ActiveConnection connection, SyncEngine sync, TimeProvider time, string? levelId, OrderChange change, CancellationToken cancellationToken)
+    {
+        BacklogList now;
+        try
+        {
+            var states = WorkItemStatesCache.For(connection, sync.Store, time);
+            var team = TeamReads.For(connection, time);
+            now = levelId is null
+                ? await LoadBacklog.RunAsync(connection, states, time, cancellationToken, childrenOf: new HashSet<int>(), team: team)
+                : await LoadBacklog.RunLevelAsync(connection, states, levelId, withFinished: false, team, cancellationToken);
+        }
+        catch (AdoApiException ex)
+        {
+            throw NotSent(change, $"the list could not be read. {ex.Message}");
+        }
+
+        if (now.MayHaveMore)
+        {
+            throw NotSent(change, "the list stopped at its cap, so not every item is known.");
+        }
+
+        if (!StillFits(now, SprintPhaseRules.Today(time), [], change))
+        {
+            throw NotSent(change, change.IsUndo ? NeighboursGone : ListChanged);
+        }
+    }
+
+    /// <summary>Why an Undo is not sent.</summary>
+    public const string NeighboursGone = "the items it was between are gone or have moved.";
+
+    /// <summary>Why a move is not sent.</summary>
+    public const string ListChanged = "the list has changed since.";
+
+    /// <summary>What a move that is not sent says.</summary>
+    public static ActionNotSentException NotSent(OrderChange change, string why) =>
+        new(change.IsUndo ? $"Undo is not sent: {why}" : $"The move of {change.Name} was not sent: {why}");
+
+    /// <summary>Completes when <paramref name="actions"/> next changes (an action ends, a dialog closes).</summary>
+    public static Task ChangeOfAsync(ActionPipeline actions)
+    {
+        ArgumentNullException.ThrowIfNull(actions);
+        var changed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        void OnChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            actions.PropertyChanged -= OnChanged;
+            changed.TrySetResult();
+        }
+
+        actions.PropertyChanged += OnChanged;
+        return changed.Task;
     }
 
     /// <summary>

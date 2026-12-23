@@ -150,7 +150,7 @@ public static class LoadBacklog
         var level = settings.Levels!.First(l => string.Equals(l.Id, levelId, StringComparison.OrdinalIgnoreCase));
         var areas = LoadWorkItems.AreaClause(await team.AreasAsync(cancellationToken));
         var me = await connection.GetUserIdAsync(cancellationToken);
-        var own = await states.ForAsync(backlog.UnmappedTypes(backlog.RequirementTypes), cancellationToken);
+        var own = await states.ForAsync(backlog.RequirementTypes, cancellationToken);
         var noChildren = new HashSet<int>();
         var open = await ReadAsync(connection, states, sprints, backlog, StoriesWiql(backlog, [], areas, own), me, noChildren, cancellationToken);
         open = open with { Level = level, States = Together(open.States, own) };
@@ -165,8 +165,12 @@ public static class LoadBacklog
         }
 
         var finished = await ReadAsync(connection, states, sprints, backlog, wiql, me, noChildren, cancellationToken, MaxFinished);
+
+        // Read last, so it wins: an item finished between the two reads is in both.
+        var done = finished.Stories.Select(s => s.Id).ToHashSet();
         return open with
         {
+            Stories = [.. open.Stories.Where(s => !done.Contains(s.Id))],
             Finished = finished.Stories,
             FinishedMayHaveMore = finished.MayHaveMore,
             Parents = [.. open.ParentItems.Concat(finished.ParentItems).DistinctBy(p => p.Id)],
@@ -212,9 +216,9 @@ public static class LoadBacklog
             .ToList();
         var me = await connection.GetUserIdAsync(cancellationToken);
 
-        // A requirement type the configuration maps no state of: its closed states come from the type itself (the states
-        // cache: one request per type a day), so completed stories are still left out.
-        var requirementStates = await states.ForAsync(backlog.UnmappedTypes(backlog.RequirementTypes), cancellationToken);
+        // The configuration may leave a state out (a type's Removed), so the types' own states are read too: through the
+        // states cache, two requests per type a day.
+        var requirementStates = await states.ForAsync(backlog.RequirementTypes, cancellationToken);
         var wiql = StoriesWiql(backlog, past, LoadWorkItems.AreaClause(areas), requirementStates);
         return await ReadAsync(connection, states, sprints, backlog, wiql, me, childrenOf, cancellationToken);
     }
@@ -244,7 +248,7 @@ public static class LoadBacklog
 
         var areas = await (team?.AreasAsync(cancellationToken) ?? connection.Work.GetTeamFieldValuesAsync(connection.Project, connection.Team, cancellationToken));
         var me = await connection.GetUserIdAsync(cancellationToken);
-        var requirementStates = await states.ForAsync(read.Backlog.UnmappedTypes(read.Backlog.RequirementTypes), cancellationToken);
+        var requirementStates = await states.ForAsync(read.Backlog.RequirementTypes, cancellationToken);
         var wiql = StoriesWiql(read.Backlog, [], LoadWorkItems.AreaClause(areas), requirementStates, sprintPath);
         return await ReadAsync(connection, states, read.Sprints, read.Backlog, wiql, me, childrenOf, cancellationToken);
     }

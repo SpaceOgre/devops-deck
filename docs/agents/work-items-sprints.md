@@ -211,7 +211,7 @@ visible 60 s, background 5 min, leased only while the Backlog view is shown; a n
 | Team settings | `GET {project}/{team}/_apis/work/teamsettings` | Teamsettings - Get 7.1: `backlogIteration` (its `path` relative to the project, `""` for the root) and `bugsBehavior` |
 | Backlog configuration | `GET {project}/{team}/_apis/work/backlogconfiguration` | Backlog Configuration - Get: `requirementBacklog` / `taskBacklog` types, `backlogFields.typeFields.Order`, `workItemTypeMappedStates` (each type's states by category) |
 | The team's areas | `GET {project}/{team}/_apis/work/teamsettings/teamfieldvalues` | as the Sprints view |
-| Stories | `POST {project}/_apis/wit/wiql?$top=401` | the requirement types `IN`, `UNDER` the backlog iteration, `NOT IN` the past sprints' paths, `State NOT IN` the completed and removed states (the configuration's mapped states; for a requirement type it maps none, the type's own, read through the states cache first), the team's areas, `ORDER BY [order] ASC, [System.Id] ASC` |
+| Stories | `POST {project}/_apis/wit/wiql?$top=401` | the requirement types `IN`, `UNDER` the backlog iteration, `NOT IN` the past sprints' paths, `State NOT IN` the completed and removed states (the configuration's; for a state it does not map, the type's own, from the states cache), the team's areas, `ORDER BY [order] ASC, [System.Id] ASC` |
 | Their fields | `POST _apis/wit/workitemsbatch` | per 200, kept in the WIQL's order |
 | Children | `POST {project}/_apis/wit/wiql?$top=1001` | `[System.Parent] IN (…the stories…)`, then a batch per 200 of those not already read |
 | Parents | `POST _apis/wit/workitemsbatch` | the parents (a Feature) of the stories and children that the list does not hold, one batch per 200 and none when none is missing (`LoadBacklog.MissingParents`); kept in `BacklogList.Parents` and given to the rows as the Sprints view's parents are, for their name, title, icon and colour. A parent that cannot be read stays a bare id; no read per selection, F5 and a poll read it again with the list |
@@ -302,15 +302,16 @@ task, the unassigned 4165 and two more without children; Sprint 25 holds Tove Sa
 In the Backlog view the selected story moves **within its own group** (the
 backlog, or one sprint): **Alt+Up / Alt+Down** one place, **Alt+Home / Alt+End** to the top or bottom (the palette's
 "Backlog: move up / down / to the top / to the bottom"), or by **dragging** its row, where a line shows where it lands,
-the list scrolls near its edges and Esc cancels. An open story moves as one block with its tasks and bugs and lands
-between stories, never among another story's; tasks and bugs are not moved on their own and stay by id. Another group is
+the list scrolls near its edges and Esc cancels. An open story moves with its tasks and bugs and lands
+between stories; tasks and bugs are not moved on their own and stay by id. Another group is
 reached with Move to sprint (S).
 
 - **When it is sent**: the row moves at once. A key's move is sent when the presses pause for `ReorderPause` (0.8 s), so
   ten presses are one request; a drop at once; moving back to where it was sends nothing. A move of another story sends
   the first one first. A waiting move is sent when the view or the page is left and before the app exits. While another
-  dialog is open or something is being sent it waits for it, and after that wait it is checked again (an Undo being sent
-  is not sent twice). A move whose neighbours are gone or apart is not sent and says so. `parentId` is read just before
+  dialog is open or something is being sent it waits for it, and is then checked again. A move whose neighbours are gone
+  or apart is not sent and says so. **A list not shown, or read longer ago than a poll** (`BacklogLists.IsFresh`), is read
+  before a move or Undo goes (`CheckNowAsync`). `parentId` is read just before
   the request, never from a poll. A
   drop is placed beside the same story in the list as it is at the drop; if that story has gone, nothing moves.
 - **Closing** (`IHoldsSend`, `ExitGuard.SendBeforeExit`): the window says what it is sending, or to finish the

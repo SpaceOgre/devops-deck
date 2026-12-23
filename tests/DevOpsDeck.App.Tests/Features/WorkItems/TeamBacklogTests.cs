@@ -250,7 +250,6 @@ public class TeamBacklogTests
             new("Issue", [new("Open", WorkItemStateCategory.InProgress), new("Fixed", WorkItemStateCategory.Completed)]),
             new("Task", [new("Waiting", WorkItemStateCategory.InProgress)]),
         ];
-        await Assert.That(backlog.UnmappedTypes(["Issue", "Task", "issue", ""])).IsEquivalentTo(["Issue"], CollectionOrdering.Matching);
         await Assert.That(backlog.CategoryOf("Issue", "Fixed")).IsEqualTo(WorkItemStateCategory.Unknown);
         await Assert.That(backlog.CategoryOf("Issue", "Fixed", types)).IsEqualTo(WorkItemStateCategory.Completed);
         await Assert.That(backlog.CategoryOf("Task", "Waiting", types)).IsEqualTo(WorkItemStateCategory.InProgress);
@@ -269,6 +268,24 @@ public class TeamBacklogTests
         await Assert.That(unmapped.ClosedStates(["User Story"])).IsEmpty();
         IReadOnlyList<WorkItemTypeStates> story = [new("User Story", [new("New", WorkItemStateCategory.Proposed), new("Closed", WorkItemStateCategory.Completed), new("Removed", WorkItemStateCategory.Removed)])];
         await Assert.That(LoadBacklog.StoriesWiql(unmapped, [], string.Empty, story)).Contains(" AND [System.State] NOT IN ('Closed', 'Removed')");
+    }
+
+    [Test]
+    public async Task A_removed_state_the_configuration_leaves_out_is_finished_by_the_types_own_states()
+    {
+        // As Microsoft's own sample: the type is mapped, its Removed state is not. What is mapped keeps its mapping.
+        var backlog = Agile();
+        backlog = backlog with { States = [.. backlog.States.Where(s => s.State != "Removed")] };
+        IReadOnlyList<WorkItemTypeStates> own =
+        [
+            new("User Story", [new("Active", WorkItemStateCategory.Completed), new("Closed", WorkItemStateCategory.Completed), new("Removed", WorkItemStateCategory.Removed)]),
+            new("Feature", [new("Dropped", WorkItemStateCategory.Removed)]),
+        ];
+
+        await Assert.That(backlog.ClosedStates(["User Story"])).IsEquivalentTo(["Closed"], CollectionOrdering.Matching);
+        await Assert.That(backlog.ClosedStates(["User Story"], own)).IsEquivalentTo(["Closed", "Removed"], CollectionOrdering.Matching);
+        await Assert.That(LoadBacklog.StoriesWiql(backlog, [], string.Empty, own)).Contains(" AND [System.State] NOT IN ('Closed', 'Removed')");
+        await Assert.That(LoadBacklog.FinishedWiql(backlog, string.Empty, own)).Contains(" AND [System.State] IN ('Closed', 'Removed')");
     }
 
     [Test]

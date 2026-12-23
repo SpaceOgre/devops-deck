@@ -10,13 +10,18 @@ requirement level.
 `TeamBacklog.Levels` (`BacklogLevel`: id, name, types, default type), read with the team's other backlog settings
 ([one answer for several lists](platform.md#sync)): the configuration's `portfolioBacklogs` by `rank`, highest
 first, then `requirementBacklog`. The task level is no choice. A level the configuration marks `isHidden` or lists in
-`hiddenBacklogs` is no choice either, but its types are still the parents of the level below. No level, type or state name
+`hiddenBacklogs` is no choice either, but its types are still the parents of the level below. The requirement level is
+always a choice, also when hidden: Sprints and Plan are about it. No level, type or state name
 is in the code.
 
 **`TeamBacklog.At(levelId)`** is the same settings as that level sees them: its types, default type and the types of the
 level above take the requirement level's place. So the WIQL, the finished states, "can its order be changed", "what is a
 new item" and "what can be its parent" are the same functions on every level. Such a view is never remembered as the
 team's settings (`BacklogLists.Apply`). `null` for a level that is gone, hidden, or the requirement level itself.
+
+**What is finished** is decided state by state (`TeamBacklog.ClosedStates`): the configuration's mapping, and for a state it
+does not map, the type's own category. Microsoft's own sample maps a type and leaves its Removed state out, and such an
+item is not open. So the states of every type of the level are read, through the states cache.
 
 **What is a story** (an item that heads those under it, on the Sprints view, home and a version's contents) is
 `TeamBacklog.IsStory`: the types of the team's requirement level. `WorkItemRules.StoryTypes`, the standard processes'
@@ -61,12 +66,13 @@ and polled as the requirement level:
 |---|---|
 | A refresh | 1 WIQL ($top 401) and 1 batch per 200 items; 1 batch for parents not in the list, when there are any |
 | With the tick on | 1 WIQL more ($top 201) and 1 batch, and 1 for their parents |
-| A type not read that day | 2 (its definition and states) |
+| A type of the level, or of a listed parent, not read that day | 2 (its definition and states), also when no item of it is listed; none per poll |
+| A move or Undo when the list is not shown, or was read longer ago than a poll | 1 WIQL and its batches (as a refresh, no children) |
 | The team's settings | none: shared with the other lists for an hour |
 | Opening the chooser | 2 per level whose default type was not read that day, once |
 
 At most `MaxStories` (400) open and `MaxFinished` (200) finished items; past the first cap the "Showing the first N" line shows and the
-order cannot be changed, as on the requirement level. The finished ones have a WIQL of their own so they never push an open one out.
+order cannot be changed, as on the requirement level. The finished ones have a WIQL of their own so they never push an open one out; it is read last, and an item in both is finished.
 
 ## Create
 
@@ -82,7 +88,14 @@ As [Rearranging the backlog](work-items-sprints.md#rearranging-the-backlog), wit
 
 - An item not placed yet counts as after the last place (`StoryOrder.IsUnplaced`): Alt+Up or Alt+End puts it last,
   Alt+Home first, a drop between two that have a place; Alt+Down says why not. Only items with a place are named as neighbours.
-- Undo of such a move puts it last: "no place" cannot be sent. When it was put last, Undo is not offered.
+- **That first place is confirmed** (`ReorderBacklogStory.Placement`), a key's as a drop's, at once: "no place" cannot be sent
+  back, so it is not a direct action. The dialog says where it goes and that the app cannot take the place away; the toast
+  has no Undo. The row stands where it would go meanwhile and goes back on Cancel. Until it is confirmed there is nothing
+  to send when the app closes. From then on the item moves directly, with Undo, as any other.
+- When the read after it still shows no value, the notice says that Azure DevOps gave none (`StillUnplaced`). In fixture
+  mode it always does: the fixtures never change.
+- **Undo after another level or view was shown** reads that level's list first; a changed order, or a list that cannot be
+  read, sends nothing and says so.
 - A finished item is not moved, and says so. A refusal puts the item back, as everywhere.
 
 **Move to sprint and the Plan** are the requirement level's: on another level the button is off with its reason.

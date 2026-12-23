@@ -10,7 +10,7 @@ Most actions open a dialog that says what will happen in Azure DevOps and wait f
 | Assign a work item to me | M | gives it back to whoever had it, or leaves it unassigned |
 | Move a work item to a state | T, the "Move to" buttons | moves it back to the state it had |
 | Move a story to a sprint or the backlog, when no open task or bug goes with it | S, "Move to sprint…" | moves it back to where it was |
-| Move an item up or down a level of the backlog or a sprint (Sprints page, Backlog tab) | Alt+Up, Alt+Down, Alt+Home, Alt+End, or drag | puts it back between the items it was between; one that had no place yet goes last |
+| Move an item up or down a level of the backlog or a sprint (Sprints page, Backlog tab) | Alt+Up, Alt+Down, Alt+Home, Alt+End, or drag | puts it back between the items it was between |
 | Make priority, Remove priority (Merge queue page) | none | removes or adds the priority label again |
 | Flag a pull request you review, remove your flag | G, Shift+G | removes or sets your flag again |
 | Add a tag that exists, remove a tag (pull request, work item) | Shift+T, the × on a tag | removes or adds that tag again |
@@ -18,6 +18,8 @@ Most actions open a dialog that says what will happen in Azure DevOps and wait f
 Flag on a pull request you do not review asks first: it adds you as an optional reviewer, with no vote and the flag set. Remove flag later clears only the flag; you stay a reviewer. Flag never changes your vote, and a reviewer who declined stays declined.
 
 A move to a completed or removed state (Closed, Done, Removed), or to a state whose kind the app does not know, still asks first. So does moving a story whose open tasks and bugs go with it: the dialog lists each one, says how many closed ones stay, and has no Undo (move the story again to take it back). Every other action asks first too: deploys, approvals, runs, votes, auto-complete, drafts, replies and new comments.
+
+Giving a place to an item listed under "Not placed yet" asks first too, because the app cannot take the place away again. After that it moves like any other.
 
 A tag that does not exist yet asks first: everyone in the project will see it. Several tags ticked in one list are each sent with their own Undo when you close the list with Esc, a click outside it, "+ Tag" or Create. If the list closes any other way (you switch page or window, open the command palette, or the pull request is completed), nothing is sent. If something could not be sent, the notice names it.
 

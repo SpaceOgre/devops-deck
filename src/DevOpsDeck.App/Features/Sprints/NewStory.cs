@@ -136,7 +136,7 @@ public static class NewStory
 
         try
         {
-            var typeStates = await states.ForAsync(backlog.UnmappedTypes(types), cancellationToken);
+            var typeStates = await states.ForAsync(types, cancellationToken);
             var wiql = NewStoryRules.ParentsWiql(backlog, LoadWorkItems.AreaClause(areas), typeStates)!;
             var ids = await connection.WorkItems.QueryIdsAsync(connection.Project, wiql, NewStoryRules.MaxParents + 1, cancellationToken);
             var kept = ids.Take(NewStoryRules.MaxParents).ToList();
