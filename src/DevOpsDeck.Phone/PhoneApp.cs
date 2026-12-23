@@ -17,6 +17,9 @@ public sealed record PhoneEnvironment(string Folder, ISecretStore Secrets, TimeP
     public (PhoneConnection Connection, string Token)? Invented { get; init; }
 
     public bool IsInvented => Invented is not null;
+
+    /// <summary>What the phone says now, for the lock; null when it does not say, and then the app asks.</summary>
+    public Func<PhoneMoment?> Moment { get; init; } = static () => null;
 }
 
 /// <summary>
@@ -33,6 +36,10 @@ public sealed class PhoneApp : IDisposable
 
     // Asking for a token because the stored one could not be read just then: it is tried again.
     private ConnectFlow? _waitsForToken;
+
+    // Not on screen, and what the phone said when it left; null when that alone is enough to ask.
+    private bool _isAway;
+    private PhoneMoment? _left;
 
     public PhoneApp(PhoneEnvironment environment)
     {
@@ -64,8 +71,17 @@ public sealed class PhoneApp : IDisposable
     /// <summary>Android has to say who it is first: nothing is shown, and the token is not read.</summary>
     public bool IsLocked { get; private set; }
 
+    /// <summary>
+    /// Left, and with the fingerprint on not decided yet whether it asks: nothing of it may be seen, and the token is not
+    /// read. What is hidden from recent apps is covered too: they show the app itself for as long as Android has not stopped it.
+    /// </summary>
+    public bool IsCovered => _isAway && (Settings.AskFingerprint || BlocksScreenshots);
+
+    /// <summary>The page where the token can be revoked, for the browser.</summary>
+    public Uri? TokenPage => Connecting?.TokenPage ?? ConnectFlow.TokenPageOf(Settings.Connection?.Organisation);
+
     /// <summary>There is a step back in the app; else Android's back leaves it.</summary>
-    public bool CanGoBack => !IsLocked && (Connecting?.CanGoBack ?? Navigation.CanGoBack);
+    public bool CanGoBack => !IsLocked && !IsCovered && (Connecting?.CanGoBack ?? Navigation.CanGoBack);
 
     /// <summary>
     /// The organisation's address while a token is asked for, else null: people go to the browser there, and Android may
@@ -86,7 +102,7 @@ public sealed class PhoneApp : IDisposable
     /// </summary>
     public async Task StartAsync()
     {
-        if (IsLocked || _isStarted && !TriesAgain)
+        if (IsLocked || IsCovered || _isStarted && !TriesAgain)
         {
             return;
         }
@@ -146,14 +162,41 @@ public sealed class PhoneApp : IDisposable
         Changed?.Invoke();
     }
 
-    /// <summary>The app is no longer on screen: the next time it asks again, when it should.</summary>
+    /// <summary>
+    /// The app is leaving the screen, or something else is in front of it. Said again when it has left: the first time
+    /// counts, but a screen that went off meanwhile makes it ask.
+    /// </summary>
     public void Left()
     {
-        if (Settings.AskFingerprint && !IsLocked)
+        var now = Environment.Moment();
+        if (!_isAway)
         {
-            IsLocked = true;
+            (_isAway, _left) = (true, now);
+        }
+        else if (now is not { IsClosed: false })
+        {
+            _left = null;
+        }
+
+        Changed?.Invoke();
+    }
+
+    /// <summary>The app is on screen again: from here on it is locked, or shows what it did (<see cref="LockRule"/>).</summary>
+    public void Returned()
+    {
+        if (_isAway)
+        {
+            IsLocked |= Settings.AskFingerprint && LockRule.Asks(_left, Environment.Moment());
+            (_isAway, _left) = (false, null);
             Changed?.Invoke();
         }
+    }
+
+    /// <summary>The app is opened anew, though its process was still there.</summary>
+    public void OpenedAnew()
+    {
+        IsLocked |= Settings.AskFingerprint;
+        Changed?.Invoke();
     }
 
     public void Back()

@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
   <color name="icon_back">#7ED0E0</color>
+  <!-- Surface.Panel of the design; the dark one is in values-night. -->
+  <color name="surface">#FFFFFF</color>
 </resources>

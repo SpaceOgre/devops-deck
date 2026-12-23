@@ -41,7 +41,13 @@ internal sealed class InventedApp : IDisposable
 
     public PhoneApp App { get; private set; }
 
+    /// <summary>What the phone says for the lock: null when it does not say.</summary>
+    public PhoneMoment? Moment { get; set; } = new(TimeSpan.FromHours(5), TimeSpan.FromHours(2), TimeSpan.FromHours(4), IsClosed: false);
+
     private (PhoneConnection, string)? First { get; }
+
+    /// <summary>The phone's own clock goes on, awake.</summary>
+    public void Wait(double seconds) => Moment = Moment! with { SinceBoot = Moment.SinceBoot + TimeSpan.FromSeconds(seconds) };
 
     /// <summary>Android stopped the app, and it is opened again.</summary>
     public PhoneApp Again()
@@ -62,5 +68,5 @@ internal sealed class InventedApp : IDisposable
         File.Delete(TokenFile);
     }
 
-    private PhoneApp Start() => new(new PhoneEnvironment(Folder, Secrets, Invented.Time, () => _network?.Invoke(Invented.Network) ?? Invented.Network, "1.0") { Invented = First });
+    private PhoneApp Start() => new(new PhoneEnvironment(Folder, Secrets, Invented.Time, () => _network?.Invoke(Invented.Network) ?? Invented.Network, "1.0") { Invented = First, Moment = () => Moment });
 }

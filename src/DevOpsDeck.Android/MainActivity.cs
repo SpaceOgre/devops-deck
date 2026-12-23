@@ -22,18 +22,32 @@ namespace DevOpsDeck.PhoneUi;
     ConfigurationChanges = ConfigChanges.Orientation | ConfigChanges.ScreenSize | ConfigChanges.UiMode | ConfigChanges.ScreenLayout
         | ConfigChanges.SmallestScreenSize | ConfigChanges.Density | ConfigChanges.Keyboard | ConfigChanges.KeyboardHidden,
     WindowSoftInputMode = SoftInput.AdjustResize,
-    Theme = "@style/Theme.AppCompat.DayNight.NoActionBar")]
+    Theme = "@style/Start")]
 public sealed class MainActivity : AvaloniaMainActivity
 {
     private const string ScreensKey = "screens";
     private const string AddressKey = "address";
 
+    // Android makes the activity anew by itself, for another font size: nobody opened the app.
+    private static bool _isMadeAnew;
+
+    // What the splash screen was last told, which Android keeps.
+    private static ThemeChoice? _told;
+
     private BackCallback? _back;
+    private Cover? _cover;
+    private int _turn;
 
     internal static MainActivity? Current { get; private set; }
 
     /// <summary>The person sees it and can use it.</summary>
     internal bool IsInFront { get; private set; }
+
+    /// <summary>The middle of the whole window, from the top of what Avalonia draws on; null while Android has not laid it out.</summary>
+    internal double? MiddleBelowTop =>
+        Window?.DecorView is { Height: > 0 } window && FindViewById(Android.Resource.Id.Content) is { } content
+            ? (window.Height / 2.0 - content.PaddingTop) / Resources!.DisplayMetrics!.Density
+            : null;
 
     protected override void OnCreate(Bundle? savedInstanceState)
     {
@@ -44,6 +58,12 @@ public sealed class MainActivity : AvaloniaMainActivity
             Host.App.AddressToGoOnWith = savedInstanceState.GetString(AddressKey);
         }
 
+        if (Host.WasStarted && !_isMadeAnew)
+        {
+            Host.App.OpenedAnew();
+        }
+
+        _isMadeAnew = false;
         Host.WasStarted = true;
         (Avalonia.Application.Current as DeckApp)?.SetFontScale(Resources!.Configuration!.FontScale);
 
@@ -56,7 +76,13 @@ public sealed class MainActivity : AvaloniaMainActivity
         // No password manager is asked to keep what is typed here.
         content.ImportantForAutofill = ImportantForAutofill.NoExcludeDescendants;
         content.RequestApplyInsets();
+
+        // Over the whole window, also behind the system bars: where Android's own start picture is.
+        _cover = new Cover(this);
+        ((ViewGroup)Window!.DecorView).AddView(_cover, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.MatchParent));
+        SplashScreen.SetOnExitAnimationListener(new NoFade());
         FollowSettings();
+        FollowCover();
 
         // Off at the first screen, where Android's own back leaves the app.
         _back = new BackCallback();
@@ -64,6 +90,7 @@ public sealed class MainActivity : AvaloniaMainActivity
         Host.App.Navigation.Changed += UpdateBack;
         Host.App.Changed += UpdateBack;
         Host.App.Changed += FollowSettings;
+        Host.App.Changed += FollowCover;
         UpdateBack();
     }
 
@@ -72,6 +99,8 @@ public sealed class MainActivity : AvaloniaMainActivity
         Host.App.Navigation.Changed -= UpdateBack;
         Host.App.Changed -= UpdateBack;
         Host.App.Changed -= FollowSettings;
+        Host.App.Changed -= FollowCover;
+        _isMadeAnew = IsChangingConfigurations;
         if (ReferenceEquals(Current, this))
         {
             Current = null;
@@ -92,6 +121,9 @@ public sealed class MainActivity : AvaloniaMainActivity
         base.OnResume();
         IsInFront = true;
         Controls.AgeText.Run(true);
+
+        // First whether it asks: what is behind the cover is read again only after that.
+        Host.App.Returned();
         Shell.Current?.Resumed();
     }
 
@@ -99,17 +131,28 @@ public sealed class MainActivity : AvaloniaMainActivity
     {
         IsInFront = false;
         Controls.AgeText.Run(false);
+        Left();
         base.OnPause();
     }
 
     protected override void OnStop()
     {
         base.OnStop();
+        Left();
+    }
 
-        // An activity Android only makes anew (another font size) was not left.
-        if (!IsChangingConfigurations)
+    // Recent apps, a sheet of Android's or the notifications in front of it: recent apps show the app as it is, and pause it
+    // only later. Beside another app it stays in sight.
+    public override void OnWindowFocusChanged(bool hasFocus)
+    {
+        base.OnWindowFocusChanged(hasFocus);
+        if (hasFocus && IsInFront)
         {
-            Host.App.Left();
+            Host.App.Returned();
+        }
+        else if (!hasFocus && !IsInMultiWindowMode && !Fingerprint.IsAsking)
+        {
+            Left();
         }
     }
 
@@ -178,6 +221,39 @@ public sealed class MainActivity : AvaloniaMainActivity
         StartActivity(Intent.CreateChooser(send, (string?)null));
     }
 
+    /// <summary>
+    /// The cover is there while nothing is drawn yet and while the app does not know whether to ask. It goes only when what
+    /// is under it has been drawn.
+    /// </summary>
+    internal async void FollowCover()
+    {
+        var turn = ++_turn;
+        if (!IsCoverNeeded)
+        {
+            await Shell.Current!.DrawnAsync();
+            if (turn != _turn || IsCoverNeeded)
+            {
+                return;
+            }
+        }
+
+        var isNeeded = IsCoverNeeded;
+        _cover?.Visibility = isNeeded ? ViewStates.Visible : ViewStates.Gone;
+        FindViewById(Android.Resource.Id.Content)?.ImportantForAccessibility =
+            isNeeded ? ImportantForAccessibility.NoHideDescendants : ImportantForAccessibility.Auto;
+    }
+
+    private static bool IsCoverNeeded => Host.App.IsCovered || Shell.Current is not { HasContent: true };
+
+    // An activity Android only makes anew was not left.
+    private void Left()
+    {
+        if (!IsChangingConfigurations)
+        {
+            Host.App.Left();
+        }
+    }
+
     private void UpdateBack() => _back?.Enabled = Host.App.CanGoBack;
 
     private void FollowSettings()
@@ -197,6 +273,18 @@ public sealed class MainActivity : AvaloniaMainActivity
 
         // An app that asks who it is shows nothing in the list of recent apps either.
         SetRecentsScreenshotEnabled(!isHidden && !settings.AskFingerprint);
+
+        // Android's own start picture is there before the app: it has to know a theme that is not the phone's.
+        if (_told != settings.Theme && GetSystemService(UiModeService) is UiModeManager themes)
+        {
+            _told = settings.Theme;
+            themes.SetApplicationNightMode((int)(settings.Theme switch
+            {
+                ThemeChoice.Light => UiNightMode.No,
+                ThemeChoice.Dark => UiNightMode.Yes,
+                _ => UiNightMode.Auto,
+            }));
+        }
     }
 
     // Avalonia does not follow a theme switched while the app runs. Behind the system bars is the app's own surface.
@@ -214,14 +302,22 @@ public sealed class MainActivity : AvaloniaMainActivity
         if (Avalonia.Application.Current is { } app)
         {
             app.RequestedThemeVariant = theme;
-            if (app.TryGetResource("Surface.Panel", theme, out var surface) && surface is ISolidColorBrush { Color: var colour })
-            {
-                Window!.SetBackgroundDrawable(new Android.Graphics.Drawables.ColorDrawable(new Android.Graphics.Color(colour.R, colour.G, colour.B)));
-            }
+            var surface = Colour(app, theme, "Surface.Panel");
+            Window!.SetBackgroundDrawable(new Android.Graphics.Drawables.ColorDrawable(surface));
+            _cover?.Colour(surface, Colour(app, theme, "Text.Primary"));
         }
 
         var light = (int)(WindowInsetsControllerAppearance.LightStatusBars | WindowInsetsControllerAppearance.LightNavigationBars);
         Window!.InsetsController?.SetSystemBarsAppearance(night ? 0 : light, light);
+    }
+
+    private static Android.Graphics.Color Colour(Avalonia.Application app, ThemeVariant theme, string key) =>
+        app.TryGetResource(key, theme, out var brush) && brush is ISolidColorBrush { Color: var c } ? new(c.R, c.G, c.B) : throw new InvalidOperationException(key);
+
+    // The cover has the same picture in the same place: Android's fade between the two would make the logo blink.
+    private sealed class NoFade : Java.Lang.Object, Android.Window.ISplashScreenOnExitAnimationListener
+    {
+        public void OnSplashScreenExit(Android.Window.SplashScreenView view) => view.Remove();
     }
 
     private sealed class BackCallback() : OnBackPressedCallback(false)

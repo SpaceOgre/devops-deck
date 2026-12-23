@@ -49,9 +49,10 @@ internal sealed class SettingsView : ScreenView
         [
             Part("connection", [], Connection),
             Part("token", [], () => Ui.Setting("New token", "the old one stops being used", Ui.Icon("Icon.ChevronRight", Sizes.SmallIcon, "Text.Muted"), "New token", _app.PasteNewToken)),
-            Part("fingerprint", [settings.AskFingerprint], () => Protection.Fingerprint(_shell, _app, "when the app is opened")),
+            Part("fingerprint", [settings.AskFingerprint], () => Protection.Fingerprint(_shell, _app)),
+            Part("explained", [], () => new LockExplained(_shell, _app)),
             Part("hide", [settings.HideContent], () => Ui.Switch(
-                "Hide the content in recent apps", "and block screenshots", settings.HideContent, () => _app.Set(s => s with { HideContent = !s.HideContent }))),
+                "Hide the content in recent apps", LockWords.Hide, settings.HideContent, () => _app.Set(s => s with { HideContent = !s.HideContent }))),
             Part("theme", [settings.Theme], () => ThemeRow(settings.Theme)),
             Part("lists", [settings.RememberLists], () => Ui.Switch(
                 "Remember the lists", "titles and states, to start fast", settings.RememberLists, () => _app.Set(s => s with { RememberLists = !s.RememberLists }))),

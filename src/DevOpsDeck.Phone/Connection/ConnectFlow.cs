@@ -75,7 +75,12 @@ public sealed class ConnectFlow : IDisposable
     public bool CanGoBack => Step > _first || _before is not null && Reason is null;
 
     /// <summary>The page of the organisation where tokens are made, for the browser.</summary>
-    public Uri? TokenPage => _organisation is null ? null : new Uri(_organisation.BaseUri, "_usersSettings/tokens");
+    public Uri? TokenPage => TokenPageOf(_organisation);
+
+    /// <summary>The same for an organisation as it is stored; null when there is none.</summary>
+    internal static Uri? TokenPageOf(string? organisation) => AdoOrganization.TryParse(organisation, out var parsed, out _) ? TokenPageOf(parsed) : null;
+
+    private static Uri? TokenPageOf(AdoOrganization? organisation) => organisation is null ? null : new Uri(organisation.BaseUri, "_usersSettings/tokens");
 
     internal static ConnectFlow New(PhoneApp app, string? reason = null) => new(app, ConnectStep.Address, null) { Reason = reason };
 

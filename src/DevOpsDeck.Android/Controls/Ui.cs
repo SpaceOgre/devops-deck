@@ -76,6 +76,19 @@ internal static class Ui
         return new Viewbox { Width = size, Height = size, Child = path, VerticalAlignment = VerticalAlignment.Center };
     }
 
+    /// <summary>The app's icon as Android's start picture has it. Its colours are the icon's own, in both themes.</summary>
+    internal static Control Logo()
+    {
+        var picture = new Panel { Width = 16, Height = 16 };
+        foreach (var part in new[] { "Back", "Front" })
+        {
+            picture.Children.Add(new Avalonia.Controls.Shapes.Path()
+                .Token(Avalonia.Controls.Shapes.Path.DataProperty, $"Phone.Logo.{part}").Token(Avalonia.Controls.Shapes.Shape.FillProperty, $"Phone.Logo.{part}.Colour"));
+        }
+
+        return new Viewbox { Width = Sizes.Logo, Height = Sizes.Logo, Child = picture, HorizontalAlignment = HorizontalAlignment.Center };
+    }
+
     internal static Viewbox StatusIcon(StatusKind status, double size = Sizes.Icon) =>
         Icon($"Icon.{status}", size, $"Status.{status}.Foreground");
 
@@ -155,12 +168,13 @@ internal static class Ui
     }
 
     /// <summary>The one thing a screen is for, at its bottom.</summary>
-    internal static Button Primary(string text, Action run, bool isEnabled = true)
+    internal static Button Primary(string text, Action run, bool isEnabled = true, string? icon = null)
     {
         // The colour is on the content: the theme's own pressed colour would be behind white words.
         var words = Text(text, colour: isEnabled ? "Text.OnAccent" : "Text.Muted", bold: true);
-        words.HorizontalAlignment = HorizontalAlignment.Center;
-        var shape = new Border { Child = words, CornerRadius = new CornerRadius(Sizes.Radius), MinHeight = Sizes.Touch, Padding = new Thickness(Sizes.IconGap, Sizes.Gap) }
+        Control content = icon is null ? words : Row(Sizes.IconGap, Icon(icon, Sizes.ButtonIcon, isEnabled ? "Text.OnAccent" : "Text.Muted"), words);
+        content.HorizontalAlignment = HorizontalAlignment.Center;
+        var shape = new Border { Child = content, CornerRadius = new CornerRadius(Sizes.Radius), MinHeight = Sizes.Touch, Padding = new Thickness(Sizes.IconGap, Sizes.Gap) }
             .Token(Border.BackgroundProperty, isEnabled ? "Accent" : "Surface.Pressed");
         var button = Framed(shape, run, text);
         button.IsEnabled = isEnabled;

@@ -1,0 +1,247 @@
+using DevOpsDeck.Phone.Tests.Support;
+
+namespace DevOpsDeck.Phone.Tests;
+
+/// <summary>When the app asks again who it is, with a phone that says what the test tells it to.</summary>
+public sealed class LockTests
+{
+    private static readonly PhoneMoment _left = new(TimeSpan.FromHours(5), TimeSpan.FromHours(2), TimeSpan.FromHours(4), IsClosed: false);
+
+    [Test]
+    [Arguments(0, false)]
+    [Arguments(59, false)]
+    [Arguments(60, false)]
+    [Arguments(60.001, true)]
+    [Arguments(61, true)]
+    [Arguments(100_000, true)]
+    [Arguments(-0.001, true)]
+    public async Task It_asks_after_more_than_a_minute(double seconds, bool asks) =>
+        await Assert.That(LockRule.Asks(_left, _left with { SinceBoot = _left.SinceBoot + TimeSpan.FromSeconds(seconds) })).IsEqualTo(asks);
+
+    [Test]
+    public async Task It_asks_at_once_when_the_phone_was_locked_or_does_not_say()
+    {
+        var back = _left with { SinceBoot = _left.SinceBoot + TimeSpan.FromSeconds(5) };
+        await Assert.That(LockRule.Asks(_left, back)).IsFalse();
+        await Assert.That(LockRule.Asks(_left, back with { LastKnown = _left.SinceBoot + TimeSpan.FromSeconds(3) })).IsTrue();
+        await Assert.That(LockRule.Asks(_left, back with { Asleep = _left.Asleep + TimeSpan.FromSeconds(1) })).IsTrue();
+        await Assert.That(LockRule.Asks(_left with { IsClosed = true }, back)).IsTrue();
+        await Assert.That(LockRule.Asks(_left, back with { IsClosed = true })).IsTrue();
+        await Assert.That(LockRule.Asks(_left with { LastKnown = null }, back with { LastKnown = null })).IsTrue();
+        await Assert.That(LockRule.Asks(null, back)).IsTrue();
+        await Assert.That(LockRule.Asks(_left, null)).IsTrue();
+    }
+
+    /// <summary>Covered from when it leaves until it is back, and what was open is still there within the minute.</summary>
+    [Test]
+    public async Task Within_the_minute_it_goes_on_where_it_was()
+    {
+        using var phone = await OpenAsync();
+        phone.App.Navigation.Push(new PullRequestScreen(4821));
+        var (session, asked) = (phone.App.Session, phone.Invented.Requests.Count);
+        phone.App.Left();
+        await Assert.That(phone.App.IsCovered).IsTrue();
+        await Assert.That(phone.App.IsLocked).IsFalse();
+        phone.App.Left();
+        phone.Wait(59);
+        await phone.App.StartAsync();
+        await Assert.That(phone.App.IsCovered).IsTrue();
+
+        phone.App.Returned();
+        await Assert.That(phone.App.IsCovered).IsFalse();
+        await Assert.That(phone.App.IsLocked).IsFalse();
+        await Assert.That(ReferenceEquals(phone.App.Session, session)).IsTrue();
+        await Assert.That(phone.App.Navigation.Stack[^1]).IsEqualTo(new PullRequestScreen(4821));
+        await Assert.That(phone.Invented.Requests.Count).IsEqualTo(asked);
+    }
+
+    /// <summary>At no moment between covered and locked is it open.</summary>
+    [Test]
+    public async Task After_the_minute_it_is_locked_before_it_is_uncovered()
+    {
+        using var phone = await OpenAsync();
+        phone.App.Left();
+        phone.Wait(61);
+        List<bool> closed = [];
+        phone.App.Changed += () => closed.Add(phone.App.IsCovered || phone.App.IsLocked);
+        phone.App.Returned();
+        await Assert.That(phone.App.IsLocked).IsTrue();
+        await Assert.That(closed).IsEquivalentTo([true]);
+        await phone.App.UnlockAsync();
+        await Assert.That(phone.App.IsLocked).IsFalse();
+    }
+
+    /// <summary>The date is not what it counts by: a day forward does not lock, and a day back does not keep it open.</summary>
+    [Test]
+    [Arguments(1, 30, false)]
+    [Arguments(-1, 30, false)]
+    [Arguments(-1, 61, true)]
+    public async Task A_changed_date_moves_nothing(int days, double seconds, bool asks)
+    {
+        var date = new MovedDate();
+        var moment = _left;
+        using var phone = new InventedApp(startsConnected: true);
+        using var app = new PhoneApp(phone.App.Environment with { Time = date, Moment = () => moment });
+        await app.StartAsync();
+        app.Set(s => s with { AskFingerprint = true });
+        app.Left();
+        date.By = TimeSpan.FromDays(days);
+        moment = moment with { SinceBoot = moment.SinceBoot + TimeSpan.FromSeconds(seconds) };
+        app.Returned();
+        await Assert.That(app.IsLocked).IsEqualTo(asks);
+    }
+
+    /// <summary>The power button with the app in front: it left the screen first, and the screen was off when it had left.</summary>
+    [Test]
+    public async Task A_screen_that_went_off_while_it_left_makes_it_ask()
+    {
+        using var phone = await OpenAsync();
+        var awake = phone.Moment!;
+        phone.App.Left();
+        phone.Moment = awake with { IsClosed = true };
+        phone.App.Left();
+        phone.Moment = awake;
+        phone.App.Returned();
+        await Assert.That(phone.App.IsLocked).IsTrue();
+    }
+
+    [Test]
+    public async Task A_phone_that_does_not_say_makes_it_ask()
+    {
+        using var phone = await OpenAsync();
+        phone.App.Left();
+        phone.Moment = null;
+        phone.App.Returned();
+        await Assert.That(phone.App.IsLocked).IsTrue();
+
+        // Nor does an app that was told nothing about the phone open by itself.
+        await Assert.That(new PhoneEnvironment(phone.Folder, phone.Secrets, TimeProvider.System, () => phone.Invented.Network, "1.0").Moment()).IsNull();
+    }
+
+    /// <summary>Android stopped it within the minute: it asks, and the token is not read before the answer.</summary>
+    [Test]
+    public async Task A_new_start_asks_and_reads_no_token_before_the_answer()
+    {
+        using var phone = await OpenAsync();
+        phone.App.Left();
+        phone.Wait(5);
+        var next = phone.Again();
+        var read = phone.Keys.Decrypted;
+        await Assert.That(next.IsLocked).IsTrue();
+        await next.StartAsync();
+        next.Left();
+        phone.Wait(5);
+        await next.StartAsync();
+        next.Returned();
+        await next.StartAsync();
+        await Assert.That(next.IsLocked).IsTrue();
+        await Assert.That(next.Session).IsNull();
+        await Assert.That(phone.Keys.Decrypted).IsEqualTo(read);
+        await next.UnlockAsync();
+        await Assert.That(next.Session).IsNotNull();
+        await Assert.That(phone.Keys.Decrypted).IsEqualTo(read + 1);
+    }
+
+    /// <summary>A token that could not be read is tried at every return: not while it is undecided, and not while it is locked.</summary>
+    [Test]
+    public async Task A_token_that_waits_is_not_read_while_it_is_covered_or_locked()
+    {
+        using var phone = await OpenAsync();
+        phone.Keys.AreClosed = true;
+        var next = phone.Again();
+        await next.UnlockAsync();
+        await Assert.That(next.Connecting).IsNotNull();
+        phone.Keys.AreClosed = false;
+        var read = phone.Keys.Decrypted;
+        next.Left();
+        await next.StartAsync();
+        phone.Wait(61);
+        next.Returned();
+        await next.StartAsync();
+        await Assert.That(phone.Keys.Decrypted).IsEqualTo(read);
+        await next.UnlockAsync();
+        await Assert.That(next.Session).IsNotNull();
+    }
+
+    /// <summary>Android still had the process, but the person had closed the app.</summary>
+    [Test]
+    public async Task Opened_anew_it_asks_also_within_the_minute()
+    {
+        using var phone = await OpenAsync();
+        phone.App.Left();
+        phone.App.OpenedAnew();
+        phone.App.Returned();
+        await Assert.That(phone.App.IsLocked).IsTrue();
+    }
+
+    /// <summary>The answer came when the app had already left again.</summary>
+    [Test]
+    public async Task An_answer_while_it_is_away_does_not_uncover_it()
+    {
+        using var phone = await OpenAsync();
+        phone.App.OpenedAnew();
+        phone.App.Left();
+        await phone.App.UnlockAsync();
+        await Assert.That(phone.App.IsCovered).IsTrue();
+        phone.Wait(61);
+        phone.App.Returned();
+        await Assert.That(phone.App.IsLocked).IsTrue();
+    }
+
+    [Test]
+    public async Task Without_the_fingerprint_it_never_covers_or_asks()
+    {
+        using var phone = await OpenAsync();
+        phone.App.Set(s => s with { AskFingerprint = false });
+        phone.App.Left();
+        await Assert.That(phone.App.IsCovered).IsFalse();
+        phone.Moment = null;
+        phone.App.Returned();
+        phone.App.OpenedAnew();
+        await Assert.That(phone.App.IsLocked).IsFalse();
+    }
+
+    /// <summary>Recent apps show the app itself at first: what is hidden from them is covered, and nothing asks for it.</summary>
+    [Test]
+    public async Task What_is_hidden_is_covered_without_the_fingerprint_too()
+    {
+        using var phone = await OpenAsync();
+        phone.App.Set(s => s with { AskFingerprint = false, HideContent = true });
+        phone.App.Left();
+        await Assert.That(phone.App.IsCovered).IsTrue();
+        phone.Wait(61);
+        phone.App.Returned();
+        await Assert.That(phone.App.IsCovered).IsFalse();
+        await Assert.That(phone.App.IsLocked).IsFalse();
+    }
+
+    /// <summary>The words say the time that the rule has, and where the token is revoked.</summary>
+    [Test]
+    public async Task The_words_are_what_it_does()
+    {
+        await Assert.That(LockRule.Wait).IsEqualTo(TimeSpan.FromMinutes(1));
+        await Assert.That(LockWords.Why).Contains("when you open the app, and when you have been away from it for more than a minute");
+        await Assert.That(LockWords.Under(isOn: true)).IsEqualTo(LockWords.Why);
+        await Assert.That(LockWords.Under(isOn: false)).StartsWith("Off: the app opens without asking").And.EndsWith(LockWords.Why);
+
+        using var phone = await OpenAsync();
+        await Assert.That(phone.App.TokenPage!.AbsoluteUri).IsEqualTo($"{InventedApp.Address}/_usersSettings/tokens");
+        phone.App.Disconnect();
+        await Assert.That(phone.App.TokenPage).IsNull();
+    }
+
+    private static async Task<InventedApp> OpenAsync()
+    {
+        var phone = new InventedApp(startsConnected: true);
+        await phone.App.StartAsync();
+        phone.App.Set(s => s with { AskFingerprint = true });
+        return phone;
+    }
+
+    private sealed class MovedDate : TimeProvider
+    {
+        public TimeSpan By { get; set; }
+
+        public override DateTimeOffset GetUtcNow() => base.GetUtcNow() + By;
+    }
+}

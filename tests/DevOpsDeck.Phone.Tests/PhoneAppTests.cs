@@ -304,11 +304,14 @@ public sealed class PhoneAppTests
         await phone.App.StartAsync();
         await Assert.That(phone.App.IsLocked).IsFalse();
         phone.App.Left();
+        phone.App.Returned();
         await Assert.That(phone.App.IsLocked).IsFalse();
         phone.App.Set(s => s with { AskFingerprint = true });
 
         phone.App.Navigation.Go(Place.Code);
         phone.App.Left();
+        phone.Wait(61);
+        phone.App.Returned();
         await Assert.That(phone.App.IsLocked).IsTrue();
         await Assert.That(phone.App.CanGoBack).IsFalse();
         phone.App.Back();

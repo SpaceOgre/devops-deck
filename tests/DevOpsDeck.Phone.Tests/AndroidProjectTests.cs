@@ -124,8 +124,47 @@ public sealed partial class AndroidProjectTests
             .And.Contains("        SetRecentsScreenshotEnabled(!isHidden && !settings.AskFingerprint);");
         await Assert.That(Regex.Count(activity, @"ClearFlags\(")).IsEqualTo(1);
         await Assert.That(Body(activity, "protected override void OnCreate(")).Contains("        FollowSettings();").And.Contains("        Host.App.Changed += FollowSettings;");
-        await Assert.That(Body(activity, "protected override void OnStop()")).Contains("        if (!IsChangingConfigurations)").And.Contains("            Host.App.Left();");
+        await Assert.That(Body(activity, "protected override void OnPause()")).Contains("        Left();");
+        await Assert.That(Body(activity, "protected override void OnStop()")).Contains("        Left();");
+        await Assert.That(Body(activity, "public override void OnWindowFocusChanged(")).Contains("        else if (!hasFocus && !IsInMultiWindowMode && !Fingerprint.IsAsking)\n        {\n            Left();");
+        await Assert.That(Body(activity, "private void Left()")).Contains("        if (!IsChangingConfigurations)").And.Contains("            Host.App.Left();");
         await Assert.That(Files("android").Single(f => f.Name == "KeystoreKeys.cs").Text).Contains("            .SetUnlockedDeviceRequired(true)");
+    }
+
+    /// <summary>What closes the app: covered when it leaves, decided before anything is read again, and asked by the phone's own clock.</summary>
+    [Test]
+    public async Task The_lock_stays_closed_until_it_is_decided()
+    {
+        var activity = Files("android").Single(f => f.Name == "MainActivity.cs").Text.ReplaceLineEndings("\n");
+        await Assert.That(Body(activity, "protected override void OnCreate(")).Contains("        if (Host.WasStarted && !_isMadeAnew)\n        {\n            Host.App.OpenedAnew();")
+            .And.Contains("        FollowCover();").And.Contains("        Host.App.Changed += FollowCover;");
+        var resumed = Body(activity, "protected override void OnResume()");
+        await Assert.That(resumed.IndexOf("Host.App.Returned();", StringComparison.Ordinal)).IsPositive().And.IsLessThan(resumed.IndexOf("Shell.Current?.Resumed();", StringComparison.Ordinal));
+        await Assert.That(activity).Contains("IsCoverNeeded => Host.App.IsCovered || Shell.Current is not { HasContent: true };");
+
+        var state = Files("android").Single(f => f.Name == "PhoneState.cs").Text;
+        await Assert.That(state).Contains("SystemClock.ElapsedRealtime()").And.Contains("GetLastAuthenticationTime(").And.Contains("IsKeyguardLocked").And.Contains("!power.IsInteractive");
+        await Assert.That(Regex.IsMatch(state, @"DateTime|TimeProvider|CurrentTimeMillis")).IsFalse();
+        await Assert.That(Regex.Count(await File.ReadAllTextAsync(Path.Combine(_folder, "Host.cs")), @"\bMoment = PhoneState\.Now\b")).IsEqualTo(2);
+    }
+
+    /// <summary>Android's own start picture is a file of its own: it has the design's colours and the drawing the app goes on with.</summary>
+    [Test]
+    public async Task The_start_picture_is_the_apps_own()
+    {
+        var resources = Path.Combine(_folder, "Resources");
+        var panels = Regex.Matches(await File.ReadAllTextAsync(Path.Combine(_folder, "Tokens.axaml")), @"x:Key=""Surface\.Panel"" Color=""(#\w+)""").Select(m => m.Groups[1].Value);
+        List<string> colours = [];
+        foreach (var folder in new[] { "values-night", "values" })
+        {
+            colours.Add(Regex.Match(await File.ReadAllTextAsync(Path.Combine(resources, folder, "colours.xml")), @"name=""surface"">(#\w+)<").Groups[1].Value);
+        }
+
+        await Assert.That(colours).IsEquivalentTo(panels);
+        var app = await File.ReadAllTextAsync(Path.Combine(_folder, "App.axaml"));
+        var drawn = Regex.Matches(await File.ReadAllTextAsync(Path.Combine(resources, "drawable", "start.xml")), @"pathData=""([^""]+)""").Select(m => m.Groups[1].Value).ToList();
+        await Assert.That(drawn.Count).IsEqualTo(4);
+        await Assert.That(drawn.Where(d => !app.Contains(d, StringComparison.Ordinal))).IsEmpty();
     }
 
     /// <summary>Its id for good: with another one Android has another app, beside this one and without its token and lists.</summary>
