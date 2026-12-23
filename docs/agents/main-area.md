@@ -13,14 +13,14 @@ pane](shell-and-panes.md#side-pane).
 - **The bar** above the item: `‹ Sprints` with Esc, which names what going back shows (the page, or the item that had the
   main area before), and `Show in Pull requests` at the right.
 - **Back** (`Back`: Esc when nothing nearer uses it, the bar, Shift+Z) puts back the order of the tabs, the one shown and
-  the focus, and scrolls each pane where it was before the move (`RememberPlaces`: a wider pane's content can be too short
-  for its place). The list, its row, the hidden list and the saved widths were never changed. Tabs opened meanwhile
+  the focus. A pane whose place the move itself cost (wider, its content can be too short for it) gets it back; what was
+  scrolled or opened since stays (`ScrollPlaces`). The list, its row, the hidden list and the saved widths were never changed. Tabs opened meanwhile
   stay, after the others; closed ones stay closed. Moving another tab over adds a step: the item before becomes the first
   tab, and is shown.
 - **Leaving** (`Leave`): the rail, the palette's pages, a page's own palette commands and "Show in …" go back through every
   step first, so a page always comes back in the normal layout. Nothing of it is saved.
 - **Closing** the item (Ctrl+W, its tab's × in a narrow window) goes back one step and closes it. Closing an item that had
-  the main area before takes its step away. Close others and Close all are about the tabs beside. A changed or lost
+  the main area before takes its step away. Close others and Close all are about the tabs beside, also from the item's own tab. A changed or lost
   connection leaves the main area and closes the tabs as always; a help topic stays, as a tab.
 - **The cap**: the item counts in `MaxTabs` as it did beside, and is never the one closed for room.
 
@@ -37,7 +37,9 @@ pane](shell-and-panes.md#side-pane).
 page's selection is the side pane (`SideKeyMap.IsSelection`), with the page's own keys (`PaneFocus.PageKeys`, set by
 `ListKeyboard`). A page asks `PaneFocus.IsDetailFocused` for its own detail pane as before: it is true beside too.
 `IsMainFocused` is the item. Esc and Shift+Z in it go
-back one step, Ctrl+W goes back and closes it, h and Ctrl+B are refused with the reason. No kind maps Shift+Z
+back one step (a held Esc too, wherever the focus went: `KeyRepeat.Spend`), Ctrl+W goes back and closes it, h and
+Ctrl+B are refused with the reason. A full-page diff gives the focus to the pane it is in, the selection's too
+(`PaneFocus.WindowPaneOf`). No kind maps Shift+Z
 (`PaneKeysTests`); Z alone stays the full-page diff, and a text box keeps both. While an item
 has the main area the window shows the one footer under all the panes (`MainFooter`), and the page's takes no room
 (`PaneStage.FooterHidden`); the page's own kind keys are not in it.

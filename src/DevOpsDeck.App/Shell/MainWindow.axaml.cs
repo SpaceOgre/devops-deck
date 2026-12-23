@@ -146,7 +146,7 @@ public partial class MainWindow : Window
             _shell.Panes.PropertyChanged += OnShellChanged;
             _shell.SidePane.PropertyChanged += OnShellChanged;
             _shell.SidePane.Arranged += OnArranged;
-            _shell.SidePane.Main.RememberPlaces = RememberPlaces;
+            _shell.SidePane.Main.RememberPlaces = () => new ScrollPlaces(Columns).Restore;
             _shell.PageShown += OnPageShown;
             _shell.Palette.PropertyChanged += OnPaletteChanged;
             _shell.RailTop.CollectionChanged += OnRailRebuilt;
@@ -187,21 +187,6 @@ public partial class MainWindow : Window
         }
 
         return _mainItem;
-    }
-
-    // Where every pane is scrolled, and what scrolls them there again once the panes have their widths back.
-    private Action RememberPlaces()
-    {
-        var places = Columns.GetVisualDescendants().OfType<ScrollViewer>().Select(s => (Viewer: s, s.Offset)).ToList();
-        return () => Dispatcher.UIThread.Post(
-            () =>
-            {
-                foreach (var (viewer, offset) in places)
-                {
-                    viewer.Offset = offset;
-                }
-            },
-            DispatcherPriority.Loaded);
     }
 
     // The shown items' views in their places. A view has one parent: it leaves the old place before it takes the new one.
@@ -487,6 +472,13 @@ public partial class MainWindow : Window
         }
 
         EndExpansion();
+        var isPage = pane.GetVisualAncestors().Contains(PageHost);
+        if (isPage && _shell?.Panes.IsItemInMain == true)
+        {
+            // The page's selection, beside the item in the main area: it is the tab shown there, also when an item's was.
+            _shell.SidePane.ShowSelection();
+        }
+
         _expandedPane = pane;
         _exitExpansion = e.Exit;
         pane.DetachedFromVisualTree += OnExpandedPaneDetached;
@@ -494,7 +486,9 @@ public partial class MainWindow : Window
         if (_shell is { } shell)
         {
             shell.Panes.SetExpanded(EndExpansion);
-            shell.Panes.Focus(pane.GetVisualAncestors().Contains(Side) ? Pane.Side : Pane.Detail, _pointerLast);
+
+            // The pane on screen takes the keys: whose it is decides, not where the focus was.
+            shell.Panes.Focus(isPage ? shell.Panes.WindowPaneOf(Pane.Detail) : pane.GetVisualAncestors().Contains(Side) ? Pane.Side : Pane.Detail, _pointerLast);
         }
     }
 

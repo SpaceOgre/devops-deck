@@ -485,10 +485,20 @@ public sealed partial class SidePaneViewModel : ObservableObject, ISidePane, IPa
         LeaveIfEmpty();
     }
 
-    /// <summary>Closes every tab beside but <paramref name="tab"/>, and shows it. An item in the main area stays.</summary>
+    /// <summary>
+    /// Closes every tab beside but <paramref name="tab"/>, and shows it. An item in the main area stays; its own tab (a
+    /// narrow window's) closes all those beside.
+    /// </summary>
     public void CloseOthers(SidePaneTab tab)
     {
         ArgumentNullException.ThrowIfNull(tab);
+        if (tab == Main.Active)
+        {
+            CloseAll();
+            Panes.Focus(Pane.Detail);
+            return;
+        }
+
         if (!Tabs.Contains(tab))
         {
             return;

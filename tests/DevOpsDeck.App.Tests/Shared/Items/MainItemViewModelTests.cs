@@ -38,6 +38,36 @@ public class MainItemViewModelTests
     }
 
     [Test]
+    public async Task Close_others_on_the_item_s_own_tab_closes_those_beside_and_keeps_it_in_the_main_area()
+    {
+        var (panes, side, _) = Create("a", "b", "c");
+        side.IsStage = true;
+        side.Activate(side.Tabs[0]);
+        side.ToggleMain();
+        side.Activate(side.Tabs.Single(t => t.Tab.Ref.Id == "b"));
+        panes.Focus(Pane.Side);
+        side.ToggleMain();
+        var main = side.Main.Active!;
+        await Assert.That(main.Tab.Ref.Id).IsEqualTo("b");
+        side.Activate(side.Tabs[0]);
+        panes.Focus(Pane.Side);
+
+        main.CloseOthersCommand.Execute(null);
+
+        await Assert.That(side.Main.Active).IsSameReferenceAs(main);
+        await Assert.That(side.Tabs).IsEmpty();
+        await Assert.That(Strip(side)).IsEquivalentTo(["b", "Row 1"], CollectionOrdering.Matching);
+        await Assert.That(panes.IsMainFocused).IsTrue();
+
+        // The item that had the main area before is gone with them: back is the page.
+        await Assert.That(side.Main.BackText).IsEqualTo("Sprints");
+        await Assert.That(side.Main.BackName).IsEqualTo("Back to Sprints");
+        side.BackFromMain();
+        await Assert.That(side.Main.IsShown).IsFalse();
+        await Assert.That(Ids(side)).IsEquivalentTo(["b"]);
+    }
+
+    [Test]
     [Arguments(false)]
     [Arguments(true)]
     public async Task Back_puts_the_order_the_shown_tab_and_the_focus_back_and_shows_nothing_again(bool narrow)

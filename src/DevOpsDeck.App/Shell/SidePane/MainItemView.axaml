@@ -11,7 +11,8 @@
             <Border x:Name="Bar" DockPanel.Dock="Top" Background="{DynamicResource Surface.Panel}" BorderBrush="{DynamicResource Border.Subtle}"
                     BorderThickness="{StaticResource Edge.Bottom}" Padding="{StaticResource Inset.TabStrip}">
                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space.2}">
-                    <Button x:Name="BackButton" Classes="ghost" Command="{Binding BackCommand}" ToolTip.Tip="Back to where it was (Esc)">
+                    <Button x:Name="BackButton" Classes="ghost" Command="{Binding BackCommand}" ToolTip.Tip="Back to where it was (Esc)"
+                            AutomationProperties.Name="{Binding BackName}">
                         <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}">
                             <c:GlyphIcon Data="{StaticResource Icon.ChevronLeft}" Foreground="{DynamicResource Accent}" />
                             <TextBlock Text="{Binding BackText}" Foreground="{DynamicResource Accent}" VerticalAlignment="Center" />
@@ -20,7 +21,7 @@
                     <c:KeyHint Grid.Column="1" Keys="Esc" HorizontalAlignment="Left" VerticalAlignment="Center" />
                     <Button x:Name="ShowInButton" Grid.Column="2" Classes="ghost" Command="{Binding ShowInListCommand}"
                             IsVisible="{Binding ShowInText, Converter={x:Static ObjectConverters.IsNotNull}}"
-                            ToolTip.Tip="Goes to that page with this selected">
+                            ToolTip.Tip="Goes to that page with this selected" AutomationProperties.Name="{Binding ShowInText}">
                         <TextBlock Classes="muted" Text="{Binding ShowInText}" />
                     </Button>
                 </Grid>

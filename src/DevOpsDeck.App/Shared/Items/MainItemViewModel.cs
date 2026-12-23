@@ -48,8 +48,8 @@ public sealed partial class MainItemViewModel : ObservableObject, IPanePage
     public Func<ItemRef, ItemListPage?>? ListPageOf { get; set; }
 
     /// <summary>
-    /// Asked before a move: remembers the scroll places on screen, and gives what puts them back. A pane is wider or
-    /// narrower meanwhile, so its content may be too short for its place. Set by the window.
+    /// Asked before a move: remembers the scroll places on screen, and gives what puts back those the move itself changed
+    /// (a wider pane's content may be too short for its place). Set by the window.
     /// </summary>
     public Func<Action>? RememberPlaces { get; set; }
 
@@ -87,6 +87,9 @@ public sealed partial class MainItemViewModel : ObservableObject, IPanePage
 
     /// <summary><c>Show in Pull requests</c> while that page's list has the item, else null.</summary>
     public string? ShowInText => ListPage is { } page ? $"Show in {page.Title}" : null;
+
+    /// <summary>The way back as the screen reader says it: <c>Back to Sprints</c>.</summary>
+    public string? BackName => BackText is { } text ? $"Back to {text}" : null;
 
     private ItemListPage? ListPage => Active is { } active ? ListPageOf?.Invoke(active.Tab.Ref) : null;
 
@@ -155,9 +158,10 @@ public sealed partial class MainItemViewModel : ObservableObject, IPanePage
     /// </summary>
     public void Leave(bool show = true)
     {
-        if (_steps.Count > 1)
+        while (_steps.Count > 1)
         {
-            _steps.RemoveRange(1, _steps.Count - 1);
+            _steps[^1].RestorePlaces?.Invoke();
+            _steps.RemoveAt(_steps.Count - 1);
         }
 
         Back(show);
@@ -219,6 +223,7 @@ public sealed partial class MainItemViewModel : ObservableObject, IPanePage
     internal void RaiseBar()
     {
         OnPropertyChanged(nameof(BackText));
+        OnPropertyChanged(nameof(BackName));
         OnPropertyChanged(nameof(ShowInText));
     }
 

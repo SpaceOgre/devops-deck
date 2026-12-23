@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -13,6 +14,7 @@ using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Shared.Panes;
 using DevOpsDeck.App.Shell;
 using DevOpsDeck.App.Shell.SidePane;
+using DevOpsDeck.App.Tests.Support;
 using DevOpsDeck.App.UiTests.Support;
 
 namespace DevOpsDeck.App.UiTests.Shell;
@@ -144,8 +146,9 @@ public class MainAreaWindowTests
     [Test]
     public async Task The_same_view_moves_with_its_scroll_place_its_tab_and_its_text_and_nothing_is_read()
     {
+        DefaultFixtures? fixtures = null;
         var problems = await ShellWindow.RunAsync(
-            async (window, shell, test, found) =>
+            async (window, shell, _, found) =>
             {
                 await OpenAsync(window, shell, "pullrequest:4821", "pipelinerun:9132");
                 shell.SidePane.Activate(shell.SidePane.Tabs[0]);
@@ -166,6 +169,8 @@ public class MainAreaWindowTests
 
                 var detail = (PullRequestDetailViewModel)shell.SidePane.Content!;
                 var places = (list.Offset, body.Offset, selection.Offset);
+                await shell.WhenIdleAsync();
+                var sent = fixtures!.Capture.Sent.Count;
                 foreach (var width in _wideAndNarrow)
                 {
                     window.Width = width;
@@ -196,6 +201,9 @@ public class MainAreaWindowTests
                     }
                 }
 
+                await shell.WhenIdleAsync();
+                NothingSent("moving there and back at two widths");
+
                 // The files' filter, typed and not finished.
                 window.Width = 1440;
                 shell.SidePane.StartAction("tab:files");
@@ -203,7 +211,9 @@ public class MainAreaWindowTests
                 await Layouts.SettleAsync(window);
                 detail.FileTree.FilterText = "retry";
                 await Layouts.SettleAsync(window);
-                var reads = test.Services.Connection.Current is null ? 0 : shell.SidePane.Tabs.Count;
+                await shell.WhenIdleAsync();
+                sent = fixtures.Capture.Sent.Count;
+                var tabs = shell.SidePane.Tabs.Count;
                 Keys.Press(window, Key.Z, RawInputModifiers.Shift);
                 await Layouts.SettleAsync(window);
                 if (!ReferenceEquals(shell.SidePane.Main.Content, detail) || detail.FileTree.FilterText != "retry" || !detail.IsFilesTab)
@@ -211,11 +221,25 @@ public class MainAreaWindowTests
                     found.Add("the section tab or the filter's text was lost on the way");
                 }
 
-                if (shell.SidePane.Tabs.Count != reads - 1)
+                if (shell.SidePane.Tabs.Count != tabs - 1)
                 {
                     found.Add("the item is still a tab beside");
                 }
+
+                Keys.Press(window, Key.Escape, RawInputModifiers.None);
+                await shell.WhenIdleAsync();
+                await Layouts.SettleAsync(window);
+                NothingSent("moving there and back with the files open");
+
+                void NothingSent(string when)
+                {
+                    foreach (var (method, uri) in fixtures!.Capture.Sent.Skip(sent))
+                    {
+                        found.Add($"{when}: {method} {uri}");
+                    }
+                }
             },
+            before: f => fixtures = f,
             startPage: SprintsFeature.PageKey);
 
         await Assert.That(problems).IsEmpty();
@@ -342,6 +366,248 @@ public class MainAreaWindowTests
     }
 
     [Test]
+    public async Task A_full_page_diff_of_the_selection_beside_takes_the_keys_and_not_the_item_behind_it()
+    {
+        var problems = await ShellWindow.RunAsync(
+            async (window, shell, _, found) =>
+            {
+                var page = (PullRequestsViewModel)shell.CurrentPage!;
+                await OpenAsync(window, shell, "pullrequest:4760", "workitem:4150");
+                var row = ((IPanePage)page).Subject!;
+                var selection = (PullRequestDetailViewModel)((IPanePage)page).SubjectContent!;
+                shell.SidePane.Main.Move(shell.SidePane.Tabs[0]);
+                await shell.WhenIdleAsync();
+                var item = shell.SidePane.Main.Tab!.Ref;
+
+                async Task Press(Key key)
+                {
+                    Keys.Press(window, key, RawInputModifiers.None);
+                    await shell.WhenIdleAsync();
+                    await Layouts.SettleAsync(window);
+                }
+
+                void Is(bool ok, string what)
+                {
+                    if (!ok)
+                    {
+                        found.Add($"{what}: focus {shell.Panes.Focused}, footer {shell.Panes.SideSubject}, asked {shell.Services.Actions.PendingSubject ?? "nothing"}, main {shell.SidePane.Main.Tab?.Ref}, keyboard {Keys.Describe(window.FocusManager?.GetFocusedElement())}");
+                    }
+                }
+
+                if (row.Ref.Kind != item.Kind || row.Ref == item)
+                {
+                    found.Add($"the test shows nothing: {row.Ref} beside {item}");
+                }
+
+                // By key, and by its button while the item in the main area has the focus.
+                foreach (var width in _wideAndNarrow)
+                {
+                    foreach (var byKey in (bool[])[true, false])
+                    {
+                        window.Width = width;
+                        selection.StartAction("open-file:1");
+                        await shell.WhenIdleAsync();
+                        await Layouts.SettleAsync(window);
+                        shell.Panes.Focus(Pane.Side);
+                        await Layouts.SettleAsync(window);
+                        var at = $"{width} px, {(byKey ? "Z" : "the button")}";
+                        if (byKey)
+                        {
+                            await Press(Key.Z);
+                        }
+                        else
+                        {
+                            shell.Panes.Focus(Pane.Detail);
+                            selection.EnterFullPageDiffCommand.Execute(null);
+                            await shell.WhenIdleAsync();
+                            await Layouts.SettleAsync(window);
+                        }
+
+                        Is(selection.IsFullPageDiff && shell.Panes.IsExpanded && Part(window, "PageHost").IsEffectivelyVisible, $"{at}: no full page");
+                        Is(shell.Panes.IsDetailFocused, $"{at}: the selection has not the focus");
+                        Is(!shell.BuildCommands().Any(c => c.Title.Contains("4760", StringComparison.Ordinal)), $"{at}: the palette lists what is not on screen");
+
+                        await Press(Key.A);
+                        Is(shell.Services.Actions.PendingSubject?.Contains(row.Title!, StringComparison.Ordinal) == true, $"{at}: A is for another item");
+                        shell.Services.Actions.Cancel();
+                        await Layouts.SettleAsync(window);
+
+                        await Press(Key.Escape);
+                        Is(!selection.IsFullPageDiff && selection.IsDiffOpen && shell.SidePane.Main.Tab?.Ref == item, $"{at}: Esc did not end the full page only");
+                        if (selection.IsFileTreeFocused)
+                        {
+                            // The tree beside the diff had the keys: its Esc goes to the diff first.
+                            await Press(Key.Escape);
+                            Is(!selection.IsFileTreeFocused && selection.IsDiffOpen, $"{at}: Esc in the tree did not go to the diff");
+                        }
+
+                        await Press(Key.Escape);
+                        Is(!selection.IsDiffOpen && shell.SidePane.Main.Tab?.Ref == item, $"{at}: Esc did not close the diff only");
+                    }
+                }
+            },
+            startPage: PullRequestsFeature.PageKey);
+
+        await Assert.That(problems).IsEmpty();
+    }
+
+    [Test]
+    public async Task What_is_scrolled_or_opened_in_the_main_area_keeps_its_place_on_the_way_back()
+    {
+        var problems = await ShellWindow.RunAsync(
+            async (window, shell, _, found) =>
+            {
+                await OpenAsync(window, shell, "pullrequest:4821");
+                shell.Panes.Focus(Pane.Side);
+                await Layouts.SettleAsync(window);
+                var view = window.GetVisualDescendants().OfType<PullRequestDetailView>().Single(v => v.IsEffectivelyVisible && Part(window, "Side").IsVisualAncestorOf(v));
+                var detail = (PullRequestDetailViewModel)shell.SidePane.Content!;
+                var body = Scroller(view);
+                body.Offset = new Vector(0, 120);
+                await Layouts.SettleAsync(window);
+
+                Keys.Press(window, Key.Z, RawInputModifiers.Shift);
+                await Layouts.SettleAsync(window);
+                body.Offset = new Vector(0, 7);
+                await Layouts.SettleAsync(window);
+                Keys.Press(window, Key.Escape, RawInputModifiers.None);
+                await Layouts.SettleAsync(window);
+                if (body.Offset.Y != 7 || shell.SidePane.Main.IsShown)
+                {
+                    found.Add($"scrolled to 7 in the main area, {body.Offset.Y} after going back");
+                }
+
+                // Two moves left in one go: the first item's place, which the second move did not touch, comes back.
+                body.Offset = new Vector(0, 120);
+                await Layouts.SettleAsync(window);
+                Keys.Press(window, Key.Z, RawInputModifiers.Shift);
+                await Layouts.SettleAsync(window);
+                await OpenAsync(window, shell, "workitem:4150");
+                shell.SidePane.ToggleMain();
+                await Layouts.SettleAsync(window);
+                shell.SidePane.Main.Leave();
+                shell.SidePane.Activate(shell.SidePane.Tabs.Single(t => t.Tab.Ref.Id == "4821"));
+                await Layouts.SettleAsync(window);
+                if (body.Offset.Y != 120)
+                {
+                    found.Add($"scrolled to 120 before two moves, {body.Offset.Y} after leaving both");
+                }
+
+                // Another file opened there: it does not get the first one's place.
+                detail.StartAction("open-file:/src/Export/RetryBudget.cs");
+                await shell.WhenIdleAsync();
+                await Layouts.SettleAsync(window);
+                var diff = view.GetVisualDescendants().OfType<ScrollViewer>().First(s => s.Name == "DiffScroll");
+                diff.Offset = new Vector(0, 200);
+                await Layouts.SettleAsync(window);
+                var first = diff.Offset.Y;
+                Keys.Press(window, Key.Z, RawInputModifiers.Shift);
+                await Layouts.SettleAsync(window);
+                detail.StartAction("open-file:1");
+                await shell.WhenIdleAsync();
+                await Layouts.SettleAsync(window);
+                var opened = diff.Offset.Y;
+                shell.SidePane.Main.Back();
+                await Layouts.SettleAsync(window);
+                if (first == 0 || first == opened || diff.Offset.Y != opened)
+                {
+                    found.Add($"{diff.Extent} in {diff.Viewport}: the first file at {first}, the second opened at {opened} and at {diff.Offset.Y} after going back");
+                }
+            },
+            startPage: SprintsFeature.PageKey);
+
+        await Assert.That(problems).IsEmpty();
+    }
+
+    [Test]
+    public async Task A_held_esc_goes_back_one_step_and_an_unfinished_comment_is_kept_on_the_way()
+    {
+        DefaultFixtures? fixtures = null;
+        var problems = await ShellWindow.RunAsync(
+            async (window, shell, _, found) =>
+            {
+                await OpenAsync(window, shell, "workitem:4150", "pullrequest:4821");
+                shell.Panes.Focus(Pane.Side);
+                await Layouts.SettleAsync(window);
+                var (side, actions) = (shell.SidePane, shell.Services.Actions);
+
+                async Task HoldEsc()
+                {
+                    for (var i = 0; i < 5; i++)
+                    {
+                        window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.None, null);
+                        await Layouts.SettleAsync(window);
+                    }
+
+                    window.KeyRelease(Key.Escape, RawInputModifiers.None, PhysicalKey.None, null);
+                }
+
+                // !4821, then Task 4150 over it.
+                side.ToggleMain();
+                side.Activate(side.Tabs.Single(t => t.Tab.Ref.Id == "4150"));
+                shell.Panes.Focus(Pane.Side);
+                side.ToggleMain();
+                await Layouts.SettleAsync(window);
+                await HoldEsc();
+                if (side.Main.Tab?.Ref.Id != "4821" || !shell.Panes.IsSideFocused)
+                {
+                    found.Add($"a held Esc: {side.Main.Tab?.Ref.ToString() ?? "no item"} in the main area, focus {shell.Panes.Focused}");
+                }
+
+                shell.Panes.Focus(Pane.Detail);
+                side.Main.StartAction("open-file:1");
+                await shell.WhenIdleAsync();
+                await Layouts.SettleAsync(window);
+                await HoldEsc();
+                if (side.Main.Tab?.Ref.Id != "4821" || ((PullRequestDetailViewModel)side.Main.Content!).IsDiffOpen)
+                {
+                    found.Add("a held Esc did not close the diff only");
+                }
+
+                await HoldEsc();
+                if (side.Main.IsShown || side.ActiveTab?.Ref.Id != "4821" || !shell.Panes.IsSideFocused)
+                {
+                    found.Add($"the last held Esc: focus {shell.Panes.Focused}, {side.ActiveTab?.Ref} beside");
+                }
+
+                // A comment is typed in its dialog, over the panes: the keys stay there, and a move under it leaves it alone.
+                side.StartAction("new-comment");
+                await shell.WhenIdleAsync();
+                shell.StartAction("comment:Half a thought");
+                await Layouts.SettleAsync(window);
+                var pending = actions.Pending;
+                var sent = fixtures!.Capture.Sent.Count(r => r.Method != "GET");
+                Keys.Press(window, Key.Z, RawInputModifiers.Shift);
+                await Layouts.SettleAsync(window);
+                if (side.Main.IsShown)
+                {
+                    found.Add("Shift+Z in the comment moved the item");
+                }
+
+                side.ToggleMain();
+                await Layouts.SettleAsync(window);
+                Kept("in the main area");
+                side.Main.Back();
+                await Layouts.SettleAsync(window);
+                Kept("after going back");
+
+                void Kept(string when)
+                {
+                    var box = window.GetVisualDescendants().OfType<ConfirmDialog>().SelectMany(d => d.GetVisualDescendants().OfType<TextBox>()).FirstOrDefault(b => b.IsEffectivelyVisible);
+                    if (pending is null || actions.Pending != pending || actions.Comment != "Half a thought" || box?.Text != "Half a thought"
+                        || fixtures!.Capture.Sent.Count(r => r.Method != "GET") != sent)
+                    {
+                        found.Add($"{when}: the comment is '{actions.Comment}', shown '{box?.Text}', for {actions.PendingSubject ?? "nothing"}");
+                    }
+                }
+            },
+            before: f => fixtures = f,
+            startPage: SprintsFeature.PageKey);
+
+        await Assert.That(problems).IsEmpty();
+    }
+
+    [Test]
     public async Task The_strip_s_button_a_double_click_and_the_bar_s_links_work_with_the_mouse_and_with_enter()
     {
         var problems = await ShellWindow.RunAsync(
@@ -384,6 +650,7 @@ public class MainAreaWindowTests
 
                 await Click(Named<Button>("MoveButton"));
                 Is(shell.SidePane.Main.Tab?.Ref.Id == "4150", "the strip's button");
+                Is(AutomationProperties.GetName(Named<Button>("BackButton")) == "Back to Sprints", "the back link's name");
                 await Click(Named<Button>("BackButton"));
                 Is(!shell.SidePane.Main.IsShown, "the bar's back link");
 
@@ -398,6 +665,7 @@ public class MainAreaWindowTests
                 Keys.Press(window, Key.Enter, RawInputModifiers.None);
                 await Layouts.SettleAsync(window);
                 Is(shell.SidePane.Main.Tab?.Ref.Id == "4821", "Enter on the strip's button");
+                Is(AutomationProperties.GetName(Named<Button>("ShowInButton")) == "Show in Pull requests", "the link's name");
                 await Click(Named<Button>("ShowInButton"));
                 Is(!shell.SidePane.Main.IsShown && shell.CurrentPageKey == PullRequestsFeature.PageKey && ((IPanePage)shell.CurrentPage!).Subject?.Ref.Id == "4821", "Show in Pull requests");
             },

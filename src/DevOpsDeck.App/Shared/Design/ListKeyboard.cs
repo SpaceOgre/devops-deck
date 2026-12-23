@@ -178,6 +178,12 @@ public static class ListKeyboard
             return;
         }
 
+        if (KeyRepeat.IsSpent(root, e))
+        {
+            e.Handled = true;
+            return;
+        }
+
         if (InFindBox(e.Source) && !PassesTextBoxes(e))
         {
             // The find row (its text box, match case box and buttons) keeps every key a text box keeps: a
@@ -220,11 +226,17 @@ public static class ListKeyboard
             return;
         }
 
-        if (route.Kind is KeyRouteKind.Action or KeyRouteKind.ChooseView or KeyRouteKind.ToggleMain && KeyRepeat.IsRepeat(root, e))
+        if (route.Kind is KeyRouteKind.Action or KeyRouteKind.ChooseView or KeyRouteKind.ToggleMain or KeyRouteKind.BackFromMain && KeyRepeat.IsRepeat(root, e))
         {
             // A held action or view key acts once: its repeats are swallowed (moving keys, j/k and the arrows, still repeat).
             e.Handled = true;
             return;
+        }
+
+        if (route.Kind == KeyRouteKind.BackFromMain)
+        {
+            // One press, one step: a diff closed, or one step back. The focus is then in another pane, whose Esc is a new press.
+            KeyRepeat.Spend(root);
         }
 
         if (route.Kind == KeyRouteKind.Copy)
