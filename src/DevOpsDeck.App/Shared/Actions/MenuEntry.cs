@@ -55,8 +55,23 @@ public sealed record MenuEntry(string Text, ICommand? Command = null)
         init => _reason = value;
     }
 
+    /// <summary>What the command is given: the button's own parameter when the line stands for a button.</summary>
+    public object? Parameter { get; init; }
+
+    /// <summary>Off whatever the command says: the view turned its button off.</summary>
+    public bool IsOff { get; init; }
+
     /// <summary>Whether choosing it does something now.</summary>
-    public bool CanRun => !IsCurrent && Command?.CanExecute(null) == true;
+    public bool CanRun => !IsOff && !IsCurrent && Command?.CanExecute(Parameter) == true;
+
+    /// <summary>Does it, when it can be done now.</summary>
+    public void Run()
+    {
+        if (CanRun)
+        {
+            Command!.Execute(Parameter);
+        }
+    }
 
     /// <summary>The line of an action on the selection: its label, key, icon, and its reason while it is off.</summary>
     public static MenuEntry For(BoundAction action)
@@ -83,6 +98,25 @@ public sealed record MenuEntry(string Text, ICommand? Command = null)
         }
 
         return entries;
+    }
+
+    /// <summary>
+    /// What buttons say in More, one after the other: a button with several lines (a menu of its own) has a rule above and
+    /// below them, so they do not run together with the others.
+    /// </summary>
+    public static IEnumerable<MenuEntry> Join(IEnumerable<IReadOnlyList<MenuEntry>> buttons)
+    {
+        ArgumentNullException.ThrowIfNull(buttons);
+        var afterMenu = false;
+        foreach (var lines in buttons)
+        {
+            for (var i = 0; i < lines.Count; i++)
+            {
+                yield return i == 0 && (afterMenu || lines.Count > 1) ? lines[i] with { StartsGroup = true } : lines[i];
+            }
+
+            afterMenu = lines.Count > 1;
+        }
     }
 
     private static int Rank(MenuEntry entry) => entry.Name switch

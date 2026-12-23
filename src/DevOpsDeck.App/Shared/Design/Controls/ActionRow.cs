@@ -16,7 +16,7 @@ internal interface IActionRowItem
     ActionFace Face { get; }
 
     /// <summary>Its lines while it is in More: everything it offers.</summary>
-    IEnumerable<MenuEntry> Entries { get; }
+    IReadOnlyList<MenuEntry> Entries { get; }
 
     /// <summary>Why it is off, for its tooltip.</summary>
     string? Reason { get; }
@@ -63,6 +63,10 @@ public class ActionRow : Panel
     public static readonly AttachedProperty<int> LeavesProperty =
         AvaloniaProperty.RegisterAttached<ActionRow, Control, int>("Leaves");
 
+    /// <summary>What the row's actions are about (the item's id): when it changes, an open menu closes and does nothing.</summary>
+    public static readonly StyledProperty<object?> SubjectProperty =
+        ActionMenuButton.SubjectProperty.AddOwner<ActionRow>();
+
     private readonly ActionMenuButton _more = new() { Text = "More" };
     private readonly TextBlock _note = NewLine();
     private readonly TextBlock _reason = NewLine();
@@ -74,6 +78,13 @@ public class ActionRow : Panel
         AffectsParentMeasure<ActionRow>(IsOfferedProperty, ShortensProperty, DropsTextProperty, LeavesProperty);
         NoteProperty.Changed.AddClassHandler<ActionRow>((row, _) => SetLine(row._note, row.Note));
         ReasonProperty.Changed.AddClassHandler<ActionRow>((row, _) => SetLine(row._reason, row.Reason));
+        SubjectProperty.Changed.AddClassHandler<ActionRow>((row, _) =>
+        {
+            foreach (var menu in row.Children.OfType<ActionMenuButton>().Append(row._more))
+            {
+                menu.Subject = row.Subject;
+            }
+        });
     }
 
     public ActionRow()
@@ -92,6 +103,11 @@ public class ActionRow : Panel
             foreach (var item in e.NewItems?.OfType<IActionRowItem>() ?? [])
             {
                 item.Face.HasQuietKeys = true;
+                if (item is ActionMenuButton menu)
+                {
+                    menu.Subject = Subject;
+                }
+
                 if (item is ActionButton button)
                 {
                     ActionTips.Attach(button, () => button.Action?.ToolTip ?? button.Text, () => item.Reason);
@@ -112,6 +128,13 @@ public class ActionRow : Panel
     {
         get => GetValue(LineSpacingProperty);
         set => SetValue(LineSpacingProperty, value);
+    }
+
+    /// <summary>What the row's actions are about: the item's id.</summary>
+    public object? Subject
+    {
+        get => GetValue(SubjectProperty);
+        set => SetValue(SubjectProperty, value);
     }
 
     /// <summary>The pane's own lines in More, in any order: Copy and Open in browser come last on every pane.</summary>
@@ -140,7 +163,7 @@ public class ActionRow : Panel
 
     /// <summary>What More holds now.</summary>
     public IReadOnlyList<MenuEntry> MoreEntries =>
-        MenuEntry.More(Offered().Where(c => !c.IsVisible).OfType<IActionRowItem>().SelectMany(i => i.Entries), More ?? []);
+        MenuEntry.More(MenuEntry.Join(Offered().Where(c => !c.IsVisible).OfType<IActionRowItem>().Select(i => i.Entries)), More ?? []);
 
     /// <summary>The button at the row's end.</summary>
     internal ActionMenuButton MoreButton => _more;

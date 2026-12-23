@@ -347,7 +347,8 @@ What a detail pane is made of, from the top. The panes take them over one after 
     `ActionRow.Leaves` (to More). What states no step shortens, then leaves, from the right. The first button and More never go.
     The rule is `ActionRowLayout`.
   - **Every action is in the row or in More, with the same key.** Leave out a button that does not apply with
-    `ActionRow.IsOffered="False"`, never with `IsVisible`: the row sets that itself.
+    `ActionRow.IsOffered="False"`, never with `IsVisible`: the row sets that itself. In More a button keeps its words, its
+    parameter and whether the view turned it off, and a menu button is a line to read over its own lines, between two rules.
   - `More` takes the pane's own lines (`MenuEntry`) in any order. It shows what left the row, then the pane's own, then Copy id,
     Copy link and Open in browser, on every pane (`MenuEntry.More`).
   - `Note` is a few muted words at the right end. `Reason` says under the row why a button is off, since a button that is off
@@ -360,8 +361,12 @@ What a detail pane is made of, from the top. The panes take them over one after 
 - **`SectionPair`**: two sections beside each other while each gets `Size.Section.Min`, else under each other.
 
 Keys: Tab reaches each button and More. Enter presses a button of the row only while it shows the focus ring; after j or k the
-keyboard is the pane's again, so Enter opens the link. Alt+Down opens a button's menu, and an open menu keeps its keys: Esc
-closes it and nothing else (`ListKeyboard`).
+keyboard is the pane's again, so Enter opens the link. Alt+Down opens a button's menu. An open menu, also a row's right-click
+menu, keeps its keys from the page (`MenuKeys`): as in a Windows menu whose underlined letter chooses its line, the key a line
+shows chooses that line, a line that is off does nothing, and Esc closes the menu and nothing else. A held key acts once.
+
+**A menu never acts on another item than the one it was opened for.** Every `ActionRow` names its item in `Subject` (its id; a
+test fails without it): when it changes, the open menu closes, and a line chosen just before does nothing.
 
 What must change together: a width where the pieces change goes into `LayoutWidths.Named`. Checked by `ActionRowLayoutTests` and
 `MenuEntryTests` (the order), `DetailPiecesLayoutTests` (every width, also with large text) and `ActionRowKeysTests` (menus,

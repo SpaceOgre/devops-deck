@@ -83,8 +83,9 @@ public class ActionButton : Button, IActionRowItem
 
     ActionFace IActionRowItem.Face => _face;
 
-    IEnumerable<MenuEntry> IActionRowItem.Entries =>
-        [For is { } bound ? MenuEntry.For(bound) with { Text = Text ?? bound.Action.Label, Keys = Keys } : new MenuEntry(Text ?? string.Empty, Command) { Name = Action?.Name, Keys = Keys }];
+    IReadOnlyList<MenuEntry> IActionRowItem.Entries =>
+        [For is { } bound ? MenuEntry.For(bound) with { Text = Text ?? bound.Action.Label, Keys = Keys, Parameter = CommandParameter, IsOff = !IsEnabled }
+            : new MenuEntry(Text ?? string.Empty, Command) { Name = Action?.Name, Keys = Keys, Parameter = CommandParameter, IsOff = !IsEnabled }];
 
     string? IActionRowItem.Reason => For?.UnavailableReason;
 

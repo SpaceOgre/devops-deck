@@ -1,4 +1,6 @@
+using System.Xml.Linq;
 using DevOpsDeck.App.Shared.Design;
+using DevOpsDeck.App.Tests.Support;
 
 namespace DevOpsDeck.App.Tests.Shared.Design;
 
@@ -86,6 +88,19 @@ public class ActionRowLayoutTests
     {
         await Assert.That(ActionRowLayout.Compute(100, Spacing, More, true, []).ShowsMore).IsTrue();
         await Assert.That(ActionRowLayout.Compute(100, Spacing, More, false, []).ShowsMore).IsFalse();
+    }
+
+    [Test]
+    public async Task Every_row_and_menu_button_in_a_view_says_which_item_it_acts_on()
+    {
+        XNamespace controls = "using:DevOpsDeck.App.Shared.Design.Controls";
+        var without = AppSources.Files("src/DevOpsDeck.App", ".axaml")
+            .SelectMany(f => XDocument.Parse(f.Text).Descendants()
+                .Where(e => e.Name == controls + "ActionRow" || (e.Name == controls + "ActionMenuButton" && e.Parent?.Name != controls + "ActionRow"))
+                .Where(e => e.Attribute("Subject") is null)
+                .Select(e => $"{f.Path}: {e.Name.LocalName}"));
+
+        await Assert.That(without).IsEmpty().Because("an open menu closes when its Subject changes, so it never acts on another item");
     }
 
     private static string Text(ActionRowPlan plan) => string.Join(" ", plan.Places.Select(p => p.InMore ? "-" : p.Form.ToString()));

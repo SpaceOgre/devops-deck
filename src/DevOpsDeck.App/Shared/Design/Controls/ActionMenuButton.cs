@@ -42,9 +42,14 @@ public class ActionMenuButton : Panel, IActionRowItem
     public static readonly StyledProperty<string?> MenuNameProperty =
         AvaloniaProperty.Register<ActionMenuButton, string?>(nameof(MenuName));
 
+    /// <summary>What the menu's lines act on (the item's id). When it changes, the open menu closes and does nothing.</summary>
+    public static readonly StyledProperty<object?> SubjectProperty =
+        AvaloniaProperty.Register<ActionMenuButton, object?>(nameof(Subject));
+
     private readonly ActionFace _face = new() { HasQuietKeys = true, HasArrow = true };
     private readonly ActionMenuPart _main;
     private readonly ActionMenuPart _arrow;
+    private MenuBase? _presenter;
     private readonly MenuFlyout _menu = new() { Placement = PlacementMode.BottomEdgeAlignedLeft };
 
     public ActionMenuButton()
@@ -69,7 +74,7 @@ public class ActionMenuButton : Panel, IActionRowItem
         Classes.CollectionChanged += OnClassesChanged;
         _menu.Opened += (_, _) => OnOpenChanged(true);
         _menu.Closed += (_, _) => OnOpenChanged(false);
-        ActionTips.Attach(_main, () => For?.Action.ToolTip, () => For?.UnavailableReason);
+        ActionTips.Attach(_main, () => For is { } bound ? bound.Action.ToolTip : _face.ShowsWholeText ? null : FullText, () => For?.UnavailableReason);
     }
 
     /// <summary>The action the main part does; null: the whole button opens the menu.</summary>
@@ -107,6 +112,13 @@ public class ActionMenuButton : Panel, IActionRowItem
         set => SetValue(EntriesProperty, value);
     }
 
+    /// <summary>What the menu's lines act on: the item's id.</summary>
+    public object? Subject
+    {
+        get => GetValue(SubjectProperty);
+        set => SetValue(SubjectProperty, value);
+    }
+
     /// <summary>What the menu holds, for the arrow's tooltip and a screen reader: <c>Other votes</c>.</summary>
     public string? MenuName
     {
@@ -128,9 +140,15 @@ public class ActionMenuButton : Panel, IActionRowItem
 
     ActionFace IActionRowItem.Face => _face;
 
-    // The main action may be a line of the menu too (Approve): once is enough.
-    IEnumerable<MenuEntry> IActionRowItem.Entries =>
-        [.. For is { } bound && Entries?.Any(e => e.Name == bound.Action.Name) != true ? new[] { MenuEntry.For(bound) } : [], .. Entries ?? []];
+    // The main action may be a line of the menu too (Approve): once is enough. A button that only opens its menu says what it
+    // says ("You approved") as a line to read above them.
+    IReadOnlyList<MenuEntry> IActionRowItem.Entries =>
+    [
+        .. For is not { } bound ? [new MenuEntry(FullText ?? string.Empty)]
+            : Entries?.Any(e => e.Name == bound.Action.Name) == true ? Array.Empty<MenuEntry>()
+            : [MenuEntry.For(bound) with { IsOff = !IsEnabled }],
+        .. (Entries ?? []).Select(e => IsEnabled ? e : e with { IsOff = true }),
+    ];
 
     // The parts have tooltips of their own.
     string? IActionRowItem.Reason => null;
@@ -145,7 +163,8 @@ public class ActionMenuButton : Panel, IActionRowItem
         }
 
         _menu.Items.Clear();
-        foreach (var item in ActionMenu.Items(entries))
+        var subject = Subject;
+        foreach (var item in ActionMenu.Items(entries, () => Equals(Subject, subject)))
         {
             _menu.Items.Add(item);
         }
@@ -192,6 +211,10 @@ public class ActionMenuButton : Panel, IActionRowItem
         {
             _face.Leading = Leading;
         }
+        else if (change.Property == SubjectProperty)
+        {
+            Close();
+        }
         else if (change.Property == MenuNameProperty)
         {
             ToolTip.SetTip(_arrow, MenuName);
@@ -229,7 +252,23 @@ public class ActionMenuButton : Panel, IActionRowItem
         (ControlAutomationPeer.FromElement(opener) as ActionMenuPartAutomationPeer)?.OnOpenChanged(isOpen);
         if (isOpen)
         {
-            _ = _menu.Items.OfType<MenuItem>().FirstOrDefault(i => i.IsEnabled)?.Focus(NavigationMethod.Directional);
+            var menu = MenuKeys.MenuOf(_menu.Items.OfType<Control>().FirstOrDefault());
+            if (menu is not null && menu != _presenter)
+            {
+                _presenter = menu;
+                MenuKeys.Attach(menu, () => this);
+            }
+
+            if (_menu.Items.OfType<MenuItem>().FirstOrDefault(i => i.IsEnabled) is { } first)
+            {
+                _ = first.Focus(NavigationMethod.Directional);
+            }
+            else if (menu is not null)
+            {
+                // Every line is off: the menu itself has the keyboard, so Esc closes it and no key reaches the page.
+                menu.Focusable = true;
+                _ = menu.Focus(NavigationMethod.Directional);
+            }
         }
     }
 }
@@ -303,7 +342,9 @@ internal static class ActionTips
 public static class ActionMenu
 {
     /// <summary>The lines, with a rule above each that starts a group (also drawn by the gallery).</summary>
-    public static IEnumerable<Control> Items(IReadOnlyList<MenuEntry> entries)
+    /// <param name="entries">What they say and do.</param>
+    /// <param name="isCurrent">Whether what they act on is still what it was when the menu opened; asked before one runs.</param>
+    public static IEnumerable<Control> Items(IReadOnlyList<MenuEntry> entries, Func<bool>? isCurrent = null)
     {
         ArgumentNullException.ThrowIfNull(entries);
         foreach (var entry in entries)
@@ -313,11 +354,11 @@ public static class ActionMenu
                 yield return new Separator();
             }
 
-            yield return Item(entry);
+            yield return Item(entry, isCurrent);
         }
     }
 
-    private static MenuItem Item(MenuEntry entry)
+    private static MenuItem Item(MenuEntry entry, Func<bool>? isCurrent)
     {
         var texts = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         texts.Children.Add(Text(entry.Text, entry.Command is null ? "secondary" : null));
@@ -349,14 +390,15 @@ public static class ActionMenu
         if (entry.Keys is { } keys)
         {
             AutomationProperties.SetAcceleratorKey(item, keys);
+            MenuKeys.SetKeys(item, keys);
         }
 
         // Once the menu has closed and given the focus back, so a dialog the action opens keeps it.
         item.Click += (_, _) => Dispatcher.UIThread.Post(() =>
         {
-            if (entry.CanRun)
+            if (isCurrent?.Invoke() != false)
             {
-                entry.Command!.Execute(null);
+                entry.Run();
             }
         });
         return item;
