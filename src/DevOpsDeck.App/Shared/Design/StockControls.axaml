@@ -92,6 +92,11 @@
             </Style>
         </Style>
 
+        <!-- A danger that stands beside a coloured button: only its words are red. Its dialog's button is the filled one. -->
+        <Style Selector="^.danger-text">
+            <Setter Property="Foreground" Value="{DynamicResource Status.Failed.Foreground}" />
+        </Style>
+
         <Style Selector="^.ghost">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderBrush" Value="Transparent" />

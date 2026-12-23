@@ -545,7 +545,7 @@ public class DeployGuardTests
         tab.OnShown();
         await tab.WhenIdleAsync();
         var row = tab.Detail.Selected!;
-        await Assert.That(row.DeploysText).IsEqualTo("The stage deploys orders-api and orders-api docs to Test.");
+        await Assert.That(ApprovalRules.DeploysSentence(row.Snapshot!)).IsEqualTo("The stage deploys orders-api and orders-api docs to Test.");
         await Assert.That(row.TargetLine).StartsWith("orders-api and 1 more to Test");
         await Assert.That(ApproveDeployment.Create(fixtures.Connection, row.Snapshot!, null).Consequence).EndsWith("The stage deploys orders-api and orders-api docs to Test.");
         await Assert.That(ApprovalRules.TargetLine(row.Snapshot! with { Targets = [new("orders-api", "Test"), new("web", "Prod")] })).StartsWith("orders-api to Test and 1 more");

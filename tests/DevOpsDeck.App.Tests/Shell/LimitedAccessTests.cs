@@ -88,6 +88,9 @@ public class LimitedAccessTests
         {
             await Settle(shell, test);
             shell.Refresh();
+
+            // A list Azure DevOps asked to slow down reads again after its minute, and the pane's own reads wait for it.
+            test.Time.Advance(TimeSpan.FromMinutes(1));
         }
 
         await Settle(shell, test);
@@ -382,7 +385,7 @@ public class LimitedAccessTests
         await Settle(shell, test);
         shell.Refresh();
         await Settle(shell, test);
-        await Assert.That(test.Services.Access.Current.Areas).IsEquivalentTo([AccessArea.PullRequests]);
+        await Assert.That(test.Services.Access.Current.Areas).IsEquivalentTo([AccessArea.PullRequests, AccessArea.Releases]);
 
         // The check alone is answered: the lists it brings back are refused from their first read.
         var answered = false;
@@ -426,7 +429,7 @@ public class LimitedAccessTests
         blocked.Delete();
         shell.Refresh();
         await Settle(shell, test);
-        await Assert.That(test.Services.Access.Current.Areas).IsEquivalentTo([AccessArea.PullRequests]);
+        await Assert.That(test.Services.Access.Current.Areas).IsEquivalentTo([AccessArea.PullRequests, AccessArea.Releases]);
         await Assert.That(test.ReadLog()).Contains("What is refused could not be saved: UnauthorizedAccessException");
     }
 

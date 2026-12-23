@@ -60,7 +60,11 @@ public sealed partial class ApprovalPanel : ObservableObject, IDisposable
         _showsOthers = showsOthers;
         _lease = ApprovalLists.Acquire(connection, services.Sync);
         Lists = _lease.Value;
-        Detail = new ApprovalDetailViewModel(new PipelineDetailHostWithOpener(Lists, opener), services.Actions, services.Launcher, services.Clipboard, VisibleRows, afterAnswer) { DeployTargets = services.DeployTargets };
+        Detail = new ApprovalDetailViewModel(new PipelineDetailHostWithOpener(Lists, opener), services.Actions, services.Launcher, services.Clipboard, VisibleRows, afterAnswer)
+        {
+            DeployTargets = services.DeployTargets,
+            News = new ApprovalNews(connection, services.ApprovalContents, services.Time, services.Sync.Visibility) { IsShown = false },
+        };
         Lists.PropertyChanged += OnListsChanged;
         Lists.RowsChanged += OnListRowsChanged;
         Detail.Selection.ReadKeptWith(services.Sync.Visibility, () => Lists.Source.Value, ReadKeptAsync, row => row.Snapshot is { Status: not (ApproverStatus.Pending or ApproverStatus.NotYet) });
@@ -156,6 +160,7 @@ public sealed partial class ApprovalPanel : ObservableObject, IDisposable
             _lease.IsPageVisible = value;
             WantOthers();
             Detail.Selection.IsShown = value;
+            Detail.News.IsShown = value;
         }
     }
 

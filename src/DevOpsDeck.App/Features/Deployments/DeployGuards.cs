@@ -129,6 +129,22 @@ public static class DeployGuards
         return age == RunDeployAge.NotOlder && target.UnknownRuns.Count > 0 ? RunDeployAge.Unknown : age;
     }
 
+    /// <summary>
+    /// What <paramref name="waiting"/> does to its target, for reading: older and not comparable by the same rule as every
+    /// guard, and the same when the version, or the ref and commit, is what runs there now.
+    /// </summary>
+    internal static ApprovalChange ChangeOf(Deployment waiting, TargetDeployments target)
+    {
+        ArgumentNullException.ThrowIfNull(waiting);
+        ArgumentNullException.ThrowIfNull(target);
+        return AgeOf(new RunSource(waiting.Label, waiting.Version, waiting.RedeployOf, waiting.SourceRef, waiting.Commit), target, waiting.RunId) switch
+        {
+            RunDeployAge.Older => ApprovalChange.Older,
+            RunDeployAge.Unknown => ApprovalChange.Unknown,
+            _ => waiting.Version is { } comes && target.Current?.Version is { } now && comes > now ? ApprovalChange.Newer : ApprovalChange.Same,
+        };
+    }
+
     private static RunDeployAge AgeOver(RunSource source, int? runId, Deployment current)
     {
         if ((source.RedeployOf ?? runId) == (current.RedeployOf ?? current.RunId))

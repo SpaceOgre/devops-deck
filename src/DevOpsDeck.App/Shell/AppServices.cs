@@ -1,5 +1,6 @@
 using DevOpsDeck.App.Features.Deployments;
 using DevOpsDeck.App.Features.Pipelines;
+using DevOpsDeck.App.Features.Releases;
 using DevOpsDeck.App.Shared.Access;
 using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Checkouts;
@@ -134,6 +135,13 @@ public sealed class AppServices
     public IDeployTargetSource DeployTargets
     {
         get => field ??= new DeployTargetSource(Sync, Settings);
+        init;
+    }
+
+    /// <summary>What a version waiting for approval has that the one running lacks, for the Pipelines slice's approval pane: the Releases slice reads it.</summary>
+    public IApprovalContents ApprovalContents
+    {
+        get => field ??= new ApprovalContentsSource(Sync, Settings);
         init;
     }
 

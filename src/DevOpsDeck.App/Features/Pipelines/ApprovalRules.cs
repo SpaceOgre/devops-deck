@@ -144,10 +144,8 @@ public static class ApprovalRules
         var approved = approval.Approvers.Where(a => a.Status == ApproverStatus.Approved).ToList();
         if (approved.Count > 0)
         {
-            var min = approval.MinRequiredApprovers;
-            var required = min <= 0 ? approval.Approvers.Count : Math.Min(min, approval.Approvers.Count);
             var who = Names([.. approved.Select(a => ShortName(a.AnsweredBy ?? a.Name))]);
-            return $"{mine}{Number(approved.Count)} of {Number(required)} approved: {who}. Waiting for {AskedInOrder(approval)}";
+            return $"{mine}{ApprovedOf(approval)} approved: {who}. Waiting for {AskedInOrder(approval)}";
         }
 
         if (approval.ForOthers || mine.Length > 0)
@@ -156,6 +154,15 @@ public static class ApprovalRules
         }
 
         return approval.Run?.RequestedFor is { } requester ? $"Requested by {requester}{since}" : $"Waiting{since}";
+    }
+
+    /// <summary>How many approved, of how many are needed: <c>1 of 2</c>.</summary>
+    public static string ApprovedOf(ApprovalSnapshot approval)
+    {
+        ArgumentNullException.ThrowIfNull(approval);
+        var min = approval.MinRequiredApprovers;
+        var required = min <= 0 ? approval.Approvers.Count : Math.Min(min, approval.Approvers.Count);
+        return $"{Number(approval.Approvers.Count(a => a.Status == ApproverStatus.Approved))} of {Number(required)}";
     }
 
     /// <summary>
@@ -178,18 +185,21 @@ public static class ApprovalRules
         return environment is null ? $"{app}, {version}" : $"{app} to {environment}, {version}";
     }
 
+    /// <summary>Every target the stage deploys, for the dialogs; null when no target is known to wait for it.</summary>
+    public static string? DeploysSentence(ApprovalSnapshot approval) => Places(approval) is { } places ? $"The stage deploys {places}." : null;
+
     /// <summary>
-    /// Every target the stage deploys, for the pane and the dialogs: <c>It deploys orders-api and orders-api docs to Test.</c>;
-    /// null when no target is known to wait for it.
+    /// Every target the stage deploys: <c>orders-api and orders-api docs to Test</c>; null when no target is known to wait
+    /// for it.
     /// </summary>
-    public static string? DeploysSentence(ApprovalSnapshot approval)
+    public static string? Places(ApprovalSnapshot approval)
     {
         ArgumentNullException.ThrowIfNull(approval);
         var places = approval.Targets
             .GroupBy(t => t.Environment, StringComparer.OrdinalIgnoreCase)
             .Select(g => $"{WordText.Join([.. g.Select(t => t.App)])} to {g.Key}")
             .ToList();
-        return places.Count == 0 ? null : $"The stage deploys {WordText.Join(places)}.";
+        return places.Count == 0 ? null : WordText.Join(places);
     }
 
     /// <summary>The detail pane's line for an approval that waits for others: who was asked and whether I may answer.</summary>
@@ -200,7 +210,7 @@ public static class ApprovalRules
             : approval.IAmBlocked ? "You can see this, but the run's requester may not answer it."
             : !approval.CanAnswer ? "You can see this, but Azure DevOps does not let you answer it."
             : NotReadReason(approval) is null ? "You are allowed to approve for them."
-            // The reason stands under the buttons.
+            // The reason stands above it.
             : null;
         return rest is null ? $"Asked: {AskedInOrder(approval)}." : $"Asked: {AskedInOrder(approval)}. {rest}";
     }

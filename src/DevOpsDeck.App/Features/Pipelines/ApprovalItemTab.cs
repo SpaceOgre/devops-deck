@@ -31,7 +31,11 @@ public sealed class ApprovalItemTab : ItemTab<Snapshot<ApprovalSnapshot>>, IPipe
         Connection = connection ?? throw new ArgumentNullException(nameof(connection));
         Id = id;
         Status = StatusKind.Waiting;
-        Detail = new ApprovalDetailViewModel(this, services.Actions, services.Launcher, services.Clipboard, () => _rows, AfterAnswer) { DeployTargets = services.DeployTargets };
+        Detail = new ApprovalDetailViewModel(this, services.Actions, services.Launcher, services.Clipboard, () => _rows, AfterAnswer)
+        {
+            DeployTargets = services.DeployTargets,
+            News = new ApprovalNews(Connection, services.ApprovalContents, services.Time, services.Sync.Visibility) { IsShown = false },
+        };
         PropertyChanged += OnReadFailed;
         _answered = AnsweredApprovals.For(Connection);
         _answered.Time = services.Time;
@@ -116,6 +120,7 @@ public sealed class ApprovalItemTab : ItemTab<Snapshot<ApprovalSnapshot>>, IPipe
     {
         base.ShownChanged();
         _targets?.IsPageVisible = IsShown;
+        Detail.News.IsShown = IsShown;
     }
 
     // As the lists show it: my answer, and the deploy targets' verdict (ApprovalRules.WithTargets, the one place for it).

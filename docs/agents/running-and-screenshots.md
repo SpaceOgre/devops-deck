@@ -205,7 +205,7 @@ that add names to different pages do not touch the same line.
   `filter:text=<text>`, `clear-filters`, `run-pipeline:<id>` (selects it and opens Run new), `pipeline-run-new` and
   `pipeline-open`.
 - **The Deployments page**: `select-target[:<app>/<environment>]` (the first target, or that one), `select-approval`,
-  `select-superseded-approval`, `show-other-approvals`, `hide-other-approvals`, `select-other-approval[:<n>]` (opens
+  `show-new-items`, `select-superseded-approval`, `show-other-approvals`, `hide-other-approvals`, `select-other-approval[:<n>]` (opens
   "Waiting for others" and selects its first or nth row; then `approve-deployment` or `reject-deployment`),
   `filter:<text>` (or `filter:text=<text>`; empty removes it) and `clear-filters`, then the
   target's `open`, `copy-id` and `copy-link`, and `deploy`, `redeploy` and `roll-back` (their dialogs), then in the open

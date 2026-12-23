@@ -127,14 +127,15 @@
     </UserControl.DataTemplates>
 
     <UserControl.Styles>
-        <!-- A check's Re-queue shows while its row has the cursor or the pointer (it is still reached with Tab). -->
-        <Style Selector="Button.requeue">
-            <Setter Property="Opacity" Value="0" />
-            <Setter Property="IsHitTestVisible" Value="False" />
+        <!-- A check's Re-queue shows, and takes room, only while its row has the cursor or the pointer, so every check's state
+             stands at the right edge. It is still reached with Tab. -->
+        <Style Selector="Panel.requeue">
+            <Setter Property="MaxWidth" Value="0" />
+            <Setter Property="ClipToBounds" Value="True" />
         </Style>
-        <Style Selector="StackPanel.check-row:pointerover Button.requeue, StackPanel.check-row.cursor Button.requeue, Button.requeue:focus-within">
-            <Setter Property="Opacity" Value="1" />
-            <Setter Property="IsHitTestVisible" Value="True" />
+        <Style Selector="StackPanel.check-row:pointerover Panel.requeue, StackPanel.check-row.cursor Panel.requeue, Panel.requeue:focus-within">
+            <Setter Property="MaxWidth" Value="{x:Static x:Double.PositiveInfinity}" />
+            <Setter Property="ClipToBounds" Value="False" />
         </Style>
         <Style Selector="Border.thread">
             <Setter Property="Background" Value="{DynamicResource Surface.Panel}" />
@@ -474,8 +475,8 @@
                                                             Command="{Binding $parent[ItemsControl].((pr:PullRequestDetailViewModel)DataContext).Checks.MakeOptionalEntryCommand, FallbackValue={x:Null}}"
                                                             CommandParameter="{Binding}" AutomationProperties.Name="{Binding MakeOptionalLabel}"
                                                             ToolTip.Tip="{Binding MakeOptionalLabel}" />
-                                                    <Panel DockPanel.Dock="Right" IsVisible="{Binding CanRequeue}" VerticalAlignment="Center" Margin="{StaticResource Inset.Label}">
-                                                        <Button Classes="requeue" Content="Re-queue"
+                                                    <Panel Classes="requeue" DockPanel.Dock="Right" IsVisible="{Binding CanRequeue}" VerticalAlignment="Center">
+                                                        <Button Content="Re-queue" Margin="{StaticResource Inset.Label}"
                                                                 Command="{Binding $parent[ItemsControl].((pr:PullRequestDetailViewModel)DataContext).Checks.RequeueEntryCommand, FallbackValue={x:Null}}"
                                                                 CommandParameter="{Binding}" ToolTip.Tip="{Binding RequeueToolTip}"
                                                                 AutomationProperties.Name="{Binding RequeueToolTip}" />

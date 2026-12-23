@@ -201,7 +201,13 @@ public static class PipelinesFeature
                     .For(action, approvalDetail.CanStart(action.Name));
             }
 
-            // Its run and the newer run (its links).
+            if (approvalDetail.News is { IsOpen: false } news && news.Blocks.Any(b => b.HasItems))
+            {
+                yield return new PaletteCommand("Deploy approval: show the work items that are new", () => approvalDetail.StartAction(ApprovalDetailViewModel.ShowNewAction))
+                { Detail = approval.Name, IconKey = KindIcons.WorkItem };
+            }
+
+            // Its run, the newer run and the new work items while they are listed (its links).
             foreach (var link in approvalDetail.Links.Items.Select(i => i.Value).OfType<Shared.Items.ItemLink>())
             {
                 var item = link.Ref;
