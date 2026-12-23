@@ -101,13 +101,15 @@ public sealed class WorkItemPaneData(int Rev)
 /// is not shown (a pane built without it, as some tests do).
 /// </param>
 /// <param name="Claude">"Send to Claude"; null: the pane does not offer it.</param>
+/// <param name="Settings">What may not be seen, for the Environments section; null: nothing is known of that.</param>
 public sealed record WorkItemPaneServices(
     Shared.Design.Markdown.IMarkdownImages? Images,
     Shared.Sync.ISnapshotStore Store,
     TimeProvider Time,
     Shared.Sync.SyncEngine? Sync = null,
     IReadOnlyList<Shared.Actions.IUnsentDraft>? Drafts = null,
-    Shared.Claude.ClaudeHandoff? Claude = null)
+    Shared.Claude.ClaudeHandoff? Claude = null,
+    Shared.Settings.SettingsStore? Settings = null)
 {
     /// <summary>The services of the app, for <paramref name="connection"/>.</summary>
     public static WorkItemPaneServices For(Shared.Connection.ActiveConnection connection, Shell.AppServices services)
@@ -120,6 +122,7 @@ public sealed record WorkItemPaneServices(
             services.Time,
             services.Sync,
             services.Drafts,
-            services.Claude);
+            services.Claude,
+            services.Settings);
     }
 }

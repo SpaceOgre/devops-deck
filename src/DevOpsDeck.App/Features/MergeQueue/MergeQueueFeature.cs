@@ -1,3 +1,4 @@
+using DevOpsDeck.App.Shared.Access;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Shared.Settings;
@@ -39,6 +40,7 @@ public static class MergeQueueFeature
             context => new MergeQueueViewModel(context.Services.Connection.Current!, context.Services, context.Panes))
         {
             RequiresConnection = true,
+            Area = AccessArea.PullRequests,
             IsAvailable = IsAvailable,
             Needs = "a profile with a merge queue (mergeQueue.statusContext)",
             IsSwitchedOn = IsSwitchedOn,

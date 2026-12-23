@@ -428,7 +428,7 @@ public class DeployConfirmTests
         using var tab = new ApprovalItemTab(_a115, fixtures.Connection, test.Services);
         tab.OnShown();
         await tab.WhenIdleAsync();
-        using var targets = DeploymentApprovalTargets.For(fixtures.Connection, test.Services.Sync)!;
+        using var targets = DeploymentApprovalTargets.For(fixtures.Connection, test.Services.Sync, test.Services.Settings)!;
         targets.IsNeeded = true;
         await targets.WhenReadAsync();
         var lists = DeploymentLists.Peek(fixtures.Connection)!;

@@ -26,6 +26,9 @@ public interface IApprovalTargets
     /// <summary>Whether what it judges by was read this session and its latest refresh succeeded. Never read while not needed.</summary>
     ApprovalReadState State => ApprovalReadState.Read;
 
+    /// <summary>Whether they are not read at all, because Azure DevOps refused to show the runs: <see cref="State"/> is then failed.</summary>
+    bool IsLeftOut => false;
+
     /// <summary>
     /// <see cref="State"/> for <paramref name="approval"/>: targets read before the approval came know nothing of it, so
     /// they count as not read for it until they are read again.

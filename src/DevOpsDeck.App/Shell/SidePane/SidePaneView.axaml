@@ -37,6 +37,15 @@
                     <TextBlock Classes="muted" Margin="{StaticResource Inset.PaneHeader}" TextWrapping="Wrap"
                                IsVisible="{Binding ShowsLoading}" Text="{Binding LoadingText}" />
                     <c:ErrorBanner Text="{Binding ShownErrorText}" />
+                    <!-- An item this person may not see: why, and its page in the browser. -->
+                    <StackPanel Margin="{StaticResource Inset.6}" Spacing="{StaticResource Space.3}"
+                                IsVisible="{Binding ShownRefusal, Converter={x:Static ObjectConverters.IsNotNull}}">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.2}">
+                            <c:GlyphIcon Data="{StaticResource Icon.Info}" VerticalAlignment="Top" />
+                            <TextBlock Grid.Column="1" Classes="secondary" Text="{Binding ShownRefusal.Text}" TextWrapping="Wrap" />
+                        </Grid>
+                        <Button Content="Open in browser" Command="{Binding ShownRefusal.OpenCommand}" IsVisible="{Binding ShownRefusal.CanOpen, FallbackValue=False}" />
+                    </StackPanel>
                 </StackPanel>
                 <ContentControl x:Name="ContentHost" Content="{Binding Content}" IsVisible="{Binding ShowsContent}" />
             </DockPanel>

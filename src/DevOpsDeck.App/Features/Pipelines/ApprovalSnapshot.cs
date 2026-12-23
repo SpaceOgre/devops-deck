@@ -93,6 +93,10 @@ public sealed record ApprovalSnapshot(
     [JsonIgnore]
     public bool TargetsNotRead { get; init; }
 
+    /// <summary>With <see cref="TargetsNotRead"/>: whether Azure DevOps refused to show them, so waiting does not help; never cached.</summary>
+    [JsonIgnore]
+    public bool TargetsRefused { get; init; }
+
     /// <summary>The pipeline's name: the run's, else the approval's.</summary>
     [JsonIgnore]
     public string Pipeline => Run?.Pipeline ?? PipelineName;

@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using DevOpsDeck.App.Features.PullRequests;
+using DevOpsDeck.App.Shared.Access;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Sync;
 
@@ -31,7 +32,7 @@ public sealed partial class MergeQueueLists : ConnectionList<PullRequestList>
     public MergeQueueJoinTimes JoinTimes { get; }
 
     private MergeQueueLists(ActiveConnection connection, SyncEngine sync)
-        : base(connection, sync, new SyncSourceOptions(LoadPullRequests.MergeQueueKey(connection), VisibleInterval, BackgroundInterval), LoadPullRequests.ListType)
+        : base(connection, sync, new SyncSourceOptions(LoadPullRequests.MergeQueueKey(connection), VisibleInterval, BackgroundInterval) { Area = AccessArea.PullRequests }, LoadPullRequests.ListType)
     {
         JoinTimes = MergeQueueJoinTimes.For(connection);
         _defaults = RepositoryDefaultBranches.For(connection, sync);

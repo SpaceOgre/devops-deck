@@ -1,3 +1,4 @@
+using DevOpsDeck.App.Shared.Access;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Shared.Notifications;
@@ -80,6 +81,12 @@ public sealed record PageDefinition(
     public Func<Shared.Settings.AppSettings, string, string?>? BlockTurnedOff { get; init; }
 
     /// <summary>
+    /// The part of Azure DevOps the page shows: when that is refused the page is left out, unless the user shows it anyway
+    /// (<see cref="AccessSettings"/>). Null (the default): the page is never left out.
+    /// </summary>
+    public AccessArea? Area { get; init; }
+
+    /// <summary>
     /// Whether the user can order the page and turn it off (Settings › Pages): every page of the rail's top group.
     /// Settings, at the bottom, is always on, and Connect is not listed.
     /// </summary>
@@ -91,6 +98,13 @@ public sealed record PageDefinition(
     /// <summary>Whether <paramref name="settings"/> leave the page on (see <see cref="IsSwitchedOn"/>); true without settings.</summary>
     public bool SwitchedOnIn(Shared.Settings.AppSettings? settings) =>
         settings is null || !IsListed || (IsSwitchedOn?.Invoke(settings) ?? !settings.PageOptions.IsOff(Key));
+
+    /// <summary>Whether the page is left out because Azure DevOps refused what it shows; the user's own switch is <see cref="SwitchedOnIn"/>.</summary>
+    public bool LeftOutIn(Shared.Settings.AppSettings? settings) =>
+        settings is not null && AccessSettings.Of(settings).LeavesOut(AccessSettings.PageKey(Key), Area);
+
+    /// <summary>What the footer says when the page is asked for while it is left out.</summary>
+    public string LeftOutNotice => $"{Title} is left out: Azure DevOps refused to show {Area?.Refused}. Settings › Pages says more.";
 
     /// <summary><paramref name="settings"/> with the page turned on or off.</summary>
     public Shared.Settings.AppSettings Switched(Shared.Settings.AppSettings settings, bool on)
@@ -143,6 +157,12 @@ public sealed record ItemKindDefinition(string Kind, string Title, Func<FeatureC
     /// (the default) for every kind read from Azure DevOps.
     /// </summary>
     public bool IsLocal { get; init; }
+
+    /// <summary>The part of Azure DevOps the kind belongs to, so an item of a refused part is explained, not shown as an error.</summary>
+    public AccessArea? Area { get; init; }
+
+    /// <summary>The page in the browser of an id, where the id alone makes the address; null: only the link that opened it knows.</summary>
+    public Func<ActiveConnection, string, Uri?>? WebAddress { get; init; }
 }
 
 /// <summary>One entry of the command palette.</summary>
@@ -421,11 +441,28 @@ public sealed class FeatureRegistry
     /// </summary>
     public Func<Shared.Settings.AppSettings>? Settings { get; set; }
 
-    /// <summary>Whether <paramref name="page"/> exists for <paramref name="connection"/> and the settings leave it on.</summary>
+    /// <summary>
+    /// Whether <paramref name="page"/> exists for <paramref name="connection"/>, the settings leave it on and Azure DevOps
+    /// has not refused what it shows.
+    /// </summary>
     public bool IsAvailable(PageDefinition page, ActiveConnection? connection)
     {
         ArgumentNullException.ThrowIfNull(page);
-        return page.AvailableFor(connection) && page.SwitchedOnIn(Settings?.Invoke());
+        return page.AvailableFor(connection) && IsShownIn(page, Settings?.Invoke());
+    }
+
+    /// <summary>Whether <paramref name="settings"/> show <paramref name="page"/>: on, and not left out.</summary>
+    public static bool IsShownIn(PageDefinition page, Shared.Settings.AppSettings? settings)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        return page.SwitchedOnIn(settings) && !page.LeftOutIn(settings);
+    }
+
+    /// <summary>The areas whose refusal leaves out a page that <paramref name="connection"/> has and the user has on.</summary>
+    public IEnumerable<AccessArea> LeftOutAreas(ActiveConnection? connection)
+    {
+        var settings = Settings?.Invoke();
+        return _pages.Where(p => p.AvailableFor(connection) && p.SwitchedOnIn(settings) && p.LeftOutIn(settings)).Select(p => p.Area!).Distinct();
     }
 
     /// <summary>The pages that exist for <paramref name="connection"/> and are not turned off, in the user's order.</summary>
@@ -474,6 +511,8 @@ public sealed class FeatureRegistry
                 $"{AppArguments.ViewArgument}: {page.Key} needs {page.Needs ?? "something this connection does not have"}; expected {choices}.",
             { } page when !page.SwitchedOnIn(Settings?.Invoke()) =>
                 $"{AppArguments.ViewArgument}: {page.Key} is turned off in Settings › Pages; expected {choices}.",
+            { } page when page.LeftOutIn(Settings?.Invoke()) =>
+                $"{AppArguments.ViewArgument}: {page.Key} is left out, Azure DevOps refused to show {page.Area!.Refused}; expected {choices}.",
             _ => null,
         };
     }

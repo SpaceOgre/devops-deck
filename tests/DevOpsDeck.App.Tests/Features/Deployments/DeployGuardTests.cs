@@ -380,13 +380,13 @@ public class DeployGuardTests
         using var page = new DeploymentsViewModel(fixtures.Connection, test.Services);
         page.OnShown();
         await page.WhenLoadedAsync();
-        page.Approvals.IsOthersOpen = true;
+        page.Approvals!.IsOthersOpen = true;
         await page.WhenLoadedAsync();
 
         // Home's: registered last, and nothing waits for me there.
-        using var later = DeploymentApprovalTargets.For(fixtures.Connection, test.Services.Sync)!;
-        using var handle = page.Approvals.Lists.UseTargets(later);
-        var row = page.Approvals.OtherRows.Single(r => r.Id == _a115);
+        using var later = DeploymentApprovalTargets.For(fixtures.Connection, test.Services.Sync, test.Services.Settings)!;
+        using var handle = page.Approvals!.Lists.UseTargets(later);
+        var row = page.Approvals!.OtherRows.Single(r => r.Id == _a115);
         await Assert.That(row.Snapshot!.Targets.Select(t => t.App)).IsEquivalentTo(["orders-api"]);
         await Assert.That(ApproveDeployment.Check(row.Snapshot!).CanRun).IsTrue();
 
@@ -504,7 +504,7 @@ public class DeployGuardTests
         using var tab = new ApprovalItemTab(Guid.Parse("5a3c1e00-0000-4000-8000-00000000a130"), fixtures.Connection, test.Services);
         tab.OnShown();
         await tab.WhenIdleAsync();
-        using var targets = DeploymentApprovalTargets.For(fixtures.Connection, test.Services.Sync)!;
+        using var targets = DeploymentApprovalTargets.For(fixtures.Connection, test.Services.Sync, test.Services.Settings)!;
         targets.IsNeeded = true;
         await targets.WhenReadAsync();
 

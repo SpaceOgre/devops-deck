@@ -47,7 +47,8 @@ A slice registers in its `XxxFeature.Register(ShellBuilder shell)`, called from 
   it changes. **The start page** (`FeatureRegistry.StartPage`) is the one chosen under "Start on" (home until one is),
   else the first listed page that exists and is on, else Settings. Turning off the page Settings was opened from keeps
   Settings shown, and Back goes to the start page. `--action go:<page>` navigates (tests and screenshots).
-  `PageLayoutTests` covers all of it.
+  `PageLayoutTests` covers all of it. A page Azure DevOps refuses to show is absent in the same way, beside the user's own
+  switch ([Limited access](limited-access.md#where-it-shows)).
 - `shell.AddView<XViewModel>(() => new XView())`: the view locator is this explicit map, no reflection.
 - `shell.AddCommands(ctx => ...)`: palette commands that apply on every page (themes, Clear stored lists), rebuilt each
   time the palette opens.
@@ -694,7 +695,7 @@ Settings (`Shared/Settings/`) are `settings.json` in `%APPDATA%/DevOpsDeck` or
 `~/Library/Application Support/DevOpsDeck`, written through `SettingsJsonContext`; they never hold a secret. The
 snapshot cache `snapshots.db` sits next to it. Groups added later are optional, so an older file still reads (with
 their defaults): `autoComplete` (`AutoCompleteDefaults`, read through `AppSettings.AutoCompleteOptions`),
-`sprints` (`SprintsPageSettings`, read through `AppSettings.SprintsOptions`: the Sprints page's scope, Everyone or Mine, its view, and the [backlog level](backlog-levels.md#choosing-a-level) per team)
+`sprints` (`SprintsPageSettings`, read through `AppSettings.SprintsOptions`: the Sprints page's scope, Everyone or Mine, and the [backlog level](backlog-levels.md#choosing-a-level))
 and `pullRequestViews` (`PullRequestViewSettings`, read through `AppSettings.PullRequestViewOptions`: the saved pull request
 views, each a name, a scope and the filters, and `lastView`, the view the Pull requests page showed last), and `pipelineRuns`
 (`PipelineRunSettings`, read through `AppSettings.PipelineRunOptions`: the Pipelines page's scope, `everyone` or `mine`,

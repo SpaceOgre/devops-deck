@@ -7,7 +7,6 @@ What is planned, in rough order. It is a direction and not a promise, and it has
 
 - **New detail pages** for pull requests, work items, approvals, runs and releases: what needs attention first, and one row
   of buttons.
-- **The Android app**: My work, links that open in the app, and a lock that says what it protects and how it works.
 
 ## Next
 

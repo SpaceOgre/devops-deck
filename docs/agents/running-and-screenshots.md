@@ -137,8 +137,8 @@ that add names to different pages do not touch the same line.
   the notes`, `select-approval,reject-deployment`.
 - **Settings**: `disconnect`, `clear-cache`, `switch-organisation`, `tab:general`, `tab:pages`, `tab:notifications`, `tab:connection`, `tab:profile`, `tab:claude`, `tab:about`, `tab:localfolders` (then `local-find-clones`, `local-tick:<n>`,
   `local-editor:vscode|program`; see [Local folders](local-checkouts.md#--action-and-fixtures)), `claude-route:desktop|terminal|vscode`,
-  `claude-template:pull-request|comment|failed-job|story|selection` (on the Claude page), `tab:token` (Connection), `token:scopes`, `token:replace`, `project:change`, `token:check` (see [Settings › Connection](home-connect-settings.md#what-the-token-can-do)), `page:<key>:on|off|up|down` and
-  `block:<key>:on|off|up|down` (Settings › Pages; a block of home), `start:<key>`, `reset-pages`, `close:exit|tray` (what
+  `claude-template:pull-request|comment|failed-job|story|selection` (on the Claude page), `tab:token` (Connection), `token:scopes`, `token:replace`, `project:change`, `token:check` (see [Settings › Connection](home-connect-settings.md#what-the-token-can-do)), `page:<key>:on|off|up|down|anyway|leave-out` and
+  `block:<key>:on|off|up|down|anyway|leave-out` (Settings › Pages; a block of home), `check-access`, `start:<key>`, `reset-pages`, `close:exit|tray` (what
   the close button does), `notifications:on|off`, `technical-details:on|off`, `merge-queue-page:on|off` (only with a merge queue in the profile), `test-notification` and
   `remove-notification-registration` (its dialog), and Settings › Team profile's `profile:edit:<section>` (`environments`,
   `versioning`, `merge-queue`, `pull-requests`, `deployments`; another section, such as `repositories`, opens the JSON
