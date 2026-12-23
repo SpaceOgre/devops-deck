@@ -25,6 +25,47 @@
         <Setter Property="RuleBrush" Value="{DynamicResource Border.Subtle}" />
     </Style>
 
+    <!-- A detail pane's row of buttons, its facts and its two sections beside each other. -->
+    <Style Selector="c|ActionRow">
+        <Setter Property="Spacing" Value="{StaticResource Space.2}" />
+        <Setter Property="LineSpacing" Value="{StaticResource Space.1}" />
+    </Style>
+    <Style Selector="c|FactsGrid">
+        <Setter Property="MinColumnWidth" Value="{StaticResource Size.Fact.Min}" />
+        <Setter Property="ColumnSpacing" Value="{StaticResource Space.6}" />
+        <Setter Property="RowSpacing" Value="{StaticResource Space.3}" />
+    </Style>
+    <Style Selector="c|SectionPair">
+        <Setter Property="MinSectionWidth" Value="{StaticResource Size.Section.Min}" />
+        <Setter Property="ColumnSpacing" Value="{StaticResource Space.6}" />
+        <Setter Property="RowSpacing" Value="{StaticResource Space.4}" />
+    </Style>
+
+    <!-- A key inside a button of an ActionRow: muted, in the button's own colour where that is coloured or off. -->
+    <Style Selector="TextBlock.key">
+        <Setter Property="FontSize" Value="{StaticResource FontSize.Small}" />
+        <Setter Property="FontWeight" Value="Normal" />
+        <Setter Property="Foreground" Value="{DynamicResource Text.Muted}" />
+    </Style>
+    <Style Selector="Button.primary TextBlock.key">
+        <Setter Property="Foreground" Value="{DynamicResource Text.OnAccent}" />
+    </Style>
+    <Style Selector="Button:disabled TextBlock.key">
+        <Setter Property="Foreground" Value="{DynamicResource Text.Disabled}" />
+    </Style>
+
+    <!-- The two parts of an ActionMenuButton; on the accent a gap divides them. -->
+    <Style Selector="Button.split-main">
+        <Setter Property="CornerRadius" Value="{StaticResource Radius.Small.Left}" />
+        <Setter Property="BorderThickness" Value="{StaticResource Edge.SplitMain}" />
+    </Style>
+    <Style Selector="Button.split-arrow">
+        <Setter Property="CornerRadius" Value="{StaticResource Radius.Small.Right}" />
+    </Style>
+    <Style Selector="Button.split-arrow.primary">
+        <Setter Property="Margin" Value="{StaticResource Edge.Left}" />
+    </Style>
+
     <!-- A group heading of a SideMenu. -->
     <Style Selector="c|SideMenu > TextBlock.menu-heading">
         <Setter Property="FontSize" Value="{StaticResource FontSize.Small}" />

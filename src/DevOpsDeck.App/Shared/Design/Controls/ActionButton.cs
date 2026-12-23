@@ -1,6 +1,7 @@
 using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
-using Avalonia.Layout;
 using DevOpsDeck.App.Shared.Actions;
 
 namespace DevOpsDeck.App.Shared.Design.Controls;
@@ -10,9 +11,9 @@ namespace DevOpsDeck.App.Shared.Design.Controls;
 /// to take the text, the keys and the tooltip from the slice's <see cref="ActionDescriptor"/>, or set <see cref="Text"/>
 /// and <see cref="Keys"/> (no keys: no key hint). Set <see cref="For"/> to a detail view model's <see cref="BoundAction"/>
 /// to take its descriptor and its command in one binding. Looks like any button: the classes <c>primary</c> and
-/// <c>ghost</c> apply.
+/// <c>ghost</c> apply. In an <see cref="ActionRow"/> its key is quiet, and it shortens and goes to More as the row says.
 /// </summary>
-public class ActionButton : Button
+public class ActionButton : Button, IActionRowItem
 {
     public static readonly StyledProperty<ActionDescriptor?> ActionProperty =
         AvaloniaProperty.Register<ActionButton, ActionDescriptor?>(nameof(Action));
@@ -29,16 +30,12 @@ public class ActionButton : Button
     public static readonly StyledProperty<Control?> LeadingProperty =
         AvaloniaProperty.Register<ActionButton, Control?>(nameof(Leading));
 
-    private readonly TextBlock _text = new() { VerticalAlignment = VerticalAlignment.Center };
-    private readonly KeyHint _keys = new() { IsVisible = false };
-    private readonly StackPanel _panel;
+    public static readonly StyledProperty<string?> ShortTextProperty =
+        AvaloniaProperty.Register<ActionButton, string?>(nameof(ShortText));
 
-    public ActionButton()
-    {
-        _panel = new StackPanel { Orientation = Orientation.Horizontal, Children = { _text, _keys } };
-        _panel.Bind(StackPanel.SpacingProperty, _panel.GetResourceObservable("Space.2"));
-        Content = _panel;
-    }
+    private readonly ActionFace _face = new();
+
+    public ActionButton() => Content = _face;
 
     /// <summary>The action whose label, shortcut and tooltip the button shows.</summary>
     public ActionDescriptor? Action
@@ -70,6 +67,13 @@ public class ActionButton : Button
         set => SetValue(KeysProperty, value);
     }
 
+    /// <summary>The text a narrow <see cref="ActionRow"/> shows instead; null: it does not shorten.</summary>
+    public string? ShortText
+    {
+        get => GetValue(ShortTextProperty);
+        set => SetValue(ShortTextProperty, value);
+    }
+
     /// <summary>A small element before the text, such as a state's <see cref="ColourDot"/>; null shows none.</summary>
     public Control? Leading
     {
@@ -77,7 +81,16 @@ public class ActionButton : Button
         set => SetValue(LeadingProperty, value);
     }
 
+    ActionFace IActionRowItem.Face => _face;
+
+    IEnumerable<MenuEntry> IActionRowItem.Entries =>
+        [For is { } bound ? MenuEntry.For(bound) with { Text = Text ?? bound.Action.Label, Keys = Keys } : new MenuEntry(Text ?? string.Empty, Command) { Name = Action?.Name, Keys = Keys }];
+
+    string? IActionRowItem.Reason => For?.UnavailableReason;
+
     protected override Type StyleKeyOverride => typeof(Button);
+
+    protected override AutomationPeer OnCreateAutomationPeer() => new ActionButtonAutomationPeer(this);
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
@@ -98,24 +111,27 @@ public class ActionButton : Button
         }
         else if (change.Property == TextProperty)
         {
-            _text.Text = Text;
+            _face.Text = Text;
+        }
+        else if (change.Property == ShortTextProperty)
+        {
+            _face.ShortText = ShortText;
         }
         else if (change.Property == KeysProperty)
         {
-            _keys.Keys = Keys;
-            _keys.IsVisible = !string.IsNullOrEmpty(Keys);
+            _face.Keys = Keys;
         }
         else if (change.Property == LeadingProperty)
         {
-            if (change.OldValue is Control old)
-            {
-                _ = _panel.Children.Remove(old);
-            }
-
-            if (Leading is { } leading)
-            {
-                _panel.Children.Insert(0, leading);
-            }
+            _face.Leading = Leading;
         }
     }
+}
+
+/// <summary>An action's button: its whole text as the name, whatever of it shows, and its key.</summary>
+internal sealed class ActionButtonAutomationPeer(ActionButton owner) : ButtonAutomationPeer(owner)
+{
+    protected override string? GetNameCore() => AutomationProperties.GetName(owner) is { Length: > 0 } name ? name : owner.Text;
+
+    protected override string? GetAcceleratorKeyCore() => owner.Keys;
 }

@@ -528,6 +528,9 @@
                 </Border>
             </Grid>
 
+            <!-- PaneHeader, AttentionBox, ActionRow, ActionMenuButton, FactsGrid, SectionPair -->
+            <g:DetailPiecesView />
+
             <!-- CodeBox, ColourChoice, ReorderRow (the profile editor's) -->
             <Grid ColumnDefinitions="*,*" ColumnSpacing="{StaticResource Space.4}">
                 <Border Classes="card">

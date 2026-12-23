@@ -330,6 +330,43 @@ pane may use them as they are.
 
 The gallery shows them all. Checked by `SettingsPageTests`.
 
+### Detail pane pieces
+
+What a detail pane is made of, from the top. The panes take them over one after another; a new pane uses them from the start.
+
+- **`PaneHeader`**: `Leading` (the kind's icon or a status), `Kind`, `Id`, `Place` (a repository) and a `Badge` on the first
+  line, with `ReadAt` at its right ("Read 10:30", never a bare time; `IsReadOld`: "Read 10:12, press F5" in the waiting colour).
+  Then `Title`, `Project` (only where there are several), and who and where as the content, which wraps.
+- **`AttentionBox`**: what needs attention first: `Status` as an edge and an icon, `Title` in words, at most two lines of
+  `Detail`, and at most one button (the content). Without a title there is no box. It has the settings card's surface and
+  outline: there is no second kind of card. Set `Subject` to the item's id: a screen reader hears a change of the same item, and
+  not that another one was chosen.
+- **`ActionRow`**: the pane's one row of `ActionButton`s and `ActionMenuButton`s, with More at its end.
+  - It never takes a second line. The keys (small and muted, `TextBlock.key`) go first, all of them; then each button gives way at
+    the step the view states (1 first): `ActionRow.Shortens` (to its `ShortText`), `ActionRow.DropsText` (to its icon),
+    `ActionRow.Leaves` (to More). What states no step shortens, then leaves, from the right. The first button and More never go.
+    The rule is `ActionRowLayout`.
+  - **Every action is in the row or in More, with the same key.** Leave out a button that does not apply with
+    `ActionRow.IsOffered="False"`, never with `IsVisible`: the row sets that itself.
+  - `More` takes the pane's own lines (`MenuEntry`) in any order. It shows what left the row, then the pane's own, then Copy id,
+    Copy link and Open in browser, on every pane (`MenuEntry.More`).
+  - `Note` is a few muted words at the right end. `Reason` says under the row why a button is off, since a button that is off
+    gives the keyboard no tooltip.
+- **`ActionMenuButton`**: with `For` it is split: the main part acts, the arrow (named by `MenuName`) opens `Entries`. Without
+  `For` the whole button opens the menu and never acts. A line that is chosen now (`IsCurrent`) is ticked and off, one that
+  cannot be done says why (`Reason`), and one without a command is only read.
+- **`FactsGrid`** with `Fact`s (`Label`, `Text`, `Leading`, `Note`, or a link as the content): two to four columns
+  (`Size.Fact.Min`). A fact without a value is not there and leaves no hole: never an empty label, never 0 for what is not known.
+- **`SectionPair`**: two sections beside each other while each gets `Size.Section.Min`, else under each other.
+
+Keys: Tab reaches each button and More. Enter presses a button of the row only while it shows the focus ring; after j or k the
+keyboard is the pane's again, so Enter opens the link. Alt+Down opens a button's menu, and an open menu keeps its keys: Esc
+closes it and nothing else (`ListKeyboard`).
+
+What must change together: a width where the pieces change goes into `LayoutWidths.Named`. Checked by `ActionRowLayoutTests` and
+`MenuEntryTests` (the order), `DetailPiecesLayoutTests` (every width, also with large text) and `ActionRowKeysTests` (menus,
+focus, what a screen reader gets). `--gallery details` shows them all.
+
 ### Readable width
 
 On a very wide window (a 3440 px screen leaves the detail pane about 1,500 px wide) a pane that stretches its content
@@ -430,6 +467,7 @@ Pick colours by computing the ratio, never by eye; the gallery shows the live ra
 ```
 dotnet run --project src/DevOpsDeck.App -- --gallery                  every token and control, then the composite
 dotnet run --project src/DevOpsDeck.App -- --gallery composite        only the rail / list / detail composite
+dotnet run --project src/DevOpsDeck.App -- --gallery details          only the detail pane pieces: wide, narrow, large text
 dotnet run --project src/DevOpsDeck.App -- --gallery --theme light    --theme dark|light|system overrides the OS
 ```
 
@@ -450,6 +488,9 @@ publish/win-x64/DevOpsDeck.exe --gallery composite --theme light --screenshot ar
 
 The gallery references no slice: sections a slice draws are added by the composition root (`App.axaml.cs`,
 `GalleryView.AddSection`), above the composite; `--gallery rows` (`GallerySectionsView`) shows only those.
+
+The app has no text size setting. The gallery's `large-text` class draws the sample panes (`DetailPaneSamples`) with text half
+as large again, to see and test that they hold.
 
 ### Pull request rows and work item rows
 

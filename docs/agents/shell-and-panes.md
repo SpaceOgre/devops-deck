@@ -236,7 +236,8 @@ list keys work at once; choosing the view already shown does the same. A click d
 
 **Enter and Space on a focused tab** go to the tab, not to the router, on a page's view tabs always and on a pane's
 `TabBar` only while that tab is not the one shown: a clicked pane tab keeps the keyboard focus, and Enter there still
-opens what is under the cursor. The side pane's item tabs are not covered by this rule.
+opens what is under the cursor. The side pane's item tabs are not covered by this rule. A detail pane's row of buttons and
+an open menu have their own rule: [Detail pane pieces](design-system.md#detail-pane-pieces).
 
 The keys are the router's (`PaneKeys.ViewFor`, `PaneKeyMap.ViewCount`, `KeyRouteKind.ChooseView`), not a kind's, so a
 slice maps nothing. They pass text boxes, drop-downs and find boxes as Ctrl+B does (nothing else uses Ctrl with a
