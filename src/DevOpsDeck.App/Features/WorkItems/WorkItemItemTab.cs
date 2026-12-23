@@ -207,6 +207,12 @@ public sealed class WorkItemItemTab : ItemTab<WorkItemItemTab.Read>, IWorkItemDe
         List<RunningWorkItems> known,
         CancellationToken cancellationToken)
     {
+        // Another project's iteration is none of this team's sprints, nor its backlog: its own path, and nothing read.
+        if (WorkItemRules.OtherProjectOf(item, Connection.Project) is not null)
+        {
+            return item.IterationPath is { Length: > 0 } own ? WorkItemRules.IterationBelowProject(own) : string.Empty;
+        }
+
         var line = Line(TeamBacklog.Known(Connection));
         if (TeamBacklog.Known(Connection) is null && item.IterationPath is { } path && line == WorkItemRules.IterationBelowProject(path))
         {

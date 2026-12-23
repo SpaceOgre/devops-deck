@@ -8,21 +8,28 @@ namespace DevOpsDeck.App.Features.Sprints;
 
 /// <summary>
 /// What is checked when a move of <see cref="BacklogBoard"/> is sent: that the list still has room for it, and the
-/// story's parent as it is now.
+/// story's project and parent as they are now.
 /// </summary>
 internal static class BacklogMoveSend
 {
     /// <summary>
     /// Sends <paramref name="change"/> with the parent read now, never the one of the last poll: an old one in the request
-    /// could put it back. An Undo of a story with another parent sends nothing. Fails with the words for the person.
+    /// could put it back. The same read says which project it is in: another one, or none said, sends nothing. Nor does an
+    /// Undo of a story with another parent. Fails with the words for the person.
     /// </summary>
     public static async Task SendAsync(ActiveConnection connection, OrderChange change, CancellationToken cancellationToken)
     {
         int parent;
         try
         {
-            var read = await connection.WorkItems.GetBatchAsync([change.Id], [WorkItem.ParentField], cancellationToken);
-            parent = (read.FirstOrDefault(i => i.Id == change.Id) ?? throw NotMoved(change, "It can no longer be read.")).Parent ?? 0;
+            var read = await connection.WorkItems.GetBatchAsync([change.Id], [WorkItem.ParentField, WorkItem.TeamProjectField], cancellationToken);
+            var story = read.FirstOrDefault(i => i.Id == change.Id) ?? throw NotMoved(change, "It can no longer be read.");
+            if (!await connection.WorkItems.IsOwnProjectAsync(story.TeamProject, cancellationToken))
+            {
+                throw NotMoved(change, WorkItemRules.NotOwnReason(story.TeamProject));
+            }
+
+            parent = story.Parent ?? 0;
         }
         catch (AdoApiException ex)
         {

@@ -391,9 +391,17 @@ public static class PlanSend
                     else
                     {
                         // The parent from the read made for ordering: the one the review read could put an old parent back.
-                        var parent = standing.First(s => s.Id == item.Item.Id).ParentId ?? 0;
-                        requesting($"the new place of {item.Item.Name}");
-                        await ReorderBacklogStory.SendAsync(connection, operation with { ParentId = parent }, step.SprintId, cancellationToken);
+                        // The same read named its project: another one, or none, is not placed.
+                        var story = standing.First(s => s.Id == item.Item.Id);
+                        if (await connection.WorkItems.IsOwnProjectAsync(story.Project, cancellationToken))
+                        {
+                            requesting($"the new place of {item.Item.Name}");
+                            await ReorderBacklogStory.SendAsync(connection, operation with { ParentId = story.ParentId ?? 0 }, step.SprintId, cancellationToken);
+                        }
+                        else
+                        {
+                            why = WorkItemRules.NotOwnReason(story.Project).TrimEnd('.');
+                        }
                     }
                 }
             }

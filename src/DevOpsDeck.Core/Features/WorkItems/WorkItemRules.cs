@@ -192,6 +192,13 @@ public static class WorkItemRules
     public static string OtherProjectReason(string project) =>
         $"This work item is in {project}. It is read-only here: open it in the browser to change it.";
 
+    /// <summary>
+    /// Why an item just read for a write is not changed: the project it is in, or that the answer named none
+    /// (<paramref name="project"/> null), which counts as another one.
+    /// </summary>
+    public static string NotOwnReason(string? project) =>
+        project is { Length: > 0 } named ? OtherProjectReason(named) : "Azure DevOps did not say which project it is in.";
+
     /// <summary>The type of <paramref name="item"/> in <paramref name="list"/>; null for another project's item.</summary>
     public static WorkItemTypeStates? TypeOfOwn(WorkItemList list, WorkItemSnapshot item, string project)
     {
