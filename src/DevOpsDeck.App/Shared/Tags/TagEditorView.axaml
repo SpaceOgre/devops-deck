@@ -26,7 +26,7 @@
     </UserControl.Styles>
 
     <WrapPanel ItemSpacing="{StaticResource Space.2}" LineSpacing="{StaticResource Space.1}" IsVisible="{Binding IsShown}">
-        <ItemsControl ItemsSource="{Binding Chips}" VerticalAlignment="Center">
+        <ItemsControl ItemsSource="{Binding Chips}" IsVisible="{Binding !!Chips.Count}" VerticalAlignment="Center">
             <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate>
                     <WrapPanel ItemSpacing="{StaticResource Space.2}" LineSpacing="{StaticResource Space.1}" />

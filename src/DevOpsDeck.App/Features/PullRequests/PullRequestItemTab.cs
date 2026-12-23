@@ -35,6 +35,13 @@ public sealed class PullRequestItemTab : ItemTab<PullRequestItemTab.Read>, IPull
             ViewedFiles = services.ViewedFiles,
             DetailsReadSince = mark => _readById && ReadStartedSince(mark),
         };
+        PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ErrorText))
+            {
+                Detail.Top.RefreshRead();
+            }
+        };
         KeepUp(services.Sync.Visibility, () => connection.Http.LastRateLimit, () => services.Actions.IsBusy);
         _sightings = ListSightings.For(connection);
         _sightings.ItemsSeen += OnSeen;
@@ -152,6 +159,9 @@ public sealed class PullRequestItemTab : ItemTab<PullRequestItemTab.Read>, IPull
         // The tab may be beside the merge queue page, whose queue the write can change (auto-complete, a vote, a priority).
         MergeQueue.MergeQueueLists.Peek(Connection)?.RefreshNow();
     }
+
+    /// <summary>This tab's own last read, or that of a shown list that holds it.</summary>
+    public (DateTimeOffset? At, bool Failed) LastRead(PullRequestRowViewModel row) => (ShownListReadAt, ErrorText is not null);
 
     /// <summary>This tab reads it again, and the lists (when shown) move it out of the abandoned ones.</summary>
     public void Reactivated(PullRequestRowViewModel row)

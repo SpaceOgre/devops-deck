@@ -106,7 +106,12 @@ public class ActionButton : Button, IActionRowItem
         }
         else if (change.Property == ActionProperty && Action is { } action)
         {
-            SetCurrentValue(TextProperty, action.Label);
+            // The words a view gives the button stay; else it says what its action does.
+            if (string.IsNullOrEmpty(Text) || Text == change.GetOldValue<ActionDescriptor?>()?.Label)
+            {
+                SetCurrentValue(TextProperty, action.Label);
+            }
+
             SetCurrentValue(KeysProperty, action.Shortcut);
             SetCurrentValue(ToolTip.TipProperty, action.ToolTip);
         }

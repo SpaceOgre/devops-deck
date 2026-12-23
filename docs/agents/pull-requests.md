@@ -110,8 +110,11 @@ A new field of the row: `PullRequestSnapshot` (cached as JSON, `PullRequestsJson
 (`PullRequestComments`), a diff and its files (`DiffFiles`). What a part reads is in its `Loads`; the pane's one
 `Loads` holds them, so a new selection stops it and the pane disposes it.
 
-- The header (id, badges, title, "wants to merge") and the action buttons stay on top of four **tabs**: Overview,
-  Comments, Files, Commits. Overview comes first because it answers "can this merge?".
+- [The header, the attention box and the one row of buttons](#above-the-tabs) stay on top of four **tabs**: Overview,
+  Comments, Files, Commits. Overview comes first because it answers "can this merge?": the description (a long one folded
+  with **Show all**, `FoldedContent`; opened, it stays open for that pull request), then checks beside reviewers
+  (`SectionPair`), then work items. The reviewers' heading says how many approved, and under it stands each reviewer policy
+  in Azure DevOps' own words, never "1 of 2": whose vote counts is the policy's to say.
 - **A pull request opens on Overview at the top; going back to one shows the tab it was left on** and each tab's
   scroll place (`PullRequestPaneMemory`: the last 50, in memory). One tab kept across pull requests was tried and
   dropped: with it, moving down the list read the Files or Commits of every row passed. A refresh never
@@ -133,6 +136,33 @@ the view's `TabBar` and scroll viewers, `PullRequestKeyHints`, `PullRequestTabsT
 actions guide](actions.md#a-new-action); here its descriptor is in `PullRequestActions`, its line in
 `PullRequestDetailViewModel` (a thread's in `PullRequestComments`, a check's in `PullRequestChecks`) and its key in
 `PullRequestKeyboard`.
+
+### Above the tabs
+
+`PullRequestPaneTop` (the pane's `Top`) says what shows; the actions, their checks, words and requests are the pane's own.
+The pieces are the design system's ([Detail pane pieces](design-system.md#detail-pane-pieces)).
+
+- **The attention box** (`PullRequestAttention.Of`, in Core): at most three lines, the most important first, whose status is
+  the box's colour. In order: closed, or a draft (each stands alone); merge conflicts; required checks failed or expired;
+  who rejected it or waits for the author; which reviews it waits for; required checks running or waiting; the merge queue's
+  words; and, only when nothing stops it, that it is approved with the required checks passed. Only what was read is said:
+  before the details are read that may be nothing, and then there is no box. Optional checks and open comments are not in it.
+- **The buttons**, coloured first: **Reactivate** alone on an abandoned one, **Publish** on a draft (votes and auto-complete
+  off, with the reason under the row), **Set auto-complete** on my own, else **Approve**. A completed one has only More.
+- **The vote is one button.** Without a vote of mine a click approves (the dialog asks first) and the arrow has the other
+  votes. With one it says it ("Approved", "You rejected") and only opens the menu: that vote is ticked and **Reset my vote**
+  is last. A vote Azure DevOps reset is no vote, so it is Approve again.
+- **Auto-complete is on** opens who set it, with which merge strategy, and Cancel.
+- **More**: Mark as draft (my own), Flag or Remove flag, Send to Claude, Copy id, Copy link, Open in browser, and what did
+  not fit in the row. Nothing that writes on a closed one. The Merge queue page's own actions stand first.
+- **The note** at the right, on my own only (`PullRequestPresenter.OwnNote`): the place in the merge queue, else that my own
+  vote does not count, when the branch's policy says so.
+- **"Read 10:30"** stands out, with "press F5", when the pane is more than two minutes older than the list or tab that holds
+  it (`IPullRequestDetailHost.LastRead`), or a read failed; not while it is being read, and never on a closed one.
+
+A new action: a button in `PullRequestDetailView.axaml`'s row or a line of `PullRequestPaneTop.More`; `PullRequestPaneTopTests`
+fails while one is in neither. Also there: `PullRequestAttentionTests` (the box) and `PullRequestPaneTopViewTests` (every state
+from 400 px, also with large text).
 
 ## What is read, and when
 
@@ -221,8 +251,8 @@ built by one method so that the dialog shows what is sent:
   it goes to the profile's. The dialog names it and why.
 - **After the merge** (`SetAutoComplete.Options`): the pull request's own completion options, else the user's in
   Settings (`AutoCompleteDefaults`). The web remembers the user's last choice, but no documented REST call reads that,
-  so the app keeps its own. The dialog says both options and where they come from; the line under the title names
-  none, since an option named without on or off reads as on.
+  so the app keeps its own. The dialog says both options and where they come from; the line in the
+  "Auto-complete is on" menu names none, since an option named without on or off reads as on.
 - **Merge queue**: a place shows only when the profile names the queue's status context. `MergeQueueStatus` reads the
   queue's text as the profile describes it ([The queue in the profile](merge-queue.md#the-queue-in-the-profile)),
   `MergeQueueState.Of` says where the pull request stands,
@@ -238,7 +268,7 @@ badge's tooltip.
 
 ## Tags
 
-Azure DevOps' labels, as chips under the title with a × and **+ Tag** (`TagPullRequest`, `Shared/Tags/`: `TagEditor`,
+Azure DevOps' labels, as chips under the buttons with a × and **+ Tag** (`TagPullRequest`, `Shared/Tags/`: `TagEditor`,
 `TagEditorView`, the same on a work item).
 
 - **Null is not empty.** An answer without `labels` means not known (whether the list always sends them is

@@ -98,6 +98,10 @@ public sealed class TitleFirstRowPanel : Panel
 
     protected override Size MeasureOverride(Size availableSize)
     {
+        // Where the parts stand follows this measure. Avalonia keeps the old places when a panel measured for a new constraint
+        // is then given the same slot as before.
+        InvalidateArrange();
+
         var infinite = new Size(double.PositiveInfinity, availableSize.Height);
         foreach (var child in Children)
         {

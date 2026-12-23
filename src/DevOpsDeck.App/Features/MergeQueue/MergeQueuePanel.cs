@@ -281,6 +281,9 @@ public sealed partial class MergeQueuePanel : ObservableObject, IPullRequestDeta
     public PullRequestSnapshot? Find(int id) =>
         _rows.TryGetValue(id, out var row) && row.Entry is { } entry ? entry.PullRequest : PullRequestLists.Peek(Connection)?.Find(id);
 
+    /// <summary>The queue's own read.</summary>
+    public (DateTimeOffset? At, bool Failed) LastRead(PullRequestRowViewModel row) => (Lists?.Source.LastUpdated, Lists?.Error is not null);
+
     /// <summary>An action changed the selected pull request: the queue is read again.</summary>
     public void RefreshFor(PullRequestRowViewModel row)
     {
@@ -550,5 +553,6 @@ public sealed partial class MergeQueuePanel : ObservableObject, IPullRequestDeta
         OnPropertyChanged(nameof(CutText));
         OnPropertyChanged(nameof(EmptyText));
         OnPropertyChanged(nameof(ScopeText));
+        Detail.PullRequest.Top.RefreshRead();
     }
 }

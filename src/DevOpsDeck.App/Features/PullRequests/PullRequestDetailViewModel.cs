@@ -134,6 +134,7 @@ public sealed partial class PullRequestDetailViewModel : ObservableObject, IPane
                 }
             }
         };
+        Top = new PullRequestPaneTop(this, _lists);
         _files = new FilesTabFiles(this);
         FileDiff = new FileDiffViewModel(_files, settings.Current.DiffOptions.Mode);
         _commitFiles = new OpenCommitFiles(this);
@@ -230,6 +231,9 @@ public sealed partial class PullRequestDetailViewModel : ObservableObject, IPane
     /// placeholders.
     /// </summary>
     public IMarkdownImages? DescriptionImages { get; init; }
+
+    /// <summary>What the pane says and offers above its tabs.</summary>
+    public PullRequestPaneTop Top { get; }
 
     /// <summary>The selection, moved by j/k and kept when the lists change.</summary>
     public RowSelection<PullRequestRowViewModel> Selection { get; }
@@ -590,8 +594,6 @@ public sealed partial class PullRequestDetailViewModel : ObservableObject, IPane
     /// <summary>Starts a new thread on the pull request (N).</summary>
     public BoundAction NewCommentAction { get; }
 
-    public bool CanVote => Selected?.Snapshot is not null;
-
     public bool IsAutoCompleteSet => Selected?.Snapshot?.AutoCompleteSetBy is not null;
 
     /// <summary>
@@ -608,20 +610,11 @@ public sealed partial class PullRequestDetailViewModel : ObservableObject, IPane
     /// <summary>Whether I flagged the selected pull request: the pane shows Remove flag instead of Flag.</summary>
     public bool IsFlaggedByMe => Selected?.Snapshot?.FlaggedByMe ?? false;
 
-    /// <summary>
-    /// Whether the selected pull request is a draft: Publish is then its first, primary button (votes are off on a
-    /// draft), and Mark as draft is hidden.
-    /// </summary>
+    /// <summary>Whether the selected pull request is a draft: votes are off, and Mark as draft is hidden.</summary>
     public bool IsDraft => Selected?.Snapshot?.IsDraft == true;
 
     /// <summary>Abandoned: Reactivate is then the main button.</summary>
     public bool IsAbandoned => Selected?.Snapshot?.State == PullRequestState.Abandoned;
-
-    /// <summary>Publish shows on a draft that is not abandoned.</summary>
-    public bool ShowPublish => IsDraft && !IsAbandoned;
-
-    /// <summary>Approve is the main button unless Publish or Reactivate is.</summary>
-    public bool IsApprovePrimary => !IsDraft && !IsAbandoned;
 
     /// <summary>
     /// Whether Mark as draft shows: on a published pull request of mine. On someone else's it would be disabled on
@@ -2027,6 +2020,7 @@ public sealed partial class PullRequestDetailViewModel : ObservableObject, IPane
     {
         OnPropertyChanged(nameof(IsLoadingDetails));
         OnPropertyChanged(nameof(DetailsError));
+        Top.RefreshRead();
         OnPropertyChanged(nameof(ShowNoChecksText));
         OnPropertyChanged(nameof(CommentsTab));
         OnPropertyChanged(nameof(FilesTabCount));
@@ -2093,10 +2087,16 @@ public sealed partial class PullRequestDetailViewModel : ObservableObject, IPane
         {
             // The checks shown again (a refresh, the details loaded): their links too, the cursor kept on the same check.
             Checks.Show(keep: true);
+            Top.Refresh();
             if (Selected is { NeedsDetails: false, Snapshot: { } pr } selected && NeedsCompletionRead(pr) && !_description.IsLoading)
             {
                 StartPrFields(selected, pr);
             }
+        }
+
+        if (e.PropertyName == nameof(PullRequestRowViewModel.FetchedAt))
+        {
+            Top.RefreshRead();
         }
 
         if (e.PropertyName == nameof(PullRequestRowViewModel.Tags))
@@ -2120,17 +2120,15 @@ public sealed partial class PullRequestDetailViewModel : ObservableObject, IPane
     private void Refresh()
     {
         OnPropertyChanged(nameof(AutoCompleteUnavailableReason));
-        OnPropertyChanged(nameof(CanVote));
         OnPropertyChanged(nameof(IsAutoCompleteSet));
         OnPropertyChanged(nameof(IsReadOnly));
         OnPropertyChanged(nameof(IsFlaggedByMe));
         OnPropertyChanged(nameof(IsDraft));
         OnPropertyChanged(nameof(IsAbandoned));
-        OnPropertyChanged(nameof(ShowPublish));
-        OnPropertyChanged(nameof(IsApprovePrimary));
         OnPropertyChanged(nameof(ShowMarkAsDraft));
         ShowTags();
         _bound.Refresh();
         Comments.RefreshActions();
+        Top.Refresh();
     }
 }

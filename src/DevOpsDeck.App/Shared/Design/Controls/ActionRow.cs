@@ -186,6 +186,9 @@ public class ActionRow : Panel
 
     protected override Size MeasureOverride(Size availableSize)
     {
+        // The parts are placed again after every measure (see TitleFirstRowPanel).
+        InvalidateArrange();
+
         var width = availableSize.Width;
         var focused = Children.FirstOrDefault(c => c.IsKeyboardFocusWithin);
         var offered = Offered().ToList();

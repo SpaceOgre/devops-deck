@@ -84,6 +84,7 @@
     "PersonCardTests",
     "PersonDescriptorsTests",
     "PipelineRowLayoutTests",
+    "PullRequestPaneTopViewTests",
     "ReleaseRowLayoutTests",
     "RequeueKeyTests",
     "SendToClaudeDialogTests",

@@ -37,6 +37,12 @@ public sealed class PullRequestPaneMemory
     /// <summary>Records the set of collapsed folders of <paramref name="id"/>'s file tree (the tree changes it in place).</summary>
     public void SetCollapsed(int id, HashSet<string> collapsed) => Touched(id).Collapsed = collapsed;
 
+    /// <summary>Whether <paramref name="id"/>'s long description was opened with "Show all".</summary>
+    public bool IsDescriptionOpen(int id) => _entries.TryGetValue(id, out var node) && node.Value.IsDescriptionOpen;
+
+    /// <summary>Records that <paramref name="id"/>'s long description was opened, or folded again.</summary>
+    public void SetDescriptionOpen(int id, bool open) => Touched(id).IsDescriptionOpen = open;
+
     private Entry Touched(int id)
     {
         if (_entries.TryGetValue(id, out var node))
@@ -75,5 +81,7 @@ public sealed class PullRequestPaneMemory
         public Dictionary<PullRequestTab, double> Offsets { get; } = [];
 
         public HashSet<string>? Collapsed { get; set; }
+
+        public bool IsDescriptionOpen { get; set; }
     }
 }

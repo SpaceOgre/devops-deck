@@ -1,7 +1,7 @@
 <!--
   The detail pane for the selected pull request (part of the slice's public contract; the home page shows it too): the
-  title, branches and actions with their shortcuts above four tabs (keys 1 to 4): Overview (checks, reviewers, linked
-  work items, the description rendered as Markdown), Comments (unresolved threads, then resolved collapsed; the selected
+  header, what needs attention first and one row of buttons above four tabs (keys 1 to 4): Overview (the description rendered
+  as Markdown, checks beside reviewers, linked work items), Comments (unresolved threads, then resolved collapsed; the selected
   one outlined, with its actions; long threads collapsed), Files (the latest iteration's files as a tree) and Commits.
   Each tab has its own scroll position, loading and error lines.
 -->
@@ -16,9 +16,6 @@
              x:Class="DevOpsDeck.App.Features.PullRequests.PullRequestDetailView"
              x:DataType="pr:PullRequestDetailViewModel">
     <UserControl.Resources>
-        <ItemsPanelTemplate x:Key="BadgePanel">
-            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}" />
-        </ItemsPanelTemplate>
         <ItemsPanelTemplate x:Key="ThreadPanel">
             <StackPanel Spacing="{StaticResource Space.Comment}" />
         </ItemsPanelTemplate>
@@ -123,6 +120,12 @@
         </DataTemplate>
     </UserControl.Resources>
 
+    <UserControl.DataTemplates>
+        <DataTemplate x:DataType="pr:PullRequestBadge">
+            <c:Badge Text="{Binding Text}" Tone="{Binding Tone}" ToolTip.Tip="{Binding Tip}" VerticalAlignment="Center" />
+        </DataTemplate>
+    </UserControl.DataTemplates>
+
     <UserControl.Styles>
         <!-- A check's Re-queue shows while its row has the cursor or the pointer (it is still reached with Tab). -->
         <Style Selector="Button.requeue">
@@ -166,74 +169,70 @@
              Full-page diff uses the same workspace with only the compact PR header. A commit has its own header. -->
         <DockPanel>
             <c:ReadableWidth DockPanel.Dock="Top" IsVisible="{Binding ShowsFullPrHeader}">
-            <StackPanel Margin="{StaticResource Inset.PaneHeader}" Spacing="{StaticResource Space.6}">
-                <TextBlock Classes="small muted" Text="{Binding Selected.UpdatedText}"
-                           ToolTip.Tip="{Binding Selected.UpdatedToolTip}"
-                           IsVisible="{Binding Selected.UpdatedText, Converter={x:Static StringConverters.IsNotNullOrEmpty}, FallbackValue=False}" />
-                <!-- Header -->
-                <StackPanel Spacing="{StaticResource Space.2}">
-                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
-                        <c:StatusDot Status="{Binding Selected.Status, FallbackValue=Neutral}" ShowGlyph="True" />
-                        <SelectableTextBlock Classes="mono muted" Text="{Binding Selected.IdText}" VerticalAlignment="Center" />
-                        <ItemsControl ItemsSource="{Binding Selected.Summary}" ItemsPanel="{StaticResource BadgePanel}">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="pr:PullRequestBadge">
-                                    <c:Badge Text="{Binding Text}" Tone="{Binding Tone}" />
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </StackPanel>
-                    <SelectableTextBlock Classes="heading" Text="{Binding Selected.Title}" TextWrapping="Wrap" />
-                    <tags:TagEditorView DataContext="{Binding TagEditing}" />
+            <StackPanel Margin="{StaticResource Inset.PaneHeader}" Spacing="{StaticResource Space.3}">
+                <c:PaneHeader Id="{Binding Selected.IdText}" Place="{Binding Selected.Repository}" Title="{Binding Selected.Title}"
+                              ReadAt="{Binding Selected.ReadAt}" IsReadOld="{Binding Top.IsReadOld}" Badge="{Binding Top.Badge}">
+                    <c:PaneHeader.Leading>
+                        <c:GlyphIcon Data="{StaticResource Icon.PullRequest}" Foreground="{DynamicResource Text.Secondary}" />
+                    </c:PaneHeader.Leading>
                     <!-- The avatar and the author's name are one item, so the line never separates or squeezes them; a
                          long branch wraps inside the pane instead of running past it. -->
-                    <WrapPanel ItemSpacing="{StaticResource Space.1}">
-                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}">
-                            <c:Avatar Person="{Binding Selected.AuthorPerson, FallbackValue={x:Null}}" />
-                            <SelectableTextBlock Classes="secondary" Text="{Binding Selected.Author}" VerticalAlignment="Center" />
-                        </StackPanel>
-                        <TextBlock Classes="muted" Text="wants to merge" VerticalAlignment="Center" />
-                        <SelectableTextBlock Classes="mono secondary" Text="{Binding Selected.SourceBranch}" TextWrapping="Wrap" VerticalAlignment="Center" />
-                        <TextBlock Classes="muted" Text="into" VerticalAlignment="Center" />
-                        <SelectableTextBlock Classes="mono secondary" Text="{Binding Selected.TargetBranch}" TextWrapping="Wrap" VerticalAlignment="Center" />
-                        <TextBlock Classes="muted" Text="{Binding Selected.Repository, StringFormat='in {0}'}" VerticalAlignment="Center" />
-                        <TextBlock Classes="muted" Text="{Binding Selected.Age, StringFormat='· opened {0} ago'}" VerticalAlignment="Center" />
-                    </WrapPanel>
-                    <TextBlock Classes="small secondary" Text="{Binding Selected.StateLine}" TextWrapping="Wrap"
-                               IsVisible="{Binding Selected.StateLine, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}">
+                        <c:Avatar Person="{Binding Selected.AuthorPerson, FallbackValue={x:Null}}" />
+                        <SelectableTextBlock Classes="secondary" Text="{Binding Selected.Author}" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <TextBlock Classes="muted" Text="{Binding Selected.Age, StringFormat='opened {0} ago'}" VerticalAlignment="Center" />
+                    <SelectableTextBlock Classes="mono secondary" Text="{Binding Selected.SourceBranch}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                    <TextBlock Classes="muted" Text="into" VerticalAlignment="Center" />
+                    <SelectableTextBlock Classes="mono secondary" Text="{Binding Selected.TargetBranch}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                </c:PaneHeader>
 
-                <!-- Actions: each goes through the confirm dialog, except Open, Flag and Remove flag (sent at once with Undo; Flag
-                     asks first when it would add you as a reviewer). -->
-                <StackPanel Spacing="{StaticResource Space.2}">
-                    <WrapPanel ItemSpacing="{StaticResource Space.2}" LineSpacing="{StaticResource Space.2}" IsVisible="{Binding CanVote}">
-                        <!-- On an abandoned one, Reactivate is the main action; every other write stays off. -->
-                        <c:ActionButton Classes="primary" For="{Binding ReactivateAction}" IsVisible="{Binding IsAbandoned}" />
-                        <!-- On a draft, Publish comes first as the primary action; votes are off until it is published. -->
-                        <c:ActionButton Classes="primary" For="{Binding PublishAction}" IsVisible="{Binding ShowPublish}" />
-                        <c:ActionButton Classes.primary="{Binding IsApprovePrimary}" For="{Binding ApproveAction}" />
-                        <c:ActionButton For="{Binding ApproveWithSuggestionsAction}" />
-                        <c:ActionButton For="{Binding WaitForAuthorAction}" />
-                        <c:ActionButton For="{Binding RejectAction}" />
-                        <c:ActionButton Classes="ghost" For="{Binding ResetVoteAction}" />
-                    </WrapPanel>
-                    <WrapPanel ItemSpacing="{StaticResource Space.2}" LineSpacing="{StaticResource Space.2}">
-                        <c:ActionButton For="{Binding SetAutoCompleteAction}" IsVisible="{Binding !IsAutoCompleteSet}" />
-                        <c:ActionButton For="{Binding CancelAutoCompleteAction}" IsVisible="{Binding IsAutoCompleteSet}" />
-                        <c:ActionButton For="{Binding MarkAsDraftAction}" IsVisible="{Binding ShowMarkAsDraft}" />
-                        <c:ActionButton For="{Binding FlagAction}" IsVisible="{Binding !IsFlaggedByMe}" />
-                        <c:ActionButton For="{Binding RemoveFlagAction}" IsVisible="{Binding IsFlaggedByMe}" />
-                        <c:ActionButton Classes="ghost" For="{Binding OpenAction}" />
-                        <Button Classes="ghost" Content="Send to Claude..." Command="{Binding SendToClaudeCommand}" IsVisible="{Binding HasClaude}" />
-                    </WrapPanel>
-                    <TextBlock Classes="small muted" Text="{Binding AutoCompleteUnavailableReason}" TextWrapping="Wrap"
-                               IsVisible="{Binding AutoCompleteUnavailableReason, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                </StackPanel>
+                <c:AttentionBox Status="{Binding Top.Attention.Status, FallbackValue=Neutral}" Title="{Binding Top.Attention.Title, FallbackValue={x:Null}}"
+                                Detail="{Binding Top.Attention.Detail, FallbackValue={x:Null}}" Subject="{Binding Selected.IdText}"
+                                Content="{Binding Top.Priority}" />
+
+                <!-- One row, then More. Each action goes through the confirm dialog, except Open, Copy, Flag and Remove flag. On my
+                     own pull request auto-complete stands before the vote, so its two buttons are here twice. -->
+                <c:ActionRow Subject="{Binding Selected.IdText}" More="{Binding Top.More}" Note="{Binding Top.Note}" Reason="{Binding AutoCompleteUnavailableReason}">
+                    <c:ActionButton Classes="primary" For="{Binding ReactivateAction}" c:ActionRow.IsOffered="{Binding Top.OffersReactivate}" />
+                    <c:ActionButton Classes="primary" For="{Binding PublishAction}" c:ActionRow.IsOffered="{Binding Top.OffersPublish}" />
+                    <c:ActionButton Classes="primary" For="{Binding SetAutoCompleteAction}" ShortText="Auto-complete" c:ActionRow.Shortens="1"
+                                    c:ActionRow.IsOffered="{Binding Top.OffersOwnAutoComplete}" />
+                    <c:ActionMenuButton Text="Auto-complete is on" ShortText="Auto-complete" Entries="{Binding Top.AutoCompleteOn}" c:ActionRow.Shortens="1"
+                                        c:ActionRow.IsOffered="{Binding Top.OffersOwnAutoCompleteOn}">
+                        <c:ActionMenuButton.Leading>
+                            <c:StatusDot Status="Succeeded" ShowGlyph="True" />
+                        </c:ActionMenuButton.Leading>
+                    </c:ActionMenuButton>
+                    <c:ActionMenuButton Classes.primary="{Binding Top.IsApprovePrimary}" For="{Binding ApproveAction}" Entries="{Binding Top.Votes}"
+                                        MenuName="Other votes" IsEnabled="{Binding Top.CanVoteNow}" c:ActionRow.Shortens="1" c:ActionRow.DropsText="3"
+                                        c:ActionRow.IsOffered="{Binding Top.OffersVote}">
+                        <c:ActionMenuButton.Leading>
+                            <c:GlyphIcon Data="{StaticResource Icon.Check}" />
+                        </c:ActionMenuButton.Leading>
+                    </c:ActionMenuButton>
+                    <c:ActionMenuButton Text="{Binding Top.GivenVoteText}" ShortText="{Binding Top.GivenVoteShortText}" Entries="{Binding Top.Votes}"
+                                        c:ActionRow.Shortens="1" c:ActionRow.DropsText="3" c:ActionRow.IsOffered="{Binding Top.OffersGivenVote}">
+                        <c:ActionMenuButton.Leading>
+                            <c:StatusDot Status="{Binding Top.GivenVoteStatus}" ShowGlyph="True" />
+                        </c:ActionMenuButton.Leading>
+                    </c:ActionMenuButton>
+                    <c:ActionButton For="{Binding SetAutoCompleteAction}" ShortText="Auto-complete" c:ActionRow.Shortens="1" c:ActionRow.Leaves="4"
+                                    c:ActionRow.IsOffered="{Binding Top.OffersAutoComplete}" />
+                    <c:ActionMenuButton Text="Auto-complete is on" ShortText="Auto-complete" Entries="{Binding Top.AutoCompleteOn}"
+                                        c:ActionRow.Shortens="1" c:ActionRow.Leaves="4" c:ActionRow.IsOffered="{Binding Top.OffersAutoCompleteOn}">
+                        <c:ActionMenuButton.Leading>
+                            <c:StatusDot Status="Succeeded" ShowGlyph="True" />
+                        </c:ActionMenuButton.Leading>
+                    </c:ActionMenuButton>
+                    <c:ActionButton For="{Binding NewCommentAction}" Text="Comment" c:ActionRow.Leaves="2" c:ActionRow.IsOffered="{Binding Top.OffersComment}" />
+                </c:ActionRow>
+                <tags:TagEditorView DataContext="{Binding TagEditing}" />
             </StackPanel>
             </c:ReadableWidth>
 
             <TextBlock DockPanel.Dock="Top" IsVisible="{Binding IsCommitOpen}" Classes="small muted" Margin="{StaticResource Inset.DiffHeader}"
-                       Text="{Binding Selected.UpdatedText}" ToolTip.Tip="{Binding Selected.UpdatedToolTip}" />
+                       Text="{Binding Selected.ReadAt, StringFormat='Read {0}'}" ToolTip.Tip="{Binding Selected.UpdatedToolTip}" />
             <Border DockPanel.Dock="Top" IsVisible="{Binding IsCommitOpen}" BorderBrush="{DynamicResource Border.Subtle}"
                     BorderThickness="{StaticResource Edge.Bottom}">
                 <StackPanel x:Name="CommitHeader"
@@ -275,7 +274,7 @@
                        ItemSpacing="{StaticResource Space.2}" LineSpacing="{StaticResource Space.1}">
                 <SelectableTextBlock Classes="mono muted" Text="{Binding Selected.IdText}" VerticalAlignment="Center" />
                 <TextBlock Text="{Binding Selected.Title}" TextWrapping="Wrap" VerticalAlignment="Center" />
-                <TextBlock Classes="small muted" Text="{Binding Selected.UpdatedText}" VerticalAlignment="Center"
+                <TextBlock Classes="small muted" Text="{Binding Selected.ReadAt, StringFormat='Read {0}'}" VerticalAlignment="Center"
                            ToolTip.Tip="{Binding Selected.UpdatedToolTip}" />
                 <Button x:Name="FullPageButton" Classes="ghost" Command="{Binding ToggleFullPageDiffCommand}"
                         ToolTip.Tip="Give the diff the whole content area, or leave full page (Z)">
@@ -434,129 +433,152 @@
                 <ScrollViewer Name="OverviewScroll" IsVisible="{Binding ShowsOverviewBody}">
                     <c:ReadableWidth>
                     <StackPanel Margin="{StaticResource Inset.PaneBody}" Spacing="{StaticResource Space.6}">
-                        <!-- Checks -->
-                        <StackPanel>
-                            <c:SectionHeader Title="Checks" Count="{Binding Selected.ChecksCount}" />
-                            <Separator />
-                            <!-- The summary, as Azure DevOps's Overview has it: required checks failed or waiting, optional ones, merge conflicts. -->
-                            <TextBlock Classes="small secondary" Text="{Binding Selected.ChecksSummaryText, FallbackValue={x:Null}}" TextWrapping="Wrap"
-                                       Margin="{StaticResource Inset.RowLine.Flush}"
-                                       IsVisible="{Binding Selected.ChecksSummaryText, Converter={x:Static StringConverters.IsNotNullOrEmpty}, FallbackValue=False}" />
-                            <!-- A check with a run or a page is a link on the Overview's cursor (j/k, Enter opens its run beside,
-                                 Shift+Enter or Ctrl+click in the browser); the others are plain text, a build policy's with why it has no run. -->
-                            <ItemsControl ItemsSource="{Binding Checks.Entries}">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="pr:CheckEntry">
-                                        <!-- A check that can be queued again shows Re-queue at its right while it has the cursor or the
-                                             pointer (Q on the cursor, or the palette); under a failed build check, why its run failed. -->
-                                        <StackPanel Classes="check-row" Classes.cursor="{Binding Link.IsCursor, FallbackValue=False}" Background="Transparent">
-                                            <DockPanel>
-                                                <Button DockPanel.Dock="Right" IsVisible="{Binding CanMakeOptional}"
-                                                        VerticalAlignment="Center" Margin="{StaticResource Inset.Label}"
-                                                        Content="Make optional…"
-                                                        Command="{Binding $parent[ItemsControl].((pr:PullRequestDetailViewModel)DataContext).Checks.MakeOptionalEntryCommand, FallbackValue={x:Null}}"
-                                                        CommandParameter="{Binding}" AutomationProperties.Name="{Binding MakeOptionalLabel}"
-                                                        ToolTip.Tip="{Binding MakeOptionalLabel}" />
-                                                <Panel DockPanel.Dock="Right" IsVisible="{Binding CanRequeue}" VerticalAlignment="Center" Margin="{StaticResource Inset.Label}">
-                                                    <Button Classes="requeue" Content="Re-queue"
-                                                            Command="{Binding $parent[ItemsControl].((pr:PullRequestDetailViewModel)DataContext).Checks.RequeueEntryCommand, FallbackValue={x:Null}}"
-                                                            CommandParameter="{Binding}" ToolTip.Tip="{Binding RequeueToolTip}"
-                                                            AutomationProperties.Name="{Binding RequeueToolTip}" />
-                                                </Panel>
-                                                <Panel>
-                                                    <c:LinkButton Classes="ghost" Classes.link-cursor="{Binding Link.IsCursor, FallbackValue=False}" Click="OnCheckClick"
-                                                            IsVisible="{Binding IsLink}" ToolTip.Tip="{Binding ToolTip}"
-                                                            AutomationProperties.Name="{Binding Row.Name}"
-                                                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                                                            Padding="0" BorderThickness="0"
-                                                            Content="{Binding}" ContentTemplate="{StaticResource CheckRowContent}" />
-                                                    <ContentControl Content="{Binding}" ContentTemplate="{StaticResource CheckRowContent}"
-                                                                    IsVisible="{Binding !IsLink}" ToolTip.Tip="{Binding ToolTip}" />
-                                                </Panel>
-                                            </DockPanel>
-                                            <!-- A newer run of the check's pipeline than the one the policy points at. -->
-                                            <c:LinkButton Classes="ghost" Classes.link-cursor="{Binding NewerLink.IsCursor, FallbackValue=False}" Click="OnNewerRunClick"
-                                                          IsVisible="{Binding HasNewer}" HorizontalAlignment="Left" Padding="0" BorderThickness="0"
-                                                          Margin="{StaticResource Inset.UnderTitle}" AutomationProperties.Name="{Binding NewerText}">
-                                                <TextBlock Classes="small secondary" Text="{Binding NewerText}" TextWrapping="Wrap" />
-                                            </c:LinkButton>
-                                            <TextBlock Classes="small muted mono" Text="{Binding FailureText}" TextWrapping="Wrap" MaxLines="2"
-                                                       TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding FailureText}"
-                                                       Margin="{StaticResource Inset.UnderTitle}" IsVisible="{Binding HasFailureText}" />
-                                            <!-- A failed check's first failed tests, then its tests and coverage in short. -->
-                                            <TextBlock Classes="small muted mono" Text="{Binding FailedTestNames}" TextWrapping="Wrap" MaxLines="2"
-                                                       TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding FailedTestNames}"
-                                                       Margin="{StaticResource Inset.UnderTitle}" IsVisible="{Binding HasFailedTestNames}" />
-                                            <TextBlock Classes="small secondary" Text="{Binding TestsSummary}" TextTrimming="CharacterEllipsis"
-                                                       Margin="{StaticResource Inset.UnderTitle}" IsVisible="{Binding HasTestsSummary}" />
-                                        </StackPanel>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                            <TextBlock Classes="small muted" Text="{Binding Selected.NoChecksText}" TextWrapping="Wrap"
-                                       Margin="{StaticResource Inset.RowLine.Flush}" IsVisible="{Binding ShowNoChecksText}" />
-                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" Margin="{StaticResource Inset.RowLine.Flush}"
-                                        IsVisible="{Binding IsLoadingDetails}">
-                                <c:StatusDot Status="Running" ShowGlyph="True" />
-                                <TextBlock Classes="small secondary" Text="Loading the checks, comments and policies…" VerticalAlignment="Center" />
-                            </StackPanel>
-                            <!-- The palette's re-queue named a check that changed since it was listed: why nothing started. -->
-                            <TextBlock Classes="small" Text="{Binding Checks.RequeueNotice}" TextWrapping="Wrap" Margin="{StaticResource Inset.RowLine.Flush}"
-                                       IsVisible="{Binding Checks.RequeueNotice, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                            <!-- Why the failed checks failed could not be read (their rows stay without the line). -->
-                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" Margin="{StaticResource Inset.RowLine.Flush}"
-                                        IsVisible="{Binding Checks.Failures.Error, Converter={x:Static ObjectConverters.IsNotNull}}">
-                                <c:StatusDot Status="Failed" ShowGlyph="True" VerticalAlignment="Top" />
-                                <TextBlock Classes="small" Text="{Binding Checks.Failures.Error}" TextWrapping="Wrap" />
-                            </StackPanel>
-                            <!-- The checks' test results could not be read (their rows stay without the line). -->
-                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" Margin="{StaticResource Inset.RowLine.Flush}"
-                                        IsVisible="{Binding Checks.Tests.Error, Converter={x:Static ObjectConverters.IsNotNull}}">
-                                <c:StatusDot Status="Failed" ShowGlyph="True" VerticalAlignment="Top" />
-                                <TextBlock Classes="small" Text="{Binding Checks.Tests.Error}" TextWrapping="Wrap" />
-                            </StackPanel>
-                            <!-- A failed check opened beside whose failed job could not be opened: why. -->
-                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" Margin="{StaticResource Inset.RowLine.Flush}"
-                                        IsVisible="{Binding Checks.OpenError, Converter={x:Static ObjectConverters.IsNotNull}}">
-                                <c:StatusDot Status="Failed" ShowGlyph="True" VerticalAlignment="Top" />
-                                <TextBlock Classes="small" Text="{Binding Checks.OpenError}" TextWrapping="Wrap" />
-                            </StackPanel>
-                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" Margin="{StaticResource Inset.RowLine.Flush}"
-                                        IsVisible="{Binding DetailsError, Converter={x:Static ObjectConverters.IsNotNull}}">
-                                <c:StatusDot Status="Failed" ShowGlyph="True" VerticalAlignment="Top" />
-                                <TextBlock Classes="small" Text="{Binding DetailsError}" TextWrapping="Wrap" />
-                            </StackPanel>
-                        </StackPanel>
+                        <!-- What it is about, rendered as Markdown (images through DescriptionImages, links through OpenLinkCommand);
+                             a long one is folded, so the checks can be seen without scrolling. -->
+                        <Panel AutomationProperties.Name="Description">
+                            <c:FoldedContent CutHeight="{StaticResource Size.Folded}" Spacing="{StaticResource Space.1}" IsOpen="{Binding Top.IsDescriptionOpen}"
+                                             IsVisible="{Binding Selected.HasDescription, FallbackValue=False}">
+                                <c:MarkdownView Markdown="{Binding Selected.Description}"
+                                                Images="{Binding DescriptionImages}"
+                                                LinkCommand="{Binding OpenLinkCommand}"
+                                                Mentions="{Binding Mentions}"
+                                                MentionCommand="{Binding OpenMentionCommand}"
+                                                MentionBrowserCommand="{Binding OpenMentionInBrowserCommand}" />
+                            </c:FoldedContent>
+                            <TextBlock Classes="small muted" Text="No description."
+                                       IsVisible="{Binding !Selected.HasDescription, FallbackValue=True}" />
+                        </Panel>
 
-                        <!-- Reviewers -->
-                        <StackPanel>
-                            <c:SectionHeader Title="Reviewers" Count="{Binding Selected.Reviewers.Count, StringFormat={}{0}}" />
-                            <Separator />
-                            <ItemsControl ItemsSource="{Binding Selected.Reviewers}">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="pr:ReviewerRow">
-                                        <c:ListRow Status="{Binding Status}" Person="{Binding Person}" Title="{Binding Name}" Metadata="{Binding Metadata}">
-                                            <c:ListRow.Trailing>
-                                                <c:GlyphIcon Data="{StaticResource Icon.Flag}" Foreground="{DynamicResource Text.Secondary}"
-                                                             IsVisible="{Binding IsFlagged}" Background="Transparent" VerticalAlignment="Center"
-                                                             ToolTip.Tip="{Binding FlagTip}" AutomationProperties.Name="{Binding FlagTip}" />
-                                            </c:ListRow.Trailing>
-                                        </c:ListRow>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                            <!-- The reviewer policies that apply (blocking or not), so the review state can be read; then what it waits for. -->
-                            <ItemsControl ItemsSource="{Binding Selected.ReviewerPolicies, FallbackValue={x:Null}}">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="pr:CheckRow">
-                                        <c:ListRow Status="{Binding Status}" Title="{Binding Name}" Metadata="{Binding Metadata}" />
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                            <TextBlock Classes="small secondary" Text="{Binding Selected.ReviewWaitingText, FallbackValue={x:Null}}" TextWrapping="Wrap"
-                                       Margin="{StaticResource Inset.RowLine.Flush}"
-                                       IsVisible="{Binding Selected.ReviewWaitingText, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}" />
-                        </StackPanel>
+                        <!-- Beside each other where both have room, else the checks first. -->
+                        <c:SectionPair>
+                            <!-- Checks -->
+                            <StackPanel>
+                                <c:SectionHeader Title="Checks" Count="{Binding Selected.ChecksCount}" />
+                                <Separator />
+                                <!-- The summary, as Azure DevOps's Overview has it: required checks failed or waiting, optional ones, merge conflicts. -->
+                                <TextBlock Classes="small secondary" Text="{Binding Selected.ChecksSummaryText, FallbackValue={x:Null}}" TextWrapping="Wrap"
+                                           Margin="{StaticResource Inset.RowLine.Flush}"
+                                           IsVisible="{Binding Selected.ChecksSummaryText, Converter={x:Static StringConverters.IsNotNullOrEmpty}, FallbackValue=False}" />
+                                <!-- A check with a run or a page is a link on the Overview's cursor (j/k, Enter opens its run beside,
+                                     Shift+Enter or Ctrl+click in the browser); the others are plain text, a build policy's with why it has no run. -->
+                                <ItemsControl ItemsSource="{Binding Checks.Entries}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="pr:CheckEntry">
+                                            <!-- A check that can be queued again shows Re-queue at its right while it has the cursor or the
+                                                 pointer (Q on the cursor, or the palette); under a failed build check, why its run failed. -->
+                                            <StackPanel Classes="check-row" Classes.cursor="{Binding Link.IsCursor, FallbackValue=False}" Background="Transparent">
+                                                <DockPanel>
+                                                    <Button DockPanel.Dock="Right" IsVisible="{Binding CanMakeOptional}"
+                                                            VerticalAlignment="Center" Margin="{StaticResource Inset.Label}"
+                                                            Content="Make optional…"
+                                                            Command="{Binding $parent[ItemsControl].((pr:PullRequestDetailViewModel)DataContext).Checks.MakeOptionalEntryCommand, FallbackValue={x:Null}}"
+                                                            CommandParameter="{Binding}" AutomationProperties.Name="{Binding MakeOptionalLabel}"
+                                                            ToolTip.Tip="{Binding MakeOptionalLabel}" />
+                                                    <Panel DockPanel.Dock="Right" IsVisible="{Binding CanRequeue}" VerticalAlignment="Center" Margin="{StaticResource Inset.Label}">
+                                                        <Button Classes="requeue" Content="Re-queue"
+                                                                Command="{Binding $parent[ItemsControl].((pr:PullRequestDetailViewModel)DataContext).Checks.RequeueEntryCommand, FallbackValue={x:Null}}"
+                                                                CommandParameter="{Binding}" ToolTip.Tip="{Binding RequeueToolTip}"
+                                                                AutomationProperties.Name="{Binding RequeueToolTip}" />
+                                                    </Panel>
+                                                    <Panel>
+                                                        <c:LinkButton Classes="ghost" Classes.link-cursor="{Binding Link.IsCursor, FallbackValue=False}" Click="OnCheckClick"
+                                                                IsVisible="{Binding IsLink}" ToolTip.Tip="{Binding ToolTip}"
+                                                                AutomationProperties.Name="{Binding Row.Name}"
+                                                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                                                Padding="0" BorderThickness="0"
+                                                                Content="{Binding}" ContentTemplate="{StaticResource CheckRowContent}" />
+                                                        <ContentControl Content="{Binding}" ContentTemplate="{StaticResource CheckRowContent}"
+                                                                        IsVisible="{Binding !IsLink}" ToolTip.Tip="{Binding ToolTip}" />
+                                                    </Panel>
+                                                </DockPanel>
+                                                <!-- A newer run of the check's pipeline than the one the policy points at. -->
+                                                <c:LinkButton Classes="ghost" Classes.link-cursor="{Binding NewerLink.IsCursor, FallbackValue=False}" Click="OnNewerRunClick"
+                                                              IsVisible="{Binding HasNewer}" HorizontalAlignment="Left" Padding="0" BorderThickness="0"
+                                                              Margin="{StaticResource Inset.UnderTitle}" AutomationProperties.Name="{Binding NewerText}">
+                                                    <TextBlock Classes="small secondary" Text="{Binding NewerText}" TextWrapping="Wrap" />
+                                                </c:LinkButton>
+                                                <TextBlock Classes="small muted mono" Text="{Binding FailureText}" TextWrapping="Wrap" MaxLines="2"
+                                                           TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding FailureText}"
+                                                           Margin="{StaticResource Inset.UnderTitle}" IsVisible="{Binding HasFailureText}" />
+                                                <!-- A failed check's first failed tests, then its tests and coverage in short. -->
+                                                <TextBlock Classes="small muted mono" Text="{Binding FailedTestNames}" TextWrapping="Wrap" MaxLines="2"
+                                                           TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding FailedTestNames}"
+                                                           Margin="{StaticResource Inset.UnderTitle}" IsVisible="{Binding HasFailedTestNames}" />
+                                                <TextBlock Classes="small secondary" Text="{Binding TestsSummary}" TextTrimming="CharacterEllipsis"
+                                                           Margin="{StaticResource Inset.UnderTitle}" IsVisible="{Binding HasTestsSummary}" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock Classes="small muted" Text="{Binding Selected.NoChecksText}" TextWrapping="Wrap"
+                                           Margin="{StaticResource Inset.RowLine.Flush}" IsVisible="{Binding ShowNoChecksText}" />
+                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" Margin="{StaticResource Inset.RowLine.Flush}"
+                                            IsVisible="{Binding IsLoadingDetails}">
+                                    <c:StatusDot Status="Running" ShowGlyph="True" />
+                                    <TextBlock Classes="small secondary" Text="Loading the checks, comments and policies…" VerticalAlignment="Center" />
+                                </StackPanel>
+                                <!-- The palette's re-queue named a check that changed since it was listed: why nothing started. -->
+                                <TextBlock Classes="small" Text="{Binding Checks.RequeueNotice}" TextWrapping="Wrap" Margin="{StaticResource Inset.RowLine.Flush}"
+                                           IsVisible="{Binding Checks.RequeueNotice, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                <!-- Why the failed checks failed could not be read (their rows stay without the line). -->
+                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" Margin="{StaticResource Inset.RowLine.Flush}"
+                                            IsVisible="{Binding Checks.Failures.Error, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                    <c:StatusDot Status="Failed" ShowGlyph="True" VerticalAlignment="Top" />
+                                    <TextBlock Classes="small" Text="{Binding Checks.Failures.Error}" TextWrapping="Wrap" />
+                                </StackPanel>
+                                <!-- The checks' test results could not be read (their rows stay without the line). -->
+                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" Margin="{StaticResource Inset.RowLine.Flush}"
+                                            IsVisible="{Binding Checks.Tests.Error, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                    <c:StatusDot Status="Failed" ShowGlyph="True" VerticalAlignment="Top" />
+                                    <TextBlock Classes="small" Text="{Binding Checks.Tests.Error}" TextWrapping="Wrap" />
+                                </StackPanel>
+                                <!-- A failed check opened beside whose failed job could not be opened: why. -->
+                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" Margin="{StaticResource Inset.RowLine.Flush}"
+                                            IsVisible="{Binding Checks.OpenError, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                    <c:StatusDot Status="Failed" ShowGlyph="True" VerticalAlignment="Top" />
+                                    <TextBlock Classes="small" Text="{Binding Checks.OpenError}" TextWrapping="Wrap" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" Margin="{StaticResource Inset.RowLine.Flush}"
+                                            IsVisible="{Binding DetailsError, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                    <c:StatusDot Status="Failed" ShowGlyph="True" VerticalAlignment="Top" />
+                                    <TextBlock Classes="small" Text="{Binding DetailsError}" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </StackPanel>
+
+                            <!-- Reviewers -->
+                            <StackPanel>
+                                <c:SectionHeader Title="Reviewers" Count="{Binding Selected.ApprovedText}" />
+                                <Separator />
+                                <!-- What the branch asks for, in Azure DevOps' own rule and whether it is met, blocking or not. -->
+                                <ItemsControl ItemsSource="{Binding Selected.ReviewerPolicies, FallbackValue={x:Null}}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="pr:CheckRow">
+                                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.2}" Margin="{StaticResource Inset.RowLine.Flush}">
+                                                <c:StatusDot Status="{Binding Status}" ShowGlyph="True" VerticalAlignment="Top" />
+                                                <TextBlock Grid.Column="1" Classes="small secondary" TextWrapping="Wrap">
+                                                    <Run Text="{Binding Name}" /><Run Text="{Binding Metadata, StringFormat=' · {0}'}" />
+                                                </TextBlock>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <ItemsControl ItemsSource="{Binding Selected.Reviewers}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="pr:ReviewerRow">
+                                            <c:ListRow Status="{Binding Status}" Person="{Binding Person}" Title="{Binding Name}" Metadata="{Binding Metadata}">
+                                                <c:ListRow.Trailing>
+                                                    <c:GlyphIcon Data="{StaticResource Icon.Flag}" Foreground="{DynamicResource Text.Secondary}"
+                                                                 IsVisible="{Binding IsFlagged}" Background="Transparent" VerticalAlignment="Center"
+                                                                 ToolTip.Tip="{Binding FlagTip}" AutomationProperties.Name="{Binding FlagTip}" />
+                                                </c:ListRow.Trailing>
+                                            </c:ListRow>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock Classes="small muted" Text="No reviewers." Margin="{StaticResource Inset.RowLine.Flush}"
+                                           IsVisible="{Binding !Selected.Reviewers.Count, FallbackValue=False}" />
+                            </StackPanel>
+                        </c:SectionPair>
 
                         <!-- Linked work items: a click (or Enter on the cursor) opens one beside, Ctrl+click (Shift+Enter) in the browser. -->
                         <StackPanel>
@@ -587,20 +609,6 @@
                                 <c:StatusDot Status="Failed" ShowGlyph="True" VerticalAlignment="Top" />
                                 <TextBlock Classes="small" Text="{Binding WorkItems.Error}" TextWrapping="Wrap" />
                             </StackPanel>
-                        </StackPanel>
-
-                        <!-- Description, rendered as Markdown (images through DescriptionImages, links through OpenLinkCommand) -->
-                        <StackPanel Spacing="{StaticResource Space.1}">
-                            <c:SectionHeader Title="Description" />
-                            <c:MarkdownView Markdown="{Binding Selected.Description}"
-                                            Images="{Binding DescriptionImages}"
-                                            LinkCommand="{Binding OpenLinkCommand}"
-                                            Mentions="{Binding Mentions}"
-                                            MentionCommand="{Binding OpenMentionCommand}"
-                                            MentionBrowserCommand="{Binding OpenMentionInBrowserCommand}"
-                                            IsVisible="{Binding Selected.HasDescription, FallbackValue=False}" />
-                            <TextBlock Classes="small muted" Text="No description."
-                                       IsVisible="{Binding !Selected.HasDescription, FallbackValue=True}" />
                         </StackPanel>
                     </StackPanel>
                     </c:ReadableWidth>

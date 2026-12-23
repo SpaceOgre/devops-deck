@@ -71,7 +71,7 @@ public class MergeQueueStateTests
         const string Both = "Not yet picked up by the queue. Its last word, 2h ago: Taken off the train: the reason is in its thread";
         var pr = Pr(removed);
 
-        await Assert.That(PullRequestPresenter.StateLine(pr, _now)).EndsWith(Both);
+        await Assert.That(PullRequestPresenter.DescribeQueue(pr, _now)).IsEqualTo(Both);
         await Assert.That(PullRequestPresenter.RowBadges(pr, _now).Single(b => b.Text == "Queue").ToolTip).IsEqualTo(Both);
         await Assert.That(MergeQueueRules.ToolTip(MergeQueueRules.Entries([pr], null)[0], _now)).EndsWith(Both + ".");
         await Assert.That(PullRequestPresenter.DescribeQueue(Pr(removed with { Since = null }), _now))
@@ -120,7 +120,7 @@ public class MergeQueueStateTests
         await Assert.That(state.IsInQueue).IsFalse();
         await Assert.That(PullRequestRules.RowStatus(removed)).IsEqualTo(StatusKind.Failed);
         await Assert.That(PullRequestPresenter.RowBadges(removed, _now).Single(b => b.Tone == BadgeTone.Failed).Text).IsEqualTo("Removed from queue");
-        await Assert.That(PullRequestPresenter.StateLine(removed, _now)).IsEqualTo("Taken off the train: the reason is in its thread");
+        await Assert.That(PullRequestPresenter.DescribeQueue(removed, _now)).IsEqualTo("Taken off the train: the reason is in its thread");
     }
 
     [Test]
@@ -176,8 +176,8 @@ public class MergeQueueStateTests
     {
         var pr = Pr(MergeQueueRulesTests.Waiting()) with { AutoCompleteSetBy = "Noor Sample" };
 
-        await Assert.That(PullRequestPresenter.StateLine(pr, _now))
-            .IsEqualTo("Auto-complete set by Noor Sample · On the platform, missing: Minimum number of reviewers");
+        await Assert.That(PullRequestPresenter.DescribeQueue(pr, _now))
+            .IsEqualTo("On the platform, missing: Minimum number of reviewers");
     }
 
     [Test]

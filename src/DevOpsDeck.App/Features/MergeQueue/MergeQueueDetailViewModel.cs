@@ -4,15 +4,16 @@ using DevOpsDeck.App.Features.PullRequests;
 using DevOpsDeck.App.Features.WorkItems;
 using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Connection;
+using DevOpsDeck.App.Shared.Design;
 using DevOpsDeck.App.Shared.Lists;
 using DevOpsDeck.App.Shell;
 
 namespace DevOpsDeck.App.Features.MergeQueue;
 
 /// <summary>
-/// The selected pull request of the queue: the page's own strip (its place, what the queue is doing, priority and the
-/// two priority actions) above the pull request slice's own detail pane (<see cref="PullRequest"/>, a
-/// <see cref="PullRequestDetailViewModel"/> with its tabs and actions), which follows this selection.
+/// The selected pull request of the queue, in the pull request slice's own detail pane (<see cref="PullRequest"/>, a
+/// <see cref="PullRequestDetailViewModel"/> with its tabs and actions), which follows this selection. The page gives that
+/// pane the queue's words for its attention box and its own actions for More (<see cref="PullRequestPaneTop.SetQueue"/>).
 /// </summary>
 public sealed partial class MergeQueueDetailViewModel : ObservableObject, IDisposable
 {
@@ -81,7 +82,7 @@ public sealed partial class MergeQueueDetailViewModel : ObservableObject, IDispo
     public BoundAction QueueRunAction { get; }
 
     /// <summary>
-    /// The strip's line: the queue's own sentence (<c>Car 2: inspection under way</c>). A pull request that left the queue
+    /// The queue's line in the attention box: the queue's own sentence (<c>Car 2: inspection under way</c>). A pull request that left the queue
     /// while it was read says so, with the queue's last word when that is why.
     /// </summary>
     public string? QueueLine => Selected switch
@@ -93,7 +94,7 @@ public sealed partial class MergeQueueDetailViewModel : ObservableObject, IDispo
         _ => null,
     };
 
-    /// <summary>The strip's second line: the queue it is in and since when.</summary>
+    /// <summary>The queue's second line: the queue it is in and since when.</summary>
     public string? QueueNote => Selected?.Entry is { } entry
         ? $"{MergeQueueRules.QueueKey(entry.PullRequest)} · {MergeQueueRules.AgeToolTip(entry, _panel.Now)}"
         : null;
@@ -144,7 +145,7 @@ public sealed partial class MergeQueueDetailViewModel : ObservableObject, IDispo
         }
     }
 
-    /// <summary>Shows the strip and its actions again: another row, or the selected one was read.</summary>
+    /// <summary>Shows the queue's words and actions again: another row, or the selected one was read.</summary>
     internal void Changed()
     {
         _bound.Refresh();
@@ -152,5 +153,14 @@ public sealed partial class MergeQueueDetailViewModel : ObservableObject, IDispo
         OnPropertyChanged(nameof(HasSelection));
         OnPropertyChanged(nameof(QueueLine));
         OnPropertyChanged(nameof(QueueNote));
+        if (Selected is not { Entry: { } entry } row || QueueLine is not { } line)
+        {
+            PullRequest.Top.SetQueue(null, []);
+            return;
+        }
+
+        PullRequest.Top.SetQueue(
+            new PullRequestQueueWords(row.IsKept ? StatusKind.Neutral : PullRequestAttention.ToStatus(entry.Queue.Tone), line, QueueNote, row.IsPriority),
+            [MenuEntry.For(row.IsPriority ? RemovePriorityAction : MakePriorityAction), MenuEntry.For(QueueRunAction)]);
     }
 }

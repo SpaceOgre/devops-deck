@@ -11,6 +11,7 @@ public abstract partial class FetchedRow : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(UpdatedText))]
     [NotifyPropertyChangedFor(nameof(UpdatedToolTip))]
+    [NotifyPropertyChangedFor(nameof(ReadAt))]
     public partial DateTimeOffset? FetchedAt { get; private set; }
 
     /// <summary>
@@ -26,6 +27,9 @@ public abstract partial class FetchedRow : ObservableObject
 
     /// <summary>Whether the row's title is greyed: a kept row, and what a slice greys besides.</summary>
     public virtual bool IsMuted => IsKept;
+
+    /// <summary>When it was read, for a pane's header: <c>10:30</c>; null before the first read.</summary>
+    public string? ReadAt => FetchedAt is { } at ? TimeZoneInfo.ConvertTime(at, TimeZoneInfo.Local).ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture) : null;
 
     public string UpdatedText => TimeText.Status(FetchedAt, isRefreshing: false, TimeProvider.System);
 
