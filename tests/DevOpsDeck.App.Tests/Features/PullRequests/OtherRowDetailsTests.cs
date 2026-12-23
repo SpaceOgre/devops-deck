@@ -26,7 +26,7 @@ public class OtherRowDetailsTests
         var row = panel.Other.Single(r => r.Id == 4824);
         await Assert.That(row.Snapshot!.DetailsLoaded).IsFalse();
         await Assert.That(row.ChecksCount).IsEmpty();
-        await Assert.That(row.Summary.Select(b => b.Text)).Contains("Checks not loaded");
+        await Assert.That(PullRequestPresenter.SummaryBadges(row.Snapshot!).Select(b => b.Text)).Contains("Checks not loaded");
     }
 
     [Test]
@@ -52,7 +52,7 @@ public class OtherRowDetailsTests
         await Assert.That(row.Snapshot.ChecksSummary).IsEqualTo(CheckState.Running);
         await Assert.That(row.Checks.Select(c => c.Name)).IsEquivalentTo(["billing-web CI"]);
         await Assert.That(row.ChecksCount).IsEqualTo("1");
-        await Assert.That(row.Summary.Select(b => b.Text)).Contains("Checks running");
+        await Assert.That(PullRequestPresenter.SummaryBadges(row.Snapshot!).Select(b => b.Text)).Contains("Checks running");
         await Assert.That(fixtures.Handler.Unmapped).IsEmpty();
 
         // Auto-complete on it now gets the branch's merge strategy policy instead of the connection's default.
@@ -77,7 +77,7 @@ public class OtherRowDetailsTests
         await Assert.That(row.Status).IsEqualTo(StatusKind.Succeeded);
         await Assert.That(row.Snapshot!.UnresolvedComments).IsNotNull();
         await Assert.That(row.Badges).IsNotEquivalentTo(before);
-        await Assert.That(row.Summary.Select(b => b.Text)).Contains("Checks passed");
+        await Assert.That(PullRequestPresenter.SummaryBadges(row.Snapshot!).Select(b => b.Text)).Contains("Checks passed");
     }
 
     [Test]

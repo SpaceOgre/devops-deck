@@ -582,7 +582,7 @@ the selection's tab: `IPaneSubject` (on every kind's row), `IPanePage.Subject` o
   narrow window the opened item shows on the stage (the side pane has the focus). An unknown kind or an id that cannot
   be read is the notice or tab error of **Items by id**.
 - **Closed pull requests** (read by id: the lists hold active ones only): `PullRequestSnapshot.State` from the read's
-  own `status` (no request of its own); the header's first badge says "Completed" or "Abandoned", and votes, auto-complete
+  own `status` (no request of its own); the header's badge says "Completed" or "Abandoned", and votes, auto-complete
   (set and cancel), publish, mark as draft, a new comment, a comment on a line, reply, resolve and reactivate are off with
   the reason ("!4760 is completed; nothing more can be sent to it.", `PullRequestRules.Closed`). Open, copy and the
   diff still work; an abandoned one also has **Reactivate** (see **Abandoned** under

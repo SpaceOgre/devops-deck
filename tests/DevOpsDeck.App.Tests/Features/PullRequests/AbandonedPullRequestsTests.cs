@@ -279,7 +279,7 @@ public class AbandonedPullRequestsTests
         await Assert.That(row.Status).IsEqualTo(StatusKind.Neutral);
         await Assert.That(row.Badges.Select(b => (b.Text, b.Tone))).IsEquivalentTo([("Abandoned", BadgeTone.Neutral)]);
         await Assert.That(row.Badges[0].ToolTip).StartsWith("Abandoned on 12 Dec 2026");
-        await Assert.That(row.Summary.Select(b => b.Text)).IsEquivalentTo(["Abandoned"]);
+        await Assert.That(PullRequestPresenter.StateBadge(pr)!.Text).IsEqualTo("Abandoned");
     }
 
     [Test]

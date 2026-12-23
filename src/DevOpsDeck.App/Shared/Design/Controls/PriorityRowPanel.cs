@@ -86,6 +86,9 @@ public sealed class PriorityRowPanel : Panel
 
     protected override Size MeasureOverride(Size availableSize)
     {
+        // The parts are placed again after every measure (see TitleFirstRowPanel).
+        InvalidateArrange();
+
         var parts = Children.Where(c => c.IsVisible).ToList();
         foreach (var child in parts)
         {

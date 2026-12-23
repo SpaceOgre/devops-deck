@@ -30,7 +30,7 @@ public sealed partial class CodeHealthTests
     // Rule 2. The classes over the limit, all their partial files together, each rounded up to the next 25 lines.
     private static readonly Dictionary<string, int> _largeClasses = new()
     {
-        ["PullRequestDetailViewModel"] = 3425,
+        ["PullRequestDetailViewModel"] = 3400,
         ["DiffView"] = 1850,
         ["BacklogBoard"] = 1250,
         ["WorkItemDetailViewModel"] = 1300,

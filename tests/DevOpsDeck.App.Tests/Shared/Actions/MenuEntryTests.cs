@@ -44,6 +44,29 @@ public class MenuEntryTests
         await Assert.That(new MenuEntry("Set by Alex Example").CanRun).IsFalse();
     }
 
+    [Test]
+    public async Task A_line_runs_with_its_buttons_parameter_and_not_while_its_button_is_off()
+    {
+        var ran = new List<string>();
+        var command = new RelayCommand<string>(p => ran.Add(p!), p => p == "4101");
+        var line = new MenuEntry("Open", command) { Parameter = "4101" };
+
+        line.Run();
+        (line with { IsOff = true }).Run();
+        (line with { Parameter = "4102" }).Run();
+
+        await Assert.That((line.CanRun, (line with { IsOff = true }).CanRun, (line with { Parameter = "4102" }).CanRun)).IsEqualTo((true, false, false));
+        await Assert.That(ran).IsEquivalentTo(["4101"]);
+    }
+
+    [Test]
+    public async Task A_button_with_several_lines_stands_between_rules()
+    {
+        var joined = MenuEntry.Join([[Entry("a")], [Entry("b"), Entry("c")], [Entry("d")], [Entry("e")]]);
+
+        await Assert.That(string.Join(" ", joined.Select(e => (e.StartsGroup ? "|" : string.Empty) + e.Name))).IsEqualTo("a |b c |d e");
+    }
+
     private static MenuEntry Entry(string name) => new(name, new RelayCommand(() => { })) { Name = name };
 
     private static BoundAction Action(string name, string key, string? reason) => new(

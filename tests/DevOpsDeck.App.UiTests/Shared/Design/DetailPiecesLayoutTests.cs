@@ -32,11 +32,11 @@ public class DetailPiecesLayoutTests
                     var width = pane - insets;
                     Layouts.ToWidth(window, width);
                     var where = string.Create(CultureInfo.InvariantCulture, $"{width}{(large ? " large" : string.Empty)}");
-                    found.AddRange(PastTheEdge(samples, width).Select(w => $"{where}: {w}"));
+                    found.AddRange(ActionRows.PastTheEdge(samples, width).Select(w => $"{where}: {w}"));
                     foreach (var row in samples.GetVisualDescendants().OfType<ActionRow>())
                     {
                         count++;
-                        found.AddRange(WrongIn(row).Select(w => $"{where} {row.Name}: {w}"));
+                        found.AddRange(ActionRows.WrongIn(row).Select(w => $"{where} {row.Name}: {w}"));
                     }
                 }
 
@@ -112,62 +112,6 @@ public class DetailPiecesLayoutTests
         Layouts.Settle(window);
         return (window, samples);
     }
-
-    private static IEnumerable<string> PastTheEdge(DetailPaneSamples samples, double width) =>
-        from control in samples.GetVisualDescendants().OfType<Control>()
-        // A ghost button's own padding may stand outside: what it shows is a text, which is checked.
-        where (control is TextBlock || (control is Button && !control.Classes.Contains("ghost"))) && control.IsEffectivelyVisible
-        let box = Boxes.Of(control, samples)
-        where box.X < -1.5 || box.Right > width + 1.5
-        select $"{Keys.Describe(control)} '{(control as TextBlock)?.Text}' at {box}";
-
-    private static IEnumerable<string> WrongIn(ActionRow row)
-    {
-        var parts = row.Shown.Append(row.MoreButton).ToList();
-        for (var i = 1; i < parts.Count; i++)
-        {
-            if (parts[i].Bounds.X < parts[i - 1].Bounds.Right)
-            {
-                yield return $"button {i} is over the one before it";
-            }
-
-            if (parts[i].Bounds.Y != parts[0].Bounds.Y)
-            {
-                yield return $"button {i} is on another line";
-            }
-        }
-
-        if (!row.Children[0].IsVisible || !row.MoreButton.IsVisible)
-        {
-            yield return "the first button or More went";
-        }
-
-        // Only the first button's text may be cut, and then nothing else is left in the row.
-        foreach (var part in parts.Skip(row.Shown.Count > 1 ? 0 : 1))
-        {
-            foreach (var text in part.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible))
-            {
-                if (text.TextLayout.TextLines.Any(l => l.HasCollapsed))
-                {
-                    yield return $"'{text.Text}' is cut";
-                }
-            }
-        }
-
-        var given = row.Children.OfType<IActionRowItem>().SelectMany(i => i.Entries).Concat(row.More ?? []).Select(Line).ToList();
-        var there = row.Shown.OfType<IActionRowItem>().SelectMany(i => i.Entries).Concat(row.MoreEntries).Select(Line).ToList();
-        foreach (var line in given.Except(there))
-        {
-            yield return $"{line} is in neither";
-        }
-
-        if (there.Count != given.Count)
-        {
-            yield return $"{there.Count} lines, not {given.Count}";
-        }
-    }
-
-    private static string Line(MenuEntry entry) => $"{entry.Text} [{entry.Keys}]";
 
     private static string Text(ActionRow row) =>
         $"{string.Join(", ", row.Shown.Select(Name))} | {string.Join(", ", row.MoreEntries.Select(e => e.Text))}";

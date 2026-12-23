@@ -27,6 +27,15 @@ public class TabBar : ItemsControl
 
     protected override AutomationPeer OnCreateAutomationPeer() => new TabBarAutomationPeer(this);
 
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        // A tab whose count came in the same layout as another height for the bar (see TitleFirstRowPanel) kept its old
+        // width, under the tab after it.
+        var size = base.MeasureOverride(availableSize);
+        ItemsPanelRoot?.InvalidateArrange();
+        return size;
+    }
+
     protected override void OnKeyDown(KeyEventArgs e)
     {
         ArgumentNullException.ThrowIfNull(e);

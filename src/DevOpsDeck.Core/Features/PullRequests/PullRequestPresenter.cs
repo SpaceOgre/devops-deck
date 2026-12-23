@@ -100,7 +100,7 @@ public sealed record ReviewerRow(string Name, StatusKind Status, string Metadata
 
 /// <summary>
 /// What a pull request looks like in words and labels: the row's badges and metadata, the detail pane's summary,
-/// checks, reviewers and state line. Pure functions of the snapshot, so <see cref="PullRequestRowViewModel"/> only
+/// checks and reviewers. Pure functions of the snapshot, so <see cref="PullRequestRowViewModel"/> only
 /// holds the results.
 /// </summary>
 public static class PullRequestPresenter
@@ -272,6 +272,44 @@ public static class PullRequestPresenter
         return $"{(reviewer.IsMe ? "You" : reviewer.Name)} flagged this pull request (Azure DevOps' reviewer flag: marked for attention).";
     }
 
+    /// <summary>The detail pane's badge beside the id: completed, abandoned or a draft; else null (the attention box says the rest).</summary>
+    public static PullRequestBadge? StateBadge(PullRequestSnapshot pr)
+    {
+        ArgumentNullException.ThrowIfNull(pr);
+        return pr.State switch
+        {
+            PullRequestState.Completed => new("Completed", BadgeTone.Succeeded),
+            PullRequestState.Abandoned => AbandonedBadge(pr),
+            _ => pr.IsDraft ? new("Draft", BadgeTone.Draft) : null,
+        };
+    }
+
+    /// <summary>
+    /// How many approved, for the reviewers' heading (<c>1 approved</c>): people, or groups while only a group's vote is
+    /// there, since a member's vote is also the group's. Null when nobody has.
+    /// </summary>
+    public static string? ApprovedText(PullRequestSnapshot pr)
+    {
+        ArgumentNullException.ThrowIfNull(pr);
+        var approved = pr.Reviewers.Where(r => !r.HasDeclined && r.Vote > PullRequestRules.NoVote).ToList();
+        var people = approved.Count(r => !r.IsGroup);
+        var count = people > 0 ? people : approved.Count;
+        return count == 0 ? null : $"{count.ToString(CultureInfo.InvariantCulture)} approved";
+    }
+
+    /// <summary>
+    /// What stands beside the buttons on my own pull request: its place in the merge queue, else that my own approval does not
+    /// count there (the branch's policy says so); null on someone else's and when neither is known.
+    /// </summary>
+    public static string? OwnNote(PullRequestSnapshot pr)
+    {
+        ArgumentNullException.ThrowIfNull(pr);
+        return pr is not { CreatedByMe: true, State: PullRequestState.Active, IsDraft: false } ? null
+            : MergeQueueState.Of(pr)?.Place is { } place ? $"{MergeQueueStatus.Ordinal(place)} in the merge queue"
+            : pr.CreatorVoteCounts == false ? "your own vote does not count here"
+            : null;
+    }
+
     /// <summary>The "Abandoned" badge, its tooltip saying when (<c>Abandoned on 12 Dec 2026</c>) when the answer said.</summary>
     public static PullRequestBadge AbandonedBadge(PullRequestSnapshot pr)
     {
@@ -283,16 +321,6 @@ public static class PullRequestPresenter
 
     /// <summary>The row's flag tooltip: the signed-in user flagged it.</summary>
     public const string FlaggedByMeTip = "You flagged this pull request.";
-
-    /// <summary>The line under the title in the detail pane: auto-complete, the queue, conflicts, comments.</summary>
-    public static string StateLine(PullRequestSnapshot pr, DateTimeOffset now) =>
-        string.Join(" · ", new[]
-        {
-            pr.AutoCompleteSetBy is { } setBy ? AutoCompleteLine(setBy, pr.Completion?.MergeStrategy) : null,
-            DescribeQueue(pr, now),
-            pr.HasConflicts ? "Merge conflicts" : null,
-            pr.UnresolvedComments is { } comments and > 0 ? Comments(comments) : null,
-        }.Where(s => s is not null));
 
     /// <summary>Who set auto-complete and, when the pull request names one, its merge strategy.</summary>
     public static string AutoCompleteLine(string setBy, PullRequestMergeStrategy? strategy) =>
@@ -437,7 +465,8 @@ public static class PullRequestPresenter
         _ => string.Empty,
     };
 
-    private static StatusKind VoteStatus(int vote) => vote switch
+    /// <summary>A vote's colour and icon.</summary>
+    public static StatusKind VoteStatus(int vote) => vote switch
     {
         > 0 => StatusKind.Succeeded,
         <= PullRequestRules.Rejected => StatusKind.Failed,

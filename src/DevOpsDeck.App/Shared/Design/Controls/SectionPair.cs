@@ -46,6 +46,9 @@ public class SectionPair : Panel
 
     protected override Size MeasureOverride(Size availableSize)
     {
+        // The parts are placed again after every measure (see TitleFirstRowPanel).
+        InvalidateArrange();
+
         var sections = Sections();
         var beside = IsBeside(availableSize.Width, sections.Count);
         var width = beside ? Half(availableSize.Width) : availableSize.Width;
@@ -68,7 +71,7 @@ public class SectionPair : Panel
         foreach (var section in sections)
         {
             var height = beside ? finalSize.Height : section.DesiredSize.Height;
-            section.Arrange(new Rect(x, y, beside ? Half(finalSize.Width) : finalSize.Width, height));
+            section.Arrange(new Rect(x, y, beside && x == 0 ? Half(finalSize.Width) : finalSize.Width - x, height));
             (x, y) = beside ? (x + Half(finalSize.Width) + ColumnSpacing, y) : (x, y + height + RowSpacing);
         }
 
@@ -79,5 +82,6 @@ public class SectionPair : Panel
 
     private bool IsBeside(double width, int count) => count == 2 && !double.IsInfinity(width) && width >= BesideFrom(MinSectionWidth, ColumnSpacing);
 
-    private double Half(double width) => (width - ColumnSpacing) / 2;
+    // Whole pixels, so the second section never ends a rounded pixel past the pane.
+    private double Half(double width) => Math.Floor((width - ColumnSpacing) / 2);
 }

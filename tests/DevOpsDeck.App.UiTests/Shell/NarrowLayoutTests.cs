@@ -156,10 +156,10 @@ public class NarrowLayoutTests
     private static void Fits(Control pane, Rect paneBox, Visual window, string at, List<string> found)
     {
         var parts = pane.GetVisualDescendants().OfType<Control>()
-            .Where(c => c is ActionButton or TabBarItem && c.IsEffectivelyVisible && c.Bounds.Width > 0)
+            .Where(c => c is ActionButton or ActionMenuButton or TabBarItem && c.IsEffectivelyVisible && c.Bounds.Width > 0)
             .Select(c => (Control: c, Box: Boxes.OrEmpty(c, window)))
             .ToList();
-        if (!parts.Any(p => p.Control is ActionButton))
+        if (!parts.Any(p => p.Control is ActionButton or ActionMenuButton))
         {
             found.Add($"{at}: no action button shown, so nothing was checked");
         }
