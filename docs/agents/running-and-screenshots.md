@@ -152,7 +152,7 @@ that add names to different pages do not touch the same line.
 - **Connect**: `connect` (Next or Check it, never the last button), `connect:address:<text>`, `connect:step:1|2|3` (fixture
   mode: with the address typed, or `fabrikam-other`), `another-organisation` (step 1 again) and `import-profile`.
 - **Any page, dialog and pane**: `preview` in an open reply or comment dialog (Write/Preview, as Ctrl+Shift+P),
-  `save-draft` there on a pull request (as Ctrl+S; then `publish-drafts` and `show-drafts`: [draft comments](draft-comments.md#publishing)),
+  `save-draft`, `publish-drafts`, `show-drafts` ([drafts](draft-comments.md#publishing)),
   `mention-suggest` (in a pull request comment or reply: the list of people for the `@` at the end of the typed text,
   so `reply,comment:Hi @ro,mention-suggest`) and `mention-pick[:<name>]` (inserts the selected person, or the one named),
   `open-details` (opens every Markdown `<details>` section shown, for a screenshot), `person-card[:<name>]` (opens a
