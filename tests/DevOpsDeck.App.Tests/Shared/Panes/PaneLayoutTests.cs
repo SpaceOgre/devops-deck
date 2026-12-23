@@ -239,4 +239,26 @@ public class PaneLayoutTests
             }
         }
     }
+
+    [Test]
+    public async Task An_item_in_the_main_area_has_the_page_s_place_and_the_page_its_selection_s()
+    {
+        // Wide: the item left; beside it the shown tab, or the page's detail pane under the strip.
+        await Assert.That(PaneLayout.Place(PaneMode.Wide, showsSelection: true, showsTab: false))
+            .IsEqualTo(new MainPlaces(PanePlace.Main, PanePlace.Side, PanePlace.Side, IsStripOnly: true));
+        await Assert.That(PaneLayout.Place(PaneMode.Wide, showsSelection: false, showsTab: true))
+            .IsEqualTo(new MainPlaces(PanePlace.Main, PanePlace.Hidden, PanePlace.Side, IsStripOnly: false));
+
+        // Narrow: one of the three at a time, under the strip.
+        await Assert.That(PaneLayout.Place(PaneMode.Narrow, showsSelection: false, showsTab: false))
+            .IsEqualTo(new MainPlaces(PanePlace.Main, PanePlace.Hidden, PanePlace.Main, IsStripOnly: true));
+        await Assert.That(PaneLayout.Place(PaneMode.Narrow, showsSelection: true, showsTab: false))
+            .IsEqualTo(new MainPlaces(PanePlace.Hidden, PanePlace.Main, PanePlace.Main, IsStripOnly: true));
+        await Assert.That(PaneLayout.Place(PaneMode.Narrow, showsSelection: false, showsTab: true))
+            .IsEqualTo(new MainPlaces(PanePlace.Hidden, PanePlace.Hidden, PanePlace.Main, IsStripOnly: false));
+
+        // Nothing beside, or the side pane hidden: the item alone.
+        await Assert.That(PaneLayout.Place(PaneMode.TwoColumns, showsSelection: true, showsTab: false))
+            .IsEqualTo(new MainPlaces(PanePlace.Main, PanePlace.Hidden, PanePlace.Hidden, IsStripOnly: false));
+    }
 }

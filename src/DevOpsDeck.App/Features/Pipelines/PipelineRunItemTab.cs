@@ -38,7 +38,7 @@ public sealed class PipelineRunItemTab : ItemTab<Snapshot<PipelineRunSnapshot>>,
     /// <param name="connection">The connection it is read from.</param>
     /// <param name="services">The app's services.</param>
     /// <param name="opener">What opens links beside, or null.</param>
-    /// <param name="panes">The window's pane focus: Ctrl+C copies a failed test's name only while the side pane has the
+    /// <param name="panes">The window's pane focus: Ctrl+C copies a failed test's name only while the tab's pane has the
     /// keyboard. Null (a tab built alone): never.</param>
     public PipelineRunItemTab(int id, ActiveConnection connection, AppServices services, IItemOpener? opener = null, PaneFocus? panes = null)
         : base(RefOf(id), services?.Time!, $"Run {IdText(id)}", IdText(id), KindIcons.PipelineRun)
@@ -56,8 +56,8 @@ public sealed class PipelineRunItemTab : ItemTab<Snapshot<PipelineRunSnapshot>>,
         _sightings.ItemsSeen += OnSeen;
         Detail = new PipelineRunDetailViewModel(this, services.Actions, services.Launcher, services.Clipboard, () => _rows, services.Settings, () => services.Connection.Current)
         {
-            // A side pane tab's cursor gets Ctrl+C only while the side pane has the keyboard.
-            IsPaneFocused = panes is null ? null : () => panes.IsSideFocused,
+            // A tab's cursor gets Ctrl+C only while its pane has the keyboard (beside, or in the main area).
+            IsPaneFocused = panes is null ? null : () => panes.Side?.HasFocus(Ref) ?? panes.IsSideFocused,
             Claude = services.Claude,
             DeployTargets = services.DeployTargets,
         };

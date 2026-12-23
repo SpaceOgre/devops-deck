@@ -45,6 +45,26 @@ public readonly record struct PaneLimits(double ListMin, double DetailMin, doubl
     public double WideWithoutListFrom => DetailMin + SideMin + Splitter;
 }
 
+/// <summary>Where a part of the window is drawn while an item has the main area (<see cref="PaneLayout.Place"/>).</summary>
+public enum PanePlace
+{
+    /// <summary>Not drawn (kept as it is).</summary>
+    Hidden,
+
+    /// <summary>In the page area.</summary>
+    Main,
+
+    /// <summary>In the side pane's column.</summary>
+    Side,
+}
+
+/// <summary>What is drawn where while an item has the main area.</summary>
+/// <param name="Item">The item.</param>
+/// <param name="Page">The page, its list hidden: its detail pane under the strip while the selection's tab is shown.</param>
+/// <param name="Strip">The side pane: its strip, over the whole place with <paramref name="IsStripOnly"/> false.</param>
+/// <param name="IsStripOnly">Only the strip: the item or the page shows under it.</param>
+public readonly record struct MainPlaces(PanePlace Item, PanePlace Page, PanePlace Strip, bool IsStripOnly);
+
 /// <summary>
 /// The column widths of a page with a list and a detail pane and the window's side pane:
 /// the user's saved widths (<c>listPaneWidth</c>, <c>sidePaneWidth</c>) where they fit; as the window narrows the list
@@ -106,6 +126,25 @@ public static class PaneLayout
         var shownList = ListWidth(page, savedList, limits);
         return new PaneWidths(PaneMode.Wide, shownList, page - limits.Splitter - shownList, side);
     }
+
+    /// <summary>
+    /// Where the item in the main area, the page and the side pane are drawn. Wide: the item in the page area, beside it
+    /// the side pane, or its strip with the page's detail pane under it. Narrow: one of them at a time in the page area, all
+    /// under the strip. Without a side pane shown: the item alone.
+    /// </summary>
+    /// <param name="mode">How the panes are laid out (<see cref="Compute"/> with the list hidden).</param>
+    /// <param name="showsSelection">The side pane shows the page's selection.</param>
+    /// <param name="showsTab">The side pane shows an item's tab.</param>
+    public static MainPlaces Place(PaneMode mode, bool showsSelection, bool showsTab) => mode switch
+    {
+        PaneMode.Wide => new MainPlaces(PanePlace.Main, showsSelection ? PanePlace.Side : PanePlace.Hidden, PanePlace.Side, !showsTab),
+        PaneMode.Narrow => new MainPlaces(
+            showsSelection || showsTab ? PanePlace.Hidden : PanePlace.Main,
+            showsSelection ? PanePlace.Main : PanePlace.Hidden,
+            PanePlace.Main,
+            !showsTab),
+        _ => new MainPlaces(PanePlace.Main, PanePlace.Hidden, PanePlace.Hidden, false),
+    };
 
     /// <summary>
     /// The list's width in a page area <paramref name="page"/> wide (the side pane left out): the saved width, less what

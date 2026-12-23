@@ -203,6 +203,7 @@ kind in any pane, with and without a side pane; `SideTabKeysTests` sends the tab
 | Ctrl+W | refused with a notice (it closes the side pane's tab: l or F6 goes there; narrow: "does nothing on the selection's tab"; side pane hidden: names Ctrl+Alt+B) | the same | close the shown tab |
 | Ctrl+B | hide the list (the focus goes to the detail pane, or to the side pane when nothing is selected) or show it | hide or show the list | the same |
 | Ctrl+Alt+B | hide or show the side pane (refused with a notice when nothing is open beside) | the same | hide it (the focus goes back where it came from, never into a hidden list) or show it |
+| Shift+Z | the side pane's shown tab to the [main area](main-area.md#an-item-in-the-main-area), whose own keys are there (refused without one, or hidden) | the same | the same |
 | Ctrl+1, Ctrl+2, Ctrl+3 (number row or keypad) | choose the page's [view](#page-views), the one whose tab has that place, and put the focus on the list's selected row (the detail pane while the list is hidden); a page without views, or with fewer, leaves the key alone | the same | the same: the page's views |
 | Space, S, H / L, Delete, Ctrl+Enter | in the Sprints page's [Plan view](work-items-sprints.md#plan-view): tick, move to the other side, switch side, take a change back, review and send (the view handles them before the router: `SprintsKeyboard` gives it `NoList`) | — | the tab's own keys |
 | Left / Right | on the Sprints page: close / open the selected story, or go to its story / first task or bug (see [Sprints page](work-items-sprints.md#sprints-page)); elsewhere left to the focused control | on the Files tab and in the file tree beside a diff (F): collapse / expand the folder under the cursor, or go to its folder / first row (see [File tree](diff-viewer.md#file-tree)); elsewhere left to the focused control (a diff scrolls sideways, a tab bar moves) | the same, in the tab |
@@ -340,9 +341,7 @@ on the first show nothing had it, so no router key did anything until a click in
 
 `NavigationKeysTests` (headless) checks each pane page by rail click, palette and Enter on the rail, from Settings and
 from the page itself, the first show, a palette command and Esc in the palette, and the rail's keys.
-`FocusReturnTests` checks a dialog the palette started (Confirm and Cancel), Esc in the palette back to a filter box and
-to the profile's code box, no focus ring after a click and one after Enter, a page the app shows by itself, a page
-without panes after the palette, a held Enter, and a first page still loading.
+`FocusReturnTests` checks where the focus goes after a dialog, the palette and a first page still loading.
 
 What must change together: a router key: `PaneKeys.Route` (and its doc comment), the table above, `PaneKeysTests`
 (its `_routerKeys`), the footer (`PaneFooter`'s theme in `Controls.axaml`, `PaneFooterHints`, `PaneFooterGiveWay`). A new kind on a page: its `XxxKeyboard.Kind`, `MyWorkKeyboard.Kinds` (or
@@ -547,6 +546,8 @@ the selection's tab: `IPaneSubject` (on every kind's row), `IPanePage.Subject` o
 `PaneKeysTests`; the strip: `ItemTabStripLayout`,
 `ItemTabStripLayoutTests`, `ItemTabStripPanel` and the `Size.ItemTab.*` tokens; a new kind's view in the side pane: its
 `AddView` line and `ItemKindDefinition.Keys`; a page that shows the side pane: `IPanePage` and its footer's side lines (`SprintsSidePaneTests` and `PipelinesSidePaneTests` check the Sprints and Pipelines pages).
+
+**A tab moved to the main area** and back: [An item in the main area](main-area.md#an-item-in-the-main-area).
 
 **The links that open beside** (`Shared/Items/IItemOpener`, `ItemLink`, `ItemLinkList`,
 `Shared/Design/Controls/LinkButton`):

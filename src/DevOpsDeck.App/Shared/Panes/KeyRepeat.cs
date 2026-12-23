@@ -56,7 +56,7 @@ public static class KeyRepeat
 
         var state = new State();
         _states.Add(top, state);
-        top.AddHandler(InputElement.KeyDownEvent, (_, e) => (state.LastDown, state.LastWasRepeat) = (e, state.Held.Down(e.Key)), RoutingStrategies.Tunnel, handledEventsToo: true);
+        top.AddHandler(InputElement.KeyDownEvent, (_, e) => state.Down(e), RoutingStrategies.Tunnel, handledEventsToo: true);
         top.AddHandler(InputElement.KeyUpEvent, (_, e) => state.Held.Up(e.Key), RoutingStrategies.Tunnel, handledEventsToo: true);
     }
 
@@ -69,7 +69,7 @@ public static class KeyRepeat
         ArgumentNullException.ThrowIfNull(e);
         if (StateOf(opener) is { } state && !ReferenceEquals(state.LastDown, e))
         {
-            (state.LastDown, state.LastWasRepeat) = (e, state.Held.Down(e.Key));
+            state.Down(e);
         }
 
         return IsRepeat(opener, e);
@@ -94,9 +94,23 @@ public static class KeyRepeat
     public static bool IsRepeat(Visual visual, KeyEventArgs e) =>
         StateOf(visual) is { } state && ReferenceEquals(state.LastDown, e) && state.LastWasRepeat;
 
+    /// <summary>The key held under <paramref name="visual"/> has done all it does: its repeats do nothing, wherever the focus went.</summary>
+    public static void Spend(Visual visual) => StateOf(visual)?.IsSpent = true;
+
+    /// <summary>Whether <paramref name="e"/> repeats a held key that is spent (<see cref="Spend"/>).</summary>
+    public static bool IsSpent(Visual visual, KeyEventArgs e) => IsRepeat(visual, e) && StateOf(visual)!.IsSpent;
+
     private sealed class State
     {
         public HeldKey Held { get; } = new();
+
+        public bool IsSpent { get; set; }
+
+        public void Down(KeyEventArgs e)
+        {
+            (LastDown, LastWasRepeat) = (e, Held.Down(e.Key));
+            IsSpent &= LastWasRepeat;
+        }
 
         public KeyEventArgs? LastDown { get; set; }
 

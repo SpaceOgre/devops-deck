@@ -15,14 +15,17 @@ namespace DevOpsDeck.App.Shell.SidePane;
 /// The side pane's view: the tab strip and the shown tab's content, drawn by the slice's own detail view through the
 /// shell's view map (each slice registers its detail view model's view). Its keys go to the router as the side pane's
 /// (<see cref="ListKeyboard.HandleKey"/> on the side pane's subject); a click or the keyboard focus in it focuses it, and
-/// a focus moved to it by a key or an action moves the keyboard focus into it. A right click on a tab offers Close, Close
-/// others and Close all.
+/// a focus moved to it by a key or an action moves the keyboard focus into it. A right click on a tab offers Open in the
+/// main area, Close, Close others and Close all.
 /// </summary>
 public partial class SidePaneView : UserControl
 {
     private PaneFocus? _panes;
 
-    internal void SetExpanded(bool expanded) => Strip.IsVisible = !expanded;
+    internal void SetExpanded(bool expanded) => StripRow.IsVisible = !expanded;
+
+    /// <summary>The shown tab's view, which the window makes and keeps (<see cref="ItemViews"/>).</summary>
+    internal void Place(Control? view) => ContentHost.Content = view;
 
     public SidePaneView()
     {
@@ -35,7 +38,10 @@ public partial class SidePaneView : UserControl
                 {
                     // The keyboard focus is here, so the side pane is the focused pane.
                     pane.Panes.Follow(Shared.Panes.Pane.Side);
-                    ListKeyboard.HandleKey(this, pane, pane.KeyMap(), e);
+                    if (!ListKeyboard.PressesButtonIn(MoveButton, e))
+                    {
+                        ListKeyboard.HandleKey(this, pane, pane.KeyMap(), e);
+                    }
                 }
             },
             RoutingStrategies.Tunnel);
@@ -71,37 +77,18 @@ public partial class SidePaneView : UserControl
         DetachedFromVisualTree += (_, _) => Watch();
     }
 
-    /// <summary>The shell's view map, which draws a tab's content (the slice's detail view model) with the slice's view.</summary>
-    public ViewLocator? Views
-    {
-        get;
-        set
-        {
-            if (field is not null)
-            {
-                ContentHost.DataTemplates.Remove(field);
-            }
-
-            field = value;
-            if (value is not null)
-            {
-                ContentHost.DataTemplates.Add(value);
-            }
-        }
-    }
-
     private SidePaneViewModel? Pane => DataContext as SidePaneViewModel;
 
     /// <summary>The strip's height at <paramref name="width"/> (the narrow stage's inset over the detail pane).</summary>
     public double StripHeight(double width)
     {
-        if (Strip.Bounds.Height > 0)
+        if (StripRow.Bounds.Height > 0)
         {
-            return Strip.Bounds.Height;
+            return StripRow.Bounds.Height;
         }
 
-        Strip.Measure(new Size(double.IsFinite(width) ? width : double.PositiveInfinity, double.PositiveInfinity));
-        return Strip.DesiredSize.Height;
+        StripRow.Measure(new Size(double.IsFinite(width) ? width : double.PositiveInfinity, double.PositiveInfinity));
+        return StripRow.DesiredSize.Height;
     }
 
     protected override void OnDataContextChanged(EventArgs e)
@@ -121,8 +108,9 @@ public partial class SidePaneView : UserControl
     // just have been shown).
     private void OnFocusMoved(object? sender, Pane pane)
     {
-        if (pane != Shared.Panes.Pane.Side)
+        if (pane != Shared.Panes.Pane.Side || _panes?.IsPageBeside == true)
         {
+            // Another pane's, or the page's selection shown under the strip: the page moves the keyboard focus into it.
             return;
         }
 
@@ -156,6 +144,10 @@ public partial class SidePaneView : UserControl
         {
             Items =
             {
+                tab == Pane?.Main.Active
+                    ? Item($"Back to {Pane.Main.BackText}", "Shift+Z", tab.MoveCommand)
+                    : Item("Open in the main area", "Shift+Z", tab.MoveCommand),
+                new Separator(),
                 Item("Close", "Ctrl+W", tab.CloseCommand),
                 Item("Close others", null, tab.CloseOthersCommand),
                 Item("Close all", null, tab.CloseAllCommand),

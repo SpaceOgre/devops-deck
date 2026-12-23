@@ -78,10 +78,7 @@ public sealed class ShellCommands(
             subjects.Add(selected.Ref);
         }
 
-        if (shell.ShowsSidePane && shell.SidePane.ActiveTab is { } tab)
-        {
-            subjects.Add(tab.Ref);
-        }
+        subjects.AddRange(shell.ShownTabs().Select(t => t.Ref));
 
         var now = shell.Services.Time.GetUtcNow();
         var items = recent.Items.Where(i => !subjects.Contains(i.Ref));
@@ -107,7 +104,7 @@ public sealed class ShellCommands(
         }
 
         var commands = new List<PaletteCommand>();
-        if (shell.CurrentPage is IRefreshable || (shell.ShowsSidePane && shell.SidePane.ActiveTab is not null))
+        if (shell.CurrentPage is IRefreshable || shell.ShownTabs().Any())
         {
             commands.Add(new PaletteCommand("Refresh", shell.Refresh) { Shortcut = "F5", IconKey = "Icon.Refresh" });
         }
@@ -119,8 +116,9 @@ public sealed class ShellCommands(
 
         foreach (var source in registry.PageCommandSources(shell.CurrentPageKey))
         {
-            // In a full-page diff a page's command acts on the list behind it: it leaves full page first.
-            commands.AddRange(shell.Panes.IsExpanded ? source(context).Select(LeavingFullPage) : source(context));
+            // In a full-page diff, or with an item in the main area, a page's command acts on the list behind it: it shows
+            // the page as it was first.
+            commands.AddRange(shell.Panes.IsExpanded || shell.Panes.IsItemInMain ? source(context).Select(ShowingThePage) : source(context));
         }
 
         // The Sprints page's two lists name themselves (Backlog: expand all).
@@ -151,7 +149,7 @@ public sealed class ShellCommands(
     // No pane commands in a full-page diff: the other panes are not on screen.
     private IEnumerable<PaletteCommand> PanesGroup() =>
         shell.CurrentPage is IPanePage page && !shell.Panes.IsExpanded
-            ? InGroup(new PaletteGroup(PaletteGroupKind.Panes, "Panes", "Icon.Sidebar"), [.. SidePaneCommands(), .. ViewCommands(page)], SidePaneCommandPrefix, ViewCommandPrefix)
+            ? InGroup(new PaletteGroup(PaletteGroupKind.Panes, "Panes", "Icon.Sidebar"), [.. MainAreaCommands(), .. SidePaneCommands(), .. ViewCommands(page)], SidePaneCommandPrefix, ViewCommandPrefix)
             : [];
 
     private IEnumerable<PaletteCommand> AppGroup()
@@ -171,7 +169,7 @@ public sealed class ShellCommands(
     /// <summary>The title prefix of the palette's commands that focus, hide or show a pane.</summary>
     public const string ViewCommandPrefix = "View: ";
 
-    // The commands of each subject, the list's selection and the side pane's shown tab, the focused pane's first,
+    // The commands of each subject, the list's selection, the item in the main area and the side pane's shown tab, the focused pane's first,
     // each subject its own group. With two, each command's title is named by its subject ("!4821: approve",
     // "Task 4150: move to Active"), so two approves are never confused when searched; with one, the slices' titles stay. The
     // row drops the prefix either way (its heading says which). A command acts on the subject it names, whatever pane has
@@ -183,35 +181,36 @@ public sealed class ShellCommands(
             yield break;
         }
 
-        var subjects = new List<(string Name, string? Title, string Icon, object Content, bool InSide)>(2);
+        var subjects = new List<(string Name, string? Title, string Icon, object Content, string Heading, string Place, bool KeysReach)>(3);
         if (page.SubjectContent is { } content && page.SubjectName is { } name)
         {
             var subject = page.Subject;
-            subjects.Add((name, subject?.Title, subject?.IconKey ?? KindIcons.WorkItem, content, false));
+            subjects.Add((name, subject?.Title, subject?.IconKey ?? KindIcons.WorkItem, content, "Selected", "selection", !shell.Panes.IsSideFocused && !shell.Panes.IsItemInMain || shell.Panes.IsDetailFocused));
         }
 
-        if (shell.ShowsSidePane && shell.SidePane.Content is { } tabContent && shell.SidePane.ActiveTab is { } tab)
+        if (shell.SidePane.Main.Tab is { } main)
         {
-            subjects.Add((tab.Name, tab.Title, tab.IconKey, tabContent, true));
+            subjects.Add((main.Name, main.Title, main.IconKey, main.Content, "Main area", "main area", shell.Panes.IsMainFocused));
         }
 
-        if (shell.Panes.IsSideFocused)
+        if (shell.ShowsSidePane && shell.SidePane.ActiveTab is { } tab)
         {
-            subjects.Reverse();
+            subjects.Add((tab.Name, tab.Title, tab.IconKey, tab.Content, "Side pane", "side pane", shell.Panes.IsSideFocused));
         }
+
+        subjects = [.. subjects.OrderByDescending(s => s.KeysReach)];
 
         // In a full-page diff only the subject on screen.
         if (shell.Panes.IsExpanded)
         {
-            _ = subjects.RemoveAll(s => s.InSide != shell.Panes.IsSideFocused);
+            _ = subjects.RemoveAll(s => !s.KeysReach);
         }
 
         var named = subjects.Count > 1;
-        foreach (var (subject, title, icon, detail, inSide) in subjects)
+        foreach (var (subject, title, icon, detail, where, place, keysReach) in subjects)
         {
-            var keysReach = inSide == shell.Panes.IsSideFocused;
             var heading = title is { Length: > 0 } && !title.Contains(subject, StringComparison.Ordinal) ? $"{subject} {title}" : subject;
-            var group = new PaletteGroup(PaletteGroupKind.Subject, $"{(inSide ? "Side pane" : "Selected")}: {heading}", icon)
+            var group = new PaletteGroup(PaletteGroupKind.Subject, $"{where}: {heading}", icon)
             {
                 AllTitle = $"All actions on {subject}…",
                 Subject = subject,
@@ -220,7 +219,7 @@ public sealed class ShellCommands(
             {
                 foreach (var command in source(context, detail))
                 {
-                    var titled = named ? Named(command, subject, inSide, keysReach)
+                    var titled = named ? Named(command, subject, place, keysReach)
                         : keysReach ? command
                         : command with { Shortcut = null };
                     var rest = command.Title.IndexOf(": ", StringComparison.Ordinal);
@@ -229,6 +228,16 @@ public sealed class ShellCommands(
             }
         }
     }
+
+    private PaletteCommand ShowingThePage(PaletteCommand command) => command with
+    {
+        Run = () =>
+        {
+            shell.Panes.EndExpansion();
+            shell.SidePane.Main.Leave();
+            command.Run();
+        },
+    };
 
     private PaletteCommand LeavingFullPage(PaletteCommand command) => command with
     {
@@ -243,31 +252,69 @@ public sealed class ShellCommands(
     /// A subject's command named by its subject: <c>Pull request: approve</c> on !4821 becomes <c>!4821: approve</c> (the
     /// kind before the first ": " gives way to the subject; the old title stays findable), its detail says which pane.
     /// </summary>
-    internal static PaletteCommand Named(PaletteCommand command, string subject, bool inSide, bool keysReach)
+    internal static PaletteCommand Named(PaletteCommand command, string subject, string place, bool keysReach)
     {
         var at = command.Title.IndexOf(": ", StringComparison.Ordinal);
         var rest = at >= 0 ? command.Title[(at + 2)..] : command.Title;
         return command with
         {
             Title = $"{subject}: {rest}",
-            Detail = inSide ? "side pane" : "selection",
+            Detail = place,
             Keywords = string.Join(' ', new[] { command.Title, command.Detail, command.Keywords }.Where(w => !string.IsNullOrEmpty(w))),
             Shortcut = keysReach ? command.Shortcut : null,
         };
     }
 
+    // The main area: the side pane's shown item to it, and from there back, to its page's list, or closed.
+    private IEnumerable<PaletteCommand> MainAreaCommands()
+    {
+        var main = shell.SidePane.Main;
+        if (main.Active is { } moved)
+        {
+            yield return new PaletteCommand($"{ViewCommandPrefix}back to {main.BackText}", main.Back)
+            {
+                Shortcut = shell.Panes.IsMainFocused ? "Esc" : null,
+                Keywords = "main area",
+            };
+            if (main.ShowInText is { } text)
+            {
+                yield return new PaletteCommand($"{ViewCommandPrefix}{char.ToLowerInvariant(text[0])}{text[1..]}", main.ShowInList) { Keywords = moved.Tab.Name };
+            }
+
+            yield return new PaletteCommand($"{ViewCommandPrefix}close {moved.Tab.Name}", main.Close)
+            {
+                Shortcut = shell.Panes.IsMainFocused ? "Ctrl+W" : null,
+                Keywords = "close tab main area",
+            };
+        }
+
+        if (shell.ShowsSidePane && shell.SidePane.Active is { } active)
+        {
+            yield return new PaletteCommand($"{SidePaneCommandPrefix}open {active.Tab.Name} in the main area", () => main.Move(active))
+            {
+                Shortcut = shell.Panes.IsMainFocused || shell.SidePane.ShowsSelection ? null : "Shift+Z",
+                Keywords = "move tab maximise",
+            };
+        }
+    }
+
     // The side pane's tabs, while it is shown: next and previous, close, close the others, close all.
     private IEnumerable<PaletteCommand> SidePaneCommands()
     {
-        if (!shell.ShowsSidePane || shell.SidePane.Active is not { } active)
+        if (!shell.ShowsSidePane)
         {
             yield break;
         }
 
-        if (shell.SidePane.Count > 1 || shell.SidePane.IsStage)
+        if (shell.SidePane.StripTabs.Count > 1)
         {
             yield return new PaletteCommand(SidePaneCommandPrefix + "next tab", () => MoveTab(1)) { Shortcut = "Ctrl+Tab" };
             yield return new PaletteCommand(SidePaneCommandPrefix + "previous tab", () => MoveTab(-1)) { Shortcut = "Ctrl+Shift+Tab" };
+        }
+
+        if (shell.SidePane.Active is not { } active)
+        {
+            yield break;
         }
 
         yield return new PaletteCommand($"{SidePaneCommandPrefix}close {active.Tab.Name}", () => shell.SidePane.Close(active))
@@ -296,7 +343,7 @@ public sealed class ShellCommands(
     private IEnumerable<PaletteCommand> ViewCommands(IPanePage page)
     {
         // A page without a list (Settings) has no list commands, and no view command at all while nothing is open beside it.
-        if (!page.HasList)
+        if (!page.HasList && !shell.Panes.IsItemInMain)
         {
             foreach (var command in PageViewCommands())
             {
@@ -308,6 +355,26 @@ public sealed class ShellCommands(
 
         var selected = page.SubjectName is not null;
         var focused = shell.Panes.Focused;
+        if (shell.Panes.IsItemInMain)
+        {
+            // The list waits behind the item: only the main area and the side pane are there to go to.
+            if (focused == Pane.Side)
+            {
+                yield return new PaletteCommand(ViewCommandPrefix + "focus the main area", () => shell.Panes.Focus(Pane.Detail)) { Shortcut = "h" };
+            }
+            else if (shell.ShowsSidePane)
+            {
+                yield return new PaletteCommand(ViewCommandPrefix + "focus the side pane", () => shell.Panes.Focus(Pane.Side)) { Shortcut = "l" };
+            }
+
+            if (SideToggleCommand() is { } side)
+            {
+                yield return side;
+            }
+
+            yield break;
+        }
+
         if (focused != Pane.List && !shell.Panes.IsListHidden)
         {
             yield return new PaletteCommand(ViewCommandPrefix + "focus the list", () => shell.Panes.Focus(Pane.List))
