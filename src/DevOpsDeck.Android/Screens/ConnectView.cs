@@ -193,7 +193,7 @@ internal sealed class ConnectView : ScreenView
             parts.Add(Part("team", [report.Teams, report.Team, report.Project, _flow.IsChecking], () =>
                 Pick("Team", report.Teams, report.Team, report.Project is null ? "Choose the project first" : _flow.IsChecking ? "Reading" : "None", _flow.ChooseTeam)));
             parts.Add(Part("protect", [_app.Settings.AskFingerprint], () =>
-                Ui.Column(0, Ui.Section("Protect the app"), Protection.Fingerprint(_shell, _app, "each time the app is opened"))));
+                Ui.Column(0, Ui.Section("Protect the app"), Protection.Fingerprint(_shell, _app), new LockExplained(_shell, _app))));
         }
 
         Fill(_body, parts);
