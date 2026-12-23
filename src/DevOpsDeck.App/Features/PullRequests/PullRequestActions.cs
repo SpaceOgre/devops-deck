@@ -145,6 +145,14 @@ public static class PullRequestActions
     /// <summary>The actions of <see cref="All"/> an abandoned pull request takes: Reactivate and what sends nothing.</summary>
     public static IReadOnlyList<ActionDescriptor> OnAbandoned { get; } = [Reactivate, ExpandThread, Open, CopyId, CopyLink];
 
+    /// <summary>Publishes the drafts on the pull request that can go now; always asks. In the palette and More while there are any.</summary>
+    public static ActionDescriptor PublishDrafts { get; } =
+        new(PullRequests.PublishDrafts.Name, "Pull request: publish my drafts", "Publish my drafts", string.Empty) { Icon = "Icon.Draft" };
+
+    /// <summary>The Comments tab at the first draft.</summary>
+    public static ActionDescriptor ShowDrafts { get; } =
+        new("show-drafts", "Pull request: show my drafts", "Show my drafts", string.Empty) { Icon = "Icon.Draft" };
+
     /// <summary>F7 in an open file diff: the next change.</summary>
     public static ActionDescriptor NextChange { get; } = new("next-change", "Pull request file: next change", "Next change", "F7") { Icon = "Icon.ChevronDown" };
 

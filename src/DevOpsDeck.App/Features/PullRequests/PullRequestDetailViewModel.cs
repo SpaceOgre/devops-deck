@@ -174,12 +174,12 @@ public sealed partial class PullRequestDetailViewModel : ObservableObject, IPane
         {
             var refresh = RefreshOf(Selected!);
             return await _actions.UserIdAsync(_lists.Connection) is { } me
-                ? SetAutoComplete.Create(_lists.Connection, pr, me, _settings.Current.AutoCompleteOptions, refresh)
+                ? Comments!.Drafts.Naming(SetAutoComplete.Create(_lists.Connection, pr, me, _settings.Current.AutoCompleteOptions, refresh), "Setting auto-complete")
                 : null;
         });
         CancelAutoCompleteAction = _bound.Add(PullRequestActions.CancelAutoComplete, CancelAutoComplete.Check, pr => CancelAutoComplete.Create(_lists.Connection, pr, RefreshOf(Selected!)));
         MarkAsDraftAction = _bound.Add(PullRequestActions.MarkAsDraft, MarkPullRequestAsDraft.Check, pr => MarkPullRequestAsDraft.Create(_lists.Connection, pr, RefreshOf(Selected!)));
-        NewCommentAction = _bound.Add(PullRequestActions.NewComment, AddPullRequestComment.Check, pr => AddPullRequestComment.Create(_lists.Connection, pr, RefreshOf(Selected!), _mentions.PeopleOnly, MentionLookup()));
+        NewCommentAction = _bound.Add(PullRequestActions.NewComment, AddPullRequestComment.Check, pr => AddPullRequestComment.Create(_lists.Connection, pr, RefreshOf(Selected!), _mentions.PeopleOnly, MentionLookup()).WithDraft(Comments!.Drafts.ForNewComment(pr)));
         _rows = rows;
         TagEditing = new TagEditor(actions, () => _lists.Connection);
         _bound.Add(PullRequestActions.Tags, pr => PullRequestRules.Closed(pr) ?? ActionAvailability.Available, _ =>
@@ -199,7 +199,8 @@ public sealed partial class PullRequestDetailViewModel : ObservableObject, IPane
             IsDiffOpen && Selected?.Snapshot is { } pr && FileDiff.CommentAnchor is { } anchor
                 ? new LineCommentSubject(pr, anchor, FileDiff.LineTextOf(anchor)) { Since = FileDiff.File?.Since }
                 : null, Selection.Claim);
-        CommentOnLineAction = _lineBound.Add(PullRequestActions.CommentOnLine, AddPullRequestLineComment.Check, l => AddPullRequestLineComment.Create(_lists.Connection, l, RefreshOf(Selected!), _mentions.PeopleOnly, MentionLookup()));
+        CommentOnLineAction = _lineBound.Add(PullRequestActions.CommentOnLine, AddPullRequestLineComment.Check, l => AddPullRequestLineComment.Create(_lists.Connection, l, RefreshOf(Selected!), _mentions.PeopleOnly, MentionLookup()).WithDraft(Comments.Drafts.ForLine(l)));
+        FileDiff.Threads.Drafts = Comments.Drafts.On;
         FileDiff.CommentAction = CommentOnLineAction;
         FileDiff.PropertyChanged += (_, e) =>
         {
@@ -267,6 +268,9 @@ public sealed partial class PullRequestDetailViewModel : ObservableObject, IPane
 
     /// <summary>Where the viewed marks are kept (the app's <c>snapshots.db</c>; in memory when not given).</summary>
     public Shared.Sync.IViewedFileStore ViewedFiles { get; init; } = new Shared.Sync.InMemoryViewedFileStore();
+
+    /// <summary>The connection's draft comments; none given: the pane offers no drafts.</summary>
+    public Shared.Drafts.ConnectionDrafts? CommentDrafts { init => Comments.Drafts.Store = value; }
 
     /// <summary>The pull requests mentioned in the selected pull request's description and comments.</summary>
     public SelectionLoad MentionedPullRequests { get; } = new();
@@ -512,17 +516,6 @@ public sealed partial class PullRequestDetailViewModel : ObservableObject, IPane
         : null;
 
     private CommentLinks? _commentLinks;
-
-    // The Comments tab's links: its threads, in the order shown. j/k move the selected thread (as Shift+J / Shift+K),
-    // Enter shows the selected one in its file's diff (a thread on the pull request itself has nowhere to go).
-    private sealed class CommentLinks(PullRequestDetailViewModel owner) : IPaneLinks
-    {
-        public int Count => owner.Comments.UnresolvedThreads.Count + (owner.Comments.IsResolvedExpanded ? owner.Comments.ResolvedThreads.Count : 0);
-
-        public bool Move(int delta) => owner.Comments.MoveThread(delta) is not null;
-
-        public bool OpenCurrent() => owner.ShowInDiff(owner.Comments.SelectedThread);
-    }
 
     /// <summary>The Comments tab's count (<see cref="PullRequestTabs.CommentsCount"/>).</summary>
     public TabCount CommentsTab => PullRequestTabs.CommentsCount(Selected?.Threads, Selected?.Snapshot?.UnresolvedComments);
@@ -975,6 +968,10 @@ public sealed partial class PullRequestDetailViewModel : ObservableObject, IPane
         FileTreeFocusRequested?.Invoke(this, true);
     }
 
+    internal ChangedFile? ShownFile(string path) => ShownFiles().Find(f => f.File.Path == path)?.File;
+
+    internal Task<bool> CopyTextAsync(string text) => _clipboard.SetTextAsync(text);
+
     private List<FileRow> ShownFiles() => [.. FileTree.FileRows];
 
     // The iteration the files (and so the diffs) are of; 0 while unknown.
@@ -1147,6 +1144,8 @@ public sealed partial class PullRequestDetailViewModel : ObservableObject, IPane
                 Pane._pendingThread = null;
                 Pane.FileDiff.GoToThread(id);
             }
+
+            Pane.Comments.Drafts.DiffRead();
         }
     }
 
@@ -2042,7 +2041,7 @@ public sealed partial class PullRequestDetailViewModel : ObservableObject, IPane
         {
             var refresh = RefreshOf(Selected!);
             return await _actions.UserIdAsync(_lists.Connection) is { } me
-                ? VotePullRequest.Create(_lists.Connection, pr, me, vote, refresh)
+                ? Comments.Drafts.Naming(VotePullRequest.Create(_lists.Connection, pr, me, vote, refresh), vote == PullRequestVote.Approve ? "Approving" : "Your vote")
                 : null;
         });
 

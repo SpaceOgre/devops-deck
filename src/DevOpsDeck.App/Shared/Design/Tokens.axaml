@@ -443,6 +443,8 @@
     <Thickness x:Key="Edge.Top">0,1,0,0</Thickness>
     <Thickness x:Key="Edge.Right">0,0,1,0</Thickness>
     <!-- A split button's main part: the arrow draws the line between them. -->
+    <!-- The coloured left edge of a box that stands out among others (as thick as Size.AttentionEdge). -->
+    <Thickness x:Key="Edge.Attention">4,0,0,0</Thickness>
     <Thickness x:Key="Edge.SplitMain">1,1,0,1</Thickness>
     <Thickness x:Key="Edge.Bottom">0,0,0,1</Thickness>
     <!-- The rule left of a reply (CommentBlock): 2 px, the thinnest that reads as a line beside text on both themes. -->

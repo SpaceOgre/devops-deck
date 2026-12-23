@@ -5,6 +5,7 @@ using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Checkouts;
 using DevOpsDeck.App.Shared.Claude;
 using DevOpsDeck.App.Shared.Connection;
+using DevOpsDeck.App.Shared.Drafts;
 using DevOpsDeck.App.Shared.Logging;
 using DevOpsDeck.App.Shared.Notifications;
 using DevOpsDeck.App.Shared.People;
@@ -126,6 +127,9 @@ public sealed class AppServices
     /// <summary>"Send to Claude": the dialog and the overflow files under <c>handoff/</c> in the data folder.</summary>
     public ClaudeHandoff Claude =>
         field ??= new ClaudeHandoff(Settings, Checkouts, new HandoffFiles(Paths.DataDirectory, Time), Clipboard, Log);
+
+    /// <summary>The comments written and not published, per connection (<c>drafts/</c> in the data folder).</summary>
+    public CommentDraftStore CommentDrafts => field ??= new CommentDraftStore(Paths.DraftsDirectory, Time, Log);
 
     /// <summary>
     /// What the profile's deploy targets run now, for the Pipelines slice's guards (an approval opened beside, a rerun of a

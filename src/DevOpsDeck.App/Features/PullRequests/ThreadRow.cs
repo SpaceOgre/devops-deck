@@ -72,6 +72,9 @@ public sealed partial class ThreadRow : ObservableObject
     /// </summary>
     public ObservableCollection<ThreadItem> Items { get; } = [];
 
+    /// <summary>My draft replies to it, under its comments; they are no comments of it.</summary>
+    public ObservableCollection<DraftRow> Drafts { get; } = [];
+
     /// <summary>Whether it has more than <see cref="CollapseAbove"/> comments, so it can be collapsed.</summary>
     public bool IsLong => Thread.Comments.Count > CollapseAbove;
 

@@ -39,6 +39,7 @@ public sealed partial class MergeQueueDetailViewModel : ObservableObject, IDispo
             DescriptionImages = new DescriptionImages(connection.Http, services.AnonymousHttp, services.Time),
             WorkItemLinks = new LinkedWorkItems(connection, services.Sync.Store, services.Time),
             ViewedFiles = services.ViewedFiles,
+            CommentDrafts = services.CommentDrafts.For(connection.CacheKey),
             DetailsReadSince = mark => Selection.Kept is not null && Selection.KeptRead.StartedSince(mark),
         };
 
