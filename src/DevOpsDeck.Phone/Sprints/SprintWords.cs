@@ -1,5 +1,6 @@
 using System.Globalization;
 using DevOpsDeck.App.Features.Sprints;
+using DevOpsDeck.App.Shared.Lists;
 
 namespace DevOpsDeck.Phone.Sprints;
 
@@ -36,11 +37,11 @@ public static class SprintWords
         Current(sprints, today) is [.., var current] ? current.Sprint
         : Coming(sprints, today).FirstOrDefault(s => s.Start is not null && s.Finish is not null) ?? (Earlier(sprints, today) is [var last, ..] ? last : null);
 
-    /// <summary><c>Current sprint, 14 days left, to 1 Jan</c>, <c>Ended 11 Dec</c>, <c>Starts 4 Jan, to 22 Jan</c>, <c>No dates</c>.</summary>
+    /// <summary><c>14 days left, to 1 Jan</c> of one that is current, <c>Ended 11 Dec</c>, <c>Starts 4 Jan, to 22 Jan</c>, <c>No dates</c>.</summary>
     public static string Line(Sprint sprint, DateOnly today)
     {
         ArgumentNullException.ThrowIfNull(sprint);
-        return Current([sprint], today) is [var current] ? $"Current sprint, {current.DaysLeftText}{(current.DaysLeft > 1 ? $", to {Date(current.Finish)}" : null)}"
+        return Current([sprint], today) is [var current] ? $"{WordText.Capital(current.DaysLeftText)}{(current.DaysLeft > 1 ? $", to {Date(current.Finish)}" : null)}"
             : sprint is not { Start: { } start, Finish: { } finish } ? "No dates"
             : SprintPhaseRules.Day(finish) < today ? $"Ended {Date(SprintPhaseRules.Day(finish))}"
             : $"Starts {Date(SprintPhaseRules.Day(start))}, to {Date(SprintPhaseRules.Day(finish))}";

@@ -22,7 +22,7 @@ public sealed class SprintsPageTests
         await Assert.That(page.Shown.Trouble).IsNull();
         await Assert.That(phone.Unanswered).IsEmpty();
         await Assert.That(page.Title).IsEqualTo("Sprint 24");
-        await Assert.That(SprintWords.Line(page.Sprint!, page.Today)).StartsWith("Current sprint, ");
+        await Assert.That(SprintWords.Line(page.Sprint!, page.Today)).IsEqualTo("19 days left, to 1 Jan");
         await Assert.That(page.Rows).IsNotEmpty();
 
         // As docs/agents/android.md says ("What a screen reads").
