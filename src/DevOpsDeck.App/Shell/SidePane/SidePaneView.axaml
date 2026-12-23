@@ -12,7 +12,8 @@
         <!-- A rule on its left: the detail pane beside it has the same surface. -->
         <Border Background="{DynamicResource Surface.App}" BorderBrush="{DynamicResource Border.Subtle}" BorderThickness="{StaticResource Edge.Left}">
             <DockPanel>
-                <c:ItemTabStrip x:Name="Strip" DockPanel.Dock="Top" ItemsSource="{Binding StripTabs}">
+                <Grid x:Name="StripRow" DockPanel.Dock="Top" ColumnDefinitions="*,Auto">
+                <c:ItemTabStrip x:Name="Strip" ItemsSource="{Binding StripTabs}">
                     <c:ItemTabStrip.Styles>
                         <!-- The item tabs, and in a narrow window the list's selection first (pinned: no close command). -->
                         <Style Selector="c|ItemTab" x:DataType="items:StripTab">
@@ -26,11 +27,21 @@
                             <Setter Property="IsPaneFocused" Value="{Binding IsPaneFocused}" />
                             <Setter Property="Tip" Value="{Binding ToolTip}" />
                             <Setter Property="Command" Value="{Binding ActivateCommand}" />
+                            <Setter Property="MoveCommand" Value="{Binding MoveCommand}" />
                             <Setter Property="CloseCommand" Value="{Binding CloseCommand}" />
                             <Setter Property="IsPinned" Value="{Binding IsPinned}" />
                         </Style>
                     </c:ItemTabStrip.Styles>
                 </c:ItemTabStrip>
+                    <!-- The shown item to the main area; not on the selection's tab, which is the page's own pane. -->
+                    <Border Grid.Column="1" Background="{DynamicResource Surface.Panel}" BorderBrush="{DynamicResource Border.Subtle}"
+                            BorderThickness="{StaticResource Edge.Bottom}" Padding="{StaticResource Inset.TabStrip}" IsVisible="{Binding ShowsItem}">
+                        <Button x:Name="MoveButton" Classes="ghost icon" VerticalAlignment="Center" Command="{Binding ToggleMainCommand}"
+                                ToolTip.Tip="Open in the main area (Shift+Z)" AutomationProperties.Name="Open in the main area">
+                            <c:GlyphIcon Data="{StaticResource Icon.MainArea}" />
+                        </Button>
+                    </Border>
+                </Grid>
 
                 <!-- The shown tab: a line while it is read for the first time, its error, then the slice's detail pane. -->
                 <StackPanel DockPanel.Dock="Top">
@@ -38,7 +49,7 @@
                                IsVisible="{Binding ShowsLoading}" Text="{Binding LoadingText}" />
                     <c:ErrorBanner Text="{Binding ShownErrorText}" />
                 </StackPanel>
-                <ContentControl x:Name="ContentHost" Content="{Binding Content}" IsVisible="{Binding ShowsContent}" />
+                <ContentControl x:Name="ContentHost" IsVisible="{Binding ShowsContent}" />
             </DockPanel>
         </Border>
     </c:PaneFrame>

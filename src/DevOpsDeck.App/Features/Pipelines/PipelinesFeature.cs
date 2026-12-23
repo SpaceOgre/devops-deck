@@ -50,6 +50,7 @@ public static class PipelinesFeature
             context => new PipelinesViewModel(context.Services.Connection.Current!, context.Services, context.Panes))
         {
             RequiresConnection = true,
+            ListsKinds = [RunItemKind],
         });
         shell.AddView<PipelinesViewModel>(() => new PipelinesView());
         shell.AddPageCommands(PageKey, Commands);

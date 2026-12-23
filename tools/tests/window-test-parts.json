@@ -45,6 +45,7 @@
     "FullPageDiffTests",
     "HelpBesideLayoutTests",
     "JobLogWindowTests",
+    "MainAreaWindowTests",
     "MentionWindowTests",
     "MergeQueueRowLayoutTests",
     "NavigationKeysTests",

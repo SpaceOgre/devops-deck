@@ -26,7 +26,7 @@ public sealed partial class PaneFocus : ObservableObject
 {
     /// <summary>The pane the keys go to.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsListFocused), nameof(IsDetailFocused), nameof(IsSideFocused), nameof(PaneName))]
+    [NotifyPropertyChangedFor(nameof(IsListFocused), nameof(IsDetailFocused), nameof(IsMainFocused), nameof(IsSideFocused), nameof(PaneName))]
     public partial Pane Focused { get; private set; }
 
     /// <summary>Why the last key did nothing ("T does nothing on !4821: …"), or null.</summary>
@@ -54,9 +54,41 @@ public sealed partial class PaneFocus : ObservableObject
 
     public bool IsListFocused => Focused == Pane.List;
 
-    public bool IsDetailFocused => Focused == Pane.Detail;
+    /// <summary>
+    /// Whether the page's own detail pane has the focus: the detail pane, or, while an item has the main area
+    /// (<see cref="Main"/>), the side pane showing the page's selection (<see cref="IsPageBeside"/>).
+    /// </summary>
+    public bool IsDetailFocused => IsItemInMain ? Focused == Pane.Side && IsPageBeside : Focused == Pane.Detail;
+
+    /// <summary>Whether the item in the main area has the focus: it is the window's detail pane then.</summary>
+    public bool IsMainFocused => IsItemInMain && Focused == Pane.Detail;
 
     public bool IsSideFocused => Focused == Pane.Side;
+
+    /// <summary>
+    /// The item a side tab was moved to the main area as (<see cref="Items.MainItemViewModel"/>), for the footer, or null
+    /// in the normal layout. While there is one it is the window's detail pane, the list never takes the focus, and the
+    /// page's selection is a tab of the side pane.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsItemInMain), nameof(IsDetailFocused), nameof(IsMainFocused), nameof(PaneName))]
+    public partial MainItemFacts? Main { get; set; }
+
+    public bool IsItemInMain => Main is not null;
+
+    /// <summary>While an item has the main area: the side pane shows the page's selection (its own detail pane), not an item tab.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsDetailFocused))]
+    public partial bool IsPageBeside { get; set; }
+
+    /// <summary>The window's pane that shows the page's own <paramref name="pane"/>: the side pane while an item has the main area.</summary>
+    public Pane WindowPaneOf(Pane pane) => IsItemInMain ? Pane.Side : pane;
+
+    /// <summary>
+    /// The shown page's own keys now (its selection and that kind's keys), set by the page's view while it is shown
+    /// (<c>ListKeyboard</c>): the side pane's keys while it shows the page's selection. Null: the page's keys are off.
+    /// </summary>
+    public Func<PaneKeyMap?>? PageKeys { get; set; }
 
     /// <summary>
     /// The window's side pane (its tabs, the active one's keys), or null where there is none (tests of a page alone). The
@@ -77,7 +109,7 @@ public sealed partial class PaneFocus : ObservableObject
     public Pane SideReturn { get; private set; } = Pane.Detail;
 
     /// <summary>The focused pane as the footer's chip names it (<c>Page</c> for a page without a list, see <see cref="HasList"/>).</summary>
-    public string PaneName => Focused == Pane.Detail && !HasList ? "Page" : NameOf(Focused);
+    public string PaneName => Focused == Pane.Detail && !HasList && !IsItemInMain ? "Page" : NameOf(Focused);
 
     /// <summary>
     /// Whether the page shown has a list (set by the shell on every navigation, <see cref="IPanePage.HasList"/>). A page
@@ -212,6 +244,16 @@ public sealed partial class PaneFocus : ObservableObject
         }
     }
 
+    /// <summary>
+    /// Puts the focus back as it was (an item left the main area): on <paramref name="pane"/>, with Esc in the side pane
+    /// going to <paramref name="sideReturn"/> again.
+    /// </summary>
+    public void Restore(Pane pane, Pane sideReturn)
+    {
+        Focus(pane);
+        SideReturn = sideReturn;
+    }
+
     /// <summary>Back to the list with no notice (the detail pane while the list is hidden): another page was shown.</summary>
     public void Reset()
     {
@@ -260,11 +302,12 @@ public sealed partial class PaneFocus : ObservableObject
     /// <see cref="PaneKeys.FocusAfterHide"/>); <paramref name="selected"/>: the page has a selection.
     /// </summary>
     public Pane FocusAfterHide(Pane hiding, bool selected) =>
-        PaneKeys.FocusAfterHide(hiding, Focused, selected, Side?.Keys is not null, IsListHidden || !HasList, IsSideHidden, SideReturn);
+        PaneKeys.FocusAfterHide(hiding, Focused, selected, Side?.Keys is not null, IsListHidden || !HasList || IsItemInMain, IsSideHidden, SideReturn);
 
-    // A hidden pane cannot have the focus, nor the list of a page without one: the detail pane takes it.
+    // A hidden pane cannot have the focus, nor the list of a page without one or behind an item in the main area: the
+    // detail pane takes it.
     private Pane Shown(Pane pane) =>
-        (pane == Pane.List && (IsListHidden || !HasList)) || (pane == Pane.Side && IsSideHidden) ? Pane.Detail : pane;
+        (pane == Pane.List && (IsListHidden || !HasList || IsItemInMain)) || (pane == Pane.Side && IsSideHidden) ? Pane.Detail : pane;
 
     /// <summary>A pane's name for the footer's chip and the screen reader: <c>List</c>, <c>Detail</c>, <c>Side</c>.</summary>
     public static string NameOf(Pane pane) => pane switch
@@ -283,3 +326,10 @@ public sealed partial class PaneFocus : ObservableObject
         }
     }
 }
+
+/// <summary>What the footer shows of the item in the main area (<see cref="PaneFocus.Main"/>).</summary>
+/// <param name="Name">The item, for the chip (<c>Task 4150</c>).</param>
+/// <param name="Keys">Its own keys (<see cref="Items.IItemTab.FooterKeys"/>).</param>
+/// <param name="Esc">What Esc does first in it (<see cref="Items.IItemTab.EscHint"/>), or null: back.</param>
+/// <param name="HasLinks">Whether it walks links with j/k (<see cref="Items.IItemTab.HasLinkKeys"/>).</param>
+public sealed record MainItemFacts(string Name, IReadOnlyList<FooterKey> Keys, string? Esc, bool HasLinks);

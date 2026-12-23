@@ -76,6 +76,13 @@ public static class ListKeyboard
 
                 // While the side pane has the focus its tab is the subject (the keyboard focus may still be here).
                 var panes = current.Panes;
+                if (panes.Side is { Main: { } main } beside)
+                {
+                    // An item has the main area: this page's selection is a tab of the side pane, whose keys are the page's.
+                    HandleKey(root, panes.IsSideFocused && beside is IPanePage shown ? shown : main, beside.KeyMap(), e);
+                    return;
+                }
+
                 IPanePage target = panes.IsSideFocused && panes.Side is IPanePage side ? side : current;
                 HandleKey(
                     root,
@@ -101,13 +108,14 @@ public static class ListKeyboard
         PaneFocus? panes = null;
         void OnFocusMoved(object? sender, Pane pane)
         {
-            if (pane == Pane.Side)
+            var beside = panes is { IsItemInMain: true, IsPageBeside: true };
+            if (beside ? pane != Pane.Side : pane == Pane.Side || panes?.IsItemInMain == true)
             {
-                // The side pane's own view moves the keyboard focus into it.
+                // The side pane's own view moves the keyboard focus into it, and the main area's into the item there.
                 return;
             }
 
-            var frame = pane == Pane.Detail || list is null ? detail : list;
+            var frame = beside || pane == Pane.Detail || list is null ? detail : list;
             if (panes?.MovesToRows != true && IsWithin(frame, TopLevel.GetTopLevel(root)?.FocusManager?.GetFocusedElement() as Visual))
             {
                 return;
@@ -121,11 +129,20 @@ public static class ListKeyboard
             }
         }
 
+        // The page's keys for the side pane's own view, while the page's selection is a tab there.
+        Func<PaneKeyMap?> keys = () => page() is null ? null : map();
+
         void Watch()
         {
             panes?.FocusMoved -= OnFocusMoved;
+            if (panes?.PageKeys == keys)
+            {
+                panes.PageKeys = null;
+            }
+
             panes = (root.IsAttachedToVisualTree() ? page() : null)?.Panes;
             panes?.FocusMoved += OnFocusMoved;
+            panes?.PageKeys = keys;
         }
 
         root.AttachedToVisualTree += (_, _) => Watch();
@@ -183,7 +200,7 @@ public static class ListKeyboard
         var route = PaneKeys.Route(target.Panes.Focused, e.Key, e.KeyModifiers, map);
         if (root.GetValue(PaneStage.ExpansionActiveProperty) && e.Key != Key.Escape
             && route.Kind is KeyRouteKind.FocusPane or KeyRouteKind.MoveTab or KeyRouteKind.CloseTab or KeyRouteKind.ToggleList or KeyRouteKind.ToggleSide
-                or KeyRouteKind.ChooseView)
+                or KeyRouteKind.ChooseView or KeyRouteKind.ToggleMain)
         {
             e.Handled = true;
             return;
@@ -195,7 +212,7 @@ public static class ListKeyboard
             return;
         }
 
-        if (route.Kind is KeyRouteKind.Action or KeyRouteKind.ChooseView && KeyRepeat.IsRepeat(root, e))
+        if (route.Kind is KeyRouteKind.Action or KeyRouteKind.ChooseView or KeyRouteKind.ToggleMain && KeyRepeat.IsRepeat(root, e))
         {
             // A held action or view key acts once: its repeats are swallowed (moving keys, j/k and the arrows, still repeat).
             e.Handled = true;
@@ -260,6 +277,15 @@ public static class ListKeyboard
             : source is Button && source.FindAncestorOfType<ItemTabStrip>() is not null;
     }
 
+    /// <summary>Whether Enter or Space is pressed on a button of <paramref name="bar"/>, which it presses: the router leaves it.</summary>
+    public static bool PressesButtonIn(Visual bar, KeyEventArgs e)
+    {
+        ArgumentNullException.ThrowIfNull(bar);
+        ArgumentNullException.ThrowIfNull(e);
+        return e.KeyModifiers == KeyModifiers.None && (e.Key is Key.Enter or Key.Space)
+            && (e.Source as Visual)?.FindAncestorOfType<Button>(includeSelf: true) is { } button && (ReferenceEquals(button, bar) || bar.IsVisualAncestorOf(button));
+    }
+
     // An open menu's keys are the menu's: its arrows and Enter choose, its Esc closes it and nothing else. (A menu is a
     // window of its own, but its keys pass the page it was opened from.)
     private static bool InMenu(object? source) => (source as Visual)?.GetSelfAndVisualAncestors().Any(v => v is MenuBase) == true;
@@ -284,7 +310,7 @@ public static class ListKeyboard
             {
                 if (page() is { } current)
                 {
-                    current.Panes.Follow(pane);
+                    current.Panes.Follow(current.Panes.WindowPaneOf(pane));
                     var focused = TopLevel.GetTopLevel(frame)?.FocusManager?.GetFocusedElement() as Visual;
                     if (!IsWithin(frame, focused))
                     {
@@ -294,7 +320,7 @@ public static class ListKeyboard
             },
             RoutingStrategies.Tunnel,
             handledEventsToo: true);
-        frame.AddHandler(InputElement.GotFocusEvent, (_, _) => page()?.Panes.Follow(pane), RoutingStrategies.Bubble, handledEventsToo: true);
+        frame.AddHandler(InputElement.GotFocusEvent, (_, _) => page()?.Panes.Follow(page()!.Panes.WindowPaneOf(pane)), RoutingStrategies.Bubble, handledEventsToo: true);
     }
 
     // The nearest escape command on the focused element or above it, else on a shown control inside it (a pane's frame).

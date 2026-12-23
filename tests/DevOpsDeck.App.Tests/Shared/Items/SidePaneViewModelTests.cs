@@ -6,6 +6,7 @@ using DevOpsDeck.App.Features.WorkItems;
 using DevOpsDeck.App.Shared.Design;
 using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Shared.Panes;
+using DevOpsDeck.App.Tests.Support;
 
 namespace DevOpsDeck.App.Tests.Shared.Items;
 
@@ -255,7 +256,7 @@ public class SidePaneViewModelTests
     [Test]
     public async Task The_selection_s_tab_leads_the_strip_only_in_a_narrow_window_with_an_item_tab()
     {
-        var (_, side, _) = CreateNarrow(new Row("!4821"));
+        var (_, side, _) = CreateNarrow(new FakeRow("!4821"));
         await Assert.That(side.StripTabs.Count).IsEqualTo(0);
 
         side.IsStage = true;
@@ -278,7 +279,7 @@ public class SidePaneViewModelTests
     [Test]
     public async Task The_selection_s_tab_follows_the_selection_and_its_data_and_cannot_be_closed()
     {
-        var first = new Row("!4821");
+        var first = new FakeRow("!4821");
         var (_, side, page) = CreateNarrow(first);
         side.IsStage = true;
         side.Open(new FakeTab("workitem", "4150"), WorkItemKeyboard.Kind);
@@ -296,7 +297,7 @@ public class SidePaneViewModelTests
         await Assert.That(side.Selection.DisplayTitle).IsEqualTo("Renamed");
         await Assert.That(raised).Contains(nameof(StripTab.DisplayTitle));
 
-        page.Subject = new Row("Task 4102", "4102");
+        page.Subject = new FakeRow("Task 4102", "4102");
         await Assert.That(side.Selection.Label).IsEqualTo("4102");
         await Assert.That(side.Selection.ToolTip).IsEqualTo("Task 4102 · Title of Task 4102 (the list's selection)");
 
@@ -313,7 +314,7 @@ public class SidePaneViewModelTests
     [Test]
     public async Task The_selection_s_tab_is_not_counted_in_the_cap()
     {
-        var (_, side, _) = CreateNarrow(new Row("!4821"));
+        var (_, side, _) = CreateNarrow(new FakeRow("!4821"));
         side.IsStage = true;
         for (var i = 1; i <= SidePaneViewModel.MaxTabs + 1; i++)
         {
@@ -328,7 +329,7 @@ public class SidePaneViewModelTests
     [Test]
     public async Task In_a_narrow_window_the_focus_decides_which_tab_the_stage_shows()
     {
-        var (panes, side, _) = CreateNarrow(new Row("!4821"));
+        var (panes, side, _) = CreateNarrow(new FakeRow("!4821"));
         side.IsStage = true;
         side.Open(new FakeTab("workitem", "4150"), WorkItemKeyboard.Kind);
 
@@ -363,7 +364,7 @@ public class SidePaneViewModelTests
     [Test]
     public async Task Clicking_the_selection_s_tab_focuses_the_detail_pane_or_the_list_when_nothing_is_selected()
     {
-        var (panes, side, page) = CreateNarrow(new Row("!4821"));
+        var (panes, side, page) = CreateNarrow(new FakeRow("!4821"));
         side.IsStage = true;
         side.Open(new FakeTab("workitem", "4150"), WorkItemKeyboard.Kind);
 
@@ -379,7 +380,7 @@ public class SidePaneViewModelTests
     [Test]
     public async Task In_a_narrow_window_the_tab_keys_go_round_the_selection_and_the_items()
     {
-        var (panes, side, page) = CreateNarrow(new Row("!4821"));
+        var (panes, side, page) = CreateNarrow(new FakeRow("!4821"));
         side.IsStage = true;
         side.Open(new FakeTab("workitem", "1"), null);
         side.Open(new FakeTab("workitem", "2"), null, focus: false);
@@ -416,7 +417,7 @@ public class SidePaneViewModelTests
     [Arguments(Pane.Side)]
     public async Task Crossing_the_threshold_keeps_the_focus_and_the_tab_shown(Pane focused)
     {
-        var (panes, side, _) = CreateNarrow(new Row("!4821"));
+        var (panes, side, _) = CreateNarrow(new FakeRow("!4821"));
         side.Open(new FakeTab("workitem", "1"), null);
         side.Open(new FakeTab("workitem", "2"), null);
         side.Activate(side.Tabs[0]);
@@ -447,10 +448,10 @@ public class SidePaneViewModelTests
         return to;
     }
 
-    private static (PaneFocus Panes, SidePaneViewModel Side, NarrowPage Page) CreateNarrow(Row? selected)
+    private static (PaneFocus Panes, SidePaneViewModel Side, FakeRowPage Page) CreateNarrow(FakeRow? selected)
     {
         var panes = new PaneFocus();
-        var page = new NarrowPage(panes) { Subject = selected };
+        var page = new FakeRowPage(panes) { Subject = selected };
         return (panes, new SidePaneViewModel(panes, () => page, MyWorkKeyboard.Kinds), page);
     }
 
@@ -474,118 +475,5 @@ public class SidePaneViewModelTests
         public object? MoveSelection(int delta) => null;
 
         public bool StartAction(string name) => false;
-    }
-
-    private sealed class FakeTab(string kind, string id) : IItemTab
-    {
-        public event PropertyChangedEventHandler? PropertyChanged;
-
-        public ItemRef Ref { get; } = new(kind, id);
-
-        public string Name => $"{kind} {id}";
-
-        public string ShortLabel => id;
-
-        public string? Title => "A title";
-
-        public string IconKey => "Icon.Task";
-
-        public HexColour? IconColour => null;
-
-        public StatusKind Status => StatusKind.Neutral;
-
-        public bool IsLoading => false;
-
-        public string? ErrorText => null;
-
-        public DateTimeOffset? LoadedAt => null;
-
-        public object Content { get; } = new();
-
-        public Task Loaded => Task.CompletedTask;
-
-        public IPaneLinks? Links { get; } = new LinkCursor(_ => Task.CompletedTask);
-
-        public int Shown { get; private set; }
-
-        public bool Disposed { get; private set; }
-
-        public List<string> Started { get; } = [];
-
-        public Task WhenIdleAsync() => Task.CompletedTask;
-
-        public void OnShown() => Shown++;
-
-        public int Hidden { get; private set; }
-
-        public void OnHidden() => Hidden++;
-
-        public void Refresh()
-        {
-        }
-
-        public bool StartAction(string name)
-        {
-            Started.Add(name);
-            return true;
-        }
-
-        public void Dispose()
-        {
-            Disposed = true;
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Disposed)));
-        }
-    }
-
-    private sealed class NarrowPage(PaneFocus panes) : INotifyPropertyChanged, IPanePage
-    {
-        public event PropertyChangedEventHandler? PropertyChanged;
-
-        public PaneFocus Panes => panes;
-
-        public IPaneSubject? Subject
-        {
-            get;
-            set
-            {
-                field = value;
-                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Subject)));
-            }
-        }
-
-        public string? SubjectName => Subject?.SubjectName;
-
-        public IPaneLinks? Links => null;
-
-        public object? MoveSelection(int delta) => null;
-
-        public bool StartAction(string name) => false;
-    }
-
-    private sealed class Row(string name, string? id = null) : IPaneSubject
-    {
-        public event PropertyChangedEventHandler? PropertyChanged;
-
-        public ItemRef Ref => new("test", id ?? name);
-
-        public string SubjectName => name;
-
-        public string ShortLabel => id ?? name;
-
-        public string? Title
-        {
-            get => field ?? $"Title of {name}";
-            set
-            {
-                field = value;
-                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Title)));
-            }
-        }
-
-        public string IconKey => "Icon.PullRequest";
-
-        public HexColour? IconColour => null;
-
-        public StatusKind Status => StatusKind.Neutral;
     }
 }

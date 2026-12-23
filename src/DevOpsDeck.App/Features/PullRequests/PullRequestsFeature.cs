@@ -43,6 +43,7 @@ public static class PullRequestsFeature
             context => new PullRequestsViewModel(context.Services.Connection.Current!, context.Services, context.Panes))
         {
             RequiresConnection = true,
+            ListsKinds = [ItemKind],
         });
         shell.AddView<PullRequestsViewModel>(() => new PullRequestsView());
         shell.AddItemKind(new ItemKindDefinition(ItemKind, "pull request", OpenItem)
