@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using DevOpsDeck.App.Features.Sprints;
 using DevOpsDeck.App.Shared.Connection;
+using DevOpsDeck.App.Shared.Sync;
 using DevOpsDeck.AzureDevOps;
 using DevOpsDeck.AzureDevOps.Dtos;
 
@@ -41,8 +42,11 @@ public sealed record TeamBacklog(
     string? DefaultRequirementType = null,
     IReadOnlyList<string>? ParentTypes = null)
 {
+    /// <summary>How long the team's settings are used before they are read again without F5: the app stays open for weeks.</summary>
+    public static readonly TimeSpan MaxAge = TimeSpan.FromHours(1);
+
     private static readonly ConditionalWeakTable<ActiveConnection, TeamBacklog> _known = new();
-    private static readonly ConditionalWeakTable<ActiveConnection, Lazy<Task<TeamBacklog>>> _reading = new();
+    private static readonly ConditionalWeakTable<ActiveConnection, SharedRead<TeamBacklog>> _reads = new();
 
     /// <summary>Whether <paramref name="type"/> is on the requirement level (what Move to sprint moves).</summary>
     public bool IsRequirement(string type) => RequirementTypes.Contains(type, StringComparer.OrdinalIgnoreCase);
@@ -129,39 +133,37 @@ public sealed record TeamBacklog(
     }
 
     /// <summary>
-    /// The backlog known for <paramref name="connection"/>, else read once (2 requests) and shared by every caller that
-    /// asks meanwhile (on any thread: a list's read asks from its own); null when it could not be read (a later call tries
-    /// again).
+    /// The team's backlog settings, read once for <paramref name="connection"/> (2 requests) and shared by every caller, also
+    /// those that ask meanwhile, on any thread; read again after <see cref="MaxAge"/> or <see cref="Outdate"/> (F5). Throws what the read did; a
+    /// failure is not kept, so a later call tries again.
     /// </summary>
-    public static async Task<TeamBacklog?> TryEnsureAsync(ActiveConnection connection, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(connection);
-        if (Known(connection) is { } known)
-        {
-            return known;
-        }
+    public static Task<TeamBacklog> GetAsync(ActiveConnection connection, TimeProvider time, CancellationToken cancellationToken) =>
+        ReadOf(connection, time).GetAsync(cancellationToken);
 
-        // Lazy, so callers that arrive together start one read. Not the caller's token: a caller that stops waiting does not
-        // stop the others' read.
-        var reading = _reading.GetValue(connection, c => new(() => ReadAsync(c, CancellationToken.None)));
+    /// <summary>
+    /// As <see cref="GetAsync"/>, null when it could not be read: for the lists that are shown without the backlog's order
+    /// rather than failed by it.
+    /// </summary>
+    public static async Task<TeamBacklog?> TryEnsureAsync(ActiveConnection connection, TimeProvider time, CancellationToken cancellationToken)
+    {
         try
         {
-            return await reading.Value.WaitAsync(cancellationToken);
+            return await GetAsync(connection, time, cancellationToken);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException && !cancellationToken.IsCancellationRequested)
         {
             // Whatever went wrong: the lists that ask are shown without the order, never failed by it.
             return null;
         }
-        finally
-        {
-            // A read that failed, in whatever way, is not kept: the next caller reads again.
-            if (reading.IsValueCreated && reading.Value is { IsCompleted: true, IsCompletedSuccessfully: false }
-                && _reading.TryGetValue(connection, out var same) && ReferenceEquals(same, reading))
-            {
-                _reading.Remove(connection);
-            }
-        }
+    }
+
+    /// <summary>The settings are read again when they are next needed; <see cref="Known"/> stays until then.</summary>
+    public static void Outdate(ActiveConnection connection, TimeProvider time) => ReadOf(connection, time).Outdate();
+
+    private static SharedRead<TeamBacklog> ReadOf(ActiveConnection connection, TimeProvider time)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+        return _reads.GetValue(connection, c => new(() => LoadAsync(c), time, MaxAge));
     }
 
     /// <summary>
@@ -227,12 +229,14 @@ public sealed record TeamBacklog(
                 .MinBy(l => l.Rank)));
     }
 
-    /// <summary>Reads the team's settings and backlog configuration (2 requests) and keeps the result (<see cref="Known"/>).</summary>
-    public static async Task<TeamBacklog> ReadAsync(ActiveConnection connection, CancellationToken cancellationToken)
+    /// <summary>Reads the team's settings and backlog configuration now (2 requests), for every other caller too.</summary>
+    public static Task<TeamBacklog> ReadAsync(ActiveConnection connection, TimeProvider time, CancellationToken cancellationToken) =>
+        ReadOf(connection, time).ReadAsync(cancellationToken);
+
+    private static async Task<TeamBacklog> LoadAsync(ActiveConnection connection)
     {
-        ArgumentNullException.ThrowIfNull(connection);
-        var settings = await connection.Work.GetTeamSettingsAsync(connection.Project, connection.Team, cancellationToken);
-        var configuration = await connection.Work.GetBacklogConfigurationAsync(connection.Project, connection.Team, cancellationToken);
+        var settings = await connection.Work.GetTeamSettingsAsync(connection.Project, connection.Team, CancellationToken.None);
+        var configuration = await connection.Work.GetBacklogConfigurationAsync(connection.Project, connection.Team, CancellationToken.None);
         var backlog = Of(connection.Project, settings, configuration);
         Remember(connection, backlog);
         return backlog;

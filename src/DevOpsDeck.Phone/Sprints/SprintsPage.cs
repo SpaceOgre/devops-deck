@@ -296,7 +296,7 @@ public sealed class SprintsPage
 
     private async Task<SprintItems> ReadSprintsAsync(IReadOnlyList<Sprint> sprints, IReadOnlyList<string> paths, CancellationToken cancellationToken)
     {
-        var list = await LoadWorkItems.RunTeamInAsync(_connection, _lists.States, sprints, paths, cancellationToken);
+        var list = await LoadWorkItems.RunTeamInAsync(_connection, _lists.States, _time, sprints, paths, cancellationToken);
         var team = TeamBacklog.Known(_connection);
         var items = new SprintItems(list, team?.RequirementTypes, team?.BacklogIterationPath, paths);
         return items with { Elsewhere = await ReadElsewhereAsync(items, cancellationToken) };

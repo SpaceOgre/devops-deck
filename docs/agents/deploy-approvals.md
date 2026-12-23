@@ -92,6 +92,11 @@ then the newest.
 `ApprovalLists`, one `SyncSource` per connection; `RequestCountTests` holds the counts.
 
 - One list call; the app decides which are mine. Nothing waits for me: that one call is all.
+- **Shared with the deploy targets** (`ApprovalRounds`): both lists poll every 30 s, and the second to ask within 15 s
+  reads in the first one's `ApprovalRound`: its list, the runs by id and the timelines of unfinished runs. A finished run's
+  timeline is always read anew, because the targets keep it for good. A list never gets the same round twice. F5, an
+  answer, and a run the app started, reran or cancelled end the round, so nothing from before them is shown after. Answering reads
+  the approval itself, never the round.
 - For mine: their runs, newer runs per pipeline, timelines, and the resource and timeout once per approval. A failed
   part is unknown and the rest stands.
 - **The others cost nothing more until their group is open** and the page shown (`ApprovalLists.WantOthers`). Then

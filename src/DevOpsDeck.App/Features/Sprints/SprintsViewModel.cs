@@ -61,6 +61,7 @@ public sealed class SprintsViewModel : ObservableObject, IPageLifecycle, IRefres
 
     private readonly SettingsStore _settings;
     private readonly ActiveConnection _connection;
+    private readonly TimeProvider _time;
     private bool _isShown;
     private Task? _readingBacklog;
 
@@ -72,6 +73,7 @@ public sealed class SprintsViewModel : ObservableObject, IPageLifecycle, IRefres
         ArgumentNullException.ThrowIfNull(services);
         _settings = services.Settings;
         _connection = connection;
+        _time = services.Time;
         Panes = panes ?? new PaneFocus();
         Board = new SprintBoard(connection, services, Panes.Opener);
         Backlog = new BacklogBoard(connection, services, Panes.Opener);
@@ -538,7 +540,7 @@ public sealed class SprintsViewModel : ObservableObject, IPageLifecycle, IRefres
         try
         {
             // Null: it could not be read; Move to sprint stays off with its reason, and the next show reads it again.
-            if (await TeamBacklog.TryEnsureAsync(_connection, CancellationToken.None) is not null)
+            if (await TeamBacklog.TryEnsureAsync(_connection, _time, CancellationToken.None) is not null)
             {
                 Board.BacklogSettingsRead();
                 Board.Detail.ActionsChanged();

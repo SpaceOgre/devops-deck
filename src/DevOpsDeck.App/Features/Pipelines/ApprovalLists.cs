@@ -18,6 +18,7 @@ public sealed partial class ApprovalLists : ConnectionList<ApprovalList>, IPipel
     private static readonly ConnectionShared<ApprovalLists> _shared = new();
 
     private readonly AnsweredApprovals _answered;
+    private readonly ApprovalRounds _rounds;
     private readonly List<IApprovalTargets> _targets = [];
     private readonly HashSet<object> _wantOthers = [];
     // The set is the UI thread's; the refresh reads only the flag.
@@ -27,13 +28,20 @@ public sealed partial class ApprovalLists : ConnectionList<ApprovalList>, IPipel
     private ApprovalLists(ActiveConnection connection, SyncEngine sync)
         : base(connection, sync, new SyncSourceOptions(LoadApprovals.SourceKey(connection), VisibleInterval, BackgroundInterval), ApprovalsJsonContext.Default.ApprovalList, readsWhileHidden: true)
     {
+        _rounds = ApprovalRounds.For(connection, sync.Time);
         _answered = AnsweredApprovals.For(connection);
         _answered.Time = sync.Time;
         _answered.Changed += OnAnswered;
     }
 
-    protected override Task<ApprovalList> LoadAsync(CancellationToken cancellationToken) =>
-        LoadApprovals.RunAsync(Connection, Value, _othersWanted, cancellationToken);
+    // What the deploy targets just read of the pending approvals is not read again, except when a refresh was asked for.
+    protected override async Task<ApprovalList> LoadAsync(CancellationToken cancellationToken)
+    {
+        var (round, readAt) = _rounds.Join(this);
+        return await LoadApprovals.RunAsync(Connection, Value, _othersWanted, cancellationToken, round) with { ReadAt = readAt };
+    }
+
+    protected override void OnRefreshAsked() => _rounds.Outdate();
 
     protected override async Task<ApprovalList> LoadWhileHiddenAsync(CancellationToken cancellationToken) =>
         _notificationApprovals = await LoadApprovals.ForNotificationsAsync(Connection, _notificationApprovals, Value, cancellationToken);
@@ -127,7 +135,11 @@ public sealed partial class ApprovalLists : ConnectionList<ApprovalList>, IPipel
             };
     }
 
-    private void OnAnswered(object? sender, EventArgs e) => Reapply();
+    private void OnAnswered(object? sender, EventArgs e)
+    {
+        _rounds.Outdate();
+        Reapply();
+    }
 
     /// <summary>Called when the last lease lets go (<see cref="ConnectionShared{T}"/>).</summary>
     public void Dispose() => _answered.Changed -= OnAnswered;

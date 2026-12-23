@@ -358,7 +358,7 @@ connection keeps (the same model an import produces: `ConnectionProfile` and the
   | List | Request | Read when | Kept | Requests |
   |---|---|---|---|---|
   | Pipelines (name shown, id stored) | the Pipelines slice's `PipelineDefinitions` (`GET {project}/_apis/build/definitions`) | the Deployments form opens | its snapshot, a day (see [Pipelines page](pipelines.md#pipelines-page)) | 1, or 0 while its stored list is fresh |
-  | Repositories (by name) | `GET {project}/_apis/git/repositories` | the Versioning form opens | the session | 1 |
+  | Repositories (by name) | `GET {project}/_apis/git/repositories` | the Versioning form opens | [shared](platform.md#sync), 10 minutes | 1 or 0 |
   | Work item fields (reference name; read-only ones left out, `Custom.` first) | `GET {project}/_apis/wit/fields` | the Environments form opens | the session | 1 |
   | Stages (per pipeline) | none: the Deployments core's stored runs (`DeploymentStagesSeen`) | the Deployments form opens | the session | 0 |
 

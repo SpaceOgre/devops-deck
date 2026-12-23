@@ -10,14 +10,14 @@ namespace DevOpsDeck.App.Features.Releases;
 /// One refresh of the Releases page's data (<see cref="ReleaseLists"/>): the team's iterations, the versioned repository's
 /// version tags, and the dates of the newest of them. Nothing is read for a connection without <c>versioning</c>.
 /// <list type="number">
-/// <item>The iterations (<see cref="LoadSprints"/>): 1.</item>
-/// <item>The repository's id, for artifact URIs: Repositories - List, 1, only when the previous value does not hold it.</item>
+/// <item>The iterations (<see cref="TeamReads"/>, shared with the work item lists): 1, or none while they were read in the last minutes.</item>
+/// <item>The repository's id, for artifact URIs: <see cref="ProjectRepositories"/>, 1, only when the previous value does not hold it.</item>
 /// <item>The tags (Refs - List, <c>filter=tags/{the pattern's literal prefix}</c>, peeled): 1 per 1000 tags, at most 2.</item>
 /// <item>Dates, for the newest <see cref="MaxDatedTags"/> versions not dated in the previous value (kept by the tag's object
 /// id): Annotated Tags - Get for each annotated one, and one commits batch for the lightweight ones (100 per call), at
 /// most <see cref="RequestGate.PerRefresh"/> at a time.</item>
 /// </list>
-/// So a refresh is 2 requests once the dates are read; the first is 3 plus the new tags' dates.
+/// So a refresh is 1 or 2 requests once the dates are read; the first is 3 plus the new tags' dates.
 /// </summary>
 public static class LoadVersionTags
 {
@@ -35,7 +35,14 @@ public static class LoadVersionTags
     /// <param name="connection">The connection.</param>
     /// <param name="previous">The last value read (or cached): its dates and repository id are kept; null for none.</param>
     /// <param name="cancellationToken">Stops the refresh.</param>
-    public static async Task<ReleaseData> RunAsync(ActiveConnection connection, ReleaseData? previous, CancellationToken cancellationToken)
+    /// <param name="team">The connection's shared team reads; null reads the iterations here.</param>
+    /// <param name="repositories">The project's shared repositories; null reads them here.</param>
+    public static async Task<ReleaseData> RunAsync(
+        ActiveConnection connection,
+        ReleaseData? previous,
+        CancellationToken cancellationToken,
+        TeamReads? team = null,
+        ProjectRepositories? repositories = null)
     {
         ArgumentNullException.ThrowIfNull(connection);
         if (connection.Profile.Versioning is not { } versioning)
@@ -44,8 +51,8 @@ public static class LoadVersionTags
         }
 
         var kept = previous is { IsCurrent: true } ? previous : null;
-        var sprints = await LoadSprints.RunAsync(connection, cancellationToken);
-        var repositoryId = kept?.RepositoryId ?? await FindRepositoryAsync(connection, versioning.Repository, cancellationToken);
+        var sprints = await (team?.SprintsAsync(cancellationToken) ?? LoadSprints.RunAsync(connection, cancellationToken));
+        var repositoryId = kept?.RepositoryId ?? await FindRepositoryAsync(connection, repositories, versioning.Repository, cancellationToken);
 
         var refs = await connection.Git.ListTagsAsync(
             connection.Project,
@@ -76,9 +83,10 @@ public static class LoadVersionTags
         return new ReleaseData(sprints, VersionRules.NewestFirst(dated), repositoryId, refs.Count >= GitClient.MaxTags, ReleaseData.CurrentVersion);
     }
 
-    private static async Task<Guid?> FindRepositoryAsync(ActiveConnection connection, string repository, CancellationToken cancellationToken)
+    private static async Task<Guid?> FindRepositoryAsync(
+        ActiveConnection connection, ProjectRepositories? shared, string repository, CancellationToken cancellationToken)
     {
-        var repositories = await connection.Git.ListRepositoriesAsync(connection.Project, cancellationToken);
+        var repositories = await (shared?.GetAsync(cancellationToken) ?? connection.Git.ListRepositoriesAsync(connection.Project, cancellationToken));
         return repositories.FirstOrDefault(r =>
             string.Equals(r.Name, repository, StringComparison.OrdinalIgnoreCase)
             || string.Equals(r.Id.ToString(), repository, StringComparison.OrdinalIgnoreCase))?.Id;

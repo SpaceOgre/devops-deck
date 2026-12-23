@@ -19,16 +19,20 @@ public sealed partial class TeamWorkItemLists : ConnectionList<WorkItemList>, IW
     private static readonly ConnectionShared<TeamWorkItemLists> _shared = new();
 
     private readonly Func<CancellationToken, Task<WorkItemList>> _load;
+    private readonly TeamReads _team;
 
     private TeamWorkItemLists(ActiveConnection connection, SyncEngine sync)
         : base(connection, sync, new SyncSourceOptions(LoadWorkItems.TeamSourceKey(connection), VisibleInterval, BackgroundInterval), WorkItemsJsonContext.Default.WorkItemList)
     {
-        var states = new WorkItemStatesCache(connection, sync.Store, sync.Time);
-        _load = Marks.Wrap(ct => LoadWorkItems.RunTeamAsync(connection, states, Time, ct, Value?.OrderField));
+        var states = WorkItemStatesCache.For(connection, sync.Store, sync.Time);
+        _team = TeamReads.For(connection, sync.Time);
+        _load = Marks.Wrap(ct => LoadWorkItems.RunTeamAsync(connection, states, Time, ct, Value?.OrderField, _team));
     }
 
     protected override Task<WorkItemList> LoadAsync(CancellationToken cancellationToken) =>
         _load(cancellationToken);
+
+    protected override void OutdateKept() => _team.Outdate();
 
     /// <summary>Raised after <see cref="Value"/> changed (a refresh applied): the moment to keep a selection.</summary>
     public event EventHandler? Changed;

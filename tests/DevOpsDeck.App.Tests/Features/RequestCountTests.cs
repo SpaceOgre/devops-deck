@@ -213,10 +213,11 @@ public class RequestCountTests
         var refreshed = fixtures.Requests.Count - shown;
 
         // The deploy targets (31, see above), the approvals waiting for me (11) and who I am (connectionData, once per
-        // connection); a refresh (F5) refreshes both: the targets 14 and the approvals 7. Once hidden the targets' lease is
-        // let go.
-        await Assert.That(shown).IsEqualTo(43);
-        await Assert.That(refreshed).IsEqualTo(21);
+        // connection), less the pending approvals and the timelines of the 3 unfinished runs both need, which are read once a
+        // round (ApprovalRounds); a refresh (F5) reads both: the targets 14 and the approvals 7, less the same 4. Once hidden
+        // the targets' lease is let go.
+        await Assert.That(shown).IsEqualTo(31 + 11 + 1 - 4);
+        await Assert.That(refreshed).IsEqualTo(14 + 7 - 4);
         page.OnHidden();
         await Assert.That(DeploymentLists.Peek(test.Services.Connection.Current!)).IsNull();
     }
@@ -1169,16 +1170,17 @@ public class RequestCountTests
             return path[(path.LastIndexOf('/') + 1)..] is var last && int.TryParse(last, out _) ? "workitem" : last;
         }
 
-        // 4160 in the backlog, with open children: the WIQL by parent and its batch, though the view lists them (its copy
-        // may be a poll old), then the dialog.
+        // 4160 in the backlog, with open children: the sprints and the team's settings (what the lists keep may be old), the
+        // WIQL by parent and its batch, though the view lists them (its copy may be a poll old), then the dialog.
+        string[] team = ["iterations", "teamsettings", "backlogconfiguration"];
         _ = page.StartAction("select-work-item:4160");
         var before = fixtures.Requests.Count;
         _ = page.StartAction("move-to-sprint:Sprint 24");
         await page.Backlog.Detail.Moving;
-        await Assert.That(fixtures.Requests.Skip(before).Select(Shape)).IsEquivalentTo(["wiql", "workitemsbatch"], CollectionOrdering.Matching);
+        await Assert.That(fixtures.Requests.Skip(before).Select(Shape)).IsEquivalentTo([.. team, "wiql", "workitemsbatch"], CollectionOrdering.Matching);
 
-        // Confirm: the 4 PATCHes, each after its project check, then the list is read again (as a refresh: 8, among them the stories WIQL and the
-        // iterations once each); the pane reads the story's own texts again since its revision changed (its own rule).
+        // Confirm: the 4 PATCHes, each after its project check, then the list is read again (as a poll: 5, with the
+        // sprints, settings and areas it has); the pane reads the story's own texts again since its revision changed (its own rule).
         var asked = fixtures.Requests.Count;
         test.Services.Actions.Confirm();
         await test.Services.Actions.LastRun;
@@ -1188,18 +1190,16 @@ public class RequestCountTests
         await Assert.That(sent.Take(8).Select(Shape)).IsEquivalentTo(
             ["workitemsbatch", "workitem", "workitemsbatch", "workitem", "workitemsbatch", "workitem", "workitemsbatch", "workitem"], CollectionOrdering.Matching);
         await Assert.That(sent.Count(r => r.StartsWith("PATCH", StringComparison.Ordinal))).IsEqualTo(4);
-        foreach (var refresh in new[] { "/iterations", "/teamsettings?", "/backlogconfiguration", "/teamfieldvalues" })
-        {
-            await Assert.That(sent.Count(r => r.Contains(refresh, StringComparison.Ordinal))).IsEqualTo(1);
-        }
+        await Assert.That(sent.Count(r => r.Contains("/_apis/work/", StringComparison.Ordinal))).IsEqualTo(0);
+        await Assert.That(sent.Count(r => r.Contains("top=401", StringComparison.Ordinal))).IsEqualTo(1);
 
-        // 4165 with no children: the WIQL only (no batch for none), then the project check and its 1 PATCH.
+        // 4165 with no children: the same three and the WIQL only (no batch for none), then the project check and its 1 PATCH.
         _ = page.StartAction("select-work-item:4165");
         before = fixtures.Requests.Count;
         _ = page.StartAction("move-to-sprint:Sprint 24");
         await page.Backlog.Detail.Moving;
         await test.Services.Actions.LastRun;
-        await Assert.That(fixtures.Requests.Skip(before).Take(3).Select(Shape)).IsEquivalentTo(["wiql", "workitemsbatch", "workitem"], CollectionOrdering.Matching);
+        await Assert.That(fixtures.Requests.Skip(before).Take(6).Select(Shape)).IsEquivalentTo([.. team, "wiql", "workitemsbatch", "workitem"], CollectionOrdering.Matching);
     }
 
     [Test]
@@ -1220,11 +1220,11 @@ public class RequestCountTests
         await page.WhenLoadedAsync();
         await Assert.That(Count("/_apis/work/backlogconfiguration")).IsEqualTo(1);
 
-        // The Backlog view reads its list (with the settings again, which it follows); hidden, nothing more.
+        // The Backlog view reads its list, with the settings read already; hidden, nothing more.
         await Assert.That(page.StartAction("view:backlog")).IsTrue();
         await page.WhenLoadedAsync();
         await Assert.That(Count("top=401")).IsEqualTo(1);
-        await Assert.That(Count("/_apis/work/backlogconfiguration")).IsEqualTo(2);
+        await Assert.That(Count("/_apis/work/backlogconfiguration")).IsEqualTo(1);
         page.OnHidden();
         var hidden = fixtures.Requests.Count;
         fixtures.Time.Advance(TimeSpan.FromMinutes(10));
@@ -2101,7 +2101,7 @@ public class RequestCountTests
         await WorkItems.WorkItemEnvironmentsPaneTests.SelectAsync(board, 4131);
 
         // First selection: its texts and comments (2), the deploy targets (31, The_deploy_targets_take_31_requests_then_14),
-        // the version tags (6 with the iterations, Version_tags_take_6_requests_then_2), its 3 pull requests in the
+        // the version tags (5: Version_tags_take_6_requests_then_2, whose iterations the Sprints page's list has read), its 3 pull requests in the
         // versioned repository (not !77 of another project; commit links are never read or checked) and 4 checks: !4785
         // against Test and Prod's commit (also v2.7.1 of run 9115, queued at Demo and Test's earlier deployment), against
         // v2.7.1's tag, the first patch of its line from its merge on, against the hotfix v2.7.2 queued at Demo, and against
@@ -2111,15 +2111,19 @@ public class RequestCountTests
         await Assert.That(Count(start, IsPullRequest)).IsEqualTo(3);
         await Assert.That(Count(start, IsCheck) - Count(first, IsCheck)).IsEqualTo(4);
         await Assert.That(fixtures.Requests.Skip(start).Take(first - start).Count(IsDeployments)).IsEqualTo(31);
-        await Assert.That(fixtures.Requests.Skip(start).Take(first - start).Count(IsTags)).IsEqualTo(6);
-        await Assert.That(first - start).IsEqualTo(2 + 31 + 6 + 3 + 4);
+        await Assert.That(fixtures.Requests.Skip(start).Take(first - start).Count(IsTags)).IsEqualTo(5);
+        await Assert.That(first - start).IsEqualTo(2 + 31 + 5 + 3 + 4);
 
         // Again, after the lists were let go: no pull request and no check (the answers are kept with the item), and the
-        // two lists' refreshes as they start again (14 and 2). 4133 itself: its texts and comments.
+        // two lists' refreshes as they start again: the runs lists (6), without the pending approvals, the run waiting and
+        // the 6 unfinished runs' timelines the list let go read under 15 s ago (ApprovalRounds), and the tags (1). 4133
+        // itself: its texts and comments.
         await Assert.That(between - first).IsEqualTo(2);
         await Assert.That(Count(between, IsPullRequest)).IsEqualTo(0);
         await Assert.That(Count(between, IsCheck)).IsEqualTo(0);
-        await Assert.That(fixtures.Requests.Count - between).IsEqualTo(14 + 2);
+        await Assert.That(Count(between, IsDeployments)).IsEqualTo(14 - 8);
+        await Assert.That(Count(between, IsTags)).IsEqualTo(1);
+        await Assert.That(fixtures.Requests.Count - between).IsEqualTo(6 + 1);
         await Assert.That(fixtures.Handler.Unmapped).IsEmpty();
     }
 

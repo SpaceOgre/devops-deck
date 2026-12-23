@@ -228,7 +228,7 @@ public sealed partial class ReleaseBoard : ObservableObject, IReleaseDetailHost,
     [RelayCommand]
     public void Refresh()
     {
-        Lists?.RefreshNow();
+        Lists?.RefreshAll();
         TargetLists?.RefreshNow();
     }
 

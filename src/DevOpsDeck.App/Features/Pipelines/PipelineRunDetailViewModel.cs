@@ -68,7 +68,7 @@ public sealed partial class PipelineRunDetailViewModel : ObservableObject, IPane
         // StartAction (palette, keys, --action) reads them.
         _bound = new BoundActions<PipelineRunSnapshot>(actions, () => Selected?.Snapshot, Selection.Claim);
         RerunFailedJobsAction = _bound.Add(PipelineActions.RerunFailedJobs, RerunFailedJobs.Check, PrepareRerun);
-        CancelAction = _bound.Add(PipelineActions.Cancel, CancelPipelineRun.Check, run => CancelPipelineRun.Create(_lists.Connection, run, _lists.RefreshNow));
+        CancelAction = _bound.Add(PipelineActions.Cancel, CancelPipelineRun.Check, run => CancelPipelineRun.Create(_lists.Connection, run, RefreshAfterSend));
         RunNewAction = _bound.Add(
             PipelineActions.RunNew,
             run => RunPipeline.Check(run, _lists.Connection.Profile),
@@ -463,7 +463,7 @@ public sealed partial class PipelineRunDetailViewModel : ObservableObject, IPane
 
     private Task<ActionRequest?> PrepareRerun(PipelineRunSnapshot run)
     {
-        var preparing = _rerun.Prepare(run, _lists.RefreshNow);
+        var preparing = _rerun.Prepare(run, RefreshAfterSend);
         _preparing = preparing;
         return preparing;
     }
@@ -493,10 +493,17 @@ public sealed partial class PipelineRunDetailViewModel : ObservableObject, IPane
         _rerun.Stop();
     }
 
+    // After a cancel, a rerun or Run new: what the approvals and the deploy targets read of the run before says nothing more.
+    private void RefreshAfterSend()
+    {
+        ApprovalRounds.Peek(_lists.Connection)?.Outdate();
+        _lists.RefreshNow();
+    }
+
     // After Run new: the new run shows in my runs and the project's runs (it is opened beside meanwhile).
     private void RefreshAfterRunNew()
     {
-        _lists.RefreshNow();
+        RefreshAfterSend();
         ProjectPipelineRunLists.Peek(_lists.Connection)?.RefreshNow();
     }
 

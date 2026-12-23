@@ -122,8 +122,8 @@ it as a workspace. A file that differs from the version shown is said to in the 
 - **The "Link a folder" dialog** opens the first time a file is opened in an unlinked repository, or when the linked
   folder cannot be used: type, Choose or Find clones; the folder is checked as it changes; "Link and open" links it and
   goes on. Another repository's clone warns and offers "Link it anyway". While it is open the palette and F5 do nothing.
-- **Settings › Folders and editor**: the project's repositories (one request, `ListRepositoriesAsync`, made only while the
-  page is shown, once per connection) with folder and state, Change / Link, Remove, Find clones with a check box per
+- **Settings › Folders and editor**: the project's repositories (`ProjectRepositories`, at most one request, made only while
+  the page is shown, once per connection) with folder and state, Change / Link, Remove, Find clones with a check box per
   match, and what opens files.
 
 Find clones looks only when pressed and only under folders the user names: at most 3 levels deep, stopping at a folder

@@ -547,8 +547,8 @@ public class BacklogReorderTests
             ? Task.FromException(new InvalidOperationException("Broken by the test."))
             : Task.CompletedTask;
 
-        await Assert.That(await TeamBacklog.TryEnsureAsync(connection, CancellationToken.None)).IsNull();
-        await Assert.That(await TeamBacklog.TryEnsureAsync(connection, CancellationToken.None)).IsNotNull();
+        await Assert.That(await TeamBacklog.TryEnsureAsync(connection, test.Services.Time, CancellationToken.None)).IsNull();
+        await Assert.That(await TeamBacklog.TryEnsureAsync(connection, test.Services.Time, CancellationToken.None)).IsNotNull();
     }
 
     [Test]

@@ -11,7 +11,7 @@ namespace DevOpsDeck.App.Features.PullRequests;
 /// (<see cref="PullRequestPresenter.TargetNote"/>). A pull request's <c>repository</c> is documented as a
 /// <c>GitRepository</c>, which has <c>defaultBranch</c>, but the list's documented sample leaves it out; when an answer
 /// carries it, it is used and nothing is read. Otherwise the project's repositories are read once
-/// (<c>GET {project}/_apis/git/repositories</c>, one request) and kept as a <see cref="DailyList{TStored, TKnown, TKey}"/>:
+/// (<see cref="ProjectRepositories"/>, one request, which whoever needs them next uses too) and kept as a <see cref="DailyList{TStored, TKnown, TKey}"/>:
 /// for a day, and read again for a repository created since at most once an hour. One instance per connection
 /// (<see cref="For"/>), shared by the list loaders. A failed read is not an error: the rows fall back to "not <c>main</c>"
 /// until the next read.
@@ -26,7 +26,7 @@ public sealed class RepositoryDefaultBranches(ActiveConnection connection, ISnap
         time,
         SourceKey(connection),
         RepositoryDefaultsJsonContext.Default.RepositoryDefaultBranchList,
-        () => ReadAsync(connection),
+        () => ReadAsync(ProjectRepositories.For(connection, time)),
         stored => stored.Repositories.ToDictionary(r => r.Id, r => r.DefaultBranch),
         (known, id) => known.ContainsKey(id),
         new Dictionary<Guid, string>());
@@ -86,9 +86,9 @@ public sealed class RepositoryDefaultBranches(ActiveConnection connection, ISnap
         return result;
     }
 
-    private static async Task<RepositoryDefaultBranchList> ReadAsync(ActiveConnection connection)
+    private static async Task<RepositoryDefaultBranchList> ReadAsync(ProjectRepositories project)
     {
-        var repositories = await connection.Git.ListRepositoriesAsync(connection.Project);
+        var repositories = await project.ReadAsync(CancellationToken.None);
         return new RepositoryDefaultBranchList(
         [
             .. repositories

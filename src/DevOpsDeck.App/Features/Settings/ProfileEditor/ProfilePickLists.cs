@@ -34,7 +34,7 @@ public interface IProfileLookupSource
 /// <summary>
 /// The pick lists' reads for one connection (<see cref="IProfileLookupSource"/>). Each is one request at most: the
 /// pipelines through <see cref="PipelineDefinitions"/> (its snapshot, used for a day: no request while fresh), the
-/// repositories <c>GET {project}/_apis/git/repositories</c>, the fields <c>GET {project}/_apis/wit/fields</c>; the stages
+/// repositories through <see cref="ProjectRepositories"/> (none while read in the last minutes), the fields <c>GET {project}/_apis/wit/fields</c>; the stages
 /// read only the Deployments core's stored snapshot. A failure is the client's safe message (already logged by its
 /// failure hook); nothing else is logged.
 /// </summary>
@@ -56,7 +56,7 @@ public sealed class AdoProfileLookupSource(ActiveConnection connection, SyncEngi
     {
         try
         {
-            var repositories = await _connection.Git.ListRepositoriesAsync(_connection.Project, cancellationToken);
+            var repositories = await ProjectRepositories.For(_connection, _sync.Time).GetAsync(cancellationToken);
             return new PickLoad(
             [
                 .. repositories

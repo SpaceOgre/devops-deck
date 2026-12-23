@@ -95,7 +95,8 @@ say: status dot, title, id, age. Line 2 starts under the title: author (not on m
 - **Target branch** (`PullRequestPresenter.TargetNote`): shown only when it is not the repository's default. The
   default is the list's own `repository.defaultBranch` when the answer has it, else read with the project's
   repositories, once a day (`RepositoryDefaultBranches`); while unknown, `main` stands for it. A repository missing
-  from that list reads it again at most once an hour.
+  from that list reads it again at most once an hour. Each of these reads asks Azure DevOps, and
+  [the releases and the forms](platform.md#sync) use its answer.
 - **Unresolved comments** counts what the pane shows as unresolved ([which threads
   show](pull-request-threads.md#which-threads-show)), so the two agree. **Review state** badges are only Approved and
   Changes requested; a waiting row says nothing.

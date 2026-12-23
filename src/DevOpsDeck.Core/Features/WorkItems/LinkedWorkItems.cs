@@ -22,7 +22,7 @@ public sealed class LinkedWorkItems
     public LinkedWorkItems(ActiveConnection connection, ISnapshotStore store, TimeProvider time)
     {
         _connection = connection ?? throw new ArgumentNullException(nameof(connection));
-        _states = new WorkItemStatesCache(connection, store, time);
+        _states = WorkItemStatesCache.For(connection, store, time);
     }
 
     /// <param name="connection">The active connection.</param>

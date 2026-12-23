@@ -19,6 +19,7 @@ namespace DevOpsDeck.App.Features.WorkItems;
 public sealed class WorkItemItemTab : ItemTab<WorkItemItemTab.Read>, IWorkItemDetailHost
 {
     private readonly LinkedWorkItems _links;
+    private readonly TimeProvider _time;
     private WorkItemRowViewModel? _row;
     private IReadOnlyList<WorkItemRowViewModel> _rows = [];
 
@@ -29,6 +30,7 @@ public sealed class WorkItemItemTab : ItemTab<WorkItemItemTab.Read>, IWorkItemDe
         Opener = opener;
         Connection = connection ?? throw new ArgumentNullException(nameof(connection));
         Id = id;
+        _time = services.Time;
         _links = new LinkedWorkItems(connection, services.Sync.Store, services.Time);
         Detail = new WorkItemDetailViewModel(this, services.Actions, services.Launcher, services.Clipboard, () => _rows)
         {
@@ -216,7 +218,7 @@ public sealed class WorkItemItemTab : ItemTab<WorkItemItemTab.Read>, IWorkItemDe
         var line = Line(TeamBacklog.Known(Connection));
         if (TeamBacklog.Known(Connection) is null && item.IterationPath is { } path && line == WorkItemRules.IterationBelowProject(path))
         {
-            line = Line(await TeamBacklog.TryEnsureAsync(Connection, cancellationToken));
+            line = Line(await TeamBacklog.TryEnsureAsync(Connection, _time, cancellationToken));
         }
 
         return line;
