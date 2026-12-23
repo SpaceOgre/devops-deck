@@ -202,7 +202,7 @@
                     <!-- Another project's item: read-only, said once. -->
                     <TextBlock Classes="secondary" Text="{Binding OtherProjectNote}" TextWrapping="Wrap"
                                IsVisible="{Binding OtherProjectNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                    <c:SectionHeader Title="Move to" />
+                    <c:SectionHeader Title="Move to" IsVisible="{Binding OtherProjectNote, Converter={x:Static ObjectConverters.IsNull}}" />
                     <ItemsControl ItemsSource="{Binding StateOptions}">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>

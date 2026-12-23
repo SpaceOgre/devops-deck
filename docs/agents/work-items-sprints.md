@@ -751,10 +751,11 @@ What must change together:
 
 ### A work item of another project
 
-Read by id, it may be in another project: it is read-only, as states, team and profile are the connected one's; a pull
-request or run elsewhere is refused (`AnsweredProject`). `WorkItemRules.OtherProjectOf` compares names. A new write goes
-through `WorkItemsClient`, which checks first, and a new loader calls `LoadWorkItems.OwnNamesAsync` (a renamed project;
-renamed while the app runs: restart). New user story and reorder are not checked.
+Read-only, as states, team and profile are the connected project's (`WorkItemRules.OtherProjectOf`); a pull request or
+run elsewhere is refused (`AnsweredProject`). A new loader calls `LoadWorkItems.OwnNamesAsync` (a renamed project; renamed
+while the app runs: restart). **Every write checks**, and an item whose project is not known is not written:
+`WorkItemsClient` before a change or comment, a reorder in the read it makes anyway, a new story by offering no such
+parent. Fixture: 4190.
 
 ### Tags of a work item
 
