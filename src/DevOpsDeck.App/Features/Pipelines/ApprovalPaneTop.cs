@@ -18,12 +18,7 @@ public sealed class ApprovalPaneTop : ObservableObject
     private ApprovalSnapshot? Approval => _pane.Selected?.Snapshot;
 
     /// <summary>The header's icon: waiting until it is over, then how it ended.</summary>
-    public StatusKind Status => Approval switch
-    {
-        { Answer: { Mine: ApproverStatus.Approved, Overall: not ApproverStatus.Pending } } or { Status: ApproverStatus.Approved } => StatusKind.Succeeded,
-        { Answer.Mine: ApproverStatus.Rejected } or { Status: not (ApproverStatus.Pending or ApproverStatus.NotYet) } => StatusKind.Neutral,
-        _ => StatusKind.Waiting,
-    };
+    public StatusKind Status => _pane.Selected?.Status ?? StatusKind.Waiting;
 
     /// <summary>Where it deploys (<c>orders-api to Test</c>); the pipeline when no target is known.</summary>
     public string Title => Approval is { } approval ? ApprovalRules.Places(approval) ?? approval.Pipeline : string.Empty;
@@ -120,8 +115,13 @@ public static class ApprovalAttention
             string?[] warnings = CanStillDeploy(approval) ? [ApprovalRules.NewerWarning(approval), approval.Guard?.Warning] : [];
             return PaneAttention.Of(
                 warnings.Any(w => w is not null) ? StatusKind.Waiting
-                    : (approval.Answer?.Mine ?? approval.MyAnswer ?? approval.Status) == ApproverStatus.Approved ? StatusKind.Succeeded : StatusKind.Neutral,
-                [unavailable, stillWaits ? $"It waits for {ApprovalRules.AskedInOrder(approval)}." : null, .. warnings]);
+                    // Mine counts only while it waits: how it ended is what matters then.
+                    : (CanStillDeploy(approval) ? approval.Answer?.Mine ?? approval.MyAnswer : approval.Status) == ApproverStatus.Approved ? StatusKind.Succeeded : StatusKind.Neutral,
+                [
+                    unavailable, stillWaits ? $"It waits for {ApprovalRules.AskedInOrder(approval)}." : null, .. warnings,
+                    // Answered in the browser, and the targets are read no more: nothing said here is their verdict.
+                    CanStillDeploy(approval) && approval is { Answer: null, MyAnswer: not null, TargetsNotRead: true } ? "What it deploys was not compared with what runs now." : null,
+                ]);
         }
 
         // Of the reasons, one that I may not answer is in the sentence about whom it waits for.

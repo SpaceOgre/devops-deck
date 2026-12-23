@@ -14,7 +14,7 @@
              Height="{StaticResource Size.Row}"
              ToolTip.Tip="{Binding ToolTip}">
     <c:TitleFirstRowPanel Spacing="{StaticResource Space.2}" MinimumMetadataWidth="{StaticResource Size.Row.Compact}" Background="Transparent">
-        <c:StatusDot c:TitleFirstRowPanel.Role="Leading" Status="Waiting" ShowGlyph="True" VerticalAlignment="Center" />
+        <c:StatusDot c:TitleFirstRowPanel.Role="Leading" Status="{Binding Status}" ShowGlyph="True" VerticalAlignment="Center" />
         <TextBlock c:TitleFirstRowPanel.Role="Title" Text="{Binding Title}" Classes.muted="{Binding IsMuted}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
         <TextBlock c:TitleFirstRowPanel.Role="Id" Classes="small mono muted" Text="{Binding RunName}" VerticalAlignment="Center" />
         <TextBlock c:TitleFirstRowPanel.Role="Metadata" Classes="small muted" Text="{Binding RequestedFor}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />

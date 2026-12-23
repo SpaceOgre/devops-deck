@@ -14,13 +14,22 @@ public sealed record ApprovalAnswer(ApproverStatus Mine, ApproverStatus Overall,
     /// <summary>Every approver with their answer, as the answer to mine gave them; null when it did not.</summary>
     public IReadOnlyList<ApproverSnapshot>? Approvers { get; init; }
 
-    /// <summary>The newer run there was when I answered: it matters while others can still approve (<see cref="ApprovalRules.WithTargets"/>).</summary>
+    /// <summary>
+    /// Whether the deploy targets had judged it when I answered: then <see cref="Newer"/> and <see cref="Guard"/> are what
+    /// they said, also when that was nothing, and stay so once the targets are read no more (<see cref="ApprovalRules.WithTargets"/>).
+    /// </summary>
+    public bool IsJudged { get; init; }
+
+    /// <summary>The newer run there was when I answered; null when nothing superseded it.</summary>
     public NewerRunSnapshot? Newer { get; init; }
 
     /// <summary>What the deploy targets warned of when I answered.</summary>
     public ApprovalGuard? Guard { get; init; }
 
-    /// <summary><c>You approved this at 14:44, waiting for 1 more approver.</c></summary>
+    /// <summary>
+    /// <c>You approved this at 14:44, waiting for 1 more approver.</c>, or how it ended when not as I answered:
+    /// <c>You approved this at 14:44. It was rejected by Alex Example.</c>
+    /// </summary>
     public string Text
     {
         get
@@ -30,7 +39,8 @@ public sealed record ApprovalAnswer(ApproverStatus Mine, ApproverStatus Overall,
             var more = Overall == ApproverStatus.Pending && Waiting is { } n
                 ? $", waiting for {n.ToString(CultureInfo.InvariantCulture)} more {(n == 1 ? "approver" : "approvers")}"
                 : string.Empty;
-            return $"You {verb} this at {time}{more}.";
+            var ended = Mine == ApproverStatus.Rejected ? null : ApprovalRules.EndedText(Overall, Approvers ?? []);
+            return $"You {verb} this at {time}{more}.{(ended is null ? string.Empty : " " + ended)}";
         }
     }
 }
@@ -110,8 +120,7 @@ public sealed class AnsweredApprovals
         int? waiting = null;
         if (overall == ApproverStatus.Pending && updated.Steps is { Count: > 0 } steps)
         {
-            var needed = updated.MinRequiredApprovers > 0 ? updated.MinRequiredApprovers : steps.Count;
-            waiting = Math.Max(1, needed - steps.Count(s => s.Status == ApprovalStatus.Approved));
+            waiting = StillNeeded(updated.MinRequiredApprovers, steps.Count, steps.Count(s => s.Status == ApprovalStatus.Approved));
         }
 
         return new ApprovalAnswer(mine, overall, waiting, at)
@@ -120,16 +129,30 @@ public sealed class AnsweredApprovals
         };
     }
 
+    // At least one while it is pending, whatever the counts say.
+    private static int StillNeeded(int minimum, int asked, int approved) =>
+        Math.Max(1, (minimum > 0 ? Math.Min(minimum, asked) : asked) - approved);
+
     /// <summary>The approval as it is to be shown: with my answer, or that it is being sent.</summary>
     public ApprovalSnapshot Apply(ApprovalSnapshot approval)
     {
         ArgumentNullException.ThrowIfNull(approval);
         if (_answered.TryGetValue(approval.Id, out var answer))
         {
-            // The others have answered since: what was read wins over "waiting for 1 more".
-            if (approval.Status != ApproverStatus.Pending && answer.Overall == ApproverStatus.Pending)
+            // A read that has my answer in it (not one this was applied to before) knows what the others did since: it wins
+            // over what the answer to mine said, for the count and the approvers alike.
+            if (approval.Answer is null && answer.Overall == ApproverStatus.Pending
+                && (approval.MyAnswer is not null || approval.Status != ApproverStatus.Pending))
             {
-                answer = answer with { Overall = approval.Status, Waiting = null };
+                var approvers = approval.Approvers;
+                answer = answer with
+                {
+                    Overall = approval.Status,
+                    Waiting = approval.Status == ApproverStatus.Pending && approvers.Count > 0
+                        ? StillNeeded(approval.MinRequiredApprovers, approvers.Count, approvers.Count(a => a.Status == ApproverStatus.Approved))
+                        : null,
+                    Approvers = approvers,
+                };
                 _answered[approval.Id] = answer;
             }
 
@@ -139,7 +162,7 @@ public sealed class AnsweredApprovals
                 IsSending = false,
                 MyAnswer = approval.MyAnswer ?? answer.Mine,
                 // A read from before my answer still has me as pending.
-                Approvers = approval is { MyAnswer: null, Status: ApproverStatus.Pending } && answer.Approvers is { } approvers ? approvers : approval.Approvers,
+                Approvers = approval is { MyAnswer: null, Status: ApproverStatus.Pending } && answer.Approvers is { } known ? known : approval.Approvers,
                 Status = approval.Status == ApproverStatus.Pending && answer.Overall != ApproverStatus.Pending ? answer.Overall : approval.Status,
             };
         }

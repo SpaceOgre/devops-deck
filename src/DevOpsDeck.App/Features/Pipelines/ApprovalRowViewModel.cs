@@ -116,7 +116,9 @@ public sealed partial class ApprovalRowViewModel(Guid id) : FetchedRow, IPaneSub
 
     public string HeaderText => Snapshot?.Answer is { } answer
         ? answer.Mine == ApproverStatus.Rejected ? "Rejected by you"
-            : answer.Overall == ApproverStatus.Pending ? "Approved by you, waiting for others" : "Approved by you"
+            : answer.Overall == ApproverStatus.Pending ? "Approved by you, waiting for others"
+            : answer.Overall == ApproverStatus.Approved ? "Approved by you"
+            : WordText.Capital(PipelineRunRules.StatusText(answer.Overall))
         : Snapshot is { Status: not (ApproverStatus.Pending or ApproverStatus.NotYet) and var ended } ? WordText.Capital(PipelineRunRules.StatusText(ended))
         : ForOthers ? "Waiting for others" : "Waits for your approval";
 
@@ -146,7 +148,13 @@ public sealed partial class ApprovalRowViewModel(Guid id) : FetchedRow, IPaneSub
 
     HexColour? IPaneSubject.IconColour => null;
 
-    StatusKind IPaneSubject.Status => StatusKind.Waiting;
+    /// <summary>The icon of the row and of its pane: waiting until it is over, then how it ended.</summary>
+    public StatusKind Status => Snapshot switch
+    {
+        { Status: ApproverStatus.Approved } => StatusKind.Succeeded,
+        { Answer.Mine: ApproverStatus.Rejected } or { Status: not (ApproverStatus.Pending or ApproverStatus.NotYet) } => StatusKind.Neutral,
+        _ => StatusKind.Waiting,
+    };
 
     public void Update(ApprovalSnapshot approval, DateTimeOffset now)
     {
@@ -173,6 +181,7 @@ public sealed partial class ApprovalRowViewModel(Guid id) : FetchedRow, IPaneSub
         var newer = approval.Newer is { } n ? $"\n{(n.IsByVersion ? "A newer run" : "A run queued later")} waits or ran there: {n.Name}" : string.Empty;
         var requester = run is null ? string.Empty : $" · requested by {run.RequestedFor}";
         ToolTip = $"{approval.Pipeline} · {approval.RunName}\n{approval.Waiting}{requester}{newer}";
+        OnPropertyChanged(nameof(Status));
         OnPropertyChanged(nameof(HasNewer));
         OnPropertyChanged(nameof(NewerText));
         OnPropertyChanged(nameof(HasCommit));

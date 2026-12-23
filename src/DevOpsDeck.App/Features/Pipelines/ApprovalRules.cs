@@ -133,7 +133,7 @@ public static class ApprovalRules
 
     /// <summary>
     /// The second line of a two-line row: who requested it (mine) or whom it waits for (others), and how long; once someone
-    /// approved, how many of how many and who is still waited for. An approval I answered says so.
+    /// approved, how many of how many and who is still waited for. An approval I answered says so, and one that is over how it ended.
     /// </summary>
     public static string WaitingForLine(ApprovalSnapshot approval, string age)
     {
@@ -145,7 +145,18 @@ public static class ApprovalRules
         if (approved.Count > 0)
         {
             var who = Names([.. approved.Select(a => ShortName(a.AnsweredBy ?? a.Name))]);
-            return $"{mine}{ApprovedOf(approval)} approved: {who}. Waiting for {AskedInOrder(approval)}";
+            var count = $"{ApprovedOf(approval)} approved: {who}.";
+            if (approval.Status is ApproverStatus.Pending or ApproverStatus.NotYet)
+            {
+                return $"{mine}{count} Waiting for {AskedInOrder(approval)}";
+            }
+
+            return approval.Status == ApproverStatus.Approved ? mine + count : Ended();
+        }
+
+        if (approval.Status is not (ApproverStatus.Pending or ApproverStatus.NotYet))
+        {
+            return Ended();
         }
 
         if (approval.ForOthers || mine.Length > 0)
@@ -154,6 +165,10 @@ public static class ApprovalRules
         }
 
         return approval.Run?.RequestedFor is { } requester ? $"Requested by {requester}{since}" : $"Waiting{since}";
+
+        // My rejection is how it ended.
+        string Ended() => approval.MyAnswer == ApproverStatus.Rejected ? mine.TrimEnd()
+            : $"{mine}{EndedText(approval.Status, approval.Approvers) ?? "It was approved."}";
     }
 
     /// <summary>How many approved, of how many are needed: <c>1 of 2</c>.</summary>
@@ -302,13 +317,37 @@ public static class ApprovalRules
             approval = approval with { Details = state, TargetsNotRead = true, TargetsRefused = targets.IsLeftOut };
         }
 
-        // Once answered the targets may be read no more, while others can still approve: what was known then stays said.
-        if (approval is { Status: ApproverStatus.Pending, Answer: { } answer } && targets.StateOf(approval) != ApprovalReadState.Read)
+        // Once answered the targets may be read no more, while others can still approve: what they judged then stands, also
+        // that nothing supersedes it.
+        var isRead = targets.StateOf(approval) == ApprovalReadState.Read;
+        if (!isRead && approval is { Status: ApproverStatus.Pending, Answer: { IsJudged: true } answer })
         {
-            return approval with { Newer = answer.Newer ?? approval.Newer, Guard = answer.Guard };
+            return approval with { IsJudged = true, Newer = answer.Newer, Guard = answer.Guard };
         }
 
+        approval = approval with { IsJudged = isRead && (approval.Run is not { } its || targets.Covers(its.PipelineId)) };
         return targets.TryNewer(approval.Id, out var newer) ? approval with { Newer = newer } : approval;
+    }
+
+    /// <summary>
+    /// How an approval ended when it was not approved: <c>It was rejected by Alex Example.</c>, <c>It timed out.</c>; null
+    /// while it waits and once it is approved. Without a name when it is not known who rejected it.
+    /// </summary>
+    public static string? EndedText(ApproverStatus status, IReadOnlyList<ApproverSnapshot> approvers)
+    {
+        ArgumentNullException.ThrowIfNull(approvers);
+        var rejecter = approvers.FirstOrDefault(a => a.Status == ApproverStatus.Rejected);
+        return status switch
+        {
+            ApproverStatus.Pending or ApproverStatus.NotYet or ApproverStatus.Approved => null,
+            ApproverStatus.Rejected => (rejecter?.AnsweredBy ?? (rejecter is { IsGroup: false, Id: not null } ? rejecter.Name : null)) is { } name
+                ? $"It was rejected by {name}."
+                : "It was rejected.",
+            ApproverStatus.TimedOut => "It timed out.",
+            ApproverStatus.Canceled => "It was cancelled.",
+            ApproverStatus.Skipped => "It was skipped.",
+            _ => "It is no longer pending.",
+        };
     }
 
     /// <summary>

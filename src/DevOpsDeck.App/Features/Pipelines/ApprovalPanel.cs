@@ -326,9 +326,11 @@ public sealed partial class ApprovalPanel : ObservableObject, IDisposable
     private static string? KeptReason(ApprovalRowViewModel row) => row.Snapshot switch
     {
         { Answer.Mine: ApproverStatus.Rejected } or { MyAnswer: ApproverStatus.Rejected } => "Rejected by you",
-        { Answer: not null } or { MyAnswer: ApproverStatus.Approved } => "Approved by you",
+        // How it ended matters more than that I approved it.
+        { Status: ApproverStatus.Skipped or ApproverStatus.Canceled or ApproverStatus.TimedOut } approval => WordText.Capital(PipelineRunRules.StatusText(approval.Status)),
+        { MyAnswer: ApproverStatus.Approved, Status: ApproverStatus.Rejected } => "Rejected",
+        { MyAnswer: ApproverStatus.Approved } => "Approved by you",
         { Status: ApproverStatus.Approved or ApproverStatus.Rejected } => "Answered",
-        { Status: ApproverStatus.Skipped or ApproverStatus.Canceled or ApproverStatus.TimedOut } approval => PipelineRunRules.StatusText(approval.Status),
         _ => null,
     };
 
