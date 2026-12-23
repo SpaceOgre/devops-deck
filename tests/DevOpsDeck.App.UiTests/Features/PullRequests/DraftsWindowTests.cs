@@ -81,6 +81,19 @@ public class DraftsWindowTests
             store.Save(draft with { Id = Guid.NewGuid(), Kind = CommentDraftKind.Line, Lines = lines });
             store.Save(draft with { Id = Guid.NewGuid(), Kind = CommentDraftKind.Line, Lines = lines with { SecondIteration = 2, Text = "a line that is gone" } });
             store.Save(draft with { Id = Guid.NewGuid(), State = CommentDraftState.Unknown, SentText = "x", SentAt = test.Time.GetUtcNow() });
+
+            // One like a comment that is there, and one to a resolved thread: the longest notes.
+            store.Save(draft with
+            {
+                Id = Guid.NewGuid(),
+                Kind = CommentDraftKind.Reply,
+                ThreadId = 3,
+                ThreadName = "Ivo Sample's thread",
+                State = CommentDraftState.Unknown,
+                SentText = "Done in the second commit.",
+                SentAt = test.Time.GetUtcNow(),
+            });
+            store.Save(draft with { Id = Guid.NewGuid(), Kind = CommentDraftKind.Reply, ThreadId = 3, ThreadName = "Ivo Sample's thread" });
             await detail.Comments.Drafts.Check.Loaded;
 
             // One refused, so the failure's banner shows too.
@@ -100,6 +113,7 @@ public class DraftsWindowTests
             {
                 detail.StartAction(place);
                 await detail.AllLoaded;
+                detail.Comments.IsResolvedExpanded = true;
                 foreach (var width in _widths)
                 {
                     Layouts.ToWidth(window, width);
@@ -135,7 +149,7 @@ public class DraftsWindowTests
         });
 
         await Assert.That(wrong).IsEmpty();
-        await Assert.That(cards).IsEqualTo(6);
+        await Assert.That(cards).IsEqualTo(8);
         await Assert.That(inDiff).IsGreaterThanOrEqualTo(1);
     }
 }
