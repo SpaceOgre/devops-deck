@@ -10,12 +10,19 @@ namespace DevOpsDeck.PhoneUi.Screens;
 /// <summary>The top of a place: its name, a line under it, the search and Settings, which every place has.</summary>
 internal static class PlaceHeader
 {
-    internal static Control Build(Shell shell, Place place, Control? under = null)
+    internal static Control Build(Shell shell, Place place, PlaceLineView line)
     {
-        var name = Ui.Text(Navigation.NameOf(place), TextSize.Heading, bold: true);
+        var name = Title(Navigation.NameOf(place));
         AutomationProperties.SetHeadingLevel(name, 1);
-        return Around(shell, Ui.Padded(under is null ? name : Ui.Column(2, name, under), Sizes.IconGap));
+        return Around(shell, Words(name, line));
     }
+
+    /// <summary>A place's title: one line, also in the largest text, so that every place begins at the same height.</summary>
+    internal static TextBlock Title(string text) => Ui.Text(text, TextSize.Place, bold: true, wrap: false);
+
+    /// <summary>The title and the line under it, where they are in every place.</summary>
+    internal static Border Words(Control title, PlaceLineView line) =>
+        new() { Child = Ui.Column(2, title, line), Padding = new Thickness(Sizes.Edge, Sizes.IconGap, Sizes.Gap, Sizes.Gap) };
 
     internal static Control Around(Shell shell, Control words)
     {

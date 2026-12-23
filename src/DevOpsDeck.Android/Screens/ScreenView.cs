@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
@@ -117,6 +118,17 @@ internal abstract class ScreenView : Grid
         var end = text.IndexOf(". ", StringComparison.Ordinal) + 1;
         return Ui.Banner(text[(end + 1)..], "Failed", action, text[..end], "Icon.Phone.Key");
     }
+
+    /// <summary>Said beside what is there when an answer takes long.</summary>
+    protected Control Slow() => Part("slow", [], () =>
+    {
+        var line = Line("Azure DevOps is slow to answer, still reading");
+        AutomationProperties.SetLiveSetting(line, AutomationLiveSetting.Polite);
+        return line;
+    });
+
+    /// <summary>What stands between a place's header and its content: what went wrong, and that an answer takes long.</summary>
+    protected IReadOnlyList<Control> Says(bool isSlow, Control? trouble) => [.. new[] { trouble, isSlow ? Slow() : null }.OfType<Control>()];
 
     /// <summary>A quiet line where content is not there: it is being read, or there is none.</summary>
     protected static Control Line(string text)
