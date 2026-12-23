@@ -153,9 +153,12 @@ public sealed partial class BacklogBoard : ObservableObject, IWorkItemDetailHost
     public IReadOnlyList<WorkItemRowViewModel> VisibleRows() => [.. Groups.SelectMany(g => g.Rows)];
 
     [RelayCommand]
-    public void Refresh() => Lists?.RefreshNow();
+    public void Refresh() => Lists?.RefreshAll();
 
-    void IWorkItemDetailHost.RefreshNow() => Refresh();
+    void IWorkItemDetailHost.RefreshNow() => ReadAgain();
+
+    // After a write: the stories, not what the team's lists keep (F5 reads that too).
+    private void ReadAgain() => Lists?.RefreshNow();
 
     // Move to sprint changes the story's group: a move within it that still waits goes first.
     Task IWorkItemDetailHost.BeforeMoveAsync() => HasUnsentMove ? FlushMovesAsync() : Task.CompletedTask;

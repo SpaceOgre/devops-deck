@@ -28,7 +28,7 @@ public static class WorkItemSearch
         var connection = context.RequireConnection();
         var answer = await SearchWorkItems.RunAsync(connection, text, PaletteSearch.MaxHits, cancellationToken);
         var known = RunningWorkItems.Of(connection);
-        var states = new WorkItemStatesCache(connection, services.Sync.Store, services.Time);
+        var states = WorkItemStatesCache.For(connection, services.Sync.Store, services.Time);
         var colours = new Dictionary<string, HexColour?>(StringComparer.OrdinalIgnoreCase);
         var hits = new List<SearchHit>();
         foreach (var (id, type, title, state) in answer.Items)

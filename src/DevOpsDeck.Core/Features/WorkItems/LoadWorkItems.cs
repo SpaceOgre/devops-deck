@@ -98,38 +98,44 @@ public static class LoadWorkItems
     /// The order field the list read before asked for, used until the team's backlog settings are read: the read never
     /// waits for them (home's list is on the start-up path).
     /// </param>
+    /// <param name="team">The connection's shared team reads; null (the phone) reads the iterations here.</param>
     public static async Task<WorkItemList> RunAsync(
         ActiveConnection connection,
         WorkItemStatesCache states,
         TimeProvider time,
         CancellationToken cancellationToken,
-        string? lastOrderField = null)
+        string? lastOrderField = null,
+        TeamReads? team = null)
     {
         ArgumentNullException.ThrowIfNull(connection);
         return await RunAsync(
             connection,
             states,
             time,
+            team,
             (paths, ct) => connection.WorkItems.QueryIdsAsync(connection.Project, Wiql(paths), ct),
             cap: null,
-            _ => Task.FromResult(TeamBacklog.Known(connection) is { } known ? known.OrderField : lastOrderField),
+            async ct => TeamBacklog.Known(connection) is not { } known ? lastOrderField
+                // Known once: the kept answer, read again after TeamBacklog.MaxAge or F5.
+                : (team is null ? known : await TeamBacklog.TryEnsureAsync(connection, time, ct) ?? known).OrderField,
             cancellationToken);
     }
 
     /// <summary>
     /// The team's work items in the relevant sprints (anyone's, in the team's area paths), at most
     /// <see cref="MaxTeamItems"/> by id: the iterations, the team's area paths, one WIQL call, then as
-    /// <see cref="RunAsync(ActiveConnection, WorkItemStatesCache, TimeProvider, CancellationToken)"/>.
+    /// <see cref="RunAsync(ActiveConnection, WorkItemStatesCache, TimeProvider, CancellationToken, string?, TeamReads?)"/>.
     /// </summary>
     public static async Task<WorkItemList> RunTeamAsync(
         ActiveConnection connection,
         WorkItemStatesCache states,
         TimeProvider time,
         CancellationToken cancellationToken,
-        string? lastOrderField = null)
+        string? lastOrderField = null,
+        TeamReads? team = null)
     {
         ArgumentNullException.ThrowIfNull(connection);
-        return await RunAsync(connection, states, time, TeamQuery(connection), MaxTeamItems, TeamOrder(connection, lastOrderField), cancellationToken);
+        return await RunAsync(connection, states, time, team, TeamQuery(connection, team), MaxTeamItems, TeamOrder(connection, time, team, lastOrderField), cancellationToken);
     }
 
     /// <summary>
@@ -139,6 +145,7 @@ public static class LoadWorkItems
     public static Task<WorkItemList> RunTeamInAsync(
         ActiveConnection connection,
         WorkItemStatesCache states,
+        TimeProvider time,
         IReadOnlyList<Sprint> sprints,
         IReadOnlyList<string> paths,
         CancellationToken cancellationToken)
@@ -147,23 +154,25 @@ public static class LoadWorkItems
         ArgumentNullException.ThrowIfNull(states);
         ArgumentNullException.ThrowIfNull(sprints);
         ArgumentNullException.ThrowIfNull(paths);
-        return RunInAsync(connection, states, sprints, paths, TeamQuery(connection), MaxTeamItems, TeamOrder(connection, null), cancellationToken);
+        return RunInAsync(connection, states, sprints, paths, TeamQuery(connection, null), MaxTeamItems, TeamOrder(connection, time, null, null), cancellationToken);
     }
 
-    private static Func<IReadOnlyList<string>, CancellationToken, Task<IReadOnlyList<int>>> TeamQuery(ActiveConnection connection) => async (paths, ct) =>
+    private static Func<IReadOnlyList<string>, CancellationToken, Task<IReadOnlyList<int>>> TeamQuery(ActiveConnection connection, TeamReads? team) => async (paths, ct) =>
     {
-        var areas = await connection.Work.GetTeamFieldValuesAsync(connection.Project, connection.Team, ct);
+        var areas = await (team?.AreasAsync(ct) ?? connection.Work.GetTeamFieldValuesAsync(connection.Project, connection.Team, ct));
         return await connection.WorkItems.QueryIdsAsync(connection.Project, TeamWiql(paths, areas), MaxTeamItems + 1, ct);
     };
 
-    // The Sprints page reads the team's backlog settings anyway (once); a failure leaves the list by id.
-    private static Func<CancellationToken, Task<string?>> TeamOrder(ActiveConnection connection, string? lastOrderField) => async ct =>
-        await TeamBacklog.TryEnsureAsync(connection, ct) is { } backlog ? backlog.OrderField : lastOrderField;
+    // The Sprints page needs the team's backlog settings anyway; a failure leaves the list by id. Without the shared reads (the
+    // phone) those known are used whatever their age, so it sends nothing more.
+    private static Func<CancellationToken, Task<string?>> TeamOrder(ActiveConnection connection, TimeProvider time, TeamReads? team, string? lastOrderField) => async ct =>
+        ((team is null ? TeamBacklog.Known(connection) : null) ?? await TeamBacklog.TryEnsureAsync(connection, time, ct)) is { } backlog ? backlog.OrderField : lastOrderField;
 
     private static async Task<WorkItemList> RunAsync(
         ActiveConnection connection,
         WorkItemStatesCache states,
         TimeProvider time,
+        TeamReads? team,
         Func<IReadOnlyList<string>, CancellationToken, Task<IReadOnlyList<int>>> query,
         int? cap,
         Func<CancellationToken, Task<string?>> orderFieldOf,
@@ -171,7 +180,7 @@ public static class LoadWorkItems
     {
         ArgumentNullException.ThrowIfNull(states);
         ArgumentNullException.ThrowIfNull(time);
-        var sprints = await LoadSprints.RunAsync(connection, cancellationToken);
+        var sprints = await (team?.SprintsAsync(cancellationToken) ?? LoadSprints.RunAsync(connection, cancellationToken));
         var relevant = SprintPhaseRules.Relevant(sprints, SprintPhaseRules.Today(time), LoadSprints.ReleasingDays(connection));
         return await RunInAsync(
             connection, states, sprints, [.. relevant.Select(s => s.Sprint.Path).Distinct(StringComparer.OrdinalIgnoreCase)], query, cap, orderFieldOf, cancellationToken);

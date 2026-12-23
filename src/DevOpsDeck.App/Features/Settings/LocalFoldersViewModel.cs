@@ -392,7 +392,7 @@ public sealed partial class LocalFoldersViewModel : ObservableObject, IDisposabl
     {
         try
         {
-            var repositories = await connection.Git.ListRepositoriesAsync(connection.Project);
+            var repositories = await ProjectRepositories.For(connection, _services.Time).GetAsync(CancellationToken.None);
             if (Key != key)
             {
                 return;

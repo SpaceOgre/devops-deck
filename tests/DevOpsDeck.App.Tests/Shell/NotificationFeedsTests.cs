@@ -251,11 +251,11 @@ public class NotificationFeedsTests
         return [.. parks.Select(p => p.Number)];
     }
 
-    /// <summary>Requests in one hour hidden, every kind on, default fixtures: 12 rounds of 12 (5-minute polling).</summary>
-    private const int HiddenRequestsPerHour = 144;
+    /// <summary>Requests in one hour hidden, every kind on, default fixtures: 12 rounds of 11, the iterations in every second one and the backlog settings (2) once (5-minute polling; TeamReads keeps them 10 minutes and an hour).</summary>
+    private const int HiddenRequestsPerHour = 140;
 
-    /// <summary>The same on battery saver: 6 rounds of 12.</summary>
-    private const int HiddenRequestsPerHourOnBatterySaver = 72;
+    /// <summary>The same on battery saver: 6 rounds of 12, and the backlog settings (2).</summary>
+    private const int HiddenRequestsPerHourOnBatterySaver = 74;
 
     [Test]
     public async Task The_activity_rule_counts_the_comments_others_wrote_on_4821_as_its_pane_shows_them()

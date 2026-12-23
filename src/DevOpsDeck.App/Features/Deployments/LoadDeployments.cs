@@ -12,7 +12,7 @@ namespace DevOpsDeck.App.Features.Deployments;
 /// The query behind the deploy targets: one runs list per run tag (the pipelines of every target with that
 /// tag, as many runs as the most any of them asks for) and one per pipeline of the untagged targets, all in one pool (a
 /// tag only finds runs: <see cref="DeploymentRules.Counts"/>); then the project's pending approvals (the request the
-/// Pipelines slice's approval list sends, <see cref="ApprovalRules.ListTop"/>) and, in one runs-by-id call, what no list
+/// Pipelines slice's approval list sends, <see cref="ApprovalRules.ListTop"/>, shared with it in one <see cref="ApprovalRound"/>) and, in one runs-by-id call, what no list
 /// found of: each run of a target pipeline one of them waits in (a hotfix run waiting at production carries only its mode's
 /// tag until approved), the run each target ran at the last read (<see cref="DeploymentList.Running"/>) and the runs that
 /// were on their way to one; then the timeline of each run that counts for a target, at most <see cref="RequestGate.PerRefresh"/> at a time, except a completed run whose
@@ -63,7 +63,7 @@ public static class LoadDeployments
         return [.. tagged.Concat(untagged).Where(q => q.Pipelines.Count > 0)];
     }
 
-    /// <inheritdoc cref="RunAsync(ActiveConnection, DeploymentList?, StartedRuns?, CancellationToken)"/>
+    /// <inheritdoc cref="RunAsync(ActiveConnection, DeploymentList?, StartedRuns?, CancellationToken, Func{ApprovalRound}?)"/>
     public static Task<DeploymentList> RunAsync(ActiveConnection connection, DeploymentList? previous, CancellationToken cancellationToken) =>
         RunAsync(connection, previous, null, cancellationToken);
 
@@ -71,11 +71,13 @@ public static class LoadDeployments
     /// <param name="previous">The last list read (or cached), whose completed runs' stages and sources are kept; null for none.</param>
     /// <param name="started">The runs the app sent: those no list holds are read by id; one that is gone (404) is dropped.</param>
     /// <param name="cancellationToken">Cancels the refresh.</param>
+    /// <param name="join">The round whose pending approvals, waiting runs and their timelines the approvals' list reads too, asked for once they are needed; null reads all of it here.</param>
     public static async Task<DeploymentList> RunAsync(
         ActiveConnection connection,
         DeploymentList? previous,
         StartedRuns? started,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Func<ApprovalRound>? join = null)
     {
         ArgumentNullException.ThrowIfNull(connection);
         var profile = connection.Profile;
@@ -95,9 +97,10 @@ public static class LoadDeployments
         }
 
         var reached = lists[..^1].SelectMany(l => l ?? []).Select(b => b.Id).ToHashSet();
+        var round = join?.Invoke() ?? new ApprovalRound(connection, TimeProvider.System);
         var followed = started?.Sent.Select(s => s.Run.Id).ToHashSet() ?? [];
         var (waiting, kept, running) = await RunsNoListFoundAsync(
-            connection, previous, [.. listed.Select(b => b.Id)], followed, cancellationToken);
+            connection, round, previous, [.. listed.Select(b => b.Id)], followed, cancellationToken);
         var sent = await StartedRunsAsync(connection, started, listed.Concat(waiting).Select(b => b.Id).ToHashSet(), cancellationToken);
         var found = listed
             .Concat(waiting)
@@ -129,7 +132,7 @@ public static class LoadDeployments
 
             try
             {
-                var timeline = await gate.RunAsync(ct => connection.Builds.GetTimelineAsync(connection.Project, run.Id, ct), cancellationToken);
+                var timeline = await gate.RunAsync(ct => round.TimelineAsync(run.Id, run.IsCompleted, ct), cancellationToken);
                 var approvals = await StoppingApprovalsAsync(connection, gate, timeline.Records, stages, cancellationToken);
                 return run with { Stages = DeploymentRules.Stages(timeline.Records, run.IsCompleted, approvals) };
             }
@@ -325,6 +328,7 @@ public static class LoadDeployments
     // Azure DevOps no longer has (its retention deleted it) stays as it was read too: it is what runs there.
     private static async Task<(IReadOnlyList<Build> Read, IReadOnlyList<DeployRunSnapshot> Kept, IReadOnlyDictionary<string, int> Running)> RunsNoListFoundAsync(
         ActiveConnection connection,
+        ApprovalRound round,
         DeploymentList? previous,
         IReadOnlyCollection<int> found,
         HashSet<int> following,
@@ -337,7 +341,7 @@ public static class LoadDeployments
         var onTheirWay = (known?.Runs ?? [])
             .Where(r => !found.Contains(r.Id) && !following.Contains(r.Id) && DeploymentOverlay.IsOnItsWay(r, profile))
             .Select(r => r.Id);
-        List<int> ids = [.. (await WaitingIdsAsync(connection, found, cancellationToken)).Concat(missing).Concat(onTheirWay).Distinct().Order()];
+        List<int> ids = [.. (await WaitingIdsAsync(connection, round, found, cancellationToken)).Concat(missing).Concat(onTheirWay).Distinct().Order()];
         if (ids.Count == 0)
         {
             return ([], [], running);
@@ -346,7 +350,7 @@ public static class LoadDeployments
         IReadOnlyList<Build>? read = null;
         try
         {
-            read = await connection.Builds.ListRunsByIdAsync(connection.Project, ids, cancellationToken);
+            read = await round.RunsAsync(ids, cancellationToken);
         }
         catch (AdoApiException)
         {
@@ -373,11 +377,11 @@ public static class LoadDeployments
     }
 
     // The runs pending approvals wait in that no runs list found; none when the approvals are refused (the runs may not be).
-    private static async Task<IReadOnlyList<int>> WaitingIdsAsync(ActiveConnection connection, IReadOnlyCollection<int> found, CancellationToken cancellationToken)
+    private static async Task<IReadOnlyList<int>> WaitingIdsAsync(ActiveConnection connection, ApprovalRound round, IReadOnlyCollection<int> found, CancellationToken cancellationToken)
     {
         try
         {
-            var pending = await connection.Approvals.ListPendingAsync(connection.Project, ApprovalRules.ListTop, cancellationToken);
+            var pending = await round.PendingAsync(cancellationToken);
             return WaitingRunIds(pending, connection.Profile.Targets, found);
         }
         catch (AdoApiException)

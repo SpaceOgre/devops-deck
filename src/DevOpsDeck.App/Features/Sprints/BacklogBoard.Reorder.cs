@@ -386,7 +386,7 @@ public sealed partial class BacklogBoard
         ReorderBacklogStory.Create(Connection, change, ct => SendAsync(change, ct), () => RequestFor(change.Reverse())) with
         {
             UndoBlocked = () => UndoBlocked(change),
-            Refresh = Refresh,
+            Refresh = ReadAgain,
         };
 
     private async Task SendAsync(OrderChange change, CancellationToken cancellationToken)
@@ -418,7 +418,7 @@ public sealed partial class BacklogBoard
         {
             _failedMoves++;
             Apply();
-            Refresh();
+            ReadAgain();
         }
     }
 

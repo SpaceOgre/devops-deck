@@ -14,7 +14,8 @@ namespace DevOpsDeck.App.Features.Pipelines;
 /// and how far the newer runs got); and for an approval not seen before, its stage's check suite (the resource) and the
 /// approval check's configuration (the timeout), which do not change and are kept after. At most
 /// <see cref="RequestGate.PerRefresh"/> requests at a time. The other pending approvals come from the same list call and
-/// cost nothing more until their group is open, when the same reads cover them.
+/// cost nothing more until their group is open, when the same reads cover them. The list call, the runs by id and the
+/// timelines go through an <see cref="ApprovalRound"/>: what the deploy targets read moments before is not read again.
 /// </summary>
 public static class LoadApprovals
 {
@@ -35,11 +36,18 @@ public static class LoadApprovals
     /// is open). Without it they cost nothing beyond the list call.
     /// </param>
     /// <param name="cancellationToken">Cancels the refresh.</param>
-    public static async Task<ApprovalList> RunAsync(ActiveConnection connection, ApprovalList? previous, bool readOthers, CancellationToken cancellationToken)
+    /// <param name="round">What the deploy targets read of the same approvals in this round; null reads all of it here.</param>
+    public static async Task<ApprovalList> RunAsync(
+        ActiveConnection connection,
+        ApprovalList? previous,
+        bool readOthers,
+        CancellationToken cancellationToken,
+        ApprovalRound? round = null)
     {
         ArgumentNullException.ThrowIfNull(connection);
         var me = await connection.GetUserIdAsync(cancellationToken);
-        var pending = await connection.Approvals.ListPendingAsync(connection.Project, ApprovalRules.ListTop, cancellationToken);
+        round ??= new ApprovalRound(connection, TimeProvider.System);
+        var pending = await round.PendingAsync(cancellationToken);
         var mine = WaitingLongest(pending.Where(a => ApprovalRules.IsMine(a, me)), ApprovalRules.MaxApprovals);
         var all = pending.Where(a => ApprovalRules.IsForOthers(a, me)).ToList();
         var others = WaitingLongest(all, ApprovalRules.MaxOtherApprovals);
@@ -49,7 +57,7 @@ public static class LoadApprovals
         {
             // Mine first, once; the others on their own, so that a failure there costs only the others. What both need
             // (a pipeline's runs, a timeline) is read once.
-            var cache = new ReadCache();
+            var cache = new ReadCache { Round = round };
             var own = mine.Count == 0 ? [] : await MapAsync(connection, me, mine, previous, cancellationToken, cache: cache);
             try
             {
@@ -65,7 +73,7 @@ public static class LoadApprovals
             }
         }
 
-        var approvals = mine.Count == 0 ? [] : await MapAsync(connection, me, mine, previous, cancellationToken);
+        var approvals = mine.Count == 0 ? [] : await MapAsync(connection, me, mine, previous, cancellationToken, cache: new ReadCache { Round = round });
         return new ApprovalList(approvals, Basic(me, others, previous, ApprovalReadState.Reading), all.Count, capped);
     }
 
@@ -176,7 +184,9 @@ public static class LoadApprovals
         var unknown = runIds.Where(id => !cache.Runs.ContainsKey(id)).ToList();
         if (unknown.Count > 0)
         {
-            foreach (var run in (await connection.Builds.ListRunsByIdAsync(connection.Project, unknown, cancellationToken)).Select(LoadPipelineRuns.Map))
+            foreach (var run in (cache.Round is { } round
+                ? await round.RunsAsync(unknown, cancellationToken)
+                : await connection.Builds.ListRunsByIdAsync(connection.Project, unknown, cancellationToken)).Select(LoadPipelineRuns.Map))
             {
                 cache.Runs[run.Id] = run;
             }
@@ -214,7 +224,7 @@ public static class LoadApprovals
 
         using var gate = new RequestGate(RequestGate.PerRefresh);
         var fetched = await Task.WhenAll(waiting.Values.Concat(newer).Where(r => !cache.Timelines.ContainsKey(r.Id)).Select(async run =>
-            (run.Id, Records: await gate.RunAsync(ct => TimelineAsync(connection, run.Id, ct), cancellationToken))));
+            (run.Id, Records: await gate.RunAsync(ct => TimelineAsync(connection, cache.Round, run, ct), cancellationToken))));
         foreach (var (id, records) in fetched)
         {
             cache.Timelines[id] = records;
@@ -261,6 +271,9 @@ public static class LoadApprovals
         public Dictionary<int, IReadOnlyList<TimelineRecord>?> Timelines { get; } = [];
 
         public Dictionary<int, FinishedTimeline> Finished { get; init; } = [];
+
+        /// <summary>What the deploy targets read too; null for a read of its own (one approval by id, the notifications).</summary>
+        public ApprovalRound? Round { get; init; }
     }
 
     /// <summary>One approval as the slice keeps it.</summary>
@@ -324,11 +337,13 @@ public static class LoadApprovals
     }
 
     // A failed timeline leaves the run without stages; the rest of the refresh stands.
-    private static async Task<IReadOnlyList<TimelineRecord>?> TimelineAsync(ActiveConnection connection, int runId, CancellationToken cancellationToken)
+    private static async Task<IReadOnlyList<TimelineRecord>?> TimelineAsync(ActiveConnection connection, ApprovalRound? round, PipelineRunSnapshot run, CancellationToken cancellationToken)
     {
         try
         {
-            return (await connection.Builds.GetTimelineAsync(connection.Project, runId, cancellationToken)).Records ?? [];
+            return (round is null
+                ? await connection.Builds.GetTimelineAsync(connection.Project, run.Id, cancellationToken)
+                : await round.TimelineAsync(run.Id, run.State == RunState.Completed, cancellationToken)).Records ?? [];
         }
         catch (AdoApiException)
         {

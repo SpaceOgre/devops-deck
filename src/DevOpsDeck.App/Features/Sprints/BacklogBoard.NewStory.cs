@@ -85,7 +85,7 @@ public sealed partial class BacklogBoard
         ActionOutcome outcome;
         try
         {
-            outcome = await actions.RunAsync(NewStory.Request(form, Refresh));
+            outcome = await actions.RunAsync(NewStory.Request(form, ReadAgain));
         }
         finally
         {
@@ -133,7 +133,7 @@ public sealed partial class BacklogBoard
         try
         {
             context = await NewStory.ReadAsync(
-                Connection, list, new WorkItemStatesCache(Connection, _sync.Store, _time), _time, stop.Token);
+                Connection, list, WorkItemStatesCache.For(Connection, _sync.Store, _time), _time, stop.Token);
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested)
         {
@@ -200,7 +200,7 @@ public sealed partial class BacklogBoard
             MayExist = warning =>
             {
                 _draftWarning = $"{warning} Empty the fields and close to drop this warning.";
-                Refresh();
+                ReadAgain();
             },
         };
         return form;
@@ -225,7 +225,7 @@ public sealed partial class BacklogBoard
         var sprint = TeamSprints.FirstOrDefault(s => string.Equals(s.Path, path, StringComparison.OrdinalIgnoreCase));
         _expanded[sprint is null ? BacklogRules.BacklogKey : BacklogRules.KeyOf(sprint)] = true;
         _created = (item.Id, Lists?.Marks.Started ?? 0);
-        Refresh();
+        ReadAgain();
     }
 
     private string Notice(NewStoryContext context, NewStoryForm form, WorkItem item)

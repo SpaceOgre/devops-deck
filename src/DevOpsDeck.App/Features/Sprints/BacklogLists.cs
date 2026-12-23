@@ -7,8 +7,8 @@ namespace DevOpsDeck.App.Features.Sprints;
 /// <summary>
 /// The Backlog view's data per connection: one sync source (visible 60 s, background 5 min, key
 /// <c>work/backlog/{projectId}/{teamId}</c>), apart from the Sprints view's team list, leased only while the Backlog view
-/// is shown, so it is read and polled only then. Each value applied keeps the team's backlog settings for Move to sprint
-/// (<see cref="TeamBacklog.Remember"/>).
+/// is shown, so it is read and polled only then. A cached value gives Move to sprint the team's backlog settings until they
+/// are read (<see cref="TeamBacklog.Remember"/>).
 /// </summary>
 public sealed partial class BacklogLists : ConnectionList<BacklogList>
 {
@@ -18,16 +18,20 @@ public sealed partial class BacklogLists : ConnectionList<BacklogList>
     private static readonly ConnectionShared<BacklogLists> _shared = new();
 
     private readonly Func<CancellationToken, Task<BacklogList>> _load;
+    private readonly TeamReads _team;
 
     private BacklogLists(ActiveConnection connection, SyncEngine sync)
         : base(connection, sync, new SyncSourceOptions(LoadBacklog.SourceKey(connection), VisibleInterval, BackgroundInterval), BacklogJsonContext.Default.BacklogList)
     {
-        var states = new WorkItemStatesCache(connection, sync.Store, sync.Time);
-        _load = Marks.Wrap(ct => LoadBacklog.RunAsync(connection, states, Time, ct));
+        var states = WorkItemStatesCache.For(connection, sync.Store, sync.Time);
+        _team = TeamReads.For(connection, sync.Time);
+        _load = Marks.Wrap(ct => LoadBacklog.RunAsync(connection, states, Time, ct, team: _team));
     }
 
     protected override Task<BacklogList> LoadAsync(CancellationToken cancellationToken) =>
         _load(cancellationToken);
+
+    protected override void OutdateKept() => _team.Outdate();
 
     /// <summary>Raised after <see cref="Value"/> changed (a refresh applied): the moment to keep a selection.</summary>
     public event EventHandler? Changed;
@@ -55,7 +59,12 @@ public sealed partial class BacklogLists : ConnectionList<BacklogList>
     protected override void Apply(BacklogList value)
     {
         ArgumentNullException.ThrowIfNull(value);
-        TeamBacklog.Remember(Connection, value.Backlog);
+        if (TeamBacklog.Known(Connection) is null)
+        {
+            // The cached list's, until the settings are read (which remembers them itself).
+            TeamBacklog.Remember(Connection, value.Backlog);
+        }
+
         Marks.OnApplied();
         Value = value;
         AppliedAt = Time.GetUtcNow();
