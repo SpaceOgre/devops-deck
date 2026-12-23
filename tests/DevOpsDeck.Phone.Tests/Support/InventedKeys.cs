@@ -24,6 +24,9 @@ internal sealed class InventedKeys : ITokenKeys
     /// <summary>The phone is locked: the keys are there and decrypt nothing now.</summary>
     public bool AreClosed { get; set; }
 
+    /// <summary>How often a token was asked for, whether it could be read or not.</summary>
+    public int Decrypted { get; private set; }
+
     public void Forget() => _keys.Clear();
 
     public (byte[] Once, byte[] Encrypted) Encrypt(string name, byte[] plain, byte[] about)
@@ -39,6 +42,7 @@ internal sealed class InventedKeys : ITokenKeys
 
     public byte[] Decrypt(string name, byte[] once, byte[] encrypted, byte[] about)
     {
+        Decrypted++;
         if (AreClosed)
         {
             throw new TokenKeyException("The phone is locked.") { MayPass = true };
