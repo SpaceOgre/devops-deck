@@ -4,7 +4,7 @@ using DevOpsDeck.App.Shared.Design.Gallery;
 namespace DevOpsDeck.App.Shell;
 
 /// <summary>
-/// The command line: <c>--gallery [full|composite|rows]</c>, <c>--theme dark|light|system</c>,
+/// The command line: <c>--gallery [full|composite|rows|details]</c>, <c>--theme dark|light|system</c>,
 /// <c>--view &lt;page&gt;</c>, <c>--action &lt;name&gt;</c>, <c>--fixtures &lt;folder&gt;</c>, <c>--screenshot &lt;file.png&gt;</c>, <c>--full-height</c>, <c>--width &lt;px&gt;</c>,
 /// <c>--no-profile</c>, <c>--no-connection</c> and <c>--now &lt;time&gt;</c> (fixture mode), <c>--unregister</c> and <c>-ToastActivated</c>. <c>--startup-probe</c> is read by <see cref="StartupProbe"/>, <c>--toast-check</c>
 /// by <c>NotificationCommands</c>. Unknown arguments are ignored; wrong values are collected in <see cref="Errors"/>.
@@ -159,7 +159,7 @@ public sealed record AppArguments
                     var page = next is null ? GalleryPage.Full : ParseGalleryPage(next);
                     if (page is null)
                     {
-                        errors.Add($"{GalleryArgument}: unknown page '{next}' (use full, composite or rows).");
+                        errors.Add($"{GalleryArgument}: unknown page '{next}' (use full, composite, rows or details).");
                     }
                     else
                     {
@@ -296,6 +296,7 @@ public sealed record AppArguments
         "FULL" => GalleryPage.Full,
         "COMPOSITE" => GalleryPage.Composite,
         "ROWS" => GalleryPage.Rows,
+        "DETAILS" => GalleryPage.Details,
         _ => null,
     };
 

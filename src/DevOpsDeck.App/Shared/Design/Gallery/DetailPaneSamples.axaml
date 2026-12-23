@@ -1,0 +1,160 @@
+<!--
+  Invented detail panes made of the shared pieces (PaneHeader, AttentionBox, ActionRow, FactsGrid, SectionPair), as wide as
+  the place they stand in. The class large-text draws them with text half as large again.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:g="using:DevOpsDeck.App.Shared.Design.Gallery"
+             x:Class="DevOpsDeck.App.Shared.Design.Gallery.DetailPaneSamples"
+             x:DataType="g:DetailPaneSamplesViewModel">
+    <UserControl.Resources>
+        <x:Double x:Key="Gallery.LargeText.Small">18</x:Double>
+        <x:Double x:Key="Gallery.LargeText.Base">19.5</x:Double>
+        <x:Double x:Key="Gallery.LargeText.Heading">30</x:Double>
+    </UserControl.Resources>
+    <UserControl.Styles>
+        <Style Selector="StackPanel.pane">
+            <Setter Property="Spacing" Value="{StaticResource Space.3}" />
+        </Style>
+        <Style Selector="g|DetailPaneSamples.large-text">
+            <Setter Property="FontSize" Value="{StaticResource Gallery.LargeText.Base}" />
+        </Style>
+        <Style Selector="g|DetailPaneSamples.large-text :is(TextBlock).small, g|DetailPaneSamples.large-text TextBlock.key">
+            <Setter Property="FontSize" Value="{StaticResource Gallery.LargeText.Small}" />
+        </Style>
+        <Style Selector="g|DetailPaneSamples.large-text :is(TextBlock).heading">
+            <Setter Property="FontSize" Value="{StaticResource Gallery.LargeText.Heading}" />
+        </Style>
+    </UserControl.Styles>
+
+    <StackPanel Spacing="{StaticResource Space.8}">
+        <!-- A pull request that waits for a review; a vote is given with the first button or chosen from its menu. -->
+        <StackPanel Classes="pane">
+            <c:PaneHeader Id="!4821" Place="orders-api" Title="Add retry budget to the export worker" ReadAt="10:30">
+                <c:PaneHeader.Leading>
+                    <c:GlyphIcon Data="{StaticResource Icon.PullRequest}" Foreground="{DynamicResource Text.Secondary}" />
+                </c:PaneHeader.Leading>
+                <c:Avatar Person="{Binding Person}" />
+                <TextBlock Text="Alex Example, 2 hours ago" TextWrapping="Wrap" />
+                <TextBlock Classes="muted" Text="feature/export-retry into main" TextWrapping="Wrap" />
+            </c:PaneHeader>
+            <c:AttentionBox Status="Waiting" Title="Waits for Noor Sample" Detail="1 required check is running" />
+            <c:ActionRow x:Name="ReviewRow" More="{Binding PullRequestMore}">
+                <c:ActionMenuButton Classes="primary" For="{Binding Approve}" Entries="{Binding Votes}" MenuName="Other votes"
+                                    c:ActionRow.Shortens="1" c:ActionRow.DropsText="3" />
+                <c:ActionButton For="{Binding AutoComplete}" c:ActionRow.Leaves="4" />
+                <c:ActionButton For="{Binding Comment}" c:ActionRow.Leaves="2" />
+            </c:ActionRow>
+            <c:SectionPair>
+                <StackPanel>
+                    <c:SectionHeader Title="Checks" Count="1 of 2 required" />
+                    <c:ListRow Status="Running" Title="orders-api CI" Metadata="required" />
+                    <c:ListRow Status="Succeeded" Title="Work item linking" Metadata="required" />
+                </StackPanel>
+                <StackPanel>
+                    <c:SectionHeader Title="Reviewers" Count="1 approved" />
+                    <c:ListRow Status="Waiting" Title="Noor Sample" Metadata="required" />
+                    <c:ListRow Status="Succeeded" Title="Ivo Sample" Metadata="approved" />
+                </StackPanel>
+            </c:SectionPair>
+        </StackPanel>
+
+        <!-- A vote given: the whole button opens the menu. Auto-complete is on, and a note stands at the row's end. -->
+        <StackPanel Classes="pane">
+            <c:ActionRow x:Name="VotedRow" More="{Binding PullRequestMore}" Note="2nd in the merge queue">
+                <c:ActionMenuButton Text="You approved with suggestions" ShortText="Approved" Entries="{Binding GivenVotes}"
+                                    c:ActionRow.Shortens="1" c:ActionRow.DropsText="3">
+                    <c:ActionMenuButton.Leading>
+                        <c:StatusDot Status="Succeeded" ShowGlyph="True" />
+                    </c:ActionMenuButton.Leading>
+                </c:ActionMenuButton>
+                <c:ActionMenuButton Text="Auto-complete is on" ShortText="Auto-complete" Entries="{Binding AutoCompleteOn}"
+                                    c:ActionRow.Shortens="1" c:ActionRow.Leaves="4">
+                    <c:ActionMenuButton.Leading>
+                        <c:StatusDot Status="Succeeded" ShowGlyph="True" />
+                    </c:ActionMenuButton.Leading>
+                </c:ActionMenuButton>
+                <c:ActionButton For="{Binding Comment}" c:ActionRow.Leaves="2" />
+            </c:ActionRow>
+        </StackPanel>
+
+        <!-- A draft: what is off stays in its place, and the line under the row says why. -->
+        <StackPanel Classes="pane">
+            <c:PaneHeader Id="!4830" Place="web" Title="Try the new date picker" ReadAt="10:12" IsReadOld="True">
+                <c:PaneHeader.Leading>
+                    <c:GlyphIcon Data="{StaticResource Icon.PullRequest}" Foreground="{DynamicResource Text.Secondary}" />
+                </c:PaneHeader.Leading>
+                <c:PaneHeader.Badge>
+                    <c:Badge Text="Draft" Tone="Draft" />
+                </c:PaneHeader.Badge>
+            </c:PaneHeader>
+            <c:ActionRow x:Name="DraftRow" More="{Binding PullRequestMore}" Reason="A draft takes no votes and no auto-complete: publish it first.">
+                <c:ActionButton Classes="primary" For="{Binding Publish}" />
+                <c:ActionMenuButton For="{Binding ApproveDraft}" Entries="{Binding Votes}" MenuName="Other votes" IsEnabled="False"
+                                    c:ActionRow.Shortens="1" />
+                <c:ActionButton For="{Binding AutoCompleteDraft}" c:ActionRow.Leaves="4" />
+                <c:ActionButton For="{Binding Comment}" c:ActionRow.Leaves="2" />
+            </c:ActionRow>
+        </StackPanel>
+
+        <!-- A work item of a project among several: its state is a menu, and a fact without a value is not there. -->
+        <StackPanel Classes="pane">
+            <c:PaneHeader Kind="Issue" Id="4101" Title="Export invoices as CSV" ReadAt="10:30" Project="Sample Project">
+                <c:PaneHeader.Leading>
+                    <c:GlyphIcon Data="{StaticResource Icon.Issue}" Foreground="{DynamicResource Text.Secondary}" />
+                </c:PaneHeader.Leading>
+            </c:PaneHeader>
+            <c:ActionRow x:Name="StateRow" More="{Binding PullRequestMore}">
+                <c:ActionMenuButton Text="In review by the whole platform group" Entries="{Binding States}">
+                    <c:ActionMenuButton.Leading>
+                        <c:ColourDot Status="Waiting" />
+                    </c:ActionMenuButton.Leading>
+                </c:ActionMenuButton>
+                <c:ActionButton Classes="primary" For="{Binding NextState}" />
+                <c:ActionButton For="{Binding MoveToSprint}" />
+                <c:ActionButton For="{Binding Comment}" />
+            </c:ActionRow>
+            <c:FactsGrid>
+                <c:Fact Label="Assigned to" Text="Alex Example">
+                    <c:Fact.Leading>
+                        <c:Avatar Person="{Binding Person}" />
+                    </c:Fact.Leading>
+                </c:Fact>
+                <c:Fact Label="Sprint" Text="Sprint 22" Note="2 days left" />
+                <c:Fact Label="Priority" Text="2" />
+                <c:Fact Label="Size" Text="5" />
+                <c:Fact Label="Remaining work" />
+                <c:Fact Label="Area" Text="Web team, invoices and exports" />
+                <c:Fact Label="Created" Text="Robin Sample, 14 Nov" />
+                <c:Fact Label="Parent" Text="Exports the accountants asked for 4090">
+                    <Button Classes="ghost link" Margin="{StaticResource Inset.FlushButton}">
+                        <TextBlock Text="Exports the accountants asked for 4090" TextWrapping="Wrap" />
+                    </Button>
+                </c:Fact>
+            </c:FactsGrid>
+        </StackPanel>
+
+        <!-- A run that failed: why, with the one button that shows more. -->
+        <StackPanel Classes="pane">
+            <c:PaneHeader Kind="Failed" Id="20261214.1" Title="search-indexer CI" ReadAt="10:30">
+                <c:PaneHeader.Leading>
+                    <c:StatusDot Status="Failed" ShowGlyph="True" />
+                </c:PaneHeader.Leading>
+                <c:Avatar Person="{Binding Person}" />
+                <TextBlock Text="Alex Example" TextWrapping="Wrap" />
+                <TextBlock Classes="muted" Text="feature/synonyms, 48 minutes ago, took 35 min" TextWrapping="Wrap" />
+            </c:PaneHeader>
+            <c:AttentionBox Status="Failed" Title="Integration tests failed: 6 of 1,102 tests" Detail="Finds_couch_for_sofa: expected 3 results, got 0">
+                <Button Content="Show the tests" />
+            </c:AttentionBox>
+            <c:ActionRow x:Name="RunRow" More="{Binding PullRequestMore}">
+                <c:ActionButton Classes="primary" For="{Binding Rerun}" />
+                <c:ActionButton For="{Binding RunNew}" />
+            </c:ActionRow>
+            <c:AttentionBox Status="Neutral" Title="No deploy run went out from it" />
+            <c:AttentionBox Status="Succeeded" Title="Approved, and the required checks passed" />
+            <c:AttentionBox Status="Running" Title="2 required checks are running" />
+        </StackPanel>
+    </StackPanel>
+</UserControl>
