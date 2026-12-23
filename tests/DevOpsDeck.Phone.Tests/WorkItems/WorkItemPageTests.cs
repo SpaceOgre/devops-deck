@@ -72,9 +72,7 @@ public sealed class WorkItemPageTests
         await before.OpenAsync();
 
         _watched.Clear();
-        using var phone = _watched.Open(around: inner => new RenamingNetwork(
-            new RenamingNetwork(inner, "Sample Project", "Renamed Project"),
-            "\"System.IterationPath\":", "\"System.TeamProject\": \"Renamed Project\", \"System.IterationPath\":"));
+        using var phone = _watched.Open(around: inner => new RenamingNetwork(inner, "Sample Project", "Renamed Project"));
         var sprints = phone.Session.Sprints;
         await sprints.OpenAsync();
         var page = phone.Session.WorkItem(Story);
@@ -100,8 +98,10 @@ public sealed class WorkItemPageTests
         await usual.Session.Sprints.OpenAsync();
         await Assert.That(usual.Session.Sprints.Rows.Single(r => r.Item.Id == Parent).Progress).IsNotNull();
 
+        // The fixtures' own project names go first: of two in one item the last would count.
         using var phone = _watched.Open(around: inner => new RenamingNetwork(
-            inner, $"\"System.Id\": {Parent},", $"\"System.Id\": {Parent}, \"System.TeamProject\": \"Platform\","));
+            new RenamingNetwork(inner, "\"System.TeamProject\": \"Sample Project\"", "\"Test.NoProject\": \"\""),
+            $"\"System.Id\": {Parent},", $"\"System.Id\": {Parent}, \"System.TeamProject\": \"Platform\","));
         await phone.Session.Sprints.OpenAsync();
         var row = phone.Session.Sprints.Rows.Single(r => r.Item.Id == Parent);
         await Assert.That(row.Item.StateColour).IsNull();

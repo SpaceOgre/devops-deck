@@ -405,11 +405,12 @@ what a team's own pipelines or extensions may do, which Azure DevOps does not pr
 
 **Work items and sprints:**
 
-- WIQL, `workitemsbatch`, the work item type states and the work item PATCH are from documentation and the user's
-  own working client, not checked by this app: `errorPolicy: "omit"` returning null entries for missing ids, the
+- WIQL, `workitemsbatch`, the work item type states and the work item PATCH are from documentation and a
+  working client, not checked by this app: `errorPolicy: "omit"` returning null entries for missing ids,
+  `System.TeamProject` being the project's current name ([guard](work-items-sprints.md#a-work-item-of-another-project)), the
   states' `category` names (`Proposed`, `InProgress`, `Resolved`, `Completed`, `Removed`), the states' `color`
-  (documented as `WorkItemStateColor.color`, "Color value"; the format, hex without `#`, is from the user's
-  organisation's screenshots and Azure DevOps's own pages, and an 8-digit value is read as `AARRGGBB`), a failed `test
+  (documented as `WorkItemStateColor.color`, "Color value"; the format, hex without `#`, is from
+  screenshots and Azure DevOps's pages, and an 8-digit value is read as `AARRGGBB`), a failed `test
   /rev` answering an error (no partial update), `System.AssignedTo` accepting the unique name, and
   `System.AssignedTo.id` being the same id as `connectionData`'s `authenticatedUser.id`.
 - Undo of the direct work item writes (see [Direct actions](actions.md#direct-actions)), assumed: the PATCH's answer

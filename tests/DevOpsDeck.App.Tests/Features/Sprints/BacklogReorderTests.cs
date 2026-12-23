@@ -2,6 +2,7 @@ using System.Net;
 using DevOpsDeck.App.Features.Sprints;
 using DevOpsDeck.App.Features.WorkItems;
 using DevOpsDeck.App.Shared.Actions;
+using DevOpsDeck.App.Tests.Features.WorkItems;
 using DevOpsDeck.App.Tests.Support;
 using TUnit.Assertions.Enums;
 using TUnit.Core.Executors;
@@ -616,6 +617,36 @@ public class BacklogReorderTests
         await Assert.That(page.Actions.LastResult!.Succeeded).IsFalse();
         await Assert.That(page.Actions.LastResult!.Message).StartsWith("User Story 4165 was not moved. ");
         await Assert.That(page.Page.HasUnsent).IsFalse();
+    }
+
+    [Test]
+    [Arguments("Other Project", "User Story 4165 was not moved. This work item is in Other Project.")]
+    [Arguments(null, "User Story 4165 was not moved. Azure DevOps did not say which project it is in.")]
+    public async Task A_move_of_a_story_that_is_not_known_to_be_in_this_project_is_not_sent(string? project, string said)
+    {
+        await using var page = await Backlog.OpenAsync(4165);
+        page.Page.MoveRow(BacklogOrder.Up);
+        page.Fixtures.Capture.MapBody = (uri, text) => uri.Contains("workitemsbatch", StringComparison.Ordinal) ? OtherProjectTests.WithProject(text, 4165, project) : text;
+
+        await page.PauseAsync();
+
+        await Assert.That(page.Writes).IsEmpty();
+        await Assert.That(page.Order()).IsEquivalentTo(_asRead, CollectionOrdering.Matching);
+        await Assert.That(page.Actions.LastResult!.Message).StartsWith(said);
+    }
+
+    [Test]
+    public async Task Undo_of_a_move_sends_nothing_when_the_story_is_in_another_project_by_now()
+    {
+        await using var page = await Backlog.OpenAsync(4165);
+        page.Page.MoveRow(BacklogOrder.Up);
+        await page.PauseAsync();
+        page.Fixtures.Capture.MapBody = (uri, text) => uri.Contains("workitemsbatch", StringComparison.Ordinal) ? OtherProjectTests.WithProject(text, 4165, "Other Project") : text;
+
+        await page.UndoAsync();
+
+        await Assert.That(page.Sent.Count).IsEqualTo(1);
+        await Assert.That(page.Actions.LastResult!.Message).Contains("is in Other Project");
     }
 
     [Test]

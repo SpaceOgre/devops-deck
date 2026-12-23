@@ -3,6 +3,7 @@ using DevOpsDeck.App.Features.Sprints;
 using DevOpsDeck.App.Features.WorkItems;
 using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Settings;
+using DevOpsDeck.App.Tests.Features.WorkItems;
 using DevOpsDeck.App.Tests.Support;
 using TUnit.Assertions.Enums;
 using TUnit.Core.Executors;
@@ -845,6 +846,25 @@ public class PlanViewTests
         await page.SendAsync();
 
         await Assert.That(page.Writes[^1].Body).Contains("\"ids\":[4165],\"parentId\":4150,");
+    }
+
+    [Test]
+    [Arguments("Other Project", "This work item is in Other Project.")]
+    [Arguments(null, "Azure DevOps did not say which project it is in.")]
+    public async Task An_order_of_a_story_that_is_not_known_to_be_in_this_project_is_not_sent(string? project, string said)
+    {
+        await using var page = await Plan.OpenAsync();
+        page.Board.Activate(page.Board.Left);
+        page.Select(4168);
+        page.Page.MoveRow(BacklogOrder.Top);
+        page.Fixtures.Capture.MapBody = (uri, text) =>
+            uri.Contains("workitemsbatch", StringComparison.Ordinal) ? OtherProjectTests.WithProject(text, 4168, project) : text;
+
+        await page.SendAsync();
+
+        await Assert.That(page.Writes).IsEmpty();
+        await Assert.That(page.Actions.LastResult!.Message).Contains("4168 was not placed: " + said);
+        await Assert.That(page.Board.Draft.Count).IsEqualTo(1);
     }
 
     [Test]

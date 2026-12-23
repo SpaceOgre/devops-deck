@@ -6,7 +6,10 @@
   request and commit links (make_workitem_environments.py).
 - workitems/comments/{id}.json: each work item's discussion (Comments - Get Comments, newest first), and
   workitems/comments/none.json for those without comments; workitems/comment-added.json answers a new comment.
-- The manifest lines for them, between the markers below.
+- workitems/batch.json: each item's project, and item 4190 of ANOTHER project of the organisation (OTHER_ITEM: a type and
+  a state this project's process does not have, a sprint of the same name, the same environment field), which the app
+  shows read-only. workitems/projects.json: the project of every item, the answer to the check before each change.
+- The manifest lines for them, between the markers below. 4190 has no line for a write: one would be an unknown request.
 
 Run it again after changing it; never edit its outputs by hand.
 """
@@ -21,6 +24,9 @@ WORKITEMS = ROOT / "workitems"
 COMMENTS = WORKITEMS / "comments"
 MANIFEST = ROOT / "manifest.json"
 PROJECT = "Sample Project"
+OTHER_PROJECT = "Billing Engine"
+# Created by the New user story dialog (make_backlog.py): in projects.json, not in batch.json.
+CREATED_STORY = 4301
 ORG = "https://dev.azure.com/fabrikam-sample"
 DETAILS_QUERY = "api-version=7.2-preview.1"
 BEGIN = "    // Work item pane (written by tools/fixtures/make_workitem_details.py): details, comments and new comments."
@@ -31,6 +37,30 @@ PEOPLE = {
     "robin": ("Robin Sample", "5a3c1e00-0000-4000-8000-000000000002", "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAy"),
     "noor": ("Noor Sample", "5a3c1e00-0000-4000-8000-000000000011", "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx"),
     "ivo": ("Ivo Sample", "5a3c1e00-0000-4000-8000-000000000012", "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy"),
+}
+
+
+OTHER_ITEM = {
+    "id": 4190,
+    "rev": 3,
+    "fields": {
+        "System.Id": 4190,
+        "System.WorkItemType": "Requirement",
+        "System.Title": "Send paid invoices to the archive",
+        "System.TeamProject": OTHER_PROJECT,
+        "System.State": "In analysis",
+        "System.IterationPath": OTHER_PROJECT + "\\Sprint 23",
+        "System.ChangedDate": "2026-12-12T10:05:00Z",
+        "System.AssignedTo": {
+            "displayName": PEOPLE["robin"][0],
+            "id": PEOPLE["robin"][1],
+            "descriptor": PEOPLE["robin"][2],
+            "uniqueName": "robin@example.test",
+        },
+        "System.Description": "<p>The archive takes every paid invoice as a PDF, within a day of the payment.</p>",
+        "Custom.OnTest": "v1.4.0",
+    },
+    "url": f"{ORG}/_apis/wit/workItems/4190",
 }
 
 
@@ -199,6 +229,27 @@ def comments_for():
 TAGS = {4101: "Billing; Export", 4102: "Backend; Needs design", 4112: "Frontend; Överföring"}
 
 
+def project_of(item):
+    return item["fields"]["System.TeamProject"]
+
+
+def with_projects(batch):
+    """batch with every item's project (one already named is kept) and the other project's item, last."""
+    items = [w for w in batch["value"] if w["id"] != OTHER_ITEM["id"]]
+    for w in items:
+        w["fields"].setdefault("System.TeamProject", PROJECT)
+    items.append(OTHER_ITEM)
+    return {"count": len(items), "value": items}
+
+
+def write_projects(batch):
+    projects = {w["id"]: PROJECT if project_of(w).lower() == PROJECT.lower() else project_of(w) for w in batch["value"]}
+    projects[CREATED_STORY] = PROJECT
+    lines = [f'    {{ "id": {i}, "rev": 1, "fields": {{ "System.TeamProject": "{projects[i]}" }} }}' for i in sorted(projects)]
+    text = f'{{\n  "count": {len(lines)},\n  "value": [\n' + ",\n".join(lines) + "\n  ]\n}\n"
+    (WORKITEMS / "projects.json").write_text(text, encoding="utf-8", newline="\n")
+
+
 def details(batch):
     children = {}
     for w in batch["value"]:
@@ -239,11 +290,15 @@ def write_json(path, data):
     path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
 
 
-def write_manifest(ids, with_comments):
+def write_manifest(projects, with_comments):
     lines = [BEGIN,
              f'    {{ "method": "POST", "path": "_apis/wit/workitemsbatch", "query": "{DETAILS_QUERY}", "file": "workitems/details.json" }},']
-    for item in ids:
+    for item, project in sorted(projects.items()):
         file = f"workitems/comments/{item}.json" if item in with_comments else "workitems/comments/none.json"
+        if project == OTHER_PROJECT:
+            # Read in its own project; nothing answers a write.
+            lines.append(f'    {{ "path": "{project}/_apis/wit/workItems/{item}/comments", "file": "{file}" }},')
+            continue
         lines.append(f'    {{ "path": "{PROJECT}/_apis/wit/workItems/{item}/comments", "file": "{file}" }},')
         lines.append(f'    {{ "method": "POST", "path": "{PROJECT}/_apis/wit/workItems/{item}/comments", "file": "workitems/comment-added.json" }},')
     # A tag change reads the item's tags and revision again, then patches.
@@ -268,7 +323,9 @@ def write_manifest(ids, with_comments):
 
 
 def main():
-    batch = json.loads((WORKITEMS / "batch.json").read_text(encoding="utf-8"))
+    batch = with_projects(json.loads((WORKITEMS / "batch.json").read_text(encoding="utf-8")))
+    write_json(WORKITEMS / "batch.json", batch)
+    write_projects(batch)
     COMMENTS.mkdir(parents=True, exist_ok=True)
     for old in COMMENTS.glob("*.json"):
         old.unlink()
@@ -285,7 +342,7 @@ def main():
     added = comment(299, "alex", "2026-12-14T09:30:00Z", "Added.", "markdown")
     added["workItemId"] = 4101
     write_json(WORKITEMS / "comment-added.json", added)
-    write_manifest(sorted(w["id"] for w in batch["value"]), set(all_comments))
+    write_manifest({w["id"]: project_of(w) for w in batch["value"]}, set(all_comments))
 
 
 if __name__ == "__main__":
