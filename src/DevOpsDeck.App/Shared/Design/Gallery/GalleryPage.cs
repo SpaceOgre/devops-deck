@@ -16,4 +16,7 @@ public enum GalleryPage
     /// <c>artifacts/screenshots/rows-*.png</c>.
     /// </summary>
     Rows,
+
+    /// <summary><c>--gallery details</c>: only the pieces of a detail pane, wide, in the side pane and with large text.</summary>
+    Details,
 }

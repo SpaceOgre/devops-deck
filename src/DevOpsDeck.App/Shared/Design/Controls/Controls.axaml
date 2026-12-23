@@ -2291,4 +2291,117 @@
             </Style>
         </Style>
     </ControlTheme>
+
+    <!-- PaneHeader: the id line with the time at its end, the title, and who and where. -->
+    <ControlTheme x:Key="{x:Type c:PaneHeader}" TargetType="c:PaneHeader">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <StackPanel Spacing="{StaticResource Space.1}">
+                    <c:PriorityRowPanel Spacing="{StaticResource Space.2}">
+                        <ContentPresenter Content="{TemplateBinding Leading}" VerticalAlignment="Center"
+                                          IsVisible="{TemplateBinding Leading, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                        <TextBlock c:PriorityRowPanel.GiveWay="2" c:PriorityRowPanel.Minimum="0" c:PriorityRowPanel.Drops="False"
+                                   Classes="secondary" Text="{TemplateBinding Kind}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                   IsVisible="{TemplateBinding Kind, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                        <SelectableTextBlock c:PriorityRowPanel.GiveWay="3" c:PriorityRowPanel.Minimum="0" c:PriorityRowPanel.Drops="False"
+                                             Classes="mono muted" Text="{TemplateBinding Id}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                             IsVisible="{TemplateBinding Id, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                        <TextBlock c:PriorityRowPanel.GiveWay="1" c:PriorityRowPanel.Minimum="0"
+                                   Classes="secondary" Text="{TemplateBinding Place}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                   IsVisible="{TemplateBinding Place, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                        <ContentPresenter Content="{TemplateBinding Badge}" VerticalAlignment="Center"
+                                          IsVisible="{TemplateBinding Badge, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                        <TextBlock Name="PART_Read" c:PriorityRowPanel.DockRight="True" Classes="small" Foreground="{DynamicResource Text.Muted}"
+                                   Text="{TemplateBinding ReadText}" VerticalAlignment="Center"
+                                   IsVisible="{TemplateBinding ReadText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    </c:PriorityRowPanel>
+                    <SelectableTextBlock Classes="heading" Text="{TemplateBinding Title}" TextWrapping="Wrap" AutomationProperties.HeadingLevel="1" />
+                    <WrapPanel Name="PART_Where" ItemSpacing="{StaticResource Space.2}" LineSpacing="{StaticResource Space.1}" />
+                </StackPanel>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:old /template/ TextBlock#PART_Read">
+            <Setter Property="Foreground" Value="{DynamicResource Status.Waiting.Foreground}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+    </ControlTheme>
+
+    <!-- AttentionBox: a SettingCard's surface with an edge and an icon in the status's colour, words, and a button. -->
+    <ControlTheme x:Key="{x:Type c:AttentionBox}" TargetType="c:AttentionBox">
+        <Setter Property="Background" Value="{DynamicResource Surface.Panel}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Border.Subtle}" />
+        <Setter Property="Foreground" Value="{DynamicResource Status.Neutral.Foreground}" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{StaticResource Edge.All}"
+                        CornerRadius="{StaticResource Radius.Large}" ClipToBounds="True">
+                    <Grid ColumnDefinitions="Auto,Auto,*">
+                        <Border Name="PART_Edge" Width="{StaticResource Size.AttentionEdge}" Background="{TemplateBinding Foreground}" />
+                        <c:GlyphIcon Name="PART_Icon" Grid.Column="1" Foreground="{TemplateBinding Foreground}" Data="{StaticResource Icon.Info}"
+                                     Margin="{StaticResource Inset.3}" VerticalAlignment="Top" />
+                        <c:SettingRowPanel Grid.Column="2" Margin="{StaticResource Inset.AttentionText}" MinTextWidth="{StaticResource Size.SettingRow.Text.Min}"
+                                           ColumnSpacing="{StaticResource Space.4}" RowSpacing="{StaticResource Space.2}">
+                            <StackPanel TextElement.Foreground="{DynamicResource Text.Primary}">
+                                <TextBlock Classes="title" Text="{TemplateBinding Title}" TextWrapping="Wrap" />
+                                <TextBlock Classes="secondary" Text="{TemplateBinding Detail}" TextWrapping="Wrap"
+                                           IsVisible="{TemplateBinding Detail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                            </StackPanel>
+                            <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                              TextElement.Foreground="{DynamicResource Text.Primary}" ClipToBounds="False" />
+                            <Panel />
+                        </c:SettingRowPanel>
+                    </Grid>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:succeeded">
+            <Setter Property="Foreground" Value="{DynamicResource Status.Succeeded.Foreground}" />
+            <Style Selector="^ /template/ c|GlyphIcon#PART_Icon">
+                <Setter Property="Data" Value="{StaticResource Icon.Succeeded}" />
+            </Style>
+        </Style>
+        <Style Selector="^:failed">
+            <Setter Property="Foreground" Value="{DynamicResource Status.Failed.Foreground}" />
+            <Style Selector="^ /template/ c|GlyphIcon#PART_Icon">
+                <Setter Property="Data" Value="{StaticResource Icon.Failed}" />
+            </Style>
+        </Style>
+        <Style Selector="^:running">
+            <Setter Property="Foreground" Value="{DynamicResource Status.Running.Foreground}" />
+            <Style Selector="^ /template/ c|GlyphIcon#PART_Icon">
+                <Setter Property="Data" Value="{StaticResource Icon.Running}" />
+            </Style>
+        </Style>
+        <Style Selector="^:waiting">
+            <Setter Property="Foreground" Value="{DynamicResource Status.Waiting.Foreground}" />
+            <Style Selector="^ /template/ c|GlyphIcon#PART_Icon">
+                <Setter Property="Data" Value="{StaticResource Icon.Waiting}" />
+            </Style>
+        </Style>
+    </ControlTheme>
+
+    <!-- Fact: a small muted label over its value; both wrap. -->
+    <ControlTheme x:Key="{x:Type c:Fact}" TargetType="c:Fact">
+        <Setter Property="ClipToBounds" Value="False" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <StackPanel>
+                    <TextBlock Classes="small muted" Text="{TemplateBinding Label}" TextWrapping="Wrap" />
+                    <Grid ColumnDefinitions="Auto,*">
+                        <ContentPresenter Content="{TemplateBinding Leading}" Margin="{StaticResource Inset.TrailingGap}" VerticalAlignment="Top"
+                                          IsVisible="{TemplateBinding Leading, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                        <SelectableTextBlock Name="PART_Text" Grid.Column="1" Text="{TemplateBinding Text}" TextWrapping="Wrap" VerticalAlignment="Center" IsVisible="False" />
+                        <ContentPresenter Name="PART_ContentPresenter" Grid.Column="1" Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}" ClipToBounds="False" />
+                    </Grid>
+                    <TextBlock Classes="small muted" Text="{TemplateBinding Note}" TextWrapping="Wrap"
+                               IsVisible="{TemplateBinding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                </StackPanel>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:text /template/ SelectableTextBlock#PART_Text">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+    </ControlTheme>
 </ResourceDictionary>

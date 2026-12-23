@@ -25,7 +25,7 @@ public static class RowContextMenu
     ];
 
     /// <summary>The action name every slice gives Open in browser.</summary>
-    public const string OpenAction = "open";
+    public const string OpenAction = MenuEntry.OpenAction;
 
     /// <param name="root">The page's view.</param>
     /// <param name="startAction">Starts an action by name on the page's selection.</param>

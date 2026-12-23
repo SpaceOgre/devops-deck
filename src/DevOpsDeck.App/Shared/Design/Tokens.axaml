@@ -442,12 +442,17 @@
     <Thickness x:Key="Edge.Left">1,0,0,0</Thickness>
     <Thickness x:Key="Edge.Top">0,1,0,0</Thickness>
     <Thickness x:Key="Edge.Right">0,0,1,0</Thickness>
+    <!-- A split button's main part: the arrow draws the line between them. -->
+    <Thickness x:Key="Edge.SplitMain">1,1,0,1</Thickness>
     <Thickness x:Key="Edge.Bottom">0,0,0,1</Thickness>
     <!-- The rule left of a reply (CommentBlock): 2 px, the thinnest that reads as a line beside text on both themes. -->
     <Thickness x:Key="Edge.ReplyRule">2,0,0,0</Thickness>
 
     <!-- Radii -->
     <CornerRadius x:Key="Radius.Small">4</CornerRadius>
+    <!-- The two parts of a split button. -->
+    <CornerRadius x:Key="Radius.Small.Left">4,0,0,4</CornerRadius>
+    <CornerRadius x:Key="Radius.Small.Right">0,4,4,0</CornerRadius>
     <CornerRadius x:Key="Radius.Medium">6</CornerRadius>
     <CornerRadius x:Key="Radius.Large">8</CornerRadius>
     <!-- Round: half of Size.SwatchItem, a colour choice's ring. -->
@@ -634,6 +639,13 @@
     <Thickness x:Key="Inset.SwitchKnob">4,0</Thickness>
     <!-- A SettingRow keeps at least this for its text beside the control; narrower, the control goes under it. -->
     <x:Double x:Key="Size.SettingRow.Text.Min">200</x:Double>
+    <!-- A detail pane's facts (FactsGrid: the narrowest column) and its two sections beside each other (SectionPair: the
+         narrowest half); the coloured edge of an AttentionBox. -->
+    <x:Double x:Key="Size.Fact.Min">160</x:Double>
+    <x:Double x:Key="Size.Section.Min">280</x:Double>
+    <x:Double x:Key="Size.AttentionEdge">4</x:Double>
+    <!-- Its words and button: the icon has the room at the left. -->
+    <Thickness x:Key="Inset.AttentionText">0,12,12,12</Thickness>
     <!-- A SideMenu's column, its inset and a group heading's (level with the items' icons, room above). The Settings page's
          content stops at Size.SettingsPage.Max, the same on every one of its pages but the two wide ones. -->
     <x:Double x:Key="Size.SideMenu">200</x:Double>
