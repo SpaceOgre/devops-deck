@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using DevOpsDeck.App.Shared.Design;
 using DevOpsDeck.App.Shared.Panes;
+using DevOpsDeck.AzureDevOps;
 
 namespace DevOpsDeck.App.Shared.Items;
 
@@ -39,6 +40,9 @@ public interface IItemTab : INotifyPropertyChanged, IDisposable
 
     /// <summary>Why the last read failed (<c>Could not load !4821: …</c>, a safe message), or null.</summary>
     string? ErrorText { get; }
+
+    /// <summary>What kind of failure <see cref="ErrorText"/> tells of; null without one, and for the app's own items.</summary>
+    AdoErrorKind? FailureKind => null;
 
     /// <summary>When the item was last read; null before its first answer.</summary>
     DateTimeOffset? LoadedAt { get; }

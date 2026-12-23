@@ -1,4 +1,5 @@
 using DevOpsDeck.App.Features.Pipelines;
+using DevOpsDeck.App.Shared.Access;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Shell;
@@ -29,6 +30,7 @@ public static class DeploymentsFeature
             context => new DeploymentsViewModel(context.Services.Connection.Current!, context.Services, context.Panes))
         {
             RequiresConnection = true,
+            Area = AccessArea.Runs,
             IsAvailable = IsAvailable,
             Needs = "a profile with a deployments section",
         });

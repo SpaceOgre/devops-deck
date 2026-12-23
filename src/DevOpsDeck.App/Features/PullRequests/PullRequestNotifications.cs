@@ -1,5 +1,6 @@
 using System.Globalization;
 using DevOpsDeck.App.Features.MyWork;
+using DevOpsDeck.App.Shared.Access;
 using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Shared.Notifications;
 using DevOpsDeck.App.Shell;
@@ -148,6 +149,7 @@ public static class PullRequestNotifications
         {
             OtherPages = [MainWindowViewModel.HomePage],
             HomeBlock = HomeBlocks.PullRequests,
+            Area = AccessArea.PullRequests,
         };
         yield return new NotificationFeed(
             NotificationKind.MyPullRequestActivity,
@@ -160,6 +162,7 @@ public static class PullRequestNotifications
         {
             OtherPages = [MainWindowViewModel.HomePage],
             HomeBlock = HomeBlocks.PullRequests,
+            Area = AccessArea.PullRequests,
         };
     }
 

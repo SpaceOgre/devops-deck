@@ -24,6 +24,12 @@ public sealed class SyncEngine(ISnapshotStore store, TimeProvider time, AppVisib
     public IAppLog Log { get; set; } = NullAppLog.Instance;
 
     /// <summary>
+    /// Raised after every read of a source with an <see cref="SyncSourceOptions.Area"/>, the reads of a hidden window
+    /// included, once all of its own work is done: the handler may stop the source. On the thread the source runs on.
+    /// </summary>
+    public event EventHandler<SyncReadEnd>? ReadEnded;
+
+    /// <summary>
     /// A source for <paramref name="options"/>.Key under <paramref name="connection"/> that loads with
     /// <paramref name="fetch"/>. Pass <paramref name="rateLimit"/> (<c>() =&gt; http.LastRateLimit</c>) so it
     /// slows down when Azure DevOps asks. Call <see cref="SyncSource{T}.Start"/> on the UI thread.
@@ -38,7 +44,7 @@ public sealed class SyncEngine(ISnapshotStore store, TimeProvider time, AppVisib
         Func<CancellationToken, Task<T>>? fetchWhileHidden = null)
         where T : class
     {
-        var source = new SyncSource<T>(options, connection, type, fetch, Store, Time, Visibility, rateLimit, Forget, Log, Asked, fetchWhileHidden);
+        var source = new SyncSource<T>(options, connection, type, fetch, Store, Time, Visibility, rateLimit, Forget, Log, Asked, fetchWhileHidden, end => ReadEnded?.Invoke(this, end));
         lock (_gate)
         {
             _sources.Add(source);

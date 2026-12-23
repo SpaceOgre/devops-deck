@@ -14,12 +14,12 @@ public static class MyWorkFeature
             "My work",
             KindIcons.Home,
             RailPlacement.Top,
-            context => new MyWorkViewModel(context.Services, context.Panes))
+            context => new MyWorkViewModel(context.Services, context.Panes, new LeftOutLine(context.Services, shell.Registry, context.Navigator)))
         {
             RequiresConnection = true,
             BlockTurnedOff = (settings, block) =>
                 settings.PageOptions.IsBlockOff(block) ? HomeBlocks.All.FirstOrDefault(b => b.Key == block)?.Title : null,
-            Shape = settings => string.Join(',', HomeBlocks.Shown(settings.PageOptions)),
+            Shape = settings => string.Join(',', HomeBlocks.SwitchedOn(settings.PageOptions)),
         });
         shell.AddView<MyWorkViewModel>(() => new MyWorkView());
     }

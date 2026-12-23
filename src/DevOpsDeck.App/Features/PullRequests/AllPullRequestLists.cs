@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using DevOpsDeck.App.Shared.Access;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Sync;
 
@@ -23,7 +24,7 @@ public sealed partial class AllPullRequestLists : ConnectionList<PullRequestList
     private readonly RepositoryDefaultBranches _defaults;
 
     private AllPullRequestLists(ActiveConnection connection, SyncEngine sync)
-        : base(connection, sync, new SyncSourceOptions(LoadPullRequests.AllActiveKey(connection), VisibleInterval, BackgroundInterval), PullRequestsJsonContext.Default.PullRequestList)
+        : base(connection, sync, new SyncSourceOptions(LoadPullRequests.AllActiveKey(connection), VisibleInterval, BackgroundInterval) { Area = AccessArea.PullRequests }, PullRequestsJsonContext.Default.PullRequestList)
     {
         _defaults = RepositoryDefaultBranches.For(connection, sync);
     }

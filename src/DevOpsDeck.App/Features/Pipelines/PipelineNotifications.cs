@@ -1,6 +1,7 @@
 using System.Globalization;
 using DevOpsDeck.App.Features.Deployments;
 using DevOpsDeck.App.Features.MyWork;
+using DevOpsDeck.App.Shared.Access;
 using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Shared.Notifications;
 using DevOpsDeck.App.Shell;
@@ -105,6 +106,7 @@ public static class PipelineNotifications
         {
             OtherPages = [PipelinesFeature.PageKey, DeploymentsFeature.PageKey],
             HomeBlock = HomeBlocks.Runs,
+            Area = AccessArea.Runs,
         };
         yield return new NotificationFeed(
             NotificationKind.ApprovalWaiting,
@@ -117,6 +119,7 @@ public static class PipelineNotifications
         {
             OtherPages = [PipelinesFeature.PageKey, DeploymentsFeature.PageKey],
             HomeBlock = HomeBlocks.Approvals,
+            Area = AccessArea.Approvals,
         };
     }
 

@@ -15,7 +15,14 @@
                         <c:SettingRow.Leading>
                             <c:GlyphIcon Data="{Binding IconKey, Converter={x:Static d:ResourceGeometryConverter.Instance}}" />
                         </c:SettingRow.Leading>
-                        <c:Switch IsChecked="{Binding IsOn}" IsEnabled="{Binding IsAvailable}" />
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                            <Button Content="Show anyway" Command="{Binding ShowAnywayNowCommand}" IsVisible="{Binding IsLeftOut}"
+                                    AutomationProperties.Name="{Binding Title, StringFormat='Show {0} anyway'}" />
+                            <Button Content="Leave out" Command="{Binding LeaveOutCommand}" IsVisible="{Binding IsShownAnyway}"
+                                    AutomationProperties.Name="{Binding Title, StringFormat='Leave out {0}'}" />
+                            <c:Switch IsChecked="{Binding IsOn}" IsEnabled="{Binding IsAvailable}" IsVisible="{Binding !IsLeftOut}"
+                                      VerticalAlignment="Center" AutomationProperties.Name="{Binding Title}" />
+                        </StackPanel>
                     </c:SettingRow>
                     <c:SettingRow Classes="inner" Title="Show failed runs for" IsVisible="{Binding HasRunDays}" Margin="{StaticResource Inset.UnderTitle}">
                         <ComboBox ItemsSource="{Binding RunDayChoices}" SelectedItem="{Binding SelectedRunDays}"
@@ -57,6 +64,16 @@
                             </ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
                     </ItemsControl>
+                </c:SettingCard>
+
+                <c:SettingCard IsVisible="{Binding HasRefusals}">
+                    <c:SettingRow Title="What you may not see" Description="Also checked at each start, so new access shows by itself">
+                        <Button Content="Check again" Command="{Binding CheckAgainCommand}" IsEnabled="{Binding !Access.IsChecking}"
+                                AutomationProperties.Name="Check again what you may see" />
+                        <c:SettingRow.Detail>
+                            <c:ErrorBanner Text="{Binding Access.Problem}" />
+                        </c:SettingRow.Detail>
+                    </c:SettingRow>
                 </c:SettingCard>
 
                 <c:SettingCard Title="Blocks of My work" Note="A block that is off is not shown and is not read.">

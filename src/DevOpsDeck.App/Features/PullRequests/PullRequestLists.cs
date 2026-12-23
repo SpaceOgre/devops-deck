@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using DevOpsDeck.App.Shared.Access;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Lists;
 using DevOpsDeck.App.Shared.Sync;
@@ -28,14 +29,14 @@ public sealed partial class PullRequestLists : ObservableObject, ISharedSources,
         _time = sync.Time;
         var defaults = RepositoryDefaultBranches.For(connection, sync);
         CreatedSource = sync.Create(
-            new SyncSourceOptions(LoadPullRequests.CreatedByMeKey(connection), VisibleInterval, BackgroundInterval),
+            new SyncSourceOptions(LoadPullRequests.CreatedByMeKey(connection), VisibleInterval, BackgroundInterval) { Area = AccessArea.PullRequests },
             connection.CacheKey,
             PullRequestsJsonContext.Default.PullRequestList,
             ct => LoadPullRequests.CreatedByMeAsync(connection, defaults, ct),
             () => connection.Http.LastRateLimit,
             ct => LoadPullRequests.CreatedByMeAsync(connection, null, notificationOnly: true, ct));
         ReviewingSource = sync.Create(
-            new SyncSourceOptions(LoadPullRequests.ReviewingKey(connection), VisibleInterval, BackgroundInterval),
+            new SyncSourceOptions(LoadPullRequests.ReviewingKey(connection), VisibleInterval, BackgroundInterval) { Area = AccessArea.PullRequests },
             connection.CacheKey,
             PullRequestsJsonContext.Default.PullRequestList,
             ct => LoadPullRequests.ReviewingAsync(connection, defaults, ct),

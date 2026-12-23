@@ -1,4 +1,5 @@
 using DevOpsDeck.App.Features.Sprints;
+using DevOpsDeck.App.Shared.Access;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Sync;
 
@@ -22,7 +23,7 @@ public sealed partial class WorkItemLists : ConnectionList<WorkItemList>, IWorkI
     private readonly Task _order;
 
     private WorkItemLists(ActiveConnection connection, SyncEngine sync)
-        : base(connection, sync, new SyncSourceOptions(LoadWorkItems.SourceKey(connection), VisibleInterval, BackgroundInterval), WorkItemsJsonContext.Default.WorkItemList)
+        : base(connection, sync, new SyncSourceOptions(LoadWorkItems.SourceKey(connection), VisibleInterval, BackgroundInterval) { Area = AccessArea.WorkItems }, WorkItemsJsonContext.Default.WorkItemList)
     {
         _states = WorkItemStatesCache.For(connection, sync.Store, sync.Time);
         _team = TeamReads.For(connection, sync.Time);

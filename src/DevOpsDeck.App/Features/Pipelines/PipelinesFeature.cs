@@ -1,4 +1,5 @@
 using System.Globalization;
+using DevOpsDeck.App.Shared.Access;
 using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Shared.Settings;
 using DevOpsDeck.App.Shell;
@@ -50,6 +51,7 @@ public static class PipelinesFeature
             context => new PipelinesViewModel(context.Services.Connection.Current!, context.Services, context.Panes))
         {
             RequiresConnection = true,
+            Area = AccessArea.Runs,
         });
         shell.AddView<PipelinesViewModel>(() => new PipelinesView());
         shell.AddPageCommands(PageKey, Commands);
@@ -57,10 +59,12 @@ public static class PipelinesFeature
         shell.AddItemKind(new ItemKindDefinition(RunItemKind, "pipeline run", OpenRun)
         {
             Keys = PipelineKeyboard.Kind,
+            Area = AccessArea.Runs,
+            WebAddress = (connection, id) => ItemAddresses.IdOf(id) is { } run ? OpenPipelineRunInBrowser.Url(connection, run) : null,
             Address = Shared.Items.ItemAddressKind.PipelineRun,
             Peek = PipelineRunPeek.ReadAsync,
         });
-        shell.AddItemKind(new ItemKindDefinition(ApprovalItemKind, "deploy approval", OpenApproval) { Keys = ApprovalKeyboard.Kind });
+        shell.AddItemKind(new ItemKindDefinition(ApprovalItemKind, "deploy approval", OpenApproval) { Area = AccessArea.Approvals, Keys = ApprovalKeyboard.Kind });
         foreach (var feed in PipelineNotifications.Feeds())
         {
             shell.AddNotificationKind(feed);

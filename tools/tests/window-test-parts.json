@@ -71,6 +71,7 @@
     "FocusReturnTests",
     "KeptRowWindowTests",
     "KeyRepeatTests",
+    "LeftOutLineLayoutTests",
     "LogLinesMarksTests",
     "LogViewTests",
     "MentionDialogTests",

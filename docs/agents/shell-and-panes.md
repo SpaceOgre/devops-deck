@@ -47,7 +47,8 @@ A slice registers in its `XxxFeature.Register(ShellBuilder shell)`, called from 
   it changes. **The start page** (`FeatureRegistry.StartPage`) is the one chosen under "Start on" (home until one is),
   else the first listed page that exists and is on, else Settings. Turning off the page Settings was opened from keeps
   Settings shown, and Back goes to the start page. `--action go:<page>` navigates (tests and screenshots).
-  `PageLayoutTests` covers all of it.
+  `PageLayoutTests` covers all of it. A page Azure DevOps refuses to show is absent in the same way, beside the user's own
+  switch ([Limited access](limited-access.md#where-it-shows)).
 - `shell.AddView<XViewModel>(() => new XView())`: the view locator is this explicit map, no reflection.
 - `shell.AddCommands(ctx => ...)`: palette commands that apply on every page (themes, Clear stored lists), rebuilt each
   time the palette opens.

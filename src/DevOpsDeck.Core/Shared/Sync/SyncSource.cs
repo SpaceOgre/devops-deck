@@ -29,6 +29,7 @@ public sealed partial class SyncSource<T> : ObservableObject, ISyncSource, ISync
     private readonly SyncSchedule _schedule;
     private readonly Action<ISyncSourceControl>? _stopped;
     private readonly Action<ISyncSourceControl>? _asked;
+    private readonly Action<SyncReadEnd>? _ended;
     private readonly CancellationTokenSource _stop = new();
     private readonly TaskCompletionSource _firstLoad = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private TaskCompletionSource _wake = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -56,7 +57,8 @@ public sealed partial class SyncSource<T> : ObservableObject, ISyncSource, ISync
         Action<ISyncSourceControl>? stopped = null,
         IAppLog? log = null,
         Action<ISyncSourceControl>? asked = null,
-        Func<CancellationToken, Task<T>>? fetchWhileHidden = null)
+        Func<CancellationToken, Task<T>>? fetchWhileHidden = null,
+        Action<SyncReadEnd>? ended = null)
     {
         _log = log ?? NullAppLog.Instance;
         _options = options ?? throw new ArgumentNullException(nameof(options));
@@ -71,6 +73,7 @@ public sealed partial class SyncSource<T> : ObservableObject, ISyncSource, ISync
         _schedule = new SyncSchedule(options);
         _stopped = stopped;
         _asked = asked;
+        _ended = ended;
     }
 
     /// <summary>Raised whenever <see cref="Value"/> is set, from the cache or a refresh; lists diff it in.</summary>
@@ -172,12 +175,12 @@ public sealed partial class SyncSource<T> : ObservableObject, ISyncSource, ISync
         }
     }
 
-    /// <summary>For tests: completes once the loop has gone round and waits again (the park after the current one).</summary>
+    /// <summary>For tests: completes once the loop has gone round and waits again (the park after the current one), or has ended.</summary>
     Task ISyncSourceControl.NextParkAsync()
     {
         lock (_parkGate)
         {
-            return _nextPark.Task;
+            return _loop is { } loop ? Task.WhenAny(_nextPark.Task, loop) : _nextPark.Task;
         }
     }
 
@@ -374,12 +377,15 @@ public sealed partial class SyncSource<T> : ObservableObject, ISyncSource, ISync
         }
 
         var fetched = false;
+        var read = false;
+        AdoApiException? failure = null;
         try
         {
             var value = await (hidden ?? _fetch)(cancellationToken);
 
             // A fetch that ignored the token must not show or store a value after the source was stopped.
             cancellationToken.ThrowIfCancellationRequested();
+            read = true;
             if (hidden is not null)
             {
                 Refreshed?.Invoke(this, value);
@@ -396,6 +402,7 @@ public sealed partial class SyncSource<T> : ObservableObject, ISyncSource, ISync
         }
         catch (AdoApiException ex)
         {
+            failure = ex;
             if (hidden is null)
             {
                 LastError = ex.Message;
@@ -426,6 +433,11 @@ public sealed partial class SyncSource<T> : ObservableObject, ISyncSource, ISync
             _schedule.RecordRateLimit(_rateLimit());
             _firstLoad.TrySetResult();
             Answer(waiting, fetched);
+            if (_options.Area is { } area && !cancellationToken.IsCancellationRequested)
+            {
+                // Last of all: whoever hears it may stop this source.
+                _ended?.Invoke(new SyncReadEnd(_connection, _options.Key, area, _options.ReadsPartOfArea, read, failure));
+            }
         }
     }
 

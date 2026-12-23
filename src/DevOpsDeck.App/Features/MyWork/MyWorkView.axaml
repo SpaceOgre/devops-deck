@@ -15,6 +15,19 @@
                     BorderThickness="{StaticResource Edge.Right}">
                 <DockPanel>
                     <c:PageToolbar DockPanel.Dock="Top" Title="My work" Status="{Binding Status}" RefreshCommand="{Binding RefreshCommand}" />
+                    <!-- What is left out for lack of access, until it is closed or changes -->
+                    <Grid x:Name="LeftOutRow" DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="{StaticResource Space.2}"
+                          Margin="{StaticResource Inset.PaneHeader}"
+                          IsVisible="{Binding LeftOut.Text, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}">
+                        <c:GlyphIcon Data="{StaticResource Icon.Info}" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1" Classes="secondary" Text="{Binding LeftOut.Text}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                        <Button Grid.Column="2" Classes="ghost" Content="Why?" Command="{Binding LeftOut.WhyCommand}" VerticalAlignment="Center"
+                                ToolTip.Tip="Settings › Pages says why, and checks again" AutomationProperties.Name="Why are they left out?" />
+                        <Button Grid.Column="3" Classes="ghost icon" Command="{Binding LeftOut.CloseCommand}" VerticalAlignment="Center"
+                                ToolTip.Tip="Hide this until something changes" AutomationProperties.Name="Hide this line">
+                            <c:GlyphIcon Data="{StaticResource Icon.Close}" />
+                        </Button>
+                    </Grid>
                     <ScrollViewer>
                         <StackPanel x:Name="Blocks" Margin="{StaticResource Inset.1}" Spacing="{StaticResource Space.4}">
                             <!-- Connection: who is signed in (their avatar), the organisation, project and team -->

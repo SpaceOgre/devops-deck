@@ -5,6 +5,7 @@ using DevOpsDeck.App.Features.Deployments;
 using DevOpsDeck.App.Features.Pipelines;
 using DevOpsDeck.App.Features.PullRequests;
 using DevOpsDeck.App.Features.WorkItems;
+using DevOpsDeck.App.Shared.Access;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Lists;
 using DevOpsDeck.App.Shared.Panes;
@@ -22,20 +23,26 @@ namespace DevOpsDeck.App.Features.MyWork;
 /// matter today (composed from the Work items slice's <see cref="WorkItemPanel"/>). One selection across the page:
 /// selecting a row of one kind clears the others, and the detail pane shows whichever is selected.
 /// Settings › Pages orders these blocks and turns them off (<see cref="HomeBlocks"/>): a block that is off has no panel, so
-/// nothing of it is read for home. The page is built again when the blocks change.
+/// nothing of it is read for home. The page is built again when the user changes the blocks. A block Azure DevOps refuses to
+/// show has no panel either (<see cref="AccessSettings"/>); it goes and comes back in place, so the rest stays as it is,
+/// and one line says what is left out (<see cref="LeftOut"/>).
 /// </summary>
 public sealed partial class MyWorkViewModel : ObservableObject, IPageLifecycle, IRefreshable, ILoadingPage, IActionPage, IApprovalPage, IPullRequestPage, IPipelineRunPage, IWorkItemPage, IPanePage, IDisposable
 {
     private readonly ConnectionService _connection;
 
     // The selections in page order: approvals, pull requests, pipeline runs, then work items. j/k move across all of them.
-    private readonly IRowSelection[] _selections = [];
+    private IRowSelection[] _selections = [];
 
+    private readonly AppServices _services;
+    private readonly ActiveConnection? _current;
     private bool _isShown;
+    private bool _isDisposed;
 
     /// <param name="services">The app's services.</param>
     /// <param name="panes">The window's pane focus (<c>FeatureContext.Panes</c>); a new one when left out (tests).</param>
-    public MyWorkViewModel(AppServices services, PaneFocus? panes = null)
+    /// <param name="leftOut">The line on what is left out, which the page disposes; none when left out (tests).</param>
+    public MyWorkViewModel(AppServices services, PaneFocus? panes = null, LeftOutLine? leftOut = null)
     {
         ArgumentNullException.ThrowIfNull(services);
         Panes = panes ?? new PaneFocus();
@@ -44,57 +51,141 @@ public sealed partial class MyWorkViewModel : ObservableObject, IPageLifecycle, 
         _connection.PropertyChanged += OnConnectionChanged;
         ListPane = new ListPaneWidth(services.Settings);
 
-        Blocks = HomeBlocks.Shown(services.Settings.Current.PageOptions);
-        if (connection.Current is { } current)
+        LeftOut = leftOut;
+        _services = services;
+        _current = connection.Current;
+        Blocks = [];
+        ShowBlocks(services.Settings.Current);
+        KeepSelection();
+        services.Settings.Changed += OnSettingsChanged;
+    }
+
+    // Gives each block that shows its panel and takes the panel of one that no longer does; the others are not touched.
+    private void ShowBlocks(AppSettings settings)
+    {
+        var shown = HomeBlocks.Shown(settings);
+        if (shown.SequenceEqual(Blocks))
         {
-            if (Blocks.Contains(HomeBlocks.PullRequests))
+            return;
+        }
+
+        foreach (var selection in _selections)
+        {
+            selection.SelectionChanged -= OnSelectionChanged;
+        }
+
+        foreach (var key in Blocks.Except(shown))
+        {
+            Remove(key);
+        }
+
+        if (_current is { } connection)
+        {
+            // The runs before the approvals' own block or after it: an answered approval refreshes whichever is there.
+            foreach (var key in shown.Except(Blocks))
             {
-                PullRequests = new PullRequestPanel(current, services, showOther: false, Panes.Opener) { AutoSelect = false };
+                Add(key, connection);
+            }
+        }
+
+        Blocks = shown;
+        _selections = [.. shown.Select(SelectionOf).OfType<IRowSelection>()];
+        foreach (var selection in _selections)
+        {
+            // After the panel's own detail view model has seen the change (it subscribed first).
+            selection.SelectionChanged += OnSelectionChanged;
+        }
+    }
+
+    private void Add(string key, ActiveConnection connection)
+    {
+        switch (key)
+        {
+            case HomeBlocks.PullRequests:
+                PullRequests = new PullRequestPanel(connection, _services, showOther: false, Panes.Opener) { AutoSelect = false, IsPageVisible = _isShown };
                 PullRequests.RowsChanged += OnRowsChanged;
                 PullRequests.Lists.PropertyChanged += OnStatusChanged;
-            }
-
-            if (Blocks.Contains(HomeBlocks.Runs))
-            {
-                PipelineRuns = new PipelineRunPanel(current, services, Panes.Opener) { AutoSelect = false };
+                break;
+            case HomeBlocks.Runs:
+                PipelineRuns = new PipelineRunPanel(connection, _services, Panes.Opener) { AutoSelect = false, IsPageVisible = _isShown };
                 PipelineRuns.Detail.IsPaneFocused = () => Panes.IsDetailFocused;
                 PipelineRuns.RowsChanged += OnRowsChanged;
                 PipelineRuns.Detail.PropertyChanged += OnRunDetailChanged;
                 PipelineRuns.PropertyChanged += OnStatusChanged;
-            }
-
-            if (Blocks.Contains(HomeBlocks.Approvals))
-            {
+                break;
+            case HomeBlocks.Approvals:
                 // Decision 10: with deploy targets in the profile, the targets judge the approvals' newer run (read only
                 // while an approval waits for me).
-                ApprovalTargets = DeploymentApprovalTargets.For(current, services.Sync);
-                Approvals = new ApprovalPanel(current, services, PipelineRuns is null ? null : PipelineRuns.Refresh, Panes.Opener, ApprovalTargets) { AutoSelect = false };
+                ApprovalTargets = DeploymentApprovalTargets.For(connection, _services.Sync);
+                ApprovalTargets?.IsPageVisible = _isShown;
+                Approvals = new ApprovalPanel(connection, _services, () => PipelineRuns?.Refresh(), Panes.Opener, ApprovalTargets) { AutoSelect = false, IsPageVisible = _isShown };
                 Approvals.RowsChanged += OnRowsChanged;
-            }
-
-            if (Blocks.Contains(HomeBlocks.WorkItems))
-            {
-                WorkItems = new WorkItemPanel(current, services, Panes.Opener) { AutoSelect = false };
+                break;
+            case HomeBlocks.WorkItems:
+                WorkItems = new WorkItemPanel(connection, _services, Panes.Opener) { AutoSelect = false, IsPageVisible = _isShown };
                 WorkItems.RowsChanged += OnRowsChanged;
                 WorkItems.PropertyChanged += OnStatusChanged;
-            }
-
-            _selections = [.. Blocks.Select(SelectionOf).OfType<IRowSelection>()];
-            foreach (var selection in _selections)
-            {
-                // After the panel's own detail view model has seen the change (it subscribed first).
-                selection.SelectionChanged += OnSelectionChanged;
-            }
-
-            KeepSelection();
+                break;
         }
     }
 
-    /// <summary>The keys of the blocks shown, in order (<see cref="HomeBlocks.Shown"/>).</summary>
-    public IReadOnlyList<string> Blocks { get; }
+    private void Remove(string key)
+    {
+        switch (key)
+        {
+            case HomeBlocks.PullRequests when PullRequests is { } panel:
+                PullRequests = null;
+                panel.RowsChanged -= OnRowsChanged;
+                panel.Lists.PropertyChanged -= OnStatusChanged;
+                panel.Dispose();
+                break;
+            case HomeBlocks.Runs when PipelineRuns is { } panel:
+                PipelineRuns = null;
+                panel.RowsChanged -= OnRowsChanged;
+                panel.Detail.PropertyChanged -= OnRunDetailChanged;
+                panel.PropertyChanged -= OnStatusChanged;
+                panel.Dispose();
+                break;
+            case HomeBlocks.Approvals when Approvals is { } panel:
+                var targets = ApprovalTargets;
+                (Approvals, ApprovalTargets) = (null, null);
+                panel.RowsChanged -= OnRowsChanged;
+                panel.Dispose();
+                targets?.Dispose();
+                break;
+            case HomeBlocks.WorkItems when WorkItems is { } panel:
+                WorkItems = null;
+                panel.RowsChanged -= OnRowsChanged;
+                panel.PropertyChanged -= OnStatusChanged;
+                panel.Dispose();
+                break;
+        }
+    }
 
-    /// <summary>Whether every block is turned off, so the list says where to turn one on.</summary>
-    public bool HasNoBlocks => Blocks.Count == 0;
+    // What Azure DevOps refuses changed. The user's own change of the blocks builds the page again instead.
+    private void OnSettingsChanged(object? sender, AppSettings settings)
+    {
+        if (_isDisposed || !ReferenceEquals(_current, _connection.Current))
+        {
+            return;
+        }
+
+        ShowBlocks(settings);
+        KeepSelection();
+        RaiseSelection();
+        OnPropertyChanged(nameof(Status));
+    }
+
+    /// <summary>The line on what is left out of the app; null in tests that build the page alone.</summary>
+    public LeftOutLine? LeftOut { get; }
+
+    /// <summary>The keys of the blocks shown, in order (<see cref="HomeBlocks.Shown"/>).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasNoBlocks), nameof(SelectHint), nameof(ShowsWorkItemKeys))]
+    public partial IReadOnlyList<string> Blocks { get; private set; }
+
+    /// <summary>Whether the user turned every block off, so the list says where to turn one on.</summary>
+    public bool HasNoBlocks => HomeBlocks.SwitchedOn(_services.Settings.Current.PageOptions).Count == 0;
 
     /// <summary>What the detail pane says with nothing selected: the kinds whose blocks are on; empty with none.</summary>
     public string SelectHint
@@ -157,23 +248,28 @@ public sealed partial class MyWorkViewModel : ObservableObject, IPageLifecycle, 
         : ShowsWorkItem ? WorkItems!.Detail.Links
         : null;
 
-    /// <summary>The deploy approvals waiting for me and the selected one; null without a connection.</summary>
-    public ApprovalPanel? Approvals { get; }
+    /// <summary>The deploy approvals waiting for me and the selected one; null without a connection, and for a block that is not shown.</summary>
+    [ObservableProperty]
+    public partial ApprovalPanel? Approvals { get; private set; }
 
     /// <summary>
     /// The deploy targets that judge the approvals' newer run, when the profile has some; they are read only
     /// while an approval waits for me. Null without a connection or deploy targets.
     /// </summary>
-    public DeploymentApprovalTargets? ApprovalTargets { get; }
+    [ObservableProperty]
+    public partial DeploymentApprovalTargets? ApprovalTargets { get; private set; }
 
     /// <summary>My pull requests and the selected one; null without a connection.</summary>
-    public PullRequestPanel? PullRequests { get; }
+    [ObservableProperty]
+    public partial PullRequestPanel? PullRequests { get; private set; }
 
     /// <summary>My running and recently failed pipeline runs and the selected one; null without a connection.</summary>
-    public PipelineRunPanel? PipelineRuns { get; }
+    [ObservableProperty]
+    public partial PipelineRunPanel? PipelineRuns { get; private set; }
 
     /// <summary>My work items by sprint and the selected one; null without a connection.</summary>
-    public WorkItemPanel? WorkItems { get; }
+    [ObservableProperty]
+    public partial WorkItemPanel? WorkItems { get; private set; }
 
     WorkItemDetailViewModel? IWorkItemPage.WorkItemDetail => WorkItems?.Detail;
 
@@ -302,40 +398,18 @@ public sealed partial class MyWorkViewModel : ObservableObject, IPageLifecycle, 
 
     public void Dispose()
     {
+        _isDisposed = true;
+        _services.Settings.Changed -= OnSettingsChanged;
+        LeftOut?.Dispose();
         _connection.PropertyChanged -= OnConnectionChanged;
         foreach (var selection in _selections)
         {
             selection.SelectionChanged -= OnSelectionChanged;
         }
 
-        if (Approvals is not null)
+        foreach (var key in Blocks)
         {
-            Approvals.RowsChanged -= OnRowsChanged;
-            Approvals.Dispose();
-        }
-
-        ApprovalTargets?.Dispose();
-
-        if (PullRequests is not null)
-        {
-            PullRequests.RowsChanged -= OnRowsChanged;
-            PullRequests.Lists.PropertyChanged -= OnStatusChanged;
-            PullRequests.Dispose();
-        }
-
-        if (PipelineRuns is not null)
-        {
-            PipelineRuns.RowsChanged -= OnRowsChanged;
-            PipelineRuns.Detail.PropertyChanged -= OnRunDetailChanged;
-            PipelineRuns.PropertyChanged -= OnStatusChanged;
-            PipelineRuns.Dispose();
-        }
-
-        if (WorkItems is not null)
-        {
-            WorkItems.RowsChanged -= OnRowsChanged;
-            WorkItems.PropertyChanged -= OnStatusChanged;
-            WorkItems.Dispose();
+            Remove(key);
         }
     }
 
@@ -385,6 +459,17 @@ public sealed partial class MyWorkViewModel : ObservableObject, IPageLifecycle, 
             }
         }
 
+        RaiseSelection();
+
+        // Nothing left to show: the keys go back to the list.
+        if (_isShown && Selected is null && Panes.IsDetailFocused)
+        {
+            Panes.Focus(Pane.List);
+        }
+    }
+
+    private void RaiseSelection()
+    {
         OnPropertyChanged(nameof(Selected));
         OnPropertyChanged(nameof(ShowsPullRequest));
         OnPropertyChanged(nameof(ShowsWorkItem));
@@ -395,12 +480,6 @@ public sealed partial class MyWorkViewModel : ObservableObject, IPageLifecycle, 
         OnPropertyChanged(nameof(ShowsNothing));
         OnPropertyChanged(nameof(SubjectName));
         OnPropertyChanged(nameof(Subject));
-
-        // Nothing left to show: the keys go back to the list.
-        if (_isShown && Selected is null && Panes.IsDetailFocused)
-        {
-            Panes.Focus(Pane.List);
-        }
     }
 
     private void OnConnectionChanged(object? sender, PropertyChangedEventArgs e)

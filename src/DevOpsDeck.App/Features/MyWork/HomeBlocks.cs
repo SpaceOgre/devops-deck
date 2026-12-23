@@ -1,3 +1,4 @@
+using DevOpsDeck.App.Shared.Access;
 using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Shared.Settings;
 
@@ -7,7 +8,8 @@ namespace DevOpsDeck.App.Features.MyWork;
 /// <param name="Key">The key saved in <c>settings.json</c>.</param>
 /// <param name="Title">The block's name.</param>
 /// <param name="IconKey">Its kind's icon.</param>
-public sealed record HomeBlock(string Key, string Title, string IconKey);
+/// <param name="Area">The part of Azure DevOps it shows: while that is refused the block is left out.</param>
+public sealed record HomeBlock(string Key, string Title, string IconKey, AccessArea Area);
 
 /// <summary>Home's blocks, in the app's order, and the ones the settings show: the slice's contract with Settings.</summary>
 public static class HomeBlocks
@@ -20,10 +22,10 @@ public static class HomeBlocks
     /// <summary>Every block, in the order home shows them until the user changes it.</summary>
     public static IReadOnlyList<HomeBlock> All { get; } =
     [
-        new(Approvals, "Deploy approvals", KindIcons.Approval),
-        new(PullRequests, "My pull requests", KindIcons.PullRequest),
-        new(Runs, "My pipeline runs", KindIcons.PipelineRun),
-        new(WorkItems, "My work items", KindIcons.WorkItem),
+        new(Approvals, "Deploy approvals", KindIcons.Approval, AccessArea.Approvals),
+        new(PullRequests, "My pull requests", KindIcons.PullRequest, AccessArea.PullRequests),
+        new(Runs, "My pipeline runs", KindIcons.PipelineRun, AccessArea.Runs),
+        new(WorkItems, "My work items", KindIcons.WorkItem, AccessArea.WorkItems),
     ];
 
     /// <summary>Every block's key in the user's order, on or off.</summary>
@@ -33,7 +35,22 @@ public static class HomeBlocks
         return PageLayoutSettings.Arrange([.. All.Select(b => b.Key)], settings.Blocks);
     }
 
-    /// <summary>The keys of the blocks home shows, in order.</summary>
-    public static IReadOnlyList<string> Shown(PageLayoutSettings settings) =>
+    /// <summary>The blocks the user has on that are left out, because Azure DevOps refused what they show.</summary>
+    public static IEnumerable<HomeBlock> LeftOut(AppSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        var access = AccessSettings.Of(settings);
+        return All.Where(b => !settings.PageOptions.IsBlockOff(b.Key) && access.LeavesOut(AccessSettings.BlockKey(b.Key), b.Area));
+    }
+
+    /// <summary>The keys of the blocks home shows, in order: on, and not left out.</summary>
+    public static IReadOnlyList<string> Shown(AppSettings settings)
+    {
+        var leftOut = LeftOut(settings).Select(b => b.Key).ToHashSet();
+        return [.. SwitchedOn(settings.PageOptions).Where(k => !leftOut.Contains(k))];
+    }
+
+    /// <summary>The keys of the blocks the user has on, in order.</summary>
+    public static IReadOnlyList<string> SwitchedOn(PageLayoutSettings settings) =>
         [.. Ordered(settings).Where(k => !settings.IsBlockOff(k))];
 }

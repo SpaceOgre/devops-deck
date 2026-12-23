@@ -1,4 +1,5 @@
 using DevOpsDeck.App.Features.Pipelines;
+using DevOpsDeck.App.Shared.Access;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Sync;
 
@@ -35,7 +36,7 @@ public sealed partial class DeploymentLists : ConnectionList<DeploymentList>, ID
     private DeploymentList? _read;
 
     private DeploymentLists(ActiveConnection connection, SyncEngine sync)
-        : base(connection, sync, new SyncSourceOptions(LoadDeployments.SourceKey(connection), VisibleInterval, BackgroundInterval), DeploymentsJsonContext.Default.DeploymentList)
+        : base(connection, sync, new SyncSourceOptions(LoadDeployments.SourceKey(connection), VisibleInterval, BackgroundInterval) { Area = AccessArea.Runs, ReadsPartOfArea = true }, DeploymentsJsonContext.Default.DeploymentList)
     {
         _started = StartedRuns.For(connection);
         _started.Time = sync.Time;
