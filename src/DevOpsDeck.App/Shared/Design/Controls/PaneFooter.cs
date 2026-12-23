@@ -67,7 +67,12 @@ public class PaneFooter : ContentControl
     {
         ArgumentNullException.ThrowIfNull(change);
         base.OnPropertyChanged(change);
-        if (change.Property == PanesProperty)
+        if (change.Property == PaneStage.FooterHiddenProperty)
+        {
+            ClipToBounds = change.GetNewValue<bool>();
+            InvalidateMeasure();
+        }
+        else if (change.Property == PanesProperty)
         {
             Hints?.Dispose();
             Hints = Panes is { } panes ? new PaneFooterHints(panes) { Subject = Subject, HasFilter = HasFilter, DetailEsc = DetailEsc } : null;
@@ -85,6 +90,10 @@ public class PaneFooter : ContentControl
             withEsc.DetailEsc = DetailEsc;
         }
     }
+
+    /// <summary>Takes no room while the window shows its own footer (<see cref="PaneStage.FooterHiddenProperty"/>).</summary>
+    protected override Size MeasureOverride(Size availableSize) =>
+        PaneStage.GetFooterHidden(this) ? default : base.MeasureOverride(availableSize);
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {

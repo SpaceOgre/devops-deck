@@ -40,10 +40,11 @@
     </Window.Resources>
 
     <Panel>
-        <Grid x:Name="Columns" ColumnDefinitions="Auto,*,Auto,Auto">
+        <Grid x:Name="Columns" ColumnDefinitions="Auto,*,Auto,Auto" RowDefinitions="*,Auto">
             <!-- Rail: a click or Enter on a page's button shows the page and gives its focused pane the keyboard focus
                  (MainWindow.GiveFocusToPage); Tab reaches the rail, Up and Down move between its buttons. -->
             <Border x:Name="Rail"
+                    Grid.RowSpan="2"
                     Width="{StaticResource Size.Rail}"
                     Background="{DynamicResource Surface.App}"
                     BorderBrush="{DynamicResource Border.Subtle}"
@@ -69,12 +70,16 @@
             </Border>
 
             <!-- Page -->
-            <ContentControl Grid.Column="1" Name="PageHost" Content="{Binding CurrentPage}" />
+            <ContentControl Grid.Column="1" Grid.RowSpan="2" Name="PageHost" Content="{Binding CurrentPage}" />
+
+            <!-- A side tab's item in the main area comes here, over the page's place, when one is first moved (MainArea). -->
 
             <!-- The side pane beside the detail pane (wide), or over it while it has the focus (narrow); hidden without a
                  tab or on a page without a detail pane. Its divider's drag is saved as sidePaneWidth. -->
-            <GridSplitter x:Name="SideSplitter" Grid.Column="2" Classes="pane" ResizeDirection="Columns" IsVisible="False" />
-            <side:SidePaneView x:Name="Side" Grid.Column="3" DataContext="{Binding SidePane}" IsVisible="False" />
+            <!-- MinWidth: Fluent's GridSplitter is at least 6 px wide, and the column rule counts Size.Splitter. -->
+            <GridSplitter x:Name="SideSplitter" Grid.Column="2" Grid.RowSpan="2" Classes="pane" ResizeDirection="Columns"
+                          MinWidth="{StaticResource Size.Splitter}" IsVisible="False" />
+            <side:SidePaneView x:Name="Side" Grid.Column="3" Grid.RowSpan="2" DataContext="{Binding SidePane}" IsVisible="False" />
         </Grid>
 
         <shell:PaletteView DataContext="{Binding Palette}" IsVisible="{Binding IsOpen}" />

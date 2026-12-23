@@ -7,6 +7,7 @@ using DevOpsDeck.App.Shared.Access;
 using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Shared.Notifications;
+using DevOpsDeck.App.Shared.Panes;
 using DevOpsDeck.App.Shared.Settings;
 using DevOpsDeck.App.Shell;
 using DevOpsDeck.App.Tests.Support;
@@ -529,6 +530,42 @@ public class LimitedAccessTests
         await pullRequest.Loaded;
         await shell.SidePane.ShownRefusal!.OpenCommand.ExecuteAsync(null);
         await Assert.That(opened).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task In_the_main_area_an_item_that_may_not_be_seen_is_explained_and_its_page_left_out_is_not_offered()
+    {
+        using var fixtures = new DefaultFixtures();
+        using var test = fixtures.Services();
+        var (shell, _) = Shell(test);
+        shell.Start("pullrequests");
+        await Settle(shell, test);
+        var row = (shell.CurrentPage as IPanePage)!.Subject!.Ref;
+        shell.NavigateTo("sprints");
+        await Settle(shell, test);
+        var item = shell.OpenBeside(row)!;
+        await item.Loaded;
+        var side = shell.SidePane;
+        side.Main.Move(side.Active!);
+        await Assert.That(side.Main.ShowInText).IsEqualTo("Show in Pull requests");
+
+        Know(test, AccessArea.PullRequests);
+        await Assert.That(side.Main.ShowInText).IsNull();
+
+        side.Main.Back();
+        side.CloseAll();
+        Refuse(fixtures, _refused);
+        var refused = shell.OpenBeside(new ItemRef("pipelinerun", "9132"))!;
+        side.Main.Move(side.Active!);
+        await refused.Loaded;
+        await Assert.That(side.Main.Refusal!.Text).EndsWith("Azure DevOps says you have no access to it.");
+        await Assert.That(side.Main.ErrorText).IsNull();
+
+        // The page under it is left out: the item goes back to its tab, on the start page.
+        Know(test, AccessArea.PullRequests, AccessArea.WorkItems);
+        await Assert.That(shell.CurrentPageKey).IsNotEqualTo("sprints");
+        await Assert.That(side.Main.IsShown).IsFalse();
+        await Assert.That(side.Tabs.Select(t => t.Tab)).Contains(refused);
     }
 
     [Test]

@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using DevOpsDeck.App.Shared.Connection;
+using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Shared.Panes;
 using DevOpsDeck.App.Shared.Settings;
 using DevOpsDeck.App.Shell;
@@ -38,7 +39,7 @@ public sealed record PipelinesViewOption(PipelinesPageView View, string Name)
 /// Each view has its own selection; the keys, the footer and the palette follow the view shown, and only the shown view's
 /// list is read.
 /// </summary>
-public sealed class PipelinesViewModel : ObservableObject, IPageLifecycle, IRefreshable, ILoadingPage, IActionPage, IPipelineRunPage, IPanePage, IDisposable
+public sealed class PipelinesViewModel : ObservableObject, IPageLifecycle, IRefreshable, ILoadingPage, IActionPage, IPipelineRunPage, IPanePage, IItemListPage, IDisposable
 {
     /// <summary><c>--action filter:&lt;field&gt;=&lt;value&gt;</c> sets a filter (an empty value removes it).</summary>
     public const string FilterActionPrefix = "filter:";
@@ -205,6 +206,12 @@ public sealed class PipelinesViewModel : ObservableObject, IPageLifecycle, IRefr
 
     /// <summary>Moves the selection by <paramref name="delta"/> rows across the groups; returns the new row.</summary>
     public object? MoveSelection(int delta) => IsPipelinesView ? PipelineList.MoveSelection(delta) : Panel.MoveSelection(delta);
+
+    /// <inheritdoc />
+    public bool Lists(ItemRef item) => IsRunsView && Panel.VisibleRows().Any(r => ((IPaneSubject)r).Ref == item);
+
+    /// <inheritdoc />
+    public bool SelectItem(ItemRef item) => IsRunsView && Panel.StartAction(ProjectPipelineRunPanel.SelectRunAction + item.Id);
 
     public void OnShown()
     {

@@ -7,13 +7,24 @@ using Avalonia.Layout;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using DevOpsDeck.App.Shared.Design;
+using DevOpsDeck.App.Shared.Design.Controls;
 using DevOpsDeck.App.Shared.Panes;
+using DevOpsDeck.App.Shell.SidePane;
 
 namespace DevOpsDeck.App.Shell;
 
 public partial class MainWindow : Window
 {
     private MainWindowViewModel? _shell;
+    private readonly ItemViews? _itemViews;
+
+    // The item in the main area, and the one footer under it and the side pane: made when an item is first moved there, so a
+    // start builds nothing for it.
+    private MainItemView? _mainItem;
+    private PaneFooter? _mainFooter;
+
+    // The side pane's width while an item has the main area, once its divider was dragged there: not saved, gone on the way back.
+    private double? _besideMainWidth;
     private Control? _watchedDetail;
     private Control? _expandedPane;
     private Action? _exitExpansion;
@@ -39,7 +50,16 @@ public partial class MainWindow : Window
         Columns.SizeChanged += (_, _) => LayOut();
         SideSplitter.DragCompleted += (_, _) =>
         {
-            _shell?.SidePaneWidth.Save(Columns.ColumnDefinitions[3].ActualWidth);
+            var width = Columns.ColumnDefinitions[3].ActualWidth;
+            if (_shell?.SidePane.Main.IsShown == true)
+            {
+                _besideMainWidth = width;
+            }
+            else
+            {
+                _shell?.SidePaneWidth.Save(width);
+            }
+
             LayOut();
         };
         Opened += (_, _) => Dispatcher.UIThread.Post(() => GiveFocusToPage(byUser: false, withoutRing: true), DispatcherPriority.Loaded);
@@ -97,7 +117,7 @@ public partial class MainWindow : Window
 
         // A two-phase action's form (Deploy) is a slice's view model: the confirm dialog draws it with the slice's view.
         Overlay.DataTemplates.Add(views);
-        Side.Views = views;
+        _itemViews = new ItemViews(views);
     }
 
     /// <summary>The widths the side pane was last laid out with (tests and screenshots read them).</summary>
@@ -112,6 +132,7 @@ public partial class MainWindow : Window
             _shell.PropertyChanged -= OnShellChanged;
             _shell.Panes.PropertyChanged -= OnShellChanged;
             _shell.SidePane.PropertyChanged -= OnShellChanged;
+            _shell.SidePane.Arranged -= OnArranged;
             _shell.PageShown -= OnPageShown;
             _shell.Palette.PropertyChanged -= OnPaletteChanged;
             _shell.RailTop.CollectionChanged -= OnRailRebuilt;
@@ -124,13 +145,70 @@ public partial class MainWindow : Window
             _shell.PropertyChanged += OnShellChanged;
             _shell.Panes.PropertyChanged += OnShellChanged;
             _shell.SidePane.PropertyChanged += OnShellChanged;
+            _shell.SidePane.Arranged += OnArranged;
+            _shell.SidePane.Main.RememberPlaces = () => new ScrollPlaces(Columns).Restore;
             _shell.PageShown += OnPageShown;
             _shell.Palette.PropertyChanged += OnPaletteChanged;
             _shell.RailTop.CollectionChanged += OnRailRebuilt;
             _shell.RailBottom.CollectionChanged += OnRailRebuilt;
         }
 
+        PlaceItems();
         LayOut();
+    }
+
+    // A tab went to the main area or came back: its view goes with it, then everything is laid out once.
+    private void OnArranged(object? sender, EventArgs e)
+    {
+        EndExpansion();
+        if (_shell?.SidePane.Main.IsShown != true)
+        {
+            _besideMainWidth = null;
+        }
+
+        PlaceItems();
+        LayOut();
+    }
+
+    private MainItemView MainArea()
+    {
+        if (_mainItem is null)
+        {
+            _mainItem = new MainItemView { Name = "MainItem", DataContext = _shell!.SidePane.Main };
+            _mainFooter = new PaneFooter { Name = "MainFooter", Panes = _shell.Panes };
+            Grid.SetColumn(_mainItem, 1);
+            Grid.SetColumn(_mainFooter, 1);
+            Grid.SetColumnSpan(_mainFooter, 3);
+            Grid.SetRow(_mainFooter, 1);
+
+            // Under the side pane, whose strip lies over it in a narrow window.
+            Columns.Children.Insert(Columns.Children.IndexOf(PageHost) + 1, _mainItem);
+            Columns.Children.Add(_mainFooter);
+        }
+
+        return _mainItem;
+    }
+
+    // The shown items' views in their places. A view has one parent: it leaves the old place before it takes the new one.
+    private void PlaceItems()
+    {
+        if (_itemViews is not { } views)
+        {
+            return;
+        }
+
+        var side = _shell?.SidePane;
+        var beside = views.For(side?.Content);
+        var main = views.For(side?.Main.Content);
+        Side.Place(null);
+        _mainItem?.Place(null);
+        Side.Place(beside);
+        if (main is not null)
+        {
+            MainArea().Place(main);
+        }
+
+        views.Keep([side?.Content, side?.Main.Content, .. side?.Main.Kept.Select(t => t.Tab.Content) ?? []]);
     }
 
     // The page's view is built when the page area lays out: give the focus once that is done. Enter held through the
@@ -357,13 +435,20 @@ public partial class MainWindow : Window
 
     private void OnShellChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (_shell?.SidePane.IsArranging == true)
+        {
+            // OnArranged lays out once it is all done.
+            return;
+        }
+
         if (ReferenceEquals(sender, _shell?.SidePane) && e.PropertyName == nameof(Shared.Items.SidePaneViewModel.Active))
         {
             EndExpansion();
+            PlaceItems();
         }
 
         if (e.PropertyName is nameof(MainWindowViewModel.ShowsSidePane) or nameof(PaneFocus.Focused) or nameof(Shared.Items.SidePaneViewModel.ShowsSelection)
-            or nameof(PaneFocus.IsListHidden) or nameof(PaneFocus.IsSideHidden) or nameof(PaneFocus.HasList))
+            or nameof(PaneFocus.IsListHidden) or nameof(PaneFocus.IsSideHidden) or nameof(PaneFocus.HasList) or nameof(Shared.Items.SidePaneViewModel.ShowsItem))
         {
             LayOut();
         }
@@ -387,6 +472,13 @@ public partial class MainWindow : Window
         }
 
         EndExpansion();
+        var isPage = pane.GetVisualAncestors().Contains(PageHost);
+        if (isPage && _shell?.Panes.IsItemInMain == true)
+        {
+            // The page's selection, beside the item in the main area: it is the tab shown there, also when an item's was.
+            _shell.SidePane.ShowSelection();
+        }
+
         _expandedPane = pane;
         _exitExpansion = e.Exit;
         pane.DetachedFromVisualTree += OnExpandedPaneDetached;
@@ -394,7 +486,9 @@ public partial class MainWindow : Window
         if (_shell is { } shell)
         {
             shell.Panes.SetExpanded(EndExpansion);
-            shell.Panes.Focus(pane.GetVisualAncestors().Contains(Side) ? Pane.Side : Pane.Detail, _pointerLast);
+
+            // The pane on screen takes the keys: whose it is decides, not where the focus was.
+            shell.Panes.Focus(isPage ? shell.Panes.WindowPaneOf(Pane.Detail) : pane.GetVisualAncestors().Contains(Side) ? Pane.Side : Pane.Detail, _pointerLast);
         }
     }
 
@@ -444,10 +538,15 @@ public partial class MainWindow : Window
         if (_expandedPane is { } expanded)
         {
             var fromSide = expanded.GetVisualAncestors().Contains(Side);
+            var fromMain = expanded.GetVisualAncestors().OfType<MainItemView>().Any();
             Collapse();
-            PaneStage.SetListHidden(PageHost, !fromSide || _shell?.Panes.IsListHidden == true);
+            PaneStage.SetListHidden(PageHost, !(fromSide || fromMain) || _shell?.Panes.IsListHidden == true);
             PaneStage.SetTopInset(PageHost, 0);
-            PageHost.IsVisible = !fromSide;
+            PageHost.IsVisible = !fromSide && !fromMain;
+            Grid.SetColumn(PageHost, 1);
+            _mainItem?.IsVisible = fromMain;
+            _mainItem?.SetExpanded(fromMain);
+            _mainItem?.Margin = default;
             Side.SetExpanded(fromSide);
             Side.IsVisible = fromSide;
             Side.Margin = default;
@@ -458,9 +557,15 @@ public partial class MainWindow : Window
             return;
         }
 
-        PageHost.IsVisible = true;
         Side.SetExpanded(false);
+        _mainItem?.SetExpanded(false);
         var shows = _shell?.ShowsSidePane == true;
+        if (LayOutMain(available, shows, limits))
+        {
+            return;
+        }
+
+        PageHost.IsVisible = true;
         // A page without a list (Settings) is laid out as one whose list is hidden: the page beside the side pane.
         var listHidden = _shell?.CurrentPage is IPanePage panePage && (_shell.Panes.IsListHidden || !panePage.HasList);
         PaneStage.SetListHidden(PageHost, listHidden);
@@ -512,14 +617,78 @@ public partial class MainWindow : Window
                 break;
         }
 
-        void Collapse()
+    }
+
+    // One column: the side pane's and its divider's give their room to the page's.
+    private void Collapse()
+    {
+        Columns.ColumnDefinitions[1].MinWidth = 0;
+        Columns.ColumnDefinitions[2].Width = new GridLength(0);
+        var side = Columns.ColumnDefinitions[3];
+        side.MinWidth = 0;
+        side.MaxWidth = double.PositiveInfinity;
+        side.Width = new GridLength(0);
+        SideSplitter.IsVisible = false;
+    }
+
+    // An item in the main area (PaneLayout.Place): the item takes the page's place, and the page, its list hidden, is laid
+    // out under the side pane's strip as its detail pane is in a narrow window, wherever the side pane is. Nothing is
+    // rebuilt: the page only moves, so its list keeps its scroll place. False in the normal layout, whose rows and columns
+    // it puts back.
+    private bool LayOutMain(double available, bool shows, PaneLimits limits)
+    {
+        var moved = _shell?.SidePane is { Main.IsShown: true };
+        PaneStage.SetFooterHidden(PageHost, moved);
+        _mainFooter?.IsVisible = moved;
+        _mainItem?.IsVisible = moved;
+        var rows = moved ? 1 : 2;
+        Grid.SetRowSpan(PageHost, rows);
+        Grid.SetRowSpan(Side, rows);
+        Grid.SetRowSpan(SideSplitter, rows);
+        if (!moved)
         {
-            page.MinWidth = 0;
-            side.MinWidth = 0;
-            side.MaxWidth = double.PositiveInfinity;
-            side.Width = new GridLength(0);
-            splitter.Width = new GridLength(0);
-            SideSplitter.IsVisible = false;
+            Grid.SetColumn(PageHost, 1);
+            return false;
+        }
+
+        var side = _shell!.SidePane;
+        var saved = _besideMainWidth ?? _shell.SidePaneWidth.Value;
+        var widths = PaneLayout.Compute(available, 0, saved ?? ListPaneSplitter.Token(this, "Size.SidePane", 440), shows, limits, listHidden: true);
+        SideLayout = widths;
+        side.IsStage = widths.Mode == PaneMode.Narrow;
+        if (widths.Mode == PaneMode.Wide)
+        {
+            var column = Columns.ColumnDefinitions[3];
+            Columns.ColumnDefinitions[1].MinWidth = limits.DetailMin;
+            Columns.ColumnDefinitions[2].Width = GridLength.Auto;
+            column.MinWidth = limits.SideMin;
+            column.MaxWidth = PaneLayout.SideMax(available, limits, listHidden: true);
+            column.Width = new GridLength(widths.Side);
+            SideSplitter.IsVisible = true;
+        }
+        else
+        {
+            Collapse();
+        }
+
+        var places = PaneLayout.Place(widths.Mode, side.ShowsSelection, side.ShowsItem);
+        PaneStage.SetListHidden(PageHost, true);
+        Side.Margin = default;
+        Side.Width = double.NaN;
+        Side.HorizontalAlignment = HorizontalAlignment.Stretch;
+        Side.VerticalAlignment = places.IsStripOnly ? VerticalAlignment.Top : VerticalAlignment.Stretch;
+        Put(Side, places.Strip);
+        Put(PageHost, places.Page);
+        Put(MainArea(), places.Item);
+        var strip = places.Strip == PanePlace.Hidden ? 0 : Side.StripHeight(widths.Side);
+        PaneStage.SetTopInset(PageHost, places.Page == PanePlace.Hidden ? 0 : strip);
+        MainArea().Margin = new Thickness(0, places.Item == places.Strip ? strip : 0, 0, 0);
+        return true;
+
+        static void Put(Control part, PanePlace place)
+        {
+            part.IsVisible = place != PanePlace.Hidden;
+            Grid.SetColumn(part, place == PanePlace.Side ? 3 : 1);
         }
     }
 
@@ -553,7 +722,7 @@ public partial class MainWindow : Window
 
     private void OnDetailSizeChanged(object? sender, SizeChangedEventArgs e)
     {
-        if ((e.WidthChanged || e.HeightChanged) && SideLayout.Mode == PaneMode.Narrow)
+        if ((e.WidthChanged || e.HeightChanged) && SideLayout.Mode == PaneMode.Narrow && _shell?.SidePane.Main.IsShown != true)
         {
             LayOut();
         }
