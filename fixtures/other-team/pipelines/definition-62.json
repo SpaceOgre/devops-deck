@@ -1,0 +1,14 @@
+{
+  "id": 62,
+  "name": "ledger-service ship",
+  "path": "\\",
+  "queueStatus": "enabled",
+  "type": "build",
+  "revision": 2,
+  "repository": {
+    "name": "ledger-service",
+    "type": "TfsGit",
+    "defaultBranch": "refs/heads/main"
+  },
+  "variables": {}
+}

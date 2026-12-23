@@ -1,0 +1,20 @@
+{
+  "count": 3,
+  "value": [
+    {
+      "name": "Planned",
+      "color": "b2b2b2",
+      "category": "Proposed"
+    },
+    {
+      "name": "Under audit",
+      "color": "007acc",
+      "category": "InProgress"
+    },
+    {
+      "name": "Certified",
+      "color": "339933",
+      "category": "Completed"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "field": {
+    "referenceName": "System.AreaPath"
+  },
+  "defaultValue": "Billing Engine\\Ledger",
+  "values": [
+    {
+      "value": "Billing Engine\\Ledger",
+      "includeChildren": true
+    }
+  ]
+}

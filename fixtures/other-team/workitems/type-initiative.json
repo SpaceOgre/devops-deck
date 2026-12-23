@@ -1,0 +1,10 @@
+{
+  "name": "Initiative",
+  "referenceName": "BillingProcess.Initiative",
+  "color": "E06C00",
+  "icon": {
+    "id": "icon_crown",
+    "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItemIcons/icon_crown?color=E06C00&v=2"
+  },
+  "isDisabled": false
+}
