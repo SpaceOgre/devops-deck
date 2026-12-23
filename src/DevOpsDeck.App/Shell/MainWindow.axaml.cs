@@ -7,6 +7,7 @@ using Avalonia.Layout;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using DevOpsDeck.App.Shared.Design;
+using DevOpsDeck.App.Shared.Design.Controls;
 using DevOpsDeck.App.Shared.Panes;
 using DevOpsDeck.App.Shell.SidePane;
 
@@ -16,6 +17,11 @@ public partial class MainWindow : Window
 {
     private MainWindowViewModel? _shell;
     private readonly ItemViews? _itemViews;
+
+    // The item in the main area, and the one footer under it and the side pane: made when an item is first moved there, so a
+    // start builds nothing for it.
+    private MainItemView? _mainItem;
+    private PaneFooter? _mainFooter;
 
     // The side pane's width while an item has the main area, once its divider was dragged there: not saved, gone on the way back.
     private double? _besideMainWidth;
@@ -140,6 +146,7 @@ public partial class MainWindow : Window
             _shell.Panes.PropertyChanged += OnShellChanged;
             _shell.SidePane.PropertyChanged += OnShellChanged;
             _shell.SidePane.Arranged += OnArranged;
+            _shell.SidePane.Main.RememberPlaces = RememberPlaces;
             _shell.PageShown += OnPageShown;
             _shell.Palette.PropertyChanged += OnPaletteChanged;
             _shell.RailTop.CollectionChanged += OnRailRebuilt;
@@ -163,6 +170,40 @@ public partial class MainWindow : Window
         LayOut();
     }
 
+    private MainItemView MainArea()
+    {
+        if (_mainItem is null)
+        {
+            _mainItem = new MainItemView { Name = "MainItem", DataContext = _shell!.SidePane.Main };
+            _mainFooter = new PaneFooter { Name = "MainFooter", Panes = _shell.Panes };
+            Grid.SetColumn(_mainItem, 1);
+            Grid.SetColumn(_mainFooter, 1);
+            Grid.SetColumnSpan(_mainFooter, 3);
+            Grid.SetRow(_mainFooter, 1);
+
+            // Under the side pane, whose strip lies over it in a narrow window.
+            Columns.Children.Insert(Columns.Children.IndexOf(PageHost) + 1, _mainItem);
+            Columns.Children.Add(_mainFooter);
+        }
+
+        return _mainItem;
+    }
+
+    // Where every pane is scrolled, and what scrolls them there again once the panes have their widths back.
+    private Action RememberPlaces()
+    {
+        var places = Columns.GetVisualDescendants().OfType<ScrollViewer>().Select(s => (Viewer: s, s.Offset)).ToList();
+        return () => Dispatcher.UIThread.Post(
+            () =>
+            {
+                foreach (var (viewer, offset) in places)
+                {
+                    viewer.Offset = offset;
+                }
+            },
+            DispatcherPriority.Loaded);
+    }
+
     // The shown items' views in their places. A view has one parent: it leaves the old place before it takes the new one.
     private void PlaceItems()
     {
@@ -175,9 +216,13 @@ public partial class MainWindow : Window
         var beside = views.For(side?.Content);
         var main = views.For(side?.Main.Content);
         Side.Place(null);
-        MainItem.Place(null);
+        _mainItem?.Place(null);
         Side.Place(beside);
-        MainItem.Place(main);
+        if (main is not null)
+        {
+            MainArea().Place(main);
+        }
+
         views.Keep([side?.Content, side?.Main.Content, .. side?.Main.Kept.Select(t => t.Tab.Content) ?? []]);
     }
 
@@ -499,15 +544,15 @@ public partial class MainWindow : Window
         if (_expandedPane is { } expanded)
         {
             var fromSide = expanded.GetVisualAncestors().Contains(Side);
-            var fromMain = expanded.GetVisualAncestors().Contains(MainItem);
+            var fromMain = expanded.GetVisualAncestors().OfType<MainItemView>().Any();
             Collapse();
             PaneStage.SetListHidden(PageHost, !(fromSide || fromMain) || _shell?.Panes.IsListHidden == true);
             PaneStage.SetTopInset(PageHost, 0);
             PageHost.IsVisible = !fromSide && !fromMain;
             Grid.SetColumn(PageHost, 1);
-            MainItem.IsVisible = fromMain;
-            MainItem.SetExpanded(fromMain);
-            MainItem.Margin = default;
+            _mainItem?.IsVisible = fromMain;
+            _mainItem?.SetExpanded(fromMain);
+            _mainItem?.Margin = default;
             Side.SetExpanded(fromSide);
             Side.IsVisible = fromSide;
             Side.Margin = default;
@@ -519,7 +564,7 @@ public partial class MainWindow : Window
         }
 
         Side.SetExpanded(false);
-        MainItem.SetExpanded(false);
+        _mainItem?.SetExpanded(false);
         var shows = _shell?.ShowsSidePane == true;
         if (LayOutMain(available, shows, limits))
         {
@@ -600,9 +645,8 @@ public partial class MainWindow : Window
     {
         var moved = _shell?.SidePane is { Main.IsShown: true };
         PaneStage.SetFooterHidden(PageHost, moved);
-        MainFooter.IsVisible = moved;
-        MainItem.IsVisible = moved;
-        MainItem.Margin = default;
+        _mainFooter?.IsVisible = moved;
+        _mainItem?.IsVisible = moved;
         var rows = moved ? 1 : 2;
         Grid.SetRowSpan(PageHost, rows);
         Grid.SetRowSpan(Side, rows);
@@ -641,10 +685,10 @@ public partial class MainWindow : Window
         Side.VerticalAlignment = places.IsStripOnly ? VerticalAlignment.Top : VerticalAlignment.Stretch;
         Put(Side, places.Strip);
         Put(PageHost, places.Page);
-        Put(MainItem, places.Item);
+        Put(MainArea(), places.Item);
         var strip = places.Strip == PanePlace.Hidden ? 0 : Side.StripHeight(widths.Side);
         PaneStage.SetTopInset(PageHost, places.Page == PanePlace.Hidden ? 0 : strip);
-        MainItem.Margin = new Thickness(0, places.Item == places.Strip ? strip : 0, 0, 0);
+        MainArea().Margin = new Thickness(0, places.Item == places.Strip ? strip : 0, 0, 0);
         return true;
 
         static void Put(Control part, PanePlace place)

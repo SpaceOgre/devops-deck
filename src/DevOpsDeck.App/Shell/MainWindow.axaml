@@ -72,8 +72,7 @@
             <!-- Page -->
             <ContentControl Grid.Column="1" Grid.RowSpan="2" Name="PageHost" Content="{Binding CurrentPage}" />
 
-            <!-- A side tab's item in the main area, in the page's place; the page shows its selection beside it then (LayOut). -->
-            <side:MainItemView x:Name="MainItem" Grid.Column="1" DataContext="{Binding SidePane.Main}" IsVisible="False" />
+            <!-- A side tab's item in the main area comes here, over the page's place, when one is first moved (MainArea). -->
 
             <!-- The side pane beside the detail pane (wide), or over it while it has the focus (narrow); hidden without a
                  tab or on a page without a detail pane. Its divider's drag is saved as sidePaneWidth. -->
@@ -81,9 +80,6 @@
             <GridSplitter x:Name="SideSplitter" Grid.Column="2" Grid.RowSpan="2" Classes="pane" ResizeDirection="Columns"
                           MinWidth="{StaticResource Size.Splitter}" IsVisible="False" />
             <side:SidePaneView x:Name="Side" Grid.Column="3" Grid.RowSpan="2" DataContext="{Binding SidePane}" IsVisible="False" />
-
-            <!-- The one footer while an item has the main area (the page's own is not shown then). -->
-            <c:PaneFooter x:Name="MainFooter" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="3" Panes="{Binding Panes}" IsVisible="False" />
         </Grid>
 
         <shell:PaletteView DataContext="{Binding Palette}" IsVisible="{Binding IsOpen}" />

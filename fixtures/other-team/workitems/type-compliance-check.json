@@ -1,0 +1,10 @@
+{
+  "name": "Compliance check",
+  "referenceName": "BillingProcess.Compliancecheck",
+  "color": "8E44AD",
+  "icon": {
+    "id": "icon_ribbon",
+    "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItemIcons/icon_ribbon?color=8E44AD&v=2"
+  },
+  "isDisabled": false
+}

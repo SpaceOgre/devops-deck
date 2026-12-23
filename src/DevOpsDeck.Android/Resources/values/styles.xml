@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!-- What Android itself shows while the app starts: the picture that Cover goes on with, in the same place. -->
+  <style name="Start" parent="@style/Theme.AppCompat.DayNight.NoActionBar">
+    <item name="android:windowSplashScreenBackground">@color/surface</item>
+    <item name="android:windowSplashScreenAnimatedIcon">@drawable/start</item>
+    <item name="android:windowBackground">@color/surface</item>
+  </style>
+</resources>

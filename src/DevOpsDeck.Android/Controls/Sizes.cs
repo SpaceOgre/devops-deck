@@ -7,6 +7,12 @@ internal static class TextSize
     internal const string Base = "FontSize.Base";
     internal const string Large = "FontSize.Large";
     internal const string Heading = "FontSize.Heading";
+
+    /// <summary>The app's name under its logo.</summary>
+    internal const string Name = "FontSize.Phone.Name";
+
+    /// <summary>The words of the bar at the bottom.</summary>
+    internal const string InBar = "FontSize.Phone.InBar";
 }
 
 /// <summary>Sizes a finger needs, in Android's dp, beside the design's own tokens, which are a mouse's.</summary>
@@ -31,6 +37,9 @@ internal static class Sizes
 
     /// <summary>A switch's height; it is twice as wide.</summary>
     internal const double Switch = 24;
+
+    /// <summary>The sign on the one button of a screen.</summary>
+    internal const double ButtonIcon = 24;
     internal const double Radius = 8;
     internal const double SmallRadius = 5;
 
@@ -45,4 +54,12 @@ internal static class Sizes
 
     /// <summary>The line under a chosen tab.</summary>
     internal const double TabLine = 2;
+
+    /// <summary>Android's start picture, and the logo in the middle of it (Resources/drawable/start.xml).</summary>
+    internal const double Start = 288;
+    internal const double Logo = 128;
+
+    /// <summary>From the logo to the name's line, and that line's height for its text size.</summary>
+    internal const double UnderLogo = 20;
+    internal const double NameLine = 1.4;
 }

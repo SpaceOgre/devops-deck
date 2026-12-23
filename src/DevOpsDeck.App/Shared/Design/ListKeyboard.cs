@@ -172,7 +172,8 @@ public static class ListKeyboard
         ArgumentNullException.ThrowIfNull(target);
         ArgumentNullException.ThrowIfNull(map);
         ArgumentNullException.ThrowIfNull(e);
-        if (e.Handled || InMenu(e.Source) || (KeepsKeys(e.Source) && !PassesTextBoxes(e)))
+        // An open menu's keys are the menu's (MenuKeys). It is a window of its own, but its keys pass the page it was opened from.
+        if (e.Handled || MenuKeys.MenuOf(e.Source) is not null || (KeepsKeys(e.Source) && !PassesTextBoxes(e)))
         {
             return;
         }
@@ -184,8 +185,15 @@ public static class ListKeyboard
             return;
         }
 
-        if (PressesTab(e) || PressesRowButton(e))
+        if (PressesTab(e))
         {
+            return;
+        }
+
+        if (PressesRowButton(e))
+        {
+            // A held key presses it once.
+            e.Handled = KeyRepeat.IsRepeat(root, e);
             return;
         }
 
@@ -285,10 +293,6 @@ public static class ListKeyboard
         return e.KeyModifiers == KeyModifiers.None && (e.Key is Key.Enter or Key.Space)
             && (e.Source as Visual)?.FindAncestorOfType<Button>(includeSelf: true) is { } button && (ReferenceEquals(button, bar) || bar.IsVisualAncestorOf(button));
     }
-
-    // An open menu's keys are the menu's: its arrows and Enter choose, its Esc closes it and nothing else. (A menu is a
-    // window of its own, but its keys pass the page it was opened from.)
-    private static bool InMenu(object? source) => (source as Visual)?.GetSelfAndVisualAncestors().Any(v => v is MenuBase) == true;
 
     // A button of a pane's ActionRow that shows the focus ring (reached with Tab) is pressed by Enter, and Alt+Down opens
     // its menu. After a click it has no ring, and the keys stay the pane's.

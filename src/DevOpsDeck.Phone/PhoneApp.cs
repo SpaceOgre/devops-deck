@@ -17,12 +17,23 @@ public sealed record PhoneEnvironment(string Folder, ISecretStore Secrets, TimeP
     public (PhoneConnection Connection, string Token)? Invented { get; init; }
 
     public bool IsInvented => Invented is not null;
+
+    /// <summary>What the phone says now, for the lock; null when it does not say, and then the app asks.</summary>
+    public Func<PhoneMoment?> Moment { get; init; } = static () => null;
+}
+
+/// <summary>What is on screen.</summary>
+public enum PhoneFront
+{
+    Lock,
+    Connecting,
+    Screens,
 }
 
 /// <summary>
 /// The app without its screens: one for the process, so a screen Android makes anew shows what was there. What is on
-/// screen is the first of these that is there: the lock (<see cref="IsLocked"/>), connecting (<see cref="Connecting"/>),
-/// the screens of <see cref="Navigation"/>.
+/// screen is the first of these that is there (<see cref="Front"/>): the lock (<see cref="IsLocked"/>), connecting
+/// (<see cref="Connecting"/>), the screens of <see cref="Navigation"/>.
 /// </summary>
 public sealed class PhoneApp : IDisposable
 {
@@ -33,6 +44,10 @@ public sealed class PhoneApp : IDisposable
 
     // Asking for a token because the stored one could not be read just then: it is tried again.
     private ConnectFlow? _waitsForToken;
+
+    // Not on screen, and what the phone said when it left; null when that alone is enough to ask.
+    private bool _isAway;
+    private PhoneMoment? _left;
 
     public PhoneApp(PhoneEnvironment environment)
     {
@@ -64,8 +79,20 @@ public sealed class PhoneApp : IDisposable
     /// <summary>Android has to say who it is first: nothing is shown, and the token is not read.</summary>
     public bool IsLocked { get; private set; }
 
+    /// <summary>The lock is in front of everything.</summary>
+    public PhoneFront Front => IsLocked ? PhoneFront.Lock : Connecting is not null ? PhoneFront.Connecting : PhoneFront.Screens;
+
+    /// <summary>
+    /// Left, and with the fingerprint on not decided yet whether it asks: nothing of it may be seen, and the token is not
+    /// read. What is hidden from recent apps is covered too: they show the app itself for as long as Android has not stopped it.
+    /// </summary>
+    public bool IsCovered => _isAway && (Settings.AskFingerprint || BlocksScreenshots);
+
+    /// <summary>The page where the token can be revoked, for the browser.</summary>
+    public Uri? TokenPage => Connecting?.TokenPage ?? ConnectFlow.TokenPageOf(Settings.Connection?.Organisation);
+
     /// <summary>There is a step back in the app; else Android's back leaves it.</summary>
-    public bool CanGoBack => !IsLocked && (Connecting?.CanGoBack ?? Navigation.CanGoBack);
+    public bool CanGoBack => !IsLocked && !IsCovered && (Connecting?.CanGoBack ?? Navigation.CanGoBack);
 
     /// <summary>
     /// The organisation's address while a token is asked for, else null: people go to the browser there, and Android may
@@ -86,7 +113,7 @@ public sealed class PhoneApp : IDisposable
     /// </summary>
     public async Task StartAsync()
     {
-        if (IsLocked || _isStarted && !TriesAgain)
+        if (IsLocked || IsCovered || _isStarted && !TriesAgain)
         {
             return;
         }
@@ -138,22 +165,68 @@ public sealed class PhoneApp : IDisposable
         }
     }
 
-    /// <summary>Android said who it is.</summary>
-    public async Task UnlockAsync()
+    /// <summary>Opens the app when Android says who it is.</summary>
+    /// <param name="ask">Android's own question; false when nobody was known.</param>
+    public async Task UnlockAsync(Func<Task<bool>> ask)
     {
-        IsLocked = false;
-        await StartAsync();
+        if (await IsKnownAsync(ask))
+        {
+            IsLocked = false;
+            await StartAsync();
+            Changed?.Invoke();
+        }
+    }
+
+    /// <summary>
+    /// Turns the lock on when Android says who it is: a phone whose question does not work would close the app for good.
+    /// </summary>
+    /// <param name="ask">Android's own question; false when nobody was known.</param>
+    public async Task TurnLockOnAsync(Func<Task<bool>> ask)
+    {
+        if (await IsKnownAsync(ask))
+        {
+            Set(s => s with { AskFingerprint = true });
+        }
+    }
+
+    /// <summary>
+    /// The app is leaving the screen, or something else is in front of it. Said again when it has left: the first time
+    /// counts, but a screen that went off meanwhile makes it ask.
+    /// </summary>
+    public void Left()
+    {
+        var now = Environment.Moment();
+        if (!_isAway)
+        {
+            (_isAway, _left) = (true, now);
+        }
+        else if (now is not { IsClosed: false })
+        {
+            _left = null;
+        }
+
         Changed?.Invoke();
     }
 
-    /// <summary>The app is no longer on screen: the next time it asks again, when it should.</summary>
-    public void Left()
+    /// <summary>The app is on screen again: from here on it is locked, or shows what it did (<see cref="LockRule"/>).</summary>
+    public void Returned()
     {
-        if (Settings.AskFingerprint && !IsLocked)
+        if (_isAway)
         {
-            IsLocked = true;
+            IsLocked |= Settings.AskFingerprint && LockRule.Asks(_left, Environment.Moment());
+            (_isAway, _left) = (false, null);
             Changed?.Invoke();
+
+            // A start that came while it was covered did nothing.
+            _ = StartAsync();
         }
+    }
+
+    /// <summary>The app is opened anew, though its process was still there.</summary>
+    public void OpenedAnew()
+    {
+        IsLocked |= Settings.AskFingerprint;
+        Changed?.Invoke();
     }
 
     public void Back()
@@ -169,6 +242,19 @@ public sealed class PhoneApp : IDisposable
                 Navigation.Back();
             }
         }
+    }
+
+    // Some phones ask with a screen of their own, which the app is left for, and the answer can come before the app is back:
+    // that answer is no reason to ask again. The app stays away and covered, and its time away counts from the answer.
+    private async Task<bool> IsKnownAsync(Func<Task<bool>> ask)
+    {
+        var isKnown = await ask();
+        if (isKnown && _isAway)
+        {
+            _left = Environment.Moment();
+        }
+
+        return isKnown;
     }
 
     /// <summary>A new token for the same connection.</summary>

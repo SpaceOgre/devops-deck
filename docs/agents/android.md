@@ -213,12 +213,31 @@ person whose network needs such an authority sees "No network" and has to use an
 
 ## The lock and Settings
 
-- **Ask for fingerprint** (off at first): Android's own question, a fingerprint or a face, or the phone's PIN. The app locks
-  when it leaves the screen, and the token is not read before the answer. It is asked once before the switch turns on, so
-  that nobody is shut out. A phone that has no screen lock any more offers Disconnect. Settings that cannot be read count
-  as locked, and the switch is then on for a connection made after them.
+- **Ask for fingerprint** (off at first): Android's own question, a fingerprint or a face, or the phone's PIN. It is asked
+  once before the switch turns on, so that nobody is shut out. A phone that has no screen lock any more offers Disconnect.
+  Settings that cannot be read count as locked, and the switch is then on for a connection made after them.
+- **When it asks**: at every start and whenever the app is opened anew, and when the person was away for more than a minute
+  (`LockRule`). It asks at once, within the minute too, when the phone was locked meanwhile. Whatever is not known asks.
+  - Away begins when something else has the focus: another app, recent apps, a sheet of Android's, the notifications. The
+    app's own question is not away, and in split screen only leaving the screen is.
+  - A phone may ask on a screen of its own, which the app is left for. An answer that comes before the app is back does not end
+    the time away, or an app off the screen would be open for good: the time counts from the answer (`PhoneApp.IsKnownAsync`).
+  - The time is Android's `elapsedRealtime`, which goes on while the phone sleeps and which no changed date moves.
+  - "Locked meanwhile" is what Android tells without another permission or a receiver (`PhoneState`): the screen was off or
+    the phone's lock on it when the app left or came back; someone gave the phone a finger, a strong face or the PIN since
+    (`getLastAuthenticationTime`, which other apps' questions move too); or the phone slept.
+    **What it does not see**: after leaving the app, a phone locked and opened again within the minute by a face that Android
+    does not count as strong, or by Android's own "keep unlocked", when the phone did not sleep in between.
+- **What is on the screen**: `Cover`, the logo and the name, from when the app is away until `PhoneApp.Returned` has decided
+  and what is under it has been drawn (`Shell.DrawnAsync`). It is a view of Android's own, over the window: Avalonia draws on
+  another thread and could show one frame of before. The token is not read while it is there or while the app is locked.
+- **What is in memory**: during the minute, and while locked after it, everything that was read and the token, as before. The
+  lock closes the screens. A start reads the token only after the answer.
 - **Hide the content** (off at first): `FLAG_SECURE`, so no screenshots and an empty picture in recent apps. With the
-  fingerprint on, recent apps shows no picture either, and screenshots still work (`PhoneApp.BlocksScreenshots`).
+  fingerprint on, recent apps shows no picture either, and screenshots still work (`PhoneApp.BlocksScreenshots`). Recent apps
+  shows the app itself until Android pauses it: the cover is over it then, with either of the two.
+- **The words** about all this are in `LockWords`, the same while connecting and in Settings. A change to when it asks
+  changes them too.
 - **Remember the lists** (on at first): off removes them at once.
 - **Disconnect** asks once more, then removes the token and its key first, and then the settings and the lists. What cannot
   be removed does not keep the rest, and the screen says so. A read still under way writes nothing back: only what a read
@@ -258,6 +277,10 @@ need no button (pull down).
 
 - `Shell` follows `Navigation`: one stack, the four places at the bottom, Android's back. A screen that is on the stack
   keeps its view, and so its scroll place.
+- **The start**: Android's own start picture (`Resources/values/styles.xml`, `drawable/start.xml`), then `Cover` with the same
+  logo in the same place and the name under it, until the first screen has been drawn. No least time. `LockView` has them in
+  that place too. Android is told a theme chosen in Settings (`SetApplicationNightMode`), so its picture has it as well. The
+  colours and the drawing are copies, which `AndroidProjectTests` compares with the design's.
 - `ScreenView.Part` draws a part again only when what it is drawn from is another object or value. Without it every answer
   would load pictures again and fold an opened description.
 - `RowsPanel` draws a file: Avalonia's own list guesses the height of rows that are not built, and with comments between
@@ -265,7 +288,8 @@ need no button (pull down).
 - A finger that moves scrolls: `ThreadCard.Markdown` keeps the text viewer from selecting under it. Sideways in a file is
   `SideDrag`.
 - Sizes: `PhoneType` sets the design's font sizes to a phone's, times Android's font size setting; when that changes the
-  activity is made anew. The words of the bar at the bottom stop growing at 1.3. Whatever is tapped is at least 48 dp.
+  activity is made anew. The words of the bar at the bottom stop growing at 1.3, with a size of their own (`TextSize.InBar`):
+  a size set on a text goes when the theme changes. Whatever is tapped is at least 48 dp.
 - The search and Settings are over each of the four places (`PlaceHeader`); a long sprint name gives way to them. A page opened
   from a place has back, share and the browser there.
 - A link to a pull request or work item of this project opens here, and anything else in the browser.
@@ -279,7 +303,7 @@ need no button (pull down).
 
 ## Not tried
 
-- On a real phone. TalkBack. A real fingerprint or face: the emulator was asked for its PIN. Under a sheet, what is
+- On a real phone. TalkBack. A real fingerprint or face: the emulator was asked for its PIN. The lock in split screen. Under a sheet, what is
   dimmed can still be reached by a screen reader.
 - A proxy of a Wi-Fi network: .NET sends the requests itself and may not follow it.
 - A pull request with thousands of changed files, or a file with hundreds of comments.

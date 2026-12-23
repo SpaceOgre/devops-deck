@@ -39,7 +39,7 @@ public sealed partial class GuideTests
         ["running-and-screenshots.md#Action names"] = 3800,
         ["shell-and-panes.md#Shell"] = 2200,
         ["shell-and-panes.md#Pane focus and keys"] = 2100,
-        ["shell-and-panes.md#Page views"] = 2100,
+        ["shell-and-panes.md#Page views"] = 2000,
         ["shell-and-panes.md#Keeping up"] = 4700,
         ["work-items-sprints.md#Backlog view"] = 1600,
         ["work-items-sprints.md#Work items"] = 4600,

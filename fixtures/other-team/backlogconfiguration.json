@@ -1,0 +1,151 @@
+{
+  "taskBacklog": {
+    "id": "Microsoft.TaskCategory",
+    "name": "Chores",
+    "rank": 0,
+    "workItemCountLimit": 1000,
+    "workItemTypes": [
+      {
+        "name": "Chore",
+        "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItemTypes/Chore"
+      }
+    ],
+    "defaultWorkItemType": {
+      "name": "Chore",
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItemTypes/Chore"
+    },
+    "color": "009ccc",
+    "isHidden": false,
+    "type": "task"
+  },
+  "requirementBacklog": {
+    "id": "Microsoft.RequirementCategory",
+    "name": "Requirements",
+    "rank": 1,
+    "workItemCountLimit": 1000,
+    "workItemTypes": [
+      {
+        "name": "Requirement",
+        "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItemTypes/Requirement"
+      },
+      {
+        "name": "Compliance check",
+        "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItemTypes/Compliance%20check"
+      },
+      {
+        "name": "Defect",
+        "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItemTypes/Defect"
+      }
+    ],
+    "defaultWorkItemType": {
+      "name": "Requirement",
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItemTypes/Requirement"
+    },
+    "color": "009ccc",
+    "isHidden": false,
+    "type": "requirement"
+  },
+  "portfolioBacklogs": [
+    {
+      "id": "Custom.InitiativeCategory",
+      "name": "Initiatives",
+      "rank": 3,
+      "workItemCountLimit": 1000,
+      "workItemTypes": [
+        {
+          "name": "Initiative",
+          "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItemTypes/Initiative"
+        }
+      ],
+      "defaultWorkItemType": {
+        "name": "Initiative",
+        "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItemTypes/Initiative"
+      },
+      "color": "009ccc",
+      "isHidden": false,
+      "type": "portfolio"
+    },
+    {
+      "id": "Custom.ThemeCategory",
+      "name": "Themes",
+      "rank": 2,
+      "workItemCountLimit": 1000,
+      "workItemTypes": [
+        {
+          "name": "Theme",
+          "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItemTypes/Theme"
+        }
+      ],
+      "defaultWorkItemType": {
+        "name": "Theme",
+        "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItemTypes/Theme"
+      },
+      "color": "009ccc",
+      "isHidden": false,
+      "type": "portfolio"
+    }
+  ],
+  "hiddenBacklogs": [],
+  "bugsBehavior": "asRequirements",
+  "backlogFields": {
+    "typeFields": {
+      "Order": "Microsoft.VSTS.Common.BacklogPriority",
+      "Effort": "Microsoft.VSTS.Scheduling.Effort",
+      "RemainingWork": "Microsoft.VSTS.Scheduling.RemainingWork",
+      "Activity": "Microsoft.VSTS.Common.Activity"
+    }
+  },
+  "workItemTypeMappedStates": [
+    {
+      "workItemTypeName": "Requirement",
+      "states": {
+        "Idea": "Proposed",
+        "In analysis": "InProgress",
+        "Building": "InProgress",
+        "Trying out": "Resolved",
+        "Shipped": "Completed",
+        "Dropped": "Removed"
+      }
+    },
+    {
+      "workItemTypeName": "Compliance check",
+      "states": {
+        "Planned": "Proposed",
+        "Under audit": "InProgress",
+        "Certified": "Completed"
+      }
+    },
+    {
+      "workItemTypeName": "Defect",
+      "states": {
+        "Reported": "Proposed",
+        "Fixing": "InProgress",
+        "Fixed": "Completed"
+      }
+    },
+    {
+      "workItemTypeName": "Chore",
+      "states": {
+        "Waiting": "Proposed",
+        "Doing": "InProgress",
+        "Finished": "Completed"
+      }
+    },
+    {
+      "workItemTypeName": "Theme",
+      "states": {
+        "Idea": "Proposed",
+        "Funded": "InProgress",
+        "Reached": "Completed"
+      }
+    },
+    {
+      "workItemTypeName": "Initiative",
+      "states": {
+        "Idea": "Proposed",
+        "Funded": "InProgress",
+        "Reached": "Completed"
+      }
+    }
+  ]
+}

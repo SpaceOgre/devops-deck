@@ -146,6 +146,37 @@ public class MergeQueuePageTests
     }
 
     [Test]
+    public async Task The_pane_follows_the_selected_ones_priority()
+    {
+        using var fixtures = new DefaultFixtures();
+        using var test = fixtures.Services();
+        using var page = await OpenAsync(test);
+        await Assert.That(page.StartAction("select-pull-request:4842")).IsTrue();
+        await page.WhenLoadedAsync();
+        var row = page.Panel.Detail.Selected!;
+        var entry = row.Entry!;
+        List<string> seen = [Shown()];
+
+        // What a read gives after Make priority, and after Remove priority or Undo.
+        foreach (var hasLabel in new[] { true, false })
+        {
+            row.Update(entry with { HasPriorityLabel = hasLabel }, page.Panel.Now);
+            seen.Add(Shown());
+        }
+
+        await Assert.That(seen).IsEquivalentTo(
+            ["no badge, Make priority", "Priority, Remove priority", "no badge, Make priority"],
+            CollectionOrdering.Matching);
+
+        string Shown()
+        {
+            var top = page.Panel.Detail.PullRequest.Top;
+            var lines = top.More.Select(e => e.Text).Where(t => t is "Make priority" or "Remove priority");
+            return $"{top.Priority?.Text ?? "no badge"}, {string.Join(" and ", lines)}";
+        }
+    }
+
+    [Test]
     public async Task Make_priority_leaves_a_label_someone_added_since_alone_and_offers_no_undo()
     {
         using var fixtures = new DefaultFixtures();

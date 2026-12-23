@@ -36,7 +36,7 @@ public sealed partial class MainItemViewModel : ObservableObject, IPanePage
 
     // How the window was before a move. Tabs closed since are left out when it is put back.
     private sealed record Step(
-        SidePaneTab Moved, SidePaneTab? Previous, IReadOnlyList<SidePaneTab> Order, SidePaneTab? Shown, bool ShowedPage, Pane Focused, Pane SideReturn);
+        SidePaneTab Moved, SidePaneTab? Previous, IReadOnlyList<SidePaneTab> Order, SidePaneTab? Shown, bool ShowedPage, Pane Focused, Pane SideReturn, Action? RestorePlaces);
 
     /// <summary>The title of the page shown (<c>Sprints</c>), for the way back; set by the shell.</summary>
     public Func<string?>? PageTitle { get; set; }
@@ -46,6 +46,12 @@ public sealed partial class MainItemViewModel : ObservableObject, IPanePage
     /// request. Set by the shell.
     /// </summary>
     public Func<ItemRef, ItemListPage?>? ListPageOf { get; set; }
+
+    /// <summary>
+    /// Asked before a move: remembers the scroll places on screen, and gives what puts them back. A pane is wider or
+    /// narrower meanwhile, so its content may be too short for its place. Set by the window.
+    /// </summary>
+    public Func<Action>? RememberPlaces { get; set; }
 
     /// <summary>The tab whose item has the main area, or null in the normal layout.</summary>
     [ObservableProperty]
@@ -105,7 +111,7 @@ public sealed partial class MainItemViewModel : ObservableObject, IPanePage
             page.MoveSelection(0);
         }
 
-        _steps.Add(new Step(tab, Active, [.. _side.Tabs], _side.Active, _side.IsSelectionShown, Panes.Focused, Panes.SideReturn));
+        _steps.Add(new Step(tab, Active, [.. _side.Tabs], _side.Active, _side.IsSelectionShown, Panes.Focused, Panes.SideReturn, RememberPlaces?.Invoke()));
 
         // The page's selection takes the item's place beside (after a first move), or the item that had the main area.
         var previous = Active;
@@ -222,6 +228,7 @@ public sealed partial class MainItemViewModel : ObservableObject, IPanePage
         // It was shown when the item was moved from it.
         Panes.SetSideHidden(false, Panes.Focused);
         Panes.Restore(step.Focused, step.SideReturn);
+        step.RestorePlaces?.Invoke();
     }
 
     partial void OnActiveChanged(SidePaneTab? oldValue, SidePaneTab? newValue)

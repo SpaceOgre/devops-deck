@@ -12,6 +12,7 @@ guide and [quirks.md](docs/agents/quirks.md), which says what is and is not veri
 | Guide | What it covers | Read it when you touch… |
 |---|---|---|
 | [shell-and-panes.md](docs/agents/shell-and-panes.md) | The window: rail, page registration (`ShellBuilder`), palette, `FeatureContext`, the pane focus and the key router with its key table, the side pane (items by id, wide and narrow layout, links beside, hiding panes, the one footer), Copy, the settings file | `src/DevOpsDeck.App/Shell/`, `Shared/Panes/`, `Shared/Items/`, `Shared/Settings/`; a new page, palette command or key; anything opened beside; a pane page's layout or footer; `tests/…/Shell/`, `PaneKeysTests`, `NarrowLayoutTests` |
+| [main-area.md](docs/agents/main-area.md) | A side tab's item in the main area and back: the ways in, the steps back, the selection's tab, its keys, "Show in …", the layout | `Shared/Items/MainItemViewModel`, `Shell/SidePane/MainItemView`, `PaneLayout.Place`, `IItemListPage`; the side pane's tabs or the window's layout |
 | [platform.md](docs/agents/platform.md) | Sync (snapshot cache, polling, leases, cache versions), secrets, the connection and profiles, logging, the start-up path (its stages, what must not run before the first frame, measuring, the budget), the Azure DevOps client (paths, DTOs, adding an endpoint, errors, the token rule and its three exceptions in full) | `Shared/Sync/`, `Shared/Secrets/`, `Shared/Connection/`, `Shared/Profiles/` (and how a profile edited in Settings is applied and exported), `Shared/Logging/`, `src/DevOpsDeck.AzureDevOps/`; a new endpoint or DTO; a new list or `SyncSource`; what a cached value holds; a profile field; a new log line; `Program.cs`, `App.axaml.cs` or anything that runs before the first frame; `tools/startup/` |
 | [core.md](docs/agents/core.md) | `DevOpsDeck.Core`, the code without a UI that the phone app shares: what belongs in it, what stays in the app and why, how to move a file into it | `src/DevOpsDeck.Core/`; a new loader, model or rule; moving code between the projects; a package reference of Core |
 | [android.md](docs/agents/android.md) | The phone app, which only reads: its projects, building it (fixture and real builds, the emulator), the three locks against writes, the requests per screen, connecting, the token, the lock and Settings, what is stored, how its screens work | `src/DevOpsDeck.Android/`, `src/DevOpsDeck.Phone/`, `src/DevOpsDeck.Phone.Fixtures/`, `tests/DevOpsDeck.Phone.Tests/`; a loader in Core that the phone uses and that gets a new request |
@@ -115,6 +116,7 @@ src/
   DevOpsDeck.Phone.Fixtures/    the invented Azure DevOps of the phone app's fixture build and tests
   DevOpsDeck.Android/           the phone app's screens (Avalonia); not in the solution, needs the Android workload
 fixtures/default/               invented Azure DevOps responses for fixture mode (see "Fixture mode")
+fixtures/other-team/            a second project whose team works in another way: its own process, no profile (generated)
 fixtures/stress/                three invented pull requests with many threads and files, for --timing-probe (generated)
 profiles/                       example.profile.json (invented)
 docs/design/                    the eighteen committed pictures and app-icon-sizes.png (see "Screenshots")
@@ -137,6 +139,7 @@ tools/
   fixtures/                     make_attachment.py: draws the invented pull request attachment in fixtures/default;
                                 make_avatars.py: draws the invented profile pictures (abstract faces, fixed seed);
                                 make_stress.py: writes fixtures/stress (fixed seed, so it is the same every run);
+                                make_other_team.py: writes fixtures/other-team;
                                 make_workitem_details.py: the work item pane's texts, relations and comments;
                                 make_workitem_environments.py: the work items' environment fields and links;
                                 make_diff_4821.py: !4821's file contents for the diff viewer;
@@ -382,6 +385,8 @@ The app is for any Azure DevOps project, not for one team's way of working. This
 - What Azure DevOps does not know (environments, deploy targets, release rhythm, merge queue) comes from the **profile**.
 - One team's choice is never a default in the code. Without a profile, or with another process, a page shows **less, never
   something wrong**: a fact that is not known is left out, not shown as empty or 0.
+- `fixtures/other-team` is such a team: look at a changed page with it too, and give a new page or dialog a stop in
+  `OtherTeamTour` ([its fixtures](docs/agents/running-and-screenshots.md#another-teams-fixtures)).
 
 ## Safety rules
 

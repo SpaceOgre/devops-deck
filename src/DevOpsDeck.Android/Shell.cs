@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
+using Avalonia.Rendering.Composition;
 using Avalonia.Threading;
 using DevOpsDeck.Phone;
 using DevOpsDeck.PhoneUi.Controls;
@@ -82,6 +83,9 @@ internal sealed class Shell : Grid
 
     internal Navigation Navigation => _app.Navigation;
 
+    /// <summary>Something is there to see: the lock, connecting or a screen.</summary>
+    internal bool HasContent => _front is not null || _views.Count > 0;
+
     private static AvaloniaProperty TextElementFont => Avalonia.Controls.Documents.TextElement.FontFamilyProperty;
 
     /// <summary>One line at the bottom for a few seconds.</summary>
@@ -111,6 +115,17 @@ internal sealed class Shell : Grid
         else
         {
             OpenInBrowser(link);
+        }
+    }
+
+    /// <summary>Done when what is shown now has been drawn, and nothing of before is on the screen.</summary>
+    internal async Task DrawnAsync()
+    {
+        // After everything that this change has set off, and its layout.
+        await Dispatcher.UIThread.InvokeAsync(static () => { }, DispatcherPriority.Loaded);
+        if (ElementComposition.GetElementVisual(this) is { } visual)
+        {
+            await visual.Compositor.RequestCompositionBatchCommitAsync().Rendered;
         }
     }
 
@@ -159,23 +174,19 @@ internal sealed class Shell : Grid
             _shown = _app.Session;
         }
 
-        if (_app.IsLocked)
+        var wasBehind = _front is not null;
+        Front(_app.Front switch
         {
-            Front(_front as LockView ?? new LockView(_app));
-        }
-        else if (_app.Connecting is { } flow)
+            Phone.PhoneFront.Screens => null,
+            Phone.PhoneFront.Connecting => _front is ConnectView view && view.Flow == _app.Connecting ? view : new ConnectView(this, _app, _app.Connecting!),
+            _ => _front as LockView ?? new LockView(_app),
+        });
+        if (_front is null && (wasBehind || _views.Count == 0))
         {
-            Front(_front is ConnectView view && view.Flow == flow ? view : new ConnectView(this, _app, flow));
+            ShowTop();
         }
-        else
-        {
-            var wasBehind = _front is not null;
-            Front(null);
-            if (wasBehind || _views.Count == 0)
-            {
-                ShowTop();
-            }
-        }
+
+        MainActivity.Current?.FollowCover();
     }
 
     private void Front(ScreenView? view)
@@ -292,11 +303,10 @@ internal sealed class Shell : Grid
             var name = Navigation.NameOf(place);
             var here = place == Navigation.Place;
             var colour = here ? "Text.Primary" : "Text.Muted";
-            var label = Ui.Text(name, TextSize.Small, colour, bold: here, wrap: false);
-            label.HorizontalAlignment = HorizontalAlignment.Center;
 
             // A quarter of the screen each: like Android's own bars, these words stop growing before they are cut.
-            label.FontSize = PhoneType.InBar;
+            var label = Ui.Text(name, TextSize.InBar, colour, bold: here, wrap: false);
+            label.HorizontalAlignment = HorizontalAlignment.Center;
             var picture = Ui.Icon(icon, Sizes.BarIcon, colour);
             picture.HorizontalAlignment = HorizontalAlignment.Center;
             var button = Ui.Flat(Ui.Column(Sizes.SmallGap, picture, label), () => Navigation.Go(place), here ? $"{name}, shown" : name);

@@ -155,19 +155,21 @@ public class MainAreaWindowTests
                 var view = window.GetVisualDescendants().OfType<PullRequestDetailView>().Single(v => v.IsEffectivelyVisible && Part(window, "Side").IsVisualAncestorOf(v));
                 var body = Scroller(view);
                 body.Offset = new Vector(0, 120);
+                var selection = Scroller(window.GetVisualDescendants().OfType<Control>().First(PaneStage.GetIsDetail));
+                selection.Offset = new Vector(0, 140);
                 await Layouts.SettleAsync(window);
-                if (list.Offset.Y == 0 || body.Offset.Y == 0)
+                if (list.Offset.Y == 0 || body.Offset.Y == 0 || selection.Offset.Y == 0)
                 {
                     found.Add("nothing to scroll: the test shows nothing");
                 }
 
                 var detail = (PullRequestDetailViewModel)shell.SidePane.Content!;
-                var places = (list.Offset, body.Offset);
+                var places = (list.Offset, body.Offset, selection.Offset);
                 foreach (var width in _wideAndNarrow)
                 {
                     window.Width = width;
                     await Layouts.SettleAsync(window);
-                    places = (list.Offset, body.Offset);
+                    places = (list.Offset, body.Offset, selection.Offset);
                     Keys.Press(window, Key.Z, RawInputModifiers.Shift);
                     await Layouts.SettleAsync(window);
                     if (!Part(window, "MainItem").IsVisualAncestorOf(view) || !view.IsEffectivelyVisible)
@@ -187,9 +189,9 @@ public class MainAreaWindowTests
                         found.Add($"{width} px: another view beside after going back");
                     }
 
-                    if ((list.Offset, body.Offset) != places)
+                    if ((list.Offset, body.Offset, selection.Offset) != places)
                     {
-                        found.Add($"{width} px: scrolled from {places} to {(list.Offset, body.Offset)}");
+                        found.Add($"{width} px: scrolled from {places} to {(list.Offset, body.Offset, selection.Offset)}");
                     }
                 }
 

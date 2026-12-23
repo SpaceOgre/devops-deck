@@ -202,7 +202,7 @@ kind in any pane, with and without a side pane; `SideTabKeysTests` sends the tab
 | Ctrl+W | refused with a notice (it closes the side pane's tab: l or F6 goes there; narrow: "does nothing on the selection's tab"; side pane hidden: names Ctrl+Alt+B) | the same | close the shown tab |
 | Ctrl+B | hide the list (the focus goes to the detail pane, or to the side pane when nothing is selected) or show it | hide or show the list | the same |
 | Ctrl+Alt+B | hide or show the side pane (refused with a notice when nothing is open beside) | the same | hide it (the focus goes back where it came from, never into a hidden list) or show it |
-| Shift+Z | the side pane's shown tab to the [main area](#an-item-in-the-main-area) (refused with a notice when nothing is open beside, or the side pane is hidden; narrow: refused on the selection's tab) | the same | the same; on the page's selection beside an item in the main area: back to the page |
+| Shift+Z | the side pane's shown tab to the [main area](main-area.md#an-item-in-the-main-area), whose own keys are there (refused without one, or hidden) | the same | the same |
 | Ctrl+1, Ctrl+2, Ctrl+3 (number row or keypad) | choose the page's [view](#page-views), the one whose tab has that place, and put the focus on the list's selected row (the detail pane while the list is hidden); a page without views, or with fewer, leaves the key alone | the same | the same: the page's views |
 | Space, S, H / L, Delete, Ctrl+Enter | in the Sprints page's [Plan view](work-items-sprints.md#plan-view): tick, move to the other side, switch side, take a change back, review and send (the view handles them before the router: `SprintsKeyboard` gives it `NoList`) | — | the tab's own keys |
 | Left / Right | on the Sprints page: close / open the selected story, or go to its story / first task or bug (see [Sprints page](work-items-sprints.md#sprints-page)); elsewhere left to the focused control | on the Files tab and in the file tree beside a diff (F): collapse / expand the folder under the cursor, or go to its folder / first row (see [File tree](diff-viewer.md#file-tree)); elsewhere left to the focused control (a diff scrolls sideways, a tab bar moves) | the same, in the tab |
@@ -214,11 +214,6 @@ kind in any pane, with and without a side pane; `SideTabKeysTests` sends the tab
 | a key of another kind only | refused, with a notice | refused, with a notice | refused, with a notice |
 | `/`, Ctrl+F (Pull requests, Merge queue, and the other pages with a filter box) | the filter box | the filter box (with the keyboard focus in the file tree: the tree's filter box; in the detail pane or a diff with a diff shown, Ctrl+F the diff's find box; while it loads, failed or shows none, the filter box) | the filter box (in the file tree: its filter box; in a diff shown: its find box) |
 | F3 / Shift+F3 | in a job log or a file's diff: the next / previous match (the view's own key, not a kind's, so one never refuses the other) | the same | the same |
-
-With an item in the main area there is no list to go to, and the item is the detail pane: Esc and Shift+Z go back one
-step, Ctrl+W goes back and closes it, h and Ctrl+B are refused with the reason (see [An item in the main
-area](#an-item-in-the-main-area)). Shift+Z was free: no kind maps it (`PaneKeysTests`), Z alone stays the full-page diff,
-and a text box keeps it as a letter.
 
 Ctrl+Tab: Avalonia's keyboard navigation moves the focus on Tab whatever the modifiers, but the page's router tunnels
 and takes Ctrl+Tab first while the side pane has a tab (`SideTabKeysTests`); without one Ctrl+Tab stays Avalonia's. In
@@ -345,9 +340,7 @@ on the first show nothing had it, so no router key did anything until a click in
 
 `NavigationKeysTests` (headless) checks each pane page by rail click, palette and Enter on the rail, from Settings and
 from the page itself, the first show, a palette command and Esc in the palette, and the rail's keys.
-`FocusReturnTests` checks a dialog the palette started (Confirm and Cancel), Esc in the palette back to a filter box and
-to the profile's code box, no focus ring after a click and one after Enter, a page the app shows by itself, a page
-without panes after the palette, a held Enter, and a first page still loading.
+`FocusReturnTests` checks where the focus goes after a dialog, the palette and a first page still loading.
 
 What must change together: a router key: `PaneKeys.Route` (and its doc comment), the table above, `PaneKeysTests`
 (its `_routerKeys`), the footer (`PaneFooter`'s theme in `Controls.axaml`, `PaneFooterHints`, `PaneFooterGiveWay`). A new kind on a page: its `XxxKeyboard.Kind`, `MyWorkKeyboard.Kinds` (or
@@ -553,65 +546,7 @@ the selection's tab: `IPaneSubject` (on every kind's row), `IPanePage.Subject` o
 `ItemTabStripLayoutTests`, `ItemTabStripPanel` and the `Size.ItemTab.*` tokens; a new kind's view in the side pane: its
 `AddView` line and `ItemKindDefinition.Keys`; a page that shows the side pane: `IPanePage` and its footer's side lines (`SprintsSidePaneTests` and `PipelinesSidePaneTests` check the Sprints and Pipelines pages).
 
-#### An item in the main area
-
-A side tab's item can take the page's list and detail area, and go back to the same place (`Shared/Items/MainItemViewModel`,
-`SidePaneViewModel.Main`; `Shell/SidePane/MainItemView`). The page stays the page shown and the rail stays; its list is
-only hidden. No page has code for it.
-
-- **Ways in**: Shift+Z, the button after the tabs, a double click on a tab, its right-click menu, and the palette ("Side
-  pane: open Task 4150 in the main area"). Every kind of item tab, the help topics too.
-- **Beside it** stands what the detail pane showed: the page's selection (`SidePaneViewModel.Selection`) is the first tab
-  and is shown. With nothing selected there is no such tab, and the next item tab is shown, or nothing beside. Links in the
-  item open beside, as everywhere.
-- **The bar** above the item: `‹ Sprints` with Esc, which names what going back shows (the page, or the item that had the
-  main area before), and `Show in Pull requests` at the right.
-- **Back** (`Back`: Esc when nothing nearer uses it, the bar, Shift+Z) puts back the order of the tabs, the one shown and
-  the focus; the list, its row, the hidden list, the widths and the scroll places were never changed. Tabs opened meanwhile
-  stay, after the others; closed ones stay closed. Moving another tab over adds a step: the item before becomes the first
-  tab, and is shown.
-- **Leaving** (`Leave`): the rail, the palette's pages, a page's own palette commands and "Show in …" go back through every
-  step first, so a page always comes back in the normal layout. Nothing of it is saved.
-- **Closing** the item (Ctrl+W, its tab's × in a narrow window) goes back one step and closes it. Closing an item that had
-  the main area before takes its step away. Close others and Close all are about the tabs beside. A changed or lost
-  connection leaves the main area and closes the tabs as always; a help topic stays, as a tab.
-- **The cap**: the item counts in `MaxTabs` as it did beside, and is never the one closed for room.
-
-**The selection's tab** follows the rules of the narrow window's, with these answers:
-
-- j and k move links, in the item and in the selection beside. The list's selection cannot change while the list is
-  hidden: moving an item over makes the row the user's own (`MoveSelection(0)`), so a refresh does not replace it.
-- Ctrl+Tab goes round the strip with the selection's tab in it, and in a narrow window the item's own tab too.
-- Ctrl+W on it is refused: it stays. Shift+Z on it goes back to the page.
-- A list refresh updates it, and a row the refresh took away is kept as in the normal layout (`RowSelection.Kept`). When
-  the page really has no selection any more its tab goes, and the first item tab is shown.
-
-**Focus and keys**: to the router the item is the detail pane (`PaneKeyMap.BackTo`, `SidePaneViewModel.KeyMap`) and the
-page's selection is the side pane (`SideKeyMap.IsSelection`), with the page's own keys (`PaneFocus.PageKeys`, set by
-`ListKeyboard`). A page asks `PaneFocus.IsDetailFocused` for its own detail pane as before: it is true beside too.
-`IsMainFocused` is the item. While an item has the main area the window shows the one footer under all the panes
-(`MainFooter`), and the page's takes no room (`PaneStage.FooterHidden`); the page's own kind keys are not in it.
-
-**Reads**: none. The tab, its content and its view are the same objects, moved (`ItemViews` keeps the views of the tabs
-shown and of those a step back shows), and a tab that stays on screen is not shown again (`SidePaneViewModel.Arrange`). It
-is read, kept up and refreshed as beside: F5 reads the item, the selection and the lists.
-
-**"Show in …"** (`MainItemViewModel.ListPageOf`, `Shell/ItemListPages`): a page that lists a kind names it in
-`PageDefinition.ListsKinds` and answers `IItemListPage.Lists` from the rows it shows, with its filters, and `SelectItem`.
-Nothing is read to find out, so a page not opened since the start is not offered, nor one the connection leaves out
-(`FeatureRegistry.IsAvailable`). Pull requests, Sprints (not the Plan view), Pipelines (the runs) and Deployments (the
-approvals) answer; a help topic has no page.
-
-**Layout** (`PaneLayout.Place`, a plain function; `MainWindow.LayOutMain`): the widths are those of a hidden list
-(`PaneLayout.Compute` with `listHidden`), so it is wide from 932 px of window. Wide: the item in the page area, and in the
-side column the side pane, or its strip with the page's detail pane under it. The page is moved there, not rebuilt. Narrow:
-the strip over the page area, the item's tab first, and under it the item, the selection or the shown tab, by the focus.
-Crossing the threshold changes only the drawing. A divider dragged meanwhile is not saved, and goes on the way back.
-
-What must change together: `MainItemViewModel`, `SidePaneViewModel` (`Arrange`, `UpdateStrip`, `MoveTab`, `KeyMap`),
-`MainItemViewModelTests` and `MainAreaTests`; the places: `PaneLayout.Place`, `PaneLayoutTests`, `MainWindow.LayOutMain`
-and `MainAreaWindowTests`; the keys: `PaneKeys.Route`, `PaneKeysTests`, `PaneFooterHints`; a page that lists a kind:
-`ListsKinds` and `IItemListPage`.
+**A tab moved to the main area** and back: [An item in the main area](main-area.md#an-item-in-the-main-area).
 
 **The links that open beside** (`Shared/Items/IItemOpener`, `ItemLink`, `ItemLinkList`,
 `Shared/Design/Controls/LinkButton`):
@@ -648,7 +583,7 @@ and `MainAreaWindowTests`; the keys: `PaneKeys.Route`, `PaneKeysTests`, `PaneFoo
   narrow window the opened item shows on the stage (the side pane has the focus). An unknown kind or an id that cannot
   be read is the notice or tab error of **Items by id**.
 - **Closed pull requests** (read by id: the lists hold active ones only): `PullRequestSnapshot.State` from the read's
-  own `status` (no request of its own); the header's first badge says "Completed" or "Abandoned", and votes, auto-complete
+  own `status` (no request of its own); the header's badge says "Completed" or "Abandoned", and votes, auto-complete
   (set and cancel), publish, mark as draft, a new comment, a comment on a line, reply, resolve and reactivate are off with
   the reason ("!4760 is completed; nothing more can be sent to it.", `PullRequestRules.Closed`). Open, copy and the
   diff still work; an abandoned one also has **Reactivate** (see **Abandoned** under
