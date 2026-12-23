@@ -350,4 +350,7 @@ public sealed record ActionFollowUp(string Label, Action Run)
 
     /// <summary>An undo's action as its notice said it ("Liked Ivo Sample's comment (!4821)."): the palette's "Undo: …".</summary>
     public string? Done { get; init; }
+
+    /// <summary>Set on an Undo that later notices keep (<see cref="KeptUndos"/>).</summary>
+    public KeptUndo? Kept { get; init; }
 }

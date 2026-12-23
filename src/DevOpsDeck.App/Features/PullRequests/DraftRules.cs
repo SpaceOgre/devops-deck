@@ -158,6 +158,21 @@ public static partial class DraftRules
         return draft.Sends.Count == 0 ? draft.Refusal : draft.Refusal is { } refusal ? $"{refusal} {SentBefore}" : SentBefore;
     }
 
+    /// <summary>The first words of a draft, to tell it from others.</summary>
+    public static string Start(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        const int Most = 30;
+        var line = text.Trim().ReplaceLineEndings("\n").Split('\n')[0].TrimEnd();
+        if (line.Length <= Most)
+        {
+            return line.Length == text.Trim().Length ? line : line + "…";
+        }
+
+        // Never half of an emoji.
+        return line[..(char.IsHighSurrogate(line[Most - 1]) ? Most - 1 : Most)].TrimEnd() + "…";
+    }
+
     /// <summary>The comments with the text <paramref name="sentText"/>, whoever wrote them and wherever they are.</summary>
     public static IReadOnlyList<SentComment> WithText(IReadOnlyList<PullRequestThread> threads, string sentText)
     {

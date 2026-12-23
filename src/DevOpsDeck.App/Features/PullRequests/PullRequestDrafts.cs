@@ -292,8 +292,15 @@ public sealed partial class PullRequestDrafts : ObservableObject
         {
             store.Discard(draft.Id);
 
-            // The store as it is now: the pane may be closed when Undo is pressed, and this is the only copy.
-            _actions.ReportLocal("Draft discarded.", () => Try(store, s => s.Save(draft)));
+            // The store as it is now: the pane may be closed when Undo is pressed, and this is the only copy. So the Undo stays
+            // until the draft is back, or everything of the connection was deleted.
+            var deletions = store.Deletions;
+            const string Done = "Draft discarded.";
+            _actions.ReportSuccess(Done, _actions.Kept.Add(
+                Done,
+                $"discard “{DraftRules.Start(draft.Text)}”",
+                () => store.Deletions == deletions && store.Find(draft.Id) is null,
+                () => Try(store, s => s.Save(draft))));
         });
     }
 

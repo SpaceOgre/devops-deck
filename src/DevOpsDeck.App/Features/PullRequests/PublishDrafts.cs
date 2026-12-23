@@ -125,7 +125,12 @@ public sealed class PublishDraftsForm : ActionForm
             Failure failure;
             try
             {
-                Mark(choice, now, threads, me, answered);
+                if (Mark(choice, now, threads, me, answered) is { } found)
+                {
+                    failures.Add(found);
+                    continue;
+                }
+
                 try
                 {
                     Took(await choice.Send(cancellationToken));
@@ -194,10 +199,13 @@ public sealed class PublishDraftsForm : ActionForm
     {
         var worst = failures.Find(f => f.IsUnknown) ?? failures[0];
         var others = failures.Count - 1;
-        var reason = others == 0 ? worst.Reason : $"{worst.Reason} {(others == 1 ? "Another was not taken: its card says" : $"{Number(others)} others were not taken: their cards say")} why.";
-        var rest = left.Count(id => id != worst.Choice.Draft.Id);
+        var not = failures.Count(f => f.IsUnknown) > 1 ? "published" : "taken";
+        var reason = others == 0 ? worst.Reason : $"{worst.Reason} {(others == 1 ? $"Another was not {not}: its card says" : $"{Number(others)} others were not {not}: their cards say")} why.";
+        var unknown = failures.Where(f => f.IsUnknown).Select(f => f.Choice.Draft.Id).ToList();
+        var rest = left.Count(id => !unknown.Contains(id));
+        var notKnown = unknown.Count == 1 ? "1 is not known to have arrived" : $"{Number(unknown.Count)} are not known to have arrived";
         var still = worst.IsUnknown
-            ? rest == 0 ? "1 is not known to have arrived" : $"1 is not known to have arrived, {DraftRules.Count(rest)} not sent or not taken"
+            ? rest == 0 ? notKnown : $"{notKnown}, {DraftRules.Count(rest)} not sent or not taken"
             : left.Count switch { 0 => null, 1 => "1 is still a draft", var more => $"{Number(more)} are still drafts" };
         var done = published > 0 ? $"{Number(published)} published" : worst.IsUnknown ? null : "Nothing published";
         var title = string.Join(", ", new[] { done, still }.OfType<string>());
@@ -220,7 +228,7 @@ public sealed class PublishDraftsForm : ActionForm
 
     // What the dialog showed is what is sent: a draft changed since stays a draft. One sent before without a clear answer is
     // looked for once more, with the text it had then, as it may have arrived since.
-    private void Mark(DraftChoice choice, CommentDraft now, IReadOnlyList<PullRequestThread> threads, Guid me, List<(string Text, SentComment? Became)> answered)
+    private Failure? Mark(DraftChoice choice, CommentDraft now, IReadOnlyList<PullRequestThread> threads, Guid me, List<(string Text, SentComment? Became)> answered)
     {
         const string Changed = "The draft changed after the dialog opened, so it was not sent.";
         if (now.State != CommentDraftState.Kept || now.SavedAt != choice.Draft.SavedAt || !string.Equals(now.Text, choice.Draft.Text, StringComparison.Ordinal))
@@ -237,7 +245,9 @@ public sealed class PublishDraftsForm : ActionForm
         if (before.Check != DraftCheck.NotThere)
         {
             _store.Save(now with { State = CommentDraftState.Unknown, Refusal = null });
-            throw new ActionNotSentException($"It was sent once before, and a comment with {(before.IsEarlierText ? "the text it had then" : "the same text")} from you is there now.");
+            var name = Name(choice);
+            var reason = $"{char.ToUpperInvariant(name[0])}{name[1..]} was sent once before, and a comment with {(before.IsEarlierText ? "the text it had then" : "the same text")} from you is there now. It was not sent again.";
+            return new Failure(choice, reason, new ActionNotSentException(reason), GoOn: true) { IsUnknown = true };
         }
 
         var same = answered.Where(a => string.Equals(a.Text, choice.SentText, StringComparison.Ordinal)).Select(a => a.Became).ToList();
@@ -246,6 +256,8 @@ public sealed class PublishDraftsForm : ActionForm
         {
             throw new ActionNotSentException(Changed);
         }
+
+        return null;
     }
 
     private static string Number(int value) => value.ToString(CultureInfo.InvariantCulture);

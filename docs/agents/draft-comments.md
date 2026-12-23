@@ -38,8 +38,10 @@ Merge queue.
 `PullRequestDrafts` (`PullRequestComments.Drafts`) owns them for the pull request shown. Drafts are not threads: no count
 of unresolved comments, notification or order of threads knows them.
 
-- Edit opens the dialog, which then can only save. Discard is done at once with Undo, which works after the pane is closed
-  too; Discard all asks. Both are off while drafts on that pull request are published (`ConnectionDrafts.IsPublishing`), as
+- Edit opens the dialog, which then can only save. Discard is done at once with Undo, the draft's only copy. So that Undo stays
+  (`ActionPipeline.Kept`): after the pane is closed, beside other results and other discards (each named by its first words),
+  after a failed try and a change of project or profile, until the draft is back, the notice is dismissed or Disconnect
+  deleted the drafts. Discard all asks, and has none. Both are off while drafts on that pull request are published (`ConnectionDrafts.IsPublishing`), as
   the result would take the place of Undo.
 - A vote and Set auto-complete name the drafts in their dialog (`PullRequestDrafts.Naming`) and never publish them.
 - A completed or abandoned pull request keeps its drafts, to copy or discard.

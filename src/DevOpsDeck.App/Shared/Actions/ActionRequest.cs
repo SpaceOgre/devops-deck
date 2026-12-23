@@ -561,6 +561,9 @@ public sealed record ActionResult(bool Succeeded, string Message)
 
     /// <summary>The send failed on the connection itself (no answer, the sign-in): a batch sends no more.</summary>
     public bool ConnectionFailed { get; init; }
+
+    internal static bool IsAboutTheConnection(AdoApiException? ex) =>
+        ex?.Kind is AdoErrorKind.Network or AdoErrorKind.Unauthorized or AdoErrorKind.SignInRequired;
 }
 
 /// <summary>A button in a confirm dialog that does something beside the action (<see cref="ActionRequest.Offer"/>).</summary>

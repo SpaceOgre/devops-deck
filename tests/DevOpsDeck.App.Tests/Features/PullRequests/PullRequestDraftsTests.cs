@@ -459,7 +459,8 @@ public class PullRequestDraftsTests
         await Assert.That(open.Sent.Count).IsEqualTo(2);
         await Assert.That(open.Fixtures.Bodies.Count(b => b.Body.Contains("Very late", StringComparison.Ordinal))).IsEqualTo(1);
         await Assert.That(open.AfterRestart().Single().State).IsEqualTo(CommentDraftState.Unknown);
-        await Assert.That(open.Drafts.Result!.Reason).StartsWith("It was sent once before, and a comment with the same text");
+        await Assert.That(open.Drafts.Result!.Reason).StartsWith("The new comment on the pull request was sent once before, and a comment with the same text");
+        await Assert.That(open.Drafts.Result.Title).IsEqualTo("1 published, 1 is not known to have arrived");
     }
 
     // Publish without a clear answer, then Keep as draft while the comment is not there yet.
@@ -522,7 +523,8 @@ public class PullRequestDraftsTests
         // The first comment is there now: nothing more was sent, and the draft is one to look at, also after a restart.
         await Assert.That(open.Sent.Count).IsEqualTo(sent);
         await Assert.That(open.AfterRestart().Single().State).IsEqualTo(CommentDraftState.Unknown);
-        await Assert.That(open.Drafts.Result!.Reason).StartsWith("It was sent once before, and a comment with " + (edited ? "the text it had then" : "the same text"));
+        await Assert.That(open.Drafts.Result!.Title).IsEqualTo("1 is not known to have arrived");
+        await Assert.That(open.Drafts.Result.Reason).StartsWith("The new comment on the pull request was sent once before, and a comment with " + (edited ? "the text it had then" : "the same text"));
         await Assert.That(open.Drafts.All.Single().Note).Contains(edited ? "before you changed the text. A comment with that text from you is there" : "the same text from you");
     }
 
@@ -814,6 +816,128 @@ public class PullRequestDraftsTests
         File.Delete(folder);
         undo.Run();
         await Assert.That(open.AfterRestart().Single().Text).IsEqualTo("The only copy");
+    }
+
+    private static DraftRow Written(Opened open, string text)
+    {
+        open.Store.Save(Draft(open, CommentDraftKind.New, text));
+        return open.Drafts.All.Single(d => d.Text == text);
+    }
+
+    private static ActionFollowUp UndoOf(Opened open, string text) =>
+        open.Actions.PendingUndos.Single(u => u.Done == $"discard “{text}”");
+
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task Undo_of_a_discard_stays_beside_the_result_of_another_write(bool sent)
+    {
+        using var open = await OpenAsync();
+        var sending = new TaskCompletionSource();
+        var answer = new TaskCompletionSource();
+        open.Fixtures.Capture.Hold = _ =>
+        {
+            if (open.Sent.Count == 0)
+            {
+                return Task.CompletedTask;
+            }
+
+            sending.TrySetResult();
+            return answer.Task;
+        };
+        open.Fixtures.Capture.Status = (method, uri) => !sent && IsComment(method, uri) ? HttpStatusCode.Forbidden : null;
+        var row = Written(open, "Discarded meanwhile");
+        open.Detail.StartAction("new-comment");
+        open.Actions.Comment = "Sent directly";
+        open.Actions.Confirm();
+        await sending.Task;
+        row.DiscardCommand.Execute(null);
+        await Assert.That(open.Actions.LastResult!.FollowUp!.Label).IsEqualTo("Undo");
+
+        answer.SetResult();
+        await open.Actions.LastRun;
+        await open.SettleAsync();
+
+        await Assert.That(open.Actions.LastResult!.Succeeded).IsEqualTo(sent);
+        var undo = open.Actions.LastResult.MoreUndos.Single();
+        await Assert.That(undo.Label).IsEqualTo("Undo discard “Discarded meanwhile”");
+
+        // A dialog cancelled says nothing itself: the Undo is offered again after it.
+        open.Detail.StartAction("new-comment");
+        open.Actions.Cancel();
+        await open.Actions.LastRun;
+        open.Actions.RunUndo(UndoOf(open, "Discarded meanwhile"));
+        await Assert.That(open.AfterRestart().Any(d => d.Text == "Discarded meanwhile")).IsTrue();
+        await Assert.That(open.Actions.PendingUndos).IsEmpty();
+    }
+
+    [Test]
+    public async Task Undo_of_a_discard_can_be_tried_again_after_it_failed()
+    {
+        using var open = await OpenAsync();
+        Written(open, "The only copy").DiscardCommand.Execute(null);
+        var folder = open.Test.Services.Paths.DraftsDirectory;
+        Directory.Delete(folder, recursive: true);
+        File.WriteAllText(folder, "a file where the folder should be");
+
+        open.Actions.RunFollowUp();
+        await Assert.That(open.Actions.LastResult!.Message).Contains("could not be saved");
+        await Assert.That(open.Actions.PendingUndos.Count).IsEqualTo(1);
+
+        File.Delete(folder);
+        open.Actions.RunUndo(UndoOf(open, "The only copy"));
+        await Assert.That(open.AfterRestart().Single().Text).IsEqualTo("The only copy");
+        await Assert.That(open.Actions.PendingUndos).IsEmpty();
+    }
+
+    [Test]
+    public async Task Undo_of_a_discard_works_after_the_project_or_profile_changed_and_a_direct_writes_does_not()
+    {
+        using var open = await OpenAsync();
+        Written(open, "Kept through a change").DiscardCommand.Execute(null);
+        var ran = false;
+        open.Actions.ReportLocal("Something else.", () => ran = true);
+        var other = open.Actions.PendingUndo!;
+        await Assert.That(open.Actions.PendingUndos.Count).IsEqualTo(2);
+
+        // What the window does when the connection or the profile changes.
+        open.Actions.ForgetUndo();
+        await Assert.That(open.Actions.PendingUndos.Count).IsEqualTo(1);
+        other.Run();
+        await Assert.That(ran).IsFalse();
+        await Assert.That(open.Actions.LastResult!.Message).StartsWith("Undo is no longer possible");
+
+        open.Actions.RunUndo(UndoOf(open, "Kept through a change"));
+        await Assert.That(open.AfterRestart().Single().Text).IsEqualTo("Kept through a change");
+    }
+
+    [Test]
+    public async Task Each_of_several_discards_can_be_undone()
+    {
+        using var open = await OpenAsync();
+        SaveThree(open);
+        foreach (var text in new[] { "First", "Second", "Third" })
+        {
+            open.Drafts.All.Single(d => d.Text == text).DiscardCommand.Execute(null);
+        }
+
+        await Assert.That(string.Join("|", open.Actions.PendingUndos.Select(u => u.Label))).IsEqualTo("Undo|Undo discard “Second”|Undo discard “First”");
+        open.Actions.RunUndo(UndoOf(open, "First"));
+        await Assert.That(open.Actions.LastResult!.Message).IsEqualTo("Draft discarded.");
+        open.Actions.RunUndo(UndoOf(open, "Second"));
+        open.Actions.RunUndo(UndoOf(open, "Third"));
+        await Assert.That(open.AfterRestart().Select(d => d.Text)).IsEquivalentTo(["First", "Second", "Third"]);
+        await Assert.That(open.Actions.LastResult).IsNull();
+
+        // Dismissed, or all deleted by Disconnect: not offered again.
+        open.Drafts.All[0].DiscardCommand.Execute(null);
+        open.Actions.DismissResult();
+        open.Actions.ReportFailure("Something else.");
+        await Assert.That(open.Actions.PendingUndos).IsEmpty();
+        open.Drafts.All[0].DiscardCommand.Execute(null);
+        open.Store.DeleteAll();
+        open.Actions.ReportFailure("Something else.");
+        await Assert.That(open.Actions.PendingUndos).IsEmpty();
     }
 
     [Test]

@@ -42,6 +42,11 @@ public sealed partial class ActionPipeline : ObservableObject
     [NotifyPropertyChangedFor(nameof(HasResult), nameof(ResultSucceeded), nameof(ResultFailed), nameof(PendingUndo))]
     public partial ActionResult? LastResult { get; private set; }
 
+    partial void OnLastResultChanged(ActionResult? value) => LastResult = Kept.On(value);
+
+    /// <summary>The Undos every notice keeps, such as a discarded draft's.</summary>
+    public KeptUndos Kept { get; } = new();
+
     /// <summary>What the toast says while an action is sent.</summary>
     [ObservableProperty]
     public partial string SendingMessage { get; private set; } = DefaultSendingMessage;
@@ -482,6 +487,7 @@ public sealed partial class ActionPipeline : ObservableObject
             {
                 // A form that still reads something for its dialog stops.
                 (action.Form as IDisposable)?.Dispose();
+                LastResult ??= Kept.Notice();
                 return ActionOutcome.Cancelled;
             }
         }
@@ -489,6 +495,7 @@ public sealed partial class ActionPipeline : ObservableObject
         if (action.IsQuestion)
         {
             Log.Info("action", $"{NameOf(action)}: answered.");
+            LastResult ??= Kept.Notice();
             return ActionOutcome.Sent;
         }
 
@@ -535,7 +542,7 @@ public sealed partial class ActionPipeline : ObservableObject
         catch (AdoApiException ex)
         {
             wrote?.Invoke(ex);
-            LastResult = new ActionResult(false, ex.Message) { ConnectionFailed = IsAboutTheConnection(ex) };
+            LastResult = new ActionResult(false, ex.Message) { ConnectionFailed = ActionResult.IsAboutTheConnection(ex) };
             Log.Warning("action", $"{NameOf(action)}: failed: {LogText.Failure(ex)}");
             return ActionOutcome.Failed;
         }
@@ -547,7 +554,7 @@ public sealed partial class ActionPipeline : ObservableObject
                 wrote?.Invoke(refusal);
             }
 
-            LastResult = new ActionResult(false, ex.Message) { ConnectionFailed = IsAboutTheConnection(ex.InnerException as AdoApiException) };
+            LastResult = new ActionResult(false, ex.Message) { ConnectionFailed = ActionResult.IsAboutTheConnection(ex.InnerException as AdoApiException) };
             // In the action's own words: the log keeps the facts of the Azure DevOps error under it, never the words, and
             // says "part-way" only when earlier requests of the action were already sent.
             Log.Warning("action", $"{NameOf(action)}: failed{(ex.PartWay ? " part-way" : string.Empty)}: {(ex.InnerException is AdoApiException inner ? LogText.Failure(inner) : "see the toast")}");
@@ -580,9 +587,6 @@ public sealed partial class ActionPipeline : ObservableObject
         action.Refresh?.Invoke();
         return ActionOutcome.Sent;
     }
-
-    private static bool IsAboutTheConnection(AdoApiException? ex) =>
-        ex?.Kind is AdoErrorKind.Network or AdoErrorKind.Unauthorized or AdoErrorKind.SignInRequired;
 
     // The toast's Undo for a direct write: the opposite action, built when pressed (from the data as it is then) and sent
     // through the pipeline like any action. An Undo from before a connection or profile change (ForgetUndo) is refused, and
@@ -619,10 +623,7 @@ public sealed partial class ActionPipeline : ObservableObject
     public void ForgetUndo()
     {
         _undoEra++;
-        if (PendingUndo is not null)
-        {
-            LastResult = null;
-        }
+        LastResult = PendingUndo is null ? LastResult : Kept.Notice();
     }
 
     /// <summary>
@@ -783,7 +784,11 @@ public sealed partial class ActionPipeline : ObservableObject
     }
 
     [RelayCommand]
-    public void DismissResult() => LastResult = null;
+    public void DismissResult()
+    {
+        Kept.Clear();
+        LastResult = null;
+    }
 
     /// <summary>Runs the result toast's follow-up (open the run just started beside), then dismisses the toast.</summary>
     [RelayCommand]
@@ -798,6 +803,7 @@ public sealed partial class ActionPipeline : ObservableObject
         var followUp = LastResult?.FollowUp;
         LastResult = null;
         followUp?.Run();
+        LastResult ??= IsBusy ? null : Kept.Notice();
     }
 
     /// <summary>What an action started while another is open or being sent says; nothing is sent.</summary>
@@ -858,7 +864,7 @@ public sealed partial class ActionPipeline : ObservableObject
 
         if (LastResult is not { } result)
         {
-            LastResult = notice;
+            LastResult = notice ?? Kept.Notice();
             return;
         }
 
@@ -905,13 +911,9 @@ public sealed partial class ActionPipeline : ObservableObject
     }
 
     /// <summary>Reports something done without a confirm dialog (a profile applied), in the same toast as an action's result.</summary>
-    public void ReportSuccess(string message) => ReportSuccess(message, null);
-
-    /// <summary>
-    /// Reports something done without a confirm dialog, with a button on the toast (<paramref name="followUp"/>: Discard
-    /// for a profile draft left unapplied).
-    /// </summary>
-    public void ReportSuccess(string message, ActionFollowUp? followUp)
+    /// <param name="message">What was done.</param>
+    /// <param name="followUp">A button on the toast (Discard for a profile draft left unapplied), or null.</param>
+    public void ReportSuccess(string message, ActionFollowUp? followUp = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(message);
         LastResult = new ActionResult(true, message) { FollowUp = followUp };

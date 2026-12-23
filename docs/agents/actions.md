@@ -215,7 +215,7 @@ by its fixed name only, a failure reported in words.
   (`ActionPipeline.PendingUndo`), so it is reached by keyboard. A failure shows as for any action, without Undo.
   **Already done** (the send throws `ActionAlreadyDoneException`: Like on a comment already liked) says so in its own
   words, refreshes, and offers no Undo, since there is nothing of this action to undo.
-- **How long Undo lasts**: until the toast is dismissed, the next action's result replaces it, or the connection or
+- **How long Undo lasts** (a [discarded draft's](draft-comments.md#writing-one) stays longer): until the toast is dismissed, the next action's result replaces it, or the connection or
   profile changes (`ActionPipeline.ForgetUndo`, from the window's connection change). An Undo still held after that (a
   palette entry built before) is refused with "Undo is no longer possible: the connection or profile changed since."
   A request may also say why its Undo may no longer be sent (`ActionRequest.UndoBlocked`, asked when Undo is pressed;

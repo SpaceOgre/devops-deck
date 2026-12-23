@@ -66,6 +66,9 @@ public sealed class ConnectionDrafts
 
     private string? SetAside { get; set; }
 
+    /// <summary>How often <see cref="DeleteAll"/> ran: a draft discarded before is not brought back after it.</summary>
+    public int Deletions { get; private set; }
+
     /// <summary>The drafts of <paramref name="author"/> on one pull request, in the order they were written.</summary>
     public IReadOnlyList<CommentDraft> On(Guid? author, Guid repositoryId, int pullRequestId) =>
         [.. All.Where(d => d.IsFor(author) && d.PullRequestId == pullRequestId && d.RepositoryId == repositoryId)];
@@ -216,6 +219,7 @@ public sealed class ConnectionDrafts
         var deleted = true;
         lock (_gate)
         {
+            Deletions++;
             foreach (var file in Files())
             {
                 try
