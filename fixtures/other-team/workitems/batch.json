@@ -1,0 +1,334 @@
+{
+  "count": 14,
+  "value": [
+    {
+      "id": 6001,
+      "rev": 3,
+      "fields": {
+        "System.Id": 6001,
+        "System.WorkItemType": "Initiative",
+        "System.Title": "Close the books in two days",
+        "System.TeamProject": "Billing Engine",
+        "System.State": "Funded",
+        "System.AreaPath": "Billing Engine\\Ledger",
+        "System.IterationPath": "Billing Engine",
+        "System.ChangedDate": "2026-12-12T10:05:00Z",
+        "System.Description": "<p>The month is closed two days after its end, not ten.</p>",
+        "System.AssignedTo": {
+          "id": "5a3c1e00-0000-4000-8000-000000000002",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAy",
+          "displayName": "Robin Sample",
+          "uniqueName": "robin.sample@example.test"
+        }
+      },
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/6001"
+    },
+    {
+      "id": 6002,
+      "rev": 3,
+      "fields": {
+        "System.Id": 6002,
+        "System.WorkItemType": "Theme",
+        "System.Title": "Payments match themselves",
+        "System.TeamProject": "Billing Engine",
+        "System.State": "Funded",
+        "System.AreaPath": "Billing Engine\\Ledger",
+        "System.IterationPath": "Billing Engine",
+        "System.ChangedDate": "2026-12-12T10:05:00Z",
+        "System.Description": "<p>Most payments find their invoice without anyone looking.</p>",
+        "System.AssignedTo": {
+          "id": "5a3c1e00-0000-4000-8000-000000000002",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAy",
+          "displayName": "Robin Sample",
+          "uniqueName": "robin.sample@example.test"
+        },
+        "System.Parent": 6001
+      },
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/6002"
+    },
+    {
+      "id": 4190,
+      "rev": 3,
+      "fields": {
+        "System.Id": 4190,
+        "System.WorkItemType": "Requirement",
+        "System.Title": "Send paid invoices to the archive",
+        "System.TeamProject": "Billing Engine",
+        "System.State": "In analysis",
+        "System.AreaPath": "Billing Engine\\Ledger",
+        "System.IterationPath": "Billing Engine\\Sprint 23",
+        "System.ChangedDate": "2026-12-12T10:05:00Z",
+        "System.Description": "<p>The archive takes every paid invoice as a PDF, within a day of the payment.</p>",
+        "System.AssignedTo": {
+          "id": "5a3c1e00-0000-4000-8000-000000000002",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAy",
+          "displayName": "Robin Sample",
+          "uniqueName": "robin.sample@example.test"
+        },
+        "System.Parent": 6002,
+        "Microsoft.VSTS.Common.BacklogPriority": 1000.0,
+        "Microsoft.VSTS.Scheduling.Effort": 5.0
+      },
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4190"
+    },
+    {
+      "id": 6010,
+      "rev": 3,
+      "fields": {
+        "System.Id": 6010,
+        "System.WorkItemType": "Requirement",
+        "System.Title": "Match payments by reference number",
+        "System.TeamProject": "Billing Engine",
+        "System.State": "Building",
+        "System.AreaPath": "Billing Engine\\Ledger",
+        "System.IterationPath": "Billing Engine\\Sprint 23",
+        "System.ChangedDate": "2026-12-12T10:05:00Z",
+        "System.Description": "<p>A payment that carries an invoice's reference number is booked on that invoice at once.</p>",
+        "System.AssignedTo": {
+          "id": "5a3c1e00-0000-4000-8000-000000000001",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+          "displayName": "Alex Example",
+          "uniqueName": "alex.example@example.test"
+        },
+        "System.Parent": 6002,
+        "Microsoft.VSTS.Common.BacklogPriority": 2000.0,
+        "Microsoft.VSTS.Scheduling.Effort": 8.0
+      },
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/6010"
+    },
+    {
+      "id": 6011,
+      "rev": 3,
+      "fields": {
+        "System.Id": 6011,
+        "System.WorkItemType": "Chore",
+        "System.Title": "Read the reference from the bank file",
+        "System.TeamProject": "Billing Engine",
+        "System.State": "Doing",
+        "System.AreaPath": "Billing Engine\\Ledger",
+        "System.IterationPath": "Billing Engine\\Sprint 23",
+        "System.ChangedDate": "2026-12-12T10:05:00Z",
+        "System.Description": "<p>The bank file has the reference in its own column since November.</p>",
+        "System.AssignedTo": {
+          "id": "5a3c1e00-0000-4000-8000-000000000001",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+          "displayName": "Alex Example",
+          "uniqueName": "alex.example@example.test"
+        },
+        "System.Parent": 6010
+      },
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/6011"
+    },
+    {
+      "id": 6012,
+      "rev": 3,
+      "fields": {
+        "System.Id": 6012,
+        "System.WorkItemType": "Chore",
+        "System.Title": "Move the matching rules to the ledger service",
+        "System.TeamProject": "Billing Engine",
+        "System.State": "Finished",
+        "System.AreaPath": "Billing Engine\\Ledger",
+        "System.IterationPath": "Billing Engine\\Sprint 23",
+        "System.ChangedDate": "2026-12-12T10:05:00Z",
+        "System.Description": "<p>The rules were copied in two places.</p>",
+        "System.AssignedTo": {
+          "id": "5a3c1e00-0000-4000-8000-000000000011",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+          "displayName": "Noor Sample",
+          "uniqueName": "noor.sample@example.test"
+        },
+        "System.Parent": 6010
+      },
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/6012"
+    },
+    {
+      "id": 6013,
+      "rev": 3,
+      "fields": {
+        "System.Id": 6013,
+        "System.WorkItemType": "Chore",
+        "System.Title": "Write the form for the archive agreement",
+        "System.TeamProject": "Billing Engine",
+        "System.State": "Waiting",
+        "System.AreaPath": "Billing Engine\\Ledger",
+        "System.IterationPath": "Billing Engine\\Sprint 23",
+        "System.ChangedDate": "2026-12-12T10:05:00Z",
+        "System.Description": "<p>The archive wants a signed form before the first file.</p>",
+        "System.AssignedTo": {
+          "id": "5a3c1e00-0000-4000-8000-000000000001",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+          "displayName": "Alex Example",
+          "uniqueName": "alex.example@example.test"
+        },
+        "System.Parent": 4190
+      },
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/6013"
+    },
+    {
+      "id": 6020,
+      "rev": 3,
+      "fields": {
+        "System.Id": 6020,
+        "System.WorkItemType": "Compliance check",
+        "System.Title": "Yearly check of the payment journal",
+        "System.TeamProject": "Billing Engine",
+        "System.State": "Under audit",
+        "System.AreaPath": "Billing Engine\\Ledger",
+        "System.IterationPath": "Billing Engine\\Sprint 23",
+        "System.ChangedDate": "2026-12-12T10:05:00Z",
+        "System.Description": "<p>The auditor picks forty payments and follows each to its invoice.</p>",
+        "System.AssignedTo": {
+          "id": "5a3c1e00-0000-4000-8000-000000000001",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+          "displayName": "Alex Example",
+          "uniqueName": "alex.example@example.test"
+        },
+        "Microsoft.VSTS.Common.BacklogPriority": 3000.0,
+        "Microsoft.VSTS.Scheduling.Effort": 3.0
+      },
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/6020"
+    },
+    {
+      "id": 6021,
+      "rev": 3,
+      "fields": {
+        "System.Id": 6021,
+        "System.WorkItemType": "Defect",
+        "System.Title": "Rounding is off by one cent on split payments",
+        "System.TeamProject": "Billing Engine",
+        "System.State": "Fixing",
+        "System.AreaPath": "Billing Engine\\Ledger",
+        "System.IterationPath": "Billing Engine\\Sprint 23",
+        "System.ChangedDate": "2026-12-12T10:05:00Z",
+        "System.Description": "<p>Three equal parts of 100.00 book 99.99.</p>",
+        "System.AssignedTo": {
+          "id": "5a3c1e00-0000-4000-8000-000000000001",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+          "displayName": "Alex Example",
+          "uniqueName": "alex.example@example.test"
+        },
+        "System.Parent": 6002,
+        "Microsoft.VSTS.Common.BacklogPriority": 4000.0,
+        "Microsoft.VSTS.Scheduling.Effort": 2.0
+      },
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/6021"
+    },
+    {
+      "id": 6030,
+      "rev": 3,
+      "fields": {
+        "System.Id": 6030,
+        "System.WorkItemType": "Requirement",
+        "System.Title": "Warn before a payment run is late",
+        "System.TeamProject": "Billing Engine",
+        "System.State": "Idea",
+        "System.AreaPath": "Billing Engine\\Ledger",
+        "System.IterationPath": "Billing Engine\\Sprint 24",
+        "System.ChangedDate": "2026-12-12T10:05:00Z",
+        "System.Description": "<p>The person on duty hears about a late run an hour before the bank closes.</p>",
+        "System.AssignedTo": {
+          "id": "5a3c1e00-0000-4000-8000-000000000011",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+          "displayName": "Noor Sample",
+          "uniqueName": "noor.sample@example.test"
+        },
+        "System.Parent": 6002,
+        "Microsoft.VSTS.Common.BacklogPriority": 5000.0,
+        "Microsoft.VSTS.Scheduling.Effort": 3.0
+      },
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/6030"
+    },
+    {
+      "id": 6040,
+      "rev": 3,
+      "fields": {
+        "System.Id": 6040,
+        "System.WorkItemType": "Requirement",
+        "System.Title": "Book currency differences by themselves",
+        "System.TeamProject": "Billing Engine",
+        "System.State": "Idea",
+        "System.AreaPath": "Billing Engine\\Ledger",
+        "System.IterationPath": "Billing Engine",
+        "System.ChangedDate": "2026-12-12T10:05:00Z",
+        "System.Description": "<p>Small differences are booked on their own account.</p>",
+        "System.Parent": 6002,
+        "Microsoft.VSTS.Common.BacklogPriority": 6000.0,
+        "Microsoft.VSTS.Scheduling.Effort": 13.0
+      },
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/6040"
+    },
+    {
+      "id": 6041,
+      "rev": 3,
+      "fields": {
+        "System.Id": 6041,
+        "System.WorkItemType": "Compliance check",
+        "System.Title": "Access review of the ledger",
+        "System.TeamProject": "Billing Engine",
+        "System.State": "Planned",
+        "System.AreaPath": "Billing Engine\\Ledger",
+        "System.IterationPath": "Billing Engine",
+        "System.ChangedDate": "2026-12-12T10:05:00Z",
+        "System.Description": "<p>Who may post, who may approve, and who left.</p>",
+        "System.AssignedTo": {
+          "id": "5a3c1e00-0000-4000-8000-000000000012",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+          "displayName": "Ivo Sample",
+          "uniqueName": "ivo.sample@example.test"
+        },
+        "Microsoft.VSTS.Common.BacklogPriority": 7000.0
+      },
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/6041"
+    },
+    {
+      "id": 6050,
+      "rev": 3,
+      "fields": {
+        "System.Id": 6050,
+        "System.WorkItemType": "Requirement",
+        "System.Title": "Show the bank's own error text",
+        "System.TeamProject": "Billing Engine",
+        "System.State": "Trying out",
+        "System.AreaPath": "Billing Engine\\Ledger",
+        "System.IterationPath": "Billing Engine\\Sprint 22",
+        "System.ChangedDate": "2026-12-12T10:05:00Z",
+        "System.Description": "<p>The bank's text says more than ours.</p>",
+        "System.AssignedTo": {
+          "id": "5a3c1e00-0000-4000-8000-000000000001",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+          "displayName": "Alex Example",
+          "uniqueName": "alex.example@example.test"
+        },
+        "System.Parent": 6002,
+        "Microsoft.VSTS.Common.BacklogPriority": 500.0,
+        "Microsoft.VSTS.Scheduling.Effort": 2.0
+      },
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/6050"
+    },
+    {
+      "id": 6051,
+      "rev": 3,
+      "fields": {
+        "System.Id": 6051,
+        "System.WorkItemType": "Defect",
+        "System.Title": "Journal export stops at 10,000 rows",
+        "System.TeamProject": "Billing Engine",
+        "System.State": "Fixed",
+        "System.AreaPath": "Billing Engine\\Ledger",
+        "System.IterationPath": "Billing Engine\\Sprint 22",
+        "System.ChangedDate": "2026-12-12T10:05:00Z",
+        "System.Description": "<p>The export now goes on.</p>",
+        "System.AssignedTo": {
+          "id": "5a3c1e00-0000-4000-8000-000000000011",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+          "displayName": "Noor Sample",
+          "uniqueName": "noor.sample@example.test"
+        },
+        "Microsoft.VSTS.Common.BacklogPriority": 600.0,
+        "Microsoft.VSTS.Scheduling.Effort": 1.0
+      },
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/6051"
+    }
+  ]
+}

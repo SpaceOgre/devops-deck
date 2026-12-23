@@ -1,0 +1,21 @@
+{
+  "count": 4,
+  "value": [
+    {
+      "referenceName": "System.Title",
+      "name": "Title"
+    },
+    {
+      "referenceName": "System.Description",
+      "name": "Description"
+    },
+    {
+      "referenceName": "System.AreaPath",
+      "name": "Area Path"
+    },
+    {
+      "referenceName": "Microsoft.VSTS.Scheduling.Effort",
+      "name": "Effort"
+    }
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "count": 1,
+  "value": [
+    {
+      "id": 36202,
+      "name": "Ledger checks",
+      "build": {
+        "id": "6202"
+      },
+      "isAutomated": true,
+      "state": "Completed",
+      "totalTests": 210,
+      "incompleteTests": 0,
+      "notApplicableTests": 0,
+      "passedTests": 209,
+      "unanalyzedTests": 1,
+      "runStatistics": [
+        {
+          "state": "Completed",
+          "outcome": "Passed",
+          "count": 209
+        },
+        {
+          "state": "Completed",
+          "outcome": "Failed",
+          "count": 1
+        }
+      ],
+      "startedDate": "2026-12-14T06:45:00Z",
+      "completedDate": "2026-12-14T06:51:00Z",
+      "webAccessUrl": "https://dev.azure.com/fabrikam-sample/Billing%20Engine/_TestManagement/Runs?runId=36202"
+    }
+  ]
+}

@@ -12,6 +12,7 @@
     <None Include="..\..\src\DevOpsDeck.App\Shared\Design\Tokens.axaml" Link="Shared\Design\Tokens.axaml" CopyToOutputDirectory="PreserveNewest" />
     <!-- The fixture-mode tests run the committed default fixtures and the example profile. -->
     <None Include="..\..\fixtures\default\**" Link="fixtures\default\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\fixtures\other-team\**" Link="fixtures\other-team\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\profiles\example.profile.json" Link="profiles\example.profile.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>

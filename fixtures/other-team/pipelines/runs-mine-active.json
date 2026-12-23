@@ -1,0 +1,85 @@
+{
+  "count": 2,
+  "value": [
+    {
+      "id": 6204,
+      "buildNumber": "812",
+      "status": "inProgress",
+      "queueTime": "2026-12-14T09:21:00Z",
+      "startTime": "2026-12-14T09:21:00Z",
+      "sourceBranch": "refs/heads/payments/reference",
+      "sourceVersion": "4971c2d8242b515f3d02cb7bf1c65e4391c58953",
+      "reason": "individualCI",
+      "requestedFor": {
+        "id": "5a3c1e00-0000-4000-8000-000000000001",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+        "displayName": "Alex Example",
+        "uniqueName": "alex.example@example.test"
+      },
+      "requestedBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000001",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+        "displayName": "Alex Example",
+        "uniqueName": "alex.example@example.test"
+      },
+      "definition": {
+        "id": 61,
+        "name": "orders-api CI",
+        "path": "\\"
+      },
+      "repository": {
+        "id": "5a3c1e00-0000-4000-8000-000000000611",
+        "type": "TfsGit"
+      },
+      "triggerInfo": {
+        "ci.message": "Match by reference first"
+      },
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000112/_build/results?buildId=6204"
+        }
+      }
+    },
+    {
+      "id": 6202,
+      "buildNumber": "811",
+      "status": "completed",
+      "result": "failed",
+      "queueTime": "2026-12-14T06:40:00Z",
+      "startTime": "2026-12-14T06:40:00Z",
+      "finishTime": "2026-12-14T06:52:00Z",
+      "sourceBranch": "refs/heads/main",
+      "sourceVersion": "ede6a9533e6105832a4533d5d782d1f4e3334f14",
+      "reason": "individualCI",
+      "requestedFor": {
+        "id": "5a3c1e00-0000-4000-8000-000000000001",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+        "displayName": "Alex Example",
+        "uniqueName": "alex.example@example.test"
+      },
+      "requestedBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000001",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+        "displayName": "Alex Example",
+        "uniqueName": "alex.example@example.test"
+      },
+      "definition": {
+        "id": 61,
+        "name": "orders-api CI",
+        "path": "\\"
+      },
+      "repository": {
+        "id": "5a3c1e00-0000-4000-8000-000000000611",
+        "type": "TfsGit"
+      },
+      "triggerInfo": {
+        "ci.message": "Match by reference first"
+      },
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000112/_build/results?buildId=6202"
+        }
+      }
+    }
+  ]
+}

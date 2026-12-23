@@ -21,7 +21,7 @@ public sealed partial class ClaudeSettingsViewModel : ObservableObject
             Row(ClaudeKind.PullRequest, "Pull request"),
             Row(ClaudeKind.Comment, "Comment"),
             Row(ClaudeKind.FailedJob, "Failed job"),
-            Row(ClaudeKind.Story, "Story"),
+            Row(ClaudeKind.Story, "Work item"),
             Row(ClaudeKind.Selection, "Selection"),
         ];
     }

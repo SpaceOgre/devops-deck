@@ -96,6 +96,14 @@ the app connected. Agents use fixture mode, never a real organisation; see `.cla
 | `--timing-probe <file>` | With `--action`: times each action from its start to the page being idle and laid out at 1440 x 900, then when its code colours were done (if any) and the longest UI pause meanwhile (`name: N ms, code coloured at M ms, longest UI pause P ms`), then, on a page that can (`IMeasuredRefresh`: Pull requests), runs 5 refreshes and records each one's time and the longest UI pause during it (`refresh 1: N ms, longest UI pause M ms`, from a heartbeat on the UI thread); appends the lines to `<file>` and exits. A `memory` step (an action name only the probe knows) collects the garbage (compacting) and records `memory: heap N MB, private M MB`. For `fixtures/stress`: `--view pullrequests --action tab:comments,select-pull-request:5101,select-pull-request:5102`; for the diff viewer see [Diff viewer](diff-viewer.md#measuring). |
 | `--gallery [composite\|rows\|details]` | The design system gallery (see [Gallery and screenshots](design-system.md#gallery-and-screenshots)); `rows`: only the sections slices add (the pull request and work item rows at three list widths); `details`: only the [detail pane pieces](design-system.md#detail-pane-pieces). |
 
+### Another team's fixtures
+
+`fixtures/other-team` (`make_other_team.py`) is **another team**: the project Billing Engine of the same organisation, with
+its own types, states and levels, one sprint at a time and no profile; some names are equal on purpose. `OtherTeamTour`
+lists every page, pane and dialog it has: a new one gets a stop there. `OtherTeamTests` checks that nothing it asks for is
+missing, `OtherTeamWindowTests` that no error, empty box or word of the first team shows; the app's own words that still do
+are its known list.
+
 ### Action names
 
 `--action` takes these names, each where its page or pane is shown. Each page has its own item, so two changes
