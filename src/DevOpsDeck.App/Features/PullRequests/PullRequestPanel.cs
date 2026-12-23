@@ -73,7 +73,7 @@ public sealed partial class PullRequestPanel : ObservableObject, IDisposable
             DetailsReadSince = mark => _kept?.ReadByIdSince(mark) == true,
         };
         _kept = new KeptPullRequest(this, connection);
-        _drafts = new DraftMarks(services.CommentDrafts.For(connection.CacheKey));
+        _drafts = new DraftMarks(services.CommentDrafts.For(connection.CacheKey), connection);
         Detail.Selection.ReadKeptWith(services.Sync.Visibility, ListRead, _kept.ReadAsync, KeptPullRequest.IsFinal);
         Detail.Selection.KeptLeft += OnKeptLeft;
         Lists.PropertyChanged += OnListsChanged;

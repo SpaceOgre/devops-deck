@@ -25,6 +25,7 @@ public sealed class ConnectionDrafts
     private List<CommentDraft> _drafts = [];
     private (DateTime At, long Length)? _stamp;
     private bool _read;
+    private (Guid RepositoryId, int PullRequestId)? _publishing;
     private string? _blocked;
 
     internal ConnectionDrafts(string? path, TimeProvider time, IAppLog log)
@@ -65,9 +66,40 @@ public sealed class ConnectionDrafts
 
     private string? SetAside { get; set; }
 
-    /// <summary>The drafts on one pull request, in the order they were written.</summary>
-    public IReadOnlyList<CommentDraft> On(Guid repositoryId, int pullRequestId) =>
-        [.. All.Where(d => d.PullRequestId == pullRequestId && d.RepositoryId == repositoryId)];
+    /// <summary>The drafts of <paramref name="author"/> on one pull request, in the order they were written.</summary>
+    public IReadOnlyList<CommentDraft> On(Guid? author, Guid repositoryId, int pullRequestId) =>
+        [.. All.Where(d => d.IsFor(author) && d.PullRequestId == pullRequestId && d.RepositoryId == repositoryId)];
+
+    /// <summary>Drafts on that pull request are being published: none may be discarded, whose Undo the result would replace.</summary>
+    public bool IsPublishing(Guid repositoryId, int pullRequestId)
+    {
+        lock (_gate)
+        {
+            return _publishing == (repositoryId, pullRequestId);
+        }
+    }
+
+    /// <summary>The publishing of drafts on that pull request begins; it ends when the result is disposed.</summary>
+    internal IDisposable Publishing(Guid repositoryId, int pullRequestId)
+    {
+        SetPublishing((repositoryId, pullRequestId));
+        return new PublishingEnd(this);
+    }
+
+    private void SetPublishing((Guid RepositoryId, int PullRequestId)? on)
+    {
+        lock (_gate)
+        {
+            _publishing = on;
+        }
+
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    private sealed class PublishingEnd(ConnectionDrafts drafts) : IDisposable
+    {
+        public void Dispose() => drafts.SetPublishing(null);
+    }
 
     public CommentDraft? Find(Guid id) => All.FirstOrDefault(d => d.Id == id);
 
@@ -130,12 +162,7 @@ public sealed class ConnectionDrafts
                     marked = draft with
                     {
                         State = CommentDraftState.Sending,
-                        SentText = sentText,
-                        SentAt = _time.GetUtcNow(),
-                        SentOnFile = onFile,
-                        SentLine = line,
-                        NotThis = notThis,
-                        KnowsOthers = knowsOthers,
+                        Sends = [.. draft.Sends, new DraftSend(sentText, _time.GetUtcNow(), draft.Kind, draft.ThreadId, line, onFile, notThis ?? [], knowsOthers)],
                         Refusal = null,
                     };
                     Put(drafts, marked);
@@ -153,14 +180,14 @@ public sealed class ConnectionDrafts
     /// </summary>
     public void Published(Guid id, SentComment? became = null) => Settle(id, null, became);
 
-    /// <summary>A comment with <paramref name="sentText"/> was sent that was no draft: it is not what became of one.</summary>
-    public void SentDirectly(Guid repositoryId, int pullRequestId, string sentText)
+    /// <summary>A comment of <paramref name="author"/> with <paramref name="sentText"/> was sent that was no draft: it is not what became of one.</summary>
+    public void SentDirectly(Guid? author, Guid repositoryId, int pullRequestId, string sentText)
     {
         lock (_gate)
         {
             ReadIfChanged();
             var next = new List<CommentDraft>(_drafts);
-            var touched = TellOthers(next, repositoryId, pullRequestId, sentText, null);
+            var touched = TellOthers(next, author, repositoryId, pullRequestId, sentText, null);
             if (touched.Count == 0)
             {
                 return;
@@ -172,17 +199,12 @@ public sealed class ConnectionDrafts
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
-    /// <summary>Azure DevOps did not take it: a draft again, with the reason.</summary>
+    /// <summary>Azure DevOps did not take it: a draft again, with the reason. What was sent before without a clear answer stays known.</summary>
     public void Refused(Guid id, string reason) => Settle(id, d => d with
     {
         State = CommentDraftState.Kept,
         Refusal = reason,
-        SentText = null,
-        SentAt = null,
-        SentOnFile = false,
-        SentLine = null,
-        NotThis = null,
-        KnowsOthers = false,
+        Sends = [.. d.Sends.SkipLast(1)],
     });
 
     /// <summary>No clear answer: it may have arrived.</summary>
@@ -302,9 +324,9 @@ public sealed class ConnectionDrafts
             if (settled is null)
             {
                 next.RemoveAll(d => d.Id == id);
-                if (before is { SentText: { } sent })
+                if (before is { Sends: [.., var sent] })
                 {
-                    touched = TellOthers(next, before.RepositoryId, before.PullRequestId, sent, became);
+                    touched = TellOthers(next, before.AuthorId, before.RepositoryId, before.PullRequestId, sent.Text, became);
                 }
             }
             else
@@ -319,13 +341,17 @@ public sealed class ConnectionDrafts
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
-    // The drafts sent with the same text on the same pull request, whose answer is not known: that comment is not theirs.
-    private static Dictionary<Guid, CommentDraft?> TellOthers(List<CommentDraft> drafts, Guid repositoryId, int pullRequestId, string sentText, SentComment? comment)
+    // The person's drafts sent with the same text on the same pull request, whose answer is not known: that comment is not theirs.
+    private static Dictionary<Guid, CommentDraft?> TellOthers(List<CommentDraft> drafts, Guid? author, Guid repositoryId, int pullRequestId, string sentText, SentComment? comment)
     {
+        bool IsSame(DraftSend send) => string.Equals(send.Text, sentText, StringComparison.Ordinal);
         var touched = new Dictionary<Guid, CommentDraft?>();
-        foreach (var other in drafts.Where(d => d.RepositoryId == repositoryId && d.PullRequestId == pullRequestId && d.SentAt is not null && string.Equals(d.SentText, sentText, StringComparison.Ordinal)).ToList())
+        foreach (var other in drafts.Where(d => d.IsFor(author) && d.RepositoryId == repositoryId && d.PullRequestId == pullRequestId && d.Sends.Any(IsSame)).ToList())
         {
-            var told = comment is null ? other with { KnowsOthers = false } : other with { NotThis = [.. other.NotThis ?? [], comment] };
+            var told = other with
+            {
+                Sends = [.. other.Sends.Select(s => !IsSame(s) ? s : comment is null ? s with { KnowsOthers = false } : s with { NotThis = [.. s.NotThis, comment] })],
+            };
             touched[other.Id] = told;
             Put(drafts, told);
         }
@@ -438,7 +464,7 @@ public sealed class ConnectionDrafts
     }
 
     // A draft the file has only half of would be shown or sent wrong: the file counts as unreadable.
-    private static bool IsWhole(CommentDraft? draft) => draft is { Text: not null, Project: not null, Mentions: not null } && draft.Mentions.All(m => m?.Name is not null) && draft.Id != Guid.Empty && draft.Kind switch
+    private static bool IsWhole(CommentDraft? draft) => draft is { Text: not null, Project: not null, Mentions: not null, Sends: not null } && draft.Mentions.All(m => m?.Name is not null) && draft.Sends.All(s => s is { Text: not null, NotThis: not null }) && draft.Id != Guid.Empty && draft.Kind switch
     {
         CommentDraftKind.Reply => draft.ThreadId is not null,
         CommentDraftKind.Line => draft.Lines is { FilePath: not null },

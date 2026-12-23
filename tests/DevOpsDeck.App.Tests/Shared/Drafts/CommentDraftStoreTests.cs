@@ -41,8 +41,8 @@ public sealed class CommentDraftStoreTests : IDisposable
         drafts.Save(Draft("three") with { RepositoryId = Guid.NewGuid(), Project = "Other project" });
         store.For("https://dev.azure.com/other/").Save(Draft("four"));
 
-        await Assert.That(drafts.On(_repository, 4821).Single().Text).IsEqualTo("one");
-        await Assert.That(drafts.On(_repository, 4822).Single().Text).IsEqualTo("two");
+        await Assert.That(drafts.On(null, _repository, 4821).Single().Text).IsEqualTo("one");
+        await Assert.That(drafts.On(null, _repository, 4822).Single().Text).IsEqualTo("two");
         await Assert.That(drafts.All.Count).IsEqualTo(3);
         await Assert.That(store.For("https://dev.azure.com/other/").All.Single().Text).IsEqualTo("four");
         await Assert.That(ReferenceEquals(drafts, store.For(Organisation.ToUpperInvariant()))).IsTrue();
@@ -74,8 +74,8 @@ public sealed class CommentDraftStoreTests : IDisposable
         var found = after.All.Single();
         await Assert.That(found.State).IsEqualTo(CommentDraftState.Unknown);
         await Assert.That(found.Text).IsEqualTo("text");
-        await Assert.That(found.SentText).IsEqualTo("sent text");
-        await Assert.That(found.SentAt).IsEqualTo(_time.GetUtcNow());
+        await Assert.That(found.Sends.Single().Text).IsEqualTo("sent text");
+        await Assert.That(found.Sends.Single().At).IsEqualTo(_time.GetUtcNow());
         await Assert.That(after.BeginSending(draft.Id, "sent text", onFile: false)).IsNull();
         await Assert.That(after.All.Single().State).IsEqualTo(CommentDraftState.Unknown);
     }
@@ -114,10 +114,43 @@ public sealed class CommentDraftStoreTests : IDisposable
             await Assert.That(seen.Find(ids[0])).IsNull();
             await Assert.That(seen.Find(ids[1])!.State).IsEqualTo(CommentDraftState.Kept);
             await Assert.That(seen.Find(ids[1])!.Refusal).IsEqualTo("The thread was deleted.");
-            await Assert.That(seen.Find(ids[1])!.SentText).IsNull();
+            await Assert.That(seen.Find(ids[1])!.Sends).IsEmpty();
             await Assert.That(seen.Find(ids[2])!.State).IsEqualTo(CommentDraftState.Unknown);
-            await Assert.That(seen.Find(ids[2])!.SentOnFile).IsTrue();
+            await Assert.That(seen.Find(ids[2])!.Sends.Single().OnFile).IsTrue();
         }
+    }
+
+    [Test]
+    public async Task An_unclear_sending_stays_known_through_later_ones()
+    {
+        var draft = Draft("text");
+        var drafts = Open();
+        drafts.Save(draft);
+        drafts.BeginSending(draft.Id, "first", onFile: false);
+        drafts.Unanswered(draft.Id);
+        drafts.Save(drafts.All.Single() with { State = CommentDraftState.Kept });
+        drafts.BeginSending(draft.Id, "second", onFile: false);
+        drafts.Refused(draft.Id, "Too many requests.");
+        await Assert.That(Open().All.Single().Sends.Select(s => s.Text)).IsEquivalentTo(["first"]);
+
+        drafts.BeginSending(draft.Id, "third", onFile: false);
+        drafts.Unanswered(draft.Id);
+        await Assert.That(string.Join("|", Open().All.Single().Sends.Select(s => s.Text))).IsEqualTo("first|third");
+    }
+
+    [Test]
+    public async Task Each_person_has_their_own()
+    {
+        var (me, other) = (Guid.NewGuid(), Guid.NewGuid());
+        var drafts = Open();
+        drafts.Save(Draft("mine") with { AuthorId = me });
+        drafts.Save(Draft("theirs") with { AuthorId = other });
+        drafts.Save(Draft("not known whose"));
+
+        await Assert.That(string.Join("|", drafts.On(me, _repository, 4821).Select(d => d.Text))).IsEqualTo("mine|not known whose");
+        await Assert.That(string.Join("|", drafts.On(other, _repository, 4821).Select(d => d.Text))).IsEqualTo("theirs|not known whose");
+        await Assert.That(string.Join("|", drafts.On(null, _repository, 4821).Select(d => d.Text))).IsEqualTo("not known whose");
+        await Assert.That(Open().All.Count).IsEqualTo(3);
     }
 
     [Test]

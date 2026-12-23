@@ -92,6 +92,15 @@ public sealed partial class PullRequestDrafts : ObservableObject
 
     public bool CanPublishAny => Publishable > 0;
 
+    internal const string PublishingNow = "Drafts are being published. You can discard when that is done.";
+
+    public bool CanDiscardAll => !IsPublishing;
+
+    /// <summary>Why none can be discarded now, for the button's tooltip.</summary>
+    public string? DiscardBlocked => IsPublishing ? PublishingNow : null;
+
+    private bool IsPublishing => _pane.Selected?.Snapshot is { } pr && _store?.IsPublishing(pr.RepositoryId, pr.Id) == true;
+
     /// <summary><c>Publish 3…</c>: those that can go now.</summary>
     public string PublishText => $"Publish {Publishable.ToString(CultureInfo.InvariantCulture)}…";
 
@@ -250,7 +259,14 @@ public sealed partial class PullRequestDrafts : ObservableObject
                 IsMultiline = true,
                 Draft = new MessageDraft(typed =>
                 {
-                    store.Save(draft with { Text = typed.Text, Mentions = typed.Mentions, SavedAt = _lists.Now, Refusal = null });
+                    // As it is now, with what became of it while the dialog was open; one that may have arrived is not made one to send.
+                    var now = store.Find(draft.Id) ?? draft;
+                    if (now.State != CommentDraftState.Kept)
+                    {
+                        throw new DraftsNotSavedException("The draft was sent meanwhile, so the change is not saved.");
+                    }
+
+                    store.Save(now with { AuthorId = now.AuthorId ?? _lists.Connection.UserId, Text = typed.Text, Mentions = typed.Mentions, SavedAt = _lists.Now, Refusal = null });
                     return "Draft saved on this computer.";
                 })
                 {
@@ -265,6 +281,12 @@ public sealed partial class PullRequestDrafts : ObservableObject
     /// <summary>Deletes one draft at once, with Undo.</summary>
     internal void Discard(DraftRow row)
     {
+        if (!row.CanDiscard)
+        {
+            _actions.ReportFailure(PublishingNow);
+            return;
+        }
+
         var draft = row.Draft;
         Try(store =>
         {
@@ -284,6 +306,12 @@ public sealed partial class PullRequestDrafts : ObservableObject
             return;
         }
 
+        if (IsPublishing)
+        {
+            _actions.ReportFailure(PublishingNow);
+            return;
+        }
+
         var ids = All.Where(d => d.CanDiscard).Select(d => d.Id).ToList();
         await _actions.RunAsync(ActionRequest.ForLocalChoice(
             $"Discard {DraftRules.Count(ids.Count)} on !{pr.Id}?",
@@ -292,6 +320,11 @@ public sealed partial class PullRequestDrafts : ObservableObject
             "Discard",
             _ =>
             {
+                if (store.IsPublishing(pr.RepositoryId, pr.Id))
+                {
+                    throw new ActionNotSentException(PublishingNow);
+                }
+
                 try
                 {
                     store.Discard(ids);
@@ -335,7 +368,7 @@ public sealed partial class PullRequestDrafts : ObservableObject
 
     /// <summary>A reply whose thread is gone becomes a draft of a new comment on the pull request.</summary>
     internal void MakeNew(DraftRow row) => Try(store =>
-        store.Save(row.Draft with { Kind = CommentDraftKind.New, ThreadId = null, ThreadName = null, Refusal = null, SentText = null, SentAt = null }));
+        store.Save(row.Draft with { Kind = CommentDraftKind.New, ThreadId = null, ThreadName = null, Refusal = null }));
 
     /// <summary>
     /// The user decided that it did not arrive: a draft again, which says that it was sent once. The threads are read first,
@@ -356,7 +389,7 @@ public sealed partial class PullRequestDrafts : ObservableObject
         {
             var me = await connection.GetUserIdAsync();
             var threads = await LoadPullRequestConversation.ThreadsAsync(connection, pr, CancellationToken.None);
-            finding = DraftRules.Judge(draft, threads, me, store.On(pr.RepositoryId, pr.Id), _lists.Now);
+            finding = DraftRules.Judge(draft, threads, me, store.On(connection.UserId, pr.RepositoryId, pr.Id), _lists.Now);
         }
         catch (AdoApiException ex)
         {
@@ -364,7 +397,7 @@ public sealed partial class PullRequestDrafts : ObservableObject
             return;
         }
 
-        if (store.Find(draft.Id) is not { State: CommentDraftState.Unknown } now || now.SentAt != draft.SentAt)
+        if (store.Find(draft.Id) is not { State: CommentDraftState.Unknown } now || now.Sends.Count != draft.Sends.Count)
         {
             return;
         }
@@ -382,8 +415,8 @@ public sealed partial class PullRequestDrafts : ObservableObject
         Try(store, s => s.Save(now with
         {
             State = CommentDraftState.Kept,
-            Refusal = "It was sent once without a clear answer; look at the comments before you publish it again.",
-            NotThis = [.. (now.NotThis ?? []).Union(finding.Comments)],
+            Refusal = null,
+            Sends = [.. now.Sends.Select(s => s with { NotThis = [.. s.NotThis.Union(finding.Comments)] })],
         }));
     }
 
@@ -423,6 +456,7 @@ public sealed partial class PullRequestDrafts : ObservableObject
         CommentDraft Draft(DraftText typed) => on(new CommentDraft
         {
             Id = Guid.NewGuid(),
+            AuthorId = _lists.Connection.UserId,
             Project = _lists.Connection.Project,
             RepositoryId = pr.RepositoryId,
             PullRequestId = pr.Id,
@@ -434,20 +468,26 @@ public sealed partial class PullRequestDrafts : ObservableObject
 
         // What the pane showed when the dialog opened; it may have been read a while ago, so it does not tell all others.
         var there = _pane.Selected?.Threads ?? [];
+        DraftSend Sent(string text)
+        {
+            var draft = Draft(new DraftText(text, []));
+            return new DraftSend(text, _lists.Now, kind, draft.ThreadId, draft.Lines?.StartLine, OnFile: false, DraftRules.WithText(there, text), KnowsOthers: false);
+        }
+
         return new MessageDraft(typed =>
         {
             store.Save(Draft(typed));
             return "Saved as a draft. Only you see it, in this app on this computer.";
         })
         {
-            Sent = sent => store.SentDirectly(pr.RepositoryId, pr.Id, sent),
+            Sent = sent => store.SentDirectly(_lists.Connection.UserId, pr.RepositoryId, pr.Id, sent),
             Keep = (typed, sent, error) =>
             {
                 // Refused: a draft again. Anything else may have arrived, and the threads are read to see.
                 var refused = error is AdoApiException { WriteMayHaveArrived: false } or ActionNotSentException;
                 var kept = store.Keep(refused
                     ? Draft(typed) with { Refusal = error is ActionNotSentException ? error.Message : $"Azure DevOps did not take it: {error.Message}" }
-                    : Draft(typed) with { State = CommentDraftState.Unknown, SentText = sent, SentAt = _lists.Now, NotThis = DraftRules.WithText(there, sent) });
+                    : Draft(typed) with { State = CommentDraftState.Unknown, Sends = [Sent(sent)] });
                 return kept
                     ? "Your text is kept as a draft."
                     : "Your text is kept as a draft until the app closes; it could not be saved on this computer.";
@@ -479,12 +519,13 @@ public sealed partial class PullRequestDrafts : ObservableObject
         }
 
         var pr = row?.Snapshot;
-        var drafts = pr is null ? [] : _store.On(pr.RepositoryId, pr.Id);
+        var drafts = pr is null ? [] : _store.On(_lists.Connection.UserId, pr.RepositoryId, pr.Id);
         foreach (var gone in _rows.Keys.Where(id => drafts.All(d => d.Id != id)).ToList())
         {
             _rows.Remove(gone);
         }
 
+        _checks.Forget(drafts);
         StartCheck(row, drafts);
         var closed = pr is null ? null : PullRequestRules.Closed(pr)?.Reason;
         All = [.. drafts.Select(draft =>
@@ -551,7 +592,7 @@ public sealed partial class PullRequestDrafts : ObservableObject
             : _checks.Of(draft) is { Check: DraftCheck.Arrived or DraftCheck.Alike } seen ? seen
             : Check.IsLoading ? _reading
             : _checks.Of(draft) ?? (Check.Failed ? _failed : _notRead);
-        return new DraftSituation(place, gone, thread is { IsUnresolved: false }, closed, finding, file is not null || _pane.LatestIteration == 0);
+        return new DraftSituation(place, gone, thread is { IsUnresolved: false }, closed, finding, row.Snapshot is { } pr && _store?.IsPublishing(pr.RepositoryId, pr.Id) == true, file is not null || _pane.LatestIteration == 0);
     }
 
     private static readonly DraftFinding _notRead = DraftFinding.Of(DraftCheck.NotRead);
@@ -565,7 +606,7 @@ public sealed partial class PullRequestDrafts : ObservableObject
     internal void ThreadsRead(PullRequestRowViewModel row, IReadOnlyList<PullRequestThread> threads, DateTimeOffset? startedAt)
     {
         if (_store is { } store && row.Id == _shownPullRequest && row.Snapshot is { } pr && _lists.Connection.UserId is { } me
-            && _checks.Settle(store.On(pr.RepositoryId, pr.Id), threads, me, _lists.Now, startedAt))
+            && _checks.Settle(store.On(me, pr.RepositoryId, pr.Id), threads, me, _lists.Now, startedAt))
         {
             Show(_pane.Selected);
             _pane.Top.Refresh();
@@ -582,14 +623,12 @@ public sealed partial class PullRequestDrafts : ObservableObject
         }
 
         var connection = _lists.Connection;
+        var started = _lists.Now;
         Check.Start(
             async ct => (Me: await connection.GetUserIdAsync(ct), Threads: await LoadPullRequestConversation.ThreadsAsync(connection, pr, ct)),
             read =>
             {
-                foreach (var draft in unknown)
-                {
-                    _checks.Set(draft, DraftRules.Judge(draft, read.Threads, read.Me, drafts, _lists.Now));
-                }
+                _checks.Settle(_store?.On(read.Me, pr.RepositoryId, pr.Id) ?? drafts, read.Threads, read.Me, _lists.Now, started, unknown);
             },
             "Could not read the comments",
             end =>

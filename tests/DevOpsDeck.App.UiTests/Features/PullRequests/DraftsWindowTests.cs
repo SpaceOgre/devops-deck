@@ -67,6 +67,7 @@ public class DraftsWindowTests
             var draft = new CommentDraft
             {
                 Id = Guid.NewGuid(),
+                AuthorId = fixtures.Connection.UserId,
                 Project = fixtures.Connection.Project,
                 RepositoryId = detail.Selected.Snapshot!.RepositoryId,
                 PullRequestId = 4821,
@@ -80,7 +81,7 @@ public class DraftsWindowTests
             store.Save(draft with { Id = Guid.NewGuid(), Kind = CommentDraftKind.Reply, ThreadId = 4711, ThreadName = "Noor Sample's thread" });
             store.Save(draft with { Id = Guid.NewGuid(), Kind = CommentDraftKind.Line, Lines = lines });
             store.Save(draft with { Id = Guid.NewGuid(), Kind = CommentDraftKind.Line, Lines = lines with { SecondIteration = 2, Text = "a line that is gone" } });
-            store.Save(draft with { Id = Guid.NewGuid(), State = CommentDraftState.Unknown, SentText = "x", SentAt = test.Time.GetUtcNow() });
+            store.Save(draft with { Id = Guid.NewGuid(), State = CommentDraftState.Unknown, Sends = [new DraftSend("x", test.Time.GetUtcNow(), CommentDraftKind.New, null, null, OnFile: false, [], KnowsOthers: true)] });
 
             // One like a comment that is there, and one to a resolved thread: the longest notes.
             store.Save(draft with
@@ -90,8 +91,7 @@ public class DraftsWindowTests
                 ThreadId = 3,
                 ThreadName = "Ivo Sample's thread",
                 State = CommentDraftState.Unknown,
-                SentText = "Done in the second commit.",
-                SentAt = test.Time.GetUtcNow(),
+                Sends = [new DraftSend("Done in the second commit.", test.Time.GetUtcNow(), CommentDraftKind.Reply, 3, null, OnFile: false, [], KnowsOthers: false)],
             });
             store.Save(draft with { Id = Guid.NewGuid(), Kind = CommentDraftKind.Reply, ThreadId = 3, ThreadName = "Ivo Sample's thread" });
             await detail.Comments.Drafts.Check.Loaded;

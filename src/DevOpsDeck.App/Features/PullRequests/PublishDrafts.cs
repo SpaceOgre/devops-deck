@@ -34,7 +34,7 @@ public sealed partial class DraftChoice : ObservableObject
     public string Text => Draft.Text;
 
     /// <summary>What was said the last time it was sent, or null.</summary>
-    public string? Refusal => Draft.Refusal;
+    public string? Refusal => DraftRules.Said(Draft);
 
     [ObservableProperty]
     public partial bool IsTicked { get; set; } = true;
@@ -105,6 +105,7 @@ public sealed class PublishDraftsForm : ActionForm
 
     protected override async Task SendCoreAsync(CancellationToken cancellationToken)
     {
+        using var publishing = _store.Publishing(_pr.RepositoryId, _pr.Id);
         var chosen = Ticked.ToList();
         var (published, discarded) = (0, 0);
         var failures = new List<Failure>();
@@ -185,19 +186,21 @@ public sealed class PublishDraftsForm : ActionForm
             throw new ActionNotSentException("Nothing was sent: what was chosen has been discarded.");
         }
 
-        throw Ended(failures, published, chosen.Count - published - discarded);
+        throw Ended(failures, published, [.. chosen.Select(c => c.Draft.Id).Where(id => _store.Find(id) is not null)]);
     }
 
     // The one not known to have arrived is what the user must look at; the others say on their cards why they are there.
-    private ActionFailedException Ended(List<Failure> failures, int published, int left)
+    private ActionFailedException Ended(List<Failure> failures, int published, IReadOnlyList<Guid> left)
     {
         var worst = failures.Find(f => f.IsUnknown) ?? failures[0];
         var others = failures.Count - 1;
         var reason = others == 0 ? worst.Reason : $"{worst.Reason} {(others == 1 ? "Another was not taken: its card says" : $"{Number(others)} others were not taken: their cards say")} why.";
+        var rest = left.Count(id => id != worst.Choice.Draft.Id);
         var still = worst.IsUnknown
-            ? left == 1 ? "1 is not known to have arrived" : $"1 is not known to have arrived, {DraftRules.Count(left - 1)} not sent or not taken"
-            : left == 1 ? "1 is still a draft" : $"{Number(left)} are still drafts";
-        var title = published == 0 ? worst.IsUnknown ? still : $"Nothing published, {still}" : $"{Number(published)} published, {still}";
+            ? rest == 0 ? "1 is not known to have arrived" : $"1 is not known to have arrived, {DraftRules.Count(rest)} not sent or not taken"
+            : left.Count switch { 0 => null, 1 => "1 is still a draft", var more => $"{Number(more)} are still drafts" };
+        var done = published > 0 ? $"{Number(published)} published" : worst.IsUnknown ? null : "Nothing published";
+        var title = string.Join(", ", new[] { done, still }.OfType<string>());
         _ended(new PublishResult(title, reason, worst.Choice.Draft.Id));
         return new ActionFailedException($"{title}. {reason}", worst.Error) { PartWay = published > 0, ReadAgain = true };
     }
@@ -216,7 +219,7 @@ public sealed class PublishDraftsForm : ActionForm
     }
 
     // What the dialog showed is what is sent: a draft changed since stays a draft. One sent before without a clear answer is
-    // looked for once more, as it may have arrived since the user made it a draft again.
+    // looked for once more, with the text it had then, as it may have arrived since.
     private void Mark(DraftChoice choice, CommentDraft now, IReadOnlyList<PullRequestThread> threads, Guid me, List<(string Text, SentComment? Became)> answered)
     {
         const string Changed = "The draft changed after the dialog opened, so it was not sent.";
@@ -225,11 +228,16 @@ public sealed class PublishDraftsForm : ActionForm
             throw new ActionNotSentException(Changed);
         }
 
-        if (now.SentAt is not null && string.Equals(now.SentText, choice.SentText, StringComparison.Ordinal)
-            && DraftRules.Judge(now, threads, me, _store.On(_pr.RepositoryId, _pr.Id), now.SentAt.Value).Check != DraftCheck.NotThere)
+        if (now.AuthorId != me)
+        {
+            throw new ActionNotSentException("Another person wrote the draft, so it was not sent.");
+        }
+
+        var before = DraftRules.Judge(now, threads, me, _store.On(me, _pr.RepositoryId, _pr.Id), now.SavedAt);
+        if (before.Check != DraftCheck.NotThere)
         {
             _store.Save(now with { State = CommentDraftState.Unknown, Refusal = null });
-            throw new ActionNotSentException("It was sent once before, and a comment with the same text from you is there now.");
+            throw new ActionNotSentException($"It was sent once before, and a comment with {(before.IsEarlierText ? "the text it had then" : "the same text")} from you is there now.");
         }
 
         var same = answered.Where(a => string.Equals(a.Text, choice.SentText, StringComparison.Ordinal)).Select(a => a.Became).ToList();

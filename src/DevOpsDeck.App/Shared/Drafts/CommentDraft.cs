@@ -53,10 +53,35 @@ public sealed record DraftLines(
 /// <summary>A comment on Azure DevOps, by its thread and its number there.</summary>
 public sealed record SentComment(int ThreadId, int CommentId);
 
+/// <summary>One sending of a draft that may have arrived: how to find it again among the threads.</summary>
+/// <param name="Text">What was sent, which may be another text than the draft has now.</param>
+/// <param name="At">When.</param>
+/// <param name="Kind">What it was sent as.</param>
+/// <param name="ThreadId">The thread a reply went to.</param>
+/// <param name="Line">The first line it was sent with, which may be another than the one it was written on.</param>
+/// <param name="OnFile">It was sent as a comment on the file, not on its lines.</param>
+/// <param name="NotThis">Comments with the same text that are not this one: there before it was sent, or what another draft became.</param>
+/// <param name="KnowsOthers">
+/// <paramref name="NotThis"/> has all of them: the threads were read just before the sending, and nothing with the same text
+/// was sent since without its number being known. Only then can a comment be told to be this one.
+/// </param>
+public sealed record DraftSend(
+    string Text,
+    DateTimeOffset At,
+    CommentDraftKind Kind,
+    int? ThreadId,
+    int? Line,
+    bool OnFile,
+    IReadOnlyList<SentComment> NotThis,
+    bool KnowsOthers);
+
 /// <summary>A comment written and not published: kept on this computer only (<see cref="CommentDraftStore"/>).</summary>
 public sealed record CommentDraft
 {
     public required Guid Id { get; init; }
+
+    /// <summary>Who wrote it (the identity id): only they see it. Null when it was not known who was signed in.</summary>
+    public Guid? AuthorId { get; init; }
 
     /// <summary>The project's name; the repository and the pull request say which it is on (a project can be renamed).</summary>
     public required string Project { get; init; }
@@ -89,27 +114,17 @@ public sealed record CommentDraft
     public string? Refusal { get; init; }
 
     /// <summary>
-    /// What was sent, to find it again among the threads while <see cref="CommentDraftState.Unknown"/>. Kept with
-    /// <see cref="SentAt"/> when the user makes it a draft again: publishing looks for it once more before it sends.
+    /// The sendings that may have arrived, oldest first: the one going on, and each that got no clear answer. Kept through
+    /// edits, later refusals and later sendings, until the comment is found or the draft is discarded, since each may still
+    /// turn up: publishing looks for all of them before it sends.
     /// </summary>
-    public string? SentText { get; init; }
-
-    public DateTimeOffset? SentAt { get; init; }
-
-    /// <summary>The first line it was sent with, which may be another than the one it was written on.</summary>
-    public int? SentLine { get; init; }
-
-    /// <summary>It was sent as a comment on the file, not on its lines.</summary>
-    public bool SentOnFile { get; init; }
-
-    /// <summary>Comments with the same text that are not this one: there before it was sent, or what another draft became.</summary>
-    public IReadOnlyList<SentComment>? NotThis { get; init; }
+    public IReadOnlyList<DraftSend> Sends { get; init; } = [];
 
     /// <summary>
-    /// <see cref="NotThis"/> has all of them: the threads were read just before the sending, and nothing with the same text
-    /// was sent since without its number being known. Only then can a comment be told to be this one.
+    /// Whether <paramref name="me"/> sees it: their own, or one kept while it was not known who was signed in, which has to
+    /// be saved again before it can be published.
     /// </summary>
-    public bool KnowsOthers { get; init; }
+    public bool IsFor(Guid? me) => AuthorId is null || AuthorId == me;
 }
 
 /// <summary>A connection's drafts on disk. A change an older version cannot read raises <see cref="CurrentVersion"/>.</summary>

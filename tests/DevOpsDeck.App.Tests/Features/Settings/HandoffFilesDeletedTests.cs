@@ -61,6 +61,7 @@ public class HandoffFilesDeletedTests
             drafts.Save(new DevOpsDeck.App.Shared.Drafts.CommentDraft
             {
                 Id = Guid.NewGuid(),
+                AuthorId = Guid.NewGuid(),
                 Project = project,
                 RepositoryId = Guid.NewGuid(),
                 PullRequestId = 1,

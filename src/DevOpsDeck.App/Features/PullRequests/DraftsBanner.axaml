@@ -53,7 +53,8 @@
                     </StackPanel>
                 </Grid>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{StaticResource Space.2}" VerticalAlignment="Center">
-                    <Button Classes="ghost" Command="{Binding DiscardAllCommand}">
+                    <Button Classes="ghost" Command="{Binding DiscardAllCommand}" IsEnabled="{Binding CanDiscardAll}"
+                            ToolTip.Tip="{Binding DiscardBlocked}" ToolTip.ShowOnDisabled="True">
                         <TextBlock Text="Discard all…" Foreground="{DynamicResource Status.Failed.Foreground}" />
                     </Button>
                     <Button Classes="primary" Content="{Binding PublishText}" Command="{Binding PublishAllCommand}" IsVisible="{Binding CanPublishAny}" />

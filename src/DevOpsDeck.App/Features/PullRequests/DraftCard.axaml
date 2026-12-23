@@ -50,7 +50,8 @@
                 <Button Classes="ghost link" Content="Check again" Command="{Binding CheckAgainCommand}" IsVisible="{Binding CanCheckAgain}"
                         ToolTip.Tip="Read the comments again" />
                 <Button Classes="ghost link" Content="Copy text" Command="{Binding CopyCommand}" IsVisible="{Binding CanCopy}" />
-                <Button Classes="ghost" Command="{Binding DiscardCommand}" IsVisible="{Binding CanDiscard}">
+                <Button Classes="ghost" Command="{Binding DiscardCommand}" IsVisible="{Binding ShowsDiscard}" IsEnabled="{Binding CanDiscard}"
+                        ToolTip.Tip="{Binding DiscardBlocked}" ToolTip.ShowOnDisabled="True">
                     <TextBlock Text="{Binding DiscardText}" Foreground="{DynamicResource Status.Failed.Foreground}" />
                 </Button>
             </WrapPanel>

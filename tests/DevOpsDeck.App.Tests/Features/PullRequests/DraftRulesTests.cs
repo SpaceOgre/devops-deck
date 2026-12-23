@@ -103,13 +103,12 @@ public class DraftRulesTests
         ThreadId = thread,
         Lines = lines,
         Text = "Done.",
-        SentText = "Done.",
-        SentAt = _at,
+        Sends = [new DraftSend("Done.", _at, kind, thread, Line: null, OnFile: false, NotThis: [], KnowsOthers: true)],
         SavedAt = _at,
         State = CommentDraftState.Unknown,
-        NotThis = [],
-        KnowsOthers = true,
     };
+
+    private static CommentDraft As(CommentDraft draft, Func<DraftSend, DraftSend> change) => draft with { Sends = [.. draft.Sends.Select(change)] };
 
     private static ThreadComment Comment(int id, string text = "Done.", int seconds = 5, Guid? by = null) =>
         new(id, "Alex Example", text, _at.AddSeconds(seconds), (by ?? _me).ToString());
@@ -130,7 +129,7 @@ public class DraftRulesTests
 
         // Another's, another text (also in case), another thread, and one known to be another comment.
         await Assert.That(Judge(reply, Thread(4, Comment(1, by: Guid.NewGuid()), Comment(2, "Done"), Comment(3, "DONE.")), Thread(5, Comment(1)))).IsEqualTo(DraftCheck.NotThere);
-        await Assert.That(Judge(reply with { NotThis = [new SentComment(4, 2)] }, Thread(4, Comment(1, "Why?"), Comment(2)))).IsEqualTo(DraftCheck.NotThere);
+        await Assert.That(Judge(As(reply, s => s with { NotThis = [new SentComment(4, 2)] }), Thread(4, Comment(1, "Why?"), Comment(2)))).IsEqualTo(DraftCheck.NotThere);
         await Assert.That(Judge(Sent(CommentDraftKind.New), OnLine(6, DiffSide.Right, 40))).IsEqualTo(DraftCheck.NotThere);
     }
 
@@ -147,10 +146,29 @@ public class DraftRulesTests
 
         // Two of them; the others not known; another draft that may have become it.
         await Assert.That(Judge(reply, Thread(4, Comment(1), Comment(2)))).IsEqualTo(DraftCheck.Alike);
-        await Assert.That(Judge(reply with { KnowsOthers = false }, Thread(4, Comment(1)))).IsEqualTo(DraftCheck.Alike);
+        await Assert.That(Judge(As(reply, s => s with { KnowsOthers = false }), Thread(4, Comment(1)))).IsEqualTo(DraftCheck.Alike);
         var twin = reply with { Id = Guid.NewGuid() };
         await Assert.That(DraftRules.Judge(reply, [Thread(4, Comment(1))], _me, [reply, twin], _at).Check).IsEqualTo(DraftCheck.Alike);
-        await Assert.That(DraftRules.Judge(reply, [Thread(4, Comment(1))], _me, [reply, twin with { NotThis = [new SentComment(4, 1)] }], _at).Check).IsEqualTo(DraftCheck.Arrived);
+        await Assert.That(DraftRules.Judge(reply, [Thread(4, Comment(1))], _me, [reply, As(twin, s => s with { NotThis = [new SentComment(4, 1)] })], _at).Check).IsEqualTo(DraftCheck.Arrived);
+    }
+
+    [Test]
+    public async Task Every_sending_is_looked_for_with_the_text_it_had()
+    {
+        var once = Sent(CommentDraftKind.Reply, thread: 4);
+        var twice = once with { Sends = [once.Sends[0], once.Sends[0] with { At = _at.AddHours(1) }] };
+        await Assert.That(Judge(twice, Thread(4, Comment(1)))).IsEqualTo(DraftCheck.Arrived);
+        await Assert.That(Judge(twice, Thread(4, Comment(1, seconds: 3605)))).IsEqualTo(DraftCheck.Arrived);
+        await Assert.That(Judge(twice, Thread(4, Comment(1), Comment(2, seconds: 3605)))).IsEqualTo(DraftCheck.Alike);
+
+        // The text was changed since: the earlier one is found, and the draft is not said to have arrived.
+        var changed = DraftRules.Judge(once with { Text = "Done, and tested." }, [Thread(4, Comment(1))], _me, [], _at);
+        await Assert.That((changed.Check, changed.IsEarlierText)).IsEqualTo((DraftCheck.Alike, true));
+
+        // The thread is gone and it became a new comment: the reply sent is still looked for as a reply.
+        var made = once with { Kind = CommentDraftKind.New, ThreadId = null };
+        await Assert.That(Judge(made, Thread(9, Comment(1)))).IsEqualTo(DraftCheck.NotThere);
+        await Assert.That(Judge(made, Thread(4, Comment(1)))).IsEqualTo(DraftCheck.Arrived);
     }
 
     [Test]
@@ -160,7 +178,7 @@ public class DraftRulesTests
         await Assert.That(Judge(draft, OnLine(6, DiffSide.Right, 40))).IsEqualTo(DraftCheck.Arrived);
         await Assert.That(Judge(draft, OnLine(6, DiffSide.Left, 40))).IsEqualTo(DraftCheck.NotThere);
         await Assert.That(Judge(draft, OnLine(6, DiffSide.Right, 41))).IsEqualTo(DraftCheck.NotThere);
-        await Assert.That(Judge(draft with { SentLine = 41 }, OnLine(6, DiffSide.Right, 41))).IsEqualTo(DraftCheck.Arrived);
+        await Assert.That(Judge(As(draft, s => s with { Line = 41 }), OnLine(6, DiffSide.Right, 41))).IsEqualTo(DraftCheck.Arrived);
 
         // Azure DevOps moved it since: from this line, or not known from where.
         await Assert.That(Judge(draft, OnLine(6, DiffSide.Right, 44, new ThreadTracking(1, 3, 40, null)))).IsEqualTo(DraftCheck.Arrived);
@@ -169,8 +187,8 @@ public class DraftRulesTests
         // On the file as a whole.
         var onFile = new PullRequestThread(7, ThreadStatus.Active, "/src/A.cs", null, [Comment(1)]);
         await Assert.That(Judge(draft, onFile)).IsEqualTo(DraftCheck.NotThere);
-        await Assert.That(Judge(draft with { SentOnFile = true }, onFile)).IsEqualTo(DraftCheck.Arrived);
-        await Assert.That(Judge(draft with { SentOnFile = true }, OnLine(6, DiffSide.Right, 40))).IsEqualTo(DraftCheck.NotThere);
+        await Assert.That(Judge(As(draft, s => s with { OnFile = true }), onFile)).IsEqualTo(DraftCheck.Arrived);
+        await Assert.That(Judge(As(draft, s => s with { OnFile = true }), OnLine(6, DiffSide.Right, 40))).IsEqualTo(DraftCheck.NotThere);
     }
 
     [Test]

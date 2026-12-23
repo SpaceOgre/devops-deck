@@ -150,6 +150,14 @@ public static partial class DraftRules
         return (found, count);
     }
 
+    /// <summary>What the user should know of the last sendings, on the card and in the publish dialog; null when nothing.</summary>
+    public static string? Said(CommentDraft draft)
+    {
+        ArgumentNullException.ThrowIfNull(draft);
+        const string SentBefore = "It was sent before without a clear answer; look at the comments before you publish it again.";
+        return draft.Sends.Count == 0 ? draft.Refusal : draft.Refusal is { } refusal ? $"{refusal} {SentBefore}" : SentBefore;
+    }
+
     /// <summary>The comments with the text <paramref name="sentText"/>, whoever wrote them and wherever they are.</summary>
     public static IReadOnlyList<SentComment> WithText(IReadOnlyList<PullRequestThread> threads, string sentText)
     {
@@ -164,42 +172,61 @@ public static partial class DraftRules
     /// can be nothing else, <see cref="DraftCheck.Alike"/> when there is one that may be it, else
     /// <see cref="DraftCheck.NotThere"/>.
     /// </summary>
-    /// <param name="draft">The draft, with what was sent.</param>
+    /// <param name="draft">The draft, with every sending that may have arrived: each is looked for.</param>
     /// <param name="threads">The threads read.</param>
     /// <param name="me">The signed-in user.</param>
-    /// <param name="drafts">The drafts on the pull request: another one not known to have arrived may be the comment too.</param>
+    /// <param name="drafts">The drafts on the pull request: another one sent without a clear answer may be the comment too.</param>
     /// <param name="now">When they were read.</param>
     public static DraftFinding Judge(CommentDraft draft, IReadOnlyList<PullRequestThread> threads, Guid me, IReadOnlyList<CommentDraft> drafts, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(draft);
         ArgumentNullException.ThrowIfNull(threads);
         ArgumentNullException.ThrowIfNull(drafts);
-        var alike = Candidates(draft, threads, me);
-        if (alike.Count == 0)
+        var text = Plain(SentText(draft));
+        var found = new List<Candidate>();
+        var (sure, isEarlierText) = (false, false);
+        foreach (var send in draft.Sends)
         {
-            return new DraftFinding(DraftCheck.NotThere, now, [], null);
+            var alike = Candidates(draft, send, threads, me);
+            found.AddRange(alike);
+            if (alike.Count > 0 && !string.Equals(Plain(send.Text), text, StringComparison.Ordinal))
+            {
+                // The text was changed since: that the earlier one is there does not make this one superfluous.
+                isEarlierText = true;
+                continue;
+            }
+
+            sure |= alike is [var only] && send.KnowsOthers && IsItsLine(draft, send, only.Thread) == true
+                && only.Comment.PublishedAt is { } published && (published - send.At).Duration() <= ClockSlack
+                && !drafts.Any(d => d.Id != draft.Id && d.Sends.Any(s => Candidates(d, s, threads, me).Any(c => ReferenceEquals(c.Comment, only.Comment))));
         }
 
-        var comments = alike.Select(a => new SentComment(a.Thread.Id, a.Comment.Id)).ToList();
-        var sure = alike is [var only] && draft.KnowsOthers && IsItsLine(draft, only.Thread) == true
-            && only.Comment.PublishedAt is { } published && draft.SentAt is { } sentAt && (published - sentAt).Duration() <= ClockSlack
-            && !drafts.Any(d => d.Id != draft.Id && d.State == CommentDraftState.Unknown && Candidates(d, threads, me).Any(c => ReferenceEquals(c.Comment, only.Comment)));
-        return new DraftFinding(sure ? DraftCheck.Arrived : DraftCheck.Alike, now, comments, alike.Max(a => a.Comment.PublishedAt));
+        return found.Count == 0
+            ? new DraftFinding(DraftCheck.NotThere, now, [], null)
+            : new DraftFinding(sure ? DraftCheck.Arrived : DraftCheck.Alike, now, [.. found.Select(a => a.Id).Distinct()], found.Max(a => a.Comment.PublishedAt))
+            {
+                IsEarlierText = !sure && isEarlierText,
+            };
     }
 
-    // The user's comments with the same text where it was sent, but for those known to be others.
-    private static List<(PullRequestThread Thread, ThreadComment Comment)> Candidates(CommentDraft draft, IReadOnlyList<PullRequestThread> threads, Guid me)
+    private readonly record struct Candidate(PullRequestThread Thread, ThreadComment Comment)
     {
-        var sent = Plain(draft.SentText ?? SentText(draft));
-        var places = draft.Kind switch
+        public SentComment Id => new(Thread.Id, Comment.Id);
+    }
+
+    // The user's comments with the text of one sending where it was sent, but for those known to be others.
+    private static List<Candidate> Candidates(CommentDraft draft, DraftSend send, IReadOnlyList<PullRequestThread> threads, Guid me)
+    {
+        var sent = Plain(send.Text);
+        var places = send.Kind switch
         {
-            CommentDraftKind.Reply => threads.Where(t => t.Id == draft.ThreadId).SelectMany(t => t.Comments.Select(c => (Thread: t, Comment: c))),
-            CommentDraftKind.Line => threads.Where(t => IsOnFile(t, draft.Lines?.FilePath) && IsItsLine(draft, t) != false).SelectMany(t => t.Comments.Take(1).Select(c => (Thread: t, Comment: c))),
-            _ => threads.Where(t => t.FilePath is null).SelectMany(t => t.Comments.Take(1).Select(c => (Thread: t, Comment: c))),
+            CommentDraftKind.Reply => threads.Where(t => t.Id == send.ThreadId).SelectMany(t => t.Comments.Select(c => new Candidate(t, c))),
+            CommentDraftKind.Line => threads.Where(t => IsOnFile(t, draft.Lines?.FilePath) && IsItsLine(draft, send, t) != false).SelectMany(t => t.Comments.Take(1).Select(c => new Candidate(t, c))),
+            _ => threads.Where(t => t.FilePath is null).SelectMany(t => t.Comments.Take(1).Select(c => new Candidate(t, c))),
         };
         return [.. places.Where(p => Guid.TryParse(p.Comment.AuthorId, out var author) && author == me
             && string.Equals(Plain(p.Comment.Content), sent, StringComparison.Ordinal)
-            && draft.NotThis?.Contains(new SentComment(p.Thread.Id, p.Comment.Id)) != true)];
+            && !send.NotThis.Contains(p.Id))];
     }
 
     private static bool IsOnFile(PullRequestThread thread, string? path) =>
@@ -207,16 +234,16 @@ public static partial class DraftRules
         || (thread.Tracking?.OriginalPath is { } original && string.Equals(original, path, StringComparison.OrdinalIgnoreCase));
 
     // Whether a thread is where a draft on lines was sent; null when Azure DevOps moved it and does not say that it was from there.
-    private static bool? IsItsLine(CommentDraft draft, PullRequestThread thread)
+    private static bool? IsItsLine(CommentDraft draft, DraftSend send, PullRequestThread thread)
     {
-        if (draft.Kind != CommentDraftKind.Line)
+        if (send.Kind != CommentDraftKind.Line)
         {
             return true;
         }
 
-        if (draft.SentOnFile || thread.Anchor is null)
+        if (send.OnFile || thread.Anchor is null)
         {
-            return draft.SentOnFile && thread.Anchor is null;
+            return send.OnFile && thread.Anchor is null;
         }
 
         if (thread.Anchor.Side != (draft.Lines!.IsLeft ? DiffSide.Left : DiffSide.Right))
@@ -224,7 +251,7 @@ public static partial class DraftRules
             return false;
         }
 
-        var line = draft.SentLine ?? draft.Lines.StartLine;
+        var line = send.Line ?? draft.Lines.StartLine;
         return thread.Tracking is not { } tracking ? thread.Anchor.StartLine == line
             : tracking.OriginalLine == line ? true : null;
     }

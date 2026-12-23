@@ -77,6 +77,7 @@ public class PullRequestDraftsTests
     private static CommentDraft Draft(Opened open, CommentDraftKind kind, string text, int? thread = null) => new()
     {
         Id = Guid.NewGuid(),
+        AuthorId = open.Fixtures.Connection.UserId,
         Project = open.Fixtures.Connection.Project,
         RepositoryId = open.Detail.Selected!.Snapshot!.RepositoryId,
         PullRequestId = 4821,
@@ -459,6 +460,202 @@ public class PullRequestDraftsTests
         await Assert.That(open.Fixtures.Bodies.Count(b => b.Body.Contains("Very late", StringComparison.Ordinal))).IsEqualTo(1);
         await Assert.That(open.AfterRestart().Single().State).IsEqualTo(CommentDraftState.Unknown);
         await Assert.That(open.Drafts.Result!.Reason).StartsWith("It was sent once before, and a comment with the same text");
+    }
+
+    // Publish without a clear answer, then Keep as draft while the comment is not there yet.
+    private static async Task PublishUnclearAndKeepAsync(Opened open)
+    {
+        open.Fixtures.Capture.NoAnswer = IsComment;
+        await PublishAsync(open);
+        open.Fixtures.Capture.NoAnswer = null;
+        await open.Drafts.All.Single().KeepAsDraftCommand.ExecuteAsync(null);
+    }
+
+    [Test]
+    [Arguments(429, false)]
+    [Arguments(403, false)]
+    [Arguments(400, false)]
+    [Arguments(400, true)]
+    [Arguments(0, false)]
+    [Arguments(0, true)]
+    public async Task A_late_comment_is_found_after_a_retry_that_was_refused_or_unclear_too(int answer, bool edited)
+    {
+        using var open = await OpenAsync();
+        open.Store.Save(Draft(open, CommentDraftKind.New, "Late"));
+        var arrived = false;
+        ShowComments(open, () => arrived ? [(990, "Late")] : []);
+        await PublishUnclearAndKeepAsync(open);
+        await Assert.That(open.Sent.Count).IsEqualTo(1);
+        if (edited)
+        {
+            open.Drafts.All.Single().EditCommand.Execute(null);
+            open.Actions.Comment = "Late, and changed";
+            open.Actions.Drafting.Save();
+            await open.Actions.LastRun;
+            await Assert.That(open.Store.All.Single().Text).IsEqualTo("Late, and changed");
+        }
+
+        // The second sending: refused, or no clear answer either. The client itself repeats after a 429.
+        if (answer == 0)
+        {
+            await PublishUnclearAndKeepAsync(open);
+        }
+        else
+        {
+            open.Fixtures.Capture.Status = (method, uri) => IsComment(method, uri) ? (HttpStatusCode)answer : null;
+            await PublishAsync(open);
+            open.Fixtures.Capture.Status = null;
+        }
+
+        var row = open.Drafts.All.Single();
+        await Assert.That(row.CanPublish).IsTrue();
+        await Assert.That(row.Note).Contains("It was sent before without a clear answer");
+        var sent = open.Sent.Count;
+        if (answer != 429)
+        {
+            await Assert.That(sent).IsEqualTo(2);
+        }
+
+        arrived = true;
+        await PublishAsync(open);
+
+        // The first comment is there now: nothing more was sent, and the draft is one to look at, also after a restart.
+        await Assert.That(open.Sent.Count).IsEqualTo(sent);
+        await Assert.That(open.AfterRestart().Single().State).IsEqualTo(CommentDraftState.Unknown);
+        await Assert.That(open.Drafts.Result!.Reason).StartsWith("It was sent once before, and a comment with " + (edited ? "the text it had then" : "the same text"));
+        await Assert.That(open.Drafts.All.Single().Note).Contains(edited ? "before you changed the text. A comment with that text from you is there" : "the same text from you");
+    }
+
+    [Test]
+    public async Task Another_persons_drafts_are_not_shown_counted_or_published_and_stay()
+    {
+        using var open = await OpenAsync();
+        open.Store.Save(Draft(open, CommentDraftKind.New, "Theirs") with { AuthorId = Guid.NewGuid() });
+        await Assert.That(open.Drafts.HasDrafts).IsFalse();
+        await Assert.That(open.Detail.Selected!.DraftCount).IsEqualTo(0);
+        await Assert.That(open.Detail.StartAction("publish-drafts")).IsFalse();
+
+        open.Store.Save(Draft(open, CommentDraftKind.New, "Mine"));
+        await Assert.That(open.Detail.Selected.DraftCount).IsEqualTo(1);
+        await PublishAsync(open);
+        await Assert.That(open.Sent.Count).IsEqualTo(1);
+        await Assert.That(open.AfterRestart().Single().Text).IsEqualTo("Theirs");
+
+        await WriteAsync(open, "new-comment", "Written here");
+        await Assert.That(open.AfterRestart().Single(d => d.Text == "Written here").AuthorId).IsEqualTo(open.Fixtures.Connection.UserId);
+    }
+
+    [Test]
+    public async Task One_kept_before_it_was_known_who_is_signed_in_is_shown_and_published_only_after_it_is_saved_again()
+    {
+        using var open = await OpenAsync();
+        open.Store.Save(Draft(open, CommentDraftKind.New, "Whose?") with { AuthorId = null });
+        var row = open.Drafts.All.Single();
+        await Assert.That(row.CanPublish).IsFalse();
+        await Assert.That(row.Note).Contains("Edit and save it to publish it");
+
+        row.EditCommand.Execute(null);
+        open.Actions.Comment = "Mine";
+        open.Actions.Drafting.Save();
+        await open.Actions.LastRun;
+        await Assert.That(row.CanPublish).IsTrue();
+    }
+
+    [Test]
+    public async Task Nothing_is_discarded_while_drafts_are_published()
+    {
+        using var open = await OpenAsync();
+        SaveThree(open);
+        var sending = new TaskCompletionSource();
+        var answer = new TaskCompletionSource();
+        open.Fixtures.Capture.Hold = _ =>
+        {
+            if (open.Sent.Count == 0)
+            {
+                return Task.CompletedTask;
+            }
+
+            sending.TrySetResult();
+            return answer.Task;
+        };
+        open.Detail.StartAction("publish-drafts");
+        open.Actions.Confirm();
+        await sending.Task;
+
+        var third = open.Drafts.All.Single(d => d.Text == "Third");
+        await Assert.That((third.ShowsDiscard, third.CanDiscard, open.Drafts.CanDiscardAll)).IsEqualTo((true, false, false));
+        await Assert.That(third.DiscardBlocked).IsEqualTo("Drafts are being published. You can discard when that is done.");
+        third.DiscardCommand.Execute(null);
+        await open.Drafts.DiscardAllCommand.ExecuteAsync(null);
+        await Assert.That(open.Store.All.Any(d => d.Text == "Third")).IsTrue();
+
+        answer.SetResult();
+        await open.Actions.LastRun;
+        await open.SettleAsync();
+        await Assert.That(open.Sent.Count).IsEqualTo(3);
+        open.Store.Save(Draft(open, CommentDraftKind.New, "After"));
+        await Assert.That((open.Drafts.All.Single().CanDiscard, open.Drafts.CanDiscardAll)).IsEqualTo((true, true));
+    }
+
+    [Test]
+    public async Task The_first_look_does_not_take_back_a_comment_a_later_read_has_seen()
+    {
+        using var open = await OpenAsync();
+        var arrived = false;
+        ShowComments(open, () => arrived ? [(990, "Seen")] : []);
+        var asked = new TaskCompletionSource();
+        var answer = new TaskCompletionSource();
+        var isFirst = true;
+        open.Fixtures.Capture.Hold = uri =>
+        {
+            if (!isFirst || !uri.Contains("/pullRequests/4821/threads", StringComparison.OrdinalIgnoreCase))
+            {
+                return Task.CompletedTask;
+            }
+
+            isFirst = false;
+            asked.TrySetResult();
+            return answer.Task;
+        };
+        open.Store.Save(Draft(open, CommentDraftKind.New, "Seen") with
+        {
+            State = CommentDraftState.Unknown,
+            Sends = [new DraftSend("Seen", open.Test.Time.GetUtcNow(), CommentDraftKind.New, null, null, OnFile: false, [], KnowsOthers: true)],
+        });
+        await asked.Task;
+
+        arrived = true;
+        await open.Test.Sync.RefreshedAsync(open.Panel.Refresh);
+        await Wait.UntilAsync(() => open.Drafts.All.Single().Note!.StartsWith("It was sent, and it arrived", StringComparison.Ordinal), "the later read sees the comment");
+
+        // The first look's answer is from before the comment.
+        arrived = false;
+        answer.SetResult();
+        await open.Drafts.Check.Loaded;
+        await Assert.That(open.Drafts.Check.IsLoading).IsFalse();
+        await Assert.That(open.Drafts.All.Single().Note).StartsWith("It was sent, and it arrived");
+    }
+
+    [Test]
+    public async Task The_result_counts_the_drafts_that_are_there()
+    {
+        using var open = await OpenAsync();
+        SaveThree(open);
+        var third = open.Store.All.Single(d => d.Text == "Third").Id;
+        open.Fixtures.Capture.Hold = _ =>
+        {
+            // Discarded in another window, before the sending stops at the first.
+            if (open.Sent.Count == 1)
+            {
+                open.Store.Discard(third);
+            }
+
+            return Task.CompletedTask;
+        };
+        open.Fixtures.Capture.Status = (method, uri) => IsComment(method, uri) ? HttpStatusCode.Forbidden : null;
+        await PublishAsync(open);
+        await Assert.That(open.Sent.Count).IsEqualTo(1);
+        await Assert.That(open.Drafts.Result!.Title).IsEqualTo("Nothing published, 2 are still drafts");
     }
 
     [Test]

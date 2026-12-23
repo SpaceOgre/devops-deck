@@ -24,8 +24,9 @@ public enum DraftCheck
 /// <param name="ThreadResolved">A reply to a thread that is resolved.</param>
 /// <param name="Closed">Why the pull request takes no comments (completed, abandoned), or null.</param>
 /// <param name="Finding">What the threads said, for one not known to have arrived.</param>
+/// <param name="IsPublishing">Drafts on the pull request are being published.</param>
 /// <param name="CanShowFile">Its file is among those shown, or the files are not read yet.</param>
-public sealed record DraftSituation(DraftPlace? Place, bool ThreadGone, bool ThreadResolved, string? Closed, DraftFinding Finding, bool CanShowFile);
+public sealed record DraftSituation(DraftPlace? Place, bool ThreadGone, bool ThreadResolved, string? Closed, DraftFinding Finding, bool IsPublishing, bool CanShowFile);
 
 /// <summary>
 /// A draft as a card: under its line in the diff, in its thread, or on the Comments tab. The same object in all of them,
@@ -104,7 +105,7 @@ public sealed partial class DraftRow : ObservableObject
                 return Finding.Check switch
                 {
                     DraftCheck.Arrived => "It was sent, and it arrived: the same text from you is among the comments.",
-                    DraftCheck.Alike => $"It was sent without a clear answer. {(Finding.Comments.Count == 1 ? "A comment" : $"{Finding.Comments.Count.ToString(CultureInfo.InvariantCulture)} comments")} with the same text from you {(Finding.Comments.Count == 1 ? "is" : "are")} there{(Finding.WrittenAt is { } written ? $"{(Finding.Comments.Count == 1 ? ", written" : ", the latest written")} {Clock(written)}" : string.Empty)}. The app cannot tell whether that is this one: look before you decide.",
+                    DraftCheck.Alike => $"It was sent without a clear answer{(Finding.IsEarlierText ? ", before you changed the text" : string.Empty)}. {(Finding.Comments.Count == 1 ? "A comment" : $"{Finding.Comments.Count.ToString(CultureInfo.InvariantCulture)} comments")} with {(Finding.IsEarlierText ? "that" : "the same")} text from you {(Finding.Comments.Count == 1 ? "is" : "are")} there{(Finding.WrittenAt is { } written ? $"{(Finding.Comments.Count == 1 ? ", written" : ", the latest written")} {Clock(written)}" : string.Empty)}. The app cannot tell whether that is this one: look before you decide.",
                     DraftCheck.NotThere => $"It was sent without a clear answer. It was not among the comments read at {Clock(Finding.At!.Value)}. The app does not send it again by itself.",
                     DraftCheck.Failed => "It is not known whether it arrived: it was sent without a clear answer, and the comments could not be read.",
                     _ => "It is not known whether it arrived: it was sent without a clear answer. Reading the comments to see…",
@@ -114,14 +115,17 @@ public sealed partial class DraftRow : ObservableObject
             return _around.Closed is { } closed ? $"{closed} You can copy it or discard it."
                 : _around.ThreadGone ? "The thread it replies to is gone."
                 : IsLineChanged ? "This line changed in a newer push."
-                : Draft.Refusal ?? (IsThreadResolved ? "The thread is resolved. A reply leaves it resolved." : null);
+                : Draft.AuthorId is null ? $"{Said}It was written before the app knew who is signed in. Edit and save it to publish it."
+                : DraftRules.Said(Draft) ?? (IsThreadResolved ? "The thread is resolved. A reply leaves it resolved." : null);
         }
     }
+
+    private string Said => DraftRules.Said(Draft) is { } said ? said + " " : string.Empty;
 
     public bool HasNote => Note is not null;
 
     /// <summary>The note is a failure rather than something to know.</summary>
-    public bool IsNoteFailure => IsKept && _around.Closed is null && !_around.ThreadGone && !IsLineChanged && Draft.Refusal is not null;
+    public bool IsNoteFailure => IsKept && _around.Closed is null && !_around.ThreadGone && !IsLineChanged && DraftRules.Said(Draft) is not null;
 
     public bool CanEdit => IsKept && _around.Closed is null;
 
@@ -130,12 +134,12 @@ public sealed partial class DraftRow : ObservableObject
     {
         CommentDraftState.Sending => "It is being sent.",
         CommentDraftState.Unknown => "It is not known whether it arrived.",
-        _ => _around.Closed ?? (_around.ThreadGone ? "Its thread is gone." : IsLineChanged ? "Its line changed in a newer push." : null),
+        _ => _around.Closed ?? (_around.ThreadGone ? "Its thread is gone." : IsLineChanged ? "Its line changed in a newer push." : Draft.AuthorId is null ? "It is not known who wrote it." : null),
     };
 
     public bool CanPublish => Blocked is null;
 
-    public bool CanPublishOnFile => IsLineChanged && _around.Closed is null;
+    public bool CanPublishOnFile => IsLineChanged && Draft.AuthorId is not null && _around.Closed is null;
 
     public bool CanShowLine => Draft.Kind == CommentDraftKind.Line && _around.CanShowFile;
 
@@ -145,7 +149,13 @@ public sealed partial class DraftRow : ObservableObject
 
     public bool CanCopy => _around.Closed is not null || IsUnknown;
 
-    public bool CanDiscard => Draft.State != CommentDraftState.Sending;
+    public bool ShowsDiscard => Draft.State != CommentDraftState.Sending;
+
+    /// <summary>Not while drafts are published: the result would take the place of Undo, the only way back to the text.</summary>
+    public bool CanDiscard => ShowsDiscard && !_around.IsPublishing;
+
+    /// <summary>Why it cannot be discarded now, for the button's tooltip.</summary>
+    public string? DiscardBlocked => _around.IsPublishing ? PullRequestDrafts.PublishingNow : null;
 
     public string DiscardText => IsUnknown && Finding.Check == DraftCheck.Arrived ? "Remove the draft" : "Discard";
 

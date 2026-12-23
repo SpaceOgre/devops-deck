@@ -15,6 +15,9 @@ stored lists keeps it, Disconnect deletes it** and says before how many drafts g
 
 - A `CommentDraft` belongs to a repository id and a pull request id; the project's name is only information, as a project
   can be renamed. It keeps its kind (`CommentDraftKind`), text, chosen mentions, thread or lines, and when it was saved.
+- A draft has the id of who wrote it (`AuthorId`), and **only that person sees it**: shown, counted, marked and published
+  (`IsFor`). With another person's token theirs stay in the file and come back with them; Disconnect counts and deletes
+  everyone's. One kept while it was not known who is signed in shows, and is published only after it is saved again.
 - **Every change is on disk before the call returns**: a temporary file, flushed, then renamed over the old one. When the
   disk refuses, the dialog stays open with the text and says why (`DraftsNotSavedException`).
 - A file that cannot be read is renamed (`…unreadable-<time>.json`) and said, never written over. One with a higher
@@ -36,7 +39,8 @@ Merge queue.
 of unresolved comments, notification or order of threads knows them.
 
 - Edit opens the dialog, which then can only save. Discard is done at once with Undo, which works after the pane is closed
-  too; Discard all asks.
+  too; Discard all asks. Both are off while drafts on that pull request are published (`ConnectionDrafts.IsPublishing`), as
+  the result would take the place of Undo.
 - A vote and Set auto-complete name the drafts in their dialog (`PullRequestDrafts.Naming`) and never publish them.
 - A completed or abandoned pull request keeps its drafts, to copy or discard.
 
@@ -74,18 +78,20 @@ The banner names the unknown one before any refused one.
 
 An unknown one is looked for in the threads at once, and again in **every later read of them** (`DraftChecks.Settle`): a
 comment can arrive after its answer was given up. `DraftRules.Judge` compares my comments with the same text at the same
-place (thread; or file, side and line), leaving out those known to be others (`CommentDraft.NotThis`: there before the
+place (thread; or file, side and line), leaving out those known to be others (`DraftSend.NotThis`: there before the
 sending, or what another draft became):
 
 | Found | The card |
 |---|---|
-| One, that can be nothing else: written within `ClockSlack` of the sending, all others known (`KnowsOthers`), no other unknown draft like it | It arrived; "Remove the draft" |
-| Some, but it may be another | says so, with when it was written; the user decides |
+| One, that can be nothing else: written within `ClockSlack` of the sending, all others known (`KnowsOthers`), no other draft sent without a clear answer like it | It arrived; "Remove the draft" |
+| Some, but it may be another, or the text was changed since | says so, with when it was written; the user decides |
 | None | not among the comments read at that time; the user decides |
 
 A comment sent directly was not preceded by a read, so it is never said to have arrived, only that one like it is there.
 **The app never sends it again**: "Keep as draft" reads the threads first, and changes nothing when the comment is there now
-or they cannot be read. What was sent stays with the draft, and publishing looks for it once more. The client does not
+or they cannot be read. Every sending that may have arrived
+stays with the draft (`CommentDraft.Sends`) with the text it had, through edits, later refusals and later unclear answers,
+until the comment is found or the draft is discarded: publishing looks for all of them before it sends. The client does not
 repeat these POSTs after a 503 either ([errors](platform.md#errors)); after a 429, which was not processed, it does.
 
 Requests: none for saving, showing or discarding; one read of the threads per Publish and one request per comment; one read

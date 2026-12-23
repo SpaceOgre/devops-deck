@@ -55,7 +55,7 @@ public sealed partial class MergeQueuePanel : ObservableObject, IPullRequestDeta
         _settings = services.Settings;
         _projectKey = HiddenPipelines.KeyOf(connection.CacheKey, connection.ProjectId);
         _known = MergeQueueKnownQueues.For(connection);
-        _drafts = new DraftMarks(services.CommentDrafts.For(connection.CacheKey));
+        _drafts = new DraftMarks(services.CommentDrafts.For(connection.CacheKey), connection);
         Detail = new MergeQueueDetailViewModel(this, connection, services, VisibleRows);
         Detail.Selection.SelectionChanged += OnSelectionChanged;
         Detail.Selection.KeptLeft += OnKeptLeft;

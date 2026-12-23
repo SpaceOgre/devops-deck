@@ -36,6 +36,7 @@ public class MergeQueuePageTests
         var draft = new DevOpsDeck.App.Shared.Drafts.CommentDraft
         {
             Id = Guid.NewGuid(),
+            AuthorId = test.Services.Connection.Current.UserId,
             Project = "Sample Project",
             RepositoryId = row.Snapshot!.RepositoryId,
             PullRequestId = 4821,
@@ -43,6 +44,8 @@ public class MergeQueuePageTests
             Text = "Invented",
             SavedAt = test.Time.GetUtcNow(),
         };
+        await Assert.That(row.DraftCount).IsEqualTo(0);
+        drafts.Save(draft with { Id = Guid.NewGuid(), AuthorId = Guid.NewGuid() });
         await Assert.That(row.DraftCount).IsEqualTo(0);
         drafts.Save(draft);
         await Assert.That(row.DraftCount).IsEqualTo(1);
