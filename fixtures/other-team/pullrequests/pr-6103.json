@@ -1,0 +1,38 @@
+{
+  "pullRequestId": 6103,
+  "title": "Update the bank file reader",
+  "status": "active",
+  "isDraft": false,
+  "createdBy": {
+    "id": "5a3c1e00-0000-4000-8000-000000000012",
+    "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+    "displayName": "Ivo Sample",
+    "uniqueName": "ivo.sample@example.test"
+  },
+  "creationDate": "2026-12-11T08:15:00Z",
+  "sourceRefName": "refs/heads/bank-file",
+  "targetRefName": "refs/heads/main",
+  "mergeStatus": "succeeded",
+  "repository": {
+    "id": "5a3c1e00-0000-4000-8000-000000000612",
+    "name": "ledger-service",
+    "webUrl": "https://dev.azure.com/fabrikam-sample/Billing%20Engine/_git/ledger-service",
+    "project": {
+      "id": "5a3c1e00-0000-4000-8000-000000000112",
+      "name": "Billing Engine"
+    },
+    "defaultBranch": "refs/heads/main"
+  },
+  "reviewers": [
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000002",
+      "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAy",
+      "displayName": "Robin Sample",
+      "uniqueName": "robin.sample@example.test",
+      "vote": 0
+    }
+  ],
+  "url": "https://dev.azure.com/fabrikam-sample/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000612/pullRequests/6103",
+  "description": "Reads the new column.",
+  "labels": []
+}

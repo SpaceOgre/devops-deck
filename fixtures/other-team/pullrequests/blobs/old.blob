@@ -1,0 +1,7 @@
+namespace Ledger;
+
+public sealed class PaymentMatcher
+{
+    public Invoice? Match(Payment payment) =>
+        FindByAmount(payment.Amount);
+}

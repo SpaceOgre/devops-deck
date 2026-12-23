@@ -1,0 +1,21 @@
+{
+  "authenticatedUser": {
+    "id": "5a3c1e00-0000-4000-8000-000000000001",
+    "descriptor": "Microsoft.IdentityModel.Claims.ClaimsIdentity;5a3c1e00-0000-4000-8000-00000000aaaa\\alex.example@example.test",
+    "subjectDescriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+    "providerDisplayName": "Alex Example",
+    "isActive": true,
+    "properties": {
+      "Account": { "$type": "System.String", "$value": "alex.example@example.test" }
+    }
+  },
+  "authorizedUser": {
+    "id": "5a3c1e00-0000-4000-8000-000000000001",
+    "providerDisplayName": "Alex Example",
+    "isActive": true,
+    "properties": {}
+  },
+  "instanceId": "5a3c1e00-0000-4000-8000-0000000000f1",
+  "deploymentId": "5a3c1e00-0000-4000-8000-0000000000f2",
+  "deploymentType": "hosted"
+}

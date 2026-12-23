@@ -1,0 +1,10 @@
+{
+  "name": "Requirement",
+  "referenceName": "BillingProcess.Requirement",
+  "color": "0098C7",
+  "icon": {
+    "id": "icon_book",
+    "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItemIcons/icon_book?color=0098C7&v=2"
+  },
+  "isDisabled": false
+}

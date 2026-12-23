@@ -1,0 +1,25 @@
+{
+  "count": 2,
+  "value": [
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000611",
+      "name": "orders-api",
+      "webUrl": "https://dev.azure.com/fabrikam-sample/Billing%20Engine/_git/orders-api",
+      "project": {
+        "id": "5a3c1e00-0000-4000-8000-000000000112",
+        "name": "Billing Engine"
+      },
+      "defaultBranch": "refs/heads/main"
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000612",
+      "name": "ledger-service",
+      "webUrl": "https://dev.azure.com/fabrikam-sample/Billing%20Engine/_git/ledger-service",
+      "project": {
+        "id": "5a3c1e00-0000-4000-8000-000000000112",
+        "name": "Billing Engine"
+      },
+      "defaultBranch": "refs/heads/main"
+    }
+  ]
+}

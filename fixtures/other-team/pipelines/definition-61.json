@@ -1,0 +1,14 @@
+{
+  "id": 61,
+  "name": "orders-api CI",
+  "path": "\\",
+  "queueStatus": "enabled",
+  "type": "build",
+  "revision": 2,
+  "repository": {
+    "name": "orders-api",
+    "type": "TfsGit",
+    "defaultBranch": "refs/heads/main"
+  },
+  "variables": {}
+}
