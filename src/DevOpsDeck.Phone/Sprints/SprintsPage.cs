@@ -66,6 +66,11 @@ public sealed class SprintsPage
     /// <summary>What is shown: the sprint's name, or the backlog.</summary>
     public string Title => IsBacklog ? "Backlog" : Sprint?.Name ?? "Sprints";
 
+    /// <summary>The line under the title: where the sprint is, or how much the backlog holds, and when it was read.</summary>
+    public PlaceLine Line => new(
+        Sprint is { } sprint ? SprintWords.Line(sprint, Today) : IsBacklog ? BacklogCount ?? "What is in no sprint" : null,
+        PlaceLine.ReadText(Shown.ReadAt, Shown.IsReading, _time));
+
     /// <summary>What is read for what is shown.</summary>
     public Load<SprintItems> Shown => LoadOf(Key);
 
