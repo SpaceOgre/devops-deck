@@ -259,8 +259,9 @@ public static class MoveWorkItemToSprint
         var what = "the team's sprints";
         try
         {
-            var reading = TeamReads.For(connection, time).ReadSprintsAsync(CancellationToken.None);
-            var backlog = await TeamBacklog.ReadAsync(connection, CancellationToken.None);
+            var team = TeamReads.For(connection, time);
+            var reading = team.ReadSprintsAsync(CancellationToken.None);
+            var backlog = await team.ReadBacklogAsync(CancellationToken.None);
             var sprints = await reading;
             var targets = Targets(backlog, sprints, SprintPhaseRules.Today(time), item);
             if (Check(item, backlog, targets) is { CanRun: false, Reason: var reason })

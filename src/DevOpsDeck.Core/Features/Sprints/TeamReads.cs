@@ -21,14 +21,15 @@ public sealed class TeamReads
     private static readonly ConditionalWeakTable<ActiveConnection, TeamReads> _shared = [];
 
     private readonly ActiveConnection _connection;
+    private readonly TimeProvider _time;
     private readonly SharedRead<IReadOnlyList<Sprint>> _sprints;
     private readonly SharedRead<TeamFieldValues> _areas;
 
     private TeamReads(ActiveConnection connection, TimeProvider time)
     {
-        _connection = connection;
+        (_connection, _time) = (connection, time);
         _sprints = new(() => LoadSprints.RunAsync(connection, CancellationToken.None), time, SprintsMaxAge);
-        _areas = new(() => connection.Work.GetTeamFieldValuesAsync(connection.Project, connection.Team, CancellationToken.None), time);
+        _areas = new(() => connection.Work.GetTeamFieldValuesAsync(connection.Project, connection.Team, CancellationToken.None), time, TeamBacklog.MaxAge);
     }
 
     /// <summary>The instance of <paramref name="connection"/>, created on first use.</summary>
@@ -45,17 +46,23 @@ public sealed class TeamReads
     /// <summary>Every team iteration read now, for a write that names one; the lists use this answer from then on.</summary>
     public Task<IReadOnlyList<Sprint>> ReadSprintsAsync(CancellationToken cancellationToken) => _sprints.ReadAsync(cancellationToken);
 
-    /// <summary>The team's areas.</summary>
+    /// <summary>The team's areas, read at most <see cref="TeamBacklog.MaxAge"/> ago.</summary>
     public Task<TeamFieldValues> AreasAsync(CancellationToken cancellationToken) => _areas.GetAsync(cancellationToken);
 
+    /// <summary>The team's areas read now, for a write that depends on them; the lists use this answer from then on.</summary>
+    public Task<TeamFieldValues> ReadAreasAsync(CancellationToken cancellationToken) => _areas.ReadAsync(cancellationToken);
+
     /// <summary>The team's backlog settings (<see cref="TeamBacklog.GetAsync"/>).</summary>
-    public Task<TeamBacklog> BacklogAsync(CancellationToken cancellationToken) => TeamBacklog.GetAsync(_connection, cancellationToken);
+    public Task<TeamBacklog> BacklogAsync(CancellationToken cancellationToken) => TeamBacklog.GetAsync(_connection, _time, cancellationToken);
+
+    /// <summary>The team's backlog settings read now, for a write that depends on them; the lists use this answer from then on.</summary>
+    public Task<TeamBacklog> ReadBacklogAsync(CancellationToken cancellationToken) => TeamBacklog.ReadAsync(_connection, _time, cancellationToken);
 
     /// <summary>All of it is read again when it is next needed (F5).</summary>
     public void Outdate()
     {
         _sprints.Outdate();
         _areas.Outdate();
-        TeamBacklog.Outdate(_connection);
+        TeamBacklog.Outdate(_connection, _time);
     }
 }

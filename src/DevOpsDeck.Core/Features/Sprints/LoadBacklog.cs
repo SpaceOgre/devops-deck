@@ -114,7 +114,7 @@ public static class LoadBacklog
         ArgumentNullException.ThrowIfNull(states);
         ArgumentNullException.ThrowIfNull(time);
         var sprints = await (team?.SprintsAsync(cancellationToken) ?? LoadSprints.RunAsync(connection, cancellationToken));
-        var backlog = await (team?.BacklogAsync(cancellationToken) ?? TeamBacklog.ReadAsync(connection, cancellationToken));
+        var backlog = await (team?.BacklogAsync(cancellationToken) ?? TeamBacklog.ReadAsync(connection, time, cancellationToken));
         if (backlog.RequirementTypes.Count == 0)
         {
             return new BacklogList(sprints, backlog, [], [], []);

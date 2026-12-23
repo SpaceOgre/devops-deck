@@ -1,6 +1,7 @@
 using System.Net;
 using DevOpsDeck.App.Features.Deployments;
 using DevOpsDeck.App.Features.Pipelines;
+using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Sync;
 using DevOpsDeck.App.Tests.Support;
 using DevOpsDeck.AzureDevOps;
@@ -169,6 +170,27 @@ public class ApprovalRoundTests
 
         await Assert.That(approvals.Value.Rows.Select(r => r.Id)).DoesNotContain(id);
         await Assert.That(ApprovalRounds.For(connection, test.Time).Join(_targets).ReadAt).IsNull();
+    }
+
+    [Test]
+    [Arguments("select-run:9120", "cancel-run")]
+    [Arguments("select-run:9144", "rerun-failed")]
+    public async Task A_cancel_or_a_rerun_from_the_run_pane_ends_the_round(string select, string action)
+    {
+        using var fixtures = new DefaultFixtures(withApprovals: false);
+        using var test = fixtures.Services();
+        using var page = await PipelinesPageTests.OpenAsync(test);
+        await Assert.That(page.StartAction(select)).IsTrue();
+        await page.WhenLoadedAsync();
+        var rounds = ApprovalRounds.For(test.Services.Connection.Current!, test.Time);
+        rounds.Join(_approvals);
+
+        await Assert.That(page.StartAction(action)).IsTrue();
+        await test.Services.Actions.WhenConfirmingAsync();
+        test.Services.Actions.Confirm();
+
+        await Assert.That(await test.Services.Actions.LastRun).IsEqualTo(ActionOutcome.Sent);
+        await Assert.That(rounds.Join(_targets).ReadAt).IsNull();
     }
 
     [Test]

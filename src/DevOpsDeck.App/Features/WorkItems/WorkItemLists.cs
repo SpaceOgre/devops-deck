@@ -76,7 +76,7 @@ public sealed partial class WorkItemLists : ConnectionList<WorkItemList>, IWorkI
     private async Task ReadOrderAsync()
     {
         await Source.FirstLoad;
-        if (await TeamBacklog.TryEnsureAsync(Connection, CancellationToken.None) is null)
+        if (await TeamBacklog.TryEnsureAsync(Connection, Time, CancellationToken.None) is null)
         {
             return;
         }

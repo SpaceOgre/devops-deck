@@ -64,14 +64,14 @@ public class NewStoryTests
     }
 
     [Test]
-    public async Task Opening_reads_four_times_and_typing_reads_nothing_and_the_check_and_the_create_are_one_request_each()
+    public async Task Opening_reads_seven_times_and_typing_reads_nothing_and_the_check_and_the_create_are_one_request_each()
     {
         await using var story = await Story.OpenAsync();
         var read = story.Fixtures.Requests.Skip(story.Before).ToList();
 
-        // The team's areas, the type's fields, the parents' WIQL and their batch; who is signed in is asked once a
+        // The team's iterations, areas, settings and backlog configuration now, the type's fields, the parents' WIQL and their batch; who is signed in is asked once a
         // connection.
-        await Assert.That(read.Where(r => !r.Contains("connectionData", StringComparison.Ordinal)).Count()).IsEqualTo(4);
+        await Assert.That(read.Where(r => !r.Contains("connectionData", StringComparison.Ordinal)).Count()).IsEqualTo(7);
 
         var opened = story.Fixtures.Requests.Count;
         story.Form.TitleText = "Let a customer pay an invoice by card";

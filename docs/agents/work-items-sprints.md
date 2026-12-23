@@ -59,7 +59,7 @@ What it shows:
 - **Order** (here and on home): the stories of a sprint in the team's backlog order, the backlog configuration's order
   field (`WorkItemSnapshot.Order`, `WorkItemList.OrderField`, read with the batch already sent), then the id; a story
   without a value last. Tasks, bugs and items without a story stay by id. The field's name comes from the backlog
-  settings (`TeamBacklog.TryEnsureAsync`, kept until F5). The Sprints view waits for them; home never does: its
+  settings (`TeamBacklog.TryEnsureAsync`, [shared](platform.md#sync)). The Sprints view waits for them; home never does: its
   first read uses the name only when already known, `WorkItemLists` reads it after that first read, and the order shows
   from the next read (at most a minute later). A read that fails leaves the lists by id and is tried again by the next
   caller.
@@ -103,7 +103,7 @@ Data and requests (`LoadWorkItems.RunTeamAsync`, `TeamWorkItemLists`):
 | What | Endpoint | Notes |
 |---|---|---|
 | Iterations | `GET {project}/{team}/_apis/work/teamsettings/iterations` | shared, as for my items |
-| The team's areas | `GET {project}/{team}/_apis/work/teamsettings/teamfieldvalues` | Team Field Values - Get 7.1: the team field (usually `System.AreaPath`) and its values, each with `includeChildren`; kept until F5 |
+| The team's areas | `GET {project}/{team}/_apis/work/teamsettings/teamfieldvalues` | Team Field Values - Get 7.1: the team field (usually `System.AreaPath`) and its values, each with `includeChildren`; shared |
 | The team's items | `POST {project}/_apis/wit/wiql?$top=501` body `{"query": ...}` | `[System.IterationPath] IN (...)` over the relevant sprints' paths, `AND ([field] UNDER 'a' OR [field] = 'b')` for the team's areas, by id |
 | Fields, parents, states, types | as for my items | at most 200 ids per batch; states and types from the same cache |
 
@@ -218,7 +218,7 @@ visible 60 s, background 5 min, leased only while the Backlog view is shown; a n
 
 Calls with the default fixture: 17 the first time (the 9 of a refresh and the states and type of 4 types; the parents' batch reads
 the Feature 4090, story 4165's), then 9 at F5 (`RequestCountTests.The_backlog_view_takes_17_requests_then_9`) and 5 at a poll (`PageRequestTests`). Every list shares the team settings
-and backlog configuration ([kept until F5](platform.md#sync)), for Move to sprint and the order inside a sprint.
+and backlog configuration ([an hour, or until F5](platform.md#sync)), for Move to sprint and the order inside a sprint.
 `RequestCountTests.The_sprints_view_reads_the_backlog_settings_once_and_the_backlog_view_reads_only_while_shown` pins it.
 F5 on the Backlog view follows [the pane rule](shell-and-panes.md#shell): the list's 9 first (the Sprints view's list is not
 read), then the selected story's pane once: its texts and relations, its comments and its child items (3)
@@ -429,7 +429,7 @@ Off, with the reason, until a backlog list has been read on this connection (nev
 type (the button says "New <type>"). It is always confirmed, never direct (`Features/Sprints/NewStory*.cs`,
 `BacklogBoard.NewStory.cs`).
 
-Read once when the form opens (nothing while typing): the iterations, the team's field values (kept; the default area, else the first; none
+Read anew when the form opens (nothing while typing): the iterations, backlog settings and field values (the default area, else the first; none
 fails with a notice), the type's fields (whether it has Acceptance Criteria), the open items of the level above stories
 in the team's areas (the portfolio level with the lowest rank above the requirement one; at most 200, the last changed
 first, with a note when there are more), and who is signed in (for "Me"). A failed read of the parents or the fields

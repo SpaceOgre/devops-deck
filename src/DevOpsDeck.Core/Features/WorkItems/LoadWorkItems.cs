@@ -116,8 +116,8 @@ public static class LoadWorkItems
             (paths, ct) => connection.WorkItems.QueryIdsAsync(connection.Project, Wiql(paths), ct),
             cap: null,
             async ct => TeamBacklog.Known(connection) is not { } known ? lastOrderField
-                // Known once: the kept answer, read again only after F5.
-                : (team is null ? known : await TeamBacklog.TryEnsureAsync(connection, ct) ?? known).OrderField,
+                // Known once: the kept answer, read again after TeamBacklog.MaxAge or F5.
+                : (team is null ? known : await TeamBacklog.TryEnsureAsync(connection, time, ct) ?? known).OrderField,
             cancellationToken);
     }
 
@@ -135,7 +135,7 @@ public static class LoadWorkItems
         TeamReads? team = null)
     {
         ArgumentNullException.ThrowIfNull(connection);
-        return await RunAsync(connection, states, time, team, TeamQuery(connection, team), MaxTeamItems, TeamOrder(connection, lastOrderField), cancellationToken);
+        return await RunAsync(connection, states, time, team, TeamQuery(connection, team), MaxTeamItems, TeamOrder(connection, time, team, lastOrderField), cancellationToken);
     }
 
     /// <summary>
@@ -145,6 +145,7 @@ public static class LoadWorkItems
     public static Task<WorkItemList> RunTeamInAsync(
         ActiveConnection connection,
         WorkItemStatesCache states,
+        TimeProvider time,
         IReadOnlyList<Sprint> sprints,
         IReadOnlyList<string> paths,
         CancellationToken cancellationToken)
@@ -153,7 +154,7 @@ public static class LoadWorkItems
         ArgumentNullException.ThrowIfNull(states);
         ArgumentNullException.ThrowIfNull(sprints);
         ArgumentNullException.ThrowIfNull(paths);
-        return RunInAsync(connection, states, sprints, paths, TeamQuery(connection, null), MaxTeamItems, TeamOrder(connection, null), cancellationToken);
+        return RunInAsync(connection, states, sprints, paths, TeamQuery(connection, null), MaxTeamItems, TeamOrder(connection, time, null, null), cancellationToken);
     }
 
     private static Func<IReadOnlyList<string>, CancellationToken, Task<IReadOnlyList<int>>> TeamQuery(ActiveConnection connection, TeamReads? team) => async (paths, ct) =>
@@ -162,9 +163,10 @@ public static class LoadWorkItems
         return await connection.WorkItems.QueryIdsAsync(connection.Project, TeamWiql(paths, areas), MaxTeamItems + 1, ct);
     };
 
-    // The Sprints page reads the team's backlog settings anyway (once); a failure leaves the list by id.
-    private static Func<CancellationToken, Task<string?>> TeamOrder(ActiveConnection connection, string? lastOrderField) => async ct =>
-        await TeamBacklog.TryEnsureAsync(connection, ct) is { } backlog ? backlog.OrderField : lastOrderField;
+    // The Sprints page needs the team's backlog settings anyway; a failure leaves the list by id. Without the shared reads (the
+    // phone) those known are used whatever their age, so it sends nothing more.
+    private static Func<CancellationToken, Task<string?>> TeamOrder(ActiveConnection connection, TimeProvider time, TeamReads? team, string? lastOrderField) => async ct =>
+        ((team is null ? TeamBacklog.Known(connection) : null) ?? await TeamBacklog.TryEnsureAsync(connection, time, ct)) is { } backlog ? backlog.OrderField : lastOrderField;
 
     private static async Task<WorkItemList> RunAsync(
         ActiveConnection connection,

@@ -87,12 +87,12 @@ public class PageRequestTests
         await Assert.That(Sent(fixtures, before)).IsEqualTo(8);
         await Assert.That(await PollAndF5Async(fixtures, test, page.Refresh, page.WhenLoadedAsync, page.Backlog.Lists!.Source)).IsEqualTo((5, 9));
 
-        // New user story: the sprints now, the type's fields and the parents (2); the areas are kept.
+        // New user story: the sprints, areas and settings (2) now, the type's fields and the parents (2).
         before = fixtures.Requests.Count;
         var creating = page.Backlog.CreateStory();
         await page.Backlog.StoryPrepared;
-        await Assert.That(Sent(fixtures, before)).IsEqualTo(4);
-        await Assert.That(fixtures.Requests.Skip(before).Count(r => r.Contains("/iterations?", StringComparison.Ordinal))).IsEqualTo(1);
+        await Assert.That(Sent(fixtures, before)).IsEqualTo(7);
+        await Assert.That(fixtures.Requests.Skip(before).Count(r => r.Contains("/_apis/work/", StringComparison.Ordinal))).IsEqualTo(4);
         test.Services.Actions.Cancel();
         await creating;
     }
@@ -126,6 +126,32 @@ public class PageRequestTests
 
         await Assert.That(await PollAndF5Async(fixtures, test, page.Refresh, page.WhenLoadedAsync, page.Board.Lists!.Source, page.Board.TargetLists!.Source))
             .IsEqualTo((15, 16));
+    }
+
+    [Test]
+    public async Task F5_on_releases_looks_for_a_repository_that_was_not_found_and_not_for_a_known_one()
+    {
+        using var fixtures = new DefaultFixtures();
+        using var test = fixtures.Services();
+        test.Services.Connection.LoadSaved();
+        fixtures.Capture.MapBody = (uri, text) => uri.Contains("/git/repositories?", StringComparison.Ordinal)
+            ? text.Replace("\"orders-api\"", "\"orders-old\"", StringComparison.Ordinal)
+            : text;
+        using var page = new ReleasesViewModel(test.Services.Connection.Current!, test.Services);
+        page.OnShown();
+        await page.WhenLoadedAsync();
+        await Assert.That(page.Board.Lists!.Value!.RepositoryId).IsNull();
+        fixtures.Capture.MapBody = null;
+        var before = Reads();
+
+        await test.Sync.RefreshedAsync(page.Refresh);
+        await Assert.That(page.Board.Lists!.Value!.RepositoryId).IsNotNull();
+        await Assert.That(Reads()).IsEqualTo(before + 1);
+
+        await test.Sync.RefreshedAsync(page.Refresh);
+        await Assert.That(Reads()).IsEqualTo(before + 1);
+
+        int Reads() => fixtures.Requests.Count(r => r.Contains("/git/repositories?", StringComparison.Ordinal));
     }
 
     private static int Sent(DefaultFixtures fixtures, int from) => fixtures.Requests.Skip(from).Count(r => !DefaultFixtures.IsTestsRead(r));

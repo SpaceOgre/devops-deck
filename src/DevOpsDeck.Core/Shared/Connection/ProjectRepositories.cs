@@ -35,4 +35,7 @@ public sealed class ProjectRepositories
 
     /// <summary>The repositories read now (a repository may be new), for the others too.</summary>
     public Task<IReadOnlyList<GitRepositoryRef>> ReadAsync(CancellationToken cancellationToken) => _read.ReadAsync(cancellationToken);
+
+    /// <summary>The next one who asks gets a new read: F5 on a page that did not find its repository.</summary>
+    public void Outdate() => _read.Outdate();
 }

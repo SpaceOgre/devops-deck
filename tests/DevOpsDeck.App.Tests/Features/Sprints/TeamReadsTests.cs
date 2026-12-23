@@ -24,7 +24,7 @@ public class TeamReadsTests
     private const string Areas = "/teamfieldvalues";
 
     [Test]
-    public async Task Four_lists_read_the_iterations_once_in_ten_minutes_and_the_rest_once()
+    public async Task Four_lists_read_the_iterations_once_in_ten_minutes_and_the_rest_once_in_an_hour()
     {
         using var fixtures = new DefaultFixtures();
         await Task.WhenAll(AllAsync(fixtures));
@@ -38,9 +38,17 @@ public class TeamReadsTests
         await Task.WhenAll(AllAsync(fixtures));
         await Assert.That(Counts(fixtures)).IsEqualTo((2, 1, 1, 1));
 
-        TeamReads.For(fixtures.Connection, fixtures.Time).Outdate();
+        fixtures.Time.Advance(TeamBacklog.MaxAge - TeamReads.SprintsMaxAge - TimeSpan.FromSeconds(1));
+        await Task.WhenAll(AllAsync(fixtures));
+        await Assert.That(Counts(fixtures)).IsEqualTo((3, 1, 1, 1));
+
+        fixtures.Time.Advance(TimeSpan.FromSeconds(1));
         await Task.WhenAll(AllAsync(fixtures));
         await Assert.That(Counts(fixtures)).IsEqualTo((3, 2, 2, 2));
+
+        TeamReads.For(fixtures.Connection, fixtures.Time).Outdate();
+        await Task.WhenAll(AllAsync(fixtures));
+        await Assert.That(Counts(fixtures)).IsEqualTo((4, 3, 3, 3));
     }
 
     [Test]
@@ -94,8 +102,12 @@ public class TeamReadsTests
 
         await LoadBacklog.RunAsync(fixtures.Connection, states, fixtures.Time, CancellationToken.None);
         await LoadBacklog.RunAsync(fixtures.Connection, states, fixtures.Time, CancellationToken.None);
-
         await Assert.That(Counts(fixtures)).IsEqualTo((2, 2, 2, 2));
+
+        // The settings it knows are enough for the order of the team's items, however old.
+        fixtures.Time.Advance(TeamBacklog.MaxAge);
+        await LoadWorkItems.RunTeamAsync(fixtures.Connection, states, fixtures.Time, CancellationToken.None);
+        await Assert.That(Counts(fixtures)).IsEqualTo((3, 2, 2, 3));
     }
 
     [Test]
@@ -122,21 +134,30 @@ public class TeamReadsTests
     }
 
     [Test]
-    public async Task New_user_story_offers_the_sprints_as_they_are_when_it_opens()
+    public async Task New_user_story_uses_the_sprints_areas_and_settings_as_they_are_when_it_opens()
     {
         using var fixtures = new DefaultFixtures(withApprovals: false);
         var states = WorkItemStatesCache.For(fixtures.Connection, fixtures.Snapshots, fixtures.Time);
         var team = TeamReads.For(fixtures.Connection, fixtures.Time);
         var list = await LoadBacklog.RunAsync(fixtures.Connection, states, fixtures.Time, CancellationToken.None, team: team);
-        fixtures.Capture.MapBody = (uri, text) => uri.Contains(Iterations, StringComparison.Ordinal)
-            ? text.Replace("Sprint 25", "Sprint 25b", StringComparison.Ordinal)
+        fixtures.Capture.MapBody = (uri, text) => uri.Contains(Iterations, StringComparison.Ordinal) ? text.Replace("Sprint 25", "Sprint 25b", StringComparison.Ordinal)
+            : uri.Contains(Areas, StringComparison.Ordinal) ? text.Replace("\"defaultValue\": \"Sample Project\\\\Web\"", "\"defaultValue\": \"Sample Project\\\\Billing\"", StringComparison.Ordinal)
+            : uri.Contains(Settings, StringComparison.Ordinal) ? text.Replace("\"path\": \"\"", "\"path\": \"Web team\"", StringComparison.Ordinal)
             : text;
+        await Assert.That(list.Backlog.BacklogIterationPath).IsEqualTo("Sample Project");
 
         var form = await NewStory.ReadAsync(fixtures.Connection, list, states, fixtures.Time, CancellationToken.None);
 
         var offered = string.Join(", ", form.Wheres.Select(w => w.Display));
         await Assert.That(offered).Contains("Sprint 25b");
-        await Assert.That(Counts(fixtures)).IsEqualTo((2, 1, 1, 1));
+        await Assert.That(form.AreaPath).IsEqualTo(@"Sample Project\Billing");
+        await Assert.That(form.Backlog.BacklogIterationPath).IsEqualTo(@"Sample Project\Web team");
+        await Assert.That(form.Wheres.Single(w => w.IsBacklog).Path).IsEqualTo(@"Sample Project\Web team");
+        await Assert.That(Counts(fixtures)).IsEqualTo((2, 2, 2, 2));
+
+        // The lists use what it read.
+        await LoadBacklog.RunAsync(fixtures.Connection, states, fixtures.Time, CancellationToken.None, team: team);
+        await Assert.That(Counts(fixtures)).IsEqualTo((2, 2, 2, 2));
     }
 
     [Test]

@@ -34,7 +34,16 @@ public sealed partial class ReleaseLists : ConnectionList<ReleaseData>
     protected override Task<ReleaseData> LoadAsync(CancellationToken cancellationToken) =>
         LoadVersionTags.RunAsync(Connection, Value, cancellationToken, _team, _repositories);
 
-    protected override void OutdateKept() => _team.Outdate();
+    protected override void OutdateKept()
+    {
+        _team.Outdate();
+
+        // Not found (or nothing read yet): it may have been created or renamed since. A known id is kept, so nothing asks again.
+        if (Value is not { IsCurrent: true, RepositoryId: not null })
+        {
+            _repositories.Outdate();
+        }
+    }
 
     /// <summary>Raised after <see cref="Value"/> changed.</summary>
     public event EventHandler? Changed;

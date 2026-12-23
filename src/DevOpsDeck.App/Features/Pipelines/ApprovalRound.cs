@@ -135,6 +135,9 @@ public sealed class ApprovalRounds
         return _shared.GetValue(connection, c => new ApprovalRounds(c, time));
     }
 
+    /// <summary>The instance of <paramref name="connection"/> once a list has made it, else null.</summary>
+    public static ApprovalRounds? Peek(ActiveConnection connection) => _shared.TryGetValue(connection, out var rounds) ? rounds : null;
+
     /// <summary>
     /// The round <paramref name="reader"/>'s refresh reads in: the one the other list started less than
     /// <see cref="JoinWithin"/> ago, else a new one. A list never gets the same round twice, so every refresh of it reads.
@@ -158,8 +161,8 @@ public sealed class ApprovalRounds
     }
 
     /// <summary>
-    /// The next refresh starts a new round: someone asked for a read (F5, a confirm on production) or an approval was
-    /// answered, so nothing read before counts.
+    /// The next refresh starts a new round: someone asked for a read (F5, a confirm on production), an approval was
+    /// answered, or the app started, cancelled or reran a run, so nothing read before counts.
     /// </summary>
     public void Outdate()
     {

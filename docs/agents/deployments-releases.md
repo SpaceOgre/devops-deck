@@ -545,7 +545,7 @@ Requests (`RequestCountTests`, `LoadVersionTagsTests`, `LoadVersionContentsTests
 | What | Call | Requests |
 |---|---|---|
 | Iterations | `GET {project}/{team}/_apis/work/teamsettings/iterations` | [shared](platform.md#sync): at most 1 in 10 minutes, and at F5 |
-| The repository's id | `GET {project}/_apis/git/repositories` | 1, only when the value has none (first load, a cache of another version); shared likewise |
+| The repository's id | `GET {project}/_apis/git/repositories` | 1, only when the value has none (first load, a cache of another version, not found); shared, and read again at F5 |
 | Version tags | `GET {project}/_apis/git/repositories/{repository}/refs?filter=tags/{prefix}&peelTags=true&$top=1000` | 1 per refresh (1 per 1000 tags, at most 2) |
 | Lightweight tags' dates | `POST …/repositories/{repository}/commitsbatch` `{ids}` | 1 per 100 new tags among the newest 30, once |
 | Annotated tags' dates | `GET …/repositories/{repository}/annotatedtags/{objectId}` | 1 per new annotated tag among the newest 30, once, 6 at a time |
