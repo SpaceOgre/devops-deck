@@ -60,6 +60,27 @@ public static class KeyRepeat
         top.AddHandler(InputElement.KeyUpEvent, (_, e) => state.Held.Up(e.Key), RoutingStrategies.Tunnel, handledEventsToo: true);
     }
 
+    /// <summary>
+    /// Whether a key-down in a menu opened from <paramref name="opener"/> repeats a held key, also one held from before the
+    /// menu opened. Counted with the window's keys, which need not pass the window; <see cref="MenuKeyUp"/> is its other half.
+    /// </summary>
+    public static bool IsRepeatInMenu(Visual opener, KeyEventArgs e)
+    {
+        ArgumentNullException.ThrowIfNull(e);
+        if (StateOf(opener) is { } state && !ReferenceEquals(state.LastDown, e))
+        {
+            (state.LastDown, state.LastWasRepeat) = (e, state.Held.Down(e.Key));
+        }
+
+        return IsRepeat(opener, e);
+    }
+
+    /// <summary>A key let go in a menu opened from <paramref name="opener"/>: it is not held once the menu has closed.</summary>
+    public static void MenuKeyUp(Visual opener, Key key) => StateOf(opener)?.Held.Up(key);
+
+    private static State? StateOf(Visual visual) =>
+        TopLevel.GetTopLevel(visual) is { } top && _states.TryGetValue(top, out var state) ? state : null;
+
     /// <summary>Input went elsewhere: forgets the held key of <paramref name="top"/>.</summary>
     public static void Forget(TopLevel top)
     {
@@ -71,8 +92,7 @@ public static class KeyRepeat
 
     /// <summary>Whether <paramref name="e"/>, a key-down under <paramref name="visual"/>, repeats a held key (false where nothing watches).</summary>
     public static bool IsRepeat(Visual visual, KeyEventArgs e) =>
-        TopLevel.GetTopLevel(visual) is { } top && _states.TryGetValue(top, out var state)
-            && ReferenceEquals(state.LastDown, e) && state.LastWasRepeat;
+        StateOf(visual) is { } state && ReferenceEquals(state.LastDown, e) && state.LastWasRepeat;
 
     private sealed class State
     {

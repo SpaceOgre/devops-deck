@@ -99,10 +99,6 @@ public sealed partial class PullRequestRowViewModel(int id) : FetchedRow, IPaneS
     [ObservableProperty]
     public partial IReadOnlyList<PullRequestBadge> Badges { get; private set; } = [];
 
-    /// <summary>The labels at the top of the detail pane: checks and reviews in words.</summary>
-    [ObservableProperty]
-    public partial IReadOnlyList<PullRequestBadge> Summary { get; private set; } = [];
-
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ChecksSummaryText))]
     public partial IReadOnlyList<CheckRow> Checks { get; private set; } = [];
@@ -202,13 +198,9 @@ public sealed partial class PullRequestRowViewModel(int id) : FetchedRow, IPaneS
     [ObservableProperty]
     public partial IReadOnlyList<CheckRow> ReviewerPolicies { get; private set; } = [];
 
-    /// <summary>What a waiting review state waits for ("Waiting for Noor Sample (required reviewer)"), or null.</summary>
+    /// <summary>The reviewers' heading: how many approved (<see cref="PullRequestPresenter.ApprovedText"/>), or null.</summary>
     [ObservableProperty]
-    public partial string? ReviewWaitingText { get; private set; }
-
-    /// <summary>A line under the title in the detail pane: who set auto-complete, the queue, conflicts.</summary>
-    [ObservableProperty]
-    public partial string? StateLine { get; private set; }
+    public partial string? ApprovedText { get; private set; }
 
     public string Description => FullDescription ?? Snapshot?.Description ?? string.Empty;
 
@@ -483,12 +475,10 @@ public sealed partial class PullRequestRowViewModel(int id) : FetchedRow, IPaneS
         IsAbandoned = pr.State == PullRequestState.Abandoned;
         MergeQueue = PullRequestPresenter.DescribeQueue(pr, now);
         Badges = PullRequestPresenter.RowBadges(pr, now);
-        Summary = PullRequestPresenter.SummaryBadges(pr);
         Checks = WithQueuedAgain(PullRequestPresenter.Checks(pr, showAutoCompleteOnlyChecks: !DetailsOutdated), now);
         Reviewers = PullRequestPresenter.Reviewers(pr);
         ReviewerPolicies = PullRequestPresenter.ReviewerPolicies(pr);
-        ReviewWaitingText = PullRequestPresenter.WaitingForText(pr);
-        StateLine = PullRequestPresenter.StateLine(pr, now);
+        ApprovedText = PullRequestPresenter.ApprovedText(pr);
         OnPropertyChanged(nameof(Description));
         OnPropertyChanged(nameof(HasDescription));
         OnPropertyChanged(nameof(HasChecks));

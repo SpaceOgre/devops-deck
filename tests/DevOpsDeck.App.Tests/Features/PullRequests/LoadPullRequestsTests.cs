@@ -147,7 +147,7 @@ public class LoadPullRequestsTests
                 RunUrl = "https://dev.azure.com/fabrikam-sample/Sample%20Project/_build/results?buildId=9211",
                 HasPriorityLabel = false,
             });
-        await Assert.That(PullRequestPresenter.StateLine(pr, _now)).EndsWith("· On the platform, missing: Minimum number of reviewers, Comment requirements");
+        await Assert.That(PullRequestPresenter.DescribeQueue(pr, _now)).IsEqualTo("On the platform, missing: Minimum number of reviewers, Comment requirements");
     }
 
     [Test]

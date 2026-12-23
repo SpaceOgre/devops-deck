@@ -1,39 +1,12 @@
 <!--
-  The selected pull request of the merge queue: the queue's strip (its place and what the queue is doing in the queue's
-  own words, the queue it is in and since when, Make priority and Remove priority) above the pull request slice's own
-  detail pane, with its tabs and actions.
+  The selected pull request of the merge queue: the pull request slice's own detail pane, whose attention box says its place
+  and what the queue is doing, and whose More has Make priority, Remove priority and the last queue run.
 -->
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
              xmlns:pr="using:DevOpsDeck.App.Features.PullRequests"
              xmlns:mq="using:DevOpsDeck.App.Features.MergeQueue"
              x:Class="DevOpsDeck.App.Features.MergeQueue.MergeQueueDetailView"
              x:DataType="mq:MergeQueueDetailViewModel">
-    <DockPanel>
-        <Border DockPanel.Dock="Top" IsVisible="{Binding HasSelection}"
-                Background="{DynamicResource Surface.Panel}"
-                BorderBrush="{DynamicResource Border.Subtle}"
-                BorderThickness="{StaticResource Edge.Bottom}"
-                Padding="{StaticResource Inset.Panel}">
-            <c:ReadableWidth>
-                <DockPanel>
-                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="{StaticResource Space.2}" VerticalAlignment="Center">
-                        <c:ActionButton For="{Binding MakePriorityAction}" />
-                        <c:ActionButton For="{Binding RemovePriorityAction}" />
-                        <c:ActionButton For="{Binding QueueRunAction}" />
-                    </StackPanel>
-                    <StackPanel Spacing="{StaticResource Space.1}" VerticalAlignment="Center" Margin="{StaticResource Inset.TrailingGap}">
-                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space.2}">
-                            <c:GlyphIcon Data="{StaticResource Icon.MergeQueue}" Foreground="{DynamicResource Text.Secondary}" VerticalAlignment="Center" />
-                            <SelectableTextBlock Grid.Column="1" Classes="title" Text="{Binding QueueLine}" TextWrapping="Wrap" VerticalAlignment="Center" />
-                            <c:Badge Grid.Column="2" Text="Priority" Tone="Waiting" IsVisible="{Binding Selected.IsPriority, FallbackValue=False}" VerticalAlignment="Center" />
-                        </Grid>
-                        <TextBlock Classes="small muted" Text="{Binding QueueNote}" TextWrapping="Wrap" />
-                    </StackPanel>
-                </DockPanel>
-            </c:ReadableWidth>
-        </Border>
-        <pr:PullRequestDetailView DataContext="{Binding PullRequest}" />
-    </DockPanel>
+    <pr:PullRequestDetailView DataContext="{Binding PullRequest}" />
 </UserControl>

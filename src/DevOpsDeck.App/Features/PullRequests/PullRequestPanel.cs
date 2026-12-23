@@ -751,6 +751,7 @@ public sealed partial class PullRequestPanel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(Status));
         OnPropertyChanged(nameof(AllActiveCutText));
         OnPropertyChanged(nameof(IsAllActiveEmpty));
+        Detail.Top.RefreshRead();
     }
 
     partial void OnIsOtherExpandedChanged(bool value)
@@ -772,5 +773,6 @@ public sealed partial class PullRequestPanel : ObservableObject, IDisposable
     {
         OnPropertyChanged(nameof(Error));
         OnPropertyChanged(nameof(Status));
+        Detail.Top.RefreshRead();
     }
 }

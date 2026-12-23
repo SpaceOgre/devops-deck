@@ -313,7 +313,7 @@ public class LinksBesideTests
         await tab.WhenIdleAsync();
         var detail = tab.Detail;
 
-        await Assert.That(detail.Selected!.Summary[0].Text).IsEqualTo("Completed");
+        await Assert.That(detail.Top.Badge!.Text).IsEqualTo("Completed");
         foreach (var action in new[]
         {
             detail.ApproveAction, detail.ApproveWithSuggestionsAction, detail.WaitForAuthorAction, detail.RejectAction,

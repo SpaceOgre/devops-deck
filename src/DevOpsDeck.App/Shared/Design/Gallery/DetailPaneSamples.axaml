@@ -40,7 +40,7 @@
                 <TextBlock Classes="muted" Text="feature/export-retry into main" TextWrapping="Wrap" />
             </c:PaneHeader>
             <c:AttentionBox Status="Waiting" Title="Waits for Noor Sample" Detail="1 required check is running" />
-            <c:ActionRow x:Name="ReviewRow" More="{Binding PullRequestMore}">
+            <c:ActionRow x:Name="ReviewRow" Subject="!4821" More="{Binding PullRequestMore}">
                 <c:ActionMenuButton Classes="primary" For="{Binding Approve}" Entries="{Binding Votes}" MenuName="Other votes"
                                     c:ActionRow.Shortens="1" c:ActionRow.DropsText="3" />
                 <c:ActionButton For="{Binding AutoComplete}" c:ActionRow.Leaves="4" />
@@ -62,7 +62,7 @@
 
         <!-- A vote given: the whole button opens the menu. Auto-complete is on, and a note stands at the row's end. -->
         <StackPanel Classes="pane">
-            <c:ActionRow x:Name="VotedRow" More="{Binding PullRequestMore}" Note="2nd in the merge queue">
+            <c:ActionRow x:Name="VotedRow" Subject="!4822" More="{Binding PullRequestMore}" Note="2nd in the merge queue">
                 <c:ActionMenuButton Text="You approved with suggestions" ShortText="Approved" Entries="{Binding GivenVotes}"
                                     c:ActionRow.Shortens="1" c:ActionRow.DropsText="3">
                     <c:ActionMenuButton.Leading>
@@ -89,7 +89,7 @@
                     <c:Badge Text="Draft" Tone="Draft" />
                 </c:PaneHeader.Badge>
             </c:PaneHeader>
-            <c:ActionRow x:Name="DraftRow" More="{Binding PullRequestMore}" Reason="A draft takes no votes and no auto-complete: publish it first.">
+            <c:ActionRow x:Name="DraftRow" Subject="!4830" More="{Binding PullRequestMore}" Reason="A draft takes no votes and no auto-complete: publish it first.">
                 <c:ActionButton Classes="primary" For="{Binding Publish}" />
                 <c:ActionMenuButton For="{Binding ApproveDraft}" Entries="{Binding Votes}" MenuName="Other votes" IsEnabled="False"
                                     c:ActionRow.Shortens="1" />
@@ -105,7 +105,7 @@
                     <c:GlyphIcon Data="{StaticResource Icon.Issue}" Foreground="{DynamicResource Text.Secondary}" />
                 </c:PaneHeader.Leading>
             </c:PaneHeader>
-            <c:ActionRow x:Name="StateRow" More="{Binding PullRequestMore}">
+            <c:ActionRow x:Name="StateRow" Subject="4101" More="{Binding PullRequestMore}">
                 <c:ActionMenuButton Text="In review by the whole platform group" Entries="{Binding States}">
                     <c:ActionMenuButton.Leading>
                         <c:ColourDot Status="Waiting" />
@@ -148,7 +148,7 @@
             <c:AttentionBox Status="Failed" Title="Integration tests failed: 6 of 1,102 tests" Detail="Finds_couch_for_sofa: expected 3 results, got 0">
                 <Button Content="Show the tests" />
             </c:AttentionBox>
-            <c:ActionRow x:Name="RunRow" More="{Binding PullRequestMore}">
+            <c:ActionRow x:Name="RunRow" Subject="20261214.1" More="{Binding PullRequestMore}">
                 <c:ActionButton Classes="primary" For="{Binding Rerun}" />
                 <c:ActionButton For="{Binding RunNew}" />
             </c:ActionRow>

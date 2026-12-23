@@ -10,8 +10,7 @@ using DevOpsDeck.App.UiTests.Support;
 namespace DevOpsDeck.App.UiTests.Features.MergeQueue;
 
 /// <summary>
-/// The page's texts that may be long, in a window: the strip's sentence, which is the queue's own and wraps beside its
-/// buttons, and the line that says the queue is not described, beside How and Hide.
+/// The page's texts that may be long, in a window: the queue's own sentence in the pane's attention box, which wraps, and the line that says the queue is not described, beside How and Hide.
 /// </summary>
 public class MergeQueuePageLayoutTests
 {
@@ -20,7 +19,7 @@ public class MergeQueuePageLayoutTests
     private static readonly int[] _widths = [1440, 1100, 900];
 
     [Test]
-    public async Task A_long_sentence_and_the_line_on_an_undescribed_queue_wrap_beside_their_buttons()
+    public async Task A_long_sentence_wraps_in_the_attention_box_and_the_line_on_an_undescribed_queue_beside_its_buttons()
     {
         var problems = await HeadlessApp.RunAsync(async () =>
         {
@@ -43,12 +42,12 @@ public class MergeQueuePageLayoutTests
             {
                 window.Width = width;
                 Layouts.Settle(window);
-                var strip = view.GetVisualDescendants().OfType<MergeQueueDetailView>().Single();
-                var sentence = strip.GetVisualDescendants().OfType<SelectableTextBlock>().First(t => t.Text?.Contains(Long, StringComparison.Ordinal) == true);
-                Check(sentence, [.. strip.GetVisualDescendants().OfType<ActionButton>().Take(3)], $"the strip at {width}");
-                if (width == 900 && sentence.Bounds.Height < 2 * sentence.FontSize)
+                var box = view.GetVisualDescendants().OfType<AttentionBox>().Single(b => b.IsEffectivelyVisible);
+                var sentence = box.GetVisualDescendants().OfType<TextBlock>().First(t => t.Text?.Contains(Long, StringComparison.Ordinal) == true);
+                Check(sentence, [.. view.GetVisualDescendants().OfType<ActionRow>().Single().GetVisualDescendants().OfType<Button>()], $"the box at {width}");
+                if (!Boxes.Of(box, window).Contains(Boxes.Of(sentence, window)) || (width == 900 && sentence.Bounds.Height < 2 * sentence.FontSize))
                 {
-                    found.Add("the strip's sentence does not wrap at 900");
+                    found.Add($"the queue's sentence is cut or does not wrap at {width}");
                 }
 
                 var line = view.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == MergeQueueRules.NotDescribedText);

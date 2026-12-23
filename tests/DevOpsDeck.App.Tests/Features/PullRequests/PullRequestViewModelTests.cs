@@ -41,7 +41,6 @@ public class PullRequestViewModelTests
         await Assert.That(row.Status).IsEqualTo(StatusKind.Failed);
         await Assert.That(row.Badges.Select(b => b.Text)).IsEquivalentTo(
             ["Conflict", "Queue 2nd", "Approved", "3 comments", "Auto-complete"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
-        await Assert.That(row.StateLine).IsEqualTo("Auto-complete set by Noor Sample · Car 2: inspection under way · Merge conflicts · 3 comments");
         await Assert.That(row.Checks.Single()).IsEqualTo(new CheckRow("sample CI", StatusKind.Running, "running · required"));
         await Assert.That(row.Reviewers.Select(r => (r.Name, r.Metadata))).IsEquivalentTo(
             [("Alex Example (you)", "Approved · required"), ("Reviewers", "No vote · group")], TUnit.Assertions.Enums.CollectionOrdering.Matching);
@@ -53,22 +52,6 @@ public class PullRequestViewModelTests
         await Assert.That(row.Badges[4].IsAutoCompleteIcon).IsTrue();
         await Assert.That(row.Badges[4].HasCompactText).IsFalse();
         await Assert.That(row.Badges[4].Tip).IsEqualTo("Auto-complete set by Noor Sample");
-    }
-
-    [Test]
-    public async Task The_state_line_names_the_merge_strategy_auto_complete_will_use()
-    {
-        var row = new PullRequestRowViewModel(42);
-        var pr = Snapshot.Sample() with
-        {
-            AutoCompleteSetBy = "Noor Sample",
-            Completion = new CompletionSettings(PullRequestMergeStrategy.Squash, true, true),
-        };
-
-        row.Update(pr, pr.CreatedAt!.Value);
-
-        await Assert.That(row.StateLine).IsEqualTo("Auto-complete set by Noor Sample (Squash commit)");
-        await Assert.That(PullRequestPresenter.AutoCompleteLine("Noor Sample", null)).IsEqualTo("Auto-complete set by Noor Sample");
     }
 
     [Test]
@@ -142,7 +125,7 @@ public class PullRequestViewModelTests
         await Assert.That(detail.AutoCompleteUnavailableReason).IsEqualTo("Votes and auto-complete are off on a draft; publish it first.");
 
         detail.Selected = panel.NeedsMyReview.Single(r => r.Id == 4830);
-        await Assert.That(detail.CanVote).IsTrue();
+        await Assert.That(detail.Top.OffersVote).IsTrue();
         await Assert.That(detail.ResetVoteAction.Command.CanExecute(null)).IsFalse();
         await Assert.That(detail.ResetVoteAction.UnavailableReason).IsEqualTo("You have not voted on this pull request.");
         await Assert.That(detail.StartAction("no-such-action")).IsFalse();
@@ -159,7 +142,7 @@ public class PullRequestViewModelTests
 
         detail.Selected = panel.CreatedByMe.Single(r => r.Id == 4821);
 
-        await Assert.That(detail.CanVote).IsTrue();
+        await Assert.That(detail.Top.OffersVote).IsTrue();
         await Assert.That(detail.ApproveAction.Command.CanExecute(null)).IsTrue();
         await Assert.That(detail.ApproveWithSuggestionsAction.Command.CanExecute(null)).IsTrue();
         await Assert.That(detail.WaitForAuthorAction.Command.CanExecute(null)).IsTrue();
