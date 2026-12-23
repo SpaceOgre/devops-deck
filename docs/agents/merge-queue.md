@@ -128,15 +128,14 @@ there or what Azure DevOps shows (auto-complete, labels, a status's state). Its 
   chosen, as on the Pull requests page (whose rule is the first row shown, with no pick kept); a pick that leaves the
   queue (merged, or auto-complete cancelled) stays in its place, uncounted and read by id after each refresh, until another
   is selected, a filter or queue is chosen or the page is left (`RowSelection.Kept`); it cannot be given priority, and the
-  strip says "No longer in the merge queue", with the queue's own words when it removed it. The priority actions act on the selection as before.
-- **Detail pane**: a strip with the queue's sentence (`MergeQueueDetailViewModel.QueueLine`, as the pull request pane
-  says it), the Priority badge, a note (the age's tooltip) and three buttons
-  (**Last queue run**: the latest status's `targetUrl`, opened in the browser through `ActionRequest.OpenInBrowser`, off
-  when the status has none; Make priority; Remove priority), then the pull request slice's own pane
-  (`PullRequestDetailView` on an inner `PullRequestDetailViewModel` whose host is `MergeQueuePanel`): its tabs, actions,
-  keys, Copy and links are the pull request slice's. The selection is the page's own `RowSelection`; the inner pane's
-  selection follows it (it never auto-selects by itself). `SubjectContent` is the inner pane, so the palette's pull
-  request commands act on it; the page's keys are the pull request kind's (`MergeQueueKeyboard`).
+  attention box says "No longer in the merge queue", with the queue's own words when it removed it. The priority actions act on the selection as before.
+- **Detail pane**: the pull request slice's own (`PullRequestDetailView` on an inner `PullRequestDetailViewModel` whose host
+  is `MergeQueuePanel`), given the queue's words (`PullRequestPaneTop.SetQueue`): its
+  [attention box](pull-requests.md#above-the-tabs) always says the queue's sentence (`MergeQueueDetailViewModel.QueueLine`)
+  and note, with the Priority badge. More starts with Make priority or Remove priority, and **Last queue run** (the latest
+  status's `targetUrl`, opened through `ActionRequest.OpenInBrowser`, off without one). The selection is the page's own
+  `RowSelection`; the inner pane's follows it. `SubjectContent` is the inner pane, so the palette's pull request commands act
+  on it; the page's keys are the pull request kind's (`MergeQueueKeyboard`).
 - **Footer and palette**: the one footer with the pull request kind's keys and the filter's `/` (`HasFilter`). The page's
   palette commands (`MergeQueueFeature.Commands`, only on this page): "Merge queue: show only orders-api → main" for each
   other known queue (and "show all queues" when one is chosen), each with its count, "Merge queue: forget the empty queue
@@ -212,7 +211,7 @@ A pull request's checks also name the queue's own runs: `mergeQueue.runTag` in t
   repository and branch (a draft once published); Cancel leaves it and loses the place (nothing
   when its last word is left or removed). The requests are unchanged.
 - **No key**: the selection's kind is the pull request kind (A, C, 1–4 and the rest are taken, and the same kind is
-  shared with home and the side pane), so no free key fits both; they are the detail strip's buttons and the page's
+  shared with home and the side pane), so no free key fits both; they are lines of the pane's More and the page's
   palette commands ("Merge queue: make priority", only while it can run). `--action make-priority` and
   `remove-priority` send at once, so they run only in fixture mode.
 

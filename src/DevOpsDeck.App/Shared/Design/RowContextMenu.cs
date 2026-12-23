@@ -11,7 +11,7 @@ namespace DevOpsDeck.App.Shared.Design;
 /// The right-click menu of a list row (and the menu key, or Shift+F10, on the focused row): Copy id, Copy link and Open in
 /// browser, for every kind of row a page lists. It selects the row first, as a click does, so the commands act on the
 /// row the menu was opened on through the page's own actions (<c>copy-id</c>, <c>copy-link</c>, <c>open</c>), with their
-/// checks and toasts. Attached by <see cref="ListKeyboard.Attach"/> to a page's view; it applies to every list whose
+/// checks and toasts; the menu closes when another row is selected under it. Attached by <see cref="ListKeyboard.Attach"/> to a page's view; it applies to every list whose
 /// selection is shown with <see cref="ListSelection"/>.
 /// </summary>
 public static class RowContextMenu
@@ -47,7 +47,18 @@ public static class RowContextMenu
                 }
 
                 rows.SelectRow(item);
-                Create(startAction).Open(container);
+                var menu = Create(name => rows.SelectedItem == item && startAction(name));
+                void OnSelectionChanged(object? list, EventArgs change)
+                {
+                    if (rows.SelectedItem != item)
+                    {
+                        menu.Close();
+                    }
+                }
+
+                rows.SelectionChanged += OnSelectionChanged;
+                menu.Closed += (_, _) => rows.SelectionChanged -= OnSelectionChanged;
+                menu.Open(container);
                 e.Handled = true;
             },
             RoutingStrategies.Bubble);
@@ -64,6 +75,8 @@ public static class RowContextMenu
             entry.Click += (_, _) => startAction(action);
             menu.Items.Add(entry);
         }
+
+        MenuKeys.Attach(menu, () => menu.PlacementTarget ?? menu.Parent as Visual);
 
         return menu;
     }

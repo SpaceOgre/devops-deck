@@ -143,6 +143,20 @@ public sealed partial class PullRequestLists : ObservableObject, ISharedSources,
         (row.Group == PullRequestGroup.CreatedByMe ? CreatedSource : ReviewingSource).RefreshNow();
     }
 
+    /// <summary>The read of the list <paramref name="row"/> is in, also of All active's and the abandoned ones.</summary>
+    public (DateTimeOffset? At, bool Failed) LastRead(PullRequestRowViewModel row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        var source = row.Group switch
+        {
+            PullRequestGroup.CreatedByMe => CreatedSource,
+            PullRequestGroup.AllActive => AllPullRequestLists.Peek(Connection)?.Source,
+            PullRequestGroup.Abandoned => (AbandonedPullRequestLists.Peek(Connection, wholeProject: false) ?? AbandonedPullRequestLists.Peek(Connection, wholeProject: true))?.Source,
+            _ => ReviewingSource,
+        };
+        return (source?.LastUpdated, source?.LastError is not null);
+    }
+
     public void Reactivated(PullRequestRowViewModel row)
     {
         ArgumentNullException.ThrowIfNull(row);

@@ -16,9 +16,10 @@ all of this.
   counting it would turn every summary red. Then the latest status (highest id) of each context no status policy
   covers. Not applicable is no check at all, so it never counts as passed.
 - **Required** means the configuration's `isBlocking`. A status without a policy blocks nothing, so it is optional.
-- **The summary** (`PullRequestRules.ChecksSummary`: the row's dot and the header's badge) is the worst of the
+- **The summary** (`PullRequestRules.ChecksSummary`: the row's dot, and the phone app's badge) is the worst of the
   required ones only. With none required it comes from the optional ones, but a failure there is a warning, never
-  failed. Optional failures are still named, in the badge and the row's tooltip.
+  failed. Optional failures are still named, in the row's tooltip and the line above the checks. The desktop pane says the required ones in its [attention
+  box](pull-requests.md#above-the-tabs).
 - **The line above the list** (`PullRequestPresenter.ChecksSummaryLine`) counts an expired check as expired whatever
   its old status said: it must be queued again before it counts. It adds the merge state from `mergeStatus`, and
   nothing while that is queued or unknown. Azure DevOps gives no time for the last merge check, so the line gives

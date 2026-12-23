@@ -260,8 +260,8 @@ data is copied):
 
 Each key is the one icon of its kind wherever the app shows it, and code names it only through `Shared/Items/KindIcons`
 (a kind with a rail page uses that page's key), so a redraw of the rail reaches every place at once: the rail (the
-page's `PageDefinition.IconKey`); a pull request's row, mention chip, palette row and side pane tab (`Icon.PullRequest`)
-and the Merge queue pane's header (`Icon.MergeQueue`); a pipeline run's row subject, palette row (`PipelineRunPeek`, and
+page's `PageDefinition.IconKey`); a pull request's row, mention chip, palette row, side pane tab and pane
+header (`Icon.PullRequest`); a pipeline run's row subject, palette row (`PipelineRunPeek`, and
 `PaletteItems` for a pasted link or number), side pane tab and links to it from a release, a deploy target and an approval
 (`KindIcons.PipelineRun`, the Pipelines page's icon); a deploy target's row and a deploy approval's row, tab and links
 (`Icon.Deployment`: an approval is a deployment's); a version's row and header (`Icon.Release`); a work item before its
@@ -347,7 +347,8 @@ What a detail pane is made of, from the top. The panes take them over one after 
     `ActionRow.Leaves` (to More). What states no step shortens, then leaves, from the right. The first button and More never go.
     The rule is `ActionRowLayout`.
   - **Every action is in the row or in More, with the same key.** Leave out a button that does not apply with
-    `ActionRow.IsOffered="False"`, never with `IsVisible`: the row sets that itself.
+    `ActionRow.IsOffered="False"`, never with `IsVisible`: the row sets that itself. In More a button keeps its words, its
+    parameter and whether the view turned it off, and a menu button is a line to read over its own lines, between two rules.
   - `More` takes the pane's own lines (`MenuEntry`) in any order. It shows what left the row, then the pane's own, then Copy id,
     Copy link and Open in browser, on every pane (`MenuEntry.More`).
   - `Note` is a few muted words at the right end. `Reason` says under the row why a button is off, since a button that is off
@@ -357,15 +358,25 @@ What a detail pane is made of, from the top. The panes take them over one after 
   cannot be done says why (`Reason`), and one without a command is only read.
 - **`FactsGrid`** with `Fact`s (`Label`, `Text`, `Leading`, `Note`, or a link as the content): two to four columns
   (`Size.Fact.Min`). A fact without a value is not there and leaves no hole: never an empty label, never 0 for what is not known.
+- **`FoldedContent`**: a long text cut at `Size.Folded` with **Show all** under it. What is only a little longer shows whole; a
+  link reached with Tab below the cut opens it.
 - **`SectionPair`**: two sections beside each other while each gets `Size.Section.Min`, else under each other.
 
 Keys: Tab reaches each button and More. Enter presses a button of the row only while it shows the focus ring; after j or k the
-keyboard is the pane's again, so Enter opens the link. Alt+Down opens a button's menu, and an open menu keeps its keys: Esc
-closes it and nothing else (`ListKeyboard`).
+keyboard is the pane's again, so Enter opens the link. Alt+Down opens a button's menu. An open menu, also a row's right-click
+menu, keeps its keys from the page (`MenuKeys`): as in a Windows menu whose underlined letter chooses its line, the key a line
+shows chooses that line, a line that is off does nothing, and Esc closes the menu and nothing else. A held key acts once.
+
+**A menu never acts on another item than the one it was opened for.** Every `ActionRow` names its item in `Subject` (its id; a
+test fails without it): when it changes, the open menu closes, and a line chosen just before does nothing.
 
 What must change together: a width where the pieces change goes into `LayoutWidths.Named`. Checked by `ActionRowLayoutTests` and
 `MenuEntryTests` (the order), `DetailPiecesLayoutTests` (every width, also with large text) and `ActionRowKeysTests` (menus,
 focus, what a screen reader gets). `--gallery details` shows them all.
+
+**A panel whose `ArrangeOverride` uses what `MeasureOverride` worked out calls `InvalidateArrange()` in its measure.** Avalonia
+does not place the parts again when only the constraint changed and the panel's slot is the same: a tab whose count came while
+the header above it wrapped lay under the next one.
 
 ### Readable width
 
@@ -387,7 +398,7 @@ headers and tab bars, and a centred column would move with every divider drag.
   body is capped with it (the work item pane's Environments table keeps its own narrower `Size.EnvironmentTable.Max`; a
   Markdown table or code block lays out inside the cap by its own rules).
 - **Capped**: every detail pane's header (title, facts, action buttons, reason lines) and body: the pull request pane's
-  Overview (checks, reviewers, work items, description), Comments, Files (the summary, and the file tree's filter
+  Overview (description, checks, reviewers, work items), Comments, Files (the summary, and the file tree's filter
   row and rows: a file's counts and browser button stay near its name; beside a diff the tree's column is far narrower,
   so nothing changes there) and Commits; the work item pane's Overview (texts, children, Environments) and Discussion;
   the run pane's stages and jobs; the approval pane; a deploy target; a release version.
