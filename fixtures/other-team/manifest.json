@@ -572,7 +572,7 @@
     },
     {
       "path": "Billing Engine/_apis/build/builds/6204/logs/1",
-      "file": "pipelines/logs/6204-1.txt"
+      "file": "pipelines/joblogs/6204-1.txt"
     },
     {
       "path": "Billing Engine/_apis/build/builds/6204/timeline",
@@ -580,11 +580,11 @@
     },
     {
       "path": "Billing Engine/_apis/build/builds/6203/logs/1",
-      "file": "pipelines/logs/6203-1.txt"
+      "file": "pipelines/joblogs/6203-1.txt"
     },
     {
       "path": "Billing Engine/_apis/build/builds/6203/logs/2",
-      "file": "pipelines/logs/6203-2.txt"
+      "file": "pipelines/joblogs/6203-2.txt"
     },
     {
       "path": "Billing Engine/_apis/build/builds/6203/timeline",
@@ -592,11 +592,11 @@
     },
     {
       "path": "Billing Engine/_apis/build/builds/6202/logs/1",
-      "file": "pipelines/logs/6202-1.txt"
+      "file": "pipelines/joblogs/6202-1.txt"
     },
     {
       "path": "Billing Engine/_apis/build/builds/6202/logs/2",
-      "file": "pipelines/logs/6202-2.txt"
+      "file": "pipelines/joblogs/6202-2.txt"
     },
     {
       "path": "Billing Engine/_apis/build/builds/6202/timeline",
@@ -604,15 +604,15 @@
     },
     {
       "path": "Billing Engine/_apis/build/builds/6201/logs/1",
-      "file": "pipelines/logs/6201-1.txt"
+      "file": "pipelines/joblogs/6201-1.txt"
     },
     {
       "path": "Billing Engine/_apis/build/builds/6201/logs/2",
-      "file": "pipelines/logs/6201-2.txt"
+      "file": "pipelines/joblogs/6201-2.txt"
     },
     {
       "path": "Billing Engine/_apis/build/builds/6201/logs/3",
-      "file": "pipelines/logs/6201-3.txt"
+      "file": "pipelines/joblogs/6201-3.txt"
     },
     {
       "path": "Billing Engine/_apis/build/builds/6201/timeline",
@@ -624,7 +624,7 @@
     },
     {
       "path": "Billing Engine/_apis/test/codecoverage",
-      "file": "pipelines/coverage-none.json"
+      "file": "pipelines/no-coverage.json"
     },
     {
       "path": "Billing Engine/_apis/test/codecoverage",

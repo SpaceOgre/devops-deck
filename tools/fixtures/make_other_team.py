@@ -385,7 +385,7 @@ def timeline(id_: int, stages: list) -> dict:
         if log:
             line = f"##[error]{message}" if message else "Everything went well."
             answer(f"{PROJECT}/_apis/build/builds/{id_}/logs/{order}",
-                   text(f"pipelines/logs/{id_}-{order}.txt", f"2026-12-14T06:41:01.0000000Z ##[section]Starting: {name} step\n2026-12-14T06:41:09.0000000Z {line}\n"))
+                   text(f"pipelines/joblogs/{id_}-{order}.txt", f"2026-12-14T06:41:01.0000000Z ##[section]Starting: {name} step\n2026-12-14T06:41:09.0000000Z {line}\n"))
     return {"id": guid(n), "changeId": 4, "records": records}
 
 
@@ -426,7 +426,7 @@ def pipelines() -> None:
         answer(f"{builds}/{id_}/timeline", write(f"pipelines/timeline-{id_}.json", timeline(id_, of)))
     none = write("pipelines/none.json", listed([]))
     answer(f"{tests}/runs", none)
-    answer(f"{tests}/codecoverage", write("pipelines/coverage-none.json", {"coverageData": [], "status": "noCoverageData"}))
+    answer(f"{tests}/codecoverage", write("pipelines/no-coverage.json", {"coverageData": [], "status": "noCoverageData"}))
     answer(f"{tests}/codecoverage", none, query="flags=1")
     answer(f"{tests}/runs", write("pipelines/tests-6202.json", listed([
         {"id": 36202, "name": "Ledger checks", "build": {"id": "6202"}, "isAutomated": True, "state": "Completed", "totalTests": 210, "incompleteTests": 0, "notApplicableTests": 0,
