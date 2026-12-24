@@ -163,7 +163,9 @@ names a release phase or an environment.
 - **Find in file and Wrap** (`FindInFile`, `CodeTools`) are the same in both kinds of file. In a pull request's file, finding opens the lines
   that were left out.
 - **A hit of the code search** opens the file on the hit's branch at its line. The line comes from what the answer says, else from
-  the place it names when the word stands there, else it is the first line with the word.
+  the place it names when the word stands there, else it is the first line with the word. Its
+  branch is named on its row when it is not the default one.
+- Left as it is: a symlink shows its target's path as text, and a repository without a default branch in the answer is taken as empty.
 - **What it rests on.** Documented (REST 7.1): Items - List (`scopePath`, `recursionLevel=oneLevel`) and Items - Get, both with a
   branch as `versionDescriptor`; `isDisabled`; the code search's `repository.id`, `includeSnippet`, and `matches` with `charOffset`
   and `length`. Assumed: a file's path as `scopePath` answers that file alone, a submodule is `commit`, what is not there is a

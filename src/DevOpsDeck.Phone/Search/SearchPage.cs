@@ -38,7 +38,7 @@ public enum SearchTab
 
 /// <summary>A file that the code search found.</summary>
 /// <param name="Name">The file's name.</param>
-/// <param name="Where"><c>orders-api, src/Orders.Api/Validation</c>.</param>
+/// <param name="Where"><c>orders-api, src/Orders.Api/Validation</c>, and the branch when it is not the default one.</param>
 /// <param name="Line">The number of the line it was found in, or null when the answer does not name it.</param>
 /// <param name="Code">That line, or null.</param>
 /// <param name="Words">Where in <paramref name="Code"/> the searched words are.</param>
@@ -75,6 +75,7 @@ public sealed class SearchPage
     private readonly RepositoriesPage _repositories;
     private readonly Func<Uri, Screen?> _screenFor;
     private readonly TimeProvider _time;
+    private IReadOnlyList<Straight> _straight = [];
     private bool _isClosed;
 
     internal SearchPage(ActiveConnection connection, PhoneLists lists, SprintsPage sprints, RepositoriesPage repositories, Func<Uri, Screen?> screenFor, TimeProvider time)
@@ -106,11 +107,14 @@ public sealed class SearchPage
     /// <summary>What the app holds that matches, exact numbers first.</summary>
     public IReadOnlyList<SearchHit> OnThisPhone { get; private set; } = [];
 
-    /// <summary>The items a number or link names that the app does not hold.</summary>
-    public IReadOnlyList<Straight> Straight { get; private set; } = [];
+    /// <summary>The items a number or link names that the app does not hold; among code only a link's.</summary>
+    public IReadOnlyList<Straight> Straight => GoesStraight ? _straight : [];
 
     /// <summary>Whether there is something to ask Azure DevOps for.</summary>
     public bool CanAsk => SearchText.Searched(Text).Length > 0 && !IsAddress;
+
+    // Among code a number is something to look for.
+    private bool GoesStraight => Tab == SearchTab.WorkItems || IsAddress;
 
     private bool IsAddress => Uri.TryCreate(Text.Trim(), UriKind.Absolute, out var uri) && uri.Scheme is "https" or "http";
 
@@ -142,8 +146,7 @@ public sealed class SearchPage
     /// <summary>Enter: where a number or link goes, else null, and then Azure DevOps is to be asked.</summary>
     public Screen? Enter()
     {
-        // Among code a number is something to look for.
-        var straight = Tab == SearchTab.WorkItems || IsAddress ? Exact() : [];
+        var straight = GoesStraight ? Exact() : [];
         return straight.Count == 0 ? null
             : OnThisPhone.Select(h => h.Opens).FirstOrDefault(straight.Contains) ?? straight[0];
     }
@@ -160,7 +163,7 @@ public sealed class SearchPage
         Text = string.Empty;
         Found.Stop();
         FoundCode.Stop();
-        (OnThisPhone, Straight) = ([], []);
+        (OnThisPhone, _straight) = ([], []);
     }
 
     private async Task RunAsync(int top)
@@ -202,14 +205,14 @@ public sealed class SearchPage
         {
             var found = await SearchCode.RunAsync(_connection, text, top, withSnippets: true, ct);
             var words = CodeWords.In(text);
-            var hits = found.Files.Select(f => Hit(f, words)).ToList();
+            var hits = found.Files.Select(f => Hit(f, words, found.Files)).ToList();
             var hasMore = top < More && found.Total > found.Received;
             return new CodeInAzureDevOps(hits, found.Total, WordsFor(found.Note ?? "No code found. Azure DevOps searches the default branch, and others only when they are set up for it.",
                 found.Total, found.Received, hits.Count, hasMore), hasMore);
         });
     }
 
-    private CodeHit Hit(FoundFile file, IReadOnlyList<string> words)
+    private CodeHit Hit(FoundFile file, IReadOnlyList<string> words, IReadOnlyList<FoundFile> all)
     {
         var id = file.Web is null ? null : file.RepositoryId ?? _repositories.IdOf(file.Repository);
         if (id is { } known)
@@ -218,13 +221,20 @@ public sealed class SearchPage
         }
 
         var match = file.Matches.FirstOrDefault(m => m is { Line: not null, Snippet: not null }) ?? (file.Matches is [var first, ..] ? first : null);
-        var branch = file.Branch ?? (id is { } of ? _repositories.DefaultBranchOf(of) : null);
+        var byDefault = id is { } of ? _repositories.DefaultBranchOf(of) : null;
+        var branch = file.Branch ?? byDefault;
+
+        // Only a branch that is not the default one is named. While the default one is not known, those are named that would
+        // look the same otherwise: a repository's hits on more than one branch.
+        var isOther = file.Branch is { } on && (byDefault is { Length: > 0 } ? on != byDefault
+            : all.Any(f => f.Repository == file.Repository && f.Branch is { } other && other != on));
+        var ending = isOther ? $", on {file.Branch}" : string.Empty;
         var (line, marked) = Near(match?.Snippet, words);
 
         var folder = CodePaths.Split(file.Path).Folder;
         return new CodeHit(
             file.Name,
-            file.Web is null ? $"{file.Repository}: not a Git repository, so the app cannot open it" : folder.Length == 0 ? file.Repository : $"{file.Repository}, {folder}",
+            file.Web is null ? $"{file.Repository}: not a Git repository, so the app cannot open it" : folder.Length == 0 ? $"{file.Repository}{ending}" : $"{file.Repository}, {folder}{ending}",
             match?.Line?.ToString(CultureInfo.InvariantCulture),
             line,
             marked,
@@ -302,7 +312,7 @@ public sealed class SearchPage
             OnThisPhone = [.. pullRequests.Concat(workItems).OrderBy(h => exact.Contains(h.Opens) ? 0 : 1).Take(MaxHeld)];
         }
 
-        Straight = [.. exact
+        _straight = [.. exact
             .Where(s => !OnThisPhone.Any(h => h.Opens == s))
             .Select(s => new Straight(s switch
             {

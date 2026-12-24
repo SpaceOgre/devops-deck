@@ -295,6 +295,23 @@ public sealed class CodePageTests
     }
 
     [Test]
+    public async Task A_definition_that_only_a_picture_uses_stays()
+    {
+        const string Text = "![p][1] and [r][2]\n\n[1]: p.png\n[2]: d.md\n[3]: e.md\n";
+        await Assert.That(CodePaths.WithLinks(Text, "/", path => new Uri("https://example.com" + path)))
+            .IsEqualTo("![p][1] and [r][2]\n\n[1]: p.png\n[2]: https://example.com/d.md\n[3]: e.md\n");
+    }
+
+    /// <summary>The view gets it as it was written, and falls back to plain text for itself.</summary>
+    [Test]
+    public async Task A_readme_that_cannot_be_parsed_stays_as_it_was_written()
+    {
+        var text = "[a](b.md)\n\n" + new string('>', 5000) + " deep\n";
+        await Assert.That(() => Markdig.Markdown.Parse(text)).Throws<ArgumentException>();
+        await Assert.That(CodePaths.WithLinks(text, "/", path => new Uri("https://example.com" + path))).IsEqualTo(text);
+    }
+
+    [Test]
     public async Task A_read_that_ends_after_the_folder_closed_changes_nothing()
     {
         var until = new TaskCompletionSource();

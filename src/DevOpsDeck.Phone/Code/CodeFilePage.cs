@@ -145,7 +145,12 @@ public sealed class CodeFilePage
         File.Stop();
     }
 
-    private void OnChanged() => Changed?.Invoke();
+    private void OnChanged()
+    {
+        // Before anyone draws: marks and count belong to these rows.
+        Find.Look(Rows);
+        Changed?.Invoke();
+    }
 
     private Task ReadAsync(bool pulled)
     {
@@ -183,7 +188,6 @@ public sealed class CodeFilePage
 
     private void Show(CodeFile file)
     {
-        Find.Look(file.Rows);
         if (_wentToHit || file.Text is not { } text)
         {
             return;

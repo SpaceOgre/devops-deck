@@ -73,7 +73,8 @@ public static partial class CodePaths
 
     /// <summary>
     /// <paramref name="markdown"/> with each link to a file or folder of the repository written as its address, which the
-    /// app opens itself. Every other link, and every picture, stays as it was written.
+    /// app opens itself. Every other link, and every picture, stays as it was written. So does the whole of a text that
+    /// cannot be parsed (nested too deep): the view then shows it as plain text.
     /// </summary>
     /// <param name="markdown">The text.</param>
     /// <param name="folder">The folder its file is in.</param>
@@ -83,14 +84,22 @@ public static partial class CodePaths
         ArgumentNullException.ThrowIfNull(markdown);
         ArgumentNullException.ThrowIfNull(address);
         List<(SourceSpan Span, string Address)> found = [];
-        foreach (var node in Markdown.Parse(markdown, _pipeline).Descendants())
+        MarkdownDocument document;
+        try
         {
-            var (span, url) = node switch
-            {
-                LinkInline { IsImage: false, IsAutoLink: false, Reference: null } link => (link.UrlSpan, link.Url),
-                LinkReferenceDefinition definition => (definition.UrlSpan, definition.Url),
-                _ => (default, null),
-            };
+            document = Markdown.Parse(markdown, _pipeline);
+        }
+#pragma warning disable CA1031 // Any failure of the parser: as MarkdownView, which then falls back for itself.
+        catch (Exception)
+#pragma warning restore CA1031
+        {
+            return markdown;
+        }
+
+        foreach (var link in document.Descendants<LinkInline>().Where(l => l is { IsImage: false, IsAutoLink: false }))
+        {
+            // [text][1] has its address where 1 is defined; a definition that only a picture uses is not come to.
+            var (span, url) = link.Reference is { } definition ? (definition.UrlSpan, definition.Url) : (link.UrlSpan, link.Url);
             if (url is not null && span.Length > 0 && span.End < markdown.Length && Target(url, folder) is { } path && address(path) is { } uri)
             {
                 found.Add((span, uri.AbsoluteUri));

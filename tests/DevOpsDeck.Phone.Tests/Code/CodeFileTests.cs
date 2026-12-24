@@ -46,6 +46,42 @@ public sealed class CodeFileTests
         await Assert.That(page.Trouble).IsNull();
     }
 
+    /// <summary>What is drawn at the last change is marks and rows of the same file.</summary>
+    [Test]
+    public async Task A_file_that_changed_under_an_open_find_is_marked_anew_before_it_is_drawn()
+    {
+        var content = "a needle\nb\na needle\n";
+        using var phone = _watched.Open(path => Items(path, () => content));
+        var page = await OpenAsync(phone, "/notes.txt");
+        page.Find.Open();
+        page.Find.Type("needle");
+        await Assert.That(page.Find.Count).IsEqualTo("1 of 2");
+        (int Rows, string Count, string Lines) drawn = default;
+        page.Changed += () => drawn = (page.Rows.Count, page.Find.Count, string.Join(' ', page.Find.Lines.Keys.Select(k => k.Number)));
+        content = "b\nb\nb\na needle\n";
+        await page.RefreshAsync();
+        await Assert.That(drawn).IsEqualTo((4, "1 of 1", "4"));
+    }
+
+    [Test]
+    public async Task A_hit_beyond_what_is_shown_of_its_line_goes_to_that_line()
+    {
+        var content = "a needle\nb\n" + new string('x', FileRows.MaxLineCharacters) + " needle\n";
+        using var phone = _watched.Open(path => Items(path, () => content));
+        var search = phone.Session.Search();
+        search.Type("needle");
+        var page = phone.Session.CodeFile(new(_orders, "main", "/notes.txt", 3, content.LastIndexOf("needle", StringComparison.Ordinal)));
+        await page.OpenAsync();
+        await phone.Session.Code.Saving;
+        await Assert.That(page.Find.Target!.Value.Number).IsEqualTo("3");
+        await Assert.That(page.Find.TargetPlace).IsNull();
+        await Assert.That(page.Find.Count).IsEqualTo("1 match");
+        await Assert.That(page.Find.CanMove).IsTrue();
+        page.Find.Move(-1);
+        await Assert.That(page.Find.Target.Value.Number).IsEqualTo("1");
+        await Assert.That(page.Find.Count).IsEqualTo("1 of 1");
+    }
+
     [Test]
     public async Task One_long_line_is_cut_and_says_so()
     {
@@ -165,6 +201,9 @@ public sealed class CodeFileTests
         var page = await OpenAsync(phone, Validator);
         await Assert.That(page.Trouble!.Text).Contains("Code: Read");
     }
+
+    private static HttpResponseMessage? Items(string path, Func<string> content) =>
+        path.EndsWith("/items", StringComparison.Ordinal) ? new(HttpStatusCode.OK) { Content = new StringContent(content(), System.Text.Encoding.UTF8, "text/plain") } : null;
 
     private static async Task<CodeFilePage> OpenAsync(InventedPhone phone, string path)
     {

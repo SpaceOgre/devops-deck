@@ -44,7 +44,7 @@ public sealed class CodeSearchTests
         var page = await AskAsync(phone, "IsValid");
         var hits = page.FoundCode.Value!.Files;
         await Assert.That(hits.Select(h => h.Where)).IsEquivalentTo(
-            ["orders-api, src/Orders.Api/Validation", "orders-api, src/Orders.Api/Validation", "billing-web, src/app/invoices"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
+            ["orders-api, src/Orders.Api/Validation, on main", "orders-api, src/Orders.Api/Validation, on release/2.8", "billing-web, src/app/invoices"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
         await Assert.That(hits[0].Line).IsEqualTo("8");
         await Assert.That(hits[0].Code).StartsWith("public bool IsValid(");
         await Assert.That(hits[0].Words.Single()).IsEqualTo(new DevOpsDeck.App.Shared.Design.Diff.CharRange(12, 7));
@@ -62,6 +62,33 @@ public sealed class CodeSearchTests
         await Assert.That(_watched.Asked.Count).IsEqualTo(1);
         await Assert.That(file.Address).IsNotNull();
         await Assert.That(hits[2].Opens).IsEqualTo(new CodeFileScreen(CodeRepository(2), "main", "/src/app/invoices/invoice-table.ts"));
+    }
+
+    /// <summary>Once the default branch is known, only another one is named.</summary>
+    [Test]
+    public async Task A_hit_on_another_branch_than_the_default_one_says_so()
+    {
+        using var phone = _watched.Open();
+        await phone.Session.Code.OpenAsync();
+        var hits = (await AskAsync(phone, "IsValid")).FoundCode.Value!.Files;
+        await Assert.That(hits.Select(h => h.Where)).IsEquivalentTo(
+            ["orders-api, src/Orders.Api/Validation", "orders-api, src/Orders.Api/Validation, on release/2.8", "billing-web, src/app/invoices"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
+        await Assert.That(((CodeFileScreen)hits[1].Opens!).Branch).IsEqualTo("release/2.8");
+    }
+
+    [Test]
+    public async Task A_pasted_address_goes_straight_in_both_tabs_and_a_number_in_one()
+    {
+        using var phone = _watched.Open();
+        var page = phone.Session.Search();
+        page.Show(SearchTab.Code);
+        page.Type("https://dev.azure.com/fabrikam-sample/Sample%20Project/_workitems/edit/4120");
+        await Assert.That(page.Straight.Count + page.OnThisPhone.Count).IsEqualTo(1);
+        await Assert.That(page.Enter()).IsEqualTo(new WorkItemScreen(4120));
+        page.Type("4120");
+        await Assert.That(page.Straight).IsEmpty();
+        page.Show(SearchTab.WorkItems);
+        await Assert.That(page.Straight).IsNotEmpty();
     }
 
     /// <summary>The answer without ids: by its name when the repositories are read, else in the browser.</summary>

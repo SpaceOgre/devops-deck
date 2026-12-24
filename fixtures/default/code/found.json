@@ -63,7 +63,7 @@
       },
       "versions": [
         {
-          "branchName": "main",
+          "branchName": "release/2.8",
           "changeId": "1111111111111111111111111111111111111111"
         }
       ]

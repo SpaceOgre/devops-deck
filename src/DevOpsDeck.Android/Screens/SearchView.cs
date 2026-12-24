@@ -104,7 +104,7 @@ internal sealed class SearchView : ScreenView
             parts.Add(Part("hint", [hint], () => Line(hint)));
         }
 
-        parts.AddRange((isCode ? [] : _page.Straight).Select(s => Part($"straight {s.Words}", [], () => Ui.ListRow(
+        parts.AddRange(_page.Straight.Select(s => Part($"straight {s.Words}", [], () => Ui.ListRow(
             Ui.Icon("Icon.ChevronRight", colour: "Text.Accent"), Ui.Text(s.Words, colour: "Text.Accent"), null, s.Words, () => _shell.Navigation.Push(s.Opens)))));
         if (!isCode && _page.OnThisPhone is { Count: > 0 } held)
         {

@@ -37,7 +37,7 @@ public sealed class FindInFile
     /// <summary><c>3 of 12</c>, or that there are none.</summary>
     public string Count => TextSearch.CountText(Current, _places.Count, Text.Length > 0);
 
-    public bool CanMove => _places.Count > 1;
+    public bool CanMove => _places.Count > (Current < 0 ? 0 : 1);
 
     /// <summary>The found places by their line.</summary>
     public IReadOnlyDictionary<LineKey, FoundInLine> Lines { get; private set; } = new Dictionary<LineKey, FoundInLine>();
@@ -81,18 +81,30 @@ public sealed class FindInFile
     {
         if (_places.Count > 0)
         {
-            Current = (Current + step + _places.Count) % _places.Count;
+            Current = Current < 0 && step < 0 ? _places.Count - 1 : (Current + step + _places.Count) % _places.Count;
             Mark();
             Go();
         }
     }
 
-    /// <summary>Marks <paramref name="word"/>, without the box, beginning at <paramref name="line"/>.</summary>
+    /// <summary>
+    /// Marks <paramref name="word"/>, without the box, beginning at <paramref name="line"/>. Where the word is not among the
+    /// characters that are shown of that line, the line itself is gone to, and no place is the current one.
+    /// </summary>
     internal void Begin(string word, int line)
     {
+        var wanted = new LineKey(line.ToString(CultureInfo.InvariantCulture), LineChange.None);
         Text = word;
-        LookAgain(new LineKey(line.ToString(CultureInfo.InvariantCulture), LineChange.None));
-        Go();
+        LookAgain(wanted);
+        if (Current >= 0 && _places[Current].Line == wanted)
+        {
+            Go();
+            return;
+        }
+
+        Current = -1;
+        Mark();
+        GoTo(line);
     }
 
     internal void GoTo(int line)

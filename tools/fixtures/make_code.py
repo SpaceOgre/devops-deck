@@ -151,7 +151,7 @@ REPOSITORIES = {
         },
         "release/2.8": {
             "README.md": "# orders-api\n\nWhat runs now. See [the service](src/Orders.Api) and [the data](data).\n",
-            **{f"src/Orders.Api/{path}": SERVICE[path] for path in ["Program.cs", "Orders.Api.csproj", "Export/InvoiceExporter.cs"]},
+            **{f"src/Orders.Api/{path}": SERVICE[path] for path in ["Program.cs", "Orders.Api.csproj", "Export/InvoiceExporter.cs", "Validation/OrderValidator.cs"]},
         },
     },
     "billing-web": {
@@ -266,9 +266,9 @@ def main():
                 "repository": {"name": repository, "id": IDS[repository], "type": "git"},
                 "versions": [{"branchName": branch, "changeId": "1" * 40}]}
 
-    # The first as an answer with the line in it, the second with only what is documented, the third without a place at all.
+    # The first as an answer with the line in it, the second on another branch and with only what is documented, the third without a place at all.
     validator = "src/Orders.Api/Validation/OrderValidator.cs"
-    second = hit("orders-api", "main", validator, "IsValid", 3, False)
+    second = hit("orders-api", "release/2.8", validator, "IsValid", 3, False)
     second["matches"]["content"] = second["matches"]["content"][2:]
     third = hit("billing-web", "main", "src/app/invoices/invoice-table.ts", "IsValid", 0, False)
     write(OUT / "found.json", {"count": 3, "infoCode": 0, "results": [hit("orders-api", "main", validator, "IsValid", 3, True), second, third]})

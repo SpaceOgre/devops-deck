@@ -101,7 +101,7 @@ the app connected. Agents use fixture mode, never a real organisation; see `.cla
 `fixtures/default/code/` and the manifest's block between its two `make_code.py` lines are written by `tools/fixtures/make_code.py`, for the
 phone app: five repositories (one empty, one without a README), 200 branches, deep folders, names with spaces, `#`, `%` and `å`, a
 submodule, a binary file and one of 3 MB. Of the branches only `main`, `develop` and `release/2.8` have files. The code
-search answers `IsValid` with three hits: one with its line, one with only a place, one with neither.
+search answers `IsValid` with three hits: one with its line, one on another branch with only a place, one with neither.
 
 ### Another team's fixtures
 
