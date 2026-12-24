@@ -20,7 +20,7 @@ What is planned, in rough order. It is a direction and not a promise, and it has
 ## Later
 
 - Updates from inside the app, and signed downloads.
-- macOS: an app bundle, notifications, and someone who tries it on a Mac.
+- macOS: notifications, a download, and trying the rest on a Mac: so far the app has only been started there, with the sample data.
 - A team profile kept in one of your own repositories, that everyone on the team follows.
 - Sign-in with Microsoft Entra ID instead of a token.
 - Several organisations at once, and a build for Linux.

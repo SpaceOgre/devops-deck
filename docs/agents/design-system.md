@@ -523,6 +523,7 @@ Without `--theme` the app follows the OS light/dark setting and is dark when the
 
 A "D" cut into three layers, a deck: dark (`Text.OnAccent`) on a soft cyan (`Accent`) rounded square, both of the dark theme.
 `tools/app-icon/make_icon.py` (Python with Pillow) is the one source: it writes `src/DevOpsDeck.App/Assets/AppIcon.ico`
+`src/DevOpsDeck.App/Assets/AppIcon.icns` (macOS)
 and a 1024 px `tools/app-icon/AppIcon.png`. After a change, run `python tools/app-icon/make_icon.py --preview` and
 commit the outputs; `--preview` also writes `docs/design/app-icon-sizes.png` (16 to 48 px at true size and enlarged,
 on a dark and a light title bar; `--before <old.ico>` adds the old icon above for comparison). Look at it before
@@ -540,4 +541,8 @@ committing.
   scaling another frame.
 
 The ICO is the exe's icon (`ApplicationIcon` in the csproj, Explorer and the taskbar) and the window's (`Icon` in
-`MainWindow.axaml`, title bar and Alt+Tab). macOS needs an `.icns` made from the PNG once we bundle an `.app`.
+`MainWindow.axaml`, title bar and Alt+Tab).
+
+The ICNS is the macOS bundle's icon (`tools/macos/make-app.sh`). The script writes the container itself (PNG entries from
+16 px to 1024 px), so it needs no Mac. From 128 points up the square leaves the margin of Apple's icon grid (824 of 1024);
+the smaller frames fill their pixels. `MacBundleTests` reads it back.
