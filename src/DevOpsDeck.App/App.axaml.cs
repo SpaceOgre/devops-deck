@@ -186,7 +186,7 @@ public partial class App : Application
             NotificationRegistrar = registrar,
             NotificationMemory = snapshots,
             ViewedFiles = snapshots,
-            Updates = AppServices.CreateUpdates(settings, paths, fixtures is null ? UpdateClient.Create(time) : UpdateClient.Offline(time), AppVersion.IsRelease, isOnly: Program.Start?.Instance is not null, time, log),
+            Updates = AppServices.CreateUpdates(settings, paths, fixtures is null ? UpdateClient.Create(time) : UpdateClient.Offline(time), AppVersion.IsRelease, isOnly: Program.Start is { Update: not null } start ? start.Instance is not null : null, time, log),
         };
         StartupStages.Mark(StartupStages.Services);
         desktop.Exit += (_, _) =>

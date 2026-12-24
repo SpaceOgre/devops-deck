@@ -45,6 +45,17 @@ public sealed class UpdatesViewModelTests
         }
     }
 
+    /// <summary>Fixture mode with a published copy: it shows what an ordinary start shows, and has nothing that touches the program's folder.</summary>
+    [Test]
+    public async Task A_start_that_takes_no_part_in_updates_shows_the_button_and_has_no_exchange()
+    {
+        using var test = new TestServices();
+        var services = test.Services;
+        using var updates = AppServices.CreateUpdates(services.Settings, services.Paths, UpdateClient.Offline(services.Time), isRelease: true, isOnly: null, services.Time, services.Log);
+
+        await Assert.That((updates.CanInstall, updates.Swap)).IsEqualTo((true, null));
+    }
+
     [Test]
     [Arguments(true)]
     [Arguments(false)]
