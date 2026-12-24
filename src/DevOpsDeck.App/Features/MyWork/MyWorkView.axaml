@@ -15,6 +15,23 @@
                     BorderThickness="{StaticResource Edge.Right}">
                 <DockPanel>
                     <c:PageToolbar DockPanel.Dock="Top" Title="My work" Status="{Binding Status}" RefreshCommand="{Binding RefreshCommand}" />
+                    <!-- Several projects: all of them or one, each with how much needs me there -->
+                    <Border x:Name="ProjectRow" DockPanel.Dock="Top" BorderBrush="{DynamicResource Border.Subtle}" BorderThickness="{StaticResource Edge.Bottom}"
+                            Padding="{StaticResource Inset.3}" IsVisible="{Binding HasSeveralProjects}">
+                        <ItemsControl ItemsSource="{Binding Choices}" AutomationProperties.Name="Projects">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel ItemSpacing="{StaticResource Space.2}" LineSpacing="{StaticResource Space.2}" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="m:HomeProjectChoice">
+                                    <c:CountPill Text="{Binding Name}" Count="{Binding Count}" IsIncomplete="{Binding IsIncomplete}" IsSelected="{Binding IsSelected}" Command="{Binding Command}"
+                                                 MaxWidth="{StaticResource Size.Mention.Title}" ToolTip.Tip="{Binding ToolTip}" AutomationProperties.Name="{Binding ToolTip}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Border>
                     <!-- What is left out for lack of access, until it is closed or changes -->
                     <Grid x:Name="LeftOutRow" DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="{StaticResource Space.2}"
                           Margin="{StaticResource Inset.PaneHeader}"
@@ -29,7 +46,26 @@
                         </Button>
                     </Grid>
                     <ScrollViewer>
-                        <StackPanel x:Name="Blocks" Margin="{StaticResource Inset.1}" Spacing="{StaticResource Space.4}">
+                        <Panel>
+                        <StackPanel x:Name="SeveralProjects" Margin="{StaticResource Inset.1}" Spacing="{StaticResource Space.2}" IsVisible="{Binding HasSeveralProjects}">
+                            <c:Badge Tone="Running" Text="Checking" IsVisible="{Binding IsChecking}" Margin="{StaticResource Inset.Row}" />
+                            <c:ErrorBanner Text="{Binding ConnectionError}" Margin="{StaticResource Inset.Row}" />
+                            <m:HomeGroupsView x:Name="GroupsView" DataContext="{Binding Groups}" />
+                            <TextBlock Classes="muted" Margin="{StaticResource Inset.Row}" TextWrapping="Wrap" IsVisible="{Binding HasNoBlocks}"
+                                       Text="Every block of My work is turned off. Settings › Pages turns them on." />
+                            <StackPanel x:Name="OnlyWhatNeedsMe" Margin="{StaticResource Inset.Row}" Spacing="{StaticResource Space.2}"
+                                        IsVisible="{Binding OnlyWhatNeedsMeText, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                <TextBlock Classes="muted" Text="{Binding OnlyWhatNeedsMeText}" TextWrapping="Wrap" />
+                                <Button HorizontalAlignment="Left" Content="Show everything" Command="{Binding ShowEverythingCommand}"
+                                        ToolTip.Tip="Settings › Connection changes it back" />
+                            </StackPanel>
+                            <TextBlock Classes="muted" Margin="{StaticResource Inset.Row}" TextWrapping="Wrap" IsVisible="{Binding AllLeftOut}"
+                                       Text="Nothing to show here: Azure DevOps refused to show what My work lists. Settings › Pages says more." />
+                        </StackPanel>
+
+                        <!-- One project (OneProject is null with several, so none of this holds a row then) -->
+                        <Panel IsVisible="{Binding !HasSeveralProjects}">
+                        <StackPanel x:Name="Blocks" Margin="{StaticResource Inset.1}" Spacing="{StaticResource Space.4}" DataContext="{Binding OneProject}">
                             <!-- Connection: who is signed in (their avatar), the organisation, project and team -->
                             <DockPanel Margin="{StaticResource Inset.Row}" HorizontalSpacing="{StaticResource Space.3}">
                                 <c:Avatar DockPanel.Dock="Left" Classes="header" Person="{Binding Me}" VerticalAlignment="Top" />
@@ -79,6 +115,8 @@
                             <TextBlock x:Name="AllLeftOutText" Classes="muted" Margin="{StaticResource Inset.Row}" TextWrapping="Wrap" IsVisible="{Binding AllLeftOut}"
                                        Text="Nothing to show here: Azure DevOps refused to show what My work lists. Settings › Pages says more." />
                         </StackPanel>
+                        </Panel>
+                        </Panel>
                     </ScrollViewer>
                 </DockPanel>
             </Border>
@@ -91,16 +129,16 @@
         <c:PaneFrame x:Name="DetailFrame" Grid.Column="2" IsActive="{Binding Panes.IsDetailFocused}" AutomationProperties.Name="Detail">
             <Panel Background="{DynamicResource Surface.App}">
                 <Panel IsVisible="{Binding ShowsApproval}">
-                    <pl:ApprovalDetailView DataContext="{Binding Approvals.Detail}" />
+                    <pl:ApprovalDetailView DataContext="{Binding Showing.Approvals.Detail}" />
                 </Panel>
                 <Panel IsVisible="{Binding ShowsPullRequest}">
-                    <pr:PullRequestDetailView DataContext="{Binding PullRequests.Detail}" />
+                    <pr:PullRequestDetailView DataContext="{Binding Showing.PullRequests.Detail}" />
                 </Panel>
                 <Panel IsVisible="{Binding ShowsPipelineRun}">
-                    <pl:PipelineRunDetailView DataContext="{Binding PipelineRuns.Detail}" />
+                    <pl:PipelineRunDetailView DataContext="{Binding Showing.PipelineRuns.Detail}" />
                 </Panel>
                 <Panel IsVisible="{Binding ShowsWorkItem}">
-                    <wi:WorkItemDetailView DataContext="{Binding WorkItems.Detail}" />
+                    <wi:WorkItemDetailView DataContext="{Binding Showing.WorkItems.Detail}" />
                 </Panel>
                 <TextBlock Classes="muted" Margin="{StaticResource Inset.6}" TextWrapping="Wrap" IsVisible="{Binding ShowsNothing}"
                            Text="{Binding SelectHint}" />
@@ -129,23 +167,23 @@
                     <TextBlock Classes="small muted" Text="comment" VerticalAlignment="Center" />
                 </StackPanel>
                 <Panel IsVisible="{Binding ShowsPipelineRun}">
-                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" IsVisible="{Binding !PipelineRuns.Detail.IsLogOpen, FallbackValue=False}">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" IsVisible="{Binding !Showing.PipelineRuns.Detail.IsLogOpen, FallbackValue=False}">
                         <c:KeyHint Keys="1–3" />
                         <TextBlock Classes="small muted" Text="tabs" VerticalAlignment="Center" />
                     </StackPanel>
                 </Panel>
                 <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" IsVisible="{Binding ShowsPipelineRun}">
                     <c:KeyHint Keys="R" />
-                    <TextBlock Classes="small muted" Text="{Binding PipelineRuns.Detail.RerunHint, FallbackValue='rerun failed'}" VerticalAlignment="Center" />
+                    <TextBlock Classes="small muted" Text="{Binding Showing.PipelineRuns.Detail.RerunHint, FallbackValue='rerun failed'}" VerticalAlignment="Center" />
                 </StackPanel>
                 <Panel IsVisible="{Binding ShowsPipelineRun}">
-                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" IsVisible="{Binding PipelineRuns.Detail.ShowsStepsKey, FallbackValue=False}">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" IsVisible="{Binding Showing.PipelineRuns.Detail.ShowsStepsKey, FallbackValue=False}">
                         <c:KeyHint Keys="F" />
                         <TextBlock Classes="small muted" Text="steps / log" VerticalAlignment="Center" />
                     </StackPanel>
                 </Panel>
                 <Panel IsVisible="{Binding ShowsPullRequest}">
-                    <pr:PullRequestKeyHints DataContext="{Binding PullRequests.Detail}" />
+                    <pr:PullRequestKeyHints DataContext="{Binding Showing.PullRequests.Detail}" />
                 </Panel>
             </StackPanel>
         </c:PaneFooter>

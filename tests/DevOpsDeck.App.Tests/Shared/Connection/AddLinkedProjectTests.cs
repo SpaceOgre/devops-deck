@@ -91,7 +91,7 @@ public class AddLinkedProjectTests
 
         await setup.PressAsync();
 
-        await Assert.That(setup.Actions.LastResult!.Message).IsEqualTo("Added Billing Engine, with the team Ledger. A link to one of its items, pasted in the palette, opens here now. The palette can also remove the project later.");
+        await Assert.That(setup.Actions.LastResult!.Message).IsEqualTo("Added Billing Engine, with the team Ledger. My work shows it, and a link to one of its items opens here. Change or remove it in Settings › Connection.");
         var saved = setup.Test.Services.Settings.Current.Connection!.MoreProjects!.Single();
         await Assert.That((saved.Project, saved.Team, saved.Follow)).IsEqualTo(("Billing Engine", "Ledger", ProjectFollow.WhatNeedsMe));
         var added = setup.Service.Projects[1];
@@ -125,6 +125,27 @@ public class AddLinkedProjectTests
         await setup.PressAsync();
 
         await Assert.That(setup.Service.Projects.Select(p => p.Project)).IsEquivalentTo(["Sample Project", "Billing Engine"]);
+    }
+
+    [Test]
+    public async Task Undo_of_adding_a_project_that_is_the_first_one_now_removes_nothing_and_says_so()
+    {
+        using var two = new TwoProjects();
+        using var test = two.Services();
+        var connection = test.Services.Connection;
+        await connection.RemoveProjectAsync(two.Second.Key);
+        var (project, team) = (new ConnectOption(two.Second.ProjectId, two.Second.Project), new ConnectOption(two.Second.TeamId, two.Second.Team));
+        await Assert.That(test.Services.LinkedProjects.Add(project, team, ProjectFollow.Everything)).IsTrue();
+        var undo = test.Services.Actions.PendingUndo!;
+        await Assert.That(await test.Services.Switcher.SwitchAsync(project, team, keepProfile: true)).IsTrue();
+        await Assert.That(connection.Primary!.Project).IsEqualTo("Billing Engine");
+
+        undo.Run();
+        await test.Services.LinkedProjects.Running;
+
+        await Assert.That(string.Join(", ", connection.Projects.Select(p => p.Project))).IsEqualTo("Billing Engine, Sample Project");
+        await Assert.That((test.Services.Actions.LastResult!.Succeeded, test.Services.Actions.LastResult.Message))
+            .IsEqualTo((false, "Billing Engine was not removed: it is your first project now. Settings › Connection changes which one is."));
     }
 
     // Nothing the app could show even with the project added, or nothing of this organisation.
@@ -298,7 +319,7 @@ public class AddLinkedProjectTests
 
         await Assert.That(setup.Actions.LastResult!.Succeeded).IsFalse();
         await Assert.That(setup.Actions.LastResult.Message).IsEqualTo(
-            "Billing Engine is your project Ledger Books, renamed in Azure DevOps since. To use its new name here, remove it in the palette, then add it from a link again.");
+            "Billing Engine is your project Ledger Books, renamed in Azure DevOps since. To use its new name here, remove it in Settings › Connection, then add it again.");
     }
 
     [Test]

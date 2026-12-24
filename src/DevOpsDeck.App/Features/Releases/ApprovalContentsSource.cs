@@ -27,7 +27,7 @@ public sealed class ApprovalContentsSource(SyncEngine sync, SettingsStore settin
 
     private readonly ConditionalWeakTable<ActiveConnection, ConcurrentDictionary<(string Running, string Coming), Pair>> _kept = [];
 
-    public bool IsLeftOut => AccessSettings.Of(settings.Current).LeavesOut(AccessSettings.PageKey(ReleasesFeature.PageKey), AccessArea.Releases);
+    public bool IsLeftOut(ActiveConnection connection) => AccessSettings.Of(settings.Current, connection.Key).LeavesOut(AccessSettings.PageKey(ReleasesFeature.PageKey), AccessArea.Releases);
 
     public bool IsKept(ActiveConnection connection, string running, string coming)
     {
@@ -40,7 +40,7 @@ public sealed class ApprovalContentsSource(SyncEngine sync, SettingsStore settin
         ArgumentNullException.ThrowIfNull(connection);
         ArgumentNullException.ThrowIfNull(running);
         ArgumentNullException.ThrowIfNull(coming);
-        if (IsLeftOut || connection.Profile.Versioning is not { } versioning)
+        if (IsLeftOut(connection) || connection.Profile.Versioning is not { } versioning)
         {
             return NotRead(running, coming, "What is new is left out: Azure DevOps refused to show the repositories.");
         }

@@ -24,8 +24,10 @@ public static class DeploymentsFeature
     /// Whether the deployments are left out, because Azure DevOps refused to show the runs and the user does not show this
     /// page anyway: nothing holds <see cref="DeploymentLists"/> then, on any page.
     /// </summary>
-    public static bool IsLeftOut(AppSettings settings) =>
-        AccessSettings.Of(settings).LeavesOut(AccessSettings.PageKey(PageKey), AccessArea.Runs);
+    /// <param name="settings">The settings.</param>
+    /// <param name="project">The project; the first when left out.</param>
+    public static bool IsLeftOut(AppSettings settings, ProjectKey? project = null) =>
+        (project is null ? AccessSettings.Of(settings) : AccessSettings.Of(settings, project)).LeavesOut(AccessSettings.PageKey(PageKey), AccessArea.Runs);
 
     public static void Register(ShellBuilder shell)
     {

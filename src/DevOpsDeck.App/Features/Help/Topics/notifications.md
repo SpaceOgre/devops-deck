@@ -20,6 +20,8 @@ When one check finds more than three of a kind, you get one notification for all
 
 ## What a notification says
 
+With several projects its title ends with the project's name. Work items are told only for projects that show Everything.
+
 Notifications can show on the lock screen, and stay in the notification centre for a day. Titles can name customers or unreleased work. With **Show titles in notifications** off, a notification says "!4821 · billing-web" instead of the title. Comment text, branch names and addresses are never shown.
 
 ## Test, and take it away

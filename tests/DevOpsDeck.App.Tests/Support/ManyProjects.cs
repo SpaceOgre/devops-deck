@@ -72,8 +72,7 @@ internal sealed class ManyProjects : IDisposable
         }
 
         _notifications = new NotificationService(
-            [.. PullRequestNotifications.Feeds(), .. PipelineNotifications.Feeds(), WorkItemNotifications.Feed()], Test.Services, new RecordingNavigator())
-        { ChecksOtherProjects = true };
+            [.. PullRequestNotifications.Feeds(), .. PipelineNotifications.Feeds(), WorkItemNotifications.Feed()], Test.Services, new RecordingNavigator());
         _notifications.Start();
     }
 

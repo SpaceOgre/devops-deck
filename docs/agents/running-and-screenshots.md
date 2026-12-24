@@ -153,12 +153,12 @@ seldom touch the same line.
 - **Pipelines**: `run-pipeline:<id or name>` (Run new's dialog for that pipeline at its default branch; a deploy
   pipeline is refused).
 - **Any page**: `go:<page>` navigates to it (`go:home`).
-- **Home**: `select-other`, `select-pull-request:4809`, `select-failed-run,rerun-failed`,
+- **Home**: [`only-project:<all|1–4|id>`](home-connect-settings.md#my-work-with-several-projects), `select-other`, `select-pull-request:4809`, `select-failed-run,rerun-failed`,
   `select-running-run,cancel-run`, `select-rejected-run`, `select-failed-run,hide-run`, `show-hidden-runs`, `bring-back-run`, `select-superseded-approval,approve-deployment,comment:Checked
   the notes`, `select-approval,reject-deployment`.
 - **Settings**: `disconnect`, `clear-cache`, `switch-organisation`, `tab:general`, `tab:pages`, `tab:notifications`, `tab:connection`, `tab:profile`, `tab:claude`, `tab:about`, `tab:localfolders` (then `local-find-clones`, `local-tick:<n>`,
   `local-editor:vscode|program`; see [Local folders](local-checkouts.md#--action-and-fixtures)), `claude-route:desktop|terminal|vscode`,
-  `claude-template:pull-request|comment|failed-job|story|selection` (on the Claude page), `tab:token` (Connection), `token:scopes`, `token:replace`, `project:change`, `token:check` (see [Settings › Connection](home-connect-settings.md#what-the-token-can-do)), `page:<key>:on|off|up|down|anyway|leave-out` and
+  `claude-template:pull-request|comment|failed-job|story|selection` (on the Claude page), `tab:token` (Connection), `token:scopes`, `token:replace`, `project:change`, `project:add`, `token:check` (see [Settings › Connection](home-connect-settings.md#what-the-token-can-do)), `page:<key>:on|off|up|down|anyway|leave-out` and
   `block:<key>:on|off|up|down|anyway|leave-out` (Settings › Pages; a block of home), `check-access`, `start:<key>`, `reset-pages`, `close:exit|tray` (what
   the close button does), `notifications:on|off`, `technical-details:on|off`, `merge-queue-page:on|off` (only with a merge queue in the profile), `update:<state>` ([invented](updates.md#what-the-person-sees)), `test-notification` and
   `remove-notification-registration` (its dialog), and Settings › Team profile's `profile:edit:<section>` (`environments`,

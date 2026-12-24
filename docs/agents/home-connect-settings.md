@@ -94,6 +94,26 @@ The root [AGENTS.md](../../AGENTS.md) rules apply: read it first. Every `--actio
   [Pane focus and keys](shell-and-panes.md#pane-focus-and-keys)): something opened beside it (a help topic) shows in the
   side pane, with the one footer and the page's focus frame; with nothing open beside, the page shows neither.
 
+## My work with several projects
+
+With one project the page is as above. With [several](projects.md) (`MyWorkViewModel.HasSeveralProjects`) it shows all of
+them together, or one:
+
+- **`HomeProject`** is one project's part: the four panels on its own connection, without the blocks Azure DevOps refuses
+  there, and without work items when it shows only what needs me. Every one but the project in front (the one chosen, else the first)
+  is read less often (`Lease.IsBeside`, [their load](projects.md#the-load-of-several-projects)).
+- **`HomeGroups`** puts the panels' rows under one heading per kind, project by project in the order of the row above. It holds no
+  rows or selections of its own, so a refresh of one project moves nothing of another's. A sprint is a group per project.
+  Under the rows a `HomeNote` says what a list has to say: it failed, or waits to be read. A group never looks empty while one waits.
+- **A row says its project** with a `ProjectChip`, only with several: first on line 2 of a pull request and a work item;
+  approvals and runs have two lines then (`ApprovalProjectRow`, `PipelineRunProjectRow`). It gives way before the title does.
+- **The row of projects** (`HomeProjectChoice`, a `CountPill` each): All, then each project, with how much needs me there
+  (approvals, reviews and failed runs, by kind in the tooltip); "…" until something is read. When a list failed or is refused the
+  number is the known one, a sign beside it says that it is not complete, and the tooltip names what is missing of which project. Choosing one hides the others'
+  rows, reads nothing away, and is not kept after a restart, nor when a project is added or one is left. A chosen project that shows only what needs me, with only the work items block on, says so with "Show everything". Alt+1 is All, Alt+2 the first project, and so on, with the focus on the list's
+  selected row afterwards. `--action only-project:all|1|2|3|4`, or a project's id.
+- `HomeProjectsTests` has the rules, `HomeProjectsWindowTests` the keys and the widths.
+
 ## The Settings page
 
 - **Menu** (`SettingsMenu`, a `SideMenu` of `SettingsTab`s): *You*: General, Pages, Notifications; *Azure DevOps*:
@@ -144,8 +164,8 @@ Where a prompt opens and the prompt texts, one row each with its box opened by E
 this computer, and leaving. Opening the page sends nothing.
 
 - **Switch…** opens Connect for another organisation (`ConnectionSwitcher.Start`; `--action switch-organisation`). The current connection stays until Connect's last step.
-- **The project** is one row (`ConnectedProject`: the project with its team and its team profile, which belong together) with
-  **Change…** (`ChangeProjectPrompt`, `ChangeProjectViewModel`, `ChangeProjectOverlay`; `--action project:change`): a dialog
+- **The projects** have a card of their own, [below](#the-list-of-projects). The first project's team and team profile belong to it;
+  **Change…** in its menu (`ChangeProjectPrompt`, `ChangeProjectViewModel`, `ChangeProjectOverlay`; `--action project:change`): a dialog
   where all three are chosen together. It reads the projects and the current project's teams when it opens, and a project's
   teams when it is picked. Nothing is used before Change; Cancel changes nothing.
   - A team profile is made for one project. For **another project** the dialog asks "Keep the team profile?", with **Remove
@@ -179,6 +199,18 @@ this computer, and leaving. Opening the page sends nothing.
   row says that the profile goes. [Draft comments](draft-comments.md#the-store) are counted in the text and deleted too. Changes to the profile that are not applied are named too (`KeptProfile.HasUnapplied`, which
   Settings › Team profile answers). The keyboard starts on Cancel (`ActionRequest.StartsOnCancel`), so a quick Enter removes
   nothing. Connect says and offers the same before it replaces a connection (`ReplaceNotice`).
+
+### The list of projects
+
+`ProjectsCard`, `ProjectRow`: a row per project with its team, team profile and what a lighter one shows, and a "…" menu.
+
+- **How much is shown**: Everything, or What needs me (`FollowText` has the words, `ConnectionService.SetFollow`). It applies at once. The
+  first project always has everything, since the other pages show it: its second choice is off and the tooltip says why.
+- **Add a project…** (`ChangeProjectPrompt.AskToAddAsync`, `--action project:add`): the dialog of Change with the project, its team
+  and how much to show. Off with four projects, with the reason in its tooltip. The notice offers Undo.
+- **The menu**: Change… for the first project; Remove… for another, which [asks first](projects.md#a-link-to-a-project-that-is-not-chosen).
+  Another team for another project: remove it and add it again.
+- `ProjectsCardTests` covers it.
 
 ### What the token can do
 

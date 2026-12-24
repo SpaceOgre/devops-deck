@@ -44,14 +44,14 @@ internal sealed class TwoProjects : IDisposable
     /// App services with both projects, loaded. With <paramref name="defaultIsSecond"/> the other team's project is the
     /// primary one and the default fixtures', which has runs and deploy targets, stands beside it.
     /// </summary>
-    public TestServices Services(bool defaultIsSecond = false)
+    public TestServices Services(bool defaultIsSecond = false, ProjectFollow follow = ProjectFollow.Everything)
     {
         var (first, second) = defaultIsSecond ? (Second, First) : (First, Second);
         var test = TestServices.Over(_transport);
         test.Services.Settings.Save(new AppSettings(Connection: SavedConnection.Create(
             first.Organization.BaseUri.AbsoluteUri, first.Project, first.ProjectId, first.Team, first.TeamId, "Alex Example", DefaultFixtures.Me, first.Profile) with
         {
-            MoreProjects = [Saved(second)],
+            MoreProjects = [Saved(second, follow)],
         }));
         test.Secrets.Write(ConnectionService.SecretKey(first.Organization), FixtureMode.Token);
         return test.Services.Connection.LoadSaved() ? test : throw new InvalidOperationException(test.Services.Connection.Error);

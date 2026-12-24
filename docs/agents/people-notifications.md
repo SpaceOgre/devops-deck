@@ -368,7 +368,7 @@ source-generated COM class (`[GeneratedComClass]`, `StrategyBasedComWrappers`); 
   the item (`pullrequest:4821`; hashed when over 64 characters), "summary" for a kind's summary, "test" for the test;
   its **group** the kind's name. Windows replaces a toast with the same tag and group, so a newer event about the same
   item replaces the older toast, and a newer summary replaces its kind's.
-- **The click's arguments** (`NotificationActivation`): `kind=<name>&item=<kind>:<id>&project=<id>` (a summary only the kind, the
+- **The click's arguments** (`NotificationActivation`): `kind=<name>&item=<kind>:<id>&project=<id>` (a summary the kind and project, the
   test `kind=test`): no title, text, connection or address, because a toast's arguments are kept by Windows and come
   back as untrusted text. `TryParse` accepts exactly that shape (a known kind, an item kind of lower-case letters, a project's id, which a toast of an older version lacks, an id
   of letters, digits and dashes, at most 200 characters, no other or repeated field) and anything else opens nothing

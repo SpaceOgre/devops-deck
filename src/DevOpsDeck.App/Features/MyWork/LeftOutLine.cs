@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DevOpsDeck.App.Shared.Access;
+using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Lists;
 using DevOpsDeck.App.Shared.Settings;
 using DevOpsDeck.App.Shell;
@@ -26,6 +27,7 @@ public sealed partial class LeftOutLine : ObservableObject, IDisposable
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
         _navigator = navigator ?? throw new ArgumentNullException(nameof(navigator));
         services.Settings.Changed += OnSettingsChanged;
+        services.Connection.ProjectsChanged += OnProjectsChanged;
         Read(services.Settings.Current);
     }
 
@@ -41,23 +43,48 @@ public sealed partial class LeftOutLine : ObservableObject, IDisposable
     }
 
     [RelayCommand]
-    public void Close() => _services.Access.CloseLine(Areas(_services.Settings.Current));
+    public void Close()
+    {
+        foreach (var (project, areas) in Areas(_services.Settings.Current))
+        {
+            _services.Access.CloseLine(project.Key, areas);
+        }
+    }
 
-    public void Dispose() => _services.Settings.Changed -= OnSettingsChanged;
+    public void Dispose()
+    {
+        _services.Settings.Changed -= OnSettingsChanged;
+        _services.Connection.ProjectsChanged -= OnProjectsChanged;
+    }
+
+    private void OnProjectsChanged(object? sender, ActiveConnection? removed) => Read(_services.Settings.Current);
 
     private void OnSettingsChanged(object? sender, AppSettings settings) => Read(settings);
 
     private void Read(AppSettings settings)
     {
-        var areas = Areas(settings);
-        Text = areas.Count == 0 || AccessSettings.Of(settings).IsLineClosedFor(areas)
-            ? null
-            : $"{WordText.Capital(WordText.Join([.. areas.Select(a => a.Name)]))} are left out: no access.";
+        var several = _services.Connection.Projects.Count > 1;
+        List<string> lines = [];
+        foreach (var (project, areas) in Areas(settings))
+        {
+            if (areas.Count > 0 && !AccessSettings.Of(settings, project.Key).IsLineClosedFor(areas))
+            {
+                var names = WordText.Join([.. areas.Select(a => a.Name)]);
+                lines.Add(several ? $"In {project.Project}, {names} are left out: no access." : $"{WordText.Capital(names)} are left out: no access.");
+            }
+        }
+
+        Text = lines.Count == 0 ? null : string.Join(' ', lines);
     }
 
-    private List<AccessArea> Areas(AppSettings settings)
+    // The pages are the first project's; home's blocks are of each.
+    private IEnumerable<(ActiveConnection Project, List<AccessArea> Areas)> Areas(AppSettings settings)
     {
-        var hidden = _registry.LeftOutAreas(_services.Connection.Primary).Concat(HomeBlocks.LeftOut(settings).Select(b => b.Area)).ToHashSet();
-        return [.. AccessArea.All.Where(hidden.Contains)];
+        foreach (var project in _services.Connection.Projects)
+        {
+            var hidden = HomeBlocks.LeftOut(settings, project.Key).Where(b => project.IsFirst || project.Follow == ProjectFollow.Everything || b.Key != HomeBlocks.WorkItems).Select(b => b.Area)
+                .Concat(project.IsFirst ? _registry.LeftOutAreas(project) : []).ToHashSet();
+            yield return (project, [.. AccessArea.All.Where(hidden.Contains)]);
+        }
     }
 }

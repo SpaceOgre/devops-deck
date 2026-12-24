@@ -1,0 +1,34 @@
+<!--
+  One of my pipeline runs, where home shows several projects: on two lines, as the pull request row. Line 1: the dot, the
+  pipeline, the run's name and its age. Line 2: the project, the branch, and at the right the stage badge. Narrow, line 1
+  trims the pipeline; line 2 gives way the branch first, then the badge, and the project only trims. A kept row
+  (RowSelection.Kept) says why it left in place of its age. The full texts are the tooltip.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:pl="using:DevOpsDeck.App.Features.Pipelines"
+             x:Class="DevOpsDeck.App.Features.Pipelines.PipelineRunProjectRow"
+             x:DataType="pl:PipelineRunRowViewModel"
+             Height="{StaticResource Size.Row.Double}"
+             ToolTip.Tip="{Binding ToolTip}">
+    <StackPanel Spacing="{StaticResource Space.1}" VerticalAlignment="Center" Background="Transparent">
+        <c:PriorityRowPanel Spacing="{StaticResource Space.2}">
+            <c:StatusDot Status="{Binding Status}" ShowGlyph="True" VerticalAlignment="Center" />
+            <TextBlock c:PriorityRowPanel.GiveWay="9" c:PriorityRowPanel.Minimum="0" c:PriorityRowPanel.Drops="False"
+                       Text="{Binding Title}" Classes.muted="{Binding IsMuted}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+            <TextBlock c:PriorityRowPanel.GiveWay="1" c:PriorityRowPanel.Minimum="{StaticResource Size.Row.Compact}"
+                       Classes="small mono muted" Text="{Binding RunName}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+            <TextBlock c:PriorityRowPanel.DockRight="True" Classes="small muted" Text="{Binding Age}" IsVisible="{Binding !IsKept}" VerticalAlignment="Center" />
+            <c:Badge c:PriorityRowPanel.DockRight="True" Text="{Binding KeptReason}" IsVisible="{Binding IsKept}" VerticalAlignment="Center" />
+        </c:PriorityRowPanel>
+        <c:PriorityRowPanel Spacing="{StaticResource Space.2}" Margin="{StaticResource Inset.UnderTitle}" MinHeight="{StaticResource Size.Chip}">
+            <c:ProjectChip c:PriorityRowPanel.GiveWay="7" c:PriorityRowPanel.Minimum="{StaticResource Size.Row.Compact}" c:PriorityRowPanel.Drops="False" />
+            <TextBlock c:PriorityRowPanel.GiveWay="1" c:PriorityRowPanel.Minimum="{StaticResource Size.Row.Compact}"
+                       Classes="small mono muted" Text="{Binding Branch}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+            <c:Badge c:PriorityRowPanel.GiveWay="3" c:PriorityRowPanel.DockRight="True" Text="{Binding StageBadge}" Tone="{Binding StageBadgeTone}"
+                     IsVisible="{Binding HasBadge}" VerticalAlignment="Center" ToolTip.Tip="{Binding StageBadgeToolTip}"
+                     AutomationProperties.Name="{Binding StageBadgeToolTip}" />
+        </c:PriorityRowPanel>
+    </StackPanel>
+</UserControl>

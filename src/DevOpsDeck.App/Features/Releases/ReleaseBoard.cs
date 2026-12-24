@@ -20,7 +20,8 @@ namespace DevOpsDeck.App.Features.Releases;
 /// the deployments (<see cref="DeploymentLists"/>, the Deployments slice's public contract) for the cells. Both are leased
 /// only while the page is shown (<see cref="IsPageVisible"/>). A refresh of either updates the groups and rows in place by
 /// key and keeps the selection. Earlier and later sprints open on demand (<see cref="ShowEarlier"/>,
-/// <see cref="ShowLater"/>) from the data already read: opening one reads nothing. What was opened, and which groups show
+/// <see cref="ShowLater"/>) from the data already read, and are put away again together (<see cref="HideEarlier"/>,
+/// <see cref="HideLater"/>): neither reads anything. What was opened, and which groups show
 /// all their versions, is kept by sprint id for the page's life. Everything one refresh works out (the relevant sprints,
 /// phases, days left, the timeline, slipped releases, "not yet") comes from one reading of the clock. With deploy
 /// targets, no group is shown until they are read too (or failed), so a slipped release never pops in above the rows and
@@ -31,8 +32,7 @@ public sealed partial class ReleaseBoard : ObservableObject, IReleaseDetailHost,
     private readonly SyncEngine _sync;
     private readonly HashSet<Guid> _opened = [];
     private readonly HashSet<Guid> _expanded = [];
-    private Guid? _nextEarlier;
-    private Guid? _nextLater;
+    private ShownSprints _shown = new([], 0, 0);
     private ConnectionShared<ReleaseLists>.Lease? _lease;
     private ConnectionShared<DeploymentLists>.Lease? _deployments;
     private readonly SettingsStore _settings;
@@ -118,6 +118,14 @@ public sealed partial class ReleaseBoard : ObservableObject, IReleaseDetailHost,
     [NotifyCanExecuteChangedFor(nameof(ShowLaterCommand))]
     [NotifyPropertyChangedFor(nameof(CanShowLater))]
     public partial int MoreLater { get; private set; }
+
+    /// <summary>What puts the opened earlier sprints away (<see cref="ShownSprints.HideEarlierText"/>), or null when none is open.</summary>
+    [ObservableProperty]
+    public partial string? HideEarlierText { get; private set; }
+
+    /// <summary>The same for the later ones.</summary>
+    [ObservableProperty]
+    public partial string? HideLaterText { get; private set; }
 
     /// <summary>Whether an earlier sprint can be opened.</summary>
     public bool CanShowEarlier => MoreEarlier > 0;
@@ -223,7 +231,7 @@ public sealed partial class ReleaseBoard : ObservableObject, IReleaseDetailHost,
     {
         // Worked out again first, so the sprint opened is the nearest one by today's clock, not by the last refresh's.
         Apply(contents: false);
-        if (_nextEarlier is { } id && _opened.Add(id))
+        if (_shown.NextEarlier is { } id && _opened.Add(id))
         {
             Apply(contents: false);
         }
@@ -235,16 +243,41 @@ public sealed partial class ReleaseBoard : ObservableObject, IReleaseDetailHost,
     {
         // Worked out again first, so the sprint opened is the nearest one by today's clock, not by the last refresh's.
         Apply(contents: false);
-        if (_nextLater is { } id && _opened.Add(id))
+        if (_shown.NextLater is { } id && _opened.Add(id))
         {
             Apply(contents: false);
         }
     }
 
-    /// <summary>Shows every version of a sprint's group, for the page's life (also after the group goes and comes back).</summary>
+    /// <summary>Puts away every sprint opened before the relevant ones, and nothing else.</summary>
+    [RelayCommand]
+    public void HideEarlier() => Hide(shown => shown.OpenedEarlier);
+
+    /// <summary>Puts away every sprint opened after the relevant ones, and nothing else.</summary>
+    [RelayCommand]
+    public void HideLater() => Hide(shown => shown.OpenedLater);
+
+    private void Hide(Func<ShownSprints, OpenedSprints> side)
+    {
+        // Worked out again first, as for opening one: which side a sprint is on goes by today's clock.
+        Apply(contents: false);
+        _opened.ExceptWith(side(_shown).Ids);
+        Apply(contents: false);
+    }
+
+    /// <summary>Shows every version of a sprint's group, until <see cref="ShowFewerOf"/> (also after the group goes and comes back).</summary>
     public void ShowAllOf(Guid sprintId)
     {
         if (_expanded.Add(sprintId))
+        {
+            Apply(contents: false);
+        }
+    }
+
+    /// <summary>Shows only the newest versions of a sprint's group again.</summary>
+    public void ShowFewerOf(Guid sprintId)
+    {
+        if (_expanded.Remove(sprintId))
         {
             Apply(contents: false);
         }
@@ -315,7 +348,7 @@ public sealed partial class ReleaseBoard : ObservableObject, IReleaseDetailHost,
         var now = local.ToUniversalTime();
         var today = DateOnly.FromDateTime(local.DateTime);
         var rhythm = SprintRhythm.Of(Connection.Profile);
-        var shown = ReleaseSprints.Shown(
+        var shown = _shown = ReleaseSprints.Shown(
             lists.SprintDates,
             SprintPhaseRules.Relevant(data.Sprints, today, rhythm),
             lists.SprintVersions,
@@ -326,8 +359,8 @@ public sealed partial class ReleaseBoard : ObservableObject, IReleaseDetailHost,
             _opened);
         MoreEarlier = shown.MoreEarlier;
         MoreLater = shown.MoreLater;
-        _nextEarlier = shown.NextEarlier;
-        _nextLater = shown.NextLater;
+        HideEarlierText = shown.HideEarlierText;
+        HideLaterText = shown.HideLaterText;
         var sections = ReleaseGroups.Build(
             shown.Sprints, lists.SprintVersions, data.Tags, Environments, Deployments, versioning, deploymentsRead, production, now);
         KeyedListDiffer.ApplyRows(
@@ -442,27 +475,44 @@ public sealed partial class ReleaseGroup(Guid sprintId, ReleaseDetailViewModel d
 
     /// <summary>How many rows "Show N older" would add (0: nothing hidden).</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasMore), nameof(MoreText))]
+    [NotifyPropertyChangedFor(nameof(HasMore), nameof(HasMoreOrFewer), nameof(MoreText))]
     public partial int Hidden { get; private set; }
 
     public bool HasMore => Hidden > 0;
 
-    /// <summary><c>Show 4 older versions</c>.</summary>
-    public string MoreText => Hidden == 1 ? "Show 1 older version" : $"Show {Hidden} older versions";
+    /// <summary>Whether the older rows are shown and can be hidden again.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasMoreOrFewer), nameof(MoreText))]
+    public partial bool HasFewer { get; private set; }
 
-    /// <summary>Whether every row is shown (after "Show N older"; kept by the board for the sprint, so it outlives this group).</summary>
+    /// <summary>Whether the button under the rows is there: one button for both, so it keeps the focus.</summary>
+    public bool HasMoreOrFewer => HasMore || HasFewer;
+
+    /// <summary><c>Show 4 older versions</c>, and once they are shown <c>Show fewer versions</c>.</summary>
+    public string MoreText => HasFewer ? ReleaseGroups.FewerText : ReleaseGroups.OlderText(Hidden);
+
+    /// <summary>Whether every row is shown (after "Show N older", until "Show fewer"; kept by the board for the sprint, so it outlives this group).</summary>
     public bool ShowsAll => _showsAll || board?.ShowsAll(SprintId) == true;
 
+    /// <summary>Shows the older versions, or hides them again once they are shown.</summary>
     [RelayCommand]
-    public void ShowMore()
+    public void ShowMoreOrFewer()
     {
         if (board is not null)
         {
-            board.ShowAllOf(SprintId);
+            if (HasFewer)
+            {
+                board.ShowFewerOf(SprintId);
+            }
+            else
+            {
+                board.ShowAllOf(SprintId);
+            }
+
             return;
         }
 
-        _showsAll = true;
+        _showsAll = !HasFewer;
         if (_section is { } section && _versioning is { } versioning)
         {
             ApplyRows(section, versioning);
@@ -497,6 +547,7 @@ public sealed partial class ReleaseGroup(Guid sprintId, ReleaseDetailViewModel d
         var shownTags = ShowsAll ? tags : Newest(tags, selected);
         var shownHotfixes = ShowsAll ? section.Hotfixes : Newest(section.Hotfixes, selected);
         Hidden = tags.Count - shownTags.Count + section.Hotfixes.Count - shownHotfixes.Count;
+        HasFewer = ShowsAll && ReleaseGroups.HasOlder(section);
         Diff(Rows, [.. shownTags, .. next], sprint, versioning);
         Diff(HotfixRows, shownHotfixes, sprint, versioning);
         HotfixCount = section.Hotfixes.Count;

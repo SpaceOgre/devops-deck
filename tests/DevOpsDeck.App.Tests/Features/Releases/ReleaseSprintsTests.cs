@@ -207,6 +207,44 @@ public class ReleaseSprintsTests
     }
 
     [Test]
+    public async Task What_was_opened_at_one_end_is_hidden_together_and_nothing_else()
+    {
+        // Mon 14 Dec: Sprints 22 to 24 are the usual ones, 21 is before them and 25 after.
+        var today = Sample.Day("2026-12-14");
+        ShownSprints At(DateOnly day, params Guid[] opened) => ReleaseSprints.Shown(
+            ReleaseDates.Of(_sprints, null), SprintPhaseRules.Relevant(_sprints, day, SprintRhythm.WithPhases(ReleasingDays)), [], _tags, null, day, ReleasingDays, opened);
+
+        var usual = At(today);
+        await Assert.That((usual.HideEarlierText, usual.HideLaterText)).IsEqualTo((null, null));
+
+        var both = At(today, _sprints[4].Id, _sprints[0].Id);
+        await Assert.That(both.OpenedEarlier.Ids).IsEquivalentTo([_sprints[0].Id]);
+        await Assert.That(both.OpenedLater.Ids).IsEquivalentTo([_sprints[4].Id]);
+        await Assert.That((both.HideEarlierText, both.HideLaterText)).IsEqualTo(("Hide the earlier sprint", "Hide the later sprint"));
+
+        // One that was opened as a later one and is a usual one by now is not hidden; once it is over it is an earlier one.
+        var usualNow = At(today, _sprints[2].Id);
+        await Assert.That(usualNow.OpenedEarlier.Ids.Concat(usualNow.OpenedLater.Ids)).IsEmpty();
+        var over = At(Sample.Day("2027-03-01"), _sprints[2].Id, _sprints[3].Id);
+        await Assert.That((over.HideEarlierText, over.HideLaterText)).IsEqualTo(("Hide earlier sprints", null));
+    }
+
+    [Test]
+    public async Task An_opened_sprint_that_a_slipped_release_keeps_does_not_come_back_after_hiding()
+    {
+        // Sprint 21 was opened, and its v2.6 has not reached Prod: hiding takes nothing from the page now, but forgets it.
+        var today = Sample.Day("2026-12-14");
+        var dates = ReleaseDates.Of(_sprints, null);
+        var versions = SprintVersions.Assign(dates, _tags, new VersioningSettings("orders-api", Sample.Pattern, PerSprint: true));
+        var slipped = new ProductionAttempts(["Prod"], [Attempt("Prod", "v2.2.0", DeployAttemptState.Succeeded)], []);
+        var shown = ReleaseSprints.Shown(
+            dates, SprintPhaseRules.Relevant(_sprints, today, SprintRhythm.WithPhases(ReleasingDays)), versions, _tags, slipped, today, ReleasingDays, [_sprints[0].Id]);
+        await Assert.That(shown.Sprints[0].Phase).IsEqualTo(ReleasePhase.NotOnProduction);
+        await Assert.That(shown.HideEarlierText).IsNull();
+        await Assert.That(shown.OpenedEarlier.Ids).IsEquivalentTo([_sprints[0].Id]);
+    }
+
+    [Test]
     public async Task Without_a_release_rhythm_a_sprint_has_no_phase_freeze_or_production_day()
     {
         var dates = ReleaseDates.Of(_sprints, null);

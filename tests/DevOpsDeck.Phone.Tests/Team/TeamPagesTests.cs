@@ -359,6 +359,40 @@ public sealed class TeamPagesTests
         await Assert.That(phone.Requests.Count).IsEqualTo(requests);
     }
 
+    /// <summary>The words are the buttons' names for TalkBack too.</summary>
+    [Test]
+    public async Task What_was_opened_is_put_away_again_without_a_request()
+    {
+        using var phone = new InventedPhone();
+        var page = Use(phone).Releases!;
+        await page.OpenAsync();
+        var usual = page.Groups!.Select(g => g.Title).ToList();
+        await Assert.That((page.HideEarlierText, page.HideLaterText)).IsEqualTo((null, null));
+        var requests = phone.Requests.Count;
+
+        page.ShowEarlier();
+        page.ShowLater();
+        await Assert.That((page.HideEarlierText, page.HideLaterText)).IsEqualTo(("Hide the earlier sprint", "Hide the later sprint"));
+        await Assert.That((page.CanShowEarlier, page.CanShowLater)).IsEqualTo((false, false));
+
+        var sprint = page.Groups![0];
+        await Assert.That((sprint.Rows.Count, sprint.MoreOrFewer)).IsEqualTo((6, "Show 4 older versions"));
+        page.ShowMoreOrFewer(sprint.Sprint);
+        await Assert.That((page.Groups[0].Rows.Count, page.Groups[0].MoreOrFewer)).IsEqualTo((10, "Show fewer versions"));
+        page.ShowMoreOrFewer(sprint.Sprint);
+        await Assert.That((page.Groups[0].Rows.Count, page.Groups[0].MoreOrFewer)).IsEqualTo((6, "Show 4 older versions"));
+        await Assert.That(page.Groups[1].MoreOrFewer).IsNull();
+
+        page.HideLater();
+        await Assert.That(page.Groups.Select(g => g.Title)).IsEquivalentTo([sprint.Title, .. usual], CollectionOrdering.Matching);
+        await Assert.That((page.CanShowLater, page.HideLaterText)).IsEqualTo((true, null));
+        page.HideEarlier();
+        await Assert.That(page.Groups.Select(g => g.Title)).IsEquivalentTo(usual, CollectionOrdering.Matching);
+        page.ShowEarlier();
+        await Assert.That(page.Groups[0].Title).IsEqualTo(sprint.Title);
+        await Assert.That(phone.Requests.Count).IsEqualTo(requests);
+    }
+
     /// <summary>Every version that is shown opens its own page, whatever its state, and each run of it is the one that is said.</summary>
     [Test]
     public async Task Every_version_opens_with_its_own_state()
