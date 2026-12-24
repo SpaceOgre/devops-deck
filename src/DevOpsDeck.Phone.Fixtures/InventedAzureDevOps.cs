@@ -120,7 +120,8 @@ public sealed class InventedAzureDevOps : IDisposable
                 case Pretend.NoRuns when IsBuild(request.RequestUri):
                     return new HttpResponseMessage(HttpStatusCode.OK)
                     {
-                        RequestMessage = request, Content = new StringContent("""{"count":0,"value":[]}""", System.Text.Encoding.UTF8, "application/json"),
+                        RequestMessage = request,
+                        Content = new StringContent("""{"count":0,"value":[]}""", System.Text.Encoding.UTF8, "application/json"),
                     };
                 case Pretend.AskedToWait:
                     var wait = new HttpResponseMessage(HttpStatusCode.TooManyRequests) { RequestMessage = request };
