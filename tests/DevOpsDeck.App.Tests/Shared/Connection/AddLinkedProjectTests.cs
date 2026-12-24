@@ -85,13 +85,13 @@ public class AddLinkedProjectTests
         await Assert.That(setup.Test.Launcher.Opened.Single().AbsoluteUri).IsEqualTo(PullRequest);
         await Assert.That(setup.Shell.SidePane.Tabs).IsEmpty();
         await Assert.That(setup.Two.SecondCapture.Sent).IsEmpty();
-        await Assert.That(setup.Actions.LastResult!.Message).IsEqualTo("Opened !6101 in the browser. It is in Billing Engine, which the app does not work with.");
+        await Assert.That(setup.Actions.LastResult!.Message).IsEqualTo("Opened !6101 in the browser. It is in “Billing Engine”, which the app does not work with.");
         await Assert.That(setup.Actions.LastResult.FollowUp!.Label).IsEqualTo("Add this project");
         await Assert.That(setup.Actions.PendingUndo).IsNull();
 
         await setup.PressAsync();
 
-        await Assert.That(setup.Actions.LastResult!.Message).IsEqualTo("Added Billing Engine, with the team Ledger. Links to its items open here now, and its notifications come too.");
+        await Assert.That(setup.Actions.LastResult!.Message).IsEqualTo("Added Billing Engine, with the team Ledger. A link to one of its items, pasted in the palette, opens here now. The palette can also remove the project later.");
         var saved = setup.Test.Services.Settings.Current.Connection!.MoreProjects!.Single();
         await Assert.That((saved.Project, saved.Team, saved.Follow)).IsEqualTo(("Billing Engine", "Ledger", ProjectFollow.WhatNeedsMe));
         var added = setup.Service.Projects[1];
@@ -113,8 +113,8 @@ public class AddLinkedProjectTests
     }
 
     [Test]
-    [Arguments("Billing%20Engine/_workitems/edit/60", "Opened #60 in the browser. It is in Billing Engine, which the app does not work with.")]
-    [Arguments("billing%20engine/_build/results?buildId=7201", "Opened run 7201 in the browser. It is in billing engine, which the app does not work with.")]
+    [Arguments("Billing%20Engine/_workitems/edit/60", "Opened #60 in the browser. It is in “Billing Engine”, which the app does not work with.")]
+    [Arguments("billing%20engine/_build/results?buildId=7201", "Opened run 7201 in the browser. It is in “billing engine”, which the app does not work with.")]
     [Arguments(BillingId + "/_git/ledger/pullrequest/6101", "Opened !6101 in the browser. It is in another project of fabrikam-sample, which the app does not work with.")]
     public async Task Each_kind_of_item_and_a_project_named_by_its_id_can_be_added(string path, string notice)
     {
@@ -169,7 +169,7 @@ public class AddLinkedProjectTests
 
         await setup.OpenAsync(PullRequest);
 
-        await Assert.That(setup.Actions.LastResult!.Message).EndsWith("It is in Billing Engine, which the app does not work with.");
+        await Assert.That(setup.Actions.LastResult!.Message).EndsWith("It is in “Billing Engine”, which the app does not work with.");
         await Assert.That(setup.Actions.LastResult.FollowUp).IsNull();
     }
 
@@ -238,6 +238,85 @@ public class AddLinkedProjectTests
         offer.Run();
         await setup.Test.Services.LinkedProjects.Running;
         await Assert.That(setup.Actions.LastResult!.Message).IsEqualTo("Billing Engine is one of your projects here already.");
+    }
+
+    [Test]
+    public async Task While_the_projects_are_read_it_says_that_it_adds()
+    {
+        using var setup = new Setup();
+        await setup.OpenAsync(PullRequest);
+        var said = new List<string?>();
+        setup.Actions.Pages.PropertyChanged += (_, _) => said.Add(setup.Actions.Pages.Doing);
+
+        await setup.PressAsync();
+
+        await Assert.That(said).IsEquivalentTo(new string?[] { "Adding “Billing Engine”…", null });
+    }
+
+    [Test]
+    public async Task The_palette_removes_an_added_project_after_asking_and_never_the_first()
+    {
+        using var setup = new Setup();
+        const string title = "Remove Billing Engine from this app";
+        IReadOnlyList<PaletteCommand> Commands() => [.. setup.Shell.BuildCommands().Where(c => c.Title.StartsWith("Remove ", StringComparison.Ordinal))];
+        await Assert.That(Commands()).IsEmpty();
+        await setup.OpenAsync(PullRequest);
+        await setup.PressAsync();
+        setup.Actions.DismissResult();
+        await Assert.That(Commands().Select(c => c.Title)).IsEquivalentTo([title]);
+
+        Commands().Single().Run();
+        var asked = await setup.Actions.WhenConfirmingAsync();
+        await Assert.That(asked.Title).IsEqualTo(title + "?");
+        await Assert.That(asked.Consequence).Contains("Nothing changes in Azure DevOps").And.Contains("Your draft comments stay.").And.DoesNotContain("team profile");
+        setup.Actions.Cancel();
+        await setup.Actions.LastRun;
+        await Assert.That(setup.Service.Projects.Count).IsEqualTo(2);
+
+        Commands().Single().Run();
+        await setup.Actions.WhenConfirmingAsync();
+        setup.Actions.Confirm();
+        await setup.Actions.LastRun;
+        await setup.SettleAsync();
+
+        await Assert.That(setup.Service.Projects.Select(p => p.Project)).IsEquivalentTo(["Sample Project"]);
+        await Assert.That(setup.Test.Services.Settings.Current.Connection!.MoreProjects).IsNull();
+        await Assert.That(setup.Actions.LastResult!.Message).IsEqualTo("Billing Engine is no longer one of your projects here.");
+        await Assert.That(Commands()).IsEmpty();
+        await Assert.That(setup.Test.Secrets.Read(ConnectionService.SecretKey(setup.Service.Primary!.Organization))).IsNotNull();
+    }
+
+    // The link has the new name; what the app saved has the old one.
+    [Test]
+    public async Task A_project_renamed_since_it_was_added_is_said_to_be_so()
+    {
+        using var setup = new Setup();
+        setup.Service.AddProject(TwoProjects.Saved(setup.Two.Second) with { Project = "Ledger Books" });
+        await setup.OpenAsync(PullRequest);
+
+        await setup.PressAsync();
+
+        await Assert.That(setup.Actions.LastResult!.Succeeded).IsFalse();
+        await Assert.That(setup.Actions.LastResult.Message).IsEqualTo(
+            "Billing Engine is your project Ledger Books, renamed in Azure DevOps since. To use its new name here, remove it in the palette, then add it from a link again.");
+    }
+
+    [Test]
+    [Arguments("Billing Engine", "“Billing Engine”")]
+    [Arguments("Two\r\n\u2028 lines\t here ", "“Two lines here”")]
+    [Arguments("a\u202Eb\u200B\u0007c", "“abc”")]
+    [Arguments("It”. Your token is “gone\"", "“It'. Your token is 'gone'”")]
+    [Arguments("\u202E\u200B", null)]
+    [Arguments(BillingId, null)]
+    public async Task A_name_out_of_an_address_is_one_quoted_line(string name, string? shown) =>
+        await Assert.That(AddLinkedProject.Quoted(name)).IsEqualTo(shown);
+
+    [Test]
+    public async Task A_name_longer_than_one_can_be_is_cut()
+    {
+        await Assert.That(AddLinkedProject.Quoted(new string('x', 64))).IsEqualTo($"“{new string('x', 64)}”");
+        await Assert.That(AddLinkedProject.Quoted(new string('x', 65))).IsEqualTo($"“{new string('x', 64)}…”");
+        await Assert.That(AddLinkedProject.Quoted(new string('x', 63) + "😀😀")).IsEqualTo($"“{new string('x', 63)}…”");
     }
 
     [Test]

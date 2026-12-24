@@ -93,6 +93,30 @@
                 <TextBlock Text="{Binding SendingMessage}" VerticalAlignment="Center" />
             </StackPanel>
         </Border>
+        <!-- An offer of the notice at work, in the same place; a send or a result goes before it. -->
+        <Border Name="Doing"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Bottom"
+                Margin="{StaticResource Inset.4}"
+                MaxWidth="{StaticResource Size.Dialog}"
+                Padding="{StaticResource Inset.Panel}"
+                Background="{DynamicResource Surface.Raised}"
+                BorderBrush="{DynamicResource Border.Default}"
+                BorderThickness="{StaticResource Edge.All}"
+                CornerRadius="{StaticResource Radius.Large}"
+                BoxShadow="{StaticResource Shadow.Overlay}">
+            <Border.IsVisible>
+                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                    <Binding Path="Pages.Doing" Converter="{x:Static ObjectConverters.IsNotNull}" />
+                    <Binding Path="!IsSending" />
+                    <Binding Path="!HasResult" />
+                </MultiBinding>
+            </Border.IsVisible>
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.2}">
+                <c:StatusDot Status="Running" ShowGlyph="True" VerticalAlignment="Top" />
+                <TextBlock Grid.Column="1" Text="{Binding Pages.Doing}" TextWrapping="Wrap" VerticalAlignment="Center" />
+            </Grid>
+        </Border>
         <Border HorizontalAlignment="Right"
                 VerticalAlignment="Bottom"
                 Margin="{StaticResource Inset.4}"

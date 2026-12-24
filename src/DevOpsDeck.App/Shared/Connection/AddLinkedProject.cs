@@ -1,5 +1,8 @@
+using System.Globalization;
+using System.Text;
 using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Items;
+using DevOpsDeck.App.Shared.Profiles;
 using DevOpsDeck.App.Shared.Settings;
 using DevOpsDeck.AzureDevOps;
 
@@ -47,7 +50,7 @@ public sealed class AddLinkedProject(ConnectionService connection, ActionPipelin
         }
 
         // An address may name its project by id, which says nothing to a person.
-        var where = Guid.TryParse(project, out _) ? $"another project of {primary.Organization.Name}" : project;
+        var where = Quoted(project) ?? $"another project of {primary.Organization.Name}";
         return new PageOffer(
             what,
             $"It is in {where}, which the app does not work with.",
@@ -59,6 +62,19 @@ public sealed class AddLinkedProject(ConnectionService connection, ActionPipelin
     private async Task AddAsync(Task before, AdoOrganization organization, string named)
     {
         await before;
+        _actions.Pages.Doing = $"Adding {Quoted(named) ?? "the project"}…";
+        try
+        {
+            await AddAsync(organization, named);
+        }
+        finally
+        {
+            _actions.Pages.Doing = null;
+        }
+    }
+
+    private async Task AddAsync(AdoOrganization organization, string named)
+    {
         if (_connection.Primary is not { } current || !ConnectionService.IsSameOrganization(current.Organization, organization))
         {
             Fail($"The project was not added: the app is not connected to {organization.Name} any more.");
@@ -77,9 +93,15 @@ public sealed class AddLinkedProject(ConnectionService connection, ActionPipelin
                 return;
             }
 
-            if (_connection.Projects.Any(p => p.ProjectId == project.Id))
+            if (_connection.Projects.FirstOrDefault(p => p.ProjectId == project.Id) is { } there)
             {
-                if (_actions.LastResult is null)
+                // Its links are not found by the name the app has for it: said, as the link still opens in the browser.
+                if (!string.Equals(there.Project, project.Name, StringComparison.OrdinalIgnoreCase))
+                {
+                    Fail($"{project.Name} is your project {there.Project}, renamed in Azure DevOps since. To use its new name here, "
+                        + (there.IsFirst ? "connect to it again in Settings." : "remove it in the palette, then add it from a link again."));
+                }
+                else if (_actions.LastResult is null)
                 {
                     _actions.ReportSuccess($"{project.Name} is one of your projects here already.");
                 }
@@ -122,29 +144,106 @@ public sealed class AddLinkedProject(ConnectionService connection, ActionPipelin
         }
 
         Report(added.Project, () => _actions.ReportLocal(
-            $"Added {added.Project}, with the team {added.Team}. Links to its items open here now, and its notifications come too.",
+            $"Added {added.Project}, with the team {added.Team}. A link to one of its items, pasted in the palette, opens here now. The palette can also remove the project later.",
             () => Running = RemoveAsync(added)));
     }
 
     private async Task RemoveAsync(ActiveConnection added)
     {
-        string? problem;
-        try
-        {
-            problem = await _connection.RemoveProjectAsync(added.Key);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            problem = $"{added.Project} was not removed: the settings could not be saved.";
-        }
-
-        if (problem is not null)
+        if (await ProblemOfRemovingAsync(added) is { } problem)
         {
             Fail(problem);
             return;
         }
 
         Report(added.Project, () => _actions.ReportSuccess($"{added.Project} is no longer one of your projects here."));
+    }
+
+    // What could not be done, in a sentence, or null.
+    private async Task<string?> ProblemOfRemovingAsync(ActiveConnection added)
+    {
+        try
+        {
+            return await _connection.RemoveProjectAsync(added.Key);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return $"{added.Project} was not removed: the settings could not be saved.";
+        }
+    }
+
+    /// <summary>The projects that can be removed: all but the first, which Disconnect or another connection ends.</summary>
+    public IEnumerable<ActiveConnection> Removable => _connection.Projects.Where(p => !p.IsFirst);
+
+    /// <summary>The palette's command for <paramref name="added"/>.</summary>
+    public static string RemoveTitle(ActiveConnection added) => $"Remove {added?.Project} from this app";
+
+    /// <summary>
+    /// Asks, then stops working with <paramref name="added"/> (<see cref="ConnectionService.RemoveProjectAsync"/>). It goes
+    /// through the pipeline, so no form of the project (Run new, Edit of a work item) can be open meanwhile.
+    /// </summary>
+    public Task RemoveAfterAskingAsync(ActiveConnection added)
+    {
+        ArgumentNullException.ThrowIfNull(added);
+        var profile = added.Profile == ConnectionProfile.None ? string.Empty : ", its team profile";
+        return _actions.RunAsync(ActionRequest.ForLocalChoice(
+            $"Remove {added.Project} from this app?",
+            $"Its open tabs close, and what the app keeps of it is deleted from this computer: its stored lists{profile} and which of its runs you hid. "
+                + "Your draft comments stay. Nothing changes in Azure DevOps, and a link to one of its items lets you add it again.",
+            $"{added.Organization.Name} · {added.Project} · {added.Team}",
+            "Remove",
+            async _ =>
+            {
+                if (await ProblemOfRemovingAsync(added) is { } problem)
+                {
+                    throw new ActionFailedException(problem);
+                }
+            },
+            "Removing…",
+            $"{added.Project} is no longer one of your projects here.") with
+        {
+            Name = "remove-project",
+            IsDestructive = true,
+            StartsOnCancel = true,
+        });
+    }
+
+    /// <summary>
+    /// A project's name as an address has it, which anyone can write: one line in quotes, without what hides or turns text,
+    /// at most as long as a name can be. Null for an id, or when nothing is left of it.
+    /// </summary>
+    internal static string? Quoted(string project)
+    {
+        const int longest = 64;
+        if (Guid.TryParse(project, out _))
+        {
+            return null;
+        }
+
+        var name = new StringBuilder();
+        foreach (var rune in project.EnumerateRunes())
+        {
+            if (Rune.IsWhiteSpace(rune))
+            {
+                _ = name.Length > 0 && name[^1] != ' ' ? name.Append(' ') : name;
+            }
+            else if (Rune.GetUnicodeCategory(rune) is UnicodeCategory.InitialQuotePunctuation or UnicodeCategory.FinalQuotePunctuation || rune.Value is '"' or '„')
+            {
+                name.Append('\'');
+            }
+            else if (Rune.GetUnicodeCategory(rune) is not (UnicodeCategory.Control or UnicodeCategory.Format or UnicodeCategory.PrivateUse or UnicodeCategory.OtherNotAssigned))
+            {
+                name.Append(rune);
+            }
+
+            if (name.Length > longest)
+            {
+                name.Length -= rune.Utf16SequenceLength;
+                return $"“{name.ToString().TrimEnd()}…”";
+            }
+        }
+
+        return name.ToString().TrimEnd() is { Length: > 0 } shown ? $"“{shown}”" : null;
     }
 
     private void Fail(string message) => Report(string.Empty, () => _actions.ReportFailure(message));

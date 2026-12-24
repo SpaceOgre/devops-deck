@@ -372,7 +372,7 @@ public class PlanViewTests
         await page.Actions.WhenConfirmingAsync().WaitAsync(Wait.Limit);
 
         await Assert.That(page.Actions.Pending!.Title).IsEqualTo("User Story 4165 is in your plan. Which counts?");
-        await Assert.That(page.Actions.Pending.Connection).IsNotNull();
+        await Assert.That(page.Actions.Pending.Connection!.Project).IsEqualTo("Sample Project");
         await Assert.That(page.Writes).IsEmpty();
         page.Actions.CancelCommand.Execute(null);
         await detail.Moving;

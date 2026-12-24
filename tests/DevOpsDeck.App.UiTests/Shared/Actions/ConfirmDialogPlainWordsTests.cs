@@ -298,6 +298,30 @@ public partial class ConfirmDialogPlainWordsTests
     }
 
     [Test]
+    public async Task An_offer_at_work_is_said_until_a_result_is_there()
+    {
+        var shown = await HeadlessApp.RunAsync(async () =>
+        {
+            var pipeline = new ActionPipeline();
+            var overlay = new ActionOverlay { DataContext = pipeline };
+            var window = new Window { Width = 1000, Height = 900, Content = overlay };
+            window.Show();
+            var doing = overlay.FindControl<Border>("Doing")!;
+            List<bool> seen = [doing.IsVisible];
+            pipeline.Pages.Doing = "Adding “Billing Engine”…";
+            await NavigationKeysTests.Settle(window);
+            seen.Add(doing.IsVisible && doing.Bounds.Width > 0 && doing.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == pipeline.Pages.Doing));
+            pipeline.ReportSuccess("Copied 4821");
+            await NavigationKeysTests.Settle(window);
+            seen.Add(doing.IsVisible);
+            window.Close();
+            return seen;
+        });
+
+        await Assert.That(string.Join(", ", shown)).IsEqualTo("False, True, False");
+    }
+
+    [Test]
     public async Task Focus_tab_order_and_names_are_the_same_apart_from_the_request_block()
     {
         var problems = await HeadlessApp.RunAsync(async () =>

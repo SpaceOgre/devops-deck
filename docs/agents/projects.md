@@ -83,6 +83,8 @@ now, null once the app no longer works with it.
   that project. A work item is written by its number alone, which is the organisation's: its address names no project.
 - **Notifications** are checked, remembered and forgotten per project (`NotificationService`). A toast carries its project, so
   one whose project is gone since opens nothing and the footer says why. An older version opens nothing for a newer toast.
+  **In the app only the first project is checked** (`NotificationService.ChecksOtherProjects` is off), however another was added: a
+  summary toast still opens the first project's page, a toast does not name its project, and the cost is not measured.
 - **The dialog of an action names its project** while the app works with several (`ActionRequest.ShownProject`, a line of its own
   under the subject), whatever the settings: a new write needs only its connection. A direct action has no dialog.
 - **A deploy offers its own project's targets only**: every list, form and guard of the Deployments slice takes them from the
@@ -100,7 +102,15 @@ project's rules. The notice then says where it is and offers **Add this project*
 - **Pressed**, it reads the projects and that project's teams (2 requests, or more pages of them) and adds it with its own team
   (`ConnectionSwitcher.DefaultTeam`), without a profile, followed as "What needs me". The notice names the team and has Undo,
   which removes the project again. Pressed after the app was connected to another organisation it adds nothing. An Undo still
-  offered is never lost to either notice. Later only Disconnect does: Settings has no list of the projects yet.
+  offered is never lost to either notice. While it reads, "Adding …" stands where a send says so (`PageOffers.Doing`), and
+  other actions go on.
+- **The name in the address** can be anyone's words: the notice has it on one line, in quotes, cut at 64 characters and without
+  what hides or turns text (`AddLinkedProject.Quoted`).
+- **Renamed in Azure DevOps**: the app knows a project by the name it had when it was added, so a link with the new name opens in
+  the browser. Add this project then finds its id among the app's own and says so, and how to go on.
+- **Removing it later**: the palette's "Remove Billing Engine from this app", one for each project but the first, asks and then does
+  what Undo does (`ConnectionService.RemoveProjectAsync`). Settings has no list of the projects yet.
+- **A project that was the app's first one earlier** may have stored lists and hidden runs from then: Undo and Remove delete them too.
 
 ## What showing several projects starts from
 
@@ -112,8 +122,8 @@ project's rules. The notice then says where it is and offers **Add this project*
   of two projects may be sorted side by side.
 - **Ready to use, shown nowhere yet**: `NotificationToast.OtherProject`
   (the toast can), `SavedProject.Follow`, and `ActionPipeline`'s refusal for a removed project.
-- **The step that lets a person remove a project** asks first when one of those two forms is open for it: Run new, or Edit of
-  a work item.
+- **Removing a project from the palette** goes through the pipeline, so no form with text of it (Run new, Edit of a work item) is
+  open meanwhile. A removal from anywhere else asks first when one is.
 - **A send of several requests** (`PublishDrafts`) is checked for a removed project before the first one only: the rest are
   still sent when the project is removed meanwhile.
 - **What an action opens afterwards** (the run it started) is asked for by a reference made before. One started in the first

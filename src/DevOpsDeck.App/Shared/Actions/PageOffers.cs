@@ -1,3 +1,5 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+
 namespace DevOpsDeck.App.Shared.Actions;
 
 /// <summary>What the notice adds after a page opened in the browser (<c>AddLinkedProject</c>).</summary>
@@ -7,8 +9,12 @@ namespace DevOpsDeck.App.Shared.Actions;
 public sealed record PageOffer(string What, string Note, ActionFollowUp? FollowUp);
 
 /// <summary>What the pipeline's notice offers after a page opened in the browser, whichever way it was opened.</summary>
-public sealed class PageOffers(ActionPipeline actions)
+public sealed partial class PageOffers(ActionPipeline actions) : ObservableObject
 {
+    /// <summary>What a pressed offer is doing ("Adding “Billing Engine”…"), said where a send says it; null: nothing. Other actions go on.</summary>
+    [ObservableProperty]
+    public partial string? Doing { get; set; }
+
     /// <summary>What a page's notice adds, or null for nothing (<c>AddLinkedProject.Of</c>). Null: never (tests).</summary>
     public Func<Uri, PageOffer?>? Find { get; set; }
 

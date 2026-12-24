@@ -112,7 +112,7 @@ public sealed class NotificationService : IDisposable
                 return "Every kind is off: nothing is checked.";
             }
 
-            if (_connections.Projects.All(p => KindsOn(_settings.Current, p).Count == 0))
+            if (Checked.All(p => KindsOn(_settings.Current, p).Count == 0))
             {
                 return "Nothing is checked: Azure DevOps refuses to show what the kinds that are on are about.";
             }
@@ -485,7 +485,15 @@ public sealed class NotificationService : IDisposable
             .Where(k => _feeds.FirstOrDefault(f => f.Kind == k)?.Area is not { } area || !access.IsRefused(area))];
     }
 
-    // Holds a feed for each kind that is on in each project; drops the others (a connection change drops them all: the new
+    /// <summary>
+    /// Whether the projects beside the first are checked too. Off in the app until a summary toast opens its own project's
+    /// page, a toast names its project, and what the checks of several projects cost is measured.
+    /// </summary>
+    public bool ChecksOtherProjects { get; init; }
+
+    private IEnumerable<ActiveConnection> Checked => ChecksOtherProjects ? _connections.Projects : _connections.Projects.Take(1);
+
+    // Holds a feed for each kind that is on in each project checked; drops the others (a connection change drops them all: the new
     // connection gets new feeds).
     private void Reconcile()
     {
@@ -494,7 +502,7 @@ public sealed class NotificationService : IDisposable
             return;
         }
 
-        var projects = _connections.Projects.Select(p => (Connection: p, Kinds: p.IsFirst ? _on : KindsOn(_settings.Current, p))).ToList();
+        var projects = Checked.Select(p => (Connection: p, Kinds: p.IsFirst ? _on : KindsOn(_settings.Current, p))).ToList();
         foreach (var (key, subscription) in _subscriptions.ToList())
         {
             var (now, kinds) = projects.FirstOrDefault(p => ReferenceEquals(p.Connection, subscription.Connection));
