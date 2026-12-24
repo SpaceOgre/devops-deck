@@ -53,6 +53,8 @@
 
     <Panel>
         <StackPanel Spacing="{StaticResource Space.3}" IsVisible="{Binding IsChoosing}">
+            <!-- An image that did not go through: above the texts, so it is said whether they show Write or Preview. -->
+            <c:AttentionBox Status="Failed" Title="{Binding Images.Failure.Title, FallbackValue={x:Null}}" Detail="{Binding Images.Failure.Detail, FallbackValue={x:Null}}" />
             <c:AttentionBox Status="Waiting" Title="{Binding ConflictTitle}" Detail="{Binding ConflictDetail}">
                 <Button Content="{Binding ShowTheirsText}" Command="{Binding ToggleTheirsCommand}" IsVisible="{Binding HasTheirChanges}" />
             </c:AttentionBox>

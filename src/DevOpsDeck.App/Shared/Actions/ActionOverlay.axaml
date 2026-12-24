@@ -66,7 +66,11 @@
                 </c:ConfirmDialog.Preview>
                 <!-- A message that takes images: the button, the list and what went wrong. -->
                 <c:ConfirmDialog.UnderMessage>
-                    <img:TextImagesView DataContext="{Binding Imaging.Images}" IsVisible="{Binding $parent[UserControl].((a:ActionPipeline)DataContext).Imaging.Images, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}" />
+                    <StackPanel Spacing="{StaticResource Space.2}" IsVisible="{Binding Imaging.Images, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}">
+                        <img:TextImagesView DataContext="{Binding Imaging.Images}" />
+                        <c:AttentionBox Status="Failed" Title="{Binding Imaging.Images.Failure.Title, FallbackValue={x:Null}}"
+                                        Detail="{Binding Imaging.Images.Failure.Detail, FallbackValue={x:Null}}" />
+                    </StackPanel>
                 </c:ConfirmDialog.UnderMessage>
                 <!-- The technical block: built only while it shows, so with it off nothing of the request is in the tree. -->
                 <c:ConfirmDialog.DetailsTemplate>

@@ -373,7 +373,8 @@ public sealed class AdoHttp
             retryUnavailable: false);
 
     /// <summary>
-    /// POSTs a file's bytes (<c>application/octet-stream</c>), as <see cref="PostOnceAsync"/>: never sent again after a 503.
+    /// POSTs a file's bytes (<c>application/octet-stream</c>), as <see cref="PostOnceAsync"/>: never sent again after a 503,
+    /// nor to where a redirect points, which can be another host.
     /// </summary>
     /// <param name="path">Where to, with the file's name in it when the service wants it there.</param>
     /// <param name="shownPath">The path an error and the log name instead, without the file's name.</param>
@@ -402,7 +403,8 @@ public sealed class AdoHttp
             JsonMediaType,
             cancellationToken,
             retryUnavailable: false,
-            named).ConfigureAwait(false);
+            named,
+            followRedirects: false).ConfigureAwait(false);
         return response.Value!;
     }
 
@@ -1020,11 +1022,12 @@ public sealed class AdoHttp
         string accept,
         CancellationToken cancellationToken,
         bool retryUnavailable = true,
-        string? shownRequest = null)
+        string? shownRequest = null,
+        bool followRedirects = true)
     {
         try
         {
-            return await SendCoreAsync(method, path, query, apiVersion, body, read, accept, retryUnavailable, shownRequest, cancellationToken).ConfigureAwait(false);
+            return await SendCoreAsync(method, path, query, apiVersion, body, read, accept, retryUnavailable, shownRequest, followRedirects, cancellationToken).ConfigureAwait(false);
         }
         catch (AdoApiException ex) when (Reported(ex))
         {
@@ -1057,6 +1060,7 @@ public sealed class AdoHttp
         string accept,
         bool retryUnavailable,
         string? shownRequest,
+        bool followRedirects,
         CancellationToken cancellationToken)
     {
         var uri = BuildUri(path, query, apiVersion);
@@ -1070,6 +1074,7 @@ public sealed class AdoHttp
                 VersionPolicy = _http.DefaultVersionPolicy,
                 Content = body?.Invoke(),
             };
+            request.Options.Set(_noRedirects, !followRedirects);
             request.Headers.Authorization = await _credential.GetAuthorizationAsync(cancellationToken).ConfigureAwait(false);
             request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(accept));
             request.Headers.UserAgent.Add(_userAgent);

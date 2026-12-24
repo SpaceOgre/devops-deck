@@ -76,6 +76,27 @@ public class AttachmentTests
         await Assert.That(AttachmentAddress.OfWorkItem(_organization, answered, "a.png") is not null).IsEqualTo(used);
 
     [Test]
+    [Arguments($"https://dev.azure.com/contoso-test/_apis/wit/attachments/{Id}?fileName=blå.png", "blå.png", "?fileName=bl%C3%A5.png")]
+    [Arguments($"https://dev.azure.com/contoso-test/_apis/wit/attachments/{Id}?fileName=bl%c3%a5.png", "blå.png", "?fileName=bl%")]
+    [Arguments($"https://dev.azure.com/contoso-test/Sample Project/_apis/wit/attachments/{Id}?fileName=a.png", "a.png", "/Sample%20Project/_apis/")]
+    [Arguments($"https://dev.azure.com/contoso-test/Sample (old)/_apis/wit/attachments/{Id}?fileName=a.png", "a.png", "/Sample%20%28old%29/_apis/")]
+    public async Task An_address_is_taken_however_the_answer_escapes_it_and_written_so_that_it_can_stand_in_a_text(string answered, string file, string written)
+    {
+        var address = AttachmentAddress.OfWorkItem(_organization, answered, file);
+        await Assert.That(address?.AbsoluteUri).Contains(written);
+        await Assert.That(address!.AbsoluteUri.All(c => char.IsAscii(c) && c is not (' ' or '(' or ')'))).IsTrue();
+    }
+
+    [Test]
+    [Arguments($"https://dev.azure.com/contoso-test/x/%2e%2e/_apis/wit/attachments/{Id}")]
+    [Arguments($"https://dev.azure.com:443/contoso-test/_apis/wit/attachments/{Id}")]
+    [Arguments($"https://dev.azure.com/contoso-test\\_apis\\wit\\attachments\\{Id}")]
+    [Arguments($" https://dev.azure.com/contoso-test/_apis/wit/attachments/{Id}")]
+    [Arguments($"https://dev.azure.com/contoso-test/_apis/wit/attachments/{Id}?fileName=a.png)")]
+    public async Task An_answer_that_only_becomes_the_address_once_tidied_is_refused(string answered) =>
+        await Assert.That(AttachmentAddress.OfWorkItem(_organization, answered, "a.png")).IsNull();
+
+    [Test]
     [Arguments("https://dev.azure.com/contoso-test/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/pullRequests/4821/attachments/a.png", true)]
     [Arguments("https://dev.azure.com/contoso-test/5a3c1e00-0000-4000-8000-000000000101/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/pullRequests/4821/attachments/a.png", true)]
     [Arguments("https://dev.azure.com/contoso-test/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000502/pullRequests/4821/attachments/a.png", false)]

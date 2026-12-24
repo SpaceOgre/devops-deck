@@ -37,6 +37,9 @@ public sealed partial class DialogDraft : ObservableObject
     /// <summary>The dialog a save closed, until it has ended (a scripted action after it waits for that).</summary>
     internal Task? Ending { get; private set; }
 
+    /// <summary>The dialog open last was closed by saving it.</summary>
+    internal bool WasSaved { get; private set; }
+
     /// <summary>What was typed when the dialog was last confirmed.</summary>
     internal DraftText? LastConfirmed { get; private set; }
 
@@ -54,6 +57,12 @@ public sealed partial class DialogDraft : ObservableObject
             return false;
         }
 
+        if (_pipeline.Imaging.Images is { IsAdding: true })
+        {
+            Say("An image is still being read, so the text is not saved yet. Try again in a moment.");
+            return false;
+        }
+
         if (_pipeline.Imaging.Images is { ToUpload.Count: > 0 })
         {
             Say("A draft cannot hold images yet, so it is not saved. Send the comment, or remove the images first.");
@@ -63,6 +72,7 @@ public sealed partial class DialogDraft : ObservableObject
         try
         {
             var notice = _draft!.Save(_pipeline.Imaging.WithAddresses(Typed()));
+            WasSaved = true;
             Ending = _pipeline.LastRun;
             _pipeline.Cancel();
             _pipeline.ReportSuccess(notice);
@@ -89,6 +99,7 @@ public sealed partial class DialogDraft : ObservableObject
     internal void Open(MessageDraft? draft, DraftText? again)
     {
         _draft = draft;
+        WasSaved = false;
         Problem = null;
         if ((again ?? draft?.Initial) is { } initial)
         {
@@ -117,7 +128,8 @@ public sealed partial class DialogDraft : ObservableObject
         return true;
     }
 
-    private DraftText Typed() => new(
+    /// <summary>What is typed now, with the people chosen in it.</summary>
+    internal DraftText Typed() => new(
         _pipeline.Comment,
         [.. (_pipeline.Mentions?.Draft.Ranges ?? []).Select(m => new DraftMention(m.Start, m.Id, m.Name))]);
 }

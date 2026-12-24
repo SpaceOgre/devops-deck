@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using System.Text.RegularExpressions;
 using DevOpsDeck.App.Shared.Design.Markdown;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
@@ -20,7 +21,7 @@ public readonly record struct ImagePlace(string Name, int Start, int Length, int
 /// The images of a text by their names: only where the parser of the preview sees an image, so a name in code, in a link or
 /// in a sentence is text and stays as written.
 /// </summary>
-public static class ImagePlaces
+public static partial class ImagePlaces
 {
     // An address nothing else has, so the parsed text says which of the candidates it read as an image.
     private const string StandIn = "https://image.invalid/";
@@ -42,7 +43,7 @@ public static class ImagePlaces
             {
                 var after = at + written.Length;
                 var start = at == 0 ? -1 : markdown.LastIndexOf("![", at - 1, StringComparison.Ordinal);
-                var end = markdown.IndexOf(')', after);
+                var end = EndOf(markdown, after);
                 if (start >= 0 && end >= 0 && markdown[after] is ')' or ' ' && !markdown.AsSpan(start, end - start).ContainsAny('\r', '\n'))
                 {
                     candidates.Add(new ImagePlace(name, start, end + 1 - start, at + 2));
@@ -58,6 +59,43 @@ public static class ImagePlaces
         candidates.Sort((a, b) => a.Start.CompareTo(b.Start));
         var shown = Shown(Write(markdown, candidates, (_, i) => StandIn + i.ToString(CultureInfo.InvariantCulture)));
         return [.. candidates.Where((_, i) => shown.Contains(StandIn + i.ToString(CultureInfo.InvariantCulture)))];
+    }
+
+    /// <summary>
+    /// The image files <paramref name="markdown"/> shows by a bare name that is none of <paramref name="names"/>, once each:
+    /// nothing is at such an address.
+    /// </summary>
+    public static IReadOnlyList<string> Others(string? markdown, IReadOnlyCollection<string> names)
+    {
+        ArgumentNullException.ThrowIfNull(names);
+        List<string> named = [.. BareName().Matches(markdown ?? string.Empty).Select(m => m.Groups[1].Value).Distinct(StringComparer.Ordinal).Where(n => !names.Contains(n))];
+        return [.. Find(markdown, named).Select(p => p.Name).Distinct(StringComparer.Ordinal)];
+    }
+
+    [GeneratedRegex("""\]\(([^\s()<>/\\:?#]+\.(?:png|jpe?g|gif|webp))[ )]""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex BareName();
+
+    // The parenthesis that closes the image: not one in its title ("…", '…' or (…)), where a backslash takes the next as it is.
+    private static int EndOf(string markdown, int after)
+    {
+        var at = after;
+        while (at < markdown.Length && markdown[at] == ' ')
+        {
+            at++;
+        }
+
+        if (at > after && at < markdown.Length && markdown[at] is '"' or '\'' or '(')
+        {
+            var close = markdown[at] == '(' ? ')' : markdown[at];
+            for (at++; at < markdown.Length && markdown[at] != close; at++)
+            {
+                at += markdown[at] == '\\' ? 1 : 0;
+            }
+
+            at++;
+        }
+
+        return at < markdown.Length ? markdown.IndexOf(')', at) : -1;
     }
 
     /// <summary>

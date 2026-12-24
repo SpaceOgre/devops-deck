@@ -41,7 +41,11 @@ public sealed class ImageThumbnail : Image
 
         try
         {
-            var picture = await Task.Run(() => Bitmap.DecodeToWidth(new MemoryStream(image.Content.ToArray(), writable: false), DecodedWidth));
+            var picture = await Task.Run(() =>
+            {
+                using var content = UprightPicture.Of(image);
+                return Bitmap.DecodeToWidth(content, DecodedWidth);
+            });
             if (ReferenceEquals(image, Of))
             {
                 Source = picture;

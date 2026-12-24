@@ -34,7 +34,7 @@ public sealed class LocalImages(TextImages images) : IMarkdownImages, IMarkdownA
     {
         ArgumentNullException.ThrowIfNull(uri);
         return images.Rows.FirstOrDefault(r => string.Equals(new Uri(_base + r.FileName).AbsoluteUri, uri.AbsoluteUri, StringComparison.Ordinal)) is { } row
-            ? Task.FromResult<Stream>(new MemoryStream(row.Image.Content.ToArray(), writable: false))
+            ? Task.Run(() => UprightPicture.Of(row.Image), cancellationToken)
             : Task.FromException<Stream>(new NotSupportedException("A preview loads nothing."));
     }
 }

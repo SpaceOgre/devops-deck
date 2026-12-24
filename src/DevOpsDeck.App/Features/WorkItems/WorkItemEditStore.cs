@@ -12,6 +12,9 @@ public sealed record KeptEdit(EditedItem Base, EditedChanges Changes)
 {
     /// <summary>The images of its texts that were not uploaded, by field: in memory, as the text is.</summary>
     public IReadOnlyDictionary<string, IReadOnlyList<TextImageRow>>? Images { get; init; }
+
+    /// <summary>How much memory they take.</summary>
+    internal long ImageBytes => Images?.Values.Sum(rows => rows.Sum(r => (long)r.Image.Content.Length)) ?? 0;
 }
 
 /// <summary>
@@ -20,9 +23,14 @@ public sealed record KeptEdit(EditedItem Base, EditedChanges Changes)
 /// </summary>
 public sealed class WorkItemEditStore : IUnsentDraft
 {
+    /// <summary>The most memory the images of all kept edits take together, the newest edit's own aside.</summary>
+    public const long MaxImageBytes = 200L * 1024 * 1024;
+
     private static readonly ConditionalWeakTable<AppServices, WorkItemEditStore> _stores = [];
 
     private readonly Dictionary<Key, (KeptEdit Edit, Guid? Person)> _kept = [];
+    private readonly Dictionary<Key, long> _keptAt = [];
+    private long _keeps;
     private (Key Key, EditWorkItemForm Form)? _open;
 
     private WorkItemEditStore()
@@ -81,7 +89,32 @@ public sealed class WorkItemEditStore : IUnsentDraft
     public KeptEdit? Find(ActiveConnection connection, int id) =>
         _kept.TryGetValue(KeyOf(connection, id), out var kept) && (kept.Person is null || connection.UserId is null || kept.Person == connection.UserId) ? kept.Edit : null;
 
-    public void Keep(ActiveConnection connection, int id, KeptEdit edit) => _kept[KeyOf(connection, id)] = (edit, connection.UserId);
+    /// <summary>
+    /// Keeps <paramref name="edit"/> with its images. All kept images together stay under <see cref="MaxImageBytes"/>: over it
+    /// those of the edits kept longest ago go, never this one's and never a text. Gives the names of the items that lost theirs.
+    /// </summary>
+    public IReadOnlyList<string> Keep(ActiveConnection connection, int id, KeptEdit edit)
+    {
+        var key = KeyOf(connection, id);
+        _kept[key] = (edit, connection.UserId);
+        List<string> lost = [];
+        foreach (var (other, (older, person)) in _kept.OrderBy(k => _keptAt.GetValueOrDefault(k.Key)).Where(k => k.Key != key).ToList())
+        {
+            if (_kept.Values.Sum(k => k.Edit.ImageBytes) <= MaxImageBytes)
+            {
+                break;
+            }
+
+            if (older.ImageBytes > 0)
+            {
+                _kept[other] = (older with { Images = null }, person);
+                lost.Add(older.Base.Name);
+            }
+        }
+
+        _keptAt[key] = ++_keeps;
+        return lost;
+    }
 
     public void Drop(ActiveConnection connection, int id) => _kept.Remove(KeyOf(connection, id));
 

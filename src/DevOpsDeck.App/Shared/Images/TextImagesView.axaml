@@ -1,6 +1,6 @@
 <!--
   Under a text that takes images: the button, then the images added (a small picture, the name, what becomes of it, and a
-  button that removes it), then why the last send did not go through.
+  button that removes it). Why the last send did not go through is said by the dialog around it.
 -->
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -51,6 +51,5 @@
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>
-        <c:AttentionBox Status="Failed" Title="{Binding Failure.Title, FallbackValue={x:Null}}" Detail="{Binding Failure.Detail, FallbackValue={x:Null}}" />
     </StackPanel>
 </UserControl>

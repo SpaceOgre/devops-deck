@@ -57,6 +57,7 @@
     "GitTagWindowTests",
     "HelpBesideLayoutTests",
     "ImageInputWindowTests",
+    "UprightPictureTests",
     "JobLogWindowTests",
     "MainAreaWindowTests",
     "MentionWindowTests",

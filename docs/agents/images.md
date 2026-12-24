@@ -16,8 +16,11 @@ are shown is in [Markdown](markdown.md#markdown).
 - **Only what the text shows is uploaded.** `ImagePlaces.Find` asks the preview's own parser where the text shows a listed
   image, so one whose line was deleted, or stands in code, is not uploaded, and its row and the count say so.
 - **The answered address is data from outside.** `AttachmentAddress` takes it only when `AdoOrganization.Owns` it (not
-  widened) and it is exactly the uploaded file's. Anything else is not used, not asked for again, and the person is told to
-  remove the image.
+  widened) and it is exactly the uploaded file's, however the answer escapes it; it is written as .NET writes it. Anything
+  else is not used, not asked for again, and the person is told to remove the image.
+- **A file goes to the organisation alone**: an upload follows no redirect.
+- **What was typed outlives a failed upload and a refusal**: the dialog comes back, or a comment that can be a draft becomes
+  one ([below](#sending)).
 - **The app stays on its connection.** Before each upload, and before the text, it checks that the connection is the one that
   was confirmed.
 - **Where the picture was taken stays on the computer** ([below](#what-is-taken-out-of-a-file)).
@@ -28,16 +31,17 @@ are shown is in [Markdown](markdown.md#markdown).
 
 | Part | What it does |
 |---|---|
-| `PrepareImage`, `ImageFormats`, `ImageMetadata`, `ImagePlaces`, `TextImage` (Core, shared with the phone) | A file checked by its content (PNG, JPEG, GIF, WebP; never SVG), at most 20 MB, a safe name no other of the text has (`image-1.png` for a screenshot), what is in it taken out; where a text shows an image |
+| `PrepareImage`, `ImageFormats`, `ImageHeader`, `ImageMetadata`, `ImagePlaces`, `TextImage` (Core, shared with the phone) | A file checked by its content (PNG, JPEG, GIF, WebP; never SVG), at most 20 MB and 70 million pixels (read from its header, nothing is decoded), an ASCII name no other of the text has (`image-1.png` for a screenshot), what is in it taken out; where a text shows an image |
 | `ImageTarget` | Where a text's images go: the request the dialog shows and the upload that sends it. A new place (the wiki) is a new builder here |
 | `TextImages` | One text's list, at most ten: add, remove, count, what a dialog says, the uploads and what failed. No Avalonia type |
 | `LocalImages` | The preview's images, from memory. Every other image stays a placeholder and nothing is requested |
+| `UprightPicture` | Turns a photo stored lying for the preview and the small picture: the app's decoder does not. One already sent still shows lying in the app |
 | `ImageInput`, `TextImagesView` | The view's side: a box's paste and drop, and the row and list under it |
 | `DialogImages` (`ActionPipeline.Imaging`), `DialogImageInput` | The message dialog's, beside its mentions and drafts |
 | `EditImages` | The Edit form's texts as one |
 
 **Another editor** makes a `TextImages` with its target and its words (`ImageWords`), sets `img:ImageInput.Images` on its box,
-puts a `TextImagesView` under it, gives the list's `LocalImages` to its `MarkdownView` (`Images` and `Addresses`), tells
+puts a `TextImagesView` under it and `Failure` where it always shows, gives the list's `LocalImages` to its `MarkdownView` (`Images` and `Addresses`), tells
 `TextChanged`, and calls `UploadAsync` in its confirmed send.
 
 A message takes images when its request has them: `ActionRequest.WithImages(ImageTarget…)`. The four are a comment on a work
@@ -49,8 +53,11 @@ item, and on a pull request a comment, a reply and a comment on a line.
   that holds **no text** is a file or a picture on it added. A cell copied from an office program comes as both: the text wins.
 - **Drop** files on the box, or **Add image…** (the file dialog). A folder, or a file that cannot be read, is refused in words.
 - The text gets `![name](name.png)` on a line of its own at the caret (at the end, when the box was never clicked into).
-  × takes the image and its lines out. The change goes through the box's own editing, after `MentionDraft.Expect`.
-- While a file is read, Confirm is off.
+  × takes the image and its lines out. The change goes through the box's own editing, after `MentionDraft.Expect`, so Undo
+  brings the line back, and the image with it (`TextImages` keeps the last ten removed).
+- From the paste until the file is read, Confirm and Save as draft are off.
+- A line the box has no room for is refused, never cut. One over 10 MB says that the app will not show it.
+- A line that names an image file nobody added is said (`Missing`), not refused: an older text can hold one.
 
 ## Sending
 
@@ -66,17 +73,22 @@ yet as "(the address … gets when it is uploaded)".
 What can happen:
 
 - **An upload is refused**: the dialog opens again with the text, its people and the images, "Not sent" and why; the button
-  says Try again. Edit goes back to its fields; Review and its check come again.
+  says Try again. Edit goes back to its fields and says it above them; Review and its check come again.
 - **An upload has no clear answer**: the same, and it says that trying again can leave a copy no text shows. On a pull request
   the next try has another name.
 - **The text is refused after the uploads**: the dialog opens again and says that the images are in Azure DevOps already. No
-  draft is made beside it (`MessageDraft.ComesBack`). Edit closes as before and keeps the text, now with the addresses.
+  draft is made beside it (`MessageDraft.ComesBack`, decided anew at each send). Edit closes as before and keeps the text,
+  now with the addresses.
+- **A dialog that came back is closed, or the connection, profile or project changes during the uploads**: a comment on a pull
+  request is kept as a draft, with the addresses known, without the other images, and the notice says both. A work item's comment has
+  no drafts, so its text goes, as without images.
 - **The text may have arrived**: the rules for that stay as they are. The dialog does not come back, and a draft that is kept
   has the addresses.
 - **Cancel after an upload** leaves the image in Azure DevOps, where no text shows it. The app deletes nothing.
 
 **A draft comment cannot hold images yet**: Save as draft says so while the text shows one that is not uploaded.
-Edit keeps them in memory with the typed text (`KeptEdit.Images`), until the app closes.
+Edit keeps them in memory with the typed text (`KeptEdit.Images`), until the app closes: at most 200 MB for all edits, then
+the images of the oldest go, and the notice says whose.
 
 ## What is taken out of a file
 
@@ -85,7 +97,9 @@ leaves the rest out, also what stands after the image's end. The picture's own d
 in quality. What goes:
 
 - **JPEG**: EXIF (place, camera, time, its small picture), XMP, IPTC, comments and what a program added.
-- **PNG**: text, time, EXIF and every chunk the app does not know. **WebP**: EXIF and XMP. **GIF**: comments and program data, but not the repeat count.
+- **PNG**: text, time, EXIF and every chunk the app does not know. **WebP**: EXIF and XMP. **GIF**: comments, texts to draw
+  and program data, but not the repeat count.
+- **A colour profile stays**, since the colours need it. It can name the screen or the camera model it was made for.
 - **Which way is up** is kept as one number in an EXIF part that holds nothing else, because turning a JPEG means
   compressing it again.
 - A file it cannot read to its end is refused, not sent as it is.
@@ -113,4 +127,5 @@ with "refuse this comment" is refused after its image was taken. !4821 takes upl
 
 What must change together: `Shared/Images/` (both projects), `AttachmentAddress`, `GitClient.Attachments`,
 `WorkItemsClient.UploadAttachmentAsync`, `DialogImages`, `EditImages`, and `AttachmentTests`, `ImageMetadataTests`,
-`PrepareImageTests`, `ImagePlacesTests`, `DialogImagesTests`, `EditImagesTests`, `ImageInputWindowTests`.
+`PrepareImageTests`, `ImagePlacesTests`, `DialogImagesTests`, `EditImagesTests`, `ImageInputWindowTests`,
+`UprightPictureTests`.

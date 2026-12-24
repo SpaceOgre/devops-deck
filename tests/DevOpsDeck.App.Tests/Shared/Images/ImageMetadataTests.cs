@@ -86,6 +86,35 @@ public class ImageMetadataTests
     }
 
     [Test]
+    [Arguments("NETSCAPE2.0")]
+    [Arguments("ANIMEXTS1.0")]
+    public async Task A_gif_keeps_its_repeat_whichever_program_wrote_it(string program)
+    {
+        var loop = GifExtension(0xFF, Encoding.ASCII.GetBytes(program), [1, 0, 0]);
+        await Assert.That(ImageMetadata.Remove(Gif(loop), ImageFormat.Gif)).IsEquivalentTo(Gif(loop));
+    }
+
+    [Test]
+    public async Task A_gif_loses_a_text_to_draw_and_the_control_before_it()
+    {
+        var control = GifExtension(0xF9, [0, 10, 0, 0]);
+        await Assert.That(ImageMetadata.Remove(Gif(control, GifExtension(0x01, new byte[12], _private), control), ImageFormat.Gif)).IsEquivalentTo(Gif(control));
+    }
+
+    [Test]
+    public async Task A_length_as_large_as_a_number_gets_is_a_damaged_image_and_no_error()
+    {
+        var png = Png();
+        byte[] most = [0x7F, 0xFF, 0xFF, 0xFF];
+        most.CopyTo(png, 8);
+        await Assert.That(ImageMetadata.Remove(png, ImageFormat.Png)).IsNull();
+        byte[] webp = WebP(WebPChunk("VP8 ", 1, 2, 3, 4));
+        byte[] littleMost = [0xFF, 0xFF, 0xFF, 0x7F];
+        littleMost.CopyTo(webp, 16);
+        await Assert.That(ImageMetadata.Remove(webp, ImageFormat.WebP)).IsNull();
+    }
+
+    [Test]
     public async Task A_webp_loses_its_data_also_inside_a_frame()
     {
         byte[] frame = [.. new byte[16], .. WebPChunk("ALPH", 5), .. WebPChunk("VP8 ", 1, 2, 3)];

@@ -51,6 +51,19 @@ public class AdoHttpRedirectTests
     }
 
     [Test]
+    [Arguments(HttpStatusCode.TemporaryRedirect)]
+    [Arguments(HttpStatusCode.PermanentRedirect)]
+    public async Task A_redirected_upload_does_not_send_the_file_on(HttpStatusCode status)
+    {
+        using var server = new RedirectingServer(status);
+        var error = await Assert.That(() => new WorkItemsClient(Http(server)).UploadAttachmentAsync("Sample Project", 4101, "a.png", "bytes"u8.ToArray()))
+            .Throws<AdoApiException>();
+
+        await Assert.That(error!.StatusCode).IsEqualTo(status);
+        await Assert.That(server.Requests).IsEquivalentTo(["POST"]);
+    }
+
+    [Test]
     public async Task The_organisation_s_own_reads_follow_one_as_before()
     {
         using var server = new RedirectingServer(HttpStatusCode.TemporaryRedirect);

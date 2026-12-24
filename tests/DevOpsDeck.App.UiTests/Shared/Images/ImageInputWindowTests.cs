@@ -81,6 +81,16 @@ public class ImageInputWindowTests
             await SettleAsync(window, shell);
             Expect("a dropped file", "see \n\n![image-1](image-1.png)\n\n![dropped](dropped.png)", 2);
 
+            // × and then Undo: the line is back, and the image with it.
+            var before = actions.Comment;
+            images.RemoveCommand.Execute(images.Rows[1]);
+            await SettleAsync(window, shell);
+            Expect("×", "see \n\n![image-1](image-1.png)\n\n", 1);
+            box.Focus();
+            Keys.Press(window, Key.Z, RawInputModifiers.Control);
+            await SettleAsync(window, shell);
+            Expect("undo of ×", before.Replace("\r\n", "\n", StringComparison.Ordinal), 2);
+
             // The list is there while writing, and gone while the preview shows the pictures themselves.
             var view = window.GetVisualDescendants().OfType<TextImagesView>().Single(v => v.IsEffectivelyVisible);
             if (view.GetVisualDescendants().OfType<ImageThumbnail>().Count() != 2)
@@ -159,7 +169,22 @@ public class ImageInputWindowTests
                 found.Add("An image added to a text nobody clicked into is not at its end");
             }
 
-            shell.Services.Actions.CancelCommand.Execute(null);
+            // An upload that fails while its text shows the preview is said all the same, above the texts.
+            var actions = shell.Services.Actions;
+            await form.Texts[0].Images.AddAsync([new ImageFile("not-allowed.png", () => Task.FromResult<byte[]?>(SampleImages.Png(2, 2)))]);
+            form.Texts[0].IsPreviewing = true;
+            actions.ConfirmCommand.Execute(null);
+            await form.WhenCheckedAsync();
+            actions.ConfirmCommand.Execute(null);
+            await Layouts.UntilAsync(window, () => form.Images.Failure is not null && actions.PendingForm is not null, "the form comes back");
+            await SettleAsync(window, shell);
+            var said = window.GetVisualDescendants().OfType<AttentionBox>().Where(b => b.IsEffectivelyVisible && b.Title == "Not saved").ToList();
+            if (said.Count != 1 || !form.Texts[0].IsPreviewing)
+            {
+                found.Add($"The failed upload is said {said.Count} times beside the preview");
+            }
+
+            actions.CancelCommand.Execute(null);
         });
 
         await Assert.That(problems).IsEmpty();

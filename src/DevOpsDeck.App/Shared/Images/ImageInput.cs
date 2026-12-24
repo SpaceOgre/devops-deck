@@ -101,6 +101,8 @@ public sealed class ImageInput : ITextImageBox
         }
     }
 
+    int? ITextImageBox.Room => _box.MaxLength > 0 ? Math.Max(0, _box.MaxLength - (_box.Text?.Length ?? 0)) : null;
+
     void ITextImageBox.Replace(int start, int length, string text)
     {
         Changing?.Invoke(start, start + length);
@@ -120,23 +122,25 @@ public sealed class ImageInput : ITextImageBox
     // Another text than the one it was in: the end of it is the place to add to.
     private void OnTextChanged(object? sender, TextChangedEventArgs e) => _hasCaret &= _box.IsFocused;
 
-    private async void OnPasting(object? sender, RoutedEventArgs e)
+    // Told before the clipboard is read, so nothing is sent between the paste and the image.
+    private void OnPasting(object? sender, RoutedEventArgs e)
     {
-        if (_images is not { } images || TopLevel.GetTopLevel(_box)?.Clipboard is not { } clipboard)
+        if (_images is { } images && TopLevel.GetTopLevel(_box)?.Clipboard is { } clipboard)
         {
-            return;
+            _ = images.AddAsync(() => PastedAsync(images, clipboard));
         }
+    }
 
+    private async Task<IReadOnlyList<ImageFile>> PastedAsync(TextImages images, IClipboard clipboard)
+    {
         try
         {
-            if (await OnClipboardAsync(clipboard) is { Count: > 0 } files && ReferenceEquals(images, _images))
-            {
-                await images.AddAsync(files);
-            }
+            return await OnClipboardAsync(clipboard) is { Count: > 0 } files && ReferenceEquals(images, _images) ? files : [];
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             // Another program holds the clipboard: as with text, nothing is pasted.
+            return [];
         }
     }
 

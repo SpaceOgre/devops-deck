@@ -433,6 +433,7 @@ public sealed partial class EditWorkItemForm : ActionForm
         catch (ActionFailedException) when (Images.GoesOn())
         {
             AsksAgain = true;
+            RequireDryRunAgain();
             Back();
             throw;
         }
@@ -451,13 +452,13 @@ public sealed partial class EditWorkItemForm : ActionForm
             RequireDryRunAgain();
             if (await FindConflictAsync(ex, cancellationToken))
             {
-                throw new ActionNotSentException($"Nothing was saved: someone changed {Name} meanwhile. Your text is kept.", ex);
+                throw new ActionNotSentException($"Nothing was saved: someone changed {Name} meanwhile. Your text is kept.{Images.AfterFailure()}", ex);
             }
 
             if (_isGone || ex is { Kind: AdoErrorKind.NotFound, StatusCode: null })
             {
                 throw new ActionFailedException(
-                    $"Nothing was saved: {Name} was deleted, or the token cannot read it. What you typed is kept until the app closes, and Edit opens it again if the item is back.", ex);
+                    $"Nothing was saved: {Name} was deleted, or the token cannot read it. What you typed is kept until the app closes, and Edit opens it again if the item is back.{Images.AfterFailure()}", ex);
             }
 
             ShowErrors(ex);

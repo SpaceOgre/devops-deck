@@ -30,7 +30,7 @@ public static class ImageMetadata
             };
 #pragma warning restore CS8524
         }
-        catch (ArgumentOutOfRangeException)
+        catch (Exception ex) when (ex is ArgumentOutOfRangeException or OverflowException)
         {
             // A length that points outside the file: it ends too early, or is not what it says.
             return null;
@@ -204,6 +204,7 @@ public static class ImageMetadata
         var at = 13 + ColourTable(content.Slice(10, 1)[0]);
         kept.Write(content[..at]);
         var hasPicture = false;
+        var controlAt = kept.Length; // where a frame's control starts while its frame is still to come, else the end
         while (true)
         {
             var start = at;
@@ -218,16 +219,29 @@ public static class ImageMetadata
                     at = AfterSubBlocks(content, at);
                     kept.Write(content[start..at]);
                     hasPicture = true;
+                    controlAt = kept.Length;
                     break;
                 case 0x21:
                     var label = content.Slice(at + 1, 1)[0];
                     var data = content[(at + 2)..];
                     at = AfterSubBlocks(content, at + 2);
 
-                    // How a frame is drawn and how often the animation runs; not comments, nor other programs' data (XMP).
-                    if (label is 0xF9 or 0x01 || (label == 0xFF && (data.StartsWith("\x0BNETSCAPE2.0"u8) || data.StartsWith("\x0BANIMEXTS1.0"u8))))
+                    // How a frame is drawn and how often the animation runs; not comments, nor other programs' data (XMP),
+                    // nor a text to draw, which no viewer shows: the control before that goes with it.
+                    if (label == 0x01)
                     {
+                        kept.SetLength(controlAt);
+                    }
+
+                    if (label == 0xF9 || (label == 0xFF && (data.StartsWith("\u000BNETSCAPE2.0"u8) || data.StartsWith("\u000BANIMEXTS1.0"u8))))
+                    {
+                        controlAt = label == 0xF9 ? kept.Length : controlAt;
                         kept.Write(content[start..at]);
+                    }
+
+                    if (label != 0xF9)
+                    {
+                        controlAt = kept.Length;
                     }
 
                     break;
@@ -346,7 +360,7 @@ public static class ImageMetadata
     private static int Length(uint length) => length <= int.MaxValue ? (int)length : throw new ArgumentOutOfRangeException(nameof(length));
 
     // EXIF is a TIFF file: byte order, 42, where the first list is; the list's entries are 12 bytes, orientation is 0x0112.
-    private static int OrientationOf(ReadOnlySpan<byte> tiff)
+    internal static int OrientationOf(ReadOnlySpan<byte> tiff)
     {
         if (tiff.Length < 8 || !(tiff.StartsWith("II"u8) || tiff.StartsWith("MM"u8)))
         {

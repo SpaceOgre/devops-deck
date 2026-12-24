@@ -93,6 +93,9 @@ public sealed partial class EditedText : ObservableObject
     /// <summary>What the user's text is, or null while they have none to say (a read-only text).</summary>
     public string? Mine => CanType || IsStranded ? Text : null;
 
+    /// <summary>What is in the box is not what the item has.</summary>
+    internal bool IsChanged => CanType && Text != _now;
+
     /// <summary>Shows it as <paramref name="item"/> has it, with <paramref name="mine"/> in its place when the user typed one.</summary>
     /// <param name="item">The item.</param>
     /// <param name="mine">What the user typed, or null.</param>

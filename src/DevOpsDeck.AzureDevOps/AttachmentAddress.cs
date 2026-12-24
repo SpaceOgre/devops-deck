@@ -45,17 +45,22 @@ public static class AttachmentAddress
                 : null;
     }
 
-    // Written as .NET writes it, so nothing was normalised away, and without what would end an address in Markdown.
+    // As .NET writes it, whatever was escaped in the answer and how (ä, %c3%a4 and %C3%A4 are one address), and with nothing
+    // that ends an address in Markdown. An answer that says another address before it is written so (x/.., a port) is refused.
     private static Uri? Own(AdoOrganization organization, string? answered)
     {
         ArgumentNullException.ThrowIfNull(organization);
-        return Uri.TryCreate(answered, UriKind.Absolute, out var uri)
-            && organization.Owns(uri)
-            && uri.Fragment.Length == 0
-            && string.Equals(uri.OriginalString, uri.AbsoluteUri, StringComparison.Ordinal)
-            && answered.AsSpan().IndexOfAny(_endsAnAddress) < 0
-                ? uri
-                : null;
+        if (!Uri.TryCreate(answered, UriKind.Absolute, out var uri)
+            || !organization.Owns(uri)
+            || uri.Fragment.Length > 0
+            || !string.Equals(Uri.UnescapeDataString(answered), Uri.UnescapeDataString(uri.AbsoluteUri), StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        // A project's name can have these three, and an address may name them escaped.
+        var written = uri.AbsoluteUri.Replace("(", "%28", StringComparison.Ordinal).Replace(")", "%29", StringComparison.Ordinal).Replace("'", "%27", StringComparison.Ordinal);
+        return written.AsSpan().IndexOfAny(_endsAnAddress) < 0 ? new Uri(written) : null;
     }
 
     // The segments from "_apis" on: a project (its name or id) may stand before it, nothing else.

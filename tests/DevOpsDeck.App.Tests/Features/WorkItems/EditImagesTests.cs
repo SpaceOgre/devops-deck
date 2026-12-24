@@ -1,3 +1,4 @@
+using System.Net;
 using DevOpsDeck.App.Features.WorkItems;
 using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Images;
@@ -64,6 +65,81 @@ public class EditImagesTests
     }
 
     [Test]
+    public async Task A_failure_is_said_for_the_form_and_counts_the_images_of_every_text()
+    {
+        await using var edit = await OpenAsync();
+        await edit.Form.Texts[0].Images.AddAsync([File("first.png")]);
+        await edit.Form.Texts[1].Images.AddAsync([File("not-allowed.png")]);
+        var said = 0;
+        edit.Form.Images.PropertyChanged += (_, e) => said += e.PropertyName == nameof(EditImages.Failure) ? 1 : 0;
+        await edit.ReviewAsync();
+        edit.Confirm();
+        await Wait.UntilAsync(() => edit.Run.IsCompleted || (edit.Actions.Pending is not null && edit.Form.Images.Failure is not null), "the form comes back");
+
+        await Assert.That(edit.Form.Images.Failure!.Detail).Contains("1 image is in Azure DevOps already and is not uploaded again.");
+        await Assert.That(said).IsGreaterThan(0);
+
+        // The review's check comes again before the next try.
+        await edit.ReviewAsync();
+        await Assert.That(edit.Writes).IsEquivalentTo(["check", "image", "image", "check"], CollectionOrdering.Matching);
+    }
+
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task A_save_that_lost_to_another_change_or_a_deletion_says_that_the_image_is_there(bool isDeleted)
+    {
+        await using var edit = await OpenAsync();
+        await edit.Text.Images.AddAsync([File("new.png")]);
+        await edit.ReviewAsync();
+        var isChanged = false;
+        edit.Fixtures.Capture.Status = (method, _) =>
+        {
+            isChanged |= method == "PATCH";
+            return method == "PATCH" ? HttpStatusCode.Conflict : null;
+        };
+        edit.Fixtures.Capture.MapBody = (uri, body) =>
+            !isChanged || !uri.Contains("workitemsbatch", StringComparison.Ordinal) ? body : isDeleted ? """{"count":0,"value":[]}""" : System.Text.RegularExpressions.Regex.Replace(body, "\"rev\"\\s*:\\s*\\d+", "\"rev\": 999");
+        List<string> messages = [];
+        edit.Actions.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ActionPipeline.LastResult) && edit.Actions.LastResult is { } result)
+            {
+                messages.Add(result.Message);
+            }
+        };
+        edit.Confirm();
+        await Wait.UntilAsync(() => messages.Count > 0, "the save is refused");
+
+        await Assert.That(messages[0]).Contains(isDeleted ? "was deleted" : "someone changed");
+        await Assert.That(messages[0]).EndsWith("1 image is in Azure DevOps already and is not uploaded again.");
+    }
+
+    [Test]
+    public async Task Kept_images_have_a_limit_together_and_the_oldest_go()
+    {
+        await using var edit = await OpenAsync();
+        var store = WorkItemEditStore.For(edit.Services);
+        var item = edit.Form.Kept.Base;
+        var bytes = new byte[WorkItemEditStore.MaxImageBytes / 2];
+        KeptEdit Kept() => new(item, new EditedChanges())
+        {
+            Images = new Dictionary<string, IReadOnlyList<TextImageRow>> { ["a"] = [new TextImageRow(new TextImage("a.png", bytes, ImageFormat.Png), "a.png", "later")] },
+        };
+        var connection = edit.Fixtures.Connection;
+
+        await Assert.That(store.Keep(connection, 1, Kept())).IsEmpty();
+        await Assert.That(store.Keep(connection, 2, Kept())).IsEmpty();
+        await Assert.That(store.Keep(connection, 1, Kept())).IsEmpty(); // kept again: the newest now
+        await Assert.That(store.Keep(connection, 3, Kept())).IsEquivalentTo([item.Name]);
+
+        await Assert.That(store.Find(connection, 2)!.Images).IsNull();
+        await Assert.That(store.Find(connection, 1)!.Images).IsNotNull();
+        await Assert.That(store.Find(connection, 3)!.Images).IsNotNull();
+        store.Discard();
+    }
+
+    [Test]
     public async Task What_was_added_is_kept_with_a_closed_form_and_what_was_uploaded_stays_by_its_address()
     {
         await using var edit = await OpenAsync();
@@ -103,6 +179,8 @@ public class EditImagesTests
     private sealed class Edit(DefaultFixtures fixtures, TestServices test, WorkItemItemTab tab) : IAsyncDisposable
     {
         public DefaultFixtures Fixtures => fixtures;
+
+        public DevOpsDeck.App.Shell.AppServices Services => test.Services;
 
         public Task Run { get; private set; } = Task.CompletedTask;
 

@@ -278,6 +278,196 @@ public class DialogImagesTests
         await Assert.That(open.Posts.Count(p => p.Contains("/attachments/", StringComparison.Ordinal))).IsEqualTo(1);
     }
 
+    private static bool IsThread(string method, string uri) => method == "POST" && uri.Contains("/threads", StringComparison.Ordinal);
+
+    [Test]
+    public async Task A_text_refused_again_after_its_images_were_removed_is_not_lost()
+    {
+        await using var open = await Dialog.OnPullRequestAsync();
+        open.Actions.Comment = "Look";
+        await open.AddAsync(File("a.png"));
+        open.Fixtures.Capture.Status = (method, uri) => IsThread(method, uri) ? HttpStatusCode.BadRequest : null;
+        await open.ConfirmAndComeBackAsync();
+        open.Images.RemoveCommand.Execute(open.Images.Rows[0]);
+
+        await open.ConfirmAndComeBackAsync();
+        await Assert.That(open.Actions.Comment.Trim()).IsEqualTo("Look");
+        await Assert.That(open.Images.Failure!.Detail).DoesNotContain("already");
+        await Assert.That(open.Drafts.All).IsEmpty();
+
+        // The answer that says nothing for certain: a draft, as for any comment.
+        open.Fixtures.Capture.Status = null;
+        open.Fixtures.Capture.NoAnswer = IsThread;
+        await Assert.That(await open.ConfirmAsync()).IsNotEqualTo(ActionOutcome.Sent);
+        await Assert.That(open.Drafts.All.Single().Text.Trim()).IsEqualTo("Look");
+    }
+
+    [Test]
+    public async Task A_dialog_that_came_back_and_is_closed_leaves_a_draft_with_what_was_typed_last_and_says_what_is_not_in_it()
+    {
+        await using var open = await Dialog.OnPullRequestAsync();
+        open.Actions.Comment = "Look";
+        await open.AddAsync(File("a.png"), File("not-allowed.png"));
+        open.Fixtures.Capture.Status = (_, uri) => uri.Contains("/not-allowed-", StringComparison.Ordinal) ? HttpStatusCode.Forbidden : null;
+        await open.ConfirmAndComeBackAsync();
+        open.Actions.Comment = open.Actions.Comment.Replace("Look", "Look again", StringComparison.Ordinal);
+        open.Actions.EscapeCommand.Execute(null);
+
+        await Assert.That(await open.Running).IsEqualTo(ActionOutcome.Cancelled);
+        var kept = open.Drafts.All.Single();
+        await Assert.That(kept.Text).StartsWith("Look again\n\n![a](https://dev.azure.com/fabrikam-sample/_apis/git/repositories/");
+        await Assert.That(kept.Text).DoesNotContain("not-allowed");
+        await Assert.That(open.Actions.LastResult!.Message).IsEqualTo(
+            "It was not sent. Your text is kept as a draft. not-allowed.png is not in it, as a draft cannot hold images yet: add it again.");
+        await Assert.That(kept.Refusal).Contains("not-allowed.png is not in it");
+    }
+
+    [Test]
+    public async Task A_dialog_closed_before_anything_failed_leaves_no_draft()
+    {
+        await using var open = await Dialog.OnPullRequestAsync();
+        open.Actions.Comment = "Look";
+        await open.AddAsync(File("a.png"));
+        open.Actions.EscapeCommand.Execute(null);
+        await open.Running;
+        await Assert.That(open.Drafts.All).IsEmpty();
+    }
+
+    [Test]
+    public async Task A_text_saved_as_a_draft_after_it_came_back_is_one_draft()
+    {
+        await using var open = await Dialog.OnPullRequestAsync();
+        open.Actions.Comment = "Look";
+        await open.AddAsync(File("a.png"));
+        open.Fixtures.Capture.Status = (method, uri) => IsThread(method, uri) ? HttpStatusCode.BadRequest : null;
+        await open.ConfirmAndComeBackAsync();
+        open.Actions.Drafting.Save();
+        await open.Running;
+        await Assert.That(open.Drafts.All.Single().Text).Contains("![a](https://dev.azure.com/");
+    }
+
+    [Test]
+    public async Task A_connection_that_changes_during_the_uploads_leaves_a_draft_with_the_addresses_known()
+    {
+        await using var open = await Dialog.OnPullRequestAsync();
+        open.Actions.Comment = "Look";
+        await open.AddAsync(File("a.png"), File("b.png"));
+        open.Fixtures.Capture.MapBody = (uri, body) =>
+        {
+            if (uri.Contains("/attachments/a-", StringComparison.Ordinal))
+            {
+                open.Actions.ForgetUndo(); // what a change of connection, profile or project does
+            }
+
+            return body;
+        };
+
+        await Assert.That(await open.ConfirmAsync()).IsEqualTo(ActionOutcome.Failed);
+
+        await Assert.That(open.Posts.Count).IsEqualTo(1);
+        var kept = open.Drafts.All.Single();
+        await Assert.That(kept.Text).StartsWith("Look\n\n![a](https://dev.azure.com/");
+        await Assert.That(kept.Text).DoesNotContain("![b]");
+        await Assert.That(open.Actions.LastResult!.Message).StartsWith("The connection changed, so nothing more was sent. Your text is kept as a draft. b.png is not in it");
+    }
+
+    [Test]
+    public async Task An_image_removed_comes_back_with_its_line()
+    {
+        await using var open = await Dialog.OnWorkItemAsync();
+        await open.AddAsync(File("a.png"));
+        var typed = open.Actions.Comment;
+        open.Images.RemoveCommand.Execute(open.Images.Rows[0]);
+        await Assert.That(open.Images.Rows).IsEmpty();
+
+        // Another of its name meanwhile is told apart from it.
+        await open.AddAsync(File("a.png"));
+        await Assert.That(open.Images.Rows.Single().Name).IsEqualTo("a-2.png");
+
+        open.Actions.Comment = typed;
+        await Assert.That(open.Images.Rows.Select(r => (r.Name, r.IsInText))).IsEquivalentTo([("a-2.png", false), ("a.png", true)], CollectionOrdering.Matching);
+        await Assert.That(await open.ConfirmAsync()).IsEqualTo(ActionOutcome.Sent);
+        await Assert.That(open.LastBody).Contains($"![a]({Address}a.png)");
+    }
+
+    [Test]
+    public async Task A_line_that_names_no_image_of_the_text_is_said_before_it_is_sent()
+    {
+        await using var open = await Dialog.OnWorkItemAsync();
+        open.Actions.Comment = "![a](other.png) `![b](code.png)` ![c](https://example.com/c.png)";
+        await Assert.That(open.Actions.PendingConsequence).EndsWith("other.png is in the text but not among its images, so no picture shows there.");
+        open.Actions.Comment = "Text";
+        await Assert.That(open.Actions.PendingConsequence).DoesNotContain("not among");
+    }
+
+    [Test]
+    public async Task A_draft_waits_for_an_image_being_read_and_a_paste_counts_from_its_start()
+    {
+        await using var open = await Dialog.OnPullRequestAsync();
+        open.Actions.Comment = "Look";
+        var clipboard = new TaskCompletionSource<IReadOnlyList<ImageFile>>();
+        var adding = open.Images.AddAsync(() => clipboard.Task);
+        await Assert.That(open.Actions.ConfirmCommand.CanExecute(null)).IsFalse();
+        open.Actions.Drafting.Save();
+        await Assert.That(open.Drafts.All).IsEmpty();
+        await Assert.That(open.Actions.PendingWarning).Contains("still being read");
+
+        // Text was on it: nothing is added.
+        clipboard.SetResult([]);
+        await adding;
+        await Assert.That(open.Actions.ConfirmCommand.CanExecute(null)).IsTrue();
+        await Assert.That(open.Actions.PendingWarning ?? string.Empty).DoesNotContain("still being read");
+    }
+
+    [Test]
+    [Arguments("One\n|", "One\n\n![a](a.png)")]
+    [Arguments("One\n\n|", "One\n\n![a](a.png)")]
+    [Arguments("One|\nTwo", "One\n\n![a](a.png)\n\nTwo")]
+    [Arguments("One\n|\nTwo", "One\n\n![a](a.png)\n\nTwo")]
+    [Arguments("|One", "![a](a.png)\n\nOne")]
+    public async Task An_image_has_an_empty_line_between_it_and_any_text(string text, string expected)
+    {
+        await using var open = await Dialog.OnWorkItemAsync();
+        open.Images.Box = new Box(open, text.IndexOf('|', StringComparison.Ordinal), null);
+        open.Actions.Comment = text.Replace("|", string.Empty, StringComparison.Ordinal);
+        await open.AddAsync(File("a.png"));
+        await Assert.That(open.Actions.Comment).IsEqualTo(expected);
+    }
+
+    [Test]
+    public async Task An_image_whose_line_does_not_fit_is_refused_and_the_text_stays()
+    {
+        await using var open = await Dialog.OnWorkItemAsync();
+        open.Actions.Comment = "Text";
+        open.Images.Box = new Box(open, 4, "\n\n![a](a.png)".Length - 1);
+        await open.AddAsync(File("a.png"));
+        await Assert.That(open.Actions.Comment).IsEqualTo("Text");
+        await Assert.That(open.Images.Rows).IsEmpty();
+        await Assert.That(open.Images.Refusal).IsEqualTo("The text has no room left for a.png, so it was not added.");
+        open.Images.Box = new Box(open, 4, "\n\n![a](a.png)".Length);
+        await open.AddAsync(File("a.png"));
+        await Assert.That(open.Images.Rows.Count).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task An_image_the_app_will_not_show_says_so_when_it_is_added()
+    {
+        await using var open = await Dialog.OnWorkItemAsync();
+        var large = SampleImages.Png(4, 3, SampleImages.Chunk("IDAT", new byte[11 * 1024 * 1024]));
+        await open.AddAsync(new ImageFile("large.png", () => Task.FromResult<byte[]?>(large)), File("a.png"));
+        await Assert.That(open.Images.Rows[0].Line).IsEqualTo("11 MB, uploaded when you send. Over 10 MB, so this app shows only its name; the browser shows it.");
+        await Assert.That(open.Images.Rows[1].Line).DoesNotContain("10 MB");
+    }
+
+    private sealed class Box(Dialog open, int caret, int? room) : ITextImageBox
+    {
+        public (string Text, int Caret) Now => (open.Actions.Comment, caret);
+
+        public int? Room => room;
+
+        public void Replace(int start, int length, string text) => open.Actions.Comment = open.Actions.Comment.Remove(start, length).Insert(start, text);
+    }
+
     [Test]
     public async Task The_people_in_a_text_stand_where_they_did_once_addresses_are_in_it()
     {
@@ -302,7 +492,7 @@ public class DialogImagesTests
             return body;
         };
 
-        await Assert.That(async () => await open.Images.UploadAsync(open.Actions.Comment, () => goesOn, CancellationToken.None)).Throws<ActionFailedException>();
+        await Assert.That(async () => await open.Images.UploadAsync(open.Actions.Comment, () => goesOn, 0, CancellationToken.None)).Throws<ActionFailedException>();
         await Assert.That(open.Posts.Count).IsEqualTo(1);
     }
 

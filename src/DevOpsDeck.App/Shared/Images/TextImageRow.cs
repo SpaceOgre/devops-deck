@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using DevOpsDeck.App.Shared.Connection;
 
 namespace DevOpsDeck.App.Shared.Images;
 
@@ -23,6 +24,9 @@ public union UploadState(NotUploaded, UploadedImage, UploadRefused, UploadUnclea
 /// <summary>One image in the list under a text.</summary>
 public sealed partial class TextImageRow : ObservableObject
 {
+    private static readonly string _tooLargeToShow =
+        $". Over {DescriptionImages.MaxBytes / (1024 * 1024)} MB, so this app shows only its name; the browser shows it.";
+
     private readonly string _whenUploaded;
 
     internal TextImageRow(TextImage image, string fileName, string whenUploaded)
@@ -59,7 +63,7 @@ public sealed partial class TextImageRow : ObservableObject
         UploadRefused => "Not uploaded",
         UploadUnclear => "No clear answer, so it may not be uploaded",
         UploadUnusable => "Uploaded, but it cannot be shown in the text",
-        NotUploaded => IsInText ? $"{Image.Size}, {_whenUploaded}" : $"{Image.Size}, not in the text, so not uploaded",
+        NotUploaded => IsInText ? $"{Image.Size}, {_whenUploaded}{(Image.Content.Length > DescriptionImages.MaxBytes ? _tooLargeToShow : string.Empty)}" : $"{Image.Size}, not in the text, so not uploaded",
     };
 
     public string RemoveName => $"Remove {Name}";

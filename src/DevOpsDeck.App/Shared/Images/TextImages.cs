@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DevOpsDeck.App.Shared.Actions;
+using DevOpsDeck.App.Shared.Drafts;
 using DevOpsDeck.App.Shared.Lists;
 using DevOpsDeck.AzureDevOps;
 
@@ -12,6 +13,9 @@ public interface ITextImageBox
 {
     /// <summary>The text, and where the caret stands (after what is selected).</summary>
     (string Text, int Caret) Now { get; }
+
+    /// <summary>How many more characters it takes; null for any number.</summary>
+    int? Room { get; }
 
     /// <summary>Puts <paramref name="text"/> in place of a part of the text, as typing would: Undo takes it back.</summary>
     void Replace(int start, int length, string text);
@@ -42,7 +46,12 @@ public sealed partial class TextImages : ObservableObject
     private readonly ImageWords _words;
     private readonly Func<string> _text;
     private readonly Action<string> _setText;
+
+    // Taken away with ×: Undo in the box brings a line back, and its image with it. The newest last, as many as a text can have.
+    private readonly List<TextImageRow> _removed = [];
+    private IReadOnlyList<string> _missing = [];
     private int _adding;
+    private int _elsewhere;
     private bool _isClosed;
 
     /// <param name="target">Where they go.</param>
@@ -98,7 +107,14 @@ public sealed partial class TextImages : ObservableObject
     public string? CountText => ToUpload is { Count: > 0 and var count } ? $"Uploads {WordText.Count(count, "image")}" : null;
 
     /// <summary>What confirming does with them, a whole sentence; null when nothing.</summary>
-    public string? Consequence => UploadsInWords(ToUpload.Count, _target.Place);
+    public string? Consequence => UploadsInWords(ToUpload.Count, _target.Place) is { } uploads ? Missing is { } missing ? $"{uploads} {missing}" : uploads : Missing;
+
+    /// <summary>
+    /// That the text names an image file nobody added to it (a line copied from another text), a whole sentence; null when it
+    /// names none. It is said and not refused: a text that was there before can have such a line.
+    /// </summary>
+    public string? Missing => _missing.Count == 0 ? null
+        : $"{WordText.Join(_missing)} {(_missing.Count == 1 ? "is" : "are")} in the text but not among its images, so no picture shows there.";
 
     /// <summary>That <paramref name="count"/> images are uploaded first, and for what; null for none.</summary>
     public static string? UploadsInWords(int count, string place) =>
@@ -133,17 +149,32 @@ public sealed partial class TextImages : ObservableObject
     public Task AddAsync(IReadOnlyList<ImageFile> files)
     {
         ArgumentNullException.ThrowIfNull(files);
-        _adding++;
-        Refusal = null;
-        Tell();
-        return WhenAddedAsync = AddAfterAsync(WhenAddedAsync, files);
+        return AddAsync(() => Task.FromResult(files));
     }
 
-    private async Task AddAfterAsync(Task before, IReadOnlyList<ImageFile> files)
+    /// <summary>The same for files that are still to be found (on the clipboard): the text counts as not complete from now on.</summary>
+    public Task AddAsync(Func<Task<IReadOnlyList<ImageFile>>> find)
     {
+        ArgumentNullException.ThrowIfNull(find);
+        _adding++;
+        Tell();
+        return WhenAddedAsync = AddAfterAsync(WhenAddedAsync, find);
+    }
+
+    private async Task AddAfterAsync(Task before, Func<Task<IReadOnlyList<ImageFile>>> find)
+    {
+        // Found at once: what is on the clipboard now is what was pasted.
+        var finding = find();
         await before;
         try
         {
+            var files = await finding;
+            if (files.Count == 0)
+            {
+                return;
+            }
+
+            Refusal = null;
             List<string> refused = [];
             foreach (var file in files)
             {
@@ -155,15 +186,21 @@ public sealed partial class TextImages : ObservableObject
 
                 switch (await PrepareAsync(file))
                 {
-                    case TextImage image when !_isClosed:
-                        Rows.Add(new TextImageRow(image, _target.NewFileName(image.Name), _words.WhenUploaded));
-                        Insert(image.Markdown);
-                        break;
-                    case TextImage:
+                    case TextImage when _isClosed:
                         return; // the text is gone
+                    case TextImage image when LineFor(image.Markdown) is var (caret, line) && (Box?.Room is not { } room || line.Length <= room):
+                        Rows.Add(new TextImageRow(image, _target.NewFileName(image.Name), _words.WhenUploaded));
+                        Replace(caret, 0, line);
+                        break;
+                    case TextImage image:
+                        // Cut off, its line would be text of no use.
+                        refused.Add($"The text has no room left for {image.Name}, so it was not added.");
+                        break;
                     case ImageRefusal refusal:
                         refused.Add(refusal.Reason);
                         break;
+                    default:
+                        throw new System.Diagnostics.UnreachableException();
                 }
             }
 
@@ -178,7 +215,7 @@ public sealed partial class TextImages : ObservableObject
 
     private async Task<PreparedImage> PrepareAsync(ImageFile file)
     {
-        IReadOnlyList<string> taken = [.. Rows.Select(r => r.Name)];
+        IReadOnlyList<string> taken = [.. Rows.Concat(_removed).Select(r => r.Name)];
         try
         {
             return await file.ReadAsync() is { } content
@@ -193,14 +230,17 @@ public sealed partial class TextImages : ObservableObject
     }
 
     // On a line of its own, with an empty one between it and text it follows or precedes.
-    private void Insert(string image)
+    private (int Caret, string Line) LineFor(string image)
     {
         var (text, caret) = Box?.Now ?? (_text(), _text().Length);
         var before = text.AsSpan(0, caret);
         var after = text.AsSpan(caret);
-        var isLineStart = before.IsEmpty || before[^1] is '\n' or '\r';
-        var isLineEnd = after.IsEmpty || after[0] is '\n' or '\r';
-        Replace(caret, 0, $"{(isLineStart ? string.Empty : "\n\n")}{image}{(isLineEnd ? string.Empty : "\n\n")}");
+        var gapBefore = before[before.TrimEnd().Length..];
+        var gapAfter = after[..^after.TrimStart().Length];
+        return (caret, $"{Breaks(before.Length == gapBefore.Length, gapBefore)}{image}{Breaks(after.Length == gapAfter.Length, gapAfter)}");
+
+        // The line breaks missing to the two that make an empty line; none where no text stands on that side.
+        static string Breaks(bool isAlone, ReadOnlySpan<char> gap) => isAlone ? string.Empty : new('\n', Math.Max(0, 2 - gap.Count('\n')));
     }
 
     private void Replace(int start, int length, string with)
@@ -237,13 +277,21 @@ public sealed partial class TextImages : ObservableObject
         }
 
         Rows.Remove(row);
+        _removed.Add(row);
+        if (_removed.Count > PrepareImage.MaxImages)
+        {
+            _removed.RemoveAt(0);
+        }
+
         Failure = null;
         TextChanged();
     }
 
-    /// <summary>The text changed: which images it shows now.</summary>
+    /// <summary>The text changed: which images it shows now, those among them whose line Undo brought back.</summary>
     public void TextChanged()
     {
+        BringBack();
+        _missing = ImagePlaces.Others(_text(), [.. Rows.Select(r => r.Name)]);
         if (Rows.Count > 0 || Ranges.Count > 0)
         {
             var places = ImagePlaces.Find(_text(), [.. Rows.Select(r => r.Name)]);
@@ -259,6 +307,21 @@ public sealed partial class TextImages : ObservableObject
         Tell();
     }
 
+    private void BringBack()
+    {
+        if (_removed.Count == 0)
+        {
+            return;
+        }
+
+        var back = ImagePlaces.Find(_text(), [.. _removed.Select(r => r.Name)]).Select(p => p.Name).ToHashSet(StringComparer.Ordinal);
+        foreach (var row in _removed.Where(r => back.Contains(r.Name)).Take(PrepareImage.MaxImages - Rows.Count).ToList())
+        {
+            _removed.Remove(row);
+            Rows.Add(row);
+        }
+    }
+
     private void Tell()
     {
         OnPropertyChanged(nameof(IsAdding));
@@ -272,6 +335,7 @@ public sealed partial class TextImages : ObservableObject
     public void Clear()
     {
         Rows.Clear();
+        _removed.Clear();
         (Refusal, Failure) = (null, null);
         TextChanged();
     }
@@ -300,6 +364,27 @@ public sealed partial class TextImages : ObservableObject
     /// <summary><paramref name="text"/> with the address of each image that is in Azure DevOps; the others keep their names.</summary>
     public string WithAddresses(string text) => ImagePlaces.Replace(text, Addresses());
 
+    /// <summary>
+    /// <paramref name="text"/> without the lines of its images that are not in Azure DevOps, for a place that cannot hold
+    /// them, and the names of those left out.
+    /// </summary>
+    public (DraftText Text, IReadOnlyList<string> LeftOut) WithoutTheRest(DraftText text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        List<string> names = [.. Rows.Where(r => r.Address is null).Select(r => r.Name)];
+        List<string> leftOut = [];
+        while (ImagePlaces.Find(text.Text, names) is [.., var last])
+        {
+            var (start, length) = ImagePlaces.ToRemove(text.Text, last);
+            text = new(
+                text.Text.Remove(start, length),
+                [.. text.Mentions.Where(m => m.Start < start || m.Start >= start + length).Select(m => m.Start < start ? m : m with { Start = m.Start - length })]);
+            leftOut.Insert(0, last.Name);
+        }
+
+        return (text, [.. leftOut.Distinct(StringComparer.Ordinal)]);
+    }
+
     /// <summary>The same as it is shown before the uploads: an address not known yet is said in words.</summary>
     public string AsShown(string text) => ImagePlaces.Replace(
         text, Rows.ToDictionary(r => r.Name, r => r.Address?.AbsoluteUri ?? $"(the address {r.Name} gets when it is uploaded)", StringComparer.Ordinal));
@@ -315,13 +400,15 @@ public sealed partial class TextImages : ObservableObject
     /// </summary>
     /// <param name="text">The text as it is sent.</param>
     /// <param name="goOn">Whether the connection is still the one it was confirmed for; asked before each upload and at the end.</param>
+    /// <param name="alreadyThere">How many images of other texts sent with this one are in Azure DevOps, for a failure's words.</param>
     /// <param name="cancellationToken">Stops it.</param>
-    public async Task<string> UploadAsync(string text, Func<bool> goOn, CancellationToken cancellationToken)
+    public async Task<string> UploadAsync(string text, Func<bool> goOn, int alreadyThere, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(goOn);
         Failure = null;
         var shown = ImagePlaces.Find(text, [.. Rows.Select(r => r.Name)]).Select(p => p.Name).ToHashSet(StringComparer.Ordinal);
         List<TextImageRow> rows = [.. Rows.Where(r => shown.Contains(r.Name))];
+        _elsewhere = alreadyThere;
         foreach (var row in rows.Where(r => r.Address is null))
         {
             ThrowIfOver(goOn);
@@ -385,7 +472,7 @@ public sealed partial class TextImages : ObservableObject
     private ActionFailedException Fail(TextImageRow row, List<TextImageRow> rows, string detail, Exception? inner)
     {
         var reason = inner is AdoApiException ? $" {inner.Message}" : string.Empty;
-        var there = rows.Count(r => r.Address is not null && !ReferenceEquals(r, row));
+        var there = _elsewhere + rows.Count(r => r.Address is not null && !ReferenceEquals(r, row));
         Failure = new(_words.NotDone, $"{detail}{(there == 0 ? string.Empty : $" {AlreadyThere(there)}")}{reason}");
         TextChanged();
         var message = $"{_words.NotDone}: {Failure.Detail}";

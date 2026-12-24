@@ -9,6 +9,9 @@ namespace DevOpsDeck.App.Shared.Images;
 /// <param name="Format">What it is.</param>
 public sealed record TextImage(string Name, ReadOnlyMemory<byte> Content, ImageFormat Format)
 {
+    /// <summary>How it is turned to be shown, as EXIF counts: 1 is as it stands, 6 a quarter to the right.</summary>
+    public int Orientation { get; init; } = 1;
+
     /// <summary>Its size in words: <c>412 KB</c>.</summary>
     public string Size => SizeText(Content.Length);
 
@@ -35,6 +38,12 @@ public static class PrepareImage
     /// <summary>The largest image taken.</summary>
     public const int MaxBytes = 20 * 1024 * 1024;
 
+    /// <summary>
+    /// The most pixels an image can have, above what a phone's camera makes: a small file can say it is enormous, and showing
+    /// it takes four bytes for each.
+    /// </summary>
+    public const long MaxPixels = 70_000_000;
+
     /// <summary>The most images in one text.</summary>
     public const int MaxImages = 10;
 
@@ -59,9 +68,16 @@ public static class PrepareImage
             return new ImageRefusal($"{Called(fileName)} is not an image the text can hold: {ImageFormats.InWords}.");
         }
 
-        return ImageMetadata.Remove(content, format) is { } clean
-            ? new TextImage(NameFor(fileName, format, taken), clean, format)
-            : new ImageRefusal($"{Called(fileName)} could not be read: the image is damaged or not complete.");
+        if (ImageMetadata.Remove(content, format) is not { } clean || ImageHeader.Read(clean, format) is not { } header)
+        {
+            return new ImageRefusal($"{Called(fileName)} could not be read: the image is damaged or not complete.");
+        }
+
+        return (long)header.Width * header.Height > MaxPixels
+            ? new ImageRefusal(string.Create(
+                CultureInfo.InvariantCulture,
+                $"{Called(fileName)} is {header.Width} × {header.Height} pixels: more than {MaxPixels / 1_000_000} million, the most an image can have."))
+            : new TextImage(NameFor(fileName, format, taken), clean, format) { Orientation = header.Orientation };
     }
 
     /// <summary>The refusal of a file over <see cref="MaxBytes"/>, for a caller that need not read it.</summary>
@@ -69,7 +85,7 @@ public static class PrepareImage
         new($"{Called(fileName)} is larger than {MaxBytes / (1024 * 1024)} MB, the most an image can be.");
 
     /// <summary>
-    /// A name made of letters, digits, <c>-</c> and <c>_</c> with the extension of its format, unlike those
+    /// A name made of the letters a to z, digits, <c>-</c> and <c>_</c> (å becomes a) with the extension of its format, unlike those
     /// <paramref name="taken"/> (without regard to case): nothing in it means anything in Markdown, a path or an address.
     /// </summary>
     public static string NameFor(string? fileName, ImageFormat format, IReadOnlyCollection<string> taken)
@@ -100,11 +116,15 @@ public static class PrepareImage
         // Both separators, whatever the system: a name can come from another one.
         var name = (fileName ?? string.Empty).Split('/', '\\')[^1];
         var stem = new StringBuilder(MaxNameLength);
-        foreach (var rune in Composed(Path.GetFileNameWithoutExtension(name)).EnumerateRunes())
+        foreach (var letter in Decomposed(Path.GetFileNameWithoutExtension(name)))
         {
-            if (Rune.IsLetterOrDigit(rune) || rune.Value == '_')
+            if (char.IsAsciiLetterOrDigit(letter) || letter == '_')
             {
-                stem.Append(rune);
+                stem.Append(letter);
+            }
+            else if (CharUnicodeInfo.GetUnicodeCategory(letter) == UnicodeCategory.NonSpacingMark)
+            {
+                // The ring of an å, which stands after its a.
             }
             else if (stem.Length > 0 && stem[^1] != '-')
             {
@@ -120,11 +140,14 @@ public static class PrepareImage
         return stem.ToString().Trim('-', '_');
     }
 
-    private static string Composed(string name)
+    private static string Decomposed(string name)
     {
         try
         {
-            return name.Normalize(NormalizationForm.FormC);
+            return name.Normalize(NormalizationForm.FormKD)
+                .Replace("ø", "o", StringComparison.Ordinal).Replace("Ø", "O", StringComparison.Ordinal)
+                .Replace("æ", "ae", StringComparison.Ordinal).Replace("Æ", "Ae", StringComparison.Ordinal)
+                .Replace("ß", "ss", StringComparison.Ordinal);
         }
         catch (ArgumentException)
         {

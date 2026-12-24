@@ -32,7 +32,9 @@ public class PrepareImageTests
     [Arguments(null, "image-1.png")]
     [Arguments("", "image-1.png")]
     [Arguments("ledger-import.png", "ledger-import.png")]
-    [Arguments("Skärmbild 2026-12-24 (3).PNG", "Skärmbild-2026-12-24-3.png")]
+    [Arguments("Skärmbild 2026-12-24 (3).PNG", "Skarmbild-2026-12-24-3.png")]
+    [Arguments("Blåbær på ø, straße.png", "Blabaer-pa-o-strasse.png")]
+    [Arguments("снимок.png", "image-1.png")]
     [Arguments("a](https://example.com) ![b.png", "example-com-b.png")]
     [Arguments("../../etc/passwd", "passwd.png")]
     [Arguments(@"..\..\x%2F..%5Cy?.png", "x-2F-5Cy.png")]
@@ -47,6 +49,33 @@ public class PrepareImageTests
         await Assert.That(PrepareImage.NameFor("Chart.png", ImageFormat.Png, ["chart.png", "chart-2.png"])).IsEqualTo("Chart-3.png");
         await Assert.That(PrepareImage.NameFor(null, ImageFormat.Png, ["image-1.png"])).IsEqualTo("image-2.png");
         await Assert.That(PrepareImage.NameFor(new string('a', 300) + ".png", ImageFormat.Png, []).Length).IsLessThanOrEqualTo(70);
+    }
+
+    [Test]
+    public async Task An_image_of_enormous_dimensions_is_refused_before_it_is_decoded()
+    {
+        byte[][] enormous =
+        [
+            Sized(60_000, 60_000),
+            SampleImages.Jpeg(SampleImages.Segment(0xC0, 8, 0xEA, 0x60, 0xEA, 0x60, 3)),
+            [.. "GIF89a"u8, 0x60, 0xEA, 0x60, 0xEA, .. SampleImages.Gif()[10..]],
+            SampleImages.WebP(SampleImages.WebPChunk("VP8X", 0, 0, 0, 0, 0x5F, 0xEA, 0, 0x5F, 0xEA, 0), SampleImages.WebPChunk("VP8L", 0x2F, 0, 0, 0, 0)),
+            SampleImages.WebP(SampleImages.WebPChunk("VP8L", 0x2F, 0xFF, 0xFF, 0xFF, 0x0F)),
+        ];
+        foreach (var image in enormous)
+        {
+            await Assert.That(Reason(PrepareImage.Run("big", image, []))).Contains("more than 70 million, the most an image can have.");
+        }
+
+        await Assert.That(Reason(PrepareImage.Run("phone.png", Sized(9248, 6936), []))).IsEqualTo("taken");
+        await Assert.That(Reason(PrepareImage.Run("none.png", Sized(0, 5), []))).Contains("damaged");
+    }
+
+    // A small PNG that only says it is this large.
+    private static byte[] Sized(int width, int height)
+    {
+        byte[] header = [0, 0, (byte)(width >> 8), (byte)width, 0, 0, (byte)(height >> 8), (byte)height, 8, 2, 0, 0, 0];
+        return [.. SampleImages.Png()[..8], .. SampleImages.Chunk("IHDR", header), .. SampleImages.Png()[33..]];
     }
 
     [Test]
