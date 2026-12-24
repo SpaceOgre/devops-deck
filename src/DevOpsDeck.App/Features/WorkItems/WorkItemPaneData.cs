@@ -13,6 +13,9 @@ public sealed class WorkItemPaneData(int Rev)
 
     public IReadOnlyList<WorkItemChild>? Children { get; set; }
 
+    /// <summary><see cref="Children"/> answer for the ids <see cref="Details"/> links; else they are an earlier read's.</summary>
+    public bool AreChildrenRead { get; set; }
+
     public WorkItemDiscussion? Discussion { get; set; }
 
     /// <summary>Work items the texts mention that no list holds, read by id.</summary>

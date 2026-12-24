@@ -682,7 +682,7 @@ public sealed partial class WorkItemDetailViewModel : ObservableObject, IPaneRef
     public bool RefreshInPane(long since)
     {
         TagEditing.Reread();
-        Top.AskSettingsAgain();
+        Top.ReadSettingsAgain();
         if (Services is null || Selected is not { Snapshot: not null, PaneData: { } data } row)
         {
             return false;
@@ -738,7 +738,7 @@ public sealed partial class WorkItemDetailViewModel : ObservableObject, IPaneRef
         PullRequestsCount = pullRequests is { Count: > 0 } ? pullRequests.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) : string.Empty;
         HasPullRequests = pullRequests is { Count: > 0 };
         HasNoPullRequests = Selected?.PaneData?.Details is { } read && LoadWorkItemPullRequests.LinksOf(read.GitLinks ?? WorkItemGitLinks.None).Count == 0;
-        ChildrenCount = WorkItemChild.CountText(children);
+        ChildrenCount = Selected?.PaneData is { Details: { } linked } known ? WorkItemChild.CountText(linked.ChildIds, children, known.AreChildrenRead) : string.Empty;
         HasNoChildren = Selected?.PaneData?.Details is { ChildIds.Count: 0 };
         Top.Refresh();
     }
@@ -904,6 +904,7 @@ public sealed partial class WorkItemDetailViewModel : ObservableObject, IPaneRef
             data.Details = details;
             data.Tags = details.Tags;
             data.Children = details.ChildIds.Count == 0 ? [] : previous?.Children;
+            data.AreChildrenRead = false;
             StartPullRequests(row, data);
             ShowPaneData(row, keepCursor: true);
             if (ReferenceEquals(row, Selected))
@@ -983,6 +984,7 @@ public sealed partial class WorkItemDetailViewModel : ObservableObject, IPaneRef
         Children.Start(ct => LoadWorkItemChildren.RunAsync(connection, details.ChildIds, reader, ct), children =>
         {
             data.Children = children;
+            data.AreChildrenRead = true;
             ShowPaneData(row, keepCursor: true);
             StartMentions(row, data);
         }, "Could not load the child items");

@@ -319,7 +319,7 @@ public sealed partial class WorkItemEnvironmentsPane : ObservableObject, IDispos
 
     /// <summary>Where the work item's fields say otherwise, muted under the overall line.</summary>
     [ObservableProperty]
-    public partial IReadOnlyList<string> Disagreements { get; private set; } = [];
+    public partial IReadOnlyList<EnvironmentDisagreement> Disagreements { get; private set; } = [];
 
     /// <summary>The last answer, for tests.</summary>
     public WorkItemEnvironments? Answer { get; private set; }

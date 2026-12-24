@@ -7,6 +7,15 @@ using DevOpsDeck.AzureDevOps;
 
 namespace DevOpsDeck.App.Features.WorkItems;
 
+/// <summary>Where a work item's field and the live answer for its environment disagree.</summary>
+/// <param name="Field">The field's reference name.</param>
+/// <param name="Text">What disagrees, in plain words.</param>
+public sealed record EnvironmentDisagreement(string Field, string Text)
+{
+    /// <summary>The line under the table, which names the field too.</summary>
+    public string Note => $"{Text} ({Field})";
+}
+
 /// <summary>What a work item's change link is, after its pull request was read.</summary>
 public enum ChangeStatus
 {
@@ -740,7 +749,7 @@ public static class WorkItemEnvironmentsRule
     /// pending one (what is merged is there, a follow-up is still open: the field was written when it first arrived), or
     /// an environment without a field, never disagrees.
     /// </summary>
-    public static IReadOnlyList<string> Disagreements(
+    public static IReadOnlyList<EnvironmentDisagreement> Disagreements(
         WorkItemSnapshot item,
         IReadOnlyList<EnvironmentField> fields,
         IReadOnlyList<EnvironmentAnswer> environments)
@@ -748,7 +757,7 @@ public static class WorkItemEnvironmentsRule
         ArgumentNullException.ThrowIfNull(item);
         ArgumentNullException.ThrowIfNull(fields);
         ArgumentNullException.ThrowIfNull(environments);
-        var notes = new List<string>();
+        var notes = new List<EnvironmentDisagreement>();
         foreach (var answer in environments)
         {
             var (environment, summary) = (answer.Environment, answer.Summary);
@@ -761,11 +770,11 @@ public static class WorkItemEnvironmentsRule
             var written = WorkItemEnvironmentFields.ValueOf(item, environment);
             if (written is not null && summary.State != EnvironmentPresence.On)
             {
-                notes.Add($"{field.Field} says it is on {environment} since {written.Value}, but the live check finds {(summary.State == EnvironmentPresence.Partly ? "only part of it" : "it is not")} there.");
+                notes.Add(new(field.Field, $"The work item says it is on {environment} since {written.Value}, but the live check finds {(summary.State == EnvironmentPresence.Partly ? "only part of it" : "it is not")} there."));
             }
             else if (written is null && summary.State == EnvironmentPresence.On)
             {
-                notes.Add($"{field.Field} is empty, but the live check finds it on {environment}.");
+                notes.Add(new(field.Field, $"The work item does not say it is on {environment}, but the live check finds it there."));
             }
         }
 

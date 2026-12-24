@@ -571,12 +571,11 @@ What it shows:
   no request), the rest in one `workitemsbatch` (`LinkedWorkItems`, plus a states and a type call per type not read in
   the last day). A row: the type's icon in its colour, title, id, the assignee's avatar and name ("Unassigned"), the
   state (`StateLabel`). The heading is the types' own names ("Task and Bug") with "2 of 3 done" by the states' categories, removed
-  ones not counted (`WorkItemChild.Heading`, `CountText`). They are on the pane's link cursor after the parent: a click and Enter open beside
+  ones not counted; "3, 1 could not be read" when a linked one was not returned (`WorkItemChild.Heading`, `CountText`). They are on the pane's link cursor after the parent: a click and Enter open beside
   (`workitem:<id>`), Ctrl+click and Shift+Enter the browser.
 - **Pull requests** (`LoadWorkItemPullRequests` and `LinkedPullRequest` in Core; `WorkItemPullRequests.cs`: `WorkItemPullRequestRow`,
   `WorkItemPullRequestsRule`), the last section of the Overview tab, with its count
-  ("Pull requests 5"): the reader scans what the item is (texts), where it runs, its breakdown (children), then the work done
-  for it. Links into other repositories are read too, so that an abandoned one can be told:
+  ("Pull requests 5"). Links into other repositories are read too, so that an abandoned one can be told:
   - **One row per pull request link**, in the order the item's relations list them (`WorkItemGitLinks.Of`, once each), for
     every connection: it does not depend on deploy targets or `versioning`. A row (one line, `TitleFirstRowPanel`): the
     pull request icon, the title, `!id`, the repository's name when it is not `versioning.repository` (ignoring case;
@@ -922,8 +921,8 @@ work item is on, in two parts with different costs.
   columns narrow.
 - **Disagreement** (`WorkItemEnvironmentsRule.Disagreements`): the pane's attention box, and a muted line under the table,
   when the row's field and the live answer
-  differ: "Custom.OnDemo says it is on Demo since v2.7.1, but the live check finds it is not there." (or "only part
-  of it", or "… is empty, but the live check finds it on Prod."). A "not known" or a "pending" never disagrees, nor does
+  differ: "The work item says it is on Demo since v2.7.1, but the live check finds it is not there." (or "only part
+  of it", or "… does not say it is on Prod, but …"), then the field's name. A "not known" or a "pending" never disagrees, nor does
   an item with nothing counted (a feature branch); with the per-branch roll-up a hotfix with its port agrees.
 - **States and notes** (`EnvironmentChangeRow.StateText` and `VersionText`, `LoadWorkItemEnvironments.Notes`): "merged
   into release/2.7", "port to main", "not in main yet · merged into …", "open into release/2.7: not merged yet", "open into feature/x: not counted", "completed, but Azure DevOps sent no merge commit: not

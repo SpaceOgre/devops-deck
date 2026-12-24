@@ -347,8 +347,8 @@
                                        IsVisible="{Binding Environments.AlsoLinked, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                             <ItemsControl ItemsSource="{Binding Environments.Disagreements}" Margin="{StaticResource Inset.RowLine.Flush}">
                                 <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="x:String">
-                                        <TextBlock Classes="small muted" Text="{Binding}" TextWrapping="Wrap" />
+                                    <DataTemplate x:DataType="wi:EnvironmentDisagreement">
+                                        <TextBlock Classes="small muted" Text="{Binding Note}" TextWrapping="Wrap" />
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>

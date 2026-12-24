@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using DevOpsDeck.App.Features.Sprints;
 using DevOpsDeck.App.Features.WorkItems;
 using DevOpsDeck.App.Shared.Design;
+using DevOpsDeck.App.Shared.Lists;
 using DevOpsDeck.App.Tests.Support;
 using TUnit.Core.Executors;
 
@@ -150,7 +151,64 @@ public class WorkItemPaneTopTests
         await Assert.That(detail.Environments.HasAnswer).IsTrue();
         await Assert.That(detail.Top.AreChangesOpen).IsFalse();
         await Assert.That(detail.Top.Attention!.Status).IsEqualTo(StatusKind.Waiting);
-        await Assert.That(detail.Top.Attention.Title).IsEqualTo(detail.Environments.Disagreements[0]);
+        await Assert.That(detail.Top.Attention.Title).IsEqualTo("The work item says it is on Demo since v2.7.1, but the live check finds it is not there.");
+        await Assert.That(detail.Top.Attention.Detail).IsEqualTo("Field: Custom.OnDemo");
+    }
+
+    [Test]
+    public async Task F5_reads_failed_settings_again_and_the_estimate_shows()
+    {
+        using var fixtures = new DefaultFixtures();
+        using var test = fixtures.Services();
+        fixtures.Capture.Status = (_, uri) => uri.Contains("/work/backlogconfiguration", StringComparison.Ordinal) ? System.Net.HttpStatusCode.Forbidden : null;
+        using var tab = await OpenAsync(fixtures, test, 4101);
+        await Assert.That(tab.Detail.Top.Estimate).IsNull();
+
+        fixtures.Capture.Status = null;
+        await Assert.That(tab.Detail.RefreshInPane(SelectionLoad.Mark())).IsTrue();
+        await tab.WhenIdleAsync();
+        await Assert.That((tab.Detail.Top.EstimateLabel, tab.Detail.Top.Estimate)).IsEqualTo(("Story Points", "3"));
+    }
+
+    [Test]
+    public async Task A_child_that_was_not_returned_is_never_counted_as_done()
+    {
+        using var fixtures = new DefaultFixtures();
+        using var test = fixtures.Services();
+        fixtures.Capture.MapBody = (uri, body) => Without(uri, body, 4103);
+        using var tab = await OpenAsync(fixtures, test, 4101);
+        await Assert.That(tab.Detail.ChildrenCount).IsEqualTo("3, 1 could not be read");
+        await Assert.That(tab.Detail.ChildLinks.Count).IsEqualTo(2);
+
+        var children = tab.Detail.ChildLinks.Select(c => (WorkItemChild)c.Value).ToList();
+        IReadOnlyList<int> two = [.. children.Select(c => c.Item.Snapshot.Id)];
+        await Assert.That(WorkItemChild.CountText(two, children, isRead: true)).IsEqualTo("2 of 2 done");
+        await Assert.That(WorkItemChild.CountText([9], [], isRead: true)).IsEqualTo("1 could not be read");
+        await Assert.That(WorkItemChild.CountText([], [], isRead: true)).IsEmpty();
+
+        // While they are read, only how many are linked, unless the same ones were known before.
+        await Assert.That(WorkItemChild.CountText([.. two, 9], null, isRead: false)).IsEqualTo("3");
+        await Assert.That(WorkItemChild.CountText([.. two, 9], children, isRead: false)).IsEqualTo("3");
+        await Assert.That(WorkItemChild.CountText([two[0]], children, isRead: false)).IsEqualTo("1");
+        await Assert.That(WorkItemChild.CountText(two, children, isRead: false)).IsEqualTo("2 of 2 done");
+    }
+
+    [Test]
+    public async Task The_age_of_the_last_change_moves_on_with_a_poll_that_changes_nothing()
+    {
+        using var fixtures = new DefaultFixtures();
+        using var test = fixtures.Services();
+        using var panel = new WorkItemPanel(fixtures.Connection, test.Services);
+        await panel.WhenLoadedAsync();
+        await panel.Detail.WhenIdleAsync();
+        var shown = panel.Detail.Top.Changed;
+        panel.Detail.Top.PropertyChanged += (_, e) => shown = string.IsNullOrEmpty(e.PropertyName) || e.PropertyName == nameof(WorkItemPaneTop.Changed) ? panel.Detail.Top.Changed : shown;
+
+        test.Time.Advance(TimeSpan.FromDays(1));
+        panel.Lists.RefreshNow();
+        await Wait.UntilAsync(() => panel.Lists.LastRead.At == test.Time.GetUtcNow());
+        await Wait.UntilAsync(() => shown == panel.Detail.Top.Changed);
+        await Assert.That(shown).IsEqualTo("Ivo Sample, 3d ago");
     }
 
     [Test]
@@ -189,6 +247,23 @@ public class WorkItemPaneTopTests
         tab.OnShown();
         await tab.WhenIdleAsync();
         return tab;
+    }
+
+    private static string Without(string uri, string body, int id)
+    {
+        if (!uri.Contains("workitemsbatch", StringComparison.Ordinal))
+        {
+            return body;
+        }
+
+        var json = JsonNode.Parse(body)!;
+        var items = json["value"]!.AsArray();
+        foreach (var item in items.Where(i => (int)i!["id"]! == id).ToList())
+        {
+            _ = items.Remove(item);
+        }
+
+        return json.ToJsonString();
     }
 
     private static string Fields(string uri, string body, int id, Action<JsonNode> change)

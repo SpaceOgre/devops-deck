@@ -38,13 +38,16 @@
                                         <TextBlock Classes="large title" Text="{Binding SignedInAs}" />
                                         <c:Badge Tone="Running" Text="Checking" IsVisible="{Binding IsChecking}" VerticalAlignment="Center" />
                                     </StackPanel>
-                                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}">
-                                        <TextBlock Classes="small mono secondary" Text="{Binding Organization}" />
+                                    <c:PriorityRowPanel x:Name="ConnectionRow" Spacing="{StaticResource Space.1}" Background="Transparent" ToolTip.Tip="{Binding ConnectionLine}">
+                                        <TextBlock Classes="small mono secondary" Text="{Binding Organization}" TextTrimming="CharacterEllipsis"
+                                                   c:PriorityRowPanel.GiveWay="3" c:PriorityRowPanel.Minimum="0" c:PriorityRowPanel.Drops="False" />
                                         <TextBlock Classes="small muted" Text="/" />
-                                        <TextBlock Classes="small secondary" Text="{Binding Project}" />
+                                        <TextBlock Classes="small secondary" Text="{Binding Project}" TextTrimming="CharacterEllipsis"
+                                                   c:PriorityRowPanel.GiveWay="2" c:PriorityRowPanel.Minimum="{StaticResource Size.Control}" c:PriorityRowPanel.Drops="False" />
                                         <TextBlock Classes="small muted" Text="·" />
-                                        <TextBlock Classes="small secondary" Text="{Binding Team}" />
-                                    </StackPanel>
+                                        <TextBlock Classes="small secondary" Text="{Binding Team}" TextTrimming="CharacterEllipsis"
+                                                   c:PriorityRowPanel.GiveWay="1" c:PriorityRowPanel.Minimum="{StaticResource Size.Control}" c:PriorityRowPanel.Drops="False" />
+                                    </c:PriorityRowPanel>
                                     <c:ErrorBanner Text="{Binding ConnectionError}" />
                                 </StackPanel>
                             </DockPanel>

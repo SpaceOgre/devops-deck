@@ -116,7 +116,9 @@ public sealed partial class WorkItemPaneTop : ObservableObject, IDisposable
     public string? Reason => _pane.OtherProjectNote ?? _pane.StateUnavailableReason;
 
     /// <summary>What needs attention first: the item's fields say it is somewhere the live check does not find it. Else null.</summary>
-    public PaneAttention? Attention => PaneAttention.Of(StatusKind.Waiting, _pane.Environments.Disagreements);
+    public PaneAttention? Attention => _pane.Environments.Disagreements is { Count: > 0 } all
+        ? PaneAttention.Of(StatusKind.Waiting, [.. all.Select(d => d.Text), $"{(all.Count == 1 ? "Field" : "Fields")}: {string.Join(", ", all.Select(d => d.Field))}"])
+        : null;
 
     // ---- The facts: the list's first, so they stand still while the others are read ----
 
@@ -221,14 +223,23 @@ public sealed partial class WorkItemPaneTop : ObservableObject, IDisposable
         }, "Could not read the team's backlog settings");
     }
 
-    /// <summary>F5: settings that could not be read may be read now.</summary>
-    internal void AskSettingsAgain() => _settingsFailed = false;
+    /// <summary>F5: settings that could not be read are read again.</summary>
+    internal void ReadSettingsAgain()
+    {
+        _settingsFailed = false;
+        StartSettings();
+    }
 
     /// <summary>Another item, or what is known of it changed.</summary>
     internal void Refresh() => OnPropertyChanged(string.Empty);
 
-    /// <summary>A list was read again, or could not be.</summary>
-    internal void RefreshRead() => OnPropertyChanged(nameof(IsReadOld));
+    /// <summary>A list was read again, or could not be: what counts from now moves on with its rows' ages.</summary>
+    internal void RefreshRead()
+    {
+        OnPropertyChanged(nameof(IsReadOld));
+        OnPropertyChanged(nameof(Changed));
+        OnPropertyChanged(nameof(Sprint));
+    }
 
     /// <summary>What was read of the selected item; null leaves what an earlier read of the same item said.</summary>
     internal void Show(WorkItemRowViewModel? row, WorkItemFacts? facts)

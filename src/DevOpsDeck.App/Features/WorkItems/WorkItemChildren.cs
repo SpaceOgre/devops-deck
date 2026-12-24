@@ -36,15 +36,30 @@ public sealed record WorkItemChild(LinkedWorkItem Item, PersonKey? Assignee, Wor
             : "Child items";
 
     /// <summary>
-    /// How many are done, by their states' categories (<c>2 of 3 done</c>); a removed one is not counted. Only how many there
-    /// are when a category is not known; empty without children.
+    /// How many are done, by their states' categories (<c>2 of 3 done</c>); a removed one is not counted. Only how many are
+    /// linked while a category is not known or not all of them were read, and then how many could not be
+    /// (<c>3, 1 could not be read</c>); empty without children.
     /// </summary>
-    public static string CountText(IReadOnlyList<WorkItemChild>? children)
+    /// <param name="linked">The ids the item links.</param>
+    /// <param name="children">Those known: of this read, or of the one before it.</param>
+    /// <param name="isRead"><paramref name="children"/> are the answer for <paramref name="linked"/>.</param>
+    public static string CountText(IReadOnlyList<int> linked, IReadOnlyList<WorkItemChild>? children, bool isRead)
     {
+        ArgumentNullException.ThrowIfNull(linked);
         var culture = System.Globalization.CultureInfo.InvariantCulture;
-        if (children is not { Count: > 0 })
+        children ??= [];
+        var ids = linked.ToHashSet();
+        if (ids.Count == 0)
         {
             return string.Empty;
+        }
+
+        var missing = ids.Count - children.Count(c => ids.Contains(c.Item.Snapshot.Id));
+        if (missing > 0 || children.Count != ids.Count)
+        {
+            return !isRead ? ids.Count.ToString(culture)
+                : missing == ids.Count ? string.Create(culture, $"{missing} could not be read")
+                : string.Create(culture, $"{ids.Count}, {missing} could not be read");
         }
 
         var counted = children.Where(c => c.Category != WorkItemStateCategory.Removed).ToList();

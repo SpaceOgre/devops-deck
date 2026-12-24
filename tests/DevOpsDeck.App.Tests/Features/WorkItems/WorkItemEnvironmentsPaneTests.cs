@@ -43,8 +43,8 @@ public class WorkItemEnvironmentsPaneTests
         await Assert.That(section.AlsoLinked).IsEqualTo("Also linked, not counted: commit c41310b2, commit b41010c3 (another repository).");
         // Test first ran v2.7.1 in run 9115 (20261209.0), before Prod's 9119; on Demo the hotfix v2.7.2 is queued and holds it.
         await Assert.That(section.Overall).IsEqualTo("On Test (since v2.7.1, run 20261209.0) and Prod (since v2.7.1, run 20261209.1). Not on Demo. On its way to Demo: v2.7.2, queued, contains !4785.");
-        await Assert.That(section.Disagreements).IsEquivalentTo(
-            ["Custom.OnDemo says it is on Demo since v2.7.1, but the live check finds it is not there."]);
+        await Assert.That(section.Disagreements.Select(d => d.Note)).IsEquivalentTo(
+            ["The work item says it is on Demo since v2.7.1, but the live check finds it is not there. (Custom.OnDemo)"]);
         await Assert.That(section.Notes).IsEquivalentTo(
             ["1 git link is not a pull request or commit link (a branch link, say), so it is not counted."], TUnit.Assertions.Enums.CollectionOrdering.Matching);
     }
