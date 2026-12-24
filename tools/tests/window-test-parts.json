@@ -35,6 +35,7 @@
     "SinceMyReviewViewTests",
     "UpdateEndTests",
     "UpdateMessageTests",
+    "WikiDiagramWindowTests",
     "WorkItemPaneTopViewTests",
     "WorkItemRowLayoutTests"
   ],

@@ -5,7 +5,8 @@ What it writes (all invented), under fixtures/default/wiki/:
 - wikis.json: the project's own wiki, one published from orders-api on two branches, an empty one, and one switched off.
 - {wiki}/root.json and all.json: the first level, and every page without its text (for finding a page).
 - {wiki}/page-{n}.json: a page with its text and the level below it, in an order that is not the wiki's, as Azure DevOps
-  sends it. The wiki has three levels, and "What a page can hold" has one of everything a page may have.
+  sends it. The wiki has three levels, and "What a page can hold" has one of everything a page may have,
+  and "Diagrams" one of each kind of diagram (diagrams.py).
 - changed-{n}.json: the newest commit of a page's file.
 
 It also writes the manifest lines that answer with them, between the two "make_wiki.py" comments of
@@ -18,6 +19,8 @@ import hashlib
 import json
 import shutil
 from pathlib import Path
+
+from diagrams import AS_TEXT, KINDS
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT = ROOT / "fixtures" / "default"
@@ -114,6 +117,12 @@ It is **here**.
 [[_TOSP_]]
 """
 
+# Both ways to write one: a block of colons, and a fence with the language.
+DIAGRAMS = "One of each kind of diagram.\n\n" + "\n".join(
+    f"## {kind}\n\n::: mermaid\n{text}:::\n" if n % 2 == 0 else f"## {kind}\n\n```mermaid\n{text}```\n" for n, (kind, text) in enumerate(KINDS.items()))
+
+DIAGRAMS_AS_TEXT = "The app shows these as they are written.\n\n" + "\n".join(f"## {why}\n\n::: mermaid\n{text}:::\n" for why, text in AS_TEXT.items())
+
 # Title: (text, pages below). None: no pages below.
 PAGES = {
     "Welcome": ("Welcome to the wiki of the Sample Project.\n\n- [How we work](/How-we-work)\n- [Orders](/Orders)\n- [New here?](/New-here%3F)\n", None),
@@ -146,6 +155,7 @@ PAGES = {
         "Invoice export - first release": ("The export writes each invoice as one line of a CSV file.\n", None),
     }),
     "New here?": ("Ask anyone. Start with [How we work](/How-we-work).\n", None),
+    "Diagrams": (DIAGRAMS, {"Shown as text": (DIAGRAMS_AS_TEXT, None)}),
 }
 
 HANDBOOK_PAGES = {

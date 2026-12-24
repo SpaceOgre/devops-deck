@@ -14,12 +14,6 @@ namespace DevOpsDeck.App.Features.PullRequests;
 /// <param name="Coverage">The build's coverage totals (no modules), or null when not read.</param>
 public sealed record CheckTests(RunTests? Tests, RunCoverage? Coverage)
 {
-    /// <summary>
-    /// How long after a build finished an empty answer may still fill: the Test area publishes results and coverage shortly
-    /// after the build is marked finished, so "nothing published" read in this window is asked again at the next selection.
-    /// </summary>
-    public static readonly TimeSpan PublishWindow = TimeSpan.FromMinutes(10);
-
     /// <summary>Azure DevOps refused the read (HTTP 403: a missing scope or permission).</summary>
     public bool IsRefused { get; init; }
 
@@ -42,11 +36,11 @@ public sealed record CheckTests(RunTests? Tests, RunCoverage? Coverage)
 
     /// <summary>
     /// Kept for the session, not asked again on a later selection: read without an error, and not an empty part read
-    /// within <see cref="PublishWindow"/> of the build finishing. A refusal is kept too, so it is not asked again on every
+    /// within <see cref="RunTestRules.PublishWindow"/> of the build finishing. A refusal is kept too, so it is not asked again on every
     /// selection; F5 asks again for everything that is not <see cref="IsComplete"/>.
     /// </summary>
     public bool IsSettled(DateTimeOffset now) =>
-        IsRefused || (TestsError is null && CoverageError is null && (!HasEmpty || now - FinishedAt >= PublishWindow));
+        IsRefused || (TestsError is null && CoverageError is null && (!HasEmpty || now - FinishedAt >= RunTestRules.PublishWindow));
 
     /// <summary>Both parts read, without an error, and neither empty: what F5 does not ask again.</summary>
     public bool IsComplete => !IsRefused && TestsError is null && CoverageError is null && !HasEmpty;

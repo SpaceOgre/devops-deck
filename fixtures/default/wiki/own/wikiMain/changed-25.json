@@ -1,0 +1,19 @@
+{
+  "count": 1,
+  "value": [
+    {
+      "commitId": "48c36557b9e6f4935eac658e9f6d9a6abc0a9222",
+      "author": {
+        "name": "Ivo Sample",
+        "email": "someone@example.test",
+        "date": "2026-12-02T13:40:00Z"
+      },
+      "committer": {
+        "name": "Ivo Sample",
+        "email": "someone@example.test",
+        "date": "2026-12-02T13:40:00Z"
+      },
+      "comment": "Updated Diagrams.md"
+    }
+  ]
+}

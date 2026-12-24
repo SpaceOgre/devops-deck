@@ -37,9 +37,15 @@ public sealed record TestRunNumbers(string Name, int? Total, int? Passed, int? F
     /// <summary>A later attempt of the same stage and job published its own test run: this one is not counted.</summary>
     public bool IsEarlierAttempt { get; init; }
 
+    /// <summary>It ended as it should (<c>Completed</c>): not aborted, not waiting for somebody to look, not going on.</summary>
+    public bool HasCompleted { get; init; }
+
+    /// <summary>It completed, none of its tests failed, and each of them is known to have passed or been skipped.</summary>
+    public bool NothingFailed => HasCompleted && Failed == 0 && Total is { } total && Passed is { } passed && total == (long)passed + (NotExecuted ?? 0);
+
     /// <summary>
     /// The test assembly its results name (<c>Sample.Indexer.Tests</c>, without folder or extension), or null: read only
-    /// by the run pane (<see cref="RunTestRules.NameRunsAsync"/>), never for a pull request's check. With
+    /// by the run pane and the phone (<see cref="TestRunNames.ReadAsync"/>), never for a pull request's check. With
     /// <see cref="HasOtherAssemblies"/>, the first of several.
     /// </summary>
     public string? Assembly { get; init; }
@@ -62,31 +68,15 @@ public sealed record TestRunNumbers(string Name, int? Total, int? Passed, int? F
         : RunTestRules.NumbersLine(Passed, Failed, NotExecuted, Total, Duration);
 }
 
-/// <summary>A failed test as the pane lists it: its name, where it is, its error's first lines and the stack, as plain text.</summary>
-/// <param name="Name">The test's name (its title, else its automated name).</param>
-/// <param name="Container">The containing class and file or assembly as given (<c>Orders.Tests.CartTests · Orders.Tests.dll</c>), or null.</param>
-/// <param name="Duration">How long it ran, or null.</param>
-/// <param name="Message">The error message's first lines (cleaned), or null.</param>
-/// <param name="Stack">The stack trace (cleaned, folded in the pane), or null.</param>
-/// <param name="WebUrl">The page it opens in the browser: its test run's, when on the organisation's host; else null.</param>
-public sealed record FailedTest(string Name, string? Container, TimeSpan? Duration, string? Message, string? Stack, Uri? WebUrl)
-{
-    /// <summary>Its test run's id.</summary>
-    public int RunId { get; init; }
-
-    /// <summary>The result's id within its test run: with <see cref="RunId"/>, what tells two cases of one parameterised test apart.</summary>
-    public int ResultId { get; init; }
-
-    /// <summary>The duration as the pane shows it, or null.</summary>
-    public string? DurationText => Duration is { } d ? RunTestRules.DurationText(d) : null;
-}
-
 /// <summary>A build's test results: each test run, the totals across them, and the first failed tests.</summary>
 /// <param name="Runs">The test runs, in the order Azure DevOps lists them (earlier attempts marked).</param>
 /// <param name="Failed">The failed tests read, at most <see cref="RunTestRules.MaxFailedShown"/>.</param>
 /// <param name="RunsCut">More test runs exist than were read (<see cref="TestClient.MaxTestRuns"/>).</param>
 public sealed record RunTests(IReadOnlyList<TestRunNumbers> Runs, IReadOnlyList<FailedTest> Failed, bool RunsCut)
 {
+    /// <summary>More tests failed than <see cref="Failed"/> has, once they were read (<see cref="RunTestRules.ReadFailedAsync"/>).</summary>
+    public bool FailedCut { get; init; }
+
     /// <summary>No test run: the build published no test results.</summary>
     public bool IsEmpty => Runs.Count == 0;
 
@@ -130,68 +120,30 @@ public sealed record RunTests(IReadOnlyList<TestRunNumbers> Runs, IReadOnlyList<
         ? $"{RunTestRules.Count(Runs.Count)} test runs, some may be reruns"
         : RunTestRules.NumbersLine(Passed, FailedCount, NotExecuted, Total, Duration);
 
+    /// <summary>
+    /// Every test that was not skipped passed: said only when every test run was read, completed and told apart from a rerun, and
+    /// accounts for each of its tests.
+    /// </summary>
+    public bool AllPassed => !RunsCut && Passed > 0 && Counted.All(r => r.NothingFailed);
+
+    /// <summary>"2 test runs of earlier attempts are not counted." when a rerun published its test runs again; else null.</summary>
+    public string? EarlierAttemptsText => EarlierAttempts switch
+    {
+        0 => null,
+        1 => "1 test run of an earlier attempt is not counted.",
+        var n => $"{RunTestRules.Count(n)} test runs of earlier attempts are not counted.",
+    };
+
+    /// <summary>That there are more test runs than were read; else null.</summary>
+    public string? RunsCutText => RunsCut ? $"Showing the first {TestClient.MaxTestRuns} test runs of this run." : null;
+
+    /// <summary>"Showing the first 50 of 63 failed tests." when more failed than were read; else null.</summary>
+    public string? FailedCutText => Failed.Count > 0 && FailedTotal is { } total && total > Failed.Count
+        ? $"Showing the first {RunTestRules.Count(Failed.Count)} of {RunTestRules.Count(total)} failed tests."
+        : null;
+
     /// <summary>How many failed in all, when known: the counted test runs' failed, at least the failed tests read.</summary>
     public long? FailedTotal => FailedCount is { } n ? Math.Max(n, Failed.Count) : null;
-}
-
-/// <summary>One kind of coverage the build published: covered of total, and its percent.</summary>
-/// <param name="Label">The kind in words, as sent (<c>Lines</c>, <c>Branches</c>, <c>Blocks</c>), with the flavour when the build has several.</param>
-/// <param name="Covered">Covered.</param>
-/// <param name="Total">Total (above 0).</param>
-public sealed record CoverageNumber(string Label, long Covered, long Total)
-{
-    /// <summary>The kind alone (<c>Lines</c>), without the flavour; the label when not set.</summary>
-    public string Kind { get; init; } = Label;
-
-    /// <summary>The flavour and platform (<c>Release, x64</c>) when the build published several, else null.</summary>
-    public string? Flavour { get; init; }
-
-    /// <summary>A module's measure: <c>lines</c> (the default) or <c>blocks</c> when it gave no lines.</summary>
-    public string Measure { get; init; } = "lines";
-
-    /// <summary>Covered of total in tenths of a percent, rounded down, in whole numbers: <c>824</c> for 82.4 %.</summary>
-    public long Tenths => Covered * 1000 / Total;
-
-    /// <summary><c>82.4 %</c>.</summary>
-    public string PercentText => RunTestRules.PercentText(Tenths);
-
-    /// <summary><c>8,214 / 9,968</c>.</summary>
-    public string CountText => $"{RunTestRules.Count(Covered)} / {RunTestRules.Count(Total)}";
-}
-
-/// <summary>A build's coverage: the totals the summary gives, and the least covered modules when the build gives them.</summary>
-/// <param name="Totals">The kinds the summary gives, in its order, per flavour; empty when it gives none.</param>
-/// <param name="Modules">
-/// Every module with numbers, in the answer's order (a report's answer has one per source file, named by its path; the
-/// Coverage tab shows them as <see cref="CoverageTreeRules.Build"/> lays them out).
-/// </param>
-public sealed record RunCoverage(IReadOnlyList<CoverageNumber> Totals, IReadOnlyList<CoverageNumber> Modules)
-{
-    /// <summary>The summary could not be read (an error other than 404): the modules may still be shown.</summary>
-    public bool SummaryFailed { get; init; }
-
-    /// <summary>The modules could not be read: the summary may still be shown.</summary>
-    public bool ModulesFailed { get; init; }
-
-    /// <summary>Nothing published (and nothing failed to read).</summary>
-    public bool IsEmpty => Totals.Count == 0 && Modules.Count == 0 && !SummaryFailed && !ModulesFailed;
-
-    /// <summary>How many flavours the totals cover.</summary>
-    public int Flavours => Totals.Select(t => t.Flavour).Distinct(StringComparer.Ordinal).Count();
-
-    /// <summary>
-    /// The kind a short summary shows (a pull request's check): <c>Lines</c> when given, else the first kind; with
-    /// several flavours, the lowest of that kind's flavours.
-    /// </summary>
-    public CoverageNumber? Headline
-    {
-        get
-        {
-            var kind = Totals.FirstOrDefault(t => t.Kind.StartsWith("Line", StringComparison.OrdinalIgnoreCase))?.Kind
-                ?? (Totals.Count > 0 ? Totals[0].Kind : null);
-            return kind is null ? null : Totals.Where(t => t.Kind == kind).MinBy(t => t.Tenths);
-        }
-    }
 }
 
 /// <summary>
@@ -227,6 +179,12 @@ public static class RunTestRules
 
     /// <summary>The most characters of a stack trace shown.</summary>
     public const int MaxStackChars = 4000;
+
+    /// <summary>
+    /// How long after a build finished an empty answer may still fill: the Test area publishes results and coverage shortly
+    /// after the build is marked finished.
+    /// </summary>
+    public static readonly TimeSpan PublishWindow = TimeSpan.FromMinutes(10);
 
     /// <summary>The most failed test names under a pull request's check.</summary>
     public const int MaxCheckNames = 3;
@@ -276,6 +234,7 @@ public static class RunTestRules
         var hasPlace = reference is not null && names.Any(n => !string.IsNullOrEmpty(n));
         return new TestRunNumbers(name, total, passed, failed, notExecuted, duration, inProgress)
         {
+            HasCompleted = string.Equals(run.State, "Completed", StringComparison.OrdinalIgnoreCase),
             Id = run.Id,
             WebUrl = OwnedWebUrl(run.WebAccessUrl, connection),
             Place = hasPlace ? string.Join(" / ", names.Select(n => n ?? string.Empty)) : null,
@@ -298,9 +257,10 @@ public static class RunTestRules
         return [.. runs.Select(r => r.Place is { } place && r.Attempt!.Value.CompareTo(latest[place]) < 0 ? r with { IsEarlierAttempt = true } : r)];
     }
 
-    /// <summary>A failed test from its result: names and texts cleaned, the stack kept whole up to its cap.</summary>
-    public static FailedTest Failed(TestCaseResult result, TestRunNumbers run)
+    /// <summary>A failed test from its result: names and texts cleaned, and cut at <paramref name="limits"/> (those of a list when left out).</summary>
+    public static FailedTest Failed(TestCaseResult result, TestRunNumbers run, TestTextLimits? limits = null)
     {
+        limits ??= TestTextLimits.List;
         ArgumentNullException.ThrowIfNull(result);
         ArgumentNullException.ThrowIfNull(run);
         var title = Clean(result.TestCaseTitle, 300);
@@ -321,14 +281,20 @@ public static class RunTestRules
 
         var storage = Clean(result.AutomatedTestStorage, 200);
         var container = string.Join(" · ", new[] { className, storage }.OfType<string>().Distinct(StringComparer.Ordinal));
+        var (message, isMessageCut) = Cut(result.ErrorMessage, limits.MessageLines, limits.MessageChars);
+        var (trace, isStackCut) = Cut(result.StackTrace, int.MaxValue, limits.StackChars);
         return new FailedTest(
             name,
             container.Length > 0 ? container : null,
             result.DurationInMs is { } ms and >= 0 ? TimeSpan.FromMilliseconds(ms) : null,
-            Lines(result.ErrorMessage, MaxMessageLines, MaxMessageChars),
-            Lines(result.StackTrace, int.MaxValue, MaxStackChars),
+            message,
+            trace,
             run.WebUrl)
         {
+            ClassName = className,
+            Assembly = AssemblyName(result.AutomatedTestStorage),
+            IsMessageCut = isMessageCut,
+            IsStackCut = isStackCut,
             RunId = run.Id,
             ResultId = result.Id,
         };
@@ -401,35 +367,20 @@ public static class RunTestRules
     public static async Task<RunTests> ReadTestsAsync(
         ActiveConnection connection, int buildId, int maxFailed, CancellationToken cancellationToken, int maxRunsRead = MaxRunsReadForFailures, bool nameRuns = false)
     {
+        var tests = await ReadFailedAsync(connection, await ReadTestRunsAsync(connection, buildId, cancellationToken), maxFailed, cancellationToken, maxRunsRead);
+
+        // Names show only in the list of test runs, which a build with one test run does not have.
+        return nameRuns && tests.Runs.Count > 1 ? (await TestRunNames.ReadAsync(connection, tests, cancellationToken)).Tests : tests;
+    }
+
+    /// <summary>Reads a build's test runs with their numbers, and none of their tests (1 request).</summary>
+    public static async Task<RunTests> ReadTestRunsAsync(ActiveConnection connection, int buildId, CancellationToken cancellationToken)
+    {
         ArgumentNullException.ThrowIfNull(connection);
         try
         {
             var runs = await connection.Tests.ListRunsForBuildAsync(connection.Project, buildId, cancellationToken: cancellationToken);
-            var numbers = LatestAttempts([.. runs.Select(r => Numbers(r, connection))]);
-            var failed = new List<FailedTest>();
-            var seen = new Dictionary<int, List<string>>();
-            var read = 0;
-            foreach (var run in numbers.Where(r => !r.IsEarlierAttempt && r.Id > 0
-                && (r.Failed is > 0 || (r.Failed is null && r.IsInProgress is false && r.Passed != r.Total))))
-            {
-                if (failed.Count >= maxFailed || read >= maxRunsRead)
-                {
-                    break;
-                }
-
-                read++;
-                var results = await connection.Tests.ListFailedResultsAsync(connection.Project, run.Id, Math.Min(maxFailed - failed.Count, TestClient.MaxResultsPerCall), cancellationToken);
-                failed.AddRange(results.Take(maxFailed - failed.Count).Select(r => Failed(r, run)));
-                seen[run.Id] = [.. results.Select(r => AssemblyName(r.AutomatedTestStorage)).OfType<string>()];
-            }
-
-            // Names show only in the list of test runs, which a build with one test run does not have.
-            if (nameRuns && numbers.Count > 1)
-            {
-                numbers = await NameRunsAsync(connection, numbers, seen, cancellationToken);
-            }
-
-            return new RunTests(numbers, failed, runs.Count >= TestClient.MaxTestRuns);
+            return new RunTests(LatestAttempts([.. runs.Select(r => Numbers(r, connection))]), [], runs.Count >= TestClient.MaxTestRuns);
         }
         catch (AdoApiException ex) when (ex.Kind == AdoErrorKind.Forbidden)
         {
@@ -438,64 +389,42 @@ public static class RunTestRules
     }
 
     /// <summary>
-    /// Names the counted test runs by their test assembly (the run pane only). One result cannot tell whether a test run
-    /// holds one assembly or several (VSTest runs every DLL a step finds into one test run), so each of the first
-    /// <see cref="MaxRunsNamed"/> counted test runs is read at both ends: its first result and its last (two requests; one
-    /// for a run of one result; none when its failed results already named two assemblies or its count is unknown), side
-    /// by side within one <see cref="Shared.Sync.RequestGate"/>. A run is named when every result seen (both ends and its
-    /// failed results read before) names the same assembly; "A and others" when they name more than one; otherwise (an end
-    /// unread, failed or naming none) it keeps its own name. A read that fails, whatever the error, never fails the tab.
+    /// Reads the failed results of the test runs in <paramref name="tests"/> that have any: one page each, within the limits of
+    /// <see cref="ReadTestsAsync"/>, their texts cut at <paramref name="limits"/>.
     /// </summary>
-    internal static async Task<IReadOnlyList<TestRunNumbers>> NameRunsAsync(
-        ActiveConnection connection, IReadOnlyList<TestRunNumbers> numbers, IReadOnlyDictionary<int, List<string>> seen, CancellationToken cancellationToken)
+    public static async Task<RunTests> ReadFailedAsync(
+        ActiveConnection connection, RunTests tests, int maxFailed, CancellationToken cancellationToken, int maxRunsRead = MaxRunsReadForFailures, TestTextLimits? limits = null)
     {
-        var toName = numbers.Where(r => !r.IsEarlierAttempt && r.Id > 0).Take(MaxRunsNamed).ToList();
-        using var gate = new Shared.Sync.RequestGate(Shared.Sync.RequestGate.PerRefresh);
-
-        // The assembly at one end of a run's results: null when the read failed or the result names none.
-        async Task<string?> EndAsync(int runId, int skip)
+        ArgumentNullException.ThrowIfNull(connection);
+        ArgumentNullException.ThrowIfNull(tests);
+        var failed = new List<FailedTest>();
+        var read = 0;
+        var cut = false;
+        try
         {
-            try
+            foreach (var run in tests.Counted.Where(r => r.Id > 0 && (r.Failed is > 0 || (r.Failed is null && r.IsInProgress is false && r.Passed != r.Total))))
             {
-                var results = await gate.RunAsync(ct => connection.Tests.ListResultsAsync(connection.Project, runId, 1, skip, ct), cancellationToken);
-                return results.Select(r => AssemblyName(r.AutomatedTestStorage)).FirstOrDefault(a => a is not null);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
-            {
-                // Any error (the client turns transport, timeout and JSON errors into AdoApiException; anything else too):
-                // the run keeps its name.
-                return null;
+                if (failed.Count >= maxFailed || read >= maxRunsRead)
+                {
+                    cut = true;
+                    break;
+                }
+
+                read++;
+                var top = Math.Min(maxFailed - failed.Count, TestClient.MaxResultsPerCall);
+                var results = await connection.Tests.ListFailedResultsAsync(connection.Project, run.Id, top, cancellationToken);
+                failed.AddRange(results.Take(top).Select(r => Failed(r, run, limits)));
+
+                // A full page of a test run that does not say how many failed may not be its last.
+                cut |= run.Failed is null && results.Count >= top;
             }
         }
-
-        async Task<(int Id, string? Assembly, bool Others)> NameAsync(TestRunNumbers run)
+        catch (AdoApiException ex) when (ex.Kind == AdoErrorKind.Forbidden)
         {
-            var known = seen.TryGetValue(run.Id, out var failed) ? failed.Distinct(StringComparer.Ordinal).ToList() : [];
-            if (known.Count > 1)
-            {
-                return (run.Id, known[0], true);
-            }
-
-            if (run.Total is not { } total || total < 1)
-            {
-                return (run.Id, null, false);
-            }
-
-            var ends = total == 1 ? [EndAsync(run.Id, 0)] : new[] { EndAsync(run.Id, 0), EndAsync(run.Id, total - 1) };
-            var names = await Task.WhenAll(ends);
-            if (names.Any(n => n is null))
-            {
-                // An end unread or naming nothing: one assembly cannot be told, unless what was seen already names two.
-                var some = known.Concat(names.OfType<string>()).Distinct(StringComparer.Ordinal).ToList();
-                return some.Count > 1 ? (run.Id, some[0], true) : (run.Id, null, false);
-            }
-
-            var all = names.OfType<string>().Concat(known).Distinct(StringComparer.Ordinal).ToList();
-            return (run.Id, all[0], all.Count > 1);
+            throw Forbidden(ex);
         }
 
-        var named = (await Task.WhenAll(toName.Select(NameAsync))).ToDictionary(n => n.Id);
-        return [.. numbers.Select(r => named.TryGetValue(r.Id, out var n) && n.Assembly is not null ? r with { Assembly = n.Assembly, HasOtherAssemblies = n.Others } : r)];
+        return tests with { Failed = failed, FailedCut = cut || tests.Counted.Sum(r => (long)(r.Failed ?? 0)) > failed.Count };
     }
 
     /// <summary>
@@ -736,16 +665,20 @@ public static class RunTestRules
     /// <paramref name="maxLines"/> lines and <paramref name="maxChars"/> characters (with an ellipsis past them). Null when
     /// nothing is left.
     /// </summary>
-    public static string? Lines(string? text, int maxLines, int maxChars)
+    public static string? Lines(string? text, int maxLines, int maxChars) => Cut(text, maxLines, maxChars).Text;
+
+    /// <summary><see cref="Lines"/>, and whether anything of the text was left out.</summary>
+    private static (string? Text, bool IsCut) Cut(string? text, int maxLines, int maxChars)
     {
         if (string.IsNullOrEmpty(text))
         {
-            return null;
+            return (null, false);
         }
 
         var kept = new StringBuilder();
         var count = 0;
         var cut = false;
+        var isLineCut = false;
         foreach (var raw in text.Split(['\r', '\n']))
         {
             if (RunFailure.Clean(raw, Math.Max(2, maxChars)) is not { } line)
@@ -758,6 +691,9 @@ public static class RunTestRules
                 cut = true;
                 break;
             }
+
+            // One line over the cap comes back cut already, with an ellipsis of its own.
+            isLineCut |= raw.Length > maxChars && RunFailure.Clean(raw, int.MaxValue)!.Length > Math.Max(2, maxChars);
 
             // A line that does not fit is kept as far as it fits (so one long line is never lost whole).
             var room = maxChars - kept.Length - (kept.Length > 0 ? 1 : 0);
@@ -781,11 +717,6 @@ public static class RunTestRules
             count++;
         }
 
-        if (kept.Length == 0)
-        {
-            return null;
-        }
-
-        return cut ? kept.Append(" …").ToString() : kept.ToString();
+        return kept.Length == 0 ? (null, false) : (cut ? kept.Append(" …").ToString() : kept.ToString(), cut || isLineCut);
     }
 }

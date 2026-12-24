@@ -68,6 +68,8 @@
     <StreamGeometry x:Key="Icon.TestSuite">M2,2.25 L10.75,2.25 L10.75,4.75 M2,2.25 L2,10.75 L5,10.75 M5,4.75 L14,4.75 L14,13.75 L5,13.75 Z M5,7.5 L14,7.5</StreamGeometry>
     <!-- Chrome -->
     <StreamGeometry x:Key="Icon.Close">M4,4 L12,12 M12,4 L4,12</StreamGeometry>
+    <StreamGeometry x:Key="Icon.Plus">M8,3 L8,13 M3,8 L13,8</StreamGeometry>
+    <StreamGeometry x:Key="Icon.Minus">M3,8 L13,8</StreamGeometry>
     <StreamGeometry x:Key="Icon.ChevronDown">M4,6 L8,10 L12,6</StreamGeometry>
     <StreamGeometry x:Key="Icon.ChevronRight">M6,4 L10,8 L6,12</StreamGeometry>
     <StreamGeometry x:Key="Icon.ChevronLeft">M10,4 L6,8 L10,12</StreamGeometry>

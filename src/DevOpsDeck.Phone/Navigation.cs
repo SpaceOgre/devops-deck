@@ -50,6 +50,8 @@ public enum CommentOn
 [JsonDerivedType(typeof(SettingsScreen), "settings")]
 [JsonDerivedType(typeof(RunScreen), "run")]
 [JsonDerivedType(typeof(LogScreen), "log")]
+[JsonDerivedType(typeof(TestsScreen), "tests")]
+[JsonDerivedType(typeof(FailedTestScreen), "failedTest")]
 [JsonDerivedType(typeof(ReleaseScreen), "release")]
 [JsonDerivedType(typeof(RunScopeSheet), "runScope")]
 [JsonDerivedType(typeof(RunPipelineSheet), "runPipeline")]
@@ -176,6 +178,16 @@ public sealed record RunScreen(int Id) : Screen;
 /// <param name="RunId">The run's id.</param>
 /// <param name="LogId">The log's number in the run.</param>
 public sealed record LogScreen(int RunId, int LogId) : Screen;
+
+/// <summary>The test results of a run.</summary>
+/// <param name="RunId">The pipeline run's id.</param>
+public sealed record TestsScreen(int RunId) : Screen;
+
+/// <summary>One failed test, by ids alone: its name and texts are never saved.</summary>
+/// <param name="RunId">The pipeline run's id.</param>
+/// <param name="TestRunId">The id of the test run it is in.</param>
+/// <param name="ResultId">Its result's id in that test run.</param>
+public sealed record FailedTestScreen(int RunId, int TestRunId, int ResultId) : Screen;
 
 /// <param name="Version">A version of the team profile's repository: its tag (<c>v2.8.0</c>), or <c>next:2.8.1</c> before it is tagged.</param>
 public sealed record ReleaseScreen(string Version) : Screen;

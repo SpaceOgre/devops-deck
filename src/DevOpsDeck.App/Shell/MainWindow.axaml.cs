@@ -8,6 +8,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using DevOpsDeck.App.Shared.Design;
 using DevOpsDeck.App.Shared.Design.Controls;
+using DevOpsDeck.App.Shared.Design.Diagrams;
 using DevOpsDeck.App.Shared.Panes;
 using DevOpsDeck.App.Shell.SidePane;
 
@@ -47,6 +48,8 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         AddHandler(PaneStage.ExpansionRequestedEvent, OnPaneExpansionRequested);
+        AddHandler(DiagramView.OpenRequestedEvent, OnDiagramOpened);
+        AddHandler(DiagramView.CopyRequestedEvent, (_, e) => _ = _shell?.Services.Diagram.CopyAsync(e.Request));
         Columns.SizeChanged += (_, _) => LayOut();
         SideSplitter.DragCompleted += (_, _) =>
         {
@@ -82,6 +85,22 @@ public partial class MainWindow : Window
         AddHandler(KeyDownEvent, OnRefreshKeyDown, RoutingStrategies.Bubble, handledEventsToo: true);
 
         AddHandler(GotFocusEvent, (_, e) => _railFocus = RailKey(e.Source as Visual), RoutingStrategies.Bubble, handledEventsToo: true);
+    }
+
+    // A diagram of a text, large: its view is made for the first one, so a start builds nothing for it.
+    private void OnDiagramOpened(object? sender, DiagramRequestEventArgs e)
+    {
+        if (_shell?.Services.Diagram is not { } large)
+        {
+            return;
+        }
+
+        if (!Layers.Children.OfType<DiagramOverlay>().Any())
+        {
+            Layers.Children.Insert(Layers.Children.IndexOf(Overlay), new DiagramOverlay { FocusFallback = Overlay.FocusFallback, DataContext = large });
+        }
+
+        large.Open(e.Request);
     }
 
     // When F5 last went down (the shell's monotonic clock), and how close a key-down must follow it to be a repeat.

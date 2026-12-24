@@ -117,8 +117,10 @@ public static class PhoneRequests
         new("ApprovalsClient.ListPendingAsync", "GET", "{name}/_apis/pipelines/approvals", "the approvals that wait"),
         new("ApprovalsClient.GetAsync", "GET", "{name}/_apis/pipelines/approvals/{id}", "whether a stage was rejected or timed out"),
         new("ApprovalsClient.GetCheckSuiteAsync", "GET", "{name}/_apis/pipelines/checks/runs/{id}", "what an approval is for"),
-        new("TestClient.ListRunsForBuildAsync", "GET", "{name}/_apis/test/runs", "how many tests failed"),
+        new("TestClient.ListRunsForBuildAsync", "GET", "{name}/_apis/test/runs", "how many tests failed, passed and were skipped"),
         new("TestClient.ListFailedResultsAsync", "GET", "{name}/_apis/test/runs/{n}/results", "the failed tests"),
+        new("TestClient.ListResultsAsync", "GET", "{name}/_apis/test/runs/{n}/results", "which test project a test run is of"),
+        new("TestClient.GetCoverageSummaryAsync", "GET", "{name}/_apis/test/codecoverage", "how much of the code the tests cover"),
 
         new("IdentitiesClient.ReadAsync", "GET", "_apis/identities", "names of mentioned people") { Host = RequestHost.IdentityService },
         new("AvatarClient.GetAvatarAsync", "GET", "_apis/graph/Subjects/{name}/avatars", "a person's picture") { Host = RequestHost.IdentityService },

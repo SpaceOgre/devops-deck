@@ -104,6 +104,8 @@ public sealed record ReadSubject(string What, string Scope)
 
     public static ReadSubject Tests { get; } = new("the test results", "Test Management: Read") { Unauthorized = Refused("the test results", "Test Management: Read") };
 
+    public static ReadSubject Coverage { get; } = new("the code coverage", "Test Management: Read") { Unauthorized = Refused("the code coverage", "Test Management: Read") };
+
     /// <summary>What is deployed: the runs of the profile's pipelines.</summary>
     public static ReadSubject Deployments { get; } = new("the deployments", BuildScope) { Unauthorized = Refused("the deployments", BuildScope) };
 
