@@ -276,14 +276,7 @@ public static partial class MergeQueueRules
     public static StatusKind Status(MergeQueueState queue)
     {
         ArgumentNullException.ThrowIfNull(queue);
-        return queue.Tone switch
-        {
-            BadgeTone.Succeeded => StatusKind.Succeeded,
-            BadgeTone.Running => StatusKind.Running,
-            BadgeTone.Failed => StatusKind.Failed,
-            BadgeTone.Waiting => StatusKind.Waiting,
-            _ => StatusKind.Neutral,
-        };
+        return MergeQueueState.StatusOf(queue.Tone);
     }
 
     /// <summary>How long it has been in the queue (<c>2h</c>), from when it joined; empty when unknown.</summary>

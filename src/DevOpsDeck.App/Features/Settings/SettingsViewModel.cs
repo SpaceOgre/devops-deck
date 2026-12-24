@@ -232,6 +232,10 @@ public sealed partial class SettingsViewModel : ObservableObject, IActionPage, I
         {
             Notifications.OnShown();
         }
+        else if (tab == SettingsTab.Profile)
+        {
+            Profile.OnShown();
+        }
     }
 
     private void Left(SettingsTab tab)

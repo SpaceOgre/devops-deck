@@ -24,7 +24,13 @@ public static class MergeQueueExpression
     public const int MaxEntries = 50;
     public const int MaxLength = 1000;
 
+    // Settings › Team profile checks and tries every expression again on each key typed in one of them: making them anew each
+    // time took over 100 ms with 50 entries. Two profiles' worth and what is being typed.
+    private const int MaxKept = 200;
+
     private static readonly TimeSpan _limit = TimeSpan.FromMilliseconds(50);
+    private static readonly Lock _gate = new();
+    private static readonly Dictionary<string, Regex> _kept = new(StringComparer.Ordinal);
 
     /// <summary>What a status can mean.</summary>
     public static IReadOnlyList<string> Meanings { get; } = [Placed, Waiting, Left, Removed];
@@ -38,10 +44,29 @@ public static class MergeQueueExpression
     public static Regex? Read(string pattern, out string? error)
     {
         ArgumentNullException.ThrowIfNull(pattern);
+        error = null;
+        lock (_gate)
+        {
+            if (_kept.TryGetValue(pattern, out var kept))
+            {
+                return kept;
+            }
+        }
+
         try
         {
-            error = null;
-            return new Regex(pattern, RegexOptions.CultureInvariant | RegexOptions.NonBacktracking, _limit);
+            var expression = new Regex(pattern, RegexOptions.CultureInvariant | RegexOptions.NonBacktracking, _limit);
+            lock (_gate)
+            {
+                if (_kept.Count >= MaxKept)
+                {
+                    _kept.Clear();
+                }
+
+                _kept[pattern] = expression;
+            }
+
+            return expression;
         }
         catch (RegexParseException ex)
         {

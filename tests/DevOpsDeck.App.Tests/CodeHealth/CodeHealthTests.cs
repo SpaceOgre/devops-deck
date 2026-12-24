@@ -80,7 +80,7 @@ public sealed partial class CodeHealthTests
         ["Pipelines"] = ["Deployments", "MyWork", "PullRequests"],
         ["PullRequests"] = ["MyWork", "Pipelines", "WorkItems"],
         ["Releases"] = ["Deployments", "Pipelines", "Sprints", "WorkItems"],
-        ["Settings"] = ["Deployments", "Help", "MyWork", "Pipelines"],
+        ["Settings"] = ["Deployments", "Help", "MyWork", "Pipelines", "PullRequests"],
         ["Sprints"] = ["WorkItems"],
         ["WorkItems"] = ["Deployments", "MyWork", "Pipelines", "PullRequests", "Releases", "Sprints"],
     };

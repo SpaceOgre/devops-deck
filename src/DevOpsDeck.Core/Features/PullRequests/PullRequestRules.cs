@@ -751,7 +751,8 @@ public static class PullRequestRules
         _ => null,
     };
 
-    private static string ContextKey(string? genre, string? name) =>
+    /// <summary>A status's context as the profile names it: <c>genre/name</c>, or the name alone.</summary>
+    internal static string ContextKey(string? genre, string? name) =>
         string.IsNullOrEmpty(genre) ? name ?? string.Empty : $"{genre}/{name}";
 
     private static string? FirstText(params string?[] values) => values.FirstOrDefault(v => !string.IsNullOrWhiteSpace(v))?.Trim();

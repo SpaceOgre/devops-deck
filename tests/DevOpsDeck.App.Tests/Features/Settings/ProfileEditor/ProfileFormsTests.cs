@@ -156,37 +156,6 @@ public class ProfileFormsTests
     }
 
     [Test]
-    public async Task The_merge_queue_form_keeps_and_names_what_it_does_not_show()
-    {
-        var draft = ProfileSamples.Draft();
-        using var queue = new MergeQueueForm(draft);
-        await Assert.That(queue.KeptNote).StartsWith("What the queue's texts mean is not described yet");
-
-        // No entries are none; what else it has is named beside it.
-        var before = draft.Text;
-        draft.SetText(before.Replace(
-            "\"statusContext\": \"release-train/position\"",
-            "\"statusContext\": \"release-train/position\", \"runTag\": \"train-run\", \"joinNote\": \"Last car.\", \"statuses\": []",
-            StringComparison.Ordinal));
-        await Assert.That(queue.KeptNote).StartsWith("What the queue's texts mean is not described yet");
-        await Assert.That(queue.KeptNote).EndsWith("Also has runTag and joinNote: kept as it is; Edit as JSON changes it.");
-
-        draft.SetText(before.Replace(
-            "\"statusContext\": \"release-train/position\"",
-            "\"statusContext\": \"release-train/position\", \"joinedBy\": \"autoComplete\", \"statuses\": [ { \"means\": \"left\", \"text\": \"^No\" } ]",
-            StringComparison.Ordinal));
-        await Assert.That(queue.KeptNote).IsEqualTo("Also has joinedBy and statuses: kept as it is; Edit as JSON changes it.");
-        await Assert.That(queue.OtherError).IsNull();
-
-        queue.PriorityLabel = "express";
-        var written = draft.Profile!.MergeQueue!;
-        await Assert.That((written.PriorityLabel, written.IsJoinedByAutoComplete, written.Statuses!.Single())).IsEqualTo(("express", true, new MergeQueueStatusEntry("left", "^No")));
-
-        draft.SetText(draft.Text.Replace("\"^No\"", "\"^(No\"", StringComparison.Ordinal));
-        await Assert.That(queue.OtherError).Contains("\"mergeQueue.statuses[0].text\": it cannot be read");
-    }
-
-    [Test]
     public async Task A_form_over_a_text_that_does_not_read_says_why_and_comes_back_when_it_reads()
     {
         var draft = ProfileSamples.Draft();

@@ -18,7 +18,7 @@ there or what Azure DevOps shows (auto-complete, labels, a status's state). Its 
   place of 1 or more whose `suffix`, when named, is the number's own. A status none fits is in the queue as far as it
   goes, without a place (`IsAsWritten`).
 - **An expression comes from a file and runs on the UI thread** (`MergeQueueExpression`): no backtracking, a time limit,
-  and running out is no match. `ProfileValidation` refuses, with its line, what cannot be read or names an unknown part.
+  and running out is no match. One made is kept (at most 200), as the form checks all of them on every key. `ProfileValidation` refuses, with its line, what cannot be read or names an unknown part.
 - **A failed status is a removal only when an entry says so.** Another failure keeps its failed tone, and stays visible
   on a pull request without auto-complete (`MergeQueueStanding.Failed`, "Queue failed"), because the queue's own check is
   left out of the checks.
@@ -27,6 +27,35 @@ there or what Azure DevOps shows (auto-complete, labels, a status's state). Its 
   request joins or leaves; without `runTag` no run is called the queue's.
 - **What a cached list holds is read with the profile of that time**: applying a profile makes a new connection, and a
   change of what `MergeQueuePlace` means raises `LoadPullRequests.ListVersion`, part of the three lists' cache keys.
+
+## The form
+
+Settings › Team profile › Merge queue (`MergeQueueForm.cs`, `MergeQueueFormView`) shows every field of `MergeQueueSettings`, and
+`statuses` as rows (`MergeQueueStatusRow`) in the order they are tried. The file's format is as before.
+
+- **A text is written without a regular expression** (`MergeQueueText` in Core, `MergeQueueTextField`): as the queue posts
+  it, with a word in braces where it changes: `{place}`, `{suffix}`, `{priority: express}` (its spaces count),
+  `{activity}` and `{anything}`. `{{` is a brace. It is a plain text box, so the keyboard and a screen reader have it
+  as any other; the parts are tinted over it (`TextHighlights`), and the Part menu puts one in at the caret. Another
+  word in braces counts as text, with a line that says so, so the draft is always what the box shows.
+- **An expression the form cannot show exactly is never rewritten**: `MergeQueueText.FromExpression` knows only what
+  `ToExpression` writes and spellings that mean precisely the same (`\-` for `-`); any other stays in a monospace box, marked as an
+  expression. It becomes a text only with "Show as text with parts", offered once it can. `MergeQueueTextTests` tries both
+  ways, also with generated texts. A new part is added to `MergeQueuePieceKind`, both ways there, the menu and the help.
+- **On your pull requests now** (`MergeQueueReadings`) and "Fits 4 now" on each row: what the form as it stands makes of the
+  texts the app has already read (`PostedStatuses`: every read of a pull request's statuses goes through it and keeps the
+  latest per check, in memory, at most 300 pull requests). It sends nothing, and reads with `MergeQueueStatus.Find`, the
+  page's own code. The texts are other people's: plain text, never logged. At most 50 are listed, all are counted.
+- **A closed pull request leaves that box** by what a list proves (`PostedStatuses.Listed`, no request added): one missing from
+  every active pull request of the project (All active, the Merge queue page), when that list was not cut at 300, or from
+  all I created, once it was in it. The lists I review are filtered and prove nothing. Without such a proof, one not seen active for
+  an hour while others were (`MaxBehind`) is left out, and the box says when they were read.
+- **It follows the reads only while it is on the screen** (`MergeQueueForm.IsShown`, set by `ProfileEditorViewModel`), and
+  a refresh is one update (`PostedStatuses.Gather`): a new loader that reads statuses gathers them too. What was read
+  belongs to the connection's `Memory`, so another person, or the same after a Disconnect, starts with none of it.
+- An entry of `statuses` that is `null` becomes one with the first change; a number or text there is changed as JSON only.
+- Every key checks and tries all of them, so `MergeQueueExpression.Read` keeps the expressions it made (25 ms a key with 50
+  rows and 300 pull requests in a Debug build, 130 ms without).
 
 ## The page
 
@@ -243,7 +272,8 @@ the nine in or near the queue. `--view mergequeue`, `--action select-pull-reques
 
 What must change together:
 
-- A field of the section: `MergeQueueSettings`, `ProfileValidation`, `ProfileDocument.FromConnection`,
+- A field of the section: `MergeQueueSettings`, `ProfileValidation`, `ProfileDocument.FromConnection`, its
+  [form](#the-form) (`MergeQueueForm`),
   `ProfileAddressRuleTests`, the help topic, and the example profile with its two copies in the fixtures.
 - How a status is read: `MergeQueueReader`, `MergeQueueStatus` (the pull request slice) and `MergeQueueStatusTests`, `MergeQueueState` (who is
   in the queue, standing, tone) and `MergeQueueStateTests`, then `MergeQueueRules` (`Entries`, `Order`, `Activity`,

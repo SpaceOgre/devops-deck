@@ -66,7 +66,7 @@ public abstract partial class ProfileSectionForm : ObservableObject, IDisposable
         OnPropertyChanged(nameof(UnavailableReason));
     }
 
-    public void Dispose()
+    public virtual void Dispose()
     {
         Draft.Changed -= OnDraftChanged;
         GC.SuppressFinalize(this);

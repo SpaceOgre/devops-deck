@@ -487,7 +487,7 @@
         </DataTemplate>
     </UserControl.DataTemplates>
     <UserControl.Styles>
-        <!-- One width for every settings page, but the Deployments form (and Edit as JSON, which takes all there is). -->
+        <!-- One width for every settings page, but the Deployments and Merge queue forms (and Edit as JSON, which takes all there is). -->
         <Style Selector="c|ReadableWidth">
             <Setter Property="MaxContentWidth" Value="{StaticResource Size.SettingsPage.Max}" />
         </Style>
@@ -754,23 +754,7 @@
                         <ContentControl Content="{Binding MergeQueue}" IsVisible="{Binding IsMergeQueueForm}">
                             <ContentControl.ContentTemplate>
                                 <DataTemplate x:DataType="s:MergeQueueForm">
-                        <StackPanel Spacing="{StaticResource Space.3}" IsEnabled="{Binding IsAvailable}">
-                            <CheckBox Content="The team uses a merge queue" IsChecked="{Binding IsOn}" />
-                            <StackPanel Spacing="{StaticResource Space.3}" IsEnabled="{Binding IsOn}">
-                                <StackPanel Spacing="{StaticResource Space.1}">
-                                    <TextBlock Classes="small muted" Text="Status context the queue sets" />
-                                    <TextBox Classes="mono" Text="{Binding StatusContext}" PlaceholderText="release-train/position" AutomationProperties.Name="Status context" />
-                                    <c:ErrorBanner Text="{Binding StatusContextError}" />
-                                </StackPanel>
-                                <StackPanel Spacing="{StaticResource Space.1}">
-                                    <TextBlock Classes="small muted" Text="Label that puts a pull request first (optional)" />
-                                    <TextBox Text="{Binding PriorityLabel}" PlaceholderText="express" AutomationProperties.Name="Priority label" />
-                                </StackPanel>
-                                <c:ErrorBanner Text="{Binding OtherError}" />
-                                <TextBlock Classes="small muted" TextWrapping="Wrap" Text="{Binding KeptNote}"
-                                           IsVisible="{Binding KeptNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                            </StackPanel>
-                        </StackPanel>
+                                    <s:MergeQueueFormView />
                                 </DataTemplate>
                             </ContentControl.ContentTemplate>
                         </ContentControl>

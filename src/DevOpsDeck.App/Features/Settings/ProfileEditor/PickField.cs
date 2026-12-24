@@ -60,6 +60,9 @@ public sealed partial class PickField : ObservableObject
     [ObservableProperty]
     public partial bool IsDropDownOpen { get; set; }
 
+    /// <summary>A list that is read and holds nothing says nothing about a typed value: there was nothing to compare it with.</summary>
+    public bool IsQuietWhenEmpty { get; init; }
+
     /// <summary>The options that match <see cref="Query"/> (and the field's scope).</summary>
     public ObservableCollection<PickOption> Matches { get; } = [];
 
@@ -207,6 +210,12 @@ public sealed partial class PickField : ObservableObject
             // Nothing seen for this scope (a pipeline whose runs were never read): nothing to compare with.
             Warning = null;
             Note ??= $"No {_list.Noun} for this yet: type it.";
+            return;
+        }
+
+        if (!any && IsQuietWhenEmpty)
+        {
+            Warning = null;
             return;
         }
 

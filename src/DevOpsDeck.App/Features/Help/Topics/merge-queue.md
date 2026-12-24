@@ -1,8 +1,31 @@
-Azure DevOps has no merge queue of its own. A team that has one runs it as a pipeline or an extension, which posts a **status** on each pull request. The app reads that status. It knows no queue's words by itself, so the team profile's `mergeQueue` section says what they mean.
+Azure DevOps has no merge queue of its own. A team that has one runs it as a pipeline or an extension, which posts a **status** on each pull request. The app reads that status. It knows no queue's words by itself, so you say in the team profile what they mean.
 
-With the section, the **Merge queue** page appears, and a pull request's row and pane show what the queue says of it.
+With that, the **Merge queue** page appears, and a pull request's row and pane show what the queue says of it.
 
-## An example
+## Describe your queue
+
+Open [Settings › Team profile](place:settings-profile), then **Edit…** at Merge queue.
+
+1. Choose the check that the queue posts. The list has the checks on the pull requests the app has read.
+2. Under **What its texts mean**, add one row for each kind of text. Type the text as the queue posts it, and put in a part where it changes, with the **Part** menu or by typing it.
+3. Choose what the text means: in the queue, not ready yet, not in the queue, or removed from the queue.
+4. Look at **On your pull requests now**: it shows what your own pull requests would say, and which texts no row fits.
+
+The rows are tried from the top, and **the first one that fits decides**. Nothing changes until you press **Apply**.
+
+These are the parts:
+
+- `{place}`: the number in line. A text that means "In the queue" needs it.
+- `{suffix}`: what follows the number in 1st, 2nd, 3rd.
+- `{priority: express}`: a word that is there only when the pull request has priority. A space after the colon belongs to the word.
+- `{activity}`: what the queue is doing with it, which the page shows.
+- `{anything}`: any text, or none.
+
+So `Car {place}{priority: express}: {activity}` fits both "Car 2: inspection under way" and "Car 1 express: departing". Without `{anything}` first or last, the text must begin and end as you wrote it. Write `{{` for a brace.
+
+A profile may have an expression that cannot be written this way. The form then shows it as it is, and never changes it by itself.
+
+## The same as JSON
 
 An invented queue, the "release train". It posts texts such as `Car 2: inspection under way` and `On the platform, missing: 1 reviewer`.
 
@@ -24,7 +47,7 @@ An invented queue, the "release train". It posts texts such as `Car 2: inspectio
 }
 ```
 
-Write it in [Settings › Team profile](place:settings-profile), **Edit as JSON**. A mistake is shown with its line. The form shows the status context and the priority label, and leaves the rest as it is.
+The form writes this for you. You can also write it with **Edit as JSON**, where a mistake is shown with its line.
 
 ## The fields
 

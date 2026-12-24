@@ -3,8 +3,10 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using DevOpsDeck.App.Features.Deployments;
 using DevOpsDeck.App.Features.Pipelines;
+using DevOpsDeck.App.Features.PullRequests;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Design.Controls;
+using DevOpsDeck.App.Shared.Lists;
 using DevOpsDeck.App.Shared.Sync;
 using DevOpsDeck.AzureDevOps;
 
@@ -29,6 +31,9 @@ public interface IProfileLookupSource
 
     /// <summary>The stages seen in the deploy targets' runs the app already stored (no request); scoped by pipeline id.</summary>
     Task<PickLoad> StagesAsync(CancellationToken cancellationToken);
+
+    /// <summary>The statuses on the pull requests read so far (no request), or null when none are kept.</summary>
+    PostedStatuses? Posted => null;
 }
 
 /// <summary>
@@ -42,6 +47,8 @@ public sealed class AdoProfileLookupSource(ActiveConnection connection, SyncEngi
 {
     private readonly ActiveConnection _connection = connection ?? throw new ArgumentNullException(nameof(connection));
     private readonly SyncEngine _sync = sync ?? throw new ArgumentNullException(nameof(sync));
+
+    public PostedStatuses Posted { get; } = PostedStatuses.For(connection);
 
     public async Task<PickLoad> PipelinesAsync(CancellationToken cancellationToken)
     {
@@ -129,13 +136,16 @@ public sealed partial class PickList : ObservableObject
     private readonly List<WeakReference<PickField>> _fields = [];
 
     private readonly bool _rereadWhenEmpty;
+    private readonly bool _rereadAlways;
 
     /// <param name="rereadWhenEmpty">Read again when a form opens while it holds nothing (a read that sends no request).</param>
-    public PickList(string noun, Func<CancellationToken, Task<PickLoad>> load, TimeProvider time, bool rereadWhenEmpty = false)
+    /// <param name="rereadAlways">Read again whenever a form opens (a read of what is in memory).</param>
+    public PickList(string noun, Func<CancellationToken, Task<PickLoad>> load, TimeProvider time, bool rereadWhenEmpty = false, bool rereadAlways = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(noun);
         Noun = noun;
         _rereadWhenEmpty = rereadWhenEmpty;
+        _rereadAlways = rereadAlways;
         _load = load ?? throw new ArgumentNullException(nameof(load));
         _time = time ?? throw new ArgumentNullException(nameof(time));
     }
@@ -197,7 +207,7 @@ public sealed partial class PickList : ObservableObject
     /// </summary>
     public void LoadForForm()
     {
-        if (IsLoading || (IsLoaded && Failure is null && !(_rereadWhenEmpty && Options.Count == 0)))
+        if (IsLoading || (IsLoaded && !_rereadAlways && Failure is null && !(_rereadWhenEmpty && Options.Count == 0)))
         {
             return;
         }
@@ -253,23 +263,36 @@ public sealed partial class PickList : ObservableObject
 
 /// <summary>
 /// The pick lists of one connection, kept by Settings › Team profile for the session (Settings is not tied to the connection,
-/// so they survive Apply); a connection to another organisation or project gets new ones.
+/// so they survive Apply); see <see cref="For"/> for when a connection gets new ones.
 /// </summary>
 public sealed class ProfileLookups
 {
-    public ProfileLookups(IProfileLookupSource source, TimeProvider time, string key = "")
+    private string _key = string.Empty;
+    private SessionMemory? _memory;
+
+    public ProfileLookups(IProfileLookupSource source, TimeProvider time)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(time);
-        Key = key;
         Pipelines = new PickList("pipelines", source.PipelinesAsync, time);
         Repositories = new PickList("repositories", source.RepositoriesAsync, time);
         WorkItemFields = new PickList("work item fields", source.WorkItemFieldsAsync, time);
         Stages = new PickList("stages seen in runs", source.StagesAsync, time, rereadWhenEmpty: true);
+        Posted = source.Posted;
+        StatusContexts = new PickList("checks on pull requests", _ => Task.FromResult(new PickLoad(Contexts(Posted))), time, rereadAlways: true);
     }
 
-    /// <summary>Which connection they belong to (organisation and project).</summary>
-    public string Key { get; }
+    /// <summary>
+    /// The lists of <paramref name="connection"/>: <paramref name="kept"/> while the organisation, the project and what the
+    /// connection remembers stay (Apply puts it in place again), new ones for another, for another person, and after a
+    /// Disconnect: what one person read is not shown to the next.
+    /// </summary>
+    internal static ProfileLookups For(ActiveConnection connection, SyncEngine sync, TimeProvider time, ProfileLookups? kept)
+    {
+        var key = $"{connection.CacheKey}|{connection.ProjectId:N}";
+        return kept?._key == key && ReferenceEquals(kept._memory, connection.Memory) ? kept
+            : new ProfileLookups(new AdoProfileLookupSource(connection, sync), time) { _key = key, _memory = connection.Memory };
+    }
 
     public PickList Pipelines { get; }
 
@@ -278,4 +301,24 @@ public sealed class ProfileLookups
     public PickList WorkItemFields { get; }
 
     public PickList Stages { get; }
+
+    /// <summary>The checks posted on the pull requests read so far, by context (<c>genre/name</c>): from memory, no request.</summary>
+    public PickList StatusContexts { get; }
+
+    /// <summary>The statuses on the pull requests read so far, or null.</summary>
+    public PostedStatuses? Posted { get; }
+
+    /// <summary>Completes once every list being read is in.</summary>
+    internal Task WhenLoadedAsync() => Task.WhenAll(Pipelines.Loaded, Repositories.Loaded, WorkItemFields.Loaded, Stages.Loaded);
+
+    // The check on the most pull requests first.
+    private static List<PickOption> Contexts(PostedStatuses? posted) =>
+    [
+        .. (posted?.All ?? [])
+            .SelectMany(p => p.Latest)
+            .GroupBy(s => PullRequestRules.ContextKey(s.Context!.Genre, s.Context.Name), StringComparer.OrdinalIgnoreCase)
+            .OrderByDescending(g => g.Count())
+            .ThenBy(g => g.Key, StringComparer.OrdinalIgnoreCase)
+            .Select(g => new PickOption(g.Key, g.Key, $"on {WordText.Count(g.Count(), "pull request", "pull requests")}")),
+    ];
 }
