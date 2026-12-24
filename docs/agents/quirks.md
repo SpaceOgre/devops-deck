@@ -318,7 +318,7 @@ what a team's own pipelines or extensions may do, which Azure DevOps does not pr
   (searched December 2026: the Pull Requests, Pull Request Iterations and Iteration Changes references have no such
   field or call). So the app keeps its own marks on this machine (see [File tree](diff-viewer.md#file-tree)); they are not shared with the web's,
   and a file marked in the browser is not marked here.
-- Attachments: the address form `{org}/{projectId}/_apis/git/repositories/{repoId}/pullRequests/{id}/attachments/{name}`
+- Attachments ([uploading](images.md#documented-and-assumed)): the address form `{org}/{projectId}/_apis/git/repositories/{repoId}/pullRequests/{id}/attachments/{name}`
   is from the REST reference; an organisation on `*.visualstudio.com` whose attachments use dev.azure.com addresses
   would load them without the token and fail (see [Markdown](markdown.md#markdown), **Images**).
 

@@ -695,6 +695,8 @@
     { "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/pullRequests/4819/iterations", "file": "pullrequests/iterations-default.json" },
     { "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/pullRequests/4819/iterations/1/changes", "file": "pullrequests/changes-default.json" },
     { "method": "POST", "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/pullRequests/4821/threads", "file": "pullrequests/thread.json" },
+    // An image uploaded for a comment on it: its name in the address is one the app makes up.
+    { "method": "POST", "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/pullRequests/4821/attachments/*", "file": "pullrequests/attachment-uploaded.json", "status": 201 },
     { "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000502/pullRequests/4817/commits", "file": "pullrequests/commits-default.json" },
     { "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000502/pullRequests/4817/workitems", "file": "pullrequests/workitems-none.json" },
     { "method": "POST", "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000502/pullRequests/4817/threads", "file": "pullrequests/thread.json" },
@@ -920,6 +922,10 @@
     { "method": "POST", "path": "_apis/wit/workitemsbatch", "query": "api-version=7.2-preview.1", "file": "workitems/details.json" },
     { "path": "Sample Project/_apis/wit/workItems/4090/comments", "file": "workitems/comments/none.json" },
     { "method": "POST", "path": "Sample Project/_apis/wit/workItems/4090/comments", "file": "workitems/comment-added.json" },
+    // Images uploaded for a text: one that works, one refused by its name, and a comment refused after its image was taken.
+    { "method": "POST", "path": "Sample Project/_apis/wit/attachments", "file": "workitems/attachment-uploaded.json", "status": 201 },
+    { "method": "POST", "path": "Sample Project/_apis/wit/attachments", "query": "fileName=not-allowed.png", "file": "workitems/attachment-refused.json", "status": 403 },
+    { "method": "POST", "path": "Sample Project/_apis/wit/workItems/4101/comments", "body": ["refuse this comment"], "file": "workitems/comment-refused.json", "status": 400 },
     { "path": "Sample Project/_apis/wit/workItems/4101/comments", "file": "workitems/comments/4101.json" },
     { "method": "POST", "path": "Sample Project/_apis/wit/workItems/4101/comments", "file": "workitems/comment-added.json" },
     { "path": "Sample Project/_apis/wit/workItems/4102/comments", "file": "workitems/comments/none.json" },

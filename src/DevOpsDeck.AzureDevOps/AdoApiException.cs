@@ -71,14 +71,18 @@ public sealed class AdoApiException : Exception
     /// <summary>The write was never sent: the client stopped before it (the project check).</summary>
     public bool NothingWasSent { get; init; }
 
+    /// <summary>The request was answered with a redirect and is one that follows none: what it asked for was not done.</summary>
+    public bool IsRedirectNotFollowed { get; init; }
+
     /// <summary>
     /// Whether a write that failed with this may still have been carried out. No for a stated refusal (a 4xx answer, a 429 included) and
-    /// for a sign-in page (HTTP 203, or HTML instead of JSON: the request never reached the service). Yes for everything
+    /// for a sign-in page (HTTP 203, or HTML instead of JSON: the request never reached the service), nor for a redirect of a request
+    /// that follows none. Yes for everything
     /// else: no answer, a timeout (also a 408 answer), a 5xx, a redirect, and a success whose answer could not be read. The one place this is
     /// decided; an action asks it before it says "nothing was sent" or invites a second try.
     /// </summary>
     public bool WriteMayHaveArrived =>
-        !NothingWasSent && Kind != AdoErrorKind.SignInRequired
+        !NothingWasSent && !IsRedirectNotFollowed && Kind != AdoErrorKind.SignInRequired
         && StatusCode is null or < HttpStatusCode.BadRequest or HttpStatusCode.RequestTimeout or >= HttpStatusCode.InternalServerError;
 
     /// <summary>
