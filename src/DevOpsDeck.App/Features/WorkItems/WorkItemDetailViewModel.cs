@@ -825,13 +825,8 @@ public sealed partial class WorkItemDetailViewModel : ObservableObject, IPaneRef
 
     // A click on a link in the texts (MarkdownView passes the Uri): a page of a work item or pull request of the connected
     // organisation and a project the app works with opens that item beside (WorkItemTextLinks); any other http(s) address the browser.
-    private Task OpenTextLinkAsync(Uri? uri)
-    {
-        var connection = _lists.Connection;
-        return WorkItemTextLinks.ItemOf(connection, uri) is { } item
-            ? ItemLinks.OpenAsync(_lists.Opener, item, () => OpenTextLinkInBrowserAsync(uri))
-            : OpenTextLinkInBrowserAsync(uri);
-    }
+    private Task OpenTextLinkAsync(Uri? uri) =>
+        WorkItemTextLinks.OpenAsync(_lists.Connection, _lists.Opener, uri, () => OpenTextLinkInBrowserAsync(uri));
 
     private Task OpenTextLinkInBrowserAsync(Uri? uri) =>
         MarkdownLinks.IsWeb(uri) ? _actions.Pages.OpenAsync(uri!, _launcher.OpenAsync) : Task.CompletedTask;

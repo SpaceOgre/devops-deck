@@ -37,7 +37,10 @@ public sealed class AccessArea
     /// </summary>
     public static AccessArea Releases { get; } = new("releases", "releases", "the repositories", "/_apis/git/repositories");
 
-    public static IReadOnlyList<AccessArea> All { get; } = [PullRequests, Runs, Approvals, WorkItems, Releases];
+    /// <summary>The project's wikis. One page or picture being closed is not a refusal of the area.</summary>
+    public static AccessArea Wiki { get; } = new("wiki", "the wiki", "the wikis", "/_apis/wiki/wikis");
+
+    public static IReadOnlyList<AccessArea> All { get; } = [PullRequests, Runs, Approvals, WorkItems, Releases, Wiki];
 
     /// <summary>How the settings file and the log name it.</summary>
     public string Key { get; }

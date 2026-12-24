@@ -36,7 +36,7 @@
     <UserControl.DataTemplates>
         <DataTemplate x:DataType="pr:FileFolderRow">
             <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto" Height="{StaticResource Size.Row.Compact}" ToolTip.Tip="{Binding ToolTip}">
-                <Border Grid.Column="0" Width="{Binding Depth, Converter={x:Static pr:FileTreeView.Indent}, ConverterParameter={StaticResource Size.FileTree.Indent}}" />
+                <Border Grid.Column="0" Width="{Binding Depth, Converter={x:Static design:IndentConverter.Instance}, ConverterParameter={StaticResource Size.FileTree.Indent}}" />
                 <Button Grid.Column="1" Classes="ghost icon" Command="{Binding ToggleCommand}" ToolTip.Tip="{Binding ExpandToolTip}"
                         AutomationProperties.Name="{Binding ExpandToolTip}" Focusable="False">
                     <Panel>
@@ -63,7 +63,7 @@
         </DataTemplate>
         <DataTemplate x:DataType="pr:FileRow">
             <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto,Auto" Height="{StaticResource Size.Row.Compact}" ToolTip.Tip="{Binding ToolTip}">
-                <Border Grid.Column="0" Width="{Binding Depth, Converter={x:Static pr:FileTreeView.Indent}, ConverterParameter={StaticResource Size.FileTree.Indent}}" />
+                <Border Grid.Column="0" Width="{Binding Depth, Converter={x:Static design:IndentConverter.Instance}, ConverterParameter={StaticResource Size.FileTree.Indent}}" />
                 <CheckBox Grid.Column="1" IsChecked="{Binding IsViewed, Mode=OneWay}" Command="{Binding ToggleViewed}" CommandParameter="{Binding}"
                           ToolTip.Tip="{Binding ViewedToolTip}" AutomationProperties.Name="{Binding ViewedToolTip}" Focusable="False"
                           VerticalAlignment="Center" Margin="{StaticResource Inset.Label}" />

@@ -1,0 +1,19 @@
+{
+  "count": 1,
+  "value": [
+    {
+      "commitId": "c7d6a7fbb7313f0fc5d1d6e2442c1b1f25750021",
+      "author": {
+        "name": "Ivo Sample",
+        "email": "someone@example.test",
+        "date": "2026-12-02T13:40:00Z"
+      },
+      "committer": {
+        "name": "Ivo Sample",
+        "email": "someone@example.test",
+        "date": "2026-12-02T13:40:00Z"
+      },
+      "comment": "Updated Billing.md"
+    }
+  ]
+}

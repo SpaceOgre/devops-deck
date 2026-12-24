@@ -21,7 +21,7 @@ public class OpenBesideTests
         var registry = Registry();
 
         await Assert.That(registry.ItemKinds.Select(k => k.Kind)).IsEquivalentTo(
-            [PullRequestsFeature.ItemKind, WorkItemsFeature.ItemKind, PipelinesFeature.RunItemKind, PipelinesFeature.ApprovalItemKind, HelpFeature.ItemKind]);
+            [PullRequestsFeature.ItemKind, WorkItemsFeature.ItemKind, PipelinesFeature.RunItemKind, PipelinesFeature.ApprovalItemKind, HelpFeature.ItemKind, WikiLink.ItemKind]);
         await Assert.That(() => registry.AddItemKind(new ItemKindDefinition("WorkItem", "again", (_, _) => null))).Throws<InvalidOperationException>();
     }
 
@@ -33,11 +33,11 @@ public class OpenBesideTests
         test.Services.Connection.LoadSaved();
         var shell = new MainWindowViewModel(Registry(), test.Services);
 
-        var tab = shell.OpenBeside(new ItemRef("wikipage", "12"));
+        var tab = shell.OpenBeside(new ItemRef("board", "12"));
 
         await Assert.That(tab).IsNull();
         await Assert.That(shell.SidePane.HasTabs).IsFalse();
-        await Assert.That(shell.Panes.Notice).IsEqualTo("Cannot open wikipage:12: no page knows that kind of item.");
+        await Assert.That(shell.Panes.Notice).IsEqualTo("Cannot open board:12: no page knows that kind of item.");
         await Assert.That(fixtures.Requests).IsEmpty();
     }
 
@@ -136,7 +136,7 @@ public class OpenBesideTests
 
         await Assert.That(shell.StartAction("open-beside:workitem:4150")).IsTrue();
         await Assert.That(shell.StartAction("open-beside:pullrequest:4760")).IsTrue();
-        await Assert.That(shell.StartAction("open-beside:wikipage")).IsFalse();
+        await Assert.That(shell.StartAction("open-beside:board")).IsFalse();
         await Assert.That(shell.SidePane.Count).IsEqualTo(2);
         await Assert.That(shell.Panes.Focused).IsEqualTo(Pane.Side);
         await Assert.That(shell.ShowsSidePane).IsTrue();

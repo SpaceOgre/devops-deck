@@ -137,6 +137,8 @@ public class ProjectsTests
         await test.Snapshots.SetAsync(one.CacheKey, TokenAccess.SourceKey, new TokenWrites([]), test.Time.GetUtcNow(), TokenAccessJsonContext.Default.TokenWrites);
         var kept = await test.Snapshots.CountAsync(one.CacheKey);
 
+        test.Services.Settings.Update(s => s with { Wiki = s.WikiOptions.WithChosen(one.Key.ToString(), "one").WithChosen(other.Key.ToString(), "other") });
+
         // Not the first one: that is Disconnect, or another connection.
         await Assert.That(await service.RemoveProjectAsync(one.Key)).IsNull();
         await Assert.That(service.Projects.Count).IsEqualTo(2);
@@ -156,6 +158,7 @@ public class ProjectsTests
         release.SetResult();
         await Assert.That(await removing).IsNull();
         await Assert.That(await reading).IsFalse();
+        await Assert.That(test.Services.Settings.Current.Wiki!.Chosen!.Single().Wiki).IsEqualTo("one");
 
         await Assert.That(await StoredAsync(test, other)).IsFalse();
         await Assert.That(await StoredAsync(test, one)).IsTrue();

@@ -47,7 +47,7 @@ public partial class ConfirmDialogPlainWordsTests
         typeof(CopyPullRequest), typeof(CopyPipelineRun), typeof(CopyWorkItem), typeof(OpenDeployTarget), typeof(OpenVersion),
         typeof(DevOpsDeck.App.Features.PullRequests.OpenInBrowser), typeof(OpenPipelineRunInBrowser), typeof(OpenWorkItemInBrowser),
         typeof(LikeComment), typeof(RemoveCommentLike), typeof(MakePriority), typeof(RemovePriority),
-        typeof(ResolveThread), typeof(ReactivateThread), typeof(ReorderBacklogStory), typeof(OpenTokensPage),
+        typeof(ResolveThread), typeof(ReactivateThread), typeof(ReorderBacklogStory), typeof(OpenTokensPage), typeof(DevOpsDeck.App.Features.Wiki.WikiActions),
     ];
 
     // Dialogs that send nothing to Azure DevOps.

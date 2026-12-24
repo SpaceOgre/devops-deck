@@ -163,6 +163,9 @@ public sealed partial class SidePaneTab : StripTab
         {
             switch (e.PropertyName)
             {
+                case nameof(IItemTab.Ref):
+                    CloseTheOther(pane);
+                    break;
                 case nameof(IItemTab.ShortLabel):
                     OnPropertyChanged(nameof(Label));
                     break;
@@ -187,6 +190,19 @@ public sealed partial class SidePaneTab : StripTab
                 OnPropertyChanged(nameof(DisplayTitle));
             }
         };
+    }
+
+    // The item turned out to be one that another tab shows: one of them closes, never the one in the main area, nor the one shown.
+    private void CloseTheOther(SidePaneViewModel pane)
+    {
+        if (this != pane.Main.Active && pane.Main.Tab?.Ref == Tab.Ref)
+        {
+            pane.Close(this);
+        }
+        else if (pane.Tabs.FirstOrDefault(t => t != this && t.Tab.Ref == Tab.Ref) is { } other)
+        {
+            pane.Close(other == pane.Active ? this : other);
+        }
     }
 
     /// <summary>The item.</summary>

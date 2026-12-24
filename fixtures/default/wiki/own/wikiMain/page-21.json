@@ -1,0 +1,8 @@
+{
+  "path": "/Billing/How invoice numbers are made",
+  "order": 1,
+  "gitItemPath": "/Billing/How-invoice-numbers-are-made.md",
+  "subPages": [],
+  "id": 61,
+  "content": "Invoice numbers are made from the year and a counter. A number is never used twice.\n\n## The year\n\nThe year the invoice is sent.\n\n## The counter\n\nIt starts at 1 each year.\n"
+}

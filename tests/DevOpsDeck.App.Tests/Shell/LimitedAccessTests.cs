@@ -44,7 +44,7 @@ public class LimitedAccessTests
         await Settle(shell, test);
 
         // The releases page asks for the repositories only when it is shown.
-        await Assert.That(Rail(shell)).IsEquivalentTo(["home", "sprints", "releases"], CollectionOrdering.Matching);
+        await Assert.That(Rail(shell)).IsEquivalentTo(["home", "sprints", "releases", "wiki"], CollectionOrdering.Matching);
         var home = Home(shell);
         await Assert.That(home.Blocks).IsEquivalentTo(["workitems"]);
         await Assert.That(home.PullRequests).IsNull();

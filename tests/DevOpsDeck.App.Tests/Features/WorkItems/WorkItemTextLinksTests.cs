@@ -31,6 +31,8 @@ public class WorkItemTextLinksTests
     [Arguments("https://dev.azure.com/fabrikam-sample/Sample%20Project/_build/results?buildId=9117", "pipelinerun:9117")]
     [Arguments("https://dev.azure.com/fabrikam-sample/_workitems/edit/12345", "workitem:12345")]
     [Arguments("https://dev.azure.com/fabrikam-sample/Sample%20Project/_boards/board/t/Sample%20Team/Stories?workitem=12345", "workitem:12345")]
+    [Arguments("https://dev.azure.com/fabrikam-sample/Sample%20Project/_wiki/wikis/Sample-Project.wiki?pagePath=/Orders/Order%20states&_a=edit#who", "wikipage:Sample-Project.wiki//%2FOrders%2FOrder%20states")]
+    [Arguments("https://dev.azure.com/fabrikam-sample/Sample%20Project/_wiki/wikis/Handbook/41/Order-states?wikiVersion=GBrelease/2.8", "wikipage:Handbook/release%2F2.8/41")]
     public async Task A_page_of_the_connected_project_opens_its_item(string address, string expected)
     {
         await Assert.That(WorkItemTextLinks.ItemOf(In(_devAzure), new Uri(address))?.ToString()).IsEqualTo(expected);
@@ -61,6 +63,9 @@ public class WorkItemTextLinksTests
     [Arguments("https://dev.azure.com/fabrikam-sample/Sample%20Project/_git/orders-api/pullrequests")]
     [Arguments("https://dev.azure.com/fabrikam-sample/Sample%20Project/_git/orders-api/commit/abc")]
     [Arguments("https://dev.azure.com/fabrikam-sample/Sample%20Project/_workitems/edit/%2E%2E")]
+    [Arguments("https://dev.azure.com/fabrikam-sample/Sample%20Project/_wiki/wikis/Sample-Project.wiki")]
+    [Arguments("https://dev.azure.com/fabrikam-sample/Other%20Project/_wiki/wikis/Other.wiki?pagePath=/Home")]
+    [Arguments("https://dev.azure.com/fabrikam-sample/Sample%20Project/_wiki/wikis/Handbook/41/Home?wikiVersion=GTv2")]
     public async Task Anything_else_is_a_web_address_for_the_browser(string address)
     {
         await Assert.That(WorkItemTextLinks.ItemOf(In(_devAzure), new Uri(address))).IsNull();

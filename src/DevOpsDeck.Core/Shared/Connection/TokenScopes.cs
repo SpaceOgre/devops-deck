@@ -58,8 +58,8 @@ public static class TokenScopes
         "no test results or coverage.", "Test results", IsOptional: true);
 
     public static TokenScope Wiki { get; } = new(
-        "Wiki", "Read", "search of wiki pages",
-        "the search finds no wiki pages.", "Wiki search", IsOptional: true);
+        "Wiki", "Read", "the wiki's pages and their search",
+        "no Wiki page, and the search finds no wiki pages.", "The wiki", IsOptional: true);
 
     /// <summary>Every scope, the needed ones first.</summary>
     public static IReadOnlyList<TokenScope> All { get; } =

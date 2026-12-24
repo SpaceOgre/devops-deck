@@ -1,0 +1,19 @@
+{
+  "count": 1,
+  "value": [
+    {
+      "commitId": "1ce78b6938a49cf197d8d8869dae7cb33347bd0d",
+      "author": {
+        "name": "Ivo Sample",
+        "email": "someone@example.test",
+        "date": "2026-12-02T13:40:00Z"
+      },
+      "committer": {
+        "name": "Ivo Sample",
+        "email": "someone@example.test",
+        "date": "2026-12-02T13:40:00Z"
+      },
+      "comment": "Updated Release-notes.md"
+    }
+  ]
+}

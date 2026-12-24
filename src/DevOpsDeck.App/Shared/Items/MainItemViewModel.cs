@@ -270,6 +270,9 @@ public sealed partial class MainItemViewModel : ObservableObject, IPanePage
                 OnPropertyChanged(nameof(LoadingText));
                 Panes.Main = Facts();
                 break;
+            case nameof(IItemTab.Ref):
+                RaiseBar();
+                break;
             case nameof(IItemTab.FooterKeys) or nameof(IItemTab.EscHint):
                 Panes.Main = Facts();
                 break;

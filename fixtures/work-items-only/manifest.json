@@ -1,8 +1,8 @@
 {
   // Fixture mode (--fixtures fixtures/work-items-only): the default set for a person who may only see work items, a
-  // product owner say. Azure DevOps refuses them the code, the runs and the approvals (403), and the app knows it from an
+  // product owner say. Azure DevOps refuses them the code, the runs, the approvals and the wiki (403), and the app knows it from an
   // earlier start ("leftOut"), so it starts with those pages and blocks left out. Remove "leftOut" to see how it finds out.
   "basedOn": "../default",
-  "refused": ["/_apis/git/", "/_apis/build/", "/_apis/pipelines", "/_apis/test/", "/_apis/policy/"],
-  "leftOut": ["pullrequests", "runs", "approvals", "releases"]
+  "refused": ["/_apis/git/", "/_apis/build/", "/_apis/pipelines", "/_apis/test/", "/_apis/policy/", "/_apis/wiki/"],
+  "leftOut": ["pullrequests", "runs", "approvals", "releases", "wiki"]
 }

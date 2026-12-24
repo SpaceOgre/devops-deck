@@ -1,0 +1,8 @@
+{
+  "path": "/How we work/On call/When an alert comes",
+  "order": 0,
+  "gitItemPath": "/How-we-work/On-call/When-an-alert-comes.md",
+  "subPages": [],
+  "id": 45,
+  "content": "An alert in the on call channel is yours until you hand it over. Write there that you have it.\n\n## First five minutes\n\n1. Look at [the dashboard](https://status.example.test/orders): is it one app or all of them?\n2. Was something deployed within the hour? See [Releasing](/How-we-work/Releasing).\n3. If customers notice it, open a bug, such as #4113, and call [Who to call](./Who-to-call.md).\n\n## How serious is it?\n\n| Level | What it means | Answer within |\n| --- | --- | --- |\n| 1 | Nobody can order | 10 minutes |\n| 2 | Slow, or one app is down | 1 hour |\n| 3 | Nobody has noticed | Next working day |\n\n## Restart one app\n\n```bash\nkubectl rollout restart deploy/orders-api -n shop\n```\n"
+}
