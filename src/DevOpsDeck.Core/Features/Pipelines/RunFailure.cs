@@ -28,6 +28,21 @@ public sealed partial record RunFailure(string Job, string? Step, string? Error)
         return new RunFailure(Clean(job.Name, MaxName) ?? "Job", Clean(step?.Name, MaxName), Clean(job.Error, MaxError));
     }
 
+    /// <summary>
+    /// That a check stopped a stage, in few words: <c>Deploy to Prod rejected</c>, <c>Deploy to Prod: check failed</c>;
+    /// without <paramref name="stage"/> (the implicit one is never named) <c>Rejected</c>, <c>Check failed</c>.
+    /// </summary>
+    public static string StoppedText(string? stage, StageCheckSnapshot check)
+    {
+        ArgumentNullException.ThrowIfNull(check);
+        return check.Outcome switch
+        {
+            StageCheckOutcome.ApprovalRejected => stage is null ? "Rejected" : $"{stage} rejected",
+            StageCheckOutcome.ApprovalTimedOut => stage is null ? "Approval timed out" : $"{stage}: approval timed out",
+            _ => stage is null ? "Check failed" : $"{stage}: check failed",
+        };
+    }
+
     /// <summary>The longest error line shown (and in its tooltip), in characters, with an ellipsis past it.</summary>
     public const int MaxError = 200;
 

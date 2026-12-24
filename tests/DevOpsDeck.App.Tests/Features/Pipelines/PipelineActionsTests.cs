@@ -213,9 +213,9 @@ public class PipelineActionsTests
         using var fixtures = new DefaultFixtures();
         var list = await LoadAsync(fixtures);
 
-        await Assert.That(OpenPipelineRunInBrowser.Url(fixtures.Connection, list.Runs.Single(r => r.Id == 9117)).AbsoluteUri)
+        await Assert.That(PipelineRunAddress.Url(fixtures.Connection, list.Runs.Single(r => r.Id == 9117)).AbsoluteUri)
             .IsEqualTo("https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=9117");
-        await Assert.That(OpenPipelineRunInBrowser.Url(fixtures.Connection, list.Runs.Single(r => r.Id == 9113)).AbsoluteUri)
+        await Assert.That(PipelineRunAddress.Url(fixtures.Connection, list.Runs.Single(r => r.Id == 9113)).AbsoluteUri)
             .IsEqualTo("https://dev.azure.com/fabrikam-sample/Sample%20Project/_build/results?buildId=9113");
     }
 }

@@ -535,6 +535,10 @@
     <x:Double x:Key="Size.Toolbar">44</x:Double>
     <x:Double x:Key="Size.ListPane">560</x:Double>
     <x:Double x:Key="Size.ListPane.Min">360</x:Double>
+    <!-- An environment's card on the Deployments page. Three columns of the narrowest fit the list at its default width; when
+         one of the environments does not fit, every target is a row. The widest keeps one or two from filling a wide list. -->
+    <x:Double x:Key="Size.EnvironmentCard.Min">160</x:Double>
+    <x:Double x:Key="Size.EnvironmentCard.Max">280</x:Double>
     <!-- The detail pane's minimum: its vote row and four section tabs need it. -->
     <x:Double x:Key="Size.DetailPane.Min">480</x:Double>
     <!-- The narrowest a side of the Sprints page's Plan view gets before only one side is shown. -->

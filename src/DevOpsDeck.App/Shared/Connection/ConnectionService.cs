@@ -136,7 +136,10 @@ public sealed partial class ConnectionService : ObservableObject
         }
 
         Current = new ActiveConnection(
-            CreateHttp(organization, token), saved.Project, saved.ProjectId, saved.Team, saved.TeamId, saved.UserId, saved.Profile, saved.UserDescriptor, saved.SignedInAs);
+            CreateHttp(organization, token), saved.Project, saved.ProjectId, saved.Team, saved.TeamId, saved.UserId, saved.Profile, saved.UserDescriptor, saved.SignedInAs)
+        {
+            Memory = new SessionMemory { Time = _sync.Time },
+        };
         SignedInAs = saved.SignedInAs;
         SignedInDescriptor = saved.UserDescriptor;
         State = ConnectionState.Checking;
@@ -223,7 +226,7 @@ public sealed partial class ConnectionService : ObservableObject
 
         var memory = Current is { } old && old.Organization.BaseUri == organization.BaseUri && old.ProjectId == projectId && old.UserId == userId
             ? old.Memory
-            : new SessionMemory();
+            : new SessionMemory { Time = _sync.Time };
         Current = new ActiveConnection(CreateHttp(organization, effective), project, projectId, team, teamId, userId, profile, descriptor, signedInAs)
         {
             Memory = memory,

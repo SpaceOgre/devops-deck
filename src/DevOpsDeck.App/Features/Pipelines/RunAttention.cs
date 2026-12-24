@@ -45,21 +45,6 @@ public sealed record RunAttention(PaneAttention Box, string? ButtonText = null, 
             new PaneAttention(first.Status, first.Text, under.Count == 0 ? null : string.Join('\n', under)), first.ButtonText, first.Action);
     }
 
-    /// <summary>
-    /// That a check stopped a stage, in few words: <c>Deploy to Prod rejected</c>, <c>Deploy to Prod: check failed</c>;
-    /// without <paramref name="stage"/> (the implicit one is never named) <c>Rejected</c>, <c>Check failed</c>.
-    /// </summary>
-    public static string StoppedText(string? stage, StageCheckSnapshot check)
-    {
-        ArgumentNullException.ThrowIfNull(check);
-        return check.Outcome switch
-        {
-            StageCheckOutcome.ApprovalRejected => stage is null ? "Rejected" : $"{stage} rejected",
-            StageCheckOutcome.ApprovalTimedOut => stage is null ? "Approval timed out" : $"{stage}: approval timed out",
-            _ => stage is null ? "Check failed" : $"{stage}: check failed",
-        };
-    }
-
     private static IEnumerable<Cause> Causes(PipelineRunSnapshot run, RunTests? tests)
     {
         if (tests is { HasFailures: true })
@@ -89,7 +74,7 @@ public sealed record RunAttention(PaneAttention Box, string? ButtonText = null, 
             var line = RunFailure.Clean(PipelineRunRules.StoppedLine(stage.StoppedBy!), MaxChars);
             yield return new Cause(
                 PipelineRunRules.Status(stage),
-                stage.IsImplicit ? line! : StoppedText(Name(stage.Name), stage.StoppedBy!),
+                stage.IsImplicit ? line! : RunFailure.StoppedText(Name(stage.Name), stage.StoppedBy!),
                 stage.IsImplicit ? null : line);
         }
 

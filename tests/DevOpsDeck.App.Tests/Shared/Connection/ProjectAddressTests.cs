@@ -26,7 +26,7 @@ public class ProjectAddressTests
 
         Uri[] pages =
         [
-            OpenPipelineRunInBrowser.Url(connection, 9101),
+            PipelineRunAddress.Url(connection, 9101),
             PipelineRunRules.StepLogUrl(connection, 9101, job, null),
             PipelineRunRules.StepLogUrl(connection, 9101, job, step),
             RunPipelineRules.PipelinePage(connection, 51),

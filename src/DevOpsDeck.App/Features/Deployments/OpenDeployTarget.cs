@@ -25,7 +25,7 @@ public static class OpenDeployTarget
     public static Uri Url(ActiveConnection connection, Deployment deployment)
     {
         ArgumentNullException.ThrowIfNull(deployment);
-        return OpenPipelineRunInBrowser.Url(connection, deployment.WebUrl, deployment.RunId);
+        return PipelineRunAddress.Url(connection, deployment.WebUrl, deployment.RunId);
     }
 
     public static ActionRequest Open(ActiveConnection connection, TargetDeployments target, IUrlLauncher launcher)
