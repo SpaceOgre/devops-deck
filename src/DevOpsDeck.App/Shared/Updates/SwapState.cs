@@ -3,9 +3,16 @@ using System.Text.Json.Serialization;
 
 namespace DevOpsDeck.App.Shared.Updates;
 
-/// <summary>How far an update is. Written to the disk before what it names begins.</summary>
+/// <summary>
+/// How far an update is. Written to the disk before what it names begins. Another version reads it by these names
+/// (docs/agents/updates.md, "Change together").
+/// </summary>
+[JsonConverter(typeof(SwapStepConverter))]
 internal enum SwapStep
 {
+    /// <summary>A step that this version does not know, as a later one may write: it leaves the update alone.</summary>
+    Unknown,
+
     /// <summary>The app unpacks the new version into its folder.</summary>
     Unpacking,
 
@@ -15,7 +22,7 @@ internal enum SwapStep
     /// <summary>The old exe is kept, and the new one takes its place now or has it: the version that runs says which.</summary>
     Replacing,
 
-    /// <summary>The new version did not start, and the old exe takes its place back now or has it.</summary>
+    /// <summary>The new version failed, and the old exe takes its place back now or has it.</summary>
     PuttingBack,
 
     /// <summary>The new version works. What is left is to delete the old one.</summary>
@@ -25,7 +32,8 @@ internal enum SwapStep
     Ended,
 }
 
-/// <summary>Why the old version is still, or again, in use.</summary>
+/// <summary>Why the old version is still, or again, in use. Read by another version too.</summary>
+[JsonConverter(typeof(SwapOutcomeConverter))]
 internal enum SwapOutcome
 {
     /// <summary>It was interrupted.</summary>
@@ -42,7 +50,39 @@ internal enum SwapOutcome
 
     /// <summary>The new version was in place, and two starts of it were seen to fail.</summary>
     DidNotStart,
+
+    /// <summary>One that this version does not know: it leaves the update alone.</summary>
+    Unknown,
 }
+
+/// <summary>An enum by its members' names; what is none of them is <paramref name="unknown"/>, not an error.</summary>
+internal abstract class SwapNameConverter<T>(T unknown) : JsonConverter<T>
+    where T : struct, Enum
+{
+    public override T Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType == JsonTokenType.String)
+        {
+            var name = reader.GetString();
+            foreach (var value in Enum.GetValues<T>())
+            {
+                if (string.Equals(value.ToString(), name, StringComparison.OrdinalIgnoreCase))
+                {
+                    return value;
+                }
+            }
+        }
+
+        reader.Skip();
+        return unknown;
+    }
+
+    public override void Write(Utf8JsonWriter writer, T value, JsonSerializerOptions options) => writer.WriteStringValue(value.ToString());
+}
+
+internal sealed class SwapStepConverter() : SwapNameConverter<SwapStep>(SwapStep.Unknown);
+
+internal sealed class SwapOutcomeConverter() : SwapNameConverter<SwapOutcome>(SwapOutcome.Unknown);
 
 /// <summary>
 /// What a start has to know of an update that is under way or was cut short. It names everything that may be deleted for it:
@@ -77,6 +117,14 @@ internal sealed record SwapState(
         && name[^1] is not ('.' or ' ')
         && !_devices.Contains(name.Split('.')[0].TrimEnd(), StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>Whether this version knows what it says. If not, it changes and deletes nothing of it.</summary>
+    [JsonIgnore]
+    public bool IsKnown => Step != SwapStep.Unknown && Outcome != SwapOutcome.Unknown;
+
+    /// <summary>Whether nothing is left to do or to tell but to delete the other version.</summary>
+    [JsonIgnore]
+    public bool IsOver => IsKnown && (Step == SwapStep.Installed || (Step == SwapStep.Ended && (IsTold || Outcome == SwapOutcome.Cancelled)));
+
     /// <summary>Whether all it names stays in the program's folder: the file is only a file on the disk.</summary>
     [JsonIgnore]
     public bool IsWhole =>
@@ -91,7 +139,7 @@ internal sealed record SwapState(
         ["CON", "PRN", "AUX", "NUL", .. Enumerable.Range(0, 10).SelectMany(i => new[] { $"COM{i}", $"LPT{i}" })];
 }
 
-[JsonSourceGenerationOptions(WriteIndented = true, PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, UseStringEnumConverter = true)]
+[JsonSourceGenerationOptions(WriteIndented = true, PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(SwapState))]
 internal sealed partial class SwapJsonContext : JsonSerializerContext;
 
@@ -106,27 +154,24 @@ internal sealed class SwapFile(string program)
     /// <summary>One look at the disk: every start of a released app asks.</summary>
     public bool Exists => File.Exists(_path);
 
-    /// <summary>The state, or null when there is none that can be used, or it cannot be read now.</summary>
-    public SwapState? Read()
+    /// <summary>
+    /// The state; null when there is none, or a file that is no state. One that cannot be read is tried again for
+    /// <paramref name="limit"/> and then throws: that says nothing of it.
+    /// </summary>
+    public SwapState? Read(TimeSpan? limit = null)
     {
-        try
-        {
-            return Exists ? ReadThere() : null;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return null;
-        }
+        SwapState? state = null;
+        DiskRetry.Run(() => state = Exists ? ReadThere() : null, limit);
+        return state;
     }
 
-    /// <summary>The state that is there; null when it is no state. One that cannot be read throws: that says nothing of it.</summary>
-    public SwapState? ReadThere()
+    private SwapState? ReadThere()
     {
         try
         {
             return JsonSerializer.Deserialize(File.ReadAllBytes(_path), SwapJsonContext.Default.SwapState) is { IsWhole: true } state ? state : null;
         }
-        catch (JsonException)
+        catch (Exception ex) when (ex is JsonException or FileNotFoundException)
         {
             return null;
         }

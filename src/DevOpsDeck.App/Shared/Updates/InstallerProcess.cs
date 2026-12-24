@@ -27,7 +27,11 @@ internal sealed class InstallerProcess(TextWriter input, Process? process = null
     private static InstallerProcess? _wentOn;
 
     /// <summary>Starts version <paramref name="to"/>'s exe from its folder in <paramref name="program"/>; null when it did not get ready.</summary>
-    public static async Task<InstallerProcess?> StartAsync(string program, string to, CancellationToken cancellationToken)
+    public static Task<InstallerProcess?> StartAsync(string program, string to, CancellationToken cancellationToken) =>
+        StartAsync(program, to, ReadyLimit, cancellationToken);
+
+    /// <summary>The same, with a limit of its own.</summary>
+    internal static async Task<InstallerProcess?> StartAsync(string program, string to, TimeSpan readyLimit, CancellationToken cancellationToken)
     {
         Process? process = null;
         try
@@ -40,7 +44,7 @@ internal sealed class InstallerProcess(TextWriter input, Process? process = null
                 WorkingDirectory = program,
             })!;
             using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            limit.CancelAfter(ReadyLimit);
+            limit.CancelAfter(readyLimit);
             if (await process.StandardOutput.ReadLineAsync(limit.Token) == Ready)
             {
                 return new InstallerProcess(process.StandardInput, process);
@@ -57,7 +61,8 @@ internal sealed class InstallerProcess(TextWriter input, Process? process = null
     }
 
     /// <summary>It goes to work once this process is gone. False when it is no longer there.</summary>
-    public bool LetGo()
+    /// <param name="message">What this start was asked for (<c>Shell/InstanceMessage</c>), for the version that stays; null when nothing.</param>
+    public bool LetGo(string? message = null)
     {
         try
         {
@@ -67,6 +72,11 @@ internal sealed class InstallerProcess(TextWriter input, Process? process = null
             }
 
             input.WriteLine(Go);
+            if (message is not null)
+            {
+                input.WriteLine(message);
+            }
+
             input.Flush();
             _wentOn = this;
             return true;

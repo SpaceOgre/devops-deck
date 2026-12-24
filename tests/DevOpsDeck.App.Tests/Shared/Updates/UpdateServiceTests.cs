@@ -685,6 +685,22 @@ public sealed class UpdateServiceTests : IDisposable
             await Assert.That(service.State.Problem.ToString()).IsEqualTo(problem);
             await Assert.That(service.State.Failed).IsEqualTo(skipped);
             await Assert.That(service.HasOffer).IsEqualTo(skipped is null);
+            await Assert.That(service.IsUntold).IsTrue();
+        }
+
+        // Nobody had the card before them: it is said again, and once more by the window when it still is not seen.
+        using (var again = Service())
+        {
+            var said = 0;
+            again.Found += (_, _) => said++;
+            again.Start();
+            await again.LastCheck;
+            await Assert.That((again.State.Problem.ToString(), said)).IsEqualTo((problem, 0));
+            await PassAsync(again, UpdateService.After);
+            await Assert.That(said).IsEqualTo(1);
+            again.ProblemShown();
+            await again.LastTold;
+            await Assert.That((again.State.Problem.ToString(), again.IsUntold)).IsEqualTo((problem, false));
         }
 
         using var next = Service();

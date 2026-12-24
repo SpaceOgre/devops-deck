@@ -28,6 +28,11 @@ internal sealed class AppStart(string exe, string version, bool isRelease, strin
     /// <summary>An update that this start found, or null.</summary>
     public UpdateStart? Update { get; private set; }
 
+    /// <summary>
+    /// What this start was to ask of another process, when it got so far and none took it: the app does it itself. Null otherwise.
+    /// </summary>
+    public string? Asked { get; private set; }
+
     /// <summary>The installer, when this process is one and may be (<see cref="InstallerProcess.Argument"/>).</summary>
     public UpdateInstaller? Installer(TimeSpan? closeLimit = null, TimeSpan? startLimit = null) =>
         OperatingSystem.IsWindows() && isRelease
@@ -42,17 +47,18 @@ internal sealed class AppStart(string exe, string version, bool isRelease, strin
     public void OnExit(Func<bool> letGo) => _goOn = letGo;
 
     /// <summary>Runs the app; gives its exit code.</summary>
-    /// <param name="handOver">Hands over to the running instance, true when it answered; null when this start takes no part.</param>
+    /// <param name="message">What this start asks of another process that goes on for it; null when it takes no part.</param>
+    /// <param name="handOver">Hands that over to the running instance, true when it answered.</param>
     /// <param name="useLibraries">Makes the libraries ready; says what is wrong with them, or null.</param>
     /// <param name="app">The app itself.</param>
-    public int Run(Func<bool>? handOver, Func<string?> useLibraries, Func<int> app)
+    public int Run(Func<string>? message, Func<string, bool> handOver, Func<string?> useLibraries, Func<int> app)
     {
-        if (handOver is not null)
+        if (message is not null)
         {
             Instance = SingleInstance.TryClaim(identity);
             if (Instance is null)
             {
-                if (handOver())
+                if (handOver(Ask()))
                 {
                     return 0;
                 }
@@ -63,7 +69,7 @@ internal sealed class AppStart(string exe, string version, bool isRelease, strin
 
             if (OperatingSystem.IsWindows() && isRelease)
             {
-                Update = new UpdateStart(_program, version, settings, identity, done);
+                Update = new UpdateStart(_program, version, settings, identity, Ask, done);
                 if (!Update.GoesOn(isOnly: Instance is not null))
                 {
                     Instance?.Dispose();
@@ -95,6 +101,9 @@ internal sealed class AppStart(string exe, string version, bool isRelease, strin
                 StartAgain();
             }
         }
+
+        // Once: a click comes only once.
+        string Ask() => Asked ??= message!();
     }
 
     // The installer is gone: the app must not be too. It says what happened.

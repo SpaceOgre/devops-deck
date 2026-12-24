@@ -247,15 +247,15 @@ public partial class App : Application
             window.Opened += (_, _) => Dispatcher.UIThread.Post(services.Updates.Start, DispatcherPriority.Background);
             services.Updates.Installing += (_, _) =>
             {
-                viewModel.WaitAgain();
+                viewModel.Exits.WaitAgain();
                 closer.ExitToUpdate();
                 window.Close();
             };
         }
 
-        if (OperatingSystem.IsWindows() && Program.Start?.Update is { IsFirst: true } update)
+        if (OperatingSystem.IsWindows() && Program.Start?.Update is { IsWatched: true } update)
         {
-            ConfirmUpdate(window, update, log);
+            UpdateProof.Attach(window, update.Opened, () => ConfirmUpdate(update, services.Updates.Swap, log));
         }
 
         window.Closing += (_, e) =>
@@ -354,6 +354,12 @@ public partial class App : Application
         }
 
         clicks = new NotificationClicks(viewModel.Notifications, log);
+        if (InstanceMessage.TryParse(Program.Start?.Asked, out var asked) && asked.ClickArguments is { } own)
+        {
+            // This start took its click to hand it over, and nobody was there.
+            clicks.Receive(own);
+        }
+
         viewModel.Start(palette ? MainWindowViewModel.HomePage : arguments.View);
         tray?.Start();
         StartupStages.Mark(StartupStages.FirstPage);
@@ -383,75 +389,33 @@ public partial class App : Application
             return;
         }
 
-        Func<Task> whenReady = viewModel.WhenIdleAsync;
-        if (arguments.Action is { } action)
+        var actions = new StartActions(window, viewModel, arguments, fixtureMode: fixtures is not null);
+        if (runsInBackground)
         {
-            // Opens the action's confirm dialog once the page has loaded; nothing is sent unless confirmed (a direct action,
-            // sent without a dialog, runs only in fixture mode: AppArguments.RefusedAction). Several
-            // actions separated by commas run in order (select-work-item,next-state), each once what the one before it
-            // loads is in (selecting a pull request loads its threads, which reply then acts on).
-            whenReady = async () =>
-            {
-                await viewModel.WhenIdleAsync();
-                foreach (var name in action.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-                {
-                    if (string.Equals(name, OpenDetailsAction, StringComparison.OrdinalIgnoreCase))
-                    {
-                        // A view action, not a page's: opens every <details> section shown, as clicks would.
-                        await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
-                        foreach (var details in window.GetVisualDescendants().OfType<Shared.Design.Controls.MarkdownDetails>())
-                        {
-                            details.IsExpanded = true;
-                        }
-                    }
-                    else if (name.StartsWith(PersonCardAction, StringComparison.OrdinalIgnoreCase)
-                        && (name.Length == PersonCardAction.Length || name[PersonCardAction.Length] == ':'))
-                    {
-                        // A view action: opens the card of the first person mention shown, or of the mention or avatar
-                        // of that name, as a click would.
-                        await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
-                        var who = name.Length > PersonCardAction.Length ? name[(PersonCardAction.Length + 1)..] : null;
-                        if (!await PersonCardArgument.OpenAsync(window, who))
-                        {
-                            Console.Error.WriteLine($"{AppArguments.ActionArgument}: no person mention or avatar '{who}' is shown to open a card for.");
-                        }
-                    }
-                    else if (AppArguments.RefusedAction(name, fixtureMode: fixtures is not null) is { } refused)
-                    {
-                        Console.Error.WriteLine(refused);
-                    }
-                    else if (!viewModel.StartAction(name))
-                    {
-                        Console.Error.WriteLine($"{AppArguments.ActionArgument}: the page has no action '{name}' it can start now.");
-                    }
-
-                    // An action that loads (Connect's "connect", a selection) is waited for too.
-                    await viewModel.WhenIdleAsync();
-                }
-            };
+            // An ordinary start; a screenshot runs them before it draws.
+            actions.RunWhenOpened();
         }
 
-        Show(desktop, window, arguments, whenReady, avatars.WhenIdleAsync);
+        Show(desktop, window, arguments, actions.RunAsync, avatars.WhenIdleAsync);
     }
 
-    // It works once the window has opened, for which the libraries are loaded and the first page is laid out, and the UI
-    // thread has come to what waits behind that. Not a drawn frame: a locked or closed session draws none.
-    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
-    private static void ConfirmUpdate(Window window, UpdateStart update, IAppLog log) =>
-        window.Opened += (_, _) => Dispatcher.UIThread.Post(
-            () => Task.Run(() =>
+    private static void ConfirmUpdate(UpdateStart update, UpdateSwap? swap, IAppLog log)
+    {
+        try
+        {
+            if (!OperatingSystem.IsWindows() || !update.Confirm())
             {
-                try
-                {
-                    update.Confirm();
-                    log.Info("updates", $"Installed {AppVersion.Current}.");
-                }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-                {
-                    log.Warning("updates", $"The end of the update could not be noted: {ex.GetType().Name}.");
-                }
-            }),
-            DispatcherPriority.Background);
+                return;
+            }
+
+            log.Info("updates", $"Installed {AppVersion.Current}.");
+            swap?.CleanUp(isConfirmed: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            log.Warning("updates", $"The end of the update could not be noted: {ex.GetType().Name}.");
+        }
+    }
 
     // A click on a toast: the window comes forward, restored if it was minimised (Windows lets the process that a toast
     // activated take the foreground).
@@ -496,12 +460,6 @@ public partial class App : Application
         Dispatcher.UIThread.UnhandledException += (_, e) =>
             log.Error("app", $"Unhandled on the UI thread {e.Exception.GetType().Name}: {e.Exception.Message}");
     }
-
-    /// <summary>The <c>--action</c> that opens every Markdown <c>&lt;details&gt;</c> section shown (for a screenshot).</summary>
-    public const string OpenDetailsAction = "open-details";
-
-    /// <summary>The <c>--action</c> that opens a person's card (<c>person-card</c>, <c>person-card:Noor Sample</c>), for a screenshot.</summary>
-    public const string PersonCardAction = "person-card";
 
     private static void Show(
         IClassicDesktopStyleApplicationLifetime desktop,

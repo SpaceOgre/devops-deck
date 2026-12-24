@@ -15,8 +15,8 @@ internal sealed class ProgramFiles(string program, SwapState state, Action<strin
     private readonly string _new = Path.Combine(program, AppFiles.FolderOf(state.To));
 
     /// <summary>
-    /// Whether no process runs or holds the exe: Windows opens none of a running program for writing. A folder or file that
-    /// refuses this person throws <see cref="UnauthorizedAccessException"/>.
+    /// Whether no process runs or holds the exe: Windows opens none of a running program for writing. One that is gone (a
+    /// scanner took it) is held by nobody. A folder or file that refuses this person throws <see cref="UnauthorizedAccessException"/>.
     /// </summary>
     public bool IsFree(TimeSpan limit)
     {
@@ -25,17 +25,31 @@ internal sealed class ProgramFiles(string program, SwapState state, Action<strin
             DiskRetry.Run(() => new FileStream(_exe, FileMode.Open, FileAccess.ReadWrite, FileShare.None).Dispose(), limit);
             return true;
         }
+        catch (FileNotFoundException)
+        {
+            return true;
+        }
         catch (IOException)
         {
             return false;
         }
     }
 
-    /// <summary>Copies the old exe into its version's folder and the new one beside its place: all that needs room on the disk.</summary>
+    /// <summary>
+    /// Copies the old exe into its version's folder and the new one beside its place: all that needs room on the disk. An old
+    /// one that is gone cannot be kept; the new one is then the only one there is, and comes in all the same.
+    /// </summary>
     public void Bring()
     {
-        Copy(_exe, Path.Combine(_old, AppFiles.Exe));
-        done?.Invoke("kept the old exe");
+        try
+        {
+            Copy(_exe, Path.Combine(_old, AppFiles.Exe));
+            done?.Invoke("kept the old exe");
+        }
+        catch (FileNotFoundException) when (!File.Exists(_exe))
+        {
+        }
+
         Copy(Path.Combine(_new, AppFiles.Exe), _coming);
         done?.Invoke("brought the new exe");
     }
@@ -56,6 +70,9 @@ internal sealed class ProgramFiles(string program, SwapState state, Action<strin
         DiskRetry.Run(() => File.Move(Path.Combine(_old, AppFiles.Exe), _exe, overwrite: true));
         done?.Invoke("put back the old exe");
     }
+
+    /// <summary>Whether an exe is in its place at all.</summary>
+    public bool HasExe => File.Exists(_exe);
 
     /// <summary>
     /// Deletes what the update left: the folder of each version but the one that <paramref name="runs"/>, and the copies of the

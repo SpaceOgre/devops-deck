@@ -39,7 +39,7 @@
                     </StackPanel>
                 </c:SettingCard>
 
-                <c:SettingCard IsVisible="{Binding Updates.HasProblem}">
+                <c:SettingCard Name="ProblemCard" IsVisible="{Binding Updates.HasProblem}">
                     <c:SettingRow Title="{Binding Updates.ProblemTitle}" Description="{Binding Updates.ProblemDetail}">
                         <c:SettingRow.Leading>
                             <c:StatusDot Status="Waiting" ShowGlyph="True" />

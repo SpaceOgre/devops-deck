@@ -30,17 +30,29 @@ internal static class Program
         var start = new AppStart(_exe, _version, Environment.GetEnvironmentVariable("SWAP_OWN_BUILD") is null, _settings, _identity, text => Say($"{_version} box: {text}"), Done);
         if (args is [InstallerProcess.Argument])
         {
-            return own[1] == "no-installer"
+            if (own[1] == "silent-installer")
+            {
+                Say($"{_version} is silent");
+                _ = _stop.WaitOne(TimeSpan.FromMinutes(5));
+            }
+
+            return own[1] is "no-installer" or "silent-installer"
                 ? 1
                 : start.Installer(TimeSpan.FromSeconds(Limit("SWAP_CLOSE", 20)), TimeSpan.FromSeconds(Limit("SWAP_START", 60)))?.Run(Console.In, Console.Out) ?? 1;
         }
 
-        return start.Run(() => HandsOver(args), UseLibraries, () => Run(start, own[1], args));
+        if (Environment.GetEnvironmentVariable("SWAP_SLOW") == _version && args.SequenceEqual(AppStart.AtAbout))
+        {
+            // The installer's start, held so that the test's is faster.
+            Say($"{_version} is slow");
+            WaitForTest();
+        }
+
+        return start.Run(() => args is ["click", var click] ? InstanceMessage.Open(click)! : InstanceMessage.Show, HandsOver, UseLibraries, () => Run(start, own[1], args));
     }
 
-    private static bool HandsOver(string[] args)
+    private static bool HandsOver(string message)
     {
-        var message = args is ["click", var click] ? InstanceMessage.Open(click)! : InstanceMessage.Show;
         if (!SingleInstance.Send(_identity, message, SingleInstance.SendTimeout))
         {
             return false;
@@ -83,21 +95,50 @@ internal static class Program
         }
 
         start.Instance?.Attach(request => Say($"{_version} received {request.ClickArguments ?? "show"}"));
-        if (start.Update is { IsFirst: true } first)
+        var isWatched = start.Update?.IsWatched == true;
+        if (isWatched)
         {
-            first.Confirm();
+            start.Update!.Opened();
         }
 
         Say($"{_version} up");
-        var swap = new UpdateSwap(Path.Combine(_root, "updates"), _exe, _version) { Done = Done };
-        if (swap.TakeEnded() is { } ended)
+        switch (behaviour)
         {
-            Say($"{_version} tells {ended.Outcome}");
+            case "crash-later":
+                WaitForTest();
+                return 3;
+            case "close-soon":
+                return 0;
+            case "hang-later":
+                // Past the installer's limit for a window.
+                if (!_stop.WaitOne(TimeSpan.FromSeconds(Limit("SWAP_START", 60) + 1)))
+                {
+                    Say($"{_version} is still there");
+                }
+
+                _ = _stop.WaitOne(TimeSpan.FromMinutes(5));
+                return 0;
         }
 
+        var swap = new UpdateSwap(Path.Combine(_root, "updates"), _exe, _version)
+        {
+            Done = Done,
+            Launch = (program, to, token) => InstallerProcess.StartAsync(program, to, TimeSpan.FromSeconds(Limit("SWAP_READY", 60)), token),
+        };
         try
         {
-            swap.CleanUp();
+            if (isWatched)
+            {
+                start.Update!.Confirm();
+            }
+
+            if (swap.Untold() is { } ended)
+            {
+                Say($"{_version} tells {ended.Outcome}");
+                swap.Told();
+            }
+
+            swap.CleanUp(isWatched);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -156,8 +197,7 @@ internal static class Program
 
         if (Is("SWAP_WAIT_AT"))
         {
-            using var goOn = EventWaitHandle.OpenExisting(Environment.GetEnvironmentVariable("SWAP_STOP") + ".GoOn");
-            _ = goOn.WaitOne(TimeSpan.FromMinutes(1));
+            WaitForTest();
         }
 
         if (Is("SWAP_CUT_AT") && !File.Exists(Path.Combine(_root, "cut")))
@@ -167,6 +207,12 @@ internal static class Program
         }
 
         bool Is(string name) => step == Environment.GetEnvironmentVariable(name);
+    }
+
+    private static void WaitForTest()
+    {
+        using var goOn = EventWaitHandle.OpenExisting(Environment.GetEnvironmentVariable("SWAP_STOP") + ".GoOn");
+        _ = goOn.WaitOne(TimeSpan.FromMinutes(1));
     }
 
     private static void Die()

@@ -10,6 +10,9 @@ internal static class UpdateExamples
     /// <summary>Shows the message in the window too, as when the app found the version by itself.</summary>
     public const string Message = "message";
 
+    /// <summary>An update that did not come in, as it is said on another page than Settings › About.</summary>
+    public const string Untold = "untold";
+
     /// <summary>Opens the question of "Restart and update" too.</summary>
     public const string Restart = "restart";
 
@@ -17,6 +20,9 @@ internal static class UpdateExamples
         new UpdateVersion(new(9, 2, 0), string.Empty),
         new UpdateManifestFile("win-x64", "DevOpsDeck-9.2.0-win-x64.zip", 25_400_000, new string('0', 64)),
         ["The project's wiki, to read and to write", "My work over several projects", "Deployments as one card for each app"]);
+
+    /// <summary>Whether the example is of the window, not of Settings › About.</summary>
+    public static bool IsElsewhere(string name) => string.Equals(name, Untold, StringComparison.OrdinalIgnoreCase);
 
     public static UpdateState? Find(string name)
     {
@@ -41,6 +47,7 @@ internal static class UpdateExamples
             "folder-taken" => found with { Phase = UpdatePhase.Ready, Problem = UpdateProblem.FolderTaken },
             "in-use" => found with { Phase = UpdatePhase.Ready, Problem = UpdateProblem.InUse },
             "not-installed" => found with { Phase = UpdatePhase.Ready, Problem = UpdateProblem.NotInstalled },
+            Untold => none with { Problem = UpdateProblem.NotInstalled, IsUntold = true },
             "put-back" => none with { Problem = UpdateProblem.PutBack, Failed = "9.2.0" },
             "refused" => found with { Problem = UpdateProblem.NotAsPublished },
             "mac" => found with { Ability = UpdateAbility.Tells },

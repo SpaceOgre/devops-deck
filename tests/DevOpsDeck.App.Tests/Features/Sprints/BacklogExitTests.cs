@@ -57,7 +57,7 @@ public class BacklogExitTests
         app.Test.Time.Advance(ExitGuard.ExitSendLimit);
         await app.Shell.Exiting;
 
-        app.Shell.WaitAgain();
+        app.Shell.Exits.WaitAgain();
         await Assert.That(app.Shell.SendBeforeExit(() => exits++)).IsTrue();
         release.SetResult();
         await app.Shell.Exiting;

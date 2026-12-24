@@ -99,31 +99,51 @@ internal sealed class UpdateSwap(string updates, string exe, string version)
         }
     }
 
-    /// <summary>The update that ended with the version in use, once; null when there is nothing to tell.</summary>
-    public SwapState? TakeEnded()
+    /// <summary>The update that ended with the version in use and that the person was not told of; null when there is none.</summary>
+    public SwapState? Untold() =>
+        _file.Read(TimeSpan.Zero) is { IsKnown: true, Step: SwapStep.Ended, IsTold: false } state && state.From == version && state.Outcome != SwapOutcome.Cancelled
+            ? state
+            : null;
+
+    /// <summary>The person has been told of it: it is said no more, and what it left goes.</summary>
+    public void Told() => Hold(() =>
     {
-        if (_file.Read() is not { Step: SwapStep.Ended, IsTold: false } state || state.From != version || state.Outcome == SwapOutcome.Cancelled)
+        if (Untold() is { } state)
         {
-            return null;
+            _file.Write(state with { IsTold = true });
         }
 
-        _file.Write(state with { IsTold = true });
-        return state;
+        CleanUpWhenOver();
+    });
+
+    /// <summary>
+    /// Deletes what an update that is over left; one that is not, or not told of yet, stays as it is. It waits some seconds
+    /// for an installer that still closes.
+    /// </summary>
+    /// <param name="isConfirmed">Whether this version has just shown that it works, which its installer notes now.</param>
+    public void CleanUp(bool isConfirmed = false)
+    {
+        if (_file.Exists && (isConfirmed || _file.Read() is not { IsOver: false }))
+        {
+            Hold(CleanUpWhenOver);
+        }
     }
 
-    /// <summary>Deletes what an update that is over left. It waits some seconds for an installer that still closes.</summary>
-    public void CleanUp()
+    private void CleanUpWhenOver()
     {
-        if (!_file.Exists)
+        if (_file.Read() is not { IsOver: false })
         {
-            return;
+            _ = TryCleanUp();
         }
+    }
 
+    private void Hold(Action change)
+    {
         IDisposable? held = null;
         DiskRetry.Run(() => held = _file.TryHold() ?? throw new IOException("Another update is under way."));
         using (held)
         {
-            _ = TryCleanUp();
+            change();
         }
     }
 
@@ -191,14 +211,14 @@ internal sealed class UpdateSwap(string updates, string exe, string version)
             return true;
         }
 
-        if (_file.ReadThere() is not { } state)
+        if (_file.Read() is not { } state)
         {
             // It names nothing that can be trusted.
             _file.Delete();
             return true;
         }
 
-        if (state.Step == SwapStep.PuttingBack || (state.Step == SwapStep.Replacing && state.To == version))
+        if (!state.IsKnown || state.Step == SwapStep.PuttingBack || (state.Step == SwapStep.Replacing && state.To == version))
         {
             return false;
         }

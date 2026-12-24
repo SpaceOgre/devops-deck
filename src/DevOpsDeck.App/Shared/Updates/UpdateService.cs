@@ -41,6 +41,7 @@ internal sealed class UpdateService : IDisposable
     private UpdateSettings? _unsaved;
     private bool _restored;
     private int _failedRestores;
+    private bool _hasSaidEnd;
     private bool _busy;
 
     /// <param name="settings">The user's choices.</param>
@@ -68,7 +69,10 @@ internal sealed class UpdateService : IDisposable
     /// <summary>Raised when <see cref="State"/> changed.</summary>
     public event EventHandler? Changed;
 
-    /// <summary>Raised once per version, when the app found it by itself: the window says so.</summary>
+    /// <summary>
+    /// Raised once per version, when the app found it by itself, and when the person has not seen how the last update ended:
+    /// the window says so.
+    /// </summary>
     public event EventHandler? Found;
 
     /// <summary>Raised when the update is ready to take the app's place: the window closes.</summary>
@@ -89,11 +93,17 @@ internal sealed class UpdateService : IDisposable
     /// <summary>Whether a newer version is on offer. Unlike <see cref="State"/> it does not read the key.</summary>
     public bool HasOffer => _state?.Offer is not null;
 
+    /// <summary>Whether the person has yet to see how the last update ended. It does not read the key either.</summary>
+    public bool IsUntold => _state?.IsUntold == true;
+
     /// <summary>The choices, also when they could not be saved.</summary>
     public UpdateSettings Options => _unsaved ?? _settings.Current.Updates ?? UpdateSettings.Default;
 
     /// <summary>What was started last by the clock; tests wait for it.</summary>
     internal Task LastCheck { get; private set; } = Task.CompletedTask;
+
+    /// <summary>What notes that the person was told; tests wait for it.</summary>
+    internal Task LastTold { get; private set; } = Task.CompletedTask;
 
     /// <summary>Starts looking by itself, <see cref="After"/> from now. Never called in fixture mode.</summary>
     public void Start()
@@ -103,7 +113,7 @@ internal sealed class UpdateService : IDisposable
             return;
         }
 
-        if (TakeEnded())
+        if (ReadEnded())
         {
             // The person sees it now, not after some seconds.
             LastCheck = RestoreAsync(byUser: true);
@@ -127,8 +137,47 @@ internal sealed class UpdateService : IDisposable
             _checkEvery);
     }
 
-    // One that is still at it stays the last one: whoever waits for it waits for its end.
-    private void Check() => LastCheck = LastCheck.IsCompleted ? CheckAsync() : LastCheck;
+    /// <summary>The card with <see cref="UpdateState.Problem"/> is on the screen: how the last update ended is said no more.</summary>
+    public void ProblemShown()
+    {
+        if (!State.IsUntold)
+        {
+            return;
+        }
+
+        Set(State with { IsUntold = false });
+        LastTold = NoteToldAsync();
+    }
+
+    private async Task NoteToldAsync()
+    {
+        try
+        {
+            if (Swap is { } swap)
+            {
+                // Off the UI thread: it may wait for the installer to be gone.
+                await Task.Run(swap.Told);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // The next start says it once more.
+            _log.Warning("updates", $"That the end of the update was told could not be noted: {ex.GetType().Name}.");
+        }
+    }
+
+    private void Check()
+    {
+        if (IsUntold && !_hasSaidEnd)
+        {
+            // It is not on the screen by now.
+            _hasSaidEnd = true;
+            Found?.Invoke(this, EventArgs.Empty);
+        }
+
+        // One that is still at it stays the last one: whoever waits for it waits for its end.
+        LastCheck = LastCheck.IsCompleted ? CheckAsync() : LastCheck;
+    }
 
     /// <summary>The user asks: it looks now, also for a version skipped before.</summary>
     public async Task LookNowAsync()
@@ -360,7 +409,7 @@ internal sealed class UpdateService : IDisposable
             if (Swap is { } swap)
             {
                 // Off the UI thread: it may wait for the installer to be gone.
-                await Task.Run(swap.CleanUp);
+                await Task.Run(() => swap.CleanUp());
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -370,12 +419,12 @@ internal sealed class UpdateService : IDisposable
     }
 
     // What an exchange of the files that ended with this version says. True when there is something to say.
-    private bool TakeEnded()
+    private bool ReadEnded()
     {
         SwapState? ended;
         try
         {
-            ended = Swap?.TakeEnded();
+            ended = Swap?.Untold();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -404,6 +453,7 @@ internal sealed class UpdateService : IDisposable
                 _ => UpdateProblem.NotInstalled,
             },
             Failed = ended.Outcome == SwapOutcome.DidNotStart ? ended.To : null,
+            IsUntold = true,
         });
         return true;
     }

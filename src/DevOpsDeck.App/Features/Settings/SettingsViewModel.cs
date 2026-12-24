@@ -322,7 +322,11 @@ public sealed partial class SettingsViewModel : ObservableObject, IActionPage, I
 
         if (name.StartsWith(UpdateExamples.ActionPrefix, StringComparison.OrdinalIgnoreCase))
         {
-            Tab = SettingsTab.About;
+            if (!UpdateExamples.IsElsewhere(name[UpdateExamples.ActionPrefix.Length..]))
+            {
+                Tab = SettingsTab.About;
+            }
+
             return About.StartAction(name);
         }
 

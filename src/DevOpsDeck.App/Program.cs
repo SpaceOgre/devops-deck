@@ -45,7 +45,8 @@ internal static class Program
         var takesPart = Shell.SingleInstance.TakesPart(args, arguments);
         Start = Prepared(tell: takesPart ? Shell.PlainMessage.Show : Console.Error.WriteLine);
         return Start.Run(
-            takesPart ? () => HandsOver(arguments) : null,
+            takesPart ? () => Shell.InstanceHandOver.Message(arguments) : null,
+            HandsOver,
             UseLibraries,
             () => BuildAvaloniaApp().StartWithClassicDesktopLifetime(args));
     }
@@ -61,9 +62,9 @@ internal static class Program
         Shell.SingleInstance.AppIdentity,
         tell);
 
-    private static bool HandsOver(Shell.AppArguments arguments)
+    private static bool HandsOver(string message)
     {
-        if (Shell.InstanceHandOver.Run(arguments))
+        if (Shell.InstanceHandOver.Send(message))
         {
             return true;
         }

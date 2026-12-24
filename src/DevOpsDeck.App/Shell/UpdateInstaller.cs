@@ -22,6 +22,8 @@ internal sealed partial class UpdateInstaller
     private const int EndedByWindows = 0x40010004;
     private const int NotBegun = unchecked((int)0xC0000142);
 
+    private const string Download = "Get DevOpsDeck from its releases page on GitHub and unpack it into a new folder.";
+
     // How often what gives no signal is looked at.
     private static readonly TimeSpan _pause = TimeSpan.FromMilliseconds(50);
 
@@ -52,6 +54,9 @@ internal sealed partial class UpdateInstaller
 
     private enum Watched
     {
+        /// <summary>Its window has opened: it is in use, and only its own end can tell now that it fails.</summary>
+        Opened,
+
         Works,
         Failed,
 
@@ -62,11 +67,8 @@ internal sealed partial class UpdateInstaller
     /// <summary>How long it waits for the app to close and for its exe to be free.</summary>
     public TimeSpan CloseLimit { get; init; } = TimeSpan.FromSeconds(30);
 
-    /// <summary>How long the new version has to show that it works: a scanner reads all of a new program at its first start.</summary>
+    /// <summary>How long the new version has to open its window: a scanner reads all of a new program at its first start.</summary>
     public TimeSpan StartLimit { get; init; } = TimeSpan.FromMinutes(2);
-
-    /// <summary>The event that a new version sets when it works. It exists while an installer watches.</summary>
-    public static string WorksName(string identity) => $@"Local\{identity}.Works";
 
     /// <summary>
     /// Says that it is ready, waits for the app's word and its end, and does what is left to do. The exit code is for the tests:
@@ -94,7 +96,13 @@ internal sealed partial class UpdateInstaller
         }
 
         // The input ends when the process that holds its other end does.
-        var isClosed = Task.Run(input.ReadToEnd).Wait(CloseLimit);
+        var rest = Task.Run(input.ReadToEnd);
+        var isClosed = rest.Wait(CloseLimit);
+        if (isClosed && InstanceMessage.TryParse(rest.Result.TrimEnd('\r', '\n'), out var asked))
+        {
+            KeepClick(asked);
+        }
+
         using (var instance = isClosed ? Claim() : null)
         {
             if (instance is null)
@@ -113,23 +121,28 @@ internal sealed partial class UpdateInstaller
             if (instance is null || state.Step is not (SwapStep.Replacing or SwapStep.PuttingBack))
             {
                 instance?.Dispose();
-                StartApp()?.Dispose();
-                GiveClicks();
+                using var old = StartApp();
+                if (old is null)
+                {
+                    _tell($"DevOpsDeck could not be started: its file is gone or blocked, perhaps by a virus scanner. {Download}");
+                }
+
+                GiveClicks(CloseLimit);
                 return 0;
             }
         }
 
         var seen = state.Step == SwapStep.PuttingBack ? Watched.Failed : Watch();
-        if (seen == Watched.Works || (seen == Watched.Failed && PutBack(state)))
+        if (seen == Watched.Failed && PutBack(state))
         {
-            GiveClicks();
+            GiveClicks(CloseLimit);
         }
 
         return 0;
     }
 
     private SwapState? Wanted() =>
-        _file.Read() is { Step: SwapStep.Prepared or SwapStep.Replacing or SwapStep.PuttingBack } state
+        Read() is { IsKnown: true, Step: SwapStep.Prepared or SwapStep.Replacing or SwapStep.PuttingBack } state
         && string.Equals(Path.Combine(_program, AppFiles.FolderOf(state.To), AppFiles.Exe), _exe, StringComparison.OrdinalIgnoreCase)
             ? state
             : null;
@@ -168,6 +181,11 @@ internal sealed partial class UpdateInstaller
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
+            if (!files.HasExe && files.HasOld)
+            {
+                Try(files.PutBack);
+            }
+
             return End(state, SwapOutcome.NotWritten);
         }
     }
@@ -183,15 +201,28 @@ internal sealed partial class UpdateInstaller
 
     private Watched Watch()
     {
-        using var works = new EventWaitHandle(false, EventResetMode.ManualReset, WorksName(_identity));
+        using var opened = new EventWaitHandle(false, EventResetMode.ManualReset, UpdateStart.OpenedName(_identity));
+        using var works = new EventWaitHandle(false, EventResetMode.ManualReset, UpdateStart.WorksName(_identity));
         var seen = Watched.Failed;
-        for (var i = 0; i < Starts && seen == Watched.Failed; i++)
+        for (var failures = 0; seen == Watched.Failed; failures++)
         {
-            using var started = StartApp();
-            seen = started is null ? Watched.Failed : Watch(started, works);
+            // The person may have started it meanwhile: that start is watched like one of the installer's own.
+            var app = Running();
+            if (app is null)
+            {
+                if (failures >= Starts)
+                {
+                    break;
+                }
+
+                opened.Reset();
+                app = StartApp();
+            }
+
+            seen = app is null ? Watched.Failed : Watch(app, opened, works);
         }
 
-        if (seen == Watched.Works && _file.Read() is { Step: SwapStep.Replacing } state)
+        if (seen == Watched.Works && Read() is { Step: SwapStep.Replacing } state)
         {
             Try(() =>
             {
@@ -207,37 +238,126 @@ internal sealed partial class UpdateInstaller
         return seen;
     }
 
-    private Watched Watch(Process started, EventWaitHandle works)
+    private Watched Watch(Process app, EventWaitHandle opened, EventWaitHandle works)
     {
-        // One that closed without an error was closed by the person, or handed over to another start that was faster.
-        var seen = WaitFor<object>(
-            () => works.WaitOne(0) ? Watched.Works
-                : !started.HasExited ? null
-                : started.ExitCode is EndedByWindows or NotBegun || IsWindowsEnding() ? Watched.Unknown
-                : started.ExitCode != 0 ? Watched.Failed
-                : IsRunning() ? null : Watched.Unknown,
-            StartLimit);
-        if (seen is Watched found)
-        {
-            return found;
-        }
-
         try
         {
-            if (started.HasExited)
+            var seen = WaitFor<object>(() => opened.WaitOne(0) ? Watched.Opened : Ended(), StartLimit);
+            if (seen is Watched.Opened)
+            {
+                // A click must not wait for the rest. When this version fails yet, the one that stays gets it too.
+                GiveClicks(SingleInstance.SendTimeout);
+                seen = WaitFor<object>(() => works.WaitOne(0) ? Watched.Works : Ended(), TimeSpan.MaxValue);
+            }
+
+            if (seen is Watched found)
+            {
+                return found;
+            }
+
+            if (app.HasExited)
             {
                 return Watched.Unknown;
             }
 
-            started.Kill();
-            started.WaitForExit();
+            // Never one whose window is there: the person is using it.
+            if (opened.WaitOne(0))
+            {
+                return Watched.Unknown;
+            }
+
+            app.Kill();
+            app.WaitForExit();
+            return Watched.Failed;
         }
         catch (Exception ex) when (ex is InvalidOperationException or Win32Exception)
         {
             // It closed by itself.
+            return Watched.Unknown;
+        }
+        finally
+        {
+            app.Dispose();
         }
 
-        return works.WaitOne(0) ? Watched.Works : Watched.Failed;
+        // How it ended; null while it, or another start that it handed over to, still runs.
+        object? Ended()
+        {
+            if (!app.HasExited)
+            {
+                return null;
+            }
+
+            if (works.WaitOne(0))
+            {
+                return Watched.Works;
+            }
+
+            if (app.ExitCode is EndedByWindows or NotBegun || IsWindowsEnding())
+            {
+                return Watched.Unknown;
+            }
+
+            if (app.ExitCode != 0)
+            {
+                return Watched.Failed;
+            }
+
+            if (!SingleInstance.IsHeld(_identity))
+            {
+                // Without an error it was closed by the person. With its window open it had worked until then.
+                return opened.WaitOne(0) ? Watched.Works : Watched.Unknown;
+            }
+
+            if (Running() is { } other)
+            {
+                app.Dispose();
+                app = other;
+            }
+
+            return null;
+        }
+    }
+
+    // The app from its place, in this Windows session, whoever started it.
+    private Process? Running()
+    {
+        if (!SingleInstance.IsHeld(_identity))
+        {
+            return null;
+        }
+
+        using var me = Process.GetCurrentProcess();
+        Process? found = null;
+        foreach (var process in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(AppFiles.Exe)))
+        {
+            if (found is null && IsApp(process, me.SessionId))
+            {
+                found = process;
+            }
+            else
+            {
+                process.Dispose();
+            }
+        }
+
+        return found;
+    }
+
+    private bool IsApp(Process process, int session)
+    {
+        try
+        {
+            // With its handle open, its exit code can be read once it is gone.
+            return process.SessionId == session
+                && string.Equals(process.MainModule?.FileName, Path.Combine(_program, AppFiles.Exe), StringComparison.OrdinalIgnoreCase)
+                && !process.SafeHandle.IsInvalid;
+        }
+        catch (Exception ex) when (ex is Win32Exception or InvalidOperationException)
+        {
+            // Gone meanwhile, or another person's.
+            return false;
+        }
     }
 
     // The exe is touched only once the disk says so: a cut after it must not be read as a new version that is in place.
@@ -246,7 +366,7 @@ internal sealed partial class UpdateInstaller
     {
         using (var instance = Claim())
         {
-            if (instance is null || _file.Read() is not { Step: SwapStep.Replacing or SwapStep.PuttingBack })
+            if (instance is null || Read() is not { Step: SwapStep.Replacing or SwapStep.PuttingBack })
             {
                 // Somebody started it, or it was seen to work from another session.
                 return false;
@@ -269,7 +389,7 @@ internal sealed partial class UpdateInstaller
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 Try(() => _file.Write(state with { Step = SwapStep.Replacing }));
-                _tell($"DevOpsDeck {state.To} does not start on this computer, and {state.From} could not be put back. Get DevOpsDeck from its releases page on GitHub and unpack it into a new folder.");
+                _tell($"DevOpsDeck {state.To} fails on this computer, and {state.From} could not be put back. {Download}");
                 return false;
             }
 
@@ -303,7 +423,7 @@ internal sealed partial class UpdateInstaller
     }
 
     // A click on a notification meanwhile opens in the version that stays. Not earlier: one that fails would take it along.
-    private void GiveClicks()
+    private void GiveClicks(TimeSpan limit)
     {
         string[] clicks;
         lock (_clicks)
@@ -313,7 +433,7 @@ internal sealed partial class UpdateInstaller
 
         foreach (var message in clicks.Select(InstanceMessage.Open).OfType<string>())
         {
-            if (!SingleInstance.Send(_identity, message, CloseLimit))
+            if (!SingleInstance.Send(_identity, message, limit))
             {
                 // Nobody is there any more.
                 return;
@@ -323,10 +443,17 @@ internal sealed partial class UpdateInstaller
 
     private SingleInstance? Claim() => WaitFor(() => SingleInstance.TryClaim(_identity), CloseLimit);
 
-    private bool IsRunning()
+    // Null too when the disk does not give it: then nothing is done on a guess.
+    private SwapState? Read()
     {
-        using var free = SingleInstance.TryClaim(_identity);
-        return free is null;
+        try
+        {
+            return _file.Read();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     // The time this process was awake: a computer that slept meanwhile has not waited.

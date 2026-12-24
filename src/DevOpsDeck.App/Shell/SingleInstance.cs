@@ -135,6 +135,8 @@ public sealed class SingleInstance : IDisposable
             && !args.Any(a => a.StartsWith("--", StringComparison.Ordinal) && a.EndsWith("-check", StringComparison.Ordinal));
     }
 
+    private static string MutexName(string identity) => $@"Local\{identity}";
+
     /// <summary>The pipe's name for <paramref name="identity"/>: per Windows session and per user.</summary>
     public static string PipeName(string identity)
     {
@@ -152,7 +154,7 @@ public sealed class SingleInstance : IDisposable
         ArgumentNullException.ThrowIfNull(identity);
         // Only whether the object already exists counts (no ownership, so no thread affinity): it exists while a process
         // holds a handle to it and goes with the last handle, so a crashed instance leaves nothing that blocks the next.
-        var mutex = new Mutex(initiallyOwned: false, $@"Local\{identity}", out var createdNew);
+        var mutex = new Mutex(initiallyOwned: false, MutexName(identity), out var createdNew);
         if (!createdNew)
         {
             mutex.Dispose();
@@ -162,6 +164,18 @@ public sealed class SingleInstance : IDisposable
         var instance = new SingleInstance(mutex, PipeName(identity));
         instance._listening = Task.Run(instance.ListenAsync);
         return instance;
+    }
+
+    /// <summary>Whether a process of this user and session holds <paramref name="identity"/>; unlike a claim it is in nobody's way.</summary>
+    public static bool IsHeld(string identity)
+    {
+        if (!Mutex.TryOpenExisting(MutexName(identity), out var mutex))
+        {
+            return false;
+        }
+
+        mutex.Dispose();
+        return true;
     }
 
     /// <summary>

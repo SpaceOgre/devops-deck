@@ -29,7 +29,7 @@ public sealed partial class AboutSettingsViewModel(AppServices services, INaviga
             return false;
         }
 
-        services.Updates.Show(state, isFound: string.Equals(example, UpdateExamples.Message, StringComparison.OrdinalIgnoreCase));
+        services.Updates.Show(state, isFound: UpdateExamples.IsElsewhere(example) || string.Equals(example, UpdateExamples.Message, StringComparison.OrdinalIgnoreCase));
         if (string.Equals(example, UpdateExamples.Restart, StringComparison.OrdinalIgnoreCase))
         {
             Updates.RestartCommand.Execute(null);

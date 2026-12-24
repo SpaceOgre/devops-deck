@@ -4,7 +4,7 @@ How a downloaded version learns of the next one, what it checks before it trusts
 [AGENTS.md](../../AGENTS.md) rules apply: read it first.
 
 **What exists now**: a released app looks once a day, tells, downloads and checks. On Windows "Restart and update" puts the
-new version in its place and the old one back when the new one does not start. A Mac is told and gets the file itself.
+new version in its place and the old one back when the new one fails. A Mac is told and gets the file itself.
 
 ## Rules that bind every change
 
@@ -117,6 +117,9 @@ every 10 s, six times in all. With "Download them by itself" on, a download that
 - **Restart and update** asks once. The app closes when no dialog is open and nothing is being sent, and it opens again on
   Settings › About; the side pane's tabs do not come back, as after any start. What closing asks about or sends first, it
   asks and sends here too; whoever keeps the app open then installs nothing later (`CloseToTray.UpdatesOnExit`).
+- **How an update ended** counts as told only once its card was on the screen (`UpdateService.ProblemShown`, called by the view
+  in an open window). Until then the dots stay, each start says it again, and a message leads to it when the person is elsewhere
+  after 10 s. What the update left stays as long too.
 - **What went wrong** is one card, at once or after the app is back: not installed here (the folder cannot be written, the exe
   was renamed, the disk is not NTFS or ReFS, or a folder with the new version's name is in the way), held by another program,
   interrupted, or "You are back on" with the log's folder. A version is skipped from then on only when two starts of it were
@@ -157,17 +160,26 @@ A running exe cannot be replaced, so **the new version's own exe** does it, from
 | It starts the installer, which answers that it is ready and waits. The app closes, and its last act is the word to go on | `prepared` | The old version, which says that it was interrupted |
 | Once the app's process is gone, the installer takes the single instance's place and looks that nobody holds the exe. It copies the old exe into `DevOpsDeck-1.1.0/`, its own beside the old one as `DevOpsDeck.exe.new`, and the settings: all that needs room on the disk | `prepared` | The same |
 | One rename: the new exe is in place | `replacing` | The version whose exe is there. The old one says that it was interrupted; the new one is watched, as below |
-| It starts the new version and watches. The new one works | `installed` | The new version |
+| It starts the new version and watches: the window opens, then 30 s pass. The new one works | `installed` | The new version |
 | Two starts failed. One rename: the old exe is back, then the settings | `puttingBack` | Whichever exe is there finishes it |
 | Over, with the old version | `ended`, with the reason | The old version, which tells it once |
 
-The version in use then deletes the other one's folder, the copies of the exe and, last, the state.
+The version in use then deletes the other one's folder, the copies of the exe and, last, the state: a new version once it is
+known to work, an old one once the person was told.
 
-- **It works** when its window has opened and its thread has come to what waits behind that. Not a drawn frame: a locked or
-  closed session draws none. The app then sets an event that exists while an installer watches.
-- **It failed** when the installer itself saw it end with an error or not work within 2 minutes awake. One failure gets a
-  second start. The person closing it, a sign-out, a power cut or a killed installer says nothing about the version: it stays,
-  and its next start gives way to the installer, which watches again.
+- **It works** when its window has opened and it has then run 30 s awake, counted on the UI thread (`UpdateProof`), or the person
+  closed it without an error before that. Opened is not a drawn frame: a locked or closed session draws none. The app says both
+  by events that exist while an installer watches. The person is told nothing of the 30 s.
+- **It failed** when it ended with an error before that, or opened no window within 2 minutes awake; only then the installer ends
+  it, and never once its window is there. One failure gets a second start. A start by the person that was faster is
+  watched like the installer's own. Closed before its window opened, a sign-out, a power cut or a killed installer
+  says nothing about the version: it stays, and its next start gives way to the installer, which watches again.
+- **What the 30 s cost**: a fault in them starts the app again by itself, also when the person ended it in the Task Manager; settings
+  changed in them are lost when the old version comes back; and another update has to wait for them.
+- **An exe that is gone** (a scanner took it) is held by nobody: the old one is put back all the same, and before the exchange
+  the new one comes in without an old one to keep.
+- **A state that cannot be read** is tried again, and then says nothing: the start goes on, and says by the events that it works. A
+  step or outcome this version does not know is **left alone**: nothing is concluded, told, deleted or installed over it.
 - **The installer does nothing without the word.** Its input ends with the app's process: without the word before that (the app
   was kept open or was killed) it ends. When it does not get ready within a minute, the app stays open and says so; when it is
   gone at the last moment, the app starts itself again. By hand it finds no word, or is not where the state says.
@@ -187,8 +199,9 @@ The version in use then deletes the other one's folder, the copies of the exe an
   ([Draft comments](draft-comments.md)); `snapshots.db` is a cache whose tables a later version may add to, and never change or
   drop a column of: a value in a form it does not know is no value (`SqliteSnapshotStoreTests`).
 - **A start or a click on a notification meanwhile** hands over to the installer as to a running app
-  ([Tray and background](people-notifications.md#tray-and-background)); it keeps a click until the version that
-  stays has taken it, so one that fails does not take it along.
+  ([Tray and background](people-notifications.md#tray-and-background)); it gives a click to the new version
+  as its window opens, and to the old one too when that fails. The start that finds a cut update gives its own click on with the
+  word to the installer; its `--view` is lost, as for any start that hands over.
 - **Not covered**: a power cut may lose what the disk itself had not written, though each file and the state are flushed first. A
   program that ends without an error before its window opens is never concluded to have failed. Another disk mounted into a
   folder of an NTFS one is taken for NTFS.
@@ -205,6 +218,18 @@ and each case says which version runs then and what it tells. A new change on th
 until that name is in their list. The real app cannot be run through it by a test: its data folder is the user's.
 
 ## Change together
+
+**Two versions talk to each other**, so what is below cannot change in one of them. A new value is left alone by the versions
+already out there, which then cannot update by themselves until it is gone: do not add one that they may have to read.
+`What_two_versions_say_to_each_other_keeps_its_form` pins all of it.
+
+| What | Between |
+|---|---|
+| `DevOpsDeck-update.json`: the fields of `SwapState`, the names in `SwapStep` and `SwapOutcome`. A new field is ignored by an older version, which writes the state without it | The old version writes it, the new one's installer goes on with it, the old one reads the end |
+| `--install-update`, `ready`, `go`, then a line of `InstanceMessage`, and that the input ends with the app | The old version starts the new one's installer |
+| `--view settings --action tab:about`, the single instance's name and its messages | The new version's installer starts the old one again |
+| `DevOpsDeck.exe`, `DevOpsDeck-<version>/`, `DevOpsDeck-update.lock`, the settings' copy | Either finds what the other left |
+| The events `Local\DevOpsDeck.Instance.Opened` and `.Works` | The new version and its own installer |
 
 The form of the file is written by `tools/release/make-update-file.ps1` and read by `UpdateReader`;
 `MakeUpdateFileTests` runs the script and reads what it made. The form of a version is in `UpdateVersion` and in the

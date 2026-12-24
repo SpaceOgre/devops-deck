@@ -18,7 +18,7 @@ The log keeps failed requests, refreshes and actions by name and status: never t
 
 A downloaded app asks GitHub once a day whether there is a new version. The request says nothing about you or your work, and your token is not sent. Turn it off in [Settings › About](place:settings-about). An app you built yourself never asks.
 
-On Windows, **Restart and update** installs it: the app closes, the new version takes its place, and it opens again. Nothing is installed until you press it. If the new version does not start, the one before comes back with your settings as they were. Your drafts and everything else stay as they are either way.
+On Windows, **Restart and update** installs it: the app closes, the new version takes its place, and it opens again. Nothing is installed until you press it. If the new version fails, the one before comes back with your settings as they were. Your drafts and everything else stay as they are either way.
 
 ## Clear stored lists
 

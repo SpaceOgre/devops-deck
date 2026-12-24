@@ -36,8 +36,10 @@ public sealed partial class UpdatesViewModel : ObservableObject, IDisposable
     /// <summary>Whether a newer version is known: its card shows, and the menu's dot.</summary>
     public bool HasOffer => State.Offer is not null;
 
-    /// <summary>What the menu's dot means, for the tooltip and a screen reader.</summary>
-    public string? Note => HasOffer ? "A new version is out" : null;
+    /// <summary>What the menu's dot means, for the tooltip and a screen reader; null for no dot.</summary>
+    public string? Note => UpdateNews.NoteOf(_updates);
+
+    public bool HasNote => Note is not null;
 
     public string OfferTitle => State.Phase switch
     {
@@ -77,6 +79,9 @@ public sealed partial class UpdatesViewModel : ObservableObject, IDisposable
 
     public bool HasProblem => State.Problem != UpdateProblem.None;
 
+    /// <summary>The card with the problem is on the screen.</summary>
+    public void ProblemShown() => _updates.ProblemShown();
+
     public string ProblemTitle => State.Problem switch
     {
         UpdateProblem.NoAnswer => "Could not look for a new version",
@@ -107,7 +112,7 @@ public sealed partial class UpdatesViewModel : ObservableObject, IDisposable
         UpdateProblem.NotInstallable => "Its form is a later one. Get it in the browser.",
         UpdateProblem.InUse => "Another program held the app's files: a virus scanner, or DevOpsDeck open for another person on this computer. Try again in a while, or get the new version in the browser.",
         UpdateProblem.NotInstalled => $"It was interrupted, or the app's folder did not take the files. You still have {Current}.",
-        UpdateProblem.PutBack => $"Version {State.Failed} did not start on this computer, twice. It is not offered again.",
+        UpdateProblem.PutBack => $"Version {State.Failed} failed twice on this computer. It is not offered again.",
         _ => string.Empty,
     };
 

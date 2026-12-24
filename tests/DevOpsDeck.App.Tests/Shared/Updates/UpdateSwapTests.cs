@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Security.Cryptography;
 using DevOpsDeck.App.Shared.Updates;
+using DevOpsDeck.App.Shell;
 using DevOpsDeck.App.Tests.Support;
 using TUnit.Core.Enums;
 
@@ -164,6 +165,76 @@ public sealed class UpdateSwapTests : IDisposable
 
         await Assert.That(State.Exists).IsFalse();
         await Assert.That(Directory.Exists(InProgram("DevOpsDeck-1.2.0"))).IsTrue();
+    }
+
+    /// <summary>
+    /// Two versions read and write these: a name that changes here is not understood by the versions already out there
+    /// ("Change together" in docs/agents/updates.md).
+    /// </summary>
+    [Test]
+    public async Task What_two_versions_say_to_each_other_keeps_its_form()
+    {
+        State.Write(new SwapState(SwapStep.Ended, "1.1.0", "1.2.0", ["a.dll"], ["b.dll"], HasSettings: true, SwapOutcome.DidNotStart, IsTold: true));
+        var text = await File.ReadAllTextAsync(InProgram("DevOpsDeck-update.json"));
+
+        await Assert.That(string.Concat(text.Where(c => !char.IsWhiteSpace(c)))).IsEqualTo(
+            """{"step":"Ended","from":"1.1.0","to":"1.2.0","oldFiles":["a.dll"],"newFiles":["b.dll"],"hasSettings":true,"outcome":"DidNotStart","isTold":true}""");
+        await Assert.That(string.Join(' ', Enum.GetNames<SwapStep>())).IsEqualTo("Unknown Unpacking Prepared Replacing PuttingBack Installed Ended");
+        await Assert.That(string.Join(' ', Enum.GetNames<SwapOutcome>())).IsEqualTo("None Cancelled InUse NotWritten DidNotStart Unknown");
+        string[] words = [InstallerProcess.Argument, InstallerProcess.Ready, InstallerProcess.Go, UpdateStart.OpenedName("x"), UpdateStart.WorksName("x"), string.Join(' ', AppStart.AtAbout)];
+        await Assert.That(string.Join('|', words)).IsEqualTo(@"--install-update|ready|go|Local\x.Opened|Local\x.Works|--view settings --action tab:about");
+        await Assert.That((AppFiles.Exe, AppFiles.FolderOf("1.2.0"), SwapFile.Name, SingleInstance.AppIdentity, InstanceMessage.Show))
+            .IsEqualTo(("DevOpsDeck.exe", "DevOpsDeck-1.2.0", "DevOpsDeck-update.json", "DevOpsDeck.Instance", "DevOpsDeck/1 show"));
+    }
+
+    [Test]
+    [Arguments("\"Mending\"", "\"None\"")]
+    [Arguments("7", "\"None\"")]
+    [Arguments("{ \"name\": \"Mending\" }", "\"None\"")]
+    [Arguments("\"Ended\"", "\"TooWarm\"")]
+    [Arguments("\"Installed\"", "null")]
+    public async Task What_a_later_version_says_is_left_as_it_is(string step, string outcome)
+    {
+        Next();
+        var text = $$"""{ "step": {{step}}, "from": "1.1.0", "to": "1.2.0", "oldFiles": [], "newFiles": ["libSkiaSharp.dll"], "outcome": {{outcome}}, "mood": 3 }""";
+        await File.WriteAllTextAsync(InProgram(SwapFile.Name), text);
+        await Assert.That(State.Read()!.IsKnown).IsFalse();
+
+        Swap().CleanUp();
+        Swap().Told();
+        await Assert.That(Swap().Untold()).IsNull();
+        await Assert.That(await Swap().PrepareAsync(Offer(), CancellationToken.None)).IsEqualTo(PrepareResult.InUse);
+
+        await Assert.That(await File.ReadAllTextAsync(InProgram(SwapFile.Name))).IsEqualTo(text);
+        await Assert.That(File.Exists(InProgram("DevOpsDeck-1.2.0", "libSkiaSharp.dll"))).IsTrue();
+    }
+
+    /// <summary>What was not told is still there after any number of starts; told, it goes with what the update left.</summary>
+    [Test]
+    public async Task What_the_person_was_not_told_stays()
+    {
+        Next();
+        State.Write(Installed() with { Step = SwapStep.Ended, Outcome = SwapOutcome.DidNotStart });
+        Swap().CleanUp();
+        Swap().CleanUp();
+        await Assert.That(Swap().Untold()!.To).IsEqualTo("1.2.0");
+
+        Swap().Told();
+        await Assert.That((Swap().Untold(), State.Exists, Directory.Exists(InProgram("DevOpsDeck-1.2.0")))).IsEqualTo(((SwapState?)null, false, false));
+    }
+
+    [Test]
+    public async Task An_exe_that_is_gone_is_held_by_nobody()
+    {
+        var files = new ProgramFiles(Program, Installed());
+        await Assert.That(files.IsFree(TimeSpan.Zero)).IsTrue();
+        using (new FileStream(InProgram("DevOpsDeck.exe"), FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            await Assert.That(files.IsFree(TimeSpan.Zero)).IsFalse();
+        }
+
+        File.Delete(InProgram("DevOpsDeck.exe"));
+        await Assert.That(files.IsFree(TimeSpan.Zero)).IsTrue();
     }
 
     [Test]
