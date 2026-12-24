@@ -104,7 +104,7 @@ public class DeployFromBranchTests
             "Started orders-api Deploy run 20261214.4 (run 9150): feature/export-retry @ 3f9c2ab to Test.");
 
         // The page names it by its branch and commit from the answer on.
-        var sent = StartedRuns.For(test.Services.Connection.Current!).Sent.Single();
+        var sent = StartedRuns.For(test.Services.Connection.Primary!).Sent.Single();
         await Assert.That(sent.Run.SourceBranch).IsEqualTo("refs/heads/feature/export-retry");
         await Assert.That(sent.Run.Commit).IsEqualTo(Retry);
     }
@@ -247,14 +247,14 @@ public class DeployFromBranchTests
         // Also where nothing is known to run: the rule is the branch's, not what it replaces.
         var other = page.Targets.Lists!.Target("orders-api/Test")!;
         var prod = page.Targets.Lists!.Target("orders-api/Prod")! with { Current = null, History = [] };
-        using var alone = new DeployForm(test.Services.Connection.Current!, other, [other, prod], [], () => null);
+        using var alone = new DeployForm(test.Services.Connection.Primary!, other, [other, prod], [], () => null);
         await alone.WhenCheckedAsync();
         await Assert.That(alone.RequiredName).IsEqualTo("Prod");
         await Assert.That(alone.Warning!).StartsWith("Prod is production. What it runs now is not known, so the branch main may be older.");
 
         // And over the very same commit, which is the one case that is not unknown.
         var same = prod with { Current = other.Deployments[0] with { RunId = 9300, Label = "main @ 5d1e7a2", Version = null, SourceRef = "refs/heads/main", Commit = Main } };
-        using var again = new DeployForm(test.Services.Connection.Current!, other, [other, same], [], () => null);
+        using var again = new DeployForm(test.Services.Connection.Primary!, other, [other, same], [], () => null);
         await again.WhenCheckedAsync();
         await Assert.That(again.RequiredName).IsEqualTo("Prod");
         await Assert.That(again.ConfirmsOnEnter).IsFalse();
@@ -314,7 +314,7 @@ public class DeployFromBranchTests
                 break;
             default:
                 await Assert.That(test.Services.Connection.ApplyProfile(
-                    Mode("branch", ["Test"], ["release/*"], null)(test.Services.Connection.Current!.Profile), null)).IsTrue();
+                    Mode("branch", ["Test"], ["release/*"], null)(test.Services.Connection.Primary!.Profile), null)).IsTrue();
                 break;
         }
 
@@ -325,7 +325,7 @@ public class DeployFromBranchTests
         await Assert.That(Sent(fixtures).Single().Body).Contains("previewRun");
         await Assert.That(form.State).IsEqualTo(DryRunState.NotChecked);
         await Assert.That(form.IsReady).IsFalse();
-        await Assert.That(StartedRuns.For(test.Services.Connection.Current!).Sent).IsEmpty();
+        await Assert.That(StartedRuns.For(test.Services.Connection.Primary!).Sent).IsEmpty();
     }
 
     [Test]
@@ -383,7 +383,7 @@ public class DeployFromBranchTests
         using var test = fixtures.Services();
         using var page = await OpenAsync(test);
         var target = page.Targets.Lists!.Target("orders-api/Test")!;
-        using var form = new DeployForm(test.Services.Connection.Current!, target, [target], [], () => null, time: fixtures.Time);
+        using var form = new DeployForm(test.Services.Connection.Primary!, target, [target], [], () => null, time: fixtures.Time);
         await Assert.That(form.Fill("mode:Trial")).IsTrue();
         await UntilAsync(form.Source, () => form.Source.Matches.Count > 0, "the branches");
 
@@ -466,7 +466,7 @@ public class DeployFromBranchTests
             .EndsWith("main @ 5d1e7a2 to Test. Azure DevOps says it builds 8a0b1c2, not the commit checked (5d1e7a2): look at the run before anyone approves it.");
 
         // The page shows the commit that is built, not the one asked for.
-        await Assert.That(StartedRuns.For(test.Services.Connection.Current!).Sent.Single().Run.Commit).IsEqualTo(Moved);
+        await Assert.That(StartedRuns.For(test.Services.Connection.Primary!).Sent.Single().Run.Commit).IsEqualTo(Moved);
         await Assert.That(page.Targets.Lists!.Target("orders-api/Test")!.Incoming.Single(d => d.RunId == 9150).Label).IsEqualTo("main @ 8a0b1c2");
     }
 
@@ -482,7 +482,7 @@ public class DeployFromBranchTests
 
         await Assert.That(await test.Services.Actions.LastRun).IsEqualTo(ActionOutcome.Sent);
         await Assert.That(test.Services.Actions.LastResult!.Message).EndsWith("main @ 5d1e7a2 to Test. Azure DevOps did not say which commit it builds.");
-        await Assert.That(StartedRuns.For(test.Services.Connection.Current!).Sent.Single().Run.Commit).IsEqualTo(Main);
+        await Assert.That(StartedRuns.For(test.Services.Connection.Primary!).Sent.Single().Run.Commit).IsEqualTo(Main);
     }
 
     [Test]
@@ -495,7 +495,7 @@ public class DeployFromBranchTests
         var testTarget = lists.Target("orders-api/Test")!;
         var prod = lists.Target("orders-api/Prod")!;
         DeployForm OpenOn(TargetDeployments shown, DeployVersion? version = null) => new(
-            test.Services.Connection.Current!, testTarget, [testTarget, shown], [version ?? new DeployVersion("v2.8.0", new VersionNumber(2, 8, 0))], () => null);
+            test.Services.Connection.Primary!, testTarget, [testTarget, shown], [version ?? new DeployVersion("v2.8.0", new VersionNumber(2, 8, 0))], () => null);
         DeployForm Open(Deployment? current) => OpenOn(prod with { Current = current });
 
         using var versioned = Open(prod.Current);
@@ -528,7 +528,7 @@ public class DeployFromBranchTests
         using var test = fixtures.Services();
         using var page = await OpenAsync(test);
         var target = page.Targets.Lists!.Target("orders-api/Test")!;
-        DeployForm Open(TargetDeployments shown) => new(test.Services.Connection.Current!, shown, [shown], [], () => null);
+        DeployForm Open(TargetDeployments shown) => new(test.Services.Connection.Primary!, shown, [shown], [], () => null);
         var some = target.Deployments[0];
 
         using var unknown = Open(target with { Incoming = [], UnknownRuns = [new UnknownRun(9200, "no")] });
@@ -559,7 +559,7 @@ public class DeployFromBranchTests
         using var fixtures = new DefaultFixtures();
         using var test = fixtures.Services();
         using var page = await OpenAsync(test);
-        var connection = test.Services.Connection.Current!;
+        var connection = test.Services.Connection.Primary!;
         var target = page.Targets.Lists!.Target("orders-api/Test")!;
         ActiveConnection? now = connection;
         using var form = new DeployForm(connection, target, [target], [], () => null, () => now);
@@ -596,7 +596,7 @@ public class DeployFromBranchTests
         await CheckAsync(form);
         await Assert.That(form.IsReady).IsTrue();
         await Assert.That(test.Services.Connection.ApplyProfile(
-            Mode("branch", ["Test"], ["release/*"], null)(test.Services.Connection.Current!.Profile), null)).IsTrue();
+            Mode("branch", ["Test"], ["release/*"], null)(test.Services.Connection.Primary!.Profile), null)).IsTrue();
 
         var stopped = await Assert.That(async () => await form.SendAsync(CancellationToken.None)).Throws<ActionNotSentException>();
 
@@ -618,7 +618,7 @@ public class DeployFromBranchTests
         await CheckAsync(form);
         await Assert.That(form.IsReady).IsTrue();
         await Assert.That(test.Services.Connection.ApplyProfile(
-            Mode("branch", ["Test"], ["release/*"], null)(test.Services.Connection.Current!.Profile), null)).IsTrue();
+            Mode("branch", ["Test"], ["release/*"], null)(test.Services.Connection.Primary!.Profile), null)).IsTrue();
 
         var stopped = await Assert.That(async () => await form.SendAsync(CancellationToken.None)).Throws<ActionNotSentException>();
 
@@ -743,8 +743,8 @@ public class DeployFromBranchTests
     internal static async Task<DeploymentsViewModel> OpenAsync(TestServices test, Func<ConnectionProfile, ConnectionProfile> profile)
     {
         test.Services.Connection.LoadSaved();
-        test.Services.Connection.ApplyProfile(profile(test.Services.Connection.Current!.Profile), null);
-        var page = new DeploymentsViewModel(test.Services.Connection.Current!, test.Services);
+        test.Services.Connection.ApplyProfile(profile(test.Services.Connection.Primary!.Profile), null);
+        var page = new DeploymentsViewModel(test.Services.Connection.Primary!, test.Services);
         page.OnShown();
         await page.WhenLoadedAsync();
         return page;

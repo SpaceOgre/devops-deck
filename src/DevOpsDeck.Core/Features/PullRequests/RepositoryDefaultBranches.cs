@@ -43,7 +43,7 @@ public sealed class RepositoryDefaultBranches(ActiveConnection connection, ISnap
     public static string SourceKey(ActiveConnection connection)
     {
         ArgumentNullException.ThrowIfNull(connection);
-        return $"git/repositories/{connection.ProjectId:N}";
+        return connection.Key.Source("git/repositories");
     }
 
     /// <summary>

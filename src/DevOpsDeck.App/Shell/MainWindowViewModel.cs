@@ -49,14 +49,14 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
 
         if (!FeatureRegistry.IsShownIn(page, Services.Settings.Current))
         {
-            page = _registry.StartPage(Services.Connection.Current) is { } start ? _registry.FindPage(start) : null;
+            page = _registry.StartPage(Services.Connection.Primary) is { } start ? _registry.FindPage(start) : null;
             if (page is null || string.Equals(page.Key, SettingsPage, StringComparison.OrdinalIgnoreCase))
             {
                 return null;
             }
         }
 
-        return IsAvailable(page) && (!page.RequiresConnection || Services.Connection.Current is not null) ? page : null;
+        return IsAvailable(page) && (!page.RequiresConnection || Services.Connection.Primary is not null) ? page : null;
     }
 
     [ObservableProperty]
@@ -200,7 +200,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
         // The saved connection is loaded after the window's view model is built and raises no Changed, so the rail
         // built in the constructor would lack the pages only that connection has (Deployments).
         BuildRail();
-        var key = requested is not null && _registry.FindPage(requested) is { } page && IsAvailable(page) ? requested : _registry.StartPage(Services.Connection.Current) ?? HomePage;
+        var key = requested is not null && _registry.FindPage(requested) is { } page && IsAvailable(page) ? requested : _registry.StartPage(Services.Connection.Primary) ?? HomePage;
         Show(key, byUser: false);
         Notifications.Start();
     }
@@ -240,7 +240,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
             ?? throw new ArgumentException($"No page named '{pageKey}' is registered.", nameof(pageKey));
         if (!IsAvailable(page))
         {
-            if (_registry.StartPage(Services.Connection.Current) is not { } start || _registry.FindPage(start) is not { } other
+            if (_registry.StartPage(Services.Connection.Primary) is not { } start || _registry.FindPage(start) is not { } other
                 || ReferenceEquals(other, page))
             {
                 return;
@@ -249,7 +249,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
             page = other;
         }
 
-        if (page.RequiresConnection && Services.Connection.Current is null && _registry.FindPage(ConnectPage) is { } connect)
+        if (page.RequiresConnection && Services.Connection.Primary is null && _registry.FindPage(ConnectPage) is { } connect)
         {
             page = connect;
         }
@@ -335,7 +335,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
     {
         ArgumentNullException.ThrowIfNull(feed);
         var settings = Services.Settings.Current;
-        var connection = Services.Connection.Current;
+        var connection = Services.Connection.Primary;
         string? off = null;
         string? leftOut = null;
         foreach (var key in feed.OtherPages.Prepend(feed.SummaryPage))
@@ -553,7 +553,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
         }
 
         // The app's own items (a help topic) need no connection; every other kind's id belongs to one.
-        if (Services.Connection.Current is null && !kind.IsLocal)
+        if (Services.Connection.Primary is null && !kind.IsLocal)
         {
             Panes.Notice = $"Cannot open {item}: not connected to Azure DevOps.";
             return (Opened.Not, null);
@@ -676,17 +676,17 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
             Show(
                 shown is not null && _registry.FindPage(shown) is { } page && !page.RecreateOnConnectionChange && IsAvailable(page)
                     ? shown
-                    : _registry.StartPage(Services.Connection.Current) ?? HomePage,
+                    : _registry.StartPage(Services.Connection.Primary) ?? HomePage,
                 byUser: false);
         }
         else if (CurrentPageKey is { } key && _registry.FindPage(key) is { } current && !IsAvailable(current))
         {
             // A page kept across connections that this connection lacks: never leave the user on it.
-            Show(_registry.StartPage(Services.Connection.Current) ?? HomePage, byUser: false);
+            Show(_registry.StartPage(Services.Connection.Primary) ?? HomePage, byUser: false);
         }
     }
 
-    private bool IsAvailable(PageDefinition page) => _registry.IsAvailable(page, Services.Connection.Current);
+    private bool IsAvailable(PageDefinition page) => _registry.IsAvailable(page, Services.Connection.Primary);
 
     // A setting turned a page off or on, moved it or changed what a page shows: the view model of a page that went (or
     // whose shape changed) goes, so it stops its reads; the rail follows. The page shown is built again, or left for the
@@ -717,7 +717,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
         }
 
         var rail = RailTop.Concat(RailBottom).Select(r => r.Key);
-        var now = _registry.AvailablePages(Services.Connection.Current).Where(p => p.Placement != RailPlacement.None).Select(p => p.Key);
+        var now = _registry.AvailablePages(Services.Connection.Primary).Where(p => p.Placement != RailPlacement.None).Select(p => p.Key);
         if (!rail.SequenceEqual(now, StringComparer.OrdinalIgnoreCase))
         {
             BuildRail();
@@ -738,7 +738,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
     {
         RailTop.Clear();
         RailBottom.Clear();
-        foreach (var page in _registry.AvailablePages(Services.Connection.Current).Where(p => p.Placement != RailPlacement.None))
+        foreach (var page in _registry.AvailablePages(Services.Connection.Primary).Where(p => p.Placement != RailPlacement.None))
         {
             var item = new RailItemViewModel(page.Key, page.Title, page.IconKey, page.Shortcut, NavigateToCommand)
             {

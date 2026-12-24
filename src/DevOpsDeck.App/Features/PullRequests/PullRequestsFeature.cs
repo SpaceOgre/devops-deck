@@ -41,7 +41,7 @@ public static class PullRequestsFeature
             "Pull requests",
             KindIcons.PullRequest,
             RailPlacement.Top,
-            context => new PullRequestsViewModel(context.Services.Connection.Current!, context.Services, context.Panes))
+            context => new PullRequestsViewModel(context.Services.Connection.Primary!, context.Services, context.Panes))
         {
             RequiresConnection = true,
             ListsKinds = [ItemKind],
@@ -76,7 +76,7 @@ public static class PullRequestsFeature
     // "4821" or "!4821", while connected.
     private static PullRequestItemTab? OpenItem(FeatureContext context, string id) =>
         int.TryParse(id.TrimStart('!'), NumberStyles.None, CultureInfo.InvariantCulture, out var number) && number > 0
-            && context.Services.Connection.Current is { } connection
+            && context.Services.Connection.Primary is { } connection
             ? new PullRequestItemTab(number, connection, context.Services, context.Navigator)
             : null;
 

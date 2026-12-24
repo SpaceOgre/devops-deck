@@ -35,7 +35,7 @@ public static class Disconnect
     public static ActionAvailability Check(ConnectionService connection)
     {
         ArgumentNullException.ThrowIfNull(connection);
-        return connection.Current is null ? ActionAvailability.Unavailable("Not connected.") : ActionAvailability.Available;
+        return connection.Primary is null ? ActionAvailability.Unavailable("Not connected.") : ActionAvailability.Available;
     }
 
     /// <summary>Disconnect as an action: the dialog names what goes, and the send is <see cref="ConnectionService.DisconnectAsync"/>, then the files for Claude.</summary>
@@ -90,7 +90,7 @@ public static class Disconnect
         {
             await connection.DisconnectAsync();
         }
-        catch (Exception ex) when (ex is not OutOfMemoryException && connection.Current is null)
+        catch (Exception ex) when (ex is not OutOfMemoryException && connection.Primary is null)
         {
             failure = ex;
         }

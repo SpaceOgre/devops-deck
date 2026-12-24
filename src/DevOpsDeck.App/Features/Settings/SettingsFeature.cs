@@ -38,7 +38,7 @@ public static class SettingsFeature
     private static IEnumerable<PaletteCommand> TokenCommands(FeatureContext context)
     {
         var navigator = context.Navigator;
-        if (context.Services.Connection.Current is null)
+        if (context.Services.Connection.Primary is null)
         {
             yield break;
         }
@@ -71,7 +71,7 @@ public static class SettingsFeature
     private static IEnumerable<PaletteCommand> LocalFolderCommands(FeatureContext context)
     {
         var navigator = context.Navigator;
-        if (context.Services.Connection.Current is null)
+        if (context.Services.Connection.Primary is null)
         {
             yield break;
         }
@@ -90,7 +90,7 @@ public static class SettingsFeature
     {
         var services = context.Services;
         var navigator = context.Navigator;
-        if (services.Connection.Current is not { } current)
+        if (services.Connection.Primary is not { } current)
         {
             yield break;
         }
@@ -123,7 +123,7 @@ public static class SettingsFeature
     private static IEnumerable<PaletteCommand> CacheCommands(FeatureContext context)
     {
         var services = context.Services;
-        if (services.Connection.Current is not { } current)
+        if (services.Connection.Primary is not { } current)
         {
             yield break;
         }

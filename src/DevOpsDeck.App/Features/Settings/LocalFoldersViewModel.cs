@@ -55,8 +55,8 @@ public sealed partial class LocalFoldersViewModel : ObservableObject, IDisposabl
     private readonly AppServices _services;
     private readonly LocalCheckouts _local;
     private CancellationTokenSource? _find;
-    private string? _readFor;
-    private (string Key, Task Task)? _listing;
+    private (ProjectKey Project, string Name)? _readFor;
+    private ((ProjectKey Project, string Name) Key, Task Task)? _listing;
     private bool _reading;
 
     public LocalFoldersViewModel(AppServices services)
@@ -358,14 +358,14 @@ public sealed partial class LocalFoldersViewModel : ObservableObject, IDisposabl
 
     private async Task LoadAsync()
     {
-        if (_services.Connection.Current is not { } connection)
+        if (_services.Connection.Primary is not { } connection)
         {
             Reset();
             Status = "Not connected.";
             return;
         }
 
-        var key = Key!;
+        var key = Key!.Value;
         if (_readFor != key)
         {
             // Shown again while it is being read: the one request.
@@ -386,9 +386,10 @@ public sealed partial class LocalFoldersViewModel : ObservableObject, IDisposabl
         await ReadFoldersAsync();
     }
 
-    private string? Key => _services.Connection.Current is { } connection ? $"{connection.CacheKey}|{connection.Project}" : null;
+    // With the name: a renamed project's rows hold the old one.
+    private (ProjectKey Project, string Name)? Key => _services.Connection.Primary is { } connection ? (connection.Key, connection.Project) : null;
 
-    private async Task ListAsync(ActiveConnection connection, string key)
+    private async Task ListAsync(ActiveConnection connection, (ProjectKey Project, string Name) key)
     {
         try
         {

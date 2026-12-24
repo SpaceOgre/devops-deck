@@ -45,7 +45,7 @@ public static class LoadPipelineRuns
     public static string SourceKey(ActiveConnection connection)
     {
         ArgumentNullException.ThrowIfNull(connection);
-        return $"build/runs/mine/{connection.ProjectId:N}";
+        return connection.Key.Source("build/runs/mine");
     }
 
     /// <param name="connection">The active connection.</param>

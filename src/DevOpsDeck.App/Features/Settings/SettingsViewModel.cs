@@ -330,7 +330,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IActionPage, I
 
         if (After(name, MergeQueuePageActionPrefix) is { } queue)
         {
-            return !string.IsNullOrWhiteSpace(_services.Connection.Current?.Profile.MergeQueue?.StatusContext)
+            return !string.IsNullOrWhiteSpace(_services.Connection.Primary?.Profile.MergeQueue?.StatusContext)
                 && OnOff(queue, on => _ = _services.Settings.Update(s => s with { MergeQueue = s.MergeQueueOptions with { ShowPage = on } }));
         }
 
@@ -362,7 +362,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IActionPage, I
             return true;
         }
 
-        return _services.Connection.Current is not null && StartConnectionAction(name);
+        return _services.Connection.Primary is not null && StartConnectionAction(name);
     }
 
     public void Dispose()

@@ -329,8 +329,8 @@ public class DeployConfirmTests
         test.Services.Connection.LoadSaved();
         Hide(fixtures, 9118);
         // A page keeps the targets read, so the dialog's read is under a minute old at Confirm.
-        using var page = DeploymentLists.Acquire(test.Services.Connection.Current!, test.Services.Sync);
-        using var tab = new PipelineRunItemTab(9125, test.Services.Connection.Current!, test.Services);
+        using var page = DeploymentLists.Acquire(test.Services.Connection.Primary!, test.Services.Sync);
+        using var tab = new PipelineRunItemTab(9125, test.Services.Connection.Primary!, test.Services);
         tab.OnShown();
         await tab.WhenIdleAsync();
         var pipeline = test.Services.Actions;

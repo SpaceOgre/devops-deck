@@ -4,10 +4,10 @@ using DevOpsDeck.AzureDevOps;
 namespace DevOpsDeck.App.Shared.People;
 
 /// <summary>
-/// The names of people read by id on one connection (Identities - Read Identities on the identity service, through
+/// The names of people read by id in one session (Identities - Read Identities on the identity service, through
 /// <see cref="IdentitiesClient"/>), for person mentions nothing else names. Each id is asked for at most once per run:
 /// an id read keeps its name, and one not returned, or asked for in a read that failed, is remembered as unknown, so
-/// selecting the pull request again asks nothing. A descriptor read with a name goes to the connection's
+/// selecting the pull request again asks nothing. A descriptor read with a name goes to the session's
 /// <see cref="PersonDescriptors"/>, so the mention gets its picture; it is one Azure DevOps sent for that id. In memory
 /// for the run: a new connection (disconnect, another organisation, Clear stored lists) starts empty. Holds no Avalonia
 /// type.

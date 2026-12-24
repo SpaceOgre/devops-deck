@@ -93,7 +93,7 @@ public class BacklogStoryFoldWindowTests
     {
         var problems = await ShellWindow.RunAsync(async (window, shell, test, found) =>
         {
-            var connection = test.Services.Connection.Current!;
+            var connection = test.Services.Connection.Primary!;
             var states = new WorkItemStatesCache(connection, test.Snapshots, test.Time);
             var snapshot = await LoadBacklog.RunAsync(connection, states, test.Time, CancellationToken.None);
             var sprint = snapshot.Sprints.Single(s => s.Name == "Sprint 25");

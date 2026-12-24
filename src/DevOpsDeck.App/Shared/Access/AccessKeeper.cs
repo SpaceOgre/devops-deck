@@ -64,7 +64,7 @@ public sealed partial class AccessKeeper : ObservableObject
             return Checked;
         }
 
-        return Checked = _connection.Current is { } connection && Current.Areas is { Count: > 0 } areas
+        return Checked = _connection.Primary is { } connection && Current.Areas is { Count: > 0 } areas
             ? CheckAsync(connection, areas)
             : Task.CompletedTask;
     }
@@ -76,7 +76,7 @@ public sealed partial class AccessKeeper : ObservableObject
         try
         {
             var answers = await Task.WhenAll(areas.Select(async area => (Area: area, Failure: await AskAsync(connection, area))));
-            if (!ReferenceEquals(connection, _connection.Current))
+            if (!ReferenceEquals(connection, _connection.Primary))
             {
                 return;
             }
@@ -98,7 +98,7 @@ public sealed partial class AccessKeeper : ObservableObject
         finally
         {
             IsChecking = false;
-            if (_connection.Current is { } now && !ReferenceEquals(connection, now))
+            if (_connection.Primary is { } now && !ReferenceEquals(connection, now))
             {
                 // The connection changed while asking: the answers were another's.
                 _ = CheckAsync();
@@ -121,7 +121,7 @@ public sealed partial class AccessKeeper : ObservableObject
 
     private void OnReadEnded(object? sender, SyncReadEnd end)
     {
-        if (_connection.Current is not { } connection || connection.CacheKey != end.Connection)
+        if (_connection.Primary is not { } connection || connection.CacheKey != end.Connection)
         {
             return;
         }
@@ -169,7 +169,7 @@ public sealed partial class AccessKeeper : ObservableObject
         try
         {
             var failure = await AskAsync(connection, area);
-            if (!ReferenceEquals(connection, _connection.Current))
+            if (!ReferenceEquals(connection, _connection.Primary))
             {
                 return;
             }

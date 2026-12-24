@@ -21,7 +21,7 @@ public sealed partial class ReplaceTokenPrompt(
     /// <summary>Opens the dialog for the current connection; true once the token was replaced, false when it was closed.</summary>
     public async Task<bool> AskAsync()
     {
-        if (IsOpen || connection.Current is not { } current)
+        if (IsOpen || connection.Primary is not { } current)
         {
             return false;
         }
@@ -189,7 +189,7 @@ public sealed partial class ReplaceTokenViewModel : ObservableObject, IDisposabl
 
     private async Task SaveAsync(string token, Guid userId, string name, bool isOtherPerson)
     {
-        if (!ReferenceEquals(_current, _connection.Current))
+        if (!ReferenceEquals(_current, _connection.Primary))
         {
             Cancel();
             return;

@@ -28,7 +28,7 @@ public class ConnectionSwitcherTests
         var switching = switcher.SwitchAsync(_project, _alpha, keepProfile: true);
 
         await Assert.That(test.Services.Actions.Pending!.Title).IsEqualTo("Discard your plan and switch?");
-        await Assert.That(test.Services.Connection.Current!.Team).IsEqualTo("Sample Project Team");
+        await Assert.That(test.Services.Connection.Primary!.Team).IsEqualTo("Sample Project Team");
         await Assert.That(plan.IsDiscarded).IsFalse();
         if (confirm)
         {
@@ -40,7 +40,7 @@ public class ConnectionSwitcherTests
         }
 
         await Assert.That(await switching).IsEqualTo(confirm);
-        await Assert.That(test.Services.Connection.Current!.Team).IsEqualTo(confirm ? "Alpha Team" : "Sample Project Team");
+        await Assert.That(test.Services.Connection.Primary!.Team).IsEqualTo(confirm ? "Alpha Team" : "Sample Project Team");
         await Assert.That(plan.IsDiscarded).IsEqualTo(confirm);
         await Assert.That(test.Services.Actions.PendingUndo).IsNull();
         if (confirm)
@@ -53,24 +53,24 @@ public class ConnectionSwitcherTests
     public async Task The_project_and_team_in_use_are_not_saved_again()
     {
         using var test = Connected();
-        var before = test.Services.Connection.Current!;
+        var before = test.Services.Connection.Primary!;
 
         var switched = await test.Services.Switcher.SwitchAsync(_project, new ConnectOption(before.TeamId, before.Team), keepProfile: true);
 
         await Assert.That(switched).IsFalse();
-        await Assert.That(test.Services.Connection.Current).IsSameReferenceAs(before);
+        await Assert.That(test.Services.Connection.Primary).IsSameReferenceAs(before);
     }
 
     [Test]
     public async Task Without_a_saved_token_the_old_one_stays_and_the_notice_says_why()
     {
         using var test = Connected();
-        var before = test.Services.Connection.Current!;
+        var before = test.Services.Connection.Primary!;
         test.Secrets.Delete("pat/sample-org");
 
         await Assert.That(await test.Services.Switcher.SwitchAsync(_project, _alpha, keepProfile: true)).IsFalse();
 
-        await Assert.That(test.Services.Connection.Current).IsSameReferenceAs(before);
+        await Assert.That(test.Services.Connection.Primary).IsSameReferenceAs(before);
         await Assert.That(test.Services.Actions.LastResult!.Succeeded).IsFalse();
         await Assert.That(test.Services.Actions.LastResult.Message).Contains("No saved token for sample-org");
     }
@@ -89,12 +89,12 @@ public class ConnectionSwitcherTests
 
         using var test = Connected(handler);
         ApplyKept(test);
-        var before = test.Services.Connection.Current;
+        var before = test.Services.Connection.Primary;
         var (profile, text) = Read(ImportText.Replace("Sample Project", project, StringComparison.Ordinal));
 
         await Assert.That(await test.Services.Switcher.ApplyAsync(profile, text, "Imported")).IsFalse();
 
-        await Assert.That(test.Services.Connection.Current).IsSameReferenceAs(before);
+        await Assert.That(test.Services.Connection.Primary).IsSameReferenceAs(before);
         await Assert.That(test.Services.Connection.ProfileDocument).IsEqualTo(KeptText);
         await Assert.That(test.Services.Actions.LastResult!.Succeeded).IsFalse();
         await Assert.That(test.Services.Actions.LastResult.Message).StartsWith($"Imported was not applied, and nothing was changed. {why}");
@@ -110,7 +110,7 @@ public class ConnectionSwitcherTests
         ApplyKept(test);
         var file = folder.File("kept.profile.json");
         test.Dialogs.NextSave = file;
-        var before = test.Services.Connection.Current;
+        var before = test.Services.Connection.Primary;
         var (profile, text) = Read(ImportText);
         var actions = test.Services.Actions;
 
@@ -119,7 +119,7 @@ public class ConnectionSwitcherTests
         await Assert.That(actions.Pending.StartsOnCancel).IsTrue();
         await actions.RunOfferCommand.ExecuteAsync(null);
         await Assert.That(await File.ReadAllTextAsync(file)).Contains("queue/kept");
-        await Assert.That(test.Services.Connection.Current).IsSameReferenceAs(before);
+        await Assert.That(test.Services.Connection.Primary).IsSameReferenceAs(before);
         if (confirm)
         {
             actions.Confirm();
@@ -131,7 +131,7 @@ public class ConnectionSwitcherTests
 
         await Assert.That(await applying).IsEqualTo(confirm);
         await Assert.That(test.Services.Connection.ProfileDocument).IsEqualTo(confirm ? ImportText : KeptText);
-        await Assert.That(test.Services.Connection.Current!.Profile.MergeQueue!.StatusContext).IsEqualTo(confirm ? "queue/imported" : "queue/kept");
+        await Assert.That(test.Services.Connection.Primary!.Profile.MergeQueue!.StatusContext).IsEqualTo(confirm ? "queue/imported" : "queue/kept");
         await Assert.That(test.Handler.Requests).IsEmpty();
     }
 

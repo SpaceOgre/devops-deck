@@ -104,7 +104,7 @@ public class SettingsViewModelTests
 
         await Assert.That(viewModel.StartAction("merge-queue-page:off")).IsFalse();
 
-        var current = test.Services.Connection.Current!;
+        var current = test.Services.Connection.Primary!;
         await test.Services.Connection.SaveAsync(
             current.Organization, null, current.Project, current.ProjectId, current.Team, current.TeamId, "Test User", null,
             current.Profile with { MergeQueue = new MergeQueueSettings("release-train/position", "express") });

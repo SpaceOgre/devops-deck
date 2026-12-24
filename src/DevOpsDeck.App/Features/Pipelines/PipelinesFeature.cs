@@ -56,7 +56,7 @@ public static class PipelinesFeature
             "Pipelines",
             KindIcons.Pipelines,
             RailPlacement.Top,
-            context => new PipelinesViewModel(context.Services.Connection.Current!, context.Services, context.Panes))
+            context => new PipelinesViewModel(context.Services.Connection.Primary!, context.Services, context.Panes))
         {
             RequiresConnection = true,
             ListsKinds = [RunItemKind],
@@ -91,14 +91,14 @@ public static class PipelinesFeature
     // The build id ("9117"), while connected.
     private static PipelineRunItemTab? OpenRun(FeatureContext context, string id) =>
         int.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var number) && number > 0
-            && context.Services.Connection.Current is { } connection
+            && context.Services.Connection.Primary is { } connection
             ? new PipelineRunItemTab(number, connection, context.Services, context.Navigator, context.Panes)
             : null;
 
     // The approval's GUID, while connected.
     private static ApprovalItemTab? OpenApproval(FeatureContext context, string id) =>
         Guid.TryParse(id, CultureInfo.InvariantCulture, out var approval) && approval != Guid.Empty
-            && context.Services.Connection.Current is { } connection
+            && context.Services.Connection.Primary is { } connection
             ? new ApprovalItemTab(approval, connection, context.Services, context.Navigator)
             : null;
 

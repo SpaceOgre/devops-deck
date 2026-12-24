@@ -54,7 +54,7 @@ public sealed class PipelineRunItemTab : ItemTab<Snapshot<PipelineRunSnapshot>>,
         KeepUp(_visibility, () => connection.Http.LastRateLimit, () => services.Actions.IsBusy);
         _sightings = ListSightings.For(connection);
         _sightings.ItemsSeen += OnSeen;
-        Detail = new PipelineRunDetailViewModel(this, services.Actions, services.Launcher, services.Clipboard, () => _rows, services.Settings, () => services.Connection.Current)
+        Detail = new PipelineRunDetailViewModel(this, services.Actions, services.Launcher, services.Clipboard, () => _rows, services.Settings, () => services.Connection.Primary)
         {
             // A tab's cursor gets Ctrl+C only while its pane has the keyboard (beside, or in the main area).
             IsPaneFocused = panes is null ? null : () => panes.Side?.HasFocus(Ref) ?? panes.IsSideFocused,

@@ -135,7 +135,7 @@ public class PaneRefreshTests
         using var fixtures = new DefaultFixtures();
         using var test = fixtures.Services();
         test.Services.Connection.LoadSaved();
-        using var page = new ReleasesViewModel(test.Services.Connection.Current!, test.Services);
+        using var page = new ReleasesViewModel(test.Services.Connection.Primary!, test.Services);
         page.OnShown();
         await page.WhenLoadedAsync();
         await Assert.That(page.StartAction("select-version:v2.8.0")).IsTrue();

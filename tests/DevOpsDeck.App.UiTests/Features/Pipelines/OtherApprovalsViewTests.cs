@@ -111,7 +111,7 @@ public class OtherApprovalsViewTests
             using var fixtures = new DefaultFixtures();
             using var test = fixtures.Services();
             test.Services.Connection.LoadSaved();
-            using var page = new DeploymentsViewModel(test.Services.Connection.Current!, test.Services);
+            using var page = new DeploymentsViewModel(test.Services.Connection.Primary!, test.Services);
             var window = new Window { Width = 1280, Height = 900, Content = new DeploymentsView { DataContext = page } };
             window.Show();
             page.OnShown();

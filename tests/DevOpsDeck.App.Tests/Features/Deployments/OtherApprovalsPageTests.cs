@@ -207,7 +207,7 @@ public class OtherApprovalsPageTests
         var release = new TaskCompletionSource();
         fixtures.Capture.Hold = uri => uri.Contains("/approvals?state=pending", StringComparison.Ordinal) ? release.Task : Task.CompletedTask;
         test.Services.Connection.LoadSaved();
-        using var page = new DeploymentsViewModel(test.Services.Connection.Current!, test.Services, null);
+        using var page = new DeploymentsViewModel(test.Services.Connection.Primary!, test.Services, null);
         page.OnShown();
         await Wait.UntilAsync(() => page.Approvals!.OtherRows.Count == 3);
         await Assert.That(page.StartAction("select-other-approval")).IsTrue();
@@ -258,7 +258,7 @@ public class OtherApprovalsPageTests
         using var test = fixtures.Services();
         fixtures.Capture.Status = (_, uri) => fails is not null && uri.Contains(fails, StringComparison.Ordinal) ? System.Net.HttpStatusCode.Forbidden : null;
         test.Services.Connection.LoadSaved();
-        using var tab = new ApprovalItemTab(_a115, test.Services.Connection.Current!, test.Services);
+        using var tab = new ApprovalItemTab(_a115, test.Services.Connection.Primary!, test.Services);
 
         tab.Refresh();
         await tab.WhenIdleAsync();
@@ -306,7 +306,7 @@ public class OtherApprovalsPageTests
         using var test = fixtures.Services();
         test.Services.OtherApprovalsOpen = true;
         test.Services.Connection.LoadSaved();
-        using var home = new ApprovalPanel(test.Services.Connection.Current!, test.Services) { IsPageVisible = true };
+        using var home = new ApprovalPanel(test.Services.Connection.Primary!, test.Services) { IsPageVisible = true };
         await home.WhenLoadedAsync();
 
         await Assert.That(home.HasOthers).IsFalse();
@@ -318,7 +318,7 @@ public class OtherApprovalsPageTests
     private static async Task<DeploymentsViewModel> OpenAsync(TestServices test)
     {
         test.Services.Connection.LoadSaved();
-        var page = new DeploymentsViewModel(test.Services.Connection.Current!, test.Services, null);
+        var page = new DeploymentsViewModel(test.Services.Connection.Primary!, test.Services, null);
         page.OnShown();
         await page.WhenLoadedAsync();
         return page;

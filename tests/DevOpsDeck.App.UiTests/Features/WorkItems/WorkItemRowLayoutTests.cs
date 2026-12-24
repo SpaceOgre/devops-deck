@@ -97,7 +97,7 @@ public class WorkItemRowLayoutTests
             using var fixtures = new DefaultFixtures(withApprovals: false);
             using var test = fixtures.Services();
             test.Services.Connection.LoadSaved();
-            using var page = new SprintsViewModel(test.Services.Connection.Current!, test.Services);
+            using var page = new SprintsViewModel(test.Services.Connection.Primary!, test.Services);
             page.OnShown();
             await page.WhenLoadedAsync();
             Dispatcher.UIThread.RunJobs();
@@ -125,7 +125,7 @@ public class WorkItemRowLayoutTests
             using var fixtures = new DefaultFixtures(withApprovals: false);
             using var test = fixtures.Services();
             test.Services.Connection.LoadSaved();
-            using var page = new SprintsViewModel(test.Services.Connection.Current!, test.Services);
+            using var page = new SprintsViewModel(test.Services.Connection.Primary!, test.Services);
             page.OnShown();
             _ = page.StartAction("view:backlog");
             await page.WhenLoadedAsync();
@@ -158,7 +158,7 @@ public class WorkItemRowLayoutTests
             using var fixtures = new DefaultFixtures(withApprovals: false);
             using var test = fixtures.Services();
             test.Services.Connection.LoadSaved();
-            using var page = new SprintsViewModel(test.Services.Connection.Current!, test.Services);
+            using var page = new SprintsViewModel(test.Services.Connection.Primary!, test.Services);
             page.OnShown();
             await page.WhenLoadedAsync();
             Dispatcher.UIThread.RunJobs();

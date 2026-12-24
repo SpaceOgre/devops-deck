@@ -80,7 +80,7 @@ public sealed partial class ProfileEditorViewModel : ObservableObject, IDisposab
             if (value is not null)
             {
                 value.Changed += OnDraftChanged;
-                var lookups = _lookups = _services.Connection.Current is { } now ? ProfileLookups.For(now, _services.Sync, _services.Time, _lookups) : null;
+                var lookups = _lookups = _services.Connection.Primary is { } now ? ProfileLookups.For(now, _services.Sync, _services.Time, _lookups) : null;
                 Environments = new EnvironmentsForm(value, lookups);
                 Versioning = new VersioningForm(value, lookups);
                 Deployments = new DeploymentsForm(value, lookups);
@@ -104,7 +104,7 @@ public sealed partial class ProfileEditorViewModel : ObservableObject, IDisposab
     }
 
     /// <summary>Whether there is a connection (the tab needs one).</summary>
-    public bool IsConnected => _services.Connection.Current is not null;
+    public bool IsConnected => _services.Connection.Primary is not null;
 
     /// <summary>Whether there is a profile to show (applied, or started and not yet applied).</summary>
     public bool HasProfile => _draft is not null;
@@ -238,7 +238,7 @@ public sealed partial class ProfileEditorViewModel : ObservableObject, IDisposab
     [RelayCommand]
     public void StartEmpty()
     {
-        if (_services.Connection.Current is not { } connection || _draft is not null)
+        if (_services.Connection.Primary is not { } connection || _draft is not null)
         {
             return;
         }
@@ -701,7 +701,7 @@ public sealed partial class ProfileEditorViewModel : ObservableObject, IDisposab
     // organisation, project and team are the connection's (a project switched on Settings › Connection is written in).
     private void Load()
     {
-        if (_services.Connection.Current is not { } connection)
+        if (_services.Connection.Primary is not { } connection)
         {
             _loadedFor = null;
             Draft = null;
@@ -735,7 +735,7 @@ public sealed partial class ProfileEditorViewModel : ObservableObject, IDisposab
         // so it can still be applied; changes to a profile that was removed with its project go with it.
         var previous = _draft;
         var before = _loadedFor;
-        var keep = previous is { IsDirty: true } && _services.Connection.Current is { } now
+        var keep = previous is { IsDirty: true } && _services.Connection.Primary is { } now
             && ProfileDocument.TryParse(previous.Text) is { } root
             && AzureDevOps.AdoOrganization.TryParse(ProfileNodes.Text(root, ProfileDocument.OrganizationUrlKey), out var organization, out _)
             && ConnectionService.IsSameOrganization(organization, now.Organization)
@@ -750,7 +750,7 @@ public sealed partial class ProfileEditorViewModel : ObservableObject, IDisposab
         if (keep is not null)
         {
             keep = Follow(keep, before);
-            if (_draft is null && _services.Connection.Current is { } connection)
+            if (_draft is null && _services.Connection.Primary is { } connection)
             {
                 Draft = new ProfileDraft(keep, Context(connection), isApplied: false);
             }
@@ -784,7 +784,7 @@ public sealed partial class ProfileEditorViewModel : ObservableObject, IDisposab
 
     private void OnConnectionPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(ConnectionService.Current))
+        if (e.PropertyName == nameof(ConnectionService.Primary))
         {
             OnPropertyChanged(nameof(IsConnected));
             OnPropertyChanged(nameof(HasNoProfile));
@@ -803,7 +803,7 @@ public sealed partial class ProfileEditorViewModel : ObservableObject, IDisposab
 
     private void Refresh()
     {
-        Summary = _draft is { } draft && _services.Connection.Current is { } connection
+        Summary = _draft is { } draft && _services.Connection.Primary is { } connection
             ? ProfileSections.Describe(draft, connection.Organization.Name, connection.Project, connection.Team)
             : null;
         OnPropertyChanged(nameof(JsonText));

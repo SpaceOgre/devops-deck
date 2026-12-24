@@ -127,7 +127,7 @@ public class LoadVersionTagsTests
         using var fixtures = new DefaultFixtures();
         using var test = fixtures.Services();
         test.Services.Connection.LoadSaved();
-        var connection = test.Services.Connection.Current!;
+        var connection = test.Services.Connection.Primary!;
         using var lease = ReleaseLists.Acquire(connection, test.Services.Sync);
         await lease.Value.Source.ParkedAsync(0);
 

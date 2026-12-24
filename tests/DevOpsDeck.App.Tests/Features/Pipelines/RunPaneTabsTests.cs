@@ -363,7 +363,7 @@ public class RunPaneTabsTests
     private static async Task<PipelinesViewModel> PageAsync(TestServices test, int runId)
     {
         test.Services.Connection.LoadSaved();
-        var page = new PipelinesViewModel(test.Services.Connection.Current!, test.Services);
+        var page = new PipelinesViewModel(test.Services.Connection.Primary!, test.Services);
         page.OnShown();
         await page.WhenLoadedAsync();
         await SelectAsync(page, runId);

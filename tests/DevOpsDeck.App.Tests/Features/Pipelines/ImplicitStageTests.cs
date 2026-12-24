@@ -184,7 +184,7 @@ public class ImplicitStageTests
         using var fixtures = new DefaultFixtures(withApprovals: false);
         using var test = fixtures.Services();
         test.Services.Connection.LoadSaved();
-        using var page = new PipelinesViewModel(test.Services.Connection.Current!, test.Services);
+        using var page = new PipelinesViewModel(test.Services.Connection.Primary!, test.Services);
         page.OnShown();
         await page.WhenLoadedAsync();
 

@@ -41,14 +41,14 @@ public static class LoadWorkItems
     public static string SourceKey(ActiveConnection connection)
     {
         ArgumentNullException.ThrowIfNull(connection);
-        return $"wit/my-work-items/{connection.ProjectId:N}/{connection.TeamId:N}";
+        return connection.Key.TeamSource("wit/my-work-items", connection.TeamId);
     }
 
     /// <summary>The snapshot key of the team's work items (the Sprints page).</summary>
     public static string TeamSourceKey(ActiveConnection connection)
     {
         ArgumentNullException.ThrowIfNull(connection);
-        return $"wit/team-work-items/{connection.ProjectId:N}/{connection.TeamId:N}";
+        return connection.Key.TeamSource("wit/team-work-items", connection.TeamId);
     }
 
     /// <summary>

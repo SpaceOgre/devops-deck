@@ -82,7 +82,7 @@ public sealed class AdoHttp
 
     /// <summary>
     /// Called with every person (identity id, subject descriptor) an answer carries both for, while the answer is read
-    /// (<see cref="IdentitiesSeen"/>): the app learns descriptors a later payload leaves out. Set by the connection that
+    /// (<see cref="IdentitiesSeen"/>): the app learns descriptors a later payload leaves out. Set by the session that
     /// uses this transport; null: nothing is called. Whatever it throws is ignored.
     /// </summary>
     public Action<string, string>? OnIdentity { get; set; }
@@ -90,7 +90,7 @@ public sealed class AdoHttp
     /// <summary>
     /// Called with every person (identity id, sign-in name) an answer carries both for, while the answer is read
     /// (<see cref="IdentitiesSeen"/>): the app shows the sign-in name on a person's card without a request of its own.
-    /// Never for a group. Set by the connection that uses this transport; null: nothing is called. Whatever it throws is
+    /// Never for a group. Set by the session that uses this transport; null: nothing is called. Whatever it throws is
     /// ignored.
     /// </summary>
     public Action<string, string>? OnSignInName { get; set; }

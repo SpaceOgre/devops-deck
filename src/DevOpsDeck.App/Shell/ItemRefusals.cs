@@ -30,7 +30,7 @@ internal sealed class ItemRefusals(FeatureRegistry registry, AppServices service
             ? $"{tab.Name} cannot be shown here: you have no access to {kind.Area!.Name} in this project."
             : $"{tab.Name} cannot be shown here: Azure DevOps says you have no access to it.";
 
-        if (inBrowser is null && services.Connection.Current is { } connection && kind.WebAddress?.Invoke(connection, tab.Ref.Id) is { } address)
+        if (inBrowser is null && services.Connection.Primary is { } connection && kind.WebAddress?.Invoke(connection, tab.Ref.Id) is { } address)
         {
             inBrowser = () => services.Launcher.OpenAsync(address);
         }

@@ -104,7 +104,7 @@ The root [AGENTS.md](../../AGENTS.md) rules apply: read it first.
   `[LibraryImport]`, and `InMemorySecretStore`. The PAT lives only there, under `pat/{organisation}`: never in
   settings, a profile, a log or an exception message.
 - `ConnectionService` (`Shared/Connection/`) loads the saved connection on start, verifies it in the background
-  (`connectionData`), exposes `Current` (an `ActiveConnection` with `AdoHttp` and the clients) and its state, and
+  (`connectionData`), exposes `Primary` (an `ActiveConnection`: [projects](projects.md)) and its state, and
   saves or disconnects. `DisconnectAsync` deletes the PAT from the secret store first, then stops the
   connection's sync sources and deletes its snapshots and the saved connection in settings. `SaveAsync` to a different
   organisation does the same for the old one (delete its token, stop its sources, delete its snapshots), but only once the

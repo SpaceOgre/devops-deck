@@ -455,7 +455,7 @@ public class DeploymentActionsTests
         using var test = fixtures.Services();
         var navigator = new RecordingNavigator();
         test.Services.Connection.LoadSaved();
-        using var page = new DeploymentsViewModel(test.Services.Connection.Current!, test.Services, new DevOpsDeck.App.Shared.Panes.PaneFocus { Opener = navigator });
+        using var page = new DeploymentsViewModel(test.Services.Connection.Primary!, test.Services, new DevOpsDeck.App.Shared.Panes.PaneFocus { Opener = navigator });
         page.OnShown();
         await page.WhenLoadedAsync();
         var pipeline = test.Services.Actions;
@@ -555,7 +555,7 @@ public class DeploymentActionsTests
         }
 
         // Nothing is known, or nothing was started: no target says a run is queued, and the toast offers none.
-        await Assert.That(StartedRuns.For(test.Services.Connection.Current!).Sent).IsEmpty();
+        await Assert.That(StartedRuns.For(test.Services.Connection.Primary!).Sent).IsEmpty();
         await Assert.That(pipeline.LastResult.FollowUp).IsNull();
 
         static bool IsSend(string method, string uri) => method == "POST" && uri.Contains("/_apis/pipelines/", StringComparison.Ordinal)
@@ -576,7 +576,7 @@ public class DeploymentActionsTests
         await Assert.That(await test.Services.Actions.LastRun).IsEqualTo(ActionOutcome.Failed);
         await Assert.That(test.Services.Actions.LastResult!.Message)
             .StartsWith("It is not known whether orders-api Deploy started a run: Azure DevOps accepted it but named no run.");
-        await Assert.That(StartedRuns.For(test.Services.Connection.Current!).Sent).IsEmpty();
+        await Assert.That(StartedRuns.For(test.Services.Connection.Primary!).Sent).IsEmpty();
     }
 
     internal static async Task CheckAsync(ActionForm form)
@@ -605,7 +605,7 @@ public class DeploymentActionsTests
     internal static async Task<DeploymentsViewModel> OpenAsync(TestServices test)
     {
         test.Services.Connection.LoadSaved();
-        var page = new DeploymentsViewModel(test.Services.Connection.Current!, test.Services);
+        var page = new DeploymentsViewModel(test.Services.Connection.Primary!, test.Services);
         page.OnShown();
         await page.WhenLoadedAsync();
         return page;

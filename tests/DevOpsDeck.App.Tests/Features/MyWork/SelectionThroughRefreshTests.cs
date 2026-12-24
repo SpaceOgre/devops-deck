@@ -79,7 +79,7 @@ public class SelectionThroughRefreshTests
         using var fixtures = new DefaultFixtures(withApprovals: false);
         using var test = fixtures.Services();
         test.Services.Connection.LoadSaved();
-        using var page = new PullRequestsViewModel(test.Services.Connection.Current!, test.Services);
+        using var page = new PullRequestsViewModel(test.Services.Connection.Primary!, test.Services);
         page.OnShown();
         await page.WhenLoadedAsync();
         page.Panel.IsOtherExpanded = true;

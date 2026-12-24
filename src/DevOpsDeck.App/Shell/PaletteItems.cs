@@ -37,7 +37,7 @@ public sealed class PaletteItems
             return [];
         }
 
-        var connection = _context.Services.Connection.Current;
+        var connection = _context.Services.Connection.Primary;
         if (LooksLikeAddress(trimmed, out var uri))
         {
             if (connection is null)

@@ -267,7 +267,7 @@ public sealed partial class PickList : ObservableObject
 /// </summary>
 public sealed class ProfileLookups
 {
-    private string _key = string.Empty;
+    private ProjectKey? _key;
     private SessionMemory? _memory;
 
     public ProfileLookups(IProfileLookupSource source, TimeProvider time)
@@ -289,7 +289,7 @@ public sealed class ProfileLookups
     /// </summary>
     internal static ProfileLookups For(ActiveConnection connection, SyncEngine sync, TimeProvider time, ProfileLookups? kept)
     {
-        var key = $"{connection.CacheKey}|{connection.ProjectId:N}";
+        var key = connection.Key;
         return kept?._key == key && ReferenceEquals(kept._memory, connection.Memory) ? kept
             : new ProfileLookups(new AdoProfileLookupSource(connection, sync), time) { _key = key, _memory = connection.Memory };
     }

@@ -49,7 +49,7 @@ public class PipelinesHiddenAndWindowTests
         // Remembered for this project, with the window.
         var options = test.Services.Settings.Current.PipelineRunOptions;
         await Assert.That(options.Window).IsEqualTo(30);
-        await Assert.That(options.HiddenIn(HiddenPipelines.KeyOf(page.Panel.Connection.CacheKey, page.Panel.Connection.ProjectId))).IsEquivalentTo([MergeQueue]);
+        await Assert.That(options.HiddenIn(page.Panel.Connection.Key.ToString())).IsEquivalentTo([MergeQueue]);
 
         // A refresh reads the runs only: the pipelines are kept for a day.
         before = fixtures.Requests.Count;
@@ -240,7 +240,7 @@ public class PipelinesHiddenAndWindowTests
     private static async Task<PipelinesViewModel> OpenAsync(TestServices test)
     {
         test.Services.Connection.LoadSaved();
-        var page = new PipelinesViewModel(test.Services.Connection.Current!, test.Services);
+        var page = new PipelinesViewModel(test.Services.Connection.Primary!, test.Services);
         page.OnShown();
         await page.WhenLoadedAsync();
         return page;

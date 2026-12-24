@@ -199,7 +199,7 @@ public class TokenWritesTests
         await RunAsync(test, "approve");
 
         await test.Services.Connection.SaveAsync(
-            test.Services.Connection.Current!.Organization, null, "Other Project", Guid.Parse("0a1b2c3d-0000-4000-8000-000000000109"), "Other Team", Guid.NewGuid(), "Test User");
+            test.Services.Connection.Primary!.Organization, null, "Other Project", Guid.Parse("0a1b2c3d-0000-4000-8000-000000000109"), "Other Team", Guid.NewGuid(), "Test User");
         await Assert.That(await KeptAsync(test)).IsEmpty();
         await RunAsync(test, "approve", Refusal());
         await Assert.That((await KeptAsync(test)).Single().Refused).IsTrue();
@@ -227,11 +227,11 @@ public class TokenWritesTests
         await Assert.That(test.Secrets.Read("pat/sample-org")).IsEqualTo("another-test-token");
         await Assert.That(connection.State).IsEqualTo(ConnectionState.Connected);
 
-        var disconnecting = test.Services.Actions.RunAsync(DevOpsDeck.App.Features.Settings.Disconnect.Create(connection, connection.Current!));
+        var disconnecting = test.Services.Actions.RunAsync(DevOpsDeck.App.Features.Settings.Disconnect.Create(connection, connection.Primary!));
         test.Services.Actions.Confirm();
         await disconnecting;
         await Assert.That(test.Secrets.Read("pat/sample-org")).IsNull();
-        await Assert.That(connection.Current).IsNull();
+        await Assert.That(connection.Primary).IsNull();
         await Assert.That(test.Services.Settings.Current.Connection).IsNull();
         await Assert.That(test.Services.Actions.LastResult!.Message).Contains("the token is deleted, but the stored lists could not be deleted");
     }
@@ -262,7 +262,7 @@ public class TokenWritesTests
     {
         using var test = Connected();
         var connection = test.Services.Connection;
-        var key = connection.Current!.CacheKey;
+        var key = connection.Primary!.CacheKey;
         await RunAsync(test, "approve");
 
         switch (how)
@@ -348,6 +348,6 @@ public class TokenWritesTests
         new JsonSerializerOptions { TypeInfoResolver = new DefaultJsonTypeInfoResolver() }.GetTypeInfo<TokenWrites>();
 
     private static Task<string?> SaveAsync(TestServices test, string token) => test.Services.Connection.SaveAsync(
-        test.Services.Connection.Current!.Organization, token, "Sample Project", SampleConnection.ProjectId,
+        test.Services.Connection.Primary!.Organization, token, "Sample Project", SampleConnection.ProjectId,
         "Sample Project Team", SampleConnection.TeamId, "Test User");
 }

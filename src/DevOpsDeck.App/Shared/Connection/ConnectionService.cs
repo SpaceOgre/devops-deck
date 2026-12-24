@@ -47,7 +47,7 @@ public sealed partial class ConnectionService : ObservableObject
         _sync = sync ?? throw new ArgumentNullException(nameof(sync));
         _httpClient = httpClient ?? throw new ArgumentNullException(nameof(httpClient));
         _options = options ?? new AdoHttpOptions();
-        TokenAccess = new TokenAccess(() => Current, sync.Store, sync.Time);
+        TokenAccess = new TokenAccess(() => Primary, sync.Store, sync.Time);
     }
 
     /// <summary>What the app has seen the token do ("Check the token", writes); forgotten with the token or the cache.</summary>
@@ -56,8 +56,12 @@ public sealed partial class ConnectionService : ObservableObject
     /// <summary>Raised when the connection was replaced or removed; pages bound to the old one are dropped.</summary>
     public event EventHandler? Changed;
 
+    /// <summary>
+    /// The connection's project, or null while there is none: for what belongs to the app or to the page shown. What belongs
+    /// to a row, a tab or a list uses that row's own connection, never this one.
+    /// </summary>
     [ObservableProperty]
-    public partial ActiveConnection? Current { get; private set; }
+    public partial ActiveConnection? Primary { get; private set; }
 
     [ObservableProperty]
     public partial ConnectionState State { get; private set; }
@@ -135,7 +139,7 @@ public sealed partial class ConnectionService : ObservableObject
             return false;
         }
 
-        Current = new ActiveConnection(
+        Primary = new ActiveConnection(
             CreateHttp(organization, token), saved.Project, saved.ProjectId, saved.Team, saved.TeamId, saved.UserId, saved.Profile, saved.UserDescriptor, saved.SignedInAs)
         {
             Memory = new SessionMemory { Time = _sync.Time },
@@ -150,7 +154,7 @@ public sealed partial class ConnectionService : ObservableObject
     /// <summary>Checks the token in the background (who am I) and keeps the name it returns.</summary>
     public Task VerifyAsync(CancellationToken cancellationToken = default)
     {
-        if (Current is not { } connection)
+        if (Primary is not { } connection)
         {
             return Task.CompletedTask;
         }
@@ -184,7 +188,7 @@ public sealed partial class ConnectionService : ObservableObject
         var typed = string.IsNullOrWhiteSpace(token) ? null : token.Trim();
         var effective = typed ?? ReadSavedToken(organization)
             ?? throw new SecretStoreException($"No saved token for {organization.Name}: paste your personal access token.");
-        var previous = Current?.Organization
+        var previous = Primary?.Organization
             ?? (_settings.Current.Connection is { } saved && AdoOrganization.TryParse(saved.OrganizationUrl, out var parsed, out _) ? parsed : null);
         if (typed is not null)
         {
@@ -224,10 +228,10 @@ public sealed partial class ConnectionService : ObservableObject
             throw;
         }
 
-        var memory = Current is { } old && old.Organization.BaseUri == organization.BaseUri && old.ProjectId == projectId && old.UserId == userId
+        var memory = Primary is { } old && old.Organization.BaseUri == organization.BaseUri && old.ProjectId == projectId && old.UserId == userId
             ? old.Memory
             : new SessionMemory { Time = _sync.Time };
-        Current = new ActiveConnection(CreateHttp(organization, effective), project, projectId, team, teamId, userId, profile, descriptor, signedInAs)
+        Primary = new ActiveConnection(CreateHttp(organization, effective), project, projectId, team, teamId, userId, profile, descriptor, signedInAs)
         {
             Memory = memory,
         };
@@ -272,10 +276,10 @@ public sealed partial class ConnectionService : ObservableObject
     }
 
     /// <summary>The saved connection while it cannot be used (its token is gone): Connect asks for a token for it. Else null.</summary>
-    public SavedConnection? WithoutToken => Current is null ? _settings.Current.Connection : null;
+    public SavedConnection? WithoutToken => Primary is null ? _settings.Current.Connection : null;
 
     /// <summary>The text of the profile the connection was given (imported or applied), or null: see <see cref="SavedConnection.ProfileDocument"/>.</summary>
-    public string? ProfileDocument => Current is null ? null : _settings.Current.Connection?.ProfileDocument;
+    public string? ProfileDocument => Primary is null ? null : _settings.Current.Connection?.ProfileDocument;
 
     /// <summary>
     /// Applies a profile to the current connection, as an import for the same organisation does but with no project or
@@ -288,7 +292,7 @@ public sealed partial class ConnectionService : ObservableObject
     public bool ApplyProfile(ConnectionProfile profile, string? document)
     {
         ArgumentNullException.ThrowIfNull(profile);
-        if (Current is not { } connection || _settings.Current.Connection is not { } saved)
+        if (Primary is not { } connection || _settings.Current.Connection is not { } saved)
         {
             return false;
         }
@@ -299,7 +303,7 @@ public sealed partial class ConnectionService : ObservableObject
                 saved.OrganizationUrl, saved.Project, saved.ProjectId, saved.Team, saved.TeamId, saved.SignedInAs, saved.UserId,
                 profile, saved.UserDescriptor, document),
         });
-        Current = new ActiveConnection(
+        Primary = new ActiveConnection(
             connection.Http,
             connection.Project,
             connection.ProjectId,
@@ -322,7 +326,7 @@ public sealed partial class ConnectionService : ObservableObject
     /// </summary>
     public bool ContainsSavedToken(string? text)
     {
-        if (string.IsNullOrEmpty(text) || Current is not { } connection)
+        if (string.IsNullOrEmpty(text) || Primary is not { } connection)
         {
             return false;
         }
@@ -337,7 +341,7 @@ public sealed partial class ConnectionService : ObservableObject
     /// </summary>
     public async Task DisconnectAsync()
     {
-        var connection = Current;
+        var connection = Primary;
         var saved = _settings.Current.Connection;
         var organization = connection?.Organization
             ?? (saved is not null && AdoOrganization.TryParse(saved.OrganizationUrl, out var parsed, out _) ? parsed : null);
@@ -360,7 +364,7 @@ public sealed partial class ConnectionService : ObservableObject
         finally
         {
             _settings.Update(s => s with { Connection = null });
-            Current = null;
+            Primary = null;
             SignedInAs = null;
             SignedInDescriptor = null;
             State = ConnectionState.NotConnected;
@@ -379,7 +383,7 @@ public sealed partial class ConnectionService : ObservableObject
     /// </summary>
     public async Task ClearCachedDataAsync(Func<string, Task>? clearMore = null)
     {
-        if (Current is not { } connection)
+        if (Primary is not { } connection)
         {
             return;
         }
@@ -393,12 +397,12 @@ public sealed partial class ConnectionService : ObservableObject
             await clearMore(cacheKey);
         }
 
-        if (!ReferenceEquals(connection, Current))
+        if (!ReferenceEquals(connection, Primary))
         {
             return;
         }
 
-        Current = new ActiveConnection(
+        Primary = new ActiveConnection(
             connection.Http,
             connection.Project,
             connection.ProjectId,
@@ -426,7 +430,7 @@ public sealed partial class ConnectionService : ObservableObject
     private string? ReadSavedToken(AdoOrganization organization)
     {
         ArgumentNullException.ThrowIfNull(organization);
-        var saved = Current?.Organization
+        var saved = Primary?.Organization
             ?? (_settings.Current.Connection is { } connection && AdoOrganization.TryParse(connection.OrganizationUrl, out var parsed, out _) ? parsed : null);
         if (saved is null || !IsSameOrganization(saved, organization))
         {
@@ -449,7 +453,7 @@ public sealed partial class ConnectionService : ObservableObject
         try
         {
             var data = await connection.Core.GetConnectionDataAsync(cancellationToken);
-            if (!ReferenceEquals(connection, Current))
+            if (!ReferenceEquals(connection, Primary))
             {
                 return;
             }
@@ -469,7 +473,7 @@ public sealed partial class ConnectionService : ObservableObject
                 _settings.Update(s => s with { Connection = saved with { SignedInAs = name, UserId = userId, UserDescriptor = descriptor ?? saved.UserDescriptor } });
             }
         }
-        catch (AdoApiException ex) when (ReferenceEquals(connection, Current))
+        catch (AdoApiException ex) when (ReferenceEquals(connection, Primary))
         {
             State = ConnectionState.Failed;
             Error = ConnectionErrors.Describe(ex);

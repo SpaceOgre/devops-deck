@@ -155,19 +155,19 @@ public static class LoadPullRequests
     public static string CreatedByMeKey(ActiveConnection connection)
     {
         ArgumentNullException.ThrowIfNull(connection);
-        return $"git/pullrequests/{ListVersion}/created-by-me/{connection.ProjectId:N}";
+        return connection.Key.Source($"git/pullrequests/{ListVersion}/created-by-me");
     }
 
     public static string ReviewingKey(ActiveConnection connection)
     {
         ArgumentNullException.ThrowIfNull(connection);
-        return $"git/pullrequests/{ListVersion}/reviewing/{connection.ProjectId:N}";
+        return connection.Key.Source($"git/pullrequests/{ListVersion}/reviewing");
     }
 
     public static string AllActiveKey(ActiveConnection connection)
     {
         ArgumentNullException.ThrowIfNull(connection);
-        return $"git/pullrequests/active/{connection.ProjectId:N}";
+        return connection.Key.Source("git/pullrequests/active");
     }
 
     /// <summary>
@@ -216,7 +216,7 @@ public static class LoadPullRequests
     public static string AbandonedKey(ActiveConnection connection, bool wholeProject)
     {
         ArgumentNullException.ThrowIfNull(connection);
-        return $"git/pullrequests/abandoned/{(wholeProject ? "project" : "mine")}/{connection.ProjectId:N}";
+        return connection.Key.Source(wholeProject ? "git/pullrequests/abandoned/project" : "git/pullrequests/abandoned/mine");
     }
 
     /// <summary>
@@ -271,7 +271,7 @@ public static class LoadPullRequests
     public static string MergeQueueKey(ActiveConnection connection)
     {
         ArgumentNullException.ThrowIfNull(connection);
-        return $"git/pullrequests/{ListVersion}/merge-queue/{connection.ProjectId:N}";
+        return connection.Key.Source($"git/pullrequests/{ListVersion}/merge-queue");
     }
 
     /// <summary>How a <see cref="PullRequestList"/> is cached: for a slice that keeps one of its own (the merge queue).</summary>

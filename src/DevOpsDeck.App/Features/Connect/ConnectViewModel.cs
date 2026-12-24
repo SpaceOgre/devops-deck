@@ -66,7 +66,7 @@ public sealed partial class ConnectViewModel : ObservableObject, IActionPage, IL
         _services = services ?? throw new ArgumentNullException(nameof(services));
         _navigator = navigator ?? throw new ArgumentNullException(nameof(navigator));
         _switcher = switcher ?? services.Switcher;
-        _current = Connection.Current;
+        _current = Connection.Primary;
         _withoutToken = Connection.WithoutToken;
         Guide = new TokenGuide(() => Organization, services.Actions, services.Launcher.OpenAsync);
         StartOver();

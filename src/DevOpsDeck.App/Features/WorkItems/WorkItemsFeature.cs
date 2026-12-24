@@ -53,7 +53,7 @@ public static class WorkItemsFeature
     // "4102" or "#4102", while connected.
     private static WorkItemItemTab? OpenItem(FeatureContext context, string id) =>
         int.TryParse(id.TrimStart('#'), NumberStyles.None, CultureInfo.InvariantCulture, out var number) && number > 0
-            && context.Services.Connection.Current is { } connection
+            && context.Services.Connection.Primary is { } connection
             ? new WorkItemItemTab(number, connection, context.Services, context.Navigator)
             : null;
 

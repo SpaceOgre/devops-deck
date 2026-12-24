@@ -189,12 +189,12 @@ public class ProfileAddressRuleTests
         using var test = new TestServices(SampleJson.Organisation());
         SampleConnection.Seed(test);
         test.Services.Connection.LoadSaved();
-        var before = test.Services.Connection.Current!;
+        var before = test.Services.Connection.Primary!;
         var profile = ProfileReader.Check(ProfileSamples.Small, "test").Profile!;
 
         await Assert.That(test.Services.Connection.ApplyProfile(profile.ConnectionProfile, ProfileSamples.Small)).IsTrue();
 
-        var after = test.Services.Connection.Current!;
+        var after = test.Services.Connection.Primary!;
         await Assert.That(after).IsNotSameReferenceAs(before);
         await Assert.That(after.Http).IsSameReferenceAs(before.Http);
         await Assert.That(after.Organization).IsEqualTo(before.Organization);

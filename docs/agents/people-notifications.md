@@ -115,10 +115,10 @@ user sees whenever a picture cannot be read.
   carries both an id and a descriptor as it is read (`IdentitiesSeen`, called from `IJsonOnDeserialized` on
   `IdentityRef`, `IdentityRefWithVote` and `ConnectionIdentity`, and from `WorkItem` for its identity fields; a
   thread-static sink set around the deserialisation in `AdoHttp` from `AdoHttp.OnIdentity`, which the newest
-  `ActiveConnection` on the transport sets). So pull request authors and reviewers, comment authors,
+  `OrganisationSession` on the transport sets, for all its [projects](projects.md)). So pull request authors and reviewers, comment authors,
   thread `identities`, work item assignees, runs' requested-for, approvers and the signed-in user all feed it. Ids are
   compared as GUIDs (case does not matter), at most `PersonDescriptors.Capacity` (5000) people, the oldest learned going
-  first, in memory for the run. A new `ActiveConnection` starts empty, so it goes with a disconnect, another organisation
+  first, in memory for the run. A new session starts empty, so it goes with a disconnect, another organisation
   and Clear stored lists. A `PersonKey` with an id and no descriptor takes the learned one when shown
   (`IAvatarSource.Resolve`, used by `Avatar` and `AvatarSource`); one it was sent with always wins. An `Avatar` on screen
   whose person has an id and no descriptor yet listens to `IAvatarSource.DescriptorLearned` (only while attached) and

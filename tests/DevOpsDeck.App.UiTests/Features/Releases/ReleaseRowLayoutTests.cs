@@ -30,7 +30,7 @@ public class ReleaseRowLayoutTests
             using var fixtures = new DefaultFixtures(withApprovals: false);
             using var test = fixtures.Services();
             test.Services.Connection.LoadSaved();
-            using var page = new ReleasesViewModel(test.Services.Connection.Current!, test.Services);
+            using var page = new ReleasesViewModel(test.Services.Connection.Primary!, test.Services);
             page.OnShown();
             await page.WhenLoadedAsync();
             Dispatcher.UIThread.RunJobs();

@@ -151,7 +151,7 @@ public partial class App : Application
             }));
 
         // The startup probe exits at the first laid-out window: it asks for no picture.
-        var avatars = new AvatarSource(() => connection.Current, snapshots, time, log: log, sendsRequests: StartupProbe.ReadOutputPath(desktop.Args) is null);
+        var avatars = new AvatarSource(() => connection.Primary, snapshots, time, log: log, sendsRequests: StartupProbe.ReadOutputPath(desktop.Args) is null);
         IFileDialogs dialogs = fixtures is null
             ? new StorageFileDialogs(() => window)
             : new FixtureFileDialogs(new StorageFileDialogs(() => window), Path.Combine(paths.DataDirectory, "exports"));
@@ -309,7 +309,7 @@ public partial class App : Application
         }
 
         var palette = string.Equals(arguments.View, AppArguments.PaletteView, StringComparison.Ordinal);
-        if (arguments.View is { } view && !palette && shell.Registry.ViewProblem(view, services.Connection.Current) is { } problem)
+        if (arguments.View is { } view && !palette && shell.Registry.ViewProblem(view, services.Connection.Primary) is { } problem)
         {
             Console.Error.WriteLine(problem);
         }

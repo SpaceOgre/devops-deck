@@ -34,7 +34,7 @@ public static class ClearCache
     public static ActionAvailability Check(ConnectionService connection)
     {
         ArgumentNullException.ThrowIfNull(connection);
-        return connection.Current is null ? ActionAvailability.Unavailable("Not connected.") : ActionAvailability.Available;
+        return connection.Primary is null ? ActionAvailability.Unavailable("Not connected.") : ActionAvailability.Available;
     }
 
     /// <summary>

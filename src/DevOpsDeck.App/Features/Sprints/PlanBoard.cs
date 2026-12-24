@@ -630,7 +630,7 @@ public sealed partial class PlanBoard : ObservableObject, IDisposable
                 _connection,
                 review,
                 Draft,
-                () => ReferenceEquals(_connection, _services.Connection.Current),
+                () => ReferenceEquals(_connection, _services.Connection.Primary),
                 ReadFreshAsync,
                 items =>
                 {

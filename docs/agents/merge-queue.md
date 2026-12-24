@@ -130,7 +130,7 @@ Settings › Team profile › Merge queue (`MergeQueueForm.cs`, `MergeQueueFormV
   holds. One queue chosen shows that group alone, with a line under it when others hold pull requests
   (`MergeQueueRules.HiddenText`: "4 more pull requests queued in 2 other queues: choose All queues to see them."). The
   choice is saved per project in `settings.json` (`mergeQueue.chosen`: `MergeQueuePageSettings.ChosenIn` and
-  `WithChosen`, keyed as `HiddenPipelines.KeyOf`), never in the profile; All queues removes the entry. An entry that is
+  `WithChosen`, by [the project's key](projects.md#stored-keys)), never in the profile; All queues removes the entry. An entry that is
   null or lacks its project, repository or branch (a hand-edited file) is ignored. The choices are updated in place on
   a refresh (`UpdateChoices`: moved and inserted under the bound box); a value the box writes back while they move is
   ignored, and the choice is announced again afterwards, so the box and the groups agree (`MergeQueueKeysTests`).

@@ -50,7 +50,7 @@ public sealed partial class BacklogLevels : ObservableObject, IDisposable
         _connection = connection;
         _services = services;
         _opener = opener;
-        _team = ChosenBacklogLevel.KeyOf(connection.CacheKey, connection.ProjectId, connection.TeamId);
+        _team = connection.Key.Team(connection.TeamId);
         Requirement = BoardOf(null);
         Board = BoardOf(services.Settings.Current.SprintsOptions.LevelOf(_team));
     }

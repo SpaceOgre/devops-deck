@@ -195,7 +195,7 @@ public sealed class ShellActions(MainWindowViewModel shell, FeatureRegistry regi
 
         if (name.StartsWith(GoActionPrefix, StringComparison.OrdinalIgnoreCase))
         {
-            if (registry.FindPage(name[GoActionPrefix.Length..]) is not { } target || !registry.IsAvailable(target, shell.Services.Connection.Current))
+            if (registry.FindPage(name[GoActionPrefix.Length..]) is not { } target || !registry.IsAvailable(target, shell.Services.Connection.Primary))
             {
                 return false;
             }

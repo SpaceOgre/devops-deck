@@ -37,7 +37,7 @@ public static class MergeQueueFeature
             "Merge queue",
             KindIcons.MergeQueue,
             RailPlacement.Top,
-            context => new MergeQueueViewModel(context.Services.Connection.Current!, context.Services, context.Panes))
+            context => new MergeQueueViewModel(context.Services.Connection.Primary!, context.Services, context.Panes))
         {
             RequiresConnection = true,
             Area = AccessArea.PullRequests,
