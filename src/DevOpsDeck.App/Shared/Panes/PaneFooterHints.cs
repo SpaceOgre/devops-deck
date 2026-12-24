@@ -3,6 +3,9 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace DevOpsDeck.App.Shared.Panes;
 
+/// <summary>What a detail pane's cursor walks (<c>variables</c>) and what Enter does there (<c>copy</c>), in the footer.</summary>
+public sealed record PaneLinkWords(string Rows, string Enter);
+
 /// <summary>
 /// What the footer of a page with a list and a detail pane shows, worked out from the window's <see cref="PaneFocus"/> and
 /// the page's selection (<see cref="Subject"/>): the chip (the focused pane and what its keys act on), the focused pane's
@@ -18,7 +21,7 @@ public sealed partial class PaneFooterHints : ObservableObject, IDisposable
 {
     private static readonly string[] _derived =
     [
-        nameof(ChipPane), nameof(ChipSubject), nameof(ShowsChip), nameof(ShowsListKeys), nameof(ShowsLinkKeys), nameof(ShowsSideKeys), nameof(ShowsCloseKey),
+        nameof(ChipPane), nameof(ChipSubject), nameof(ShowsChip), nameof(ShowsListKeys), nameof(ShowsLinkKeys), nameof(ShowsBrowserKey), nameof(LinksText), nameof(EnterText), nameof(ShowsSideKeys), nameof(ShowsCloseKey),
         nameof(ShowsFilterHint), nameof(EscText), nameof(ShowsEsc), nameof(ShowsOpen), nameof(ShowsKindKeys), nameof(ListToggleText),
         nameof(ListToggleGiveWay), nameof(ShowsListToggle), nameof(ShowsSideToggle), nameof(SideToggleText), nameof(SideToggleGiveWay),
         nameof(SideKindKeys), nameof(ShowsSideKindKeys),
@@ -44,6 +47,10 @@ public sealed partial class PaneFooterHints : ObservableObject, IDisposable
     [ObservableProperty]
     public partial string? DetailEsc { get; set; }
 
+    /// <summary>What the detail pane's cursor walks and Enter does there, on a page whose rows are not links; null: they are.</summary>
+    [ObservableProperty]
+    public partial PaneLinkWords? LinkWords { get; set; }
+
     /// <summary>The page has a filter box that <c>/</c> focuses (the Pull requests, Sprints and Pipelines pages).</summary>
     [ObservableProperty]
     public partial bool HasFilter { get; set; }
@@ -65,6 +72,17 @@ public sealed partial class PaneFooterHints : ObservableObject, IDisposable
     /// </summary>
     public bool ShowsLinkKeys => Panes.IsSideFocused ? Panes.SideHasLinks
         : Panes.Focused == Pane.Detail && (Panes.Main?.HasLinks ?? Panes.HasList);
+
+    /// <summary>What j and k walk: <c>links</c>.</summary>
+    public string LinksText => OwnWords?.Rows ?? "links";
+
+    /// <summary>What Enter does: <c>beside</c>.</summary>
+    public string EnterText => OwnWords?.Enter ?? "beside";
+
+    /// <summary>Shift+Enter, where the rows are links.</summary>
+    public bool ShowsBrowserKey => ShowsLinkKeys && OwnWords is null;
+
+    private PaneLinkWords? OwnWords => Panes.Focused == Pane.Detail && Panes.Main is null ? LinkWords : null;
 
     /// <summary>The side pane's tab key: Ctrl+Tab next tab.</summary>
     public bool ShowsSideKeys => Panes.IsSideFocused;
@@ -124,6 +142,8 @@ public sealed partial class PaneFooterHints : ObservableObject, IDisposable
     public void Dispose() => Panes.PropertyChanged -= OnPanesChanged;
 
     partial void OnSubjectChanged(string? value) => RaiseDerived();
+
+    partial void OnLinkWordsChanged(PaneLinkWords? value) => RaiseDerived();
 
     partial void OnHasFilterChanged(bool value) => RaiseDerived();
 

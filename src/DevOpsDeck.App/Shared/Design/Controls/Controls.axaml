@@ -417,13 +417,13 @@
                         </StackPanel>
                         <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" c:PriorityRowPanel.GiveWay="{x:Static panes:PaneFooterGiveWay.Move}" IsVisible="{Binding Hints.ShowsLinkKeys, RelativeSource={RelativeSource TemplatedParent}}">
                             <c:KeyHint Keys="J" /><c:KeyHint Keys="K" />
-                            <TextBlock Classes="small muted" Text="links" VerticalAlignment="Center" />
+                            <TextBlock Classes="small muted" Text="{Binding Hints.LinksText, RelativeSource={RelativeSource TemplatedParent}}" VerticalAlignment="Center" />
                         </StackPanel>
                         <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" c:PriorityRowPanel.GiveWay="{x:Static panes:PaneFooterGiveWay.Enter}" IsVisible="{Binding Hints.ShowsLinkKeys, RelativeSource={RelativeSource TemplatedParent}}">
                             <c:KeyHint Keys="Enter" />
-                            <TextBlock Classes="small muted" Text="beside" VerticalAlignment="Center" />
+                            <TextBlock Classes="small muted" Text="{Binding Hints.EnterText, RelativeSource={RelativeSource TemplatedParent}}" VerticalAlignment="Center" />
                         </StackPanel>
-                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" c:PriorityRowPanel.GiveWay="{x:Static panes:PaneFooterGiveWay.Browser}" IsVisible="{Binding Hints.ShowsLinkKeys, RelativeSource={RelativeSource TemplatedParent}}">
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" c:PriorityRowPanel.GiveWay="{x:Static panes:PaneFooterGiveWay.Browser}" IsVisible="{Binding Hints.ShowsBrowserKey, RelativeSource={RelativeSource TemplatedParent}}">
                             <c:KeyHint Keys="Shift+Enter" />
                             <TextBlock Classes="small muted" Text="browser" VerticalAlignment="Center" />
                         </StackPanel>

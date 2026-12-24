@@ -272,7 +272,7 @@ pane, over its content; in the other panes the selected row and the link cursor 
 (`Surface.Selected.Inactive`, styles in `Theme.axaml`). The footer (`PaneFooter`, one control for every pane page,
 see [Side pane](#side-pane)) starts with a `PaneChip` ("Detail · !4821": the pane and what the keys act on,
 `IPanePage.SubjectName`), then the focused pane's keys (list: J K move, Enter details; detail: J K links, Enter beside,
-Shift+Enter browser, Esc list, or what the detail takes Esc for first: `PaneFooter.DetailEsc`, "stages" while a run's
+Shift+Enter browser ([other words](library.md#the-view) for other rows), Esc list, or what the detail takes Esc for first: `PaneFooter.DetailEsc`, "stages" while a run's
 job log is open), then O and the kind's keys; while the side pane has the focus the chip names its tab
 ("Side · Task 4150", `PaneFocus.SideSubject`) and the keys are J K links (not for a tab without a link cursor:
 `IItemTab.HasLinkKeys`, false for a help topic), Enter beside, Ctrl+Tab next tab, Ctrl+W close

@@ -819,6 +819,15 @@
       "path": "Billing Engine/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000711/commits",
       "query": "searchCriteria.itemPath=/Payments.md&searchCriteria.itemVersion.version=wikiMain",
       "file": "wiki/own/wikiMain/changed-03.json"
+    },
+    {
+      "path": "Billing Engine/_apis/distributedtask/variablegroups",
+      "file": "library/first.json",
+      "query": "$top=1"
+    },
+    {
+      "path": "Billing Engine/_apis/distributedtask/variablegroups",
+      "file": "library/groups.json"
     }
   ]
 }

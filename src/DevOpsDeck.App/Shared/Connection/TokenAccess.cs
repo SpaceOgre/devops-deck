@@ -399,6 +399,7 @@ public sealed class TokenAccess(Func<ActiveConnection?> current, ISnapshotStore 
                     : await ReadAsync(scope, () => connection.Avatars.GetAvatarAsync(descriptor, cancellationToken)),
                 _ when scope == TokenScopes.TestManagement => await ReadAsync(scope, () => connection.Tests.ListRunsForBuildAsync(project, 1, 1, cancellationToken)),
                 _ when scope == TokenScopes.Wiki => await ReadAsync(scope, () => connection.Wikis.ListAsync(project, cancellationToken)),
+                _ when scope == TokenScopes.VariableGroups => await ReadAsync(scope, () => connection.VariableGroups.ListAsync(project, 1, cancellationToken)),
                 _ when scope == TokenScopes.TagMessages => new ScopeResult(
                     scope,
                     ScopeSeen.NotChecked,

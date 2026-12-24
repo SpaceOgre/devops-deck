@@ -1,5 +1,6 @@
 using System.Globalization;
 using DevOpsDeck.App.Features.MyWork;
+using DevOpsDeck.App.Features.Pipelines.Library;
 using DevOpsDeck.App.Shared.Access;
 using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Shared.Panes;
@@ -49,6 +50,9 @@ public static class PipelinesFeature
     public static bool AreApprovalsLeftOut(AppSettings settings) =>
         AccessSettings.Of(settings).LeavesOut(AccessSettings.BlockKey(HomeBlocks.Approvals), AccessArea.Approvals);
 
+    /// <summary>Whether the Library is left out, because Azure DevOps refused the variable groups or the token has no scope for them.</summary>
+    public static bool IsLibraryLeftOut(AppSettings settings) => AccessSettings.Of(settings).IsRefused(AccessArea.Library);
+
     public static void Register(ShellBuilder shell)
     {
         ArgumentNullException.ThrowIfNull(shell);
@@ -62,6 +66,7 @@ public static class PipelinesFeature
             RequiresConnection = true,
             ListsKinds = [RunItemKind],
             Area = AccessArea.Runs,
+            Shape = settings => IsLibraryLeftOut(settings) ? "without-library" : string.Empty,
         });
         shell.AddView<PipelinesViewModel>(() => new PipelinesView());
         shell.AddPageCommands(PageKey, Commands);
@@ -83,6 +88,7 @@ public static class PipelinesFeature
         // The detail panes a tab beside the selection shows (an item tab's Content).
         shell.AddView<PipelineRunDetailViewModel>(() => new PipelineRunDetailView());
         shell.AddView<PipelineDetailViewModel>(() => new PipelineDetailView());
+        shell.AddView<LibraryDetailViewModel>(() => new LibraryDetailView());
         shell.AddView<ApprovalDetailViewModel>(() => new ApprovalDetailView());
 
         // Run new's dialog choices (inside the confirm dialog).
@@ -107,15 +113,50 @@ public static class PipelinesFeature
     {
         if (context.Navigator.CurrentPage is PipelinesViewModel shown)
         {
-            // The view not shown.
-            yield return shown.IsRunsView
-                ? new PaletteCommand("Pipelines: show the pipelines", () => shown.StartAction(PipelinesViewModel.ViewAction + "pipelines"))
+            // The views not shown.
+            if (!shown.IsRunsView)
+            {
+                yield return new PaletteCommand("Pipelines: show the runs", () => shown.StartAction(PipelinesViewModel.ViewAction + "runs")) { Shortcut = "Ctrl+1", Detail = "view: the project's recent runs" };
+            }
+
+            if (!shown.IsPipelinesView)
+            {
+                yield return new PaletteCommand("Pipelines: show the pipelines", () => shown.StartAction(PipelinesViewModel.ViewAction + "pipelines"))
                 {
                     Shortcut = "Ctrl+2",
                     Detail = "view: one row per pipeline, by folder",
                     Keywords = "pipelines view definitions folders latest run",
-                }
-                : new PaletteCommand("Pipelines: show the runs", () => shown.StartAction(PipelinesViewModel.ViewAction + "runs")) { Shortcut = "Ctrl+1", Detail = "view: the project's recent runs" };
+                };
+            }
+
+            if (!shown.IsLibraryView && shown.ViewOptions.Any(o => o.View == PipelinesPageView.Library))
+            {
+                yield return new PaletteCommand("Pipelines: show the library", () => shown.StartAction(PipelinesViewModel.ViewAction + "library"))
+                {
+                    Shortcut = "Ctrl+3",
+                    Detail = "view: the project's variable groups",
+                    Keywords = "library view variable groups variables secrets",
+                };
+            }
+        }
+
+        if (context.Navigator.CurrentPage is PipelinesViewModel { IsLibraryView: true } library)
+        {
+            yield return new PaletteCommand("Library: filter by group, variable or value", () => library.RequestFilterFocus()) { Shortcut = "/", Detail = "filter", IconKey = "Icon.Filter" };
+            if (library.Library.Filter.Length > 0)
+            {
+                yield return new PaletteCommand("Library: clear the filter", () => library.StartAction(PipelinesViewModel.ClearFiltersAction)) { Detail = "filter", IconKey = "Icon.Close" };
+            }
+
+            // The groups by name; never a variable.
+            foreach (var group in library.Library.Groups)
+            {
+                yield return new PaletteCommand($"Variable group: {group.Name}", () => library.StartAction(LibraryPanel.SelectAction + group.Id.ToString(CultureInfo.InvariantCulture)))
+                {
+                    Detail = "select it in the library",
+                    Keywords = "library variable group",
+                };
+            }
         }
 
         if (context.Navigator.CurrentPage is PipelinesViewModel { IsPipelinesView: true } pipelines)
@@ -231,6 +272,16 @@ public static class PipelinesFeature
             {
                 var item = ((IPaneSubject)run).Ref;
                 yield return new PaletteCommand($"Pipeline: open run {run.RunName} beside", () => context.Navigator.OpenBeside(item)) { Detail = $"{pipeline.SubjectName} · {run.StateText}", IconKey = KindIcons.PipelineRun };
+            }
+
+            yield break;
+        }
+
+        if (content is LibraryDetailViewModel { Selected: { } variables } library)
+        {
+            foreach (var action in LibraryActions.All)
+            {
+                yield return new PaletteCommand(action.Title, () => library.StartAction(action.Name)) { Detail = variables.SubjectName, Shortcut = action.Shortcut }.For(action, library.CanStart(action.Name));
             }
 
             yield break;

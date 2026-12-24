@@ -1,0 +1,280 @@
+{
+  "count": 5,
+  "value": [
+    {
+      "id": 18,
+      "type": "Vsts",
+      "name": "orders-api Test",
+      "description": "Settings for the orders API in the test environment",
+      "isShared": false,
+      "createdBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000001",
+        "displayName": "Alex Example",
+        "uniqueName": "alex.example@example.test"
+      },
+      "createdOn": "2026-03-02T09:00:00Z",
+      "modifiedBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000001",
+        "displayName": "Alex Example",
+        "uniqueName": "alex.example@example.test"
+      },
+      "modifiedOn": "2026-12-14T07:12:00Z",
+      "variables": {
+        "Api.BaseUrl": {
+          "value": "https://orders.test.example.com"
+        },
+        "Api.TimeoutSeconds": {
+          "value": "30"
+        },
+        "Database.Name": {
+          "value": "orders-test"
+        },
+        "Database.Password": {
+          "isSecret": true,
+          "value": null
+        },
+        "Feature.NewCheckout": {
+          "value": "true"
+        },
+        "Log.Level": {
+          "value": "Information"
+        }
+      },
+      "variableGroupProjectReferences": [
+        {
+          "projectReference": {
+            "id": "5a3c1e00-0000-4000-8000-000000000101",
+            "name": "Sample Project"
+          },
+          "name": "orders-api Test"
+        }
+      ]
+    },
+    {
+      "id": 17,
+      "type": "Vsts",
+      "name": "orders-api Production",
+      "description": "Settings for the orders API in production",
+      "isShared": false,
+      "createdBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000002",
+        "displayName": "Robin Sample",
+        "uniqueName": "robin.sample@example.test"
+      },
+      "createdOn": "2026-03-02T09:00:00Z",
+      "modifiedBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000002",
+        "displayName": "Robin Sample",
+        "uniqueName": "robin.sample@example.test"
+      },
+      "modifiedOn": "2026-12-11T09:05:00Z",
+      "variables": {
+        "Api.BaseUrl": {
+          "value": "https://orders.example.com"
+        },
+        "Api.TimeoutSeconds": {
+          "value": "10"
+        },
+        "Api.AllowedOrigins": {
+          "value": "https://shop.example.com;https://admin.example.com;https://partners.example.com;https://status.example.com;https://preview.example.com"
+        },
+        "Database.Name": {
+          "value": "orders"
+        },
+        "Database.Password": {
+          "isSecret": true,
+          "value": null
+        },
+        "Database.ReadOnlyPassword": {
+          "isSecret": true,
+          "value": null
+        },
+        "Feature.NewCheckout": {
+          "value": "false"
+        },
+        "Feature.Synonyms": {
+          "value": ""
+        },
+        "Log.Level": {
+          "value": "Warning"
+        },
+        "Log.Retention": {
+          "value": "30"
+        },
+        "Search.Index": {
+          "value": "orders-v3"
+        }
+      },
+      "variableGroupProjectReferences": [
+        {
+          "projectReference": {
+            "id": "5a3c1e00-0000-4000-8000-000000000101",
+            "name": "Sample Project"
+          },
+          "name": "orders-api Production"
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "type": "AzureKeyVault",
+      "name": "billing-secrets",
+      "description": "",
+      "isShared": false,
+      "createdBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000002",
+        "displayName": "Robin Sample",
+        "uniqueName": "robin.sample@example.test"
+      },
+      "createdOn": "2026-03-02T09:00:00Z",
+      "modifiedBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000002",
+        "displayName": "Robin Sample",
+        "uniqueName": "robin.sample@example.test"
+      },
+      "modifiedOn": "2026-10-02T12:00:00Z",
+      "variables": {
+        "billing-api-key": {
+          "enabled": true,
+          "isSecret": true,
+          "value": null
+        },
+        "billing-db-password": {
+          "enabled": true,
+          "isSecret": true,
+          "value": null
+        },
+        "invoice-signing-key": {
+          "enabled": true,
+          "isSecret": true,
+          "value": null
+        },
+        "ledger-password": {
+          "enabled": true,
+          "isSecret": true,
+          "value": null
+        },
+        "mail-password": {
+          "enabled": true,
+          "isSecret": true,
+          "value": null
+        },
+        "payment-webhook-secret": {
+          "enabled": true,
+          "isSecret": true,
+          "value": null
+        }
+      },
+      "variableGroupProjectReferences": [
+        {
+          "projectReference": {
+            "id": "5a3c1e00-0000-4000-8000-000000000101",
+            "name": "Sample Project"
+          },
+          "name": "billing-secrets"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "type": "Vsts",
+      "name": "web Test",
+      "description": "The web shop in the test environment",
+      "isShared": false,
+      "createdBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000001",
+        "displayName": "Alex Example",
+        "uniqueName": "alex.example@example.test"
+      },
+      "createdOn": "2026-03-02T09:00:00Z",
+      "modifiedBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000001",
+        "displayName": "Alex Example",
+        "uniqueName": "alex.example@example.test"
+      },
+      "modifiedOn": "2026-11-23T08:40:00Z",
+      "variables": {
+        "Api.BaseUrl": {
+          "value": "https://orders.test.example.com"
+        },
+        "Cdn.Host": {
+          "value": "cdn.test.example.com"
+        },
+        "Feature.NewCheckout": {
+          "value": "true"
+        },
+        "Log.Level": {
+          "value": "Debug"
+        },
+        "Session.Key": {
+          "isSecret": true,
+          "value": null
+        },
+        "Site.Name": {
+          "value": "Web shop (test)"
+        },
+        "Theme": {
+          "value": "light"
+        }
+      },
+      "variableGroupProjectReferences": [
+        {
+          "projectReference": {
+            "id": "5a3c1e00-0000-4000-8000-000000000101",
+            "name": "Sample Project"
+          },
+          "name": "web Test"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "Vsts",
+      "name": "shared",
+      "description": "Used by every pipeline of the organisation",
+      "isShared": true,
+      "createdBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000002",
+        "displayName": "Robin Sample",
+        "uniqueName": "robin.sample@example.test"
+      },
+      "createdOn": "2026-03-02T09:00:00Z",
+      "modifiedBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000002",
+        "displayName": "Robin Sample",
+        "uniqueName": "robin.sample@example.test"
+      },
+      "modifiedOn": "2026-09-15T06:30:00Z",
+      "variables": {
+        "Artifacts.Retention": {
+          "value": "30"
+        },
+        "Company.Name": {
+          "value": "Contoso Test"
+        },
+        "Notify.Channel": {
+          "value": "releases"
+        },
+        "Region": {
+          "value": "north"
+        }
+      },
+      "variableGroupProjectReferences": [
+        {
+          "projectReference": {
+            "id": "5a3c1e00-0000-4000-8000-000000000101",
+            "name": "Sample Project"
+          },
+          "name": "shared"
+        },
+        {
+          "projectReference": {
+            "id": "5a3c1e00-0000-4000-8000-000000000301",
+            "name": "Web Shop"
+          },
+          "name": "shared"
+        }
+      ]
+    }
+  ]
+}

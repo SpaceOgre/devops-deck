@@ -89,11 +89,11 @@ public sealed partial class AccessKeeper : ObservableObject
                 return;
             }
 
-            Problem = answers.FirstOrDefault(a => a.Failure is not null && !a.Area.IsRefusedBy(a.Failure)).Failure?.Message;
+            Problem = answers.FirstOrDefault(a => a.Failure is not null && !IsStillRefused(a.Area, a.Failure)).Failure?.Message;
             foreach (var of in answers.GroupBy(a => a.Project).Where(g => _connection.Projects.Contains(g.Key)))
             {
                 AccessArea[] open = [.. of.Where(a => a.Failure is null).Select(a => a.Area)];
-                AccessArea[] refused = [.. of.Where(a => a.Area.IsRefusedBy(a.Failure)).Select(a => a.Area)];
+                AccessArea[] refused = [.. of.Where(a => IsStillRefused(a.Area, a.Failure)).Select(a => a.Area)];
                 if (open.Length + refused.Length > 0)
                 {
                     Keep(of.Key.Key, known => known.WithOpen(open).WithRefused(refused, _time.GetUtcNow()));
@@ -151,6 +151,11 @@ public sealed partial class AccessKeeper : ObservableObject
             }
         }
 
+        if (end.Area.IsScopeMissing(end.Failure) && !Of(connection).IsRefused(end.Area))
+        {
+            _ = AskTokenAsync(connection, end.Area);
+        }
+
         if (refusals.Ended(end.Source, end.Area, end.Failure) && !Of(connection).IsRefused(end.Area))
         {
             if (_connection.State == ConnectionState.Failed)
@@ -169,6 +174,37 @@ public sealed partial class AccessKeeper : ObservableObject
         }
 
         LeaveOutWaiting();
+    }
+
+    // An area left out for its scope is answered 401 again while the token has none, which is no news.
+    private static bool IsStillRefused(AccessArea area, AdoApiException? failure) => area.IsRefusedBy(failure) || area.IsScopeMissing(failure);
+
+    // A 401 is a token without the area's scope, or one that is not accepted at all. Who the token belongs to needs no
+    // scope: answered, only the scope is missing.
+    private async Task AskTokenAsync(ActiveConnection connection, AccessArea area)
+    {
+        if (!_asking.Add((connection.Key, area)))
+        {
+            return;
+        }
+
+        try
+        {
+            _ = await connection.Core.GetConnectionDataAsync();
+            if (_connection.Projects.Contains(connection))
+            {
+                _waiting.Add((connection.Key, area));
+                LeaveOutWaiting();
+            }
+        }
+        catch (AdoApiException)
+        {
+            // The token is not accepted, or there was no answer: the list keeps its own error.
+        }
+        finally
+        {
+            _asking.Remove((connection.Key, area));
+        }
     }
 
     // One of the chosen pipelines may be closed, or all of them: the area is refused only when it is without a choice too.

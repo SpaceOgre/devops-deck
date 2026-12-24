@@ -1,0 +1,14 @@
+<!-- One variable group of the Library: 32 px on one line, its name and what differs, how many variables it has and its age. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:lib="using:DevOpsDeck.App.Features.Pipelines.Library"
+             x:Class="DevOpsDeck.App.Features.Pipelines.Library.LibraryRow"
+             x:DataType="lib:LibraryRowViewModel"
+             Height="{StaticResource Size.Row}"
+             ToolTip.Tip="{Binding ToolTip}">
+    <c:TitleFirstRowPanel Spacing="{StaticResource Space.2}" Background="Transparent">
+        <TextBlock c:TitleFirstRowPanel.Role="Title" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+        <TextBlock c:TitleFirstRowPanel.Role="Age" Classes="small muted" Text="{Binding MetaText}" VerticalAlignment="Center" />
+    </c:TitleFirstRowPanel>
+</UserControl>

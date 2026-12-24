@@ -25,6 +25,9 @@ public sealed partial class LinkCursor(Func<object, Task> open, Func<object, Tas
 
     public int Count => Items.Count;
 
+    /// <inheritdoc />
+    public string Noun { get; init; } = "link";
+
     /// <summary>There is at least one link (a view shows the links' section only then).</summary>
     public bool HasItems => Items.Count > 0;
 

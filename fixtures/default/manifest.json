@@ -353,6 +353,11 @@
     { "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000701/items", "query": "path=/.attachments/order-search.png", "file": "pullrequests/attachments/retry-pipeline.png" },
     { "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/items", "query": "path=/handbook/pictures/order-search.png", "file": "pullrequests/attachments/retry-pipeline.png" },
     // make_wiki.py writes to here.
+    // make_library.py writes from here (the Library's variable groups; more in its docstring).
+    { "path": "Sample Project/_apis/distributedtask/variablegroups", "query": "$top=1", "file": "library/first.json" },
+    { "path": "Sample Project/_apis/distributedtask/variablegroups", "file": "library/groups.json" },
+    { "path": "fabrikam-other/Web Shop/_apis/distributedtask/variablegroups", "file": "token/builds.json" },
+    // make_library.py writes to here.
 
     // Pull requests: the two searches differ only in their query, so their entries name it.
     { "path": "Sample Project/_apis/git/pullrequests", "query": "searchCriteria.status=active&searchCriteria.creatorId=5a3c1e00-0000-4000-8000-000000000001", "file": "pullrequests/created-by-me.json" },

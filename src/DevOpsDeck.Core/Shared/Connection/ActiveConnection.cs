@@ -200,6 +200,9 @@ public sealed class ActiveConnection
     /// <inheritdoc cref="OrganisationSession.Wikis"/>
     public WikiClient Wikis => Session.Wikis;
 
+    /// <inheritdoc cref="OrganisationSession.VariableGroups"/>
+    public VariableGroupsClient VariableGroups => Session.VariableGroups;
+
     /// <inheritdoc cref="OrganisationSession.GetUserIdAsync"/>
     public Task<Guid> GetUserIdAsync(CancellationToken cancellationToken = default) => Session.GetUserIdAsync(cancellationToken);
 
