@@ -105,7 +105,8 @@ public sealed partial class ReleaseRowViewModel(string key) : FetchedRow, IPaneS
         ToolTip = entry.Tag is null
             ? entry.Next!.Range is { } range
                 ? $"{Name}: not tagged yet. What {entry.Next.Branch} has since {range.From.Name}."
-                : $"{Name}: not tagged yet, {Metadata}."
+                : entry.Next.ExpectedOn is not null ? $"{Name}: not tagged yet, {Metadata}."
+                : $"{Name}: not tagged yet{(entry.Next.After is { } after ? $", next after {after}" : string.Empty)}."
             : (entry.Cells.Count == 0
                 ? $"{Name}, {Metadata}"
                 : $"{Name}, {Metadata}. " + string.Join(", ", entry.Cells.Select(c => $"{c.Environment}: {ReleaseCellViewModel.TextOf(c.State)}")))

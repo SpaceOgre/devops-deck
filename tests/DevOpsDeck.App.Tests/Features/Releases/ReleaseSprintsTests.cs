@@ -233,6 +233,16 @@ public class ReleaseSprintsTests
         // A change merged now waits for no freeze: only the versions say what comes next.
         await Assert.That(SprintVersions.NextFreezeAfter(versions, today)).IsNull();
 
+        // The words of a row and of an empty group: nothing twice, and no freeze.
+        var next = new ReleaseRowViewModel("next:2.10.0");
+        next.Update(new ReleaseEntry(null, [], new NextVersion(new VersionNumber(2, 10, 0), null, null, "v2.9.0")), "Sprint 25", versioning);
+        await Assert.That(next.ToolTip).IsEqualTo("v2.10.0: not tagged yet, next after v2.9.0.");
+        next.Update(new ReleaseEntry(null, [], new NextVersion(new VersionNumber(2, 10, 0), null, Sample.Day("2027-01-11"), "v2.9.0")), "Sprint 25", versioning);
+        await Assert.That(next.ToolTip).IsEqualTo("v2.10.0: not tagged yet, next · expected Mon 11 Jan · w2, after v2.9.0.");
+        var unknown = sections[1] with { Entries = [], Hotfixes = [], Version = sections[1].Version! with { Line = null } };
+        await Assert.That(ReleaseGroups.EmptyText(unknown, versioning)).IsEqualTo("No version could be worked out for this sprint: no x.y.0 tag could be matched to a sprint.");
+        await Assert.That(ReleaseGroups.EmptyText(unknown with { Sprint = unknown.Sprint with { Dates = unknown.Dates with { HasRhythm = true } } }, versioning)!).EndsWith("falls near any sprint's freeze.");
+
         // Still on its way to production is a fact of the runs, not a phase; when it was expected is not known.
         var missing = new ProductionAttempts(["Prod"], [Attempt("Prod", "v2.6.0", DeployAttemptState.Succeeded)], []);
         var slipped = At(missing).Sprints[0];

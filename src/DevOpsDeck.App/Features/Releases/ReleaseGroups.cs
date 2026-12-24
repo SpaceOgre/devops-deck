@@ -335,7 +335,8 @@ public static class ReleaseGroups
         {
             { Line: { } line, IsExpected: true } => $"{LineName(versioning, line)} is not tagged yet, and nothing is on its way to it.",
             { Line: { } line } => $"No tag of {LineName(versioning, line)} was found.",
-            not null => "No version could be worked out for this sprint: no x.y.0 tag falls near any sprint's freeze.",
+            not null when section.Dates.HasRhythm => "No version could be worked out for this sprint: no x.y.0 tag falls near any sprint's freeze.",
+            not null => "No version could be worked out for this sprint: no x.y.0 tag could be matched to a sprint.",
             null => "No version tag was set during this sprint.",
         };
     }

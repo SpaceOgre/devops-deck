@@ -182,18 +182,27 @@ public static class MoveWorkItemToSprint
 
     /// <summary>
     /// The palette's "Move to &lt;next sprint&gt;" for <paramref name="item"/>: for an item in a sprint, the first target
-    /// sprint that starts after it; for any other (the backlog), the first one not in its test phase. Null when none.
+    /// sprint that starts after it; for any other (the backlog), the first one not in its test phase. Without phases that is
+    /// the running sprint that started last, since work is no longer planned into the ones before it, and with none running
+    /// the first coming one. Null when none.
     /// </summary>
-    public static MoveTarget? NextSprint(IReadOnlyList<MoveTarget> targets, WorkItemSnapshot item, IReadOnlyList<Sprint> teamSprints)
+    public static MoveTarget? NextSprint(
+        IReadOnlyList<MoveTarget> targets, WorkItemSnapshot item, IReadOnlyList<Sprint> teamSprints, DateOnly today, SprintRhythm rhythm)
     {
         ArgumentNullException.ThrowIfNull(targets);
         ArgumentNullException.ThrowIfNull(item);
         ArgumentNullException.ThrowIfNull(teamSprints);
+        ArgumentNullException.ThrowIfNull(rhythm);
         var own = teamSprints.FirstOrDefault(s => string.Equals(s.Path, item.IterationPath, StringComparison.OrdinalIgnoreCase));
         var sprints = targets.Where(t => !t.IsBacklog && t.Start is not null).ToList();
-        return own?.Start is { } start
-            ? sprints.FirstOrDefault(t => t.Start > SprintPhaseRules.Day(start))
-            : sprints.FirstOrDefault(t => !t.InTest);
+        if (own?.Start is { } start)
+        {
+            return sprints.FirstOrDefault(t => t.Start > SprintPhaseRules.Day(start));
+        }
+
+        return rhythm.HasPhases
+            ? sprints.FirstOrDefault(t => !t.InTest)
+            : sprints.LastOrDefault(t => t.Start <= today) ?? sprints.FirstOrDefault();
     }
 
     /// <summary>

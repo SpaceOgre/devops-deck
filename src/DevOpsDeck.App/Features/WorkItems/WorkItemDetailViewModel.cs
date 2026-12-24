@@ -344,7 +344,7 @@ public sealed partial class WorkItemDetailViewModel : ObservableObject, IPaneRef
 
     /// <summary>The palette's "Move to &lt;next sprint&gt;" target, or null.</summary>
     public MoveTarget? NextSprintTarget => Selected?.Snapshot is { } item && MoveToSprintAction.CanRun
-        ? MoveWorkItemToSprint.NextSprint(MoveTargets, item, _lists.TeamSprints)
+        ? MoveWorkItemToSprint.NextSprint(MoveTargets, item, _lists.TeamSprints, SprintPhaseToday, Rhythm)
         : null;
 
     /// <summary>The palette's "Move to the backlog" target, or null (already there, or Move to sprint does not apply).</summary>

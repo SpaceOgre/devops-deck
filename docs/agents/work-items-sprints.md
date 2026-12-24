@@ -249,7 +249,7 @@ when the parent moves.", another type with "…; Feature is not on the team's re
   ("Moved User Story 4169 from Mobile team\Sprint 7 to the backlog.", `PlaceOf`). Two of the team's sprints with one
   name are titled with their parent ("Sprint 24 (Mobile)"). The pane's button and S open a picker in the palette
   (`IItemOpener.ShowChoices`: only the targets, the prompt "Move User Story 4165 to…"); the palette also lists "Work item:
-  move to <next sprint>" (the first target starting after the item's sprint; from the backlog the first not in test) and
+  move to <next sprint>" (the first target starting after the item's sprint; from the backlog the first not in test, without phases the running one that started last) and
   "Work item: move to the backlog" when they apply; `--action move-to-sprint:<sprint name|picker title|backlog>` moves to
   that target (`MoveWorkItemToSprint.Find`), and refuses a name two sprints share, saying which titles to use.
 - **Read fresh** (`MoveWorkItemToSprint.ReadAsync`): every move, on every surface, first reads the team's iterations and
