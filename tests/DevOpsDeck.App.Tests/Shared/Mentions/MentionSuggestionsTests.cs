@@ -26,7 +26,7 @@ public class MentionSuggestionsTests
         public Task<MentionSourceResult> LoadAsync()
         {
             Asked++;
-            return Held?.Task ?? Task.FromResult(new MentionSourceResult(people, Note));
+            return Held?.Task ?? Task.FromResult<MentionSourceResult>(Note is null ? new MentionPeopleRead(people) : new MentionPeopleMissing(people, Note));
         }
     }
 
@@ -106,12 +106,63 @@ public class MentionSuggestionsTests
         var (_, list) = Open(new MentionLookup(null, [new Source(_carried), new Source { Held = held }]), "@ro");
         list.Move(1);
 
-        held.SetResult(new MentionSourceResult(_team, "A note."));
+        held.SetResult(new MentionPeopleMissing(_team, "A note."));
         await list.WhenLoadedAsync();
 
         await Assert.That(list.Rows.Count).IsEqualTo(3);
-        await Assert.That(list.Rows[list.SelectedIndex].Person.Name).IsEqualTo("Tove Rosén");
+        await Assert.That(((MentionPersonRow)list.Rows[list.SelectedIndex]).Person.Name).IsEqualTo("Tove Rosén");
         await Assert.That(list.Note).IsEqualTo("A note.");
+    }
+
+    /// <summary>A finger may be on its way to a row: what comes later goes under it, and the next letter puts all in order.</summary>
+    [Test]
+    public async Task What_arrives_later_moves_no_row_that_is_there()
+    {
+        var held = new TaskCompletionSource<MentionSourceResult>();
+        var (draft, list) = Open(new MentionLookup(null, [new Source { Held = held }, new Source(_team)]) { MostRows = 3 }, "@");
+        var before = list.Rows.ToList();
+        await Assert.That(before.Count).IsEqualTo(3);
+
+        held.SetResult(new MentionPeopleRead(_carried));
+        await list.WhenLoadedAsync();
+
+        // The very same rows, so that they need not be drawn again.
+        await Assert.That(list.Rows.Take(3).SequenceEqual(before)).IsTrue();
+        await Assert.That(list.Rows.Skip(3).Select(r => r.Written)).IsEquivalentTo(["@Alex Example", "@Tove Rosén"]);
+        draft.Update("@ro");
+        list.Update(3, typed: true);
+        await Assert.That(list.Rows.Select(r => r.Written)).IsEquivalentTo(["@Robin Sample", "@Tove Rosén", "@Rosa Example"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
+    }
+
+    /// <summary>Two people of one name are told apart also when the second comes later.</summary>
+    [Test]
+    public async Task A_second_person_of_a_name_that_arrives_later_is_told_apart_from_the_first()
+    {
+        var held = new TaskCompletionSource<MentionSourceResult>();
+        var lookup = new MentionLookup(null, [new Source { Held = held }, new Source(Person(1, "Ann Lee", "In your team"))], id => $"{id:N}@example.test");
+        var (_, list) = Open(lookup, "@an");
+        held.SetResult(new MentionPeopleRead([Person(2, "Ann Lee", "Author")]));
+        await list.WhenLoadedAsync();
+        await Assert.That(list.Rows.Cast<MentionPersonRow>().Select(r => r.Detail == $"{r.Person.Id:N}@example.test")).IsEquivalentTo([true, true]);
+    }
+
+    /// <summary>Not at a letter, and only those with something missing.</summary>
+    [Test]
+    public async Task What_was_missing_is_asked_for_again_at_the_next_at()
+    {
+        var whole = new Source(_carried);
+        var missing = new Source(_team) { Note = "A note." };
+        var thrown = new Source { Held = new TaskCompletionSource<MentionSourceResult>() };
+        thrown.Held.SetException(new InvalidOperationException("no"));
+        var (draft, list) = Open(new MentionLookup(null, [whole, missing, thrown]), "@");
+        foreach (var text in new[] { "@r", "@ro", "@r", "@", "@ro and ", "@ro and @" })
+        {
+            await Assert.That((whole.Asked, missing.Asked, thrown.Asked)).IsEqualTo((1, 1, 1)).Because(text);
+            draft.Update(text);
+            list.Update(text.Length, typed: true);
+        }
+
+        await Assert.That((whole.Asked, missing.Asked, thrown.Asked)).IsEqualTo((1, 2, 2));
     }
 
     [Test]
@@ -127,7 +178,7 @@ public class MentionSuggestionsTests
 
         var choice = list.Accept();
 
-        await Assert.That((choice!.At, choice.Length, choice.Person.Name)).IsEqualTo((3, 3, "Tove Rosén"));
+        await Assert.That((choice!.At, choice.Length, choice.Person!.Name)).IsEqualTo((3, 3, "Tove Rosén"));
         await Assert.That(list.IsOpen).IsFalse();
         await Assert.That(list.Accept()).IsNull();
     }

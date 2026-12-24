@@ -95,6 +95,7 @@ an `IMentionSource`:
    (`ActiveConnection.TeamMembers`), never at start. A refusal is not asked again until the connection changes;
    another failure is asked again by the next dialog. Either leaves group 1 working and shows one muted line.
 
+- The phone app offers the same people, and suggests more than people ([there](android-writing.md#suggesting-while-typing)).
 - The whole organisation is not a group, on purpose: it would widen what the token is used for on the identity
   service, a decision for the review.
 - Each person is listed once, in the first group that has them, the signed-in user last. Only an id that is a GUID is
@@ -110,7 +111,7 @@ an `IMentionSource`:
   `WorkItems`, `MentionedPullRequests` and `MentionedPeople`, `CommentRendering`, `MentionChip`,
   `MentionsAndTagsTests`. People by id also: `IdentitiesClient`, the address and its check in `AdoOrganization`,
   `AdoHttpIdentitiesTests`, `IdentityNamesTests`.
-- **Suggesting**: `PullRequestMentionSources`, `Shared/Mentions/`, `MentionInput` and `MentionList` in
+- **Suggesting**: `PullRequestMentionSources`, `MentionSources`, `Shared/Mentions/` (Core), `MentionInput` and `MentionList` in
   `Shared/Actions/`, the three message actions (`WithMentions`), `CoreClient.ListTeamMembersAsync`,
   `PullRequestMentionsTests` and the `Mention*Tests`.
 - Fixtures: !4821's `threads-4821.json` has a thread of every status, a deleted and a system one, likes, every kind of

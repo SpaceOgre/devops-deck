@@ -419,7 +419,7 @@ Any other tag, or one with an attribute, shows as text: <u>not underlined</u> <b
 
     private sealed class SampleMentionSource(IReadOnlyList<MentionPerson> people) : IMentionSource
     {
-        public Task<MentionSourceResult> LoadAsync() => Task.FromResult(new MentionSourceResult(people));
+        public Task<MentionSourceResult> LoadAsync() => Task.FromResult<MentionSourceResult>(new MentionPeopleRead(people));
     }
 
     public static IReadOnlyList<string> PickerNames { get; } =

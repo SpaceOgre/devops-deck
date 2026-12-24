@@ -16,10 +16,18 @@ public sealed record MentionPerson(Guid Id, PersonKey Person, string Detail)
     public string Label => Person.IsGroup ? $"{Detail} · group" : Detail;
 }
 
-/// <summary>What one source of people gave: the people, and a line when it could not give them.</summary>
-public sealed record MentionSourceResult(IReadOnlyList<MentionPerson> People, string? Note = null);
+/// <summary>What one source of people gave.</summary>
+public closed record MentionSourceResult(IReadOnlyList<MentionPerson> People);
 
-/// <summary>One group of people to suggest. Asked once per dialog, the first time <c>@</c> is typed.</summary>
+/// <summary>All it has.</summary>
+public sealed record MentionPeopleRead(IReadOnlyList<MentionPerson> People) : MentionSourceResult(People);
+
+/// <summary>Something could not be read: those who are known all the same. It is asked again at the next <c>@</c>.</summary>
+/// <param name="People">Who is known.</param>
+/// <param name="Note">What to say of it; null when nothing is said.</param>
+public sealed record MentionPeopleMissing(IReadOnlyList<MentionPerson> People, string? Note) : MentionSourceResult(People);
+
+/// <summary>One group of people to suggest. Asked the first time <c>@</c> is typed, and at a later one when something was missing.</summary>
 public interface IMentionSource
 {
     Task<MentionSourceResult> LoadAsync();
@@ -29,7 +37,14 @@ public interface IMentionSource
 /// What a message field needs to suggest people: who is signed in (offered last) and the groups in the order they are
 /// shown. A further group is one more source at the end.
 /// </summary>
-public sealed record MentionLookup(Guid? Me, IReadOnlyList<IMentionSource> Sources, Func<Guid, string?>? SignInName = null);
+public sealed record MentionLookup(Guid? Me, IReadOnlyList<IMentionSource> Sources, Func<Guid, string?>? SignInName = null)
+{
+    /// <summary>The work items and pull requests to suggest for <c>#</c> and <c>!</c>; null: neither opens the list.</summary>
+    public IMentionItems? Items { get; init; }
+
+    /// <summary>The most rows shown of what matches, for a list that draws all of them; null: every one.</summary>
+    public int? MostRows { get; init; }
+}
 
 /// <summary>A person that matches, and the part of their name that does.</summary>
 public sealed record MentionMatch(MentionPerson Person, int MatchStart, int MatchLength);
@@ -93,7 +108,7 @@ public static class MentionFilter
     }
 
     // Lower case without accents, and where each character left came from.
-    private static (string Text, List<int> Map) Fold(string value)
+    internal static (string Text, List<int> Map) Fold(string value)
     {
         var folded = new StringBuilder(value.Length);
         var map = new List<int>(value.Length);

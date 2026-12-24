@@ -17,10 +17,15 @@ internal sealed class Avatar : Border
 
     private readonly PersonKey _person;
     private readonly PersonPictures? _pictures;
+    private readonly PicturesOnce? _once;
     private bool _hasPicture;
 
-    internal Avatar(PersonKey person, PersonPictures? pictures)
+    /// <param name="person">Who it is.</param>
+    /// <param name="pictures">Where the picture is from; null for the initials alone.</param>
+    /// <param name="once">For a list that is drawn again and again: what it asked for already.</param>
+    internal Avatar(PersonKey person, PersonPictures? pictures, PicturesOnce? once = null)
     {
+        _once = once;
         _person = person;
         _pictures = pictures;
         Width = Height = Sizes.Avatar;
@@ -62,7 +67,7 @@ internal sealed class Avatar : Border
 
     private async Task AskAsync(PersonPictures pictures)
     {
-        if (!_hasPicture && await pictures.GetAsync(_person) is { } bytes && Decode(bytes) is { } picture)
+        if (!_hasPicture && await (_once?.GetAsync(_person) ?? pictures.GetAsync(_person)) is { } bytes && Decode(bytes) is { } picture)
         {
             _hasPicture = true;
             Child = new Image { Source = picture, Stretch = Avalonia.Media.Stretch.UniformToFill };

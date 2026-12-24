@@ -111,7 +111,8 @@ there yet needs a decision in review ([Safety rules](../../AGENTS.md#safety-rule
   (`PullRequestRules.Closed`) nor on an item of another project, as on the desktop, **unless a text was begun there**: then it is, also under an item that
   cannot be read, and the screen says why nothing can be sent. It shows the beginning of a kept text, and whether that may have been sent (`CommentEntry`).
 - **The box and the page** (`BoxText`): Avalonia says a little later that a text changed, so a page drawn in between never sets the box back.
-- **Who is told**: a pasted `@<id>` notifies that person, so the line under the box counts them (`MarkdownMentions.FindPeople`).
+- **Who is told**: the line under the box names everybody whom the text that is sent mentions (`MarkdownMentions.FindPeople`), pasted ones too; one whose
+  name is not known is "a person the app does not know". It stands before "Send again" too.
 - **`CommentScreen`** holds what the comment is on, never the text. The box stays where it is under a preview, so its cursor and place stay.
 - **The preview** is the app's `MarkdownView` with [its rules](markdown.md#markdown) and **asks for nothing**: a picture is a place, and a person or
   item has a name only when the item's page knew it already.
@@ -119,9 +120,32 @@ there yet needs a decision in review ([Safety rules](../../AGENTS.md#safety-rule
   search: a comment has names and plans of work in it, which must not come back as a suggestion in another app. It may still
   suggest words and begin sentences with a capital, which the search does not: this is prose. A keyboard can ignore the request.
 
+## Suggesting while typing
+
+`@` suggests people, `#` work items and `!` pull requests, by the rules and classes of the desktop (`Shared/Mentions/` in Core,
+[Actions](actions.md#actions)); `MentionLookup.Items` is what turns `#` and `!` on.
+
+- **Where it opens**: at the start or after white space or an opening bracket, outside code, and for `#` and `!` only with a letter or a digit next: never `# `,
+  `##`, `![` or the end of a sentence. Typing on closes it when nothing matches.
+- **Who**: the item's own people (`PullRequestMentionSources`; on a work item who has it, then who commented, `WorkItemMentionSources`), then the team,
+  read at the first `@` and once in a run. Not the whole organisation. What could not be read is asked for again at the next `@`, never at a letter, nor before
+  the time is over that Azure DevOps asks to wait (`TeamMembers`).
+- **What** (`HeldItems`): only what the app holds, so typing asks for nothing: the items around this one, My work, the sprints that were read, the open pages. Never the item
+  itself, another project's, or a pull request that is known to be closed. **Search all work items** is a row, and only its tap asks, with [the search](android.md#what-a-screen-reads)'s
+  request, in a `SearchPage` of the comment's own. One that failed keeps the row. A number that is not held stays as it is typed.
+- **A chosen person is that person or nobody.** The box has `@Name`, Azure DevOps gets `@<GUID>` (`CommentPage.Sent`, which the preview shows too). Kept with the text, in
+  one record, are where the name begins, the id and the name (`KeptPerson`); when it is read, a place that has not exactly that name is plain text. A keyboard replaces whole words
+  without saying what it did, so a change is placed by the caret after it (`MentionDraft.Update`), when the text around it agrees and no two people chosen have one name;
+  else a name that may have been touched is text. An undo is known by its key alone.
+- **The list** (`SuggestionList`) stands between the box and the keyboard and takes the place of the line and the button, so a finger that misses a row sends nothing. It
+  never takes the focus. A row is read whole by a screen reader, and how many there are is said (`CommentPage.Offered`). What arrives
+  later than the letter goes under the rows that are there, and a row that says the same stays the same control: a finger may be on it. A picture is asked for once while it is open (`PicturesOnce`).
+  On a screen lower than `Sizes.Short` (on its side over a keyboard) all above the box is hidden while the list is open. Back closes the keyboard (Android's own), then the list, then the screen.
+- A half-typed word of the keyboard is in the box already, so it is matched, and replaced whole.
+
 ## Kept texts
 
-`KeptTexts` keeps what was begun, one text for each item, until it is sent or emptied.
+`KeptTexts` keeps what was begun, one text for each item with [the people chosen in it](#suggesting-while-typing), until it is sent or emptied.
 
 - One file, `comments`, in `NoBackupFilesDir`, encrypted as the token is (`EncryptedFile`) with two keys of its own (`devopsdeck-comments-a`, `-b`).
 - Written 2 seconds after a change, at once when the app is left, and **before a comment is sent**, with the mark that it may have been: when Android

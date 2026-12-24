@@ -29,8 +29,8 @@
             <ScrollViewer Name="Scroll" HorizontalScrollBarVisibility="Disabled"
                           MaxHeight="{StaticResource Size.MentionList.Rows}">
                 <ItemsControl Name="Items" ItemsSource="{Binding Rows}">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="m:MentionRow">
+                    <ItemsControl.DataTemplates>
+                        <DataTemplate DataType="m:MentionPersonRow" x:DataType="m:MentionPersonRow">
                             <Border Classes="mention-row" Classes.selected="{Binding IsSelected}"
                                     Height="{StaticResource Size.Row}"
                                     CornerRadius="{StaticResource Radius.Medium}"
@@ -44,7 +44,7 @@
                                 </Grid>
                             </Border>
                         </DataTemplate>
-                    </ItemsControl.ItemTemplate>
+                    </ItemsControl.DataTemplates>
                 </ItemsControl>
             </ScrollViewer>
             <StackPanel Grid.Row="1" Spacing="{StaticResource Space.1}" Margin="{StaticResource Inset.2}">

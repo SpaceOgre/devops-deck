@@ -303,6 +303,10 @@ public sealed class PhoneApp : IDisposable
             {
                 connecting.Back();
             }
+            else if (Navigation.Top is CommentScreen comment && Session?.Comment(comment).Suggestions is { IsShown: true } list)
+            {
+                list.Dismiss();
+            }
             else
             {
                 Navigation.Back();
