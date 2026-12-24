@@ -75,7 +75,6 @@ public sealed class CodePageTests
         var file = folder.Content.Value!.Entries.Single(e => e.Name == name);
         var page = phone.Session.CodeFile(new(_orders, "main", file.Path));
         await page.OpenAsync();
-        await phone.Session.Code.Saving;
         await Assert.That(page.Rows).IsNotEmpty();
         await Assert.That(page.Trouble).IsNull();
         await Assert.That(phone.Session.ScreenFor(folder.Address!)).IsEqualTo(new CodeFolderScreen(_orders, "main", path));
@@ -110,7 +109,6 @@ public sealed class CodePageTests
         await Assert.That((await OpenAsync(phone, _orders, "/", "gone")).Trouble!.Text).Contains("the branch is gone, or you may not read the repository");
         var file = phone.Session.CodeFile(new(_orders, "release/2.8", "/data/empty.txt"));
         await file.OpenAsync();
-        await phone.Session.Code.Saving;
         await Assert.That(file.Trouble!.Text).IsEqualTo("This file is not on this branch, or the branch is gone.");
         await Assert.That(phone.Session.Code.Recent).IsEmpty();
     }
@@ -141,7 +139,6 @@ public sealed class CodePageTests
         await Assert.That(other.Trouble!.Kind).IsEqualTo(TroubleKind.AskedToWait);
         _watched.Time.Advance(TimeSpan.FromMinutes(11));
         await other.OpenAsync();
-        await phone.Session.Code.Saving;
         await Assert.That(other.Trouble).IsNull();
         await Assert.That(other.Content.Value).IsNotNull();
     }
@@ -184,7 +181,6 @@ public sealed class CodePageTests
         }
 
         await Assert.That(code.Recent.Count).IsEqualTo(RepositoriesPage.MaxRecent);
-        await code.Saving;
         code.Show("o");
         await Assert.That(code.ShownRecent).IsEmpty();
     }
@@ -335,7 +331,6 @@ public sealed class CodePageTests
     {
         var page = phone.Session.Folder(new(repository, branch, path));
         await page.OpenAsync();
-        await phone.Session.Code.Saving;
         return page;
     }
 }

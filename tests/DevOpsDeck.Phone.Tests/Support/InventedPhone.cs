@@ -33,6 +33,7 @@ internal sealed class InventedPhone : IDisposable
     {
         Session.Dispose();
         _invented.Dispose();
+        Store.InUse.Wait();
         Store.DeleteAll();
     }
 }
