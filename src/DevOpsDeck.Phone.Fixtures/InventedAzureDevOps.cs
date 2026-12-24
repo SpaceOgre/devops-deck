@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using DevOpsDeck.App.Shell.Fixtures;
 using DevOpsDeck.Phone.Connection;
 
@@ -59,6 +60,7 @@ public sealed class InventedAzureDevOps : IDisposable
     public const string Token = "fixture-token";
 
     private readonly FixtureHandler _handler;
+    private readonly string _items;
     private string? _lastToken;
     private string? _refused;
 
@@ -68,6 +70,8 @@ public sealed class InventedAzureDevOps : IDisposable
         _handler = new FixtureHandler(folder, new Uri(saved.OrganizationUrl.TrimEnd('/') + "/"), manifest.Responses ?? []) { HonoursDelays = false };
         Time = manifest.Now is { } now ? new FixtureClock(now, TimeProvider.System) : TimeProvider.System;
         Comments = new InventedComments(Time);
+        _items = Path.Combine(folder, "workitems", "batch.json");
+        States = new InventedStates(FindAsync);
     }
 
     public PhoneConnection Connection { get; }
@@ -75,6 +79,8 @@ public sealed class InventedAzureDevOps : IDisposable
     public TimeProvider Time { get; }
 
     private InventedComments Comments { get; }
+
+    private InventedStates States { get; }
 
     /// <summary>Answers every request from the folder, or as <see cref="Pretends"/> says; nothing reaches a network.</summary>
     public HttpMessageHandler Network => new PretendingHandler(this, _handler);
@@ -117,6 +123,14 @@ public sealed class InventedAzureDevOps : IDisposable
             : throw new InvalidDataException("The fixtures' manifest has no connection.");
     }
 
+    // A work item as the fixtures have it.
+    private async Task<JsonObject?> FindAsync(int id, CancellationToken cancellationToken)
+    {
+        await using var file = File.OpenRead(_items);
+        var all = await JsonNode.ParseAsync(file, documentOptions: new() { CommentHandling = JsonCommentHandling.Skip }, cancellationToken: cancellationToken);
+        return all!["value"]!.AsArray().OfType<JsonObject>().FirstOrDefault(i => (int)i["id"]! == id)?.DeepClone().AsObject();
+    }
+
     private static FixtureManifest? Read(string folder)
     {
         using var file = File.OpenRead(Path.Combine(folder, FixtureManifest.FileName));
@@ -151,10 +165,10 @@ public sealed class InventedAzureDevOps : IDisposable
                 case Pretend.NoPipelineAccess when IsBuild(request.RequestUri) || IsTest(request.RequestUri):
                 case Pretend.NoTestScope when IsTest(request.RequestUri):
                     return new HttpResponseMessage(HttpStatusCode.Forbidden) { RequestMessage = request };
-                case Pretend.OnlyReads when InventedComments.IsNew(request):
+                case Pretend.OnlyReads when IsWrite(request):
                     return new HttpResponseMessage(HttpStatusCode.Unauthorized) { RequestMessage = request };
-                case Pretend.BreaksWhileSending when InventedComments.IsNew(request):
-                    (await invented.Comments.TakeAsync(request, cancellationToken)).Dispose();
+                case Pretend.BreaksWhileSending when IsWrite(request):
+                    (await AnswerAsync(request, cancellationToken)).Dispose();
                     throw new HttpRequestException(HttpRequestError.ResponseEnded, "The connection broke, pretended.");
                 case Pretend.NoRuns when IsBuild(request.RequestUri):
                     return Json(request, NoValues);
@@ -177,7 +191,12 @@ public sealed class InventedAzureDevOps : IDisposable
         private async Task<HttpResponseMessage> AnswerAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
             InventedComments.IsNew(request)
                 ? await invented.Comments.TakeAsync(request, cancellationToken)
-                : await invented.Comments.WithSentAsync(request, await base.SendAsync(request, cancellationToken), cancellationToken);
+                : InventedStates.IsChange(request)
+                ? await invented.States.TakeAsync(request, cancellationToken)
+                : await invented.States.WithChangedAsync(
+                    request, await invented.Comments.WithSentAsync(request, await base.SendAsync(request, cancellationToken), cancellationToken), cancellationToken);
+
+        private static bool IsWrite(HttpRequestMessage request) => InventedComments.IsNew(request) || InventedStates.IsChange(request);
 
         private const string NoValues = """{"count":0,"value":[]}""";
 

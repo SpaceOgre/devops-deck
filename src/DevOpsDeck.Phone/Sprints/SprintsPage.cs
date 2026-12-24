@@ -7,6 +7,7 @@ using DevOpsDeck.App.Shared.Settings;
 using DevOpsDeck.App.Shared.Sync;
 using DevOpsDeck.AzureDevOps;
 using DevOpsDeck.Phone.Lists;
+using DevOpsDeck.Phone.WorkItems;
 
 namespace DevOpsDeck.Phone.Sprints;
 
@@ -192,6 +193,15 @@ public sealed class SprintsPage
         .SelectMany(i => i.List.Items.Concat(i.List.Parents).Select(w => RowOf(i.List, w)))
         .DistinctBy(r => r.Id);
 
+    /// <summary>The state of a work item was changed: to what, or null when that is not known.</summary>
+    internal void Outdate(ChangedState? now)
+    {
+        foreach (var load in _loads.Values)
+        {
+            load.Outdate(now is null ? null : now.In);
+        }
+    }
+
     internal void Stop()
     {
         _isStopped = true;
@@ -253,7 +263,7 @@ public sealed class SprintsPage
             load.Clear();
         }
 
-        var waits = !pulled && (!load.IsDue || Stops is not null);
+        var waits = !pulled && (!load.IsDueOrStored || Stops is not null);
         return _isStopped || waits ? Task.CompletedTask : _reading[key] = RunAsync();
 
         async Task RunAsync()

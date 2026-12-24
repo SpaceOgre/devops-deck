@@ -31,7 +31,7 @@ internal sealed class ConnectView : ScreenView
 
     private static readonly (string Scope, string For)[] _writeScopes =
     [
-        (WriteScopes.WorkItems, "optional: to comment on work items, instead of Read"),
+        (WriteScopes.WorkItems, "optional: to change a status or comment on work items, instead of Read"),
         (WriteScopes.Threads, "optional: to comment on pull requests"),
     ];
 

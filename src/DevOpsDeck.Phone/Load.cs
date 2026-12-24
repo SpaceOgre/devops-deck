@@ -19,6 +19,10 @@ public sealed class Load<T>(ReadSubject subject, TimeProvider time)
     private DateTimeOffset _failedAt;
     private AdoApiException? _refusal;
 
+    // What it is of was changed: how often, and what to change in the answer to a read that was on its way.
+    private int _changes;
+    private Func<T, T>? _late;
+
     /// <summary>Raised whenever a property changed, on the thread that called <see cref="RunAsync"/>.</summary>
     public event Action? Changed;
 
@@ -37,13 +41,16 @@ public sealed class Load<T>(ReadSubject subject, TimeProvider time)
 
     public Trouble? Trouble { get; private set; }
 
+    /// <summary>What it is of was changed after <see cref="Value"/> was read, or while it was: it is read again however new it is.</summary>
+    public bool IsOutdated { get; private set; }
+
     /// <summary>
     /// Whether it is read when its screen is shown, which every tap on a tab and every return to the app does: not while it
-    /// is fresh, and after a failure only when another try can help. Pulling down always reads.
+    /// is fresh and not <see cref="IsOutdated"/>, and after a failure only when another try can help. Pulling down always reads.
     /// </summary>
     public bool IsDue => Trouble switch
     {
-        null => ReadAt is not { } read || time.GetUtcNow() - read >= FreshFor,
+        null => IsOutdated || ReadAt is not { } read || time.GetUtcNow() - read >= FreshFor,
         { } trouble when trouble.StopsReading(time) => false,
 
         // The same answer for as long as nobody changes the token or the access: not at every tap.
@@ -52,10 +59,11 @@ public sealed class Load<T>(ReadSubject subject, TimeProvider time)
     };
 
     /// <summary>
-    /// <see cref="IsDue"/> for a list of My work, which says some things of a read of now alone: what is stored is read
-    /// again however new it is, else a restart within <see cref="FreshFor"/> would leave them out.
+    /// <see cref="IsDue"/> for what is stored: it is read again however new it is. A list of My work says some things of a read of
+    /// now alone, which a restart within <see cref="FreshFor"/> would leave out, and the app may have changed a state just before it
+    /// was stopped.
     /// </summary>
-    public bool IsDueOnMyWork => IsDue || IsStored && Trouble is null;
+    public bool IsDueOrStored => IsDue || IsStored && Trouble is null;
 
     /// <summary>Shows a value from before (the phone's storage) until one is read.</summary>
     public void Show(T value, DateTimeOffset readAt)
@@ -75,7 +83,7 @@ public sealed class Load<T>(ReadSubject subject, TimeProvider time)
         if (!ReferenceEquals(value, Value) || Trouble is not null)
         {
             Stop();
-            (Value, ReadAt, Trouble, IsSlow, IsStored) = (value, readAt, null, false, false);
+            (Value, ReadAt, Trouble, IsSlow, IsStored, IsOutdated) = (value, readAt, null, false, false, false);
             Changed?.Invoke();
         }
     }
@@ -88,6 +96,8 @@ public sealed class Load<T>(ReadSubject subject, TimeProvider time)
         using var running = new CancellationTokenSource();
         _running = running;
         IsSlow = false;
+        var changes = _changes;
+        _late = null;
         Changed?.Invoke();
         try
         {
@@ -95,9 +105,10 @@ public sealed class Load<T>(ReadSubject subject, TimeProvider time)
             var value = await read(running.Token);
             if (ReferenceEquals(_running, running))
             {
-                Value = value;
+                Value = _late?.Invoke(value) ?? value;
                 ReadAt = time.GetUtcNow();
                 IsStored = false;
+                IsOutdated = changes != _changes;
                 Trouble = null;
             }
         }
@@ -149,13 +160,35 @@ public sealed class Load<T>(ReadSubject subject, TimeProvider time)
     public void Clear()
     {
         Stop();
-        (Value, ReadAt, IsSlow, IsStored) = (null, null, false, false);
+        (Value, ReadAt, IsSlow, IsStored, IsOutdated) = (null, null, false, false, false);
         if (Trouble?.StopsReading(time) != true)
         {
             Trouble = null;
         }
 
         Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// What it is of was changed in Azure DevOps by this app, or may have been. The answer to a read that is on its way may be from
+    /// before that too.
+    /// </summary>
+    /// <param name="change">What is known to be another now; null when that is not known.</param>
+    internal void Outdate(Func<T, T>? change)
+    {
+        _changes++;
+        if (IsReading)
+        {
+            var late = _late;
+            _late = late is null || change is null ? change ?? late : v => change(late(v));
+        }
+
+        if (Value is { } value)
+        {
+            IsOutdated = true;
+            Value = change?.Invoke(value) ?? value;
+            Changed?.Invoke();
+        }
     }
 
     public void Stop()

@@ -266,6 +266,28 @@ public sealed class TeamPagesTests
         await Assert.That(release.MyWaits).IsEmpty();
     }
 
+    /// <summary>A version's contents are kept for as long as the app runs, but not past a change of a state in them.</summary>
+    [Test]
+    public async Task What_a_version_holds_follows_a_changed_state()
+    {
+        using var phone = _watched.Open();
+        var team = Use(phone);
+        await team.Releases!.OpenAsync();
+        var release = team.Release("v2.8.0")!;
+        await release.OpenAsync();
+        var head = release.Contents.Value!.Groups[0].Head;
+        var item = phone.Session.WorkItem(head.Id);
+        await item.OpenAsync();
+        var move = phone.Session.States.ChoicesOf(item).First(c => c.Move?.AsksFirst == false).Move!;
+        await phone.Session.States.TapAsync(move);
+        await Assert.That(item.Read.Value!.Item.State).IsEqualTo(move.Target.Name);
+        await Assert.That(release.Contents.Value.Groups[0].Head.State).IsEqualTo(move.Target.Name);
+        await Assert.That(release.Contents.IsOutdated).IsTrue();
+        await release.OpenAsync();
+        await Assert.That(release.Contents.IsOutdated).IsFalse();
+        await Assert.That(release.Contents.Value.Groups[0].Head.State).IsEqualTo(move.Target.Name);
+    }
+
     [Test]
     public async Task What_was_kept_says_less_until_it_is_read()
     {

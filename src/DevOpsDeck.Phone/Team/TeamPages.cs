@@ -3,6 +3,7 @@ using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Design;
 using DevOpsDeck.App.Shared.Profiles;
 using DevOpsDeck.App.Shared.Sync;
+using DevOpsDeck.Phone.WorkItems;
 
 namespace DevOpsDeck.Phone.Team;
 
@@ -99,6 +100,16 @@ public sealed class TeamPages
         {
             page.Close();
             _versions.Remove(version);
+        }
+    }
+
+    /// <summary>The state of a work item was changed: to what, or null when that is not known.</summary>
+    internal void Outdate(ChangedState? now)
+    {
+        Releases?.ForgetContents();
+        foreach (var page in _versions.Values)
+        {
+            page.Outdate(now);
         }
     }
 

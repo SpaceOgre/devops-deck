@@ -4,6 +4,7 @@ using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Logging;
 using DevOpsDeck.App.Shared.Settings;
 using DevOpsDeck.Phone.Lists;
+using DevOpsDeck.Phone.WorkItems;
 
 namespace DevOpsDeck.Phone.PullRequests;
 
@@ -128,6 +129,16 @@ public sealed class PullRequestPage
 
     /// <summary>The comments are being read, or will be when what is read before them is there.</summary>
     public bool IsReadingComments => _waiting > 0 || Details.IsReading;
+
+    /// <summary>The state of a work item was changed: to what, or null when that is not known. Its mentions are read with the linked ones.</summary>
+    internal void Outdate(ChangedState? now)
+    {
+        WorkItems.Outdate(now is null ? null : now.In);
+        if (now is not null)
+        {
+            ShowMentions([.. _mentioned.Items.Select(now.In)], _mentioned.PullRequests);
+        }
+    }
 
     /// <summary>It is on no screen any more: nothing more is read for it.</summary>
     internal void Close()
