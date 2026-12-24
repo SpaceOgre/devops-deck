@@ -28,7 +28,7 @@ public sealed record FoundFile(string Name, string Path, string Repository, Guid
 /// <param name="Note">Why nothing was found, when the service says so, else null.</param>
 public sealed record FoundCode(IReadOnlyList<FoundFile> Files, int Received, int Total, string? Note);
 
-/// <summary>Searches the connected project's code: one request to the search service, which only reads.</summary>
+/// <summary>Searches the connected project's code, or one of its repositories: one request to the search service, which only reads.</summary>
 public static class SearchCode
 {
     /// <summary>What a 404 means: without the Code Search extension the resource is not there.</summary>
@@ -39,10 +39,11 @@ public static class SearchCode
     /// <param name="top">The most files.</param>
     /// <param name="withSnippets">Whether the code around each hit is asked for.</param>
     /// <param name="cancellationToken">Stops it.</param>
-    public static async Task<FoundCode> RunAsync(ActiveConnection connection, string text, int top, bool withSnippets, CancellationToken cancellationToken)
+    /// <param name="only">The only repository to search, by its name; null for all of the project's.</param>
+    public static async Task<FoundCode> RunAsync(ActiveConnection connection, string text, int top, bool withSnippets, CancellationToken cancellationToken, string? only = null)
     {
         ArgumentNullException.ThrowIfNull(connection);
-        var answer = await connection.Search.SearchCodeAsync(connection.Project, text, top, cancellationToken, withSnippets);
+        var answer = await connection.Search.SearchCodeAsync(connection.Project, text, top, cancellationToken, withSnippets, only);
         var results = answer.Results ?? [];
         var files = new List<FoundFile>();
         foreach (var result in results.Take(top))

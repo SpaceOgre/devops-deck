@@ -2,7 +2,7 @@
   Native AOT: leaves out of the published app the TextMate grammars and themes that DevOpsDeck never loads, about 5 MB
   of JSON embedded in TextMateSharp.Grammars (passed to ILC as a substitution file, see DevOpsDeck.App.csproj). Kept:
   the grammars of CodeLanguages (C#, TypeScript, JavaScript, JSON, YAML, XML, HTML with the CSS it embeds, SQL, shell,
-  PowerShell, diff in both of its folders) and the Dark+ theme the registry options load. Every package.json stays, so
+  PowerShell, diff in both of its folders, Dockerfile) and the Dark+ theme the registry options load. Every package.json stays, so
   the language list reads as before. Names are listed one by one: after a TextMateSharp upgrade a renamed resource is
   simply kept, never a needed one dropped. Regenerate the list when CodeLanguages gains a language.
 -->
@@ -18,7 +18,6 @@
     <resource name="TextMateSharp.Grammars.Resources.Grammars.cpp.syntaxes.cuda-cpp.tmLanguage.json" action="remove" />
     <resource name="TextMateSharp.Grammars.Resources.Grammars.cpp.syntaxes.platform.tmLanguage.json" action="remove" />
     <resource name="TextMateSharp.Grammars.Resources.Grammars.dart.syntaxes.dart.tmLanguage.json" action="remove" />
-    <resource name="TextMateSharp.Grammars.Resources.Grammars.docker.syntaxes.docker.tmLanguage.json" action="remove" />
     <resource name="TextMateSharp.Grammars.Resources.Grammars.fsharp.syntaxes.fsharp.tmLanguage.json" action="remove" />
     <resource name="TextMateSharp.Grammars.Resources.Grammars.go.syntaxes.go.tmLanguage.json" action="remove" />
     <resource name="TextMateSharp.Grammars.Resources.Grammars.groovy.syntaxes.groovy.tmLanguage.json" action="remove" />

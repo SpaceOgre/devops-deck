@@ -1,5 +1,8 @@
 using System.Text.Json;
+using System.Xml.Linq;
+using DevOpsDeck.App.Shared.Design.Markdown;
 using DevOpsDeck.App.Tests.Support;
+using TextMateSharp.Grammars;
 
 namespace DevOpsDeck.App.Tests.Shared;
 
@@ -33,6 +36,79 @@ public class ThirdPartyNoticesTests
             await Assert.That(start).IsGreaterThan(0).Because(title);
             await Assert.That(notices.ReplaceLineEndings("\n")[start..].IndexOf("\n~~~~text\n", StringComparison.Ordinal)).IsBetween(1, 400).Because(title);
         }
+    }
+
+    /// <summary>
+    /// The grammars the published app keeps are those TextMateGrammars.Substitutions.xml does not remove. Each one's
+    /// sources, as the package's own manifest names them, must have an entry in the notices.
+    /// </summary>
+    [Test]
+    public async Task Every_grammar_that_ships_has_its_licence_listed()
+    {
+        var assembly = typeof(RegistryOptions).Assembly;
+        var kept = KeptGrammars(assembly);
+        var notices = await File.ReadAllLinesAsync(Path.Combine(_root, "THIRD-PARTY-NOTICES.md"));
+        var entries = (await File.ReadAllLinesAsync(Path.Combine(_root, "tools", "licences", "texts", "grammars.txt")))
+            .Where(line => line.StartsWith("--- ", StringComparison.Ordinal)).ToList();
+
+        var folders = kept.Select(Folder).Distinct().Order(StringComparer.Ordinal).ToList();
+        await Assert.That(folders).Contains("csharp").And.Contains("docker");
+        foreach (var folder in folders)
+        {
+            using var manifest = Read(assembly, $"{Grammars}{folder}.cgmanifest.json");
+            foreach (var registration in manifest.RootElement.GetProperty("registrations").EnumerateArray())
+            {
+                var url = registration.GetProperty("component").GetProperty("git").GetProperty("repositoryUrl").GetString()!;
+                var entry = entries.FirstOrDefault(line => line.Contains($" {url} (", StringComparison.OrdinalIgnoreCase));
+                await Assert.That(entry).IsNotNull().Because($"{folder} ships and comes from {url}: add it to tools/licences/texts/grammars.txt. {Remedy}");
+                await Assert.That(notices).Contains(entry!).Because(Remedy);
+            }
+        }
+    }
+
+    /// <summary>A language with colours in a debug build and none in the published one is what this is for.</summary>
+    [Test]
+    public async Task Every_language_of_the_app_keeps_its_grammar()
+    {
+        var assembly = typeof(RegistryOptions).Assembly;
+        var kept = KeptGrammars(assembly);
+        var found = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var folder in assembly.GetManifestResourceNames().Where(name => name.Contains(".syntaxes.", StringComparison.Ordinal)).Select(Folder).Distinct())
+        {
+            using var package = Read(assembly, $"{Grammars}{folder}.package.json");
+            foreach (var grammar in package.RootElement.GetProperty("contributes").GetProperty("grammars").EnumerateArray())
+            {
+                var path = grammar.GetProperty("path").GetString()!.TrimStart('.', '/').Replace('/', '.');
+                if (grammar.TryGetProperty("language", out var language) && kept.Contains($"{Grammars}{folder}.{path}"))
+                {
+                    found.Add(language.GetString()!);
+                }
+            }
+        }
+
+        foreach (var id in CodeLanguages.Names.Select(name => CodeLanguages.IdOf(name)!).Distinct())
+        {
+            await Assert.That(found).Contains(id).Because($"{id}: its grammar is removed by TextMateGrammars.Substitutions.xml");
+        }
+    }
+
+    private const string Grammars = "TextMateSharp.Grammars.Resources.Grammars.";
+
+    private static HashSet<string> KeptGrammars(System.Reflection.Assembly assembly)
+    {
+        var removed = XDocument.Load(Path.Combine(_root, "src", "DevOpsDeck.App", "TextMateGrammars.Substitutions.xml"))
+            .Descendants("resource").Where(r => (string?)r.Attribute("action") == "remove").Select(r => (string)r.Attribute("name")!).ToHashSet(StringComparer.Ordinal);
+        return assembly.GetManifestResourceNames()
+            .Where(name => name.StartsWith(Grammars, StringComparison.Ordinal) && name.Contains(".syntaxes.", StringComparison.Ordinal) && !removed.Contains(name))
+            .ToHashSet(StringComparer.Ordinal);
+    }
+
+    private static string Folder(string resource) => resource[Grammars.Length..].Split('.')[0];
+
+    private static JsonDocument Read(System.Reflection.Assembly assembly, string resource)
+    {
+        using var stream = assembly.GetManifestResourceStream(resource)!;
+        return JsonDocument.Parse(stream, new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
     }
 
     [Test]

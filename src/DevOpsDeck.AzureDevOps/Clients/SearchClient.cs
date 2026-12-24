@@ -21,9 +21,12 @@ public sealed class SearchClient(AdoHttp http)
     public Task<WorkItemSearchResponse> SearchWorkItemsAsync(string project, string text, int top, CancellationToken cancellationToken) =>
         SendAsync(AdoSearchKind.WorkItems, "System.TeamProject", project, text, top, AdoJsonContext.Default.WorkItemSearchResponse, cancellationToken);
 
-    /// <summary>Files of <paramref name="project"/> matching <paramref name="text"/>, at most <paramref name="top"/>; with the code around each hit when asked for.</summary>
-    public Task<CodeSearchResponse> SearchCodeAsync(string project, string text, int top, CancellationToken cancellationToken, bool withSnippets = false) =>
-        SendAsync(AdoSearchKind.Code, "Project", project, text, top, AdoJsonContext.Default.CodeSearchResponse, cancellationToken, withSnippets ? true : null);
+    /// <summary>
+    /// Files of <paramref name="project"/> matching <paramref name="text"/>, at most <paramref name="top"/>; with the code around
+    /// each hit when asked for, and only of the repository named <paramref name="repository"/> when one is given.
+    /// </summary>
+    public Task<CodeSearchResponse> SearchCodeAsync(string project, string text, int top, CancellationToken cancellationToken, bool withSnippets = false, string? repository = null) =>
+        SendAsync(AdoSearchKind.Code, "Project", project, text, top, AdoJsonContext.Default.CodeSearchResponse, cancellationToken, withSnippets ? true : null, repository);
 
     /// <summary>Wiki pages of <paramref name="project"/> matching <paramref name="text"/>, at most <paramref name="top"/>.</summary>
     public Task<WikiSearchResponse> SearchWikiAsync(string project, string text, int top, CancellationToken cancellationToken) =>
@@ -37,11 +40,18 @@ public sealed class SearchClient(AdoHttp http)
         int top,
         JsonTypeInfo<T> resultType,
         CancellationToken cancellationToken,
-        bool? includeSnippet = null)
+        bool? includeSnippet = null,
+        string? repository = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(text);
         ArgumentOutOfRangeException.ThrowIfLessThan(top, 1);
-        var body = new SearchRequest(text, 0, top, new Dictionary<string, IReadOnlyList<string>> { [projectFilter] = [project] }, includeSnippet);
+        var filters = new Dictionary<string, IReadOnlyList<string>> { [projectFilter] = [project] };
+        if (repository is not null)
+        {
+            filters["Repository"] = [repository];
+        }
+
+        var body = new SearchRequest(text, 0, top, filters, includeSnippet);
         return _http.PostSearchAsync(_http.Organization.SearchUri(project, kind), project, body, resultType, MaxResponseBytes, cancellationToken);
     }
 }

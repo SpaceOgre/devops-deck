@@ -7,7 +7,8 @@ What it writes (all invented), under fixtures/default/code/:
 - {repository}/{branch}/file-{n}.blob: each file's content on that branch: a README with links to files and folders, one
   file of 3 MB (more than the app reads), a binary one, an empty one and one that is a single long line.
 - {repository}/refs.json: Refs - List; orders-api has 200 branches.
-- found.json: a code search's answer with where the hits are; refused-404.json: something that is not on the branch.
+- found.json: a code search's answer with where the hits are (found-{repository}.json: the same narrowed to one
+  repository); refused-404.json: something that is not on the branch.
 
 docs-site has no README, scratch has nothing at all. It also writes the manifest lines that answer with them, between the
 two "make_code.py" comments of fixtures/default/manifest.json.
@@ -111,6 +112,22 @@ var problems = validator.Problems(order);
 """
 
 
+DOCKERFILE = """# The service's image: built in one stage, run in a smaller one.
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+ARG CONFIGURATION=Release
+WORKDIR /src
+COPY . .
+RUN dotnet publish src/Orders.Api -c $CONFIGURATION -o /app
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0
+ENV ASPNETCORE_HTTP_PORTS=8080
+WORKDIR /app
+COPY --from=build /app .
+EXPOSE 8080
+ENTRYPOINT ["dotnet", "Orders.Api.dll"]
+"""
+
+
 def big():
     line = '    {{ "id": {0}, "code": "ORDER{0}", "customer": "Sample customer {1}", "total": {2}.50, "currency": "SEK" }}'
     rows = []
@@ -148,6 +165,7 @@ REPOSITORIES = {
             "data/empty.txt": "",
             "data/site.min.js": "".join(f"function f{n}(a){{return a+{n}}}" for n in range(400)) + "\n",
             "external/shared-rules": None,
+            "Dockerfile": DOCKERFILE,
         },
         "release/2.8": {
             "README.md": "# orders-api\n\nWhat runs now. See [the service](src/Orders.Api) and [the data](data).\n",
@@ -274,6 +292,12 @@ def main():
     write(OUT / "found.json", {"count": 3, "infoCode": 0, "results": [hit("orders-api", "main", validator, "IsValid", 3, True), second, third]})
     answer("Sample Project/_apis/search/codesearchresults", "code/found.json", method="POST", host="almsearch.dev.azure.com",
            body=["\"searchText\":\"IsValid\""])
+
+    # The search in one repository has its name as a filter, and answers that repository's hits alone.
+    for repository, hits in [("orders-api", [hit("orders-api", "main", validator, "IsValid", 3, True), second]), ("billing-web", [third])]:
+        write(OUT / f"found-{repository}.json", {"count": len(hits), "infoCode": 0, "results": hits})
+        answer("Sample Project/_apis/search/codesearchresults", f"code/found-{repository}.json", method="POST", host="almsearch.dev.azure.com",
+               body=["\"searchText\":\"IsValid\"", f"\"Repository\":[\"{repository}\"]"])
 
     manifest = DEFAULT / "manifest.json"
     text = manifest.read_bytes().decode()

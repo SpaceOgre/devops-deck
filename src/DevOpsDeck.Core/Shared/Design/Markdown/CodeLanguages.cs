@@ -33,6 +33,8 @@ public static class CodeLanguages
         ["pwsh"] = "powershell",
         ["diff"] = "diff",
         ["patch"] = "diff",
+        ["dockerfile"] = "dockerfile",
+        ["docker"] = "dockerfile",
     };
 
     /// <summary>Every fence name that gets colours.</summary>
@@ -70,16 +72,24 @@ public static class CodeLanguages
 
     /// <summary>
     /// The grammar's language id for a file, by its extension (<c>src/Export/RetryBudget.cs</c> gives <c>csharp</c>), or
-    /// null: the same languages as fenced code, and a few extensions that are one of them (<c>.csproj</c> is XML).
+    /// null: the same languages as fenced code, and a few extensions that are one of them (<c>.csproj</c> is XML). A
+    /// Dockerfile goes by its name (<c>Dockerfile</c>, <c>Containerfile</c>, <c>Dockerfile.prod</c>), unless its
+    /// extension is one the app knows: <c>Dockerfile.md</c> is a text.
     /// </summary>
     public static string? IdOfPath(string? path)
     {
-        var extension = Path.GetExtension(path ?? string.Empty).TrimStart('.');
-        if (extension.Length == 0)
-        {
-            return null;
-        }
-
-        return _extensions.GetValueOrDefault(extension) ?? (extension is "patch" or "c#" ? null : IdOf(extension));
+        var name = Path.GetFileName(path ?? string.Empty);
+        var extension = Path.GetExtension(name).TrimStart('.');
+        var byExtension = extension.Length == 0 ? null
+            : _extensions.GetValueOrDefault(extension) ?? (extension is "patch" or "c#" or "docker" ? null : IdOf(extension));
+        return byExtension ?? (IsDockerfile(name) ? "dockerfile" : null);
     }
+
+    private static bool IsDockerfile(string name) =>
+        name.Equals("Dockerfile", StringComparison.OrdinalIgnoreCase)
+        || name.Equals("Containerfile", StringComparison.OrdinalIgnoreCase)
+        || name.Length > "Dockerfile.".Length && name.StartsWith("Dockerfile.", StringComparison.OrdinalIgnoreCase)
+            && FileType.Of(name).Kind == FileKind.Other
+            // Beside a Dockerfile: what it leaves out, and a change to it.
+            && !name.EndsWith(".dockerignore", StringComparison.OrdinalIgnoreCase) && !name.EndsWith(".patch", StringComparison.OrdinalIgnoreCase);
 }

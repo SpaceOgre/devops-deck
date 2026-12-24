@@ -158,7 +158,10 @@ in `App.axaml` as XAML, which keeps it AOT clean; including it from code gives I
   an unknown one, an indented block) stays in one colour, and nothing guesses a language. Languages and aliases
   (`Markdown/CodeLanguages.cs`, case-insensitive): C# (`csharp`, `cs`, `c#`), TypeScript (`typescript`, `ts`, `tsx`),
   JavaScript (`javascript`, `js`, `jsx`), `json`, YAML (`yaml`, `yml`), `xml`, `html`, `sql`, shell (`bash`, `sh`,
-  `shell`), PowerShell (`powershell`, `ps1`, `pwsh`) and diff (`diff`, `patch`). The grammars are TextMate's
+  `shell`), PowerShell (`powershell`, `ps1`, `pwsh`), diff (`diff`, `patch`) and Dockerfile (`dockerfile`, `docker`). A
+  file takes its language from its extension (`CodeLanguages.IdOfPath`), and a Dockerfile from its name: `Dockerfile`,
+  `Containerfile`, `Dockerfile.<something>` (unless `<something>` is an extension the app knows) and
+  `<something>.dockerfile`, in any case. The grammars are TextMate's
   (TextMateSharp and TextMateSharp.Grammars, managed regex, AOT clean); the renderer is MarkView's public
   `TextMateCodeBlockRenderer` (package MarkView.Avalonia.SyntaxHighlighting) with our own `IDualThemeCodeHighlighter`
   (`CodeHighlighter` in `Markdown/CodeColours.cs`), so no imported colour theme is used: `SyntaxScopes.KindOf` maps a
