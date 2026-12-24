@@ -3,11 +3,11 @@ using DevOpsDeck.App.Shared.Lists;
 namespace DevOpsDeck.App.Shared.Actions;
 
 /// <summary>
-/// The environments a dialog asks to type (<see cref="ActionRequest.RequiredName"/>): every one the action may take back, so
+/// The environments a dialog asks to type before Confirm: every one the action may take back, so
 /// two production environments are both typed, as the box's label writes them: <c>Prod EU and Prod US</c>.
 /// </summary>
 /// <param name="Text">What is typed.</param>
-/// <param name="Of">What it names (<see cref="ActionRequest.RequiredNameOf"/>): <c>environment</c>, or <see cref="Several"/>.</param>
+/// <param name="Of">What it names : <c>environment</c>, or <see cref="Several"/>.</param>
 public sealed record TypedNames(string Text, string Of)
 {
     /// <summary>What <see cref="Of"/> is for several environments.</summary>

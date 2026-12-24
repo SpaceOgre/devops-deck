@@ -108,14 +108,7 @@ public sealed partial class ApprovalNews : ObservableObject, IDisposable
     }
 
     /// <summary>The versions to compare: where the target is known, both sides are tags of the profile's versions, and the coming one is newer.</summary>
-    public static IReadOnlyList<(string Running, string Coming)> PairsOf(ApprovalSnapshot approval)
-    {
-        ArgumentNullException.ThrowIfNull(approval);
-        return [.. approval.Targets
-            .Where(t => t is { HasContents: true, Change: ApprovalChange.Newer, Now.IsVersion: true, Comes.IsVersion: true })
-            .Select(t => (t.Now!.Label, t.Comes!.Label))
-            .Distinct()];
-    }
+    public static IReadOnlyList<(string Running, string Coming)> PairsOf(ApprovalSnapshot approval) => ApprovalContentsRules.PairsOf(approval);
 
     /// <summary>F5: the work items again; false when nothing was read for this approval, or a read started since.</summary>
     public bool ReadAgain(long since)
@@ -226,7 +219,7 @@ public sealed partial class ApprovalNewsBlock(ApprovalContents contents, bool na
     public ApprovalContents Contents { get; } = contents;
 
     /// <summary><c>8 work items and 10 commits are new</c>.</summary>
-    public string Title { get; } = !contents.Read ? contents.Problem! : (namesRunning ? $"Over {contents.Running}: " : string.Empty) + TitleOf(contents);
+    public string Title { get; } = !contents.Read ? contents.Problem! : (namesRunning ? $"Over {contents.Running}: " : string.Empty) + ApprovalContentsRules.TitleOf(contents);
 
     /// <summary>How many of each type, by its name in Azure DevOps: <c>User Story 3, Task 3, Bug 2</c>.</summary>
     public string? Types { get; } = Line(contents.Items.Where(i => i.IsNew)
@@ -245,16 +238,6 @@ public sealed partial class ApprovalNewsBlock(ApprovalContents contents, bool na
     /// <summary>The work items as links of the pane, while they are listed.</summary>
     [ObservableProperty]
     public partial IReadOnlyList<CursorItem> Links { get; internal set; } = [];
-
-    private static string TitleOf(ApprovalContents contents)
-    {
-        var commits = contents.MayHaveMoreCommits ? $"at least {WordText.Count(contents.Commits, "commit")}" : WordText.Count(contents.Commits, "commit");
-        var items = contents.Items.Count(i => i.IsNew);
-        return contents.Commits == 0 ? "No commit is new"
-            : items > 0 ? $"{WordText.Count(items, "work item")} and {commits} are new"
-            : $"{WordText.Capital(commits)} {(contents.Commits == 1 && !contents.MayHaveMoreCommits ? "is" : "are")} new"
-                + (contents.Problem is null && contents.AlreadyThere.Count == 0 ? ", linked to no work item" : string.Empty);
-    }
 
     private static string? Line(IEnumerable<string> parts) => string.Join(", ", parts) is { Length: > 0 } line ? line : null;
 
