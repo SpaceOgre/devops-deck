@@ -1,7 +1,8 @@
 # DevOpsDeck
 
-A fast desktop app for Azure DevOps: pull requests, pipelines, deployments and sprints in one window. It is a native
-app (.NET and [Avalonia](https://avaloniaui.net)), dark or light, and almost everything works from the keyboard.
+DevOpsDeck is a fast, open-source Azure DevOps desktop app and client for Windows, with an [Android app](#on-android) to
+read on the go. Pull requests, pipelines, work items, sprints and deployments are in one window. It is a native app (.NET
+and [Avalonia](https://avaloniaui.net)), dark or light, and almost everything works from the keyboard.
 
 ![My work: what waits for you, on one page](docs/design/home-dark.png)
 
@@ -21,10 +22,17 @@ trademark of Microsoft.
 
 Everything the app can do, and what has only been tried with invented data so far, is in
 [the text of version 1.0](docs/releases/1.0.md). It is made and used on Windows. It also builds for macOS, where it has only been
-started with the sample data: see [On a Mac](#on-a-mac). The source holds an Android app for reading and commenting, which you
-build yourself.
+started with the sample data: see [On a Mac](#on-a-mac).
 
 Most actions ask first and say what will happen. A few small ones are sent at once, with Undo.
+
+## On Android
+
+The Android app shows what waits for you, pull requests with their changes, pipeline runs and their logs, sprints and work
+items, and the code of your repositories. It can comment on a work item or a pull request, when its token may; it changes
+nothing else in Azure DevOps. It is tried mostly on an emulator so far, commenting only with invented data. It needs Android
+15 or later, and you build it yourself:
+[how to build the Android app](docs/agents/android.md#building-it).
 
 ## Install
 
