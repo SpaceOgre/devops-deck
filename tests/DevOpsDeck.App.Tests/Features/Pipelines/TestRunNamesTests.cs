@@ -3,6 +3,7 @@ using System.Text;
 using DevOpsDeck.App.Features.Pipelines;
 using DevOpsDeck.App.Features.PullRequests;
 using DevOpsDeck.App.Tests.Support;
+using DevOpsDeck.AzureDevOps;
 using TUnit.Assertions.Enums;
 using TUnit.Core.Executors;
 
@@ -104,6 +105,25 @@ public class TestRunNamesTests
 
         await Assert.That(tests.Runs.Select(r => r.Title)).IsEquivalentTo(["Unit tests_1", "Unit tests_2", "Unit tests_3"], CollectionOrdering.Matching);
         await Assert.That(tests.Total).IsEqualTo(820L);
+    }
+
+    // A read that failed is told from a result that names no assembly, and being asked to wait stops the rest.
+    [Test]
+    public async Task What_was_not_read_is_told_and_asked_to_wait_stops_the_rest()
+    {
+        using var fixtures = new DefaultFixtures();
+        var tests = await RunTestRules.ReadTestRunsAsync(fixtures.Connection, 9111, CancellationToken.None);
+        var good = await TestRunNames.ReadAsync(fixtures.Connection, tests, CancellationToken.None);
+        await Assert.That(good.Tests.Runs[2].Assembly).IsNull();
+        await Assert.That(good.Failure).IsNull();
+
+        fixtures.Capture.MapBody = (uri, body) => uri.Contains("Build%2F9111", StringComparison.Ordinal) ? ManyRuns(15) : body;
+        tests = await RunTestRules.ReadTestRunsAsync(fixtures.Connection, 9111, CancellationToken.None);
+        fixtures.Capture.Status = (_, uri) => NameRead(uri) ? HttpStatusCode.TooManyRequests : null;
+        var before = fixtures.Requests.Count;
+        var stopped = await TestRunNames.ReadAsync(fixtures.Connection, tests, CancellationToken.None);
+        await Assert.That((stopped.Failure as AdoApiException)?.Kind).IsEqualTo(AdoErrorKind.RateLimited);
+        await Assert.That(fixtures.Requests.Skip(before).Where(NameRead).Distinct().Count()).IsLessThan(RunTestRules.MaxRunsNamed * 2);
     }
 
     [Test]

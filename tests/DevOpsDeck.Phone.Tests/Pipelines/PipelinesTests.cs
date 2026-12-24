@@ -191,7 +191,7 @@ public sealed class PipelinesTests
         await Assert.That(page.Problem.Status).IsEqualTo(StatusKind.Failed);
         await Assert.That(page.Problem.Lines[0]).Contains("tests failed");
         await Assert.That(page.WantsTests).IsTrue();
-        await Assert.That(page.Tests.Value!.Failed).IsNotEmpty();
+        await Assert.That(page.TestsLine).IsEqualTo(new TestsLine("6 failed", "1,087 passed, 9 skipped"));
         await Assert.That(page.Address.AbsoluteUri).EndsWith("buildId=9117");
 
         // It is finished: again it is only asked whether it still is the same.
@@ -245,7 +245,7 @@ public sealed class PipelinesTests
         await Assert.That(RunWords.Waits(wait)).IsEqualTo("Waits for your approval on Deploy to Test");
         await Assert.That(wait.Title).IsEqualTo("orders-api Deploy to Test, v2.8.0");
         await Assert.That(wait.Since).IsNotNull();
-        await Assert.That(page.WantsTests).IsFalse();
+        await Assert.That(page.TestsLine).IsNull();
         await Assert.That(phone.Unanswered).IsEmpty();
         await Assert.That(phone.Requests.Where(r => r.StartsWith("PATCH ", StringComparison.Ordinal))).IsEmpty();
     }
@@ -408,14 +408,13 @@ public sealed class PipelinesTests
         using var phone = new InventedPhone();
         var page = phone.Session.Run(9147);
         await page.OpenAsync();
-        await Assert.That(page.ShowsTests).IsTrue();
         await Assert.That(page.Problem!.Title).Contains("tests failed");
-        await Assert.That(page.Tests.Value!.Failed).IsNotEmpty();
+        await Assert.That(page.TestsLine!.Failed).IsEqualTo("6 failed");
 
         var without = phone.Session.Run(9116);
         await without.OpenAsync();
         await Assert.That(without.WantsTests).IsTrue();
-        await Assert.That(without.ShowsTests).IsFalse();
+        await Assert.That(without.TestsLine).IsNull();
         await Assert.That(without.Problem).IsNull();
     }
 
@@ -442,6 +441,7 @@ public sealed class PipelinesTests
         await Assert.That(page.Run.Trouble).IsNull();
         await Assert.That(page.Problem!.Title).IsEqualTo("Integration tests failed");
         await Assert.That(page.Tests.Trouble!.Kind).IsEqualTo(TroubleKind.MissingScope);
+        await Assert.That(page.TestsLine).IsEqualTo(new TestsLine(null, page.Tests.Trouble.Text));
         await Assert.That(page.Tests.Trouble.Text).Contains("Test Management: Read");
         _watched.Clear();
         await page.OpenAsync();
@@ -485,7 +485,6 @@ public sealed class PipelinesTests
         var stored = WatchedPhone.TextIn(phone.Folder);
         await Assert.That(stored).Contains("search-indexer CI");
         await Assert.That(stored).DoesNotContain(error.Text);
-        await Assert.That(stored).DoesNotContain(run.Tests.Value!.Failed[0].Name);
     }
 
     /// <summary>After a restart nothing but the numbers is known: the log reads its run for its name.</summary>

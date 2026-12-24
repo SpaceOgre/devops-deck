@@ -66,12 +66,13 @@ section](platform.md#test-results-and-coverage-client).
   answer cannot tell reruns apart, no totals are shown, only that there may be reruns (`RunTests.MayHaveReruns`). A
   total shows only when every counted test run gives it.
 - While the run or a test run is going, the tab says that the results may be partial.
-- **Test run names** (`RunTestRules.NameRunsAsync`): several files published under one title are "Title_1" to
+- **Test run names** (`TestRunNames`): several files published under one title are "Title_1" to
   "Title_7", so each is named by its test assembly, **only when what was read says so**. Its first and last result are
   read: both name the same assembly, and it is that one; they name two, and it is "… and others"; one says nothing,
   and there is no name. Two that agree are evidence, not proof, so the run's own name stays beside it. Any failure of
-  a name read is that run's alone. Never read for a pull request's check, nor for a run with one test run.
-- **Failed tests**: message and stack are cut and cleaned, plain text, never Markdown or HTML. A row is keyed by its
+  a name read is that run's alone, but when Azure DevOps asks to wait, the rest is not asked. Never read for a pull request's check, nor in the pane for a run with one test run;
+  the [phone](android-tests.md) lists that one too, so it names it.
+- **Failed tests**: message and stack are cut (`TestTextLimits`: `List` here, more on the phone's page of one test) and cleaned, plain text, never Markdown or HTML. A row is keyed by its
   test run's and result's ids, so two cases of one parameterised test fold on their own. Its browser link is the
   answer's address only on the organisation's own host (`RunTestRules.OwnedWebUrl`).
 - Nothing published is one quiet line. A 403 names the missing scope, and the rest of the pane still shows.
@@ -103,7 +104,7 @@ section](platform.md#test-results-and-coverage-client).
 - **Following and Refresh**: `JobLogViewModel`, `PipelineRunDetailViewModel.ReadTimelineAgain`, `PipelineRunItemTab`,
   `IPaneRefresh`, `IItemTab.OnHidden` and who calls it, `RefreshKeyTests`, `RequestCountTests`.
 - **Tests or coverage**: `RunTestsTests`, `TestRunNamesTests`, `CoverageTreeTests`, `RunPaneTabsTests`,
-  `RunTestsLayoutTests`; the check's line on a pull request reads the same answers ([its
+  `RunTestsLayoutTests`, and `TestsPageTests` of the phone; the check's line on a pull request reads the same answers ([its
   guide](pull-request-checks.md#why-it-failed-and-its-tests)).
 
 ## Fixtures

@@ -41,8 +41,6 @@ public sealed class PhoneRequestsTests
         "GitClient.ListCommitsAsync",
         "GitClient.ListLabelsAsync",
         "TestClient.GetCoverageModulesAsync",
-        "TestClient.GetCoverageSummaryAsync",
-        "TestClient.ListResultsAsync",
         "WikiClient.GetPageAsync",
         "WikiClient.GetPageByIdAsync",
         "WikiClient.ListAsync",

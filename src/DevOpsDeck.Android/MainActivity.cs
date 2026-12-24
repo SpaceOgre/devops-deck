@@ -230,6 +230,15 @@ public sealed class MainActivity : AvaloniaMainActivity
         return true;
     }
 
+    /// <summary>Puts a text on the clipboard; Android itself says so.</summary>
+    internal void Copy(string what, string text)
+    {
+        if (GetSystemService(ClipboardService) is ClipboardManager clipboard)
+        {
+            clipboard.PrimaryClip = ClipData.NewPlainText(what, text);
+        }
+    }
+
     /// <summary>Android's own list of where to send an address.</summary>
     internal void Share(string title, Uri address)
     {
