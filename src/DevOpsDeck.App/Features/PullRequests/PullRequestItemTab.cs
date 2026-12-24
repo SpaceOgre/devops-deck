@@ -133,7 +133,7 @@ public sealed class PullRequestItemTab : ItemTab<PullRequestItemTab.Read>, IPull
     /// <summary>The pull request's id.</summary>
     public int Id { get; }
 
-    public ActiveConnection Connection { get; }
+    public override ActiveConnection Connection { get; }
 
     /// <summary>Opens the links of this tab's pane beside, right after this tab (the window's navigator); null: in the browser.</summary>
     public IItemOpener? Opener { get; }

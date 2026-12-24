@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization.Metadata;
 using DevOpsDeck.App.Shared.Access;
+using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Logging;
 using DevOpsDeck.AzureDevOps;
 
@@ -25,10 +26,10 @@ public sealed class SyncEngine(ISnapshotStore store, TimeProvider time, AppVisib
     public IAppLog Log { get; set; } = NullAppLog.Instance;
 
     /// <summary>
-    /// Whether an area is known to be refused, for a list that reads a part of another area besides its own and can do
-    /// without it. Set by what keeps that.
+    /// Whether an area is known to be refused in a project, for a list that reads a part of another area besides its own and
+    /// can do without it. Set by what keeps that.
     /// </summary>
-    public Func<AccessArea, bool> IsRefused { get; set; } = _ => false;
+    public Func<ProjectKey, AccessArea, bool> IsRefused { get; set; } = (_, _) => false;
 
     /// <summary>
     /// Raised after every read of a source with an <see cref="SyncSourceOptions.Area"/>, the reads of a hidden window
@@ -67,10 +68,22 @@ public sealed class SyncEngine(ISnapshotStore store, TimeProvider time, AppVisib
     public Task StopConnectionAsync(string connection)
     {
         ArgumentNullException.ThrowIfNull(connection);
+        return StopAsync(s => s.Connection == connection);
+    }
+
+    /// <summary><see cref="StopConnectionAsync"/> for one project: the organisation's other projects go on.</summary>
+    public Task StopProjectAsync(ProjectKey project)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        return StopAsync(s => s.Connection == project.Organisation && project.Owns(s.Key));
+    }
+
+    private Task StopAsync(Func<ISyncSourceControl, bool> which)
+    {
         ISyncSourceControl[] stopping;
         lock (_gate)
         {
-            stopping = [.. _sources.Where(s => s.Connection == connection)];
+            stopping = [.. _sources.Where(which)];
         }
 
         return Task.WhenAll(stopping.Select(s => s.StopAsync()));
@@ -162,6 +175,9 @@ public sealed class SyncEngine(ISnapshotStore store, TimeProvider time, AppVisib
 internal interface ISyncSourceControl
 {
     string Connection { get; }
+
+    /// <summary>Its key in the snapshot store, which says whose project it is (<see cref="ProjectKey.Owns"/>).</summary>
+    string Key { get; }
 
     /// <summary>For tests: whether the source waits with nothing asked of it.</summary>
     bool IsSettled { get; }

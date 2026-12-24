@@ -128,7 +128,7 @@ public sealed class ApprovalContentsSource(SyncEngine sync, SettingsStore settin
             return pair;
         }
 
-        if (AccessSettings.Of(settings.Current).IsRefused(AccessArea.WorkItems))
+        if (AccessSettings.Of(settings.Current, connection.Key).IsRefused(AccessArea.WorkItems))
         {
             return pair with { Problem = "The work items are left out: Azure DevOps refused to show them." };
         }

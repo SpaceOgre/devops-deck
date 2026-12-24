@@ -56,7 +56,7 @@ public sealed class WorkItemItemTab : ItemTab<WorkItemItemTab.Read>, IWorkItemDe
     /// <summary>The work item's id.</summary>
     public int Id { get; }
 
-    public ActiveConnection Connection { get; }
+    public override ActiveConnection Connection { get; }
 
     /// <summary>
     /// The team's iterations, from a running list: the Sprints view's team list, else the Backlog view's, else my work

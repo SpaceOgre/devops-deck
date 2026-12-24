@@ -38,6 +38,10 @@ public sealed partial class ConnectionService : ObservableObject
     private readonly HttpClient _httpClient;
     private readonly AdoHttpOptions _options;
     private readonly IAppLog _log;
+    private IReadOnlyList<ActiveConnection> _others = [];
+
+    /// <summary>How many projects of the organisation the app works with at most.</summary>
+    public const int MaxProjects = 4;
 
     public ConnectionService(SettingsStore settings, ISecretStore secrets, SyncEngine sync, HttpClient httpClient, AdoHttpOptions? options = null, IAppLog? log = null)
     {
@@ -57,11 +61,37 @@ public sealed partial class ConnectionService : ObservableObject
     public event EventHandler? Changed;
 
     /// <summary>
+    /// Raised when a project was added or removed (<see cref="AddProject"/>, <see cref="RemoveProjectAsync"/>). The other
+    /// projects' connections are the same objects as before, so their pages and tabs stay; <see cref="Changed"/> is not raised.
+    /// </summary>
+    public event EventHandler? ProjectsChanged;
+
+    /// <summary>
     /// The connection's project, or null while there is none: for what belongs to the app or to the page shown. What belongs
     /// to a row, a tab or a list uses that row's own connection, never this one.
     /// </summary>
     [ObservableProperty]
     public partial ActiveConnection? Primary { get; private set; }
+
+    /// <summary>What the projects share, or null without a connection.</summary>
+    public OrganisationSession? Session => Primary?.Session;
+
+    /// <summary>
+    /// Every project the app works with, all on <see cref="Session"/>: <see cref="Primary"/> first; empty without a
+    /// connection. Nothing in the app adds a second one yet: it comes from a fixture set.
+    /// </summary>
+    public IReadOnlyList<ActiveConnection> Projects => Primary is { } first ? [first, .. _others] : [];
+
+    /// <summary>
+    /// The connection as it is now of the project that <paramref name="connection"/> is of, or null when the app no longer
+    /// works with it. Another object than <paramref name="connection"/> means that it was replaced (a token, a team, a
+    /// profile): what was checked with the old one is checked again, or not sent.
+    /// </summary>
+    public ActiveConnection? Now(ActiveConnection connection)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+        return Projects.FirstOrDefault(p => p.Key == connection.Key);
+    }
 
     [ObservableProperty]
     public partial ConnectionState State { get; private set; }
@@ -139,11 +169,10 @@ public sealed partial class ConnectionService : ObservableObject
             return false;
         }
 
-        Primary = new ActiveConnection(
-            CreateHttp(organization, token), saved.Project, saved.ProjectId, saved.Team, saved.TeamId, saved.UserId, saved.Profile, saved.UserDescriptor, saved.SignedInAs)
-        {
-            Memory = new SessionMemory { Time = _sync.Time },
-        };
+        var session = new OrganisationSession(CreateHttp(organization, token), saved.UserId, saved.UserDescriptor, saved.SignedInAs);
+        Use(
+            new ActiveConnection(session, saved.Project, saved.ProjectId, saved.Team, saved.TeamId, saved.Profile) { Memory = new SessionMemory { Time = _sync.Time } },
+            Others(session, saved.ProjectId, saved.MoreProjects));
         SignedInAs = saved.SignedInAs;
         SignedInDescriptor = saved.UserDescriptor;
         State = ConnectionState.Checking;
@@ -171,6 +200,8 @@ public sealed partial class ConnectionService : ObservableObject
     /// connection is in place, removes the old one's token and, after stopping its sync sources, its cached snapshots, as
     /// <see cref="DisconnectAsync"/> does: a save that fails leaves the old connection as it was. Returns what of the old
     /// one could not be removed, in a sentence, or null.
+    /// The organisation's other projects stay, now with this token. One of them that is saved here as the first leaves the
+    /// others, and keeps its own profile when none is given.
     /// </summary>
     public async Task<string?> SaveAsync(
         AdoOrganization organization,
@@ -200,6 +231,16 @@ public sealed partial class ConnectionService : ObservableObject
             }
         }
 
+        var others = previous is not null && IsSameOrganization(previous, organization) ? Entries(_settings.Current.Connection) : null;
+        if (others?.FirstOrDefault(p => p.ProjectId == projectId) is { } listed)
+        {
+            others = others.Count == 1 ? null : [.. others.Where(p => p.ProjectId != projectId)];
+            if (profile is null || profile == ConnectionProfile.None)
+            {
+                (profile, profileDocument) = (listed.Profile, listed.ProfileDocument);
+            }
+        }
+
         // The descriptor is kept when the same person saves again; else the next check fills it in.
         var descriptor = _settings.Current.Connection is { } before && userId is not null && before.UserId == userId
             && previous is not null && previous.BaseUri == organization.BaseUri
@@ -209,7 +250,7 @@ public sealed partial class ConnectionService : ObservableObject
         {
             _settings.Update(s => s with
             {
-                Connection = SavedConnection.Create(organization.BaseUri.AbsoluteUri, project, projectId, team, teamId, signedInAs, userId, profile, descriptor, profileDocument),
+                Connection = SavedConnection.Create(organization.BaseUri.AbsoluteUri, project, projectId, team, teamId, signedInAs, userId, profile, descriptor, profileDocument) with { MoreProjects = others },
             });
         }
         catch when (previous is null || !IsSameOrganization(previous, organization))
@@ -228,13 +269,10 @@ public sealed partial class ConnectionService : ObservableObject
             throw;
         }
 
-        var memory = Primary is { } old && old.Organization.BaseUri == organization.BaseUri && old.ProjectId == projectId && old.UserId == userId
-            ? old.Memory
-            : new SessionMemory { Time = _sync.Time };
-        Primary = new ActiveConnection(CreateHttp(organization, effective), project, projectId, team, teamId, userId, profile, descriptor, signedInAs)
-        {
-            Memory = memory,
-        };
+        var session = new OrganisationSession(CreateHttp(organization, effective), userId, descriptor, signedInAs);
+        Use(
+            new ActiveConnection(session, project, projectId, team, teamId, profile) { Memory = MemoryOf(session, projectId, userId) },
+            Others(session, projectId, others));
         SignedInAs = signedInAs;
         SignedInDescriptor = descriptor;
         State = ConnectionState.Connected;
@@ -301,23 +339,70 @@ public sealed partial class ConnectionService : ObservableObject
         {
             Connection = SavedConnection.Create(
                 saved.OrganizationUrl, saved.Project, saved.ProjectId, saved.Team, saved.TeamId, saved.SignedInAs, saved.UserId,
-                profile, saved.UserDescriptor, document),
+                profile, saved.UserDescriptor, document) with
+            { MoreProjects = saved.MoreProjects },
         });
-        Primary = new ActiveConnection(
-            connection.Http,
-            connection.Project,
-            connection.ProjectId,
-            connection.Team,
-            connection.TeamId,
-            connection.UserId,
-            profile,
-            connection.UserDescriptor,
-            connection.UserName)
-        {
-            Memory = connection.Memory,
-        };
-        Changed?.Invoke(this, EventArgs.Empty);
+        UseAgain(connection, profile);
         return true;
+    }
+
+    /// <summary>
+    /// Works with another project of the organisation too: saved beside the first and put on its <see cref="Session"/>, so
+    /// it has the same token and nothing is asked of Azure DevOps. The projects there stay as they are
+    /// (<see cref="ProjectsChanged"/>). Its connection, or null when it was not added: there is no connection, it is one of
+    /// the projects already, or there are <see cref="MaxProjects"/>.
+    /// </summary>
+    public ActiveConnection? AddProject(SavedProject project)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        if (Primary is not { } first || _settings.Current.Connection is null || Projects.Count >= MaxProjects
+            || Others(first.Session, first.ProjectId, [project]) is not [var added] || Now(added) is not null)
+        {
+            return null;
+        }
+
+        _settings.Update(s => s.Connection is { } saved
+            ? s with { Connection = saved with { MoreProjects = [.. (Entries(saved) ?? []).Where(p => p.ProjectId != project.ProjectId), project] } }
+            : s);
+        _others = [.. _others, added];
+        ProjectsChanged?.Invoke(this, EventArgs.Empty);
+        return added;
+    }
+
+    // The saved other projects, without the empty entries a file written by hand can hold; null for none.
+    private static List<SavedProject>? Entries(SavedConnection? saved) => saved?.MoreProjects?.OfType<SavedProject>().ToList() is { Count: > 0 } entries ? entries : null;
+
+    /// <summary>
+    /// Stops working with <paramref name="project"/>: its entry in the settings goes, its sync sources are stopped, and then
+    /// its lists are deleted from this computer. The other projects, the token and what is stored for the organisation stay,
+    /// and so do the choices kept for the project in the settings, as after <see cref="DisconnectAsync"/>. The first project
+    /// is not removed this way (disconnect, or connect to another), and a project not worked with is no error. Returns what
+    /// could not be deleted, in a sentence, or null.
+    /// </summary>
+    public async Task<string?> RemoveProjectAsync(ProjectKey project)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        if (_others.FirstOrDefault(p => p.Key == project) is not { } removed)
+        {
+            return null;
+        }
+
+        _settings.Update(s => s.Connection is { MoreProjects: not null } connection
+            ? s with { Connection = connection with { MoreProjects = (Entries(connection) ?? []).Where(p => p.ProjectId != project.ProjectId).ToList() is { Count: > 0 } left ? left : null } }
+            : s);
+        _others = [.. _others.Where(p => p.Key != project)];
+        ProjectsChanged?.Invoke(this, EventArgs.Empty);
+        try
+        {
+            await _sync.StopProjectAsync(project);
+            await _sync.Store.DeleteProjectAsync(project);
+            return null;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _log.Warning("connection", $"The lists of a removed project could not be deleted: {ex.GetType().Name}.");
+            return $"{removed.Project} was removed, but its stored lists could not be deleted from this computer.";
+        }
     }
 
     /// <summary>
@@ -364,7 +449,7 @@ public sealed partial class ConnectionService : ObservableObject
         finally
         {
             _settings.Update(s => s with { Connection = null });
-            Primary = null;
+            Use(null, []);
             SignedInAs = null;
             SignedInDescriptor = null;
             State = ConnectionState.NotConnected;
@@ -402,21 +487,47 @@ public sealed partial class ConnectionService : ObservableObject
             return;
         }
 
-        Primary = new ActiveConnection(
-            connection.Http,
-            connection.Project,
-            connection.ProjectId,
-            connection.Team,
-            connection.TeamId,
-            connection.UserId,
-            connection.Profile,
-            connection.UserDescriptor,
-            connection.UserName)
-        {
-            Memory = connection.Memory,
-        };
-        Changed?.Invoke(this, EventArgs.Empty);
+        UseAgain(connection, connection.Profile);
     }
+
+    // The others first: who hears that Primary changed finds the projects that belong to it.
+    private void Use(ActiveConnection? first, IReadOnlyList<ActiveConnection> others)
+    {
+        _others = others;
+        Primary = first;
+    }
+
+    // Every project again on a new session over the same transport: a session starts with nobody learned, and the transport
+    // tells only the last one made about people, so a project left on the old one would learn no more.
+    private void UseAgain(ActiveConnection first, ConnectionProfile profile)
+    {
+        var session = new OrganisationSession(first.Http, first.UserId, first.UserDescriptor, first.UserName);
+        Use(Again(first, profile), [.. _others.Select(p => Again(p, p.Profile))]);
+        Changed?.Invoke(this, EventArgs.Empty);
+
+        ActiveConnection Again(ActiveConnection of, ConnectionProfile with) =>
+            new(session, of.Project, of.ProjectId, of.Team, of.TeamId, with) { Memory = of.Memory, Follow = of.Follow };
+    }
+
+    // The saved projects beside the first, without what a file written by hand could hold: one without a name or an id, one
+    // twice, the first again, or too many.
+    private List<ActiveConnection> Others(OrganisationSession session, Guid first, IReadOnlyList<SavedProject>? saved) =>
+    [
+        .. (saved ?? [])
+            .Where(p => p is not null && p.ProjectId != Guid.Empty && p.ProjectId != first && !string.IsNullOrWhiteSpace(p.Project) && !string.IsNullOrWhiteSpace(p.Team))
+            .DistinctBy(p => p.ProjectId)
+            .Take(MaxProjects - 1)
+            .Select(p => new ActiveConnection(session, p.Project, p.ProjectId, p.Team, p.TeamId, p.Profile)
+            {
+                Memory = MemoryOf(session, p.ProjectId, session.UserId),
+                Follow = p.Follow,
+            }),
+    ];
+
+    // What was sent and answered in the project stays known when the same person's connection to it is replaced.
+    private SessionMemory MemoryOf(OrganisationSession session, Guid projectId, Guid? userId) =>
+        Projects.FirstOrDefault(p => p.Organization.BaseUri == session.Organization.BaseUri && p.ProjectId == projectId && p.UserId == userId)?.Memory
+            ?? new SessionMemory { Time = _sync.Time };
 
     // The runs hidden from My work are of this connection's cached lists: they go with them.
     private void ForgetHiddenRuns(string cacheKey)

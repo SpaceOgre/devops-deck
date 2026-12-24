@@ -72,6 +72,9 @@ public sealed class ActiveConnection
 
     public Guid TeamId { get; }
 
+    /// <summary>How much of the project the app shows; everything for the project connected first.</summary>
+    public ProjectFollow Follow { get; init; }
+
     /// <summary>The imported profile's sections: merge queue, pull request defaults, release rhythm.</summary>
     public ConnectionProfile Profile { get; }
 

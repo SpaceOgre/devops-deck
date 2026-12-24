@@ -58,7 +58,7 @@ public sealed partial class PipelineRunPanel : ObservableObject, IDisposable
         _actions = services.Actions;
         Lists.SettingsChanged();
         _shown = (Lists.Days, _settings.Current.PipelineRuns?.HiddenRuns);
-        Detail = new PipelineRunDetailViewModel(new PipelineDetailHostWithOpener(Lists, opener), services.Actions, services.Launcher, services.Clipboard, VisibleRows, services.Settings, () => services.Connection.Primary) { Claude = services.Claude, DeployTargets = services.DeployTargets };
+        Detail = new PipelineRunDetailViewModel(new PipelineDetailHostWithOpener(Lists, opener), services.Actions, services.Launcher, services.Clipboard, VisibleRows, services.Settings, () => services.Connection.Now(connection)) { Claude = services.Claude, DeployTargets = services.DeployTargets };
         Detail.Selection.ReadKeptWith(services.Sync.Visibility, () => Lists.Source.Value, (row, ct) => KeptPipelineRun.ReadAsync(Lists.Connection, row, () => Lists.Now, ct), KeptPipelineRun.IsFinal);
         Detail.Selection.KeptLeft += OnKeptLeft;
         Filter(refreshed: true);

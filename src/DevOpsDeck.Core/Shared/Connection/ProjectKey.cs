@@ -25,4 +25,23 @@ public sealed record ProjectKey(string Organisation, Guid ProjectId)
 
     /// <summary>The key of one of a team's lists in the snapshot store: <c>{list}/{project id}/{team id}</c>, with <paramref name="part"/> after it.</summary>
     public string TeamSource(string list, Guid teamId, string? part = null) => Source(list, part is null ? $"{teamId:N}" : $"{teamId:N}/{part}");
+
+    /// <summary>
+    /// Whether <paramref name="source"/>, a key in the snapshot store beside this organisation, is of this project: made by
+    /// <see cref="Source"/> or <see cref="TeamSource"/>. The first id in it is the project's; a team, or a part that looks
+    /// like an id, comes after it. A key without one is the organisation's, and no project's.
+    /// </summary>
+    public bool Owns(string source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        foreach (var part in source.Split('/'))
+        {
+            if (Guid.TryParseExact(part, "N", out var id))
+            {
+                return id == ProjectId;
+            }
+        }
+
+        return false;
+    }
 }
