@@ -89,7 +89,7 @@ public sealed class DiagramSafetyTests
             foreach (var address in (string[])[new Uri(file).AbsoluteUri, Host + "/a.txt"])
             {
                 var text = $"""<!DOCTYPE svg [<!ENTITY x SYSTEM "{address}">]><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><text x="1" y="1">&x;</text></svg>""";
-                await Assert.That(() => DiagramSvg.Read(new MemoryStream(Encoding.UTF8.GetBytes(text)), Diagrams.Colours)).Throws<DiagramNotDrawnException>();
+                await Assert.That(() => DiagramSvg.Read(DiagramSvg.Load(new MemoryStream(Encoding.UTF8.GetBytes(text))), Diagrams.Colours)).Throws<DiagramNotDrawnException>();
             }
         }
         finally
@@ -113,5 +113,5 @@ public sealed class DiagramSafetyTests
     }
 
     private static (double, double, List<DiagramShape>) Read(string parts) => DiagramSvg.Read(
-        new MemoryStream(Encoding.UTF8.GetBytes($"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50">{parts}</svg>""")), Diagrams.Colours);
+        DiagramSvg.Load(new MemoryStream(Encoding.UTF8.GetBytes($"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50">{parts}</svg>"""))), Diagrams.Colours);
 }

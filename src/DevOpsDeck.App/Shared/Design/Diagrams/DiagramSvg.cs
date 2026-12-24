@@ -39,20 +39,23 @@ internal static class DiagramSvg
 
     private static string[] _paint => ["fill", "stroke", "stroke-width", "stroke-dasharray", "stroke-linecap", "stroke-linejoin"];
 
-    /// <summary>The shapes of <paramref name="svg"/>, with its size. Throws <see cref="DiagramNotDrawnException"/> for anything it does not know.</summary>
-    public static (double Width, double Height, List<DiagramShape> Shapes) Read(Stream svg, DiagramColours colours)
+    /// <summary>Loads what the library wrote. Throws <see cref="DiagramNotDrawnException"/> when it is no plain XML.</summary>
+    public static XElement Load(Stream svg)
     {
-        XElement root;
         try
         {
             using var reader = XmlReader.Create(svg, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null });
-            root = XElement.Load(reader, LoadOptions.PreserveWhitespace);
+            return XElement.Load(reader, LoadOptions.PreserveWhitespace);
         }
         catch (XmlException e)
         {
             throw new DiagramNotDrawnException(Unknown, e);
         }
+    }
 
+    /// <summary>The shapes of <paramref name="root"/>, with its size. Throws <see cref="DiagramNotDrawnException"/> for anything it does not know.</summary>
+    public static (double Width, double Height, List<DiagramShape> Shapes) Read(XElement root, DiagramColours colours)
+    {
         var reading = new Reading(colours);
         reading.Learn(root);
         var box = (root.Attribute("viewBox")?.Value ?? string.Empty).Split(' ').Select(DiagramPaint.Number).ToArray();
@@ -252,7 +255,7 @@ internal static class DiagramSvg
             // A line has one look, that of its first words: the text is whole, a bold word in it is not bold.
             void Line(DiagramPoint place, List<(string Text, XElement From)> parts)
             {
-                var words = string.Concat(parts.Select(p => p.Text)).ReplaceLineEndings(" ").Trim();
+                var words = DiagramText.Shown(string.Concat(parts.Select(p => p.Text))).ReplaceLineEndings(" ").Trim();
                 if (words.Length == 0)
                 {
                     return;

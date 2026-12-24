@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using System.Xml.Linq;
 using DevOpsDeck.App.Shared.Design.Markdown;
 using Mermaider;
 using Mermaider.Models;
@@ -10,7 +11,7 @@ namespace DevOpsDeck.App.Shared.Design.Diagrams;
 /// result into shapes (<see cref="DiagramSvg"/>). One at a time and off the UI thread, within fixed limits. Nothing is read
 /// from a host or a file, nothing is stored on disk and nothing is logged.
 /// </summary>
-internal static partial class DiagramDrawing
+internal static class DiagramDrawing
 {
     private const int MaxSide = 12_000;
     private const int MaxShapes = 12_000;
@@ -22,8 +23,9 @@ internal static partial class DiagramDrawing
         MaxNodesAfterLayout = 1_500,
         MaxOutputLength = 1_500_000,
         MaxRecursionDepth = 16,
-        RenderDeadline = TimeSpan.FromSeconds(2),
     };
+
+    private static readonly TimeSpan _deadline = TimeSpan.FromSeconds(2);
 
     // One at a time, so a page full of diagrams takes one processor at most.
     private static readonly SemaphoreSlim _turn = new(1);
@@ -59,7 +61,12 @@ internal static partial class DiagramDrawing
                 return known;
             }
 
-            var drawn = await Draw(text, colours, cancellationToken);
+            var drawn = await DrawAsync(text, colours, _deadline, cancellationToken);
+            if (!drawn.IsKept)
+            {
+                return drawn;
+            }
+
             lock (_gate)
             {
                 if (_kept.TryAdd((text, colours), drawn))
@@ -82,34 +89,20 @@ internal static partial class DiagramDrawing
     }
 
     /// <summary>Draws <paramref name="text"/> on this thread, or says why not.</summary>
-    internal static async Task<Drawn> Draw(string text, DiagramColours colours, CancellationToken cancellationToken)
+    internal static async Task<Drawn> DrawAsync(string text, DiagramColours colours, TimeSpan deadline, CancellationToken cancellationToken)
     {
         try
         {
             var source = DiagramSource.Read(text);
-            var statements = DiagramStatements.All.First(s => s.Name == source.Kind);
-            using var svg = new MemoryStream();
-            await MermaidRenderer.RenderSvgAsync(source.Text, svg, OptionsFor(statements.Type, colours), cancellationToken);
-            svg.Position = 0;
-            var (width, height, shapes) = DiagramSvg.Read(svg, colours);
-            if (width > MaxSide || height > MaxSide || shapes.Count > MaxShapes)
-            {
-                return new(null, "It is too large to draw.");
-            }
-
-            if (statements.Type == DiagramTypes.Class)
-            {
-                shapes = [.. shapes.Select(s => s is DiagramWords w ? w with { Text = Generic().Replace(w.Text, "<$1>") } : s)];
-            }
-
-            var words = shapes.OfType<DiagramWords>().Select(w => w.Text).ToList();
-            return shapes.Count == 0 || source.Missing(words) || IsRaw(string.Join(' ', words))
-                ? new(null, "The app would leave out a part of it.")
+            var drawing = await PlaceAsync(source, colours, deadline, cancellationToken);
+            var (width, height, shapes) = DiagramSvg.Read(drawing, colours);
+            return width > MaxSide || height > MaxSide || shapes.Count > MaxShapes ? new(null, "It is too large to draw.")
+                : shapes.Count == 0 || !source.Facts.AreIn(DiagramFacts.Of(drawing)) ? new(null, "The app would leave out a part of it.")
                 : new(new DiagramPicture(source.Kind, source.Title, source.Lacks, width, height, shapes), null);
         }
         catch (DiagramNotDrawnException e)
         {
-            return new(null, e.Message);
+            return new(null, e.Message, IsKept: e.InnerException is not RegexMatchTimeoutException);
         }
         catch (MermaidResourceLimitException)
         {
@@ -117,7 +110,7 @@ internal static partial class DiagramDrawing
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            return new(null, "It takes too long to draw.");
+            return new(null, "It takes too long to draw.", IsKept: false);
         }
         catch (MermaidParseException e)
         {
@@ -127,15 +120,20 @@ internal static partial class DiagramDrawing
         catch (Exception e) when (e is not OperationCanceledException)
 #pragma warning restore CA1031
         {
-            return new(null, "The app cannot draw it.");
+            return new(null, "The app cannot draw it.", IsKept: false);
         }
     }
 
-    // What the library writes out as it stands in the text instead of drawing it: a tag, an icon's name, a formula.
-    private static bool IsRaw(string words) =>
-        words.Contains("<br", StringComparison.OrdinalIgnoreCase) || Tag().IsMatch(words) || words.Contains("$$", StringComparison.Ordinal) || words.Contains("fa:fa-", StringComparison.Ordinal);
+    /// <summary>What the drawing library makes of a text that was read.</summary>
+    internal static async Task<XElement> PlaceAsync(DiagramSource source, DiagramColours colours, TimeSpan deadline, CancellationToken cancellationToken)
+    {
+        using var svg = new MemoryStream();
+        await MermaidRenderer.RenderSvgAsync(source.Text, svg, OptionsFor(DiagramStatements.All.First(s => s.Name == source.Kind).Type, colours, deadline), cancellationToken);
+        svg.Position = 0;
+        return DiagramSvg.Load(svg);
+    }
 
-    private static RenderOptions OptionsFor(DiagramTypes type, DiagramColours colours) => new()
+    private static RenderOptions OptionsFor(DiagramTypes type, DiagramColours colours, TimeSpan deadline) => new()
     {
         Bg = Hex(colours.Background),
         Fg = Hex(colours.Text),
@@ -146,22 +144,16 @@ internal static partial class DiagramDrawing
         Gradient = false,
         Elevation = 0,
         AllowedDiagrams = type,
-        Limits = _limits,
+        Limits = _limits with { RenderDeadline = deadline },
         SanitizeMode = SanitizeMode.Block,
 
         // The colours a text sets itself are left out, so what is written on them can always be read.
         Strict = new StrictStylingOptions { AllowedClasses = [], Mode = StrictStylingMode.Strip },
     };
 
-    [GeneratedRegex(@"<\w+\s[^>]*=", RegexOptions.CultureInvariant)]
-    private static partial Regex Tag();
-
-    // "List~int~" in a member, which only a class's own name gets right.
-    [GeneratedRegex("~([^~]+)~", RegexOptions.CultureInvariant)]
-    private static partial Regex Generic();
-
     private static string Hex(DiagramColour colour) => $"#{colour.R:x2}{colour.G:x2}{colour.B:x2}";
 }
 
 /// <summary>A diagram's drawing, or in a few words why there is none.</summary>
-internal sealed record Drawn(DiagramPicture? Picture, string? WhyNot);
+/// <param name="IsKept">Whether the text alone decides it. A busy moment does not: it is tried again the next time it is shown.</param>
+internal sealed record Drawn(DiagramPicture? Picture, string? WhyNot, bool IsKept = true);

@@ -1,5 +1,3 @@
-using System.Net;
-using System.Text;
 using System.Text.RegularExpressions;
 
 namespace DevOpsDeck.App.Shared.Design.Diagrams;
@@ -7,7 +5,7 @@ namespace DevOpsDeck.App.Shared.Design.Diagrams;
 /// <summary>
 /// A diagram's text, read before it is drawn. The drawing library leaves out what it does not know without saying so, which
 /// is worse than no drawing. So a line is let through only when it is one of the statements known to be drawn right
-/// (<see cref="DiagramStatements"/>), and what must be readable in the drawing is noted, for <see cref="Missing"/> to look for.
+/// (<see cref="DiagramStatements"/>), and what it says is noted (<see cref="Facts"/>), to be compared with the drawing.
 /// A text is also too large here or not at all: the library is never given one that would keep it busy.
 /// </summary>
 internal sealed partial class DiagramSource
@@ -16,11 +14,10 @@ internal sealed partial class DiagramSource
     private const int MaxLines = 400;
     private const int MaxLineLength = 1_000;
 
-    private readonly List<string> _words = [];
-
-    private DiagramSource(string kind)
+    private DiagramSource(string kind, DiagramFacts facts)
     {
         Kind = kind;
+        Facts = facts;
     }
 
     /// <summary>What it is, for people: "Flowchart".</summary>
@@ -30,6 +27,9 @@ internal sealed partial class DiagramSource
 
     /// <summary>What the drawing lacks and does not show by itself, in a sentence.</summary>
     public string? Lacks { get; private set; }
+
+    /// <summary>All that the drawing must show, and nothing else.</summary>
+    public DiagramFacts Facts { get; }
 
     /// <summary>What is handed to the drawing library: without titles, comments, links and settings.</summary>
     public string Text { get; private set; } = string.Empty;
@@ -47,6 +47,11 @@ internal sealed partial class DiagramSource
             throw new DiagramNotDrawnException("It is too large to draw.");
         }
 
+        if (DiagramText.HasOwnMarks(text))
+        {
+            throw new DiagramNotDrawnException("It has a character the app does not draw.");
+        }
+
         try
         {
             return ReadLines(Lines(text));
@@ -57,13 +62,6 @@ internal sealed partial class DiagramSource
         }
     }
 
-    /// <summary>Whether something the text says is not among the words of its drawing.</summary>
-    public bool Missing(IEnumerable<string> drawn)
-    {
-        var shown = Bare(string.Join('\n', drawn));
-        return _words.Exists(w => !shown.Contains(w, StringComparison.Ordinal));
-    }
-
     private static string[] Lines(string text) => text.ReplaceLineEndings("\n").Split('\n');
 
     private static DiagramSource ReadLines(string[] written)
@@ -71,32 +69,41 @@ internal sealed partial class DiagramSource
         var (title, first) = Header(written);
         DiagramStatements? statements = null;
         DiagramSource? source = null;
+        DiagramSaid? said = null;
         var kept = new KeptStatements();
         var named = new HashSet<string>(StringComparer.Ordinal);
-        var bare = new HashSet<string>(StringComparer.Ordinal);
+
+        // The parts that are open: true for one that holds only members.
         var parts = new Stack<bool>();
-        var closing = (string?)null;
+        var note = (List<string>?)null;
+        var isDescription = false;
         var (lines, links) = (0, 0);
-        Func<Match, bool>? further = null;
         for (var i = first; i < written.Length; i++)
         {
             var whole = written[i].Trim();
-            if (closing is not null)
+            if (isDescription)
             {
-                // The words of a note, or an invisible description, over several lines.
-                if (whole.Equals(closing, StringComparison.OrdinalIgnoreCase))
+                // It ends at the first bracket, on a line of its own or not.
+                isDescription = !whole.Contains('}', StringComparison.Ordinal);
+                if (!isDescription && !whole.EndsWith('}'))
                 {
-                    if (closing != "}")
-                    {
-                        kept.Add(whole);
-                    }
-
-                    closing = null;
+                    throw Line(i, "something the app does not draw");
                 }
-                else if (closing != "}")
+
+                continue;
+            }
+
+            if (note is not null)
+            {
+                kept.Add(whole);
+                if (whole.Equals("end note", StringComparison.OrdinalIgnoreCase))
                 {
-                    source!.Add(whole);
-                    kept.Add(whole);
+                    said!.TakeNote(string.Join('\n', note));
+                    note = null;
+                }
+                else
+                {
+                    note.Add(whole);
                 }
 
                 continue;
@@ -122,97 +129,79 @@ internal sealed partial class DiagramSource
                 throw new DiagramNotDrawnException("It is too large to draw.");
             }
 
-            foreach (var line in statements is null || statements.HasSemicolons ? Statements(whole) : [whole])
+            var isBody = parts.TryPeek(out var holdsMembers) && holdsMembers;
+            if (statements is not null && !isBody && Description().Match(whole) is { Success: true } description)
+            {
+                isDescription = description.Groups["open"].Success && !description.Groups["end"].Success;
+                continue;
+            }
+
+            foreach (var line in Statements(whole, isBody ? Semicolon.IsText : statements?.Semicolon ?? Semicolon.EndsStatement))
             {
                 if (statements is null)
                 {
                     statements = DiagramStatements.All.FirstOrDefault(k => k.Header.IsMatch(line))
                         ?? throw new DiagramNotDrawnException("The app does not draw this kind of diagram.");
-                    source = new DiagramSource(statements.Name) { Title = title, Lacks = statements.Lacks };
-                    further = statements.Further?.Invoke();
+                    said = statements.Said();
+                    source = new DiagramSource(statements.Name, said.Facts) { Title = title, Lacks = statements.Lacks };
                     var header = statements.Header.Match(line);
-                    source.Add(header.Groups["t"].Value);
+                    said.TakeTitle(header);
 
                     // Without a direction it goes down.
                     kept.Add(header.Groups["bare"].Success ? $"{line} TD" : line);
                     continue;
                 }
 
-                if (Description().Match(line) is { Success: true } description)
+                var statement = (isBody ? statements.Member : statements.Statement).Match(line);
+                if (!statement.Success && !isBody)
                 {
-                    closing = description.Groups["open"].Success ? "}" : null;
-                    continue;
+                    if (statements.Left.Match(line) is { Success: true } left)
+                    {
+                        source!.Lacks = left.Groups["look"].Success ? "Its own colours are not used." : source.Lacks;
+                        continue;
+                    }
+
+                    if (statements.TitleIsLost && TitleLine().Match(line) is { Success: true } own)
+                    {
+                        source!.Title = own.Groups["t"].Value;
+                        continue;
+                    }
                 }
 
-                if (statements.Left.Match(line) is { Success: true } left)
-                {
-                    source!.Lacks = left.Groups["look"].Success ? "Its own colours are not used." : source.Lacks;
-                    continue;
-                }
-
-                if (statements.TitleIsLost && TitleLine().Match(line) is { Success: true } own)
-                {
-                    source!.Title = own.Groups["t"].Value;
-                    continue;
-                }
-
-                if (statements.Statement.Match(line) is not { Success: true } statement || !IsInPlace(statement, parts) || further?.Invoke(statement) == false)
+                if (!statement.Success || !Follow(statement, parts) || !said!.Takes(statement))
                 {
                     throw Line(i, "something the app does not draw");
                 }
 
                 links += Links(statement);
                 source!.Lacks = statement.Groups["off"].Success ? null : source.Lacks;
-
-                closing = statement.Groups["note"].Success ? "end note" : null;
-                foreach (Capture words in statement.Groups["t"].Captures)
-                {
-                    source!.Add(words.Value);
-                }
-
-                foreach (var word in statement.Groups["w"].Captures.SelectMany(c => Word().Matches(c.Value)))
-                {
-                    source!.Add(word.Value);
-                }
-
-                named.UnionWith(statement.Groups["named"].Captures.Select(c => c.Value.Trim()));
-                bare.UnionWith(statement.Groups["id"].Captures.Select(c => c.Value.Trim()));
-                kept.Add(line, statement, isOutermost: parts.Count == 0);
+                note = statement.Groups["note"].Success ? [] : null;
+                named.UnionWith(statement.Groups["named"].Captures.Concat(statement.Groups["id"].Captures).Select(c => c.Value.Trim()));
+                said.Keep(kept, line, statement, isOutermost: parts.Count == 0);
             }
         }
 
-        if (source is null || closing is not null || parts.Count > 0)
+        if (source is null || note is not null || isDescription || parts.Count > 0)
         {
             throw new DiagramNotDrawnException(source is null ? "It is empty." : "A part of it does not end.");
         }
 
-        if (links > statements!.Most.Links || links - named.Union(bare).Count() > statements.Most.Extra)
+        if (links > statements!.Most.Links || links - named.Count > statements.Most.Extra)
         {
             throw new DiagramNotDrawnException("It is too large to draw.");
         }
 
-        // One that no line gives a label shows as its own name.
-        bare.ExceptWith(named);
-        foreach (var name in bare)
-        {
-            source.Add(name);
-        }
-
+        said!.End();
         source.Text = kept.Text();
         return source;
     }
 
-    // Follows the parts that are open (true: one that holds only members), and whether the statement may stand in the last.
-    private static bool IsInPlace(Match statement, Stack<bool> parts)
+    // Follows the parts that are open; false for the end of none.
+    private static bool Follow(Match statement, Stack<bool> parts)
     {
         if (statement.Groups["close"].Success)
         {
             return parts.TryPop(out _);
-        }
-
-        if (statement.Groups["member"].Success != (parts.TryPeek(out var isBody) && isBody))
-        {
-            return false;
         }
 
         if (statement.Groups["open"].Success || statement.Groups["body"].Success)
@@ -241,30 +230,6 @@ internal sealed partial class DiagramSource
 
     // The line's number, for the person to find it; never the line.
     private static DiagramNotDrawnException Line(int index, string what) => new($"Line {index + 1} has {what}.");
-
-    private void Add(string words)
-    {
-        if (Bare(words) is { Length: > 0 } bare)
-        {
-            _words.Add(bare);
-        }
-    }
-
-    // The letters alone: a line may be broken, bold or in capitals in the drawing.
-    private static string Bare(string words)
-    {
-        var text = WebUtility.HtmlDecode(Entity().Replace(Tag().Replace(words, string.Empty), "&$1;"));
-        var letters = new StringBuilder(text.Length);
-        foreach (var c in text)
-        {
-            if (!char.IsWhiteSpace(c) && c is not ('*' or '_' or '`' or '"' or '~' or '<' or '>'))
-            {
-                letters.Append(char.ToUpperInvariant(c));
-            }
-        }
-
-        return letters.ToString();
-    }
 
     // "---", names and values, "---": only a title is read, and other settings than its look are refused.
     private static (string? Title, int First) Header(string[] written)
@@ -297,32 +262,39 @@ internal sealed partial class DiagramSource
         return (string.IsNullOrWhiteSpace(title) ? null : title, end + 1);
     }
 
-    // "graph TD; A-->B; B-->C" is three statements; a semicolon in a label or an entity ("#35;") ends none.
-    private static IEnumerable<string> Statements(string line)
+    // "graph TD; A-->B; B-->C" is three statements. Where Mermaid reads no semicolon, one makes the line unlike any statement.
+    private static IEnumerable<string> Statements(string line, Semicolon semicolon)
     {
-        var (depth, start, quoted) = (0, 0, false);
+        if (semicolon == Semicolon.IsText || !line.Contains(';', StringComparison.Ordinal))
+        {
+            return [line];
+        }
+
+        var names = DiagramText.Entity().Matches(line).Select(m => m.Index + m.Length - 1).ToHashSet();
+        var statements = new List<string>();
+        var (depth, start, isQuoted) = (0, 0, false);
         for (var i = 0; i < line.Length; i++)
         {
-            quoted ^= line[i] == '"';
-            if (!quoted)
+            isQuoted ^= line[i] == '"' && semicolon != Semicolon.EndsStatementAnywhere;
+            if (!isQuoted && semicolon == Semicolon.EndsStatement)
             {
                 depth += line[i] is '[' or '(' or '{' ? 1 : line[i] is ']' or ')' or '}' ? -1 : 0;
-                if (line[i] == ';' && depth <= 0)
-                {
-                    if (line[start..i].Trim() is { Length: > 0 } statement)
-                    {
-                        yield return statement;
-                    }
+            }
 
-                    start = i + 1;
+            if (line[i] == ';' && !isQuoted && depth <= 0 && !names.Contains(i))
+            {
+                if (semicolon == Semicolon.IsRefused)
+                {
+                    return [string.Empty];
                 }
+
+                statements.Add(line[start..i].Trim());
+                start = i + 1;
             }
         }
 
-        if (line[start..].Trim() is { Length: > 0 } last)
-        {
-            yield return last;
-        }
+        statements.Add(line[start..].Trim());
+        return statements.Where(s => s.Length > 0);
     }
 
     [GeneratedRegex(@"^(title|config|theme|look|layout|\s+\S+)\s*:", RegexOptions.CultureInvariant)]
@@ -332,18 +304,9 @@ internal sealed partial class DiagramSource
     [GeneratedRegex(@"gitGraph|mainBranch|showCommitLabel|showBranches|rotateCommit|mirrorActors|showSequenceNumbers|hideEmpty|displayMode|topAxis|parallelCommits", RegexOptions.CultureInvariant)]
     private static partial Regex OwnSettings();
 
-    [GeneratedRegex(@"^acc(?:Title\s*:|Descr\s*(?::|(?<open>\{)))", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^acc(?:Title\s*:|Descr\s*(?::|(?<open>\{)(?:[^}]*(?<end>\})\s*$|[^}]*$)))", RegexOptions.CultureInvariant)]
     private static partial Regex Description();
 
     [GeneratedRegex(@"^title(?:\s*:\s*|\s+)(?<t>.+)$", RegexOptions.CultureInvariant)]
     private static partial Regex TitleLine();
-
-    [GeneratedRegex(@"[\p{L}\p{N}]+", RegexOptions.CultureInvariant)]
-    private static partial Regex Word();
-
-    [GeneratedRegex(@"</?(?:br|b|i|em|strong|u|s|sub|sup|small)\s*/?>", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
-    private static partial Regex Tag();
-
-    [GeneratedRegex(@"[#&](#?\w{1,8});", RegexOptions.CultureInvariant)]
-    private static partial Regex Entity();
 }

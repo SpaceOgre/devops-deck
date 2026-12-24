@@ -8,9 +8,10 @@
     start) and the first frame's median, fastest, slowest and middle half. See docs/agents/platform.md, "Start-up path".
 
     -Fixtures runs in fixture mode (no network, a fresh temporary data folder each run). Without it the script refuses to
-    run and starts nothing, unless -WithMySavedConnection says that a plain run is meant. A plain run is with the machine's real saved settings and connection, so it reads the cached snapshots, starts the connection check
-    and home's first requests to that organisation, and, with notifications on, writes the toast registration for the
-    exe it ran (the app's next ordinary start writes it back). Agents measure in fixture mode.
+    run and starts nothing, unless -WithMySavedConnection says that a plain run is meant. A plain run is with the
+    machine's real saved settings and connection, so it reads the cached snapshots, starts the connection check and
+    home's first requests to that organisation, and, with notifications on, writes the toast registration for the exe it
+    ran (the app's next ordinary start writes it back). Agents measure in fixture mode.
 
 .EXAMPLE
     pwsh tools/startup/measure.ps1 -Exe publish/win-x64/DevOpsDeck.exe -Fixtures fixtures/default

@@ -1,0 +1,38 @@
+using System.Text.RegularExpressions;
+
+namespace DevOpsDeck.App.Shared.Design.Diagrams;
+
+/// <summary>
+/// Reads what the statements of a text say into <see cref="Facts"/>, one class for each kind. It follows Mermaid's own rules:
+/// which of two labels counts, what a name means in a group.
+/// </summary>
+internal abstract class DiagramSaid
+{
+    private string? _title;
+
+    public DiagramFacts Facts { get; } = new();
+
+    /// <summary>Takes one statement; false for one that cannot stand here, or that Mermaid reads in a way the app does not draw.</summary>
+    public abstract bool Takes(Match statement);
+
+    /// <summary>The header: a pie chart may have its title there. Later ones take its place.</summary>
+    public void TakeTitle(Match line) => _title = line.Groups["title"] is { Success: true } title ? DiagramText.Said(title.Value) : _title;
+
+    /// <summary>The words of a note over several lines, once they have ended.</summary>
+    public void TakeNote(string words) => Facts.Add("note", DiagramText.Said(words));
+
+    /// <summary>Hands the statement on, in the form the drawing library takes.</summary>
+    public virtual void Keep(KeptStatements kept, string line, Match statement, bool isOutermost) => kept.Add(line, statement, isOutermost);
+
+    /// <summary>Adds what is known only when all is read.</summary>
+    public virtual void End()
+    {
+        if (_title is not null)
+        {
+            Facts.Add("diagram-title", _title);
+        }
+    }
+
+    /// <summary>The words of the group's first capture, or null.</summary>
+    protected static string? Words(Match statement, string group) => statement.Groups[group] is { Success: true } words ? DiagramText.Said(words.Captures[0].Value) : null;
+}

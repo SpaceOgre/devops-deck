@@ -7,7 +7,7 @@ internal static class Diagrams
 {
     public static DiagramColours Colours { get; } = new(new(255, 255, 255), new(20, 20, 20), new(70, 70, 70), new(100, 100, 100), new(0, 100, 120));
 
-    public static Task<Drawn> DrawAsync(string text) => DiagramDrawing.Draw(text, Colours, CancellationToken.None);
+    public static Task<Drawn> DrawAsync(string text) => DiagramDrawing.DrawAsync(text, Colours, TimeSpan.FromSeconds(30), CancellationToken.None);
 
     public static List<string> Words(Drawn drawn) => [.. drawn.Picture!.Shapes.OfType<DiagramWords>().Select(w => w.Text)];
 

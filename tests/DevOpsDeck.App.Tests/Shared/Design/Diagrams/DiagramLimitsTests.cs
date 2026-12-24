@@ -82,6 +82,17 @@ public sealed class DiagramLimitsTests
         await Assert.That(DiagramDrawing.Known(Text, Diagrams.Colours)).IsSameReferenceAs(drawn);
     }
 
+    // What is decided by how busy the computer is, not by the text, must not stay until the next start.
+    [Test]
+    public async Task A_drawing_that_took_too_long_is_not_kept()
+    {
+        var drawn = await DiagramDrawing.DrawAsync("flowchart TD\nToo --> Long", Diagrams.Colours, TimeSpan.Zero, CancellationToken.None);
+
+        await Assert.That(drawn.WhyNot).IsEqualTo("It takes too long to draw.");
+        await Assert.That(drawn.IsKept).IsFalse();
+        await Assert.That((await Diagrams.DrawAsync("flowchart TD\nToo --x Long")).IsKept).IsTrue();
+    }
+
     private static async Task RefusedAsync(string text) =>
         await Assert.That(() => DiagramSource.Read(text)).Throws<DiagramNotDrawnException>().WithMessage(TooLarge);
 }
