@@ -90,6 +90,14 @@ public sealed record CodeFolderScreen(Guid Repository, string Branch, string Pat
 /// <param name="Offset">Where a search found it, in characters from the start of the file.</param>
 public sealed record CodeFileScreen(Guid Repository, string Branch, string Path, int? Line = null, int? Offset = null) : Screen;
 
+/// <summary>
+/// Code that a link names, until its repository is known by its id (<see cref="Code.CodeLinkPage"/>). Never saved.
+/// </summary>
+/// <param name="Repository">The repository's name, as the link has it.</param>
+/// <param name="Branch">The branch, or null: the default one.</param>
+/// <param name="Path">The path of a file or a folder.</param>
+public sealed record CodeLinkScreen(string Repository, string? Branch, string Path) : Screen;
+
 /// <summary>The choice of another branch for the folder under it.</summary>
 public sealed record BranchSheet(Guid Repository, string Branch) : Screen
 {
@@ -106,6 +114,9 @@ public sealed class Navigation
 {
     private readonly List<Screen> _stack = [new PlaceScreen(Place.MyWork)];
 
+    // A link started the app with the screen on My work, which nobody has seen: back leaves the app, to where the link was.
+    private bool _isEntry;
+
     /// <summary>Raised when the screen on top is another one, or changed.</summary>
     public event Action? Changed;
 
@@ -115,7 +126,9 @@ public sealed class Navigation
 
     public Place Place => ((PlaceScreen)_stack[0]).Place;
 
-    public bool CanGoBack => _stack.Count > 1 || Place != Place.MyWork;
+    public bool CanGoBack => !IsAtEntry && (_stack.Count > 1 || Place != Place.MyWork);
+
+    private bool IsAtEntry => _isEntry && _stack.Count == 2;
 
     /// <summary>What a place is called: in the bar, over its screen and for a screen reader.</summary>
     public static string NameOf(Place place) => place switch
@@ -129,6 +142,7 @@ public sealed class Navigation
 
     public void Go(Place place)
     {
+        _isEntry = false;
         _stack.Clear();
         _stack.Add(new PlaceScreen(place));
         Changed?.Invoke();
@@ -140,6 +154,64 @@ public sealed class Navigation
         if (Top != screen)
         {
             _stack.Add(screen);
+            Changed?.Invoke();
+        }
+    }
+
+    /// <summary>
+    /// A link from another app: its screen goes over what is open, so that back goes there. A choice that is open closes, a
+    /// link's screen that started the app makes way for the next one, and an item that is on top already stays as it is.
+    /// </summary>
+    /// <param name="screen">What the link is of.</param>
+    /// <param name="startsApp">The link started the app.</param>
+    internal void Arrive(Screen screen, bool startsApp)
+    {
+        while (Top.IsSheet)
+        {
+            _stack.RemoveAt(_stack.Count - 1);
+        }
+
+        var isThere = (Top, screen) switch
+        {
+            (WorkItemScreen shown, WorkItemScreen next) => shown.Id == next.Id,
+            (PullRequestScreen shown, PullRequestScreen { Tab: PullRequestTab.Overview } next) => shown.Id == next.Id,
+
+            // An address does not say whether its path is a file's: the folder's screen finds out.
+            (CodeFileScreen shown, CodeFolderScreen next) => (shown.Repository, shown.Branch, shown.Path) == (next.Repository, next.Branch, next.Path),
+            _ => Top == screen,
+        };
+        if (!isThere)
+        {
+            if (IsAtEntry || Top is PullRequestScreen open && screen is PullRequestScreen { Id: var id } && open.Id == id)
+            {
+                _stack[^1] = screen;
+            }
+            else
+            {
+                _isEntry = startsApp && _stack is [PlaceScreen { Place: Place.MyWork }] || _isEntry;
+                _stack.Add(screen);
+            }
+        }
+
+        Changed?.Invoke();
+    }
+
+    /// <summary>The repository of the link on top is known: <paramref name="code"/> takes its place, or what is under it when that is the same.</summary>
+    public void Found(CodeFolderScreen code)
+    {
+        if (Top is CodeLinkScreen)
+        {
+            _stack.RemoveAt(_stack.Count - 1);
+            Arrive(code, startsApp: false);
+        }
+    }
+
+    /// <summary>The person opened the app by hand: back stays in it.</summary>
+    internal void Stay()
+    {
+        if (_isEntry)
+        {
+            _isEntry = false;
             Changed?.Invoke();
         }
     }
@@ -179,6 +251,11 @@ public sealed class Navigation
     /// <summary>One step back; false when there is none and Android should leave the app.</summary>
     public bool Back()
     {
+        if (IsAtEntry)
+        {
+            return false;
+        }
+
         if (_stack.Count > 1)
         {
             _stack.RemoveAt(_stack.Count - 1);
@@ -195,8 +272,8 @@ public sealed class Navigation
         return true;
     }
 
-    /// <summary>The stack as text for Android's saved state.</summary>
-    public string Save() => JsonSerializer.Serialize(_stack, NavigationJsonContext.Default.ListScreen);
+    /// <summary>The stack as text for Android's saved state. A repository's name is not in it, so a link that waits for its id is not.</summary>
+    public string Save() => JsonSerializer.Serialize([.. _stack.Where(s => s is not CodeLinkScreen)], NavigationJsonContext.Default.ListScreen);
 
     /// <summary>Shows a saved stack again; a text it cannot read leaves things as they are.</summary>
     public void Restore(string? saved)
@@ -211,6 +288,7 @@ public sealed class Navigation
             if (JsonSerializer.Deserialize(saved, NavigationJsonContext.Default.ListScreen) is [PlaceScreen first, .. var rest]
                 && Enum.IsDefined(first.Place) && rest.TrueForAll(s => s is not (null or PlaceScreen)))
             {
+                _isEntry = false;
                 _stack.Clear();
                 _stack.Add(first);
                 _stack.AddRange(rest);

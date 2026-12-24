@@ -21,7 +21,7 @@ internal static class ItemHeader
     internal static Control Build(Shell shell, Control name, string shareTitle, Uri? address)
     {
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto"), Margin = new Thickness(Sizes.SmallGap, Sizes.SmallGap) };
-        grid.Children.Add(Ui.Flat(Ui.Icon("Icon.Back", Sizes.BarIcon, "Text.Primary"), () => shell.Navigation.Back(), "Back"));
+        grid.Children.Add(Ui.Flat(Ui.Icon("Icon.Back", Sizes.BarIcon, "Text.Primary"), shell.Back, "Back"));
         name.Margin = new Thickness(Sizes.SmallGap, 0);
         grid.Children.Add(name.At(column: 1));
         var share = Ui.Flat(Ui.Icon("Icon.Phone.Share", Sizes.BarIcon), () => MainActivity.Current?.Share(shareTitle, address!), "Share the link");

@@ -88,6 +88,23 @@ public sealed partial class AdoOrganization
     /// </summary>
     public Uri BaseUri { get; }
 
+    /// <summary>
+    /// The host of <paramref name="uri"/>, compared as IDN; null when it has none. <see cref="Uri.TryCreate(string, UriKind, out Uri)"/>
+    /// accepts hosts that <see cref="Uri.IdnHost"/> then throws at (one with U+200D in it), and addresses come from other people's texts.
+    /// </summary>
+    public static string? HostOf(Uri uri)
+    {
+        ArgumentNullException.ThrowIfNull(uri);
+        try
+        {
+            return uri.IdnHost;
+        }
+        catch (UriFormatException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>Parses an organisation URL, throwing <see cref="FormatException"/> with a message fit for the user.</summary>
     public static AdoOrganization Parse(string url)
     {
@@ -131,7 +148,7 @@ public sealed partial class AdoOrganization
             return false;
         }
 
-        var host = uri.IdnHost.ToLowerInvariant();
+        var host = HostOf(uri)?.ToLowerInvariant() ?? string.Empty;
         var segments = uri.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
 
         string name;
@@ -186,7 +203,7 @@ public sealed partial class AdoOrganization
             || uri.Scheme != Uri.UriSchemeHttps
             || !uri.IsDefaultPort
             || uri.UserInfo.Length > 0
-            || !string.Equals(uri.IdnHost, BaseUri.IdnHost, StringComparison.OrdinalIgnoreCase))
+            || !string.Equals(HostOf(uri), BaseUri.IdnHost, StringComparison.OrdinalIgnoreCase))
         {
             return false;
         }
@@ -235,7 +252,7 @@ public sealed partial class AdoOrganization
             || !uri.IsDefaultPort
             || uri.UserInfo.Length > 0
             || uri.Fragment.Length > 0
-            || !string.Equals(uri.IdnHost, IdentityServiceHost, StringComparison.OrdinalIgnoreCase)
+            || !string.Equals(HostOf(uri), IdentityServiceHost, StringComparison.OrdinalIgnoreCase)
             || !string.Equals(uri.Query, GraphAvatarQuery, StringComparison.Ordinal)
             || !string.Equals(uri.OriginalString, uri.AbsoluteUri, StringComparison.Ordinal))
         {
@@ -294,7 +311,7 @@ public sealed partial class AdoOrganization
             || !uri.IsDefaultPort
             || uri.UserInfo.Length > 0
             || uri.Fragment.Length > 0
-            || !string.Equals(uri.IdnHost, IdentityServiceHost, StringComparison.OrdinalIgnoreCase)
+            || !string.Equals(HostOf(uri), IdentityServiceHost, StringComparison.OrdinalIgnoreCase)
             || !string.Equals(uri.OriginalString, uri.AbsoluteUri, StringComparison.Ordinal))
         {
             return false;
@@ -363,7 +380,7 @@ public sealed partial class AdoOrganization
             || !uri.IsDefaultPort
             || uri.UserInfo.Length > 0
             || uri.Fragment.Length > 0
-            || !string.Equals(uri.IdnHost, SearchServiceHost, StringComparison.OrdinalIgnoreCase)
+            || !string.Equals(HostOf(uri), SearchServiceHost, StringComparison.OrdinalIgnoreCase)
             || !string.Equals(uri.Query, SearchQuery, StringComparison.Ordinal)
             || !string.Equals(uri.OriginalString, uri.AbsoluteUri, StringComparison.Ordinal))
         {

@@ -1,6 +1,7 @@
 using DevOpsDeck.App.Shared.Secrets;
 using DevOpsDeck.AzureDevOps;
 using DevOpsDeck.Phone.Connection;
+using DevOpsDeck.Phone.Links;
 using DevOpsDeck.Phone.Storage;
 
 namespace DevOpsDeck.Phone;
@@ -56,6 +57,7 @@ public sealed class PhoneApp : IDisposable
         (Settings, _state) = _file.Read();
         Lists = new ListStore(Path.Combine(environment.Folder, "lists"), Settings.RememberLists);
         IsLocked = Settings.AskFingerprint;
+        Links = new PhoneLinks(this);
     }
 
     /// <summary>Raised when another of the lock, connecting and the screens is there, or connecting or a setting changed.</summary>
@@ -66,6 +68,9 @@ public sealed class PhoneApp : IDisposable
     public PhoneSettings Settings { get; private set; }
 
     public Navigation Navigation { get; } = new();
+
+    /// <summary>Links from other apps.</summary>
+    public PhoneLinks Links { get; }
 
     /// <summary>What the phone keeps of the lists.</summary>
     public ListStore Lists { get; }
@@ -87,6 +92,17 @@ public sealed class PhoneApp : IDisposable
     /// read. What is hidden from recent apps is covered too: they show the app itself for as long as Android has not stopped it.
     /// </summary>
     public bool IsCovered => _isAway && (Settings.AskFingerprint || BlocksScreenshots);
+
+    /// <summary>It has left the screen: nothing new is shown or read until <see cref="Returned"/>.</summary>
+    public bool IsAway => _isAway;
+
+    /// <summary>It was opened in this process, so there is a place in it to go back to.</summary>
+    internal bool WasOpened => _isStarted;
+
+    /// <summary>What it is connected to, also before its first start has read the token; null while there is nothing.</summary>
+    internal PhoneConnection? ConnectedTo => Settings.Connection ?? (_state == SettingsState.None ? Environment.Invented?.Connection : null);
+
+    internal bool CouldNotReadSettings => _state == SettingsState.Unreadable;
 
     /// <summary>The page where the token can be revoked, for the browser.</summary>
     public Uri? TokenPage => Connecting?.TokenPage ?? ConnectFlow.TokenPageOf(Settings.Connection?.Organisation);
@@ -173,7 +189,7 @@ public sealed class PhoneApp : IDisposable
         {
             IsLocked = false;
             await StartAsync();
-            Changed?.Invoke();
+            RaiseChanged();
         }
     }
 
@@ -205,7 +221,7 @@ public sealed class PhoneApp : IDisposable
             _left = null;
         }
 
-        Changed?.Invoke();
+        RaiseChanged();
     }
 
     /// <summary>The app is on screen again: from here on it is locked, or shows what it did (<see cref="LockRule"/>).</summary>
@@ -215,7 +231,7 @@ public sealed class PhoneApp : IDisposable
         {
             IsLocked |= Settings.AskFingerprint && LockRule.Asks(_left, Environment.Moment());
             (_isAway, _left) = (false, null);
-            Changed?.Invoke();
+            RaiseChanged();
 
             // A start that came while it was covered did nothing.
             _ = StartAsync();
@@ -226,7 +242,7 @@ public sealed class PhoneApp : IDisposable
     public void OpenedAnew()
     {
         IsLocked |= Settings.AskFingerprint;
-        Changed?.Invoke();
+        RaiseChanged();
     }
 
     public void Back()
@@ -300,7 +316,7 @@ public sealed class PhoneApp : IDisposable
             Lists.Turn(Settings.RememberLists);
         }
 
-        Changed?.Invoke();
+        RaiseChanged();
     }
 
     /// <summary>
@@ -314,6 +330,7 @@ public sealed class PhoneApp : IDisposable
         var isTokenGone = Try(() => Environment.Secrets.Delete(key));
         Session?.Dispose();
         Session = null;
+        Links.Forget();
         Settings = new PhoneSettings();
         var isRestGone = Try(() => Write(Settings)) & Try(Lists.DeleteAll);
         Lists.Turn(Settings.RememberLists);
@@ -453,5 +470,10 @@ public sealed class PhoneApp : IDisposable
         RaiseChanged();
     }
 
-    private void RaiseChanged() => Changed?.Invoke();
+    // A link that waits first: the screen under it is not made, so nothing is read for it.
+    internal void RaiseChanged()
+    {
+        Links.Open();
+        Changed?.Invoke();
+    }
 }

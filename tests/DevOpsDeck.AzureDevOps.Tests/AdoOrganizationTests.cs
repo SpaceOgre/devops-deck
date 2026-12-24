@@ -44,6 +44,10 @@ public class AdoOrganizationTests
     [Arguments("https://dev.azure.com/-bad", "not a valid organisation name")]
     [Arguments("https://dev.azure.com/bad_name", "not a valid organisation name")]
     [Arguments("https://exa mple", "not a valid URL")]
+    [Arguments("https://a\u200D.test/x", "not an Azure DevOps organisation URL")]
+    [Arguments("https://dev.azure.com\u200C/contoso-test", "not an Azure DevOps organisation URL")]
+    [Arguments("https://dev.azure.com\u200D/contoso-test", "not an Azure DevOps organisation URL")]
+    [Arguments("https://contoso\uFFFD.visualstudio.com/x", "not an Azure DevOps organisation URL")]
     public async Task Rejects_bad_input_with_a_clear_message(string url, string expected)
     {
         var parsed = AdoOrganization.TryParse(url, out var organization, out var error);
@@ -51,6 +55,22 @@ public class AdoOrganizationTests
         await Assert.That(parsed).IsFalse();
         await Assert.That(organization).IsNull();
         await Assert.That(error).Contains(expected);
+    }
+
+    /// <summary>.NET makes an address of such a host and throws when its IDN form is read.</summary>
+    [Test]
+    [Arguments("\u200C")]
+    [Arguments("\u200D")]
+    [Arguments("\uFFFD")]
+    public async Task A_host_that_is_none_owns_nothing_and_throws_nowhere(string odd)
+    {
+        var organization = AdoOrganization.Parse("https://dev.azure.com/contoso-test");
+        foreach (var host in new[] { "dev.azure.com", AdoOrganization.IdentityServiceHost, AdoOrganization.SearchServiceHost })
+        {
+            var uri = new Uri($"https://{host}{odd}/contoso-test/x");
+            await Assert.That(AdoOrganization.HostOf(uri)).IsNull();
+            await Assert.That(organization.Owns(uri) || organization.IsGraphAvatar(uri) || organization.IsIdentitiesRead(uri) || organization.IsSearch(uri, "x")).IsFalse();
+        }
     }
 
     [Test]
