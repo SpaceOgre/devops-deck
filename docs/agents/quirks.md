@@ -765,8 +765,7 @@ one environment is confirmed: Redeploy and Roll back have only been answered by 
 - Assumed: that answer is 404 (the app then says code search is not available); a token without the scope gets 401 or
   403; a `{org}.visualstudio.com` connection searches on `almsearch.dev.azure.com/{org}` too; the web addresses the app
   builds from a result's names (never a URL from the answer): `{project}/_git/{repository}?path=…&version=GB{branch}`,
-  `{project}/_wiki/wikis/{wiki}?pagePath=…&wikiVersion=GB{branch}` (the page's path is the file's path below
-  `mappedPath`, without `.md`, hyphens as spaces, escapes read back) and `{project}/_search?text=…&type=workitem|code|wiki`
+  `{project}/_wiki/wikis/{wiki}?pagePath=…&wikiVersion=GB{branch}` (the path from the file's: [Wiki](wiki.md#the-text)) and `{project}/_search?text=…&type=workitem|code|wiki`
   for all of them. A repository that is not Git has no file address: its row opens the search page.
 - [The phone's code](android.md#code).
 - An `infoCode` that explains an empty answer (still indexing, a prefix wildcard, items not accessible) replaces the
