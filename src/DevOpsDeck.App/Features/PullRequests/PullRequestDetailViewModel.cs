@@ -173,7 +173,7 @@ public sealed partial class PullRequestDetailViewModel : ObservableObject, IPane
         SetAutoCompleteAction = _bound.Add(PullRequestActions.SetAutoComplete, SetAutoComplete.Check, async pr =>
         {
             var refresh = RefreshOf(Selected!);
-            return await _actions.UserIdAsync(_lists.Connection) is { } me && await FreshPolicies.ForAutoCompleteAsync(_lists.Connection, pr, () => Selected?.Id, _actions) is { } read
+            return await _actions.UserIdAsync(_lists.Connection) is { } me && await FreshPolicies.ForAutoCompleteAsync(_lists.Connection, pr, () => Selection.IsShown ? Selected?.Id : null, _actions) is { } read
                 ? Comments!.Drafts.Naming(SetAutoComplete.Create(_lists.Connection, read, me, _settings.Current.AutoCompleteOptions, refresh), "Setting auto-complete")
                 : null;
         });
@@ -2042,7 +2042,7 @@ public sealed partial class PullRequestDetailViewModel : ObservableObject, IPane
         _bound.Add(PullRequestActions.ForVote(vote), pr => VotePullRequest.Check(pr, vote), async pr =>
         {
             var refresh = RefreshOf(Selected!);
-            return await _actions.UserIdAsync(_lists.Connection) is { } me && await FreshPolicies.ForVoteAsync(_lists.Connection, pr, vote, () => Selected?.Id) is { } read
+            return await _actions.UserIdAsync(_lists.Connection) is { } me && await FreshPolicies.ForVoteAsync(_lists.Connection, pr, vote, () => Selection.IsShown ? Selected?.Id : null) is { } read
                 ? Comments.Drafts.Naming(VotePullRequest.Create(_lists.Connection, read, me, vote, refresh), vote == PullRequestVote.Approve ? "Approving" : "Your vote")
                 : null;
         });

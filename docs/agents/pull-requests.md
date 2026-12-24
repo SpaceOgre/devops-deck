@@ -213,8 +213,9 @@ finished checks**, so:
 - **No write goes by kept details.** Re-queue and Make optional are off with them, until the pane's own read is in.
   Auto-complete (the merge strategies allowed) and an approval of my own (whether it counts) read the evaluations
   themselves then, one request (`FreshPolicies`): auto-complete is not asked for when that fails, the approval leaves its
-  note out. What else a write checks (votes, draft, auto-complete, tags) is the list's row, read at every poll. A new write
-  that uses checks, policies, statuses or threads needs one of the two.
+  note out, and no dialog opens once the pull request is no longer the one the pane shows. What else a write checks
+  (votes, draft, auto-complete, tags) is the list's row, read at every poll. A new write that uses checks, policies,
+  statuses or threads needs one of the two.
 - A row with kept details has `PullRequestSnapshot.DetailsReadAt`: it is stamped with that time, not the list's, and a
   pane that selects it reads its own (`NeedsDetails`), as does a tab beside. `ChecksReadAt` is the same for the checks
   alone: a hidden tab's dot follows a check that a poll read again.

@@ -372,6 +372,119 @@ public class PullRequestReadsTests
     }
 
     [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task All_active_is_read_again_after_a_write_to_one_it_does_not_have_yet(bool closes)
+    {
+        using var open = await Open.WithListsAsync();
+        var isListed = false;
+        var isWritten = false;
+        open.Fixtures.Capture.MapBody = (uri, body) => IsAllActive(uri) && !isListed ? Without(body, 4840)
+            : !isWritten || !uri.Contains("/pullrequests/4840?", StringComparison.Ordinal) ? body
+            : closes ? body.Replace("\"status\": \"active\"", "\"status\": \"completed\"", StringComparison.Ordinal)
+            : body.Replace("\"isDraft\": false", "\"isDraft\": true", StringComparison.Ordinal);
+        using var all = AllPullRequestLists.Acquire(open.Connection, open.Test.Services.Sync);
+        await all.Value.WhenLoadedAsync();
+        await Assert.That(all.Value.Rows.Any(r => r.Id == 4840)).IsFalse();
+        using var tab = await open.TabAsync(4840);
+        var gate = new TaskCompletionSource();
+        var held = 0;
+        open.Fixtures.Capture.Hold = uri => IsAllActive(uri) && Interlocked.Increment(ref held) == 1 ? gate.Task : Task.CompletedTask;
+        all.Value.RefreshNow();
+        await Wait.UntilAsync(() => Volatile.Read(ref held) == 1, "the refresh is on its way");
+        isListed = true;
+        isWritten = true;
+        tab.RefreshFor(tab.Detail.Selected!);
+        await tab.WhenIdleAsync();
+        List<bool?> drafts = [];
+        all.Value.RowsChanged += (_, _) => drafts.Add(all.Value.Rows.SingleOrDefault(r => r.Id == 4840)?.Snapshot!.IsDraft);
+        gate.SetResult();
+        await Wait.UntilAsync(() => Volatile.Read(ref held) == 2, "the list is read again after it");
+        await open.Test.Sync.WhenSettledAsync();
+
+        // The held answer is from before the write; the one after it is taken as it is.
+        await Assert.That(drafts.Count).IsEqualTo(2);
+        await Assert.That(drafts[0]).IsEqualTo(closes ? null : true);
+        await Assert.That(drafts[1]).IsFalse();
+    }
+
+    [Test]
+    public async Task An_answer_on_its_way_keeps_one_that_may_be_mine_to_review_through_a_team()
+    {
+        using var open = await Open.WithListsAsync();
+        var isListed = false;
+        open.Fixtures.Capture.MapBody = (uri, body) =>
+            uri.Contains(ReviewingList, StringComparison.Ordinal) && !isListed ? Without(body, 4830)
+            : uri.Contains("/pullrequests/4830?", StringComparison.Ordinal)
+                ? body.Replace("5a3c1e00-0000-4000-8000-000000000001", "5a3c1e00-0000-4000-8000-0000000000aa", StringComparison.Ordinal) : body;
+        await open.PollAsync();
+        await Assert.That(open.Lists.Find(4830)).IsNull();
+        using var tab = await open.TabAsync(4830);
+        var gate = new TaskCompletionSource();
+        var held = 0;
+        open.Fixtures.Capture.Hold = uri => uri.Contains(ReviewingList, StringComparison.Ordinal) && Interlocked.Increment(ref held) == 1 ? gate.Task : Task.CompletedTask;
+        open.Lists.ReviewingSource.RefreshNow();
+        await Wait.UntilAsync(() => Volatile.Read(ref held) == 1, "the refresh is on its way");
+        isListed = true;
+        tab.RefreshFor(tab.Detail.Selected!);
+        await tab.WhenIdleAsync();
+        List<bool> listed = [];
+        open.Lists.ReviewingSource.ValueChanged += (_, _) => listed.Add(open.Lists.NeedsMyReview.Any(r => r.Id == 4830));
+        gate.SetResult();
+        await Wait.UntilAsync(() => Volatile.Read(ref held) == 2, "the list is read again after it");
+        await open.Test.Sync.WhenSettledAsync();
+        await Assert.That(string.Join(' ', listed)).IsEqualTo("True True");
+    }
+
+    [Test]
+    [Arguments(false, false)]
+    [Arguments(false, true)]
+    [Arguments(true, false)]
+    [Arguments(true, true)]
+    public async Task No_dialog_opens_and_nothing_is_said_when_the_page_was_left_during_the_policies_read(bool closes, bool fails)
+    {
+        using var open = await Open.WithListsAsync();
+        await open.PollAsync();
+        using var panel = new PullRequestPanel(open.Connection, open.Test.Services, showOther: false) { AutoSelect = false, IsPageVisible = true };
+        await panel.WhenLoadedAsync();
+        await open.Test.Sync.WhenSettledAsync();
+        open.Fixtures.Capture.Status = (_, uri) => uri.Contains("/pullRequests/4809/threads", StringComparison.Ordinal) ? HttpStatusCode.InternalServerError : null;
+        var row = panel.CreatedByMe.Single(r => r.Id == 4809);
+        var actions = open.Test.Services.Actions;
+        foreach (var name in new[] { PullRequestActions.SetAutoComplete.Name, PullRequestActions.ForVote(PullRequestVote.Approve).Name })
+        {
+            panel.IsPageVisible = true;
+            panel.Detail.Selected = row;
+            await panel.Detail.AllLoaded;
+            await Assert.That(row.Snapshot!.DetailsReadAt).IsNotNull();
+            var gate = new TaskCompletionSource();
+            var held = 0;
+            open.Fixtures.Capture.Hold = uri => uri.Contains("%2F4809&", StringComparison.Ordinal) && Interlocked.Increment(ref held) == 1 ? gate.Task : Task.CompletedTask;
+            open.Fixtures.Capture.Status = (_, uri) => uri.Contains("/pullRequests/4809/threads", StringComparison.Ordinal)
+                || (fails && uri.Contains("%2F4809&", StringComparison.Ordinal)) ? HttpStatusCode.InternalServerError : null;
+            await Assert.That(panel.Detail.StartAction(name)).IsTrue();
+            await Wait.UntilAsync(() => Volatile.Read(ref held) == 1, "the policies are being read");
+
+            // As the window does: a page is hidden when it is left, and hidden, then disposed, when the connection changes.
+            panel.IsPageVisible = false;
+            if (closes)
+            {
+                panel.Dispose();
+            }
+
+            gate.SetResult();
+            var command = name == PullRequestActions.SetAutoComplete.Name ? panel.Detail.SetAutoCompleteAction.Command : panel.Detail.ApproveAction.Command;
+            await Wait.UntilAsync(() => !command.IsRunning || actions.IsConfirming, "the action has ended");
+            await Assert.That(actions.IsConfirming).IsFalse();
+            await Assert.That(actions.LastResult).IsNull();
+            if (closes)
+            {
+                break;
+            }
+        }
+    }
+
+    [Test]
     public async Task A_refresh_on_its_way_during_the_write_is_followed_by_another()
     {
         using var open = await Open.WithListsAsync();
@@ -418,6 +531,19 @@ public class PullRequestReadsTests
         // The queue's own list has neither a creator nor a reviewer; my lists are not read for either.
         await Assert.That(sent.Count(r => r.Contains("pullrequests?", StringComparison.Ordinal))).IsEqualTo(reads);
         await Assert.That(Lists(sent)).IsEqualTo(0);
+    }
+
+    private static bool IsAllActive(string uri) => uri.Contains("pullrequests?", StringComparison.Ordinal)
+        && !uri.Contains(CreatedList, StringComparison.Ordinal) && !uri.Contains(ReviewingList, StringComparison.Ordinal);
+
+    // A list's answer without one pull request.
+    private static string Without(string body, int id)
+    {
+        var list = System.Text.Json.Nodes.JsonNode.Parse(body)!;
+        var value = list["value"]!.AsArray();
+        value.Remove(value.Single(p => (int)p!["pullRequestId"]! == id));
+        list["count"] = value.Count;
+        return list.ToJsonString();
     }
 
     private static int Lists(IEnumerable<string> sent) =>
