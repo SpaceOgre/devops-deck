@@ -1,0 +1,8 @@
+{
+  "path": "/Orders/How an order moves",
+  "order": 0,
+  "gitItemPath": "/Orders/How-an-order-moves.md",
+  "subPages": [],
+  "id": 54,
+  "content": "::: mermaid\ngraph LR\n    Placed --> Paid\n    Paid --> Sent\n:::\n"
+}

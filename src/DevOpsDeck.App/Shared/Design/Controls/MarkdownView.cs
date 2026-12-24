@@ -58,6 +58,9 @@ public class MarkdownView : TemplatedControl, IMarkdownRenderHost
     public static readonly StyledProperty<IMarkdownImages?> ImagesProperty =
         AvaloniaProperty.Register<MarkdownView, IMarkdownImages?>(nameof(Images));
 
+    public static readonly StyledProperty<IMarkdownAddresses?> AddressesProperty =
+        AvaloniaProperty.Register<MarkdownView, IMarkdownAddresses?>(nameof(Addresses));
+
     public static readonly StyledProperty<ICommand?> LinkCommandProperty =
         AvaloniaProperty.Register<MarkdownView, ICommand?>(nameof(LinkCommand));
 
@@ -149,7 +152,17 @@ public class MarkdownView : TemplatedControl, IMarkdownRenderHost
         set => SetValue(ImagesProperty, value);
     }
 
-    /// <summary>Executed with the link's <see cref="Uri"/> when an http(s) link is clicked.</summary>
+    /// <summary>
+    /// What the text's own addresses mean, for a text whose links and pictures are written relative to where it lies (a
+    /// wiki page): each is turned into a web address before the rules for web addresses are asked. Set before
+    /// <see cref="Markdown"/>. Null (the default): only absolute addresses are kept.
+    /// </summary>
+    public IMarkdownAddresses? Addresses
+    {
+        get => GetValue(AddressesProperty);
+        set => SetValue(AddressesProperty, value);
+    }
+
     /// <summary>
     /// The app's own content, for a text the app ships (help topics) and never for text from Azure DevOps: an image whose
     /// address is a bundled picture's plain name (<c>deploy-dialog.png</c>, <see cref="BundledPictures.IsName"/>) is read
@@ -162,6 +175,7 @@ public class MarkdownView : TemplatedControl, IMarkdownRenderHost
         set => SetValue(BundledProperty, value);
     }
 
+    /// <summary>Executed with the link's <see cref="Uri"/> when an http(s) link is clicked.</summary>
     public ICommand? LinkCommand
     {
         get => GetValue(LinkCommandProperty);
@@ -207,6 +221,9 @@ public class MarkdownView : TemplatedControl, IMarkdownRenderHost
     /// viewer) instead of the selected row's id.
     /// </summary>
     public bool HasTextSelection => _viewer?.HasSelection == true;
+
+    /// <summary>Scrolls the page the text sits in to the heading with that id.</summary>
+    public void ScrollToHeading(string id) => _viewer?.ScrollToAnchor(id);
 
     /// <summary>Copies the selected text, as the viewer's own Ctrl+C does (path break marks taken out).</summary>
     public Task CopySelectionAsync() => _viewer?.CopyToClipboardAsync() ?? Task.CompletedTask;
@@ -482,7 +499,11 @@ public class MarkdownView : TemplatedControl, IMarkdownRenderHost
 
     // What a link or image address becomes (MarkdownLinks.Transform: http(s) only; with Bundled, bundled pictures by name
     // and the app's own links only).
-    private string? Transform(string url, MarkdownUrlKind kind) => MarkdownLinks.Transform(url, kind == MarkdownUrlKind.Image, Bundled);
+    private string? Transform(string url, MarkdownUrlKind kind)
+    {
+        var isImage = kind == MarkdownUrlKind.Image;
+        return MarkdownLinks.Transform(Bundled is null && Addresses?.Resolve(url, isImage) is { } resolved ? resolved : url, isImage, Bundled);
+    }
 
     /// <summary>
     /// MarkView's resolver over <see cref="IMarkdownImages"/>. It never returns null (which would hand the address

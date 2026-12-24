@@ -1,0 +1,16 @@
+{
+  "path": "/guides",
+  "order": 1,
+  "gitItemPath": "/handbook/guides.md",
+  "subPages": [
+    {
+      "path": "/guides/Running it",
+      "order": 0,
+      "gitItemPath": "/handbook/guides/Running-it.md",
+      "subPages": []
+    }
+  ],
+  "isParentPage": true,
+  "id": 63,
+  "content": "The guides.\n"
+}

@@ -1,0 +1,20 @@
+{
+  "path": "/",
+  "order": 0,
+  "isParentPage": true,
+  "subPages": [
+    {
+      "path": "/Payments",
+      "order": 1,
+      "gitItemPath": "/Payments.md",
+      "subPages": []
+    },
+    {
+      "path": "/Ledger",
+      "order": 0,
+      "gitItemPath": "/Ledger.md",
+      "subPages": [],
+      "isParentPage": true
+    }
+  ]
+}

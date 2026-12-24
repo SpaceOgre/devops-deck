@@ -39,6 +39,9 @@ public static class KindIcons
     /// <summary>A work item before its type is known (a type has its own icon, <c>WorkItemRules</c>).</summary>
     public const string WorkItem = "Icon.WorkItem";
 
+    /// <summary>The Wiki page, and a page of a wiki: a book.</summary>
+    public const string Wiki = "Icon.Wiki";
+
     /// <summary>The Settings page (and Connect, which is reached from it).</summary>
     public const string Settings = "Icon.Settings";
 

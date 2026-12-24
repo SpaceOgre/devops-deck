@@ -1,5 +1,6 @@
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Design;
+using DevOpsDeck.App.Features.Wiki;
 using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Shell;
 using DevOpsDeck.AzureDevOps;
@@ -58,7 +59,7 @@ public static class SearchFeature
         var hits = new List<SearchHit>();
         foreach (var result in (answer.Results ?? []).Take(PaletteSearch.MaxHits))
         {
-            var pagePath = SearchAddresses.PagePath(SearchText.Plain(result.Path), result.Wiki?.MappedPath);
+            var pagePath = WikiAddress.PagePath(SearchText.Plain(result.Path), result.Wiki?.MappedPath);
             var title = pagePath[(pagePath.LastIndexOf('/') + 1)..];
             if (title.Length == 0)
             {
@@ -66,7 +67,7 @@ public static class SearchFeature
             }
 
             var wiki = SearchText.Plain(result.Wiki?.Name);
-            var web = SearchAddresses.WikiPage(connection, wiki, pagePath, result.Wiki?.Version);
+            var web = WikiAddress.Page(connection, wiki, pagePath, result.Wiki?.Version);
             hits.Add(new SearchHit(title, wiki, "Icon.FileText", null, null, web ?? all));
         }
 

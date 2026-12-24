@@ -1,4 +1,5 @@
 using DevOpsDeck.App.Features.Search;
+using DevOpsDeck.App.Features.Wiki;
 using DevOpsDeck.App.Shared.Design;
 using DevOpsDeck.App.Shared.Settings;
 using DevOpsDeck.App.Shell;
@@ -472,7 +473,7 @@ public class PaletteSearchTests
     [Arguments("/A%2DB%3A-why%3F.md", null, "/A-B: why?")]
     [Arguments("Home.md", "/", "/Home")]
     public async Task A_wiki_file_names_its_page(string file, string? mapped, string expected) =>
-        await Assert.That(SearchAddresses.PagePath(file, mapped)).IsEqualTo(expected);
+        await Assert.That(WikiAddress.PagePath(file, mapped)).IsEqualTo(expected);
 
     [Test]
     public async Task A_file_address_is_built_from_names_alone()

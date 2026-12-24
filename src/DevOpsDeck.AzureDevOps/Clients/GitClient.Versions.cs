@@ -173,6 +173,34 @@ public sealed partial class GitClient
         return new([.. commits.Take(max)], commits.Count > max);
     }
 
+    /// <summary>
+    /// The newest commit on <paramref name="branch"/> that changed the file at <paramref name="path"/> (Commits - Get Commits,
+    /// <c>GET {project}/_apis/git/repositories/{repository}/commits?searchCriteria.itemPath=…&amp;searchCriteria.$top=1</c>);
+    /// null when there is none.
+    /// </summary>
+    public async Task<GitCommitRef?> GetLastCommitAsync(
+        string project,
+        string repository,
+        string path,
+        string branch,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        ArgumentException.ThrowIfNullOrWhiteSpace(branch);
+        var commits = await _http.GetListAsync(
+            $"{RepositoryPath(project, repository)}/commits",
+            AdoJsonContext.Default.AdoListGitCommitRef,
+            new AdoQuery
+            {
+                { "searchCriteria.itemPath", path },
+                { "searchCriteria.itemVersion.version", branch },
+                { "searchCriteria.itemVersion.versionType", "branch" },
+                { "searchCriteria.$top", "1" },
+            },
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        return commits.Count > 0 ? commits[0] : null;
+    }
+
     /// <summary>The body of a commits batch by ids.</summary>
     public static GitQueryCommitsCriteria CommitIdsBody(IReadOnlyList<string> commitIds) => new(commitIds, null, null);
 

@@ -1,0 +1,19 @@
+{
+  "count": 1,
+  "value": [
+    {
+      "commitId": "7ab4a69beb74ed11f366bfa48014bbbf034f41b9",
+      "author": {
+        "name": "Ivo Sample",
+        "email": "someone@example.test",
+        "date": "2026-12-02T13:40:00Z"
+      },
+      "committer": {
+        "name": "Ivo Sample",
+        "email": "someone@example.test",
+        "date": "2026-12-02T13:40:00Z"
+      },
+      "comment": "Updated Ledger.md"
+    }
+  ]
+}

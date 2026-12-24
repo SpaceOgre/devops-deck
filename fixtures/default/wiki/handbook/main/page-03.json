@@ -1,0 +1,8 @@
+{
+  "path": "/guides/Running it",
+  "order": 0,
+  "gitItemPath": "/handbook/guides/Running-it.md",
+  "subPages": [],
+  "id": 64,
+  "content": "```powershell\ndotnet run --project src/Orders.Api\n```\n"
+}

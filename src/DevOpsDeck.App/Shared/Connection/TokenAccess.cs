@@ -394,7 +394,7 @@ public sealed class TokenAccess(Func<ActiveConnection?> current, ISnapshotStore 
                     ? new ScopeResult(scope, ScopeSeen.NotChecked, "Azure DevOps sent no picture address for you.")
                     : await ReadAsync(scope, () => connection.Avatars.GetAvatarAsync(descriptor, cancellationToken)),
                 _ when scope == TokenScopes.TestManagement => await ReadAsync(scope, () => connection.Tests.ListRunsForBuildAsync(project, 1, 1, cancellationToken)),
-                _ when scope == TokenScopes.Wiki => await ReadAsync(scope, () => connection.Search.SearchWikiAsync(project, SearchText, 1, cancellationToken)),
+                _ when scope == TokenScopes.Wiki => await ReadAsync(scope, () => connection.Wikis.ListAsync(project, cancellationToken)),
                 _ => new ScopeResult(scope, ScopeSeen.NotChecked, "No check for it yet."),
             });
         }

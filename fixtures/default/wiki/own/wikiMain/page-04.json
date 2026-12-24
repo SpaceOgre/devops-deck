@@ -1,0 +1,28 @@
+{
+  "path": "/How we work/On call",
+  "order": 1,
+  "gitItemPath": "/How-we-work/On-call.md",
+  "subPages": [
+    {
+      "path": "/How we work/On call/After an incident",
+      "order": 2,
+      "gitItemPath": "/How-we-work/On-call/After-an-incident.md",
+      "subPages": []
+    },
+    {
+      "path": "/How we work/On call/Who to call",
+      "order": 1,
+      "gitItemPath": "/How-we-work/On-call/Who-to-call.md",
+      "subPages": []
+    },
+    {
+      "path": "/How we work/On call/When an alert comes",
+      "order": 0,
+      "gitItemPath": "/How-we-work/On-call/When-an-alert-comes.md",
+      "subPages": []
+    }
+  ],
+  "isParentPage": true,
+  "id": 44,
+  "content": "One of us is on call, a week at a time.\n\n[[_TOSP_]]\n"
+}

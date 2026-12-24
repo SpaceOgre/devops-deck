@@ -1,0 +1,16 @@
+{
+  "path": "/Ledger",
+  "order": 0,
+  "gitItemPath": "/Ledger.md",
+  "subPages": [
+    {
+      "path": "/Ledger/Rounding",
+      "order": 0,
+      "gitItemPath": "/Ledger/Rounding.md",
+      "subPages": []
+    }
+  ],
+  "isParentPage": true,
+  "id": 41,
+  "content": "How the ledger works.\n\n## Closing a month\n\nThe month is closed on its last working day. See [Rounding](/Ledger/Rounding).\n"
+}

@@ -1,0 +1,380 @@
+using System.Globalization;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using DevOpsDeck.App.Features.WorkItems;
+using DevOpsDeck.App.Shared.Actions;
+using DevOpsDeck.App.Shared.Connection;
+using DevOpsDeck.App.Shared.Design.Markdown;
+using DevOpsDeck.App.Shared.Items;
+using DevOpsDeck.App.Shared.Lists;
+using DevOpsDeck.App.Shared.Panes;
+using DevOpsDeck.App.Shell;
+
+namespace DevOpsDeck.App.Features.Wiki;
+
+/// <summary>What a wiki page's pane needs from where it is shown.</summary>
+public interface IWikiPageHost
+{
+    ActiveConnection Connection { get; }
+
+    /// <summary>Opens work items beside; null: in the browser.</summary>
+    IItemOpener? Opener { get; }
+
+    /// <summary>Shows the wiki page a link in the text leads to. False when this is not the place for it: it opens in the browser.</summary>
+    bool OpenPage(WikiLink link);
+
+    /// <summary>A page was read, with the level below it.</summary>
+    void PageRead(WikiPlace place, WikiPageRead page);
+}
+
+/// <summary>One line of "On this page".</summary>
+/// <param name="Text">The heading.</param>
+/// <param name="Depth">How far in it stands: 0 for the page's highest level.</param>
+/// <param name="GoTo">Scrolls to it.</param>
+public sealed record WikiHeadingLine(string Text, int Depth, IRelayCommand GoTo);
+
+/// <summary>
+/// A wiki page being read: its text (one request, with the pages below it), who changed it last (one more, when the token
+/// may read code), and the work items and people it names (a request each, when there are any). A page read a moment ago is
+/// shown again without a read (<see cref="WikiPages.MaxAge"/>).
+/// </summary>
+public sealed partial class WikiPageViewModel : ObservableObject, IPaneRefresh, IDisposable
+{
+    private readonly IWikiPageHost _host;
+    private readonly AppServices _services;
+    private readonly WikiPages _pages;
+    private readonly BoundActions<WikiShown> _bound;
+    private readonly WorkItemMentions _mentions = new();
+    private readonly DescriptionImages _images;
+    private WikiPictures? _pictures;
+    private string? _anchor;
+
+    public WikiPageViewModel(IWikiPageHost host, AppServices services)
+    {
+        _host = host ?? throw new ArgumentNullException(nameof(host));
+        _services = services ?? throw new ArgumentNullException(nameof(services));
+        _pages = WikiPages.For(host.Connection, services.Sync.Time);
+        _images = new DescriptionImages(host.Connection.Http, services.AnonymousHttp, services.Time);
+        _bound = new BoundActions<WikiShown>(services.Actions, () => Shown);
+        OpenAction = _bound.Add(WikiActions.Open, null, page => WikiActions.OpenPage(_host.Connection, page, _services.Launcher));
+        CopyLinkAction = _bound.Add(WikiActions.CopyLink, null, page => WikiActions.CopyPageLink(_host.Connection, page, _services.Clipboard));
+        CopyPathAction = _bound.Add(WikiActions.CopyPath, null, page => WikiActions.CopyPagePath(page, _services.Clipboard));
+        OpenLinkCommand = new AsyncRelayCommand<Uri?>(OpenLinkAsync);
+        OpenLinkInBrowserCommand = new AsyncRelayCommand<Uri?>(OpenLinkInBrowserAsync);
+        OpenMentionCommand = new AsyncRelayCommand<MarkdownMention?>(OpenMentionAsync);
+        OpenMentionInBrowserCommand = new AsyncRelayCommand<MarkdownMention?>(OpenMentionInBrowserAsync);
+    }
+
+    /// <summary>Raised when another page's text is shown: the view begins at its top.</summary>
+    public event EventHandler? TextShown;
+
+    /// <summary>Raised to scroll to the heading with that id.</summary>
+    public event EventHandler<string>? GoToHeading;
+
+    /// <summary>The page the pane is about, also while it is read; null: none.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPage), nameof(Title), nameof(Above), nameof(Where), nameof(More))]
+    public partial WikiShown? Shown { get; private set; }
+
+    /// <summary>The page as read; null until then.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ReadAt), nameof(IsEmpty))]
+    public partial WikiPageRead? Read { get; private set; }
+
+    /// <summary>The text for the Markdown view; null until read.</summary>
+    [ObservableProperty]
+    public partial string? Markdown { get; private set; }
+
+    /// <summary>What the addresses in the text mean.</summary>
+    [ObservableProperty]
+    public partial IMarkdownAddresses? Addresses { get; private set; }
+
+    /// <summary>Loads the text's pictures.</summary>
+    [ObservableProperty]
+    public partial IMarkdownImages? Images { get; private set; }
+
+    /// <summary>The headings, for "On this page"; empty when there are fewer than two.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasHeadings))]
+    public partial IReadOnlyList<WikiHeadingLine> Headings { get; private set; } = [];
+
+    /// <summary><c>Noor Sample changed it 3d ago</c>, or null when that is not known.</summary>
+    [ObservableProperty]
+    public partial string? ChangedText { get; private set; }
+
+    /// <summary>The day and time of the last change, for the line's tooltip.</summary>
+    [ObservableProperty]
+    public partial string? ChangedAt { get; private set; }
+
+    /// <summary>Says why the text's pictures do not show, or null.</summary>
+    [ObservableProperty]
+    public partial string? PicturesText { get; private set; }
+
+    public bool HasPage => Shown is not null;
+
+    public bool HasHeadings => Headings.Count > 0;
+
+    public string? Title => Shown?.Page.Title;
+
+    /// <summary>The pages above it: <c>How we work / On call</c>; null for one of the first level.</summary>
+    public string? Above => Shown is { Page.Above: { Count: > 0 } above } ? string.Join(" / ", above) : null;
+
+    /// <summary>Where the page is: the pages above it, else the wiki's name.</summary>
+    public string? Where => Above ?? Shown?.Place.Name;
+
+    /// <summary>When it was read: <c>10:30</c>.</summary>
+    public string? ReadAt => Read is { } read ? TimeZoneInfo.ConvertTime(read.ReadAt, TimeZoneInfo.Local).ToString("HH:mm", CultureInfo.InvariantCulture) : null;
+
+    /// <summary>Whether the page was read and has no text.</summary>
+    public bool IsEmpty => Read is { } read && string.IsNullOrWhiteSpace(read.Content);
+
+    public IReadOnlyList<MenuEntry> More => Shown is null ? [] : [MenuEntry.For(CopyPathAction), MenuEntry.For(OpenAction)];
+
+    public IMarkdownMentions Mentions => _mentions;
+
+    /// <summary>The page's own read.</summary>
+    public SelectionLoad PageLoad { get; } = new();
+
+    /// <summary>Who changed it last.</summary>
+    public SelectionLoad ChangeLoad { get; } = new();
+
+    /// <summary>The work items it names.</summary>
+    public SelectionLoad WorkItemsLoad { get; } = new();
+
+    /// <summary>The people it names.</summary>
+    public SelectionLoad PeopleLoad { get; } = new();
+
+    public BoundAction OpenAction { get; }
+
+    public BoundAction CopyLinkAction { get; }
+
+    public BoundAction CopyPathAction { get; }
+
+    public IAsyncRelayCommand<Uri?> OpenLinkCommand { get; }
+
+    public IAsyncRelayCommand<Uri?> OpenLinkInBrowserCommand { get; }
+
+    public IAsyncRelayCommand<MarkdownMention?> OpenMentionCommand { get; }
+
+    public IAsyncRelayCommand<MarkdownMention?> OpenMentionInBrowserCommand { get; }
+
+    private SelectionLoad[] AllLoads => [PageLoad, ChangeLoad, WorkItemsLoad, PeopleLoad];
+
+    /// <summary>Shows <paramref name="page"/>, at the heading <paramref name="anchor"/> names when given; null: nothing.</summary>
+    public void Show(WikiPlace? place, WikiPageRef? page, string? anchor = null)
+    {
+        if (place is null || page is null)
+        {
+            Clear();
+            Shown = null;
+            _bound.Refresh();
+            return;
+        }
+
+        if (Shown is { } shown && shown.Place == place && shown.Page.Path == page.Path)
+        {
+            // The same page: what its row knows of it may have changed; its text stays.
+            Shown = shown with { Page = page };
+            GoTo(anchor);
+            return;
+        }
+
+        Clear();
+        _anchor = anchor;
+        Shown = new WikiShown(place, page);
+        _bound.Refresh();
+        Load(again: false);
+    }
+
+    /// <summary>Scrolls to the heading <paramref name="anchor"/> names, now or once the text is there.</summary>
+    public void GoTo(string? anchor)
+    {
+        if (anchor is null)
+        {
+            return;
+        }
+
+        if (Markdown is null)
+        {
+            _anchor = anchor;
+        }
+        else if (WikiHeadings.Find(_headings, anchor) is { } heading)
+        {
+            GoToHeading?.Invoke(this, heading.Id);
+        }
+    }
+
+    public bool StartAction(string name) => _bound.Start(name);
+
+    internal bool CanStart(string name) => _bound.CanRun(name);
+
+    /// <summary>F5: the page, who changed it and what it names again; the text stays until the new one is there.</summary>
+    public bool RefreshInPane(long since)
+    {
+        if (Shown is null || PageLoad.StartedSince(since))
+        {
+            return false;
+        }
+
+        Load(again: true);
+        return true;
+    }
+
+    /// <summary>Completes once everything the page needs is read.</summary>
+    public async Task WhenReadAsync()
+    {
+        await PageLoad.Loaded;
+        await Task.Yield();
+        await Task.WhenAll(ChangeLoad.Loaded, WorkItemsLoad.Loaded, PeopleLoad.Loaded);
+    }
+
+    public void Dispose()
+    {
+        Watch(null);
+        foreach (var load in AllLoads)
+        {
+            load.Dispose();
+        }
+    }
+
+    private IReadOnlyList<WikiHeading> _headings = [];
+
+    private void Clear()
+    {
+        foreach (var load in AllLoads)
+        {
+            load.Stop();
+        }
+
+        Watch(null);
+        _anchor = null;
+        _headings = [];
+        (Read, Markdown, Headings, ChangedText, ChangedAt) = (null, null, [], null, null);
+        _mentions.Show([], []);
+    }
+
+    private void Load(bool again)
+    {
+        var (place, page) = Shown!;
+        var connection = _host.Connection;
+        PageLoad.Start(
+            async ct =>
+            {
+                var read = !again && _pages.Page(place, page.Path) is { } kept && _pages.IsFresh(kept) ? kept : await _pages.ReadPageAsync(place, page.Path, ct);
+                var web = new WikiShown(place, read.Page).WebAddress(connection).AbsoluteUri;
+                var document = await Task.Run(() => ReadText(read, web, p => WikiAddress.Page(connection, place.Wiki.Name, p, place.Branch)?.AbsoluteUri), ct);
+                return (read, document);
+            },
+            result => ShowText(place, result.read, result.document),
+            "Could not load the page");
+    }
+
+    // A text that cannot be read for its headings is shown as it is: the view then says so itself.
+    private static WikiDocument ReadText(WikiPageRead read, string web, Func<string, string?> addressOf)
+    {
+        try
+        {
+            return WikiText.Read(read.Content, web, read.SubPages, addressOf);
+        }
+#pragma warning disable CA1031 // Any failure of the parser.
+        catch (Exception)
+#pragma warning restore CA1031
+        {
+            return new WikiDocument(read.Content, []);
+        }
+    }
+
+    private void ShowText(WikiPlace place, WikiPageRead read, WikiDocument document)
+    {
+        var isFirst = Markdown is null;
+        Shown = new WikiShown(place, read.Page);
+        Read = read;
+        _headings = document.Headings;
+        var pictures = new WikiPictures(_host.Connection, place, _images);
+        Watch(pictures);
+        Addresses = new WikiLinks(_host.Connection, place, read.Page);
+        Images = pictures;
+        Markdown = document.Markdown;
+        var top = _headings.Count == 0 ? 0 : _headings.Min(h => h.Level);
+        Headings = _headings.Count < 2 ? [] : [.. _headings.Select(h => new WikiHeadingLine(h.Text, Math.Min(h.Level - top, 3), new RelayCommand(() => GoToHeading?.Invoke(this, h.Id))))];
+        if (isFirst)
+        {
+            TextShown?.Invoke(this, EventArgs.Empty);
+        }
+
+        GoTo(_anchor);
+        _anchor = null;
+        ReadChange(place, read.Page);
+        ReadMentions(document.Markdown);
+        _host.PageRead(place, read);
+    }
+
+    private void ReadChange(WikiPlace place, WikiPageRef page) => ChangeLoad.Start(
+        ct => _pages.LastChangeAsync(place, page, ct),
+        change =>
+        {
+            ChangedText = change is null ? null : $"{change.Author} changed it {TimeText.Ago(change.At, _services.Time.GetUtcNow())}";
+            ChangedAt = change is null ? null : change.At.ToLocalTime().ToString("g", CultureInfo.CurrentCulture);
+        },
+        "Could not read who changed the page");
+
+    private void ReadMentions(string markdown)
+    {
+        if (!MarkdownMentions.MayHaveMentions(markdown))
+        {
+            return;
+        }
+
+        var connection = _host.Connection;
+        IReadOnlyList<LinkedWorkItem> items = [];
+        IReadOnlyList<MarkdownPerson> people = [];
+        WorkItemsLoad.Start(
+            async ct =>
+            {
+                var ids = (await Task.Run(() => WorkItemMentions.Ids([markdown]), ct)).WorkItems;
+                return ids.Count == 0 ? [] : await new LinkedWorkItems(connection, _services.Sync.Store, _services.Time).LoadAsync([.. ids], ct);
+            },
+            read => _mentions.Show(items = read, people),
+            "Could not load the mentioned work items");
+        PeopleLoad.Start(
+            async ct =>
+            {
+                var ids = (await Task.Run(() => WorkItemMentions.Ids([markdown]), ct)).People;
+                await Shared.People.MentionedPeople.ReadAsync(connection, ids, [], _services.Actions.Log, ct);
+                return new Shared.People.MentionedPeople().ToList(connection);
+            },
+            read => _mentions.Show(items, people = read),
+            "Could not load the names of the mentioned people");
+    }
+
+    private void Watch(WikiPictures? pictures)
+    {
+        _pictures?.Refused -= OnPicturesRefused;
+        _pictures = pictures;
+        _pictures?.Refused += OnPicturesRefused;
+        PicturesText = null;
+    }
+
+    private void OnPicturesRefused(object? sender, EventArgs e) =>
+        PicturesText = $"The pictures do not show: they are files of the wiki's repository, which this token may not read. It needs {TokenScopes.Code.Scope} (Read).";
+
+    private Task OpenLinkAsync(Uri? uri)
+    {
+        // A box's "Open in browser" is a link to the page itself.
+        var isThisPage = uri is not null && Shown is { } shown && uri.AbsoluteUri == shown.WebAddress(_host.Connection).AbsoluteUri;
+        return !isThisPage && WikiAddress.Read(_host.Connection, uri) is { } link && _host.OpenPage(link) ? Task.CompletedTask : OpenLinkInBrowserAsync(uri);
+    }
+
+    private Task OpenLinkInBrowserAsync(Uri? uri) =>
+        MarkdownLinks.IsWeb(uri) ? _services.Launcher.OpenAsync(uri!) : Task.CompletedTask;
+
+    private Task OpenMentionAsync(MarkdownMention? mention) =>
+        mention is { Kind: MentionKind.WorkItem } && _mentions.WorkItem(mention.Id) is { } item
+            ? ItemLinks.OpenAsync(_host.Opener, item.Ref, () => OpenMentionInBrowserAsync(mention))
+            : Task.CompletedTask;
+
+    private Task OpenMentionInBrowserAsync(MarkdownMention? mention) =>
+        mention is { Kind: MentionKind.WorkItem } && _mentions.WorkItem(mention.Id) is { } item
+            ? _services.Actions.RunAsync(OpenWorkItemInBrowser.Create(_host.Connection, item.Snapshot, _services.Launcher))
+            : Task.CompletedTask;
+}
