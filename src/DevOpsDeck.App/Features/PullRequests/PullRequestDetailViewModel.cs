@@ -173,8 +173,8 @@ public sealed partial class PullRequestDetailViewModel : ObservableObject, IPane
         SetAutoCompleteAction = _bound.Add(PullRequestActions.SetAutoComplete, SetAutoComplete.Check, async pr =>
         {
             var refresh = RefreshOf(Selected!);
-            return await _actions.UserIdAsync(_lists.Connection) is { } me
-                ? Comments!.Drafts.Naming(SetAutoComplete.Create(_lists.Connection, pr, me, _settings.Current.AutoCompleteOptions, refresh), "Setting auto-complete")
+            return await _actions.UserIdAsync(_lists.Connection) is { } me && await FreshPolicies.ForAutoCompleteAsync(_lists.Connection, pr, () => Selected?.Id, _actions) is { } read
+                ? Comments!.Drafts.Naming(SetAutoComplete.Create(_lists.Connection, read, me, _settings.Current.AutoCompleteOptions, refresh), "Setting auto-complete")
                 : null;
         });
         CancelAutoCompleteAction = _bound.Add(PullRequestActions.CancelAutoComplete, CancelAutoComplete.Check, pr => CancelAutoComplete.Create(_lists.Connection, pr, RefreshOf(Selected!)));
@@ -1366,6 +1366,7 @@ public sealed partial class PullRequestDetailViewModel : ObservableObject, IPane
         FileDiff.Dispose();
         CommitDiff.Dispose();
 
+        _lists.Shows(this, null);
         if (_keptRow is not null)
         {
             _keptRow.KeepDetailsOnRefresh = false;
@@ -1395,6 +1396,7 @@ public sealed partial class PullRequestDetailViewModel : ObservableObject, IPane
         }
 
         _keptRow = value;
+        _lists.Shows(this, value?.Id);
         if (value is not null)
         {
             value.KeepDetailsOnRefresh = true;
@@ -2040,8 +2042,8 @@ public sealed partial class PullRequestDetailViewModel : ObservableObject, IPane
         _bound.Add(PullRequestActions.ForVote(vote), pr => VotePullRequest.Check(pr, vote), async pr =>
         {
             var refresh = RefreshOf(Selected!);
-            return await _actions.UserIdAsync(_lists.Connection) is { } me
-                ? Comments.Drafts.Naming(VotePullRequest.Create(_lists.Connection, pr, me, vote, refresh), vote == PullRequestVote.Approve ? "Approving" : "Your vote")
+            return await _actions.UserIdAsync(_lists.Connection) is { } me && await FreshPolicies.ForVoteAsync(_lists.Connection, pr, vote, () => Selected?.Id) is { } read
+                ? Comments.Drafts.Naming(VotePullRequest.Create(_lists.Connection, read, me, vote, refresh), vote == PullRequestVote.Approve ? "Approving" : "Your vote")
                 : null;
         });
 

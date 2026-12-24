@@ -11,7 +11,8 @@ namespace DevOpsDeck.App.Features.PullRequests;
 /// The two queries behind the pull request lists, across every repository of the connection's project:
 /// "created by me" and "I review" (split into needs my review and other). Each makes the list calls first, then,
 /// for the rows that are shown, three detail calls per pull request (threads, statuses, policy evaluations), at
-/// most <see cref="RequestGate.PerRefresh"/> at a time and once per pull request per refresh.
+/// most <see cref="RequestGate.PerRefresh"/> at a time and once per pull request per refresh; of my own, only what can have
+/// changed when the caller keeps what it read (<see cref="PullRequestDetailReads"/>).
 /// </summary>
 public static class LoadPullRequests
 {
@@ -71,7 +72,11 @@ public static class LoadPullRequests
     /// selected row (group <see cref="PullRequestGroup.Other"/>). Four requests, the pull request read once; five with a
     /// merge queue priority label in the profile, when the answer has no labels (its labels, so the priority is known).
     /// </summary>
-    public static async Task<PullRequestDetails> ByIdAsync(ActiveConnection connection, int pullRequestId, CancellationToken cancellationToken)
+    public static async Task<PullRequestDetails> ByIdAsync(ActiveConnection connection, int pullRequestId, CancellationToken cancellationToken) =>
+        (await ReadByIdAsync(connection, pullRequestId, cancellationToken)).Details;
+
+    /// <summary>As <see cref="ByIdAsync"/>, with what was read, so that it can be shown in the lists too.</summary>
+    internal static async Task<PullRequestById> ReadByIdAsync(ActiveConnection connection, int pullRequestId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(connection);
         var me = await connection.GetUserIdAsync(cancellationToken);
@@ -88,13 +93,31 @@ public static class LoadPullRequests
             : ReadLabelsAsync(connection, repository, pullRequestId, cancellationToken);
         await Task.WhenAll(evaluations, threads, statuses, labels);
         pr = pr with { Labels = await labels };
-        var snapshot = Map(pr, PullRequestGroup.Other, me, new(await threads, await statuses, await evaluations), connection.Profile.MergeQueue);
-        return new PullRequestDetails(snapshot with { CompletionReadById = true }, PullRequestRules.Threads(await threads));
+        return new PullRequestById(pr, new(await threads, await statuses, await evaluations), me, connection.Profile.MergeQueue);
     }
 
     private static async Task<IReadOnlyList<WebApiTagDefinition>?> ReadLabelsAsync(
         ActiveConnection connection, Guid repository, int pullRequestId, CancellationToken cancellationToken) =>
         await connection.Git.ListLabelsAsync(connection.Project, repository, pullRequestId, cancellationToken);
+
+    /// <summary>
+    /// <paramref name="row"/> with what its branch policies say for a write (the merge strategies, whether its author's vote
+    /// counts) read now, when the list kept them from an earlier read; else as it is, with no request.
+    /// </summary>
+    internal static async Task<PullRequestSnapshot> WithPoliciesReadAsync(ActiveConnection connection, PullRequestSnapshot row, CancellationToken cancellationToken)
+    {
+        if (row.DetailsReadAt is null)
+        {
+            return row;
+        }
+
+        var evaluations = await connection.Git.ListPolicyEvaluationsAsync(connection.Project, connection.ProjectId, row.Id, cancellationToken);
+        return row with
+        {
+            MergePolicy = MergeStrategyRules.FindPolicy(evaluations),
+            CreatorVoteCounts = PullRequestRules.CreatorVoteCounts(evaluations),
+        };
+    }
 
     /// <summary>
     /// The active labels (tags) of one pull request (<c>GET …/pullRequests/{id}/labels</c>), for the selected row when its
@@ -350,13 +373,20 @@ public static class LoadPullRequests
     public static Task<PullRequestList> CreatedByMeAsync(ActiveConnection connection, RepositoryDefaultBranches? defaults, CancellationToken cancellationToken) =>
         CreatedByMeAsync(connection, defaults, notificationOnly: false, cancellationToken);
 
-    internal static async Task<PullRequestList> CreatedByMeAsync(ActiveConnection connection, RepositoryDefaultBranches? defaults, bool notificationOnly, CancellationToken cancellationToken)
+    /// <param name="connection">The active connection.</param>
+    /// <param name="defaults">Each repository's default branch; none read when null.</param>
+    /// <param name="notificationOnly">Reads only the threads, for a hidden window's notifications.</param>
+    /// <param name="cancellationToken">Cancels the refresh.</param>
+    /// <param name="kept">What earlier refreshes read and this one need not read again; null reads every row's details.</param>
+    internal static async Task<PullRequestList> CreatedByMeAsync(
+        ActiveConnection connection, RepositoryDefaultBranches? defaults, bool notificationOnly, CancellationToken cancellationToken, PullRequestDetailReads? kept = null)
     {
         ArgumentNullException.ThrowIfNull(connection);
         var me = await connection.GetUserIdAsync(cancellationToken);
         var prs = await connection.Git.ListActivePullRequestsAsync(connection.Project, creatorId: me, cancellationToken: cancellationToken).ToListAsync(cancellationToken);
         var rows = prs.Select(pr => (pr, PullRequestGroup.CreatedByMe)).ToList();
-        return await WithDetailsAsync(connection, me, rows, await DefaultBranchesAsync(defaults, prs, cancellationToken), notificationOnly, cancellationToken);
+        kept?.Retain(prs.Select(pr => pr.PullRequestId).ToHashSet());
+        return await WithDetailsAsync(connection, me, rows, await DefaultBranchesAsync(defaults, prs, cancellationToken), notificationOnly, cancellationToken, kept);
     }
 
     /// <summary>
@@ -486,8 +516,10 @@ public static class LoadPullRequests
         List<(GitPullRequest Pr, PullRequestGroup Group)> rows,
         IReadOnlyDictionary<Guid, string> branches,
         bool notificationOnly,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        PullRequestDetailReads? kept = null)
     {
+        var hasQueue = connection.Profile.MergeQueue?.StatusContext is { Length: > 0 };
         var ordered = rows
             .DistinctBy(r => r.Pr.PullRequestId)
             .OrderByDescending(r => r.Pr.CreationDate ?? DateTimeOffset.MinValue)
@@ -510,23 +542,80 @@ public static class LoadPullRequests
 
             var pr = row.Pr;
             var repository = pr.Repository!.Id;
-            var threads = gate.RunAsync(ct => connection.Git.ListThreadsAsync(connection.Project, repository, pr.PullRequestId, ct), cancellationToken);
+            var known = notificationOnly ? null : kept?.Find(pr);
+            var parts = known?.Moving ?? PullRequestReadParts.All;
+            var started = kept?.Start();
+            var threads = !parts.HasFlag(PullRequestReadParts.Threads) ? Task.FromResult(known!.Reads.Threads!)
+                : gate.RunAsync(ct => connection.Git.ListThreadsAsync(connection.Project, repository, pr.PullRequestId, ct), cancellationToken);
             if (notificationOnly)
             {
                 return Map(pr, row.Group, me, new(await threads, null, null));
             }
 
-            var statuses = gate.RunAsync(ct => connection.Git.ListStatusesAsync(connection.Project, repository, pr.PullRequestId, ct), cancellationToken);
-            var evaluations = gate.RunAsync(ct => connection.Git.ListPolicyEvaluationsAsync(connection.Project, connection.ProjectId, pr.PullRequestId, ct), cancellationToken);
+            var statuses = !parts.HasFlag(PullRequestReadParts.Statuses) ? Task.FromResult(known!.Reads.Statuses!)
+                : gate.RunAsync(ct => connection.Git.ListStatusesAsync(connection.Project, repository, pr.PullRequestId, ct), cancellationToken);
+            var evaluations = !parts.HasFlag(PullRequestReadParts.Evaluations) ? Task.FromResult(known!.Reads.Evaluations!)
+                : gate.RunAsync(ct => connection.Git.ListPolicyEvaluationsAsync(connection.Project, connection.ProjectId, pr.PullRequestId, ct), cancellationToken);
             await Task.WhenAll(threads, statuses, evaluations);
-            var readThreads = await threads;
-            return Map(pr, row.Group, me, new(readThreads, await statuses, await evaluations), connection.Profile.MergeQueue, DefaultBranchOf(branches, pr)) with
+            var reads = new Reads(await threads, await statuses, await evaluations);
+            var snapshot = Map(pr, row.Group, me, reads, connection.Profile.MergeQueue, DefaultBranchOf(branches, pr));
+            if (started is { } start)
             {
-                ListedThreads = new(() => PullRequestRules.Threads(readThreads)),
-            };
+                kept!.Keep(pr, reads, snapshot, hasQueue, start.Mark, known?.ReadAt ?? start.At);
+            }
+
+            return known is null
+                ? snapshot with { ListedThreads = new(() => PullRequestRules.Threads(reads.Threads!)) }
+                : snapshot with
+                {
+                    DetailsReadAt = known.ReadAt,
+                    ChecksReadAt = parts.HasFlag(PullRequestReadParts.Statuses | PullRequestReadParts.Evaluations) ? null : known.ReadAt,
+                };
         }));
 
         return new PullRequestList(snapshots);
+    }
+}
+
+/// <summary>One pull request read by id (<see cref="LoadPullRequests.ReadByIdAsync"/>).</summary>
+/// <param name="PullRequest">The pull request, with its labels when they were read.</param>
+/// <param name="Reads">Its threads, statuses and evaluations.</param>
+/// <param name="Me">The signed-in user.</param>
+/// <param name="Queue">The profile's merge queue.</param>
+internal sealed record PullRequestById(GitPullRequest PullRequest, LoadPullRequests.Reads Reads, Guid Me, MergeQueueSettings? Queue)
+{
+    /// <summary>The pull request as its own tab shows it.</summary>
+    public PullRequestDetails Details { get; } = new(
+        LoadPullRequests.Map(PullRequest, PullRequestGroup.Other, Me, Reads, Queue) with { CompletionReadById = true },
+        PullRequestRules.Threads(Reads.Threads!));
+
+    /// <summary>The group of my lists it belongs in; null when it is closed, or neither mine nor mine to review by name.</summary>
+    public PullRequestGroup? Group => Details.Snapshot switch
+    {
+        { State: not PullRequestState.Active } => null,
+        { CreatedByMe: true } => PullRequestGroup.CreatedByMe,
+        { MyReviewerEntry: not null } => ReviewGroup,
+        _ => null,
+    };
+
+    /// <summary>The group it is in when it is mine to review, by name or through a team; null when it is closed.</summary>
+    public PullRequestGroup? ReviewGroup => Details.Snapshot.State != PullRequestState.Active ? null
+        : PullRequestRules.ReviewGroup(PullRequest.IsDraft, PullRequest.Reviewers ?? [], Me);
+
+    /// <summary>
+    /// Its row in <paramref name="group"/>, with its details only where the list reads them. What an answer by id leaves out is
+    /// taken from the row the list holds (<paramref name="held"/>); <paramref name="tags"/> are those known when it carries none.
+    /// </summary>
+    public PullRequestSnapshot RowIn(PullRequestGroup group, PullRequestSnapshot? held, IReadOnlyList<string>? tags)
+    {
+        var detailed = group is PullRequestGroup.CreatedByMe or PullRequestGroup.NeedsMyReview;
+        var row = LoadPullRequests.Map(PullRequest, group, Me, detailed ? Reads : null, Queue, held?.RepositoryDefaultBranch);
+        return row with
+        {
+            Tags = row.Tags ?? tags ?? held?.Tags,
+            CompletionReadById = true,
+            ListedThreads = detailed ? new(() => Details.Threads) : null,
+        };
     }
 }
 

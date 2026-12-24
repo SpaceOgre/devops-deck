@@ -30,6 +30,11 @@ public interface IPullRequestDetailHost
     /// <summary>When what holds <paramref name="row"/> was last read, and whether its latest read failed: the pane says when it shows something older.</summary>
     (DateTimeOffset? At, bool Failed) LastRead(PullRequestRowViewModel row);
 
+    /// <summary><paramref name="pane"/> shows the pull request <paramref name="id"/> now (null: none), so its list reads all of it.</summary>
+    void Shows(object pane, int? id)
+    {
+    }
+
     /// <summary>
     /// Opens the items the pane links to beside the selection (the window's navigator, through the page that built the
     /// pane, or the tab's); null: the links open in the browser (a pane built alone, as some tests do).
@@ -58,4 +63,6 @@ public sealed class PullRequestDetailHostWithOpener(IPullRequestDetailHost lists
     public void RefreshFor(PullRequestRowViewModel row) => lists.RefreshFor(row);
 
     public void Reactivated(PullRequestRowViewModel row) => lists.Reactivated(row);
+
+    public void Shows(object pane, int? id) => lists.Shows(pane, id);
 }

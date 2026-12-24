@@ -10,7 +10,11 @@ internal static class PullRequestSightings
     {
         if (at is { } fetched)
         {
-            ListSightings.For(connection).Report(pullRequests.Select(p => (PullRequestItemTab.RefOf(p.Id), (object)p)), fetched);
+            // One whose checks the list kept is as old as they are: a hidden tab's dot follows the checks.
+            foreach (var read in pullRequests.GroupBy(p => p.ChecksReadAt ?? fetched))
+            {
+                ListSightings.For(connection).Report(read.Select(p => (PullRequestItemTab.RefOf(p.Id), (object)p)), read.Key);
+            }
         }
     }
 }

@@ -278,7 +278,7 @@ public sealed partial class PullRequestPanel : ObservableObject, IDisposable
         }
         else
         {
-            Lists.RefreshNow();
+            Lists.RefreshAll();
         }
 
         AbandonedLists?.RefreshNow();

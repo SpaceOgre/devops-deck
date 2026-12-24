@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using DevOpsDeck.App.Shared.Access;
 using DevOpsDeck.App.Shared.Connection;
@@ -22,6 +23,7 @@ public sealed partial class AllPullRequestLists : ConnectionList<PullRequestList
     private static readonly ConnectionShared<AllPullRequestLists> _shared = new();
 
     private readonly RepositoryDefaultBranches _defaults;
+    private readonly WrittenRows _written = new();
 
     private AllPullRequestLists(ActiveConnection connection, SyncEngine sync)
         : base(connection, sync, new SyncSourceOptions(LoadPullRequests.AllActiveKey(connection), VisibleInterval, BackgroundInterval) { Area = AccessArea.PullRequests }, PullRequestsJsonContext.Default.PullRequestList)
@@ -35,10 +37,43 @@ public sealed partial class AllPullRequestLists : ConnectionList<PullRequestList
     protected override void Apply(PullRequestList value)
     {
         ArgumentNullException.ThrowIfNull(value);
-        PullRequestSightings.Report(Connection, value.Items, Source.LastUpdated);
-        PullRequestRows.Apply(Rows, value.Items, Now, Source.LastUpdated, keepOutdated: true);
+        var items = _written.Over(value.Items);
+        PullRequestSightings.Report(Connection, items, Source.LastUpdated);
+        PullRequestRows.Apply(Rows, items, Now, Source.LastUpdated, keepOutdated: true);
         MayHaveMore = value.MayHaveMore;
         RowsChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    protected override void OnSourceChanged(PropertyChangedEventArgs e)
+    {
+        if (!Source.IsRefreshing)
+        {
+            _written.Clear();
+        }
+
+        base.OnSourceChanged(e);
+    }
+
+    /// <summary>
+    /// Shows a pull request just read by id in its row, when the list has one; one that is closed leaves it. A refresh on its
+    /// way leaves that row alone and is followed by another, as in <see cref="PullRequestLists"/>.
+    /// </summary>
+    internal void Show(PullRequestById read, IReadOnlyList<string>? tags)
+    {
+        var id = read.PullRequest.PullRequestId;
+        if (Rows.FirstOrDefault(r => r.Id == id) is not { } held)
+        {
+            return;
+        }
+
+        var row = read.Details.Snapshot.State == PullRequestState.Active ? read.RowIn(PullRequestGroup.AllActive, held.Snapshot, tags) : null;
+        PullRequestRows.Put(Rows, id, row, Now);
+        RowsChanged?.Invoke(this, EventArgs.Empty);
+        if (IsRefreshing)
+        {
+            _written.Add(id, row);
+            RefreshNow();
+        }
     }
 
     /// <summary>Raised once a refresh is applied to <see cref="Rows"/>: the moment to keep a selection.</summary>
