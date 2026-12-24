@@ -720,7 +720,7 @@ public sealed partial class VersioningForm : ProfileSectionForm
     });
 }
 
-/// <summary>A choice of default merge strategy: none (squash then) or one of the four.</summary>
+/// <summary>A choice of default merge strategy: none (Set auto-complete then asks) or one of the four.</summary>
 /// <param name="Value">The strategy, or null for "not set".</param>
 /// <param name="Text">It in words, as Azure DevOps's complete dialog names it.</param>
 public sealed record MergeStrategyOption(PullRequestMergeStrategy? Value, string Text)
@@ -728,7 +728,7 @@ public sealed record MergeStrategyOption(PullRequestMergeStrategy? Value, string
     public override string ToString() => Text;
 }
 
-/// <summary>Pull request defaults: the merge strategy Set auto-complete falls back to.</summary>
+/// <summary>Pull request defaults: the merge strategy Set auto-complete uses when nothing else decides it.</summary>
 public sealed partial class PullRequestsForm : ProfileSectionForm
 {
     public PullRequestsForm(ProfileDraft draft)
@@ -741,11 +741,11 @@ public sealed partial class PullRequestsForm : ProfileSectionForm
 
     public override string Key => "pullRequests";
 
-    public override string Enables => "The merge strategy Set auto-complete sends when a pull request has none and its target branch has no merge strategy policy.";
+    public override string Enables => "The merge strategy Set auto-complete sends when neither the pull request nor its target branch's policy decides it. Without one it asks.";
 
     public static IReadOnlyList<MergeStrategyOption> Options { get; } =
     [
-        new(null, $"Not set ({ConnectionProfileText.Describe(PullRequestMergeStrategy.Squash)})"),
+        new(null, "Not set (it asks)"),
         new(PullRequestMergeStrategy.Squash, ConnectionProfileText.Describe(PullRequestMergeStrategy.Squash)),
         new(PullRequestMergeStrategy.NoFastForward, ConnectionProfileText.Describe(PullRequestMergeStrategy.NoFastForward)),
         new(PullRequestMergeStrategy.Rebase, ConnectionProfileText.Describe(PullRequestMergeStrategy.Rebase)),

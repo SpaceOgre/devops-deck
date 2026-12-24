@@ -182,7 +182,7 @@ public sealed class MakeCheckOptionalTests
         await Assert.That(MakeCheckOptional.CanRun(new(unknown, row))).IsFalse();
         var ignored = pr with { Completion = pr.Completion! with { AutoCompleteIgnoreConfigIds = [17] } };
         await Assert.That(MakeCheckOptional.CanRun(new(ignored, row))).IsFalse();
-        await Assert.That(SetAutoComplete.Options(ignored, null, AutoCompleteDefaults.Default).AutoCompleteIgnoreConfigIds!)
+        await Assert.That(SetAutoComplete.Options(ignored, PullRequestMergeStrategy.Squash, AutoCompleteDefaults.Default).AutoCompleteIgnoreConfigIds!)
             .IsEquivalentTo([17]);
     }
 

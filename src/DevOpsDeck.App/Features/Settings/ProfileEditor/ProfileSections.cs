@@ -199,7 +199,7 @@ public static class ProfileSections
     private static string PullRequests(PullRequestMergeStrategy? strategy) =>
         strategy is { } set and not PullRequestMergeStrategy.Unknown
             ? $"Set auto-complete uses {ConnectionProfileText.Describe(set)} when nothing else decides it"
-            : $"Not set: Set auto-complete uses {ConnectionProfileText.Describe(PullRequestMergeStrategy.Squash)} when nothing else decides it";
+            : "Not set: Set auto-complete asks how to merge when nothing else decides it";
 
     private static string Deployments(Profile profile)
     {
