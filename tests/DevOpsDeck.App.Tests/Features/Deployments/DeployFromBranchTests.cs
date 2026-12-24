@@ -697,7 +697,7 @@ public class DeployFromBranchTests
     [Arguments("refs/heads/main", "refs/heads/main", true)]
     [Arguments("refs/heads/main", "refs/heads/feature/a", false)]
     public async Task What_a_run_of_a_mode_can_be_queued_from(string mode, string? sourceBranch, bool expected) =>
-        await Assert.That(DeploymentActionRules.DeploysFrom(new DeployMode("Trial", mode, Branches: _allowed), sourceBranch)).IsEqualTo(expected);
+        await Assert.That(DeploymentRules.DeploysFrom(new DeployMode("Trial", mode, Branches: _allowed), sourceBranch)).IsEqualTo(expected);
 
     private static string FullPage() =>
         "{\"value\":["

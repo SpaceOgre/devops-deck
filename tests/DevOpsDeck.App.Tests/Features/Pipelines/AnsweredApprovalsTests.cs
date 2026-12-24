@@ -419,13 +419,13 @@ public class AnsweredApprovalsTests
         var run = new DeployRunSnapshot(1, 51, "p", "n", RunState.Running, "refs/heads/main", null, null, null, null, [], new Dictionary<string, string>(), "x", Stages: [stage]);
         var list = new DeploymentList([run], [], DeploymentList.CurrentVersion);
 
-        await Assert.That(DeploymentOverlay.WithAnswers(list, answered)).IsSameReferenceAs(list);
+        await Assert.That(DeploymentOverlay.WithAnswers(list, answered.Answer)).IsSameReferenceAs(list);
         // Timed out after my answer: nothing was let through, so it does not run.
         answered.Accepted(_plain, new ApprovalAnswer(ApproverStatus.Approved, ApproverStatus.TimedOut, null, DateTimeOffset.UnixEpoch));
-        await Assert.That(DeploymentOverlay.WithAnswers(list, answered)).IsSameReferenceAs(list);
+        await Assert.That(DeploymentOverlay.WithAnswers(list, answered.Answer)).IsSameReferenceAs(list);
         answered.Accepted(_plain, new ApprovalAnswer(ApproverStatus.Rejected, ApproverStatus.Rejected, null, DateTimeOffset.UnixEpoch));
 
-        var shown = DeploymentOverlay.WithAnswers(list, answered).Runs[0].Stages![0];
+        var shown = DeploymentOverlay.WithAnswers(list, answered.Answer).Runs[0].Stages![0];
         await Assert.That(shown.State).IsEqualTo(DeployStageState.Failed);
         await Assert.That(shown.StoppedBy).IsEqualTo(DeployStop.Rejected);
     }
@@ -441,11 +441,11 @@ public class AnsweredApprovalsTests
         var list = new DeploymentList([run], [], DeploymentList.CurrentVersion);
 
         answered.Accepted(_plain, new ApprovalAnswer(ApproverStatus.Approved, ApproverStatus.Approved, null, DateTimeOffset.UnixEpoch));
-        var shown = DeploymentOverlay.WithAnswers(list, answered).Runs[0].Stages![0];
+        var shown = DeploymentOverlay.WithAnswers(list, answered.Answer).Runs[0].Stages![0];
         await Assert.That((shown.State, shown.ApprovalId)).IsEqualTo((DeployStageState.Waiting, (Guid?)second));
 
         answered.Accepted(second, new ApprovalAnswer(ApproverStatus.Approved, ApproverStatus.Approved, null, DateTimeOffset.UnixEpoch));
-        await Assert.That(DeploymentOverlay.WithAnswers(list, answered).Runs[0].Stages![0].State).IsEqualTo(DeployStageState.Running);
+        await Assert.That(DeploymentOverlay.WithAnswers(list, answered.Answer).Runs[0].Stages![0].State).IsEqualTo(DeployStageState.Running);
     }
 
     private static Task RejectAsync(DefaultFixtures fixtures, ApprovalSnapshot approval, Action? refresh) =>

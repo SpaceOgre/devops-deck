@@ -50,7 +50,7 @@ public static class DeployGuards
     /// <summary>
     /// That the profile would not let <paramref name="run"/> be queued from here for <paramref name="target"/>: a run of the
     /// deploy pipeline (or a redeploy of one) at a ref that none of the modes for that environment deploys from
-    /// (<see cref="DeploymentActionRules.DeploysFrom"/>), so it was started elsewhere. Null when one does, or when the profile
+    /// (<see cref="DeploymentRules.DeploysFrom"/>), so it was started elsewhere. Null when one does, or when the profile
     /// does not say (another pipeline, no mode for that environment, a redeploy whose source is not known).
     /// </summary>
     public static string? NotAllowed(DeployRunSnapshot run, DeployTarget target, DeploymentList list, ConnectionProfile profile)
@@ -69,7 +69,7 @@ public static class DeployGuards
 
         if (profile.Deployments?.Deploy is not { } deploy || deploy.Pipeline != source.Pipeline
             || DeploymentActionRules.Modes(deploy, target.Environment) is not { Count: > 0 } modes
-            || modes.Any(m => DeploymentActionRules.DeploysFrom(m, source.Ref)))
+            || modes.Any(m => DeploymentRules.DeploysFrom(m, source.Ref)))
         {
             return null;
         }

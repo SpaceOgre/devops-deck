@@ -27,6 +27,7 @@ mono_crash.*
 # The Releases slice, its tests and its fixtures are source, not build output; docs/releases holds the release texts.
 !docs/releases/
 !src/DevOpsDeck.App/Features/Releases/
+!src/DevOpsDeck.Core/Features/Releases/
 !tests/DevOpsDeck.App.Tests/Features/Releases/
 !tests/DevOpsDeck.App.UiTests/Features/Releases/
 !fixtures/*/releases/

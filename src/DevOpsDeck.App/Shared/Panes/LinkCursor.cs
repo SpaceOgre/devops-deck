@@ -2,16 +2,6 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace DevOpsDeck.App.Shared.Panes;
 
-/// <summary>One link a <see cref="LinkCursor"/> walks: the item (a slice's row, such as a linked work item) and whether the cursor is on it.</summary>
-public sealed partial class CursorItem(object value) : ObservableObject
-{
-    /// <summary>The item the link shows: the row's data context.</summary>
-    public object Value { get; } = value;
-
-    [ObservableProperty]
-    public partial bool IsCursor { get; set; }
-}
-
 /// <summary>
 /// A detail pane's link cursor: the links of what it shows, in order, and the one under the cursor (none at first).
 /// j/k in the focused detail pane move it, Enter opens the link under it. A new list of links (another selection, a
