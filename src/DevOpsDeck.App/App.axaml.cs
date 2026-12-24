@@ -200,7 +200,7 @@ public partial class App : Application
             anonymousHttp.Dispose();
             Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
             (registrar as IDisposable)?.Dispose();
-            if (closer!.UpdatesOnExit)
+            if (closer?.UpdatesOnExit == true)
             {
                 Program.OnExit = () =>
                 {
