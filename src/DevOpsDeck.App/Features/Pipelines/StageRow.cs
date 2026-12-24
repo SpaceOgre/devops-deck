@@ -1,6 +1,5 @@
 using DevOpsDeck.App.Shared.Design;
 using DevOpsDeck.App.Shared.Items;
-using DevOpsDeck.App.Shared.People;
 
 namespace DevOpsDeck.App.Features.Pipelines;
 
@@ -130,14 +129,6 @@ public sealed record StageRow(string Name, StatusKind Status, string State, IRea
         };
     }
 }
-
-/// <summary>One approver and their answer, as a line with a dot: <c>Robin Sample · pending</c>.</summary>
-/// <param name="Status">The dot: approved, waiting, neutral.</param>
-/// <param name="Text">Who and their answer, when and their comment.</param>
-/// <param name="Person">
-/// Whose avatar: the member who answered for a group, else the approver (a group shows the group icon).
-/// </param>
-public sealed record ApproverRow(StatusKind Status, string Text, PersonKey? Person = null);
 
 /// <summary>A failed job under its stage, with its first error as plain text.</summary>
 /// <param name="Name">The job's name.</param>

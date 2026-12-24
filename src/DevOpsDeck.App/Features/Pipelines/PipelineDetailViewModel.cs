@@ -287,6 +287,6 @@ public sealed partial class PipelineDetailViewModel : ObservableObject, IPaneRef
 
     private Task OpenRunInBrowserAsync(object value) =>
         value is PipelineRunRowViewModel { Snapshot: { } run }
-            ? _launcher.OpenAsync(OpenPipelineRunInBrowser.Url(_panel.Connection, run))
+            ? _launcher.OpenAsync(PipelineRunAddress.Url(_panel.Connection, run))
             : Task.CompletedTask;
 }

@@ -52,7 +52,7 @@ public class CopyActionsTests
             "4102",
             "https://dev.azure.com/fabrikam-sample/Sample%20Project/_workitems/edit/4102",
             "9117",
-            OpenPipelineRunInBrowser.Url(fixtures.Connection, run).AbsoluteUri,
+            PipelineRunAddress.Url(fixtures.Connection, run).AbsoluteUri,
         ], TUnit.Assertions.Enums.CollectionOrdering.Matching);
     }
 

@@ -21,11 +21,28 @@ public sealed class PhoneRequestsTests
     /// </summary>
     private static readonly string[] _coreOnlyReads =
     [
+        "ApprovalsClient.GetAsync",
+        "ApprovalsClient.GetCheckConfigurationAsync",
+        "ApprovalsClient.GetCheckSuiteAsync",
+        "ApprovalsClient.GetWithPermissionsAsync",
+        "ApprovalsClient.ListPendingAsync",
+        "BuildClient.GetLogTailAsync",
+        "BuildClient.GetTimelineAsync",
+        "BuildClient.ListDefinitionsAsync",
+        "BuildClient.ListPipelineRunsAsync",
+        "BuildClient.ListProjectRunsAsync",
+        "BuildClient.ListRunsAsync",
+        "BuildClient.ListRunsByIdAsync",
         "CoreClient.ListTeamMembersAsync",
         "GitClient.GetIterationChangesSinceAsync",
         "GitClient.ListAbandonedPullRequestsAsync",
         "GitClient.ListCommitsAsync",
         "GitClient.ListLabelsAsync",
+        "TestClient.GetCoverageModulesAsync",
+        "TestClient.GetCoverageSummaryAsync",
+        "TestClient.ListFailedResultsAsync",
+        "TestClient.ListResultsAsync",
+        "TestClient.ListRunsForBuildAsync",
     ];
 
     /// <summary>Members of the client library, of whatever type, that send nothing.</summary>
@@ -40,6 +57,8 @@ public sealed class PhoneRequestsTests
         "AdoOrganization.TryParse",
         "AdoPath.Segment",
         "ArtifactUris.TryParse",
+        "Build.GetTemplateParameter",
+        "BuildClient.DefinitionsText",
         "GitClient.IsObjectId",
         "GitRefs.Branch",
         "GitRefs.Tag",

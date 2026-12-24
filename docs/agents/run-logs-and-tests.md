@@ -26,7 +26,7 @@ open job takes the place of the tabs; Esc goes back to the tab it left.
 
 - Read and parsed off the UI thread, one `SelectionLoad`: another step, job or run stops the read before it.
 - **A log is held only while it is shown**: never in `snapshots.db`, never in the app's log file.
-- **Capped** (`JobLogViewModel.Limits`): the last lines are kept, and what was left out is said above the log. Beyond
+- **Capped** (`LoadJobLog.Limits`): the last lines are kept, and what was left out is said above the log. Beyond
   the download cap the line count is asked for and only the last part read.
 - **A running step has no log yet**, as documented: the agent uploads a step's log when the step ends,
   and the live lines have no documented read. So the app says that instead of "nothing was written". Following the
@@ -97,7 +97,7 @@ section](platform.md#test-results-and-coverage-client).
   `PipelineRunList.CurrentStageVersion` ([why](pipelines.md#stages)).
 - **The steps column**: `JobLogLayout`, `LogStepsLimits`, the `Size.LogSteps.*` tokens,
   `PipelineRunSettings.LogStepsWidth`, `LayoutWidths.Named`, `JobLogPaneLayoutTests`, `JobLogWindowTests`.
-- **A cap**: `JobLogViewModel.Limits` and `NoteFor`, `BuildClient.GetLogTailAsync`, `BuildLogTests`, `JobLogTests`.
+- **A cap**: `LoadJobLog.Limits` and `NoteFor`, `BuildClient.GetLogTailAsync`, `BuildLogTests`, `JobLogTests`.
 - **Following and Refresh**: `JobLogViewModel`, `PipelineRunDetailViewModel.ReadTimelineAgain`, `PipelineRunItemTab`,
   `IPaneRefresh`, `IItemTab.OnHidden` and who calls it, `RefreshKeyTests`, `RequestCountTests`.
 - **Tests or coverage**: `RunTestsTests`, `TestRunNamesTests`, `CoverageTreeTests`, `RunPaneTabsTests`,

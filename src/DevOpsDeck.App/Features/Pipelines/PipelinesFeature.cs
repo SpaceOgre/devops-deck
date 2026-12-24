@@ -69,7 +69,7 @@ public static class PipelinesFeature
         {
             Keys = PipelineKeyboard.Kind,
             Area = AccessArea.Runs,
-            WebAddress = (connection, id) => ItemAddresses.IdOf(id) is { } run ? OpenPipelineRunInBrowser.Url(connection, run) : null,
+            WebAddress = (connection, id) => ItemAddresses.IdOf(id) is { } run ? PipelineRunAddress.Url(connection, run) : null,
             Address = Shared.Items.ItemAddressKind.PipelineRun,
             Peek = PipelineRunPeek.ReadAsync,
         });
