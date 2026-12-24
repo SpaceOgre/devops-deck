@@ -91,7 +91,7 @@ public class AddLinkedProjectTests
 
         await setup.PressAsync();
 
-        await Assert.That(setup.Actions.LastResult!.Message).IsEqualTo("Added Billing Engine, with the team Ledger. A link to one of its items, pasted in the palette, opens here now. The palette can also remove the project later.");
+        await Assert.That(setup.Actions.LastResult!.Message).IsEqualTo("Added Billing Engine, with the team Ledger. My work shows it, and a link to one of its items opens here. Change or remove it in Settings › Connection.");
         var saved = setup.Test.Services.Settings.Current.Connection!.MoreProjects!.Single();
         await Assert.That((saved.Project, saved.Team, saved.Follow)).IsEqualTo(("Billing Engine", "Ledger", ProjectFollow.WhatNeedsMe));
         var added = setup.Service.Projects[1];
@@ -298,7 +298,7 @@ public class AddLinkedProjectTests
 
         await Assert.That(setup.Actions.LastResult!.Succeeded).IsFalse();
         await Assert.That(setup.Actions.LastResult.Message).IsEqualTo(
-            "Billing Engine is your project Ledger Books, renamed in Azure DevOps since. To use its new name here, remove it in the palette, then add it from a link again.");
+            "Billing Engine is your project Ledger Books, renamed in Azure DevOps since. To use its new name here, remove it in Settings › Connection, then add it again.");
     }
 
     [Test]

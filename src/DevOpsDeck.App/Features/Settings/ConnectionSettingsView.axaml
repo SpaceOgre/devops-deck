@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
              xmlns:help="using:DevOpsDeck.App.Features.Help"
+             xmlns:connection="using:DevOpsDeck.App.Shared.Connection"
              xmlns:s="using:DevOpsDeck.App.Features.Settings"
              x:Class="DevOpsDeck.App.Features.Settings.ConnectionSettingsView"
              x:DataType="s:ConnectionSettingsViewModel">
@@ -41,10 +42,45 @@
                     <c:SettingRow Title="Organisation" Description="{Binding Organization}">
                         <Button Content="Switch…" Command="{Binding SwitchOrganizationCommand}" AutomationProperties.Name="Switch organisation" />
                     </c:SettingRow>
-                    <c:SettingRow Title="{Binding Project.Name, FallbackValue={x:Null}}" Description="{Binding Project.Description, FallbackValue={x:Null}}">
-                        <Button Content="Change…" Command="{Binding ChangeProjectCommand}" AutomationProperties.Name="Change the project or team" />
-                    </c:SettingRow>
                 </c:SettingCard>
+
+                <StackPanel Spacing="{StaticResource Space.2}" IsVisible="{Binding IsConnected}">
+                    <c:SettingCard Title="Projects" Note="{Binding Projects.Note}">
+                        <ItemsControl ItemsSource="{Binding Projects.Rows}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <c:RuledStackPanel />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="s:ProjectRow">
+                                    <c:SettingRow Title="{Binding Name}" Description="{Binding Description}">
+                                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                                            <c:ChoiceButtons IsVisible="{Binding HasChoice}" AutomationProperties.Name="{Binding Name, StringFormat='What is shown of {0}'}">
+                                                <c:ChoiceButton Title="{x:Static connection:FollowText.Everything}" IsSelected="{Binding ShowsEverything}"
+                                                                Command="{Binding ShowCommand}" CommandParameter="{x:Static connection:ProjectFollow.Everything}" />
+                                                <c:ChoiceButton Title="{x:Static connection:FollowText.WhatNeedsMe}" IsSelected="{Binding ShowsWhatNeedsMe}"
+                                                                Command="{Binding ShowCommand}" CommandParameter="{x:Static connection:ProjectFollow.WhatNeedsMe}"
+                                                                ToolTip.Tip="{Binding WhatNeedsMeTip}" ToolTip.ShowOnDisabled="True" />
+                                            </c:ChoiceButtons>
+                                            <Button Classes="ghost icon" ToolTip.Tip="Change or remove" AutomationProperties.Name="{Binding Name, StringFormat='Change or remove {0}'}">
+                                                <c:GlyphIcon Data="{StaticResource Icon.More}" />
+                                                <Button.Flyout>
+                                                    <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                                        <MenuItem Header="Change the project or team…" Command="{Binding ChangeCommand}" IsVisible="{Binding IsFirst}" />
+                                                        <MenuItem Header="Remove from this app…" Command="{Binding RemoveCommand}" IsVisible="{Binding IsRemovable}" />
+                                                    </MenuFlyout>
+                                                </Button.Flyout>
+                                            </Button>
+                                        </StackPanel>
+                                    </c:SettingRow>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </c:SettingCard>
+                    <Button HorizontalAlignment="Left" Content="Add a project…" Command="{Binding Projects.AddCommand}"
+                            ToolTip.Tip="{Binding Projects.AddTip}" ToolTip.ShowOnDisabled="True" />
+                </StackPanel>
 
                 <c:SettingCard Title="Token" IsVisible="{Binding IsConnected}"
                                HelpCommand="{Binding OpenHelpCommand}" HelpParameter="{x:Static help:HelpTopics.YourTokenId}" HelpTip="Help: Your token">
