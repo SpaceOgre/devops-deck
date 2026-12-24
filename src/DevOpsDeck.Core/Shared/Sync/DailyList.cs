@@ -119,7 +119,7 @@ public sealed class DailyList<TStored, TKnown, TKey>(
             try
             {
                 var value = await read();
-                await _store.SetAsync(_connection.CacheKey, sourceKey, value, now, type);
+                await StoreAsync(value, now);
                 return Keep(open(value), now, null);
             }
             catch (AdoApiException ex)
@@ -134,6 +134,18 @@ public sealed class DailyList<TStored, TKnown, TKey>(
             {
                 _reading = null;
             }
+        }
+    }
+
+    private async Task StoreAsync(TStored value, DateTimeOffset now)
+    {
+        try
+        {
+            await _store.SetAsync(_connection.CacheKey, sourceKey, value, now, type, _connection.Ended);
+        }
+        catch (OperationCanceledException) when (_connection.Ended.IsCancellationRequested)
+        {
+            // What is stored for the project was deleted meanwhile: who asked still gets the answer.
         }
     }
 

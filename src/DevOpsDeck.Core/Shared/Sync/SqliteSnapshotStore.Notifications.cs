@@ -1,8 +1,12 @@
+using DevOpsDeck.App.Shared.Connection;
+
 namespace DevOpsDeck.App.Shared.Sync;
 
 /// <summary>The notification memory's two tables: a baseline per (connection, kind), and the keys seen.</summary>
 public sealed partial class SqliteSnapshotStore
 {
+    private static readonly string[] _notificationTables = ["notification_baselines", "notification_seen"];
+
     public Task<NotificationMemoryState> GetNotificationsAsync(string connection, string kind, CancellationToken cancellationToken = default) =>
         RunAsync(
             db =>
@@ -91,6 +95,34 @@ public sealed partial class SqliteSnapshotStore
                     command.ExecuteNonQuery();
                 }
 
+                transaction.Commit();
+                return null;
+            },
+            cancellationToken);
+    }
+
+    public Task ChangeFirstProjectAsync(ProjectKey before, ProjectKey after, bool keepsBefore, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(before);
+        ArgumentNullException.ThrowIfNull(after);
+        return RunAsync<object?>(
+            db =>
+            {
+                using var transaction = db.BeginTransaction();
+                using var command = db.CreateCommand();
+                command.CommandText = string.Concat(_notificationTables.Select(table =>
+                    $"""
+                    DELETE FROM {table} WHERE connection = $before;
+                    UPDATE {table} SET connection = $before WHERE connection = $organisation AND $keeps;
+                    DELETE FROM {table} WHERE connection = $organisation;
+                    UPDATE {table} SET connection = $organisation WHERE connection = $after;
+
+                    """));
+                command.Parameters.AddWithValue("$organisation", before.Organisation);
+                command.Parameters.AddWithValue("$before", before.ToString());
+                command.Parameters.AddWithValue("$after", after.ToString());
+                command.Parameters.AddWithValue("$keeps", keepsBefore);
+                command.ExecuteNonQuery();
                 transaction.Commit();
                 return null;
             },

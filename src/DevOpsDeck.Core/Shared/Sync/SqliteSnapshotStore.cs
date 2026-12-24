@@ -102,8 +102,8 @@ public sealed partial class SqliteSnapshotStore : ISnapshotStore, IAvatarStore, 
                     """
                     DELETE FROM snapshots WHERE connection = $connection;
                     DELETE FROM avatars WHERE connection = $connection;
-                    DELETE FROM notification_seen WHERE connection = $connection;
-                    DELETE FROM notification_baselines WHERE connection = $connection;
+                    DELETE FROM notification_seen WHERE connection = $connection OR substr(connection, 1, length($connection) + 1) = $connection || '|';
+                    DELETE FROM notification_baselines WHERE connection = $connection OR substr(connection, 1, length($connection) + 1) = $connection || '|';
                     DELETE FROM viewed_files WHERE connection = $connection;
                     """;
                 command.Parameters.AddWithValue("$connection", connection);
@@ -113,8 +113,8 @@ public sealed partial class SqliteSnapshotStore : ISnapshotStore, IAvatarStore, 
             cancellationToken);
 
     /// <summary>
-    /// Deletes the project's lists. What is stored for the organisation stays, also what is a project's there (what was
-    /// notified, viewed marks): no row of it says which project.
+    /// Deletes the project's lists and its notification memory. What is stored under the organisation stays: the first
+    /// project's memory, and the viewed marks, whose rows name the repository and not its project.
     /// </summary>
     public Task DeleteProjectAsync(ProjectKey project, CancellationToken cancellationToken = default)
     {
@@ -141,6 +141,13 @@ public sealed partial class SqliteSnapshotStore : ISnapshotStore, IAvatarStore, 
                     command.CommandText = "DELETE FROM snapshots WHERE connection = $connection AND source_key = $key";
                     command.Parameters.AddWithValue("$connection", project.Organisation);
                     command.Parameters.AddWithValue("$key", key);
+                    command.ExecuteNonQuery();
+                }
+
+                using (var command = db.CreateCommand())
+                {
+                    command.CommandText = "DELETE FROM notification_seen WHERE connection = $project; DELETE FROM notification_baselines WHERE connection = $project";
+                    command.Parameters.AddWithValue("$project", project.ToString());
                     command.ExecuteNonQuery();
                 }
 

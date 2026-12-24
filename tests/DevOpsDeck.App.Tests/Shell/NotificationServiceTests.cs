@@ -1,3 +1,4 @@
+using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Shared.Notifications;
 using DevOpsDeck.App.Shared.Settings;
@@ -102,6 +103,27 @@ public class NotificationServiceTests
         await Assert.That(setup.Subscriptions).IsEmpty();
         await Assert.That(setup.Test.Handler.Requests).IsEmpty();
         await Assert.That(setup.Service.StatusText).IsEqualTo("Off. Nothing is checked for notifications.");
+    }
+
+    [Test]
+    public async Task Another_project_of_the_organisation_starts_silent_and_the_one_before_is_not_told_again()
+    {
+        using var setup = new Setup();
+        setup.Settings(enabled: true, workItems: false);
+        setup.Service.Start();
+        setup.Live(NotificationKind.ReviewRequested).Raise("review:1", "review:2");
+        await setup.Service.WhenIdleAsync();
+        var switcher = setup.Test.Services.Switcher;
+
+        await Assert.That(await switcher.SwitchAsync(
+            new ConnectOption(Guid.Parse("0a1b2c3d-0000-4000-8000-000000000109"), "Another Project"), new ConnectOption(SampleConnection.TeamId, "Its Team"), keepProfile: false)).IsTrue();
+        setup.Live(NotificationKind.ReviewRequested).Raise("review:7", "review:8");
+        await setup.Service.WhenIdleAsync();
+        await Assert.That(setup.Shown).IsEmpty();
+
+        setup.Live(NotificationKind.ReviewRequested).Raise("review:7", "review:8", "review:9");
+        await setup.Service.WhenIdleAsync();
+        await Assert.That(setup.Shown.Single().Item!.Value.Id).IsEqualTo("9");
     }
 
     [Test]

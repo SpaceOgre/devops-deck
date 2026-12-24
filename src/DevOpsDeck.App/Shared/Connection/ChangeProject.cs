@@ -112,8 +112,11 @@ public sealed partial class ChangeProjectViewModel : ObservableObject
 
     public bool IsAnotherProject => SelectedProject is { } project && project.Id != _current.ProjectId;
 
-    /// <summary>Only another project asks about the profile: it is made for a project, not for a team.</summary>
-    public bool AsksAboutProfile => HasProfile && IsAnotherProject;
+    /// <summary>
+    /// Only another project asks about the profile: it is made for a project, not for a team. One the app works with already
+    /// has its own, and the current one's stays with its project.
+    /// </summary>
+    public bool AsksAboutProfile => HasProfile && IsAnotherProject && _connection.Listed(SelectedProject!.Id) is null;
 
     public string ProfileQuestion => $"Keep the team profile? It is used with {_current.Project}.";
 

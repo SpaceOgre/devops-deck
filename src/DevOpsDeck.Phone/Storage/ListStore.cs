@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
+using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Sync;
 
 namespace DevOpsDeck.Phone.Storage;
@@ -77,6 +78,13 @@ public sealed class ListStore : ISnapshotStore
     {
         DeleteAll();
         return Task.CompletedTask;
+    }
+
+    /// <summary>Everything: the phone app has one project.</summary>
+    public Task DeleteProjectAsync(ProjectKey project, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        return DeleteConnectionAsync(project.Organisation, cancellationToken);
     }
 
     private TTask Use<TTask>(TTask task)

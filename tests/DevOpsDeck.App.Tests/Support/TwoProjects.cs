@@ -18,7 +18,7 @@ internal sealed class TwoProjects : IDisposable
 
     public TwoProjects(bool knowsUserId = true)
     {
-        _transport = new ByProject(Fixtures.Capture, _other.Capture, _other.Connection.Project);
+        _transport = new ByProject(Fixtures.Capture, _other.Capture, _other.Connection);
         _http = new HttpClient(_transport) { Timeout = Timeout.InfiniteTimeSpan };
         var session = new OrganisationSession(
             new AdoHttp(_http, Fixtures.Connection.Organization, new PatCredential("invented"), new AdoHttpOptions { Delay = (_, _) => Task.CompletedTask }),
@@ -67,14 +67,22 @@ internal sealed class TwoProjects : IDisposable
     private static ActiveConnection On(OrganisationSession session, ActiveConnection of) =>
         new(session, of.Project, of.ProjectId, of.Team, of.TeamId, of.Profile);
 
-    // An address under the second project goes to its fixtures, every other to the first's.
-    private sealed class ByProject(HttpMessageHandler first, HttpMessageHandler second, string secondProject) : HttpMessageHandler
+    // What is the second project's goes to its fixtures (an address under it or naming its id, a read of its work items), every
+    // other to the first's.
+    private sealed class ByProject(HttpMessageHandler first, HttpMessageHandler second, ActiveConnection secondProject) : HttpMessageHandler
     {
         private readonly HttpMessageInvoker _first = new(first, disposeHandler: false);
         private readonly HttpMessageInvoker _second = new(second, disposeHandler: false);
 
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
-            (request.RequestUri!.AbsolutePath.Contains($"/{Uri.EscapeDataString(secondProject)}/", StringComparison.Ordinal) ? _second : _first)
-                .SendAsync(request, cancellationToken);
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var path = request.RequestUri!.AbsolutePath;
+            var isSecond = path.Contains($"/{Uri.EscapeDataString(secondProject.Project)}/", StringComparison.Ordinal)
+                || path.Contains(secondProject.ProjectId.ToString("D"), StringComparison.OrdinalIgnoreCase)
+                || (path.EndsWith("/" + WorkItemsClient.BatchPath, StringComparison.Ordinal) && request.Content is { } content
+                    && await content.ReadAsStringAsync(cancellationToken) is var body
+                    && (body.Contains("\"ids\":[60", StringComparison.Ordinal) || body.Contains("\"ids\":[4190]", StringComparison.Ordinal)));
+            return await (isSecond ? _second : _first).SendAsync(request, cancellationToken);
+        }
     }
 }

@@ -54,6 +54,7 @@ public sealed class NotificationService : IDisposable
     private bool _started;
     private bool _enabled;
     private string? _shownFor;
+    private ProjectKey? _first;
     private bool _toldNotShown;
     private bool _toldPaused;
     private DateTimeOffset? _pausedUntil;
@@ -214,6 +215,7 @@ public sealed class NotificationService : IDisposable
         _on = KindsOn(_settings.Current);
         _enabled = _settings.Current.NotificationOptions.Enabled;
         _shownFor = _connections.Primary?.CacheKey;
+        _first = _connections.Primary?.Key;
         foreach (var kind in NotificationKinds.All.Where(k => !_on.Contains(k)))
         {
             Forget(kind);
@@ -433,7 +435,14 @@ public sealed class NotificationService : IDisposable
         }
 
         _shownFor = key;
+        var first = _connections.Primary?.Key;
+        if (_first is { } before && first is not null && before != first && before.Organisation == first.Organisation)
+        {
+            // Before the new project's first check, which waits for this in the chain.
+            _chain = ChangeFirstAsync(_chain, before, first, _connections.Projects.Any(p => p.Key == before));
+        }
 
+        _first = first;
         Reconcile();
         StatusChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -498,6 +507,19 @@ public sealed class NotificationService : IDisposable
         }
     }
 
+    private async Task ChangeFirstAsync(Task done, ProjectKey before, ProjectKey after, bool keepsBefore)
+    {
+        await done;
+        try
+        {
+            await _memory.ChangeFirstProjectAsync(before, after, keepsBefore);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _log.Warning("notifications", $"Could not change the project of what was notified: {ex.GetType().Name}");
+        }
+    }
+
     private void Queue(Subscription subscription, NotificationCheck check)
     {
         var before = _chain;
@@ -518,7 +540,8 @@ public sealed class NotificationService : IDisposable
             }
 
             var connection = subscription.Connection.CacheKey;
-            var state = await _memory.GetNotificationsAsync(connection, name);
+            var memory = subscription.Connection.NotificationsKey;
+            var state = await _memory.GetNotificationsAsync(memory, name);
             var now = _time.GetUtcNow();
             var result = check.Evaluate(new NotificationContext(subscription.Connection.UserId, now, state.Seen.Contains));
             if (!IsCurrent(subscription))
@@ -527,7 +550,7 @@ public sealed class NotificationService : IDisposable
                 return;
             }
 
-            await _memory.RecordNotificationsAsync(connection, name, result.Present, now);
+            await _memory.RecordNotificationsAsync(memory, name, result.Present, now);
             if (!state.HasBaseline)
             {
                 _log.Info("notifications", $"Baseline set for {name}: {result.Present.Count} present, nothing notified.");

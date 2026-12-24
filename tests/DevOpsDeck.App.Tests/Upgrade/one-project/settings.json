@@ -1,0 +1,335 @@
+{
+  "theme": "System",
+  "connection": {
+    "organizationUrl": "https://dev.azure.com/fabrikam-sample/",
+    "project": "Sample Project",
+    "projectId": "5a3c1e00-0000-4000-8000-000000000101",
+    "team": "Sample Project Team",
+    "teamId": "5a3c1e00-0000-4000-8000-000000000201",
+    "signedInAs": "Alex Example",
+    "userId": "5a3c1e00-0000-4000-8000-000000000001",
+    "mergeQueue": {
+      "statusContext": "release-train/position",
+      "priorityLabel": "express",
+      "runTag": "train-run",
+      "joinedBy": "autoComplete",
+      "priorityNote": "The train reads the label when it next leaves.",
+      "joinNote": "Boarding is always by the last car.",
+      "waitingActivity": "^next departure",
+      "statuses": [
+        {
+          "means": "removed",
+          "state": "failed"
+        },
+        {
+          "means": "placed",
+          "text": "^Car (?\u003Cplace\u003E\\d\u002B)(?\u003Cpriority\u003E express)?: (?\u003Cactivity\u003E.\u002B)$"
+        },
+        {
+          "means": "waiting",
+          "text": "^On the platform, (?\u003Cactivity\u003E.\u002B)$"
+        },
+        {
+          "means": "left",
+          "text": "^No ticket"
+        }
+      ]
+    },
+    "pullRequests": {
+      "defaultMergeStrategy": "squash"
+    },
+    "release": {
+      "releasingDays": 4,
+      "freezeFallback": "monday-of-last-week",
+      "prodDay": "monday"
+    },
+    "userDescriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+    "environments": [
+      {
+        "name": "Test",
+        "colour": "#E07B39",
+        "workItemField": "Custom.OnTest",
+        "production": false
+      },
+      {
+        "name": "Prod",
+        "colour": "#3FA34D",
+        "workItemField": "Custom.OnProd",
+        "production": true
+      },
+      {
+        "name": "Demo",
+        "colour": "#2BA39A",
+        "workItemField": "Custom.OnDemo",
+        "production": false
+      }
+    ],
+    "deployments": {
+      "targets": [
+        {
+          "app": "orders-api",
+          "environment": "Test",
+          "pipelines": [
+            51,
+            53
+          ],
+          "stage": "deploy_test",
+          "runTag": "Test",
+          "source": "Tag",
+          "when": {
+            "deployApi": "true"
+          },
+          "runs": 15
+        },
+        {
+          "app": "orders-api",
+          "environment": "Prod",
+          "pipelines": [
+            51,
+            53
+          ],
+          "stage": "deploy_prod",
+          "runTag": "Prod",
+          "source": "Tag",
+          "when": {
+            "deployApi": "true"
+          },
+          "runs": 15
+        },
+        {
+          "app": "orders-api",
+          "environment": "Demo",
+          "pipelines": [
+            51,
+            53
+          ],
+          "stage": "deploy_demo",
+          "runTag": "Demo",
+          "source": "Tag",
+          "when": {
+            "deployApi": "true"
+          },
+          "runs": 10
+        },
+        {
+          "app": "orders-api docs",
+          "environment": "Test",
+          "pipelines": [
+            51
+          ],
+          "stage": "deploy_test",
+          "runTag": "Test",
+          "source": "Tag",
+          "when": [
+            {
+              "includeDocs": "true"
+            },
+            {
+              "environment": "Docs"
+            }
+          ],
+          "rollback": false
+        },
+        {
+          "app": "web",
+          "environment": "Test",
+          "pipelines": [
+            50
+          ],
+          "stage": "deploy_test",
+          "source": "Branch",
+          "runs": 20
+        },
+        {
+          "app": "web",
+          "environment": "Prod",
+          "pipelines": [
+            50
+          ],
+          "stage": "deploy_prod",
+          "source": "Branch"
+        },
+        {
+          "app": "web",
+          "environment": "Demo",
+          "pipelines": [
+            50
+          ],
+          "stage": "deploy_demo",
+          "source": "Branch"
+        },
+        {
+          "app": "search-indexer",
+          "environment": "Test",
+          "pipelines": [
+            54
+          ],
+          "stage": "deploy_test",
+          "source": "Branch"
+        },
+        {
+          "app": "search-indexer",
+          "environment": "Prod",
+          "pipelines": [
+            54
+          ],
+          "stage": "deploy_prod",
+          "source": "Branch"
+        }
+      ],
+      "parameterDefaults": {
+        "deployApi": "true",
+        "deployWeb": "true",
+        "includeDocs": "false"
+      },
+      "deploy": {
+        "pipeline": 51,
+        "modes": [
+          {
+            "name": "Release",
+            "ref": "tag",
+            "parameters": {
+              "environment": "Release"
+            },
+            "environments": [
+              "Test",
+              "Prod",
+              "Demo"
+            ]
+          },
+          {
+            "name": "Hotfix",
+            "ref": "tag",
+            "parameters": {
+              "environment": "Hotfix"
+            },
+            "environments": [
+              "Prod",
+              "Demo"
+            ]
+          },
+          {
+            "name": "Docs",
+            "ref": "tag",
+            "parameters": {
+              "environment": "Docs",
+              "deployApi": "false",
+              "deployWeb": "false"
+            },
+            "environments": [
+              "Test"
+            ],
+            "parts": [
+              {
+                "parameter": "includeApiReference",
+                "label": "API reference"
+              }
+            ]
+          },
+          {
+            "name": "Trial",
+            "ref": "branch",
+            "parameters": {
+              "environment": "Trial"
+            },
+            "environments": [
+              "Test"
+            ],
+            "branches": [
+              "main",
+              "release/*",
+              "feature/*"
+            ],
+            "defaultBranch": "main"
+          }
+        ],
+        "parts": [
+          {
+            "parameter": "deployApi",
+            "label": "API"
+          },
+          {
+            "parameter": "deployWeb",
+            "label": "Web"
+          },
+          {
+            "parameter": "includeDocs",
+            "label": "Docs site",
+            "default": false
+          }
+        ]
+      },
+      "redeploy": {
+        "pipeline": 53,
+        "environmentParameter": "environment",
+        "sourceRunParameter": "redeployOf",
+        "parts": [
+          {
+            "parameter": "deployApi",
+            "label": "API",
+            "default": true
+          },
+          {
+            "parameter": "deployWeb",
+            "label": "Web",
+            "default": false
+          }
+        ]
+      },
+      "pipelineParameterDefaults": [
+        {
+          "pipeline": 53,
+          "parameters": {
+            "deployWeb": "false"
+          }
+        }
+      ],
+      "appDeploys": [
+        {
+          "app": "search-indexer",
+          "pipeline": 54
+        }
+      ]
+    },
+    "versioning": {
+      "repository": "orders-api",
+      "tag": "v{major}.{minor}.{patch}",
+      "mainBranch": "main",
+      "releaseBranch": "release/{major}.{minor}",
+      "perSprint": true,
+      "freezeWindowDays": [
+        -3,
+        7
+      ]
+    },
+    "profileDocument": "{\r\n  // An invented example. Copy it to \u003Cname\u003E.local.profile.json (ignored by git) and fill in your own values,\r\n  // then use \u0022Import profile\u0022 on the Connect screen, or edit it in the app (Settings \u003E Team profile). Only organizationUrl is\r\n  // required; unknown properties are ignored. fixtures/default/team.profile.json is a copy of this file (a test checks it).\r\n  \u0022name\u0022: \u0022Fabrikam sample team\u0022,\r\n  \u0022organizationUrl\u0022: \u0022https://dev.azure.com/fabrikam-sample\u0022,\r\n  \u0022project\u0022: \u0022Sample Project\u0022,\r\n  \u0022team\u0022: \u0022Sample Project Team\u0022,\r\n  \u0022repositories\u0022: [\u0022orders-api\u0022, \u0022billing-web\u0022, \u0022search-indexer\u0022],\r\n  \u0022pipelines\u0022: [\r\n    { \u0022id\u0022: 41, \u0022name\u0022: \u0022orders-api CI\u0022 },\r\n    { \u0022id\u0022: 50, \u0022name\u0022: \u0022web Deploy\u0022 },\r\n    { \u0022id\u0022: 51, \u0022name\u0022: \u0022orders-api Deploy\u0022 }\r\n  ],\r\n  // The environments, in promotion order: their colours, the work item field a deploy step writes when an item\r\n  // reaches them (the work item rows\u0027 badges), and which are production (the deploy dialogs ask more before acting\r\n  // there: Enter does not confirm, and an older version or a rollback needs the environment\u0027s name typed).\r\n  \u0022environments\u0022: [\r\n    { \u0022name\u0022: \u0022Test\u0022, \u0022colour\u0022: \u0022#E07B39\u0022, \u0022workItemField\u0022: \u0022Custom.OnTest\u0022 },\r\n    { \u0022name\u0022: \u0022Prod\u0022, \u0022colour\u0022: \u0022#3FA34D\u0022, \u0022workItemField\u0022: \u0022Custom.OnProd\u0022, \u0022production\u0022: true },\r\n    { \u0022name\u0022: \u0022Demo\u0022, \u0022colour\u0022: \u0022#2BA39A\u0022, \u0022workItemField\u0022: \u0022Custom.OnDemo\u0022 }\r\n  ],\r\n  \u0022release\u0022: {\r\n    \u0022releasingDays\u0022: 4,\r\n    // A sprint\u0027s code freeze when no next sprint starts inside it, and the weekday it is expected in Prod.\r\n    \u0022freezeFallback\u0022: \u0022monday-of-last-week\u0022,\r\n    \u0022prodDay\u0022: \u0022monday\u0022\r\n  },\r\n  // The team\u0027s merge queue: the status it posts and what its texts mean (Help: The merge queue).\r\n  \u0022mergeQueue\u0022: {\r\n    \u0022statusContext\u0022: \u0022release-train/position\u0022,\r\n    \u0022joinedBy\u0022: \u0022autoComplete\u0022,\r\n    \u0022priorityLabel\u0022: \u0022express\u0022,\r\n    \u0022runTag\u0022: \u0022train-run\u0022,\r\n    \u0022priorityNote\u0022: \u0022The train reads the label when it next leaves.\u0022,\r\n    \u0022joinNote\u0022: \u0022Boarding is always by the last car.\u0022,\r\n    \u0022statuses\u0022: [\r\n      { \u0022means\u0022: \u0022removed\u0022, \u0022state\u0022: \u0022failed\u0022 },\r\n      { \u0022means\u0022: \u0022placed\u0022, \u0022text\u0022: \u0022^Car (?\u003Cplace\u003E\\\\d\u002B)(?\u003Cpriority\u003E express)?: (?\u003Cactivity\u003E.\u002B)$\u0022 },\r\n      { \u0022means\u0022: \u0022waiting\u0022, \u0022text\u0022: \u0022^On the platform, (?\u003Cactivity\u003E.\u002B)$\u0022 },\r\n      { \u0022means\u0022: \u0022left\u0022, \u0022text\u0022: \u0022^No ticket\u0022 }\r\n    ],\r\n    \u0022waitingActivity\u0022: \u0022^next departure\u0022\r\n  },\r\n  \u0022pullRequests\u0022: {\r\n    // The merge strategy \u0022Set auto-complete\u0022 sends when neither the pull request nor its target branch\u0027s\r\n    // \u0022Require a merge strategy\u0022 policy decides it: squash, noFastForward, rebase or rebaseMerge. It asks when left out.\r\n    \u0022defaultMergeStrategy\u0022: \u0022squash\u0022\r\n  },\r\n  // The Deployments page exists only with this section.\r\n  \u0022deployments\u0022: {\r\n    // One environment of one app each: the pipelines whose runs deploy it, the stage\u0027s identifier in them, the tag a\r\n    // deploy stage puts on its run (left out: the latest runs are read), \u0022tag\u0022 or \u0022branch\u0022 (what it deploys), the\r\n    // parameters a run must have had (\u0022when\u0022: one map, all of them; a list of maps, any one of them), how many runs to\r\n    // read, and whether Roll back is offered (\u0022rollback\u0022: left out, it is refused when another target shares the stage).\r\n    \u0022targets\u0022: [\r\n      { \u0022app\u0022: \u0022orders-api\u0022, \u0022environment\u0022: \u0022Test\u0022, \u0022pipelines\u0022: [51, 53], \u0022stage\u0022: \u0022deploy_test\u0022, \u0022runTag\u0022: \u0022Test\u0022,\r\n        \u0022source\u0022: \u0022tag\u0022, \u0022when\u0022: { \u0022deployApi\u0022: \u0022true\u0022 }, \u0022runs\u0022: 15 },\r\n      { \u0022app\u0022: \u0022orders-api\u0022, \u0022environment\u0022: \u0022Prod\u0022, \u0022pipelines\u0022: [51, 53], \u0022stage\u0022: \u0022deploy_prod\u0022, \u0022runTag\u0022: \u0022Prod\u0022,\r\n        \u0022when\u0022: { \u0022deployApi\u0022: \u0022true\u0022 }, \u0022runs\u0022: 15 },\r\n      { \u0022app\u0022: \u0022orders-api\u0022, \u0022environment\u0022: \u0022Demo\u0022, \u0022pipelines\u0022: [51, 53], \u0022stage\u0022: \u0022deploy_demo\u0022, \u0022runTag\u0022: \u0022Demo\u0022,\r\n        \u0022when\u0022: { \u0022deployApi\u0022: \u0022true\u0022 }, \u0022runs\u0022: 10 },\r\n      { \u0022app\u0022: \u0022orders-api docs\u0022, \u0022environment\u0022: \u0022Test\u0022, \u0022pipelines\u0022: [51], \u0022stage\u0022: \u0022deploy_test\u0022, \u0022runTag\u0022: \u0022Test\u0022,\r\n        \u0022when\u0022: [{ \u0022includeDocs\u0022: \u0022true\u0022 }, { \u0022environment\u0022: \u0022Docs\u0022 }], \u0022rollback\u0022: false },\r\n      { \u0022app\u0022: \u0022web\u0022, \u0022environment\u0022: \u0022Test\u0022, \u0022pipelines\u0022: [50], \u0022stage\u0022: \u0022deploy_test\u0022, \u0022source\u0022: \u0022branch\u0022, \u0022runs\u0022: 20 },\r\n      { \u0022app\u0022: \u0022web\u0022, \u0022environment\u0022: \u0022Prod\u0022, \u0022pipelines\u0022: [50], \u0022stage\u0022: \u0022deploy_prod\u0022, \u0022source\u0022: \u0022branch\u0022 },\r\n      { \u0022app\u0022: \u0022web\u0022, \u0022environment\u0022: \u0022Demo\u0022, \u0022pipelines\u0022: [50], \u0022stage\u0022: \u0022deploy_demo\u0022, \u0022source\u0022: \u0022branch\u0022 },\r\n      { \u0022app\u0022: \u0022search-indexer\u0022, \u0022environment\u0022: \u0022Test\u0022, \u0022pipelines\u0022: [54], \u0022stage\u0022: \u0022deploy_test\u0022, \u0022source\u0022: \u0022branch\u0022 },\r\n      { \u0022app\u0022: \u0022search-indexer\u0022, \u0022environment\u0022: \u0022Prod\u0022, \u0022pipelines\u0022: [54], \u0022stage\u0022: \u0022deploy_prod\u0022, \u0022source\u0022: \u0022branch\u0022 }\r\n    ],\r\n    // A parameter a run left out counts as this value in \u0022when\u0022.\r\n    \u0022parameterDefaults\u0022: { \u0022deployApi\u0022: \u0022true\u0022, \u0022deployWeb\u0022: \u0022true\u0022, \u0022includeDocs\u0022: \u0022false\u0022 },\r\n    // The same per pipeline, for the parameters it leaves out with another meaning; the map above for the rest.\r\n    \u0022pipelineParameterDefaults\u0022: [\r\n      { \u0022pipeline\u0022: 53, \u0022parameters\u0022: { \u0022deployWeb\u0022: \u0022false\u0022 } }\r\n    ],\r\n    // What Deploy queues (after a dry run of the same request): a mode is a ref (\u0022tag\u0022: the version chosen;\r\n    // \u0022branch\u0022: a branch chosen among \u0022branches\u0022, with \u0022defaultBranch\u0022 suggested first; \u0022any\u0022: either; or a full\r\n    // \u0022refs/...\u0022 name) and parameters, deploying to its environments in order; \u0022parts\u0022 are the checkboxes, sent as\r\n    // \u0022true\u0022/\u0022false\u0022 (a mode with its own \u0022parts\u0022 shows those instead).\r\n    \u0022deploy\u0022: {\r\n      \u0022pipeline\u0022: 51,\r\n      \u0022modes\u0022: [\r\n        { \u0022name\u0022: \u0022Release\u0022, \u0022ref\u0022: \u0022tag\u0022, \u0022parameters\u0022: { \u0022environment\u0022: \u0022Release\u0022 }, \u0022environments\u0022: [\u0022Test\u0022, \u0022Prod\u0022, \u0022Demo\u0022] },\r\n        { \u0022name\u0022: \u0022Hotfix\u0022, \u0022ref\u0022: \u0022tag\u0022, \u0022parameters\u0022: { \u0022environment\u0022: \u0022Hotfix\u0022 }, \u0022environments\u0022: [\u0022Prod\u0022, \u0022Demo\u0022] },\r\n        { \u0022name\u0022: \u0022Docs\u0022, \u0022ref\u0022: \u0022tag\u0022, \u0022parameters\u0022: { \u0022environment\u0022: \u0022Docs\u0022, \u0022deployApi\u0022: \u0022false\u0022, \u0022deployWeb\u0022: \u0022false\u0022 },\r\n          \u0022environments\u0022: [\u0022Test\u0022], \u0022parts\u0022: [{ \u0022parameter\u0022: \u0022includeApiReference\u0022, \u0022label\u0022: \u0022API reference\u0022 }] },\r\n        { \u0022name\u0022: \u0022Trial\u0022, \u0022ref\u0022: \u0022branch\u0022, \u0022branches\u0022: [\u0022main\u0022, \u0022release/*\u0022, \u0022feature/*\u0022], \u0022defaultBranch\u0022: \u0022main\u0022,\r\n          \u0022parameters\u0022: { \u0022environment\u0022: \u0022Trial\u0022 }, \u0022environments\u0022: [\u0022Test\u0022] }\r\n      ],\r\n      \u0022parts\u0022: [\r\n        { \u0022parameter\u0022: \u0022deployApi\u0022, \u0022label\u0022: \u0022API\u0022 },\r\n        { \u0022parameter\u0022: \u0022deployWeb\u0022, \u0022label\u0022: \u0022Web\u0022 },\r\n        { \u0022parameter\u0022: \u0022includeDocs\u0022, \u0022label\u0022: \u0022Docs site\u0022, \u0022default\u0022: false }\r\n      ]\r\n    },\r\n    // What Redeploy queues (after a dry run): another run\u0027s artifacts deployed again to one environment, at\r\n    // versioning.mainBranch (\u0022main\u0022 without it).\r\n    \u0022redeploy\u0022: {\r\n      \u0022pipeline\u0022: 53,\r\n      \u0022environmentParameter\u0022: \u0022environment\u0022,\r\n      \u0022sourceRunParameter\u0022: \u0022redeployOf\u0022,\r\n      \u0022parts\u0022: [\r\n        { \u0022parameter\u0022: \u0022deployApi\u0022, \u0022label\u0022: \u0022API\u0022, \u0022default\u0022: true },\r\n        { \u0022parameter\u0022: \u0022deployWeb\u0022, \u0022label\u0022: \u0022Web\u0022, \u0022default\u0022: false }\r\n      ]\r\n    },\r\n    // Apps queued with a pipeline of their own instead of \u0022deploy\u0022: as the pipeline is (its default branch, no\r\n    // parameters), to the environments listed (left out: every one of its targets). Redeploy only with a \u0022redeploy\u0022 here.\r\n    \u0022appDeploys\u0022: [\r\n      { \u0022app\u0022: \u0022search-indexer\u0022, \u0022pipeline\u0022: 54 }\r\n    ]\r\n  },\r\n  // The Releases page exists only with this section. With deploy targets too, the work item pane checks which\r\n  // environments run each linked change (its Environments section).\r\n  \u0022versioning\u0022: {\r\n    \u0022repository\u0022: \u0022orders-api\u0022,\r\n    \u0022tag\u0022: \u0022v{major}.{minor}.{patch}\u0022,\r\n    \u0022mainBranch\u0022: \u0022main\u0022,\r\n    \u0022releaseBranch\u0022: \u0022release/{major}.{minor}\u0022,\r\n    \u0022perSprint\u0022: true,\r\n    // The days around a sprint\u0027s freeze in which its x.y.0 tag is looked for.\r\n    \u0022freezeWindowDays\u0022: [-3, 7]\r\n  }\r\n}\r\n"
+  },
+  "listPaneWidth": 410,
+  "pipelineRuns": {
+    "scope": "Everyone",
+    "windowDays": 7,
+    "view": "Runs",
+    "failedRunDays": 3,
+    "hiddenRuns": [
+      {
+        "organization": "https://dev.azure.com/fabrikam-sample/",
+        "runId": 9117,
+        "finishedAt": "2026-12-14T08:41:30+00:00"
+      }
+    ],
+    "window": 7
+  },
+  "sidePaneWidth": 420,
+  "notifications": {
+    "enabled": true,
+    "kinds": {
+      "reviewRequested": true,
+      "myPullRequestActivity": true,
+      "myRunFailed": true,
+      "approvalWaiting": true,
+      "workItemAssigned": true
+    },
+    "text": "Titles"
+  },
+  "showTechnicalDetails": false
+}

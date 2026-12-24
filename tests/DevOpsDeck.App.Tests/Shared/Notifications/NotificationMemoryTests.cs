@@ -1,3 +1,4 @@
+using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Sync;
 using DevOpsDeck.App.Tests.Support;
 
@@ -40,6 +41,63 @@ public class NotificationMemoryTests
             (memory as IDisposable)?.Dispose();
         }
     }
+
+    [Test]
+    [Arguments("sqlite", true)]
+    [Arguments("sqlite", false)]
+    [Arguments("memory", true)]
+    [Arguments("memory", false)]
+    public async Task Another_first_project_takes_its_own_memory_along_and_the_one_before_keeps_its_own(string store, bool keepsBefore)
+    {
+        const string Kind = "review-requested";
+        var memory = Create(store);
+        var (before, after, third) = (Project(1), Project(2), Project(3));
+        try
+        {
+            await memory.RecordNotificationsAsync(Org, Kind, ["review:1"], _now);
+            await memory.RecordNotificationsAsync(after.ToString(), Kind, ["review:2"], _now);
+            await memory.RecordNotificationsAsync(third.ToString(), Kind, ["review:3"], _now);
+
+            await memory.ChangeFirstProjectAsync(before, after, keepsBefore);
+
+            await Assert.That((await memory.GetNotificationsAsync(Org, Kind)).Seen).IsEquivalentTo(["review:2"]);
+            await Assert.That((await memory.GetNotificationsAsync(after.ToString(), Kind)).HasBaseline).IsFalse();
+            await Assert.That((await memory.GetNotificationsAsync(before.ToString(), Kind)).Seen).IsEquivalentTo(keepsBefore ? ["review:1"] : Array.Empty<string>());
+            await Assert.That((await memory.GetNotificationsAsync(third.ToString(), Kind)).Seen).IsEquivalentTo(["review:3"]);
+
+            // A project that remembered nothing starts without a baseline: its first check is silent.
+            await memory.ChangeFirstProjectAsync(after, Project(4), keepsBefore: false);
+            await Assert.That((await memory.GetNotificationsAsync(Org, Kind)).HasBaseline).IsFalse();
+        }
+        finally
+        {
+            (memory as IDisposable)?.Dispose();
+        }
+    }
+
+    [Test]
+    public async Task Deleting_a_project_or_its_organisation_deletes_what_was_notified_of_it()
+    {
+        const string Kind = "review-requested";
+        using var store = SqliteSnapshotStore.InMemory();
+        var other = new ProjectKey(OtherOrg, Project(1).ProjectId);
+        foreach (var key in new[] { Org, Project(1).ToString(), Project(2).ToString(), other.ToString() })
+        {
+            await store.RecordNotificationsAsync(key, Kind, ["review:1"], _now);
+        }
+
+        await store.DeleteProjectAsync(Project(1));
+        await Assert.That((await store.GetNotificationsAsync(Project(1).ToString(), Kind)).HasBaseline).IsFalse();
+        await Assert.That((await store.GetNotificationsAsync(Org, Kind)).HasBaseline).IsTrue();
+        await Assert.That((await store.GetNotificationsAsync(Project(2).ToString(), Kind)).HasBaseline).IsTrue();
+
+        await store.DeleteConnectionAsync(Org);
+        await Assert.That((await store.GetNotificationsAsync(Org, Kind)).HasBaseline).IsFalse();
+        await Assert.That((await store.GetNotificationsAsync(Project(2).ToString(), Kind)).HasBaseline).IsFalse();
+        await Assert.That((await store.GetNotificationsAsync(other.ToString(), Kind)).HasBaseline).IsTrue();
+    }
+
+    private static ProjectKey Project(int n) => new(Org, Guid.Parse($"5a3c1e00-0000-4000-8000-00000000010{n}"));
 
     [Test]
     [Arguments("sqlite")]

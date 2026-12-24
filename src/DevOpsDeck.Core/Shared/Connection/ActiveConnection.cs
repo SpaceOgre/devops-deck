@@ -12,6 +12,8 @@ namespace DevOpsDeck.App.Shared.Connection;
 public sealed class ActiveConnection
 {
     /// <summary>A project on a session of its own.</summary>
+    private readonly Action _end;
+
     public ActiveConnection(
         AdoHttp http,
         string project,
@@ -37,6 +39,11 @@ public sealed class ActiveConnection
         TeamId = teamId;
         Profile = profile ?? ConnectionProfile.None;
         Key = new ProjectKey(session.CacheKey, projectId);
+
+        // Never disposed: it has no timer and no handle, and whoever holds the connection may still ask for its token.
+        var ended = new CancellationTokenSource();
+        Ended = ended.Token;
+        _end = ended.Cancel;
         Git = new GitClient(session.Http, projectId);
         WorkItems = new WorkItemsClient(session.Http, project, projectId);
         Builds = new BuildClient(session.Http, projectId);
@@ -74,6 +81,27 @@ public sealed class ActiveConnection
 
     /// <summary>How much of the project the app shows; everything for the project connected first.</summary>
     public ProjectFollow Follow { get; init; }
+
+    /// <summary>
+    /// Whether it is the project connected first. What was stored without a project, by a version from before there could be
+    /// several, is that one's.
+    /// </summary>
+    public bool IsFirst { get; init; } = true;
+
+    /// <summary>
+    /// What the notification memory keeps its rows under. The first project's stay under the organisation, where every
+    /// version looks for them: moved, the next start of either version would notify again of what was notified.
+    /// </summary>
+    public string NotificationsKey => IsFirst ? CacheKey : Key.ToString();
+
+    /// <summary>
+    /// Cancelled once what is stored for the project is being deleted (<see cref="End"/>): what a read on its way stores is
+    /// given this, so it cannot come back after.
+    /// </summary>
+    public CancellationToken Ended { get; }
+
+    /// <summary>Nothing more is stored through this connection. Call it before deleting what is stored.</summary>
+    public void End() => _end();
 
     /// <summary>The imported profile's sections: merge queue, pull request defaults, release rhythm.</summary>
     public ConnectionProfile Profile { get; }

@@ -1,3 +1,5 @@
+using DevOpsDeck.App.Shared.Connection;
+
 namespace DevOpsDeck.App.Shared.Sync;
 
 /// <summary>What the memory holds for one connection and kind: whether its baseline is set, and the keys seen.</summary>
@@ -31,6 +33,14 @@ public interface INotificationMemory
     /// first, those past <c>MaxKeys</c>.
     /// </summary>
     Task RecordNotificationsAsync(string connection, string kind, IReadOnlyCollection<string> present, DateTimeOffset now, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Another project of the organisation became the first, whose memory is under the organisation alone
+    /// (<c>ActiveConnection.NotificationsKey</c>): what <paramref name="after"/> remembered under its own key goes there, and
+    /// what was there goes under <paramref name="before"/>'s own key, or away when the app no longer works with it. A project
+    /// that remembered nothing gets a new silent baseline.
+    /// </summary>
+    Task ChangeFirstProjectAsync(ProjectKey before, ProjectKey after, bool keepsBefore, CancellationToken cancellationToken = default);
 
     /// <summary>Forgets <paramref name="kind"/> on every connection (it was turned off: turning it on sets a new baseline).</summary>
     Task ForgetNotificationKindAsync(string kind, CancellationToken cancellationToken = default);
@@ -96,12 +106,42 @@ public sealed class InMemoryNotificationMemory : INotificationMemory
         return Task.CompletedTask;
     }
 
+    public Task ChangeFirstProjectAsync(ProjectKey before, ProjectKey after, bool keepsBefore, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(before);
+        ArgumentNullException.ThrowIfNull(after);
+        lock (_gate)
+        {
+            Move(before.Organisation, keepsBefore ? before.ToString() : null);
+            Move(after.ToString(), after.Organisation);
+        }
+
+        return Task.CompletedTask;
+
+        void Move(string from, string? to)
+        {
+            foreach (var entry in _keys.Keys.Where(k => k.Connection == to).ToList())
+            {
+                _keys.Remove(entry);
+            }
+
+            foreach (var (entry, keys) in _keys.Where(k => k.Key.Connection == from).ToList())
+            {
+                _keys.Remove(entry);
+                if (to is not null)
+                {
+                    _keys[(to, entry.Kind)] = keys;
+                }
+            }
+        }
+    }
+
     /// <summary>Forgets a connection (as <see cref="ISnapshotStore.DeleteConnectionAsync"/> does for the SQLite store).</summary>
     public void DeleteConnection(string connection)
     {
         lock (_gate)
         {
-            foreach (var entry in _keys.Keys.Where(k => k.Connection == connection).ToList())
+            foreach (var entry in _keys.Keys.Where(k => k.Connection == connection || k.Connection.StartsWith(connection + "|", StringComparison.Ordinal)).ToList())
             {
                 _keys.Remove(entry);
             }

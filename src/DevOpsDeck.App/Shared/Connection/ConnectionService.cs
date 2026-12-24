@@ -200,8 +200,9 @@ public sealed partial class ConnectionService : ObservableObject
     /// connection is in place, removes the old one's token and, after stopping its sync sources, its cached snapshots, as
     /// <see cref="DisconnectAsync"/> does: a save that fails leaves the old connection as it was. Returns what of the old
     /// one could not be removed, in a sentence, or null.
-    /// The organisation's other projects stay, now with this token. One of them that is saved here as the first leaves the
-    /// others, and keeps its own profile when none is given.
+    /// The organisation's other projects stay, now with this token. One of them that is saved here as the first changes
+    /// places with the one before: it keeps its own profile when none is given, and the one before is one of the others with
+    /// its own, as <paramref name="before"/> says or else as it is.
     /// </summary>
     public async Task<string?> SaveAsync(
         AdoOrganization organization,
@@ -213,7 +214,8 @@ public sealed partial class ConnectionService : ObservableObject
         string? signedInAs,
         Guid? userId = null,
         ConnectionProfile? profile = null,
-        string? profileDocument = null)
+        string? profileDocument = null,
+        SavedProject? before = null)
     {
         ArgumentNullException.ThrowIfNull(organization);
         var typed = string.IsNullOrWhiteSpace(token) ? null : token.Trim();
@@ -231,10 +233,14 @@ public sealed partial class ConnectionService : ObservableObject
             }
         }
 
-        var others = previous is not null && IsSameOrganization(previous, organization) ? Entries(_settings.Current.Connection) : null;
+        var left = Projects;
+        var saidBefore = _settings.Current.Connection;
+        var others = previous is not null && IsSameOrganization(previous, organization) ? Entries(saidBefore) : null;
         if (others?.FirstOrDefault(p => p.ProjectId == projectId) is { } listed)
         {
-            others = others.Count == 1 ? null : [.. others.Where(p => p.ProjectId != projectId)];
+            before = before?.ProjectId == saidBefore!.ProjectId ? before : SavedProject.Create(
+                saidBefore.Project, saidBefore.ProjectId, saidBefore.Team, saidBefore.TeamId, ProjectFollow.Everything, saidBefore.Profile, saidBefore.ProfileDocument);
+            others = [.. others.Select(p => p.ProjectId == projectId ? before : p)];
             if (profile is null || profile == ConnectionProfile.None)
             {
                 (profile, profileDocument) = (listed.Profile, listed.ProfileDocument);
@@ -242,15 +248,20 @@ public sealed partial class ConnectionService : ObservableObject
         }
 
         // The descriptor is kept when the same person saves again; else the next check fills it in.
-        var descriptor = _settings.Current.Connection is { } before && userId is not null && before.UserId == userId
+        var descriptor = saidBefore is not null && userId is not null && saidBefore.UserId == userId
             && previous is not null && previous.BaseUri == organization.BaseUri
-            ? before.UserDescriptor
+            ? saidBefore.UserDescriptor
             : null;
         try
         {
             _settings.Update(s => s with
             {
                 Connection = SavedConnection.Create(organization.BaseUri.AbsoluteUri, project, projectId, team, teamId, signedInAs, userId, profile, descriptor, profileDocument) with { MoreProjects = others },
+
+                // The runs hidden without a project are the one's that was the first until now.
+                PipelineRuns = saidBefore is not null && saidBefore.ProjectId != projectId
+                    ? s.PipelineRuns?.WithHiddenRunsOf(new ProjectKey(saidBefore.OrganizationUrl, saidBefore.ProjectId))
+                    : s.PipelineRuns,
             });
         }
         catch when (previous is null || !IsSameOrganization(previous, organization))
@@ -277,6 +288,11 @@ public sealed partial class ConnectionService : ObservableObject
         SignedInDescriptor = descriptor;
         State = ConnectionState.Connected;
         Error = null;
+        if (previous is not null && previous.BaseUri != organization.BaseUri)
+        {
+            End(left);
+        }
+
         Changed?.Invoke(this, EventArgs.Empty);
         return previous is not null && previous.BaseUri != organization.BaseUri ? await RemoveAsync(previous, organization) : null;
     }
@@ -369,6 +385,10 @@ public sealed partial class ConnectionService : ObservableObject
         return added;
     }
 
+    /// <summary>The saved entry of a project the app works with beside the first, or null.</summary>
+    public SavedProject? Listed(Guid projectId) =>
+        _others.Any(p => p.ProjectId == projectId) ? Entries(_settings.Current.Connection)?.FirstOrDefault(p => p.ProjectId == projectId) : null;
+
     // The saved other projects, without the empty entries a file written by hand can hold; null for none.
     private static List<SavedProject>? Entries(SavedConnection? saved) => saved?.MoreProjects?.OfType<SavedProject>().ToList() is { Count: > 0 } entries ? entries : null;
 
@@ -390,7 +410,13 @@ public sealed partial class ConnectionService : ObservableObject
         _settings.Update(s => s.Connection is { MoreProjects: not null } connection
             ? s with { Connection = connection with { MoreProjects = (Entries(connection) ?? []).Where(p => p.ProjectId != project.ProjectId).ToList() is { Count: > 0 } left ? left : null } }
             : s);
+        if (_settings.Current.PipelineRuns?.HiddenRuns is not null)
+        {
+            _settings.Update(s => s with { PipelineRuns = s.PipelineRunOptions.WithoutHiddenRuns(project) });
+        }
+
         _others = [.. _others.Where(p => p.Key != project)];
+        End([removed]);
         ProjectsChanged?.Invoke(this, EventArgs.Empty);
         try
         {
@@ -441,6 +467,7 @@ public sealed partial class ConnectionService : ObservableObject
             if (organization is not null)
             {
                 var cacheKey = organization.BaseUri.AbsoluteUri;
+                End(Projects);
                 await _sync.StopConnectionAsync(cacheKey);
                 await TokenAccess.ForgetAsync(() => _sync.Store.DeleteConnectionAsync(cacheKey));
                 ForgetHiddenRuns(cacheKey);
@@ -474,6 +501,7 @@ public sealed partial class ConnectionService : ObservableObject
         }
 
         var cacheKey = connection.CacheKey;
+        End(Projects);
         await _sync.StopConnectionAsync(cacheKey);
         await TokenAccess.ForgetAsync(() => _sync.Store.DeleteConnectionAsync(cacheKey));
         ForgetHiddenRuns(cacheKey);
@@ -488,6 +516,15 @@ public sealed partial class ConnectionService : ObservableObject
         }
 
         UseAgain(connection, connection.Profile);
+    }
+
+    // A read of these on its way stores nothing any more: what is stored for them is about to be deleted.
+    private static void End(IReadOnlyList<ActiveConnection> projects)
+    {
+        foreach (var project in projects)
+        {
+            project.End();
+        }
     }
 
     // The others first: who hears that Primary changed finds the projects that belong to it.
@@ -506,7 +543,7 @@ public sealed partial class ConnectionService : ObservableObject
         Changed?.Invoke(this, EventArgs.Empty);
 
         ActiveConnection Again(ActiveConnection of, ConnectionProfile with) =>
-            new(session, of.Project, of.ProjectId, of.Team, of.TeamId, with) { Memory = of.Memory, Follow = of.Follow };
+            new(session, of.Project, of.ProjectId, of.Team, of.TeamId, with) { Memory = of.Memory, Follow = of.Follow, IsFirst = of.IsFirst };
     }
 
     // The saved projects beside the first, without what a file written by hand could hold: one without a name or an id, one
@@ -521,6 +558,7 @@ public sealed partial class ConnectionService : ObservableObject
             {
                 Memory = MemoryOf(session, p.ProjectId, session.UserId),
                 Follow = p.Follow,
+                IsFirst = false,
             }),
     ];
 

@@ -26,8 +26,6 @@ public sealed partial class ProjectKeyTests
     {
         ["src/DevOpsDeck.App/Features/MergeQueue/MergeQueueDetailViewModel.cs"] = 1, // comment drafts
         ["src/DevOpsDeck.App/Features/MergeQueue/MergeQueuePanel.cs"] = 1, // comment drafts
-        ["src/DevOpsDeck.App/Features/Pipelines/PipelineRunLists.cs"] = 1, // runs hidden from My work
-        ["src/DevOpsDeck.App/Features/Pipelines/PipelineRunPanel.cs"] = 2, // runs hidden from My work
         ["src/DevOpsDeck.App/Features/PullRequests/PullRequestDetailViewModel.cs"] = 2, // viewed marks, by repository
         ["src/DevOpsDeck.App/Features/PullRequests/PullRequestItemTab.cs"] = 1, // comment drafts
         ["src/DevOpsDeck.App/Features/PullRequests/PullRequestPanel.cs"] = 2, // comment drafts
@@ -37,7 +35,8 @@ public sealed partial class ProjectKeyTests
         ["src/DevOpsDeck.App/Shared/Connection/ConnectionService.cs"] = 1, // Clear stored lists
         ["src/DevOpsDeck.App/Shared/Connection/TokenAccess.cs"] = 8, // the token is the organisation's
         ["src/DevOpsDeck.App/Shared/People/AvatarSource.cs"] = 2, // people are the organisation's
-        ["src/DevOpsDeck.App/Shell/NotificationService.cs"] = 6, // what was notified, toasts
+        ["src/DevOpsDeck.App/Shell/NotificationService.cs"] = 6, // toasts
+        ["src/DevOpsDeck.Core/Shared/Settings/PipelineRunSettings.cs"] = 2, // hidden runs, which name their project beside it
     };
 
     // Keys that no function makes from a connection where they are used: a constant is the same for every project, and a
@@ -57,6 +56,7 @@ public sealed partial class ProjectKeyTests
         "src/DevOpsDeck.App/Features/WorkItems/WorkItemDetailViewModel.cs", // a link to another project's pull request
         "src/DevOpsDeck.App/Features/WorkItems/WorkItemEnvironmentsRule.cs", // an address
         "src/DevOpsDeck.App/Shared/Connection/TokenAccess.cs", // addresses, and the project inside the organisation's value
+        "src/DevOpsDeck.App/Shell/Fixtures/FixtureMode.cs", // addresses
         "src/DevOpsDeck.Core/Shared/Connection/ActiveConnection.cs", // an address
     ];
 

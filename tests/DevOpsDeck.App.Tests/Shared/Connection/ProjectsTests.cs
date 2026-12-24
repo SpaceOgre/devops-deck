@@ -1,4 +1,6 @@
+using DevOpsDeck.App.Features.Pipelines;
 using DevOpsDeck.App.Features.PullRequests;
+using DevOpsDeck.App.Features.WorkItems;
 using DevOpsDeck.App.Shared.Access;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Profiles;
@@ -142,8 +144,14 @@ public class ProjectsTests
 
         // A read of it on its way when it is removed writes nothing back.
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        two.SecondCapture.Hold = _ => release.Task;
+        var asked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        two.SecondCapture.Hold = _ =>
+        {
+            asked.TrySetResult();
+            return release.Task;
+        };
         var reading = second.Value.CreatedSource.RefreshNowAsync();
+        await asked.Task.WaitAsync(TimeSpan.FromSeconds(30));
         var removing = service.RemoveProjectAsync(other.Key);
         release.SetResult();
         await Assert.That(await removing).IsNull();
@@ -155,6 +163,57 @@ public class ProjectsTests
         await Assert.That(await second.Value.CreatedSource.RefreshNowAsync()).IsFalse();
         await Assert.That(await first.Value.CreatedSource.RefreshNowAsync()).IsTrue();
         await Assert.That(test.Secrets.Read(ConnectionService.SecretKey(one.Organization))).IsEqualTo(FixtureMode.Token);
+    }
+
+    /// <summary>
+    /// The lists read once a day are read outside the sync sources, so nothing stops their reads: an answer that came after the
+    /// deletion was stored again.
+    /// </summary>
+    [Test]
+    [Arguments("remove")]
+    [Arguments("disconnect")]
+    [Arguments("clear")]
+    [Arguments("another organisation")]
+    public async Task What_was_being_read_once_a_day_is_not_stored_after_the_deletion(string what)
+    {
+        using var two = new TwoProjects();
+        using var test = two.Services();
+        var service = test.Services.Connection;
+        var project = service.Projects[1];
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var asked = 0;
+        two.SecondCapture.Hold = _ =>
+        {
+            Interlocked.Increment(ref asked);
+            return release.Task;
+        };
+        var states = WorkItemStatesCache.For(project, test.Sync.Store, test.Time).GetAsync("Requirement", CancellationToken.None);
+        var pipelines = PipelineDefinitions.For(project, test.Sync).GetAsync([], CancellationToken.None);
+        await Wait.UntilAsync(() => Volatile.Read(ref asked) == 2, "both reads are sent");
+
+        switch (what)
+        {
+            case "remove":
+                await service.RemoveProjectAsync(project.Key);
+                break;
+            case "disconnect":
+                await service.DisconnectAsync();
+                break;
+            case "clear":
+                await service.ClearCachedDataAsync();
+                break;
+            default:
+                await Assert.That(AdoOrganization.TryParse("https://dev.azure.com/another-sample", out var organization, out _)).IsTrue();
+                await service.SaveAsync(organization!, "their-token", "P", Guid.Parse("5a3c1e00-0000-4000-8000-000000000901"), "T", Guid.Parse("5a3c1e00-0000-4000-8000-000000000902"), "Alex Example");
+                break;
+        }
+
+        release.SetResult();
+
+        // Who asked gets the answer all the same.
+        await Assert.That((await states).States).IsNotEmpty();
+        await Assert.That(await pipelines).IsNotEmpty();
+        await Assert.That(await test.Snapshots.CountAsync(project.CacheKey)).IsEqualTo(0);
     }
 
     [Test]
@@ -253,7 +312,7 @@ public class ProjectsTests
     }
 
     [Test]
-    public async Task Connecting_to_one_of_the_other_projects_makes_it_the_first_with_its_own_profile()
+    public async Task Connecting_to_one_of_the_other_projects_changes_places_each_with_its_own_profile()
     {
         using var two = new TwoProjects();
         using var test = two.Services(defaultIsSecond: true);
@@ -262,9 +321,45 @@ public class ProjectsTests
 
         await SaveAsync(service, other, null);
 
-        await Assert.That(service.Projects.Select(p => p.Key)).IsEquivalentTo([other.Key]);
-        await Assert.That(service.Primary!.Profile.HasDeployments).IsTrue();
-        await Assert.That(test.Services.Settings.Current.Connection!.MoreProjects).IsNull();
+        await Assert.That(string.Join(", ", service.Projects.Select(p => $"{p.Project} {p.IsFirst} {p.Profile.HasDeployments}")))
+            .IsEqualTo("Sample Project True True, Billing Engine False False");
+        await Assert.That(test.Services.Settings.Current.Connection!.MoreProjects!.Single().Project).IsEqualTo("Billing Engine");
+    }
+
+    /// <summary>The profile of the one left was given to the other, whose own was gone; Undo then had nothing to put back.</summary>
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task Switching_to_one_of_the_others_and_Undo_keep_both_profiles_and_how_it_is_followed(bool keepProfile)
+    {
+        using var two = new TwoProjects();
+        using var test = two.Services();
+        var service = test.Services.Connection;
+        await service.RemoveProjectAsync(two.Second.Key);
+        service.AddProject(TwoProjects.Saved(two.Second, ProjectFollow.WhatNeedsMe) with { ProfileDocument = "{ \"name\": \"Ledger\" }" });
+        var before = test.Services.Settings.Current.Connection!;
+        test.Services.Settings.Update(s => s with { PipelineRuns = s.PipelineRunOptions with { HiddenRuns = [new HiddenRun(two.First.CacheKey, 1, test.Time.GetUtcNow())] } });
+
+        await Assert.That(await test.Services.Switcher.SwitchAsync(
+            new ConnectOption(two.Second.ProjectId, two.Second.Project), new ConnectOption(two.Second.TeamId, two.Second.Team), keepProfile)).IsTrue();
+
+        await Assert.That(service.Primary!.Project).IsEqualTo("Billing Engine");
+        await Assert.That(service.ProfileDocument).IsEqualTo("{ \"name\": \"Ledger\" }");
+        await Assert.That(service.Primary.Profile.HasDeployments).IsFalse();
+        await Assert.That(service.Projects[1].Profile.HasDeployments).IsTrue();
+        await Assert.That(test.Services.Actions.LastResult!.Message).DoesNotContain("profile");
+
+        // A run hidden without a project was the first project's: it still is, now that another one is the first.
+        await Assert.That(test.Services.Settings.Current.PipelineRuns!.HiddenRuns!.Single().Is(service.Projects[1], 1)).IsTrue();
+        await Assert.That(test.Services.Settings.Current.PipelineRuns!.HiddenRuns!.Single().Is(service.Primary, 1)).IsFalse();
+
+        test.Services.Actions.PendingUndo!.Run();
+        await test.Sync.WhenSettledAsync();
+
+        await Assert.That(service.Primary!.Project).IsEqualTo("Sample Project");
+        await Assert.That(service.Primary.Profile.HasDeployments).IsTrue();
+        await Assert.That(service.Projects[1].Follow).IsEqualTo(ProjectFollow.WhatNeedsMe);
+        await Assert.That(test.Services.Settings.Current.Connection!.MoreProjects!.Single()).IsEqualTo(before.MoreProjects!.Single());
     }
 
     /// <summary>With the organisation's key alone, a refusal in one project hid the pages of the other.</summary>
@@ -303,6 +398,17 @@ public class ProjectsTests
 
         await Assert.That((await LoadPullRequests.CreatedByMeAsync(projects[0], CancellationToken.None)).Items.Select(i => i.Id)).Contains(4821);
         await Assert.That((await LoadPullRequests.CreatedByMeAsync(projects[1], CancellationToken.None)).Items.Select(i => i.Id)).IsEquivalentTo([6101]);
+
+        // What is asked of the organisation is answered for the project it is about.
+        var teams = new List<string?>();
+        await foreach (var team in projects[1].Session.Core.ListTeamsAsync(projects[1].ProjectId.ToString("D")))
+        {
+            teams.Add(team.Name);
+        }
+
+        await Assert.That(teams).Contains("Ledger");
+        await Assert.That((await projects[1].WorkItems.GetBatchAsync([6001], ["System.Id"], CancellationToken.None)).Select(i => i.Id)).Contains(6001);
+        await Assert.That((await projects[0].WorkItems.GetBatchAsync([4101], ["System.Id"], CancellationToken.None)).Select(i => i.Id)).Contains(4101);
         await Assert.That(fixtures.Handler.Unmapped).IsEmpty();
     }
 

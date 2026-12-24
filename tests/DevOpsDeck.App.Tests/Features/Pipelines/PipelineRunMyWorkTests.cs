@@ -145,7 +145,7 @@ public class PipelineRunMyWorkTests
         var saved = new SettingsStore(test.Services.Paths.SettingsFile).Current.PipelineRunOptions;
 
         await Assert.That(saved.HiddenRuns!.Single()).IsEqualTo(
-            new HiddenRun(test.Services.Connection.Primary!.CacheKey, row.Id, row.Snapshot!.FinishedAt!.Value));
+            new HiddenRun(test.Services.Connection.Primary!.CacheKey, row.Id, row.Snapshot!.FinishedAt!.Value, test.Services.Connection.Primary!.ProjectId));
         var file = await File.ReadAllTextAsync(test.Services.Paths.SettingsFile);
         await Assert.That(file).DoesNotContain(row.Name);
     }
@@ -253,7 +253,7 @@ public class PipelineRunMyWorkTests
         using var t = test;
         using var p = panel;
         var other = new HiddenRun("https://dev.azure.com/unrelated-org/", 1, test.Time.GetUtcNow());
-        void HideOther() => _ = test.Services.Settings.Update(s => s with { PipelineRuns = s.PipelineRunOptions.WithRunHidden(other, test.Time.GetUtcNow()) });
+        void HideOther() => _ = test.Services.Settings.Update(s => s with { PipelineRuns = s.PipelineRunOptions with { HiddenRuns = [other] } });
         HideOther();
         panel.Hide(panel.Failed[0]);
 
@@ -264,8 +264,7 @@ public class PipelineRunMyWorkTests
         var run = panel.Failed[0].Snapshot!;
         _ = test.Services.Settings.Update(s => s with
         {
-            PipelineRuns = s.PipelineRunOptions.WithRunHidden(
-                new HiddenRun(test.Services.Connection.Primary!.CacheKey, run.Id, run.FinishedAt!.Value), test.Time.GetUtcNow()),
+            PipelineRuns = s.PipelineRunOptions.WithRunHidden(test.Services.Connection.Primary!, run.Id, run.FinishedAt!.Value, test.Time.GetUtcNow()),
         });
 
         await test.Services.Connection.DisconnectAsync();
@@ -276,24 +275,26 @@ public class PipelineRunMyWorkTests
     [Test]
     public async Task Hidden_runs_are_dropped_after_thirty_days_and_capped()
     {
+        using var fixtures = new DefaultFixtures();
+        var project = fixtures.Connection;
         var now = new DateTimeOffset(2026, 12, 14, 9, 0, 0, TimeSpan.Zero);
         var settings = PipelineRunSettings.Default
-            .WithRunHidden(new HiddenRun("org", 1, now.AddDays(-20)), now)
-            .WithRunHidden(new HiddenRun("org", 2, now.AddDays(-1)), now);
+            .WithRunHidden(project, 1, now.AddDays(-20), now)
+            .WithRunHidden(project, 2, now.AddDays(-1), now);
 
-        var later = settings.WithRunHidden(new HiddenRun("org", 3, now), now.AddDays(11));
+        var later = settings.WithRunHidden(project, 3, now, now.AddDays(11));
 
         await Assert.That(later.HiddenRuns!.Select(h => h.RunId)).IsEquivalentTo([3, 2], CollectionOrdering.Matching);
 
         var many = PipelineRunSettings.Default;
         for (var i = 1; i <= PipelineRunSettings.MaxHiddenRuns + 5; i++)
         {
-            many = many.WithRunHidden(new HiddenRun("org", i, now.AddMinutes(-i)), now);
+            many = many.WithRunHidden(project, i, now.AddMinutes(-i), now);
         }
 
         await Assert.That(many.HiddenRuns!.Count).IsEqualTo(PipelineRunSettings.MaxHiddenRuns);
         await Assert.That(many.HiddenRuns[0].RunId).IsEqualTo(1);
-        await Assert.That(many.WithoutHiddenRuns("ORG").HiddenRuns).IsNull();
+        await Assert.That(many.WithoutHiddenRuns(project.CacheKey.ToUpperInvariant()).HiddenRuns).IsNull();
     }
 
     [Test]

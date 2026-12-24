@@ -112,7 +112,7 @@ public sealed class FixtureMode : IDisposable
             return false;
         }
 
-        manifest = manifest with { Responses = [.. manifest.Responses ?? [], .. moreResponses] };
+        manifest = manifest with { Responses = [.. moreResponses, .. manifest.Responses ?? []] };
         var missing = (manifest.Responses ?? []).FirstOrDefault(r => !File.Exists(Path.Combine(full, r.File)));
         if (missing is not null)
         {
@@ -126,6 +126,9 @@ public sealed class FixtureMode : IDisposable
         error = null;
         return true;
     }
+
+    private static bool IsOf(FixtureConnection project, string path) =>
+        path.StartsWith(project.Project + "/", StringComparison.OrdinalIgnoreCase) || path.Contains(project.ProjectId.ToString("D"), StringComparison.OrdinalIgnoreCase);
 
     private static bool TryReadMore(
         string folder,
@@ -152,7 +155,13 @@ public sealed class FixtureMode : IDisposable
 
             var text = connection.ProfileFile is { } file && Path.Combine(from, file) is var path && File.Exists(path) ? File.ReadAllText(path) : null;
             projects.Add(SavedProject.Create(connection.Project, connection.ProjectId, connection.Team, connection.TeamId, ProjectFollow.Everything, connection.Profile, text));
-            responses.AddRange((other.Responses ?? []).Select(r => r with { File = Path.Combine(from, r.File) }));
+
+            // Only what is the project's own: its addresses, those of the organisation that name it, and reads of its work items.
+            responses.AddRange((other.Responses ?? [])
+                .SelectMany(r => r.Path == WorkItemsClient.BatchPath
+                    ? (more.WorkItems ?? []).Select(start => r with { Body = [.. r.Body ?? [], $"\"ids\":[{start}"] })
+                    : IsOf(connection, r.Path) ? [r] : [])
+                .Select(r => r with { File = Path.Combine(from, r.File) }));
         }
 
         error = null;
