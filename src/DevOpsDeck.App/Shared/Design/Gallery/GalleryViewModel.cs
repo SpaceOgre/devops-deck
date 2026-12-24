@@ -200,6 +200,12 @@ SELECT TOP (10) Id, Name FROM dbo.Exports WHERE Status = 'Failed' ORDER BY Id DE
 for f in *.log; do grep -c "retry" "$f"; done
 ```
 
+```dockerfile
+FROM mcr.microsoft.com/dotnet/runtime:10.0  # the run stage
+COPY --from=build /app .
+ENTRYPOINT ["dotnet", "Export.Worker.dll"]
+```
+
 ```pwsh
 Get-ChildItem -Filter *.log | Select-String -Pattern 'retry' | Measure-Object
 ```

@@ -296,14 +296,14 @@ notification shows on the lock screen and a title can name a customer or unrelea
 comment text, branch names, addresses or email addresses. A notification expires after a day (`NotificationService.Expiry`).
 
 **Memory** (`Shared/Sync/INotificationMemory`, in `snapshots.db` through `SqliteSnapshotStore`, or
-`InMemoryNotificationMemory`): per connection and kind, a baseline mark and the keys seen with their first and last time
+`InMemoryNotificationMemory`): per project ([its key](projects.md#stored-keys)) and kind, a baseline mark and the keys seen with their first and last time
 seen. Every check records every key present (notified or not). Keys not seen for 14 days (`KeepFor`) go, and at most 2000
 (`MaxKeys`) stay per connection and kind (the least recently seen go first). It survives a restart, goes with the
 connection's data (`DeleteConnectionAsync`: disconnect, another organisation, Clear stored lists), and a kind turned off
 is forgotten on every connection (`ForgetNotificationKindAsync`; also at start for every kind that is off).
 
-**Baseline**: the first check of a kind on a connection (first run, a kind just turned on, after Clear stored lists or on
-another organisation) records everything present and notifies nothing; the log says "Baseline set for …".
+**Baseline**: the first check of a kind on a connection (first run, a kind just turned on, after Clear stored lists, on
+another organisation or [another project](projects.md#stored-keys)) records everything present and notifies nothing; the log says "Baseline set for …".
 
 **Service** (`Shell/NotificationService`, one per window, `MainWindowViewModel.Notifications`, started with the window):
 for each kind that is on, and only while connected, it holds the slice's `NotificationFeed`: a lease on the slice's list

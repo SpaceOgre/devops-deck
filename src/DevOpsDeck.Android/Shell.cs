@@ -310,7 +310,7 @@ internal sealed class Shell : Grid
         CodeLinkScreen link => new CodeLinkView(this, session, link),
         BranchSheet branches => new BranchSheetView(this, session, branches),
         WorkItemScreen item => new WorkItemView(this, session, item.Id),
-        SearchScreen => new SearchView(this, session),
+        SearchScreen search => new SearchView(this, session, search),
         SprintSheet => new SprintSheetView(this, session),
         SprintFilterSheet => new SprintFilterView(this, session),
         PullRequestScreen pr => new PullRequestView(this, session, pr.Id),

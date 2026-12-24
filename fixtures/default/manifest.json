@@ -209,6 +209,7 @@
     { "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/items", "query": "path=/data/orders-2026.json&versionDescriptor.version=main&versionDescriptor.versionType=branch", "file": "code/orders-api/main/file-15.blob" },
     { "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/items", "query": "path=/data/empty.txt&versionDescriptor.version=main&versionDescriptor.versionType=branch", "file": "code/orders-api/main/file-16.blob" },
     { "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/items", "query": "path=/data/site.min.js&versionDescriptor.version=main&versionDescriptor.versionType=branch", "file": "code/orders-api/main/file-17.blob" },
+    { "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/items", "query": "path=/Dockerfile&versionDescriptor.version=main&versionDescriptor.versionType=branch", "file": "code/orders-api/main/file-19.blob" },
     { "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/items", "query": "scopePath=/&versionDescriptor.version=release/2.8&versionDescriptor.versionType=branch", "file": "code/orders-api/release-2.8/list-01.json" },
     { "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/items", "query": "scopePath=/src&versionDescriptor.version=release/2.8&versionDescriptor.versionType=branch", "file": "code/orders-api/release-2.8/list-02.json" },
     { "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/items", "query": "scopePath=/src/Orders.Api&versionDescriptor.version=release/2.8&versionDescriptor.versionType=branch", "file": "code/orders-api/release-2.8/list-03.json" },
@@ -249,6 +250,8 @@
     { "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000505/items", "file": "code/refused-404.json", "status": 404 },
     { "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000505/refs", "query": "filter=heads/", "file": "code/scratch/refs.json" },
     { "method": "POST", "host": "almsearch.dev.azure.com", "path": "Sample Project/_apis/search/codesearchresults", "body": ["\"searchText\":\"IsValid\""], "file": "code/found.json" },
+    { "method": "POST", "host": "almsearch.dev.azure.com", "path": "Sample Project/_apis/search/codesearchresults", "body": ["\"searchText\":\"IsValid\"", "\"Repository\":[\"orders-api\"]"], "file": "code/found-orders-api.json" },
+    { "method": "POST", "host": "almsearch.dev.azure.com", "path": "Sample Project/_apis/search/codesearchresults", "body": ["\"searchText\":\"IsValid\"", "\"Repository\":[\"billing-web\"]"], "file": "code/found-billing-web.json" },
     // make_code.py writes to here.
 
     // Pull requests: the two searches differ only in their query, so their entries name it.
@@ -572,6 +575,7 @@
     { "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000502/pullRequests/4817/iterations/1/changes", "file": "pullrequests/changes-default.json" },
     { "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/pullRequests/4809/iterations", "file": "pullrequests/iterations-4809.json" },
     { "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/pullRequests/4809/iterations/1/changes", "file": "pullrequests/changes-4809.json" },
+    { "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/blobs/0000000000000000000000000000000000004809", "file": "pullrequests/blobs/4809/Dockerfile.new.blob" },
     { "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000503/pullRequests/4802/iterations", "file": "pullrequests/iterations-default.json" },
     { "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000503/pullRequests/4802/iterations/1/changes", "file": "pullrequests/changes-default.json" },
     { "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000503/pullRequests/4830/iterations", "file": "pullrequests/iterations-default.json" },

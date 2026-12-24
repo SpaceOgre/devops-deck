@@ -36,7 +36,10 @@ public sealed class PhoneSession : IDisposable
     private readonly Dictionary<int, RunPage> _runs = [];
     private readonly Dictionary<LogScreen, LogPage> _logs = [];
     private readonly ListStore _store;
-    private SearchPage? _search;
+    private readonly Dictionary<SearchScreen, SearchPage> _searches = [];
+
+    // The search that was last in sight: a file opened from a hit looks for its words.
+    private SearchPage? _searching;
 
     private PhoneSession(PhoneConnection saved, AdoOrganization organisation, string token, HttpMessageHandler network, ListStore store, TimeProvider time)
     {
@@ -187,8 +190,21 @@ public sealed class PhoneSession : IDisposable
     /// <summary>A run's page in the browser.</summary>
     public Uri RunAddress(int id) => PipelineRunAddress.Url(_connection, id);
 
-    /// <summary>The search: the same one, with its text, while its screen is open.</summary>
-    public SearchPage Search() => _search ??= new SearchPage(_connection, Lists, Sprints, Code, ScreenFor, Time);
+    /// <summary>The search of everything.</summary>
+    public SearchPage Search() => Search(new SearchScreen());
+
+    /// <summary>The search of a screen: the same one, with its text, while the screen is open.</summary>
+    public SearchPage Search(SearchScreen screen)
+    {
+        ArgumentNullException.ThrowIfNull(screen);
+        var key = screen with { Everywhere = false };
+        if (!_searches.TryGetValue(key, out var page))
+        {
+            _searches[key] = page = new SearchPage(screen, _connection, Lists, Sprints, Code, ScreenFor, Time);
+        }
+
+        return _searching = page;
+    }
 
     public FilePage File(int pullRequest, string path) => new(PullRequest(pullRequest), path, _connection, Time);
 
@@ -209,7 +225,7 @@ public sealed class PhoneSession : IDisposable
         ArgumentNullException.ThrowIfNull(screen);
         if (!_files.TryGetValue(screen, out var page))
         {
-            _files[screen] = page = new CodeFilePage(screen, screen is { Line: null, Offset: null } ? null : _search?.Text, _connection, Code);
+            _files[screen] = page = new CodeFilePage(screen, screen is { Line: null, Offset: null } ? null : _searching?.Text, _connection, Code);
         }
 
         return page;
@@ -230,10 +246,12 @@ public sealed class PhoneSession : IDisposable
     public void Keep(IEnumerable<Screen> stack)
     {
         var screens = stack.ToList();
-        if (!screens.Exists(s => s is SearchScreen))
+        var searches = screens.OfType<SearchScreen>().Select(s => s with { Everywhere = false }).ToHashSet();
+        foreach (var (screen, page) in _searches.Where(p => !searches.Contains(p.Key)).ToList())
         {
-            _search?.Close();
-            _search = null;
+            page.Close();
+            _searches.Remove(screen);
+            _searching = _searching == page ? null : _searching;
         }
 
         foreach (var (screen, page) in _folders.Where(p => !screens.Contains(p.Key)).ToList())
@@ -344,7 +362,11 @@ public sealed class PhoneSession : IDisposable
             page.Close();
         }
 
-        _search?.Close();
+        foreach (var page in _searches.Values)
+        {
+            page.Close();
+        }
+
         foreach (var page in _workItems.Values)
         {
             page.Close();

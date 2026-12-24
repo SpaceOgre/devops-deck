@@ -1,8 +1,21 @@
+using DevOpsDeck.App.Shared.Connection;
+
 namespace DevOpsDeck.App.Shared.Sync;
 
-/// <summary>The notification memory's two tables: a baseline per (connection, kind), and the keys seen.</summary>
+/// <summary>The notification memory's two tables: a baseline per (connection, kind) with when it was last checked, and the keys seen.</summary>
 public sealed partial class SqliteSnapshotStore
 {
+    // A project's own key (organisation|project) that no check used since $expired.
+    private const string ForgetUnchecked =
+        """
+
+        DELETE FROM notification_seen WHERE (connection, kind) IN (
+            SELECT connection, kind FROM notification_baselines WHERE instr(connection, '|') > 0 AND set_at < $expired);
+        DELETE FROM notification_baselines WHERE instr(connection, '|') > 0 AND set_at < $expired;
+        """;
+
+    private static readonly string[] _notificationTables = ["notification_baselines", "notification_seen"];
+
     public Task<NotificationMemoryState> GetNotificationsAsync(string connection, string kind, CancellationToken cancellationToken = default) =>
         RunAsync(
             db =>
@@ -49,7 +62,7 @@ public sealed partial class SqliteSnapshotStore
                     command.CommandText =
                         """
                         INSERT INTO notification_baselines (connection, kind, set_at) VALUES ($connection, $kind, $now)
-                        ON CONFLICT (connection, kind) DO NOTHING
+                        ON CONFLICT (connection, kind) DO UPDATE SET set_at = excluded.set_at
                         """;
                     command.Parameters.AddWithValue("$connection", connection);
                     command.Parameters.AddWithValue("$kind", kind);
@@ -83,7 +96,7 @@ public sealed partial class SqliteSnapshotStore
                         DELETE FROM notification_seen WHERE connection = $connection AND kind = $kind AND key IN (
                             SELECT key FROM notification_seen WHERE connection = $connection AND kind = $kind
                             ORDER BY last_seen DESC, key ASC LIMIT -1 OFFSET $max);
-                        """;
+                        """ + ForgetUnchecked;
                     command.Parameters.AddWithValue("$connection", connection);
                     command.Parameters.AddWithValue("$kind", kind);
                     command.Parameters.AddWithValue("$expired", (now - INotificationMemory.KeepFor).ToUnixTimeMilliseconds());
@@ -91,6 +104,48 @@ public sealed partial class SqliteSnapshotStore
                     command.ExecuteNonQuery();
                 }
 
+                transaction.Commit();
+                return null;
+            },
+            cancellationToken);
+    }
+
+    public Task UseFirstProjectAsync(ProjectKey first, DateTimeOffset now, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(first);
+        return RunAsync<object?>(
+            db =>
+            {
+                using var transaction = db.BeginTransaction();
+                using var command = db.CreateCommand();
+                command.CommandText = "SELECT project FROM notification_first WHERE connection = $organisation";
+                command.Parameters.AddWithValue("$organisation", first.Organisation);
+                command.Parameters.AddWithValue("$first", first.ToString());
+                var before = command.ExecuteScalar() as string;
+                if (before == first.ToString())
+                {
+                    return null;
+                }
+
+                command.CommandText =
+                    """
+                    INSERT INTO notification_first (connection, project) VALUES ($organisation, $first)
+                    ON CONFLICT (connection) DO UPDATE SET project = excluded.project;
+                    """;
+                if (before is not null)
+                {
+                    command.CommandText += ForgetUnchecked + string.Concat(_notificationTables.Select(table =>
+                        $"""
+
+                        DELETE FROM {table} WHERE connection = $before;
+                        UPDATE {table} SET connection = $before WHERE connection = $organisation;
+                        UPDATE {table} SET connection = $organisation WHERE connection = $first;
+                        """));
+                    command.Parameters.AddWithValue("$before", before);
+                    command.Parameters.AddWithValue("$expired", (now - INotificationMemory.KeepFor).ToUnixTimeMilliseconds());
+                }
+
+                command.ExecuteNonQuery();
                 transaction.Commit();
                 return null;
             },

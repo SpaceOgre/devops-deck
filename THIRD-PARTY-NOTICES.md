@@ -3655,6 +3655,30 @@ or files where an accompanying file exists (in the same directory) with a "-lice
 to the base-name name of the original file, and an extension of txt, html, or similar. For example
 "tidy" is accompanied by "tidy-license.txt".
 
+--- docker: https://github.com/moby/moby (Apache-2.0)
+
+Apache License 2.0: the text is under SQLitePCLRaw below. The repository's NOTICE file:
+
+Docker
+Copyright 2012-2017 Docker, Inc.
+
+This product includes software developed at Docker, Inc. (https://www.docker.com).
+
+This product contains software (https://github.com/kr/pty) developed
+by Keith Rarick, licensed under the MIT License.
+
+The following is courtesy of our legal counsel:
+
+
+Use and transfer of Docker may be subject to certain restrictions by the
+United States and other governments.
+It is your responsibility to ensure that your use and/or transfer does not
+violate applicable laws.
+
+For more information, please see https://www.bis.doc.gov
+
+See also https://www.apache.org/dev/crypto.html and/or seek legal counsel.
+
 --- git: https://github.com/textmate/git.tmbundle (MIT)
 
 Copyright (c) 2008 Tim Harper

@@ -23,12 +23,8 @@ public interface ISnapshotStore
     Task DeleteConnectionAsync(string connection, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Deletes every snapshot of <paramref name="project"/> (<see cref="ProjectKey.Owns"/>) and nothing else of its
-    /// organisation. As written here it is for a store that never holds a second project, where that is all of it.
+    /// Deletes every snapshot of <paramref name="project"/> (<see cref="ProjectKey.Owns"/>) and nothing of its
+    /// organisation's other projects.
     /// </summary>
-    Task DeleteProjectAsync(ProjectKey project, CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(project);
-        return DeleteConnectionAsync(project.Organisation, cancellationToken);
-    }
+    Task DeleteProjectAsync(ProjectKey project, CancellationToken cancellationToken = default);
 }

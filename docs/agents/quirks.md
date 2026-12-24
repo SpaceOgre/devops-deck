@@ -711,9 +711,9 @@ one environment is confirmed: Redeploy and Roll back have only been answered by 
 - **Stages**: no documented read gives a YAML pipeline's stages without running anything. Definitions - Get and
   Pipelines - Get give the YAML file's path only; Runs - Run Pipeline with `previewRun` expands the YAML without queueing
   a run, but it is a POST that the confirm-then-send rule covers and it needs the template parameters, so it is not
-  used. The list offers instead the stage identifiers seen in the deploy targets' runs the Deployments core already
-  stored (their timelines' `Stage` records, `identifier`), with no request: a stage no stored run had is typed. That
-  a pipeline's stages stay as its last runs had them is assumed.
+  used. The list offers instead the stages seen in stored deploy runs
+  ([`DeploymentStagesSeen`](deployments-releases.md#shown-before-a-read-says-it)); that a pipeline's stages stay as its
+  last runs had them is assumed.
 
 **People and identities** (pictures: see [Avatars](people-notifications.md#avatars), whose "Not yet checked" list holds the rest):
 
@@ -755,6 +755,8 @@ one environment is confirmed: Redeploy and Roll back have only been answered by 
   `path` and `wiki` (`name`, `mappedPath`, `version`). In a wiki's file name a hyphen is a space and `%2D`, `%3A`, `%3F`
   and the like are escaped characters ([file naming](https://learn.microsoft.com/azure/devops/project/wiki/wiki-file-structure#file-naming-conventions)).
   Stakeholders cannot search code; wiki search finds provisioned wikis only.
+- The phone's search in one repository adds the filter `"Repository": ["{name}"]` (in the sample request of Fetch Code
+  Search Results, read 2026-12-24). Assumed: without a `Branch` filter it answers from the indexed branches.
 - Documented but disagreeing: [Get started with Search](https://learn.microsoft.com/azure/devops/project/search/get-started-search)
   says the Code Search extension is required for code; the [sprint 272 release notes](https://learn.microsoft.com/azure/devops/release-notes/2026/sprint-272-update)
   say Code Search works without installing it.
@@ -793,7 +795,7 @@ only when `AdoOrganization.Owns` says so. Each form, and whether Microsoft docum
 | any other page of the organisation (wiki, releases, settings, the project's home) | the browser | |
 | another organisation, another or a look-alike host (`dev.azure.com.evil.test`, `evil-dev.azure.com`), `http`, another port, user info (`user@dev.azure.com`, `dev.azure.com@evil.test`) | the browser; never read with the token | the token rule (`AdoOrganization.Owns`, unchanged) |
 | the organisation's own host with an escaped slash or backslash (`%2F`, `%5C`) in the path | the browser (it would turn one segment into two) | |
-| another project of the organisation (by name or id) | the browser, the result naming the project | the item loaders read within the connected project, so another project's item is not opened beside; a read by id is compared too ([A work item of another project](work-items-sprints.md#a-work-item-of-another-project)) |
+| another project of the organisation (by name or id) | the browser, the result naming the project | [A work item of another project](work-items-sprints.md#a-work-item-of-another-project) |
 
 Not checked against Azure DevOps: any of the assumed forms above, the `visualstudio.com` forms with an organisation
 whose primary URL is the other one, and what a work item `workitemsbatch` answers for an id the token cannot read

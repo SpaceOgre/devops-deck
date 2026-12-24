@@ -26,6 +26,15 @@
         "path": "/docs/pipelines.md"
       },
       "changeType": "edit"
+    },
+    {
+      "changeTrackingId": 4,
+      "changeId": 4,
+      "item": {
+        "objectId": "0000000000000000000000000000000000004809",
+        "path": "/tools/export/Dockerfile"
+      },
+      "changeType": "add"
     }
   ],
   "nextSkip": 0,

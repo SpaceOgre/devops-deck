@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Logging;
 using DevOpsDeck.App.Shared.Profiles;
+using DevOpsDeck.App.Shared.Settings;
 
 namespace DevOpsDeck.App.Shared.Connection;
 
@@ -35,17 +36,22 @@ public sealed class KeptProfile(
                 { WithoutToken: { } saved } => (saved.OrganizationUrl, saved.Project, saved.Team, saved.Profile ?? ConnectionProfile.None, saved.ProfileDocument),
                 _ => (string.Empty, string.Empty, string.Empty, ConnectionProfile.None, null),
             };
-            if (document is not null && ProfileDocument.TryParse(document) is { } root)
-            {
-                var changed = Align(root, ProfileDocument.ProjectKey, project);
-                changed |= Align(root, ProfileDocument.TeamKey, team);
-                return changed ? ProfileDocument.Write(root) : document;
-            }
-
-            return profile == ConnectionProfile.None
-                ? null
-                : ProfileDocument.Write(ProfileDocument.FromConnection(profile, address.TrimEnd('/'), project, team));
+            return TextOf(address, project, team, profile, document);
         }
+    }
+
+    private static string? TextOf(string address, string project, string team, ConnectionProfile profile, string? document)
+    {
+        if (document is not null && ProfileDocument.TryParse(document) is { } root)
+        {
+            var changed = Align(root, ProfileDocument.ProjectKey, project);
+            changed |= Align(root, ProfileDocument.TeamKey, team);
+            return changed ? ProfileDocument.Write(root) : document;
+        }
+
+        return profile == ConnectionProfile.None
+            ? null
+            : ProfileDocument.Write(ProfileDocument.FromConnection(profile, address.TrimEnd('/'), project, team));
     }
 
     /// <summary>Whether the connection has one.</summary>
@@ -70,9 +76,15 @@ public sealed class KeptProfile(
     /// Writes it to a file the user picks: the text as kept (comments included), which never holds the token (checked again
     /// here) or anything per user. True once it is written; a notice says where, or why it was not.
     /// </summary>
-    public async Task<bool> ExportAsync()
+    public Task<bool> ExportAsync() => ExportAsync(null);
+
+    /// <summary>The same for the profile of <paramref name="listed"/>, a project beside the first; null: the connection's.</summary>
+    public async Task<bool> ExportAsync(SavedProject? listed)
     {
-        if (Text is not { } kept)
+        var said = listed is null
+            ? Text
+            : TextOf(connection.Primary?.Organization.BaseUri.AbsoluteUri ?? string.Empty, listed.Project, listed.Team, listed.Profile, listed.ProfileDocument);
+        if (said is not { } kept)
         {
             actions.ReportFailure("There is no applied profile to export.");
             return false;

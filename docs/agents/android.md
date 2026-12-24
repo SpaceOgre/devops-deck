@@ -106,6 +106,7 @@ Measured on the fixtures. Only what is on the screen is read; nothing is read in
 | A work item | 2 for itself and its texts, 1 for its parent and what is under it, 1 for its comments, 1 for each linked pull request (at most 20), 2 for each new type, and the names of who and what its texts mention. As the first thing read: 9 to 14 | As a pull request |
 | A project's name | 1 (`_apis/projects/{id}`), once in a run: is it this project, renamed, or another one | A work item names another project than the one connected |
 | Search | None while typing, and none when a tab is chosen. 1 for each time Azure DevOps is asked, 1 for Show more, and only for the tab that is shown | Enter, or the button |
+| Search in one repository | As Search, only the code; and 1 for the repositories when they are not read yet (after a restart, say), sent when it opens. Widening it: none | As Search |
 | Code | 1: the repositories | Opened or come back to when what is shown is older than 2 minutes; pulled down |
 | A folder | 1 for the folder, never what is in the folders under it, and 1 for its README when there is one and it is another than the one read. 1 for the repositories when its name is not known yet (from a link, or after a restart) | As Code |
 | The branches | 1 | The chooser is opened, by the same rule |
@@ -192,6 +193,16 @@ names a release phase or an environment.
 - **`SearchPage`** looks in what the lists hold while the person types (at most 20). `4120` and `!4821` go straight to the item.
   Azure DevOps is asked on Enter or a tap, for what the chosen tab names (work items or code), 10 at first and 50 after Show more. **What is typed is in
   memory only**: `SearchScreen` has no text, so none is in Android's saved state, and the keyboard is asked to learn nothing.
+- **Search in one repository** is the icon in a folder's header (not an empty repository's). Its `SearchScreen` has the
+  repository's id and the branch the person was on, never its name or the text. It has code alone: no tabs, nothing held
+  on the phone, no straight way to a number or link (a link is searched like any text). The code search gets the
+  filter `Repository` with the repository's name ([quirks](quirks.md#quirks-found)). Above the results it says which
+  repository, that Azure DevOps searches the default branch (and others only where they are set up for it), and which
+  other branch the person was on. "All repositories" widens it, keeps the text and sends nothing (`Everywhere` on the
+  screen, which after a restart also means the code tab). Each search on the back stack has its own page and text
+  (`PhoneSession.Search`; `SearchScreen.Above` numbers a repository's, so a new one is never one under it). The name and
+  default branch are those of the repositories as read: a kept name is only shown until then, and one that is not among
+  them is not searched.
 - **A token that may not search**: the search host answers 401 for a missing scope and for an expired token alike, so the screen
   names both, offers a new token, and what is on the phone is still found. The tabs do not stop each other: an organisation without
   code search still finds work items. The rest of the app goes on: a 401 there says nothing about
@@ -209,6 +220,8 @@ names a release phase or an environment.
   that is not on the branch says so and keeps the button. The shown branch is second in the chooser, after the default one.
 - **`CodeFilePage`** gives the same rows as a pull request's file (`FileRows`), without changes. A file that is binary, larger than 1 MB, empty or
   not on the branch says so.
+- **The search icon** in a folder's header searches that repository ([Search](#sprints-work-items-and-search)); in an open
+  file it finds in that file.
 - **Find in file and Wrap** (`FindInFile`, `CodeTools`) are the same in both kinds of file. In a pull request's file, finding opens the lines
   that were left out.
 - **A hit of the code search** opens the file on the hit's branch at its line. The line comes from what the answer says, else from
@@ -437,7 +450,8 @@ need no button (pull down).
 
 ## Not tried
 
-- The code search, folders and files on a branch, and all of Pipelines, against Azure DevOps: only with the invented data.
+- The code search (also its `Repository` filter), folders and files on a branch, and all of Pipelines, against Azure DevOps:
+  only with the invented data.
 - On a real phone. TalkBack. A real fingerprint or face: the emulator was asked for its PIN. The lock in split screen. Under a sheet, what is
   dimmed can still be reached by a screen reader.
 - Links from a real mail app, a real Safe Links address, and what a real browser does with the address it is given.

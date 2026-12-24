@@ -4,6 +4,7 @@ using DevOpsDeck.App.Shared.Logging;
 using DevOpsDeck.App.Shared.Notifications;
 using DevOpsDeck.App.Shared.Settings;
 using DevOpsDeck.App.Shared.Sync;
+using DevOpsDeck.AzureDevOps;
 
 namespace DevOpsDeck.App.Shell;
 
@@ -14,7 +15,7 @@ namespace DevOpsDeck.App.Shell;
 /// value it asks the slice's rule what is new against the memory (<see cref="INotificationMemory"/>), records what the
 /// value holds, and hands the events to the <see cref="INotifier"/>: one by one up to <see cref="MaxSeparate"/> per
 /// kind and check, else one summary. A first check of a kind on a connection (no baseline: the first run, a kind just
-/// turned on, after Clear stored lists or on another organisation) records everything and notifies nothing.
+/// turned on, after Clear stored lists, on another organisation or another project) records everything and notifies nothing.
 /// Start it on the UI thread: leases start sources there, and fresh values arrive there.
 /// </summary>
 public sealed class NotificationService : IDisposable
@@ -226,8 +227,19 @@ public sealed class NotificationService : IDisposable
             _ = _registrar.Register();
         }
 
+        // Also of a saved project whose token is gone: connecting with another one must not be checked against its memory.
+        if ((_connections.Primary?.Key ?? SavedFirst()) is { } first)
+        {
+            UseFirst(first);
+        }
+
         Reconcile();
     }
+
+    private ProjectKey? SavedFirst() =>
+        _connections.WithoutToken is { } saved && AdoOrganization.TryParse(saved.OrganizationUrl, out var organization, out _)
+            ? new ProjectKey(organization.BaseUri.AbsoluteUri, saved.ProjectId)
+            : null;
 
     /// <summary>Reads again what the notifier says (Windows' own setting), for the Notifications page when it is shown.</summary>
     public void RefreshStatus()
@@ -433,6 +445,10 @@ public sealed class NotificationService : IDisposable
         }
 
         _shownFor = key;
+        if (_connections.Primary is { } first)
+        {
+            UseFirst(first.Key);
+        }
 
         Reconcile();
         StatusChanged?.Invoke(this, EventArgs.Empty);
@@ -498,6 +514,29 @@ public sealed class NotificationService : IDisposable
         }
     }
 
+    // Whose memory is under the organisation alone. Before a project's first check, which waits for this in the chain; the
+    // check asks again itself, for a change this did not see.
+    private void UseFirst(ProjectKey first)
+    {
+        if (_on.Count > 0)
+        {
+            _chain = UseFirstAsync(_chain, first);
+        }
+    }
+
+    private async Task UseFirstAsync(Task before, ProjectKey first)
+    {
+        await before;
+        try
+        {
+            await _memory.UseFirstProjectAsync(first, _time.GetUtcNow());
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _log.Warning("notifications", $"Could not change the project of what was notified: {ex.GetType().Name}");
+        }
+    }
+
     private void Queue(Subscription subscription, NotificationCheck check)
     {
         var before = _chain;
@@ -518,8 +557,14 @@ public sealed class NotificationService : IDisposable
             }
 
             var connection = subscription.Connection.CacheKey;
-            var state = await _memory.GetNotificationsAsync(connection, name);
+            var memory = subscription.Connection.NotificationsKey;
             var now = _time.GetUtcNow();
+            if (subscription.Connection.IsFirst)
+            {
+                await _memory.UseFirstProjectAsync(subscription.Connection.Key, now);
+            }
+
+            var state = await _memory.GetNotificationsAsync(memory, name);
             var result = check.Evaluate(new NotificationContext(subscription.Connection.UserId, now, state.Seen.Contains));
             if (!IsCurrent(subscription))
             {
@@ -527,7 +572,7 @@ public sealed class NotificationService : IDisposable
                 return;
             }
 
-            await _memory.RecordNotificationsAsync(connection, name, result.Present, now);
+            await _memory.RecordNotificationsAsync(memory, name, result.Present, now);
             if (!state.HasBaseline)
             {
                 _log.Info("notifications", $"Baseline set for {name}: {result.Present.Count} present, nothing notified.");
