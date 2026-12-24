@@ -7,7 +7,7 @@ using DevOpsDeck.AzureDevOps;
 namespace DevOpsDeck.App.Shared.Connection;
 
 /// <summary>The "Change the project or team" dialog while it is open (<see cref="Current"/>); the window draws it.</summary>
-public sealed partial class ChangeProjectPrompt(ConnectionService connection, ConnectionSwitcher switcher, KeptProfile profile) : ObservableObject
+public sealed partial class ChangeProjectPrompt(ConnectionService connection, ConnectionSwitcher switcher, KeptProfile profile, AddLinkedProject projects) : ObservableObject
 {
     /// <summary>The dialog shown, or null.</summary>
     [ObservableProperty]
@@ -17,14 +17,19 @@ public sealed partial class ChangeProjectPrompt(ConnectionService connection, Co
     public bool IsOpen => Current is not null;
 
     /// <summary>Opens the dialog for the current connection; true once another project or team is in use, false when it was closed.</summary>
-    public async Task<bool> AskAsync()
+    public Task<bool> AskAsync() => AskAsync(adds: false);
+
+    /// <summary>Opens it to add a project beside the first; true once it is added, false when it was closed or there is no room.</summary>
+    public async Task<bool> AskToAddAsync() => connection.Projects.Count < ConnectionService.MaxProjects && await AskAsync(adds: true);
+
+    private async Task<bool> AskAsync(bool adds)
     {
         if (IsOpen || connection.Primary is not { } current)
         {
             return false;
         }
 
-        var dialog = new ChangeProjectViewModel(connection, current, switcher, profile);
+        var dialog = new ChangeProjectViewModel(connection, current, switcher, profile, adds ? projects : null);
         Current = dialog;
         try
         {
@@ -44,7 +49,7 @@ public sealed partial class ChangeProjectPrompt(ConnectionService connection, Co
 /// Changes the project, its team and what happens to its team profile, together: nothing is in use before
 /// <see cref="ApplyCommand"/>. The profile stays when only the team changes. It was made for its project, so with another
 /// project it is removed unless the user keeps it, and can be exported first. Local settings only: nothing is changed in
-/// Azure DevOps.
+/// Azure DevOps. It also adds a project beside the first (<see cref="Adds"/>): then with how much of it is shown.
 /// </summary>
 public sealed partial class ChangeProjectViewModel : ObservableObject
 {
@@ -52,6 +57,7 @@ public sealed partial class ChangeProjectViewModel : ObservableObject
     private readonly ActiveConnection _current;
     private readonly ConnectionSwitcher _switcher;
     private readonly KeptProfile _profile;
+    private readonly AddLinkedProject? _adding;
     private readonly TaskCompletionSource<bool> _completed = new();
     private readonly Task _readingProjects;
     private Task _readingTeams;
@@ -60,18 +66,48 @@ public sealed partial class ChangeProjectViewModel : ObservableObject
     private int _teamReads;
 
     public ChangeProjectViewModel(
-        ConnectionService connection, ActiveConnection current, ConnectionSwitcher switcher, KeptProfile profile)
+        ConnectionService connection, ActiveConnection current, ConnectionSwitcher switcher, KeptProfile profile, AddLinkedProject? adding = null)
     {
         _connection = connection ?? throw new ArgumentNullException(nameof(connection));
         _current = current ?? throw new ArgumentNullException(nameof(current));
         _switcher = switcher ?? throw new ArgumentNullException(nameof(switcher));
         _profile = profile ?? throw new ArgumentNullException(nameof(profile));
+        _adding = adding;
         HasProfile = profile.Exists;
+        if (Adds)
+        {
+            _readingProjects = ReadProjectsAsync(null);
+            _readingTeams = Task.CompletedTask;
+            return;
+        }
+
         var project = new ConnectOption(current.ProjectId, current.Project);
         Fill(Projects, [project], project, o => SelectedProject = o);
         _readingProjects = ReadProjectsAsync(project);
         _readingTeams = ReadTeamsAsync(project);
     }
+
+    /// <summary>Whether it adds a project beside the first, instead of changing the first.</summary>
+    public bool Adds => _adding is not null;
+
+    public string Title => Adds ? "Add a project" : "Change the project or team";
+
+    public string ApplyText => Adds ? "Add" : "Change";
+
+    /// <summary>How much of an added project is shown.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsEverything), nameof(ShowsWhatNeedsMe), nameof(FollowNote))]
+    public partial ProjectFollow Follow { get; private set; }
+
+    public bool ShowsEverything => Follow == ProjectFollow.Everything;
+
+    public bool ShowsWhatNeedsMe => Follow == ProjectFollow.WhatNeedsMe;
+
+    /// <summary>What the choice means.</summary>
+    public string FollowNote => FollowText.Of(Follow);
+
+    [RelayCommand]
+    public void Show(ProjectFollow follow) => Follow = follow;
 
     public SearchPickerItems<ConnectOption> Projects { get; } = new(o => o.Name);
 
@@ -110,7 +146,7 @@ public sealed partial class ChangeProjectViewModel : ObservableObject
 
     public bool HasProfile { get; }
 
-    public bool IsAnotherProject => SelectedProject is { } project && project.Id != _current.ProjectId;
+    public bool IsAnotherProject => !Adds && SelectedProject is { } project && project.Id != _current.ProjectId;
 
     /// <summary>
     /// Only another project asks about the profile: it is made for a project, not for a team. One the app works with already
@@ -158,6 +194,16 @@ public sealed partial class ChangeProjectViewModel : ObservableObject
     {
         if (SelectedProject is not { } project || SelectedTeam is not { } team)
         {
+            return;
+        }
+
+        if (_adding is not null)
+        {
+            if (ReferenceEquals(_current.Session, _connection.Session) && _adding.Add(project, team, Follow))
+            {
+                _completed.TrySetResult(true);
+            }
+
             return;
         }
 
@@ -211,14 +257,26 @@ public sealed partial class ChangeProjectViewModel : ObservableObject
 
     private bool CanApply() =>
         !IsSaving && SelectedProject is { } project && SelectedTeam is { } team
-        && (project.Id != _current.ProjectId || team.Id != _current.TeamId);
+        && (Adds || project.Id != _current.ProjectId || team.Id != _current.TeamId);
 
-    private async Task ReadProjectsAsync(ConnectOption used)
+    private async Task ReadProjectsAsync(ConnectOption? used)
     {
         try
         {
             var projects = await ConnectionSwitcher.ListProjectsAsync(_current.Core);
-            if (!_completed.Task.IsCompleted)
+            if (_completed.Task.IsCompleted)
+            {
+                return;
+            }
+
+            if (used is null)
+            {
+                var there = _connection.Projects.Select(p => p.ProjectId).ToHashSet();
+                List<ConnectOption> others = [.. projects.Where(p => !there.Contains(p.Id))];
+                Fill(Projects, others, null, o => SelectedProject = o);
+                ProjectsError = others.Count == 0 ? $"The token sees no other project of {_current.Organization.Name}." : null;
+            }
+            else
             {
                 // What was picked meanwhile stays picked; the one in use is offered also when the token does not list it.
                 Fill(Projects, projects.Any(p => p.Id == used.Id) ? projects : [used, .. projects], SelectedProject, o => SelectedProject = o);
@@ -256,7 +314,7 @@ public sealed partial class ChangeProjectViewModel : ObservableObject
                 return;
             }
 
-            Fill(Teams, teams, ConnectionSwitcher.DefaultTeam(teams, project.Name, _current.Team), o => SelectedTeam = o);
+            Fill(Teams, teams, ConnectionSwitcher.DefaultTeam(teams, project.Name, Adds ? null : _current.Team), o => SelectedTeam = o);
             TeamsError = teams.Count == 0 ? $"{project.Name} has no team the token can see. Pick another project." : null;
         }
         catch (AdoApiException ex) when (read == _teamReads)

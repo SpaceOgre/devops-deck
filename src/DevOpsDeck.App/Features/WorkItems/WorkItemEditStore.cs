@@ -44,23 +44,32 @@ public sealed class WorkItemEditStore : IUnsentDraft
 
     public string? ShowAction => null;
 
-    public string? Unsent
-    {
-        get
-        {
-            List<string> names = [.. _kept.Where(k => k.Key != _open?.Key).Select(k => k.Value.Edit.Base.Name)];
-            if (_open is { Form: { HasChanges: true } form })
-            {
-                names.Add(form.Name);
-            }
+    public string? Unsent => InWords(_ => true);
 
-            return names.Count switch
-            {
-                0 => null,
-                <= 3 => $"Changes to {WordText.Join(names)}, not saved",
-                _ => $"Changes to {WordText.Count(names.Count, "work item")}, not saved",
-            };
+    public string? UnsentIn(Uri organization, Guid projectId) => InWords(k => k.Organization == organization && k.Project == projectId);
+
+    public void DiscardIn(Uri organization, Guid projectId)
+    {
+        foreach (var key in _kept.Keys.Where(k => k.Organization == organization && k.Project == projectId).ToList())
+        {
+            _kept.Remove(key);
         }
+    }
+
+    private string? InWords(Func<Key, bool> isOf)
+    {
+        List<string> names = [.. _kept.Where(k => k.Key != _open?.Key && isOf(k.Key)).Select(k => k.Value.Edit.Base.Name)];
+        if (_open is { Form: { HasChanges: true } form, Key: var open } && isOf(open))
+        {
+            names.Add(form.Name);
+        }
+
+        return names.Count switch
+        {
+            0 => null,
+            <= 3 => $"Changes to {WordText.Join(names)}, not saved",
+            _ => $"Changes to {WordText.Count(names.Count, "work item")}, not saved",
+        };
     }
 
     /// <summary>What was typed for the item, unless another person did: a change of person asks and drops it, and this is the last guard.</summary>

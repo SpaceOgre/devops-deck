@@ -11,7 +11,7 @@ namespace DevOpsDeck.App.Features.Pipelines;
 public interface IApprovalContents
 {
     /// <summary>Whether it is not read at all, because Azure DevOps refused to show the repositories.</summary>
-    bool IsLeftOut { get; }
+    bool IsLeftOut(ActiveConnection connection);
 
     /// <summary>Whether it is in memory, so that <see cref="ReadAsync"/> sends nothing.</summary>
     bool IsKept(ActiveConnection connection, string running, string coming);

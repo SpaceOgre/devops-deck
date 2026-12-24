@@ -1,7 +1,7 @@
 <!--
   One work item row (part of the slice's public contract): home and the Sprints page show the same row. 48 px on two
   lines, as the pull request row. Line 1: the type's icon in its colour, the title (semibold on a story), the id and the
-  age. Line 2, starting under the title: the assignee (avatar and name, on every row of both pages, mine too;
+  age. Line 2, starting under the title: the project where home shows several (ProjectChip, which only trims), the assignee (avatar and name, on every row of both pages, mine too;
   "Unassigned" without an avatar), on a story that heads its tasks and bugs in a sprint other than
   its own "User Story in Sprint 23" (and its title greyed, muted, as Azure DevOps greys a parent from another sprint), then at the right the environment badges ("Test v2.8.0", in
   promotion order), a story's progress ("3/5 done", Sprints page only) and the state label. A task or bug under its story
@@ -45,6 +45,7 @@
                 <TextBlock c:PriorityRowPanel.DockRight="True" Classes="small muted" Text="{Binding Age}" VerticalAlignment="Center" />
             </c:PriorityRowPanel>
             <c:PriorityRowPanel Spacing="{StaticResource Space.2}" Margin="{StaticResource Inset.UnderTitle}" MinHeight="{StaticResource Size.Chip}">
+                <c:ProjectChip c:PriorityRowPanel.GiveWay="7" c:PriorityRowPanel.Minimum="{StaticResource Size.Row.Compact}" c:PriorityRowPanel.Drops="False" />
                 <DockPanel c:PriorityRowPanel.GiveWay="3" c:PriorityRowPanel.Minimum="{StaticResource Size.Avatar.Row}"
                            HorizontalSpacing="{StaticResource Space.1}" VerticalAlignment="Center">
                     <c:Avatar DockPanel.Dock="Left" Classes="row" Person="{Binding AssignedToPerson}" IsVisible="{Binding ShowsAssignee}" />

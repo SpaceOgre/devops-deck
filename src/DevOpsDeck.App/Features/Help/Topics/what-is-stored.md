@@ -20,6 +20,10 @@ A downloaded app asks GitHub once a day whether there is a new version. The requ
 
 In [Settings › Connection](place:settings-connection). The stored lists, the profile pictures, what the app has seen the token do and the files written for "Send to Claude" are deleted, and everything is read again. The pipeline runs you hid on My work show again. The token, the connection, your settings and your draft comments stay.
 
+## Several projects
+
+**Add a project…** in [Settings › Connection](place:settings-connection) adds one of the same organisation, up to four in all. My work and the notifications cover all of them; the other pages show the first. **What needs me** shows only your reviews, pull requests, failed runs and approvals there. **Remove…** deletes what is stored of that project on this computer; your draft comments stay.
+
 ## Change the project
 
 **Change…** in [Settings › Connection](place:settings-connection) asks for the project, its team and what happens to the team profile. A profile is made for one project, so another project removes it unless you choose **Keep it**. You can export it first. Another team in the same project keeps it.

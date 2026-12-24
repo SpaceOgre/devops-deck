@@ -469,7 +469,7 @@ public class DeploymentActionsTests
         await refreshed;
 
         pipeline.RunFollowUp();
-        await Assert.That(navigator.OpenedBeside.Select(r => r.ToString())).IsEquivalentTo(["pipelinerun:9080"]);
+        await Assert.That(navigator.OpenedBeside).IsEquivalentTo([DevOpsDeck.App.Features.Pipelines.PipelineRunItemTab.RefOf(9080, fixtures.Connection.ProjectId)]);
         await Assert.That(pipeline.LastResult).IsNull();
     }
 

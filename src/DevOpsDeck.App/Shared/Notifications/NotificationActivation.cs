@@ -15,7 +15,8 @@ namespace DevOpsDeck.App.Shared.Notifications;
 /// The item to open beside the page, with its project (none in a toast of a version before projects had one: the first
 /// project's); null for a summary (its kind's page) or the test.
 /// </param>
-public sealed record NotificationActivation(NotificationKind? Kind, ItemRef? Item)
+/// <param name="Project">The project a summary is of; null for an item's, and in a toast of a version before.</param>
+public sealed record NotificationActivation(NotificationKind? Kind, ItemRef? Item, Guid? Project = null)
 {
     /// <summary>The longest argument string read; anything longer is refused unread.</summary>
     public const int MaxLength = 200;
@@ -39,13 +40,14 @@ public sealed record NotificationActivation(NotificationKind? Kind, ItemRef? Ite
         }
 
         var kind = $"kind={NotificationKinds.Name(toast.Kind)}";
-        return toast.Item is not { } item || !IsValidItem(item) ? kind
+        return toast.Item is null ? toast.Project is { } of ? $"{kind}&project={of:N}" : kind
+            : toast.Item is not { } item || !IsValidItem(item) ? kind
             : (toast.Project ?? item.Project) is { } project ? $"{kind}&item={item.InProject}&project={project:N}"
             : $"{kind}&item={item.InProject}";
     }
 
     /// <summary>
-    /// Reads arguments handed back by Windows: exactly <c>kind=…</c>, optionally <c>&amp;item=kind:id</c> and with it <c>&amp;project=id</c>, each once, a
+    /// Reads arguments handed back by Windows: exactly <c>kind=…</c>, optionally <c>&amp;item=kind:id</c> and <c>&amp;project=id</c>, each once, a
     /// known kind (or <c>test</c>, without an item), an item kind of lower-case letters and an id of letters, digits and
     /// dashes, all within <see cref="MaxLength"/>. False for anything else.
     /// </summary>
@@ -87,14 +89,14 @@ public sealed record NotificationActivation(NotificationKind? Kind, ItemRef? Ite
             }
         }
 
-        if (kindText is null || (project is not null && itemText is null))
+        if (kindText is null)
         {
             return false;
         }
 
         if (string.Equals(kindText, TestKind, StringComparison.Ordinal))
         {
-            if (itemText is not null)
+            if (itemText is not null || project is not null)
             {
                 return false;
             }
@@ -119,7 +121,7 @@ public sealed record NotificationActivation(NotificationKind? Kind, ItemRef? Ite
             item = parsed with { Project = project };
         }
 
-        activation = new NotificationActivation(kind, item);
+        activation = new NotificationActivation(kind, item, item is null ? project : null);
         return true;
     }
 

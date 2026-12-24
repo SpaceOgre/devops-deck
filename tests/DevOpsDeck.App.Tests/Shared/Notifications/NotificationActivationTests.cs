@@ -10,6 +10,16 @@ public class NotificationActivationTests
         new(kind, "key", "Title with secrets", "Body with secrets", item, null, "https://dev.azure.com/sample-org/", 1, DateTimeOffset.MaxValue);
 
     [Test]
+    public async Task A_summary_carries_its_project()
+    {
+        var project = Guid.Parse("5a3c1e00-0000-4000-8000-000000000101");
+        await Assert.That(NotificationActivation.TryParse($"kind=review-requested&project={project:N}", out var summary)).IsTrue();
+        await Assert.That(summary).IsEqualTo(new NotificationActivation(NotificationKind.ReviewRequested, null, project));
+        await Assert.That(NotificationActivation.TryParse($"kind=review-requested&item=pullrequest:1&project={project:N}", out var item)).IsTrue();
+        await Assert.That((item!.Project, item.Item!.Value.Project)).IsEqualTo(((Guid?)null, (Guid?)project));
+    }
+
+    [Test]
     public async Task Every_kind_round_trips_with_its_item_and_nothing_else()
     {
         (NotificationKind, ItemRef)[] samples =
@@ -48,7 +58,7 @@ public class NotificationActivationTests
     }
 
     [Test]
-    [Arguments("kind=review-requested&project=5a3c1e00000040008000000000000101")]
+    [Arguments("project=5a3c1e00000040008000000000000101")]
     [Arguments("kind=test&project=5a3c1e00000040008000000000000101")]
     [Arguments("kind=review-requested&item=pullrequest:4821&project=")]
     [Arguments("kind=review-requested&item=pullrequest:4821&project=Sample")]

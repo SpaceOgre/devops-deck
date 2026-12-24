@@ -216,6 +216,31 @@ public class PaneKeysTests
     }
 
     [Test]
+    public async Task Alt_alone_with_a_number_chooses_a_project_the_page_has()
+    {
+        var map = new PaneKeyMap("!4821", PullRequestKeyboard.Kind, MyWorkKeyboard.Kinds) { ProjectChoices = 3 };
+        Key[] digits = [Key.D1, Key.D2, Key.D3, Key.D4, Key.D5];
+        for (var i = 0; i < digits.Length; i++)
+        {
+            foreach (var pane in new[] { Pane.List, Pane.Detail })
+            {
+                var route = PaneKeys.Route(pane, digits[i], KeyModifiers.Alt, map);
+                await Assert.That((route.Kind, route.Delta)).IsEqualTo(i < 3 ? (KeyRouteKind.ChooseProject, i + 1) : (KeyRouteKind.None, 0));
+            }
+
+            // Ctrl+Alt is AltGr, which types a character on many keyboards.
+            foreach (var other in new[] { KeyModifiers.Control | KeyModifiers.Alt, KeyModifiers.Alt | KeyModifiers.Shift, KeyModifiers.Alt | KeyModifiers.Meta, KeyModifiers.None })
+            {
+                await Assert.That(PaneKeys.ProjectFor(digits[i], other)).IsEqualTo(0);
+            }
+        }
+
+        // Alt with the keypad types a character by its number.
+        await Assert.That(PaneKeys.ProjectFor(Key.NumPad1, KeyModifiers.Alt)).IsEqualTo(0);
+        await Assert.That(PaneKeys.Route(Pane.List, Key.D1, KeyModifiers.Alt, map with { ProjectChoices = 0 }).Kind).IsEqualTo(KeyRouteKind.None);
+    }
+
+    [Test]
     public async Task A_key_of_another_kind_is_refused_with_a_notice_that_names_the_subject()
     {
         var map = new PaneKeyMap("!4821", PullRequestKeyboard.Kind, MyWorkKeyboard.Kinds);

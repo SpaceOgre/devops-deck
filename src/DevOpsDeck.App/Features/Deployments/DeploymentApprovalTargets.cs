@@ -72,15 +72,16 @@ public sealed class DeploymentApprovalTargets : IApprovalTargetsLease
         }
     }
 
-    public bool IsLeftOut => DeploymentsFeature.IsLeftOut(_settings.Current);
+    public bool IsLeftOut => DeploymentsFeature.IsLeftOut(_settings.Current, _connection.Key);
 
     // Holds the lease while it is needed and may be read. Whether that changed.
     private bool Follow(AppSettings settings)
     {
-        var wanted = _isNeeded && !DeploymentsFeature.IsLeftOut(settings);
+        var wanted = _isNeeded && !DeploymentsFeature.IsLeftOut(settings, _connection.Key);
         if (wanted && _lease is null)
         {
             _lease = DeploymentLists.Acquire(_connection, _sync);
+            _lease.IsBeside = IsBeside;
             _lease.IsPageVisible = _isPageVisible;
             _lease.Value.TargetsChanged += OnTargetsChanged;
             _lease.Value.Source.Refreshed += OnRefreshed;
@@ -106,6 +107,17 @@ public sealed class DeploymentApprovalTargets : IApprovalTargetsLease
         if (Follow(settings))
         {
             Changed?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    /// <summary>Whether the page shows this project beside another that comes first on it (<see cref="ProjectPace"/>).</summary>
+    public bool IsBeside
+    {
+        get;
+        set
+        {
+            field = value;
+            _lease?.IsBeside = value;
         }
     }
 
