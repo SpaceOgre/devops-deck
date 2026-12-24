@@ -67,44 +67,44 @@ so, the step that sends, and the kept texts: [Writing on the phone](android-writ
 
 ## What a screen reads
 
-Measured on the fixtures. Only what is on the screen is read; nothing is read in the background or on a timer.
+Measured on the fixtures. Only what is on the screen is read; nothing in the background or on a timer.
 
 | Screen | Requests | When |
 |---|---|---|
-| Connecting: Check it | 10: who the token belongs to, the projects, the teams, the teams you are in, the repositories, the sprints, one picture, one name, one run, one test run. Not tried again by themselves | The button; also "Change" in Settings |
+| Connecting: Check it | 10: who the token belongs to, the projects, the teams, the teams you are in, the repositories, the sprints, one picture, one name, one run, one test run. | The button; also "Change" in Settings |
 | Connecting: another project | 2: its teams, and the ones you are in | Chosen |
 | Settings | None | |
 | My work | 2 lists, 3 for each pull request in them, 1 for the sprints, 1 query and 1 or 2 batches of work items, 2 for each work item type not seen before; 1 for who is signed in while that is not known. The fixtures' 7 pull requests and 9 work items: 36. And [what waits and what failed](#what-my-work-has-of-them): 15, then 2 at each refresh | Opened or come back to when what is shown is older than 2 minutes; pulled down |
 | A whole list from My work | None of its own: it shows what My work holds | As My work |
-| Pipelines | 1 list (at most 200 runs of the last 7 days), and the stages of the runs that are not known yet. The fixtures' 24 runs: 18. Mine, Everyone and a pipeline: none | As My work |
+| Pipelines | 1 list (at most 200 runs of the last 7 days), and the stages of the runs that are not known yet. The fixtures' 24 runs: 18. Mine, Everyone, a pipeline: none | As My work |
 | A run | 1 for itself and 1 for its stages, 1 for each stage an approval stopped, 1 for its test runs when a job of it failed or it partly succeeded and 1 for each of those with failures (at most 5). 1 more for its stages when it ended between the two answers. A finished one after that: 1, while it did not finish again. **While a stage waits**, 1 for the approvals at every return, and the run again when the approval is gone | As a pull request |
-| A step's log | 1; 3 when it is over 2 MB, and at most 6 when its last lines are much longer than its first. None again for a step that is finished | Opened, or pulled down |
+| A step's log | 1; 3 when it is over 2 MB, and at most 6 when its last lines are much longer than its first. None again for a finished step | Opened, or pulled down |
 | Deployments ([with a profile](android-team.md)) | The runs lists of the targets' pipelines, the unfinished runs, and the stages not known yet; the approvals when one waits. The fixtures' 9 targets: 32, then 14 at a refresh. **While an approval waits**, 1 at every return, and all of it when that approval is gone | As My work |
-| Releases (with a profile) | The sprints, the repositories, the tags with their dates, and the deployments as above. The fixtures: 38 as the first thing read, 7 after Deployments; 16 at a refresh. Another sprint, or older versions: none | As My work |
+| Releases (with a profile) | The sprints, the repositories, the tags with their dates, and the deployments as above. The fixtures: 38 as the first thing read, 7 after Deployments; 16 at a refresh. Another sprint, older versions: none | As My work |
 | A version | What Releases reads when it is due, then its commits, their work items and those of older patches, and 2 for the team's backlog levels when no screen read them in the last hour. v2.8.0: 19 more, so 57 as the first thing read (from a link); 20 at a refresh. 2 more, once, for a link to a version that none of the tags read before has | As a pull request |
 | Pull requests | The same lists without the work items: nothing after My work | As My work |
 | A pull request | 4 for itself, 2 for its files, 1 or 2 for its work items, 2 for each new type, 1 for the mentioned people and 1 for each mentioned pull request, all at once: the tabs need no more. !4821: 17 | Opened or come back to when what is shown is older than 2 minutes; pulled down |
-| A file | At most 2 (before and after). None for one of the last 5 files read of an open pull request, while it is the same version | Opened, when it was not read yet; and what its pull request needs, as above |
-| Sprints | The sprints, who is signed in, the team's areas, 1 query, the team's settings and its backlog levels, 1 or 2 batches of work items, 1 query for all that is under the stories and 1 batch when some of it is in another sprint, 2 for each new type. The fixtures, as the first thing read: 17. Another sprint after that: 5. The backlog: 9 | Opened or come back to when what is shown is older than 2 minutes; pulled down; another sprint chosen. Everyone, Mine and the filter: none |
+| A file | At most 2 (before and after). None for one of the last 5 files read of an open pull request, at the same version | Opened, when it was not read yet; and what its pull request needs, as above |
+| Sprints | The sprints, who is signed in, the team's areas, 1 query, the team's settings and its backlog levels, 1 or 2 batches of work items, 1 query for all that is under the stories and 1 batch when some of it is in another sprint, 2 for each new type. The fixtures, as the first thing read: 17. Another sprint after that: 5. The backlog: 9 | Opened or come back to when what is shown is older than 2 minutes; pulled down; another sprint chosen. Everyone, Mine, the filter: none |
 | A work item | 2 for itself and its texts, 1 for its parent and what is under it, 1 for its comments, 1 for each linked pull request (at most 20), 2 for each new type, and the names of who and what its texts mention. As the first thing read: 9 to 14 | As a pull request |
 | A project's name | 1 (`_apis/projects/{id}`), once in a run: is it this project, renamed, or another one | A work item names another project than the one connected |
-| Search | None while typing, and none when a tab is chosen. 1 for each time Azure DevOps is asked, 1 for Show more, and only for the tab that is shown | Enter, or the button |
+| Search | None while typing or when a tab is chosen. 1 for each time Azure DevOps is asked, 1 for Show more, and only for the tab that is shown | Enter, or the button |
 | Search in one repository | As Search, only the code; and 1 for the repositories when they are not read yet (after a restart, say), sent when it opens. Widening it: none | As Search |
 | Code | 1: the repositories | Opened or come back to when what is shown is older than 2 minutes; pulled down |
-| A folder | 1 for the folder, never what is in the folders under it, and 1 for its README when there is one and it is another than the one read. 1 for the repositories when its name is not known yet (from a link, or after a restart) | As Code |
+| A folder | 1 for the folder, never what is in the folders under it, and 1 for its README when there is one and it is another than the one read. 1 for the repositories when its name is not known yet | As Code |
 | The branches | 1 | The chooser is opened, by the same rule |
 | Code from another app's link | 1: the repositories, when they were not read yet or are due; then as a folder | Opened |
 | A file on a branch | 1 (at most 1 MB is read), and the repositories as for a folder. A link to a path is asked for as a folder first, because it does not say which it is: 1 more | As Code |
 | Writing a comment | What its item needs, when that is not there or due. The preview: none. [Sending](android-writing.md#the-send-step): the write (and before one on a work item 1 read of its project), then the comments: 1 for a work item and the names in its texts, 4 for a pull request | The button |
-| Changing a state | [The change](android-writing.md#the-state-of-a-work-item) and 1 read of its project before it, then the item: 2. What else shows it is read when it is shown next | A state, its question or Undo is tapped |
-| Pictures of people | 1 for each person, once in a run; at most 3 at a time | When their row is drawn |
-| Pictures in a text | 1 each, only from the organisation's own host; others show a placeholder | When drawn |
+| Changing a state | 1 read of its project and [the change](android-writing.md#the-state-of-a-work-item), then the item: 2 | A state, its question or Undo is tapped |
+| Pictures of people | 1 for each person, once in a run; 3 at a time | When their row is drawn |
+| Pictures in a text | 1 each, only from the organisation's own host; others: a placeholder | When drawn |
 
 **When something is read again** is one rule, `Load.IsDue`, for the lists, a sprint, a pull request, a work item, the code and a file. Every tap on a tab and
 every return to the app asks it (`ScreenView.Opened`), so what it lets through is sent at every tap:
 
 - What is younger than 2 minutes is not read again, except a stored list or sprint, which is read after
-  a restart however new it is ([why](android-my-work.md#the-page)), and what shows an item whose state [was changed](android-writing.md#the-state-of-a-work-item). The screens say "Updated 09:41", and ages move on by themselves
+  a restart however new it is ([why](android-my-work.md#the-page)), and what shows an item whose state was changed. The screens say "Updated 09:41", and ages move on by themselves
   (`AgeText`); nothing is read by a timer.
 - A refused token is not tried again, and Azure DevOps is left alone until the time it named, or for a minute. In a pull
   request that holds for all its parts, whichever was told so (`PullRequestPage.Stops`), and in the code for all of it (`CodeStops`).

@@ -17,6 +17,7 @@ internal sealed class InventedApp : IDisposable
     internal const string Address = "https://dev.azure.com/fabrikam-sample";
 
     private readonly Func<HttpMessageHandler, HttpMessageHandler>? _network;
+    private readonly List<PhoneApp> _stopped = [];
 
     /// <param name="startsConnected">The first start has a connection.</param>
     /// <param name="secrets">Around the store of a real build, which has room for one token.</param>
@@ -59,6 +60,7 @@ internal sealed class InventedApp : IDisposable
     public PhoneApp Again()
     {
         App.Dispose();
+        _stopped.Add(App);
         return App = Start();
     }
 
@@ -67,6 +69,13 @@ internal sealed class InventedApp : IDisposable
         App.Dispose();
         Invented.Dispose();
         App.Lists.InUse.Wait();
+        foreach (var app in _stopped.Append(App))
+        {
+            // Waits for a write that is on its way, and lets none come after it: the folder is deleted now.
+            app.Texts.Turn(on: false);
+            app.Unsure.Turn(on: false);
+        }
+
         if (Directory.Exists(Folder))
         {
             Directory.Delete(Folder, recursive: true);
