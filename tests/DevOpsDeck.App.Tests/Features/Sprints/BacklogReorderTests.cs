@@ -714,8 +714,30 @@ public class BacklogReorderTests
             var test = fixtures.Services();
             var page = await BacklogViewTests.OpenBacklogAsync(test);
             var backlog = new Backlog { Fixtures = fixtures, Services = test, Page = page };
+            fixtures.Capture.MapBody = backlog.Live;
             backlog.Select(select);
             return backlog;
+        }
+
+        private readonly List<(int Id, StoryNeighbours To)> _accepted = [];
+
+        // A move Azure DevOps accepted is in every read after it, as the fixtures, which never change, would not say.
+        // Otherwise a test's result hangs on whether a read comes between two moves.
+        private string Live(string uri, string text)
+        {
+            if (uri.Contains("/workitemsorder", StringComparison.Ordinal))
+            {
+                var sent = System.Text.Json.Nodes.JsonNode.Parse(Sent[^1].Body)!;
+                _accepted.Add(((int)sent["ids"]![0]!, new((int)sent["previousId"]!, (int)sent["nextId"]!)));
+            }
+            else if (uri.Contains("top=401", StringComparison.Ordinal))
+            {
+                IReadOnlyList<int> ids = [.. System.Text.Json.Nodes.JsonNode.Parse(text)!["workItems"]!.AsArray().Select(i => (int)i!["id"]!)];
+                ids = _accepted.Where(m => ids.Contains(m.Id)).Aggregate(ids, (order, move) => BacklogOrder.Put(order, move.Id, move.To));
+                return $$"""{"queryType":"flat","workItems":[{{string.Join(',', ids.Select(i => $$"""{"id":{{i}}}"""))}}]}""";
+            }
+
+            return text;
         }
 
         // The backlog group's rows.

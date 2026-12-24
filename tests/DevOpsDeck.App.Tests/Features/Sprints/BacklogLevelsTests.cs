@@ -300,9 +300,6 @@ public class BacklogLevelsTests
         await Assert.That(page.Board.MoveStory(BacklogOrder.Top)).IsEqualTo(OrderReasons.AskedReason);
         if (confirm)
         {
-            // The read after the first move is done, so only the one after the placement shows its place.
-            await page.Services.Sync.WhenSettledAsync();
-            page.GivePlace(4326);
             await page.ConfirmAsync();
             await Assert.That(page.Actions.LastResult!.Message).IsEqualTo("Placed Idea 4326, now 5 of 6.");
             await Assert.That(page.Sent.Count).IsEqualTo(2);
@@ -894,6 +891,7 @@ public class BacklogLevelsTests
             var fixtures = new DefaultFixtures(withApprovals: false, otherTeam: otherTeam);
             var test = fixtures.Services();
             var opened = new Level { Fixtures = fixtures, Services = test, Page = await BacklogViewTests.OpenBacklogAsync(test) };
+            fixtures.Capture.MapBody = opened.Live;
             if (level is not null)
             {
                 await opened.ShowAsync(level);
@@ -931,18 +929,46 @@ public class BacklogLevelsTests
         public List<string> Finished() =>
             [.. Fixtures.Capture.Bodies.Where(b => b.Uri.Contains("/wiql", StringComparison.Ordinal) && b.Body.Contains("[System.State] IN (", StringComparison.Ordinal)).Select(b => b.Body)];
 
-        // Azure DevOps gives the item a value once it is placed: every read from now on has one.
-        public void GivePlace(int id) => Fixtures.Capture.MapBody = (uri, text) => uri.Contains("workitemsbatch", StringComparison.Ordinal)
-            ? text.Replace($"\"System.Id\": {id},", $"\"System.Id\": {id}, \"Microsoft.VSTS.Common.StackRank\": 9999.0,", StringComparison.Ordinal) : text;
+        // Somebody else gave the item a place: every read from now on has one.
+        public void GivePlace(int id) => _ranked.Add(id);
 
-        // The two have changed places in every read of the level's order from now on.
-        public void SwapInList(int one, int other) => Fixtures.Capture.MapBody = (uri, text) => uri.Contains("top=401", StringComparison.Ordinal)
-            ? text.Replace($"{one}", "#", StringComparison.Ordinal).Replace($"{other}", $"{one}", StringComparison.Ordinal).Replace("#", $"{other}", StringComparison.Ordinal) : text;
+        // The two have changed places in every read of the ideas' order from now on.
+        public void SwapInList(int one, int other) => Reorder([.. _ideas.Select(i => i == one ? other : i == other ? one : i)]);
 
-        // Every read of the ideas' order from now on.
-        public void Reorder(params int[] order) => Fixtures.Capture.MapBody = (uri, text) =>
-            uri.Contains("top=401", StringComparison.Ordinal) && text.Contains("4320", StringComparison.Ordinal)
-                ? $$"""{"queryType":"flat","workItems":[{{string.Join(',', order.Select(i => $$"""{"id":{{i}}}"""))}}]}""" : text;
+        // What every read of the ideas' order says from now on, until a move is accepted.
+        public void Reorder(params int[] order) => _ideas = [.. order];
+
+        private List<int> _ideas = [4320, 4321, 4322, 4323, 4324, 4325, 4326];
+        private readonly HashSet<int> _ranked = [];
+
+        // The ideas as Azure DevOps keeps them: a move it accepted is in every read after it, as the fixtures, which never
+        // change, would not say. Otherwise a test's result hangs on whether a read comes between two moves.
+        private string Live(string uri, string text)
+        {
+            if (uri.Contains("/workitemsorder", StringComparison.Ordinal))
+            {
+                var sent = System.Text.Json.Nodes.JsonNode.Parse(Sent[^1].Body)!;
+                var id = (int)sent["ids"]![0]!;
+                if (_ideas.Contains(id))
+                {
+                    _ideas = [.. BacklogOrder.Put(_ideas, id, new((int)sent["previousId"]!, (int)sent["nextId"]!))];
+                    _ranked.Add(id);
+                }
+            }
+            else if (uri.Contains("top=401", StringComparison.Ordinal) && text.Contains("4320", StringComparison.Ordinal))
+            {
+                return $$"""{"queryType":"flat","workItems":[{{string.Join(',', _ideas.Select(i => $$"""{"id":{{i}}}"""))}}]}""";
+            }
+            else if (uri.Contains("workitemsbatch", StringComparison.Ordinal))
+            {
+                foreach (var id in _ranked.Where(i => i is 4325 or 4326))
+                {
+                    text = text.Replace($"\"System.Id\": {id},", $"\"System.Id\": {id}, \"Microsoft.VSTS.Common.StackRank\": 9999.0,", StringComparison.Ordinal);
+                }
+            }
+
+            return text;
+        }
 
         // The selected item goes up one place, and its request is held.
         public async Task<TaskCompletionSource> HoldFirstMoveAsync()

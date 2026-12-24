@@ -119,13 +119,7 @@ public class OrderQueueTests
         public void Go(List<Step> steps, int moves)
         {
             var state = new State();
-            foreach (var step in steps)
-            {
-                if (!state.Do(step))
-                {
-                    return;
-                }
-            }
+            steps.ForEach(state.Do);
 
             if (Wrong.Count > 5)
             {
@@ -157,13 +151,26 @@ public class OrderQueueTests
 
             if (moves < Moves)
             {
-                if (state.IsOpen)
+                // The pause matters only to a further press on the same item: any other step ends it anyway.
+                var paused = steps is [.., { Kind: 'S' }];
+                if (paused)
                 {
-                    next.Add(new('S'));
+                    next.Clear();
+                }
+                else
+                {
+                    if (state.CanUndo)
+                    {
+                        next.Add(new('U'));
+                    }
+
+                    if (state.OpenId is { } open)
+                    {
+                        next.Add(new('S', open));
+                    }
                 }
 
-                next.Add(new('U'));
-                next.AddRange(from id in _items from target in Enumerable.Range(0, 4) select new Step('P', id, target));
+                next.AddRange(from id in paused ? [steps[^1].Id] : _items from target in state.Targets(id) select new Step('P', id, target));
             }
 
             foreach (var step in next)
@@ -186,26 +193,38 @@ public class OrderQueueTests
 
         public string? Wrong { get; private set; }
 
-        public bool IsOpen => _queue.Open is not null;
+        public int? OpenId => _queue.Open?.Id;
 
         public bool Waits => _queue.All.Count > 0;
 
-        // False for a step that cannot be taken now.
-        public bool Do(Step step)
+        public void Do(Step step)
         {
             switch (step.Kind)
             {
                 case 'P':
-                    return Press(step.Id, step.Target);
+                    Press(step.Id, step.Target);
+                    break;
                 case 'U':
-                    return Undo();
+                    Undo();
+                    break;
                 case 'S':
                     _queue.Seal();
-                    return true;
+                    break;
                 default:
                     Answer(step.Kind == 'A');
-                    return true;
+                    break;
             }
+        }
+
+        public bool CanUndo =>
+            // Offered after the last accepted move, and refused by the board when the item waits to be moved again.
+            _undo is null && _undoable is { } done && !_queue.HasUnsent(done.Id)
+                && BacklogOrder.NeighboursOf(_server, done.Id) == done.To && BacklogOrder.CanGoBetween(_server, done.Id, done.From);
+
+        public IEnumerable<int> Targets(int id)
+        {
+            var order = Shown(id);
+            return Enumerable.Range(0, order.Ids.Count).Where(t => t != order.Index);
         }
 
         public string? AtEnd()
@@ -220,7 +239,7 @@ public class OrderQueueTests
             return _seenBeforeUndo is { } before && !_otherRefused && !before.SequenceEqual(_server) ? $"seen {Text(before)}, but it became {Text(_server)}" : null;
         }
 
-        private bool Press(int id, int target)
+        private void Press(int id, int target)
         {
             if (_queue.Open is { } open && open.Id != id)
             {
@@ -228,11 +247,6 @@ public class OrderQueueTests
             }
 
             var order = Shown(id);
-            if (target >= order.Ids.Count || target == order.Index)
-            {
-                return false;
-            }
-
             var made = _queue.Press(id, target, () => Shown(id), (at, after) => Change(at.IsUnplaced ? [.. at.Ids.Where(i => i != id)] : at.Ids, id, after));
             if (made?.WasUnplaced == true)
             {
@@ -246,24 +260,14 @@ public class OrderQueueTests
             {
                 Wrong = $"put {id} at {target}: shows {Text(_seen)}, not {Text(wanted)}";
             }
-
-            return true;
         }
 
-        private bool Undo()
+        private void Undo()
         {
-            // Offered after the last accepted move, and refused by the board when the item waits to be moved again.
-            if (_undo is not null || _undoable is not { } done || _queue.HasUnsent(done.Id)
-                || BacklogOrder.NeighboursOf(_server, done.Id) != done.To || !BacklogOrder.CanGoBetween(_server, done.Id, done.From))
-            {
-                return false;
-            }
-
             _seenBeforeUndo = Overlay();
-            _undo = done.Reverse();
+            _undo = _undoable!.Reverse();
             _undoable = null;
             _queue.AddSending(_undo);
-            return true;
         }
 
         private void Answer(bool accepted)

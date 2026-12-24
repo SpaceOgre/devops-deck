@@ -362,9 +362,9 @@ public sealed partial class BacklogBoard
                 await BacklogMoveSend.CheckNowAsync(Connection, _sync, _time, LevelId, change, cancellationToken);
                 _readFirst = false;
             }
-            else if (change.WasUnplaced && NotSendable(change) is { } why)
+            else if (NotSendable(change) is { } why)
             {
-                // The list was read again while the dialog was open.
+                // The list was read again while the dialog was open, or since it was checked.
                 throw BacklogMoveSend.NotSent(change, why);
             }
 
