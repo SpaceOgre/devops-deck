@@ -120,6 +120,8 @@ public partial class ConfirmDialogPlainWordsTests
         new("rerun failed jobs", [typeof(RerunFailedJobs)], "home", ["select-failed-run", "rerun-failed"], [" · "]),
         new("run new", [typeof(RunPipeline)], "pipelines", ["run-pipeline:41", "branch:feature/retry-policy", "variable:runIntegrationTests=true", "check"],
             ["feature/retry-policy", "runIntegrationTests = \"true\""]),
+        new("tag a version", [typeof(DevOpsDeck.App.Features.Releases.TagVersion)], "releases", ["select-version:v2.9.0", "tag-version", "message:Invented message"],
+            ["the tag v2.9.0 in orders-api", "\"Round order totals per line\" of main", "with the message \"Invented message\"", "Pipelines that start on a new tag will start", "10 commits since v2.8.0", "orders-api · Prod: runs v2.7.1"]),
         new("deploy", [typeof(DeployToTarget)], "deployments", ["select-target:orders-api/Prod", "deploy", "mode:Hotfix", "check"], ["orders-api", "Prod", "Hotfix"]),
         new("deploy a branch", [typeof(DeployToTarget)], "deployments", ["select-target:orders-api/Test", "deploy", "mode:Trial", "branch:feature/export-retry", "check"],
             ["feature/export-retry @ 3f9c2ab", "Latest commit of feature/export-retry: Keep the budget per tenant (3f9c2ab) by Alex Example", "This commit is what is deployed.", "a branch has no version"]),

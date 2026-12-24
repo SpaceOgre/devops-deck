@@ -38,8 +38,10 @@
                                       Content="Open the run" Click="OnRunClick" ToolTip.Tip="{Binding ((items:ItemLink)Value).ToolTip}" />
                     </c:AttentionBox>
 
-                    <!-- None sends anything to Azure DevOps. -->
-                    <c:ActionRow Subject="{Binding Selected.Key, FallbackValue={x:Null}}" More="{Binding Top.More}" Reason="{Binding CopyIdAction.UnavailableReason}" />
+                    <!-- The next version's one main button opens its dialog; the rest sends nothing. -->
+                    <c:ActionRow Subject="{Binding Selected.Key, FallbackValue={x:Null}}" More="{Binding Top.More}" Reason="{Binding CopyIdAction.UnavailableReason}">
+                        <c:ActionButton Classes="primary" For="{Binding TagAction}" Text="{Binding Top.TagText}" c:ActionRow.IsOffered="{Binding Top.OffersTag}" />
+                    </c:ActionRow>
 
                     <!-- Where it is deployed: the profile's environments, in promotion order. -->
                     <ItemsControl ItemsSource="{Binding EnvironmentLines}" IsVisible="{Binding EnvironmentLines.Count}">

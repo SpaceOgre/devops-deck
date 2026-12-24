@@ -218,6 +218,27 @@ public sealed class BuildClient(AdoHttp http, Guid ownProjectId = default)
     }
 
     /// <summary>
+    /// The newest <paramref name="top"/> runs of one repository's branch or tag, newest queued first (Builds - List with
+    /// <c>repositoryId</c>, <c>repositoryType=TfsGit</c> and <c>branchName</c>): <paramref name="refName"/> is the full name
+    /// (<c>refs/heads/main</c>, <c>refs/tags/v2.8.0</c>). One request; fewer than <paramref name="top"/> back are all there are.
+    /// </summary>
+    public async Task<IReadOnlyList<Build>> ListRepositoryRunsAsync(
+        string project, Guid repositoryId, string refName, int top, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(refName);
+        ArgumentOutOfRangeException.ThrowIfLessThan(top, 1);
+        var query = new AdoQuery
+        {
+            { "repositoryId", repositoryId.ToString("D") },
+            { "repositoryType", "TfsGit" },
+            { "branchName", refName },
+            { "queryOrder", "queueTimeDescending" },
+            { "$top", top.ToString(CultureInfo.InvariantCulture) },
+        };
+        return await ReadAsync(project, query, top, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
     /// The query <see cref="ListDefinitionRunsAsync"/> sends. <c>definitions</c> and <c>tagFilters</c> are comma-delimited
     /// lists, so a tag holding a comma is refused rather than split into two.
     /// </summary>

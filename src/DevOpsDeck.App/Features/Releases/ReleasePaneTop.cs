@@ -48,6 +48,11 @@ public sealed class ReleasePaneTop : ObservableObject
     ];
 
     /// <summary>A list or the contents were read again, or could not be.</summary>
+    /// <summary>Whether the version can be tagged here: the pane's one main button.</summary>
+    public bool OffersTag => _pane.TagAction.CanRun;
+
+    public string TagText => $"Tag {_pane.Selected?.Name}…";
+
     internal void RefreshRead() => OnPropertyChanged(nameof(IsReadOld));
 
     /// <summary>Another version, or what is known of it changed.</summary>
