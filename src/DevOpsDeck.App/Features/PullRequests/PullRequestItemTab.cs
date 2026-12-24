@@ -44,16 +44,25 @@ public sealed class PullRequestItemTab : ItemTab<PullRequestItemTab.Read>, IPull
             }
         };
         KeepUp(services.Sync.Visibility, () => connection.Http.LastRateLimit, () => services.Actions.IsBusy);
+        _details = PullRequestDetailReads.For(connection, services.Sync.Time);
         _sightings = ListSightings.For(connection);
         _sightings.ItemsSeen += OnSeen;
         _sightings.RunsChanged += OnRunsChanged;
     }
 
     private readonly ListSightings _sightings;
+    private readonly PullRequestDetailReads _details;
     private bool _polling;
 
     // A list showed a run of this pull request start or finish: the next poll reads by id, as a list's row may be older.
     private bool _byIdWanted;
+
+    // While it is shown, the list that holds it reads all of it at every refresh, for this tab too.
+    protected override void ShownChanged()
+    {
+        _details.Shows(this, IsShown ? Id : null);
+        base.ShownChanged();
+    }
 
     protected override bool CanChange => _row?.Snapshot is { State: PullRequestState.Active };
 
@@ -115,6 +124,9 @@ public sealed class PullRequestItemTab : ItemTab<PullRequestItemTab.Read>, IPull
         }
     }
 
+    // The read a write started, which the tab's next read by id takes.
+    private Task<PullRequestById>? _written;
+
     // Whether the last read was by id: it brought the details and threads, which F5's pane refresh then does not read again.
     private bool _readById;
 
@@ -150,15 +162,17 @@ public sealed class PullRequestItemTab : ItemTab<PullRequestItemTab.Read>, IPull
     internal static PullRequestSnapshot? FindListed(ActiveConnection connection, int id) =>
         RunningPullRequests.Of(connection).Where(list => !list.IsAbandoned).Select(list => list.Find(id)).FirstOrDefault(pr => pr is not null);
 
-    /// <summary>After an action on it: this tab reads it again, and the list it came from (if one is shown) refreshes too.</summary>
+    /// <summary>
+    /// After an action on it: it is read by id once, for this tab and for its row in every running list
+    /// (<see cref="WrittenPullRequests"/>), also when the tab closes meanwhile.
+    /// </summary>
     public void RefreshFor(PullRequestRowViewModel row)
     {
         ArgumentNullException.ThrowIfNull(row);
         // By id: a list row, also of a list that is not shown and so not refreshed, may be from before the write.
+        _details.Written(row.Id);
+        _written = WrittenPullRequests.For(Connection).ReadAsync(row);
         ReloadItem();
-        PullRequestLists.Peek(Connection)?.RefreshFor(row);
-        // The tab may be beside the merge queue page, whose queue the write can change (auto-complete, a vote, a priority).
-        MergeQueue.MergeQueueLists.Peek(Connection)?.RefreshNow();
     }
 
     /// <summary>This tab's own last read, or that of a shown list that holds it.</summary>
@@ -169,6 +183,7 @@ public sealed class PullRequestItemTab : ItemTab<PullRequestItemTab.Read>, IPull
     {
         ArgumentNullException.ThrowIfNull(row);
         // By id: a list row, also of a list that is not shown and so not refreshed, may be from before the write.
+        _details.Written(row.Id);
         ReloadItem();
         if (PullRequestLists.Peek(Connection) is { } lists)
         {
@@ -196,7 +211,8 @@ public sealed class PullRequestItemTab : ItemTab<PullRequestItemTab.Read>, IPull
         var held = new List<(PullRequestSnapshot, DateTimeOffset?, bool)>();
         foreach (var list in RunningPullRequests.Of(Connection).Where(list => !list.IsAbandoned))
         {
-            if (list.Find(Id) is { } snapshot)
+            // Not one whose details the list kept from an earlier read: the tab then reads its own.
+            if (list.Find(Id) is { DetailsReadAt: null } snapshot)
             {
                 held.Add((snapshot, list.Source.LastUpdated, list.Source.IsPageVisible));
             }
@@ -223,7 +239,11 @@ public sealed class PullRequestItemTab : ItemTab<PullRequestItemTab.Read>, IPull
 
     protected override async Task<Read> ReadByIdAsync(CancellationToken cancellationToken)
     {
-        var details = await LoadPullRequests.ByIdAsync(Connection, Id, cancellationToken);
+        var written = _written;
+        _written = null;
+        var details = written is null
+            ? await LoadPullRequests.ByIdAsync(Connection, Id, cancellationToken)
+            : (await written.WaitAsync(cancellationToken)).Details;
         return new Read(details.Snapshot, details.Threads, Now);
     }
 
@@ -288,6 +308,7 @@ public sealed class PullRequestItemTab : ItemTab<PullRequestItemTab.Read>, IPull
     {
         if (disposing && !IsDisposed)
         {
+            _details.Shows(this, null);
             _sightings.ItemsSeen -= OnSeen;
             _sightings.RunsChanged -= OnRunsChanged;
             Detail.Dispose();

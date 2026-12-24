@@ -227,7 +227,7 @@ public sealed partial class PullRequestRowViewModel(int id) : FetchedRow, IPaneS
 
     /// <summary>
     /// Whether the detail pane should load this row's threads, statuses and policies itself: the list did not (Other,
-    /// or past <see cref="LoadPullRequests.MaxDetailedRows"/>), or a refresh made the ones loaded before outdated.
+    /// or past <see cref="LoadPullRequests.MaxDetailedRows"/>), it kept those of an earlier read, or a refresh made the ones loaded before outdated.
     /// </summary>
     public bool NeedsDetails => Snapshot is { DetailsLoaded: false } || DetailsOutdated;
 
@@ -430,10 +430,12 @@ public sealed partial class PullRequestRowViewModel(int id) : FetchedRow, IPaneS
             FilesOutdated = false;
         }
 
-        if (pr.DetailsLoaded || !_detailsOnDemand || Snapshot is not { DetailsLoaded: true } old)
+        // Details the list kept from an earlier read are the row's, not a pane's: selected, it reads its own.
+        var areKept = pr.DetailsReadAt is not null;
+        if ((pr.DetailsLoaded && !areKept) || !_detailsOnDemand || Snapshot is not { DetailsLoaded: true } old)
         {
             _detailsOnDemand = false;
-            DetailsOutdated = false;
+            DetailsOutdated = areKept;
             Show(pr, now);
             return;
         }
@@ -442,7 +444,7 @@ public sealed partial class PullRequestRowViewModel(int id) : FetchedRow, IPaneS
         {
             // Not selected: the details loaded for it are dropped with the refresh, and load again when it is selected.
             _detailsOnDemand = false;
-            DetailsOutdated = false;
+            DetailsOutdated = areKept;
             Show(pr, now);
             return;
         }
@@ -461,6 +463,7 @@ public sealed partial class PullRequestRowViewModel(int id) : FetchedRow, IPaneS
             DetailsLoaded = true,
             MergePolicy = old.MergePolicy,
             CreatorVoteCounts = old.CreatorVoteCounts,
+            DetailsReadAt = old.DetailsReadAt,
         }, now);
     }
 

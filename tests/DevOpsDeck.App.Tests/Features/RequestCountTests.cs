@@ -736,10 +736,11 @@ public class RequestCountTests
         await Assert.That(selected.Count(r => r.Contains("branchName=", StringComparison.Ordinal))).IsEqualTo(1);
         await Assert.That(selected.Count(r => r.Contains("/statuses", StringComparison.Ordinal) || r.Contains("policy/evaluations", StringComparison.Ordinal))).IsEqualTo(0);
 
-        // Refreshing: the two lists (2), each of the 7 pull requests' threads, statuses and evaluations (21), and the
-        // selection's work item links, batch and newer runs (3), 26 in all. The selection uses the list's threads.
-        await Assert.That(refreshed.Count).IsEqualTo(26);
-        await Assert.That(refreshed.Count(r => r.Contains("/statuses", StringComparison.Ordinal))).IsEqualTo(7);
+        // Refreshing: the two lists (2), the threads, statuses and evaluations of the selected one and the 3 that wait for
+        // my review (12), the statuses of !4817 in the merge queue (1), and the selection's work item links, batch and newer
+        // runs (3), 18 in all. The selection uses the list's threads.
+        await Assert.That(refreshed.Count).IsEqualTo(18);
+        await Assert.That(refreshed.Count(r => r.Contains("/statuses", StringComparison.Ordinal))).IsEqualTo(5);
 
         await Assert.That(detail.Checks.Entries.Count(c => c.IsLink)).IsEqualTo(2);
         await Assert.That(fixtures.Requests.Skip(before).Any(r => r.Contains("_apis/build/", StringComparison.Ordinal) && !r.Contains("branchName=", StringComparison.Ordinal))).IsFalse();
@@ -1655,7 +1656,9 @@ public class RequestCountTests
         await Assert.That(Count(poll, "/pullRequests/4821/threads")).IsEqualTo(1);
         await Assert.That(Count(poll, "/pullRequests/4821/workitems")).IsEqualTo(1);
         await Assert.That(Count(poll, "_apis/git/pullrequests/4821?")).IsEqualTo(0);
-        await Assert.That(f5.Count - poll.Count).IsEqualTo(1);
+        // Of my other pull requests the poll reads only what moves: not !4809 and !4802 (6), and of !4817 the statuses its
+        // merge queue posts (2 less).
+        await Assert.That(f5.Count - poll.Count).IsEqualTo(9);
     }
 
     [Test]

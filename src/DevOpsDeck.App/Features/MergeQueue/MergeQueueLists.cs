@@ -16,7 +16,7 @@ namespace DevOpsDeck.App.Features.MergeQueue;
 /// time is not known yet (<see cref="MergeQueueJoinTimes"/>, kept per connection across leases), plus the repositories once
 /// a day (shared with the pull request lists).
 /// </summary>
-public sealed partial class MergeQueueLists : ConnectionList<PullRequestList>
+public sealed partial class MergeQueueLists : ConnectionList<PullRequestList>, IDisposable
 {
     /// <summary>How often the queue is read while the page is shown: a queue moves in minutes, a refresh costs a call per pull request.</summary>
     public static readonly TimeSpan VisibleInterval = TimeSpan.FromSeconds(60);
@@ -27,6 +27,7 @@ public sealed partial class MergeQueueLists : ConnectionList<PullRequestList>
     private static readonly ConnectionShared<MergeQueueLists> _shared = new();
 
     private readonly RepositoryDefaultBranches _defaults;
+    private readonly WrittenPullRequests _written;
 
     /// <summary>When each queued pull request joined the queue: the connection's, kept across leases.</summary>
     public MergeQueueJoinTimes JoinTimes { get; }
@@ -36,6 +37,20 @@ public sealed partial class MergeQueueLists : ConnectionList<PullRequestList>
     {
         JoinTimes = MergeQueueJoinTimes.For(connection);
         _defaults = RepositoryDefaultBranches.For(connection, sync);
+        _written = WrittenPullRequests.For(connection);
+        _written.Read += OnWritten;
+    }
+
+    /// <summary>Called when the last lease lets go (<see cref="ConnectionShared{T}"/>).</summary>
+    public void Dispose() => _written.Read -= OnWritten;
+
+    // A write from a pull request opened beside: only one that is in the queue, was in it or joined it can move the others.
+    private void OnWritten(int id, PullRequestSnapshot? pr)
+    {
+        if (pr is null || MergeQueueState.IsQueuedByAutoComplete(pr) || Items.Any(p => p.Id == id))
+        {
+            RefreshNow();
+        }
     }
 
     protected override Task<PullRequestList> LoadAsync(CancellationToken cancellationToken) =>

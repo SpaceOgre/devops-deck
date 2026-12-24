@@ -289,7 +289,9 @@ public sealed partial class MergeQueuePanel : ObservableObject, IPullRequestDeta
     /// <summary>An action changed the selected pull request: the queue is read again.</summary>
     public void RefreshFor(PullRequestRowViewModel row)
     {
+        ArgumentNullException.ThrowIfNull(row);
         Picked();
+        PullRequestDetailReads.For(Connection, _sync.Time).Written(row.Id);
         Lists?.RefreshNow();
     }
 
