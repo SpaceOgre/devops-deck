@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json.Nodes;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
 using DevOpsDeck.App.Features.Releases;
@@ -25,6 +26,9 @@ public class ReleasePaneTopViewTests
         {
             using var fixtures = new DefaultFixtures(withApprovals: false);
             using var test = fixtures.Services();
+
+            // Another run of v2.7.1 failed on Prod after the one that succeeded: a second line in that fact.
+            fixtures.Capture.MapBody = (uri, body) => uri.Contains("/9115/timeline", StringComparison.Ordinal) ? FailedOnProd(body) : body;
             test.Services.Connection.LoadSaved();
             using var page = new ReleasesViewModel(test.Services.Connection.Current!, test.Services);
             page.OnShown();
@@ -70,6 +74,12 @@ public class ReleasePaneTopViewTests
                             found.Add($"{where}: the box's run is {(hasRun ? "missing" : "there")}");
                         }
 
+                        var later = view.GetVisualDescendants().OfType<TextBlock>().Count(t => t.IsEffectivelyVisible && t.Text == "Later attempt: failed, Sat 12 Dec 10:00 UTC");
+                        if (later != (version == "v2.7.1" ? 1 : 0))
+                        {
+                            found.Add($"{where}: {later} later attempts");
+                        }
+
                         var shown = view.GetVisualDescendants().OfType<Fact>().Count(f => f.IsEffectivelyVisible && f.Bounds is { Width: > 0, Height: > 0 });
                         if (shown != facts)
                         {
@@ -85,5 +95,13 @@ public class ReleasePaneTopViewTests
 
         await Assert.That(wrong).IsEmpty();
         await Assert.That(looked).IsEqualTo(70);
+    }
+
+    private static string FailedOnProd(string timeline)
+    {
+        var root = JsonNode.Parse(timeline)!;
+        var stage = root["records"]!.AsArray().Single(r => (string?)r!["identifier"] == "deploy_prod")!;
+        (stage["state"], stage["result"], stage["startTime"], stage["finishTime"]) = ("completed", "failed", "2026-12-12T09:50:00Z", "2026-12-12T10:00:00Z");
+        return root.ToJsonString();
     }
 }

@@ -284,7 +284,8 @@ public abstract partial class ItemTab<TData> : ObservableObject, IItemTab
             // A tab being shown with an old answer is read by OnShown: the poll counts from that read.
             _schedule!.RecordAttempt(_showing && IsStale ? Now : LoadedAt ?? Now);
             _beat = new CancellationTokenSource();
-            _ = BeatAsync(_beat.Token);
+            var token = _beat.Token;
+            _ = _park.RunAsync(() => BeatAsync(token));
         }
         else
         {

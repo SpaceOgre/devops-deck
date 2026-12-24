@@ -290,7 +290,8 @@ public sealed class PipelineRunItemTab : ItemTab<Snapshot<PipelineRunSnapshot>>,
         if (wanted)
         {
             _follow = new CancellationTokenSource();
-            Following = FollowAsync(_follow.Token);
+            var token = _follow.Token;
+            Following = _followPark.RunAsync(() => FollowAsync(token));
         }
         else
         {

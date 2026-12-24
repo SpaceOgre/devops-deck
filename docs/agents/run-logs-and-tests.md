@@ -48,7 +48,7 @@ open job takes the place of the tabs; Esc goes back to the tab it left.
 - A run beside that is read again by id comes without its stages: the open job waits for its timeline
   (`NeedsTimeline`) instead of closing. That read starts only once the row shows the whole run; started earlier, its
   answer was overwritten with empty stages.
-- Tests step the clock only once the loop waits on its timer (`PipelineRunItemTab.ParkedAsync`), never by real time.
+- Tests step the clock only once the loop waits on its timer (`PipelineRunItemTab.ParkedAsync`) or is over (`ParkSignal`), never by real time.
 
 ## Tests
 

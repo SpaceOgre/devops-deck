@@ -197,7 +197,10 @@ public sealed partial class ReleaseCellViewModel : ObservableObject
     public bool ShowsDash => State is ReleaseCellState.NotRun or ReleaseCellState.NotInRunsRead;
 
     /// <summary>The state as a status colour: superseded, cancelled and not run are neutral.</summary>
-    public StatusKind Status => State switch
+    public StatusKind Status => StatusOf(State);
+
+    /// <summary>A state as a status colour.</summary>
+    public static StatusKind StatusOf(ReleaseCellState state) => state switch
     {
         ReleaseCellState.Succeeded => StatusKind.Succeeded,
         ReleaseCellState.Failed => StatusKind.Failed,

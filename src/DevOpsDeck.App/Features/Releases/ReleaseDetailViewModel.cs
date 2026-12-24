@@ -29,6 +29,9 @@ public interface IReleaseDetailHost
     /// <summary>Every deployment of a version to an environment the cells show (empty without deploy targets).</summary>
     IReadOnlyList<VersionDeployment> Deployments { get; }
 
+    /// <summary>The version each environment runs now, where that is known (<see cref="ReleaseAttempts.RunningNow"/>).</summary>
+    IReadOnlyDictionary<string, VersionNumber> RunningNow { get; }
+
     /// <summary>The environments the cells show, in promotion order.</summary>
     IReadOnlyList<string> Environments { get; }
 
@@ -40,8 +43,8 @@ public interface IReleaseDetailHost
 }
 
 /// <summary>
-/// The selected version's pane: its top (<see cref="ReleasePaneTop"/>), where it is deployed (each environment's
-/// latest deployment of it, its run opening beside on a click) and its contents, read on demand for the selection only
+/// The selected version's pane: its top (<see cref="ReleasePaneTop"/>), where it is deployed (a fact per
+/// environment, <see cref="EnvironmentLine"/>, its run opening beside on a click) and its contents, read on demand for the selection only
 /// (<see cref="LoadVersionContents"/> through one <see cref="SelectionLoad"/>): the commits counted, their work items as
 /// links on the pane's link cursor (j/k, Enter beside, Shift+Enter in the browser), what an earlier patch released, and
 /// the cap's line. Actions: Open in browser, Copy id, Copy link. No Avalonia types.
@@ -109,7 +112,7 @@ public sealed partial class ReleaseDetailViewModel : ObservableObject, IPaneRefr
     [ObservableProperty]
     public partial string Context { get; private set; } = string.Empty;
 
-    /// <summary>One line per environment: its latest deployment of the version, or that none reached it.</summary>
+    /// <summary>One line per environment: what became of the version there, or that nothing deployed it.</summary>
     [ObservableProperty]
     public partial IReadOnlyList<EnvironmentLine> EnvironmentLines { get; private set; } = [];
 
@@ -248,30 +251,22 @@ public sealed partial class ReleaseDetailViewModel : ObservableObject, IPaneRefr
 
     private void ShowEnvironments(ReleaseRowViewModel row)
     {
-        var lines = new List<EnvironmentLine>();
-        var runs = new List<object>();
-        foreach (var environment in row.IsNext ? [] : _host.Environments)
+        var lines = row.IsNext ? [] : _host.Environments.Select(environment => EnvironmentLine.Of(
+            row.Version,
+            environment,
+            row.Cells.FirstOrDefault(c => string.Equals(c.Environment, environment, StringComparison.OrdinalIgnoreCase))?.State ?? ReleaseCellState.NotRun,
+            _host.Deployments,
+            _host.RunningNow)).ToList();
+        RunLinks.Reset([.. lines.SelectMany(l => new[] { l.Deployment, l.Later }).OfType<VersionDeployment>().Select(RunLink)]);
+        var links = new Queue<CursorItem>(RunLinks.Items);
+        EnvironmentLines = [.. lines.Select(l => l with
         {
-            var cell = row.Cells.FirstOrDefault(c => string.Equals(c.Environment, environment, StringComparison.OrdinalIgnoreCase));
-            var latest = ReleaseAttempts.Latest(_host.Deployments, row.Version, environment);
-            var state = cell?.State ?? ReleaseCellState.NotRun;
-            lines.Add(new EnvironmentLine(
-                environment,
-                state,
-                cell?.Status ?? StatusKind.Neutral,
-                latest is null ? null : TimeOf(latest.Deployment.Time)));
-            if (latest is not null)
-            {
-                runs.Add(RunLink(environment, latest));
-            }
-        }
-
-        RunLinks.Reset(runs);
-        var links = RunLinks.Items.GetEnumerator();
-        EnvironmentLines = [.. lines.Select(l => l.When is not null && links.MoveNext() ? l with { Run = links.Current } : l)];
+            Run = l.Deployment is null ? null : links.Dequeue(),
+            LaterRun = l.Later is null ? null : links.Dequeue(),
+        })];
     }
 
-    private ItemLink RunLink(string environment, VersionDeployment deployment)
+    private ItemLink RunLink(VersionDeployment deployment)
     {
         var run = deployment.Deployment;
         var id = run.RunId.ToString(CultureInfo.InvariantCulture);
@@ -282,16 +277,7 @@ public sealed partial class ReleaseDetailViewModel : ObservableObject, IPaneRefr
             null,
             $"#{id}",
             $"{run.PipelineName} {run.RunName}",
-            $"{environment} · {ReleaseCellViewModel.TextOf(deployment.State switch
-            {
-                DeployAttemptState.Succeeded => ReleaseCellState.Succeeded,
-                DeployAttemptState.Failed => ReleaseCellState.Failed,
-                DeployAttemptState.Canceled => ReleaseCellState.Canceled,
-                DeployAttemptState.Running => ReleaseCellState.Running,
-                DeployAttemptState.Queued => ReleaseCellState.Queued,
-                DeployAttemptState.MayCome => ReleaseCellState.MayCome,
-                _ => ReleaseCellState.Waiting,
-            })}",
+            $"{deployment.Environment} · {EnvironmentLine.WordOf(deployment)}",
             () => _actions.RunAsync(ActionRequest.OpenInBrowser($"run {id}", "the run's results", url, _launcher.OpenAsync)));
     }
 
@@ -329,7 +315,7 @@ public sealed partial class ReleaseDetailViewModel : ObservableObject, IPaneRefr
         var links = new List<object>();
         foreach (var group in contents.Groups)
         {
-            links.Add(WorkItemLink(group.Head, group.IsLinked ? group.Head.State : $"{group.Head.State} · heads those under it", null));
+            links.Add(WorkItemLink(group.Head, group.IsLinked ? group.Head.State : $"{group.Head.State} · not in this version itself", null));
             links.AddRange(group.Children.Select(child => WorkItemLink(child, child.State, group.Head.Snapshot.Name)));
         }
 

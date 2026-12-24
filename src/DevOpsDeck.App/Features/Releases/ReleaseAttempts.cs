@@ -113,6 +113,27 @@ public static class ReleaseAttempts
             .FirstOrDefault();
     }
 
+    /// <summary>
+    /// The version each environment runs now, by its targets' newest successful deployment (<see cref="TargetDeployments.Current"/>):
+    /// only where every counted target of it runs the same one. An environment that runs something else, or where it is
+    /// not known (no success read, or runs missed since), is not in it.
+    /// </summary>
+    public static IReadOnlyDictionary<string, VersionNumber> RunningNow(IEnumerable<TargetDeployments> targets, ConnectionProfile profile)
+    {
+        ArgumentNullException.ThrowIfNull(targets);
+        var counted = Counted(profile).Select(t => t.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var running = new Dictionary<string, VersionNumber>(StringComparer.OrdinalIgnoreCase);
+        foreach (var environment in targets.Where(t => counted.Contains(t.Key)).GroupBy(t => t.Target.Environment, StringComparer.OrdinalIgnoreCase))
+        {
+            if (environment.Select(t => t.Current?.Version).Distinct().ToList() is [{ } version])
+            {
+                running[environment.Key] = version;
+            }
+        }
+
+        return running;
+    }
+
     /// <summary>A stage's state as an attempt's; null for a stage that did not run.</summary>
     public static DeployAttemptState? StateOf(DeployStageState state) => state switch
     {
