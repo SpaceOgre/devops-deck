@@ -29,12 +29,17 @@ internal static partial class InstanceHandOver
             message = InstanceMessage.Open(WaitForClick()) ?? InstanceMessage.Show;
         }
 
+        LetOthersComeForward();
+        return SingleInstance.Send(SingleInstance.AppIdentity, message, SingleInstance.SendTimeout);
+    }
+
+    /// <summary>Lets the process that goes on for this one bring its window to the front.</summary>
+    internal static void LetOthersComeForward()
+    {
         if (OperatingSystem.IsWindows())
         {
             _ = AllowSetForegroundWindow(AllowAnyProcess);
         }
-
-        return SingleInstance.Send(SingleInstance.AppIdentity, message, SingleInstance.SendTimeout);
     }
 
     [System.Runtime.InteropServices.LibraryImport("user32.dll")]

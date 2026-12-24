@@ -21,6 +21,15 @@ internal static class Program
             return Shell.InstanceCheck.Run(args, Console.Out);
         }
 
+        // The new version's own copy, unpacked beside the program, puts itself in its place (docs/agents/updates.md).
+        if (args.Length > 0 && string.Equals(args[0], Shell.UpdateInstaller.Argument, StringComparison.Ordinal))
+        {
+            var folders = Shared.Settings.AppPaths.ForCurrentUser();
+            return OperatingSystem.IsWindows() && Shell.AppVersion.IsRelease && Environment.ProcessPath is { } installer
+                ? new Shell.UpdateInstaller(folders.UpdatesDirectory, folders.SettingsFile, Shell.SingleInstance.AppIdentity).Run(installer)
+                : 1;
+        }
+
         var arguments = Shell.AppArguments.Parse(args);
         if (arguments.Unregister)
         {
@@ -47,6 +56,17 @@ internal static class Program
                 // The running instance did not answer (hung, or exiting): start as before, a second instance.
                 Console.Error.WriteLine("DevOpsDeck is already running but did not answer; starting a second window.");
             }
+
+            if (UpdateUnderWay() is { } update)
+            {
+                if (!update.GoesOn(isOnly: Instance is not null))
+                {
+                    Instance?.Dispose();
+                    return 0;
+                }
+
+                Update = update;
+            }
         }
 
         try
@@ -56,8 +76,28 @@ internal static class Program
         finally
         {
             Instance?.Dispose();
+            OnExit?.Invoke();
         }
     }
+
+    // Before anything is loaded from the program's folder, whose files may be two versions'. Nearly always one look at the disk.
+    private static Shell.UpdateStart? UpdateUnderWay()
+    {
+        if (!OperatingSystem.IsWindows() || Shared.Settings.AppPaths.ForCurrentUser() is not { } paths
+            || !new Shared.Updates.SwapFile(paths.UpdatesDirectory).Exists || !Shell.AppVersion.IsRelease
+            || Path.GetDirectoryName(Environment.ProcessPath) is not { } program)
+        {
+            return null;
+        }
+
+        return new Shell.UpdateStart(paths.UpdatesDirectory, paths.SettingsFile, program, Shell.AppVersion.Current);
+    }
+
+    /// <summary>An exchange of the program's files that this start found, or null.</summary>
+    internal static Shell.UpdateStart? Update { get; private set; }
+
+    /// <summary>Done last, once the window and the claim to be the one instance are gone (Restart and update).</summary>
+    internal static Action? OnExit { get; set; }
 
     /// <summary>This process's claim to be the one running instance, or null (it takes no part, or another holds it).</summary>
     internal static Shell.SingleInstance? Instance { get; private set; }

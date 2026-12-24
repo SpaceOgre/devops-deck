@@ -203,7 +203,10 @@ public sealed class AppServices
 
     /// <summary>The updates of this copy of the app.</summary>
     internal static UpdateService CreateUpdates(SettingsStore settings, AppPaths paths, UpdateClient client, bool isRelease, TimeProvider time, IAppLog log) =>
-        new(settings, new UpdateFolder(paths.UpdatesDirectory), client, UpdateKey.OfApp, AppVersion.Current, isRelease, UpdatePlatform.Current, time, log);
+        new(settings, new UpdateFolder(paths.UpdatesDirectory), client, UpdateKey.OfApp, AppVersion.Current, isRelease, UpdatePlatform.Current, time, log)
+        {
+            Swap = isRelease && OperatingSystem.IsWindows() && Environment.ProcessPath is { } exe ? new UpdateSwap(paths.UpdatesDirectory, exe) : null,
+        };
 
     /// <summary>
     /// Fixture mode (<c>--fixtures</c>): answers come from files, the token lives in memory and the data folder

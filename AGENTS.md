@@ -45,7 +45,7 @@ guide and [quirks.md](docs/agents/quirks.md), which says what is and is not veri
 | [local-checkouts.md](docs/agents/local-checkouts.md) | Linking a repository to a local clone and opening a pull request's files in an editor: reading `.git`, safe paths, the `vscode://` link, the "Link a folder" dialog, what is never read, logged or sent | `Shared/Checkouts/`, `Features/Settings/LocalFolders*`, `PullRequestDetailViewModel.Checkouts.cs`, `fixtures/default/checkouts.json`; anything that reads a local folder or starts a program |
 | [send-to-claude.md](docs/agents/send-to-claude.md) | "Send to Claude": the rules (nothing submitted, everything from others is data, what never goes into the text), the dialog, the prompt texts and cuts, the three links, the handoff files | `Shared/Claude/`, the `*.Claude.cs` parts of the panes; a prompt text; anything that hands text to another program |
 | [help.md](docs/agents/help.md) | The in-app help: topics, the `help` item kind, its palette commands and the "?" of Settings › Team profile, links, how to add a topic or a picture | `Features/Help/`, `tools/help/`; a help topic or picture; a "?" beside a setting |
-| [updates.md](docs/agents/updates.md) | In-app updates: looking, downloading, the signed file and its checks, the signing, the key | `Shared/Updates/`, `tools/release/`, `release.yml` |
+| [updates.md](docs/agents/updates.md) | In-app updates: looking, downloading, the signed file and its checks, installing, putting back, the signing, the key | `Shared/Updates/`, `UpdateInstaller`, `UpdateStart`, `tools/release/`, `release.yml` |
 | [code-health.md](docs/agents/code-health.md) | Ten rules that keep the code from growing the same thing twice, each with what checks it | **every change to code or to a guide** (one page) |
 | [design-system.md](docs/agents/design-system.md) | Tokens, themes, icons, the rules for views, readable width, the log view, contrast, adding a token or control, the gallery, the pull request rows section, the app icon | `Shared/Design/` (tokens, `Controls/`, `Gallery/`), any `.axaml` view; **a new token or control**; **a row's layout**; colours, sizes, fonts; `tools/app-icon/`; `docs/design/` |
 
@@ -121,7 +121,7 @@ src/
       Mentions/                 suggesting people while @ is typed in a comment: the text model and the list's state
       Tags/                     the tag editor and picker of a pull request and a work item, the tags' names and colours
       Access/                   what the signed-in person may not see: the areas and the rule (Core), what is kept, asking again
-      Updates/                  the signed update file: its key, reading and checking it, looking once a day, the download (see updates.md)
+      Updates/                  the signed update file: its key, reading and checking it, looking once a day, the download, the exchange of the app's files (see updates.md)
       Actions/                  the confirm-then-send pipeline for every write to Azure DevOps (see "Actions")
     Shell/                      main window, rail, navigation, command palette, arguments, Fixtures/ (fixture mode),
                                 SidePane/ (its view), the notification service, tray and single instance, the probes
@@ -152,6 +152,7 @@ tests/
                                 mirrors the app's folders; the only project with Avalonia.Headless; Support/HeadlessApp
                                 (the one headless session) and LayoutWidths (the widths a sweep checks)
   DevOpsDeck.Phone.Tests/       TUnit tests for DevOpsDeck.Phone and the text of DevOpsDeck.Android (in the fast set)
+  DevOpsDeck.SwapApp/           an invented app of one exe, which UpdateInstallTests start and kill (see updates.md)
 tools/
   app-icon/                     the app icon: AppIcon.svg (reference), make_icon.py (draws it), AppIcon.png (1024)
   fixtures/                     make_attachment.py: draws the invented pull request attachment in fixtures/default;
@@ -507,7 +508,7 @@ git -C <repo> push origin v0.2.0
 - A change a user notices adds **one line** to the file of the coming version, in the same pull request.
 - Not covered: code signing (Windows SmartScreen warns; macOS needs a paid Apple Developer ID and notarisation), a
   download of the macOS `.app` (`tools/macos/make-app.sh` makes one on the Mac it runs on, see "Publishing"), and installing
-  an update (the app only downloads and checks it).
+  an update on a Mac.
 
 ## Conventions
 

@@ -18,7 +18,7 @@
                             <Button Classes="primary" Content="Download" Command="{Binding Updates.DownloadCommand}" IsVisible="{Binding Updates.CanDownload}" />
                             <Button Content="Stop" Command="{Binding Updates.StopCommand}" IsVisible="{Binding Updates.CanStop}"
                                     AutomationProperties.Name="Stop the download" />
-                            <Button Classes="primary" Content="Open the folder" Command="{Binding Updates.OpenFolderCommand}" IsVisible="{Binding Updates.CanOpenFolder}" />
+                            <Button Classes="primary" Content="Restart and update" Command="{Binding Updates.RestartCommand}" IsVisible="{Binding Updates.CanRestart}" />
                             <Button Classes="primary" Content="Open in browser" Command="{Binding Updates.OpenPageCommand}" IsVisible="{Binding Updates.CanFetch}" />
                         </WrapPanel>
                     </c:SettingRow>
@@ -44,7 +44,10 @@
                         <c:SettingRow.Leading>
                             <c:StatusDot Status="Waiting" ShowGlyph="True" />
                         </c:SettingRow.Leading>
-                        <Button Content="Open in browser" Command="{Binding Updates.OpenProblemPageCommand}" IsVisible="{Binding Updates.ProblemHasPage}" />
+                        <Panel>
+                            <Button Content="Open in browser" Command="{Binding Updates.OpenProblemPageCommand}" IsVisible="{Binding Updates.ProblemHasPage}" />
+                            <Button Content="Open the log folder" Command="{Binding Updates.OpenLogCommand}" IsVisible="{Binding Updates.ProblemHasLog}" />
+                        </Panel>
                     </c:SettingRow>
                 </c:SettingCard>
 
@@ -52,7 +55,7 @@
                     <c:SettingRow Title="Look for new versions" Description="{x:Static s:UpdatesViewModel.LookNote}" IsVisible="{Binding Updates.CanLook}">
                         <c:Switch IsChecked="{Binding Updates.Looks}" />
                     </c:SettingRow>
-                    <c:SettingRow Title="Download them by itself" Description="Downloaded and checked, never installed" IsVisible="{Binding Updates.CanDownloadByItself}">
+                    <c:SettingRow Title="Download them by itself" Description="Downloaded and checked. Installed only when you press Restart and update" IsVisible="{Binding Updates.CanDownloadByItself}">
                         <c:Switch IsChecked="{Binding Updates.DownloadsByItself}" />
                     </c:SettingRow>
                     <c:SettingRow Title="{Binding Updates.VersionTitle}" Description="{Binding Updates.VersionNote}">

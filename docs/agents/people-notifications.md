@@ -442,7 +442,7 @@ for 1 hour" in the tray.
   tray chosen, the close button or Alt+F4 (`WindowClosingEventArgs.CloseReason` WindowClosing and not programmatic)
   hides the window (`Shell/CloseToTray`, no Avalonia type; `MainWindow.Closing` in `App.axaml.cs`) and the app keeps
   running; the palette's Exit and the tray's Exit always quit (`CloseToTray.Exit`, then the window closes:
-  `WindowExit`), as do Windows shutting down and the probes. **Where it went** (decided): the first time ever the window
+  `WindowExit`), as do Windows shutting down, the probes and [Restart and update](updates.md#what-the-person-sees). **Where it went** (decided): the first time ever the window
   is hidden this way (`trayExplained`), a notification "DevOpsDeck is still running" when notifications are on and show
   outside the app (`NotificationService.ShowStillRunning`; shown as a test notification, so a click only brings the
   window back); otherwise nothing more is shown then, because the line under the setting and the in-app toast when it was
@@ -483,7 +483,7 @@ for 1 hour" in the tray.
   and sends `DevOpsDeck/1 open kind=…&item=…`, which the first opens as its own click. The message is a fixed line of
   printable ASCII, at most 512 bytes, read with a 2 s limit; anything else, and arguments `NotificationActivation.TryParse`
   refuses, is dropped and logged without its text. A start whose message gets no answer in 5 s (the first is hung or
-  exiting) starts as before, a second instance, which the notifications mutex (see [Windows toasts](#windows-toasts)) keeps from showing toasts twice.
+  exiting) starts as before (not while an update [exchanges the files](updates.md#the-exchange)), a second instance, which the notifications mutex (see [Windows toasts](#windows-toasts)) keeps from showing toasts twice.
   **Takes no part** (`SingleInstance.TakesPart`): fixture mode, `--gallery`, `--screenshot`, `--startup-probe`,
   `--timing-probe`, `--unregister` and the `--…-check` verbs, so agents run several fixture instances at once and a
   probe never focuses the user's window. `--view` and `--action` on a second start are dropped (the first is shown as it

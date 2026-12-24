@@ -103,6 +103,7 @@ public partial class App : Application
     private static void StartShell(IClassicDesktopStyleApplicationLifetime desktop, AppArguments arguments, ThemeController theme, ShellBuilder shell, Application application)
     {
         MainWindow? window = null;
+        CloseToTray? closer = null;
         TrayController? tray = null;
         NotificationClicks? clicks = null;
         FixtureMode? fixtures = null;
@@ -199,6 +200,15 @@ public partial class App : Application
             anonymousHttp.Dispose();
             Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
             (registrar as IDisposable)?.Dispose();
+            if (closer!.UpdatesOnExit)
+            {
+                Program.OnExit = () =>
+                {
+                    InstanceHandOver.LetOthersComeForward();
+                    _ = UpdateInstaller.Launch(paths.UpdatesDirectory);
+                };
+            }
+
             log.Info("app", "Exiting.");
             log.Dispose();
             fixtures?.Dispose();
@@ -216,7 +226,7 @@ public partial class App : Application
         var runsInBackground = arguments.ScreenshotPath is null
             && StartupProbe.ReadOutputPath(desktop.Args) is null
             && TimingProbe.ReadOutputPath(desktop.Args) is null;
-        var closer = new CloseToTray(settings, log, allowed: fixtures is null && runsInBackground, fixtureConsole: fixtures is null ? null : Console.Error);
+        closer = new CloseToTray(settings, log, allowed: fixtures is null && runsInBackground, fixtureConsole: fixtures is null ? null : Console.Error);
         var viewModel = new MainWindowViewModel(shell.Registry, services, new WindowExit(closer, () => window));
         closer.Notifications = viewModel.Notifications;
         window = new MainWindow(shell.Views) { DataContext = viewModel };
@@ -231,10 +241,25 @@ public partial class App : Application
         {
             // Looks for a new version some seconds later, and only in a copy release.yml built.
             window.Opened += (_, _) => Dispatcher.UIThread.Post(services.Updates.Start, DispatcherPriority.Background);
+            services.Updates.Installing += (_, _) =>
+            {
+                closer.ExitToUpdate();
+                window.Close();
+            };
+        }
+
+        if (Program.Update is { IsFirst: true } update)
+        {
+            ConfirmUpdate(window, update, log);
         }
 
         window.Closing += (_, e) =>
         {
+            if (e.CloseReason != WindowCloseReason.WindowClosing)
+            {
+                closer.ForgetUpdate();
+            }
+
             // The close button (or Alt+F4) with "keep running in the tray" chosen hides the window instead; Exit (the
             // palette's, the tray's), a programmatic close and Windows shutting down go through.
             if (e.CloseReason == WindowCloseReason.WindowClosing && !e.IsProgrammatic && closer.ShouldHide())
@@ -249,7 +274,7 @@ public partial class App : Application
             if (runsInBackground && e.CloseReason == WindowCloseReason.WindowClosing
                 && viewModel.SendBeforeExit(() =>
                 {
-                    closer.Exit();
+                    closer.Exit(goesOn: true);
                     window.Close();
                 }))
             {
@@ -264,7 +289,7 @@ public partial class App : Application
             if (runsInBackground && e.CloseReason == WindowCloseReason.WindowClosing
                 && viewModel.AskBeforeExit(() =>
                 {
-                    closer.Exit();
+                    closer.Exit(goesOn: true);
                     window.Close();
                 }))
             {
@@ -403,6 +428,33 @@ public partial class App : Application
 
         Show(desktop, window, arguments, whenReady, avatars.WhenIdleAsync);
     }
+
+    // The first start after an update: with its first frame drawn it stays, else the version before is put back. A window
+    // that opens minimised draws none.
+    private static void ConfirmUpdate(Window window, UpdateStart update, IAppLog log) => window.Opened += (_, _) =>
+    {
+        void Confirm() => Task.Run(() =>
+        {
+            try
+            {
+                update.Confirm();
+                log.Info("updates", $"Installed {AppVersion.Current}.");
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                log.Warning("updates", $"The end of the update could not be noted: {ex.GetType().Name}.");
+            }
+        });
+
+        if (window.WindowState == WindowState.Minimized)
+        {
+            Confirm();
+        }
+        else
+        {
+            FirstFrame.Tell(window, Confirm);
+        }
+    };
 
     // A click on a toast: the window comes forward, restored if it was minimised (Windows lets the process that a toast
     // activated take the foreground).

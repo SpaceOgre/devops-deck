@@ -10,6 +10,9 @@ internal static class UpdateExamples
     /// <summary>Shows the message in the window too, as when the app found the version by itself.</summary>
     public const string Message = "message";
 
+    /// <summary>Opens the question of "Restart and update" too.</summary>
+    public const string Restart = "restart";
+
     private static readonly Update _offer = new(
         new UpdateVersion(new(9, 2, 0), string.Empty),
         new UpdateManifestFile("win-x64", "DevOpsDeck-9.2.0-win-x64.zip", 25_400_000, new string('0', 64)),
@@ -32,7 +35,12 @@ internal static class UpdateExamples
             "not-trusted" => none with { Problem = UpdateProblem.NotTrusted },
             "out" or Message => found,
             "downloading" => found with { Phase = UpdatePhase.Downloading, Percent = 42 },
-            "ready" => found with { Phase = UpdatePhase.Ready },
+            "ready" or Restart => found with { Phase = UpdatePhase.Ready },
+            "installing" => found with { Phase = UpdatePhase.Ready, IsInstalling = true },
+            "not-here" => found with { Phase = UpdatePhase.Ready, Problem = UpdateProblem.NotHere },
+            "in-use" => found with { Phase = UpdatePhase.Ready, Problem = UpdateProblem.InUse },
+            "not-installed" => found with { Phase = UpdatePhase.Ready, Problem = UpdateProblem.NotInstalled },
+            "put-back" => none with { Problem = UpdateProblem.PutBack, Failed = "9.2.0" },
             "refused" => found with { Problem = UpdateProblem.NotAsPublished },
             "mac" => found with { Ability = UpdateAbility.Tells },
             "no-key" => new UpdateState(UpdateAbility.NoKey),

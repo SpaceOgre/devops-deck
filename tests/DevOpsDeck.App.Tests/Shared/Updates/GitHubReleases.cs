@@ -20,13 +20,14 @@ internal sealed class GitHubReleases : HttpMessageHandler
     /// <summary>Held until this completes, for every request.</summary>
     public Task Until { get; set; } = Task.CompletedTask;
 
-    /// <summary>Publishes a version whose signed file names <see cref="Package"/>; <paramref name="package"/> is what the download holds.</summary>
-    public GitHubReleases Publish(SignedUpdate key, string version, byte[]? package = null)
+    /// <summary>Publishes a version whose signed file names <paramref name="signed"/> or <see cref="Package"/>; <paramref name="package"/> is what the download holds.</summary>
+    public GitHubReleases Publish(SignedUpdate key, string version, byte[]? package = null, byte[]? signed = null)
     {
+        signed ??= Package;
         var name = $"DevOpsDeck-{version}-win-x64.zip";
-        var file = $$"""{"platform":"win-x64","name":"{{name}}","size":{{Package.Length}},"sha256":"{{Convert.ToHexStringLower(SHA256.HashData(Package))}}"}""";
+        var file = $$"""{"platform":"win-x64","name":"{{name}}","size":{{signed.Length}},"sha256":"{{Convert.ToHexStringLower(SHA256.HashData(signed))}}"}""";
         Serve(UpdateAddresses.Latest.AbsoluteUri, "update", key.Sign(SignedUpdate.Json(version, file)));
-        return Serve($"https://github.com/SpaceOgre/devops-deck/releases/download/v{version}/{name}", "package", package ?? Package);
+        return Serve($"https://github.com/SpaceOgre/devops-deck/releases/download/v{version}/{name}", "package", package ?? signed);
     }
 
     public GitHubReleases Serve(string address, string asset, byte[] bytes)

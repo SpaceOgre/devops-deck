@@ -5,7 +5,8 @@ namespace DevOpsDeck.App.Shared.Updates;
 
 /// <summary>
 /// Looks for a new version on GitHub, once a day and when asked, downloads it when asked (or by itself once the user has
-/// turned that on) and checks it. It installs nothing. Its calls and events are on the thread that made it (the UI thread).
+/// turned that on) and checks it. It makes it ready to install when asked; the new version itself takes its
+/// place once the app has closed. Its calls and events are on the thread that made it (the UI thread).
 /// </summary>
 internal sealed class UpdateService : IDisposable
 {
@@ -66,6 +67,12 @@ internal sealed class UpdateService : IDisposable
     /// <summary>Raised once per version, when the app found it by itself: the window says so.</summary>
     public event EventHandler? Found;
 
+    /// <summary>Raised when the update is ready to take the app's place: the window closes.</summary>
+    public event EventHandler? Installing;
+
+    /// <summary>The exchange of the app's files; null where nothing is ever installed.</summary>
+    public UpdateSwap? Swap { get; init; }
+
     public UpdateState State => _state ??= new UpdateState(
         !_isRelease || _current is null ? UpdateAbility.OwnBuild
         : !_key.Value.IsSet ? UpdateAbility.NoKey
@@ -74,9 +81,6 @@ internal sealed class UpdateService : IDisposable
 
     /// <summary>Whether a newer version is on offer. Unlike <see cref="State"/> it does not read the key.</summary>
     public bool HasOffer => _state?.Offer is not null;
-
-    /// <summary>The folder the download is in.</summary>
-    public string Folder => _folder.Path;
 
     /// <summary>The choices, also when they could not be saved.</summary>
     public UpdateSettings Options => _unsaved ?? _settings.Current.Updates ?? UpdateSettings.Default;
@@ -92,23 +96,32 @@ internal sealed class UpdateService : IDisposable
             return;
         }
 
+        if (TakeEnded())
+        {
+            // The person sees it now, not after some seconds.
+            LastCheck = RestoreAsync(byUser: true);
+        }
+
         var context = SynchronizationContext.Current;
         _timer = _time.CreateTimer(
             _ =>
             {
                 if (context is null)
                 {
-                    LastCheck = CheckAsync();
+                    Check();
                 }
                 else
                 {
-                    context.Post(_ => LastCheck = CheckAsync(), null);
+                    context.Post(_ => Check(), null);
                 }
             },
             null,
             After,
             _checkEvery);
     }
+
+    // One that is still at it stays the last one: whoever waits for it waits for its end.
+    private void Check() => LastCheck = LastCheck.IsCompleted ? CheckAsync() : LastCheck;
 
     /// <summary>The user asks: it looks now, also for a version skipped before.</summary>
     public async Task LookNowAsync()
@@ -122,22 +135,60 @@ internal sealed class UpdateService : IDisposable
         await LookAsync(byUser: true);
     }
 
-    /// <summary>Whether the download is still there as it was checked; if not, it is offered again.</summary>
-    public async Task<bool> IsStillReadyAsync()
+    /// <summary>
+    /// Restart and update: checks the download again, unpacks it, and asks the window to close once nothing is being sent.
+    /// Whatever stops it before leaves the app as it is.
+    /// </summary>
+    /// <param name="whenNothingIsSent">Ends when nothing is being sent and no dialog is open.</param>
+    public async Task InstallAsync(Func<Task> whenNothingIsSent)
     {
-        if (_busy || State is not { Phase: UpdatePhase.Ready, Offer: { } offer })
+        if (_busy || Swap is null || State is not { Phase: UpdatePhase.Ready, Offer: { } offer, IsIdle: true })
         {
-            return false;
+            return;
         }
 
         _busy = true;
+        Set(State with { IsInstalling = true, Problem = UpdateProblem.None, Failed = null });
+        var isPrepared = false;
         try
         {
-            return await CheckReadyAsync(offer);
+            // Off the UI thread: the whole file is read, twice.
+            var result = await Task.Run(() => Swap.PrepareAsync(offer, _current!, _closing.Token));
+            _log.Info("updates", $"To install {offer.Version}: {result}.");
+            isPrepared = result == PrepareResult.Prepared;
+            if (isPrepared)
+            {
+                await whenNothingIsSent();
+            }
+            else
+            {
+                Set(State with
+                {
+                    Phase = result == PrepareResult.Gone ? UpdatePhase.Out : UpdatePhase.Ready,
+                    Problem = result switch
+                    {
+                        PrepareResult.NotHere => UpdateProblem.NotHere,
+                        PrepareResult.Gone => UpdateProblem.Gone,
+                        PrepareResult.NotReadable => UpdateProblem.NotInstallable,
+                        _ => UpdateProblem.NotSaved,
+                    },
+                });
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // The app is closing.
+            isPrepared = false;
         }
         finally
         {
+            Set(State with { IsInstalling = false });
             _busy = false;
+        }
+
+        if (isPrepared)
+        {
+            Installing?.Invoke(this, EventArgs.Empty);
         }
     }
 
@@ -235,6 +286,7 @@ internal sealed class UpdateService : IDisposable
         try
         {
             _folder.DeleteUnfinished();
+            Swap?.CleanUp();
             if (await _folder.ReadOfferAsync() is { } file)
             {
                 if (Read(file) is (UpdateResult.Newer, { } offer) && offer.Version.ToString() != Options.Skipped)
@@ -262,6 +314,45 @@ internal sealed class UpdateService : IDisposable
         }
     }
 
+    // What an exchange of the files that ended with this version says. True when there is something to say.
+    private bool TakeEnded()
+    {
+        SwapState? ended;
+        try
+        {
+            ended = Swap?.TakeEnded();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _log.Warning("updates", $"The end of the last update could not be read: {ex.GetType().Name}.");
+            return false;
+        }
+
+        if (ended is null || ended.From != _current!.ToString())
+        {
+            return false;
+        }
+
+        _log.Info("updates", $"Not installed: {ended.To}, {ended.Outcome}.");
+        if (ended.Outcome == SwapOutcome.DidNotStart)
+        {
+            // It would not start the next time either.
+            Save(o => o with { Skipped = ended.To, Told = ended.To });
+        }
+
+        Set(State with
+        {
+            Problem = ended.Outcome switch
+            {
+                SwapOutcome.DidNotStart => UpdateProblem.PutBack,
+                SwapOutcome.InUse => UpdateProblem.InUse,
+                _ => UpdateProblem.NotInstalled,
+            },
+            Failed = ended.Outcome == SwapOutcome.DidNotStart ? ended.To : null,
+        });
+        return true;
+    }
+
     private async Task LookAsync(bool byUser)
     {
         if (_busy || !State.CanLook)
@@ -273,7 +364,8 @@ internal sealed class UpdateService : IDisposable
         try
         {
             Save(o => o with { LastLooked = _time.GetUtcNow(), Unanswered = true });
-            Set(State with { IsLooking = true, Answer = UpdateAnswer.None, Problem = UpdateProblem.None });
+            var keepsProblem = !byUser && State.IsAboutInstalling;
+            Set(State with { IsLooking = true, Answer = UpdateAnswer.None, Problem = keepsProblem ? State.Problem : UpdateProblem.None, Failed = keepsProblem ? State.Failed : null });
             var file = await _client.ReadLatestAsync(_closing.Token);
             Save(o => o with { Unanswered = false });
             var (result, update) = file is null ? (UpdateResult.NotNewer, null) : Read(file);

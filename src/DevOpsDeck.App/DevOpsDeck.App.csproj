@@ -63,6 +63,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="DevOpsDeck.App.Tests" />
     <InternalsVisibleTo Include="DevOpsDeck.App.UiTests" />
+    <InternalsVisibleTo Include="DevOpsDeck.SwapApp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\DevOpsDeck.AzureDevOps\DevOpsDeck.AzureDevOps.csproj" />

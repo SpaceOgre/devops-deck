@@ -30,18 +30,48 @@ public sealed class UpdatesViewModelTests
         foreach (var (state, buttons) in new[]
         {
             ("none", ""), ("newest", ""), ("no-answer", ""), ("no-key", ""),
-            ("out", "skip download"), ("downloading", "stop"), ("ready", "skip folder"), ("refused", "skip download page"), ("gone", "skip download"),
+            ("out", "skip download"), ("downloading", "stop"), ("ready", "skip restart"), ("refused", "skip download page"), ("gone", "skip download"),
             ("not-trusted", "page"), ("not-readable", "page"), ("mac", "skip fetch"),
+            ("not-here", "skip restart page"), ("in-use", "skip restart page"), ("not-installed", "skip restart page"), ("put-back", "log"),
         })
         {
             test.Services.Updates.Show(UpdateExamples.Find(state)!, isFound: false);
             var shown = new[]
             {
                 (updates.CanSkip, "skip"), (updates.CanDownload, "download"), (updates.CanStop, "stop"),
-                (updates.CanOpenFolder, "folder"), (updates.CanFetch, "fetch"), (updates.ProblemHasPage, "page"),
+                (updates.CanRestart, "restart"), (updates.CanFetch, "fetch"), (updates.ProblemHasPage, "page"), (updates.ProblemHasLog, "log"),
             };
             await Assert.That(string.Join(' ', shown.Where(b => b.Item1).Select(b => b.Item2))).IsEqualTo(buttons).Because(state);
         }
+    }
+
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task Restart_asks_first_and_not_now_leaves_everything(bool confirms)
+    {
+        using var test = new TestServices();
+        using var updates = new UpdatesViewModel(test.Services);
+        test.Services.Updates.Show(UpdateExamples.Find("ready")!, isFound: false);
+        var was = test.Services.Updates.State;
+
+        var restart = updates.RestartCommand.ExecuteAsync(null);
+        var question = await test.Services.Actions.WhenConfirmingAsync();
+        await Assert.That((question.Title, question.CancelText)).IsEqualTo(("Restart and update to 9.2.0?", "Not now"));
+        if (confirms)
+        {
+            test.Services.Actions.Confirm();
+        }
+        else
+        {
+            test.Services.Actions.Cancel();
+        }
+
+        await restart;
+
+        // Also with a yes: a copy built from the source has nothing that could replace it.
+        await Assert.That(test.Services.Updates.Swap).IsNull();
+        await Assert.That(test.Services.Updates.State).IsEqualTo(was);
     }
 
     [Test]

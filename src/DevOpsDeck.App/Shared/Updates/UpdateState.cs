@@ -56,6 +56,21 @@ internal enum UpdateProblem
 
     /// <summary>The download was there and checked, and was deleted or changed since.</summary>
     Gone,
+
+    /// <summary>The app may not write in its own folder.</summary>
+    NotHere,
+
+    /// <summary>The download is not in a form this version can install.</summary>
+    NotInstallable,
+
+    /// <summary>Another process ran from the app's folder, so nothing was replaced.</summary>
+    InUse,
+
+    /// <summary>The new files could not be put in place; the version in use is as it was.</summary>
+    NotInstalled,
+
+    /// <summary>The new version did not start, and the one before was put back.</summary>
+    PutBack,
 }
 
 /// <summary>What the last look of this run found when it found no version to offer.</summary>
@@ -82,6 +97,8 @@ internal enum UpdateAnswer
 /// <param name="IsRestoring">Whether what an earlier run kept is being checked.</param>
 /// <param name="Answer">What the last look found without a version to offer.</param>
 /// <param name="Percent">How much of the download is there.</param>
+/// <param name="IsInstalling">Whether the update is being made ready, or waits for the app to close.</param>
+/// <param name="Failed">The version that was put back, which is not on offer any more.</param>
 internal sealed record UpdateState(
     UpdateAbility Ability,
     UpdatePhase Phase = UpdatePhase.None,
@@ -90,10 +107,15 @@ internal sealed record UpdateState(
     bool IsLooking = false,
     bool IsRestoring = false,
     UpdateAnswer Answer = UpdateAnswer.None,
-    int Percent = 0)
+    int Percent = 0,
+    bool IsInstalling = false,
+    string? Failed = null)
 {
+    /// <summary>Whether the problem is about installing: a look the app makes by itself does not take it away.</summary>
+    public bool IsAboutInstalling => Problem is UpdateProblem.NotHere or UpdateProblem.NotInstallable or UpdateProblem.InUse or UpdateProblem.NotInstalled or UpdateProblem.PutBack;
+
     public bool CanLook => Ability is UpdateAbility.Tells or UpdateAbility.Downloads;
 
     /// <summary>Whether a button may start something.</summary>
-    public bool IsIdle => !IsLooking && !IsRestoring && Phase != UpdatePhase.Downloading;
+    public bool IsIdle => !IsLooking && !IsRestoring && !IsInstalling && Phase != UpdatePhase.Downloading;
 }
