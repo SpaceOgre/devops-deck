@@ -243,23 +243,7 @@ connection keeps (the same model an import produces: `ConnectionProfile` and the
   of the section shows in an `ErrorBanner` above the rows. A form over a text that does not read says so and waits for
   the JSON to be fixed. The environment's work item field, Versioning's repository and the merge queue's check are pick
   fields (see Pick lists).
-- **Merge queue form** (`MergeQueueForm.cs`, `MergeQueueFormView`): every field of `MergeQueueSettings`, and `statuses` as
-  rows (`MergeQueueStatusRow`) in the order they are tried. The file's format is as before.
-  - **A text is written without a regular expression** (`MergeQueueText` in Core, `MergeQueueTextField`): as the queue posts
-    it, with a word in braces where it changes: `{place}`, `{suffix}`, `{priority: express}` (its spaces count),
-    `{activity}` and `{anything}`. `{{` is a brace. It is a plain text box, so the keyboard and a screen reader have it
-    as any other; the parts are tinted over it (`TextHighlights`), and the Part menu puts one in at the caret. Another
-    word in braces counts as text, with a line that says so, so the draft is always what the box shows.
-  - **An expression the form cannot show exactly is never rewritten**: `MergeQueueText.FromExpression` gives a text only when
-    writing it back gives the same expression, character for character; any other stays in a monospace box, marked as an
-    expression. It becomes a text only with "Show as text with parts", offered once it can. `MergeQueueTextTests` tries both
-    ways, also with generated texts. A new part is added to `MergeQueuePieceKind`, both ways there, the menu and the help.
-  - **On your pull requests now** (`MergeQueueReadings`) and "Fits 4 now" on each row: what the form as it stands makes of the
-    texts the app has already read (`PostedStatuses`: every read of a pull request's statuses goes through it and keeps the
-    latest per check, in memory, at most 300 pull requests). It sends nothing, and reads with `MergeQueueStatus.Find`, the
-    page's own code. The texts are other people's: plain text, never logged. At most 50 are listed, all are counted.
-  - Every key checks and tries all of them, so `MergeQueueExpression.Read` keeps the expressions it made (25 ms a key with 50
-    rows and 300 pull requests in a Debug build, 130 ms without).
+- **Merge queue form**: see [The form](merge-queue.md#the-form).
 - **Deployments form** (`DeploymentsForm.cs`, `DeployForms.cs`, `ParameterList.cs`): on or off (the Deployments page;
   off keeps what it removed until the form is left, so on again brings it back), then three tabs. **Targets**: the apps
   (`deployments.targets` grouped by `app`, in file order) in a list on the left (`Size.AppList`; a dot on an app with a
@@ -405,16 +389,11 @@ connection keeps (the same model an import produces: `ConnectionProfile` and the
   Local configuration, so nothing in this dialog is sent to Azure DevOps.
 - **Palette**: "Settings: team profile" (while connected), and "Profile: export" and "Profile: edit deployments" (when the
   connection has a profile).
-- **Actions** (`--action`, after `tab:profile` or on their own on the Settings page): `profile:edit:<section>`
-  (`environments`, `versioning`, `merge-queue`, `pull-requests`, `deployments`; another section, such as
-  `repositories`, opens the JSON view on its line), `profile:deployments:targets|deploy|redeploy` (the Deployments form
-  at that tab), `profile:deployments:app:<name>` (its Targets with that app chosen), `profile:pick:<field>` (opens a pick
-  list on its form: `repository`, `field` (the first environment's), `pipeline` and `stage` (the chosen app's first
-  target's), `deploy-pipeline`, `redeploy-pipeline`, `check` (the merge queue's)), `profile:json`, `profile:back`, `profile:start-empty`,
-  `profile:apply`, `profile:discard`, `profile:export`, `profile:leave`, and for screenshots and tests
-  `profile:set:<path>=<text>` and `profile:remove:<path>` (`profile:set:environments[0].name=` empties a name; a literal
-  change, as in the JSON view) and `profile:rename-environment:<from>=<to>` (as typed in the Environments form, so what
-  names it follows). Screenshots wait for the pick lists being read (`SettingsViewModel` is an `ILoadingPage`). The arguments table:
-  [Fixture mode and app arguments](running-and-screenshots.md#fixture-mode-and-app-arguments).
+- **Actions** (`--action`, after `tab:profile` or on their own on the Settings page): the `profile:` names in
+  [Fixture mode and app arguments](running-and-screenshots.md#fixture-mode-and-app-arguments). `profile:pick:<field>` opens a
+  pick list on its form: `repository`, `field` (the first environment's), `pipeline` and `stage` (the chosen app's first
+  target's), `deploy-pipeline`, `redeploy-pipeline`, `check` (the merge queue's). `profile:set` and `profile:remove` change
+  the draft literally, as the JSON view does; `profile:rename-environment` does it as typed in the form, so what names it
+  follows. Screenshots wait for the pick lists being read (`SettingsViewModel` is an `ILoadingPage`).
 - **Layout**: the summary and the forms sit in a `ReadableWidth` (so at 900 px the rows wrap their fields, and on a
   wide window they stop at `Size.PaneContent.Max`); the JSON view and the bar use the full width.

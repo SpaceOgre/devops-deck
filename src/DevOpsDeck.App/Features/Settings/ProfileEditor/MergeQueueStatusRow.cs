@@ -48,7 +48,10 @@ public sealed partial class MergeQueueStatusRow : ObservableObject
         Field = new MergeQueueTextField(
             expression => Write(e => ProfileNodes.SetText(e, "text", expression, removeWhenEmpty: true)),
             [MergeQueuePieceKind.Place, MergeQueuePieceKind.Suffix, MergeQueuePieceKind.Priority, MergeQueuePieceKind.Activity, MergeQueuePieceKind.Anything],
-            () => form.PriorityLabel) { Placeholder = "Any text" };
+            () => form.PriorityLabel)
+        {
+            Placeholder = "Any text",
+        };
     }
 
     /// <summary>The states an entry can ask for.</summary>
@@ -133,17 +136,25 @@ public sealed partial class MergeQueueStatusRow : ObservableObject
         }
     }
 
-    internal void ShowErrors(ProfileDraft draft)
-    {
-        var problem = draft.FirstUnder($"mergeQueue.statuses[{Index}]");
-        var typed = Field.Typed;
-        Error = problem is null ? null
+    internal void ShowErrors(ProfileDraft draft) =>
+        Error = draft.FirstUnder($"mergeQueue.statuses[{Index}]") is { } problem ? InFormWords() ?? problem.Message : null;
 
-            // What the profile's check says in the file's words, in the form's.
-            : typed is { Pieces.Count: 0 } && State?.Value is null && Meaning?.Value is not null ? "Write the text, or choose the check's state: this fits nothing yet."
-            : typed is not null && Meaning?.Value == MergeQueueExpression.Placed && !typed.Has(MergeQueuePieceKind.Place)
-                ? $"\u201CIn the queue\u201D needs the place: put {MergeQueueText.PartText(MergeQueuePieceKind.Place)} in the text, where the number in line stands."
-            : problem.Message;
+    // What the profile's check says in the file's words, in the form's; null: as the check says it.
+    private string? InFormWords()
+    {
+        if (Field.Typed is not { } typed)
+        {
+            return null;
+        }
+
+        if (typed.Pieces.Count == 0 && State?.Value is null && Meaning?.Value is not null)
+        {
+            return "Write the text, or choose the check's state: this fits nothing yet.";
+        }
+
+        return Meaning?.Value == MergeQueueExpression.Placed && !typed.Has(MergeQueuePieceKind.Place)
+            ? $"\u201CIn the queue\u201D needs the place: put {MergeQueueText.PartText(MergeQueuePieceKind.Place)} in the text, where the number in line stands."
+            : null;
     }
 
     internal void ShowFits(int? count, string? example) => FitsText = count switch

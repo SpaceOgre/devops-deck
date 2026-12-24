@@ -12,7 +12,7 @@
                          PlaceholderText="{Binding Placeholder}" AutomationProperties.Name="{Binding Label}" />
                 <c:TextHighlights Target="{Binding #EntryBox}" Ranges="{Binding PartRanges}" Fill="{DynamicResource Mention.Highlight}" />
             </Panel>
-            <c:ActionMenuButton Grid.Column="1" Text="Part" Entries="{Binding PartEntries}"
+            <c:ActionMenuButton Grid.Column="1" Text="Part" Entries="{Binding PartEntries}" Subject="{Binding}"
                                 AutomationProperties.Name="{Binding Label, StringFormat='Put a part in: {0}'}" />
         </Grid>
         <TextBlock Classes="small secondary" TextWrapping="Wrap" Text="{Binding Warning}"

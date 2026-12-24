@@ -192,7 +192,7 @@ public class MergeQueueTextTests
 
     private static IEnumerable<string> Differences(string first, string second, IEnumerable<string> samples)
     {
-        var (one, two) = (MergeQueueExpression.Read(first, out var firstError), MergeQueueExpression.Read(second, out var secondError));
+        var (one, two) = (WithoutLimit(MergeQueueExpression.Read(first, out var firstError)), WithoutLimit(MergeQueueExpression.Read(second, out var secondError)));
         if (one is null || two is null)
         {
             yield return $"{first} ({firstError}) or {second} ({secondError}) cannot be read";
@@ -209,6 +209,9 @@ public class MergeQueueTextTests
     }
 
     // What the app uses of a match: whether there is one, and its named parts.
+    // The app's time limit counts one that ran out as no match, which a busy machine does in one of thousands.
+    private static Regex? WithoutLimit(Regex? expression) => expression is null ? null : new Regex(expression.ToString(), expression.Options);
+
     private static string Found(Regex expression, string sample) => MergeQueueExpression.Match(expression, sample) is not { } match
         ? "no match"
         : string.Join('|', _parts.Select(p => match.Groups[p] is { Success: true } group ? $"{group.Index}:{group.Value}" : "-"));
