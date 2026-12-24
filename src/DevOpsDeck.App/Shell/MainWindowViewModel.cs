@@ -649,6 +649,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
         await (((CurrentPage as IPanePage)?.SubjectContent as IPaneRefresh)?.WhenReadAsync() ?? Task.CompletedTask);
 
         // An open form's dry run (Deploy, Redeploy) answers before a screenshot, and the palette's results their reads.
+        await Services.DialogOpening;
         await Services.Actions.WhenFormIdleAsync();
         await Services.WhenDialogsIdleAsync();
         if (Palette.IsOpen)

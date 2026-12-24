@@ -65,7 +65,8 @@ public sealed partial class TagBranchField : ObservableObject, IDisposable
     public bool IsMissing(string name) => _names.Count > 0 && !_tips.ContainsKey(name) && (_isAll || _notThere == name);
 
     /// <summary>Why no branch is chosen, or null when one is.</summary>
-    public string? Problem => Branch is not null ? null : IsLoading ? "Reading the branches…" : Text.Trim().Length == 0 ? "Choose a branch." : Warning ?? "Choose a branch that exists.";
+    public string? Problem => Branch is not null ? null : IsLoading ? "Reading the branches…" : _isAll && _names.Count == 0 ? "The repository has no branch yet: there is nothing to tag."
+        : Text.Trim().Length == 0 ? "Choose a branch." : Warning ?? "Choose a branch that exists.";
 
     /// <summary>Reads the branches: one request.</summary>
     public void Load() => _list.Start(

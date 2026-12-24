@@ -18,7 +18,14 @@ public sealed record BranchCommits(string Tip, IReadOnlyList<TagCommit> Commits,
 /// <param name="Runs">The newest run of each pipeline that the push, or another pipeline, started.</param>
 /// <param name="SawDeploy">Whether a pipeline that the profile deploys tags with ran on it, by itself or by hand: only then is it known what is deployed.</param>
 /// <param name="Problem">Why the runs could not be read (a safe message), or null.</param>
-public sealed record TagStarts(string? Tag, IReadOnlyList<Build> Runs, bool SawDeploy, string? Problem = null);
+public sealed record TagStarts(string? Tag, IReadOnlyList<Build> Runs, bool SawDeploy, string? Problem = null)
+{
+    /// <summary>Whether every pipeline that the profile deploys tags with builds another repository: this one's tags are not theirs.</summary>
+    public bool DeploysElsewhere { get; init; }
+
+    /// <summary>The runs, where they say what is deployed; none where nothing of this repository is; null when it is not known.</summary>
+    public IReadOnlyList<Build>? Known => SawDeploy ? Runs : DeploysElsewhere ? [] : null;
+}
 
 /// <summary>A commit looked up by its id: the commit, or why it cannot be tagged on the branch.</summary>
 public sealed record FoundCommit(TagCommit? Commit, string? Problem);
@@ -34,6 +41,8 @@ public sealed class TagReads(ActiveConnection connection, string repository, Gui
 
     private readonly HashSet<int> _deployPipelines = [.. connection.Profile.Targets.SelectMany(t => t.Pipelines)];
     private readonly HashSet<int> _tagPipelines = [.. connection.Profile.Targets.Where(t => t.Source == DeploySource.Tag).SelectMany(t => t.Pipelines)];
+
+    private bool? _deploysElsewhere;
 
     /// <summary>How many commits one page has.</summary>
     public const int PageSize = 50;
@@ -137,6 +146,47 @@ public sealed class TagReads(ActiveConnection connection, string repository, Gui
     public async Task<TagStarts> StartedByAsync(IReadOnlyList<string> tags, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(tags);
+        var elsewhere = await DeploysElsewhereAsync(cancellationToken);
+        return await StartedByFirstAsync(tags, elsewhere || _tagPipelines.Count == 0, cancellationToken) with { DeploysElsewhere = elsewhere };
+    }
+
+    // One request for each pipeline that deploys tags, until one builds this repository. Only what is known counts: a pipeline
+    // that cannot be read may be this repository's, and the versions' repository is what they deploy, wherever they are kept.
+    private async Task<bool> DeploysElsewhereAsync(CancellationToken cancellationToken)
+    {
+        if (_deploysElsewhere is { } known)
+        {
+            return known;
+        }
+
+        if (_tagPipelines.Count == 0 || repositoryId is not { } id
+            || string.Equals(Connection.Profile.Versioning?.Repository, Repository, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        try
+        {
+            foreach (var pipeline in _tagPipelines)
+            {
+                var definition = await Connection.Builds.GetDefinitionAsync(Connection.Project, pipeline, cancellationToken);
+                if (definition.Repository?.Id is not { Length: > 0 } built || (Guid.TryParse(built, out var other) && other == id))
+                {
+                    return (_deploysElsewhere = false).Value;
+                }
+            }
+        }
+        catch (AdoApiException)
+        {
+            return false;
+        }
+
+        return (_deploysElsewhere = true).Value;
+    }
+
+    // Any run of a tag tells enough where no pipeline deploys this repository's tags.
+    private async Task<TagStarts> StartedByFirstAsync(IReadOnlyList<string> tags, bool anyTells, CancellationToken cancellationToken)
+    {
         TagStarts? first = null;
         foreach (var tag in tags.Take(EarlierTags))
         {
@@ -151,7 +201,7 @@ public sealed class TagReads(ActiveConnection connection, string repository, Gui
                     && r.Reason is BuildReason.IndividualCI or BuildReason.BatchedCI or BuildReason.BuildCompletion or BuildReason.ResourceTrigger)
                 .GroupBy(r => r.Definition!.Id).Select(g => g.MaxBy(r => r.Id)!).ToList();
             var sawDeploy = runs.Any(r => r.Definition?.Id is { } id && _tagPipelines.Contains(id));
-            if (sawDeploy || (started.Count > 0 && _tagPipelines.Count == 0))
+            if (sawDeploy || (started.Count > 0 && anyTells))
             {
                 return new(tag, started, sawDeploy);
             }

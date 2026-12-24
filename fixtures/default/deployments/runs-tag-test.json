@@ -93,6 +93,7 @@
       "startTime": "2026-12-12T15:00:30Z",
       "finishTime": "2026-12-13T15:20:10Z",
       "sourceBranch": "refs/heads/main",
+      "repository": { "id": "5a3c1e00-0000-4000-8000-000000000501", "name": "orders-api", "type": "TfsGit" },
       "sourceVersion": "6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e",
       "reason": "individualCI",
       "requestedFor": {

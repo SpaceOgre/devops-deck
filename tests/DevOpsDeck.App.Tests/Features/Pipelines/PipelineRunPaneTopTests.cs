@@ -182,7 +182,7 @@ public class PipelineRunPaneTopTests
         await page.WhenLoadedAsync();
         var run = page.Panel.Detail;
 
-        await Assert.That(string.Join(", ", run.Top.More.Select(m => m.Text))).IsEqualTo("Send to Claude…, Copy id, Copy link, Open in browser");
+        await Assert.That(string.Join(", ", run.Top.More.Select(m => m.Text))).IsEqualTo("Send to Claude…, New tag…, Copy id, Copy link, Open in browser");
         await Assert.That(Missing(PipelineActions.All, [run.RerunFailedJobsAction, run.CancelAction, run.RunNewAction], run.Top.More)).IsEmpty();
 
         await PipelinesViewTests.ShowPipelinesAsync(page);

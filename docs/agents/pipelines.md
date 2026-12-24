@@ -134,7 +134,8 @@ it old runs keep their old stages.
   [compared again at Confirm](ways-to-deploy.md#compared-again-at-confirm).
 - **Cancel** (`CancelPipelineRun`): the dialog says that a cancelled run cannot be resumed.
 - Someone else's run has the same actions: Azure DevOps decides by the user's permissions, and a refusal is the toast.
-- **Run new** has no key, on purpose: it starts a build.
+- **Run new** has no key, on purpose: it starts a build. Nor has **New tag…** in More, which tags the run's commit
+  ([Creating a tag](tags.md#the-parts)).
 - The browser address is `_links.web.href` only when it is https, else the run's results page.
 
 ## Pipelines page

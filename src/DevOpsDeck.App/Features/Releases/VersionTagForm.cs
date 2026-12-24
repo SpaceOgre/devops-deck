@@ -43,7 +43,7 @@ public sealed partial class VersionTagForm : TagForm
     /// <param name="branch">The branch it starts on.</param>
     /// <param name="wanted">The version it was opened for, by its tag's name, or null.</param>
     public VersionTagForm(TagFormContext context, VersioningSettings versioning, ReleaseData data, LoadVersionContents contents, string branch, string? wanted)
-        : base(context, branch, names => VersionTagChoices.Order(names, versioning))
+        : base(context, branch)
     {
         _versioning = versioning ?? throw new ArgumentNullException(nameof(versioning));
         _data = data ?? throw new ArgumentNullException(nameof(data));
@@ -69,6 +69,8 @@ public sealed partial class VersionTagForm : TagForm
 
     /// <summary>What the commit has since the last version on its line: <c>5 work items · 9 commits since v2.8.0</c>.</summary>
     public override string? CommitNote => _contentsLoad.IsLoading ? "Counting what is in it…" : _contentsLoad.Error ?? _contentsText;
+
+    protected override IReadOnlyList<string> OrderBranches(IEnumerable<string> names) => VersionTagChoices.Order(names, _versioning);
 
     protected override string SuggestedMessage =>
         VersionNames.TryParseTag(_versioning.Tag, TagName) is { } version ? $"Version {version}" : string.Empty;

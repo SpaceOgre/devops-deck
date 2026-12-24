@@ -121,6 +121,9 @@ public sealed class AppServices
         Claude.Close();
     }
 
+    /// <summary>A dialog that is on its way: done once it is open. <c>--action</c> fills it only then.</summary>
+    public Task DialogOpening { get; set; } = Task.CompletedTask;
+
     /// <summary>Completes once the open one has read what it shows (screenshots wait for it).</summary>
     public async Task WhenDialogsIdleAsync()
     {

@@ -1,6 +1,7 @@
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using DevOpsDeck.App.Features.Deployments;
+using DevOpsDeck.App.Features.GitTags;
 using DevOpsDeck.App.Features.Pipelines;
 using DevOpsDeck.App.Features.WorkItems;
 using DevOpsDeck.App.Shared.Actions;
@@ -62,7 +63,7 @@ public sealed partial class ReleaseDetailViewModel : ObservableObject, IPaneRefr
         IUrlLauncher launcher,
         ITextClipboard clipboard,
         Func<IReadOnlyList<ReleaseRowViewModel>> rows,
-        TagVersionContext? tagging = null)
+        TagContext? tagging = null)
     {
         _host = host ?? throw new ArgumentNullException(nameof(host));
         _actions = actions ?? throw new ArgumentNullException(nameof(actions));

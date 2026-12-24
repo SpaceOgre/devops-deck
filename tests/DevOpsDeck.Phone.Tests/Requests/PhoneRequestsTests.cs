@@ -26,6 +26,7 @@ public sealed class PhoneRequestsTests
     [
         "ApprovalsClient.GetCheckConfigurationAsync",
         "ApprovalsClient.GetWithPermissionsAsync",
+        "BuildClient.GetDefinitionAsync",
         "BuildClient.GetRunAsync",
         "BuildClient.ListDefinitionsAsync",
         "BuildClient.ListPipelineRunsAsync",

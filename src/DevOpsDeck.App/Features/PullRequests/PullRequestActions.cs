@@ -1,3 +1,4 @@
+using DevOpsDeck.App.Features.GitTags;
 using DevOpsDeck.App.Shared.Actions;
 
 namespace DevOpsDeck.App.Features.PullRequests;
@@ -138,9 +139,12 @@ public static class PullRequestActions
     public static ActionDescriptor Tags { get; } =
         new("tags", "Pull request: add a tag…", "Tag", "Shift+T") { ToolTipLabel = "Add a tag", Kind = ActionKind.Local };
 
+    /// <summary>New tag…, on a completed one: the dialog on its merge commit and target branch (<see cref="TagMergeCommit"/>).</summary>
+    public static ActionDescriptor NewTag { get; } = NewGitTag.On("Pull request", "the commit it was merged as");
+
     public static IReadOnlyList<ActionDescriptor> All { get; } =
         [Reactivate, Publish, Approve, ApproveWithSuggestions, WaitForAuthor, Reject, ResetVote, Flag, RemoveFlag, SetAutoComplete, CancelAutoComplete, MarkAsDraft, Tags,
-            NewComment, Reply, ResolveThread, ReactivateThread, ExpandThread, Open, CopyId, CopyLink];
+            NewComment, Reply, ResolveThread, ReactivateThread, ExpandThread, NewTag, Open, CopyId, CopyLink];
 
     /// <summary>The actions of <see cref="All"/> an abandoned pull request takes: Reactivate and what sends nothing.</summary>
     public static IReadOnlyList<ActionDescriptor> OnAbandoned { get; } = [Reactivate, ExpandThread, Open, CopyId, CopyLink];

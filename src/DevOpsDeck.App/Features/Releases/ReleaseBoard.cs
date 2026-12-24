@@ -3,6 +3,7 @@ using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DevOpsDeck.App.Features.Deployments;
+using DevOpsDeck.App.Features.GitTags;
 using DevOpsDeck.App.Features.Sprints;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Design;
@@ -36,7 +37,7 @@ public sealed partial class ReleaseBoard : ObservableObject, IReleaseDetailHost,
     private ConnectionShared<ReleaseLists>.Lease? _lease;
     private ConnectionShared<DeploymentLists>.Lease? _deployments;
     private readonly SettingsStore _settings;
-    private readonly TagVersionContext _tagging;
+    private readonly TagContext _tagging;
     private string? _tagged;
 
     /// <param name="connection">The active connection (its profile has <c>versioning</c>).</param>
@@ -51,8 +52,9 @@ public sealed partial class ReleaseBoard : ObservableObject, IReleaseDetailHost,
         _settings = services.Settings;
         Environments = ReleaseAttempts.Environments(connection.Profile);
         Headers = [.. Environments.Select(e => new EnvironmentHeader(e, EnvironmentTone.Of(connection.Profile, e), EnvironmentTone.ColourOf(connection.Profile, e)))];
-        _tagging = new TagVersionContext(
-            services.Actions, services.Launcher, services.DeployTargets, () => services.Connection.Primary, services.Connection.TokenAccess, services.Sync.Time);
+        _tagging = new TagContext(
+            services.Actions, services.Launcher, services.DeployTargets, () => services.Connection.Primary, services.Connection.TokenAccess, services.Sync.Time,
+            opening => services.DialogOpening = opening);
         Detail = new ReleaseDetailViewModel(this, services.Actions, services.Launcher, services.Clipboard, VisibleRows, _tagging);
     }
 

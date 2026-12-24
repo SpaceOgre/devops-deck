@@ -34,7 +34,7 @@ public class PullRequestPaneTopTests
             ("my draft", mine with { IsDraft = true }, "publish vote- autocomplete comment", "flag copy open"),
             ("their draft", theirs with { IsDraft = true }, "publish vote- autocomplete comment", "flag copy open"),
             ("abandoned", mine with { State = PullRequestState.Abandoned }, "reactivate", "copy open"),
-            ("completed", mine with { State = PullRequestState.Completed, MyVote = 10, AutoCompleteSetBy = "Alex Example" }, "", "copy open"),
+            ("completed", mine with { State = PullRequestState.Completed, MyVote = 10, AutoCompleteSetBy = "Alex Example" }, "", "new-tag copy open"),
         ];
 
         var offered = new HashSet<string>();
