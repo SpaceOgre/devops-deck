@@ -125,6 +125,9 @@ public sealed partial class ReleaseBoard : ObservableObject, IReleaseDetailHost,
     /// <summary>The release data's error, else the deployments' (the cells then show the last ones read).</summary>
     public string? Error => Lists?.Error ?? (TargetLists?.Error is { } error ? $"Could not read the deployments: {error}" : null);
 
+    /// <summary>Whether the last read of either failed (<see cref="IReleaseDetailHost"/>).</summary>
+    public bool IsReadFailed => Error is not null;
+
     public string Status => Lists?.Status ?? string.Empty;
 
     /// <summary>
@@ -362,6 +365,7 @@ public sealed partial class ReleaseBoard : ObservableObject, IReleaseDetailHost,
     {
         OnPropertyChanged(nameof(Error));
         OnPropertyChanged(nameof(Status));
+        Detail.Top.RefreshRead();
 
         // The deploy targets failed before their first value: show the groups without cells rather than wait.
         if (e.PropertyName == nameof(DeploymentLists.Error) && sender == TargetLists && TargetLists is { Value: null, Error: not null } && Groups.Count == 0)

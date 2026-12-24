@@ -34,10 +34,13 @@ public interface IReleaseDetailHost
 
     /// <summary>Since when the runs read cover every environment the cells show, or null when some has none read.</summary>
     DateTimeOffset? RunsReadSince { get; }
+
+    /// <summary>Whether the last read of the versions, or of the deployments, failed: what is shown is older.</summary>
+    bool IsReadFailed { get; }
 }
 
 /// <summary>
-/// The selected version's pane: when and from what it was tagged, its sprint, where it is deployed (each environment's
+/// The selected version's pane: its top (<see cref="ReleasePaneTop"/>), where it is deployed (each environment's
 /// latest deployment of it, its run opening beside on a click) and its contents, read on demand for the selection only
 /// (<see cref="LoadVersionContents"/> through one <see cref="SelectionLoad"/>): the commits counted, their work items as
 /// links on the pane's link cursor (j/k, Enter beside, Shift+Enter in the browser), what an earlier patch released, and
@@ -75,7 +78,11 @@ public sealed partial class ReleaseDetailViewModel : ObservableObject, IPaneRefr
         CopyLinkAction = _bound.Add(ReleaseActions.CopyLink, null, row => OpenVersion.CopyLink(_host.Connection, row, clipboard));
         Links = ItemLink.Cursor(() => _host.Opener);
         RunLinks = ItemLink.Cursor(() => _host.Opener);
+        Top = new ReleasePaneTop(this, host);
     }
+
+    /// <summary>What the pane shows above its contents: when it was tagged, what needs attention first, More.</summary>
+    public ReleasePaneTop Top { get; }
 
     public RowSelection<ReleaseRowViewModel> Selection { get; }
 
@@ -102,10 +109,6 @@ public sealed partial class ReleaseDetailViewModel : ObservableObject, IPaneRefr
     [ObservableProperty]
     public partial string Context { get; private set; } = string.Empty;
 
-    /// <summary><c>Tagged Mon 14 Dec 08:05 UTC · annotated · commit 10a94bb0</c>, or what the next version is.</summary>
-    [ObservableProperty]
-    public partial string TaggedLine { get; private set; } = string.Empty;
-
     /// <summary>One line per environment: its latest deployment of the version, or that none reached it.</summary>
     [ObservableProperty]
     public partial IReadOnlyList<EnvironmentLine> EnvironmentLines { get; private set; } = [];
@@ -113,9 +116,13 @@ public sealed partial class ReleaseDetailViewModel : ObservableObject, IPaneRefr
     /// <summary>Whether the page shows environments (the profile has deploy targets).</summary>
     public bool HasEnvironments => _host.Environments.Count > 0;
 
-    /// <summary><c>14 work items · 31 commits (5 linked to no work item)</c>, once loaded.</summary>
+    /// <summary><c>14 work items · 31 commits</c>, once loaded.</summary>
     [ObservableProperty]
     public partial string? ContentsSummary { get; private set; }
+
+    /// <summary><c>5 commits are linked to no work item.</c>, or null.</summary>
+    [ObservableProperty]
+    public partial string? UnlinkedText { get; private set; }
 
     /// <summary>The cap's line, the note, the first version's line, or null.</summary>
     [ObservableProperty]
@@ -160,9 +167,10 @@ public sealed partial class ReleaseDetailViewModel : ObservableObject, IPaneRefr
         OnPropertyChanged(nameof(HasEnvironments));
         if (Selected is not { } row)
         {
-            Context = TaggedLine = string.Empty;
+            Context = string.Empty;
             EnvironmentLines = [];
             RunLinks.Reset([]);
+            Top.Refresh();
             return;
         }
 
@@ -172,10 +180,8 @@ public sealed partial class ReleaseDetailViewModel : ObservableObject, IPaneRefr
             : row.OlderLine is { } older
                 ? $"{row.SprintName} · hotfix on {ReleaseGroups.LineName(versioning, older)}"
                 : $"{row.SprintName} · {ReleaseGroups.LineName(versioning, row.Version.Line)}";
-        TaggedLine = row.Tag is { } tag
-            ? TaggedText(tag) + RunNewsText(row)
-            : NextLine(row.Next!);
         ShowEnvironments(row);
+        Top.Refresh();
     }
 
     /// <summary>
@@ -207,7 +213,8 @@ public sealed partial class ReleaseDetailViewModel : ObservableObject, IPaneRefr
 
         var range = row.Next is { } next ? next.Range : _host.Lists?.Value is { } data ? VersionRanges.Of(row.Version, data.Tags) : null;
         var key = range?.Key ?? row.Key;
-        if (!reload && key == _loadedKey && !(range is { IsFixed: false }))
+        var isOutdated = Contents is { } shown && _host.Lists?.Contents.IsOutdated(shown) == true;
+        if (!reload && key == _loadedKey && !isOutdated && !(range is { IsFixed: false }))
         {
             return;
         }
@@ -248,22 +255,20 @@ public sealed partial class ReleaseDetailViewModel : ObservableObject, IPaneRefr
             var cell = row.Cells.FirstOrDefault(c => string.Equals(c.Environment, environment, StringComparison.OrdinalIgnoreCase));
             var latest = ReleaseAttempts.Latest(_host.Deployments, row.Version, environment);
             var state = cell?.State ?? ReleaseCellState.NotRun;
-            var when = latest is null ? string.Empty : $" {TimeOf(latest.Deployment.Time)}";
             lines.Add(new EnvironmentLine(
                 environment,
-                EnvironmentTone.Of(_host.Connection.Profile, environment),
+                state,
                 cell?.Status ?? StatusKind.Neutral,
-                state is not (ReleaseCellState.NotRun or ReleaseCellState.NotInRunsRead),
-                ReleaseCellViewModel.TextOf(state) + when,
-                EnvironmentTone.ColourOf(_host.Connection.Profile, environment)));
+                latest is null ? null : TimeOf(latest.Deployment.Time)));
             if (latest is not null)
             {
                 runs.Add(RunLink(environment, latest));
             }
         }
 
-        EnvironmentLines = lines;
         RunLinks.Reset(runs);
+        var links = RunLinks.Items.GetEnumerator();
+        EnvironmentLines = [.. lines.Select(l => l.When is not null && links.MoveNext() ? l with { Run = links.Current } : l)];
     }
 
     private ItemLink RunLink(string environment, VersionDeployment deployment)
@@ -295,7 +300,7 @@ public sealed partial class ReleaseDetailViewModel : ObservableObject, IPaneRefr
         Contents = contents;
         if (contents is null)
         {
-            ContentsSummary = null;
+            ContentsSummary = UnlinkedText = null;
             ContentsNote = note;
             ReleasedEarlierText = null;
             EarlierPatchesText = null;
@@ -303,13 +308,19 @@ public sealed partial class ReleaseDetailViewModel : ObservableObject, IPaneRefr
             return;
         }
 
-        var commits = contents.CommitCount.ToString(CultureInfo.InvariantCulture) + (contents.MayHaveMoreCommits ? "+" : string.Empty);
         var items = contents.WorkItemCount;
-        ContentsSummary = $"{items.ToString(CultureInfo.InvariantCulture)} work {(items == 1 ? "item" : "items")} · {commits} commits"
-            + (contents.UnlinkedCommits > 0 ? $" ({contents.UnlinkedCommits.ToString(CultureInfo.InvariantCulture)} linked to no work item)" : string.Empty);
-        ContentsNote = contents.Note ?? (contents.MayHaveMoreCommits
-            ? $"The range holds more than {LoadVersionContents.MaxCommits.ToString(CultureInfo.InvariantCulture)} commits: these are the work items of the first {LoadVersionContents.MaxCommits.ToString(CultureInfo.InvariantCulture)}, and it may have more."
-            : items == 0 && contents.CommitCount > 0 ? "None of its commits is linked to a work item." : null);
+        var commits = contents.MayHaveMoreCommits ? $"{Number(contents.CommitCount)}+ commits" : WordText.Count(contents.CommitCount, "commit");
+
+        // Without the repository's id no work item was read: 0 of them would say more than is known.
+        ContentsSummary = items == 0 && contents.Note is not null ? commits : $"{WordText.Count(items, "work item")} · {commits}";
+        UnlinkedText = contents.UnlinkedCommits == 0 || (items == 0 && contents.UnlinkedCommits == contents.CommitCount) ? null
+            : $"{WordText.Count(contents.UnlinkedCommits, "commit")} {(contents.UnlinkedCommits == 1 ? "is" : "are")} linked to no work item.";
+        var more = contents.MayHaveMoreCommits
+            ? $"The range holds more than {Number(LoadVersionContents.MaxCommits)} commits: these are the work items of the first {Number(LoadVersionContents.MaxCommits)}, and it may have more."
+            : null;
+        ContentsNote = contents.Note is null && more is null
+            ? items == 0 && contents.CommitCount > 0 && contents.ReleasedEarlier.Count == 0 ? "None of its commits is linked to a work item." : null
+            : string.Join(' ', new[] { contents.Note, more }.OfType<string>());
         ReleasedEarlierText = contents.ReleasedEarlier.Count == 0
             ? null
             : string.Join("; ", contents.ReleasedEarlier.Select(e =>
@@ -318,26 +329,22 @@ public sealed partial class ReleaseDetailViewModel : ObservableObject, IPaneRefr
         var links = new List<object>();
         foreach (var group in contents.Groups)
         {
-            links.Add(WorkItemLink(group.Head, group.IsLinked
-                ? group.Children.Count > 0 ? $"and {group.Children.Count.ToString(CultureInfo.InvariantCulture)} under it" : string.Empty
-                : "story of the items under it"));
-            foreach (var child in group.Children)
-            {
-                links.Add(WorkItemLink(child, $"under {group.Head.Snapshot.Name}"));
-            }
+            links.Add(WorkItemLink(group.Head, group.IsLinked ? group.Head.State : $"{group.Head.State} · heads those under it", null));
+            links.AddRange(group.Children.Select(child => WorkItemLink(child, child.State, group.Head.Snapshot.Name)));
         }
 
         Links.Reset(links, keep: true, (a, b) => a is ItemLink x && b is ItemLink y && x.Ref == y.Ref);
     }
 
-    private ItemLink WorkItemLink(LinkedWorkItem item, string note) => new(
+    private ItemLink WorkItemLink(LinkedWorkItem item, string note, string? under) => new(
         item.Ref,
         item.IconKey,
         item.TypeColour,
         item.Snapshot.Name,
         item.Title,
-        string.IsNullOrEmpty(note) ? item.State : $"{item.State} · {note}",
-        () => _actions.RunAsync(OpenWorkItemInBrowser.Create(_host.Connection, item.Snapshot, _launcher)));
+        note,
+        () => _actions.RunAsync(OpenWorkItemInBrowser.Create(_host.Connection, item.Snapshot, _launcher)),
+        under);
 
     /// <summary>
     /// What a version's older-line patches did to its list: the ports it carries (fixes an older line's patch released
@@ -396,49 +403,7 @@ public sealed partial class ReleaseDetailViewModel : ObservableObject, IPaneRefr
 
     private static string Number(int value) => value.ToString(CultureInfo.InvariantCulture);
 
-    // What the runs read say when none of them deployed the tag.
-    private string RunNewsText(ReleaseRowViewModel row) => row.RunNews switch
-    {
-        RunNews.Never => " · no deploy run went out from it (the runs read reach back to its tag)",
-        RunNews.NotYet => " · no deploy run yet",
-        RunNews.OutsideRunsRead => " · no deploy run among the runs read" + (_host.RunsReadSince is { } since
-            ? $", which reach back to {ReleaseGroups.DayWithWeek(DateOnly.FromDateTime(since.UtcDateTime))} only"
-            : ", and none on some environment"),
-        _ => string.Empty,
-    };
-
-    // A next version's line: what its branch has since the last tag, or when it is expected.
-    private static string NextLine(NextVersion next)
-    {
-        var expected = next.ExpectedOn is { } day ? $"expected {ReleaseGroups.DayWithWeek(day)}, at its sprint's freeze" : null;
-        if (next.Range is { } range)
-        {
-            return $"Not tagged yet: what {next.Branch} has since {range.From.Name}." + (expected is null ? string.Empty : $" It is {expected}.");
-        }
-
-        return $"Not tagged yet{(expected is null ? string.Empty : $", {expected}")}. Its commits are counted from {next.After ?? "the version before it"} once that is tagged.";
-    }
-
-    private static string TaggedText(VersionTag tag)
-    {
-        var when = tag.Date is { } date ? $"Tagged {TimeOf(date)}" : "Tagged (date not read)";
-        var kind = tag.IsAnnotated ? "annotated" : "lightweight";
-        return $"{when} · {kind} · commit {tag.CommitId[..Math.Min(8, tag.CommitId.Length)]}";
-    }
-
-    // UTC, as the tag dates and sprint days are read.
-    private static string TimeOf(DateTimeOffset time) =>
+    /// <summary>UTC, as the tag dates and sprint days are read.</summary>
+    internal static string TimeOf(DateTimeOffset time) =>
         time.ToUniversalTime().ToString("ddd d MMM HH:mm 'UTC'", CultureInfo.InvariantCulture);
-}
-
-/// <summary>One environment's line in the version pane.</summary>
-/// <param name="Environment">The environment's name.</param>
-/// <param name="Tone">Its badge tone (the <c>Environment.*</c> tokens).</param>
-/// <param name="Status">The version's state there as a status colour.</param>
-/// <param name="Ran">Whether anything deployed it there.</param>
-/// <param name="Text">The state in words, with when.</param>
-/// <param name="Colour">The profile's colour for an environment without a token (shown as a dot beside the neutral badge), else null.</param>
-public sealed record EnvironmentLine(string Environment, BadgeTone Tone, StatusKind Status, bool Ran, string Text, HexColour? Colour = null)
-{
-    public bool HasColour => Colour is not null;
 }

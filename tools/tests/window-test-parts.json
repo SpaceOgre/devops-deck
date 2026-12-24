@@ -24,6 +24,7 @@
     "ProfileErrorLayoutTests",
     "PullRequestFilterRowTests",
     "PullRequestSectionLayoutTests",
+    "ReleasePaneTopViewTests",
     "SearchPickerLateItemsTests",
     "SearchPickerReleaseTests",
     "SidePaneTabKeysTests",

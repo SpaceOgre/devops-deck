@@ -1,97 +1,99 @@
 <!--
-  The version pane on the Releases page: the version and its sprint, when and from what it was tagged, the actions,
-  where it is deployed (one line per environment: its badge, the state's dot and words, and the run that deployed it,
-  which a click opens beside), then its contents read on demand: the counts, the cap's line, the work items (the pane's
-  link cursor: j/k, Enter beside, Shift+Enter or Ctrl+click in the browser) and what an earlier patch released.
+  The version pane on the Releases page: the version and its sprint, when and from what it was tagged, what needs
+  attention first (where it failed, the approval it waits for, not tagged yet, no deploy run), More as the row's only
+  content, a fact per environment whose click opens the run that deployed it beside, then what is in it, read on demand:
+  the counts, the work items (the pane's link cursor: j/k, Enter beside, Shift+Enter or Ctrl+click in the browser), those
+  under a story standing in from it, and under the list what the counts leave out.
 -->
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
              xmlns:rel="using:DevOpsDeck.App.Features.Releases"
-             xmlns:design="using:DevOpsDeck.App.Shared.Design"
              xmlns:items="using:DevOpsDeck.App.Shared.Items"
+             xmlns:panes="using:DevOpsDeck.App.Shared.Panes"
              x:Class="DevOpsDeck.App.Features.Releases.ReleaseDetailView"
              x:DataType="rel:ReleaseDetailViewModel">
-    <ScrollViewer Background="{DynamicResource Surface.App}">
-        <Panel>
-            <TextBlock Classes="muted"
-                       Margin="{StaticResource Inset.6}"
-                       TextWrapping="Wrap"
-                       IsVisible="{Binding !HasSelection}"
-                       Text="Select a version to see where it is deployed and what is in it." />
+    <Panel Background="{DynamicResource Surface.App}">
+        <TextBlock Classes="muted" Margin="{StaticResource Inset.6}" TextWrapping="Wrap" IsVisible="{Binding !HasSelection}"
+                   Text="Select a version to see where it is deployed and what is in it." />
 
+        <ScrollViewer IsVisible="{Binding HasSelection}">
             <c:ReadableWidth>
-            <StackPanel Margin="{StaticResource Inset.6}" Spacing="{StaticResource Space.6}" IsVisible="{Binding HasSelection}">
-                <TextBlock Classes="small muted" Text="{Binding Selected.UpdatedText}"
-                           ToolTip.Tip="{Binding Selected.UpdatedToolTip}"
-                           IsVisible="{Binding Selected.UpdatedText, Converter={x:Static StringConverters.IsNotNullOrEmpty}, FallbackValue=False}" />
-                <!-- Header -->
-                <StackPanel Spacing="{StaticResource Space.2}">
-                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
-                        <c:GlyphIcon Data="{StaticResource Icon.Release}" Foreground="{DynamicResource Text.Secondary}" />
-                        <TextBlock Classes="secondary" Text="{Binding Context}" VerticalAlignment="Center" />
-                    </StackPanel>
-                    <SelectableTextBlock Classes="heading mono" Text="{Binding Selected.Name, FallbackValue=''}" TextWrapping="Wrap" />
-                    <SelectableTextBlock Classes="secondary" Text="{Binding TaggedLine}" TextWrapping="Wrap" />
-                </StackPanel>
+            <StackPanel>
+                <StackPanel Margin="{StaticResource Inset.PaneHeader}" Spacing="{StaticResource Space.3}">
+                    <c:PaneHeader Kind="Release" Place="{Binding Context}" Title="{Binding Selected.Name, FallbackValue={x:Null}}"
+                                  ReadAt="{Binding Selected.ReadAt, FallbackValue={x:Null}}" IsReadOld="{Binding Top.IsReadOld}">
+                        <c:PaneHeader.Leading>
+                            <c:GlyphIcon Data="{StaticResource Icon.Release}" Foreground="{DynamicResource Text.Secondary}" />
+                        </c:PaneHeader.Leading>
+                        <SelectableTextBlock Classes="secondary" Text="{Binding Top.Tagged}" ToolTip.Tip="{Binding Top.TagKind}" TextWrapping="Wrap"
+                                             VerticalAlignment="Center" IsVisible="{Binding Top.Tagged, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                        <SelectableTextBlock Classes="mono secondary" Text="{Binding Top.Commit, StringFormat='commit {0}'}" ToolTip.Tip="The commit it was tagged on"
+                                             VerticalAlignment="Center" IsVisible="{Binding Top.Commit, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    </c:PaneHeader>
 
-                <!-- Actions: none sends anything to Azure DevOps. -->
-                <StackPanel Spacing="{StaticResource Space.2}">
-                    <WrapPanel ItemSpacing="{StaticResource Space.2}" LineSpacing="{StaticResource Space.2}">
-                        <c:ActionButton For="{Binding OpenAction}" />
-                        <c:ActionButton Classes="ghost" For="{Binding CopyIdAction}" />
-                        <c:ActionButton Classes="ghost" For="{Binding CopyLinkAction}" />
-                    </WrapPanel>
-                    <TextBlock Classes="small muted" Text="{Binding CopyIdAction.UnavailableReason}" TextWrapping="Wrap"
-                               IsVisible="{Binding CopyIdAction.UnavailableReason, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                </StackPanel>
+                    <c:AttentionBox Status="{Binding Top.Attention.Status, FallbackValue=Neutral}" Title="{Binding Top.Attention.Title, FallbackValue={x:Null}}"
+                                    Detail="{Binding Top.Attention.Detail, FallbackValue={x:Null}}" Subject="{Binding Selected.Key, FallbackValue={x:Null}}">
+                        <c:LinkButton DataContext="{Binding Top.FailedRun}" x:DataType="panes:CursorItem" IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}"
+                                      Content="Open the run" Click="OnRunClick" ToolTip.Tip="{Binding ((items:ItemLink)Value).ToolTip}" />
+                    </c:AttentionBox>
 
-                <!-- Where it is deployed -->
-                <StackPanel IsVisible="{Binding HasEnvironments}">
-                    <c:SectionHeader Title="Environments" />
-                    <Separator />
-                    <ItemsControl ItemsSource="{Binding EnvironmentLines}">
+                    <!-- None sends anything to Azure DevOps. -->
+                    <c:ActionRow Subject="{Binding Selected.Key, FallbackValue={x:Null}}" More="{Binding Top.More}" Reason="{Binding CopyIdAction.UnavailableReason}" />
+
+                    <!-- Where it is deployed: the profile's environments, in promotion order. -->
+                    <ItemsControl ItemsSource="{Binding EnvironmentLines}" IsVisible="{Binding EnvironmentLines.Count}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <c:FactsGrid />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="rel:EnvironmentLine">
-                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" Height="{StaticResource Size.Row}">
-                                    <Panel Width="{StaticResource Size.ReleaseCell}">
-                                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}" HorizontalAlignment="Left">
-                                            <c:ColourDot Status="Neutral" IsVisible="{Binding HasColour}" VerticalAlignment="Center"
-                         Colour="{Binding Colour, Converter={x:Static design:HexColourBrushConverter.Instance}}" />
-                                            <c:Badge Text="{Binding Environment}" Tone="{Binding Tone}" VerticalAlignment="Center" />
-                                        </StackPanel>
-                                    </Panel>
-                                    <c:StatusDot Status="{Binding Status}" ShowGlyph="True" VerticalAlignment="Center" IsVisible="{Binding Ran}" />
-                                    <TextBlock Classes="secondary" Text="{Binding Text}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                                </StackPanel>
+                                <c:Fact Label="{Binding Environment}" Text="{Binding Text}" Note="{Binding Note}" Content="{Binding}">
+                                    <c:Fact.ContentTemplate>
+                                        <DataTemplate x:DataType="rel:EnvironmentLine">
+                                            <Panel MinHeight="{StaticResource Size.Row.Compact}">
+                                                <TextBlock Classes="muted" Text="{Binding Text}" TextWrapping="Wrap" VerticalAlignment="Center" IsVisible="{Binding !Ran}" />
+                                                <c:LinkButton DataContext="{Binding Run}" x:DataType="panes:CursorItem" Classes="ghost" Click="OnRunClick"
+                                                              IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}"
+                                                              AutomationProperties.Name="{Binding ((items:ItemLink)Value).ToolTip}" ToolTip.Tip="{Binding ((items:ItemLink)Value).ToolTip}"
+                                                              HorizontalAlignment="Left" Padding="0" BorderThickness="0">
+                                                    <DockPanel DataContext="{Binding $parent[c:Fact].DataContext}" x:DataType="rel:EnvironmentLine" HorizontalSpacing="{StaticResource Space.1}">
+                                                        <c:StatusDot DockPanel.Dock="Left" Status="{Binding Status}" ShowGlyph="True" VerticalAlignment="Top" />
+                                                        <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+                                                    </DockPanel>
+                                                </c:LinkButton>
+                                            </Panel>
+                                        </DataTemplate>
+                                    </c:Fact.ContentTemplate>
+                                </c:Fact>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                    <TextBlock Classes="small muted" Margin="{StaticResource Inset.RowLine}" TextWrapping="Wrap"
-                               Text="Not tagged yet, so not deployed anywhere."
-                               IsVisible="{Binding Selected.IsNext, FallbackValue=False}" />
-                    <items:ItemLinkList DataContext="{Binding RunLinks}" IsVisible="{Binding HasItems}" />
                 </StackPanel>
 
-                <!-- What is in it, read for the selection only -->
-                <StackPanel>
-                    <c:SectionHeader Title="Contents" />
-                    <Separator />
-                    <TextBlock Classes="small muted" Margin="{StaticResource Inset.RowLine}" Text="Loading the commits and their work items…"
+                <!-- What is in it, read for the selected version. -->
+                <StackPanel Margin="{StaticResource Inset.PaneBody}" Spacing="{StaticResource Space.2}">
+                    <StackPanel>
+                        <c:SectionHeader Title="What is in it" Count="{Binding ContentsSummary}" />
+                        <Separator />
+                    </StackPanel>
+                    <TextBlock Classes="small muted" Text="Loading the commits and their work items…" TextWrapping="Wrap"
                                IsVisible="{Binding ContentsLoad.IsLoading}" />
-                    <c:ErrorBanner Text="{Binding ContentsLoad.Error}" Margin="{StaticResource Inset.RowLine}" />
-                    <TextBlock Classes="secondary" Margin="{StaticResource Inset.RowLine}" Text="{Binding ContentsSummary}" TextWrapping="Wrap"
-                               IsVisible="{Binding ContentsSummary, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                    <TextBlock Classes="small muted" Margin="{StaticResource Inset.RowLine}" Text="{Binding ContentsNote}" TextWrapping="Wrap"
-                               IsVisible="{Binding ContentsNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                    <items:ItemLinkList DataContext="{Binding Links}" IsVisible="{Binding HasItems}" />
-                    <TextBlock Classes="small muted" Margin="{StaticResource Inset.RowLine}" Text="{Binding ReleasedEarlierText}" TextWrapping="Wrap"
-                               IsVisible="{Binding ReleasedEarlierText, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                    <TextBlock Classes="small muted" Margin="{StaticResource Inset.RowLine}" Text="{Binding EarlierPatchesText}" TextWrapping="Wrap"
-                               IsVisible="{Binding EarlierPatchesText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    <c:ErrorBanner Text="{Binding ContentsLoad.Error}" />
+                    <items:ItemLinkList DataContext="{Binding Links}" />
+                    <SelectableTextBlock Classes="small muted" Text="{Binding UnlinkedText}" TextWrapping="Wrap"
+                                         IsVisible="{Binding UnlinkedText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    <SelectableTextBlock Classes="small muted" Text="{Binding ContentsNote}" TextWrapping="Wrap"
+                                         IsVisible="{Binding ContentsNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    <SelectableTextBlock Classes="small muted" Text="{Binding ReleasedEarlierText}" TextWrapping="Wrap"
+                                         IsVisible="{Binding ReleasedEarlierText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    <SelectableTextBlock Classes="small muted" Text="{Binding EarlierPatchesText}" TextWrapping="Wrap"
+                                         IsVisible="{Binding EarlierPatchesText, Converter={x:Static ObjectConverters.IsNotNull}}" />
                 </StackPanel>
             </StackPanel>
             </c:ReadableWidth>
-        </Panel>
-    </ScrollViewer>
+        </ScrollViewer>
+    </Panel>
 </UserControl>

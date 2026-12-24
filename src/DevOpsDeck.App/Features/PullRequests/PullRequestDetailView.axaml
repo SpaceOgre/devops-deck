@@ -184,12 +184,12 @@
                     <c:PaneHeader.Leading>
                         <c:GlyphIcon Data="{StaticResource Icon.PullRequest}" Foreground="{DynamicResource Text.Secondary}" />
                     </c:PaneHeader.Leading>
-                    <!-- The avatar and the author's name are one item, so the line never separates or squeezes them; a
-                         long branch wraps inside the pane instead of running past it. -->
-                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}">
-                        <c:Avatar Person="{Binding Selected.AuthorPerson, FallbackValue={x:Null}}" />
-                        <SelectableTextBlock Classes="secondary" Text="{Binding Selected.Author}" VerticalAlignment="Center" />
-                    </StackPanel>
+                    <!-- The avatar and the author's name are one item, so the line never separates them; a long name or
+                         branch wraps inside the pane instead of running past it. -->
+                    <DockPanel HorizontalSpacing="{StaticResource Space.1}">
+                        <c:Avatar DockPanel.Dock="Left" Person="{Binding Selected.AuthorPerson, FallbackValue={x:Null}}" />
+                        <SelectableTextBlock Classes="secondary" Text="{Binding Selected.Author}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                    </DockPanel>
                     <TextBlock Classes="muted" Text="{Binding Selected.Age, StringFormat='opened {0} ago'}" VerticalAlignment="Center" />
                     <SelectableTextBlock Classes="mono secondary" Text="{Binding Selected.SourceBranch}" TextWrapping="Wrap" VerticalAlignment="Center" />
                     <TextBlock Classes="muted" Text="into" VerticalAlignment="Center" />

@@ -61,7 +61,15 @@ public sealed class LoadVersionContents
     public TimeProvider Time { get; }
 
     /// <summary>Whether <paramref name="range"/>'s contents are in memory (selecting it again reads nothing).</summary>
-    public bool IsKept(VersionRange range) => _kept.ContainsKey((range ?? throw new ArgumentNullException(nameof(range))).Key);
+    public bool IsKept(VersionRange range) =>
+        _kept.TryGetValue((range ?? throw new ArgumentNullException(nameof(range))).Key, out var kept) && !IsOutdated(kept);
+
+    /// <summary>
+    /// Whether <paramref name="contents"/> were put under their stories before the team's own level of stories was known
+    /// (<see cref="TeamBacklog.IsStory"/>), and it is by now.
+    /// </summary>
+    public bool IsOutdated(VersionContents contents) =>
+        contents is { KnewLevels: false, Groups.Count: > 0 } && TeamBacklog.Known(_connection) is not null;
 
     /// <summary>
     /// The contents of <paramref name="range"/> among <paramref name="data"/>'s tags. <paramref name="again"/> (F5): the
@@ -79,7 +87,15 @@ public sealed class LoadVersionContents
 
         if (!again && _kept.TryGetValue(range.Key, out var kept))
         {
-            return kept;
+            if (!IsOutdated(kept))
+            {
+                return kept;
+            }
+
+            // The same items in other groups: only a head that was not read yet is.
+            var regrouped = await FoldAsync(
+                [.. kept.Groups.SelectMany(g => g.IsLinked ? g.Children.Prepend(g.Head) : g.Children)], [.. kept.Groups.Select(g => g.Head)], cancellationToken);
+            return _kept[range.Key] = kept with { Groups = regrouped.Groups, KnewLevels = regrouped.KnewLevels };
         }
 
         var repository = versioning.Repository;
@@ -132,24 +148,31 @@ public sealed class LoadVersionContents
             IdsOf(commitIds),
             [.. earlier.Select(e => (e.Tag, (IReadOnlyCollection<int>)IdsOf(e.Commits)))]);
 
-        var items = (await _workItems.LoadAsync(keptIds, cancellationToken)).ToList();
-        var parentIds = items
-            .Where(i => !TeamBacklog.IsStory(_connection, i.Snapshot.Type) && i.Snapshot.ParentId is not null)
-            .Select(i => i.Snapshot.ParentId!.Value)
-            .Where(id => items.All(i => i.Id != id))
-            .Distinct()
-            .ToList();
-        var parents = (await _workItems.LoadAsync(parentIds, cancellationToken)).ToDictionary(p => p.Id);
+        var items = await _workItems.LoadAsync(keptIds, cancellationToken);
+        var (groups, knewLevels) = await FoldAsync(items, [], cancellationToken);
 
         return Keep(range, new VersionContents(
             range,
             commitIds.Count,
             commits.MayHaveMore,
             unlinked,
-            VersionContentsRules.Fold(items, parents, type => TeamBacklog.IsStory(_connection, type)),
+            groups,
             [.. leftOut.Select(l => new EarlierRelease(l.Tag, l.Ids))],
-            null,
-            check));
+            VersionContentsRules.NotShown(keptIds, items),
+            check)
+        { KnewLevels = knewLevels });
+    }
+
+    // Under the stories, as the team's backlog levels have them. heads: possible ones read before.
+    private async Task<(IReadOnlyList<ContentsGroup> Groups, bool KnewLevels)> FoldAsync(
+        IReadOnlyList<LinkedWorkItem> items, IReadOnlyList<LinkedWorkItem> heads, CancellationToken cancellationToken)
+    {
+        // Asked before: levels that become known while the heads are read group them again the next time.
+        var knewLevels = TeamBacklog.Known(_connection) is not null;
+        bool IsStory(string type) => TeamBacklog.IsStory(_connection, type);
+        var missing = VersionContentsRules.HeadsToRead(items, IsStory).Except(heads.Select(h => h.Id)).ToList();
+        var parents = heads.Concat(await _workItems.LoadAsync(missing, cancellationToken)).ToDictionary(p => p.Id);
+        return (VersionContentsRules.Fold(items, parents, IsStory), knewLevels);
     }
 
     // An earlier patch's range is between tags, so its commits are kept for the run too.

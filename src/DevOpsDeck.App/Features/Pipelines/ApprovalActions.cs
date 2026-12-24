@@ -19,7 +19,7 @@ public static class ApprovalActions
 
     /// <summary>O: opens the run waiting in the browser.</summary>
     public static ActionDescriptor Open { get; } =
-        new("open", "Deploy approval: open the run in browser", "Open run", "O") { ToolTipLabel = "Open the run in the browser", Icon = "Icon.External", Main = 3 };
+        new("open", "Deploy approval: open the run in browser", "Open in browser", "O") { ToolTipLabel = "Open the run in the browser", Icon = "Icon.External", Main = 3 };
 
     /// <summary>Copies the waiting run's build id (an approval's own id is a GUID nobody writes).</summary>
     public static ActionDescriptor CopyId { get; } = CopyActions.Id("Deploy approval", "the run's build id");

@@ -25,7 +25,7 @@ public partial class ItemLinkList : UserControl
     {
         if (DataContext is LinkCursor cursor && sender is LinkButton { DataContext: CursorItem item } button)
         {
-            _ = button.IsBrowserGesture ? cursor.OpenInBrowserAsync(item) : cursor.OpenAsync(item);
+            _ = cursor.ClickAsync(item, button.IsBrowserGesture);
         }
     }
 }

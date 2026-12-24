@@ -79,10 +79,15 @@ public sealed record ItemLink(
     string Label,
     string Title,
     string Note,
-    Func<Task> OpenInBrowser)
+    Func<Task> OpenInBrowser,
+    string? Under = null)
 {
+    /// <summary>Whether its row stands in from the one it hangs under.</summary>
+    public bool IsUnder => Under is not null;
+
     /// <summary>The row's tooltip and accessible name.</summary>
     public string ToolTip => (Title.Length > 0 ? $"{Label}: {Title}" : Label)
+        + (Under is null ? string.Empty : $", under {Under}")
         + (Note.Length > 0 ? $" ({Note})" : string.Empty)
         + ". Opens beside; Ctrl+click opens it in the browser.";
 
