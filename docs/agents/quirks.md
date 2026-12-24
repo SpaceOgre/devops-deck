@@ -755,17 +755,16 @@ one environment is confirmed: Redeploy and Roll back have only been answered by 
   `path` and `wiki` (`name`, `mappedPath`, `version`). In a wiki's file name a hyphen is a space and `%2D`, `%3A`, `%3F`
   and the like are escaped characters ([file naming](https://learn.microsoft.com/azure/devops/project/wiki/wiki-file-structure#file-naming-conventions)).
   Stakeholders cannot search code; wiki search finds provisioned wikis only.
+- The phone's search in one repository adds the filter `"Repository": ["{name}"]` (in the sample request of Fetch Code
+  Search Results, read 2026-12-24). Assumed: without a `Branch` filter it answers from the indexed branches.
 - Documented but disagreeing: [Get started with Search](https://learn.microsoft.com/azure/devops/project/search/get-started-search)
   says the Code Search extension is required for code; the [sprint 272 release notes](https://learn.microsoft.com/azure/devops/release-notes/2026/sprint-272-update)
   say Code Search works without installing it.
 - Not documented: any limit on `$top` or the text's length (the app sends 10 and what was typed), and what an
   organisation without code search answers.
 - Assumed: that answer is 404 (the app then says code search is not available); a token without the scope gets 401 or
-  403; a `{org}.visualstudio.com` connection searches on `almsearch.dev.azure.com/{org}` too; the web addresses the app
-  builds from a result's names (never a URL from the answer): `{project}/_git/{repository}?path=…&version=GB{branch}`,
-  `{project}/_wiki/wikis/{wiki}?pagePath=…&wikiVersion=GB{branch}` (the page's path is the file's path below
-  `mappedPath`, without `.md`, hyphens as spaces, escapes read back) and `{project}/_search?text=…&type=workitem|code|wiki`
-  for all of them. A repository that is not Git has no file address: its row opens the search page.
+  403; a `{org}.visualstudio.com` connection searches on `almsearch.dev.azure.com/{org}` too; and the web addresses
+  `SearchAddresses` builds from a result's names (never a URL from the answer).
 - [The phone's code](android.md#code).
 - An `infoCode` that explains an empty answer (still indexing, a prefix wildcard, items not accessible) replaces the
   group's "No results".

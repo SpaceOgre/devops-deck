@@ -140,6 +140,19 @@ public class AdoHttpSearchTests
         await Assert.That(ado.Handler.Requests.All(r => r.Body!.Contains("\"filters\":{\"Project\":[\"Sample Project\"]}", StringComparison.Ordinal))).IsTrue();
     }
 
+    [Test]
+    public async Task A_code_search_in_one_repository_filters_on_its_name_beside_the_project()
+    {
+        var ado = new TestAdo();
+        ado.Handler.RespondJson("""{"count":0,"results":[]}""");
+
+        await new SearchClient(ado.Http).SearchCodeAsync(Project, "a", 10, CancellationToken.None, repository: "orders-api");
+
+        var request = ado.Handler.Requests.Single();
+        await Assert.That(request.Uri.AbsoluteUri).IsEqualTo(Root + "codesearchresults?api-version=7.1");
+        await Assert.That(request.Body).IsEqualTo("""{"searchText":"a","$skip":0,"$top":10,"filters":{"Project":["Sample Project"],"Repository":["orders-api"]}}""");
+    }
+
     /// <summary>The desktop's body stays as it was; the code around a hit is one word more in it.</summary>
     [Test]
     public async Task The_code_around_a_hit_comes_only_when_it_is_asked_for()

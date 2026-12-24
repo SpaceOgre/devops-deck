@@ -57,6 +57,7 @@ public sealed record CodeInAzureDevOps(IReadOnlyList<CodeHit> Files, int Total, 
 /// The search. While the person types, only what the app holds in memory is looked through; Azure DevOps is asked by
 /// <see cref="AskAsync"/> alone, one request each time, for what the chosen tab is about. The text is in this object and in that request, and nowhere else:
 /// it is not stored, not logged, and not on the back stack.
+/// <para>A search opened from a repository looks in that repository's code alone until <see cref="Widen"/>.</para>
 /// </summary>
 public sealed class SearchPage
 {
@@ -78,8 +79,13 @@ public sealed class SearchPage
     private IReadOnlyList<Straight> _straight = [];
     private bool _isClosed;
 
-    internal SearchPage(ActiveConnection connection, PhoneLists lists, SprintsPage sprints, RepositoriesPage repositories, Func<Uri, Screen?> screenFor, TimeProvider time)
+    internal SearchPage(SearchScreen screen, ActiveConnection connection, PhoneLists lists, SprintsPage sprints, RepositoriesPage repositories, Func<Uri, Screen?> screenFor, TimeProvider time)
     {
+        if (screen is { Repository: { } repository, Everywhere: false })
+        {
+            (Repository, Branch, Tab) = (repository, screen.Branch, SearchTab.Code);
+        }
+
         _connection = connection;
         _lists = lists;
         _sprints = sprints;
@@ -90,6 +96,7 @@ public sealed class SearchPage
         Found.Changed += () => Changed?.Invoke();
         FoundCode = new(ReadSubject.CodeSearch, time);
         FoundCode.Changed += () => Changed?.Invoke();
+        repositories.Changed += OnRepositories;
     }
 
     public event Action? Changed;
@@ -104,14 +111,33 @@ public sealed class SearchPage
 
     public SearchTab Tab { get; private set; }
 
+    /// <summary>The one repository whose code is searched; null for the search of everything.</summary>
+    public Guid? Repository { get; private set; }
+
+    /// <summary>Its name, as far as it is known.</summary>
+    public string? RepositoryName => Repository is { } id ? _repositories.NameOf(id) : null;
+
+    /// <summary>The branch the person was looking at.</summary>
+    public string? Branch { get; private set; }
+
+    /// <summary>Its default branch, the one that is searched; null or empty while that is not known.</summary>
+    public string? DefaultBranch => Repository is { } id ? _repositories.DefaultBranchOf(id) : null;
+
+    /// <summary>Why the repository's name, which the search needs, could not be read; else null.</summary>
+    public Trouble? NameTrouble => Repository is null || RepositoryName is not null ? null : _repositories.Trouble;
+
+    /// <summary>The repositories were read and this one is not among them.</summary>
+    public bool IsGone => Repository is not null && RepositoryName is null && _repositories.All is { Value: not null, IsReading: false };
+
     /// <summary>What the app holds that matches, exact numbers first.</summary>
     public IReadOnlyList<SearchHit> OnThisPhone { get; private set; } = [];
 
     /// <summary>The items a number or link names that the app does not hold; among code only a link's.</summary>
-    public IReadOnlyList<Straight> Straight => GoesStraight ? _straight : [];
+    public IReadOnlyList<Straight> Straight => Repository is null && GoesStraight ? _straight : [];
 
     /// <summary>Whether there is something to ask Azure DevOps for.</summary>
-    public bool CanAsk => SearchText.Searched(Text).Length > 0 && !IsAddress;
+    // In one repository an address is text like any other: it may well stand in the code.
+    public bool CanAsk => SearchText.Searched(Text).Length > 0 && (Repository is not null || !IsAddress);
 
     // Among code a number is something to look for.
     private bool GoesStraight => Tab == SearchTab.WorkItems || IsAddress;
@@ -121,11 +147,28 @@ public sealed class SearchPage
     /// <summary>Another tab: no request, and what was found stays in both.</summary>
     public void Show(SearchTab tab)
     {
-        if (tab != Tab)
+        if (Repository is null && tab != Tab)
         {
             Tab = tab;
             Changed?.Invoke();
         }
+    }
+
+    /// <summary>Reads the repositories when the name of the one searched is not known yet: after a restart.</summary>
+    public Task OpenAsync() => Repository is null || RepositoryName is not null || _isClosed ? Task.CompletedTask : _repositories.OpenAsync();
+
+    /// <summary>All repositories from here on: the text stays, and nothing is asked until the person asks.</summary>
+    public void Widen()
+    {
+        if (Repository is null || _isClosed)
+        {
+            return;
+        }
+
+        (Repository, Branch) = (null, null);
+        LookHere();
+        FoundCode.Clear();
+        Changed?.Invoke();
     }
 
     /// <summary>The person typed: no request, and what was found for another text is gone.</summary>
@@ -146,7 +189,7 @@ public sealed class SearchPage
     /// <summary>Enter: where a number or link goes, else null, and then Azure DevOps is to be asked.</summary>
     public Screen? Enter()
     {
-        var straight = GoesStraight ? Exact() : [];
+        var straight = Repository is null && GoesStraight ? Exact() : [];
         return straight.Count == 0 ? null
             : OnThisPhone.Select(h => h.Opens).FirstOrDefault(straight.Contains) ?? straight[0];
     }
@@ -160,10 +203,19 @@ public sealed class SearchPage
     internal void Close()
     {
         _isClosed = true;
+        _repositories.Changed -= OnRepositories;
         Text = string.Empty;
         Found.Stop();
         FoundCode.Stop();
         (OnThisPhone, _straight) = ([], []);
+    }
+
+    private void OnRepositories()
+    {
+        if (Repository is not null)
+        {
+            Changed?.Invoke();
+        }
     }
 
     private async Task RunAsync(int top)
@@ -201,9 +253,22 @@ public sealed class SearchPage
         }
 
         var text = SearchText.Searched(Text);
+        var (only, name) = (Repository, RepositoryName);
+        if (only is not null && name is null)
+        {
+            await OpenAsync();
+            name = RepositoryName;
+
+            // Typed or widened while the name was read: that is not what was asked for.
+            if (name is null || _isClosed || Repository != only || text != SearchText.Searched(Text) || FoundCode.IsReading)
+            {
+                return;
+            }
+        }
+
         await FoundCode.RunAsync(async ct =>
         {
-            var found = await SearchCode.RunAsync(_connection, text, top, withSnippets: true, ct);
+            var found = await SearchCode.RunAsync(_connection, text, top, withSnippets: true, ct, name);
             var words = CodeWords.In(text);
             var hits = found.Files.Select(f => Hit(f, words, found.Files)).ToList();
             var hasMore = top < More && found.Total > found.Received;
@@ -295,7 +360,7 @@ public sealed class SearchPage
         var pullRequestsOnly = text.StartsWith('!');
         var workItemsOnly = text.StartsWith('#');
         var words = text.TrimStart('!', '#');
-        if (words.Length == 0 || IsAddress)
+        if (words.Length == 0 || IsAddress || Repository is not null)
         {
             OnThisPhone = [];
         }

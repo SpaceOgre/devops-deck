@@ -36,6 +36,8 @@ public class CodeTokenizerTests
     [Arguments("ps1", "powershell")]
     [Arguments("pwsh", "powershell")]
     [Arguments("diff", "diff")]
+    [Arguments("dockerfile", "dockerfile")]
+    [Arguments("Docker", "dockerfile")]
     public async Task Fence_names_and_aliases_map_to_a_grammar(string name, string id)
     {
         await Assert.That(CodeLanguages.IdOf(name)).IsEqualTo(id);
@@ -52,6 +54,30 @@ public class CodeTokenizerTests
     public async Task No_name_or_another_language_gets_no_colours(string? name)
     {
         await Assert.That(CodeLanguages.IdOf(name)).IsNull();
+    }
+
+    [Test]
+    [Arguments("Dockerfile", "dockerfile")]
+    [Arguments("build/export/DOCKERFILE", "dockerfile")]
+    [Arguments("Containerfile", "dockerfile")]
+    [Arguments("containerfile", "dockerfile")]
+    [Arguments("Dockerfile.prod", "dockerfile")]
+    [Arguments("docker/dockerfile.Release-Arm64", "dockerfile")]
+    [Arguments("api.Dockerfile", "dockerfile")]
+    [Arguments("Dockerfile.cs", "csharp")]
+    [Arguments("Dockerfile.sh", "shellscript")]
+    [Arguments("Dockerfile.yml", "yaml")]
+    [Arguments("Dockerfile.md", null)]
+    [Arguments("Dockerfile.txt", null)]
+    [Arguments("Dockerfile.py", null)]
+    [Arguments("Dockerfile.", null)]
+    [Arguments("Dockerfiles", null)]
+    [Arguments("MyDockerfile", null)]
+    [Arguments("compose.docker", null)]
+    [Arguments("Makefile", null)]
+    public async Task A_file_s_language_goes_by_its_extension_and_a_Dockerfile_by_its_name(string path, string? id)
+    {
+        await Assert.That(CodeLanguages.IdOfPath(path)).IsEqualTo(id);
     }
 
     [Test]
@@ -92,6 +118,8 @@ public class CodeTokenizerTests
     [Arguments("bash", "echo \"retry\" # once", SyntaxKind.Comment)]
     [Arguments("pwsh", "Get-ChildItem -Filter '*.log'", SyntaxKind.StringLiteral)]
     [Arguments("diff", "+    MaxRetryAttempts = 5,", SyntaxKind.Added)]
+    [Arguments("dockerfile", "FROM alpine AS build", SyntaxKind.Keyword)]
+    [Arguments("docker", "# one stage", SyntaxKind.Comment)]
     public async Task Every_language_gets_colours(string name, string line, SyntaxKind expected)
     {
         var tokenizer = new CodeTokenizer(_generousLineTimeLimit);
