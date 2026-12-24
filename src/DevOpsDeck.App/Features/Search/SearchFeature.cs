@@ -54,25 +54,15 @@ public static class SearchFeature
     private static async Task<SearchAnswer> ReadWikiAsync(FeatureContext context, string text, CancellationToken cancellationToken)
     {
         var connection = context.RequireConnection();
-        var answer = await connection.Search.SearchWikiAsync(connection.Project, text, PaletteSearch.MaxHits, cancellationToken);
+        var found = await SearchWikiPages.RunAsync(connection, text, PaletteSearch.MaxHits, cancellationToken);
         var all = SearchText.Page(connection, text, "wiki");
-        var hits = new List<SearchHit>();
-        foreach (var result in (answer.Results ?? []).Take(PaletteSearch.MaxHits))
-        {
-            var pagePath = WikiAddress.PagePath(SearchText.Plain(result.Path), result.Wiki?.MappedPath);
-            var title = pagePath[(pagePath.LastIndexOf('/') + 1)..];
-            if (title.Length == 0)
-            {
-                continue;
-            }
-
-            var wiki = SearchText.Plain(result.Wiki?.Name);
-            var web = WikiAddress.Page(connection, wiki, pagePath, result.Wiki?.Version);
-            var page = new WikiLink(wiki, pagePath, null, result.Wiki?.Version, null);
-            hits.Add(new SearchHit(title, wiki, KindIcons.Wiki, null, connection.Item(WikiLink.ItemKind, page.ItemId), web ?? all));
-        }
-
-        var received = answer.Results?.Count ?? 0;
-        return new SearchAnswer(hits, answer.Count ?? received, received, SearchText.Note(answer.InfoCode));
+        var hits = found.Pages.Select(p => new SearchHit(
+            p.Title,
+            p.Wiki,
+            KindIcons.Wiki,
+            null,
+            connection.Item(WikiLink.ItemKind, new WikiLink(p.Wiki, p.Path, null, p.Branch, null).ItemId),
+            WikiAddress.Page(connection, p.Wiki, p.Path, p.Branch) ?? all)).ToList();
+        return new SearchAnswer(hits, found.Total, found.Received, found.Note);
     }
 }

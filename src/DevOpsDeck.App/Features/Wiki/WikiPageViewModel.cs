@@ -208,7 +208,7 @@ public sealed partial class WikiPageViewModel : ObservableObject, IPaneRefresh, 
         {
             _anchor = anchor;
         }
-        else if (WikiHeadings.Find(_headings, anchor) is { } heading && Enumerable.Range(0, _headings.Count).First(i => ReferenceEquals(_headings[i], heading)) is var index)
+        else if (WikiHeadings.IndexOf(_headings, anchor) is { } index)
         {
             Reach(index);
         }
@@ -342,23 +342,7 @@ public sealed partial class WikiPageViewModel : ObservableObject, IPaneRefresh, 
     private Task<WikiDocument> ReadTextAsync(WikiPlace place, WikiPageRead read, CancellationToken cancellationToken)
     {
         var connection = _host.Connection;
-        var web = new WikiShown(place, read.Page).WebAddress(connection).AbsoluteUri;
-        return Task.Run(() => ReadText(read, web, p => WikiAddress.Page(connection, place.Wiki.Name, p, place.Branch)?.AbsoluteUri), cancellationToken);
-    }
-
-    // A text that cannot be read for its headings is shown as it is: the view then says so itself.
-    private static WikiDocument ReadText(WikiPageRead read, string web, Func<string, string?> addressOf)
-    {
-        try
-        {
-            return WikiText.Read(read.Content, web, read.SubPages, addressOf);
-        }
-#pragma warning disable CA1031 // Any failure of the parser.
-        catch (Exception)
-#pragma warning restore CA1031
-        {
-            return new WikiDocument(read.Content, []);
-        }
+        return Task.Run(() => WikiText.Of(connection, place, read), cancellationToken);
     }
 
     private void ShowText(WikiPlace place, WikiPageRead read, WikiDocument document)
@@ -373,8 +357,7 @@ public sealed partial class WikiPageViewModel : ObservableObject, IPaneRefresh, 
         Addresses = new WikiLinks(_host.Connection, place, read.Page, path => _pages.HasPage(place, path));
         Images = pictures;
         Markdown = document.Markdown;
-        var top = _headings.Count == 0 ? 0 : _headings.Min(h => h.Level);
-        Headings = _headings.Count < 2 ? [] : [.. _headings.Select((h, i) => new WikiHeadingLine(h.Text, Math.Min(h.Level - top, 3), new RelayCommand(() => Reach(i))))];
+        Headings = [.. WikiHeadings.Outline(_headings).Select(h => new WikiHeadingLine(h.Text, h.Depth, new RelayCommand(() => Reach(h.Index))))];
         if (isFirst)
         {
             TextShown?.Invoke(this, EventArgs.Empty);
@@ -431,13 +414,10 @@ public sealed partial class WikiPageViewModel : ObservableObject, IPaneRefresh, 
         _pictures?.Refused -= OnPicturesRefused;
         _pictures = pictures;
         _pictures?.Refused += OnPicturesRefused;
-        PicturesText = pictures?.IsRefused == true ? RefusedText : null;
+        PicturesText = pictures?.IsRefused == true ? WikiPictures.RefusedText : null;
     }
 
-    private void OnPicturesRefused(object? sender, EventArgs e) => PicturesText = RefusedText;
-
-    private static string RefusedText =>
-        $"The pictures do not show: they are files of the wiki's repository, which this token may not read. It needs {TokenScopes.Code.Scope} (Read).";
+    private void OnPicturesRefused(object? sender, EventArgs e) => PicturesText = WikiPictures.RefusedText;
 
     private Task OpenLinkAsync(Uri? uri)
     {

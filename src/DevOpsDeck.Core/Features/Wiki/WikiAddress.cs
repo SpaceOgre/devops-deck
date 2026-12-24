@@ -64,6 +64,14 @@ public static class WikiAddress
         return new Uri($"{connection.ProjectUrl}_wiki/wikis/{AdoPath.Segment(wiki)}?pagePath={Uri.EscapeDataString(pagePath)}{version}{heading}");
     }
 
+    /// <summary>The page at <paramref name="path"/> of <paramref name="place"/>: by the wiki's name, or its id when the name cannot stand in an address.</summary>
+    public static Uri Of(ActiveConnection connection, WikiPlace place, string path)
+    {
+        ArgumentNullException.ThrowIfNull(place);
+        var branch = place.Wiki.IsCode ? place.Branch : null;
+        return Page(connection, place.Wiki.Name, path, branch) ?? Page(connection, place.Wiki.Id.ToString("D"), path, branch)!;
+    }
+
     /// <summary>
     /// The path of a page (<c>/Guides/Set up</c>) from its file in the wiki's repository, or from a link that names it as
     /// one: the wiki's mapped folder and <c>.md</c> are taken off, a hyphen is a space and an escape (<c>%2D</c>) is its

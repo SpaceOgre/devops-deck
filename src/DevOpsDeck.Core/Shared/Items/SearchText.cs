@@ -1,4 +1,6 @@
+using System.Text;
 using DevOpsDeck.App.Shared.Connection;
+using DevOpsDeck.App.Shared.Design.Diff;
 using DevOpsDeck.AzureDevOps;
 
 namespace DevOpsDeck.App.Shared.Items;
@@ -38,6 +40,53 @@ public static class SearchText
             .Replace("</highlighthit>", string.Empty, StringComparison.OrdinalIgnoreCase)
             .ReplaceLineEndings(" ")
             .Trim();
+
+    /// <summary>
+    /// <paramref name="text"/> as plain text on one line, each run of white space as one space, and where in it the Search API's
+    /// <c>&lt;highlighthit&gt;</c> marks were.
+    /// </summary>
+    public static (string Text, IReadOnlyList<CharRange> Hits) Marked(string? text)
+    {
+        const string Begins = "<highlighthit>";
+        const string Ends = "</highlighthit>";
+        var plain = new StringBuilder();
+        var hits = new List<CharRange>();
+        int? open = null;
+        var written = (text ?? string.Empty).AsSpan().Trim();
+        while (written.Length > 0)
+        {
+            if (written.StartsWith(Begins, StringComparison.OrdinalIgnoreCase))
+            {
+                open ??= plain.Length;
+                written = written[Begins.Length..];
+            }
+            else if (written.StartsWith(Ends, StringComparison.OrdinalIgnoreCase))
+            {
+                if (open is { } start && plain.Length > start)
+                {
+                    hits.Add(new CharRange(start, plain.Length - start));
+                }
+
+                open = null;
+                written = written[Ends.Length..];
+            }
+            else
+            {
+                if (!char.IsWhiteSpace(written[0]))
+                {
+                    plain.Append(written[0]);
+                }
+                else if (plain.Length > 0 && plain[^1] != ' ')
+                {
+                    plain.Append(' ');
+                }
+
+                written = written[1..];
+            }
+        }
+
+        return (plain.ToString(), hits);
+    }
 
     /// <summary>What a group with no result says, from the answer's <c>infoCode</c> (0: nothing to add).</summary>
     public static string? Note(int? infoCode) => infoCode switch

@@ -48,8 +48,15 @@ public sealed record SearchVersion(string? BranchName);
 /// <summary>A wiki search answer.</summary>
 public sealed record WikiSearchResponse(int? Count, IReadOnlyList<WikiSearchResult>? Results, int? InfoCode);
 
-/// <summary>One wiki page found: <see cref="Path"/> is its file in the wiki's repository.</summary>
-public sealed record WikiSearchResult(string? FileName, string? Path, SearchWiki? Wiki);
+/// <summary>One wiki page found.</summary>
+/// <param name="FileName">Its file's name.</param>
+/// <param name="Path">Its file in the wiki's repository.</param>
+/// <param name="Wiki">The wiki it is in.</param>
+/// <param name="Hits">
+/// The parts of it that hold the text, the best first, by field (<c>content</c>, <c>fileNames</c>): as it came, since a result
+/// without them is still a result.
+/// </param>
+public sealed record WikiSearchResult(string? FileName, string? Path, SearchWiki? Wiki, JsonElement? Hits = null);
 
 /// <summary>The wiki a page is in: <see cref="MappedPath"/> is its root folder, <see cref="Version"/> its branch.</summary>
-public sealed record SearchWiki(string? Name, string? MappedPath, string? Version);
+public sealed record SearchWiki(string? Name, string? MappedPath, string? Version, string? Id = null);

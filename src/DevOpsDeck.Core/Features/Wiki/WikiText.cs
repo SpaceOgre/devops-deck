@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.RegularExpressions;
+using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Design.Markdown;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
@@ -29,6 +30,31 @@ public static partial class WikiText
 
     [GeneratedRegex(@"^(?<name>[^\s:#'""\[\]{}&*!|>%@`,-][^:]*):(?:[ \t]+(?<value>.*))?$", RegexOptions.CultureInvariant)]
     private static partial Regex YamlPair();
+
+    /// <summary>
+    /// The text of a page that was read, with its headings. One that cannot be read for them is given as it is: the view then says
+    /// so itself.
+    /// </summary>
+    public static WikiDocument Of(ActiveConnection connection, WikiPlace place, WikiPageRead read)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+        ArgumentNullException.ThrowIfNull(place);
+        ArgumentNullException.ThrowIfNull(read);
+        try
+        {
+            return Read(
+                read.Content,
+                WikiAddress.Of(connection, place, read.Page.Path).AbsoluteUri,
+                read.SubPages,
+                path => WikiAddress.Page(connection, place.Wiki.Name, path, place.Branch)?.AbsoluteUri);
+        }
+#pragma warning disable CA1031 // Any failure of the parser.
+        catch (Exception)
+#pragma warning restore CA1031
+        {
+            return new WikiDocument(read.Content, []);
+        }
+    }
 
     /// <summary>Reads a page's text. Throws what Markdig throws for a text it cannot parse.</summary>
     /// <param name="content">The Markdown as written.</param>
