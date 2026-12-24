@@ -537,7 +537,7 @@ exists: `GitClient.GetPullRequestAsync`). Tests: `DeploymentsClientTests`; fixtu
 ### Test results and coverage client
 
 `TestClient` (`ActiveConnection.Tests`) reads a build's test results and code coverage for the run pane's Tests and
-Coverage sections, the phone's tests of a run and a pull request's build checks (see [Tests and coverage](run-logs-and-tests.md#tests)). Every
+Coverage sections and a pull request's build checks (see [Tests and coverage](run-logs-and-tests.md#tests)). Every
 read is on the organisation's own host, its path built from the project (`AdoPath.Segment`) and the app's own ints, with
 `AdoQuery` parameters, so no address comes from an answer; each answer is read with `AdoHttp.GetBoundedAsync` (JSON, at
 most `MaxResultBytes` / `MaxCoverageBytes`, 4 MB each, whether the size is declared or only found while reading; an error
@@ -547,7 +547,7 @@ body at most 64 KB). Scope: `vso.test` (Test Management (Read)). From Microsoft 
 |---|---|---|---|
 | `ListRunsForBuildAsync` (`RunsQuery`) | Runs - List: `GET {project}/_apis/test/runs?buildUri=vstfs:///Build/Build/{id}&includeRunDetails=true&$top=100` | own, 7.1 | yes |
 | `ListFailedResultsAsync` (`FailedResultsQuery`) | Results - List: `GET {project}/_apis/test/Runs/{runId}/results?outcomes=Failed,Error,Timeout,Aborted&$top=` (1 to 1000), one page | own, 7.1 | yes |
-| `ListResultsAsync` (`ResultsQuery`) | Results - List: `GET {project}/_apis/test/Runs/{runId}/results?[$skip=&]$top=` (1 to 1000; `$skip` only above 0), any outcome: the run pane and the phone read the first (`$top=1`) and the last (`$skip={total-1}&$top=1`) result to name a test run by its assembly | own, 7.1 | yes |
+| `ListResultsAsync` (`ResultsQuery`) | Results - List: `GET {project}/_apis/test/Runs/{runId}/results?[$skip=&]$top=` (1 to 1000; `$skip` only above 0), any outcome: the run pane reads the first (`$top=1`) and the last (`$skip={total-1}&$top=1`) result to name a test run by its assembly | own, 7.1 | yes |
 | `GetCoverageModulesAsync` (`CoverageModulesQuery`) | Code Coverage - Get Build Code Coverage: `GET {project}/_apis/test/codecoverage?buildId={id}&flags=1` (modules, no functions or blocks) | own, 7.1 | yes |
 | `GetCoverageSummaryAsync` (`CoverageSummaryQuery`) | the same path without `flags`, api-version `7.1-preview.1` (`CoverageSummaryApiVersion`) | own, 7.1-preview.1 | **assumed**: only the .NET and JS client libraries document it on this host (see [Quirks found](quirks.md#quirks-found)) |
 
