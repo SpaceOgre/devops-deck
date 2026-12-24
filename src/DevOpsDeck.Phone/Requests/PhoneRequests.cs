@@ -60,6 +60,9 @@ public static class PhoneRequests
 
     private const string Runs = "{name}/_apis/build/builds";
 
+    // The one repository that the team profile names, by its name.
+    private const string Versioned = "{name}/_apis/git/repositories/{name}";
+
     /// <summary>The reads. A POST here is a question that does not fit in an address (<see cref="PostsThatRead"/>).</summary>
     public static IReadOnlyList<PhoneRequest> All { get; } =
     [
@@ -82,6 +85,12 @@ public static class PhoneRequests
         new("GitClient.ListItemsAsync", "GET", "{name}/_apis/git/repositories/{id}/items", "what is directly in a folder on a branch"),
         new("GitClient.ListBranchesAsync", "GET", "{name}/_apis/git/repositories/{id}/refs", "the branches to choose from"),
 
+        // With a team profile that says how versions are tagged.
+        new("GitClient.ListTagsAsync", "GET", Versioned + "/refs", "the version tags"),
+        new("GitClient.GetAnnotatedTagAsync", "GET", Versioned + "/annotatedtags/{name}", "when a version was tagged"),
+        new("GitClient.GetCommitsAsync", "POST", Versioned + "/commitsbatch", "when a tag without a date of its own was committed"),
+        new("GitClient.GetCommitRangeAsync", "POST", Versioned + "/commitsbatch", "the commits of a version"),
+
         new("WorkClient.ListTeamIterationsAsync", "GET", "{name}/{name}/_apis/work/teamsettings/iterations", "the team's sprints, and whether a token reads work items"),
         new("WorkClient.GetTeamSettingsAsync", "GET", "{name}/{name}/_apis/work/teamsettings", "where the team's backlog is"),
         new("WorkClient.GetBacklogConfigurationAsync", "GET", "{name}/{name}/_apis/work/backlogconfiguration", "which types are stories, and the backlog's order"),
@@ -93,12 +102,15 @@ public static class PhoneRequests
         new("WorkItemsClient.ListStatesAsync", "GET", "{name}/_apis/wit/workitemtypes/{name}/states", "a type's states and colours"),
         new("WorkItemsClient.GetTypeAsync", "GET", "{name}/_apis/wit/workitemtypes/{name}", "a type's colour"),
 
+        new("WorkItemsClient.QueryArtifactUrisAsync", "POST", "{name}/_apis/wit/artifacturiquery", "the work items of a version's commits"),
         new("WorkItemsClient.IsOwnProjectAsync", "GET", "_apis/projects/{id}", "a renamed project's current name"),
 
         // Build: Read, all of them; the test results need Test Management: Read.
         new("BuildClient.ListProjectRunsAsync", "GET", Runs, "the project's runs of the last week"),
         new("BuildClient.ListRunsAsync", "GET", Runs, "my runs that failed"),
         new("BuildClient.ListRunsByIdAsync", "GET", Runs, "one run, and the runs that wait for an approval"),
+        new("BuildClient.ListDefinitionRunsAsync", "GET", Runs, "the last runs of the team profile's pipelines"),
+        new("BuildClient.ListUnfinishedRunsAsync", "GET", Runs, "the runs that have not finished, for what is on its way"),
         new("BuildClient.GetTimelineAsync", "GET", Runs + "/{n}/timeline", "a run's stages, jobs and steps"),
         new("BuildClient.GetLogTailAsync", "GET", Runs + "/{n}/logs/{n}", "the end of a step's log"),
         new("BuildClient.GetLogTailAsync", "GET", Runs + "/{n}/logs", "how many lines a long log has"),
@@ -134,6 +146,9 @@ public static class PhoneRequests
         "WorkItemsClient.GetDetailsAsync",
         "SearchClient.SearchWorkItemsAsync",
         "SearchClient.SearchCodeAsync",
+        "GitClient.GetCommitsAsync",
+        "GitClient.GetCommitRangeAsync",
+        "WorkItemsClient.QueryArtifactUrisAsync",
     ];
 
     /// <summary>The request in <see cref="All"/> that <paramref name="uri"/> is for <paramref name="organisation"/>, or null.</summary>

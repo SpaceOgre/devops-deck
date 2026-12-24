@@ -29,7 +29,7 @@ public sealed record VersionContents(
     internal DateTimeOffset? FetchedAt { get; init; }
 
     /// <summary>Whether the team's own backlog levels were known when the work items were grouped.</summary>
-    internal bool KnewLevels { get; init; }
+    public bool KnewLevels { get; init; }
 
     /// <summary>How many older lines' patches in the window were read.</summary>
     public int EarlierPatchesChecked => Earlier?.Checked ?? 0;

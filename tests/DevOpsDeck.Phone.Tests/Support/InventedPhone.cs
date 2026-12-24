@@ -9,13 +9,16 @@ internal sealed class InventedPhone : IDisposable
 {
     private readonly InventedAzureDevOps _invented;
 
-    public InventedPhone(bool keepsLists = true, Func<HttpMessageHandler, HttpMessageHandler>? network = null, TimeProvider? time = null)
+    public InventedPhone(bool keepsLists = true, Func<HttpMessageHandler, HttpMessageHandler>? network = null, TimeProvider? time = null, string fixtures = "default")
     {
         Folder = Path.Combine(Path.GetTempPath(), $"devopsdeck-phone-{Guid.NewGuid():N}");
-        _invented = InventedAzureDevOps.Open(Path.Combine(AppContext.BaseDirectory, "fixtures", "default"));
+        _invented = InventedAzureDevOps.Open(Fixtures(fixtures));
         Store = new ListStore(Folder, keepsLists);
         Session = PhoneSession.Open(_invented.Connection, InventedAzureDevOps.Token, network?.Invoke(_invented.Network) ?? _invented.Network, Store, time ?? _invented.Time);
     }
+
+    /// <summary>A set of the repository's invented data.</summary>
+    public static string Fixtures(string name) => Path.Combine(AppContext.BaseDirectory, "fixtures", name);
 
     public string Folder { get; }
 

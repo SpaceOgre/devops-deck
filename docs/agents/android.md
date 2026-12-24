@@ -1,7 +1,7 @@
 # The phone app
 
 The Android companion of DevOpsDeck: it reads and never writes. What it has now: connecting, My work, the
-sprints and the backlog, the pipeline runs with one run and a step's log, the pull request lists, one pull request (Overview, Comments and Files), one work item (Overview
+sprints and the backlog, the pipeline runs with one run and a step's log, what runs where and the versions with a [team profile](android-team.md), the pull request lists, one pull request (Overview, Comments and Files), one work item (Overview
 and Discussion), the code (repositories, folders and files on a branch), the search in work items and in code, Settings, and links from other apps. The root [AGENTS.md](../../AGENTS.md) rules apply: read it
 first, then [core.md](core.md).
 
@@ -70,8 +70,8 @@ Three locks, each enough alone:
 2. **Every call is in a list.** `PhoneRequests.All` names each client method, its HTTP method, its path and what it is
    for. `PhoneRequestsTests` reads which methods of the client library the compiled `DevOpsDeck.Phone` and
    `DevOpsDeck.Core` name, of every type in it, and compares: a new call without a line fails, and so does any line that is
-   not a GET, or not a POST in `PhoneRequests.PostsThatRead` (WIQL, the two batch reads and the searches for work items and for code, whose
-   question does not fit in an address). Its `_notRequests` are the methods that send nothing.
+   not a GET, or not a POST in `PhoneRequests.PostsThatRead` (WIQL, the two batch reads, the searches for work items and for code, and a version's
+   commits and the work items linked to them: their question does not fit in an address). Its `_notRequests` are the methods that send nothing.
 3. **Nothing else leaves the phone.** `ReadOnlyHandler` is the outermost part of the only `HttpClient`: a request that is
    not in the list, by host, method and path, or that has a header naming another method, is refused before it is sent. On
    the search host only the listed searches of the connected project pass, with the desktop's own check (`IsSearch`).
@@ -99,6 +99,9 @@ Measured on the fixtures. Only what is on the screen is read; nothing is read in
 | Pipelines | 1 list (at most 200 runs of the last 7 days), and the stages of the runs that are not known yet. The fixtures' 24 runs: 18. Mine, Everyone and a pipeline: none | As My work |
 | A run | 1 for itself and 1 for its stages, 1 for each stage an approval stopped, 1 for its test runs when a job of it failed or it partly succeeded and 1 for each of those with failures (at most 5). 1 more for its stages when it ended between the two answers. A finished one after that: 1, while it did not finish again. **While a stage waits**, 1 for the approvals at every return, and the run again when the approval is gone | As a pull request |
 | A step's log | 1; 3 when it is over 2 MB, and at most 6 when its last lines are much longer than its first. None again for a step that is finished | Opened, or pulled down |
+| Deployments ([with a profile](android-team.md)) | The runs lists of the targets' pipelines, the unfinished runs, and the stages not known yet; the approvals when one waits. The fixtures' 9 targets: 32, then 14 at a refresh. **While an approval waits**, 1 at every return, and all of it when that approval is gone | As My work |
+| Releases (with a profile) | The sprints, the repositories, the tags with their dates, and the deployments as above. The fixtures: 38 as the first thing read, 7 after Deployments; 16 at a refresh. Another sprint, or older versions: none | As My work |
+| A version | What Releases reads when it is due, then its commits, their work items and those of older patches, and 2 for the team's backlog levels when no screen read them in the last hour. v2.8.0: 19 more, so 57 as the first thing read (from a link); 20 at a refresh. 2 more, once, for a link to a version that none of the tags read before has | As a pull request |
 | Pull requests | The same lists without the work items: nothing after My work | As My work |
 | A pull request | 4 for itself, 2 for its files, 1 or 2 for its work items, 2 for each new type, 1 for the mentioned people and 1 for each mentioned pull request, all at once: the tabs need no more. !4821: 17 | Opened or come back to when what is shown is older than 2 minutes; pulled down |
 | A file | At most 2 (before and after). None for one of the last 5 files read of an open pull request, while it is the same version | Opened, when it was not read yet; and what its pull request needs, as above |
@@ -148,7 +151,7 @@ Every rule and word is the desktop's, from Core ([Pipelines](pipelines.md), [Log
   characters, and it says what was cut. What it shows is the log's end; only of a last line over 2 MB, or a log without a line count, it is a beginning,
   and then the note names the lines.
 - **An approval is only shown.** There is no button that answers one: "Open in browser to approve" opens the run in the web. What runs
-  there now is not said, because the phone has no profile to know it by.
+  there now is not said there; the [Deployments tab](android-team.md#deployments-and-releases) says it.
 - **A check of a pull request** that is a run opens that run.
 
 ### What My work has of them
@@ -175,7 +178,7 @@ Rows whose last read failed say from when they are, and a list of approvals that
 
 Every rule is the desktop's, from Core ([Work items and sprints](work-items-sprints.md)): which sprints run and how long, which types are
 stories, where bugs sit, the backlog's order, what counts as done. Types, states and colours are what Azure DevOps
-says; the phone has no profile, so its sprints have no phase (`SprintRhythm.None`): it says how many days a sprint has left, when it ended or when it starts, and never
+says; a [team profile](android-team.md) is not used here, so its sprints have no phase (`SprintRhythm.None`): it says how many days a sprint has left, when it ended or when it starts, and never
 names a release phase or an environment.
 
 - **`SprintsPage`** holds one sprint or the backlog. Without a choice it is the current sprint that began last,
@@ -342,7 +345,7 @@ person whose network needs such an authority sees "No network" and has to use an
 
 ## Links
 
-A link in an email or a chat opens its screen: a work item, a pull request, a pipeline run, a file or a folder. A link is input from strangers,
+A link in an email or a chat opens its screen: a work item, a pull request, a pipeline run, a file or a folder, and with a profile [a version](android-team.md#deployments-and-releases). A link is input from strangers,
 so this is a narrow door.
 
 - **`LinkActivity`** is the only part that takes links, a tapped one (`VIEW`, https, `dev.azure.com` and `*.visualstudio.com`, the
@@ -391,6 +394,7 @@ need no button (pull down).
   see. Of the sprints only the current ones, without their items' descriptions and people's sign-in names
   (`SprintItems.ToStore`). In `NoBackupFilesDir`.
 - **Of the runs** the same as of the lists: pipeline, number, branch, who, state and times, and which stage failed. Never a log, an error's text or a test.
+- **The team profile, the deployments and the versions**: [what of them](android-team.md#scopes-and-storage).
 - **The repositories opened last** (at most 5, in the same place): id, name and the branch they were left on. No path, folder, file or README.
 - **Where you were** (`Navigation.Save`, in Android's saved state): the stack of screens as kinds, ids, a file's or folder's path
   and its branch, never search text.
@@ -450,7 +454,7 @@ need no button (pull down).
 
 ## Not tried
 
-- The code search (also its `Repository` filter), folders and files on a branch, and all of Pipelines, against Azure DevOps:
+- The code search (also its `Repository` filter), folders and files on a branch, and all of Pipelines with its deployments and versions, against Azure DevOps:
   only with the invented data.
 - On a real phone. TalkBack. A real fingerprint or face: the emulator was asked for its PIN. The lock in split screen. Under a sheet, what is
   dimmed can still be reached by a screen reader.

@@ -1,0 +1,355 @@
+{
+  "basedOn": "../default",
+  "connection": {
+    "organizationUrl": "https://dev.azure.com/fabrikam-sample",
+    "project": "Sample Project",
+    "projectId": "5a3c1e00-0000-4000-8000-000000000101",
+    "team": "Sample Project Team",
+    "teamId": "5a3c1e00-0000-4000-8000-000000000201",
+    "signedInAs": "Alex Example",
+    "mergeQueue": {
+      "statusContext": "release-train/position",
+      "joinedBy": "autoComplete",
+      "priorityLabel": "express",
+      "runTag": "train-run",
+      "priorityNote": "The train reads the label when it next leaves.",
+      "joinNote": "Boarding is always by the last car.",
+      "statuses": [
+        {
+          "means": "removed",
+          "state": "failed"
+        },
+        {
+          "means": "placed",
+          "text": "^Car (?<place>\\d+)(?<priority> express)?: (?<activity>.+)$"
+        },
+        {
+          "means": "waiting",
+          "text": "^On the platform, (?<activity>.+)$"
+        },
+        {
+          "means": "left",
+          "text": "^No ticket"
+        }
+      ],
+      "waitingActivity": "^next departure"
+    },
+    "pullRequests": {
+      "defaultMergeStrategy": "squash"
+    },
+    "release": {
+      "releasingDays": 4,
+      "freezeFallback": "monday-of-last-week",
+      "prodDay": "monday"
+    },
+    "environments": [
+      {
+        "name": "Test",
+        "colour": "#E07B39",
+        "workItemField": "Custom.OnTest"
+      },
+      {
+        "name": "Prod",
+        "colour": "#3FA34D",
+        "workItemField": "Custom.OnProd",
+        "production": true
+      },
+      {
+        "name": "Demo",
+        "colour": "#2BA39A",
+        "workItemField": "Custom.OnDemo"
+      }
+    ],
+    "deployments": {
+      "targets": [
+        {
+          "app": "orders-api",
+          "environment": "Test",
+          "pipelines": [
+            51,
+            53
+          ],
+          "stage": "deploy_test",
+          "runTag": "Test",
+          "source": "tag",
+          "when": {
+            "deployApi": "true"
+          },
+          "runs": 15
+        },
+        {
+          "app": "orders-api",
+          "environment": "Prod",
+          "pipelines": [
+            51,
+            53
+          ],
+          "stage": "deploy_prod",
+          "runTag": "Prod",
+          "source": "tag",
+          "when": {
+            "deployApi": "true"
+          },
+          "runs": 15
+        },
+        {
+          "app": "orders-api",
+          "environment": "Demo",
+          "pipelines": [
+            51,
+            53
+          ],
+          "stage": "deploy_demo",
+          "runTag": "Demo",
+          "source": "tag",
+          "when": {
+            "deployApi": "true"
+          },
+          "runs": 10
+        },
+        {
+          "app": "orders-api docs",
+          "environment": "Test",
+          "pipelines": [
+            51
+          ],
+          "stage": "deploy_test",
+          "runTag": "Test",
+          "source": "tag",
+          "when": [
+            {
+              "includeDocs": "true"
+            },
+            {
+              "environment": "Docs"
+            }
+          ],
+          "rollback": false
+        },
+        {
+          "app": "web",
+          "environment": "Test",
+          "pipelines": [
+            50
+          ],
+          "stage": "deploy_test",
+          "source": "branch",
+          "runs": 20
+        },
+        {
+          "app": "web",
+          "environment": "Prod",
+          "pipelines": [
+            50
+          ],
+          "stage": "deploy_prod",
+          "source": "branch"
+        },
+        {
+          "app": "web",
+          "environment": "Demo",
+          "pipelines": [
+            50
+          ],
+          "stage": "deploy_demo",
+          "source": "branch"
+        },
+        {
+          "app": "search-indexer",
+          "environment": "Test",
+          "pipelines": [
+            54
+          ],
+          "stage": "deploy_test",
+          "source": "branch"
+        },
+        {
+          "app": "search-indexer",
+          "environment": "Prod",
+          "pipelines": [
+            54
+          ],
+          "stage": "deploy_prod",
+          "source": "branch"
+        }
+      ],
+      "parameterDefaults": {
+        "deployApi": "true",
+        "deployWeb": "true",
+        "includeDocs": "false"
+      },
+      "pipelineParameterDefaults": [
+        {
+          "pipeline": 53,
+          "parameters": {
+            "deployWeb": "false"
+          }
+        }
+      ],
+      "deploy": {
+        "pipeline": 51,
+        "modes": [
+          {
+            "name": "Release",
+            "ref": "tag",
+            "parameters": {
+              "environment": "Release"
+            },
+            "environments": [
+              "Test",
+              "Prod",
+              "Demo"
+            ]
+          },
+          {
+            "name": "Hotfix",
+            "ref": "tag",
+            "parameters": {
+              "environment": "Hotfix"
+            },
+            "environments": [
+              "Prod",
+              "Demo"
+            ]
+          },
+          {
+            "name": "Docs",
+            "ref": "tag",
+            "parameters": {
+              "environment": "Docs",
+              "deployApi": "false",
+              "deployWeb": "false"
+            },
+            "environments": [
+              "Test"
+            ],
+            "parts": [
+              {
+                "parameter": "includeApiReference",
+                "label": "API reference"
+              }
+            ]
+          },
+          {
+            "name": "Trial",
+            "ref": "branch",
+            "branches": [
+              "main",
+              "release/*",
+              "feature/*"
+            ],
+            "defaultBranch": "main",
+            "parameters": {
+              "environment": "Trial"
+            },
+            "environments": [
+              "Test"
+            ]
+          },
+          {
+            "name": "Hotfix to Demo",
+            "ref": "tag",
+            "parameters": {
+              "environment": "Hotfix"
+            },
+            "environments": [
+              "Demo"
+            ]
+          }
+        ],
+        "parts": [
+          {
+            "parameter": "deployApi",
+            "label": "API"
+          },
+          {
+            "parameter": "deployWeb",
+            "label": "Web"
+          },
+          {
+            "parameter": "includeDocs",
+            "label": "Docs site",
+            "default": false
+          }
+        ]
+      },
+      "redeploy": {
+        "pipeline": 53,
+        "environmentParameter": "environment",
+        "sourceRunParameter": "redeployOf",
+        "parts": [
+          {
+            "parameter": "deployApi",
+            "label": "API",
+            "default": true
+          },
+          {
+            "parameter": "deployWeb",
+            "label": "Web",
+            "default": false
+          }
+        ]
+      },
+      "appDeploys": [
+        {
+          "app": "search-indexer",
+          "pipeline": 54
+        }
+      ]
+    },
+    "versioning": {
+      "repository": "orders-api",
+      "tag": "v{major}.{minor}.{patch}",
+      "mainBranch": "main",
+      "releaseBranch": "release/{major}.{minor}",
+      "perSprint": true,
+      "freezeWindowDays": [
+        -3,
+        7
+      ]
+    }
+  },
+  "responses": [
+    {
+      "path": "Sample Project/_apis/build/builds",
+      "query": "definitions=50,51,53,54&statusFilter=notStarted,inProgress&queryOrder=queueTimeDescending&$top=50",
+      "file": "runs-unfinished.json"
+    },
+    {
+      "path": "Sample Project/_apis/build/builds",
+      "query": "buildIds=9184",
+      "file": "runs-unfinished.json"
+    },
+    {
+      "path": "Sample Project/_apis/build/builds/9184/timeline",
+      "file": "timeline-9184.json"
+    },
+    {
+      "path": "Sample Project/_apis/build/builds",
+      "query": "buildIds=9183",
+      "file": "runs-unfinished.json"
+    },
+    {
+      "path": "Sample Project/_apis/build/builds/9183/timeline",
+      "file": "timeline-9183.json"
+    },
+    {
+      "path": "Sample Project/_apis/build/builds",
+      "query": "buildIds=9182",
+      "file": "runs-unfinished.json"
+    },
+    {
+      "path": "Sample Project/_apis/build/builds/9182/timeline",
+      "file": "timeline-9182.json"
+    },
+    {
+      "path": "Sample Project/_apis/build/builds",
+      "query": "buildIds=9181",
+      "file": "runs-unfinished.json"
+    },
+    {
+      "path": "Sample Project/_apis/build/builds/9181/timeline",
+      "file": "timeline-9181.json"
+    }
+  ]
+}

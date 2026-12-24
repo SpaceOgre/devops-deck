@@ -1,0 +1,66 @@
+{
+  "id": "5a3c1e00-0000-4000-8000-0000000e9181",
+  "changeId": 2,
+  "records": [
+    {
+      "id": "5a3c1e00-0000-4000-8000-00d918100001",
+      "parentId": null,
+      "type": "Stage",
+      "name": "Build",
+      "identifier": "build",
+      "order": 1,
+      "state": "inProgress",
+      "result": null,
+      "startTime": "2026-12-14T09:20:00Z",
+      "finishTime": null,
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": []
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-00d918100002",
+      "parentId": null,
+      "type": "Stage",
+      "name": "Deploy to Test",
+      "identifier": "deploy_test",
+      "order": 2,
+      "state": "pending",
+      "result": null,
+      "startTime": null,
+      "finishTime": null,
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": []
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-00d918100003",
+      "parentId": null,
+      "type": "Stage",
+      "name": "Deploy to Prod",
+      "identifier": "deploy_prod",
+      "order": 3,
+      "state": "pending",
+      "result": null,
+      "startTime": null,
+      "finishTime": null,
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": []
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-00d918100004",
+      "parentId": null,
+      "type": "Stage",
+      "name": "Deploy to Demo",
+      "identifier": "deploy_demo",
+      "order": 4,
+      "state": "pending",
+      "result": null,
+      "startTime": null,
+      "finishTime": null,
+      "attempt": 1,
+      "errorCount": 0,
+      "issues": []
+    }
+  ]
+}

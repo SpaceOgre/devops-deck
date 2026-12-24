@@ -4,6 +4,7 @@ using DevOpsDeck.Phone;
 using DevOpsDeck.Phone.Connection;
 using DevOpsDeck.Phone.Links;
 using DevOpsDeck.Phone.Storage;
+using DevOpsDeck.Phone.Team;
 using DevOpsDeck.PhoneUi.Controls;
 #if FIXTURES
 using DevOpsDeck.Phone.Fixtures;
@@ -57,6 +58,8 @@ internal sealed class SettingsView : ScreenView
             Part("connection heading", [], () => Ui.Section("Connection")),
             Part("connection", [], Connection),
             Part("token", [], () => Ui.Setting("New token", "the old one stops being used", Ui.Icon("Icon.ChevronRight", Sizes.SmallIcon, "Text.Muted"), "New token", _app.PasteNewToken)),
+            Part("profile heading", [], () => Ui.Section("Team profile")),
+            Part("profile", [_app.Profile, _app.ProfileRefusal], Profile),
             Part("app heading", [], () => Ui.Section("This app")),
             Part("fingerprint", [settings.AskFingerprint], () => Protection.Fingerprint(_shell, _app)),
             Part("explained", [], () => new LockExplained(_shell, _app)),
@@ -84,6 +87,36 @@ internal sealed class SettingsView : ScreenView
             Ui.Text("Change", colour: "Text.Accent"),
             "Change the project and team",
             _app.ChooseProject);
+    }
+
+    // A file exported on the computer, read once: Android's own list of files opens, and nothing is sent.
+    private StackPanel Profile()
+    {
+        var block = new StackPanel();
+        if (_app.ProfileRefusal is { } refusal)
+        {
+            var banner = Ui.Banner(refusal, "Failed");
+            AutomationProperties.SetLiveSetting(banner, AutomationLiveSetting.Polite);
+            block.Children.Add(banner);
+        }
+
+        if (_app.Profile is not { } profile)
+        {
+            block.Children.Add(Ui.Setting("No profile", TeamProfile.Offer, Ui.Text("Choose", colour: "Text.Accent"), "Choose a team profile", Choose));
+            return block;
+        }
+
+        if (profile.Problem is { } problem)
+        {
+            block.Children.Add(Ui.Banner($"{problem} It is not used.", "Waiting"));
+        }
+
+        var under = string.Join('\n', new[] { profile.Has, profile.From(_session.Time) }.OfType<string>());
+        block.Children.Add(Ui.Setting(profile.Name, under, Ui.Text("Replace", colour: "Text.Accent"), $"{profile.Name}, {under}. Replace the team profile", Choose));
+        block.Children.Add(Ui.Setting("Remove the profile", "from this phone only", null, "Remove the team profile", _app.RemoveProfile));
+        return block;
+
+        static void Choose() => MainActivity.Current?.ChooseProfile();
     }
 
     private Control ThemeRow(ThemeChoice chosen) => Ui.Setting(

@@ -386,18 +386,11 @@ public class ReleasePaneTopTests
     [Test]
     public async Task When_the_runs_read_have_none_of_it_nothing_more_is_claimed()
     {
-        await Assert.That(ReleaseAttention.Of(Row(RunNews.OutsideRunsRead), [], new DateTimeOffset(2026, 11, 30, 9, 0, 0, TimeSpan.Zero))).IsEqualTo(
+        await Assert.That(ReleaseAttention.Of(null, RunNews.OutsideRunsRead, [], new DateTimeOffset(2026, 11, 30, 9, 0, 0, TimeSpan.Zero))).IsEqualTo(
             new PaneAttention(StatusKind.Neutral, "No deploy run among the runs read", "They reach back to Mon 30 Nov · w49 only."));
-        await Assert.That(ReleaseAttention.Of(Row(RunNews.OutsideRunsRead), [], null)!.Detail).IsEqualTo("On some environment none was read, or one could not be.");
-        await Assert.That(ReleaseAttention.Of(Row(RunNews.NotYet), [], null)).IsEqualTo(new PaneAttention(StatusKind.Neutral, "No deploy run yet"));
-        await Assert.That(ReleaseAttention.Of(Row(), [], null)).IsNull();
-
-        static ReleaseRowViewModel Row(RunNews news = RunNews.Ran)
-        {
-            var made = new ReleaseRowViewModel("v1.0.0");
-            made.Update(new ReleaseEntry(Sample.Tag("v1.0.0", "2026-12-01"), [], null, news), "Sprint 1", new VersioningSettings("orders-api", Sample.Pattern));
-            return made;
-        }
+        await Assert.That(ReleaseAttention.Of(null, RunNews.OutsideRunsRead, [], null)!.Detail).IsEqualTo("On some environment none was read, or one could not be.");
+        await Assert.That(ReleaseAttention.Of(null, RunNews.NotYet, [], null)).IsEqualTo(new PaneAttention(StatusKind.Neutral, "No deploy run yet"));
+        await Assert.That(ReleaseAttention.Of(null, RunNews.Ran, [], null)).IsNull();
     }
 
     [Test]

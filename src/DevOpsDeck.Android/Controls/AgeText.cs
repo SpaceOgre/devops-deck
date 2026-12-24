@@ -23,7 +23,8 @@ internal sealed class AgeText : TextBlock
         Tell();
     }
 
-    private static event Action? Moved;
+    /// <summary>A minute went by while the app is on screen, or it came back.</summary>
+    internal static event Action? Moved;
 
     protected override Type StyleKeyOverride => typeof(TextBlock);
 

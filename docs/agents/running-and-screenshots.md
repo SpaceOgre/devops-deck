@@ -120,6 +120,10 @@ the other team's set: a connection and answers of its own come before that set's
 taken, before the set's: under its name or id, and batch reads of work items whose first number starts as `"workItems"` says.
 The app looks as with the default set, since it shows the first project only.
 
+`fixtures/runs-on-their-way` (`make_runs_on_their_way.py`) is the default set with four unfinished runs of a build-and-deploy
+pipeline that the app did not start: a CI build and a pull request's, which go nowhere, one just queued with an empty
+timeline, and one that two deploy modes fit ("may go to Prod").
+
 ### Action names
 
 `--action` takes these names, each where its page or pane is shown. Each page has its own item, so two changes

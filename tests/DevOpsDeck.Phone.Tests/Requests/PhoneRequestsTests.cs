@@ -24,28 +24,21 @@ public sealed class PhoneRequestsTests
         "ApprovalsClient.GetCheckConfigurationAsync",
         "ApprovalsClient.GetWithPermissionsAsync",
         "BuildClient.GetRunAsync",
-        "BuildClient.ListDefinitionRunsAsync",
         "BuildClient.ListDefinitionsAsync",
         "BuildClient.ListPipelineRunsAsync",
-        "BuildClient.ListUnfinishedRunsAsync",
         "CoreClient.ListTeamMembersAsync",
-        "GitClient.GetAnnotatedTagAsync",
-        "GitClient.GetCommitRangeAsync",
-        "GitClient.GetCommitsAsync",
         "GitClient.GetCommonCommitAsync",
         "GitClient.GetIterationChangesSinceAsync",
         "GitClient.GetLastCommitAsync",
         "GitClient.ListAbandonedPullRequestsAsync",
         "GitClient.ListCommitsAsync",
         "GitClient.ListLabelsAsync",
-        "GitClient.ListTagsAsync",
         "TestClient.GetCoverageModulesAsync",
         "TestClient.GetCoverageSummaryAsync",
         "TestClient.ListResultsAsync",
         "WikiClient.GetPageAsync",
         "WikiClient.GetPageByIdAsync",
         "WikiClient.ListAsync",
-        "WorkItemsClient.QueryArtifactUrisAsync",
     ];
 
     /// <summary>Members of the client library, of whatever type, that send nothing.</summary>
@@ -117,7 +110,8 @@ public sealed class PhoneRequestsTests
         await Assert.That(PhoneRequests.All.Where(r => r.Method is not ("GET" or "POST"))).IsEmpty();
         await Assert.That(PhoneRequests.All.Where(r => r.Method == "POST").Select(r => r.Path))
             .IsEquivalentTo(["{name}/_apis/wit/wiql", "_apis/wit/workitemsbatch", "_apis/wit/workitemsbatch", "{name}/_apis/search/workitemsearchresults",
-                "{name}/_apis/search/codesearchresults"]);
+                "{name}/_apis/search/codesearchresults", "{name}/_apis/git/repositories/{name}/commitsbatch", "{name}/_apis/git/repositories/{name}/commitsbatch",
+                "{name}/_apis/wit/artifacturiquery"]);
     }
 
     /// <summary>The phone sends through the clients only: its own code never sends with an <see cref="HttpClient"/>.</summary>

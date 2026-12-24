@@ -221,9 +221,7 @@ public sealed partial class ReleaseDetailViewModel : ObservableObject, IPaneRefr
         {
             ContentsLoad.Stop();
             ShowContents(null, range is null && _host.Lists?.Value is not null
-                ? row.IsNext
-                    ? $"Nothing to read yet: {row.Name} has no commits to count until {row.Next!.After ?? "the version before it"} is tagged."
-                    : $"{row.Name} is the first version: there is no earlier one to compare it with."
+                ? VersionContentsWords.Nothing(row.Name, row.Next)
                 : null);
             return;
         }
@@ -284,28 +282,16 @@ public sealed partial class ReleaseDetailViewModel : ObservableObject, IPaneRefr
             return;
         }
 
-        var items = contents.WorkItemCount;
-        var commits = contents.MayHaveMoreCommits ? $"{Number(contents.CommitCount)}+ commits" : WordText.Count(contents.CommitCount, "commit");
-
-        // Without the repository's id no work item was read: 0 of them would say more than is known.
-        ContentsSummary = items == 0 && contents.Note is not null ? commits : $"{WordText.Count(items, "work item")} · {commits}";
-        UnlinkedText = contents.UnlinkedCommits == 0 || (items == 0 && contents.UnlinkedCommits == contents.CommitCount) ? null
-            : $"{WordText.Count(contents.UnlinkedCommits, "commit")} {(contents.UnlinkedCommits == 1 ? "is" : "are")} linked to no work item.";
-        var more = contents.MayHaveMoreCommits
-            ? $"The range holds more than {Number(LoadVersionContents.MaxCommits)} commits: these are the work items of the first {Number(LoadVersionContents.MaxCommits)}, and it may have more."
-            : null;
-        ContentsNote = contents.Note is null && more is null
-            ? items == 0 && contents.CommitCount > 0 && contents.ReleasedEarlier.Count == 0 ? "None of its commits is linked to a work item." : null
-            : string.Join(' ', new[] { contents.Note, more }.OfType<string>());
-        ReleasedEarlierText = contents.ReleasedEarlier.Count == 0
-            ? null
-            : string.Join("; ", contents.ReleasedEarlier.Select(e =>
-                $"Released earlier in {e.Tag.Name}: {string.Join(", ", e.WorkItemIds.Select(i => i.ToString(CultureInfo.InvariantCulture)))}"));
-        EarlierPatchesText = VersionContentsRules.EarlierText(contents);
+        var words = VersionContentsWords.Of(contents);
+        ContentsSummary = words.Summary;
+        UnlinkedText = words.Unlinked;
+        ContentsNote = words.Note;
+        ReleasedEarlierText = words.ReleasedEarlier;
+        EarlierPatchesText = words.EarlierPatches;
         var links = new List<object>();
         foreach (var group in contents.Groups)
         {
-            links.Add(WorkItemLink(group.Head, group.IsLinked ? group.Head.State : $"{group.Head.State} · not in this version itself", null));
+            links.Add(WorkItemLink(group.Head, VersionContentsWords.HeadText(group), null));
             links.AddRange(group.Children.Select(child => WorkItemLink(child, child.State, group.Head.Snapshot.Name)));
         }
 

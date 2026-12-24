@@ -158,7 +158,7 @@ public class EnvironmentLineTests
             var given = Mix(random);
             var row = Row([.. given]);
             var cell = row.Cells.Single();
-            var box = ReleaseAttention.Of(row, [cell.Line], null);
+            var box = ReleaseAttention.Of(row.Next, row.RunNews, [cell.Line], null);
             var failures = ReleaseAttention.Failures([cell.Line]);
             var said = string.Join(" | ", given.Select(d => $"{d.Target.App} {d.Version} {d.State} {d.Deployment.StoppedBy} day {d.Deployment.Time.Day}"));
             seen[cell.Text] = seen.GetValueOrDefault(cell.Text) + 1;

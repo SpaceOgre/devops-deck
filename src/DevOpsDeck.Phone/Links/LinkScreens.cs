@@ -1,4 +1,5 @@
 using DevOpsDeck.App.Shared.Items;
+using DevOpsDeck.App.Shared.Profiles;
 using DevOpsDeck.AzureDevOps;
 using DevOpsDeck.Phone.Connection;
 
@@ -18,7 +19,10 @@ public static class LinkScreens
     /// organisation's address name the same one, so it is compared by its name. Without a connection every project is
     /// taken: then nothing is opened, only said.
     /// </summary>
-    internal static Screen? For(Uri address, PhoneConnection? connection)
+    /// <param name="address">The address.</param>
+    /// <param name="connection">What the phone is connected to, or null.</param>
+    /// <param name="versioning">How the team profile says versions are tagged, or null: then no address is a version's.</param>
+    internal static Screen? For(Uri address, PhoneConnection? connection, VersioningSettings? versioning = null)
     {
         if (OrganisationOf(address) is not { } theirs)
         {
@@ -32,23 +36,31 @@ public static class LinkScreens
         }
 
         return AdoOrganization.TryParse(connection.Organisation, out var ours, out _) && string.Equals(ours.Name, theirs.Name, StringComparison.OrdinalIgnoreCase)
-            ? For(ItemAddresses.Parse(theirs, connection.Project, connection.ProjectId, address))
+            ? For(ItemAddresses.Parse(theirs, connection.Project, connection.ProjectId, address), versioning)
             : null;
     }
 
     // A kind that gets a screen is added here, and its form to the filters of the app's LinkActivity.
-    private static Screen? For(ItemAddress? address) => address switch
+    private static Screen? For(ItemAddress? address, VersioningSettings? versioning = null) => address switch
     {
         not { Scope: ItemAddressScope.ThisProject } => null,
         { Kind: ItemAddressKind.WorkItem, Number: { } id } => new WorkItemScreen(id),
         { Kind: ItemAddressKind.PullRequest, Number: { } id, File: { } path } => new FileScreen(id, path),
         { Kind: ItemAddressKind.PullRequest, Number: { } id } => new PullRequestScreen(id, address.FilesSection ? PullRequestTab.Files : PullRequestTab.Overview),
         { Kind: ItemAddressKind.PipelineRun, Number: { } id } => new RunScreen(id),
-        { Code: { } code } => For(code),
+        { Code: { } code } => (Screen?)VersionOf(code, versioning) ?? For(code),
         _ => null,
     };
 
-    // Of the versions only a branch: a commit or a tag has no place here.
+    // The page of a whole repository at a tag is a version's when the profile names the repository and the tag has its form.
+    private static ReleaseScreen? VersionOf(CodeAddress code, VersioningSettings? versioning) =>
+        versioning is not null && code is { Version: ['G', 'T', _, ..] tag, Path: null or "/" }
+        && string.Equals(code.Repository, versioning.Repository, StringComparison.OrdinalIgnoreCase)
+        && VersionNames.TryParseTag(versioning.Tag, tag[2..]) is not null
+            ? new ReleaseScreen(tag[2..])
+            : null;
+
+    // Else only a branch: a commit or another tag has no place here.
     private static CodeLinkScreen? For(CodeAddress code) => code.Version switch
     {
         null => new CodeLinkScreen(code.Repository, null, code.Path ?? "/"),

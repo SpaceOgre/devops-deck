@@ -104,6 +104,23 @@ public sealed record ReadSubject(string What, string Scope)
 
     public static ReadSubject Tests { get; } = new("the test results", "Test Management: Read") { Unauthorized = Refused("the test results", "Test Management: Read") };
 
+    /// <summary>What is deployed: the runs of the profile's pipelines.</summary>
+    public static ReadSubject Deployments { get; } = new("the deployments", BuildScope) { Unauthorized = Refused("the deployments", BuildScope) };
+
+    private const string VersionScopes = "Code: Read and Work Items: Read";
+
+    /// <summary>The team's sprints and the repository's version tags.</summary>
+    public static ReadSubject Versions { get; } = new("the versions", VersionScopes)
+    {
+        Unauthorized = Refused("the versions", VersionScopes),
+        NotFound = "Azure DevOps cannot show the versions: the repository or the team that the team profile names is gone, or you may not see it.",
+    };
+
+    public static ReadSubject VersionContents { get; } = new("what is in this version", VersionScopes)
+    {
+        Unauthorized = $"Azure DevOps refused to show what is in this version. The token may not read it (it needs {VersionScopes}), or it has expired. Tick it on the token in Azure DevOps, or paste a new token.",
+    };
+
     public static ReadSubject Readme { get; } = new("the README", "Code: Read");
 }
 
