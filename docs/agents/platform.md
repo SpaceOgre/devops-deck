@@ -312,7 +312,8 @@ pwsh tools/startup/measure.ps1 -Exe publish/win-x64/DevOpsDeck.exe -Fixtures fix
 
 It runs `--startup-probe` with `--startup-stages` 20 times after a dropped warm-up run and prints each stage's median and
 the first frame's median, fastest, slowest and middle half. To compare two builds, give both exes: their runs are
-interleaved, so the machine's load falls on both alike. Agents always measure in fixture mode; plain (no `-Fixtures`) is the user's own to run, since it uses the
+interleaved, so the machine's load falls on both alike. Agents always measure in fixture mode; plain is the user's own to run, and the script refuses it without the
+switch `-WithMySavedConnection`, since it uses the
 machine's real saved connection: it reads the cache, starts the connection check and home's first requests to that
 organisation, and with notifications on writes the toast registration for the exe it ran (the app's next ordinary start
 writes it back).
