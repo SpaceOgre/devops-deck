@@ -15,7 +15,7 @@ import shutil
 import make_other_team as team
 
 OUT = team.ROOT / "fixtures" / "five-environments"
-ENVIRONMENTS = [("Development", "#7A6FF0"), ("Integration testing", "#E07B39"), ("Acceptance for partners", "#C2549D"), ("Staging", "#2BA39A"), ("Live", "#3FA34D")]
+ENVIRONMENTS = [("Shared sandbox", "#7A6FF0"), ("Integration testing", "#E07B39"), ("Acceptance for partners", "#C2549D"), ("Staging", "#2BA39A"), ("Live", "#3FA34D")]
 STAGES = ["Compile"] + [name for name, _ in ENVIRONMENTS]
 GATEWAY, STATEMENTS, ARCHIVE = 63, 64, 65
 

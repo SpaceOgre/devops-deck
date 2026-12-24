@@ -9,7 +9,7 @@
     "signedInAs": "Alex Example",
     "environments": [
       {
-        "name": "Development",
+        "name": "Shared sandbox",
         "colour": "#7A6FF0"
       },
       {
@@ -34,11 +34,11 @@
       "targets": [
         {
           "app": "payments-gateway",
-          "environment": "Development",
+          "environment": "Shared sandbox",
           "pipelines": [
             63
           ],
-          "stage": "development",
+          "stage": "shared_sandbox",
           "source": "branch"
         },
         {
