@@ -134,7 +134,7 @@ public sealed class ConnectionSwitcher(ConnectionService connection, ActionPipel
         }
 
         var comesAlong = keepProfile && listed is null;
-        if (!await SaveAsync(current, project, team, comesAlong ? current.Profile : ConnectionProfile.None, comesAlong ? document : null, before))
+        if (!await SaveAsync(current, project, team, comesAlong ? current.Profile : null, comesAlong ? document : null, before))
         {
             return false;
         }
@@ -227,7 +227,7 @@ public sealed class ConnectionSwitcher(ConnectionService connection, ActionPipel
             IsQuestion = true,
             IsDestructive = true,
             StartsOnCancel = true,
-            Offer = listed is null ? new ActionOffer(KeptProfile.OfferText, _kept.ExportAsync) : null,
+            Offer = new ActionOffer(KeptProfile.OfferText, () => _kept.ExportAsync(listed)),
         }) == ActionOutcome.Sent;
 
     private static bool HasProfile(SavedProject project) => project.ProfileDocument is not null || project.Profile != ConnectionProfile.None;
@@ -236,7 +236,7 @@ public sealed class ConnectionSwitcher(ConnectionService connection, ActionPipel
         wanted is not null && !string.Equals(wanted, current, StringComparison.OrdinalIgnoreCase);
 
     // The saved organisation and token: the same organisation keeps its stored lists.
-    private async Task<bool> SaveAsync(ActiveConnection current, ConnectOption project, ConnectOption team, ConnectionProfile profile, string? document, SavedProject? before = null)
+    private async Task<bool> SaveAsync(ActiveConnection current, ConnectOption project, ConnectOption team, ConnectionProfile? profile, string? document, SavedProject? before = null)
     {
         // Read before the save, which ends it.
         var wasChecking = _connection.State == ConnectionState.Checking && _connection.Verification is { IsCompleted: false };

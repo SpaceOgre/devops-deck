@@ -302,8 +302,8 @@ seen. Every check records every key present (notified or not). Keys not seen for
 connection's data (`DeleteConnectionAsync`: disconnect, another organisation, Clear stored lists), and a kind turned off
 is forgotten on every connection (`ForgetNotificationKindAsync`; also at start for every kind that is off).
 
-**Baseline**: the first check of a kind on a connection (first run, a kind just turned on, after Clear stored lists on
-another organisation or another project) records everything present and notifies nothing; the log says "Baseline set for …".
+**Baseline**: the first check of a kind on a connection (first run, a kind just turned on, after Clear stored lists, on
+another organisation or [another project](projects.md#stored-keys)) records everything present and notifies nothing; the log says "Baseline set for …".
 
 **Service** (`Shell/NotificationService`, one per window, `MainWindowViewModel.Notifications`, started with the window):
 for each kind that is on, and only while connected, it holds the slice's `NotificationFeed`: a lease on the slice's list

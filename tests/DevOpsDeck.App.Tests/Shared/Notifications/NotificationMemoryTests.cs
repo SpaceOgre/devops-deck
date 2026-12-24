@@ -43,31 +43,71 @@ public class NotificationMemoryTests
     }
 
     [Test]
+    [Arguments("sqlite")]
+    [Arguments("memory")]
+    public async Task Another_first_project_brings_its_own_memory_and_the_one_before_finds_its_own_again(string store)
+    {
+        const string Kind = "review-requested";
+        var memory = Create(store);
+        async Task<string> SeenAsync(string key) => await memory.GetNotificationsAsync(key, Kind) is { HasBaseline: true } state ? string.Join(' ', state.Seen) : "none";
+        try
+        {
+            // Written by a version that kept no name: the first project's.
+            await memory.RecordNotificationsAsync(Org, Kind, ["review:1"], _now);
+            await memory.UseFirstProjectAsync(Project(1), _now);
+            await Assert.That(await SeenAsync(Org)).IsEqualTo("review:1");
+
+            await memory.UseFirstProjectAsync(Project(2), _now);
+            await Assert.That(await SeenAsync(Org)).IsEqualTo("none");
+            await memory.RecordNotificationsAsync(Org, Kind, ["review:2"], _now);
+            await memory.UseFirstProjectAsync(Project(2), _now);
+            await Assert.That(await SeenAsync(Org)).IsEqualTo("review:2");
+
+            await memory.UseFirstProjectAsync(Project(1), _now.AddDays(13));
+            await Assert.That(await SeenAsync(Org)).IsEqualTo("review:1");
+            await Assert.That(await SeenAsync(Project(1).ToString())).IsEqualTo("none");
+            await Assert.That(await SeenAsync(Project(2).ToString())).IsEqualTo("review:2");
+        }
+        finally
+        {
+            (memory as IDisposable)?.Dispose();
+        }
+    }
+
+    /// <summary>Nobody checks a project that was left, so its own check cannot clean its memory up.</summary>
+    [Test]
     [Arguments("sqlite", true)]
     [Arguments("sqlite", false)]
     [Arguments("memory", true)]
     [Arguments("memory", false)]
-    public async Task Another_first_project_takes_its_own_memory_along_and_the_one_before_keeps_its_own(string store, bool keepsBefore)
+    public async Task The_memory_of_a_project_left_for_more_than_14_days_goes(string store, bool atTheReturn)
     {
         const string Kind = "review-requested";
         var memory = Create(store);
-        var (before, after, third) = (Project(1), Project(2), Project(3));
+        var late = _now + INotificationMemory.KeepFor + TimeSpan.FromMinutes(1);
         try
         {
+            await memory.UseFirstProjectAsync(Project(1), _now);
+
+            // The baseline is old, but it was checked until now.
+            await memory.RecordNotificationsAsync(Org, Kind, ["review:1"], _now.AddDays(-30));
             await memory.RecordNotificationsAsync(Org, Kind, ["review:1"], _now);
-            await memory.RecordNotificationsAsync(after.ToString(), Kind, ["review:2"], _now);
-            await memory.RecordNotificationsAsync(third.ToString(), Kind, ["review:3"], _now);
+            await memory.UseFirstProjectAsync(Project(2), _now);
+            await Assert.That((await memory.GetNotificationsAsync(Project(1).ToString(), Kind)).HasBaseline).IsTrue();
 
-            await memory.ChangeFirstProjectAsync(before, after, keepsBefore);
+            if (atTheReturn)
+            {
+                await memory.UseFirstProjectAsync(Project(1), late);
+                await Assert.That((await memory.GetNotificationsAsync(Org, Kind)).HasBaseline).IsFalse();
+            }
+            else
+            {
+                await memory.RecordNotificationsAsync(Org, Kind, ["review:2"], late);
+                await Assert.That((await memory.GetNotificationsAsync(Org, Kind)).HasBaseline).IsTrue();
+            }
 
-            await Assert.That((await memory.GetNotificationsAsync(Org, Kind)).Seen).IsEquivalentTo(["review:2"]);
-            await Assert.That((await memory.GetNotificationsAsync(after.ToString(), Kind)).HasBaseline).IsFalse();
-            await Assert.That((await memory.GetNotificationsAsync(before.ToString(), Kind)).Seen).IsEquivalentTo(keepsBefore ? ["review:1"] : Array.Empty<string>());
-            await Assert.That((await memory.GetNotificationsAsync(third.ToString(), Kind)).Seen).IsEquivalentTo(["review:3"]);
-
-            // A project that remembered nothing starts without a baseline: its first check is silent.
-            await memory.ChangeFirstProjectAsync(after, Project(4), keepsBefore: false);
-            await Assert.That((await memory.GetNotificationsAsync(Org, Kind)).HasBaseline).IsFalse();
+            var left = await memory.GetNotificationsAsync(Project(1).ToString(), Kind);
+            await Assert.That((left.HasBaseline, left.Seen.Count)).IsEqualTo((false, 0));
         }
         finally
         {

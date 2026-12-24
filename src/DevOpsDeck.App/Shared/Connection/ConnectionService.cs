@@ -57,6 +57,8 @@ public sealed partial class ConnectionService : ObservableObject
     /// <summary>What the app has seen the token do ("Check the token", writes); forgotten with the token or the cache.</summary>
     public TokenAccess TokenAccess { get; }
 
+    private readonly Dictionary<ProjectKey, StoredLifetime> _stored = [];
+
     /// <summary>Raised when the connection was replaced or removed; pages bound to the old one are dropped.</summary>
     public event EventHandler? Changed;
 
@@ -171,7 +173,7 @@ public sealed partial class ConnectionService : ObservableObject
 
         var session = new OrganisationSession(CreateHttp(organization, token), saved.UserId, saved.UserDescriptor, saved.SignedInAs);
         Use(
-            new ActiveConnection(session, saved.Project, saved.ProjectId, saved.Team, saved.TeamId, saved.Profile) { Memory = new SessionMemory { Time = _sync.Time } },
+            new ActiveConnection(session, saved.Project, saved.ProjectId, saved.Team, saved.TeamId, saved.Profile) { Memory = new SessionMemory { Time = _sync.Time }, Stored = StoredOf(session, saved.ProjectId) },
             Others(session, saved.ProjectId, saved.MoreProjects));
         SignedInAs = saved.SignedInAs;
         SignedInDescriptor = saved.UserDescriptor;
@@ -201,7 +203,7 @@ public sealed partial class ConnectionService : ObservableObject
     /// <see cref="DisconnectAsync"/> does: a save that fails leaves the old connection as it was. Returns what of the old
     /// one could not be removed, in a sentence, or null.
     /// The organisation's other projects stay, now with this token. One of them that is saved here as the first changes
-    /// places with the one before: it keeps its own profile when none is given, and the one before is one of the others with
+    /// places with the one before: it keeps its own profile when none is given (<see cref="ConnectionProfile.None"/> is one given, and empty), and the one before is one of the others with
     /// its own, as <paramref name="before"/> says or else as it is.
     /// </summary>
     public async Task<string?> SaveAsync(
@@ -233,7 +235,6 @@ public sealed partial class ConnectionService : ObservableObject
             }
         }
 
-        var left = Projects;
         var saidBefore = _settings.Current.Connection;
         var others = previous is not null && IsSameOrganization(previous, organization) ? Entries(saidBefore) : null;
         if (others?.FirstOrDefault(p => p.ProjectId == projectId) is { } listed)
@@ -241,7 +242,7 @@ public sealed partial class ConnectionService : ObservableObject
             before = before?.ProjectId == saidBefore!.ProjectId ? before : SavedProject.Create(
                 saidBefore.Project, saidBefore.ProjectId, saidBefore.Team, saidBefore.TeamId, ProjectFollow.Everything, saidBefore.Profile, saidBefore.ProfileDocument);
             others = [.. others.Select(p => p.ProjectId == projectId ? before : p)];
-            if (profile is null || profile == ConnectionProfile.None)
+            if (profile is null)
             {
                 (profile, profileDocument) = (listed.Profile, listed.ProfileDocument);
             }
@@ -282,7 +283,7 @@ public sealed partial class ConnectionService : ObservableObject
 
         var session = new OrganisationSession(CreateHttp(organization, effective), userId, descriptor, signedInAs);
         Use(
-            new ActiveConnection(session, project, projectId, team, teamId, profile) { Memory = MemoryOf(session, projectId, userId) },
+            new ActiveConnection(session, project, projectId, team, teamId, profile) { Memory = MemoryOf(session, projectId, userId), Stored = StoredOf(session, projectId) },
             Others(session, projectId, others));
         SignedInAs = signedInAs;
         SignedInDescriptor = descriptor;
@@ -290,7 +291,7 @@ public sealed partial class ConnectionService : ObservableObject
         Error = null;
         if (previous is not null && previous.BaseUri != organization.BaseUri)
         {
-            End(left);
+            End(previous.BaseUri.AbsoluteUri);
         }
 
         Changed?.Invoke(this, EventArgs.Empty);
@@ -416,7 +417,7 @@ public sealed partial class ConnectionService : ObservableObject
         }
 
         _others = [.. _others.Where(p => p.Key != project)];
-        End([removed]);
+        End(project);
         ProjectsChanged?.Invoke(this, EventArgs.Empty);
         try
         {
@@ -467,7 +468,7 @@ public sealed partial class ConnectionService : ObservableObject
             if (organization is not null)
             {
                 var cacheKey = organization.BaseUri.AbsoluteUri;
-                End(Projects);
+                End(cacheKey);
                 await _sync.StopConnectionAsync(cacheKey);
                 await TokenAccess.ForgetAsync(() => _sync.Store.DeleteConnectionAsync(cacheKey));
                 ForgetHiddenRuns(cacheKey);
@@ -501,7 +502,7 @@ public sealed partial class ConnectionService : ObservableObject
         }
 
         var cacheKey = connection.CacheKey;
-        End(Projects);
+        End(cacheKey);
         await _sync.StopConnectionAsync(cacheKey);
         await TokenAccess.ForgetAsync(() => _sync.Store.DeleteConnectionAsync(cacheKey));
         ForgetHiddenRuns(cacheKey);
@@ -518,12 +519,28 @@ public sealed partial class ConnectionService : ObservableObject
         UseAgain(connection, connection.Profile);
     }
 
-    // A read of these on its way stores nothing any more: what is stored for them is about to be deleted.
-    private static void End(IReadOnlyList<ActiveConnection> projects)
+    // The same for every connection the project has had since the last deletion, so End reaches the replaced ones too.
+    private StoredLifetime StoredOf(OrganisationSession session, Guid projectId)
     {
-        foreach (var project in projects)
+        var key = new ProjectKey(session.CacheKey, projectId);
+        return _stored.TryGetValue(key, out var stored) ? stored : _stored[key] = new StoredLifetime();
+    }
+
+    // A read on its way stores nothing any more: what is stored for the project is about to be deleted.
+    private void End(ProjectKey project)
+    {
+        if (_stored.Remove(project, out var stored))
         {
-            project.End();
+            stored.End();
+        }
+    }
+
+    // The same for every project of the organisation, also one left since.
+    private void End(string organisation)
+    {
+        foreach (var project in _stored.Keys.Where(p => p.Organisation == organisation).ToList())
+        {
+            End(project);
         }
     }
 
@@ -543,7 +560,7 @@ public sealed partial class ConnectionService : ObservableObject
         Changed?.Invoke(this, EventArgs.Empty);
 
         ActiveConnection Again(ActiveConnection of, ConnectionProfile with) =>
-            new(session, of.Project, of.ProjectId, of.Team, of.TeamId, with) { Memory = of.Memory, Follow = of.Follow, IsFirst = of.IsFirst };
+            new(session, of.Project, of.ProjectId, of.Team, of.TeamId, with) { Memory = of.Memory, Follow = of.Follow, IsFirst = of.IsFirst, Stored = StoredOf(session, of.ProjectId) };
     }
 
     // The saved projects beside the first, without what a file written by hand could hold: one without a name or an id, one
@@ -559,6 +576,7 @@ public sealed partial class ConnectionService : ObservableObject
                 Memory = MemoryOf(session, p.ProjectId, session.UserId),
                 Follow = p.Follow,
                 IsFirst = false,
+                Stored = StoredOf(session, p.ProjectId),
             }),
     ];
 

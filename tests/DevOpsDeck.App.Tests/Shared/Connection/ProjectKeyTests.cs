@@ -32,7 +32,7 @@ public sealed partial class ProjectKeyTests
         ["src/DevOpsDeck.App/Features/Settings/ConnectionSettingsViewModel.cs"] = 1, // comment drafts
         ["src/DevOpsDeck.App/Shared/Access/AccessKeeper.cs"] = 1, // what is refused
         ["src/DevOpsDeck.App/Shared/Checkouts/CheckoutService.cs"] = 2, // local folders, by repository
-        ["src/DevOpsDeck.App/Shared/Connection/ConnectionService.cs"] = 1, // Clear stored lists
+        ["src/DevOpsDeck.App/Shared/Connection/ConnectionService.cs"] = 2, // Clear stored lists, ending a project's reads
         ["src/DevOpsDeck.App/Shared/Connection/TokenAccess.cs"] = 8, // the token is the organisation's
         ["src/DevOpsDeck.App/Shared/People/AvatarSource.cs"] = 2, // people are the organisation's
         ["src/DevOpsDeck.App/Shell/NotificationService.cs"] = 6, // toasts

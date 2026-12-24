@@ -1,4 +1,6 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using DevOpsDeck.App.Features.Pipelines;
 using DevOpsDeck.App.Features.PullRequests;
 using DevOpsDeck.App.Shared.Connection;
@@ -145,11 +147,28 @@ public class UpgradeTests
             await Assert.That(drafts.RootElement.GetProperty("drafts").GetArrayLength()).IsEqualTo(4);
         }
 
-        // It reads a hidden run without its project, and writes it back so: this version then takes it for the first project's.
-        var hidden = JsonSerializer.Deserialize<OldHiddenRun>("""{"Organization":"o","RunId":1,"FinishedAt":"2026-12-14T08:00:00+00:00","Project":"5a3c1e00-0000-4000-8000-000000000112"}""");
-        await Assert.That(hidden!.RunId).IsEqualTo(1);
-        await Assert.That(new HiddenRun(second.CacheKey, 7001, finished).Is(second, 7001)).IsFalse();
-        await Assert.That(new HiddenRun(second.CacheKey, 7001, finished).Is(test.Services.Connection.Primary!, 7001)).IsTrue();
+        // It writes the settings in its own shape: no other projects, and a hidden run without its project.
+        var settings = Path.Combine(test.DataDirectory, "settings.json");
+        var written = JsonNode.Parse(await File.ReadAllTextAsync(settings))!.AsObject();
+        await Assert.That(written["connection"]!.AsObject().Remove("moreProjects")).IsTrue();
+        written["pipelineRuns"] = JsonSerializer.SerializeToNode(written["pipelineRuns"].Deserialize<OldPipelineRuns>(_old), _old);
+        written["listPaneWidth"] = 444;
+        await File.WriteAllTextAsync(settings, written.ToJsonString(_old));
+        await Assert.That(await File.ReadAllTextAsync(settings)).DoesNotContain(second.ProjectId.ToString("D"));
+
+        using var fixtures = new DefaultFixtures();
+        using var again = Started(fixtures, test.DataDirectory);
+        var first = again.Services.Connection.Projects.Single();
+        var options = again.Services.Settings.Current.PipelineRunOptions;
+        await Assert.That(again.Services.Settings.LoadError).IsNull();
+        await Assert.That(again.Services.Settings.Current.ListPaneWidth).IsEqualTo(444);
+        await Assert.That(first.Project).IsEqualTo("Sample Project");
+        await Assert.That(first.Profile.HasDeployments).IsTrue();
+        await Assert.That(options.IsRunHidden(first, HiddenRun, finished)).IsTrue();
+
+        // Which project the other one was of is lost: it counts as the first's.
+        await Assert.That(options.IsRunHidden(first, 7001, finished)).IsTrue();
+        await Assert.That(again.Services.CommentDrafts.For(first.CacheKey).All.Count).IsEqualTo(4);
     }
 
     private static TestServices Started(DefaultFixtures fixtures, string? files = null)
@@ -216,6 +235,15 @@ public class UpgradeTests
         return db;
     }
 
-    // The record as it was: do not add to it.
+    private static readonly JsonSerializerOptions _old = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        WriteIndented = true,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+    };
+
+    // The records as they were: do not add to them.
+    private sealed record OldPipelineRuns(string Scope, int WindowDays, string View, int FailedRunDays, IReadOnlyList<OldHiddenRun>? HiddenRuns);
+
     private sealed record OldHiddenRun(string Organization, int RunId, DateTimeOffset FinishedAt);
 }

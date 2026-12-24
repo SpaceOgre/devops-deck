@@ -12,8 +12,6 @@ namespace DevOpsDeck.App.Shared.Connection;
 public sealed class ActiveConnection
 {
     /// <summary>A project on a session of its own.</summary>
-    private readonly Action _end;
-
     public ActiveConnection(
         AdoHttp http,
         string project,
@@ -39,11 +37,6 @@ public sealed class ActiveConnection
         TeamId = teamId;
         Profile = profile ?? ConnectionProfile.None;
         Key = new ProjectKey(session.CacheKey, projectId);
-
-        // Never disposed: it has no timer and no handle, and whoever holds the connection may still ask for its token.
-        var ended = new CancellationTokenSource();
-        Ended = ended.Token;
-        _end = ended.Cancel;
         Git = new GitClient(session.Http, projectId);
         WorkItems = new WorkItemsClient(session.Http, project, projectId);
         Builds = new BuildClient(session.Http, projectId);
@@ -95,13 +88,13 @@ public sealed class ActiveConnection
     public string NotificationsKey => IsFirst ? CacheKey : Key.ToString();
 
     /// <summary>
-    /// Cancelled once what is stored for the project is being deleted (<see cref="End"/>): what a read on its way stores is
-    /// given this, so it cannot come back after.
+    /// Cancelled once what is stored for the project is being deleted: what a read on its way stores is given this, so it
+    /// cannot come back after.
     /// </summary>
-    public CancellationToken Ended { get; }
+    public CancellationToken Ended => Stored.Ended;
 
-    /// <summary>Nothing more is stored through this connection. Call it before deleting what is stored.</summary>
-    public void End() => _end();
+    /// <summary>Shared by the project's connections until what is stored for it is deleted.</summary>
+    public StoredLifetime Stored { get; init; } = new();
 
     /// <summary>The imported profile's sections: merge queue, pull request defaults, release rhythm.</summary>
     public ConnectionProfile Profile { get; }

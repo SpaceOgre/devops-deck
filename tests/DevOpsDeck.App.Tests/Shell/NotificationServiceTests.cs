@@ -105,26 +105,89 @@ public class NotificationServiceTests
         await Assert.That(setup.Service.StatusText).IsEqualTo("Off. Nothing is checked for notifications.");
     }
 
+    /// <summary>With one project: the memory of the one left went, so what came meanwhile was never told.</summary>
     [Test]
-    public async Task Another_project_of_the_organisation_starts_silent_and_the_one_before_is_not_told_again()
+    public async Task Another_project_starts_silent_and_back_in_the_one_before_only_what_came_meanwhile_is_told()
     {
         using var setup = new Setup();
         setup.Settings(enabled: true, workItems: false);
         setup.Service.Start();
-        setup.Live(NotificationKind.ReviewRequested).Raise("review:1", "review:2");
-        await setup.Service.WhenIdleAsync();
-        var switcher = setup.Test.Services.Switcher;
+        await RaiseAsync(setup, "review:1", "review:2");
 
-        await Assert.That(await switcher.SwitchAsync(
-            new ConnectOption(Guid.Parse("0a1b2c3d-0000-4000-8000-000000000109"), "Another Project"), new ConnectOption(SampleConnection.TeamId, "Its Team"), keepProfile: false)).IsTrue();
-        setup.Live(NotificationKind.ReviewRequested).Raise("review:7", "review:8");
-        await setup.Service.WhenIdleAsync();
+        await SwitchAsync(setup, _another);
+        await RaiseAsync(setup, "review:7", "review:8");
         await Assert.That(setup.Shown).IsEmpty();
-
-        setup.Live(NotificationKind.ReviewRequested).Raise("review:7", "review:8", "review:9");
-        await setup.Service.WhenIdleAsync();
+        await RaiseAsync(setup, "review:7", "review:8", "review:9");
         await Assert.That(setup.Shown.Single().Item!.Value.Id).IsEqualTo("9");
+        setup.Shown.Clear();
+
+        setup.Test.Time.Advance(TimeSpan.FromDays(1));
+        await SwitchAsync(setup, SampleConnection.ProjectId);
+        await RaiseAsync(setup, "review:1", "review:2", "review:3");
+        await Assert.That(setup.Shown.Single().Item!.Value.Id).IsEqualTo("3");
+        await RaiseAsync(setup, "review:1", "review:2", "review:3");
+        await Assert.That(setup.Shown.Count).IsEqualTo(1);
+        setup.Shown.Clear();
+
+        // After more than 14 days its memory is no measure any more: silent, as for a new one.
+        await SwitchAsync(setup, _another);
+        setup.Test.Time.Advance(INotificationMemory.KeepFor + TimeSpan.FromDays(1));
+        await SwitchAsync(setup, SampleConnection.ProjectId);
+        await RaiseAsync(setup, "review:1", "review:4", "review:5");
+        await Assert.That(setup.Shown).IsEmpty();
     }
+
+    /// <summary>The settings have the new project and the app closed before the memory did, or the token was gone at the start.</summary>
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task A_change_of_project_the_service_did_not_see_is_not_checked_against_the_other_ones_memory(bool withoutToken)
+    {
+        using var setup = new Setup();
+        setup.Settings(enabled: true, workItems: false);
+        if (withoutToken)
+        {
+            await setup.Test.Snapshots.RecordNotificationsAsync(setup.Test.Services.Connection.Primary!.CacheKey, "review-requested", ["review:1"], setup.Test.Time.GetUtcNow());
+            setup.Test.Secrets.Delete("pat/sample-org");
+            var saved = setup.Test.Services.Settings.Current;
+            using var next = TestServices.WithMemory(setup.Test.Snapshots);
+            next.Services.Settings.Save(saved);
+            await Assert.That(next.Services.Connection.LoadSaved()).IsFalse();
+            FakeFeed? feed = null;
+            using var service = new NotificationService([new NotificationFeed(NotificationKind.ReviewRequested, "pullrequests", (_, _, _) => feed = new FakeFeed())], next.Services, new RecordingNavigator());
+            service.Start();
+            await next.Services.Connection.SaveAsync(
+                setup.Test.Services.Connection.Primary!.Organization, SampleJson.Token, "Another Project", _another, "Its Team", SampleConnection.TeamId, "Test User");
+            feed!.Raise("review:7", "review:8");
+            await service.WhenIdleAsync();
+            await Assert.That(next.Notifier.Shown).IsEmpty();
+        }
+        else
+        {
+            setup.Service.Start();
+            await RaiseAsync(setup, "review:1");
+            setup.Service.Dispose();
+            await SwitchAsync(setup, _another);
+            FakeFeed? feed = null;
+            using var service = new NotificationService([new NotificationFeed(NotificationKind.ReviewRequested, "pullrequests", (_, _, _) => feed = new FakeFeed())], setup.Test.Services, setup.Navigator);
+            service.Start();
+            feed!.Raise("review:7", "review:8");
+            await service.WhenIdleAsync();
+            await Assert.That(setup.Shown).IsEmpty();
+        }
+    }
+
+    private static readonly Guid _another = Guid.Parse("0a1b2c3d-0000-4000-8000-000000000109");
+
+    private static async Task RaiseAsync(Setup setup, params string[] keys)
+    {
+        setup.Live(NotificationKind.ReviewRequested).Raise(keys);
+        await setup.Service.WhenIdleAsync();
+    }
+
+    private static async Task SwitchAsync(Setup setup, Guid project) =>
+        await Assert.That(await setup.Test.Services.Switcher.SwitchAsync(
+            new ConnectOption(project, project == _another ? "Another Project" : "Sample Project"), new ConnectOption(SampleConnection.TeamId, "Its Team"), keepProfile: false)).IsTrue();
 
     [Test]
     public async Task The_first_check_is_a_silent_baseline_and_only_what_is_new_after_it_notifies()

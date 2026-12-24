@@ -26,14 +26,15 @@ now, null once the app no longer works with it.
 
 - **`AddProject`** saves the project and puts it on the session there is. It sends nothing. **`RemoveProjectAsync`** takes it
   out of the settings with its hidden runs, ends its connection, stops its sources (`SyncEngine.StopProjectAsync`) and then
-  deletes its lists and what was notified (`ISnapshotStore.DeleteProjectAsync`); `ProjectKey.Owns` says which are its. Both raise `ProjectsChanged` and never `Changed`,
-  which drops every page and tab. The other projects' connections stay the same objects. The first project is not removed
-  this way.
-- **A deletion ends the connection first** (`ActiveConnection.End`: Disconnect, Clear stored lists, a removal, another
-  organisation). What is read outside a sync source gives `Ended` to the store with what it writes (`DailyList`,
-  `WorkItemStatesCache`): a write is before the deletion or not at all, and who asked still gets the answer.
-- **What a removal leaves**: comment drafts and viewed marks, what the token was
-  seen to do, and the choices kept for the project in the settings, as Disconnect does. Disconnect removes every project.
+  deletes its lists and what was notified (`ISnapshotStore.DeleteProjectAsync`); `ProjectKey.Owns` says which are its. Both
+  raise `ProjectsChanged` and never `Changed`, which drops every page and tab. The other projects' connections stay the same
+  objects. The first project is not removed this way.
+- **A deletion ends the connections first** (Disconnect, Clear stored lists, a removal, another organisation): every one the
+  project had since the last deletion, as they share one `StoredLifetime`. One replaced by a token, a team, a profile or
+  another project may still be reading, perhaps for the person before. What is read outside a sync
+  source gives `Ended` to the store with what it writes (`DailyList`, `WorkItemStatesCache`): a write is before the deletion or not at all, and who asked still gets the answer.
+- **What the removal of one project leaves**: its comment drafts and viewed marks, which Disconnect does delete; and what the
+  token was seen to do, and the choices kept for the project in the settings, as Disconnect does. Disconnect removes every project.
 - **A new session takes every project along**: a profile applied and Clear stored lists make all connections again on one
   session, because the transport tells only the last session about people. A new token or team does it on a new transport.
 - **Saved** as `SavedConnection.MoreProjects` (`SavedProject`: project, team, `Follow`, profile) beside the first project's
@@ -43,7 +44,8 @@ now, null once the app no longer works with it.
 - **Reading them forgives**: an entry this version cannot read costs that entry only, and an unknown `Follow` reads as
   `Everything` (`MoreProjectsConverter`). A file that cannot be read is replaced by the defaults, connection and all.
 - **Connecting to one of the others** (Change project, a profile file, Connect) changes places: it becomes the first with its
-  own profile, unless a profile was given, and the one before is listed in its place with its own. Undo puts both back.
+  own profile, unless one was given (also one without sections), and the one before is listed in its place with its own. Undo
+  puts both back. Open: Connect without a saved token says of a listed project too that the first one's profile is removed.
 - **Refused access** is known for the first project only: `AccessKeeper` passes over the reads of another, and
   `AccessSettings.Of` with a project's key answers nothing for one it is not of.
 
@@ -79,9 +81,12 @@ it is: nothing is moved at the start, so an older version on the same files find
 | Runs hidden from My work | `HiddenRun.Project`; without one it is the first project's |
 | What was notified | `ActiveConnection.NotificationsKey`: the organisation for the first project, `ProjectKey`'s text for another |
 
-- **Another first project** (`INotificationMemory.ChangeFirstProjectAsync`, `PipelineRunSettings.WithHiddenRunsOf`): what has no
-  project gets the name of the one before, and the new first one brings its own. One that was never checked starts with a
-  silent baseline.
+- **Another first project**: runs hidden without a project get the name of the one before
+  (`PipelineRunSettings.WithHiddenRunsOf`). The notification memory remembers whose it is (`notification_first`) and is asked at
+  each check (`INotificationMemory.UseFirstProjectAsync`), so a change nobody saw counts too: the one before is kept under its
+  own key, listed or not, and the new first one brings its own.
+- **Back in a project** within 14 days (`KeepFor`) after its last check, what came meanwhile is told once. After more its memory
+  is gone and the first check is silent, as for a project never checked: weeks of old news help nobody.
 - **An older version on the same files** keeps its project and all that is stored for it. When it writes the settings, the
   other projects are gone from them, and the runs hidden in those count as the first project's.
 - `tests/DevOpsDeck.App.Tests/Upgrade/one-project` is a data folder the last version before this wrote (`UpgradeTests`).

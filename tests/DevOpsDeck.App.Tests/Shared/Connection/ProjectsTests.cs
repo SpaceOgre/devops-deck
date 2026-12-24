@@ -216,6 +216,90 @@ public class ProjectsTests
         await Assert.That(await test.Snapshots.CountAsync(project.CacheKey)).IsEqualTo(0);
     }
 
+    /// <summary>
+    /// Each of these makes the connection anew first and deletes after: the read of the one before was not ended, and another
+    /// person's answer lay where the new person reads.
+    /// </summary>
+    [Test]
+    [Arguments("another person", "clear")]
+    [Arguments("another person", "disconnect")]
+    [Arguments("team", "clear")]
+    [Arguments("profile", "clear")]
+    [Arguments("project", "disconnect")]
+    [Arguments("project", "clear")]
+    public async Task A_read_of_a_connection_replaced_before_the_deletion_stores_nothing_after_it(string replacedBy, string deletion)
+    {
+        using var two = new TwoProjects();
+        using var test = two.Fixtures.Services();
+        var service = test.Services.Connection;
+        service.LoadSaved();
+        var before = service.Primary!;
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var asked = 0;
+        two.Fixtures.Capture.Hold = uri =>
+        {
+            if (!uri.Contains("/_apis/build/definitions", StringComparison.Ordinal))
+            {
+                return Task.CompletedTask;
+            }
+
+            Interlocked.Increment(ref asked);
+            return release.Task;
+        };
+        var pipelines = PipelineDefinitions.For(before, test.Sync).GetAsync([], CancellationToken.None);
+        await Wait.UntilAsync(() => Volatile.Read(ref asked) == 1, "the read is sent");
+
+        switch (replacedBy)
+        {
+            case "another person":
+                await service.SaveAsync(before.Organization, "their-token", before.Project, before.ProjectId, before.Team, before.TeamId, "Someone Else", Guid.NewGuid());
+                break;
+            case "team":
+                await service.SaveAsync(before.Organization, null, before.Project, before.ProjectId, "T", Guid.NewGuid(), "Alex Example", DefaultFixtures.Me);
+                break;
+            case "profile":
+                service.ApplyProfile(ConnectionProfile.None, null);
+                break;
+            default:
+                await SaveAsync(service, two.Second, null);
+                break;
+        }
+
+        await Assert.That(service.Primary).IsNotSameReferenceAs(before);
+        await Assert.That(before.Ended.IsCancellationRequested).IsFalse();
+        await (deletion == "clear" ? service.ClearCachedDataAsync() : service.DisconnectAsync());
+        release.SetResult();
+
+        await Assert.That(await pipelines).IsNotEmpty();
+        await Assert.That(await test.Snapshots.CountAsync(before.CacheKey)).IsEqualTo(0);
+        await Assert.That(service.Primary?.Ended.IsCancellationRequested ?? false).IsFalse();
+    }
+
+    /// <summary>The question said the profile is replaced, and the one there stayed.</summary>
+    [Test]
+    public async Task A_profile_file_without_sections_replaces_a_listed_projects_profile_which_can_be_exported_first()
+    {
+        using var folder = new TempFolder();
+        using var two = new TwoProjects();
+        using var test = two.Services(defaultIsSecond: true);
+        var (service, actions) = (test.Services.Connection, test.Services.Actions);
+        var text = $$"""{ "name": "Empty", "organizationUrl": "{{two.First.Organization.BaseUri}}", "project": "Sample Project", "team": "Sample Project Team" }""";
+        var file = folder.File("listed.profile.json");
+        test.Dialogs.NextSave = file;
+
+        var applying = test.Services.Switcher.ApplyAsync(ProfileReader.Check(text, "Profile").Profile!, text, "Empty");
+        await Wait.UntilAsync(() => actions.Pending is not null);
+        await Assert.That(actions.Pending!.Title).IsEqualTo("Replace the team profile of Sample Project?");
+        await actions.RunOfferCommand.ExecuteAsync(null);
+        await Assert.That(await File.ReadAllTextAsync(file)).Contains("deploy_prod");
+        actions.Confirm();
+
+        await Assert.That(await applying).IsTrue();
+        await Assert.That(service.Primary!.Project).IsEqualTo("Sample Project");
+        await Assert.That(service.Primary.Profile).IsEqualTo(ConnectionProfile.None);
+        await Assert.That(service.ProfileDocument).IsEqualTo(text);
+    }
+
     [Test]
     public async Task Disconnect_removes_everything_of_every_project()
     {

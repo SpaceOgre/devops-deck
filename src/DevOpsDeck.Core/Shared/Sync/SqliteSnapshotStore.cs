@@ -104,6 +104,7 @@ public sealed partial class SqliteSnapshotStore : ISnapshotStore, IAvatarStore, 
                     DELETE FROM avatars WHERE connection = $connection;
                     DELETE FROM notification_seen WHERE connection = $connection OR substr(connection, 1, length($connection) + 1) = $connection || '|';
                     DELETE FROM notification_baselines WHERE connection = $connection OR substr(connection, 1, length($connection) + 1) = $connection || '|';
+                    DELETE FROM notification_first WHERE connection = $connection;
                     DELETE FROM viewed_files WHERE connection = $connection;
                     """;
                 command.Parameters.AddWithValue("$connection", connection);
@@ -366,6 +367,10 @@ public sealed partial class SqliteSnapshotStore : ISnapshotStore, IAvatarStore, 
                     first_seen INTEGER NOT NULL,
                     last_seen INTEGER NOT NULL,
                     PRIMARY KEY (connection, kind, key)
+                );
+                CREATE TABLE IF NOT EXISTS notification_first (
+                    connection TEXT NOT NULL PRIMARY KEY,
+                    project TEXT NOT NULL
                 );
                 CREATE TABLE IF NOT EXISTS viewed_files (
                     connection TEXT NOT NULL,

@@ -30,17 +30,19 @@ public interface INotificationMemory
     /// <summary>
     /// Records <paramref name="present"/> as seen at <paramref name="now"/> (a key seen before keeps its first time), sets
     /// the baseline when there was none, then forgets the kind's keys last present before <c>now - KeepFor</c> and, oldest
-    /// first, those past <c>MaxKeys</c>.
+    /// first, those past <c>MaxKeys</c>. A project's own memory that no check used within <c>KeepFor</c> goes too, whichever
+    /// project is recorded.
     /// </summary>
     Task RecordNotificationsAsync(string connection, string kind, IReadOnlyCollection<string> present, DateTimeOffset now, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Another project of the organisation became the first, whose memory is under the organisation alone
-    /// (<c>ActiveConnection.NotificationsKey</c>): what <paramref name="after"/> remembered under its own key goes there, and
-    /// what was there goes under <paramref name="before"/>'s own key, or away when the app no longer works with it. A project
-    /// that remembered nothing gets a new silent baseline.
+    /// Makes the memory under the organisation alone (<c>ActiveConnection.NotificationsKey</c>) that of <paramref name="first"/>,
+    /// the project connected first. It remembers whose it is: another one's goes under that one's own key, and what
+    /// <paramref name="first"/> left under its own comes back. One that was not checked within <see cref="KeepFor"/> is
+    /// forgotten, so the first check is silent, as for a project never checked. Without a name it is taken for the first's: a
+    /// version from before this wrote it. Changes nothing when it is <paramref name="first"/>'s already.
     /// </summary>
-    Task ChangeFirstProjectAsync(ProjectKey before, ProjectKey after, bool keepsBefore, CancellationToken cancellationToken = default);
+    Task UseFirstProjectAsync(ProjectKey first, DateTimeOffset now, CancellationToken cancellationToken = default);
 
     /// <summary>Forgets <paramref name="kind"/> on every connection (it was turned off: turning it on sets a new baseline).</summary>
     Task ForgetNotificationKindAsync(string kind, CancellationToken cancellationToken = default);
@@ -51,6 +53,8 @@ public sealed class InMemoryNotificationMemory : INotificationMemory
 {
     private readonly Lock _gate = new();
     private readonly Dictionary<(string Connection, string Kind), Dictionary<string, DateTimeOffset>> _keys = [];
+    private readonly Dictionary<(string Connection, string Kind), DateTimeOffset> _checked = [];
+    private readonly Dictionary<string, string> _firsts = [];
 
     public Task<NotificationMemoryState> GetNotificationsAsync(string connection, string kind, CancellationToken cancellationToken = default)
     {
@@ -73,6 +77,8 @@ public sealed class InMemoryNotificationMemory : INotificationMemory
                 _keys[(connection, kind)] = keys;
             }
 
+            _checked[(connection, kind)] = now;
+            ForgetUnchecked(now);
             foreach (var key in present)
             {
                 keys[key] = now;
@@ -100,39 +106,56 @@ public sealed class InMemoryNotificationMemory : INotificationMemory
             foreach (var entry in _keys.Keys.Where(k => k.Kind == kind).ToList())
             {
                 _keys.Remove(entry);
+                _checked.Remove(entry);
             }
         }
 
         return Task.CompletedTask;
     }
 
-    public Task ChangeFirstProjectAsync(ProjectKey before, ProjectKey after, bool keepsBefore, CancellationToken cancellationToken = default)
+    public Task UseFirstProjectAsync(ProjectKey first, DateTimeOffset now, CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(before);
-        ArgumentNullException.ThrowIfNull(after);
+        ArgumentNullException.ThrowIfNull(first);
         lock (_gate)
         {
-            Move(before.Organisation, keepsBefore ? before.ToString() : null);
-            Move(after.ToString(), after.Organisation);
+            var organisation = first.Organisation;
+            var before = _firsts.GetValueOrDefault(organisation, first.ToString());
+            _firsts[organisation] = first.ToString();
+            if (before != first.ToString())
+            {
+                ForgetUnchecked(now);
+                Move(organisation, before);
+                Move(first.ToString(), organisation);
+            }
         }
 
         return Task.CompletedTask;
 
-        void Move(string from, string? to)
+        void Move(string from, string to)
         {
             foreach (var entry in _keys.Keys.Where(k => k.Connection == to).ToList())
             {
-                _keys.Remove(entry);
+                _ = _keys.Remove(entry);
+                _ = _checked.Remove(entry);
             }
 
-            foreach (var (entry, keys) in _keys.Where(k => k.Key.Connection == from).ToList())
+            foreach (var entry in _keys.Keys.Where(k => k.Connection == from).ToList())
             {
-                _keys.Remove(entry);
-                if (to is not null)
-                {
-                    _keys[(to, entry.Kind)] = keys;
-                }
+                _ = _keys.Remove(entry, out var keys);
+                _ = _checked.Remove(entry, out var at);
+                _keys[(to, entry.Kind)] = keys!;
+                _checked[(to, entry.Kind)] = at;
             }
+        }
+    }
+
+    // A project's own key that no check used within KeepFor.
+    private void ForgetUnchecked(DateTimeOffset now)
+    {
+        foreach (var entry in _checked.Where(c => c.Key.Connection.Contains('|', StringComparison.Ordinal) && c.Value < now - INotificationMemory.KeepFor).Select(c => c.Key).ToList())
+        {
+            _ = _keys.Remove(entry);
+            _ = _checked.Remove(entry);
         }
     }
 
@@ -144,7 +167,10 @@ public sealed class InMemoryNotificationMemory : INotificationMemory
             foreach (var entry in _keys.Keys.Where(k => k.Connection == connection || k.Connection.StartsWith(connection + "|", StringComparison.Ordinal)).ToList())
             {
                 _keys.Remove(entry);
+                _checked.Remove(entry);
             }
+
+            _firsts.Remove(connection);
         }
     }
 }
