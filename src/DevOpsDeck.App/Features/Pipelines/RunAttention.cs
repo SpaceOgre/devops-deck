@@ -50,7 +50,7 @@ public sealed record RunAttention(PaneAttention Box, string? ButtonText = null, 
         if (tests is { HasFailures: true })
         {
             yield return new Cause(
-                StatusKind.Failed, TestsText(tests), tests.Failed is [var test, ..] ? Line(test.Name, test.Message) : null,
+                StatusKind.Failed, RunTestRules.FailedText(tests), tests.Failed is [var test, ..] ? Line(test.Name, test.Message) : null,
                 "Show the tests", PipelineRunDetailViewModel.ShowTestsAction);
         }
 
@@ -85,22 +85,11 @@ public sealed record RunAttention(PaneAttention Box, string? ButtonText = null, 
         }
     }
 
-    // Two test runs that may be one run twice are not added up, and what failed in one may have passed in the other.
-    private static string TestsText(RunTests tests) => tests switch
-    {
-        { MayHaveReruns: true } => "Tests failed; some of the test runs may be reruns",
-        { FailedTotal: { } failed, Total: { } total } => $"{Count(failed)} of {(total == 1 ? "1 test" : $"{Count(total)} tests")} failed",
-        { FailedTotal: { } failed } => $"{(failed == 1 ? "1 test" : $"{Count(failed)} tests")} failed",
-        _ => "Tests failed",
-    };
-
     private static string Line(string name, string? message) =>
         RunFailure.Clean(message, MaxChars) is { } text ? $"{Name(name)}: {text}" : Name(name);
 
     // A build gives its stages, jobs and tests any name: one line each, not longer than the pane's rows show.
     private static string Name(string name) => RunFailure.Clean(name, RunFailure.MaxName) ?? "(no name)";
-
-    private static string Count(long number) => number.ToString("N0", CultureInfo.InvariantCulture);
 
     private static string? Waiting(PipelineRunSnapshot run)
     {

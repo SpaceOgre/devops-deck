@@ -1,4 +1,6 @@
 using System.Net;
+using System.Text.Json.Nodes;
+using DevOpsDeck.App.Features.Pipelines;
 using DevOpsDeck.App.Shared.Design;
 using DevOpsDeck.App.Shared.Settings;
 using DevOpsDeck.Phone.Fixtures;
@@ -14,6 +16,8 @@ public sealed class PipelinesTests
     private const string Build = "/_apis/build/";
     private const string Approvals = "/_apis/pipelines/";
     private const string Tests = "/_apis/test/";
+
+    private const string _none = """{"count":0,"value":[]}""";
 
     private readonly WatchedPhone _watched = new();
 
@@ -229,7 +233,7 @@ public sealed class PipelinesTests
         await Assert.That(phone.Unanswered).IsEmpty();
     }
 
-    /// <summary>What waits for me is only shown. The run knows the approval when My work read it.</summary>
+    /// <summary>What waits for me is only shown. Whose it is was read for this page; My work knows what it is about.</summary>
     [Test]
     public async Task A_run_that_waits_for_me_says_so()
     {
@@ -237,11 +241,193 @@ public sealed class PipelinesTests
         await phone.Session.RefreshAsync(Place.MyWork, pulled: false);
         var page = phone.Session.Run(9131);
         await page.OpenAsync();
-        await Assert.That(page.Waiting!.Name).IsEqualTo("Deploy to Test");
-        await Assert.That(page.MyApproval!.Title).IsEqualTo("orders-api Deploy to Test, v2.8.0");
+        var wait = page.Waits.Single();
+        await Assert.That(RunWords.Waits(wait)).IsEqualTo("Waits for your approval on Deploy to Test");
+        await Assert.That(wait.Title).IsEqualTo("orders-api Deploy to Test, v2.8.0");
+        await Assert.That(wait.Since).IsNotNull();
         await Assert.That(page.WantsTests).IsFalse();
         await Assert.That(phone.Unanswered).IsEmpty();
         await Assert.That(phone.Requests.Where(r => r.StartsWith("PATCH ", StringComparison.Ordinal))).IsEmpty();
+    }
+
+    /// <summary>
+    /// Every stage and job opens and closes on a tap, whatever its state: also a succeeded one, whose steps have logs. Open
+    /// from the start are what runs and a failed job.
+    /// </summary>
+    [Test]
+    public async Task Every_stage_and_job_opens_and_closes_on_a_tap()
+    {
+        using var phone = new InventedPhone();
+        var page = phone.Session.Run(9117);
+        var states = new (StageState State, StageResult Result, bool Waits, bool StageOpen, bool JobOpen)[]
+        {
+            (StageState.Completed, StageResult.Succeeded, false, false, false),
+            (StageState.Completed, StageResult.SucceededWithIssues, false, false, false),
+            (StageState.Completed, StageResult.Failed, false, false, true),
+            (StageState.Completed, StageResult.Canceled, false, false, false),
+            (StageState.Completed, StageResult.Skipped, false, false, false),
+            (StageState.Running, StageResult.None, false, true, true),
+            (StageState.Running, StageResult.None, true, false, true),
+            (StageState.Pending, StageResult.None, false, false, false),
+            (StageState.Pending, StageResult.None, true, false, false),
+        };
+        var wrong = new List<string>();
+        foreach (var (state, i) in states.Select((s, i) => (s, i)))
+        {
+            var stage = new StageSnapshot($"Stage {i}", $"stage_{i}", i, state.State, state.Result, [], AwaitingApproval: state.Waits);
+            var job = new JobSnapshot(Guid.NewGuid(), "Job", 1, state.State, state.Result, null, null, null, null, []);
+            foreach (var taps in new[] { 0, 1, 2 })
+            {
+                if (page.IsOpen(stage) != (state.StageOpen ^ (taps == 1)) || page.IsOpen(job) != (state.JobOpen ^ (taps == 1)))
+                {
+                    wrong.Add($"{state} after {taps} taps: stage {page.IsOpen(stage)}, job {page.IsOpen(job)}");
+                }
+
+                page.Toggle(stage);
+                page.Toggle(job);
+            }
+        }
+
+        await Assert.That(wrong).IsEmpty();
+
+        // The way to a log of a run in which nothing failed.
+        var run = phone.Session.Run(9111);
+        await run.OpenAsync();
+        var first = run.Shown!.Stages![0];
+        await Assert.That(run.IsOpen(first)).IsFalse();
+        run.Toggle(first);
+        await Assert.That(run.IsOpen(first)).IsTrue();
+    }
+
+    /// <summary>Two stages wait, the first for somebody else: mine is named as mine, first, and the other after it.</summary>
+    [Test]
+    public async Task Of_two_stages_that_wait_mine_comes_first()
+    {
+        using var phone = _watched.Open(p => p.EndsWith("/builds/9131/timeline", StringComparison.Ordinal) ? Json(TwoWait) : null);
+        var page = phone.Session.Run(9131);
+        await page.OpenAsync();
+        await Assert.That(page.Waits.Select(RunWords.Waits)).IsEquivalentTo(
+            ["Waits for your approval on Deploy to Prod", "Waits for approval on Deploy to Test"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
+        await Assert.That(page.Waits[1].Title).IsNull();
+    }
+
+    /// <summary>
+    /// I approved in the browser at once and came back: it is asked again although nothing is 2 minutes old. While a second
+    /// approver is waited for, it no longer says that it waits for me, here or on My work.
+    /// </summary>
+    [Test]
+    public async Task After_my_approval_it_waits_for_the_other_one()
+    {
+        var approved = false;
+        using var phone = _watched.Open(p => approved && p.EndsWith("/pipelines/approvals", StringComparison.Ordinal) ? Json(ApprovedByMe) : null);
+        await phone.Session.RefreshAsync(Place.MyWork, pulled: false);
+        var page = phone.Session.Run(9131);
+        await page.OpenAsync();
+        await Assert.That(page.Waits.Single().IsMine).IsTrue();
+
+        approved = true;
+        _watched.Clear();
+        await page.OpenAsync();
+        await Assert.That(_watched.Asked).IsEquivalentTo(["GET /fabrikam-sample/Sample Project/_apis/pipelines/approvals"]);
+        await Assert.That(RunWords.Waits(page.Waits.Single())).IsEqualTo("Waits for approval on Deploy to Test");
+        await Assert.That(phone.Session.MyRuns.ShownApprovals.Select(a => a.RunId)).IsEquivalentTo(new int?[] { 9130 });
+    }
+
+    /// <summary>The approval is gone from the list: the run went on, so it is read again at once.</summary>
+    [Test]
+    public async Task After_the_last_approval_the_run_is_read_again()
+    {
+        var approved = false;
+        using var phone = _watched.Open(p => !approved ? null
+            : p.EndsWith("/pipelines/approvals", StringComparison.Ordinal) ? Json(_none)
+            : p.EndsWith("/builds/9131/timeline", StringComparison.Ordinal) ? Json(Fixture("pipelines/timeline-9120.json")) : null);
+        var page = phone.Session.Run(9131);
+        await page.OpenAsync();
+        await Assert.That(page.Waits).IsNotEmpty();
+
+        approved = true;
+        _watched.Clear();
+        await page.OpenAsync();
+        await Assert.That(page.Waits).IsEmpty();
+        await Assert.That(_watched.Asked.Count).IsEqualTo(3);
+    }
+
+    /// <summary>What My work read before is not what waits now: without an answer the run only says that it waits.</summary>
+    [Test]
+    public async Task Without_an_answer_nothing_is_called_mine()
+    {
+        var fails = false;
+        using var phone = _watched.Open(p => fails && p.EndsWith("/pipelines/approvals", StringComparison.Ordinal) ? new HttpResponseMessage(HttpStatusCode.BadRequest) : null);
+        await phone.Session.RefreshAsync(Place.MyWork, pulled: false);
+        await Assert.That(phone.Session.MyRuns.ApprovalsFrom).IsNull();
+        fails = true;
+        var page = phone.Session.Run(9131);
+        await page.OpenAsync();
+        await Assert.That(page.Waits.Single().IsMine).IsFalse();
+        await Assert.That(page.Approvals.Trouble).IsNotNull();
+        await Assert.That(page.Run.Trouble).IsNull();
+
+        // My work keeps its rows, and says from when they are.
+        await phone.Session.RefreshAsync(Place.MyWork, pulled: true);
+        await Assert.That(phone.Session.MyRuns.ShownApprovals).IsNotEmpty();
+        await Assert.That(phone.Session.MyRuns.ApprovalsFrom).IsEqualTo($"From {Trouble.Clock(phone.Session.MyRuns.Approvals.ReadAt!.Value, phone.Session.Time)}");
+        await Assert.That(phone.Session.MyRuns.FailedFrom).IsNull();
+    }
+
+    /// <summary>As many approvals as are asked for: there may be more, and one of them mine.</summary>
+    [Test]
+    public async Task A_cut_list_of_approvals_says_so()
+    {
+        var many = false;
+        using var phone = _watched.Open(p => many && p.EndsWith("/pipelines/approvals", StringComparison.Ordinal) ? Json(Hundred) : null);
+        await phone.Session.RefreshAsync(Place.MyWork, pulled: false);
+        await Assert.That(phone.Session.MyRuns.ApprovalsCut).IsNull();
+        many = true;
+        await phone.Session.RefreshAsync(Place.MyWork, pulled: true);
+        await Assert.That(phone.Session.MyRuns.ShownApprovals).IsEmpty();
+        await Assert.That(phone.Session.MyRuns.ApprovalsCut!).Contains("Only 100 pending approvals");
+    }
+
+    /// <summary>The run and its stages are asked for side by side: when it ended in between, the stages are asked for once more.</summary>
+    [Test]
+    public async Task A_run_that_ends_between_the_two_answers_has_no_stage_that_runs()
+    {
+        var timelines = 0;
+        using var phone = _watched.Open(p => p.EndsWith("/builds/9111/timeline", StringComparison.Ordinal) && timelines++ == 0 ? Json(Fixture("pipelines/timeline-9120.json")) : null);
+        var page = phone.Session.Run(9111);
+        await page.OpenAsync();
+        await Assert.That(page.Run.Value!.IsActive).IsFalse();
+        await Assert.That(page.Shown!.Stages!.Select(s => s.State).Distinct()).IsEquivalentTo([StageState.Completed]);
+        await Assert.That(timelines).IsEqualTo(2);
+    }
+
+    /// <summary>A run that goes on when tests fail ends partly succeeded: it says which tests, and nothing of tests when none failed.</summary>
+    [Test]
+    public async Task A_partly_succeeded_run_says_that_tests_failed()
+    {
+        using var phone = new InventedPhone();
+        var page = phone.Session.Run(9147);
+        await page.OpenAsync();
+        await Assert.That(page.ShowsTests).IsTrue();
+        await Assert.That(page.Problem!.Title).Contains("tests failed");
+        await Assert.That(page.Tests.Value!.Failed).IsNotEmpty();
+
+        var without = phone.Session.Run(9116);
+        await without.OpenAsync();
+        await Assert.That(without.WantsTests).IsTrue();
+        await Assert.That(without.ShowsTests).IsFalse();
+        await Assert.That(without.Problem).IsNull();
+    }
+
+    /// <summary>A clock is what waits for somebody: a stage that has not started has none.</summary>
+    [Test]
+    public async Task A_stage_that_has_not_started_does_not_look_like_one_that_waits()
+    {
+        using var phone = new InventedPhone();
+        var page = phone.Session.Run(9131);
+        await page.OpenAsync();
+        await Assert.That(page.Shown!.Stages!.Select(s => (s.Name, RunWords.Status(s)))).IsEquivalentTo(
+            [("Build", StatusKind.Succeeded), ("Deploy to Test", StatusKind.Waiting), ("Deploy to Prod", StatusKind.Neutral)]);
     }
 
     /// <summary>Only the tests need another scope: the run, its stages and its logs are there without it.</summary>
@@ -331,6 +517,40 @@ public sealed class PipelinesTests
         await Assert.That(((NoteRow)page.Rows[0]).Text).Contains("5,000");
     }
 
+    /// <summary>A log over the download cap: its last line is there, and the note says what is not.</summary>
+    [Test]
+    public async Task A_log_over_the_cap_shows_its_end()
+    {
+        string[] lines = [.. Enumerable.Range(1, 3_000).Select(i => $"2026-12-14T08:40:00.0000000Z {(i == 3_000 ? "##[error]The end" : new string('x', 1_000))}")];
+        using var phone = new InventedPhone(network: inner => new FailingNetwork(inner)
+        {
+            Answer = r =>
+            {
+                var path = r.RequestUri!.AbsolutePath;
+                if (path.EndsWith("/logs", StringComparison.Ordinal))
+                {
+                    return Json($$"""{ "count": 1, "value": [ { "id": 12, "lineCount": {{lines.Length}} } ] }""");
+                }
+
+                if (!path.EndsWith("/logs/12", StringComparison.Ordinal))
+                {
+                    return null;
+                }
+
+                var start = System.Text.RegularExpressions.Regex.Match(r.RequestUri.Query, "startLine=(\\d+)") is { Success: true } m
+                    ? int.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture) : 1;
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(string.Join('\n', lines[(start - 1)..]), System.Text.Encoding.UTF8, "text/plain") };
+            },
+        });
+        var page = phone.Session.Log(new LogScreen(9117, 12));
+        await page.OpenAsync();
+        await Assert.That(page.Log.Trouble).IsNull();
+        await Assert.That(page.Rows.OfType<CodeRow>().Last().Text).Contains("The end");
+        await Assert.That(page.Rows.OfType<CodeRow>().Last().Number).IsEqualTo("3000");
+        var first = int.Parse(page.Rows.OfType<CodeRow>().First().Number!, System.Globalization.CultureInfo.InvariantCulture);
+        await Assert.That(((NoteRow)page.Rows[0]).Text).Contains($"The first {(first - 1).ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} lines are not shown");
+    }
+
     /// <summary>The rows of before are there at once after a restart, and nothing of what the token may no longer read.</summary>
     [Test]
     public async Task What_was_read_is_there_at_the_next_start()
@@ -350,6 +570,54 @@ public sealed class PipelinesTests
         await Assert.That(again.Session.MyRuns.ShownApprovals).IsEmpty();
         await Assert.That(again.Links.Receive("https://dev.azure.com/fabrikam-sample/Sample%20Project/_build/results?buildId=9117", isShared: false).Browser).IsNotNull();
     }
+
+    // The fixtures' list, in which I have answered the approval of 9131 and a second approver has not.
+    private static string ApprovedByMe => Changed("pipelines/approvals-pending.json", list =>
+    {
+        var approval = list["value"]!.AsArray().Single(a => (string?)a!["id"] == "5a3c1e00-0000-4000-8000-00000000a131")!;
+        var mine = approval["steps"]![0]!;
+        mine["status"] = "approved";
+        mine["actualApprover"] = mine["assignedApprover"]!.DeepClone();
+        approval["permissions"] = "view";
+    });
+
+    private static string Hundred => Changed("pipelines/approvals-pending.json", list =>
+    {
+        var others = list["value"]!.AsArray().Single(a => (string?)a!["id"] == "5a3c1e00-0000-4000-8000-00000000a132")!;
+        list["value"] = new JsonArray([.. Enumerable.Range(1, 100).Select(i =>
+        {
+            var one = others.DeepClone();
+            one["id"] = $"5a3c1e00-0000-4000-9000-{i:D12}";
+            return one;
+        })]);
+    });
+
+    // 9131 with a second stage that waits: Deploy to Test for others (of 9132), Deploy to Prod for me.
+    private static string TwoWait => Changed("pipelines/timeline-9131.json", timeline =>
+    {
+        var records = timeline["records"]!.AsArray();
+        var prod = records.Single(r => (string?)r!["type"] == "Stage" && (string?)r["name"] == "Deploy to Prod")!;
+        var checkpoint = records.Single(r => (string?)r!["type"] == "Checkpoint")!;
+        var approval = records.Single(r => (string?)r!["type"] == "Checkpoint.Approval")!;
+        var (second, mine) = (checkpoint.DeepClone(), approval.DeepClone());
+        second["id"] = "5a3c1e00-0000-4000-8000-00000000c999";
+        second["parentId"] = (string?)prod["id"];
+        mine["parentId"] = (string?)second["id"];
+        approval["id"] = "5a3c1e00-0000-4000-8000-00000000a132";
+        records.Add(second);
+        records.Add(mine);
+    });
+
+    private static string Changed(string file, Action<JsonNode> change)
+    {
+        var json = JsonNode.Parse(Fixture(file))!;
+        change(json);
+        return json.ToJsonString();
+    }
+
+    private static string Fixture(string file) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "fixtures", "default", file));
+
+    private static HttpResponseMessage Json(string text) => new(HttpStatusCode.OK) { Content = new StringContent(text, System.Text.Encoding.UTF8, "application/json") };
 
     private static bool IsPipelines(string request) =>
         request.Contains(Build, StringComparison.Ordinal) || request.Contains(Approvals, StringComparison.Ordinal) || request.Contains(Tests, StringComparison.Ordinal);

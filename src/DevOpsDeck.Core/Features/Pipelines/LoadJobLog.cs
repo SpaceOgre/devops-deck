@@ -39,7 +39,7 @@ public static class LoadJobLog
         var parts = new List<string>();
         if (tail.ReachedDownloadCap)
         {
-            parts.Add($"The log is longer than the {limits.MaxDownloadBytes / (1024 * 1024)} MB the app reads, so only part of it is shown.");
+            parts.Add($"The log is longer than the {limits.MaxDownloadBytes / (1024 * 1024)} MB the app reads, so {OnlyShown(tail)}.");
         }
         else if (tail.LeftOut > 0)
         {
@@ -54,6 +54,17 @@ public static class LoadJobLog
         }
 
         return parts.Count == 0 ? null : string.Join(" ", parts) + " Open in browser shows the whole log.";
+    }
+
+    private static string OnlyShown(TextTail tail)
+    {
+        var (first, last) = (tail.FirstLine.ToString("N0", CultureInfo.InvariantCulture), tail.TotalLines.ToString("N0", CultureInfo.InvariantCulture));
+        return tail.Lines.Count switch
+        {
+            0 => "none of it is shown",
+            1 => $"only the beginning of line {first} is shown",
+            _ => $"only lines {first} to {last} are shown",
+        };
     }
 
     /// <summary>

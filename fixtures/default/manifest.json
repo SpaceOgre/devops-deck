@@ -1006,6 +1006,7 @@
     { "path": "Sample Project/_apis/test/runs", "file": "pipelines/tests/runs-none.json" },
     { "path": "Sample Project/_apis/test/runs", "query": "buildUri=vstfs:///Build/Build/9117", "file": "pipelines/tests/runs-9117.json" },
     { "path": "Sample Project/_apis/test/runs", "query": "buildUri=vstfs:///Build/Build/9145", "file": "pipelines/tests/runs-9145.json" },
+    { "path": "Sample Project/_apis/test/runs", "query": "buildUri=vstfs:///Build/Build/9147", "file": "pipelines/tests/runs-9117.json" },
     { "path": "Sample Project/_apis/test/runs", "query": "buildUri=vstfs:///Build/Build/9120", "file": "pipelines/tests/runs-9120.json" },
     { "path": "Sample Project/_apis/test/runs", "query": "buildUri=vstfs:///Build/Build/9151", "file": "pipelines/tests/runs-9151.json" },
     { "path": "Sample Project/_apis/test/runs", "query": "buildUri=vstfs:///Build/Build/9111", "file": "pipelines/tests/runs-9111.json" },

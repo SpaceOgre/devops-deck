@@ -15,11 +15,11 @@ public sealed record StepLog(IReadOnlyList<FileRow> Rows, long? FirstError, long
 
 /// <summary>
 /// The log of one step. One request, or three for a log over <see cref="Limits"/>: how many lines it has, then only its last
-/// ones. In memory only while it is open, and never in the app's own log.
+/// ones (at most three more, when those are much longer than its first). In memory only while it is open, and never in the app's own log.
 /// </summary>
 public sealed class LogPage
 {
-    /// <summary>A phone keeps and downloads much less of a log than the desktop: 2 MB at most in each of the two reads of its text.</summary>
+    /// <summary>A phone keeps and downloads much less of a log than the desktop: 2 MB at most in each read of its text.</summary>
     public static readonly TextTailLimits Limits = new(MaxLines: 5_000, MaxKeptBytes: 2L * 1024 * 1024, MaxLineChars: 2_000, MaxDownloadBytes: 2L * 1024 * 1024);
 
     private readonly LogScreen _screen;

@@ -85,11 +85,18 @@ public sealed class MyRuns
         }
     }
 
+    /// <summary>From when the approvals shown are, when the last read of them failed; else null.</summary>
+    public string? ApprovalsFrom => From(Approvals, ShownApprovals.Count);
+
+    /// <summary>From when the failed runs shown are, when the last read of them failed; else null.</summary>
+    public string? FailedFrom => From(Failed, ShownFailed.Count);
+
+    /// <summary>Said when more approvals wait in the project than are read, so one of mine may not be here; else null.</summary>
+    public string? ApprovalsCut => _approvals is { ListCapped: true } && !IsRefusal(Approvals)
+        ? $"Only {ApprovalRules.ListTop} pending approvals of the project are read. Others may wait for you." : null;
+
     /// <summary>The token, or the person, may not read runs, as far as is known.</summary>
     internal bool IsRefused => IsRefusal(Failed);
-
-    /// <summary>The approval that a run waits for, when it is mine.</summary>
-    public ApprovalRow? ApprovalOf(int runId) => ShownApprovals.FirstOrDefault(a => a.RunId == runId);
 
     public async Task ShowStoredAsync()
     {
@@ -106,6 +113,16 @@ public sealed class MyRuns
 
     /// <summary>A failed run as it was read in this run of the app; else null.</summary>
     internal PipelineRunSnapshot? Find(int id) => _failed?.Runs.FirstOrDefault(r => r.Id == id);
+
+    /// <summary>A run's page read which approvals wait: one that no longer does is not shown here either.</summary>
+    internal void Settle(PendingApprovals pending)
+    {
+        if (!pending.ListCapped && Approvals is { IsReading: false, Trouble: null, Value: { } rows, ReadAt: { } at } && rows.Any(a => !pending.Mine.ContainsKey(a.Id)))
+        {
+            // Still as old as it was: a new one is not known from this.
+            Approvals.Take([.. rows.Where(a => pending.Mine.ContainsKey(a.Id))], at);
+        }
+    }
 
     /// <summary>Reads both when they are due, or when <paramref name="pulled"/>.</summary>
     /// <param name="pulled">The person pulled the screen down.</param>
@@ -151,6 +168,9 @@ public sealed class MyRuns
 
     private static bool IsRefusal<T>(Load<T> list)
         where T : class => list.Trouble is { Kind: TroubleKind.MissingScope };
+
+    private string? From<T>(Load<T> list, int shown)
+        where T : class => shown > 0 && list is { Trouble: not null, ReadAt: { } at } ? $"From {Trouble.Clock(at, _time)}" : null;
 
     // Whoever was told to wait, or that the token is refused: it is about these too.
     private bool Stops() =>

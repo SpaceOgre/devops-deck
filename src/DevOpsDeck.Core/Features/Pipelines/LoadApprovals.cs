@@ -117,7 +117,7 @@ public static class LoadApprovals
         CancellationToken cancellationToken)
     {
         var me = await connection.GetUserIdAsync(cancellationToken);
-        var mine = await PendingForMeAsync(connection, me, cancellationToken);
+        var (mine, _) = await PendingForMeAsync(connection, me, cancellationToken);
         var known = (previous?.Approvals ?? []).Concat(foreground?.Approvals ?? [])
             .DistinctBy(a => a.Id)
             .ToDictionary(a => a.Id);
@@ -145,7 +145,7 @@ public static class LoadApprovals
     {
         ArgumentNullException.ThrowIfNull(connection);
         var me = await connection.GetUserIdAsync(cancellationToken);
-        var mine = await PendingForMeAsync(connection, me, cancellationToken);
+        var (mine, isCapped) = await PendingForMeAsync(connection, me, cancellationToken);
         var known = (previous?.Approvals ?? []).Where(a => a.Details == ApprovalReadState.Read).ToDictionary(a => a.Id);
         var added = mine.Where(a => !known.ContainsKey(a.Id)).ToList();
         if (added.Count > 0)
@@ -157,13 +157,25 @@ public static class LoadApprovals
             }
         }
 
-        return new ApprovalList([.. mine.Select(a => known[a.Id])]);
+        return new ApprovalList([.. mine.Select(a => known[a.Id])], ListCapped: isCapped);
     }
 
-    private static async Task<List<Approval>> PendingForMeAsync(ActiveConnection connection, Guid me, CancellationToken cancellationToken)
+    /// <summary>Which approvals wait now, and which of them for me: the list call alone (the phone app's run page).</summary>
+    public static async Task<PendingApprovals> PendingAsync(ActiveConnection connection, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+        var me = await connection.GetUserIdAsync(cancellationToken);
+        var pending = await connection.Approvals.ListPendingAsync(connection.Project, ApprovalRules.ListTop, cancellationToken);
+        return new(
+            pending.Where(a => ApprovalRules.IsMine(a, me)).DistinctBy(a => a.Id).ToDictionary(a => a.Id, a => a.CreatedOn),
+            pending.Select(a => a.Id).ToHashSet(),
+            pending.Count >= ApprovalRules.ListTop);
+    }
+
+    private static async Task<(List<Approval> Mine, bool IsCapped)> PendingForMeAsync(ActiveConnection connection, Guid me, CancellationToken cancellationToken)
     {
         var pending = await connection.Approvals.ListPendingAsync(connection.Project, ApprovalRules.ListTop, cancellationToken);
-        return WaitingLongest(pending.Where(a => ApprovalRules.IsMine(a, me)), ApprovalRules.MaxApprovals);
+        return (WaitingLongest(pending.Where(a => ApprovalRules.IsMine(a, me)), ApprovalRules.MaxApprovals), pending.Count >= ApprovalRules.ListTop);
     }
 
     /// <summary>

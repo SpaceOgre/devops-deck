@@ -290,12 +290,20 @@ public sealed class BuildClient(AdoHttp http, Guid ownProjectId = default)
     public Task<Timeline> GetTimelineAsync(string project, int buildId, CancellationToken cancellationToken = default) =>
         _http.GetAsync($"{BuildPath(project, buildId)}/timeline", AdoJsonContext.Default.Timeline, cancellationToken: cancellationToken);
 
+    /// <summary>The most times the end of a log over the download cap is asked for, each time with fewer lines.</summary>
+    public const int MostTailReads = 4;
+
+    private const int FewerLines = 16;
+
     /// <summary>
     /// The tail of one log of a run (Builds - Get Build Log, <c>GET {project}/_apis/build/builds/{id}/logs/{logId}</c>, as
     /// text), within <paramref name="limits"/>. The address is built from the ids, never from a record's <c>url</c>. One
     /// request; when the log is longer than <see cref="TextTailLimits.MaxDownloadBytes"/>, two more: Builds - Get Build Logs
-    /// (<c>…/logs</c>) for its line count, then only its last <see cref="TextTailLimits.MaxLines"/> lines
-    /// (<c>startLine</c>, <c>endLine</c>).
+    /// (<c>…/logs</c>) for its line count, then only its last lines (<c>startLine</c>, <c>endLine</c>), as many as should fit
+    /// by the length of its first ones. When they do not, because the last lines are the long ones, fewer are asked for, at
+    /// most <see cref="MostTailReads"/> times and in the end only the last line. So what is returned is the log's end, unless its line
+    /// count is not known or its last line alone is longer than that
+    /// (<see cref="TextTail.ReachedDownloadCap"/>: then it is the beginning of the log, or of that line).
     /// </summary>
     public async Task<TextTail> GetLogTailAsync(string project, int buildId, int logId, TextTailLimits limits, CancellationToken cancellationToken = default)
     {
@@ -316,9 +324,21 @@ public sealed class BuildClient(AdoHttp http, Guid ownProjectId = default)
             return tail;
         }
 
-        var start = Math.Max(1, count - limits.MaxLines + 1);
-        var ranged = await _http.GetTextTailAsync(path, limits, LineQuery(start, count), cancellationToken: cancellationToken).ConfigureAwait(false);
-        return ranged with { FirstLine = start - 1 + ranged.FirstLine, TotalLines = start - 1 + ranged.TotalLines };
+        // An eighth less than fitted before. Not far less, though: one long line at the beginning says little about the end.
+        // The whole log did not fit, so at least its first line is left out.
+        var lines = Math.Min(limits.MaxLines, Math.Max(tail.TotalLines - (tail.TotalLines / 8), limits.MaxLines / FewerLines));
+        lines = Math.Max(1, Math.Min(lines, count - 1));
+        for (var left = MostTailReads - 1; ; left--)
+        {
+            var start = count - lines + 1;
+            var ranged = await _http.GetTextTailAsync(path, limits, LineQuery(start, count), cancellationToken: cancellationToken).ConfigureAwait(false);
+            if (!ranged.ReachedDownloadCap || lines == 1)
+            {
+                return ranged with { FirstLine = start - 1 + ranged.FirstLine, TotalLines = start - 1 + ranged.TotalLines };
+            }
+
+            lines = left <= 1 ? 1 : Math.Max(1, lines / FewerLines);
+        }
     }
 
     /// <summary>The path of one log of a run.</summary>

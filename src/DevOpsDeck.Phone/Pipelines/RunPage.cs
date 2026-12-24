@@ -16,7 +16,8 @@ public sealed record LogPlace(JobSnapshot Job, StepSnapshot? Step)
 
 /// <summary>
 /// One pipeline run: itself and its stages (2 requests, and 1 for each stage an approval stopped), and when a job failed its
-/// tests (1, and 1 for each test run with failures, at most 5). A finished run keeps its stages and tests while it is the
+/// tests (1, and 1 for each test run with failures, at most 5). While a stage waits, each time it is opened asks who for (1).
+/// A finished run keeps its stages and tests while it is the
 /// same: coming back to it reads only the run. Kept in memory only.
 /// </summary>
 public sealed class RunPage
@@ -41,9 +42,11 @@ public sealed class RunPage
         Run = new(ReadSubject.Run, time);
         Stages = new(ReadSubject.Stages, time);
         Tests = new(ReadSubject.Tests, time);
+        Approvals = new(ReadSubject.Approvals, time);
         Run.Changed += OnChanged;
         Stages.Changed += OnChanged;
         Tests.Changed += OnChanged;
+        Approvals.Changed += OnChanged;
     }
 
     public event Action? Changed;
@@ -56,6 +59,12 @@ public sealed class RunPage
 
     /// <summary>The failed tests; read only when a job failed (<see cref="WantsTests"/>).</summary>
     public Load<RunTests> Tests { get; }
+
+    /// <summary>
+    /// The approvals that wait, read only while a stage of this run does. Asked at every return: the answer is given in the
+    /// browser, and a second approver may still be waited for.
+    /// </summary>
+    public Load<PendingApprovals> Approvals { get; }
 
     /// <summary>The run as far as it is known: read here, else from a list, with the stages read last.</summary>
     public PipelineRunSnapshot? Shown => (Run.Value ?? _mine.Find(Id) ?? _pipelines.Read.FirstOrDefault(r => r.Id == Id)) is { } run
@@ -70,23 +79,44 @@ public sealed class RunPage
 
     public RunProblem? Problem => Shown is { } run ? RunWords.Problem(run, Tests.Value) : null;
 
-    /// <summary>The stage that waits for an approval, or null.</summary>
-    public StageSnapshot? Waiting => Shown is { IsActive: true } run ? (run.Stages ?? []).FirstOrDefault(s => s.AwaitingApproval) : null;
+    /// <summary>
+    /// The stages that wait for an approval, those that wait for me first. Whose it is comes only from <see cref="Approvals"/>,
+    /// never from a list of before: until that is read, they only wait.
+    /// </summary>
+    public IReadOnlyList<StageWait> Waits
+    {
+        get
+        {
+            var pending = Approvals is { IsReading: false, Trouble: null } ? Approvals.Value : null;
+            return [.. WaitingStages.Select(s =>
+            {
+                DateTimeOffset? since = null;
+                return s.WaitingApprovalId is { } id && pending?.Mine.TryGetValue(id, out since) == true
+                    ? new StageWait(s, true, since, _mine.ShownApprovals.FirstOrDefault(a => a.Id == id)?.Title)
+                    : new StageWait(s, false, null, null);
+            }).OrderBy(w => w.IsMine ? 0 : 1)];
+        }
+    }
 
-    /// <summary>The approval it waits for, when it is mine; null for another's, or when My work did not read it.</summary>
-    public ApprovalRow? MyApproval => Waiting is null ? null : _mine.ApprovalOf(Id);
+    /// <summary>Its tests can say why it failed: a job of it failed, or it ended with only a part succeeded.</summary>
+    public bool WantsTests => Run.Value is { IsActive: false } run && (HasFailedJob || run.Result == RunResult.PartiallySucceeded);
 
-    /// <summary>Its tests can say why it failed: a job of it failed.</summary>
-    public bool WantsTests => Run.Value is { IsActive: false } && (Stages.Value ?? []).Any(s => s.FailedJobs.Count > 0);
+    /// <summary>Whether its page has a part for the failed tests: of a run that partly succeeded only when there are any.</summary>
+    public bool ShowsTests => WantsTests && (HasFailedJob || Tests.Trouble is not null || Tests.Value is { HasFailures: true });
+
+    private bool HasFailedJob => (Stages.Value ?? []).Any(s => s.FailedJobs.Count > 0);
+
+    private IEnumerable<StageSnapshot> WaitingStages => Shown is { IsActive: true } run ? (run.Stages ?? []).Where(s => s.AwaitingApproval) : [];
 
     /// <summary>
-    /// Whether what is under a stage or a job is shown. A pipeline without stages, a stage that runs and a job that failed
-    /// are open until they are tapped.
+    /// Whether what is under a stage or a job is shown. A stage and a job that run, and a job that failed, are open until
+    /// they are tapped, and the others closed; a stage that failed is closed too, because its failed steps stand under it all the
+    /// same. The jobs of a pipeline without stages always show.
     /// </summary>
     public bool IsOpen(StageSnapshot stage)
     {
         ArgumentNullException.ThrowIfNull(stage);
-        return stage.IsImplicit || stage.State == StageState.Running && !stage.AwaitingApproval != _toggled.Contains(stage.RefName);
+        return stage.IsImplicit || (stage.State == StageState.Running && !stage.AwaitingApproval) != _toggled.Contains(stage.RefName);
     }
 
     /// <inheritdoc cref="IsOpen(StageSnapshot)"/>
@@ -127,6 +157,7 @@ public sealed class RunPage
         Run.Stop();
         Stages.Stop();
         Tests.Stop();
+        Approvals.Stop();
     }
 
     private void OnChanged() => Changed?.Invoke();
@@ -152,19 +183,52 @@ public sealed class RunPage
 
         async Task RunAsync()
         {
-            if (!pulled && new[] { Run.Trouble, Stages.Trouble, Tests.Trouble }.Any(t => t?.StopsReading(_time) == true))
+            if (!pulled && new[] { Run.Trouble, Stages.Trouble, Tests.Trouble, Approvals.Trouble }.Any(t => t?.StopsReading(_time) == true))
             {
                 return;
             }
 
-            var isNew = pulled || Run.IsDue;
+            var stagesBefore = Stages.ReadAt;
+            if (!await RunAndStagesAsync(pulled || Run.IsDue))
+            {
+                return;
+            }
 
+            if (WaitingStages.Any() && (pulled || Approvals.Trouble is null || Approvals.IsDue)
+                && await Approvals.RunAsync(ct => LoadApprovals.PendingAsync(_connection, ct)) && Approvals.Value is { } pending)
+            {
+                _mine.Settle(pending);
+
+                // Answered meanwhile: the stages kept from before are not those of now.
+                if (Stages.ReadAt == stagesBefore && !pending.ListCapped && WaitingStages.Any(s => s.WaitingApprovalId is { } id && !pending.All.Contains(id))
+                    && !await RunAndStagesAsync(isNew: true))
+                {
+                    return;
+                }
+            }
+
+            if (_isClosed)
+            {
+                return;
+            }
+
+            if (WantsTests && (pulled || Tests.Trouble is null ? Tests.Value is null || pulled || _testsOf != _stagesOf : Tests.IsDue)
+                && await Tests.RunAsync(ct => RunTestRules.ReadTestsAsync(_connection, Id, RunTestRules.MaxFailedShown, ct)))
+            {
+                _testsOf = _stagesOf;
+            }
+        }
+
+        // False when one of the two could not be read.
+        async Task<bool> RunAndStagesAsync(bool isNew)
+        {
             // Of a run whose stages are here, the run itself says first whether they can be others.
             var stages = isNew && (pulled || Stages.Value is null || _stagesOf is null) ? StagesAsync() : null;
+            var isTogether = stages is not null;
             if (isNew && !await Run.RunAsync(FindAsync))
             {
                 await (stages ?? Task.CompletedTask);
-                return;
+                return false;
             }
 
             if (stages is null && Run.Trouble is null && (Stages.Trouble is null ? isNew && _stagesOf != Run.Value?.FinishedAt : Stages.IsDue))
@@ -173,17 +237,21 @@ public sealed class RunPage
             }
 
             await (stages ?? Task.CompletedTask);
+
+            // It finished between the two answers: the stages are from before that. Once, whatever they say then.
+            if (isTogether && !_isClosed && Run is { Trouble: null, Value.IsActive: false } && Stages.Trouble is null
+                && (Stages.Value ?? []).Any(s => s.State is StageState.Running or StageState.Pending))
+            {
+                await StagesAsync();
+            }
+
             if (_isClosed || Run.Trouble is not null || Stages.Trouble is not null)
             {
-                return;
+                return false;
             }
 
             _stagesOf = Run.Value?.FinishedAt;
-            if (WantsTests && (pulled || Tests.Trouble is null ? Tests.Value is null || pulled || _testsOf != _stagesOf : Tests.IsDue)
-                && await Tests.RunAsync(ct => RunTestRules.ReadTestsAsync(_connection, Id, RunTestRules.MaxFailedShown, ct)))
-            {
-                _testsOf = _stagesOf;
-            }
+            return true;
         }
 
         Task StagesAsync() => Stages.RunAsync(ct => LoadPipelineRuns.StagesAsync(_connection, Id, ct));

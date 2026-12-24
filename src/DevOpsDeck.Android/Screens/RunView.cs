@@ -76,9 +76,10 @@ internal sealed class RunView : ScreenView
             parts.Add(Part("facts", [title, number, run], () => Facts(title, number, run)));
         }
 
-        if (_page.Waiting is { } waiting)
+        if (_page.Waits is { Count: > 0 } waits)
         {
-            parts.Add(Part("waiting", [waiting, _page.MyApproval], () => Waiting(waiting, _page.MyApproval)));
+            var isUnread = _page.Approvals is { Trouble: not null, IsReading: false };
+            parts.Add(Part("waiting", [.. waits, isUnread], () => Waiting(waits, isUnread)));
         }
 
         if (_page.Problem is { } problem)
@@ -101,7 +102,7 @@ internal sealed class RunView : ScreenView
             parts.Add(Part("reading", [], () => Line("Reading")));
         }
 
-        if (_page.WantsTests)
+        if (_page.ShowsTests)
         {
             parts.Add(Part("tests", [_page.Tests.Value, _page.Tests.IsReading && _page.Tests.Value is null, _page.Tests.Trouble], Tests));
         }
@@ -137,23 +138,31 @@ internal sealed class RunView : ScreenView
     }
 
     // Read only: the answer is given where Azure DevOps shows everything it needs.
-    private Control Waiting(StageSnapshot stage, ApprovalRow? mine)
+    private Control Waiting(IReadOnlyList<StageWait> waits, bool isUnread)
     {
+        var first = waits[0];
         var lines = new List<Control>();
-        if (mine is { } approval)
+        if (first.Title is { } title)
         {
-            lines.Add(Ui.Small(approval.Title, "Text.Secondary"));
-            if (approval.Since is { } since)
-            {
-                lines.Add(new AgeText(since, _session.Time, age => age == "now" ? "Waits since just now" : $"Waits for {age}", "Text.Secondary"));
-            }
+            lines.Add(Ui.Small(title, "Text.Secondary"));
         }
 
-        var open = Ui.Secondary(mine is null ? "Open in browser" : "Open in browser to approve", () => _shell.OpenInBrowser(_page.Address), icon: "Icon.External");
+        if (first.Since is { } since)
+        {
+            lines.Add(new AgeText(since, _session.Time, age => age == "now" ? "Waiting since just now" : $"Waiting for {age}", "Text.Secondary"));
+        }
+
+        lines.AddRange(waits.Skip(1).Select(w => Ui.Small(RunWords.Waits(w), "Text.Secondary")));
+        if (isUnread)
+        {
+            lines.Add(Ui.Small("Whether it waits for you could not be read.", "Text.Secondary"));
+        }
+
+        var open = Ui.Secondary(!first.IsMine ? "Open in browser" : "Open in browser to approve", () => _shell.OpenInBrowser(_page.Address), icon: "Icon.External");
         open.HorizontalAlignment = HorizontalAlignment.Left;
         open.Margin = new Thickness(0, Sizes.SmallGap, 0, 0);
         lines.Add(open);
-        return RunRows.Box(mine is null ? RunWords.Waits(stage) : stage.IsImplicit ? "Waits for your approval" : $"Waits for your approval on {stage.Name}", lines, StatusKind.Waiting);
+        return RunRows.Box(RunWords.Waits(first), lines, StatusKind.Waiting);
     }
 
     private IEnumerable<Control> Stage(StageSnapshot stage, bool isNamed)
@@ -170,7 +179,7 @@ internal sealed class RunView : ScreenView
                     : stage.StoppedBy is not null ? Ui.Small(under, RunRows.Colour(PipelineRunRules.Status(stage)))
                     : Ui.Column(Sizes.SmallGap, Ui.Small(beside, "Text.Secondary"), Ui.Small(under, RunRows.Colour(PipelineRunRules.Status(stage))));
 
-                return Row(PipelineRunRules.Status(stage), Ui.Text(stage.Name, bold: true), second, $"Stage {stage.Name}, {beside}{(under is null ? null : $", {under}")}", 0,
+                return Row(RunWords.Status(stage), Ui.Text(stage.Name, bold: true), second, $"Stage {stage.Name}, {beside}{(under is null ? null : $", {under}")}", 0,
                     jobs.Count > 0 ? isOpen : null, () => _page.Toggle(stage));
             });
         }

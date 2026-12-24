@@ -696,6 +696,22 @@ public static class RunTestRules
         return more > 0 ? $"{text} and {Count(more)} more" : text;
     }
 
+    /// <summary>
+    /// A finished run's failed tests in one sentence: <c>3 of 1,204 tests failed</c>. Two test runs that may be one run twice
+    /// are not added up: what failed in one may have passed in the other.
+    /// </summary>
+    public static string FailedText(RunTests tests)
+    {
+        ArgumentNullException.ThrowIfNull(tests);
+        return tests switch
+        {
+            { MayHaveReruns: true } => "Tests failed; some of the test runs may be reruns",
+            { FailedTotal: { } failed, Total: { } total } => $"{Count(failed)} of {(total == 1 ? "1 test" : $"{Count(total)} tests")} failed",
+            { FailedTotal: { } failed } => $"{(failed == 1 ? "1 test" : $"{Count(failed)} tests")} failed",
+            _ => "Tests failed",
+        };
+    }
+
     /// <summary>A count with thousands separators: <c>1,204</c>.</summary>
     public static string Count(long n) => n.ToString("N0", CultureInfo.InvariantCulture);
 

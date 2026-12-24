@@ -1,4 +1,3 @@
-using System.Globalization;
 using DevOpsDeck.App.Features.Pipelines;
 using DevOpsDeck.App.Shared.Design;
 
@@ -14,6 +13,13 @@ public sealed record RunProblem(string Title, IReadOnlyList<string> Lines, Statu
 
     public override int GetHashCode() => HashCode.Combine(Title, Status, Lines.Count);
 }
+
+/// <summary>A stage of a run that waits for an approval.</summary>
+/// <param name="Stage">The stage.</param>
+/// <param name="IsMine">The approval waits for me, as was read for this page the last time it was opened or pulled down.</param>
+/// <param name="Since">Since when, when it is mine and that is known.</param>
+/// <param name="Title">What is deployed where, when it is mine and My work knows it.</param>
+public sealed record StageWait(StageSnapshot Stage, bool IsMine, DateTimeOffset? Since, string? Title);
 
 /// <summary>A run in a phone's words, from the desktop's rules (<see cref="PipelineRunRules"/>).</summary>
 public static class RunWords
@@ -51,13 +57,33 @@ public static class RunWords
         return stage.IsImplicit ? "Waits for approval" : $"Waits for approval on {stage.Name}";
     }
 
+    /// <summary>The same on the run's page: <c>Waits for your approval on Test</c> when it was just read to be mine.</summary>
+    public static string Waits(StageWait wait)
+    {
+        ArgumentNullException.ThrowIfNull(wait);
+        return !wait.IsMine ? Waits(wait.Stage) : wait.Stage.IsImplicit ? "Waits for your approval" : $"Waits for your approval on {wait.Stage.Name}";
+    }
+
+    /// <summary>
+    /// A stage's icon: the desktop's, but for one that has not started. A clock here is what waits for somebody, and a run
+    /// can have both.
+    /// </summary>
+    public static StatusKind Status(StageSnapshot stage)
+    {
+        ArgumentNullException.ThrowIfNull(stage);
+        return stage is { State: StageState.Pending, AwaitingApproval: false } ? StatusKind.Neutral : PipelineRunRules.Status(stage);
+    }
+
     /// <summary>What failed first and why, also in a run that goes on; null when nothing did, or it is not known.</summary>
     public static RunProblem? Problem(PipelineRunSnapshot run, RunTests? tests)
     {
         ArgumentNullException.ThrowIfNull(run);
         if (run.FailedStages is not [var stage, ..])
         {
-            return null;
+            // A run that goes on when tests fail has no stage to name.
+            return !run.IsActive && run.Result is RunResult.Failed or RunResult.PartiallySucceeded && tests is { HasFailures: true }
+                ? new(RunTestRules.FailedText(tests), [], StatusKind.Failed)
+                : null;
         }
 
         var name = run.HasOnlyImplicitStage ? null : stage.Name;
@@ -67,9 +93,9 @@ public static class RunWords
         }
 
         var lines = new List<string>();
-        if (tests is { FailedTotal: > 0 and var failed })
+        if (tests is { HasFailures: true })
         {
-            lines.Add(tests.Total is { } total && total >= failed ? $"{Count(failed)} of {Count(total)} tests failed" : failed == 1 ? "1 test failed" : $"{Count(failed)} tests failed");
+            lines.Add(RunTestRules.FailedText(tests));
         }
 
         if (RunFailure.Of([stage]) is { } failure)
@@ -122,6 +148,4 @@ public static class RunWords
     }
 
     private static string Capital(string text) => text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text[1..];
-
-    private static string Count(long number) => number.ToString("N0", CultureInfo.InvariantCulture);
 }

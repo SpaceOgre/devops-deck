@@ -71,10 +71,15 @@ internal sealed class ListsView : ScreenView
             var runs = _session.MyRuns;
             parts.InsertRange(0, new[]
             {
-                Block("Waiting for my approval", runs.ShownApprovals, a => RunRows.Approval(_shell, _session, a)),
-                Block("My runs that failed", runs.ShownFailed, r => RunRows.Run(_shell, _session, r)),
+                Block("Waiting for my approval", runs.ShownApprovals, a => RunRows.Approval(_shell, _session, a), runs.ApprovalsFrom, runs.ApprovalsCut),
+                Block("My runs that failed", runs.ShownFailed, r => RunRows.Run(_shell, _session, r), runs.FailedFrom),
             }.OfType<Control>());
             parts.Add(Section("My work items", lists.WorkItems, "You have no open work items in the current sprints.", r => ItemRows.WorkItem(_shell, r)));
+            if (runs.ShownApprovals.Count == 0 && runs.ApprovalsCut is { } cut)
+            {
+                parts.Add(Part("cut", [cut], () => Line(cut)));
+            }
+
             if (runs.Missing is { } missing)
             {
                 parts.Add(Part("missing", [missing], () => Line(missing)));
@@ -84,10 +89,11 @@ internal sealed class ListsView : ScreenView
         Fill(_rows, parts);
     }
 
-    private Control? Block<T>(string name, IReadOnlyList<T> rows, Func<T, Control> row) =>
-        rows.Count == 0 ? null : Part(name, [.. rows], () =>
+    private Control? Block<T>(string name, IReadOnlyList<T> rows, Func<T, Control> row, params string?[] notes) =>
+        rows.Count == 0 ? null : Part(name, [.. rows, .. notes], () =>
         {
             var section = new StackPanel { Children = { Ui.Section(name, Ui.Count(rows.Count)) } };
+            section.Children.AddRange(notes.OfType<string>().Select(Line));
             section.Children.AddRange(rows.Select(row));
             return section;
         });
