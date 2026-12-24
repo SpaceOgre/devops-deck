@@ -125,9 +125,8 @@ public sealed partial class ProjectRow(ProjectKey key, AppServices services) : O
         HasChoice = hasChoice;
         Follow = project.Follow;
         var profile = services.KeptProfile.NameOf(project);
-        Description = project.Follow == ProjectFollow.WhatNeedsMe
-            ? "A library: pull requests and runs"
-            : $"Team: {project.Team}. {(profile is null ? "No profile" : profile.Length == 0 ? "With a profile" : $"Profile: {profile}")}";
+        var needs = project.Follow == ProjectFollow.WhatNeedsMe ? ". Shows pull requests, approvals and runs that need you" : string.Empty;
+        Description = $"Team: {project.Team}. {(profile is null ? "No profile" : profile.Length == 0 ? "With a profile" : $"Profile: {profile}")}{needs}";
     }
 
     [RelayCommand(CanExecute = nameof(CanShow))]

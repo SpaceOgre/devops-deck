@@ -171,6 +171,87 @@ public class HomeProjectsTests
     }
 
     [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task The_number_is_never_told_as_whole_when_a_list_failed_or_is_refused(bool nothingElse)
+    {
+        using var home = new Home(ProjectFollow.Everything);
+        home.Two.SecondCapture.Status = (_, uri) => uri.Contains("/_apis/pipelines/approvals", StringComparison.Ordinal)
+            || (nothingElse && (uri.Contains("/_apis/git/pullrequests", StringComparison.Ordinal) || uri.Contains("/_apis/build/builds", StringComparison.Ordinal))) ? HttpStatusCode.BadGateway : null;
+        await home.Page.WhenLoadedAsync();
+        var (all, first, second) = (home.Page.Choices[0], home.Page.Choices[1], home.Page.Choices[2]);
+
+        await Assert.That((all.IsIncomplete, first.IsIncomplete, second.IsIncomplete)).IsEqualTo((true, false, true));
+        await Assert.That((all.Count, second.Count)).IsEqualTo(nothingElse ? ("10", "") : ("12", "2"));
+        await Assert.That(second.ToolTip).IsEqualTo(nothingElse
+            ? "Billing Engine. Approvals, pull requests and pipeline runs of Billing Engine could not be read. Alt+3 shows only this project."
+            : "Billing Engine. Needs you: 1 review and 1 failed run. Approvals of Billing Engine could not be read. Alt+3 shows only this project.");
+        await Assert.That(all.ToolTip).Contains(" of Billing Engine could not be read. Alt+1 ");
+
+        // Read again: nothing is missing.
+        home.Two.SecondCapture.Status = null;
+        home.Page.Refresh();
+        await home.Test.Sync.WhenSettledAsync();
+        await Assert.That((all.Count, all.IsIncomplete, second.IsIncomplete)).IsEqualTo(("13", false, false));
+
+        // Refused: said, though no list of it is on the page.
+        home.Test.Services.Settings.Update(s => AccessSettings.Keep(s, AccessSettings.Of(s, home.Second.Key).WithRefused(
+            nothingElse ? AccessArea.All : [AccessArea.Approvals], home.Test.Time.GetUtcNow())));
+        await Assert.That((all.IsIncomplete, first.IsIncomplete, second.IsIncomplete)).IsEqualTo((true, false, true));
+        await Assert.That(second.ToolTip).IsEqualTo(nothingElse
+            ? "Billing Engine. You have no access to the approvals, pull requests and pipeline runs of Billing Engine. Alt+3 shows only this project."
+            : "Billing Engine. Needs you: 1 review and 1 failed run. You have no access to the approvals of Billing Engine. Alt+3 shows only this project.");
+    }
+
+    [Test]
+    public async Task A_choice_ends_with_the_last_other_project_and_when_one_is_added()
+    {
+        using var home = await Home.LoadedAsync();
+        var (page, connection) = (home.Page, home.Test.Services.Connection);
+        var saved = home.Test.Services.Settings.Current.Connection!.MoreProjects!.Single();
+
+        // The first one chosen, then the only other removed: no row is left to undo the choice with.
+        page.Choose(2);
+        await connection.RemoveProjectAsync(home.Second.Key);
+        connection.AddProject(saved);
+        await page.WhenLoadedAsync();
+        await Assert.That((page.Choices[0].IsSelected, page.Choices[1].IsSelected)).IsEqualTo((true, false));
+        await Assert.That(page.Groups.All.SelectMany(g => g.Parts).Select(p => p.Project.Name)).Contains("Billing Engine");
+
+        // One added while another is chosen shows too.
+        page.Choose(3);
+        connection.AddProject(saved with { Project = "Third Sample", ProjectId = Guid.NewGuid() });
+        await Assert.That((page.Choices.Count, page.Choices[0].IsSelected)).IsEqualTo((4, true));
+    }
+
+    [Test]
+    public async Task With_only_work_items_on_a_project_of_what_needs_me_says_so_and_not_that_it_was_refused()
+    {
+        using var home = await Home.LoadedAsync(ProjectFollow.WhatNeedsMe);
+        var page = home.Page;
+        home.Test.Services.Settings.Update(s => s with
+        {
+            Pages = s.PageOptions.WithBlock(HomeBlocks.Approvals, on: false).WithBlock(HomeBlocks.PullRequests, on: false).WithBlock(HomeBlocks.Runs, on: false),
+        });
+        await Assert.That((page.OnlyWhatNeedsMeText, page.AllLeftOut)).IsEqualTo(((string?)null, false));
+
+        List<string?> raised = [];
+        page.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
+        page.Choose(3);
+        await Assert.That((page.OnlyWhatNeedsMeText, page.AllLeftOut)).IsEqualTo(("Billing Engine shows only what needs you, so your work items there are not shown.", false));
+        await Assert.That(raised).Contains(nameof(page.OnlyWhatNeedsMeText));
+
+        page.ShowEverythingCommand.Execute(null);
+        await page.WhenLoadedAsync();
+        await Assert.That(page.OnlyWhatNeedsMeText).IsNull();
+        await Assert.That((home.Second.Follow, page.Choices[2].IsSelected, page.Groups.All.Any(g => g.Project == "Billing Engine"))).IsEqualTo((ProjectFollow.Everything, true, true));
+
+        // Refused is still said as that.
+        home.Test.Services.Settings.Update(s => AccessSettings.Keep(s, AccessSettings.Of(s, home.Second.Key).WithRefused([AccessArea.WorkItems], home.Test.Time.GetUtcNow())));
+        await Assert.That((page.OnlyWhatNeedsMeText, page.AllLeftOut)).IsEqualTo(((string?)null, true));
+    }
+
+    [Test]
     public async Task Removing_the_other_project_gives_the_page_of_one_and_adding_it_brings_it_back()
     {
         using var home = await Home.LoadedAsync();

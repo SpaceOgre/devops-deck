@@ -4,6 +4,7 @@ using DevOpsDeck.App.Features.Deployments;
 using DevOpsDeck.App.Features.Pipelines;
 using DevOpsDeck.App.Features.PullRequests;
 using DevOpsDeck.App.Features.WorkItems;
+using DevOpsDeck.App.Shared.Access;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Lists;
 using DevOpsDeck.App.Shared.Panes;
@@ -71,6 +72,18 @@ public sealed partial class HomeProject(ActiveConnection connection, AppServices
 
     /// <summary>Whether a list that <see cref="Needs"/> counts was never read, so the number says too little.</summary>
     public bool IsUnread => Approvals?.IsUnread == true || PullRequests?.IsUnread == true || PipelineRuns?.IsUnread == true;
+
+    /// <summary>What <see cref="Needs"/> leaves out because its list failed the last time (what was read before is still counted).</summary>
+    public IReadOnlyList<string> NotRead =>
+    [
+        .. Approvals?.Error is not null ? [AccessArea.Approvals.Name] : Array.Empty<string>(),
+        .. PullRequests?.Error is not null ? [AccessArea.PullRequests.Name] : Array.Empty<string>(),
+        .. PipelineRuns?.Error is not null ? [AccessArea.Runs.Name] : Array.Empty<string>(),
+    ];
+
+    /// <summary>What <see cref="Needs"/> leaves out because Azure DevOps refuses it here.</summary>
+    public IReadOnlyList<string> NoAccess =>
+        [.. HomeBlocks.LeftOut(services.Settings.Current, Connection.Key).Where(b => b.Key != HomeBlocks.WorkItems).Select(b => b.Area.Name)];
 
     /// <summary>When the first of its blocks whose time the toolbar shows was read, and whether that is under way: the work items, else the runs, else the pull requests.</summary>
     public (DateTimeOffset? At, bool IsRefreshing) Updated =>

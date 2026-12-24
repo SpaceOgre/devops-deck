@@ -113,7 +113,8 @@ project's rules. The notice then says where it is and offers **Add this project*
   the browser. Add this project then finds its id among the app's own and says so, and how to go on.
 - **Removing it later**: the palette's "Remove Billing Engine from this app", one for each project but the first, or the project's
   menu in Settings: it asks and then does what Undo does (`ConnectionService.RemoveProjectAsync`). The question names what was
-  typed and not sent for the project and goes with it (`IUnsentDraft.UnsentIn`), and that comment drafts stay. Undo of adding asks too when something was typed.
+  typed and not sent for the project and goes with it (`IUnsentDraft.UnsentIn`), and that comment drafts stay. Undo of adding asks too when something was typed, and
+  removes nothing, and says so, once the project is the first one.
 - **A project that was the app's first one earlier** may have stored lists and hidden runs from then: Undo and Remove delete them too.
 
 ## What showing several projects starts from

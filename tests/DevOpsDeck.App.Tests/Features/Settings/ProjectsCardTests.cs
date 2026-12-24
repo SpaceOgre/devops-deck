@@ -46,7 +46,7 @@ public class ProjectsCardTests
         row.ShowCommand.Execute(ProjectFollow.WhatNeedsMe);
 
         await Assert.That(card.Rows[1]).IsSameReferenceAs(row);
-        await Assert.That((row.ShowsWhatNeedsMe, row.Description)).IsEqualTo((true, "A library: pull requests and runs"));
+        await Assert.That((row.ShowsWhatNeedsMe, row.Description)).IsEqualTo((true, "Team: Ledger. No profile. Shows pull requests, approvals and runs that need you"));
         await Assert.That(test.Services.Connection.Projects[1]).IsSameReferenceAs(second);
         await Assert.That(test.Services.Settings.Current.Connection!.MoreProjects!.Single().Follow).IsEqualTo(ProjectFollow.WhatNeedsMe);
         await Assert.That(SprintProjects(home)).IsEqualTo("Sample Project");

@@ -82,6 +82,7 @@ public sealed partial class MyWorkViewModel : ObservableObject, IPageLifecycle, 
             Drop(gone);
         }
 
+        var known = _projects.Count;
         foreach (var connection in wanted.Where(c => _projects.All(p => !ReferenceEquals(p.Connection, c))))
         {
             var project = new HomeProject(connection, _services, Panes) { IsVisible = _isShown };
@@ -91,6 +92,12 @@ public sealed partial class MyWorkViewModel : ObservableObject, IPageLifecycle, 
             project.RunDetailChanged += OnRunDetailChanged;
             project.PropertyChanged += OnPanelsChanged;
             _projects.Add(project);
+        }
+
+        // With one project there is no choice to undo, and one just added is shown, as its notice says.
+        if (_projects.Count < 2 || _projects.Count > known)
+        {
+            _chosen = null;
         }
 
         // A new project's place among the others, before its first read asks for a turn.
@@ -157,6 +164,9 @@ public sealed partial class MyWorkViewModel : ObservableObject, IPageLifecycle, 
             Blocks = blocks;
         }
 
+        // Another project may have none of them for another reason.
+        OnPropertyChanged(nameof(AllLeftOut));
+        OnPropertyChanged(nameof(OnlyWhatNeedsMeText));
         if (!HasSeveralProjects)
         {
             Groups.All.Clear();
@@ -242,14 +252,34 @@ public sealed partial class MyWorkViewModel : ObservableObject, IPageLifecycle, 
 
     /// <summary>The keys of the blocks shown, in order (<see cref="HomeBlocks.Shown"/>).</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasNoBlocks), nameof(AllLeftOut), nameof(SelectHint), nameof(ShowsWorkItemKeys))]
+    [NotifyPropertyChangedFor(nameof(HasNoBlocks), nameof(AllLeftOut), nameof(OnlyWhatNeedsMeText), nameof(SelectHint), nameof(ShowsWorkItemKeys))]
     public partial IReadOnlyList<string> Blocks { get; private set; }
 
     /// <summary>Whether the user turned every block off, so the list says where to turn one on.</summary>
     public bool HasNoBlocks => HomeBlocks.SwitchedOn(_services.Settings.Current.PageOptions).Count == 0;
 
-    /// <summary>Whether every block the user has on is left out for lack of access, and the line that says so was closed.</summary>
-    public bool AllLeftOut => _current is not null && Blocks.Count == 0 && !HasNoBlocks && LeftOut?.Text is null;
+    /// <summary>Whether nothing shows, something of it for lack of access, and the line that says so was closed.</summary>
+    public bool AllLeftOut => _current is not null && Blocks.Count == 0 && LeftOut?.Text is null
+        && (_chosen is null ? _projects : [_chosen]).Any(p => HomeBlocks.LeftOut(_services.Settings.Current, p.Connection.Key).Any());
+
+    /// <summary>
+    /// Why nothing shows of the chosen project when only its work items would: it shows what needs me. Null otherwise.
+    /// <see cref="ShowEverythingCommand"/> changes it.
+    /// </summary>
+    public string? OnlyWhatNeedsMeText =>
+        Blocks.Count == 0 && _chosen is { Connection: { IsFirst: false, Follow: ProjectFollow.WhatNeedsMe } } chosen
+            && HomeBlocks.SwitchedOn(_services.Settings.Current.PageOptions).Contains(HomeBlocks.WorkItems)
+            ? $"{chosen.Name} shows only what needs you, so your work items there are not shown." : null;
+
+    /// <summary>Shows the chosen project's work items too, as Settings › Connection does.</summary>
+    [RelayCommand]
+    private void ShowEverything()
+    {
+        if (_chosen is { } chosen)
+        {
+            _connection.SetFollow(chosen.Connection.Key, ProjectFollow.Everything);
+        }
+    }
 
     /// <summary>What the detail pane says with nothing selected: the kinds whose blocks are on; empty with none.</summary>
     public string SelectHint

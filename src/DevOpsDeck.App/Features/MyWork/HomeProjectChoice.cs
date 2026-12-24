@@ -28,7 +28,11 @@ public sealed partial class HomeProjectChoice(string name, int number, ICommand 
 
     public bool HasCount => Count.Length > 0;
 
-    /// <summary>What the number counts, and its key.</summary>
+    /// <summary>Whether something could not be read or is refused, so the number may say too little; the tooltip says what.</summary>
+    [ObservableProperty]
+    public partial bool IsIncomplete { get; private set; }
+
+    /// <summary>What the number counts, what is missing in it, and its key.</summary>
     [ObservableProperty]
     public partial string ToolTip { get; private set; } = string.Empty;
 
@@ -47,8 +51,27 @@ public sealed partial class HomeProjectChoice(string name, int number, ICommand 
         ];
         List<string> unread = [.. projects.Where(p => p.IsUnread).Select(p => p.Name)];
         Count = total > 0 ? total.ToString(CultureInfo.InvariantCulture) : unread.Count > 0 ? "…" : string.Empty;
-        var said = kinds.Count > 0 ? $"Needs you: {WordText.Join(kinds)}." : unread.Count > 0 ? "Not read yet." : "No approval, review or failed run needs you.";
-        var missing = kinds.Count > 0 && unread.Count > 0 ? $" Not all is read yet of {WordText.Join(unread)}." : string.Empty;
-        ToolTip = $"{Name}. {said}{missing} {Shortcut} shows {(number == 1 ? "all your projects" : "only this project")}.";
+        List<string> missing =
+        [
+            .. projects.Where(p => p.NotRead.Count > 0).Select(p => $"{WordText.Capital(WordText.Join(p.NotRead))} of {p.Name} could not be read."),
+            .. projects.Where(p => p.NoAccess.Count > 0).Select(p => $"You have no access to the {WordText.Join(p.NoAccess)} of {p.Name}."),
+        ];
+        IsIncomplete = missing.Count > 0;
+        List<string> said = [Name + "."];
+        if (kinds.Count > 0)
+        {
+            said.Add($"Needs you: {WordText.Join(kinds)}.");
+        }
+        else if (unread.Count == 0 && !IsIncomplete)
+        {
+            said.Add("No approval, review or failed run needs you.");
+        }
+
+        if (unread.Count > 0)
+        {
+            said.Add(kinds.Count > 0 || IsIncomplete ? $"Not all is read yet of {WordText.Join(unread)}." : "Not read yet.");
+        }
+
+        ToolTip = $"{string.Join(' ', said.Concat(missing))} {Shortcut} shows {(number == 1 ? "all your projects" : "only this project")}.";
     }
 }

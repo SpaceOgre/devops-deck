@@ -127,6 +127,27 @@ public class AddLinkedProjectTests
         await Assert.That(setup.Service.Projects.Select(p => p.Project)).IsEquivalentTo(["Sample Project", "Billing Engine"]);
     }
 
+    [Test]
+    public async Task Undo_of_adding_a_project_that_is_the_first_one_now_removes_nothing_and_says_so()
+    {
+        using var two = new TwoProjects();
+        using var test = two.Services();
+        var connection = test.Services.Connection;
+        await connection.RemoveProjectAsync(two.Second.Key);
+        var (project, team) = (new ConnectOption(two.Second.ProjectId, two.Second.Project), new ConnectOption(two.Second.TeamId, two.Second.Team));
+        await Assert.That(test.Services.LinkedProjects.Add(project, team, ProjectFollow.Everything)).IsTrue();
+        var undo = test.Services.Actions.PendingUndo!;
+        await Assert.That(await test.Services.Switcher.SwitchAsync(project, team, keepProfile: true)).IsTrue();
+        await Assert.That(connection.Primary!.Project).IsEqualTo("Billing Engine");
+
+        undo.Run();
+        await test.Services.LinkedProjects.Running;
+
+        await Assert.That(string.Join(", ", connection.Projects.Select(p => p.Project))).IsEqualTo("Billing Engine, Sample Project");
+        await Assert.That((test.Services.Actions.LastResult!.Succeeded, test.Services.Actions.LastResult.Message))
+            .IsEqualTo((false, "Billing Engine was not removed: it is your first project now. Settings › Connection changes which one is."));
+    }
+
     // Nothing the app could show even with the project added, or nothing of this organisation.
     [Test]
     [Arguments(Organisation + "Billing%20Engine/_git/ledger/commit/0123456789abcdef")]

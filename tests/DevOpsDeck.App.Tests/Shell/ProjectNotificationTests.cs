@@ -118,6 +118,32 @@ public class ProjectNotificationTests
     }
 
     [Test]
+    public async Task A_project_removed_and_added_again_starts_silent_and_tells_no_old_thing_as_new()
+    {
+        using var setup = new Setup();
+        var second = setup.Connections.Projects[1];
+        var saved = setup.Test.Services.Settings.Current.Connection!.MoreProjects!.Single();
+        await setup.RaiseAsync(second, "1");
+        await setup.RaiseAsync(second, "1", "2");
+        await Assert.That(setup.Shown.Count).IsEqualTo(1);
+
+        // A check still on its way when the project goes writes nothing back.
+        setup.Feeds.Last(f => f.Of.Key == second.Key).Feed.Raise("1", "2", "3");
+        await setup.Connections.RemoveProjectAsync(second.Key);
+        await setup.Service.WhenIdleAsync();
+        var left = await setup.Test.Services.NotificationMemory.GetNotificationsAsync(second.NotificationsKey, "review-requested");
+        await Assert.That((left.HasBaseline, left.Seen.Count)).IsEqualTo((false, 0));
+        var shown = setup.Shown.Count;
+
+        setup.Connections.AddProject(saved);
+        await setup.RaiseAsync(second, "1", "2", "3", "4");
+        await Assert.That(setup.Shown.Count).IsEqualTo(shown);
+        await setup.RaiseAsync(second, "1", "2", "3", "4", "5");
+        await Assert.That(setup.Shown[^1].Item!.Value.Id).IsEqualTo("5");
+        await Assert.That(setup.Shown.Count).IsEqualTo(shown + 1);
+    }
+
+    [Test]
     public async Task Work_items_of_a_project_that_shows_what_needs_me_are_not_checked_and_start_silent_when_they_are()
     {
         using var two = new TwoProjects();

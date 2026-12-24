@@ -26,7 +26,7 @@
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="m:HomeProjectChoice">
-                                    <c:CountPill Text="{Binding Name}" Count="{Binding Count}" IsSelected="{Binding IsSelected}" Command="{Binding Command}"
+                                    <c:CountPill Text="{Binding Name}" Count="{Binding Count}" IsIncomplete="{Binding IsIncomplete}" IsSelected="{Binding IsSelected}" Command="{Binding Command}"
                                                  MaxWidth="{StaticResource Size.Mention.Title}" ToolTip.Tip="{Binding ToolTip}" AutomationProperties.Name="{Binding ToolTip}" />
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
@@ -53,6 +53,12 @@
                             <m:HomeGroupsView x:Name="GroupsView" DataContext="{Binding Groups}" />
                             <TextBlock Classes="muted" Margin="{StaticResource Inset.Row}" TextWrapping="Wrap" IsVisible="{Binding HasNoBlocks}"
                                        Text="Every block of My work is turned off. Settings › Pages turns them on." />
+                            <StackPanel x:Name="OnlyWhatNeedsMe" Margin="{StaticResource Inset.Row}" Spacing="{StaticResource Space.2}"
+                                        IsVisible="{Binding OnlyWhatNeedsMeText, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                <TextBlock Classes="muted" Text="{Binding OnlyWhatNeedsMeText}" TextWrapping="Wrap" />
+                                <Button HorizontalAlignment="Left" Content="Show everything" Command="{Binding ShowEverythingCommand}"
+                                        ToolTip.Tip="Settings › Connection changes it back" />
+                            </StackPanel>
                             <TextBlock Classes="muted" Margin="{StaticResource Inset.Row}" TextWrapping="Wrap" IsVisible="{Binding AllLeftOut}"
                                        Text="Nothing to show here: Azure DevOps refused to show what My work lists. Settings › Pages says more." />
                         </StackPanel>

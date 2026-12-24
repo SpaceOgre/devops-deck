@@ -1118,12 +1118,14 @@
                             <c:FilterChip Text="Text: “a long filter text that trims before it gets too wide for one chip”" />
                         </WrapPanel>
                         <Separator />
-                        <c:SectionHeader Title="CountPill" Count="a choice with how much waits in it: chosen, none, not read yet, hover, focus, a long name" />
+                        <c:SectionHeader Title="CountPill" Count="a choice with how much waits in it: chosen, none, not read yet, not complete with and without a number, hover, focus, a long name" />
                         <WrapPanel ItemSpacing="{StaticResource Space.2}" LineSpacing="{StaticResource Space.2}">
                             <c:CountPill Text="All" Count="7" IsSelected="True" />
                             <c:CountPill Text="Orders" Count="4" />
                             <c:CountPill Text="Logging" />
                             <c:CountPill Text="Portal" Count="…" />
+                            <c:CountPill Text="Common" Count="3" IsIncomplete="True" />
+                            <c:CountPill Text="Tools" IsIncomplete="True" />
                             <c:CountPill Text="Hover" Count="2" Classes="preview-hover" />
                             <c:CountPill Text="Focus" Count="2" Classes="preview-focus" />
                             <c:CountPill Text="A project whose name is far too long for one pill" Count="12" MaxWidth="{StaticResource Size.Mention.Title}" />

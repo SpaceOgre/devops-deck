@@ -108,8 +108,9 @@ them together, or one:
 - **A row says its project** with a `ProjectChip`, only with several: first on line 2 of a pull request and a work item;
   approvals and runs have two lines then (`ApprovalProjectRow`, `PipelineRunProjectRow`). It gives way before the title does.
 - **The row of projects** (`HomeProjectChoice`, a `CountPill` each): All, then each project, with how much needs me there
-  (approvals, reviews and failed runs, by kind in the tooltip); "…" until something is read. Choosing one hides the others'
-  rows, reads nothing away, and is not kept after a restart. Alt+1 is All, Alt+2 the first project, and so on, with the focus on the list's
+  (approvals, reviews and failed runs, by kind in the tooltip); "…" until something is read. When a list failed or is refused the
+  number is the known one, a sign beside it says that it is not complete, and the tooltip names what is missing of which project. Choosing one hides the others'
+  rows, reads nothing away, and is not kept after a restart, nor when a project is added or one is left. A chosen project that shows only what needs me, with only the work items block on, says so with "Show everything". Alt+1 is All, Alt+2 the first project, and so on, with the focus on the list's
   selected row afterwards. `--action only-project:all|1|2|3|4`, or a project's id.
 - `HomeProjectsTests` has the rules, `HomeProjectsWindowTests` the keys and the widths.
 
@@ -201,7 +202,7 @@ this computer, and leaving. Opening the page sends nothing.
 
 ### The list of projects
 
-`ProjectsCard`, `ProjectRow`: a row per project with its team and team profile, and a "…" menu.
+`ProjectsCard`, `ProjectRow`: a row per project with its team, team profile and what a lighter one shows, and a "…" menu.
 
 - **How much is shown**: Everything, or What needs me (`FollowText` has the words, `ConnectionService.SetFollow`). It applies at once. The
   first project always has everything, since the other pages show it: its second choice is off and the tooltip says why.

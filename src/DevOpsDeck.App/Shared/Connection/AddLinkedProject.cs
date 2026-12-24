@@ -166,6 +166,12 @@ public sealed class AddLinkedProject(ConnectionService connection, ActionPipelin
 
     private async Task RemoveAsync(ActiveConnection added)
     {
+        if (FirstNow(added) is { } first)
+        {
+            Fail(first);
+            return;
+        }
+
         if (UnsentIn(added).Count > 0)
         {
             // Something was typed in it since: it asks, as any other way to remove it does.
@@ -185,6 +191,11 @@ public sealed class AddLinkedProject(ConnectionService connection, ActionPipelin
     // What could not be done, in a sentence, or null.
     private async Task<string?> ProblemOfRemovingAsync(ActiveConnection added)
     {
+        if (FirstNow(added) is { } first)
+        {
+            return first;
+        }
+
         try
         {
             var unsent = UnsentIn(added);
@@ -201,6 +212,10 @@ public sealed class AddLinkedProject(ConnectionService connection, ActionPipelin
             return $"{added.Project} was not removed: the settings could not be saved.";
         }
     }
+
+    // It changed places with the first project since: that one is not removed this way.
+    private string? FirstNow(ActiveConnection added) => _connection.Primary?.Key == added.Key
+        ? $"{added.Project} was not removed: it is your first project now. Settings › Connection changes which one is." : null;
 
     private List<IUnsentDraft> UnsentIn(ActiveConnection project) =>
         [.. _drafts.Where(d => d.UnsentIn(project.Organization.BaseUri, project.ProjectId) is not null)];
