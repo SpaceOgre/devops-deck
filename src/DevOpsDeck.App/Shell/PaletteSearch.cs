@@ -25,7 +25,7 @@ public sealed class PaletteSearch(FeatureRegistry registry, FeatureContext conte
     private readonly FeatureContext _context = context ?? throw new ArgumentNullException(nameof(context));
 
     /// <summary>Whether there is something to search: a connection and a group to show.</summary>
-    public bool IsAvailable => _context.Services.Connection.Current is not null && _registry.SearchSources.Count > 0;
+    public bool IsAvailable => _context.Services.Connection.Primary is not null && _registry.SearchSources.Count > 0;
 
     /// <summary>The row that starts a search for <paramref name="text"/>.</summary>
     public static string RowTitle(string text)
@@ -46,7 +46,7 @@ public sealed class PaletteSearch(FeatureRegistry registry, FeatureContext conte
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(text);
         ArgumentNullException.ThrowIfNull(changed);
-        var connection = _context.Services.Connection.Current
+        var connection = _context.Services.Connection.Primary
             ?? throw new InvalidOperationException("Not connected to Azure DevOps.");
         var groups = _registry.SearchSources
             .Select(s => new PaletteSearchGroup(s, s.All(connection, text), _context))

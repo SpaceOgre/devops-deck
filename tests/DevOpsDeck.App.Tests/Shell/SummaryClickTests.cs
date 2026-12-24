@@ -61,7 +61,7 @@ public class SummaryClickTests
         var shell = Shell(test, "pullrequests", "");
         var toast = new NotificationToast(
             NotificationKind.ReviewRequested, "summary", "4 pull requests need your review", "Open DevOpsDeck to see them.",
-            null, "pullrequests", test.Services.Connection.Current!.CacheKey, 4, test.Services.Time.GetUtcNow().AddDays(1));
+            null, "pullrequests", test.Services.Connection.Primary!.CacheKey, 4, test.Services.Time.GetUtcNow().AddDays(1));
 
         await Assert.That(shell.Notifications.Open(toast)).IsTrue();
 

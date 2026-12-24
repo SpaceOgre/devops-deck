@@ -33,7 +33,7 @@ public class DraftsWindowTests
             Keys.Press(window, Key.S, RawInputModifiers.Control);
             await Layouts.UntilAsync(window, () => !test.Services.Actions.IsConfirming);
             await Layouts.SettleAsync(window);
-            var drafts = test.Services.CommentDrafts.For(test.Services.Connection.Current!.CacheKey).All;
+            var drafts = test.Services.CommentDrafts.For(test.Services.Connection.Primary!.CacheKey).All;
             if (drafts is not [{ Text: "Kept with the keyboard", State: CommentDraftState.Kept }])
             {
                 found.Add($"{drafts.Count} drafts");

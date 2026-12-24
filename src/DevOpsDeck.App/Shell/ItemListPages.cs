@@ -15,7 +15,7 @@ internal sealed class ItemListPages(MainWindowViewModel shell, FeatureRegistry r
     /// <summary>The page that lists <paramref name="item"/> now, or null.</summary>
     public ItemListPage? Find(ItemRef item) =>
         registry.Pages.FirstOrDefault(p => p.ListsKinds.Contains(item.Kind)) is { } page
-        && registry.IsAvailable(page, shell.Services.Connection.Current)
+        && registry.IsAvailable(page, shell.Services.Connection.Primary)
         && opened(page.Key) is IItemListPage list && list.Lists(item)
             ? new ItemListPage(page.Title, () =>
             {

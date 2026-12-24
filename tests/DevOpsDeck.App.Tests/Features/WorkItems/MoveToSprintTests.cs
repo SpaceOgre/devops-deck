@@ -397,12 +397,12 @@ public class MoveToSprintTests
         using var fixtures = new DefaultFixtures(withApprovals: false);
         using var test = fixtures.Services();
         using var page = await BacklogViewTests.OpenBacklogAsync(test);
-        using var tab = new WorkItemItemTab(4165, test.Services.Connection.Current!, test.Services);
+        using var tab = new WorkItemItemTab(4165, test.Services.Connection.Primary!, test.Services);
         tab.OnShown();
         await tab.WhenIdleAsync();
 
         // Only the Backlog view runs (the Sprints view's team list is not leased): its sprints are the tab's targets.
-        await Assert.That(TeamWorkItemLists.Peek(test.Services.Connection.Current!)).IsNull();
+        await Assert.That(TeamWorkItemLists.Peek(test.Services.Connection.Primary!)).IsNull();
         await Assert.That(tab.TeamSprints).IsNotEmpty();
         await Assert.That(tab.Detail.MoveToSprintAction.CanRun).IsTrue();
 

@@ -24,7 +24,7 @@ public class ChangeProjectTests
     public async Task Picking_changes_nothing_and_a_project_comes_with_its_own_team()
     {
         using var test = Connected();
-        var before = test.Services.Connection.Current;
+        var before = test.Services.Connection.Primary;
         var (asked, dialog) = await OpenAsync(test);
         await Assert.That(dialog.SelectedProject!.Name).IsEqualTo("Sample Project");
         await Assert.That(dialog.SelectedTeam!.Name).IsEqualTo("Sample Project Team");
@@ -35,12 +35,12 @@ public class ChangeProjectTests
 
         await Assert.That(dialog.SelectedTeam!.Name).IsEqualTo("Zeta Project Team");
         await Assert.That(dialog.ApplyCommand.CanExecute(null)).IsTrue();
-        await Assert.That(test.Services.Connection.Current).IsSameReferenceAs(before);
+        await Assert.That(test.Services.Connection.Primary).IsSameReferenceAs(before);
         await Assert.That(test.Handler.Requests.All(r => r.Method == HttpMethod.Get)).IsTrue();
 
         dialog.Cancel();
         await Assert.That(await asked).IsFalse();
-        await Assert.That(test.Services.Connection.Current).IsSameReferenceAs(before);
+        await Assert.That(test.Services.Connection.Primary).IsSameReferenceAs(before);
         await Assert.That(test.Services.ChangeProject.IsOpen).IsFalse();
     }
 
@@ -55,14 +55,14 @@ public class ChangeProjectTests
         await dialog.ApplyCommand.ExecuteAsync(null);
 
         await Assert.That(await asked).IsTrue();
-        await Assert.That(test.Services.Connection.Current!.Team).IsEqualTo("Alpha Team");
+        await Assert.That(test.Services.Connection.Primary!.Team).IsEqualTo("Alpha Team");
         await Assert.That(test.Services.Connection.ProfileDocument).IsEqualTo(ProfileText);
-        await Assert.That(test.Services.Connection.Current.Profile.MergeQueue!.StatusContext).IsEqualTo("queue/one");
+        await Assert.That(test.Services.Connection.Primary.Profile.MergeQueue!.StatusContext).IsEqualTo("queue/one");
         await Assert.That(test.Services.Actions.LastResult!.Message).IsEqualTo("Now Alpha Team.");
 
         test.Services.Actions.PendingUndo!.Run();
 
-        await Assert.That(test.Services.Connection.Current!.Team).IsEqualTo("Sample Project Team");
+        await Assert.That(test.Services.Connection.Primary!.Team).IsEqualTo("Sample Project Team");
         await Assert.That(test.Services.Connection.ProfileDocument).IsEqualTo(ProfileText);
     }
 
@@ -87,7 +87,7 @@ public class ChangeProjectTests
         await dialog.ApplyCommand.ExecuteAsync(null);
 
         await Assert.That(await asked).IsTrue();
-        await Assert.That(test.Services.Connection.Current!.Project).IsEqualTo("Zeta Project");
+        await Assert.That(test.Services.Connection.Primary!.Project).IsEqualTo("Zeta Project");
         await Assert.That(test.Services.KeptProfile.Exists).IsEqualTo(keep);
         await Assert.That(test.Services.Settings.Current.Connection!.MergeQueue is not null).IsEqualTo(keep);
         await Assert.That(test.Services.Actions.PendingUndo is not null).IsEqualTo(keep);
@@ -109,7 +109,7 @@ public class ChangeProjectTests
 
         await Assert.That(await File.ReadAllTextAsync(file)).IsEqualTo(ProfileText + "\n");
         await Assert.That(test.Services.ChangeProject.IsOpen).IsTrue();
-        await Assert.That(test.Services.Connection.Current!.Project).IsEqualTo("Sample Project");
+        await Assert.That(test.Services.Connection.Primary!.Project).IsEqualTo("Sample Project");
         dialog.Cancel();
     }
 
@@ -149,7 +149,7 @@ public class ChangeProjectTests
         dialog.SelectedTeam = dialog.Teams.All.Single(t => t.Name == "Alpha Team");
         await dialog.ApplyCommand.ExecuteAsync(null);
 
-        await Assert.That(test.Services.Connection.Current!.Team).IsEqualTo("Alpha Team");
+        await Assert.That(test.Services.Connection.Primary!.Team).IsEqualTo("Alpha Team");
     }
 
     [Test]

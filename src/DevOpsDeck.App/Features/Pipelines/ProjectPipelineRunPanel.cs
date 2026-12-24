@@ -86,11 +86,11 @@ public sealed partial class ProjectPipelineRunPanel : ObservableObject, IPipelin
         _sync = services.Sync;
         _actions = services.Actions;
         _settings = services.Settings;
-        _projectKey = HiddenPipelines.KeyOf(connection.CacheKey, connection.ProjectId);
+        _projectKey = connection.Key.ToString();
         RunningMore = new ShowMoreRow(this, ShowMoreGroup.Running);
         CompletedMore = new ShowMoreRow(this, ShowMoreGroup.Completed);
         Definitions = PipelineDefinitions.For(connection, services.Sync);
-        Detail = new PipelineRunDetailViewModel(this, services.Actions, services.Launcher, services.Clipboard, VisibleRows, services.Settings, () => services.Connection.Current) { Claude = services.Claude, DeployTargets = services.DeployTargets };
+        Detail = new PipelineRunDetailViewModel(this, services.Actions, services.Launcher, services.Clipboard, VisibleRows, services.Settings, () => services.Connection.Primary) { Claude = services.Claude, DeployTargets = services.DeployTargets };
         Scope = scope;
         var options = _settings.Current.PipelineRunOptions;
         WindowDays = options.Window;

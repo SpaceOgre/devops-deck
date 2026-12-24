@@ -567,14 +567,14 @@ public class PullRequestReadsTests
 
         public PullRequestLists Lists { get; } = lease.Value;
 
-        public ActiveConnection Connection => Test.Services.Connection.Current!;
+        public ActiveConnection Connection => Test.Services.Connection.Primary!;
 
         public static async Task<Open> WithListsAsync()
         {
             var fixtures = new DefaultFixtures();
             var test = fixtures.Services();
             test.Services.Connection.LoadSaved();
-            var lease = PullRequestLists.Acquire(test.Services.Connection.Current!, test.Services.Sync);
+            var lease = PullRequestLists.Acquire(test.Services.Connection.Primary!, test.Services.Sync);
             lease.IsPageVisible = true;
             await lease.Value.WhenLoadedAsync();
             await test.Sync.WhenSettledAsync();

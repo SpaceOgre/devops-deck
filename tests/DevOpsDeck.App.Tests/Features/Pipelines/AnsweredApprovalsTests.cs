@@ -48,7 +48,7 @@ public class AnsweredApprovalsTests
         using var fixtures = new DefaultFixtures();
         using var test = fixtures.Services();
         test.Services.Connection.LoadSaved();
-        var connection = test.Services.Connection.Current!;
+        var connection = test.Services.Connection.Primary!;
         using var lease = ApprovalLists.Acquire(connection, test.Services.Sync);
         var lists = lease.Value;
         lease.IsPageVisible = true;

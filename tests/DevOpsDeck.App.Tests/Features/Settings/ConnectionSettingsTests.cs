@@ -60,12 +60,12 @@ public class ConnectionSettingsTests
         // The offer neither confirms nor cancels.
         await actions.RunOfferCommand.ExecuteAsync(null);
         await Assert.That(actions.IsConfirming).IsTrue();
-        await Assert.That(test.Services.Connection.Current).IsNotNull();
+        await Assert.That(test.Services.Connection.Primary).IsNotNull();
         await Assert.That(File.Exists(file)).IsEqualTo(withProfile);
 
         actions.Confirm();
         await disconnecting;
-        await Assert.That(test.Services.Connection.Current).IsNull();
+        await Assert.That(test.Services.Connection.Primary).IsNull();
         await Assert.That(actions.PendingOfferText).IsNull();
     }
 
@@ -99,14 +99,14 @@ public class ConnectionSettingsTests
     public async Task Switch_opens_Connect_and_changes_nothing_yet()
     {
         using var test = Connected();
-        var before = test.Services.Connection.Current;
+        var before = test.Services.Connection.Primary;
         var navigator = new RecordingNavigator();
         using var page = new ConnectionSettingsViewModel(test.Services, navigator);
 
         page.SwitchOrganization();
 
         await Assert.That(navigator.CurrentPageKey).IsEqualTo(MainWindowViewModel.ConnectPage);
-        await Assert.That(test.Services.Connection.Current).IsSameReferenceAs(before);
+        await Assert.That(test.Services.Connection.Primary).IsSameReferenceAs(before);
         await Assert.That(test.Services.Switcher.TakeStart()).IsEqualTo(new ConnectStart());
         await Assert.That(test.Services.Switcher.TakeStart()).IsNull();
     }

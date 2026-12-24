@@ -161,7 +161,7 @@ public class PaneContentWidthTests
             using var fixtures = new DefaultFixtures(withApprovals: false);
             using var test = fixtures.Services();
             test.Services.Connection.LoadSaved();
-            using var page = new PipelinesViewModel(test.Services.Connection.Current!, test.Services);
+            using var page = new PipelinesViewModel(test.Services.Connection.Primary!, test.Services);
             page.OnShown();
             await page.WhenLoadedAsync();
             page.StartAction("select-run:9117");
@@ -206,7 +206,7 @@ public class PaneContentWidthTests
                 found.AddRange(SweepAlone(new ApprovalDetailView { DataContext = approvals.Detail }, "approval"));
             }
 
-            using (var deployments = new DeploymentsViewModel(test.Services.Connection.Current!, test.Services))
+            using (var deployments = new DeploymentsViewModel(test.Services.Connection.Primary!, test.Services))
             {
                 deployments.OnShown();
                 await deployments.WhenLoadedAsync();
@@ -216,7 +216,7 @@ public class PaneContentWidthTests
                 deployments.OnHidden();
             }
 
-            using (var releases = new ReleasesViewModel(test.Services.Connection.Current!, test.Services))
+            using (var releases = new ReleasesViewModel(test.Services.Connection.Primary!, test.Services))
             {
                 releases.OnShown();
                 await releases.WhenLoadedAsync();

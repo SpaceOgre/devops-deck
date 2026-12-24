@@ -93,7 +93,7 @@ public class PipelinesSidePaneTests
         using var fixtures = new DefaultFixtures(withApprovals: false);
         using var test = fixtures.Services();
         test.Services.Connection.LoadSaved();
-        var connection = test.Services.Connection.Current!;
+        var connection = test.Services.Connection.Primary!;
         using var page = new PipelinesViewModel(connection, test.Services);
         page.OnShown();
         await page.WhenLoadedAsync();

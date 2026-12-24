@@ -145,7 +145,7 @@ public class RefusedListsTests
     {
         test.Services.Connection.LoadSaved();
         _ = test.Services.Access;
-        return test.Services.Connection.Current!;
+        return test.Services.Connection.Primary!;
     }
 
     private static void Know(TestServices test, params AccessArea[] areas) =>

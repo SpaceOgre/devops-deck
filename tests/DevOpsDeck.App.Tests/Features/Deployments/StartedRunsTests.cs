@@ -523,13 +523,13 @@ public class StartedRunsTests
         using var fixtures = new DefaultFixtures();
         using var test = fixtures.Services();
         test.Services.Connection.LoadSaved();
-        var before = test.Services.Connection.Current!;
+        var before = test.Services.Connection.Primary!;
         StartedRuns.For(before).AddRun(Run(9150), _three);
 
         test.Services.Connection.ApplyProfile(before.Profile, null);
         await test.Services.Connection.ClearCachedDataAsync();
 
-        var after = test.Services.Connection.Current!;
+        var after = test.Services.Connection.Primary!;
         await Assert.That(ReferenceEquals(before, after)).IsFalse();
         await Assert.That(StartedRuns.For(after).Sent.Count).IsEqualTo(1);
         await Assert.That(AnsweredApprovals.For(after)).IsSameReferenceAs(AnsweredApprovals.For(before));

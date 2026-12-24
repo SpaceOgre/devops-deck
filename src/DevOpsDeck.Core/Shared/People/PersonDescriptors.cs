@@ -7,7 +7,7 @@ namespace DevOpsDeck.App.Shared.People;
 /// later payload sends without a descriptor (reviewers) still gets their picture. Only a
 /// descriptor Azure DevOps sent for that id is ever kept; none is built from an id. Ids are compared as GUIDs (case does
 /// not matter). In memory for the run, at most <see cref="Capacity"/> people (the oldest learned go first); one per
-/// <c>ActiveConnection</c>, so it goes with the connection and with Clear stored lists (which makes a new one).
+/// <c>OrganisationSession</c>, so it goes with the connection and with Clear stored lists (which makes a new one).
 /// No Avalonia types; thread-safe (answers are read off the UI thread).
 /// </summary>
 public sealed class PersonDescriptors

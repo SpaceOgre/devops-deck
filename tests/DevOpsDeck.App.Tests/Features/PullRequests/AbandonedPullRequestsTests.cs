@@ -499,7 +499,7 @@ public class AbandonedPullRequestsTests
     internal static async Task<PullRequestsViewModel> OpenAsync(TestServices test)
     {
         test.Services.Connection.LoadSaved();
-        var page = new PullRequestsViewModel(test.Services.Connection.Current!, test.Services);
+        var page = new PullRequestsViewModel(test.Services.Connection.Primary!, test.Services);
         page.OnShown();
         await page.WhenLoadedAsync();
         return page;

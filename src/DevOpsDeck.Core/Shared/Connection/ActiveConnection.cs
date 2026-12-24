@@ -4,15 +4,14 @@ using DevOpsDeck.AzureDevOps;
 
 namespace DevOpsDeck.App.Shared.Connection;
 
-/// <summary>The organisation, project and team the app works with, and the clients to call them.</summary>
+/// <summary>
+/// One project of an organisation with its team and profile, and the clients to call it. What does not depend on the project
+/// is its <see cref="Session"/>'s, given here too, so code that has a row's connection needs nothing else. What is kept per
+/// project (leases, memory, reads shared by several lists) is kept per object of this class.
+/// </summary>
 public sealed class ActiveConnection
 {
-    private readonly Lock _gate = new();
-    private Guid? _userId;
-    private string? _userDescriptor;
-    private string? _userName;
-    private Task<SignedInUser>? _meLoad;
-
+    /// <summary>A project on a session of its own.</summary>
     public ActiveConnection(
         AdoHttp http,
         string project,
@@ -23,38 +22,35 @@ public sealed class ActiveConnection
         ConnectionProfile? profile = null,
         string? userDescriptor = null,
         string? userName = null)
+        : this(new OrganisationSession(http, userId, userDescriptor, userName), project, projectId, team, teamId, profile)
     {
-        ArgumentNullException.ThrowIfNull(http);
-        Http = http;
+    }
+
+    /// <summary>A project on <paramref name="session"/>, which other projects of the organisation may share.</summary>
+    public ActiveConnection(OrganisationSession session, string project, Guid projectId, string team, Guid teamId, ConnectionProfile? profile = null)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        Session = session;
         Project = project;
         ProjectId = projectId;
         Team = team;
         TeamId = teamId;
-        _userId = userId is { } id && id != Guid.Empty ? id : null;
-        _userDescriptor = string.IsNullOrWhiteSpace(userDescriptor) ? null : userDescriptor;
-        _userName = string.IsNullOrWhiteSpace(userName) ? null : userName;
         Profile = profile ?? ConnectionProfile.None;
-        Core = new CoreClient(http);
-        Work = new WorkClient(http);
-        Git = new GitClient(http, projectId);
-        WorkItems = new WorkItemsClient(http, project, projectId);
-        Builds = new BuildClient(http, projectId);
-        Tests = new TestClient(http);
-        Pipelines = new PipelinesClient(http);
-        Approvals = new ApprovalsClient(http);
-        Avatars = new AvatarClient(http);
-        Identities = new IdentitiesClient(http);
-        Search = new SearchClient(http);
-        IdentityNames = new IdentityNames(Descriptors);
+        Key = new ProjectKey(session.CacheKey, projectId);
+        Git = new GitClient(session.Http, projectId);
+        WorkItems = new WorkItemsClient(session.Http, project, projectId);
+        Builds = new BuildClient(session.Http, projectId);
         TeamMembers = new TeamMembers(
-            Core,
+            session.Core,
             projectId == Guid.Empty ? project : projectId.ToString("D"),
             teamId == Guid.Empty ? team : teamId.ToString("D"));
-
-        // Every answer read through this transport teaches the connection's descriptors (the latest connection on it).
-        http.OnIdentity = Descriptors.Learn;
-        http.OnSignInName = SignInNames.Learn;
     }
+
+    /// <summary>What this project shares with the organisation's others: the transport, who is signed in, the people learned.</summary>
+    public OrganisationSession Session { get; }
+
+    /// <summary>The project's key: the one way to a key that is stored.</summary>
+    public ProjectKey Key { get; }
 
     /// <summary>
     /// What the app remembers of this organisation and project while it runs (what was sent and answered), handed on to the
@@ -62,25 +58,11 @@ public sealed class ActiveConnection
     /// </summary>
     public SessionMemory Memory { get; init; } = new();
 
-    /// <summary>The subject descriptors learned from the answers read on this connection (see <see cref="PersonDescriptors"/>).</summary>
-    public PersonDescriptors Descriptors { get; } = new();
-
-    /// <summary>The sign-in names learned from the answers read on this connection, for a person's card (see <see cref="PersonSignInNames"/>).</summary>
-    public PersonSignInNames SignInNames { get; } = new();
-
     /// <summary>
     /// The project's own address, ending in a slash (<c>https://dev.azure.com/contoso-test/Sample%20Project/</c>): every web
     /// page of the project the app opens is built from it.
     /// </summary>
     public string ProjectUrl => $"{Organization.BaseUri.AbsoluteUri}{AdoPath.Segment(Project)}/";
-
-    /// <summary>The names of people read by id on this connection, for person mentions (see <see cref="People.IdentityNames"/>).</summary>
-    public IdentityNames IdentityNames { get; }
-
-    /// <summary>The team's members, read at most once on this connection (mention suggestions).</summary>
-    public TeamMembers TeamMembers { get; }
-
-    public AdoOrganization Organization => Http.Organization;
 
     public string Project { get; }
 
@@ -93,140 +75,75 @@ public sealed class ActiveConnection
     /// <summary>The imported profile's sections: merge queue, pull request defaults, release rhythm.</summary>
     public ConnectionProfile Profile { get; }
 
-    /// <summary>The signed-in user's identity id, once known (saved, or from <see cref="GetSignedInUserAsync"/>).</summary>
-    public Guid? UserId
-    {
-        get
-        {
-            lock (_gate)
-            {
-                return _userId;
-            }
-        }
-    }
-
-    /// <summary>
-    /// The signed-in user's subject descriptor (<c>connectionData</c>'s <c>authenticatedUser.subjectDescriptor</c>), what
-    /// their picture is read by, once known; null when not yet checked or not sent.
-    /// </summary>
-    public string? UserDescriptor
-    {
-        get
-        {
-            lock (_gate)
-            {
-                return _userDescriptor;
-            }
-        }
-    }
-
-    public AdoHttp Http { get; }
-
-    public CoreClient Core { get; }
-
-    public WorkClient Work { get; }
-
     public GitClient Git { get; }
 
     public WorkItemsClient WorkItems { get; }
 
     public BuildClient Builds { get; }
 
-    /// <summary>A build's test results and code coverage (the Test area, on the organisation's own host).</summary>
-    public TestClient Tests { get; }
+    /// <summary>The team's members, read at most once on this connection (mention suggestions).</summary>
+    public TeamMembers TeamMembers { get; }
 
-    /// <summary>Queuing a YAML pipeline's run and its dry run (Deploy and Redeploy).</summary>
-    public PipelinesClient Pipelines { get; }
+    /// <inheritdoc cref="OrganisationSession.Http"/>
+    public AdoHttp Http => Session.Http;
 
-    public ApprovalsClient Approvals { get; }
-
-    /// <summary>Profile pictures; read only through the app's <c>IAvatarSource</c>.</summary>
-    public AvatarClient Avatars { get; }
+    /// <inheritdoc cref="OrganisationSession.Organization"/>
+    public AdoOrganization Organization => Session.Organization;
 
     /// <summary>
-    /// Identities - Read Identities on the identity service: the second address off the organisation's host that the
-    /// token goes to (see docs/agents/platform.md, "Azure DevOps client"). Only person mentions use it.
+    /// The organisation's key in the snapshot store and the settings, the same for all its projects: what is stored under it
+    /// alone is the organisation's. A project's is <see cref="Key"/>.
     /// </summary>
-    public IdentitiesClient Identities { get; }
+    public string CacheKey => Session.CacheKey;
 
-    /// <summary>The search of work items, code and wiki pages (the search service).</summary>
-    public SearchClient Search { get; }
+    /// <inheritdoc cref="OrganisationSession.Descriptors"/>
+    public PersonDescriptors Descriptors => Session.Descriptors;
 
-    /// <summary>The connection key in the snapshot store: the organisation's base URL.</summary>
-    public string CacheKey => Organization.BaseUri.AbsoluteUri;
+    /// <inheritdoc cref="OrganisationSession.SignInNames"/>
+    public PersonSignInNames SignInNames => Session.SignInNames;
 
-    /// <summary>
-    /// The signed-in user's identity id (votes, "created by me", "needs my review"): the saved one, else
-    /// <see cref="GetSignedInUserAsync"/>'s.
-    /// </summary>
-    public async Task<Guid> GetUserIdAsync(CancellationToken cancellationToken = default) =>
-        UserId is { } known ? known : (await GetSignedInUserAsync(cancellationToken)).Id;
+    /// <inheritdoc cref="OrganisationSession.IdentityNames"/>
+    public IdentityNames IdentityNames => Session.IdentityNames;
 
-    /// <summary>
-    /// Who is signed in, from <c>connectionData</c>: asked once and kept for the connection (one request shared by
-    /// every caller; each caller's token only stops its own wait). A failed ask is not kept, so the next call tries again.
-    /// </summary>
-    public Task<SignedInUser> GetSignedInUserAsync(CancellationToken cancellationToken = default)
-    {
-        lock (_gate)
-        {
-            if (_meLoad is null || _meLoad.IsFaulted || _meLoad.IsCanceled)
-            {
-                _meLoad = LoadSignedInUserAsync();
-            }
+    /// <inheritdoc cref="OrganisationSession.UserId"/>
+    public Guid? UserId => Session.UserId;
 
-            return _meLoad.WaitAsync(cancellationToken);
-        }
-    }
+    /// <inheritdoc cref="OrganisationSession.UserDescriptor"/>
+    public string? UserDescriptor => Session.UserDescriptor;
 
-    /// <summary>
-    /// The signed-in user's display name (saved, or from the connection check), once known: a mention of them shows it
-    /// when the pull request carries them nowhere else.
-    /// </summary>
-    public string? UserName
-    {
-        get
-        {
-            lock (_gate)
-            {
-                return _userName;
-            }
-        }
-    }
+    /// <inheritdoc cref="OrganisationSession.UserName"/>
+    public string? UserName => Session.UserName;
 
-    /// <summary>Records the user id (and subject descriptor and name, when sent) a connection check returned.</summary>
-    internal void SetUserId(Guid id, string? descriptor = null, string? name = null)
-    {
-        if (id == Guid.Empty)
-        {
-            return;
-        }
+    /// <inheritdoc cref="OrganisationSession.Core"/>
+    public CoreClient Core => Session.Core;
 
-        lock (_gate)
-        {
-            _userId = id;
-            if (!string.IsNullOrWhiteSpace(descriptor))
-            {
-                _userDescriptor = descriptor;
-            }
+    /// <inheritdoc cref="OrganisationSession.Work"/>
+    public WorkClient Work => Session.Work;
 
-            if (!string.IsNullOrWhiteSpace(name))
-            {
-                _userName = name;
-            }
-        }
-    }
+    /// <inheritdoc cref="OrganisationSession.Tests"/>
+    public TestClient Tests => Session.Tests;
 
-    // Shared by every caller, so it runs to the end whoever stops waiting; it is one small request.
-    private async Task<SignedInUser> LoadSignedInUserAsync()
-    {
-        var data = await Core.GetConnectionDataAsync(CancellationToken.None);
-        SetUserId(data.AuthenticatedUser.Id, data.AuthenticatedUser.SubjectDescriptor, data.AuthenticatedUser.DisplayName);
-        return new SignedInUser(data.AuthenticatedUser.Id, data.AuthenticatedUser.UniqueName);
-    }
+    /// <inheritdoc cref="OrganisationSession.Pipelines"/>
+    public PipelinesClient Pipelines => Session.Pipelines;
+
+    /// <inheritdoc cref="OrganisationSession.Approvals"/>
+    public ApprovalsClient Approvals => Session.Approvals;
+
+    /// <inheritdoc cref="OrganisationSession.Avatars"/>
+    public AvatarClient Avatars => Session.Avatars;
+
+    /// <inheritdoc cref="OrganisationSession.Identities"/>
+    public IdentitiesClient Identities => Session.Identities;
+
+    /// <inheritdoc cref="OrganisationSession.Search"/>
+    public SearchClient Search => Session.Search;
+
+    /// <inheritdoc cref="OrganisationSession.GetUserIdAsync"/>
+    public Task<Guid> GetUserIdAsync(CancellationToken cancellationToken = default) => Session.GetUserIdAsync(cancellationToken);
+
+    /// <inheritdoc cref="OrganisationSession.GetSignedInUserAsync"/>
+    public Task<SignedInUser> GetSignedInUserAsync(CancellationToken cancellationToken = default) => Session.GetSignedInUserAsync(cancellationToken);
+
+    /// <inheritdoc cref="OrganisationSession.SetUserId"/>
+    internal void SetUserId(Guid id, string? descriptor = null, string? name = null) => Session.SetUserId(id, descriptor, name);
 }
-
-/// <summary>Who is signed in.</summary>
-/// <param name="Id">The identity id (<c>authenticatedUser.id</c>): reviewer ids, <c>System.AssignedTo.id</c>.</param>
-/// <param name="UniqueName">The sign-in name identity fields such as <c>System.AssignedTo</c> take; null when Azure DevOps sends none.</param>
-public sealed record SignedInUser(Guid Id, string? UniqueName);

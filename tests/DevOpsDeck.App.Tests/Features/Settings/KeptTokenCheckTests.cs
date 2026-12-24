@@ -31,7 +31,7 @@ public class KeptTokenCheckTests
 
         // The same store with nothing in memory, as after a restart, on the next day.
         var connection = test.Services.Connection;
-        var restarted = new TokenAccess(() => connection.Current, test.Snapshots, test.Time);
+        var restarted = new TokenAccess(() => connection.Primary, test.Snapshots, test.Time);
         await Assert.That(restarted.LastCheck).IsNull();
         await restarted.ReadCheckAsync();
 
@@ -55,7 +55,7 @@ public class KeptTokenCheckTests
     {
         using var test = Connected();
         var connection = test.Services.Connection;
-        var current = connection.Current!;
+        var current = connection.Primary!;
         await connection.TokenAccess.CheckAsync();
 
         // The page is open, and reads the stored check as soon as it hears that the one in memory is gone.

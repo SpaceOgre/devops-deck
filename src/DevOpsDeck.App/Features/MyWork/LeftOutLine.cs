@@ -57,7 +57,7 @@ public sealed partial class LeftOutLine : ObservableObject, IDisposable
 
     private List<AccessArea> Areas(AppSettings settings)
     {
-        var hidden = _registry.LeftOutAreas(_services.Connection.Current).Concat(HomeBlocks.LeftOut(settings).Select(b => b.Area)).ToHashSet();
+        var hidden = _registry.LeftOutAreas(_services.Connection.Primary).Concat(HomeBlocks.LeftOut(settings).Select(b => b.Area)).ToHashSet();
         return [.. AccessArea.All.Where(hidden.Contains)];
     }
 }

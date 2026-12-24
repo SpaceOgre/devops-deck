@@ -185,7 +185,7 @@ public class AppDeployActionsTests
         using var fixtures = new DefaultFixtures();
         using var test = fixtures.Services();
         test.Services.Connection.LoadSaved();
-        var current = test.Services.Connection.Current!;
+        var current = test.Services.Connection.Primary!;
         var deploy = current.Profile.Deployments!.Deploy!;
         var modes = deploy.Modes!.Select(m => m.Name == "Docs"
             ? m with { Parts = [.. deploy.PartsOf(m), new DeployPart("smoke", "Smoke tests", false)] }

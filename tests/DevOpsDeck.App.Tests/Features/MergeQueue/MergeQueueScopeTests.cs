@@ -67,7 +67,7 @@ public class MergeQueueScopeTests
 
         // Left and opened again (a new page and lease on the same connection): the connection still knows it.
         page.OnHidden();
-        using var again = new MergeQueueViewModel(test.Services.Connection.Current!, test.Services);
+        using var again = new MergeQueueViewModel(test.Services.Connection.Primary!, test.Services);
         again.OnShown();
         await again.WhenLoadedAsync();
         await Assert.That(again.Panel.Groups.Select(g => g.Title)).IsEquivalentTo(
@@ -105,8 +105,8 @@ public class MergeQueueScopeTests
         await Assert.That(page.Panel.Detail.MakePriorityAction.CanRun).IsTrue();
 
         // Saved for this project: the next page starts on it, before and after its read.
-        var connection = test.Services.Connection.Current!;
-        var project = HiddenPipelines.KeyOf(connection.CacheKey, connection.ProjectId);
+        var connection = test.Services.Connection.Primary!;
+        var project = connection.Key.ToString();
         await Assert.That(test.Services.Settings.Current.MergeQueueOptions.ChosenIn(project))
             .IsEqualTo(new ChosenMergeQueueSetting(project, "orders-api", "main"));
         page.OnHidden();
@@ -128,8 +128,8 @@ public class MergeQueueScopeTests
         using var fixtures = new DefaultFixtures();
         using var test = fixtures.Services();
         test.Services.Connection.LoadSaved();
-        var connection = test.Services.Connection.Current!;
-        var project = HiddenPipelines.KeyOf(connection.CacheKey, connection.ProjectId);
+        var connection = test.Services.Connection.Primary!;
+        var project = connection.Key.ToString();
         test.Services.Settings.Update(s => s with { MergeQueue = s.MergeQueueOptions.WithChosen(project, "billing-web", "hotfix/2026.12") });
 
         using var page = await MergeQueuePageTests.OpenAsync(test);
@@ -386,8 +386,8 @@ public class MergeQueueScopeTests
         using var fixtures = new DefaultFixtures();
         using var test = fixtures.Services();
         test.Services.Connection.LoadSaved();
-        var connection = test.Services.Connection.Current!;
-        var project = HiddenPipelines.KeyOf(connection.CacheKey, connection.ProjectId);
+        var connection = test.Services.Connection.Primary!;
+        var project = connection.Key.ToString();
         test.Services.Settings.Update(s => s with { MergeQueue = s.MergeQueueOptions.WithChosen(project, "billing-web", "hotfix/2026.12") });
         using var page = await MergeQueuePageTests.OpenAsync(test);
 
@@ -435,8 +435,8 @@ public class MergeQueueScopeTests
         using var fixtures = new DefaultFixtures();
         using var test = fixtures.Services();
         test.Services.Connection.LoadSaved();
-        var connection = test.Services.Connection.Current!;
-        var project = HiddenPipelines.KeyOf(connection.CacheKey, connection.ProjectId);
+        var connection = test.Services.Connection.Primary!;
+        var project = connection.Key.ToString();
         test.Services.Settings.Update(s => s with
         {
             MergeQueue = s.MergeQueueOptions with { Chosen = [null!, new ChosenMergeQueueSetting(project, " ", "main"), new ChosenMergeQueueSetting(project, "orders-api", null!)] },

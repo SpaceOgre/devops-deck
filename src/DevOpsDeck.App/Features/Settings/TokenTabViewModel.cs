@@ -76,7 +76,7 @@ public sealed partial class TokenTabViewModel : ObservableObject, IDisposable
     [RelayCommand]
     public void ToggleScopes() => ShowsScopes = !ShowsScopes;
 
-    public bool IsConnected => _services.Connection.Current is not null;
+    public bool IsConnected => _services.Connection.Primary is not null;
 
     /// <summary><c>checked 12:41</c>, with the day when it was not today and the project when it was another; or that nothing was yet.</summary>
     [ObservableProperty]
@@ -89,7 +89,7 @@ public sealed partial class TokenTabViewModel : ObservableObject, IDisposable
 
     /// <summary>Where the two Microsoft services beside the organisation's own address are, which the token is sent to.</summary>
     public string IdentityHostNote =>
-        $"Profile pictures (Graph) and the names of mentioned people (Identity) are read from vssps.dev.azure.com/{_services.Connection.Current?.Organization.Name}.";
+        $"Profile pictures (Graph) and the names of mentioned people (Identity) are read from vssps.dev.azure.com/{_services.Connection.Primary?.Organization.Name}.";
 
     /// <summary>Why the last check could not check any scope, or null.</summary>
     [ObservableProperty]
@@ -140,7 +140,7 @@ public sealed partial class TokenTabViewModel : ObservableObject, IDisposable
     [RelayCommand(CanExecute = nameof(IsConnected))]
     private async Task OpenTokensAsync()
     {
-        if (_services.Connection.Current is { } connection)
+        if (_services.Connection.Primary is { } connection)
         {
             await _services.Actions.RunAsync(OpenTokensPage.Create(connection.Organization, _services.Launcher.OpenAsync));
         }
@@ -170,10 +170,10 @@ public sealed partial class TokenTabViewModel : ObservableObject, IDisposable
 
     private async Task LoadAsync()
     {
-        var connection = _services.Connection.Current;
+        var connection = _services.Connection.Primary;
         await _services.Connection.TokenAccess.ReadCheckAsync();
         var writes = await _services.Connection.TokenAccess.ReadWritesAsync();
-        if (!ReferenceEquals(connection, _services.Connection.Current))
+        if (!ReferenceEquals(connection, _services.Connection.Primary))
         {
             return;
         }
@@ -208,7 +208,7 @@ public sealed partial class TokenTabViewModel : ObservableObject, IDisposable
     {
         var at = Local(check.At);
         var time = at.ToString(at.Date == Local(_services.Time.GetUtcNow()).Date ? "HH:mm" : "d MMM HH:mm", CultureInfo.InvariantCulture);
-        return check.Project is { } project && project != _services.Connection.Current?.Project ? $"{time} in {project}" : time;
+        return check.Project is { } project && project != _services.Connection.Primary?.Project ? $"{time} in {project}" : time;
     }
 
     private string Day(DateTimeOffset at) => Local(at).ToString("d MMM", CultureInfo.InvariantCulture);

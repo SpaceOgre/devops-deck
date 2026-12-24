@@ -262,10 +262,10 @@ public class SettingsPageTests
                 return;
             }
 
-            var before = shell.Services.Connection.Current;
+            var before = shell.Services.Connection.Primary;
             Keys.Press(window, Key.Escape, RawInputModifiers.None);
             await Layouts.SettleAsync(window);
-            if (dialog.IsOpen || !ReferenceEquals(before, shell.Services.Connection.Current))
+            if (dialog.IsOpen || !ReferenceEquals(before, shell.Services.Connection.Primary))
             {
                 found.Add("Esc did not close it, or something changed");
             }
@@ -307,10 +307,10 @@ public class SettingsPageTests
                 }
             }
 
-            var before = shell.Services.Connection.Current;
+            var before = shell.Services.Connection.Primary;
             Keys.Press(window, Key.Escape, RawInputModifiers.None);
             await Layouts.SettleAsync(window);
-            if (dialog.IsOpen || !ReferenceEquals(before, shell.Services.Connection.Current))
+            if (dialog.IsOpen || !ReferenceEquals(before, shell.Services.Connection.Primary))
             {
                 found.Add("Esc did not close it, or something changed");
             }
@@ -324,7 +324,7 @@ public class SettingsPageTests
     {
         var problems = await InSettings(async (window, shell, found) =>
         {
-            var before = shell.Services.Connection.Current;
+            var before = shell.Services.Connection.Primary;
             shell.StartAction(Disconnect.ActionName);
             await Layouts.SettleAsync(window);
             if (!shell.Services.Actions.IsConfirming || window.FocusManager?.GetFocusedElement() is not Button { Name: ConfirmDialog.CancelPart })
@@ -334,7 +334,7 @@ public class SettingsPageTests
 
             Keys.Press(window, Key.Enter, RawInputModifiers.None);
             await Layouts.SettleAsync(window);
-            if (shell.Services.Actions.IsConfirming || !ReferenceEquals(before, shell.Services.Connection.Current))
+            if (shell.Services.Actions.IsConfirming || !ReferenceEquals(before, shell.Services.Connection.Primary))
             {
                 found.Add("Enter did not close it, or something changed");
             }
@@ -370,10 +370,10 @@ public class SettingsPageTests
                 found.Add($"Change ends at {bottom} in a window of {window.ClientSize.Height}");
             }
 
-            var before = shell.Services.Connection.Current;
+            var before = shell.Services.Connection.Primary;
             Keys.Press(window, Key.Enter, RawInputModifiers.None);
             await Layouts.SettleAsync(window);
-            if (!shell.Services.ChangeProject.IsOpen || !ReferenceEquals(before, shell.Services.Connection.Current))
+            if (!shell.Services.ChangeProject.IsOpen || !ReferenceEquals(before, shell.Services.Connection.Primary))
             {
                 found.Add("Enter in the project box changed the project");
             }

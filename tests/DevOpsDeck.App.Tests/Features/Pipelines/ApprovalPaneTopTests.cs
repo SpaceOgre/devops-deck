@@ -270,7 +270,7 @@ public class ApprovalPaneTopTests
         using var fixtures = new DefaultFixtures(otherTeam: true);
         using var test = fixtures.Services();
         test.Services.Connection.LoadSaved();
-        using var panel = new ApprovalPanel(test.Services.Connection.Current!, test.Services);
+        using var panel = new ApprovalPanel(test.Services.Connection.Primary!, test.Services);
         await panel.WhenLoadedAsync();
         panel.Detail.Selected = panel.VisibleRows()[0];
         await panel.Detail.WhenReadAsync();
@@ -347,7 +347,7 @@ public class ApprovalPaneTopTests
     private static async Task<DeploymentsViewModel> OpenAsync(TestServices test)
     {
         test.Services.Connection.LoadSaved();
-        var page = new DeploymentsViewModel(test.Services.Connection.Current!, test.Services, null);
+        var page = new DeploymentsViewModel(test.Services.Connection.Primary!, test.Services, null);
         page.OnShown();
         await page.WhenLoadedAsync();
         return page;

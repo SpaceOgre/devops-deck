@@ -127,7 +127,7 @@ public class TokenCheckTests
 
         await CheckAsync(test);
 
-        var organisation = test.Services.Connection.Current!.Organization;
+        var organisation = test.Services.Connection.Primary!.Organization;
         foreach (var request in handler.Requests)
         {
             var uri = request.RequestUri!;
@@ -285,7 +285,7 @@ public class TokenCheckTests
 
         var opened = test.Launcher.Opened.Single();
         await Assert.That(opened.AbsoluteUri).IsEqualTo("https://dev.azure.com/sample-org/_usersSettings/tokens");
-        await Assert.That(test.Services.Connection.Current!.Organization.Owns(opened)).IsTrue();
+        await Assert.That(test.Services.Connection.Primary!.Organization.Owns(opened)).IsTrue();
     }
 
     [Test]

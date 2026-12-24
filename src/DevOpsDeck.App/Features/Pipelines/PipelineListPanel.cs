@@ -65,9 +65,9 @@ public sealed partial class PipelineListPanel : ObservableObject, IDisposable
         Opener = opener;
         _sync = services.Sync;
         _settings = services.Settings;
-        _projectKey = HiddenPipelines.KeyOf(connection.CacheKey, connection.ProjectId);
+        _projectKey = connection.Key.ToString();
         Entries = new(_entries);
-        Detail = new PipelineDetailViewModel(this, services.Actions, services.Launcher, () => _visible, () => services.Connection.Current);
+        Detail = new PipelineDetailViewModel(this, services.Actions, services.Launcher, () => _visible, () => services.Connection.Primary);
         RefreshCommand = new RelayCommand(Refresh);
     }
 

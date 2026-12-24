@@ -54,7 +54,7 @@ public sealed partial class MyWorkViewModel : ObservableObject, IPageLifecycle, 
         LeftOut = leftOut;
         LeftOut?.PropertyChanged += OnLeftOutChanged;
         _services = services;
-        _current = connection.Current;
+        _current = connection.Primary;
         Blocks = [];
         ShowBlocks(services.Settings.Current);
         KeepSelection();
@@ -166,7 +166,7 @@ public sealed partial class MyWorkViewModel : ObservableObject, IPageLifecycle, 
     // What Azure DevOps refuses changed. The user's own change of the blocks builds the page again instead.
     private void OnSettingsChanged(object? sender, AppSettings settings)
     {
-        if (_isDisposed || !ReferenceEquals(_current, _connection.Current))
+        if (_isDisposed || !ReferenceEquals(_current, _connection.Primary))
         {
             return;
         }
@@ -281,13 +281,13 @@ public sealed partial class MyWorkViewModel : ObservableObject, IPageLifecycle, 
 
     /// <summary>The signed-in user, for their avatar.</summary>
     public PersonKey Me => PersonKey.Of(
-        _connection.Current?.UserId, _connection.SignedInAs ?? string.Empty, descriptor: _connection.SignedInDescriptor ?? _connection.Current?.UserDescriptor);
+        _connection.Primary?.UserId, _connection.SignedInAs ?? string.Empty, descriptor: _connection.SignedInDescriptor ?? _connection.Primary?.UserDescriptor);
 
-    public string Organization => _connection.Current?.Organization.Name ?? string.Empty;
+    public string Organization => _connection.Primary?.Organization.Name ?? string.Empty;
 
-    public string Project => _connection.Current?.Project ?? string.Empty;
+    public string Project => _connection.Primary?.Project ?? string.Empty;
 
-    public string Team => _connection.Current?.Team ?? string.Empty;
+    public string Team => _connection.Primary?.Team ?? string.Empty;
 
     /// <summary>The three whole, for the line's tooltip: a narrow list cuts them.</summary>
     public string ConnectionLine => $"{Organization} / {Project} · {Team}";

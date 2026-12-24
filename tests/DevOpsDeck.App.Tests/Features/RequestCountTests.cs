@@ -200,12 +200,12 @@ public class RequestCountTests
         using var fixtures = new DefaultFixtures();
         using var test = fixtures.Services();
         test.Services.Connection.LoadSaved();
-        using var page = new DeploymentsViewModel(test.Services.Connection.Current!, test.Services);
+        using var page = new DeploymentsViewModel(test.Services.Connection.Primary!, test.Services);
 
         page.OnShown();
         await page.WhenLoadedAsync();
         var source = page.Targets.Lists!.Source;
-        var approvals = ApprovalLists.Peek(test.Services.Connection.Current!)!.Source;
+        var approvals = ApprovalLists.Peek(test.Services.Connection.Primary!)!.Source;
         var parked = await source.ParkedAsync(0);
         var approvalsParked = await approvals.ParkedAsync(0);
         var shown = fixtures.Requests.Count;
@@ -221,7 +221,7 @@ public class RequestCountTests
         await Assert.That(shown).IsEqualTo(31 + 11 + 1 - 4);
         await Assert.That(refreshed).IsEqualTo(14 + 7 - 4);
         page.OnHidden();
-        await Assert.That(DeploymentLists.Peek(test.Services.Connection.Current!)).IsNull();
+        await Assert.That(DeploymentLists.Peek(test.Services.Connection.Primary!)).IsNull();
     }
 
     [Test]
@@ -508,7 +508,7 @@ public class RequestCountTests
         using var fixtures = new DefaultFixtures(withApprovals: false);
         using var test = fixtures.Services();
         test.Services.Connection.LoadSaved();
-        using var page = new PullRequestsViewModel(test.Services.Connection.Current!, test.Services);
+        using var page = new PullRequestsViewModel(test.Services.Connection.Primary!, test.Services);
         page.OnShown();
         await page.WhenLoadedAsync();
         static bool Abandoned(string r) => r.Contains("searchCriteria.status=abandoned", StringComparison.Ordinal);
@@ -805,7 +805,7 @@ public class RequestCountTests
         using var fixtures = new DefaultFixtures(withApprovals: false);
         using var test = fixtures.Services();
         test.Services.Connection.LoadSaved();
-        using var page = new PipelinesViewModel(test.Services.Connection.Current!, test.Services);
+        using var page = new PipelinesViewModel(test.Services.Connection.Primary!, test.Services);
         page.OnShown();
         await page.WhenLoadedAsync();
 
@@ -843,7 +843,7 @@ public class RequestCountTests
         using var fixtures = new DefaultFixtures(withApprovals: false);
         using var test = fixtures.Services();
         test.Services.Connection.LoadSaved();
-        using var page = new PipelinesViewModel(test.Services.Connection.Current!, test.Services);
+        using var page = new PipelinesViewModel(test.Services.Connection.Primary!, test.Services);
         page.OnShown();
         await page.WhenLoadedAsync();
         await Assert.That(page.StartAction("select-run:9120")).IsTrue();
@@ -1391,7 +1391,7 @@ public class RequestCountTests
         using var fixtures = new DefaultFixtures();
         using var test = fixtures.Services();
         test.Services.Connection.LoadSaved();
-        using var page = new ReleasesViewModel(test.Services.Connection.Current!, test.Services);
+        using var page = new ReleasesViewModel(test.Services.Connection.Primary!, test.Services);
         page.OnShown();
         await page.WhenLoadedAsync();
         var afterFirst = fixtures.Requests.Count;
@@ -1441,7 +1441,7 @@ public class RequestCountTests
         using var fixtures = new DefaultFixtures();
         using var test = fixtures.Services();
         test.Services.Connection.LoadSaved();
-        using var page = new ReleasesViewModel(test.Services.Connection.Current!, test.Services);
+        using var page = new ReleasesViewModel(test.Services.Connection.Primary!, test.Services);
         page.OnShown();
         await page.WhenLoadedAsync();
         var releases = page.Board.Lists!.Source;
@@ -2044,7 +2044,7 @@ public class RequestCountTests
         using var fixtures = new DefaultFixtures();
         using var test = fixtures.Services();
         test.Services.Connection.LoadSaved();
-        using var page = new ReleasesViewModel(test.Services.Connection.Current!, test.Services);
+        using var page = new ReleasesViewModel(test.Services.Connection.Primary!, test.Services);
         page.OnShown();
         await page.WhenLoadedAsync();
         await Assert.That(page.StartAction("select-version:v2.9.0")).IsTrue();
@@ -2128,7 +2128,7 @@ public class RequestCountTests
         using var fixtures = new DefaultFixtures();
         using var test = fixtures.Services();
         test.Services.Connection.LoadSaved();
-        using var page = new ReleasesViewModel(test.Services.Connection.Current!, test.Services);
+        using var page = new ReleasesViewModel(test.Services.Connection.Primary!, test.Services);
         page.OnShown();
         await page.WhenLoadedAsync();
         await Assert.That(page.StartAction("select-version:v2.8.0")).IsTrue();

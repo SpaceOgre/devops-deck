@@ -33,17 +33,17 @@ public class ClearCacheTests
             "Deleted from this computer:\nstored lists of sample-org\nprofile pictures of sample-org\nwrites seen with the token on sample-org\nfiles written for Send to Claude\n\n"
             + "Kept: token pat/sample-org, connection sample-org · Sample Project · Sample Project Team, settings\n\n"
             + "Nothing is sent to Azure DevOps; the pages read everything again.");
-        var before = test.Services.Connection.Current;
+        var before = test.Services.Connection.Primary;
         test.Services.Actions.Cancel();
         await cancelled;
-        await Assert.That(test.Services.Connection.Current).IsSameReferenceAs(before);
+        await Assert.That(test.Services.Connection.Primary).IsSameReferenceAs(before);
     }
 
     [Test]
     public async Task Confirmed_it_deletes_this_connections_cache_and_keeps_the_rest()
     {
         using var test = Connected();
-        var before = test.Services.Connection.Current!;
+        var before = test.Services.Connection.Primary!;
         var key = before.CacheKey;
         var now = test.Time.GetUtcNow();
         await test.Snapshots.SetAsync(key, "pull-requests", new ItemList([]), now, SyncTestJsonContext.Default.ItemList);
@@ -69,7 +69,7 @@ public class ClearCacheTests
         // The token, the saved connection and the settings stay; the connection is a new one on the same organisation.
         await Assert.That(test.Secrets.Read("pat/sample-org")).IsEqualTo(SampleJson.Token);
         await Assert.That(test.Services.Settings.Current).IsEqualTo(settingsBefore);
-        var after = test.Services.Connection.Current!;
+        var after = test.Services.Connection.Primary!;
         await Assert.That(after).IsNotSameReferenceAs(before);
         await Assert.That(after.CacheKey).IsEqualTo(key);
         await Assert.That(after.Project).IsEqualTo(before.Project);
@@ -82,7 +82,7 @@ public class ClearCacheTests
     public async Task It_stops_the_sources_first_so_a_refresh_in_flight_writes_nothing_back()
     {
         using var test = Connected();
-        var key = test.Services.Connection.Current!.CacheKey;
+        var key = test.Services.Connection.Primary!.CacheKey;
         var fetchStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var source = test.Sync.Create(new SyncSourceOptions("items", TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(5)), key,

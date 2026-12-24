@@ -80,7 +80,7 @@ public sealed class AvatarSource : IAvatarSource, IDisposable
     private int _generation;
     private PersonDescriptors? _listening;
 
-    /// <param name="connection">The connection in use (<see cref="ConnectionService.Current"/>), or null.</param>
+    /// <param name="connection">The connection in use (<see cref="ConnectionService.Primary"/>), or null.</param>
     /// <param name="store">Where pictures are kept between runs (the snapshot store).</param>
     /// <param name="time">The clock the cache ages run on.</param>
     /// <param name="decode">Turns PNG, JPEG or GIF bytes into a picture (tests pass their own); null when it cannot.</param>

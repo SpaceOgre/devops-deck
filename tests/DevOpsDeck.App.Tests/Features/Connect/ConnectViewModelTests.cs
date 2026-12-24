@@ -79,7 +79,7 @@ public class ConnectViewModelTests
         await PickAsync(connect, "Sample Project");
         await Assert.That(connect.SelectedTeam!.Name).IsEqualTo("Sample Project Team");
         await Assert.That(connect.SaveCommand.CanExecute(null)).IsTrue();
-        await Assert.That(test.Services.Connection.Current).IsNull();
+        await Assert.That(test.Services.Connection.Primary).IsNull();
         await Assert.That(test.Secrets.Read("pat/sample-org")).IsNull();
     }
 
@@ -244,7 +244,7 @@ public class ConnectViewModelTests
         await Assert.That(test.Secrets.Read("pat/sample-org") == SampleJson.Token).IsTrue();
         var settings = await File.ReadAllTextAsync(test.Services.Paths.SettingsFile);
         await Assert.That(settings.Contains(SampleJson.Token, StringComparison.Ordinal)).IsFalse();
-        await Assert.That(test.Services.Connection.Current!.Team).IsEqualTo("Sample Project Team");
+        await Assert.That(test.Services.Connection.Primary!.Team).IsEqualTo("Sample Project Team");
         await Assert.That(connect.Token.Length).IsEqualTo(0);
         await Assert.That(navigator.CurrentPageKey).IsEqualTo(MainWindowViewModel.HomePage);
     }
@@ -270,7 +270,7 @@ public class ConnectViewModelTests
         Directory.Delete(settings);
         await Assert.That(connect.SaveCommand.CanExecute(null)).IsTrue();
         await connect.SaveAsync();
-        await Assert.That(test.Services.Connection.Current!.Project).IsEqualTo("Sample Project");
+        await Assert.That(test.Services.Connection.Primary!.Project).IsEqualTo("Sample Project");
     }
 
     [Test]
@@ -335,7 +335,7 @@ public class ConnectViewModelTests
 
         // Kept with the connection, so it is there after a restart.
         await test.Services.Connection.TokenAccess.Saved;
-        var next = new TokenAccess(() => test.Services.Connection.Current, test.Snapshots, test.Time);
+        var next = new TokenAccess(() => test.Services.Connection.Primary, test.Snapshots, test.Time);
         await next.ReadCheckAsync();
         await Assert.That(next.LastCheck!.For(TokenScopes.TestManagement).Seen).IsEqualTo(ScopeSeen.Refused);
     }
@@ -380,7 +380,7 @@ public class ConnectViewModelTests
         await Assert.That(connect.SelectedTeam!.Name).IsEqualTo("Alpha Team");
         await connect.SaveAsync();
 
-        await Assert.That(test.Services.Connection.Current!.Profile.MergeQueue!.StatusContext).IsEqualTo("release-train/position");
+        await Assert.That(test.Services.Connection.Primary!.Profile.MergeQueue!.StatusContext).IsEqualTo("release-train/position");
         await Assert.That(test.Services.Connection.ProfileDocument).Contains("Team profile");
         await Assert.That(test.Services.Actions.LastResult!.Message).Contains("Applied Team profile.");
         await Assert.That(navigator.CurrentPageKey).IsEqualTo(MainWindowViewModel.HomePage);
@@ -422,7 +422,7 @@ public class ConnectViewModelTests
 
         await Assert.That(connect.ImportNotice).IsEqualTo($"Team profile is made for {its}, so it is not used.");
         await connect.SaveAsync();
-        await Assert.That(test.Services.Connection.Current!.Profile).IsEqualTo(ConnectionProfile.None);
+        await Assert.That(test.Services.Connection.Primary!.Profile).IsEqualTo(ConnectionProfile.None);
         await Assert.That(test.Services.Connection.ProfileDocument).IsNull();
         await Assert.That(test.Services.Actions.LastResult?.Message.Contains("Applied", StringComparison.Ordinal) == true).IsFalse();
     }
@@ -472,7 +472,7 @@ public class ConnectViewModelTests
         await connect.CheckTokenAsync();
         await PickAsync(connect, "Sample Project");
         await connect.SaveAsync();
-        await Assert.That(test.Services.Connection.Current!.Profile).IsEqualTo(ConnectionProfile.None);
+        await Assert.That(test.Services.Connection.Primary!.Profile).IsEqualTo(ConnectionProfile.None);
     }
 
     [Test]
@@ -501,8 +501,8 @@ public class ConnectViewModelTests
 
         await connect.UseProfileAsync(await WriteProfileAsync(folder, address, "Sample Project", "Sample Project Team"));
 
-        await Assert.That(test.Services.Connection.Current!.Profile.MergeQueue!.StatusContext).IsEqualTo("release-train/position");
-        await Assert.That(test.Services.Connection.Current.Organization.BaseUri.AbsoluteUri).IsEqualTo(Address + "/");
+        await Assert.That(test.Services.Connection.Primary!.Profile.MergeQueue!.StatusContext).IsEqualTo("release-train/position");
+        await Assert.That(test.Services.Connection.Primary.Organization.BaseUri.AbsoluteUri).IsEqualTo(Address + "/");
         await Assert.That(test.Handler.Requests).IsEmpty();
         await Assert.That(navigator.CurrentPageKey).IsEqualTo(MainWindowViewModel.SettingsPage);
     }
@@ -514,7 +514,7 @@ public class ConnectViewModelTests
     {
         using var test = Connected();
         await KeepAListAsync(test);
-        var before = test.Services.Connection.Current;
+        var before = test.Services.Connection.Primary;
         var settings = await File.ReadAllTextAsync(test.Services.Paths.SettingsFile);
         using var connect = Create(test, out var navigator);
         await ToProjectStepAsync(connect, OtherAddress);
@@ -528,7 +528,7 @@ public class ConnectViewModelTests
         await Assert.That(navigator.CurrentPageKey).IsEqualTo(MainWindowViewModel.SettingsPage);
         await Assert.That(connect.Token.Length).IsEqualTo(0);
         await Assert.That(connect.Step).IsEqualTo(ConnectStep.Organisation);
-        await Assert.That(test.Services.Connection.Current).IsSameReferenceAs(before);
+        await Assert.That(test.Services.Connection.Primary).IsSameReferenceAs(before);
         await Assert.That(test.Secrets.Read("pat/sample-org") == SampleJson.Token).IsTrue();
         await Assert.That(test.Secrets.Read("pat/other-org") is null).IsTrue();
         await Assert.That(await HasTheListAsync(test)).IsTrue();
@@ -557,7 +557,7 @@ public class ConnectViewModelTests
         var saving = connect.SaveAsync();
         await Assert.That(test.Services.Actions.Pending).IsNull();
         await saving;
-        await Assert.That(test.Services.Connection.Current!.Organization.Name).IsEqualTo("other-org");
+        await Assert.That(test.Services.Connection.Primary!.Organization.Name).IsEqualTo("other-org");
         await Assert.That(test.Secrets.Read("pat/sample-org") is null).IsTrue();
         await Assert.That(await HasTheListAsync(test)).IsFalse();
         await Assert.That(test.Services.Connection.ProfileDocument).IsNull();
@@ -595,7 +595,7 @@ public class ConnectViewModelTests
         await save;
 
         await Assert.That(plan.DiscardedAfterTheSave).IsEqualTo(discard ? true : null);
-        await Assert.That(test.Services.Connection.Current!.Organization.Name).IsEqualTo(discard ? "other-org" : "sample-org");
+        await Assert.That(test.Services.Connection.Primary!.Organization.Name).IsEqualTo(discard ? "other-org" : "sample-org");
     }
 
     [Test]
@@ -643,7 +643,7 @@ public class ConnectViewModelTests
         await connect.SaveAsync();
 
         await Assert.That(test.Services.Connection.ProfileDocument).IsEqualTo(KeptProfileText);
-        await Assert.That(test.Services.Connection.Current!.Profile.MergeQueue!.StatusContext).IsEqualTo("queue/one");
+        await Assert.That(test.Services.Connection.Primary!.Profile.MergeQueue!.StatusContext).IsEqualTo("queue/one");
         await Assert.That(await HasTheListAsync(test)).IsTrue();
     }
 
@@ -704,7 +704,7 @@ public class ConnectViewModelTests
         var saving = connect.SaveAsync();
         await Assert.That(test.Services.Actions.Pending).IsNull();
         await saving;
-        await Assert.That(test.Services.Connection.Current!.Project).IsEqualTo(project);
+        await Assert.That(test.Services.Connection.Primary!.Project).IsEqualTo(project);
         await Assert.That(test.Services.Connection.ProfileDocument).IsNull();
     }
 
@@ -728,7 +728,7 @@ public class ConnectViewModelTests
         await PickAsync(connect, "Sample Project");
 
         await Assert.That(connect.StartAction("connect")).IsFalse();
-        await Assert.That(test.Services.Connection.Current).IsNull();
+        await Assert.That(test.Services.Connection.Primary).IsNull();
         await Assert.That(connect.StartAction("another-organisation")).IsTrue();
         await Assert.That(connect.Token.Length).IsEqualTo(0);
         await Assert.That(connect.Step).IsEqualTo(ConnectStep.Organisation);
@@ -800,7 +800,7 @@ public class ConnectViewModelTests
     // A plan made for some other project; it notes whether the new connection was in place when it was dropped.
     private sealed class OtherPlan(TestServices test, bool isPersonal = false) : IUnsentDraft
     {
-        private readonly object? _before = test.Services.Connection.Current;
+        private readonly object? _before = test.Services.Connection.Primary;
 
         public bool? DiscardedAfterTheSave { get; private set; }
 
@@ -816,7 +816,7 @@ public class ConnectViewModelTests
 
         public bool BelongsTo(Uri organization, Guid projectId, Guid teamId) => isPersonal;
 
-        public void Discard() => DiscardedAfterTheSave = !ReferenceEquals(test.Services.Connection.Current, _before);
+        public void Discard() => DiscardedAfterTheSave = !ReferenceEquals(test.Services.Connection.Primary, _before);
 
         public string? PlannedFor(int workItemId) => null;
 

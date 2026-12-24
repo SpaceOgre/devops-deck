@@ -42,7 +42,7 @@ internal sealed class TestServices : IDisposable
             _http,
             new AdoHttpOptions { Delay = (_, _) => Task.CompletedTask, OnFailure = ex => Log.Warning("ado", LogText.Failure(ex)) },
             Log);
-        Avatars = new AvatarSource(() => connection.Current, Snapshots, Time, decode: _ => null, log: Log);
+        Avatars = new AvatarSource(() => connection.Primary, Snapshots, Time, decode: _ => null, log: Log);
         Services = new AppServices
         {
             Paths = paths,

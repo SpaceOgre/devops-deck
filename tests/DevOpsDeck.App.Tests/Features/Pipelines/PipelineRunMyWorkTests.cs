@@ -32,7 +32,7 @@ public class PipelineRunMyWorkTests
         var fixtures = new DefaultFixtures();
         var test = fixtures.Services();
         test.Services.Connection.LoadSaved();
-        var panel = new PipelineRunPanel(test.Services.Connection.Current!, test.Services);
+        var panel = new PipelineRunPanel(test.Services.Connection.Primary!, test.Services);
         await panel.WhenLoadedAsync();
         return (fixtures, test, panel);
     }
@@ -145,7 +145,7 @@ public class PipelineRunMyWorkTests
         var saved = new SettingsStore(test.Services.Paths.SettingsFile).Current.PipelineRunOptions;
 
         await Assert.That(saved.HiddenRuns!.Single()).IsEqualTo(
-            new HiddenRun(test.Services.Connection.Current!.CacheKey, row.Id, row.Snapshot!.FinishedAt!.Value));
+            new HiddenRun(test.Services.Connection.Primary!.CacheKey, row.Id, row.Snapshot!.FinishedAt!.Value));
         var file = await File.ReadAllTextAsync(test.Services.Paths.SettingsFile);
         await Assert.That(file).DoesNotContain(row.Name);
     }
@@ -265,7 +265,7 @@ public class PipelineRunMyWorkTests
         _ = test.Services.Settings.Update(s => s with
         {
             PipelineRuns = s.PipelineRunOptions.WithRunHidden(
-                new HiddenRun(test.Services.Connection.Current!.CacheKey, run.Id, run.FinishedAt!.Value), test.Time.GetUtcNow()),
+                new HiddenRun(test.Services.Connection.Primary!.CacheKey, run.Id, run.FinishedAt!.Value), test.Time.GetUtcNow()),
         });
 
         await test.Services.Connection.DisconnectAsync();

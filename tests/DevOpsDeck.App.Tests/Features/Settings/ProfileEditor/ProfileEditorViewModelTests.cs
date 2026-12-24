@@ -70,7 +70,7 @@ public class ProfileEditorViewModelTests
 
         await editor.ImportAsync();
 
-        await Assert.That(test.Services.Connection.Current!.Organization.Name).IsEqualTo("sample-org");
+        await Assert.That(test.Services.Connection.Primary!.Organization.Name).IsEqualTo("sample-org");
         await Assert.That(editor.HasProfile).IsEqualTo(applied);
         await Assert.That(navigator.CurrentPageKey).IsEqualTo(applied ? null : MainWindowViewModel.ConnectPage);
         await Assert.That(test.Services.Switcher.TakeStart()?.ProfilePath).IsEqualTo(applied ? null : path);
@@ -206,13 +206,13 @@ public class ProfileEditorViewModelTests
         await Assert.That(editor.IsDirty).IsFalse();
         await Assert.That(test.Services.Settings.Current.Connection!.ProfileDocument).IsEqualTo(WithReleasesAndDeployments);
         await Assert.That(test.Services.Connection.ProfileDocument).IsEqualTo(WithReleasesAndDeployments);
-        await Assert.That(DeploymentsFeature.IsAvailable(test.Services.Connection.Current)).IsTrue();
-        await Assert.That(ReleasesFeature.IsAvailable(test.Services.Connection.Current)).IsTrue();
+        await Assert.That(DeploymentsFeature.IsAvailable(test.Services.Connection.Primary)).IsTrue();
+        await Assert.That(ReleasesFeature.IsAvailable(test.Services.Connection.Primary)).IsTrue();
         await Assert.That(window.RailTop.Select(r => r.Key)).IsEquivalentTo(
             ["home", DeploymentsFeature.PageKey, ReleasesFeature.PageKey], CollectionOrdering.Any);
         await Assert.That(test.Services.Actions.LastResult!.Message).StartsWith("Profile applied. Deployments page appears. Releases page appears.");
-        await Assert.That(test.Services.Connection.Current!.Organization.BaseUri.AbsoluteUri).IsEqualTo("https://dev.azure.com/sample-org/");
-        await Assert.That(test.Services.Connection.Current!.Team).IsEqualTo("Sample Project Team");
+        await Assert.That(test.Services.Connection.Primary!.Organization.BaseUri.AbsoluteUri).IsEqualTo("https://dev.azure.com/sample-org/");
+        await Assert.That(test.Services.Connection.Primary!.Team).IsEqualTo("Sample Project Team");
 
         // Reloaded as a later start would: the kept text, not one written again.
         using var again = new ProfileEditorViewModel(test.Services, new RecordingNavigator());
@@ -221,8 +221,8 @@ public class ProfileEditorViewModelTests
         await Assert.That(editor.StartAction("profile:remove:versioning")).IsTrue();
         await Assert.That(editor.StartAction("profile:remove:deployments")).IsTrue();
         await Assert.That(editor.StartAction("profile:apply")).IsTrue();
-        await Assert.That(DeploymentsFeature.IsAvailable(test.Services.Connection.Current)).IsFalse();
-        await Assert.That(ReleasesFeature.IsAvailable(test.Services.Connection.Current)).IsFalse();
+        await Assert.That(DeploymentsFeature.IsAvailable(test.Services.Connection.Primary)).IsFalse();
+        await Assert.That(ReleasesFeature.IsAvailable(test.Services.Connection.Primary)).IsFalse();
         await Assert.That(window.RailTop.Select(r => r.Key)).IsEquivalentTo(["home"], CollectionOrdering.Any);
         await Assert.That(test.ReadLog()).Contains("profile: Applied a profile in Settings: 2 change(s).");
     }

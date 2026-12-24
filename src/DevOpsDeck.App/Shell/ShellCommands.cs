@@ -129,7 +129,7 @@ public sealed class ShellCommands(
     private IEnumerable<PaletteCommand> GoToGroup()
     {
         var group = new PaletteGroup(PaletteGroupKind.GoTo, "Go to", KindIcons.Home) { AllTitle = "All pages…" };
-        var pages = registry.AvailablePages(shell.Services.Connection.Current).ToList();
+        var pages = registry.AvailablePages(shell.Services.Connection.Primary).ToList();
         var commands = pages.Select((page, at) =>
         {
             var key = page.Key;

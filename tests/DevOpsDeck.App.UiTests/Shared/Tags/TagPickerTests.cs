@@ -195,7 +195,7 @@ public class TagPickerTests
                     break;
                 default:
                     var connection = shell.Services.Connection;
-                    connection.ApplyProfile(connection.Current!.Profile, null);
+                    connection.ApplyProfile(connection.Primary!.Profile, null);
                     break;
             }
 
@@ -268,7 +268,7 @@ public class TagPickerTests
         {
             await OpenAsync(window, shell, "pullrequests", "select-pull-request:4821");
             var connection = shell.Services.Connection;
-            var profile = connection.Current!.Profile;
+            var profile = connection.Primary!.Profile;
             connection.ApplyProfile(profile with { MergeQueue = profile.MergeQueue! with { PriorityLabel = "Backend" } }, null);
             await Layouts.SettleAsync(window);
             await OpenAsync(window, shell, "pullrequests", "select-pull-request:4821");

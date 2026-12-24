@@ -26,7 +26,7 @@ public class PipelineRunPaneTopViewTests
             using var fixtures = new DefaultFixtures();
             using var test = fixtures.Services();
             test.Services.Connection.LoadSaved();
-            using var page = new PipelinesViewModel(test.Services.Connection.Current!, test.Services, null);
+            using var page = new PipelinesViewModel(test.Services.Connection.Primary!, test.Services, null);
             page.OnShown();
             await page.WhenLoadedAsync();
             _ = page.StartAction("scope:everyone");

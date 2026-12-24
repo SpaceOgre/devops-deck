@@ -287,7 +287,7 @@ public class BacklogViewTests
     internal static async Task<SprintsViewModel> OpenAsync(TestServices test)
     {
         test.Services.Connection.LoadSaved();
-        var page = new SprintsViewModel(test.Services.Connection.Current!, test.Services);
+        var page = new SprintsViewModel(test.Services.Connection.Primary!, test.Services);
         page.OnShown();
         await page.WhenLoadedAsync();
         return page;

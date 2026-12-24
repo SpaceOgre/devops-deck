@@ -303,7 +303,7 @@ public class ProfilePickListsTests
         using var test = new TestServices(SampleJson.Organisation().Status("Sample%20Project/_apis/build/definitions", System.Net.HttpStatusCode.InternalServerError));
         SampleConnection.Seed(test);
         test.Services.Connection.LoadSaved();
-        var connection = test.Services.Connection.Current!;
+        var connection = test.Services.Connection.Primary!;
         var definitions = new PipelineDefinitions(connection, test.Snapshots, test.Time);
 
         await Assert.That(await definitions.GetAsync([], CancellationToken.None)).IsEmpty();

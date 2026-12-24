@@ -459,10 +459,10 @@ public class PipelinesViewTests
         using var fixtures = new DefaultFixtures(withApprovals: false);
         using var test = fixtures.Services();
         test.Services.Connection.LoadSaved();
-        using var project = ProjectPipelineRunLists.Acquire(test.Services.Connection.Current!, test.Services.Sync);
+        using var project = ProjectPipelineRunLists.Acquire(test.Services.Connection.Primary!, test.Services.Sync);
         await project.Value.WhenLoadedAsync();
         test.Services.Settings.Update(s => s with { PipelineRuns = s.PipelineRunOptions with { View = PipelinesPageView.Pipelines } });
-        using var page = new PipelinesViewModel(test.Services.Connection.Current!, test.Services, new PaneFocus());
+        using var page = new PipelinesViewModel(test.Services.Connection.Primary!, test.Services, new PaneFocus());
         page.OnShown();
         await page.WhenLoadedAsync();
         var list = page.PipelineList;

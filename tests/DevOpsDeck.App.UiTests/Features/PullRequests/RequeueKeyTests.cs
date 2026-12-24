@@ -47,7 +47,7 @@ public class RequeueKeyTests
                 return uri[..at] + "5a3c1e00-0000-4000-8000-000000000501/blobs/" + blob + query;
             };
             test.Services.Connection.LoadSaved();
-            using var page = new PullRequestsViewModel(test.Services.Connection.Current!, test.Services);
+            using var page = new PullRequestsViewModel(test.Services.Connection.Primary!, test.Services);
             var view = new PullRequestsView { DataContext = page };
             var window = new Window { Width = 1440, Height = 900, Content = view };
             window.Show();
@@ -213,7 +213,7 @@ public class RequeueKeyTests
             using var fixtures = new DefaultFixtures();
             using var test = fixtures.Services();
             test.Services.Connection.LoadSaved();
-            using var page = new MergeQueueViewModel(test.Services.Connection.Current!, test.Services);
+            using var page = new MergeQueueViewModel(test.Services.Connection.Primary!, test.Services);
             var view = new MergeQueueView { DataContext = page };
             var window = new Window { Width = 1440, Height = 900, Content = view };
             window.Show();

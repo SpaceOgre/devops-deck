@@ -225,7 +225,7 @@ public class DeploymentCardTests
         using var fixtures = new DefaultFixtures();
         using var test = fixtures.Services();
         test.Services.Connection.LoadSaved();
-        using var page = new DeploymentsViewModel(test.Services.Connection.Current!, test.Services);
+        using var page = new DeploymentsViewModel(test.Services.Connection.Primary!, test.Services);
         page.OnShown();
         await page.WhenLoadedAsync();
         DeploymentTargetRowViewModel Row(string key) => page.Targets.VisibleRows().Single(r => r.Key == key);
@@ -301,7 +301,7 @@ public class DeploymentCardTests
         using var fixtures = new DefaultFixtures();
         using var test = fixtures.Services();
         test.Services.Connection.LoadSaved();
-        using var page = new DeploymentsViewModel(test.Services.Connection.Current!, test.Services);
+        using var page = new DeploymentsViewModel(test.Services.Connection.Primary!, test.Services);
         page.OnShown();
         await page.WhenLoadedAsync();
 
@@ -322,7 +322,7 @@ public class DeploymentCardTests
         using var fixtures = new DefaultFixtures();
         using var test = fixtures.Services();
         test.Services.Connection.LoadSaved();
-        using var page = new DeploymentsViewModel(test.Services.Connection.Current!, test.Services);
+        using var page = new DeploymentsViewModel(test.Services.Connection.Primary!, test.Services);
         page.OnShown();
         await page.WhenLoadedAsync();
         page.Targets.ShowsCards = true;

@@ -92,7 +92,7 @@ public sealed partial class PagesViewModel : ObservableObject
     public void Read()
     {
         var settings = _services.Settings.Current;
-        var connection = _services.Connection.Current;
+        var connection = _services.Connection.Primary;
         _reading = true;
         try
         {

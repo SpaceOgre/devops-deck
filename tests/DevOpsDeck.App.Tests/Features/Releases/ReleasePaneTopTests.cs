@@ -588,7 +588,7 @@ public class ReleasePaneTopTests
     private static async Task<ReleasesViewModel> OpenAsync(TestServices test, PaneFocus? panes = null)
     {
         test.Services.Connection.LoadSaved();
-        var page = new ReleasesViewModel(test.Services.Connection.Current!, test.Services, panes);
+        var page = new ReleasesViewModel(test.Services.Connection.Primary!, test.Services, panes);
         page.OnShown();
         await page.WhenLoadedAsync();
         return page;
