@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -53,6 +54,33 @@ public class WorkItemRowLayoutTests
         await Assert.That(seen.AssigneeDropped).IsTrue();
         await Assert.That(seen.ProgressCompact).IsTrue();
         await Assert.That(seen.ChildrenChecked).IsTrue();
+    }
+
+    [Test]
+    public async Task The_progress_badge_says_what_it_counts_on_hover_and_to_a_screen_reader()
+    {
+        var problems = await HeadlessApp.RunAsync(() =>
+        {
+            var found = new List<string>();
+            var model = WorkItemRowSamples.Rows().First(s => s.Row.HasProgress).Row;
+            var row = new WorkItemRow { DataContext = model };
+            var window = new Window { Content = row };
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            var holder = row.GetVisualDescendants().OfType<FitSwitch>().Last();
+            var badges = holder.GetVisualDescendants().OfType<Badge>().ToList();
+            var tip = ToolTip.GetTip(holder) as string;
+            if (tip != model.ProgressToolTip || tip.Length == 0 || badges.Count != 2
+                || badges.Any(b => AutomationProperties.GetName(b) != tip))
+            {
+                found.Add($"tooltip {tip}, names {string.Join(" | ", badges.Select(AutomationProperties.GetName))}");
+            }
+
+            window.Close();
+            return Task.FromResult(found);
+        });
+
+        await Assert.That(problems).IsEmpty();
     }
 
     [Test]

@@ -33,6 +33,7 @@ public class SprintsPageTests
         await Assert.That(story.IsStoryHeader).IsTrue();
         await Assert.That(story.HasProgress).IsTrue();
         await Assert.That(story.Progress).EndsWith(" done");
+        await Assert.That(story.ProgressToolTip).Contains("items you cannot see do not");
         var unassigned = groups.SelectMany(g => g.Rows).Single(r => r.Id == 4144);
         await Assert.That(unassigned.Metadata).IsEqualTo("Unassigned");
 

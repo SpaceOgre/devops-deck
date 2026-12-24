@@ -2,6 +2,7 @@ using System.Collections.Frozen;
 using DevOpsDeck.App.Features.Sprints;
 using DevOpsDeck.App.Shared.Design;
 using DevOpsDeck.App.Shared.Items;
+using DevOpsDeck.App.Shared.Lists;
 
 namespace DevOpsDeck.App.Features.WorkItems;
 
@@ -48,8 +49,13 @@ public sealed record StoryProgress(int Done, int Total)
     /// <summary><c>3/5</c>: the row's compact form when it is narrow.</summary>
     public string Compact => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{Done}/{Total}");
 
-    /// <summary>In words, for the tooltip: <c>3 of 5 tasks and bugs done</c>.</summary>
-    public string Description => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{Done} of {Total} items under it done");
+    /// <summary>
+    /// In words, for the badge's tooltip and accessible name. It says no more than every list can stand by: which children
+    /// a list reads differs (a sprint's list has no other sprint's, none has what the person cannot see).
+    /// </summary>
+    public string Description =>
+        $"{Done.ToString(System.Globalization.CultureInfo.InvariantCulture)} of {WordText.Count(Total, "child item")} done. "
+        + "Only those read for this page count; removed items and items you cannot see do not.";
 }
 
 /// <summary>A relevant sprint and its rows.</summary>

@@ -3,7 +3,8 @@ using DevOpsDeck.App.Shared.Profiles;
 namespace DevOpsDeck.App.Features.Releases;
 
 /// <summary>
-/// The state of each version of a line on each environment (the Releases page's cells). Plain
+/// The state of a version on one deploy target, and on an environment none of whose targets has an attempt of it
+/// (<see cref="EnvironmentLine.Of"/> puts an environment's targets together for its cell). Plain
 /// functions over <see cref="EnvironmentAttempt"/>s, the small input this slice defines: which deployments of which
 /// version reached which environment. Working those out from runs and stages is the Deployments slice's
 /// (<c>Features/Deployments/</c>); the Releases page composes the two.
@@ -11,7 +12,7 @@ namespace DevOpsDeck.App.Features.Releases;
 /// <item>with no attempt of the version there: <b>not run</b>, or <b>skipped</b> when the environment went straight from a
 /// lower version of the same line to a higher one (both succeeded there, the lower first): a hotfix passed it; but both
 /// only when the runs read there reach back to when it was tagged (<see cref="RunsCoverage"/>), else <b>not in the runs
-/// read</b>. Per environment: every counted target of it together (a version one of them deployed is not skipped);</item>
+/// read</b>;</item>
 /// <item>else, <b>may come</b> when all that is there are runs that may go there but need not
 /// (<see cref="DeployAttemptState.MayCome"/>); beside any other attempt of the version they say nothing;</item>
 /// <item>else the latest attempt's state (by time), except that a failure or cancel after an earlier success of the same
@@ -21,7 +22,10 @@ namespace DevOpsDeck.App.Features.Releases;
 /// </summary>
 public static class LineReleases
 {
-    /// <summary>The state of <paramref name="version"/> on <paramref name="environment"/> (names compared ignoring case).</summary>
+    /// <summary>
+    /// The state of <paramref name="version"/> on <paramref name="environment"/> (names compared ignoring case), whose
+    /// <paramref name="attempts"/> are one target's: a success on one target says nothing of a failure on another.
+    /// </summary>
     /// <param name="version">The version.</param>
     /// <param name="environment">The environment.</param>
     /// <param name="attempts">Every attempt read.</param>
@@ -105,7 +109,7 @@ public static class LineReleases
     /// What can be said of a tag's runs: <see cref="RunNews.Ran"/> when an attempt of it was read; otherwise
     /// <see cref="RunNews.NotYet"/> while it is younger than <see cref="NotYetFor"/>, <see cref="RunNews.Never"/> when the runs
     /// read on every environment reach back to its tag (<see cref="RunsCoverage.Covers"/>), else
-    /// <see cref="RunNews.OutsideRunsRead"/>: its runs may be older than those read.
+    /// <see cref="RunNews.OutsideRunsRead"/>: its runs may be older than those read, or one that could not be read.
     /// </summary>
     public static RunNews NewsOf(
         VersionNumber version,
@@ -122,28 +126,17 @@ public static class LineReleases
             return RunNews.Ran;
         }
 
+        if (environments.Any(coverage.Unread.Contains))
+        {
+            return RunNews.OutsideRunsRead;
+        }
+
         if (tagged is { } at && now - at < NotYetFor)
         {
             return RunNews.NotYet;
         }
 
         return environments.Count > 0 && environments.All(e => coverage.Covers(e, tagged)) ? RunNews.Never : RunNews.OutsideRunsRead;
-    }
-
-    /// <summary>
-    /// One row per tag of <paramref name="line"/>, newest patch first, each with one cell per environment in
-    /// <paramref name="environments"/>' order (the profile's promotion order).
-    /// </summary>
-    public static IReadOnlyList<LineRelease> Rows(
-        VersionLine line,
-        IEnumerable<VersionTag> tags,
-        IReadOnlyList<string> environments,
-        IReadOnlyList<EnvironmentAttempt> attempts)
-    {
-        ArgumentNullException.ThrowIfNull(environments);
-        ArgumentNullException.ThrowIfNull(attempts);
-        return [.. VersionRules.OfLine(tags, line)
-            .Select(tag => new LineRelease(tag, [.. environments.Select(e => new ReleaseCell(e, Cell(tag.Version, e, attempts)))]))];
     }
 }
 
@@ -156,7 +149,7 @@ public enum RunNews
     /// <summary>No run went out from it: the runs read on every environment reach back to its tag.</summary>
     Never,
 
-    /// <summary>No run of it among those read, which do not reach back to its tag: nothing is claimed.</summary>
+    /// <summary>No run of it among those read, which do not reach back to its tag, or one could not be read: nothing is claimed.</summary>
     OutsideRunsRead,
 
     /// <summary>No run yet, and it was tagged less than <see cref="LineReleases.NotYetFor"/> ago.</summary>
@@ -171,6 +164,9 @@ public enum RunNews
 /// <param name="Since">Per environment (names ignoring case), the oldest queue time read.</param>
 public sealed record RunsCoverage(IReadOnlyDictionary<string, DateTimeOffset> Since)
 {
+    /// <summary>The environments with a run whose stages could not be read: it may have deployed any version, also one just tagged.</summary>
+    public IReadOnlySet<string> Unread { get; init; } = new HashSet<string>();
+
     /// <summary>Nothing read: covers nothing.</summary>
     public static RunsCoverage None { get; } = new(new Dictionary<string, DateTimeOffset>());
 
@@ -247,16 +243,6 @@ public enum ReleaseCellState
     /// <summary>Nothing deployed it there: the environment went from a lower patch of its line straight to a higher one.</summary>
     Skipped,
 
-    /// <summary>No attempt of it among the runs read there, which do not reach back to its tag: not known.</summary>
+    /// <summary>No attempt of it among the runs read there, which do not reach back to its tag, or one could not be read: not known.</summary>
     NotInRunsRead,
 }
-
-/// <summary>A version's state on one environment.</summary>
-/// <param name="Environment">The environment's name.</param>
-/// <param name="State">The state.</param>
-public sealed record ReleaseCell(string Environment, ReleaseCellState State);
-
-/// <summary>A tag of a line with one cell per environment.</summary>
-/// <param name="Tag">The tag.</param>
-/// <param name="Cells">One per environment, in promotion order.</param>
-public sealed record LineRelease(VersionTag Tag, IReadOnlyList<ReleaseCell> Cells);
