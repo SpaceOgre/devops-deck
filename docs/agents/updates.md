@@ -161,7 +161,7 @@ A running exe cannot be replaced, so **the new version's own exe** does it, from
 | Once the app's process is gone, the installer takes the single instance's place and looks that nobody holds the exe. It copies the old exe into `DevOpsDeck-1.1.0/`, its own beside the old one as `DevOpsDeck.exe.new`, and the settings: all that needs room on the disk | `prepared` | The same |
 | One rename: the new exe is in place | `replacing` | The version whose exe is there. The old one says that it was interrupted; the new one is watched, as below |
 | It starts the new version and watches: the window opens, then 30 s pass. The new one works | `installed` | The new version |
-| Two starts failed. One rename: the old exe is back, then the settings | `puttingBack` | Whichever exe is there finishes it |
+| Two starts failed. The settings are put back, then the old exe by one rename | `puttingBack` | Whichever exe is there finishes it |
 | Over, with the old version | `ended`, with the reason | The old version, which tells it once |
 
 The version in use then deletes the other one's folder, the copies of the exe and, last, the state: a new version once it is
@@ -169,7 +169,8 @@ known to work, an old one once the person was told.
 
 - **It works** when its window has opened and it has then run 30 s awake, counted on the UI thread (`UpdateProof`), or the person
   closed it without an error before that. Opened is not a drawn frame: a locked or closed session draws none. The app says both
-  by events that exist while an installer watches. The person is told nothing of the 30 s.
+  by events. The one for the window has the process's id in its name and goes with it, so it speaks for no other start. The
+  person is told nothing of the 30 s.
 - **It failed** when it ended with an error before that, or opened no window within 2 minutes awake; only then the installer ends
   it, and never once its window is there. One failure gets a second start. A start by the person that was faster is
   watched like the installer's own. Closed before its window opened, a sign-out, a power cut or a killed installer
@@ -183,8 +184,9 @@ known to work, an old one once the person was told.
 - **The installer does nothing without the word.** Its input ends with the app's process: without the word before that (the app
   was kept open or was killed) it ends. When it does not get ready within a minute, the app stays open and says so; when it is
   gone at the last moment, the app starts itself again. By hand it finds no word, or is not where the state says.
-- **What stops it before the rename** starts the old version, which tells why. When a version that fails cannot be put back,
-  a plain message of Windows says so.
+- **What stops it before the rename** starts the old version, which tells why. When the old version cannot be put back,
+  or does not start afterwards, a plain message of Windows says so. Nothing is held while it is open (the place of the single
+  instance, the lock), so a start or a click then opens a window.
 - **The disk says it first.** The exe is put back only once `puttingBack` is written.
 - **The state is beside the exe**, with names relative to it: a second copy of the app has its own, and a moved folder or another
   drive letter changes nothing. `DevOpsDeck-update.lock` is held by whoever works on the folder, also from another Windows
@@ -193,15 +195,19 @@ known to work, an old one once the person was told.
   version's folder that the state does not name stays, and the folder with it.
 - **Run as administrator** nothing is different: only the signed zip is trusted of what others can write, and what the app starts
   gets the rights the app has, never more.
-- **Settings that could not be read** are not copied over a good copy. They are copied once per update, before the new version can
-  have changed them.
+- **Settings that are damaged** are not copied over a good copy. Settings that are there and cannot be copied stop the update
+  before the exe is touched. They are copied once per update, before the new version can have changed them.
+- **They come back before the exe does**: once the old version runs they are its own, and no later step writes over them. When
+  they cannot come back, the old version comes all the same, the card says so (`HasNewSettings`), and the copy stays.
 - **An older version over a newer one's data**: the settings come back; the drafts' file has a version number
   ([Draft comments](draft-comments.md)); `snapshots.db` is a cache whose tables a later version may add to, and never change or
   drop a column of: a value in a form it does not know is no value (`SqliteSnapshotStoreTests`).
 - **A start or a click on a notification meanwhile** hands over to the installer as to a running app
   ([Tray and background](people-notifications.md#tray-and-background)); it gives a click to the new version
   as its window opens, and to the old one too when that fails. The start that finds a cut update gives its own click on with the
-  word to the installer; its `--view` is lost, as for any start that hands over.
+  word to the installer, and those it took while that got ready; its `--view` is lost, as for any start that hands over.
+- **Clicks that are lost**: in the short moment in which the app closes, as on every exit, and one that a new version took before
+  it ended without a window, as in any crash.
 - **Not covered**: a power cut may lose what the disk itself had not written, though each file and the state are flushed first. A
   program that ends without an error before its window opens is never concluded to have failed. Another disk mounted into a
   folder of an NTFS one is taken for NTFS.
@@ -213,7 +219,8 @@ libraries there: one that Windows cannot load is passed over, and shows nothing.
 Mac have them where .NET puts them, and nothing is changed there. A new native library goes into `AppFiles.Libraries`.
 
 **The tests** (`UpdateInstallTests`) start real processes of an invented app, `tests/DevOpsDeck.SwapApp`, published as one exe
-that starts by `AppStart` too, in a temporary folder with an identity of its own. A process is killed after each step, both ways,
+that starts by `AppStart` too, in a temporary folder with an identity of its own. `UpdateEndTests` runs `App.StartShell` itself
+over the fixtures, for what the real app says and does around them. A process is killed after each step, both ways,
 and each case says which version runs then and what it tells. A new change on the disk calls `done` with a name, and tests fail
 until that name is in their list. The real app cannot be run through it by a test: its data folder is the user's.
 
@@ -229,7 +236,7 @@ already out there, which then cannot update by themselves until it is gone: do n
 | `--install-update`, `ready`, `go`, then a line of `InstanceMessage`, and that the input ends with the app | The old version starts the new one's installer |
 | `--view settings --action tab:about`, the single instance's name and its messages | The new version's installer starts the old one again |
 | `DevOpsDeck.exe`, `DevOpsDeck-<version>/`, `DevOpsDeck-update.lock`, the settings' copy | Either finds what the other left |
-| The events `Local\DevOpsDeck.Instance.Opened` and `.Works` | The new version and its own installer |
+| The events `Local\DevOpsDeck.Instance.Opened.<process>` and `.Works` | The new version and its own installer |
 
 The form of the file is written by `tools/release/make-update-file.ps1` and read by `UpdateReader`;
 `MakeUpdateFileTests` runs the script and reads what it made. The form of a version is in `UpdateVersion` and in the
