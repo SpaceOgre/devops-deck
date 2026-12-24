@@ -65,8 +65,9 @@ public sealed partial class ConnectionService : ObservableObject
     /// <summary>
     /// Raised when a project was added or removed (<see cref="AddProject"/>, <see cref="RemoveProjectAsync"/>). The other
     /// projects' connections are the same objects as before, so their pages and tabs stay; <see cref="Changed"/> is not raised.
+    /// Its argument is the project removed, or null when one was added.
     /// </summary>
-    public event EventHandler? ProjectsChanged;
+    public event EventHandler<ActiveConnection?>? ProjectsChanged;
 
     /// <summary>
     /// The connection's project, or null while there is none: for what belongs to the app or to the page shown. What belongs
@@ -80,7 +81,7 @@ public sealed partial class ConnectionService : ObservableObject
 
     /// <summary>
     /// Every project the app works with, all on <see cref="Session"/>: <see cref="Primary"/> first; empty without a
-    /// connection. Nothing in the app adds a second one yet: it comes from a fixture set.
+    /// connection. Another is added from a link's notice (<see cref="AddLinkedProject"/>) so far.
     /// </summary>
     public IReadOnlyList<ActiveConnection> Projects => Primary is { } first ? [first, .. _others] : [];
 
@@ -389,7 +390,7 @@ public sealed partial class ConnectionService : ObservableObject
             ? s with { Connection = saved with { MoreProjects = [.. (Entries(saved) ?? []).Where(p => p.ProjectId != project.ProjectId), project] } }
             : s);
         UseOthers([.. _others, added]);
-        ProjectsChanged?.Invoke(this, EventArgs.Empty);
+        ProjectsChanged?.Invoke(this, null);
         return added;
     }
 
@@ -426,7 +427,7 @@ public sealed partial class ConnectionService : ObservableObject
         UseOthers([.. _others.Where(p => p.Key != project)]);
         removed.Stored.IsRemoved = true;
         End(project);
-        ProjectsChanged?.Invoke(this, EventArgs.Empty);
+        ProjectsChanged?.Invoke(this, removed);
         try
         {
             await _sync.StopProjectAsync(project);

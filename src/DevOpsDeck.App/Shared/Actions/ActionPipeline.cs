@@ -47,6 +47,8 @@ public sealed partial class ActionPipeline : ObservableObject
     /// <summary>The Undos every notice keeps, such as a discarded draft's.</summary>
     public KeptUndos Kept { get; } = new();
 
+    public PageOffers Pages => field ??= new PageOffers(this);
+
     /// <summary>What the toast says while an action is sent.</summary>
     [ObservableProperty]
     public partial string SendingMessage { get; private set; } = DefaultSendingMessage;
@@ -506,10 +508,8 @@ public sealed partial class ActionPipeline : ObservableObject
             await action.SendAsync(sentComment, cancellationToken);
             wrote?.Invoke(null);
             var done = action.Form?.SuccessMessage ?? action.SuccessMessage ?? "Done.";
-            LastResult = new ActionResult(true, done)
-            {
-                FollowUp = action.Undo is { } undo ? UndoOf(undo, action.UndoBlocked, action.Connection) with { Done = done } : action.Form?.FollowUp,
-            };
+            var followUp = action.Undo is { } undo ? UndoOf(undo, action.UndoBlocked, action.Connection) with { Done = done } : action.Form?.FollowUp;
+            LastResult = Pages.AddTo(new ActionResult(true, done) { FollowUp = followUp }, action);
             Log.Info("action", $"{NameOf(action)}: sent.");
         }
         catch (ActionDoneWithoutUndoException ex)
@@ -867,15 +867,7 @@ public sealed partial class ActionPipeline : ObservableObject
             return;
         }
 
-        var own = result.FollowUp is { IsUndo: true } back ? (label is null ? back : back with { Label = label }) : result.FollowUp;
-        List<ActionFollowUp> undos = [.. result.MoreUndos, .. others];
-        if (own is null && undos.Count > 0)
-        {
-            own = undos[0];
-            undos.RemoveAt(0);
-        }
-
-        LastResult = result with { FollowUp = own, MoreUndos = undos };
+        LastResult = result.WithUndos(others, label);
     }
 
     /// <summary>Reports a failure that happened before an action could be built (who am I could not be read).</summary>
@@ -887,6 +879,9 @@ public sealed partial class ActionPipeline : ObservableObject
 
     /// <summary>Puts <paramref name="earlier"/>, when it is a failure, first in the notice of what a caller ran right after it.</summary>
     public void KeepFailure(ActionResult? earlier) => LastResult = ActionResult.WithFailure(earlier, LastResult);
+
+    /// <summary>Offers <paramref name="earlier"/> beside what was just reported, whose own Undo is then called <paramref name="label"/>.</summary>
+    public void KeepUndos(IReadOnlyList<ActionFollowUp> earlier, string label) => LastResult = LastResult?.WithUndos(earlier, label);
 
     /// <summary>
     /// Reports something done on this computer only (a run hidden), with Undo in the notice and the palette (<see cref="PendingUndo"/>):

@@ -131,7 +131,13 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
         Title = $"{AppName} {Version}";
 
         services.Connection.Changed += OnConnectionChanged;
-        services.Connection.ProjectsChanged += (_, _) => RemovedProjects.Close(this, _recent);
+        services.Connection.ProjectsChanged += (_, removed) =>
+        {
+            if (removed is not null)
+            {
+                RemovedProjects.Close(this, _recent);
+            }
+        };
         services.Settings.Changed += OnSettingsChanged;
         BuildRail();
     }
