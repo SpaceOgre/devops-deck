@@ -209,7 +209,7 @@ Gallery/                the style gallery (--gallery) and the three-pane composi
   `Size.ItemTab.*`, `Inset.ItemTab`, `Inset.TabStrip`.
 - `ListRow` lays out its identifier, metadata and trailing text in one auto column and leaves out the empty ones, so
   a row without trailing text has no spacing for it (the commit rows' ages used to sit 8 px left of the rows above).
-- Buttons: no class (secondary), `primary`, `ghost`, `danger`, `danger-text`; add `icon` for a square icon button and `active`
+- Buttons: no class (secondary), `primary`, `ghost`, `danger`, `danger-text`; `icon` for a square icon button and `active`
   for the current item of a group. Text classes: `heading`, `large`, `small`, `title`, `secondary`, `muted`,
   `mono` (ids, branches, versions).
 - Keyboard focus must always be visible: stock controls show `FocusRing` through the themes; a new templated
