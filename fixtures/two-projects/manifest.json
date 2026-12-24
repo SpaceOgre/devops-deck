@@ -1,0 +1,6 @@
+{
+  // Fixture mode (--fixtures fixtures/two-projects): the default set, with the other team's project as a second project of
+  // the same invented organisation. The app shows only the first so far; the second is there to be worked with.
+  "basedOn": "../default",
+  "moreProjects": [{ "from": "../other-team" }]
+}

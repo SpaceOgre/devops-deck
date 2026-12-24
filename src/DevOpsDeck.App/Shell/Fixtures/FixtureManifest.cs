@@ -19,17 +19,23 @@ namespace DevOpsDeck.App.Shell.Fixtures;
 /// </param>
 /// <param name="Refused">Parts of an address (<c>/_apis/git/</c>): a request with one is answered 403, as to a person without access.</param>
 /// <param name="LeftOut">The areas (<see cref="Shared.Access.AccessArea.Key"/>) the settings know as refused from an earlier start.</param>
+/// <param name="MoreProjects">The organisation's other projects the app works with, each another fixture folder's.</param>
 public sealed record FixtureManifest(
     FixtureConnection? Connection,
     IReadOnlyList<FixtureResponse>? Responses,
     DateTimeOffset? Now = null,
     string? BasedOn = null,
     IReadOnlyList<string>? Refused = null,
-    IReadOnlyList<string>? LeftOut = null)
+    IReadOnlyList<string>? LeftOut = null,
+    IReadOnlyList<FixtureProject>? MoreProjects = null)
 {
     /// <summary>The manifest's file name in a fixtures folder.</summary>
     public const string FileName = "manifest.json";
 }
+
+/// <summary>Another project of the same organisation: the connection and the answers of another fixture folder, which come after the set's own.</summary>
+/// <param name="From">That folder, relative to this one; it may not be based on another.</param>
+public sealed record FixtureProject(string From);
 
 /// <summary>The connection fixture mode starts with; the token is a dummy kept in memory.</summary>
 /// <param name="MergeQueue">The merge queue section, as an imported profile would give it.</param>

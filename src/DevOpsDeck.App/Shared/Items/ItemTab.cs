@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Design;
 using DevOpsDeck.App.Shared.Lists;
 using DevOpsDeck.App.Shared.Panes;
@@ -62,6 +63,8 @@ public abstract partial class ItemTab<TData> : ObservableObject, IItemTab
     }
 
     public ItemRef Ref { get; }
+
+    public abstract ActiveConnection? Connection { get; }
 
     [ObservableProperty]
     public partial string Name { get; protected set; }

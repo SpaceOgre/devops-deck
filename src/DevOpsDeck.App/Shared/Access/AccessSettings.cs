@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Settings;
 
 namespace DevOpsDeck.App.Shared.Access;
@@ -44,6 +45,16 @@ public sealed record AccessSettings(
             && (access.UserId is null || connection.UserId is null || access.UserId == connection.UserId)
                 ? access
                 : _none with { OrganizationUrl = connection.OrganizationUrl, ProjectId = connection.ProjectId, UserId = connection.UserId };
+    }
+
+    /// <summary>
+    /// <see cref="Of(AppSettings)"/> for <paramref name="project"/>: nothing when that is another project than the one it is
+    /// known of. What one project refuses says nothing of the next.
+    /// </summary>
+    public static AccessSettings Of(AppSettings settings, ProjectKey project)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        return Of(settings) is { } known && known.ProjectId == project.ProjectId ? known : _none;
     }
 
     public static string PageKey(string page) => "page/" + page;

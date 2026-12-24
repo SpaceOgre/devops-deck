@@ -57,7 +57,7 @@ public sealed partial class DeploymentLists : ConnectionList<DeploymentList>, ID
     private async Task<DeploymentList> ReadAsync(CancellationToken cancellationToken)
     {
         DateTimeOffset? readAt = null;
-        var list = await LoadDeployments.RunAsync(Connection, Value, _started, cancellationToken, Join, _sync.IsRefused(AccessArea.Approvals));
+        var list = await LoadDeployments.RunAsync(Connection, Value, _started, cancellationToken, Join, _sync.IsRefused(Connection.Key, AccessArea.Approvals));
         return list with { ReadAt = readAt };
 
         ApprovalRound Join()

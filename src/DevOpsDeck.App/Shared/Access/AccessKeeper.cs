@@ -32,7 +32,7 @@ public sealed partial class AccessKeeper : ObservableObject
         _time = time ?? throw new ArgumentNullException(nameof(time));
         _log = log ?? throw new ArgumentNullException(nameof(log));
         sync.ReadEnded += OnReadEnded;
-        sync.IsRefused = area => Current.IsRefused(area);
+        sync.IsRefused = (project, area) => AccessSettings.Of(_settings.Current, project).IsRefused(area);
         connection.Changed += OnConnectionChanged;
     }
 
@@ -121,7 +121,8 @@ public sealed partial class AccessKeeper : ObservableObject
 
     private void OnReadEnded(object? sender, SyncReadEnd end)
     {
-        if (_connection.Primary is not { } connection || connection.CacheKey != end.Connection)
+        // Only the project whose pages these are: a refusal in another one must not take them away.
+        if (_connection.Primary is not { } connection || connection.CacheKey != end.Connection || !connection.Key.Owns(end.Source))
         {
             return;
         }

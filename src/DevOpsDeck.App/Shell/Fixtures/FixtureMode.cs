@@ -22,8 +22,9 @@ public sealed class FixtureMode : IDisposable
     /// <summary>The dummy token fixture mode stores; nothing ever checks it.</summary>
     public const string Token = "fixture-token";
 
-    private FixtureMode(string folder, FixtureManifest manifest, AdoOrganization organization, AppPaths paths)
+    private FixtureMode(string folder, FixtureManifest manifest, AdoOrganization organization, AppPaths paths, IReadOnlyList<SavedProject> moreProjects)
     {
+        MoreProjects = moreProjects;
         Folder = folder;
         Manifest = manifest;
         Organization = organization;
@@ -45,6 +46,9 @@ public sealed class FixtureMode : IDisposable
     public FixtureManifest Manifest { get; }
 
     public AdoOrganization Organization { get; }
+
+    /// <summary>The manifest's other projects (<see cref="FixtureManifest.MoreProjects"/>) as the settings keep them; empty for one project.</summary>
+    public IReadOnlyList<SavedProject> MoreProjects { get; }
 
     /// <summary>The temporary data folder, removed on dispose.</summary>
     public AppPaths Paths { get; }
@@ -81,6 +85,7 @@ public sealed class FixtureMode : IDisposable
             {
                 Refused = own.Refused,
                 LeftOut = own.LeftOut,
+                MoreProjects = own.MoreProjects?.Select(p => p with { From = Path.Combine(ownFolder, p.From) }).ToList() ?? manifest.MoreProjects,
                 Connection = own.Connection ?? manifest.Connection,
 
                 // Its own answers first: of two that match a request as well, the first is taken.
@@ -102,6 +107,12 @@ public sealed class FixtureMode : IDisposable
             return false;
         }
 
+        if (!TryReadMore(full, manifest, organization, out var moreProjects, out var moreResponses, out error))
+        {
+            return false;
+        }
+
+        manifest = manifest with { Responses = [.. manifest.Responses ?? [], .. moreResponses] };
         var missing = (manifest.Responses ?? []).FirstOrDefault(r => !File.Exists(Path.Combine(full, r.File)));
         if (missing is not null)
         {
@@ -111,7 +122,39 @@ public sealed class FixtureMode : IDisposable
 
         var data = Path.Combine(Path.GetTempPath(), "DevOpsDeck-fixtures", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(data);
-        mode = new FixtureMode(full, now is null ? manifest : manifest with { Now = now }, organization, new AppPaths(data));
+        mode = new FixtureMode(full, now is null ? manifest : manifest with { Now = now }, organization, new AppPaths(data), moreProjects);
+        error = null;
+        return true;
+    }
+
+    private static bool TryReadMore(
+        string folder,
+        FixtureManifest manifest,
+        AdoOrganization organization,
+        out List<SavedProject> projects,
+        out List<FixtureResponse> responses,
+        [NotNullWhen(false)] out string? error)
+    {
+        (projects, responses, error) = ([], [], null);
+        foreach (var more in manifest.MoreProjects ?? [])
+        {
+            var from = Path.GetFullPath(Path.Combine(folder, more.From));
+            if (!TryRead(from, out var other, out error))
+            {
+                return false;
+            }
+
+            if (other?.Connection is not { } connection || !AdoOrganization.TryParse(connection.OrganizationUrl, out var its, out _) || its.BaseUri != organization.BaseUri)
+            {
+                error = $"--fixtures: {from} is no other project of {organization.Name}.";
+                return false;
+            }
+
+            var text = connection.ProfileFile is { } file && Path.Combine(from, file) is var path && File.Exists(path) ? File.ReadAllText(path) : null;
+            projects.Add(SavedProject.Create(connection.Project, connection.ProjectId, connection.Team, connection.TeamId, ProjectFollow.Everything, connection.Profile, text));
+            responses.AddRange((other.Responses ?? []).Select(r => r with { File = Path.Combine(from, r.File) }));
+        }
+
         error = null;
         return true;
     }
@@ -178,7 +221,12 @@ public sealed class FixtureMode : IDisposable
             connection.SignedInAs,
             userId: null,
             withProfile ? connection.Profile : null,
-            profileDocument: withProfile ? ProfileText : null)));
+            profileDocument: withProfile ? ProfileText : null) with
+        {
+            MoreProjects = MoreProjects.Count == 0 ? null
+                : withProfile ? MoreProjects
+                : [.. MoreProjects.Select(p => SavedProject.Create(p.Project, p.ProjectId, p.Team, p.TeamId, p.Follow, profile: null))],
+        }));
         if (Manifest.LeftOut is { Count: > 0 } known)
         {
             settings.Update(s => s with { Access = AccessSettings.Of(s).WithRefused([.. known.Select(AccessArea.Find).OfType<AccessArea>()], Time.GetUtcNow()) });
