@@ -27,7 +27,7 @@ public sealed partial class AndroidProjectTests
     private static readonly string[] _linked =
     [
         "$(Design)/Markdown/*.cs",
-        "$(Design)/Controls/MarkdownView.cs;$(Design)/Controls/MarkdownDetails.cs;$(Design)/Controls/LinkButton.cs",
+        "$(Design)/Controls/MarkdownView.cs;$(Design)/Controls/MarkdownDetails.cs;$(Design)/Controls/LinkButton.cs;$(Design)/Controls/TextHighlights.cs",
     ];
 
     [Test]

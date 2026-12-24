@@ -6,6 +6,8 @@ using Avalonia.Input.TextInput;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using DevOpsDeck.App.Shared.Design.Controls;
+using DevOpsDeck.App.Shared.Mentions;
 using DevOpsDeck.Phone;
 using DevOpsDeck.Phone.Connection;
 using DevOpsDeck.Phone.Writing;
@@ -23,6 +25,9 @@ internal sealed class CommentView : ScreenView
     private readonly StackPanel _body = new() { MaxWidth = Sizes.Reading, Spacing = Sizes.IconGap, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(Sizes.Edge, 0, Sizes.Edge, Sizes.Edge) };
     private readonly ScrollViewer _scroll;
     private readonly TextBox _box = Ui.Prose(Ui.Field("Your comment"));
+    private readonly TextHighlights _people = new();
+    private readonly Panel _field;
+    private readonly SuggestionList _suggestions;
     private readonly BoxText _text;
     private bool _isPreview;
     private bool _wasOpened;
@@ -36,11 +41,24 @@ internal sealed class CommentView : ScreenView
         _box.CaretIndex = _page.Text.Length;
         _text = new BoxText(_page.Text);
         _box.TextChanged += (_, _) => TakeText();
+        _box.PropertyChanged += (_, e) =>
+        {
+            // Together with a change of the text it comes first, and the text is taken with where it is then.
+            if (e.Property == TextBox.CaretIndexProperty && _box.Text == _page.Text)
+            {
+                _page.MoveTo(_box.CaretIndex);
+            }
+        };
+        _people.Target = _box;
+        _people.Token(TextHighlights.FillProperty, "Mention.Highlight");
+        _field = new Panel { Children = { _box, _people } };
+        _suggestions = new SuggestionList(session, _page, Choose);
         Children.Add(_header);
         _scroll = new ScrollViewer { Content = _body, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
         Children.Add(_scroll.At(row: 1));
         _scroll.SizeChanged += (_, _) => FitBox();
         _body.SizeChanged += (_, _) => FitBox();
+        _suggestions.LayoutUpdated += (_, _) => FitBox();
         _page.Changed += Draw;
         Draw();
     }
@@ -92,11 +110,26 @@ internal sealed class CommentView : ScreenView
         }));
 
         // The box stays where it is under a preview, with its cursor and where it was scrolled to.
-        _box.IsVisible = !isPreview;
-        parts.Add(_box);
+        _field.IsVisible = !isPreview;
+        parts.Add(_field);
+        var people = _page.People.Select(p => (p.Start, p.Length)).ToList();
+        if (!people.SequenceEqual(_people.Ranges))
+        {
+            _people.Ranges = people;
+        }
+
+        // Everything else gives way to the list, the button too: a finger that misses a row sends nothing.
+        if (_page.Suggestions.IsShown && !isPreview)
+        {
+            _suggestions.Draw();
+            parts.Add(_suggestions);
+            Fill(_body, parts);
+            return;
+        }
+
         if (isPreview)
         {
-            parts.Add(Part("preview", [_page.Text], Preview));
+            parts.Add(Part("preview", [_page.Sent], Preview));
         }
 
         // With one before it that may have been sent there is one box, which says both.
@@ -159,6 +192,7 @@ internal sealed class CommentView : ScreenView
         _isPreview = isPreview;
         if (isPreview)
         {
+            _page.Suggestions.Close();
             HideKeyboard();
         }
 
@@ -174,7 +208,7 @@ internal sealed class CommentView : ScreenView
     {
         var card = ThreadCard.Card(string.IsNullOrWhiteSpace(_page.Text)
             ? Ui.Text("Nothing is written yet.", colour: "Text.Muted")
-            : ThreadCard.Markdown(_shell, _session, _page.Mentions, _page.Text, withPictures: false));
+            : ThreadCard.Markdown(_shell, _session, _page.Mentions, _page.Sent, withPictures: false));
         card.Margin = default;
         card.MinHeight = Sizes.Writing;
         return card;
@@ -223,7 +257,17 @@ internal sealed class CommentView : ScreenView
         var text = _box.Text ?? string.Empty;
         if (_text.Took(text))
         {
-            _page.Write(text);
+            _page.Write(text, _box.CaretIndex);
+        }
+    }
+
+    // The page's text is in the box when this returns; the caret goes after what was chosen.
+    private void Choose(MentionRow row)
+    {
+        TakeText();
+        if (_page.Choose(row) is { } caret)
+        {
+            _box.CaretIndex = caret;
         }
     }
 
@@ -241,10 +285,19 @@ internal sealed class CommentView : ScreenView
     // As high as leaves the button in sight, also over the keyboard: a long text scrolls in the box.
     private void FitBox()
     {
-        if (_box.IsVisible && _scroll.Bounds.Height > 0)
+        if (_field.IsVisible && _scroll.Bounds.Height > 0)
         {
-            var others = _body.DesiredSize.Height - _box.DesiredSize.Height;
-            var height = Math.Max(Sizes.Writing, _scroll.Bounds.Height - others);
+            // The list has what the least box leaves, and two rows at least: the screen scrolls when even that is too much.
+            var hasList = _suggestions.Parent is not null;
+            var others = _body.DesiredSize.Height - _field.DesiredSize.Height - (hasList ? _suggestions.DesiredSize.Height : 0);
+            var room = _scroll.Bounds.Height - others;
+            var list = hasList ? Math.Min(_suggestions.Whole, Math.Max(2 * Sizes.Touch, room - Sizes.Writing)) : 0;
+            if (hasList && (double.IsInfinity(_suggestions.MaxHeight) || Math.Abs(_suggestions.MaxHeight - list) >= 1))
+            {
+                _suggestions.MaxHeight = list;
+            }
+
+            var height = Math.Max(Sizes.Writing, room - list);
             if (Math.Abs(_box.MaxHeight - height) >= 1 || double.IsInfinity(_box.MaxHeight))
             {
                 _box.MaxHeight = height;

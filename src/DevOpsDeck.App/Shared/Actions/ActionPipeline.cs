@@ -136,7 +136,7 @@ public sealed partial class ActionPipeline : ObservableObject
 
         if (name is not null)
         {
-            var index = suggestions.Rows.ToList().FindIndex(r => string.Equals(r.Person.Name, name, StringComparison.OrdinalIgnoreCase));
+            var index = suggestions.Rows.ToList().FindIndex(r => string.Equals(r.Person?.Name, name, StringComparison.OrdinalIgnoreCase));
             if (index < 0)
             {
                 return false;

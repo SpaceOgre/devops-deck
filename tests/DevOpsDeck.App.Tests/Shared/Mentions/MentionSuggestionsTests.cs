@@ -110,7 +110,7 @@ public class MentionSuggestionsTests
         await list.WhenLoadedAsync();
 
         await Assert.That(list.Rows.Count).IsEqualTo(3);
-        await Assert.That(list.Rows[list.SelectedIndex].Person.Name).IsEqualTo("Tove Rosén");
+        await Assert.That(list.Rows[list.SelectedIndex].Person!.Name).IsEqualTo("Tove Rosén");
         await Assert.That(list.Note).IsEqualTo("A note.");
     }
 
@@ -127,7 +127,7 @@ public class MentionSuggestionsTests
 
         var choice = list.Accept();
 
-        await Assert.That((choice!.At, choice.Length, choice.Person.Name)).IsEqualTo((3, 3, "Tove Rosén"));
+        await Assert.That((choice!.At, choice.Length, choice.Person!.Name)).IsEqualTo((3, 3, "Tove Rosén"));
         await Assert.That(list.IsOpen).IsFalse();
         await Assert.That(list.Accept()).IsNull();
     }

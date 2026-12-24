@@ -106,6 +106,31 @@ public sealed class MentionDraft
         return active.Count == 0 ? Text : Write([.. active], (range, _) => range.Id);
     }
 
+    /// <summary>
+    /// Begins with a text that was kept and the people chosen in it. One whose place does not hold exactly their <c>@Name</c>,
+    /// or that is over another, is left out: the name is then plain text.
+    /// </summary>
+    public void Restore(string text, IEnumerable<MentionRange> ranges)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        ArgumentNullException.ThrowIfNull(ranges);
+        Settle(keepPaste: false);
+        _seen.Clear();
+        _clip = null;
+        Text = text;
+        _ranges = [];
+        foreach (var range in ranges.OrderBy(r => r.Start))
+        {
+            var shown = "@" + range.Name;
+            if (range.Id != Guid.Empty && range.Name is { Length: > 0 } && range.Length == shown.Length
+                && range.Start >= (_ranges.Count == 0 ? 0 : _ranges[^1].End) && range.Start <= text.Length - shown.Length
+                && text.AsSpan(range.Start, shown.Length).SequenceEqual(shown))
+            {
+                _ranges.Add(range);
+            }
+        }
+    }
+
     /// <summary>The next change happens at this selection (or caret, when both are equal).</summary>
     public void Expect(int selectionStart, int selectionEnd, TextEditKind kind)
     {

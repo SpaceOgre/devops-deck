@@ -69,6 +69,7 @@ public static class PhoneRequests
         new("CoreClient.GetConnectionDataAsync", "GET", "_apis/connectionData", "who is signed in"),
         new("CoreClient.ListProjectsAsync", "GET", "_apis/projects", "the projects to choose from, when connecting"),
         new("CoreClient.ListTeamsAsync", "GET", "_apis/projects/{id}/teams", "a project's teams to choose from, when connecting"),
+        new("CoreClient.ListTeamMembersAsync", "GET", "_apis/projects/{id}/teams/{id}/members", "the team, the first time @ is typed in a comment"),
 
         new("GitClient.ListRepositoriesAsync", "GET", "{name}/_apis/git/repositories", "the repositories, and whether a token reads code"),
         new("GitClient.ListActivePullRequestsAsync", "GET", "{name}/_apis/git/pullrequests", "the pull request lists"),

@@ -298,7 +298,8 @@ what a team's own pipelines or extensions may do, which Azure DevOps does not pr
     and it comes back in alphabetical order. So the order of tags is not the order they were added in.
   - Still assumed: that writing it with "; " is taken as read, and that removing the last tag is a JSON Patch `remove`
     of the field.
-- Mentions: `#123` and `!123` are Azure DevOps's own conventions in pull request text (its web view links them); the
+- Mentions: `#123` (work item) and `!123` (pull request) are documented for pull request comments ("Review pull requests")
+  and for a work item's discussion, `!` there since TFS 2018 Update 2 (read on Microsoft Learn 2026-12-24); the
   exact rule it uses (which characters may come before, how many digits) is not documented. Ours is in [Markdown](markdown.md#markdown). A
   mentioned pull request is read with the project's Get Pull Request By Id, which finds one in any repository of the
   project; one in another project stays text.

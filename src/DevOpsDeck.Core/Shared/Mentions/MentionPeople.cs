@@ -29,7 +29,14 @@ public interface IMentionSource
 /// What a message field needs to suggest people: who is signed in (offered last) and the groups in the order they are
 /// shown. A further group is one more source at the end.
 /// </summary>
-public sealed record MentionLookup(Guid? Me, IReadOnlyList<IMentionSource> Sources, Func<Guid, string?>? SignInName = null);
+public sealed record MentionLookup(Guid? Me, IReadOnlyList<IMentionSource> Sources, Func<Guid, string?>? SignInName = null)
+{
+    /// <summary>The work items and pull requests to suggest for <c>#</c> and <c>!</c>; null: neither opens the list.</summary>
+    public IMentionItems? Items { get; init; }
+
+    /// <summary>The most rows shown of what matches, for a list that draws all of them; null: every one.</summary>
+    public int? MostRows { get; init; }
+}
 
 /// <summary>A person that matches, and the part of their name that does.</summary>
 public sealed record MentionMatch(MentionPerson Person, int MatchStart, int MatchLength);
@@ -93,7 +100,7 @@ public static class MentionFilter
     }
 
     // Lower case without accents, and where each character left came from.
-    private static (string Text, List<int> Map) Fold(string value)
+    internal static (string Text, List<int> Map) Fold(string value)
     {
         var folded = new StringBuilder(value.Length);
         var map = new List<int>(value.Length);

@@ -1,6 +1,8 @@
 using DevOpsDeck.App.Features.PullRequests;
 using DevOpsDeck.App.Features.WorkItems;
 using DevOpsDeck.App.Shared.Design.Markdown;
+using DevOpsDeck.App.Shared.Lists;
+using DevOpsDeck.App.Shared.Mentions;
 using DevOpsDeck.Phone.PullRequests;
 using DevOpsDeck.Phone.Storage;
 using DevOpsDeck.Phone.WorkItems;
@@ -11,9 +13,14 @@ namespace DevOpsDeck.Phone.Writing;
 /// A comment being written on a work item or a pull request. Its text is kept with every change (<see cref="KeptTexts"/>), so
 /// closing the screen loses nothing. <see cref="SendAsync"/> is for a tap on the button and nothing else; a comment that is on
 /// its way goes on when the screen is closed.
+/// <para>A chosen person stands in the text as <c>@Name</c> and is sent as <c>@&lt;GUID&gt;</c>. Whom a name means is kept with
+/// the text, and holds only while the name stands there untouched: else it is a name and nothing more, never another person.</para>
 /// </summary>
 public sealed class CommentPage
 {
+    /// <summary>The most rows the list shows: the next letter finds the others.</summary>
+    internal const int MostRows = 30;
+
     private readonly CommentScreen _screen;
     private readonly WorkItemPage? _workItem;
     private readonly PullRequestPage? _pullRequest;
@@ -21,11 +28,19 @@ public sealed class CommentPage
     private readonly KeptFor _item;
     private readonly SendStep _send;
     private readonly Action<CommentPage, SendResult> _ended;
+    private readonly MentionSession _mentions;
 
-    internal CommentPage(CommentScreen screen, WorkItemPage? workItem, PullRequestPage? pullRequest, KeptTexts texts, KeptFor item, SendStep send, Action<CommentPage, SendResult> ended)
+    // Being changed by the page itself, which says so once when all of it is done.
+    private bool _isChanging;
+
+    internal CommentPage(CommentScreen screen, WorkItemPage? workItem, PullRequestPage? pullRequest, KeptTexts texts, KeptFor item, SendStep send, MentionLookup suggested, Action<CommentPage, SendResult> ended)
     {
         (_screen, _workItem, _pullRequest, _texts, _item, _send, _ended) = (screen, workItem, pullRequest, texts, item, send, ended);
-        _texts.Loaded += RaiseChanged;
+        _mentions = new MentionSession(suggested);
+        Mentions = new ChosenMentions(_mentions.Draft, IsOnPullRequest ? _pullRequest!.Mentions : _workItem!.Mentions, suggested.Items);
+        TakeKept();
+        Suggestions.PropertyChanged += (_, _) => RaiseChanged();
+        _texts.Loaded += OnLoaded;
         _workItem?.Changed += RaiseChanged;
         _pullRequest?.Changed += RaiseChanged;
     }
@@ -43,21 +58,50 @@ public sealed class CommentPage
 
     /// <summary>Who hears of it, and what it does besides.</summary>
     public string Notified => IsOnPullRequest
-        ? $"The author and the reviewers are notified{AndMentioned}. It counts as unresolved until someone resolves it."
-        : $"People who follow the work item are notified{AndMentioned}.";
+        ? $"{WordText.Join(["The author", "the reviewers", .. Mentioned])} are notified. It counts as unresolved until someone resolves it."
+        : $"{WordText.Join(["People who follow the work item", .. Mentioned])} are notified.";
 
-    // Azure DevOps tells whoever is named as @<id>, also in a text that was pasted.
-    private string AndMentioned => MarkdownMentions.FindPeople(Text).Count switch
+    // Azure DevOps tells whoever is named as @<id> in what is sent, also in a text that was pasted.
+    private List<string> Mentioned
     {
-        0 => string.Empty,
-        1 => ", and the person it mentions",
-        var people => $", and the {people} people it mentions",
+        get
+        {
+            var all = MarkdownMentions.FindPeople(Sent).Select(id => (Id: id, Mentions.FindPerson(id)?.Person.Name)).ToList();
+            List<string> names = [.. all.Where(p => p.Name is { Length: > 0 }).Select(p =>
+                all.Count(o => string.Equals(o.Name, p.Name, StringComparison.OrdinalIgnoreCase)) > 1 && _mentions.SignInName?.Invoke(p.Id) is { } signIn
+                    ? $"{p.Name} ({signIn})"
+                    : p.Name!)];
+            return (all.Count - names.Count) switch
+            {
+                0 => names,
+                1 => [.. names, "a person the app does not know"],
+                var unknown => [.. names, $"{unknown} people the app does not know"],
+            };
+        }
+    }
+
+    /// <summary>The people and items that are known already, and those that were chosen: a preview reads nothing.</summary>
+    public IMarkdownMentions Mentions { get; }
+
+    /// <summary>The text as it stands in the box.</summary>
+    public string Text => _mentions.Draft.Text;
+
+    /// <summary>The text as it is sent, which is what the preview shows: a chosen person by their id.</summary>
+    public string Sent => _mentions.Draft.Encode();
+
+    /// <summary>Where chosen people stand in <see cref="Text"/>, those that are sent as such.</summary>
+    public IReadOnlyList<MentionRange> People => _mentions.Draft.Active;
+
+    /// <summary>The list for the mark that is being typed.</summary>
+    public MentionSuggestions Suggestions => _mentions.Suggestions;
+
+    /// <summary>How many there are in the list, as a screen reader says it when it opens; null when it has none.</summary>
+    public string? Offered => Suggestions.Rows is not { Count: > 0 and var count } rows ? null : rows[0].Item?.Shown.Kind switch
+    {
+        null => WordText.Count(count, "person", "people"),
+        MentionKind.WorkItem => WordText.Count(count, "work item"),
+        _ => WordText.Count(count, "pull request"),
     };
-
-    /// <summary>The people and items that are known already: a preview reads nothing.</summary>
-    public IMarkdownMentions Mentions => IsOnPullRequest ? _pullRequest!.Mentions : _workItem!.Mentions;
-
-    public string Text => _texts.Find(_item)?.Text ?? string.Empty;
 
     /// <summary>It is on its way.</summary>
     public bool IsSending { get; private set; }
@@ -88,8 +132,8 @@ public sealed class CommentPage
 
     public bool CanSend => !IsSending && Waits is null && !string.IsNullOrWhiteSpace(Text);
 
-    /// <summary>The text is this now.</summary>
-    public void Write(string text)
+    /// <summary>The text is this now, with the caret here.</summary>
+    public void Write(string text, int? caret = null)
     {
         ArgumentNullException.ThrowIfNull(text);
         if (IsSending || text == Text)
@@ -97,8 +141,57 @@ public sealed class CommentPage
             return;
         }
 
-        _texts.Keep(_item, new KeptText(text, _texts.Find(_item)?.MayHaveBeenSent == true));
+        Change(() =>
+        {
+            _mentions.Draft.Update(text);
+            Suggestions.Update(caret ?? text.Length, typed: true);
+        });
+    }
+
+    /// <summary>The caret is here now, and the text is the same.</summary>
+    public void MoveTo(int caret) => Suggestions.Update(caret, typed: false);
+
+    /// <summary>The person chose a row: it is in the text now. Null when the list has it no more.</summary>
+    /// <returns>Where the caret goes.</returns>
+    public int? Choose(MentionRow row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        if (IsSending || Suggestions.Accept(row) is not { } choice)
+        {
+            return null;
+        }
+
+        var caret = 0;
+        Change(() => caret = _mentions.Put(choice).Caret);
+        return caret;
+    }
+
+    private void Change(Action change)
+    {
+        _isChanging = true;
+        change();
+        _isChanging = false;
+        _texts.Keep(_item, Now(_texts.Find(_item)?.MayHaveBeenSent == true));
         NotSent = null;
+        RaiseChanged();
+    }
+
+    // Both of one moment, and stored as one.
+    private KeptText Now(bool mayHaveBeenSent) => new(Text, mayHaveBeenSent) { People = [.. _mentions.Draft.Ranges.Select(r => new KeptPerson(r.Start, r.Id, r.Name))] };
+
+    private void TakeKept()
+    {
+        var kept = _texts.Find(_item);
+        if (kept is null ? Text.Length > 0 : !kept.Equals(Now(kept.MayHaveBeenSent)))
+        {
+            _mentions.Draft.Restore(kept?.Text ?? string.Empty, (kept?.People ?? []).Select(p => new MentionRange(p.At, p.Name.Length + 1, p.Id, p.Name)));
+            Suggestions.Close();
+        }
+    }
+
+    private void OnLoaded()
+    {
+        TakeKept();
         RaiseChanged();
     }
 
@@ -111,6 +204,7 @@ public sealed class CommentPage
         }
 
         _texts.Keep(_item, null);
+        TakeKept();
         NotSent = null;
         RaiseChanged();
         _ = Task.Run(_texts.Flush);
@@ -138,8 +232,9 @@ public sealed class CommentPage
             return;
         }
 
-        var text = Text;
-        var wasUnsure = _texts.Find(_item)!.MayHaveBeenSent;
+        Suggestions.Close();
+        var text = Sent;
+        var wasUnsure = _texts.Find(_item)?.MayHaveBeenSent == true;
 
         // Now, while it is known: the pull request may be read again meanwhile.
         var repository = _pullRequest?.Shown?.RepositoryId;
@@ -148,7 +243,7 @@ public sealed class CommentPage
 
         // First on the phone: when Android stops the app before the answer, the next start says that it may have been sent.
         // When that cannot be written, nothing is sent: that start would offer it as one that was not.
-        _texts.Keep(_item, new KeptText(text, MayHaveBeenSent: true));
+        _texts.Keep(_item, Now(mayHaveBeenSent: true));
         SendResult result;
         try
         {
@@ -171,6 +266,7 @@ public sealed class CommentPage
         {
             case SendOutcome.Sent:
                 _texts.Keep(_item, null);
+                TakeKept();
                 break;
             case SendOutcome.MayHaveBeenSent:
                 break;
@@ -200,7 +296,8 @@ public sealed class CommentPage
     /// <summary>It is on no screen any more.</summary>
     internal void Close()
     {
-        _texts.Loaded -= RaiseChanged;
+        _texts.Loaded -= OnLoaded;
+        Suggestions.Close();
         _workItem?.Changed -= RaiseChanged;
         _pullRequest?.Changed -= RaiseChanged;
     }
@@ -212,5 +309,11 @@ public sealed class CommentPage
         ? _send.CommentOnPullRequestAsync(repository!.Value, _screen.Id, text)
         : _send.CommentOnWorkItemAsync(_screen.Id, text);
 
-    private void RaiseChanged() => Changed?.Invoke();
+    private void RaiseChanged()
+    {
+        if (!_isChanging)
+        {
+            Changed?.Invoke();
+        }
+    }
 }

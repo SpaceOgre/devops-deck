@@ -119,7 +119,7 @@ src/
                                 ConnectionProfile (what the connection keeps), DeploymentSettings (environments,
                                 deploy targets, Deploy and Redeploy, versioning), VersionPattern, VersionNumber and
                                 VersionNames (a version tag read with versioning.tag: the one parser both slices use)
-      Mentions/                 suggesting people while @ is typed in a comment: the text model and the list's state
+      Mentions/                 suggesting while @ (and # and ! on the phone) is typed in a comment: the text model and the list's state (Core)
       Tags/                     the tag editor and picker of a pull request and a work item, the tags' names and colours
       Access/                   what the signed-in person may not see: the areas and the rule (Core), what is kept, asking again
       Updates/                  the signed update file: its key, reading and checking it, looking once a day, the download (see updates.md)

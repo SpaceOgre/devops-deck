@@ -84,7 +84,7 @@ Every desktop write to Azure DevOps goes through `Shared/Actions/ActionPipeline`
 - **Mentions while typing @**: a message takes them when its request has a `MentionLookup`
   (`ActionRequest.WithMentions`: who is signed in, and the groups of people as `IMentionSource`s, in the order shown).
   Who a pull request offers: [Suggesting people](pull-request-threads.md#suggesting-people-while-typing). The model is in
-  `Shared/Mentions/` with no Avalonia types: `MentionSyntax` (where `@` opens the list: at the start of the text or after
+  `Shared/Mentions/` of Core, the phone's too: `MentionSyntax` (where `@` opens the list: at the start of the text or after
   white space or `([{<`, never inside a word, and only where the preview's parser would show a mention, so never in
   code), `MentionSuggestions` (rows, selection, open and closed),
   `MentionFilter` (order) and `MentionDraft`, which keeps the chosen people as ranges of the typed text. The box shows
