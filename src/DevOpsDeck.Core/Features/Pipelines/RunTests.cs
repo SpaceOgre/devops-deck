@@ -45,7 +45,7 @@ public sealed record TestRunNumbers(string Name, int? Total, int? Passed, int? F
 
     /// <summary>
     /// The test assembly its results name (<c>Sample.Indexer.Tests</c>, without folder or extension), or null: read only
-    /// by the run pane and the phone (<see cref="RunTestRules.NameRunsAsync"/>), never for a pull request's check. With
+    /// by the run pane and the phone (<see cref="TestRunNames.ReadAsync"/>), never for a pull request's check. With
     /// <see cref="HasOtherAssemblies"/>, the first of several.
     /// </summary>
     public string? Assembly { get; init; }
@@ -370,7 +370,7 @@ public static class RunTestRules
         var tests = await ReadFailedAsync(connection, await ReadTestRunsAsync(connection, buildId, cancellationToken), maxFailed, cancellationToken, maxRunsRead);
 
         // Names show only in the list of test runs, which a build with one test run does not have.
-        return nameRuns && tests.Runs.Count > 1 ? await NameRunsAsync(connection, tests, cancellationToken) : tests;
+        return nameRuns && tests.Runs.Count > 1 ? (await TestRunNames.ReadAsync(connection, tests, cancellationToken)).Tests : tests;
     }
 
     /// <summary>Reads a build's test runs with their numbers, and none of their tests (1 request).</summary>
@@ -425,72 +425,6 @@ public static class RunTestRules
         }
 
         return tests with { Failed = failed, FailedCut = cut || tests.Counted.Sum(r => (long)(r.Failed ?? 0)) > failed.Count };
-    }
-
-    /// <summary>
-    /// Names the counted test runs by their test assembly (the run pane, and the phone's page of tests). One result cannot tell whether a test run
-    /// holds one assembly or several (VSTest runs every DLL a step finds into one test run), so each of the first
-    /// <see cref="MaxRunsNamed"/> counted test runs is read at both ends: its first result and its last (two requests; one
-    /// for a run of one result; none when its failed results already named two assemblies or its count is unknown), side
-    /// by side within one <see cref="Shared.Sync.RequestGate"/>. A run is named when every result seen (both ends and its
-    /// failed results read before) names the same assembly; "A and others" when they name more than one; otherwise (an end
-    /// unread, failed or naming none) it keeps its own name. A read that fails, whatever the error, never fails the tab.
-    /// </summary>
-    public static async Task<RunTests> NameRunsAsync(ActiveConnection connection, RunTests tests, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(connection);
-        ArgumentNullException.ThrowIfNull(tests);
-        var seen = tests.Failed.Where(f => f.Assembly is not null).ToLookup(f => f.RunId, f => f.Assembly!);
-        var toName = tests.Counted.Where(r => r.Id > 0).Take(MaxRunsNamed).ToList();
-        using var gate = new Shared.Sync.RequestGate(Shared.Sync.RequestGate.PerRefresh);
-
-        // The assembly at one end of a run's results: null when the read failed or the result names none.
-        async Task<string?> EndAsync(int runId, int skip)
-        {
-            try
-            {
-                var results = await gate.RunAsync(ct => connection.Tests.ListResultsAsync(connection.Project, runId, 1, skip, ct), cancellationToken);
-                return results.Select(r => AssemblyName(r.AutomatedTestStorage)).FirstOrDefault(a => a is not null);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
-            {
-                // Any error (the client turns transport, timeout and JSON errors into AdoApiException; anything else too):
-                // the run keeps its name.
-                return null;
-            }
-        }
-
-        async Task<(int Id, string? Assembly, bool Others)> NameAsync(TestRunNumbers run)
-        {
-            var known = seen[run.Id].Distinct(StringComparer.Ordinal).ToList();
-            if (known.Count > 1)
-            {
-                return (run.Id, known[0], true);
-            }
-
-            if (run.Total is not { } total || total < 1)
-            {
-                return (run.Id, null, false);
-            }
-
-            var ends = total == 1 ? [EndAsync(run.Id, 0)] : new[] { EndAsync(run.Id, 0), EndAsync(run.Id, total - 1) };
-            var names = await Task.WhenAll(ends);
-            if (names.Any(n => n is null))
-            {
-                // An end unread or naming nothing: one assembly cannot be told, unless what was seen already names two.
-                var some = known.Concat(names.OfType<string>()).Distinct(StringComparer.Ordinal).ToList();
-                return some.Count > 1 ? (run.Id, some[0], true) : (run.Id, null, false);
-            }
-
-            var all = names.OfType<string>().Concat(known).Distinct(StringComparer.Ordinal).ToList();
-            return (run.Id, all[0], all.Count > 1);
-        }
-
-        var named = (await Task.WhenAll(toName.Select(NameAsync))).ToDictionary(n => n.Id);
-        return tests with
-        {
-            Runs = [.. tests.Runs.Select(r => named.TryGetValue(r.Id, out var n) && n.Assembly is not null ? r with { Assembly = n.Assembly, HasOtherAssemblies = n.Others } : r)],
-        };
     }
 
     /// <summary>

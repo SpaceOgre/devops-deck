@@ -9,7 +9,14 @@ namespace DevOpsDeck.Phone.Pipelines;
 /// <param name="Text">The rest: <c>1,084 passed, 12 skipped</c>, or why there are no numbers.</param>
 public sealed record TestsLine(string? Failed, string Text)
 {
+    /// <summary>That the numbers are from before (<c>From 09:41: could not be read again</c>); null when they are not.</summary>
+    public string? Before { get; init; }
+
+    /// <summary>The numbers in one line.</summary>
     public string Whole => string.Join(", ", new[] { Failed, Text }.Where(t => !string.IsNullOrEmpty(t)));
+
+    /// <summary>All of it as one sentence, for a screen reader.</summary>
+    public string Spoken => Before is null ? Whole : $"{Whole}. {Before}";
 }
 
 /// <summary>A number over the page of tests: <c>6</c>, <c>Failed</c>.</summary>
@@ -38,15 +45,20 @@ public static class TestWords
     /// <summary>Under a message or a stack that was cut.</summary>
     public const string CutText = "It is longer than what is shown here. The browser has all that Azure DevOps kept.";
 
+    /// <summary>Instead of a message. A test that ran as several (cases, reruns) may have one for each, which the app does not read.</summary>
+    public const string NoMessage = "There is no message here. The browser may have more.";
+
+    private const string SomeFailed = "Some failed";
+
     public static TestsLine Line(RunTests tests, bool isGoing)
     {
         ArgumentNullException.ThrowIfNull(tests);
         if (tests.MayHaveReruns)
         {
-            return new(null, tests.TotalsLine);
+            return new(tests.HasFailures ? SomeFailed : null, tests.TotalsLine);
         }
 
-        var failed = tests.FailedTotal is > 0 and var n ? $"{RunTestRules.Count(n)} failed" : null;
+        var failed = tests.FailedTotal is > 0 and var n ? $"{RunTestRules.Count(n)} failed" : tests.HasFailures ? SomeFailed : null;
         var rest = Numbers(tests.Passed, tests.NotExecuted);
         if (failed is null && rest.Length == 0)
         {
@@ -92,6 +104,7 @@ public static class TestWords
         [
             .. new[]
             {
+                tests is { HasFailures: true, FailedTotal: null } ? "Some tests failed. How many in all is not known." : null,
                 tests.MayHaveReruns ? $"{tests.TotalsLine}: they are not added up." : null,
                 isGoing ? "The run is still running: these results may be partial."
                     : tests.AnyInProgress ? "A test run has not finished: these results may be partial." : null,
@@ -146,7 +159,9 @@ public static class TestWords
     public static string Copied(FailedTest test)
     {
         ArgumentNullException.ThrowIfNull(test);
-        var name = test.ClassName is { } type ? $"{type}.{test.Name}" : test.Name;
+
+        // A test without a title is called by its whole name, which has the class.
+        var name = test.ClassName is { } type && !test.Name.StartsWith($"{type}.", StringComparison.Ordinal) ? $"{type}.{test.Name}" : test.Name;
         return string.Join("\n\n", new[] { name, test.Message, test.Stack }.OfType<string>());
     }
 

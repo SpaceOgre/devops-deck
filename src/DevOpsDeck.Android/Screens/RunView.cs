@@ -275,10 +275,16 @@ internal sealed class RunView : ScreenView
             words.Inlines.Add(line.Whole[failed.Length..]);
         }
 
+        var text = Ui.Column(Sizes.SmallGap, Ui.Text("Tests", bold: true), words);
+        if (line.Before is { } before)
+        {
+            text.Children.Add(Ui.Small(before, "Text.Secondary"));
+        }
+
         var content = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = Sizes.Gap };
-        content.Children.Add(Ui.Beside(Ui.Icon("Icon.Phone.Tests", colour: "Text.Accent"), Ui.Column(Sizes.SmallGap, Ui.Text("Tests", bold: true), words)));
+        content.Children.Add(Ui.Beside(Ui.Icon("Icon.Phone.Tests", colour: "Text.Accent"), text));
         content.Children.Add(Ui.Icon("Icon.ChevronRight", Sizes.SmallIcon, "Text.Muted").At(column: 1));
-        return Ui.RowOf(content, $"Tests, {line.Whole}", () => _shell.Navigation.Push(new TestsScreen(_page.Id)));
+        return Ui.RowOf(content, $"Tests, {line.Spoken}", () => _shell.Navigation.Push(new TestsScreen(_page.Id)));
     }
 
     private void Open(int log) => _shell.Navigation.Push(new LogScreen(_page.Id, log));

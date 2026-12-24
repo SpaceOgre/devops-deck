@@ -51,8 +51,8 @@ internal abstract class TestScreenView : ScreenView
         if (Page.Trouble is { } trouble)
         {
             var at = Page.Run.TestNumbers is not null && Page.Run.Tests.ReadAt is { } read ? Trouble.Clock(read, Session.Time) : null;
-            parts.Insert(0, Part("trouble", [trouble, at], () => TroubleBanner(trouble, trouble.Kind != TroubleKind.NoNetwork ? null
-                : at is not null ? $"This is from {at}." : "Pull down to try again.")));
+            parts.Insert(0, Part("trouble", [trouble, at], () => TroubleBanner(trouble,
+                at is not null ? $"This is from {at}." : trouble.Kind == TroubleKind.NoNetwork ? "Pull down to try again." : null)));
         }
         else if (Page.Run.Run.IsSlow || Page.Run.Stages.IsSlow || Page.Run.Tests.IsSlow || Page.Tests.IsSlow)
         {
@@ -95,7 +95,7 @@ internal sealed class TestsView : TestScreenView
     protected override void Draw()
     {
         var (pipeline, number) = PageName;
-        var tests = Page.Run.TestNumbers;
+        var tests = Page.Run.KnownTests;
         var isGoing = Page.Run.Run.Value?.IsActive == true;
         List<Control> parts = [];
         if (pipeline is not null)
@@ -140,8 +140,7 @@ internal sealed class TestsView : TestScreenView
             parts.Add(Part($"note {note}", [], () => Ui.Padded(Ui.Small(note, "Text.Secondary"), Sizes.SmallGap, Sizes.SmallGap)));
         }
 
-        var hasFailed = tests.HasFailures || Page.Failed is { Failed.Count: > 0 };
-        if (hasFailed)
+        if (tests.HasFailures || Page.Failed is { Failed.Count: > 0 })
         {
             var count = tests.FailedTotal is { } total ? RunTestRules.Count(total) : null;
             parts.Add(Part("failed", [count], () => Ui.Section("Failed", count)));
@@ -265,7 +264,7 @@ internal sealed class FailedTestView : TestScreenView
         }
         else
         {
-            all.Children.Add(Line("It gave no message."));
+            all.Children.Add(Line(TestWords.NoMessage));
         }
 
         if (test.Stack is { } stack)

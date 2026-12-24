@@ -66,9 +66,12 @@ public sealed class RunPage
     /// <summary>The numbers of its tests, when they are of the run as it is now: not of the attempt before a rerun.</summary>
     public RunTests? TestNumbers => Tests.Value is { } read && IsNow(read) ? read.Value : null;
 
+    /// <summary>The same with the failed tests, once those of just these numbers were read.</summary>
+    public RunTests? KnownTests => TestNumbers is { } tests ? Results.FailedOf(tests) ?? tests : null;
+
     /// <summary>The line for its tests; null when it has none to speak of, or nothing of the run was read.</summary>
     public TestsLine? TestsLine =>
-        TestNumbers is { } tests ? tests.IsEmpty ? null : TestWords.Line(tests, Run.Value!.IsActive)
+        KnownTests is { } tests ? tests.IsEmpty ? null : TestWords.Line(tests, Run.Value!.IsActive) with { Before = TestsBefore }
         : !WantsTests ? null
         : Tests is { Trouble: { } trouble, IsReading: false } ? new(null, trouble.Text)
         : Run.Trouble is null && Stages.Trouble is null ? new(null, "Reading") : null;
@@ -91,7 +94,7 @@ public sealed class RunPage
     public Uri Address => PipelineRunAddress.Url(_connection, Id);
 
     /// <summary>What stopped it. Of its tests only how many failed, once it ended.</summary>
-    public RunProblem? Problem => Shown is { } run ? RunWords.Problem(run, run.IsActive ? null : Results.Failed ?? TestNumbers) : null;
+    public RunProblem? Problem => Shown is { } run ? RunWords.Problem(run, run.IsActive ? null : KnownTests) : null;
 
     /// <summary>
     /// The stages that wait for an approval, those that wait for me first. Whose it is comes only from <see cref="Approvals"/>,
@@ -115,8 +118,11 @@ public sealed class RunPage
     /// <summary>It can have test results: it ended, or something of it has started.</summary>
     public bool WantsTests => Run.Value is { } run && (!run.IsActive || (Stages.Value ?? []).Any(s => s.State != StageState.Pending));
 
-    // They were not read yet, or of another attempt; or they can be others in a while: the run goes on, or publishes them late.
-    private bool AreTestsDue => TestNumbers is not { } tests || Tests.IsDue && (Run.Value!.IsActive || tests.AnyInProgress || tests.IsEmpty && MayStillPublish);
+    // The numbers stay when they could not be read again, and that is said.
+    private string? TestsBefore => Tests is { Trouble: not null, IsReading: false, ReadAt: { } read } ? $"From {Trouble.Clock(read, _time)}: could not be read again" : null;
+
+    // They were not read yet, or of another attempt; or they can be others in a while: the run goes on, or publishes some of them late.
+    private bool AreTestsDue => TestNumbers is not { } tests || Tests.IsDue && (Run.Value!.IsActive || tests.AnyInProgress || MayStillPublish);
 
     private IEnumerable<StageSnapshot> WaitingStages => Shown is { IsActive: true } run ? (run.Stages ?? []).Where(s => s.AwaitingApproval) : [];
 
@@ -203,7 +209,8 @@ public sealed class RunPage
 
         async Task RunAsync()
         {
-            if (!pulled && new[] { Run.Trouble, Stages.Trouble, Tests.Trouble, Approvals.Trouble }.Any(t => t?.StopsReading(_time) == true))
+            if (!pulled && new[] { Run.Trouble, Stages.Trouble, Tests.Trouble, Approvals.Trouble }.Any(t => t?.StopsReading(_time) == true)
+                || !pulled && Results.IsAskedToWait)
             {
                 return;
             }
@@ -235,7 +242,7 @@ public sealed class RunPage
             if (WantsTests && (pulled || (Tests.Trouble is null ? AreTestsDue : Tests.IsDue)))
             {
                 var end = Run.Value!.FinishedAt;
-                await Tests.RunAsync(async ct => new OfRun<RunTests>(await RunTestRules.ReadTestRunsAsync(_connection, Id, ct), end));
+                await Tests.RunAsync(async ct => new OfRun<RunTests>(Same(await RunTestRules.ReadTestRunsAsync(_connection, Id, ct), end), end));
             }
         }
 
@@ -276,6 +283,10 @@ public sealed class RunPage
 
         Task StagesAsync() => Stages.RunAsync(ct => LoadPipelineRuns.StagesAsync(_connection, Id, ct));
     }
+
+    // The same numbers again are the ones from before, so that what was read for them is not read again.
+    private RunTests Same(RunTests read, DateTimeOffset? end) =>
+        Tests.Value is { } before && before.End == end && before.Value.RunsCut == read.RunsCut && before.Value.Runs.SequenceEqual(read.Runs) ? before.Value : read;
 
     private async Task<PipelineRunSnapshot> FindAsync(CancellationToken cancellationToken) =>
         (await _connection.Builds.ListRunsByIdAsync(_connection.Project, [Id], cancellationToken)).FirstOrDefault(b => b.Id == Id) is { } build

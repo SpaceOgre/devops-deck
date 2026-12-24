@@ -183,10 +183,11 @@ public sealed class TestsPageTests
         var page = phone.Session.Run(9117).Results;
         await page.OpenAsync();
         var tests = page.Run.TestNumbers!;
-        await Assert.That(page.Run.TestsLine).IsEqualTo(new TestsLine(null, "2 test runs, some may be reruns"));
+        await Assert.That(page.Run.TestsLine).IsEqualTo(new TestsLine("Some failed", "2 test runs, some may be reruns"));
         await Assert.That(TestWords.Numbers(tests)).IsEmpty();
         await Assert.That(TestWords.Total(tests)).IsNull();
-        await Assert.That(TestWords.Notes(tests, isGoing: false)).IsEquivalentTo(["2 test runs, some may be reruns: they are not added up."]);
+        await Assert.That(TestWords.Notes(tests, isGoing: false)).IsEquivalentTo(
+            ["Some tests failed. How many in all is not known.", "2 test runs, some may be reruns: they are not added up."]);
         var (heading, lines) = TestWords.Runs(tests, null);
         await Assert.That((heading, lines.Count)).IsEqualTo(("Test runs", 2));
     }
@@ -282,7 +283,7 @@ public sealed class TestsPageTests
         using var phone = _watched.Open(p => IsRuns(p) ? Json(file) : p.EndsWith("/Runs/7/results", StringComparison.OrdinalIgnoreCase) ? Json(Failed(50, "No.")) : null);
         var page = phone.Session.Run(9117).Results;
         await page.OpenAsync();
-        await Assert.That(page.MoreText).IsEqualTo("60 more failed");
+        await Assert.That(page.MoreText).IsEqualTo("Show 47 more failed");
         await Assert.That(page.FailedCutText).IsNull();
         page.ShowAll();
         await Assert.That(page.ShownFailed.Count).IsEqualTo(RunTestRules.MaxFailedShown);
@@ -340,6 +341,193 @@ public sealed class TestsPageTests
         await Assert.That(lines.Select(l => l.Name)).IsEquivalentTo(["Sample.Tests (Unit tests, Build / Linux)", "Sample.Tests (Unit tests, Build / Windows)"]);
     }
 
+    // --- The run and its page of tests say the same ---
+
+    /// <summary>More was published after the page was read: the box on the run has the new count, as the line under it.</summary>
+    [Test]
+    public async Task What_failed_and_the_line_have_the_same_count()
+    {
+        var file = Runs(Run(7, "Unit tests", 40, 1));
+        using var phone = _watched.Open(p => IsRuns(p) ? Json(file) : p.EndsWith("/Runs/7/results", StringComparison.OrdinalIgnoreCase) ? Json(Failed(1, "No.")) : null);
+        var run = phone.Session.Run(9117);
+        await run.Results.OpenAsync();
+        await Assert.That(run.Problem!.Lines[0]).IsEqualTo("1 of 41 tests failed");
+
+        file = Runs(Run(7, "Unit tests", 40, 1), Run(8, "More tests", 50, 4));
+        await run.RefreshAsync();
+        await Assert.That(run.TestsLine!.Whole).IsEqualTo("5 failed, 90 passed");
+        await Assert.That(run.Problem!.Lines[0]).IsEqualTo("5 of 95 tests failed");
+    }
+
+    /// <summary>One test run says that 3 failed, another gives no such number: there is no sum, but it is said that some failed.</summary>
+    [Test]
+    public async Task Failures_without_a_sum_are_said_without_a_number()
+    {
+        var file = Runs(Run(7, "Unit tests", 600, 3), """{"id":8,"name":"More tests","state":"Completed","totalTests":400,"passedTests":400}""");
+        using var phone = _watched.Open(p => IsRuns(p) ? Json(file) : null);
+        var run = phone.Session.Run(9117);
+        await run.OpenAsync();
+        await Assert.That(run.TestsLine).IsEqualTo(new TestsLine("Some failed", "1,000 passed"));
+        await Assert.That(run.TestsLine!.Spoken).IsEqualTo("Some failed, 1,000 passed");
+        await Assert.That(TestWords.Numbers(run.KnownTests!).Select(n => n.Name)).IsEquivalentTo(["Passed"]);
+        await Assert.That(TestWords.Notes(run.KnownTests!, isGoing: false)).IsEquivalentTo(["Some tests failed. How many in all is not known."]);
+        await Assert.That(run.Problem!.Lines[0]).IsEqualTo("Tests failed");
+    }
+
+    /// <summary>The numbers stay when they cannot be read again, and the row says from when they are.</summary>
+    [Test]
+    [Arguments(HttpStatusCode.Forbidden)]
+    [Arguments(HttpStatusCode.TooManyRequests)]
+    [Arguments(HttpStatusCode.BadRequest)]
+    public async Task Numbers_from_before_say_so(HttpStatusCode refusal)
+    {
+        var fails = false;
+        using var phone = _watched.Open(p => !fails || !IsRuns(p) ? null : refusal == HttpStatusCode.TooManyRequests ? WatchedPhone.Wait() : new(refusal));
+        var run = phone.Session.Run(9117);
+        await run.OpenAsync();
+        var line = run.TestsLine!;
+        await Assert.That(line.Before).IsNull();
+        var at = Trouble.Clock(run.Tests.ReadAt!.Value, _watched.Time);
+
+        fails = true;
+        _watched.Time.Advance(TimeSpan.FromMinutes(5));
+        await run.RefreshAsync();
+        await Assert.That(run.TestsLine!.Before).IsEqualTo($"From {at}: could not be read again");
+        await Assert.That(run.TestsLine.Spoken).IsEqualTo($"{line.Whole}. From {at}: could not be read again");
+
+        fails = false;
+        await run.RefreshAsync();
+        await Assert.That(run.TestsLine).IsEqualTo(line);
+    }
+
+    /// <summary>The tests that ran all passed, but the run was cancelled or failed: perhaps not all of them ran.</summary>
+    [Test]
+    [Arguments("succeeded", true)]
+    [Arguments("partiallySucceeded", false)]
+    [Arguments("failed", false)]
+    [Arguments("canceled", false)]
+    public async Task All_passed_is_said_only_of_a_run_that_went_well(string result, bool isSaid)
+    {
+        var file = Runs(Run(7, "Unit tests", 40, 0));
+        using var phone = _watched.Open(p => IsRuns(p) ? Json(file)
+            : p.EndsWith("/_apis/build/builds", StringComparison.Ordinal) ? Json(Changed("pipelines/runs-9117.json", "2026-12-14T08:41:30Z", result)) : null);
+        var page = phone.Session.Run(9117).Results;
+        await page.OpenAsync();
+        await Assert.That(page.AllPassed).IsEqualTo(isSaid);
+        await Assert.That(page.Run.TestsLine!.Whole).IsEqualTo("40 passed");
+    }
+
+    // --- When to ask again ---
+
+    /// <summary>Just after its end a run can publish more test runs: asked again at the usual pace, and what is the same is not read again.</summary>
+    [Test]
+    public async Task Numbers_of_a_run_that_just_ended_are_asked_for_again()
+    {
+        var file = Runs(Run(7, "Unit tests", 40, 1));
+        using var phone = _watched.Open(p => IsRuns(p) ? Json(file)
+            : p.EndsWith("/results", StringComparison.OrdinalIgnoreCase) ? Json(Failed(1, "No."))
+            : p.EndsWith("/_apis/build/builds", StringComparison.Ordinal) ? Json(Changed("pipelines/runs-9117.json", "2026-12-14T08:58:00Z")) : null);
+        var page = phone.Session.Run(9117).Results;
+        await page.OpenAsync();
+        _watched.Clear();
+        await page.OpenAsync();
+        await Assert.That(OfTests).IsEmpty();
+
+        // The same numbers: neither the failed tests nor anything else for them.
+        _watched.Time.Advance(TimeSpan.FromMinutes(3));
+        await page.OpenAsync();
+        await Assert.That(OfTests.Count(IsRuns)).IsEqualTo(1);
+        await Assert.That(OfTests.Where(a => a.Contains("/Runs/7/results", StringComparison.OrdinalIgnoreCase) && !IsRuns(a))).IsEmpty();
+
+        file = Runs(Run(7, "Unit tests", 40, 1), Run(8, "More tests", 50, 0));
+        _watched.Time.Advance(TimeSpan.FromMinutes(3));
+        await page.OpenAsync();
+        await Assert.That(page.Run.TestsLine!.Whole).IsEqualTo("1 failed, 90 passed");
+
+        // Ten minutes after its end that is over.
+        _watched.Time.Advance(TimeSpan.FromMinutes(5));
+        _watched.Clear();
+        await page.Run.OpenAsync();
+        await Assert.That(OfTests).IsEmpty();
+    }
+
+    /// <summary>A name that could not be read is asked for again later, and only that one.</summary>
+    [Test]
+    public async Task A_name_that_failed_is_asked_for_again()
+    {
+        var fails = true;
+        using var phone = _watched.Open(p => fails && p.EndsWith("/Runs/30451/results", StringComparison.OrdinalIgnoreCase) ? new(HttpStatusCode.BadRequest) : null);
+        var page = phone.Session.Run(9117).Results;
+        await page.OpenAsync();
+        await Assert.That(page.Trouble).IsNull();
+        await Assert.That(page.Named!.Counted.Count(r => r.Assembly is null)).IsEqualTo(1);
+
+        fails = false;
+        _watched.Clear();
+        await page.OpenAsync();
+        await Assert.That(OfTests).IsEmpty();
+        _watched.Time.Advance(TimeSpan.FromMinutes(3));
+        await page.OpenAsync();
+        await Assert.That(OfTests.Count).IsEqualTo(2);
+        await Assert.That(page.Named!.Counted.All(r => r.Assembly is not null)).IsTrue();
+        await Assert.That(TestWords.Runs(page.Run.TestNumbers!, page.Named).Heading).IsEqualTo("Test projects");
+    }
+
+    /// <summary>Asked to wait at any read of the page, neither it nor its run asks anything before the time is over.</summary>
+    [Test]
+    [Arguments("outcomes")]
+    [Arguments("names")]
+    [Arguments("codecoverage")]
+    public async Task Asked_to_wait_nothing_more_is_asked(string at)
+    {
+        var waits = true;
+        var results = 0;
+        using var phone = _watched.Open(p =>
+        {
+            var isResults = p.EndsWith("/results", StringComparison.OrdinalIgnoreCase);
+
+            // The first two reads of results are the failed tests, the others the names.
+            var isIt = at == "codecoverage" ? p.Contains(at, StringComparison.Ordinal) : isResults && (at == "outcomes" || Interlocked.Increment(ref results) > 2);
+            return waits && isIt ? WatchedPhone.Wait() : null;
+        });
+        var page = phone.Session.Run(9117).Results;
+        await page.OpenAsync();
+
+        // Names are asked for side by side, six at a time at most; what had not been sent is not.
+        await Assert.That(OfTests.Count).IsLessThan(12);
+
+        waits = false;
+        _watched.Clear();
+        _watched.Time.Advance(TimeSpan.FromMinutes(5));
+        await page.OpenAsync();
+        await page.Run.OpenAsync();
+        await Assert.That(_watched.Asked).IsEmpty();
+
+        _watched.Time.Advance(TimeSpan.FromMinutes(6));
+        await page.OpenAsync();
+        await Assert.That(page.Trouble).IsNull();
+        await Assert.That(page.Named!.Counted.All(r => r.Assembly is not null)).IsTrue();
+        await Assert.That(page.Covered).IsNotNull();
+    }
+
+    /// <summary>A test without a title is called by its whole name, which has its class: Copy says it once.</summary>
+    [Test]
+    public async Task Copy_has_the_class_once()
+    {
+        FailedTest Of(string? title) => RunTestRules.Failed(
+            new(1, title, "Sample.Tests.CartTests.Adds", null, "Failed", null, "No.", null, null), new TestRunNumbers("Unit tests", 1, 0, 1, 0, null, false));
+        await Assert.That(TestWords.Copied(Of("Adds"))).IsEqualTo("Sample.Tests.CartTests.Adds\n\nNo.");
+        await Assert.That(TestWords.Copied(Of(null))).IsEqualTo("Sample.Tests.CartTests.Adds\n\nNo.");
+    }
+
+    /// <summary>A test that ran as several may have its messages in its parts, which are not read: it is not said that it gave none.</summary>
+    [Test]
+    public async Task No_message_says_no_more_than_is_known()
+    {
+        await Assert.That(TestWords.NoMessage).IsEqualTo("There is no message here. The browser may have more.");
+        await Assert.That(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "android", "Screens", "TestViews.cs"))).Contains("TestWords.NoMessage");
+    }
+
     private IReadOnlyList<string> OfTests => [.. _watched.Asked.Where(a => a.Contains(Area, StringComparison.Ordinal))];
 
     private static bool IsRuns(string path) => path.EndsWith("/_apis/test/runs", StringComparison.Ordinal);
@@ -363,10 +551,11 @@ public sealed class TestsPageTests
         })]),
     }.ToJsonString();
 
-    private static string Changed(string file, string finish)
+    private static string Changed(string file, string finish, string? result = null)
     {
         var json = JsonNode.Parse(File.ReadAllText(Path.Combine(InventedPhone.Fixtures("default"), file)))!;
         json["value"]![0]!["finishTime"] = finish;
+        json["value"]![0]!["result"] = result ?? json["value"]![0]!["result"]!.GetValue<string>();
         return json.ToJsonString();
     }
 
