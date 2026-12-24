@@ -7,8 +7,8 @@
     after one warm-up round that is dropped, and prints per exe the median of each start-up stage (ms from process
     start) and the first frame's median, fastest, slowest and middle half. See docs/agents/platform.md, "Start-up path".
 
-    -Fixtures runs in fixture mode (no network, a fresh temporary data folder each run). Without it the probe runs plain:
-    with the machine's real saved settings and connection, so it reads the cached snapshots, starts the connection check
+    -Fixtures runs in fixture mode (no network, a fresh temporary data folder each run). Without it the script refuses to
+    run and starts nothing, unless -WithMySavedConnection says that a plain run is meant. A plain run is with the machine's real saved settings and connection, so it reads the cached snapshots, starts the connection check
     and home's first requests to that organisation, and, with notifications on, writes the toast registration for the
     exe it ran (the app's next ordinary start writes it back). Agents measure in fixture mode.
 
@@ -21,11 +21,22 @@
 param(
     [Parameter(Mandatory)] [string[]] $Exe,
     [string] $Fixtures,
+    [switch] $WithMySavedConnection,
     [int] $Runs = 20,
     [string] $OutDir = (Join-Path ([IO.Path]::GetTempPath()) 'DevOpsDeck-startup')
 )
 
 $ErrorActionPreference = 'Stop'
+
+# Before anything else: a plain run sends requests to a real organisation, so leaving -Fixtures out is never enough.
+if (-not $Fixtures -and -not $WithMySavedConnection) {
+    throw 'Nothing was started. Give -Fixtures fixtures/default, or -WithMySavedConnection to run with the real saved connection of this machine.'
+}
+
+if ($Fixtures -and $WithMySavedConnection) {
+    throw 'Nothing was started. Give -Fixtures or -WithMySavedConnection, not both.'
+}
+
 New-Item -ItemType Directory -Force $OutDir | Out-Null
 $exes = @($Exe | ForEach-Object { (Resolve-Path $_).Path })
 $fixtureFolder = if ($Fixtures) { (Resolve-Path $Fixtures).Path } else { $null }
