@@ -114,6 +114,7 @@ public sealed class CodeFileTests
         search.Type("IsValid path:src");
         var page = phone.Session.CodeFile(new(_orders, "main", Validator, line, offset ?? 0));
         await page.OpenAsync();
+        await phone.Session.Code.Saving;
         await Assert.That(page.Find.Target!.Value.Number).IsEqualTo("8");
         await Assert.That(page.Find.TargetPlace).IsNotNull();
         await Assert.That(page.Find.IsOpen).IsFalse();
@@ -131,6 +132,7 @@ public sealed class CodeFileTests
         using var phone = _watched.Open();
         var page = phone.Session.CodeFile(new(_orders, "main", Validator, Line: 8));
         await page.OpenAsync();
+        await phone.Session.Code.Saving;
         await Assert.That(page.Find.Target!.Value.Number).IsEqualTo("8");
         await Assert.That(page.Find.TargetPlace).IsNull();
         await Assert.That(page.Find.Lines).IsEmpty();
@@ -168,6 +170,7 @@ public sealed class CodeFileTests
     {
         var page = phone.Session.CodeFile(new(_orders, "main", path));
         await page.OpenAsync();
+        await phone.Session.Code.Saving;
         return page;
     }
 }

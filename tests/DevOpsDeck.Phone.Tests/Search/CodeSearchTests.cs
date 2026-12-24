@@ -55,6 +55,7 @@ public sealed class CodeSearchTests
         _watched.Clear();
         var file = phone.Session.CodeFile((CodeFileScreen)hits[1].Opens!);
         await file.OpenAsync();
+        await phone.Session.Code.Saving;
         await Assert.That(file.Find.Count).IsEqualTo("3 of 3");
 
         // The answer named the repository: no other request for it.
