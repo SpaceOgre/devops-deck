@@ -275,7 +275,7 @@ absolute numbers move by 50 to 150 ms between sessions; compare builds only side
 
 | Stage | Fixture | Plain | What runs before it |
 |---|---|---|---|
-| `main` | 27 | 20 | The runtime starts; `Program.Main`: the notification verbs, the single instance (mutex and pipe) and a look whether an update was cut short (one `File.Exists`); both not in fixture mode or a probe. |
+| `main` | 27 | 20 | The runtime starts; `Program.Main`: the notification verbs, the single instance (mutex and pipe) and a look whether an update was cut short (one look at the disk); both not in fixture mode or a probe. |
 | `platform` | 134 | 121 | Avalonia's `UsePlatformDetect`: Win32, ANGLE on Direct3D 11 and Skia, about 95 ms. ANGLE is about 70 ms of it (software rendering measured 70 ms less, and is not an option: it would move drawing to the CPU). |
 | `resources` | 137 | 123 | `App.axaml`: tokens, icons, control themes, Fluent (compiled XAML, 2 ms). |
 | `services` | 175 | 146 | Avalonia's framework set-up (about 14 ms), the features, the fixture folder (fixture mode only, about 10 ms), the log, settings, the secret store, the snapshot store's object (no file yet), HTTP clients, sync, the connection service, the notification platform's objects. |
