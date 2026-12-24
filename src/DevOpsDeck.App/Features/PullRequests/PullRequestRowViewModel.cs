@@ -87,6 +87,15 @@ public sealed partial class PullRequestRowViewModel(int id) : FetchedRow, IPaneS
     [ObservableProperty]
     public partial bool FlaggedByMe { get; private set; }
 
+    /// <summary>My draft comments on it, kept on this computer: the row's pencil and its number.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasDrafts), nameof(DraftsTip))]
+    public partial int DraftCount { get; set; }
+
+    public bool HasDrafts => DraftCount > 0;
+
+    public string DraftsTip => $"{DraftRules.Count(DraftCount)} that only you see";
+
     /// <summary>My vote in words, or empty when I am not a reviewer by name.</summary>
     [ObservableProperty]
     public partial string MyVote { get; private set; } = string.Empty;

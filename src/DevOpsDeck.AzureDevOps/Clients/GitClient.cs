@@ -430,12 +430,12 @@ public sealed partial class GitClient(AdoHttp http, Guid ownProjectId = default)
         int threadId,
         string content,
         CancellationToken cancellationToken = default) =>
-        _http.PostAsync(
+        _http.PostOnceAsync(
             CommentsPath(project, repositoryId, pullRequestId, threadId),
             ReplyBody(content),
             AdoJsonContext.Default.CommentCreate,
             AdoJsonContext.Default.GitPullRequestComment,
-            cancellationToken: cancellationToken);
+            cancellationToken);
 
     /// <summary>
     /// Opens a thread (<c>POST …/threads</c>) with one comment: on the pull request itself, or with
@@ -456,12 +456,12 @@ public sealed partial class GitClient(AdoHttp http, Guid ownProjectId = default)
         int pullRequestId,
         ThreadCreate body,
         CancellationToken cancellationToken = default) =>
-        _http.PostAsync(
+        _http.PostOnceAsync(
             ThreadsPath(project, repositoryId, pullRequestId),
             body ?? throw new ArgumentNullException(nameof(body)),
             AdoJsonContext.Default.ThreadCreate,
             AdoJsonContext.Default.GitPullRequestCommentThread,
-            cancellationToken: cancellationToken);
+            cancellationToken);
 
     /// <summary>Sets a thread's status (<c>PATCH …/threads/{threadId}</c> with <c>{ "status": n }</c>).</summary>
     public Task<GitPullRequestCommentThread> SetThreadStatusAsync(

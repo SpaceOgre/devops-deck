@@ -44,7 +44,7 @@ Their subject is the selected thread (`ThreadSubject`, a `BoundActions<ThreadSub
 unresolved one when they load.
 
 - **New comment**, **Reply** and **Comment on line** ask with a message field ([Actions](actions.md#actions)). A reply
-  to a resolved thread leaves it resolved, and the dialog says so.
+  to a resolved thread leaves it resolved, and the dialog says so. Each can be kept as a [draft](draft-comments.md).
 - **Resolve** and **Reactivate** are [direct](actions.md#direct-actions) (one builder for both and their Undo,
   `ThreadStatusChange`). Undo sets the exact status the thread had; one with no known status asks first.
 - **What is sent at once acts only on a thread in view.** From a tab that does not show the selected thread, the key

@@ -24,6 +24,9 @@ public sealed class AppPaths
     /// <summary>The SQLite database with the last snapshot of every sync source.</summary>
     public string SnapshotDatabase => Path.Combine(DataDirectory, "snapshots.db");
 
+    /// <summary>The comments written and not published, a file per connection: the user's own words, never cleared as a cache is.</summary>
+    public string DraftsDirectory => Path.Combine(DataDirectory, "drafts");
+
     /// <summary>The folder of the log files (<c>devopsdeck.log</c> and the two before it).</summary>
     public string LogDirectory => Path.Combine(DataDirectory, "logs");
 

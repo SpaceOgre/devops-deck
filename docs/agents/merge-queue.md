@@ -57,7 +57,8 @@ there or what Azure DevOps shows (auto-complete, labels, a status's state). Its 
   ("You" in the title style on mine), what the queue is doing (the text's `activity`, capitalised; the whole text without one), the repository and
   "→ branch", and at the right the **Priority** badge (the queue says so, or the pull request carries the profile's
   priority label) and **Yours**, and before them a flag when I flagged the pull request (the pull request slice's
-  `FlaggedByMe`, see [The reviewer flag](pull-requests.md#review-state); !4833 in the fixtures).
+  `FlaggedByMe`, see [The reviewer flag](pull-requests.md#review-state); !4833 in the fixtures) and the pencil with the
+  number of my [draft comments](draft-comments.md), which never gives way.
   Narrow, line 1 trims only the title; line 2 gives way the flag first, then the target branch, then the repository,
   then the author; the activity trims last and never goes. `MergeQueueRowLayoutTests` sweeps every fixture row.
 - **Tone** (`MergeQueueState.Tone`, through the badge and status tokens, the same on the Pull requests page): succeeded

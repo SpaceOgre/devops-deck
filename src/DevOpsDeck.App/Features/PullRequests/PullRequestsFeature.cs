@@ -61,6 +61,7 @@ public static class PullRequestsFeature
             shell.AddNotificationKind(feed);
         }
         shell.AddView<PullRequestDetailViewModel>(() => new PullRequestDetailView());
+        shell.AddView<PublishDraftsForm>(() => new PublishDraftsView());
         shell.AddPageCommands(PageKey, Commands);
         shell.AddSubjectCommands(SubjectCommands);
     }
@@ -159,6 +160,14 @@ public static class PullRequestsFeature
         {
             yield return new PaletteCommand(action.Title, () => detail.StartAction(action.Name)) { Shortcut = action.Shortcut, Detail = "selected" }
                 .For(action, detail.CanStart(action.Name));
+        }
+
+        if (detail.Comments.Drafts is { HasDrafts: true } drafts)
+        {
+            foreach (var action in (ActionDescriptor[])[.. drafts.CanPublishAny ? [PullRequestActions.PublishDrafts] : Array.Empty<ActionDescriptor>(), PullRequestActions.ShowDrafts])
+            {
+                yield return new PaletteCommand(action.Title, () => detail.StartAction(action.Name)) { Detail = "selected", Keywords = "draft comment", IconKey = action.Icon };
+            }
         }
 
         if (detail.TagEditing.CanEdit)

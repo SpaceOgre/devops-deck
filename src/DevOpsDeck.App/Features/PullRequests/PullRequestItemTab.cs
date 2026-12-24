@@ -33,6 +33,7 @@ public sealed class PullRequestItemTab : ItemTab<PullRequestItemTab.Read>, IPull
             DescriptionImages = new DescriptionImages(connection.Http, services.AnonymousHttp, services.Time),
             WorkItemLinks = new LinkedWorkItems(connection, services.Sync.Store, services.Time),
             ViewedFiles = services.ViewedFiles,
+            CommentDrafts = services.CommentDrafts.For(connection.CacheKey),
             DetailsReadSince = mark => _readById && ReadStartedSince(mark),
         };
         PropertyChanged += (_, e) =>

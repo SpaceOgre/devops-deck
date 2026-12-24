@@ -930,6 +930,18 @@ public sealed partial class FileDiffViewModel : ObservableObject, IPaneLinks, ID
 
     partial void OnLoadedChanged(LoadedFileDiff? value) => Find.ShownChanged();
 
+    /// <summary>The drafts on the file changed.</summary>
+    internal void DraftsChanged()
+    {
+        if (Loaded is not null && !_released)
+        {
+            PlaceThreadsAgain();
+        }
+    }
+
+    /// <summary>The diff of <paramref name="file"/> when it is read and kept, else null.</summary>
+    internal LoadedFileDiff? ReadOf(ChangedFile file) => Loaded?.File == file ? Loaded : _kept.Find(k => k.File == file);
+
     private void ClearThreads()
     {
         Threads.Clear();

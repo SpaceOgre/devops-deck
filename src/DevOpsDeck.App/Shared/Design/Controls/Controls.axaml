@@ -725,6 +725,10 @@
                                            Foreground="{DynamicResource Status.Failed.Foreground}" />
                             </Panel>
                         </StackPanel>
+                        <c:GlyphIcon Data="{StaticResource Icon.Draft}" Foreground="{DynamicResource Text.Accent}" VerticalAlignment="Center"
+                                     IsVisible="{TemplateBinding NoticeDescription, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                        <TextBlock Name="PART_Notice" Text="{TemplateBinding Notice}" VerticalAlignment="Center" Foreground="{DynamicResource Text.Accent}"
+                                   IsVisible="{TemplateBinding Notice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                         <c:Badge Name="PART_Badge" Text="{TemplateBinding Badge}" Tone="Running"
                                  IsVisible="{TemplateBinding Badge, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                     </StackPanel>
@@ -1963,9 +1967,19 @@
                                            Text="{TemplateBinding Description}"
                                            TextWrapping="Wrap"
                                            IsVisible="{TemplateBinding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                                <Button Name="PART_Offer" HorizontalAlignment="Left"
-                                        Content="{TemplateBinding OfferText}" Command="{TemplateBinding OfferCommand}"
-                                        IsVisible="{TemplateBinding OfferText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                <!-- An offer alone is a button; with a heading (:offer-box) it stands in a box that says why. -->
+                                <Border Name="PART_OfferBox" IsVisible="{TemplateBinding OfferText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.2}" RowDefinitions="Auto,Auto">
+                                        <c:GlyphIcon Name="PART_OfferIcon" Data="{StaticResource Icon.Draft}" Foreground="{DynamicResource Text.Accent}"
+                                                     VerticalAlignment="Top" IsVisible="False" />
+                                        <StackPanel Grid.Column="1" Margin="0,0,0,8" IsVisible="{TemplateBinding OfferHeading, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                                            <TextBlock Classes="strong" Text="{TemplateBinding OfferHeading}" TextWrapping="Wrap" />
+                                            <TextBlock Classes="small secondary" Text="{TemplateBinding OfferLine}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                        <Button Name="PART_Offer" Grid.Row="1" Grid.ColumnSpan="2" HorizontalAlignment="Left"
+                                                Content="{TemplateBinding OfferText}" Command="{TemplateBinding OfferCommand}" />
+                                    </Grid>
+                                </Border>
                                 <!-- A two-phase action's choices (its own view), then its check: the dry run and what it answered. -->
                                 <ContentPresenter Name="PART_Form" Content="{TemplateBinding Form}"
                                                   IsVisible="{TemplateBinding Form, Converter={x:Static ObjectConverters.IsNotNull}}" />
@@ -2058,17 +2072,25 @@
                             <TextBlock Classes="small muted" Text="{TemplateBinding ReadyText}" TextWrapping="Wrap"
                                        IsVisible="{TemplateBinding ReadyText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                             <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{StaticResource Space.2}">
-                                <StackPanel Orientation="Horizontal"
-                                            Spacing="{StaticResource Space.1}"
-                                            VerticalAlignment="Center">
-                                    <c:KeyHint Keys="Esc" />
-                                    <TextBlock Classes="muted small" Text="to cancel" VerticalAlignment="Center" />
-                                </StackPanel>
+                                <Panel VerticalAlignment="Center">
+                                    <StackPanel Name="PART_EscHint" Orientation="Horizontal" Spacing="{StaticResource Space.1}">
+                                        <c:KeyHint Keys="Esc" />
+                                        <TextBlock Classes="muted small" Text="to cancel" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                    <TextBlock Name="PART_DraftNote" Classes="muted small" Text="{TemplateBinding DraftNote}" TextWrapping="Wrap" />
+                                </Panel>
                                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{StaticResource Space.2}">
                                     <Button Name="PART_Cancel" Content="{TemplateBinding CancelText}"
                                             Command="{TemplateBinding CancelCommand}" />
                                     <Button Name="PART_Back" Content="Back" Command="{TemplateBinding BackCommand}"
                                             IsVisible="{TemplateBinding CanGoBack}" />
+                                    <Button Name="PART_SaveDraft" Command="{TemplateBinding SaveDraftCommand}" IsVisible="{TemplateBinding OffersDraft}"
+                                            AutomationProperties.Name="Save as draft" ToolTip.Tip="Keep it on this computer; nothing is sent (Ctrl+S)">
+                                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                                            <TextBlock Text="Save as draft" VerticalAlignment="Center" />
+                                            <c:KeyHint Keys="Ctrl+S" />
+                                        </StackPanel>
+                                    </Button>
                                 </StackPanel>
                                 <Panel Grid.Column="2">
                                     <Button Name="PART_Primary" Classes="primary"
@@ -2086,6 +2108,22 @@
                 </Border>
             </ControlTemplate>
         </Setter>
+
+        <Style Selector="^:offer-box /template/ Border#PART_OfferBox">
+            <Setter Property="Background" Value="{DynamicResource Surface.Panel}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+            <Setter Property="BorderThickness" Value="{StaticResource Edge.Attention}" />
+            <Setter Property="CornerRadius" Value="{StaticResource Radius.Small}" />
+            <Setter Property="Padding" Value="{StaticResource Inset.Code}" />
+        </Style>
+        <Style Selector="^:offer-box /template/ c|GlyphIcon#PART_OfferIcon">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+
+        <!-- A message that can be a draft says where one is kept, in the place of the line about Esc. -->
+        <Style Selector="^:draft /template/ StackPanel#PART_EscHint">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
 
         <!-- One line, as before; a message (a reply) takes paragraphs: the dialog widens, the box grows with the text up
              to its maximum and then scrolls, and the request shown under it scrolls past its own maximum. -->
