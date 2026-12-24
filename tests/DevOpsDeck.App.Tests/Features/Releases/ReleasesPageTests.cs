@@ -145,7 +145,7 @@ public class ReleasesPageTests
         await Assert.That(page.StartAction("select-version:v2.8.0")).IsTrue();
         await page.WhenLoadedAsync();
         var detail = page.Board.Detail;
-        await Assert.That(detail.ContentsSummary).IsEqualTo("7 work items · 10 commits (2 linked to no work item)");
+        await Assert.That(detail.ContentsSummary).IsEqualTo("7 work items · 10 commits");
         await Assert.That(detail.ReleasedEarlierText).IsEqualTo("Released earlier in v2.7.1: 4103");
         await Assert.That(detail.ContentsLoad.Error).IsNull();
 
@@ -189,7 +189,7 @@ public class ReleasesPageTests
         // v2.7.0 has v2.6.0 before it; the coming v2.9.0 is main since v2.8.0.
         await Assert.That(page.StartAction("select-version:v2.9.0")).IsTrue();
         await page.WhenLoadedAsync();
-        await Assert.That(page.Board.Detail.TaggedLine).IsEqualTo("Not tagged yet: what main has since v2.8.0. It is expected Mon 28 Dec · w53, at its sprint's freeze.");
+        await Assert.That(page.Board.Detail.Top.Attention!.Detail).IsEqualTo("Expected Mon 28 Dec · w53, at its sprint's freeze.\nBelow is what main has since v2.8.0.");
         await Assert.That(page.Board.Detail.Contents).IsNotNull();
         await Assert.That(page.Board.Detail.EnvironmentLines).IsEmpty();
     }
@@ -326,7 +326,7 @@ public class ReleasesPageTests
         await Assert.That(page.StartAction("select-version:v2.10.0")).IsTrue();
         await page.WhenLoadedAsync();
         await Assert.That(page.Board.Detail.ContentsNote).IsEqualTo("Nothing to read yet: v2.10.0 has no commits to count until v2.9.0 is tagged.");
-        await Assert.That(page.Board.Detail.TaggedLine).IsEqualTo("Not tagged yet, expected Mon 11 Jan · w2, at its sprint's freeze. Its commits are counted from v2.9.0 once that is tagged.");
+        await Assert.That(page.Board.Detail.Top.Attention!.Detail).IsEqualTo("Expected Mon 11 Jan · w2, at its sprint's freeze.\nIts commits are counted from v2.9.0 once that is tagged.");
     }
 
     [Test]

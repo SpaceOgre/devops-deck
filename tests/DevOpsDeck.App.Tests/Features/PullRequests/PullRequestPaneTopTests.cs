@@ -115,7 +115,7 @@ public class PullRequestPaneTopTests
         var row = new PullRequestRowViewModel(42);
         row.Update(Snapshot.Sample(), read);
         row.RecordFetch(read);
-        var host = new Host(fixtures.Connection) { Last = (read + PullRequestPaneTop.OldAfter, false) };
+        var host = new Host(fixtures.Connection) { Last = (read + DevOpsDeck.App.Shared.Panes.PaneAttention.OldAfter, false) };
         using var detail = new PullRequestDetailViewModel(host, test.Services.Actions, test.Launcher, test.Services.Clipboard, () => [row], test.Services.Settings);
         detail.Selected = row;
         await detail.AllLoaded;
@@ -123,7 +123,7 @@ public class PullRequestPaneTopTests
         detail.Top.PropertyChanged += (_, _) => told++;
 
         await Assert.That(detail.Top.IsReadOld).IsFalse();
-        host.Last = (read + PullRequestPaneTop.OldAfter + TimeSpan.FromSeconds(1), false);
+        host.Last = (read + DevOpsDeck.App.Shared.Panes.PaneAttention.OldAfter + TimeSpan.FromSeconds(1), false);
         await Assert.That(detail.Top.IsReadOld).IsTrue();
 
         // Its own read catches up, and the pane is told.

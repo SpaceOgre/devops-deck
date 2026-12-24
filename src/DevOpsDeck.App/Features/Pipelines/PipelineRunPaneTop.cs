@@ -41,7 +41,7 @@ public sealed partial class PipelineRunPaneTop : ObservableObject
             var (at, failed) = _pane.LastRead;
             var kept = _pane.Selection.KeptRead;
             return failed || kept.Failed || _pane.Timeline.Failed
-                || (_pane.IsActive && at - row.FetchedAt > PaneAttention.OldAfter && !kept.IsLoading);
+                || (_pane.IsActive && PaneAttention.IsMuchOlder(row.FetchedAt, at) && !kept.IsLoading);
         }
     }
 

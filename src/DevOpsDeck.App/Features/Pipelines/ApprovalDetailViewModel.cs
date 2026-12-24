@@ -269,7 +269,7 @@ public sealed partial class ApprovalDetailViewModel : ObservableObject, IPaneRef
         var name = $"{item.Type} {id}";
         return new ItemLink(
             new ItemRef(ItemKinds.WorkItem, id), item.IconKey, item.Colour, name, item.Title,
-            item.Under is { } under ? $"under {under}" : item.IsNew ? string.Empty : "heads those under it",
+            item.Under is { } under ? $"under {under}" : item.IsNew ? string.Empty : "no new commit of its own",
             () => _actions.RunAsync(ActionRequest.OpenInBrowser(name, "the work item's", item.Web, _launcher.OpenAsync)));
     }
 

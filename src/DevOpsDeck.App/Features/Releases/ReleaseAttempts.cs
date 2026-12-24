@@ -52,7 +52,7 @@ public static class ReleaseAttempts
             .Where(t => counted.Contains(t.Key))
             .SelectMany(t => t.Deployments
                 .Where(d => d.Version is not null && StateOf(d.State) is not null)
-                .Select(d => new VersionDeployment(t.Target.Environment, d.Version!.Value, d.MayGoTo is null ? StateOf(d.State)!.Value : DeployAttemptState.MayCome, d)))];
+                .Select(d => new VersionDeployment(t.Target, d.Version!.Value, d.MayGoTo is null ? StateOf(d.State)!.Value : DeployAttemptState.MayCome, d) { Whole = WholeOf(d, t.Deployments) }))];
     }
 
     /// <summary>
@@ -71,16 +71,12 @@ public static class ReleaseAttempts
         foreach (var target in targets.Where(t => counted.Contains(t.Key)))
         {
             var environment = target.Target.Environment;
-            var sources = target.Deployments.Where(d => d.RedeployOf is not null).Select(d => d.RedeployOf!.Value).ToHashSet();
-            // An unfinished run, and the one a target runs, is read however old it is, so it says nothing of how far the lists reach.
-            var listed = target.Deployments.Where(d => !sources.Contains(d.RunId) && !d.IsRunUnfinished && !d.IsOutsideTheLists).ToList();
-            if (listed.Count == 0)
+            if (ReadSince(target) is not { } oldest)
             {
                 blind.Add(environment);
                 continue;
             }
 
-            var oldest = listed.Min(d => d.QueuedAt);
             since[environment] = since.TryGetValue(environment, out var other) && other > oldest ? other : oldest;
         }
 
@@ -91,6 +87,46 @@ public static class ReleaseAttempts
 
         return new RunsCoverage(since);
     }
+
+    /// <summary>
+    /// How far back the runs read of each target go, by its key: what may be said of a version that it has nothing of. A
+    /// target with a run whose stages could not be read is not in it, as that run may have deployed the version.
+    /// </summary>
+    public static IReadOnlyDictionary<string, DateTimeOffset> TargetsReadSince(IEnumerable<TargetDeployments> targets)
+    {
+        ArgumentNullException.ThrowIfNull(targets);
+        var since = new Dictionary<string, DateTimeOffset>(StringComparer.OrdinalIgnoreCase);
+        foreach (var target in targets.Where(t => t.UnknownRuns.Count == 0))
+        {
+            if (ReadSince(target) is { } oldest)
+            {
+                since[target.Key] = oldest;
+            }
+        }
+
+        return since;
+    }
+
+    private static DateTimeOffset? ReadSince(TargetDeployments target)
+    {
+        // An unfinished run, and the one a target runs, is read however old it is, so it says nothing of how far the lists reach.
+        var sources = target.Deployments.Where(d => d.RedeployOf is not null).Select(d => d.RedeployOf!.Value).ToHashSet();
+        return target.Deployments.Where(d => !sources.Contains(d.RunId) && !d.IsRunUnfinished && !d.IsOutsideTheLists).Min(d => (DateTimeOffset?)d.QueuedAt);
+    }
+
+    /// <summary>
+    /// The deployment that put the whole of its version on the target of <paramref name="success"/>: itself, or, when it
+    /// took only some parts, the newest whole one of the same version before it with no success of anything else between
+    /// them. Null when the target has only those parts of it, or it did not succeed.
+    /// </summary>
+    /// <param name="success">A deployment to the target.</param>
+    /// <param name="all">Every deployment to the target, newest first.</param>
+    private static Deployment? WholeOf(Deployment success, IReadOnlyList<Deployment> all) =>
+        success.State != DeployStageState.Succeeded ? null
+        : all.SkipWhile(d => !ReferenceEquals(d, success))
+            .Where(d => d.State == DeployStageState.Succeeded)
+            .TakeWhile(d => d.Version == success.Version)
+            .FirstOrDefault(d => d.PartsNote is null);
 
     /// <summary>The attempts <see cref="LineReleases"/> reads.</summary>
     public static IReadOnlyList<EnvironmentAttempt> Attempts(IEnumerable<VersionDeployment> deployments)
@@ -113,6 +149,28 @@ public static class ReleaseAttempts
             .FirstOrDefault();
     }
 
+    /// <summary>
+    /// The version each environment runs now, by its targets' newest successful deployment (<see cref="TargetDeployments.Current"/>):
+    /// only where every counted target of it runs the whole of the same one. Not in it: an environment that runs something
+    /// else or has only some parts of it, or where it is not known (no success read, runs missed since, or a run whose stages could
+    /// not be read: whatever its number, it may have deployed last, as <see cref="DeployGuards"/> has it).
+    /// </summary>
+    public static IReadOnlyDictionary<string, VersionNumber> RunningNow(IEnumerable<TargetDeployments> targets, ConnectionProfile profile)
+    {
+        ArgumentNullException.ThrowIfNull(targets);
+        var counted = Counted(profile).Select(t => t.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var running = new Dictionary<string, VersionNumber>(StringComparer.OrdinalIgnoreCase);
+        foreach (var environment in targets.Where(t => counted.Contains(t.Key)).GroupBy(t => t.Target.Environment, StringComparer.OrdinalIgnoreCase))
+        {
+            if (environment.Select(t => t.UnknownRuns.Count == 0 && t.Current is { } current ? WholeOf(current, t.Deployments)?.Version : null).Distinct().ToList() is [{ } version])
+            {
+                running[environment.Key] = version;
+            }
+        }
+
+        return running;
+    }
+
     /// <summary>A stage's state as an attempt's; null for a stage that did not run.</summary>
     public static DeployAttemptState? StateOf(DeployStageState state) => state switch
     {
@@ -130,9 +188,22 @@ public static class ReleaseAttempts
         (connection ?? throw new ArgumentNullException(nameof(connection))).Profile.HasDeployments && Counted(connection.Profile).Count > 0;
 }
 
-/// <summary>One deployment of a version to an environment.</summary>
-/// <param name="Environment">The target's environment.</param>
+/// <summary>One deployment of a version to a target.</summary>
+/// <param name="Target">The target: an environment may have several.</param>
 /// <param name="Version">The version it deployed.</param>
 /// <param name="State">What its stage did.</param>
 /// <param name="Deployment">The deployment (its run, time and stage).</param>
-public sealed record VersionDeployment(string Environment, VersionNumber Version, DeployAttemptState State, Deployment Deployment);
+public sealed record VersionDeployment(DeployTarget Target, VersionNumber Version, DeployAttemptState State, Deployment Deployment)
+{
+    /// <summary>The target's environment.</summary>
+    public string Environment => Target.Environment;
+
+    /// <summary>
+    /// The success that put the whole of the version there: this one, or for one of only some parts an earlier one. Null
+    /// when it left the target with only those parts, or did not succeed.
+    /// </summary>
+    public Deployment? Whole { get; init; }
+
+    /// <summary>Whether it went to the target with <paramref name="key"/>.</summary>
+    public bool IsTo(string key) => string.Equals(Target.Key, key, StringComparison.OrdinalIgnoreCase);
+}

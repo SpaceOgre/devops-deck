@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using DevOpsDeck.App.Shared.Actions;
+using DevOpsDeck.App.Shared.Panes;
 
 namespace DevOpsDeck.App.Features.PullRequests;
 
@@ -10,9 +11,6 @@ namespace DevOpsDeck.App.Features.PullRequests;
 /// </summary>
 public sealed class PullRequestPaneTop : ObservableObject
 {
-    /// <summary>How much older than its list the pane may be before the time stands out.</summary>
-    public static readonly TimeSpan OldAfter = Shared.Panes.PaneAttention.OldAfter;
-
     private readonly PullRequestDetailViewModel _pane;
     private readonly IPullRequestDetailHost _lists;
     private PullRequestQueueWords? _queue;
@@ -46,7 +44,7 @@ public sealed class PullRequestPaneTop : ObservableObject
             }
 
             var (at, failed) = _lists.LastRead(row);
-            return failed || _pane.Details.Failed || (at - read > OldAfter && !_pane.IsLoadingDetails);
+            return failed || _pane.Details.Failed || (PaneAttention.IsMuchOlder(read, at) && !_pane.IsLoadingDetails);
         }
     }
 

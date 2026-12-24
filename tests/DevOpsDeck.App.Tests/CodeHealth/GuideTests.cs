@@ -27,7 +27,7 @@ public sealed partial class GuideTests
         ["deployments-releases.md#Shown before a read says it"] = 2000,
         ["deployments-releases.md#Deploy, Redeploy and Roll back"] = 2200,
         ["deployments-releases.md#Release rules"] = 2600,
-        ["deployments-releases.md#Releases page"] = 2100,
+        ["deployments-releases.md#Releases page"] = 2000,
         ["design-system.md#Rules"] = 2800,
         ["home-connect-settings.md#Settings › Team profile"] = 3400,
         ["markdown.md#Markdown"] = 3700,

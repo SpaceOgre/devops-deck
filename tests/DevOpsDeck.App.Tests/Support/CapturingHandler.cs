@@ -49,6 +49,12 @@ internal sealed class CapturingHandler(HttpMessageHandler inner) : DelegatingHan
     /// <summary>Rewrites a response body, given the request's (original) address; null leaves it.</summary>
     public Func<string, string, string>? MapBody { get; set; }
 
+    /// <summary>
+    /// Answers a request with this JSON at once, given its (original) address: nothing is waited for on the way, so the
+    /// caller goes on without giving up its thread. Null, or a null body, passes it on.
+    /// </summary>
+    public Func<string, string?>? AtOnce { get; set; }
+
     public IReadOnlyList<(string Method, string Uri, string Body)> Bodies
     {
         get
@@ -77,6 +83,15 @@ internal sealed class CapturingHandler(HttpMessageHandler inner) : DelegatingHan
         }
 
         var uri = request.RequestUri!.AbsoluteUri;
+        if (AtOnce?.Invoke(uri) is { } known)
+        {
+            return new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+            {
+                Content = new StringContent(known, System.Text.Encoding.UTF8, "application/json"),
+                RequestMessage = request,
+            };
+        }
+
         if (Hold is { } hold)
         {
             await hold(uri);

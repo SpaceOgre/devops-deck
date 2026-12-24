@@ -1,4 +1,5 @@
 using DevOpsDeck.App.Features.WorkItems;
+using DevOpsDeck.App.Shared.Lists;
 
 namespace DevOpsDeck.App.Features.Releases;
 
@@ -12,7 +13,7 @@ namespace DevOpsDeck.App.Features.Releases;
 /// <param name="UnlinkedCommits">How many of the commits read are linked to no work item: only counted.</param>
 /// <param name="Groups">The work items, a task or bug under a story shown as the story with its children; by id.</param>
 /// <param name="ReleasedEarlier">The work items left out because an older line's patch released them during the window, per patch.</param>
-/// <param name="Note">Why something could not be read (no repository id: work items not read), or null.</param>
+/// <param name="Note">What could not be read (no repository id: work items not read; work items not shown to me), or null.</param>
 /// <param name="Earlier">What was checked of the older lines' patches in an <c>x.y.0</c>'s window, or null for any other range.</param>
 public sealed record VersionContents(
     VersionRange Range,
@@ -25,6 +26,9 @@ public sealed record VersionContents(
     EarlierCheck? Earlier = null)
 {
     internal DateTimeOffset? FetchedAt { get; init; }
+
+    /// <summary>Whether the team's own backlog levels were known when the work items were grouped.</summary>
+    internal bool KnewLevels { get; init; }
 
     /// <summary>How many older lines' patches in the window were read.</summary>
     public int EarlierPatchesChecked => Earlier?.Checked ?? 0;
@@ -71,6 +75,31 @@ public sealed record EarlierRelease(VersionTag Tag, IReadOnlyList<int> WorkItemI
 /// <summary>The contents rules, plain functions.</summary>
 public static class VersionContentsRules
 {
+    /// <summary>The ids of what <paramref name="items"/> hang under and is not among them: read to head their groups.</summary>
+    public static IReadOnlyList<int> HeadsToRead(IReadOnlyList<LinkedWorkItem> items, Func<string, bool> isStory)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        ArgumentNullException.ThrowIfNull(isStory);
+        return [.. items
+            .Where(i => !isStory(i.Snapshot.Type) && i.Snapshot.ParentId is not null)
+            .Select(i => i.Snapshot.ParentId!.Value)
+            .Where(id => items.All(i => i.Id != id))
+            .Distinct()];
+    }
+
+    /// <summary>
+    /// How many of <paramref name="ids"/> are not among the <paramref name="items"/> read, in words; null for none. Azure
+    /// DevOps leaves one that was deleted, or that this person may not see, out of its answer without a word.
+    /// </summary>
+    public static string? NotShown(IReadOnlyList<int> ids, IReadOnlyList<LinkedWorkItem> items)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+        ArgumentNullException.ThrowIfNull(items);
+        var unread = ids.Except(items.Select(i => i.Id)).Count();
+        return unread == 0 ? null
+            : $"{WordText.Count(unread, unread == ids.Count ? "work item" : "more work item")} of these commits could not be read: deleted, or not shown to you.";
+    }
+
     /// <summary>
     /// Folds <paramref name="linked"/> into groups: a story heads its group; a task, bug or any item whose parent is a
     /// story (found in <paramref name="linked"/> or <paramref name="parents"/>) goes under it; anything else stands alone.

@@ -605,7 +605,7 @@ the selection's tab: `IPaneSubject` (on every kind's row), `IPanePage.Subject` o
   beside, then `next-link,next-link,open-link` its second work item, and so on.
 
 What later steps rely on: `IItemOpener` on every host and tab; every pane's `Links` (an `IPaneLinks`) in reading order;
-`ItemLink` for a plain link row and `ItemLinkList` to draw a `LinkCursor` of them; `LinkButton.IsBrowserGesture` for a
+`ItemLink` (`Under`: indented) and `ItemLinkList` to draw a `LinkCursor` of them; `LinkButton.IsBrowserGesture` for a
 click's browser gesture; `IPaneSubject.Ref` for the selection's item.
 
 What must change together: a new link: the pane's cursor (in reading order), its row with `link-cursor` and a

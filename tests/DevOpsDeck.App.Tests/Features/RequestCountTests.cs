@@ -354,14 +354,14 @@ public class RequestCountTests
         var timeline = Timelines(fixtures);
 
         // Shown and running: 1 request (the timeline) each 30 s.
-        var beat = await tab.BeatParkedAsync();
+        var beat = await Wait.ForAsync(tab.BeatParkedAsync());
         await TickAsync(test, tab);
         await Assert.That(Timelines(fixtures)).IsEqualTo(timeline + 1);
         await TickAsync(test, tab);
         await tab.Loaded;
         await Assert.That(Timelines(fixtures)).IsEqualTo(timeline + 2);
         // With them, once a minute, the run itself by id (its timeline is not read twice).
-        await tab.BeatParkedAsync(beat);
+        await Wait.ForAsync(tab.BeatParkedAsync(beat));
         await tab.WhenIdleAsync();
         await Assert.That(fixtures.Requests.Count - before).IsEqualTo(3);
 
@@ -552,9 +552,9 @@ public class RequestCountTests
     private static async Task TickAsync(TestServices test, PipelineRunItemTab tab)
     {
         await Assert.That(tab.IsFollowing).IsTrue();
-        var parked = await tab.ParkedAsync();
+        var parked = await Wait.ForAsync(tab.ParkedAsync());
         test.Time.Advance(PipelineRunLists.VisibleInterval);
-        await tab.ParkedAsync(parked);
+        await Wait.ForAsync(tab.ParkedAsync(parked));
         await tab.Detail.TimelineLoaded;
     }
 

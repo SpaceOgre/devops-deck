@@ -28,11 +28,11 @@ public class LoadVersionTagsTests
         var v280 = data.Tags[0];
         await Assert.That(v280.IsAnnotated).IsTrue();
         await Assert.That(v280.ObjectId).IsNotEqualTo(v280.CommitId);
-        await Assert.That(v280.Date).IsEqualTo(new DateTimeOffset(2026, 12, 14, 8, 5, 0, TimeSpan.Zero));
+        await Assert.That(v280.Date).IsEqualTo(new DateTimeOffset(2026, 12, 14, 6, 10, 0, TimeSpan.Zero));
         var v271 = data.Tags[1];
         await Assert.That(v271.IsAnnotated).IsFalse();
         await Assert.That(v271.ObjectId).IsEqualTo(v271.CommitId);
-        await Assert.That(v271.Date).IsEqualTo(new DateTimeOffset(2026, 12, 9, 15, 20, 0, TimeSpan.Zero));
+        await Assert.That(v271.Date).IsEqualTo(new DateTimeOffset(2026, 12, 9, 6, 40, 0, TimeSpan.Zero));
         await Assert.That(data.Tags.All(t => t.Date is not null)).IsTrue();
     }
 

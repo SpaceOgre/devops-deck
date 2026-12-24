@@ -77,12 +77,12 @@ public class SideTabsFreshnessTests
             ? body.Replace(Before, After, StringComparison.Ordinal)
             : body;
 
-        var parked = await tab.BeatParkedAsync();
+        var parked = await Wait.ForAsync(tab.BeatParkedAsync());
         test.Time.Advance(TimeSpan.FromSeconds(30));
         await lease.Value.CreatedSource.RefreshNowAsync();
         var requests = fixtures.Requests.Count;
         test.Time.Advance(TimeSpan.FromSeconds(30));
-        await tab.BeatParkedAsync(parked);
+        await Wait.ForAsync(tab.BeatParkedAsync(parked));
         await tab.WhenIdleAsync();
 
         await Assert.That(Shown(tab, After)).IsTrue();
@@ -176,6 +176,24 @@ public class SideTabsFreshnessTests
     }
 
     [Test]
+    public async Task A_poll_whose_answer_comes_at_once_and_ends_it_is_not_waited_for_again()
+    {
+        using var fixtures = new DefaultFixtures(withApprovals: false);
+        using var test = fixtures.Services();
+        using var tab = new PipelineRunItemTab(9120, fixtures.Connection, test.Services);
+        var body = string.Empty;
+        fixtures.Capture.MapBody = (uri, read) => uri.Contains("buildIds=9120", StringComparison.Ordinal) ? body = read : read;
+        await ShowAsync(tab);
+        await Assert.That(tab.IsKeepingUp).IsTrue();
+        fixtures.Capture.AtOnce = uri => uri.Contains("buildIds=9120", StringComparison.Ordinal) ? Finished(body, 9120, "2026-12-14T09:30:30Z") : null;
+
+        await BeatAsync(test, tab);
+
+        await Assert.That(tab.Detail.Selected!.Snapshot!.State).IsEqualTo(RunState.Completed);
+        await Assert.That(tab.IsKeepingUp).IsFalse();
+    }
+
+    [Test]
     public async Task Stages_that_waited_side_by_side_waited_once_and_work_beside_a_wait_is_said()
     {
         var queued = new DateTimeOffset(2026, 12, 13, 15, 0, 0, TimeSpan.Zero);
@@ -245,9 +263,9 @@ public class SideTabsFreshnessTests
 
     private static async Task BeatAsync<T>(TestServices test, ItemTab<T> tab)
     {
-        var parked = await tab.BeatParkedAsync();
+        var parked = await Wait.ForAsync(tab.BeatParkedAsync());
         test.Time.Advance(_beat);
-        await tab.BeatParkedAsync(parked);
+        await Wait.ForAsync(tab.BeatParkedAsync(parked));
         await tab.WhenIdleAsync();
     }
 }

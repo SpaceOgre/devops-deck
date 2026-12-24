@@ -45,7 +45,7 @@ public class PullRequestPaneTopViewTests
                 ("mine, on", pr),
                 ("mine", pr with { AutoCompleteSetBy = null, CreatorVoteCounts = false }),
                 ("draft", pr with { IsDraft = true, AutoCompleteSetBy = null }),
-                ("to review", theirs),
+                ("to review", theirs with { Author = "Alexandra Maximiliana Example-Sample of the Platform and Tooling Team" }),
                 ("voted", theirs with { MyVote = 5, AutoCompleteSetBy = "Noor Sample" }),
                 ("abandoned", pr with { State = PullRequestState.Abandoned }),
                 ("completed", pr with { State = PullRequestState.Completed }),

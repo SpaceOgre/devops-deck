@@ -14,7 +14,7 @@ public partial class PipelineDetailView : UserControl
     {
         if (DataContext is PipelineDetailViewModel detail && sender is LinkButton { DataContext: CursorItem item } button)
         {
-            _ = button.IsBrowserGesture ? detail.Links.OpenInBrowserAsync(item) : detail.Links.OpenAsync(item);
+            _ = detail.Links.ClickAsync(item, button.IsBrowserGesture);
         }
     }
 }
