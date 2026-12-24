@@ -56,6 +56,13 @@ public class PipelineRunPaneTopViewTests
                 }
 
                 await page.Panel.Detail.AllLoaded;
+                if (actions[^1] == "select-run:9113")
+                {
+                    // A long name keeps the reason after it.
+                    var row = page.Panel.Detail.Selected!;
+                    row.Update(row.Snapshot! with { RequestedFor = "Alexandra Maximiliana Example-Sample of the Platform and Tooling Team" }, fixtures.Time.GetUtcNow());
+                }
+
                 window.Content = view;
                 foreach (var large in _textSizes)
                 {

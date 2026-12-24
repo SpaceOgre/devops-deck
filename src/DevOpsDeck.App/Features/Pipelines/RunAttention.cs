@@ -71,13 +71,13 @@ public sealed record RunAttention(PaneAttention Box, string? ButtonText = null, 
 
         var stages = run.Stages ?? [];
         var opens = PipelineRunRules.FirstFailedJob(stages);
-        var names = stages.SelectMany(s => s.Jobs is { } jobs ? jobs.Where(j => j.Result == StageResult.Failed).Select(j => j.Name) : s.FailedJobs.Select(j => j.Name)).ToList();
+        var names = stages.SelectMany(s => s.Jobs is { } jobs ? jobs.Where(j => j.Result == StageResult.Failed).Select(j => j.Name) : s.FailedJobs.Select(j => j.Name)).Select(Name).ToList();
         if (names.Count > 0)
         {
             var error = opens is not null ? opens.Error : stages.SelectMany(s => s.FailedJobs).First().Error;
             yield return new Cause(
                 StatusKind.Failed,
-                names.Count == 1 ? $"{names[0]} failed" : $"{opens?.Name ?? names[0]} and {WordText.Count(names.Count - 1, "more job")} failed",
+                names.Count == 1 ? $"{names[0]} failed" : $"{(opens is null ? names[0] : Name(opens.Name))} and {WordText.Count(names.Count - 1, "more job")} failed",
                 RunFailure.Clean(error, MaxChars),
                 opens is null ? null : "Show the job",
                 opens is null ? null : PipelineRunDetailViewModel.OpenFailedJobAction);
@@ -89,14 +89,14 @@ public sealed record RunAttention(PaneAttention Box, string? ButtonText = null, 
             var line = RunFailure.Clean(PipelineRunRules.StoppedLine(stage.StoppedBy!), MaxChars);
             yield return new Cause(
                 PipelineRunRules.Status(stage),
-                stage.IsImplicit ? line! : StoppedText(stage.Name, stage.StoppedBy!),
+                stage.IsImplicit ? line! : StoppedText(Name(stage.Name), stage.StoppedBy!),
                 stage.IsImplicit ? null : line);
         }
 
         foreach (var stage in run.FailedStages.Where(s => s.Unexplained is not null))
         {
             var line = RunFailure.Clean(PipelineRunRules.UnexplainedLine(stage.Unexplained!), MaxChars);
-            yield return new Cause(StatusKind.Failed, stage.IsImplicit ? line! : $"{stage.Name} failed", stage.IsImplicit ? null : line);
+            yield return new Cause(StatusKind.Failed, stage.IsImplicit ? line! : $"{Name(stage.Name)} failed", stage.IsImplicit ? null : line);
         }
     }
 
@@ -110,7 +110,10 @@ public sealed record RunAttention(PaneAttention Box, string? ButtonText = null, 
     };
 
     private static string Line(string name, string? message) =>
-        RunFailure.Clean(message, MaxChars) is { } text ? $"{name}: {text}" : name;
+        RunFailure.Clean(message, MaxChars) is { } text ? $"{Name(name)}: {text}" : Name(name);
+
+    // A build gives its stages, jobs and tests any name: one line each, not longer than the pane's rows show.
+    private static string Name(string name) => RunFailure.Clean(name, RunFailure.MaxName) ?? "(no name)";
 
     private static string Count(long number) => number.ToString("N0", CultureInfo.InvariantCulture);
 
@@ -119,6 +122,6 @@ public sealed record RunAttention(PaneAttention Box, string? ButtonText = null, 
         var waiting = (run.Stages ?? []).Where(s => s.AwaitingApproval).ToList();
         return waiting.Count == 0 ? null
             : run.HasOnlyImplicitStage ? "Waiting for approval"
-            : $"{WordText.Join([.. waiting.Select(s => s.Name)])} {(waiting.Count == 1 ? "waits" : "wait")} for approval";
+            : $"{WordText.Join([.. waiting.Select(s => Name(s.Name))])} {(waiting.Count == 1 ? "waits" : "wait")} for approval";
     }
 }

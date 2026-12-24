@@ -37,10 +37,11 @@
                     <c:PaneHeader.Leading>
                         <c:StatusDot Status="{Binding Selected.Status, FallbackValue=Neutral}" ShowGlyph="True" />
                     </c:PaneHeader.Leading>
-                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}">
-                        <c:Avatar Person="{Binding Selected.RequestedForPerson, FallbackValue={x:Null}}" />
-                        <SelectableTextBlock Classes="secondary" Text="{Binding Selected.RequestedLine, FallbackValue={x:Null}}" VerticalAlignment="Center" />
-                    </StackPanel>
+                    <!-- A long name wraps beside its avatar: a horizontal stack would cut it, and the reason after it. -->
+                    <DockPanel HorizontalSpacing="{StaticResource Space.1}">
+                        <c:Avatar DockPanel.Dock="Left" Person="{Binding Selected.RequestedForPerson, FallbackValue={x:Null}}" />
+                        <SelectableTextBlock Classes="secondary" Text="{Binding Selected.RequestedLine, FallbackValue={x:Null}}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                    </DockPanel>
                     <SelectableTextBlock Classes="mono secondary" Text="{Binding Selected.Branch, FallbackValue={x:Null}}" TextWrapping="Wrap" VerticalAlignment="Center" />
                     <SelectableTextBlock Classes="muted" Text="{Binding Selected.TimesLine, FallbackValue={x:Null}}" TextWrapping="Wrap" VerticalAlignment="Center" />
                 </c:PaneHeader>
@@ -346,6 +347,8 @@
                 <!-- Coverage: the totals the build published (covered / total and the percent, only the kinds it gave), then every
                      entry (files or modules) when it gave them. -->
                 <StackPanel x:Name="CoverageSection">
+                    <TextBlock Classes="small muted" Text="{Binding Tests.CoverageEarlierText}" TextWrapping="Wrap" Margin="{StaticResource Inset.RowLine}"
+                               IsVisible="{Binding Tests.CoverageEarlierText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                     <ItemsControl ItemsSource="{Binding Tests.CoverageTotals}" IsVisible="{Binding Tests.HasCoverageTotals}" Margin="{StaticResource Inset.RowLine}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="pl:CoverageNumber">

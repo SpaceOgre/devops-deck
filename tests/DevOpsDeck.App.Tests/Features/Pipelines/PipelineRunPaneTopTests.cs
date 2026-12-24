@@ -41,7 +41,7 @@ public class PipelineRunPaneTopTests
     }
 
     [Test]
-    public async Task Tests_read_before_the_run_was_rerun_are_not_said_of_the_new_attempt()
+    public async Task A_rerun_one_stays_on_is_read_once_more_when_it_ends_and_the_box_names_the_new_results()
     {
         using var fixtures = new DefaultFixtures();
         using var test = fixtures.Services();
@@ -50,11 +50,75 @@ public class PipelineRunPaneTopTests
         await Assert.That(page.StartAction("select-run:9117")).IsTrue();
         await page.WhenLoadedAsync();
         await pane.AllLoaded;
-
         var row = pane.Selected!;
-        row.Update(row.Snapshot! with { FinishedAt = row.Snapshot!.FinishedAt!.Value.AddHours(1) }, _at);
+        var first = row.Snapshot!;
+        var before = fixtures.Requests.Count;
+
+        // The new attempt goes, over several polls: nothing is read, and the old numbers are nobody's.
+        foreach (var state in new[] { RunState.Queued, RunState.Running, RunState.Running })
+        {
+            row.Update(first with { State = state, Result = RunResult.None, FinishedAt = null }, _at);
+        }
+
+        await pane.AllLoaded;
+        await Assert.That(Reads()).IsEmpty();
+        await Assert.That(pane.Tests.TestsTab.Count).IsEmpty();
+        await Assert.That(pane.Tests.CoverageTab.Count).IsEmpty();
+        await Assert.That(pane.Tests.PartialText).IsEqualTo("These results are from before the rerun.");
+        await Assert.That(pane.Tests.CoverageEarlierText).IsEqualTo("This coverage is from before the rerun.");
+        await Assert.That(pane.Tests.FailedTests.Count).IsEqualTo(6);
+
+        // It ends: read once, and until the answer nothing is said of the old ones.
+        var release = new TaskCompletionSource();
+        fixtures.Capture.Hold = uri => DefaultFixtures.IsTestsRead(uri) ? release.Task : Task.CompletedTask;
+        fixtures.Capture.MapBody = (_, body) => body.Replace("Finds_couch_for_sofa", "Finds_stool_for_seat", StringComparison.Ordinal);
+        var second = first with { FinishedAt = first.FinishedAt!.Value.AddHours(1) };
+        row.Update(second, _at);
+        await Assert.That(pane.Tests.TestsTab.Count).IsEmpty();
         await Assert.That(pane.Top.Attention!.Box.Title).IsEqualTo("Search API tests and 1 more job failed");
         await Assert.That(pane.Top.Attention!.Action).IsEqualTo(PipelineRunDetailViewModel.OpenFailedJobAction);
+        release.SetResult();
+        await pane.AllLoaded;
+        await Assert.That(pane.Top.Attention!.Box.Title).IsEqualTo("6 of 1,102 tests failed");
+        await Assert.That(pane.Top.Attention!.Box.Detail!).StartsWith("Finds_stool_for_seat: ");
+        await Assert.That(pane.Tests.TestsTab.Count).IsEqualTo("6 failed");
+        await Assert.That(pane.Tests.PartialText).IsNull();
+        await Assert.That(pane.Tests.CoverageEarlierText).IsNull();
+
+        // The polls after it read nothing, nor does a late answer of the attempt before; each thing was read once.
+        row.Update(second with { Reason = "x" }, _at);
+        row.Update(first, _at);
+        row.Update(second, _at);
+        await pane.AllLoaded;
+        await Assert.That(Reads().Count).IsEqualTo(13);
+        await Assert.That(Reads().Distinct().Count()).IsEqualTo(13);
+
+        // One that no poll saw going is another attempt too, by its later end.
+        row.Update(second with { FinishedAt = second.FinishedAt!.Value.AddHours(1) }, _at);
+        await pane.AllLoaded;
+        await Assert.That(Reads().Count).IsEqualTo(26);
+
+        List<string> Reads() => [.. fixtures.Requests.Skip(before).Where(DefaultFixtures.IsTestsRead)];
+    }
+
+    [Test]
+    public async Task Names_a_build_gives_stay_one_line_each_in_the_box()
+    {
+        var name = new string('n', 400);
+        foreach (var given in new[] { name, "first\nsecond" })
+        {
+            var shown = given == name ? RunFailure.Clean(name, RunFailure.MaxName)! : "first";
+            await Assert.That(shown.Length).IsLessThanOrEqualTo(RunFailure.MaxName);
+            var failed = Run(Stage(given, new FailedJobSnapshot(given, "e")));
+            await Assert.That(RunAttention.Of(failed, null)!.Box.Title).IsEqualTo($"{shown} failed");
+
+            var tests = new RunTests([], [new FailedTest(given, null, null, "m", null, null)], false);
+            var box = RunAttention.Of(failed, tests)!.Box;
+            await Assert.That(box.Detail).IsEqualTo($"{shown}: m\n{shown} failed");
+
+            var waits = Run(Stage(given) with { AwaitingApproval = true }) with { State = RunState.Running, Result = RunResult.None };
+            await Assert.That(RunAttention.Of(waits, null)!.Box.Title).IsEqualTo($"{shown} waits for approval");
+        }
     }
 
     [Test]

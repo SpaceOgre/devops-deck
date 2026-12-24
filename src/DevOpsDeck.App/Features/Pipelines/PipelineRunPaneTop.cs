@@ -16,9 +16,6 @@ public sealed partial class PipelineRunPaneTop : ObservableObject
 {
     private readonly PipelineRunDetailViewModel _pane;
 
-    // When the run had finished as its tests were read: a rerun's end makes them another attempt's.
-    private DateTimeOffset? _testsOf;
-
     internal PipelineRunPaneTop(PipelineRunDetailViewModel pane)
     {
         _pane = pane;
@@ -50,7 +47,7 @@ public sealed partial class PipelineRunPaneTop : ObservableObject
 
     /// <summary>What needs attention first, or null.</summary>
     public RunAttention? Attention => Run is { } run
-        ? RunAttention.Of(run, _testsOf == run.FinishedAt ? _pane.Tests.Tests : null)
+        ? RunAttention.Of(run, _pane.Tests.CurrentTests)
         : null;
 
     /// <summary>The commit it built; null when the run gives none.</summary>
@@ -96,9 +93,8 @@ public sealed partial class PipelineRunPaneTop : ObservableObject
 
     private void OnTestsChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(RunTestsViewModel.Tests))
+        if (e.PropertyName == nameof(RunTestsViewModel.CurrentTests))
         {
-            _testsOf = Run?.FinishedAt;
             OnPropertyChanged(nameof(Attention));
         }
     }

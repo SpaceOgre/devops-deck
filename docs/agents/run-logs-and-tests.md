@@ -55,8 +55,9 @@ open job takes the place of the tabs; Esc goes back to the tab it left.
 The run pane's Tests tab (`RunTestsViewModel`, `RunTestRules`); the calls are in [the client's
 section](platform.md#test-results-and-coverage-client).
 
-- **Read when a run is selected, never by a poll**, with one exception: a run read while it was running is read once
-  more when its list shows it finished. F5 reads once more, with the old content shown until then.
+- **Read when a run is selected, never by a poll**, with one exception: each attempt that ends after the
+  results were read is read once (a run that was going then, or one rerun since, also when no poll saw it going). Until
+  that answer the results shown say that they are from before the rerun, and the tabs and the box give no number of them. F5 reads once more, with the old content shown until then.
 - A page waits for tests and coverage (`AllLoaded`), a run tab does not (`TimelineLoaded`), so a check opened from a
   pull request goes to its failed job at once.
 - **Totals count only the latest attempt** of each stage, phase and job (`RunTestRules.LatestAttempts`). When the

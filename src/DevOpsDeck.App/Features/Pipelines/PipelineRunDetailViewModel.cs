@@ -533,7 +533,7 @@ public sealed partial class PipelineRunDetailViewModel : ObservableObject, IPane
         _expanded.Clear();
         // Each run shows the tab it was left on, Stages the first time (set before the cursor's rows, which follow it).
         Tab = Selected is { } selected ? PaneMemory.TabOf(selected.Id) : RunPaneTab.Stages;
-        Tests.Show(Selected?.Id, IsActive);
+        Tests.Show(Selected?.Id, IsActive, Selected?.Snapshot?.FinishedAt);
         ShowJobs(keep: false);
         StartLoad(Selected);
         _pullRequest.Show(_lists.Connection, Selected);
@@ -598,7 +598,7 @@ public sealed partial class PipelineRunDetailViewModel : ObservableObject, IPane
         _pullRequest.Show(_lists.Connection, Selected);
 
         // A run read while running reads its tests and coverage once more when it has finished.
-        Tests.Show(Selected?.Id, IsActive);
+        Tests.Show(Selected?.Id, IsActive, Selected?.Snapshot?.FinishedAt);
         Refresh();
     }
 
