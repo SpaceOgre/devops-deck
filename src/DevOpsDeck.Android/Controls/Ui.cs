@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Input.TextInput;
 using Avalonia.Layout;
 using Avalonia.Media;
 using DevOpsDeck.App.Shared.Design;
@@ -210,6 +211,28 @@ internal static class Ui
         box.VerticalContentAlignment = VerticalAlignment.Center;
         box.CornerRadius = new CornerRadius(Sizes.Radius);
         return box.Token(TextBox.FontSizeProperty, TextSize.Base).Token(TextBox.PlaceholderForegroundProperty, "Text.Secondary").Named(name);
+    }
+
+    /// <summary>A field for something to look for: the keyboard is asked to learn nothing from it.</summary>
+    internal static TextBox Filter(string name, string text, Action<string> type)
+    {
+        var box = Quiet(Field(name));
+        box.PlaceholderText = name;
+        box.Text = text;
+        box.TextChanged += (_, _) => type(box.Text ?? string.Empty);
+        return box;
+    }
+
+    /// <summary>What is typed in <paramref name="box"/> stays there: no undo, and nothing for the keyboard to learn.</summary>
+    internal static TextBox Quiet(TextBox box)
+    {
+        box.IsUndoEnabled = false;
+        TextInputOptions.SetContentType(box, TextInputContentType.Search);
+        TextInputOptions.SetReturnKeyType(box, TextInputReturnKeyType.Search);
+        TextInputOptions.SetIsSensitive(box, true);
+        TextInputOptions.SetShowSuggestions(box, false);
+        TextInputOptions.SetAutoCapitalization(box, false);
+        return box;
     }
 
     /// <summary>One of a few, in a list that opens.</summary>

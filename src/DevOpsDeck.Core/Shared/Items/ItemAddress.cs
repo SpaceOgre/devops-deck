@@ -41,6 +41,12 @@ public enum ItemAddressScope
     OtherOrganisation,
 }
 
+/// <summary>A file, a folder or the whole of a repository, as <c>_git/{repository}?path=…&amp;version=…</c> names it.</summary>
+/// <param name="Repository">The repository's name.</param>
+/// <param name="Path">The path, or null: the root.</param>
+/// <param name="Version">The version as written (<c>GBmain</c> is the branch main), or null: the default branch.</param>
+public sealed record CodeAddress(string Repository, string? Path, string? Version);
+
 /// <summary>
 /// One Azure DevOps address, parsed: whose it is (<see cref="Scope"/>), what it is the page of (<see cref="Kind"/>) and
 /// the item's id. Built by <see cref="ItemAddresses.Parse"/>.
@@ -57,6 +63,9 @@ public sealed record ItemAddress(Uri Uri, ItemAddressScope Scope, ItemAddressKin
 
     /// <summary>Whether a pull request's address names its Files section (<c>_a=files</c>).</summary>
     public bool FilesSection { get; init; }
+
+    /// <summary>What a <see cref="ItemAddressKind.Page"/> of the connected project shows of a repository, or null.</summary>
+    public CodeAddress? Code { get; init; }
 
     /// <summary>Whether it is an item of the connected project that the app shows by id: a work item, pull request or run.</summary>
     public bool IsOpenableItem => Scope == ItemAddressScope.ThisProject
@@ -140,7 +149,12 @@ public static class ItemAddresses
         var (kind, id, owner) = KindOf(rest, query);
         if (kind == ItemAddressKind.Page)
         {
-            return page with { Project = projectSegment };
+            var isCode = projectSegment is not null && IsProject(projectSegment, project, projectId) && rest is [var git, _] && Is(git, "_git");
+            return page with
+            {
+                Project = projectSegment,
+                Code = isCode ? new CodeAddress(rest[1], query.GetValueOrDefault("path"), query.GetValueOrDefault("version")) : null,
+            };
         }
 
         // Without a project: a work item's id is unique in the organisation (documented), so it is this project's; a pull

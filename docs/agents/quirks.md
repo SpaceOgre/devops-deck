@@ -742,7 +742,7 @@ one environment is confirmed: Redeploy and Roll back have only been answered by 
   descriptor, a `Build\` unique name, or "Build Service" or "Test Service" in its name.
 
 **Search** (the palette's "Search Azure DevOps", `SearchClient`, see [Palette search](shell-and-panes.md#palette-search)).
-**Not yet tried against Azure DevOps**; the fixtures are invented.
+**Not yet tried against Azure DevOps**.
 
 - Documented (Microsoft Learn, REST 7.1, read 2026-12-22): `POST https://almsearch.dev.azure.com/{organization}/{project}/_apis/search/`
   `workitemsearchresults` ([Fetch Work Item Search Results](https://learn.microsoft.com/rest/api/azure/devops/search/work-item-search-results/fetch-work-item-search-results?view=azure-devops-rest-7.1),
@@ -766,6 +766,7 @@ one environment is confirmed: Redeploy and Roll back have only been answered by 
   `{project}/_wiki/wikis/{wiki}?pagePath=…&wikiVersion=GB{branch}` (the page's path is the file's path below
   `mappedPath`, without `.md`, hyphens as spaces, escapes read back) and `{project}/_search?text=…&type=workitem|code|wiki`
   for all of them. A repository that is not Git has no file address: its row opens the search page.
+- [The phone's code](android.md#code).
 - An `infoCode` that explains an empty answer (still indexing, a prefix wildcard, items not accessible) replaces the
   group's "No results".
 

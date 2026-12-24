@@ -1,0 +1,10 @@
+using System.Globalization;
+
+namespace Orders.Api.Export;
+
+/// <summary>Writes an invoice as one line of the ledger's file.</summary>
+public sealed class InvoiceExporter
+{
+    public string Line(Invoice invoice) =>
+        string.Create(CultureInfo.InvariantCulture, $"{invoice.Number};{invoice.Total:0.00};{invoice.Due:yyyy-MM-dd}");
+}

@@ -1,0 +1,49 @@
+{
+  "count": 8,
+  "value": [
+    {
+      "objectId": "6809464e76f93e0813c1248135107ef273d7eb47",
+      "gitObjectType": "tree",
+      "path": "/src/Orders.Api",
+      "isFolder": true
+    },
+    {
+      "objectId": "0dfcbe595180ae05c946268cab42ffa23d08456c",
+      "gitObjectType": "tree",
+      "path": "/src/Orders.Api/Contracts",
+      "isFolder": true
+    },
+    {
+      "objectId": "2f09fbfcbcf633a201d5f239bd04e68910c16a78",
+      "gitObjectType": "tree",
+      "path": "/src/Orders.Api/Export",
+      "isFolder": true
+    },
+    {
+      "objectId": "b112c1a3b05f7a182279a2a56a7a15e46497df97",
+      "gitObjectType": "blob",
+      "path": "/src/Orders.Api/Orders.Api.csproj"
+    },
+    {
+      "objectId": "088845172a6d01c3c753049c9676a7ca421328dc",
+      "gitObjectType": "blob",
+      "path": "/src/Orders.Api/Program.cs"
+    },
+    {
+      "objectId": "d2807edad36229149e68fa6fa79cbbc05d6bbdb5",
+      "gitObjectType": "blob",
+      "path": "/src/Orders.Api/README.md"
+    },
+    {
+      "objectId": "3972a64a633ad0d5f86f4e6bdc82243a3f8df40e",
+      "gitObjectType": "tree",
+      "path": "/src/Orders.Api/Validation",
+      "isFolder": true
+    },
+    {
+      "objectId": "61bdad6888d60f9c876d58edd0a1008552d4f1c3",
+      "gitObjectType": "blob",
+      "path": "/src/Orders.Api/appsettings.json"
+    }
+  ]
+}

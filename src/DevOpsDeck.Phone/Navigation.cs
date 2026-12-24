@@ -36,6 +36,9 @@ public enum WorkItemTab
 [JsonDerivedType(typeof(SearchScreen), "search")]
 [JsonDerivedType(typeof(SprintSheet), "sprints")]
 [JsonDerivedType(typeof(SprintFilterSheet), "sprintFilter")]
+[JsonDerivedType(typeof(CodeFolderScreen), "codeFolder")]
+[JsonDerivedType(typeof(CodeFileScreen), "codeFile")]
+[JsonDerivedType(typeof(BranchSheet), "branches")]
 [JsonDerivedType(typeof(SettingsScreen), "settings")]
 public abstract record Screen
 {
@@ -71,6 +74,24 @@ public sealed record SprintSheet : Screen
 
 /// <summary>The filter of the Sprints place.</summary>
 public sealed record SprintFilterSheet : Screen
+{
+    public override bool IsSheet => true;
+}
+
+/// <param name="Repository">The repository's id.</param>
+/// <param name="Branch">The branch (<c>main</c>); empty when the repository has none.</param>
+/// <param name="Path">The folder's path; <c>/</c> is the root.</param>
+public sealed record CodeFolderScreen(Guid Repository, string Branch, string Path) : Screen;
+
+/// <param name="Repository">The repository's id.</param>
+/// <param name="Branch">The branch.</param>
+/// <param name="Path">The file's path.</param>
+/// <param name="Line">The line to begin at, from 1, when a search named one.</param>
+/// <param name="Offset">Where a search found it, in characters from the start of the file.</param>
+public sealed record CodeFileScreen(Guid Repository, string Branch, string Path, int? Line = null, int? Offset = null) : Screen;
+
+/// <summary>The choice of another branch for the folder under it.</summary>
+public sealed record BranchSheet(Guid Repository, string Branch) : Screen
 {
     public override bool IsSheet => true;
 }
@@ -132,6 +153,27 @@ public sealed class Navigation
             _stack[^1] = screen;
             Changed?.Invoke();
         }
+    }
+
+    /// <summary>
+    /// Another branch was chosen: the choice closes, and the folder under it and those above that one are of the new branch, so
+    /// that back goes up in the same branch.
+    /// </summary>
+    public void Switch(string branch)
+    {
+        ArgumentNullException.ThrowIfNull(branch);
+        if (Top is not BranchSheet sheet)
+        {
+            return;
+        }
+
+        _stack.RemoveAt(_stack.Count - 1);
+        for (var i = _stack.Count - 1; i > 0 && _stack[i] is CodeFolderScreen folder && folder.Repository == sheet.Repository; i--)
+        {
+            _stack[i] = folder with { Branch = branch };
+        }
+
+        Changed?.Invoke();
     }
 
     /// <summary>One step back; false when there is none and Android should leave the app.</summary>

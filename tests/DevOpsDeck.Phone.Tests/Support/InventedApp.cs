@@ -66,6 +66,7 @@ internal sealed class InventedApp : IDisposable
     {
         App.Dispose();
         Invented.Dispose();
+        App.Lists.InUse.Wait();
         if (Directory.Exists(Folder))
         {
             Directory.Delete(Folder, recursive: true);

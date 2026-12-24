@@ -1,0 +1,13 @@
+{
+  "count": 2,
+  "value": [
+    {
+      "name": "refs/heads/develop",
+      "objectId": "5428ecfdd70af53777abd5781f15b6fa54857b1f"
+    },
+    {
+      "name": "refs/heads/main",
+      "objectId": "f489b601ea798eb27f2211102404de3e68641af1"
+    }
+  ]
+}

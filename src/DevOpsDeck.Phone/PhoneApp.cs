@@ -427,6 +427,7 @@ public sealed class PhoneApp : IDisposable
         var session = Session = PhoneSession.Open(connection, token, Environment.Network(), Lists, Environment.Time);
         await session.Lists.ShowStoredAsync();
         await session.Sprints.ShowStoredAsync();
+        await session.Code.ShowStoredAsync();
 
         // Disconnected meanwhile: connecting is on screen, and stays.
         if (ReferenceEquals(Session, session))

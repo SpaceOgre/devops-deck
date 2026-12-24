@@ -76,7 +76,15 @@ public sealed record WebApiTagDefinition(string? Id, string? Name, bool Active);
 /// The default branch as a full ref (<c>refs/heads/main</c>); null when the answer left it out (the pull request list's
 /// documented sample does) or the repository is empty.
 /// </param>
-public sealed record GitRepositoryRef(Guid Id, string? Name, string? WebUrl, GitProjectRef? Project, string? DefaultBranch = null);
+/// <param name="IsDisabled">True if the repository is disabled; null when the answer does not say.</param>
+public sealed record GitRepositoryRef(Guid Id, string? Name, string? WebUrl, GitProjectRef? Project, string? DefaultBranch = null, bool? IsDisabled = null);
+
+/// <summary>A folder or file of a repository (Items - List, <c>GitItem</c>): only what a folder's list shows. The answer has no size.</summary>
+/// <param name="Path">Its path from the root, with a slash first.</param>
+/// <param name="IsFolder">Whether it is a folder; left out for a file.</param>
+/// <param name="GitObjectType">A tree, a blob, or the commit of a submodule.</param>
+/// <param name="ObjectId">Its SHA-1.</param>
+public sealed record GitItem(string? Path, bool? IsFolder, GitObjectType? GitObjectType, string? ObjectId);
 
 /// <summary>The project a repository belongs to.</summary>
 /// <param name="Id">The project id.</param>

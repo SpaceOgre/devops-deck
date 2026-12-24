@@ -1,0 +1,22 @@
+{
+  "count": 3,
+  "value": [
+    {
+      "objectId": "9a0509fae2752b14c3314342ed9596799e006e99",
+      "gitObjectType": "tree",
+      "path": "/",
+      "isFolder": true
+    },
+    {
+      "objectId": "34d8b542bd41ce79af8669458aa4dc49dd6df92c",
+      "gitObjectType": "blob",
+      "path": "/README.md"
+    },
+    {
+      "objectId": "4207b4ac08dacdfaa771edf06affa4e0d7bf185a",
+      "gitObjectType": "tree",
+      "path": "/src",
+      "isFolder": true
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "count": 2,
+  "value": [
+    {
+      "name": "refs/heads/feature/invoice-table",
+      "objectId": "d2bed53a57f0cb064a23e0b42da3f94e2bf42dfd"
+    },
+    {
+      "name": "refs/heads/main",
+      "objectId": "f489b601ea798eb27f2211102404de3e68641af1"
+    }
+  ]
+}

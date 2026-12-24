@@ -4,6 +4,7 @@ using Avalonia.Controls.Documents;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
+using DevOpsDeck.App.Shared.Design.Diff;
 using DevOpsDeck.App.Shared.Design.Markdown;
 using DevOpsDeck.Phone.PullRequests;
 
@@ -25,6 +26,7 @@ internal sealed class CodeList : Panel
     private readonly double _characterWidth;
     private double _numberWidth;
     private double _textWidth;
+    private IReadOnlyDictionary<LineKey, FoundInLine> _found = new Dictionary<LineKey, FoundInLine>();
 
     /// <param name="between">Draws every row that is not a line of code.</param>
     internal CodeList(Func<FileRow, Control> between)
@@ -92,7 +94,48 @@ internal sealed class CodeList : Panel
     }
 
     /// <summary>Scrolls to the first row that <paramref name="wanted"/> accepts.</summary>
-    internal void ScrollTo(Func<FileRow, bool> wanted) => _rows.ScrollTo(wanted);
+    internal void ScrollTo(Func<FileRow, bool> wanted, bool onlyWhenOut = false) => _rows.ScrollTo(wanted, onlyWhenOut);
+
+    /// <summary>Marks the places that are found, drawing only the lines whose marks are others.</summary>
+    internal void Mark(IReadOnlyDictionary<LineKey, FoundInLine> found)
+    {
+        if (ReferenceEquals(found, _found))
+        {
+            return;
+        }
+
+        var before = _found;
+        _found = found;
+        _rows.Redraw(line => !Equals(before.GetValueOrDefault(KeyOf(line)), found.GetValueOrDefault(KeyOf(line))));
+    }
+
+    /// <summary>Brings a line on the screen, and <paramref name="place"/> in it when it is moved sideways.</summary>
+    internal void Reveal(LineKey line, CharRange? place)
+    {
+        CodeRow? shown = null;
+        ScrollTo(r => r is CodeRow code && KeyOf(code) == line && (shown = code) is not null, onlyWhenOut: true);
+        if (shown is null || place is not { } at || Wraps)
+        {
+            return;
+        }
+
+        var width = Bounds.Width - _numberWidth - SignWidth;
+        var (from, to) = (Columns(shown.Text, at.Start) * _characterWidth, Columns(shown.Text, at.Start + at.Length) * _characterWidth);
+        if (from < _side.Offset || to > _side.Offset + width)
+        {
+            // The start of the line stays in sight when the place is in it too.
+            _side.MoveTo(to <= width ? 0 : from - (width / 3));
+        }
+
+        static int Columns(string text, int end) => end + (text.AsSpan(0, Math.Min(end, text.Length)).Count('\t') * 3);
+    }
+
+    /// <summary>A run that is found: with the word's own marks, and the one that is looked at the other way round.</summary>
+    internal static Run Found(Run run, bool isCurrent) => isCurrent
+        ? run.Token(TextElement.BackgroundProperty, "Diff.Find.Current.Border").Token(TextElement.ForegroundProperty, "Surface.Panel")
+        : run.Token(TextElement.BackgroundProperty, "Diff.Find.Match");
+
+    private static LineKey KeyOf(CodeRow row) => new(row.Number, row.Change);
 
     private Control Draw(FileRow row) => row is CodeRow line ? Line(line) : _between(row);
 
@@ -137,7 +180,7 @@ internal sealed class CodeList : Panel
         grid.Children.Add(Cell(sign, "Text.Secondary").At(column: 1));
         var text = Cell(string.Empty, "Text.Primary");
         text.TextWrapping = Wraps ? TextWrapping.Wrap : TextWrapping.NoWrap;
-        Fill(text.Inlines!, row, word);
+        Fill(text.Inlines!, row, word, _found.GetValueOrDefault(KeyOf(row)));
         grid.Children.Add((Wraps ? text : (Control)new Slide(_side, text)).At(column: 2));
         var border = new Border { Child = grid, Padding = new Thickness(0, LinePadding) }.Named($"{spoken} {row.Number}: {row.Text}");
         return line is null ? border : border.Token(Border.BackgroundProperty, line);
@@ -154,8 +197,8 @@ internal sealed class CodeList : Panel
         return block.Token(TextBlock.FontFamilyProperty, "Font.Mono").Token(TextBlock.ForegroundProperty, colour);
     }
 
-    // Splits the line where a syntax colour or a changed word begins or ends.
-    private static void Fill(InlineCollection inlines, CodeRow row, string? wordBackground)
+    // Splits the line where a syntax colour, a changed word or a found place begins or ends.
+    private static void Fill(InlineCollection inlines, CodeRow row, string? wordBackground, FoundInLine? found)
     {
         var cuts = new SortedSet<int> { 0, row.Text.Length };
         var colours = new List<(int Start, int End, SyntaxKind Kind)>();
@@ -170,7 +213,7 @@ internal sealed class CodeList : Panel
             at += token.Length;
         }
 
-        foreach (var word in row.Words)
+        foreach (var word in row.Words.Concat(found?.Places ?? []))
         {
             cuts.Add(Math.Min(word.Start, row.Text.Length));
             cuts.Add(Math.Min(word.Start + word.Length, row.Text.Length));
@@ -182,12 +225,17 @@ internal sealed class CodeList : Panel
             var (from, to) = (points[i], points[i + 1]);
             var run = new Run(row.Text[from..to].Replace("\t", "    ", StringComparison.Ordinal));
             var kind = colours.FirstOrDefault(c => from >= c.Start && from < c.End).Kind;
-            if (kind != SyntaxKind.Plain)
+            var place = found is null ? -1 : Enumerable.Range(0, found.Places.Count).FirstOrDefault(p => from >= found.Places[p].Start && from < found.Places[p].Start + found.Places[p].Length, -1);
+            if (kind != SyntaxKind.Plain && (place < 0 || place != found!.Current))
             {
                 run.Token(TextElement.ForegroundProperty, "Syntax." + (kind == SyntaxKind.StringLiteral ? "String" : kind.ToString()));
             }
 
-            if (wordBackground is not null && row.Words.Any(w => from >= w.Start && from < w.Start + w.Length))
+            if (place >= 0)
+            {
+                Found(run, place == found!.Current);
+            }
+            else if (wordBackground is not null && row.Words.Any(w => from >= w.Start && from < w.Start + w.Length))
             {
                 run.Token(TextElement.BackgroundProperty, wordBackground);
             }

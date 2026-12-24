@@ -1,0 +1,43 @@
+using Orders.Api.Contracts;
+
+namespace Orders.Api.Validation;
+
+/// <summary>Checks an order before it is stored.</summary>
+public sealed class OrderValidator(IOrderRules rules, TimeProvider time)
+{
+    public bool IsValid(string code) => code.Length is > 3 and <= 12 && code.All(char.IsAsciiLetterOrDigit);
+
+    /// <summary>Every problem with the order, in the order its fields are in. An order without problems gives an empty list, which is what the endpoint checks.</summary>
+    public IReadOnlyList<string> Problems(OrderRequest order)
+    {
+        ArgumentNullException.ThrowIfNull(order);
+        var problems = new List<string>();
+        if (!IsValid(order.Code))
+        {
+            problems.Add("The code has 4 to 12 letters or digits.");
+        }
+
+        if (order.Lines.Count == 0)
+        {
+            problems.Add("An order has at least one line.");
+        }
+
+        foreach (var line in order.Lines)
+        {
+            if (line.Quantity <= 0)
+            {
+                problems.Add($"Line {line.Number} has no quantity.");
+            }
+
+            if (!rules.IsSold(line.Article, time.GetUtcNow()))
+            {
+                problems.Add($"{line.Article} is not sold any more.");
+            }
+        }
+
+        return problems;
+    }
+
+    /// <summary>Whether it can be stored as it is.</summary>
+    public bool IsValid(OrderRequest order) => Problems(order).Count == 0;
+}

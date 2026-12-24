@@ -65,7 +65,7 @@ public static class PhoneRequests
         new("CoreClient.ListProjectsAsync", "GET", "_apis/projects", "the projects to choose from, when connecting"),
         new("CoreClient.ListTeamsAsync", "GET", "_apis/projects/{id}/teams", "a project's teams to choose from, when connecting"),
 
-        new("GitClient.ListRepositoriesAsync", "GET", "{name}/_apis/git/repositories", "whether a token reads code, when connecting"),
+        new("GitClient.ListRepositoriesAsync", "GET", "{name}/_apis/git/repositories", "the repositories, and whether a token reads code"),
         new("GitClient.ListActivePullRequestsAsync", "GET", "{name}/_apis/git/pullrequests", "the pull request lists"),
         new("GitClient.GetPullRequestAsync", "GET", "{name}/_apis/git/pullrequests/{n}", "one pull request"),
         new("GitClient.ListThreadsAsync", "GET", PullRequest + "/threads", "comments, and their number in the lists"),
@@ -74,8 +74,11 @@ public static class PhoneRequests
         new("GitClient.ListWorkItemRefsAsync", "GET", PullRequest + "/workitems", "a pull request's work items"),
         new("GitClient.ListIterationsAsync", "GET", PullRequest + "/iterations", "which version of the files to show"),
         new("GitClient.GetIterationChangesAsync", "GET", PullRequest + "/iterations/{n}/changes", "the changed files"),
-        new("GitClient.GetBlobAsync", "GET", "{name}/_apis/git/repositories/{id}/blobs/{name}", "a file before and after"),
+        new("GitClient.GetBlobAsync", "GET", "{name}/_apis/git/repositories/{id}/blobs/{name}", "a file before and after, and a folder's README"),
         new("GitClient.GetItemContentAsync", "GET", "{name}/_apis/git/repositories/{id}/items", "a file at a commit, when it has no blob id"),
+        new("GitClient.GetBranchItemContentAsync", "GET", "{name}/_apis/git/repositories/{id}/items", "a file on a branch"),
+        new("GitClient.ListItemsAsync", "GET", "{name}/_apis/git/repositories/{id}/items", "what is directly in a folder on a branch"),
+        new("GitClient.ListBranchesAsync", "GET", "{name}/_apis/git/repositories/{id}/refs", "the branches to choose from"),
 
         new("WorkClient.ListTeamIterationsAsync", "GET", "{name}/{name}/_apis/work/teamsettings/iterations", "the team's sprints, and whether a token reads work items"),
         new("WorkClient.GetTeamSettingsAsync", "GET", "{name}/{name}/_apis/work/teamsettings", "where the team's backlog is"),
@@ -97,6 +100,10 @@ public static class PhoneRequests
         {
             Host = RequestHost.SearchService,
         },
+        new("SearchClient.SearchCodeAsync", "POST", "{name}/_apis/search/codesearchresults", "code, when the person asks for a search in it")
+        {
+            Host = RequestHost.SearchService,
+        },
 
         // Pictures in a description or a comment, by their own address.
         new("AdoHttp.GetFileAsync", "GET", PullRequest + "/attachments/{name}", "a picture in a pull request"),
@@ -111,6 +118,7 @@ public static class PhoneRequests
         "WorkItemsClient.GetBatchAsync",
         "WorkItemsClient.GetDetailsAsync",
         "SearchClient.SearchWorkItemsAsync",
+        "SearchClient.SearchCodeAsync",
     ];
 
     /// <summary>The request in <see cref="All"/> that <paramref name="uri"/> is for <paramref name="organisation"/>, or null.</summary>

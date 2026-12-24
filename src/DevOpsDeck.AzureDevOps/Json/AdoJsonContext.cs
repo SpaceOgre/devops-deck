@@ -103,6 +103,7 @@ namespace DevOpsDeck.AzureDevOps.Json;
 [JsonSerializable(typeof(CheckSuite))]
 [JsonSerializable(typeof(CheckConfiguration))]
 [JsonSerializable(typeof(AdoList<GitRef>))]
+[JsonSerializable(typeof(AdoList<GitItem>))]
 [JsonSerializable(typeof(GitAnnotatedTag))]
 [JsonSerializable(typeof(GitQueryCommitsCriteria))]
 [JsonSerializable(typeof(GitCommitDiffs))]

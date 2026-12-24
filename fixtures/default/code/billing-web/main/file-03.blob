@@ -1,0 +1,6 @@
+export interface InvoiceRow {
+  number: string;
+  total: number;
+}
+
+export const invoiceTotal = (rows: InvoiceRow[]) => rows.reduce((sum, row) => sum + row.total, 0);
