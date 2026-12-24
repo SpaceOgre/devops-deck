@@ -16,7 +16,6 @@ internal static class DiagramRepairs
     private const double Small = 12;
     private const double Normal = 14;
     private const double TitleSize = 18;
-    private const double Rounded = 0.02;
 
     /// <summary>Puts all of it right.</summary>
     public static void All(XElement drawing)
@@ -247,22 +246,29 @@ internal static class DiagramRepairs
     private static void Axis(XElement drawing)
     {
         var marks = Of(drawing, "gantt-axis").Elements().Where(e => e.Name.LocalName == "text").ToList();
-        var tasks = Of(drawing, "gantt-task").Select(t => (From: Day(t, "start"), To: Day(t, "end"), Bar: t.Elements().FirstOrDefault(e => e.Name.LocalName == "rect"))).ToList();
-        var longest = tasks.Where(t => t.Bar is not null).OrderByDescending(t => t.To - t.From).FirstOrDefault();
-        if (longest.Bar is null || longest.To <= longest.From || !marks.TrueForAll(m => DateTime.TryParseExact(m.Value, "MMM yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out _)))
+        if (DayScale.Of([.. Of(drawing, "gantt-task").Select(Task)]) is not { } scale || !marks.TrueForAll(m => DateTime.TryParseExact(m.Value, "MMM yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out _)))
         {
             return;
         }
 
-        // The library rounds where things are, so a mark at a day's start may be a hair before it.
         // A day is wider than a month: where there is no room, every second mark has one.
-        var day = Number(longest.Bar, "width") / (longest.To - longest.From).TotalDays;
         var isTight = marks.Count > 1 && Number(marks[1], "x") - Number(marks[0], "x") < 90;
         foreach (var (i, mark) in marks.Index())
         {
-            mark.Value = isTight && i % 2 > 0 ? string.Empty
-                : longest.From.AddDays(((Number(mark, "x") - Number(longest.Bar, "x")) / day) + Math.Min(Rounded / day, 0.5)).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            mark.Value = isTight && i % 2 > 0 ? string.Empty : scale.DayAt(Number(mark, "x")).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         }
+    }
+
+    private static PlacedTask Task(XElement task)
+    {
+        var (from, to) = (Day(task, "start"), Day(task, "end"));
+        if (task.Elements().FirstOrDefault(e => e.Name.LocalName == "rect") is { } bar)
+        {
+            return new(from, to, Number(bar, "x"), Number(bar, "x") + Number(bar, "width"), false);
+        }
+
+        var points = task.Elements().First(e => e.Name.LocalName == "polygon").Attribute("points")!.Value.Split(' ').Select(p => DiagramPaint.Number(p[..p.IndexOf(',', StringComparison.Ordinal)])).ToList();
+        return new(from, to, points.Min(), points.Max(), true);
     }
 
     private static IEnumerable<XElement> Of(XElement drawing, string name) => drawing.Descendants().Where(e => Has(e, name));

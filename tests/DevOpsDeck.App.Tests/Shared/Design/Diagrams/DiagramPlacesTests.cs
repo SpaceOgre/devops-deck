@@ -300,6 +300,59 @@ public sealed class DiagramPlacesTests
         static double Number(XElement element, string name) => double.Parse(element.Attribute(name)!.Value, CultureInfo.InvariantCulture);
     }
 
+    // Milestones have no length to tell how wide a day is, and a short bar is wider than its day.
+    [Test]
+    [Arguments("A :milestone, 2027-01-15, 0d\nB :milestone, 2027-06-01, 0d\nC :milestone, 2027-12-15, 0d", "2027-01-15 2027-03-16 2027-05-15 2027-07-14 2027-09-12 2027-11-11 2028-01-10")]
+    [Arguments("A :milestone, 2027-01-15, 0d", "Jan 15 Jan 16")]
+    [Arguments("A :2027-01-15, 1d\nB :milestone, 2028-06-01, 0d", "2027-01-15 2027-03-16 2027-05-15 2027-07-14 2027-09-12 2027-11-11 2028-01-10 2028-03-10 2028-05-09 2028-07-08")]
+    [Arguments("A :2027-01-01, 1d\nB :2029-01-01, 1d", "2027-01-01 2027-05-01 2027-08-29 2027-12-27 2028-04-25 2028-08-23 2028-12-21")]
+    public async Task The_days_of_an_axis_are_known_without_a_long_bar(string tasks, string days)
+    {
+        var drawn = await Diagrams.DrawAsync("gantt\n" + tasks);
+
+        await Assert.That(drawn.WhyNot).IsNull();
+        await Assert.That(string.Join(' ', drawn.Picture!.Shapes.OfType<DiagramWords>().Where(w => w.Text.Length > 1).Select(w => w.Text))).IsEqualTo(days);
+    }
+
+    [Test]
+    public async Task An_axis_of_months_without_a_known_scale_shows_as_text()
+    {
+        // The library puts a milestone with a length where it starts, and it belongs in the middle.
+        await Assert.That((await Diagrams.DrawAsync("gantt\nA :milestone, 2027-01-15, 3d\nB :milestone, 2028-06-01, 0d")).WhyNot).IsEqualTo("The app would draw a part of it in the wrong place.");
+    }
+
+    [Test]
+    [Arguments("gantt\nA :milestone, 2027-01-15, 0d\nB :milestone, 2027-06-01, 0d\nC :milestone, 2027-12-15, 0d")]
+    [Arguments("gantt\nA :2027-01-15, 5d\nB :2027-01-20, 9d")]
+    public async Task A_wrong_date_and_a_moved_milestone_are_noticed(string diagram)
+    {
+        var source = DiagramSource.Read(diagram);
+        var drawing = await DiagramDrawing.PlaceAsync(source, Diagrams.Colours, TimeSpan.FromSeconds(30), CancellationToken.None);
+        await Assert.That(IsRight(drawing)).IsTrue();
+
+        var dated = new XElement(drawing);
+        dated.Descendants().Where(e => e.Name.LocalName == "text" && e.Parent!.Attribute("class")?.Value == "gantt-axis" && e.Value.Length > 0).ElementAt(1).Value = "Jun 2027";
+        await Assert.That(IsRight(dated)).IsFalse();
+
+        var moved = new XElement(drawing);
+        var second = moved.Descendants().Where(e => e.Attribute("class")?.Value == "gantt-task").ElementAt(1);
+        foreach (var part in second.Elements())
+        {
+            if (part.Attribute("points") is { } points)
+            {
+                points.Value = string.Join(' ', points.Value.Split(' ').Select(p => p.Split(',')).Select(p => FormattableString.Invariant($"{double.Parse(p[0], CultureInfo.InvariantCulture) + 30},{p[1]}")));
+            }
+            else if (part.Name.LocalName == "rect")
+            {
+                part.SetAttributeValue("x", double.Parse(part.Attribute("x")!.Value, CultureInfo.InvariantCulture) + 30);
+            }
+        }
+
+        await Assert.That(IsRight(moved)).IsFalse();
+
+        bool IsRight(XElement changed) => DiagramPlaces.Of(DiagramSvg.Read(changed, Diagrams.Colours).Shapes) is { } places && source.Places.AreIn(places);
+    }
+
     [Test]
     [Arguments("title: C# and \"more\" # a remark", "C# and \"more\"")]
     [Arguments("title: 'it''s # one'", "it's # one")]

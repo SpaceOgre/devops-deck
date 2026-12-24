@@ -63,7 +63,7 @@ what the text says (`DiagramSaid.Places`):
 - which group each part, class, task and period is in, and what is written at its head; which part a note is tied to;
 - a sequence from the top: each message, note, and start, part and end of a block after the one before. That holds for order, for
   what a block holds, and for blocks in blocks;
-- a git graph's commits on their branch, from left to right; a timeline's events below their period; a Gantt chart's bars at their days.
+- a git graph's commits on their branch, from left to right; a timeline's events below their period; a Gantt chart's tasks at their days, and each date of its axis at its own (`DayScale`).
 
 How wide words are is reckoned from Inter's own widths (`DiagramPlaces.WidthOf`), as a typeface can be asked only on the UI thread:
 another typeface for the app needs another table.
@@ -81,7 +81,9 @@ where neither has a place to compare (a journey's faces and their line, the mark
 - a block's frame around what hangs out of it, its headings beside its type and off the bars of who is at work, and its end above a
   note that comes after it;
 - a legend beside a long title, how much a slice is after its name, and a Gantt chart's days after its longest name;
-- the dates of a long Gantt axis. The library rounds places, so a mark may be a hair before its day: `Rounded` allows for that;
+- the dates of a long Gantt axis, from `DayScale`: the two days farthest apart whose places are known, where tasks begin or a bar
+  ends. A bar is at least 4 px wide, so a short one says nothing about how wide a day is. The library rounds places, so a mark may
+  be a hair before its day: `Rounded` allows for that;
 - one of two nearly equal colours for the people of a journey.
 
 `DiagramSvg` makes the picture larger for words outside it. Nothing else is moved: laying out a kind ourselves is another matter.
@@ -97,7 +99,7 @@ These are the kinds Azure DevOps lists for a wiki. "Shown as text" is always wit
 | Class | also generics, namespaces, a note | `()--`, static `$`, relations with two ends, `*..` and `o..`, an annotation before its name, a `~` around no type |
 | State | also groups, choice, fork, notes | notes that lie on other states, `--` between regions, history, a second description, an empty group |
 | Entity relationship | also a key | two keys on a column, names in quotes, cardinality in words |
-| Gantt | without the line for today (said below it) | `excludes`, `includes`, `until`, hours, two tags on a task, a date or name it does not know |
+| Gantt | without the line for today (said below it) | `excludes`, `includes`, `until`, hours, a milestone with a length that shows, two tags on a task, a date or name it does not know |
 | Pie | all | a slice of 0, two of one name |
 | User journey | all | a score outside 1 to 5, more than eight people (there are eight colours) |
 | Requirement | all | a field it does not know |

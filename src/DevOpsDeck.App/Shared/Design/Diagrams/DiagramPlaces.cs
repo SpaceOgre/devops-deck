@@ -27,7 +27,7 @@ internal sealed class DiagramPlaces
     private readonly List<Item> _items = [];
     private readonly List<Line> _edges = [];
     private readonly List<(string Name, Box Box)> _groups = [];
-    private readonly List<(DateTime From, DateTime To, Box Bar)> _bars = [];
+    private readonly List<PlacedTask> _tasks = [];
     private readonly Dictionary<XElement, List<double>> _splits = [];
     private readonly DiagramFacts _facts = new();
     private bool _isWrong;
@@ -126,7 +126,8 @@ internal sealed class DiagramPlaces
         var words = string.Concat(shapes.Where(s => s.From.Parent is not { } parent || !Is(parent, "autonumber")).Select(s => s.Shape).OfType<DiagramWords>().Select(w => DiagramText.Drawn(w.Text)));
         if (kind == "gantt-task")
         {
-            _bars.Add((Day(owner, "start"), Day(owner, "end"), Box.Of(shapes.Select(s => s.Shape).First(s => s is DiagramOutline))));
+            var bar = Box.Of(shapes.Select(s => s.Shape).First(s => s is DiagramOutline));
+            _tasks.Add(new(Day(owner, "start"), Day(owner, "end"), bar.Left, bar.Right, Data(owner, "milestone") == "true"));
         }
 
         switch (kind)
@@ -408,21 +409,36 @@ internal sealed class DiagramPlaces
         }
     }
 
-    // A bar is as long as its days, and starts at its first. The longest says how wide a day is.
+    // Every task is at its days, and every date of the axis at its own. A fact that the text does not say is one too many.
     private void Dates()
     {
-        if (_bars.OrderByDescending(b => b.To - b.From).FirstOrDefault() is not { Bar: not null } longest || longest.To <= longest.From)
+        var scale = DayScale.Of(_tasks);
+        foreach (var task in _tasks)
         {
-            return;
+            if (scale is { } days && !IsAtItsDays(task, days))
+            {
+                _facts.Add("not at its day", $"{task.From:yyyy-MM-dd}");
+            }
         }
 
-        var day = longest.Bar.Width / (longest.To - longest.From).TotalDays;
-        foreach (var (from, to, bar) in _bars)
+        foreach (var mark in _items.Where(i => i.Kind == "words" && i.Owner.Parent is { } parent && Is(parent, "gantt-axis")))
         {
-            var at = longest.Bar.Left + ((from - longest.From).TotalDays * day);
-            var isWrong = to > from ? Math.Abs(bar.Left - at) > Slack || (bar.Width > 2 * Slack && Math.Abs(bar.Width - ((to - from).TotalDays * day)) > 2 * Slack) : Math.Abs(bar.Middle.X - at) > Slack;
-            Refuse(isWrong);
+            // Without a scale, a mark that names no day may be wrong.
+            string[] said = ["yyyy-MM-dd", "MMM d"];
+            if (scale is { } days ? !said.Any(f => mark.Words == DiagramText.Drawn(days.DayAt(mark.Box.Middle.X).ToString(f, CultureInfo.InvariantCulture)))
+                : DateTime.TryParseExact(mark.Owner.Value, "MMM yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
+            {
+                _facts.Add("not at its day", mark.Words);
+            }
         }
+    }
+
+    // A bar is as long as its days, or as the narrowest there is.
+    private static bool IsAtItsDays(PlacedTask task, DayScale days)
+    {
+        var length = (task.To - task.From).TotalDays * days.Day;
+        return task.IsMilestone ? Math.Abs(task.At - days.Of(task.From) - (length / 2)) <= Slack
+            : Math.Abs(task.Left - days.Of(task.From)) <= Slack && Math.Abs(task.Right - task.Left - Math.Max(length, PlacedTask.Narrowest)) <= 2 * Slack;
     }
 
     private static DateTime Day(XElement task, string name) => DateTime.Parse(Data(task, name)!, CultureInfo.InvariantCulture);
