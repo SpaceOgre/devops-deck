@@ -224,6 +224,9 @@ internal sealed class Shell : Grid
         }
     }
 
+    /// <summary>Another tab of the Pipelines place was chosen, which has a view of its own.</summary>
+    internal void FollowTab() => ShowTop();
+
     private void ShowTop()
     {
         // A connection that is new is followed first: a screen of now would be of the one before. A window made anew waits until
@@ -292,7 +295,13 @@ internal sealed class Shell : Grid
         MyListScreen list => new MyListView(this, session, list),
         PlaceScreen { Place: Place.PullRequests } => new ListsView(this, session),
         PlaceScreen { Place: Place.Sprints } => new SprintsView(this, session),
-        PlaceScreen { Place: Place.Pipelines } => new PipelinesView(this, session),
+        PlaceScreen { Place: Place.Pipelines } => session.Team switch
+        {
+            { Tab: Phone.Team.PipelinesTab.Deployments } team => new DeploymentsView(this, session, team),
+            { Tab: Phone.Team.PipelinesTab.Releases } team => new ReleasesView(this, session, team),
+            _ => new PipelinesView(this, session),
+        },
+        ReleaseScreen release => new ReleaseView(this, session, release.Version),
         RunScreen run => new RunView(this, session, run.Id),
         LogScreen log => new LogView(this, session, log),
         RunScopeSheet => new RunScopeSheetView(this, session),

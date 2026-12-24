@@ -8,6 +8,7 @@ using DevOpsDeck.Phone;
 using DevOpsDeck.Phone.Connection;
 using DevOpsDeck.Phone.Lists;
 using DevOpsDeck.Phone.Sprints;
+using DevOpsDeck.Phone.Team;
 using DevOpsDeck.Phone.WorkItems;
 using DevOpsDeck.PhoneUi.Controls;
 
@@ -35,6 +36,23 @@ internal static class ItemRows
     internal static Control WorkItem(Shell shell, WorkItemRow item, bool withType = false) =>
         Ui.ListRow(TypeIcon(item), Ui.Text(item.Title), Ui.Wrapped(Ui.Small(withType ? $"{item.Type} {Ui.Count(item.Id)}" : Ui.Count(item.Id)), Ui.Badge(item.State, item.Status)),
             $"{item.Type} {item.Id}, {item.Title}, {item.State}", () => Open(shell, item));
+
+    /// <summary>A work item of a version, further in when it belongs to the one above it.</summary>
+    internal static Control OfRelease(Shell shell, ReleaseItem item)
+    {
+        var (row, second) = (item.Item, Ui.Wrapped(Ui.Small(Ui.Count(item.Item.Id)), Ui.Badge(item.Item.State, item.Item.Status)));
+        if (item.Note is { } note)
+        {
+            second.Children.Add(Ui.Small(note));
+        }
+
+        // One that is only there for what is under it is quieter than those the version has.
+        var isQuiet = item.IsUnder || item.Note is not null;
+        var drawn = Ui.ListRow(TypeIcon(row, item.IsUnder ? Sizes.SmallIcon : Sizes.Icon), Ui.Text(row.Title, colour: isQuiet ? "Text.Secondary" : "Text.Primary"), second,
+            string.Join(", ", new[] { $"{row.Type} {row.Id}", row.Title, row.State, item.Note }.OfType<string>()), () => Open(shell, row));
+        drawn.Margin = new Thickness(item.IsUnder ? Sizes.Icon + Sizes.IconGap : 0, 0, 0, 0);
+        return drawn;
+    }
 
     /// <summary>A pull request linked to a work item; one of another project opens in the browser, and shows that it does.</summary>
     internal static Control Linked(Shell shell, LinkedPullRequestRow pr)

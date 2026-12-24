@@ -3,6 +3,7 @@ using System.Net;
 using DevOpsDeck.App.Features.Pipelines;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Design.Markdown;
+using DevOpsDeck.App.Shared.Profiles;
 using DevOpsDeck.AzureDevOps;
 using DevOpsDeck.AzureDevOps.Auth;
 using DevOpsDeck.Phone.Code;
@@ -14,6 +15,7 @@ using DevOpsDeck.Phone.Requests;
 using DevOpsDeck.Phone.Search;
 using DevOpsDeck.Phone.Sprints;
 using DevOpsDeck.Phone.Storage;
+using DevOpsDeck.Phone.Team;
 using DevOpsDeck.Phone.WorkItems;
 
 namespace DevOpsDeck.Phone.Connection;
@@ -33,6 +35,7 @@ public sealed class PhoneSession : IDisposable
     private readonly Dictionary<Guid, BranchesPage> _branches = [];
     private readonly Dictionary<int, RunPage> _runs = [];
     private readonly Dictionary<LogScreen, LogPage> _logs = [];
+    private readonly ListStore _store;
     private readonly Dictionary<SearchScreen, SearchPage> _searches = [];
 
     // The search that was last in sight: a file opened from a hit looks for its words.
@@ -42,6 +45,7 @@ public sealed class PhoneSession : IDisposable
     {
         Saved = saved;
         Time = time;
+        _store = store;
         _client = ClientFor(organisation, saved.Project, network);
         var http = new AdoHttp(_client, organisation, new PatCredential(token), Options(time));
         _connection = new ActiveConnection(http, saved.Project, saved.ProjectId, saved.Team, saved.TeamId, saved.UserId, userName: saved.UserName);
@@ -74,6 +78,9 @@ public sealed class PhoneSession : IDisposable
     /// <summary>What My work has of the pipelines.</summary>
     public MyRuns MyRuns { get; }
 
+    /// <summary>What a team profile adds; null while none is used.</summary>
+    public TeamPages? Team { get; private set; }
+
     /// <summary>The pictures of descriptions and comments.</summary>
     public IMarkdownImages Images { get; }
 
@@ -104,6 +111,20 @@ public sealed class PhoneSession : IDisposable
         PooledConnectionLifetime = TimeSpan.FromMinutes(5),
         EnableMultipleHttp2Connections = true,
     };
+
+    /// <summary>
+    /// Uses a team profile, or none. The deployments and the releases have a connection of their own with it: every other
+    /// screen reads and says the same with a profile as without one.
+    /// </summary>
+    internal void Use(ConnectionProfile? profile, DateTimeOffset since = default)
+    {
+        Team?.Stop();
+        Team = profile is { HasDeployments: true } or { HasVersioning: true }
+            ? new TeamPages(new ActiveConnection(_connection.Session, Saved.Project, Saved.ProjectId, Saved.Team, Saved.TeamId, profile), _connection, _store, Time, since)
+            : null;
+    }
+
+    internal Task ShowStoredTeamAsync() => Team?.ShowStoredAsync() ?? Task.CompletedTask;
 
     /// <summary>The page of a pull request: the same one while it is open.</summary>
     public PullRequestPage PullRequest(int id)
@@ -265,6 +286,7 @@ public sealed class PhoneSession : IDisposable
             _runs.Remove(id);
         }
 
+        Team?.Keep(screens);
         foreach (var (id, page) in _branches.Where(p => !screens.Exists(s => s is CodeFolderScreen f && f.Repository == p.Key)).ToList())
         {
             page.Close();
@@ -295,7 +317,7 @@ public sealed class PhoneSession : IDisposable
     /// The screen for a link in a text: a pull request, a work item, a pipeline run, or a file or folder on a branch of this project, or null
     /// for the browser. Whether a path is a file's is not in its address: the folder's screen finds out.
     /// </summary>
-    public Screen? ScreenFor(Uri link) => LinkScreens.For(link, Saved) switch
+    public Screen? ScreenFor(Uri link) => LinkScreens.For(link, Saved, Team?.Connection.Profile.Versioning) switch
     {
         CodeLinkScreen code => Find(code),
         { } screen when IsRefused(screen) => null,
@@ -322,6 +344,7 @@ public sealed class PhoneSession : IDisposable
         Code.Stop();
         Pipelines.Stop();
         MyRuns.Stop();
+        Team?.Stop();
         foreach (var page in _logs.Values)
         {
             page.Close();

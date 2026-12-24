@@ -27,7 +27,7 @@ public sealed class Load<T>(ReadSubject subject, TimeProvider time)
     /// <summary>When <see cref="Value"/> was read.</summary>
     public DateTimeOffset? ReadAt { get; private set; }
 
-    /// <summary><see cref="Value"/> is what the phone kept from before: nothing was read in this run of the app.</summary>
+    /// <summary><see cref="Value"/> is from the phone's storage: it was not read since the app started.</summary>
     public bool IsStored { get; private set; }
 
     public bool IsReading => _running is not null;
@@ -75,7 +75,7 @@ public sealed class Load<T>(ReadSubject subject, TimeProvider time)
         if (!ReferenceEquals(value, Value) || Trouble is not null)
         {
             Stop();
-            (Value, ReadAt, Trouble, IsSlow) = (value, readAt, null, false);
+            (Value, ReadAt, Trouble, IsSlow, IsStored) = (value, readAt, null, false, false);
             Changed?.Invoke();
         }
     }
@@ -97,8 +97,8 @@ public sealed class Load<T>(ReadSubject subject, TimeProvider time)
             {
                 Value = value;
                 ReadAt = time.GetUtcNow();
-                Trouble = null;
                 IsStored = false;
+                Trouble = null;
             }
         }
         catch (OperationCanceledException) when (running.IsCancellationRequested)

@@ -60,14 +60,8 @@ public static class ReleaseGroups
         ArgumentNullException.ThrowIfNull(environments);
         ArgumentNullException.ThrowIfNull(deployments);
         ArgumentNullException.ThrowIfNull(versioning);
-        var markRuns = deploymentsRead && environments.Count > 0;
         var at = now ?? DateTimeOffset.MaxValue;
-        ReleaseEntry EntryOf(VersionTag tag, VersionLine? olderLine = null) => new(
-            tag,
-            [.. environments.Select(e => EnvironmentLine.Of(tag.Version, tag.Date, e, deployments))],
-            null,
-            markRuns ? LineReleases.NewsOf(tag.Version, tag.Date, environments, deployments.Attempts, deployments.Coverage ?? Complete(environments), at) : RunNews.Ran,
-            olderLine);
+        ReleaseEntry EntryOf(VersionTag tag, VersionLine? olderLine = null) => ReleaseGroups.EntryOf(tag, environments, deployments, deploymentsRead, at, olderLine);
 
         var newestStart = tags.Where(t => t.Version.IsLineStart).MaxBy(t => t.Version);
         var lineOf = shown.ToDictionary(
@@ -100,6 +94,29 @@ public static class ReleaseGroups
         }
 
         return sections;
+    }
+
+    /// <summary>The row of one tag, also of one that no shown sprint has.</summary>
+    /// <param name="tag">The tag.</param>
+    /// <param name="environments">The environments it has a cell for, in promotion order.</param>
+    /// <param name="deployments">What the runs read say of the versions.</param>
+    /// <param name="deploymentsRead">Whether they were read: until then nothing is said of its runs.</param>
+    /// <param name="now">Now.</param>
+    /// <param name="olderLine">For a hotfix on an older line, that line.</param>
+    public static ReleaseEntry EntryOf(
+        VersionTag tag, IReadOnlyList<string> environments, VersionDeployments deployments, bool deploymentsRead, DateTimeOffset now, VersionLine? olderLine = null)
+    {
+        ArgumentNullException.ThrowIfNull(tag);
+        ArgumentNullException.ThrowIfNull(environments);
+        ArgumentNullException.ThrowIfNull(deployments);
+        return new(
+            tag,
+            [.. environments.Select(e => EnvironmentLine.Of(tag.Version, tag.Date, e, deployments))],
+            null,
+            deploymentsRead && environments.Count > 0
+                ? LineReleases.NewsOf(tag.Version, tag.Date, environments, deployments.Attempts, deployments.Coverage ?? Complete(environments), now)
+                : RunNews.Ran,
+            olderLine);
     }
 
     /// <summary>
