@@ -27,7 +27,7 @@ public sealed partial class AndroidProjectTests
     private static readonly string[] _linked =
     [
         "$(Design)/Markdown/*.cs",
-        "$(Design)/Controls/MarkdownView.cs;$(Design)/Controls/MarkdownDetails.cs;$(Design)/Controls/LinkButton.cs",
+        "$(Design)/Controls/MarkdownView.cs;$(Design)/Controls/MarkdownDetails.cs;$(Design)/Controls/LinkButton.cs;$(Design)/Controls/TextHighlights.cs",
     ];
 
     [Test]
@@ -84,6 +84,17 @@ public sealed partial class AndroidProjectTests
             ("StateSheets.cs", "_ = _states.TapAsync(move);"),
             ("StateSheets.cs", "var confirm = Ui.Primary(move.Confirm, () => _ = states.ConfirmAsync(move));"),
         ]);
+    }
+
+    /// <summary>Beside every button that sends a comment stands who is told of it.</summary>
+    [Test]
+    public async Task Who_is_told_stands_before_each_button_that_sends_a_comment()
+    {
+        var text = Regex.Replace(Sources().Single(s => Path.GetFileName(s.Name) == "CommentView.cs").Text, @"\s+", " ");
+        var (told, again) = (text.IndexOf("If you send it again: {_page.Notified}", StringComparison.Ordinal), text.IndexOf("Ui.Secondary(\"Send again\", Send,", StringComparison.Ordinal));
+        var (line, send) = (text.IndexOf("Markdown works. {_page.Notified}", StringComparison.Ordinal), text.IndexOf("\"Comment\", Send,", StringComparison.Ordinal));
+        await Assert.That(told).IsGreaterThan(0).And.IsLessThan(again);
+        await Assert.That(line).IsGreaterThan(again).And.IsLessThan(send);
     }
 
     /// <summary>

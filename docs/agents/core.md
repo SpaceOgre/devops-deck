@@ -17,7 +17,7 @@ package.
 - **What they stand on**: sync and the snapshot store, the active connection, profiles, people, item addresses, times, the
   log's interface, the secret store's interface, the token's scopes, the diff model, a log for showing (`LogText/`), the find box's search (`TextSearch`), the code search and the
   address of a file it found (`SearchCode`, `SearchAddresses`), a [wiki](wiki.md)'s pages, text and addresses.
-- **Markdown's rules**: the parser's pipeline, HTML to Markdown, links, mentions, details, code colours by scope. What draws
+- **Markdown's rules**: the parser's pipeline, HTML to Markdown, links, mentions, details, code colours by scope, and suggesting while a mention is typed. What draws
   it stays in the app.
 
 ## What stays in the app

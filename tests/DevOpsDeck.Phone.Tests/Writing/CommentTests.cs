@@ -539,14 +539,18 @@ public sealed class CommentTests
     public async Task Who_a_pasted_mention_names_is_told()
     {
         const string Someone = "@<5A3C1E00-0000-4000-8000-000000000002>";
-        const string Other = "@<5A3C1E00-0000-4000-8000-000000000003>";
+        const string Other = "@<5A3C1E00-0000-4000-8000-000000000011>";
         using var phone = await OpenAsync(new Wire(), _onItem);
         var page = await WriteAsync(phone, _onItem, $"`{Someone}`");
         await Assert.That(page.Notified).IsEqualTo("People who follow the work item are notified.");
         page.Write($"{Someone} and {Someone}");
-        await Assert.That(page.Notified).IsEqualTo("People who follow the work item are notified, and the person it mentions.");
+        await Assert.That(page.Notified).IsEqualTo("People who follow the work item and Robin Sample are notified.");
         page.Write($"{Someone} and {Other}");
-        await Assert.That(page.Notified).IsEqualTo("People who follow the work item are notified, and the 2 people it mentions.");
+        await Assert.That(page.Notified).IsEqualTo("People who follow the work item, Robin Sample and Noor Sample are notified.");
+        page.Write("@<5A3C1E00-0000-4000-8000-0000000009F1>");
+        await Assert.That(page.Notified).IsEqualTo("People who follow the work item and a person the app does not know are notified.");
+        page.Write("@<5A3C1E00-0000-4000-8000-0000000009F1> @<5A3C1E00-0000-4000-8000-0000000009F2>");
+        await Assert.That(page.Notified).IsEqualTo("People who follow the work item and 2 people the app does not know are notified.");
     }
 
     [Test]
