@@ -1,7 +1,9 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using DevOpsDeck.App.Shared.Design;
 using DevOpsDeck.App.Shared.Panes;
 
@@ -19,6 +21,8 @@ public partial class DeploymentsView : UserControl
     {
         InitializeComponent();
         ListPaneSplitter.Attach(Panes, Splitter, () => Page?.ListPane);
+
+        ListFrame.SizeChanged += (_, _) => ChooseForm();
 
         ListKeyboard.Attach(
             this,
@@ -42,6 +46,47 @@ public partial class DeploymentsView : UserControl
         _page?.FilterFocusRequested -= OnFilterFocusRequested;
         _page = Page;
         _page?.FilterFocusRequested += OnFilterFocusRequested;
+        ChooseForm();
+    }
+
+    /// <summary>The narrowest list pane that shows <paramref name="columns"/> environments as cards, from the tokens.</summary>
+    public static double CardsFrom(int columns, Func<string, object?> resource)
+    {
+        ArgumentNullException.ThrowIfNull(resource);
+        var (edge, list, row) = ((Thickness)resource("Edge.Right")!, (Thickness)resource("Inset.1")!, (Thickness)resource("Inset.Row")!);
+        return (columns * (double)resource("Size.EnvironmentCard.Min")!) + ((columns - 1) * (double)resource("Space.2")!)
+            + edge.Left + edge.Right + list.Left + list.Right + row.Left + row.Right;
+    }
+
+    // Cards when the list holds a column per environment, else rows. The list's own width decides, which neither form changes.
+    private void ChooseForm()
+    {
+        if (Page?.Targets is not { } targets || ListFrame.Bounds.Width <= 0 || TopLevel.GetTopLevel(this) is not { } window)
+        {
+            return;
+        }
+
+        var cards = targets.Columns.Count > 0 && ListFrame.Bounds.Width >= CardsFrom(targets.Columns.Count, key => this.FindResource(key));
+        if (cards == targets.ShowsCards)
+        {
+            return;
+        }
+
+        // The keyboard stays on the selected target: its item in the other form takes it.
+        var onRow = window.FocusManager?.GetFocusedElement() is ListBoxItem item && TargetGroups.IsVisualAncestorOf(item);
+        targets.ShowsCards = cards;
+        if (onRow)
+        {
+            Dispatcher.UIThread.Post(
+                () =>
+                {
+                    if (Page?.Selected is { } row)
+                    {
+                        ListKeyboard.FocusRow(this, row);
+                    }
+                },
+                DispatcherPriority.Input);
+        }
     }
 
     // The palette closes first; focus the box once it has.

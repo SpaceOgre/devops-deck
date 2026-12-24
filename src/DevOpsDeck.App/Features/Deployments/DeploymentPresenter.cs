@@ -45,6 +45,30 @@ public static class DeploymentPresenter
         };
     }
 
+    /// <summary>
+    /// <see cref="InFlightText"/> and <see cref="FailedWord"/> as the verb after a deployment's label on its card:
+    /// <c>is deploying</c>, <c>waits for you</c>, <c>may go to Prod</c>, <c>was rejected</c>, <c>failed</c>.
+    /// </summary>
+    /// <param name="deployment">The deployment.</param>
+    /// <param name="waitsFor">Who a waiting one waits for.</param>
+    public static string CardWords(Deployment deployment, ApprovalWaitsFor waitsFor)
+    {
+        ArgumentNullException.ThrowIfNull(deployment);
+        return deployment switch
+        {
+            { State: DeployStageState.Waiting } => waitsFor switch
+            {
+                ApprovalWaitsFor.Me => "waits for you",
+                ApprovalWaitsFor.Others => "waits for others",
+                _ => "waits for approval",
+            },
+            { IsInFlight: true, MayGoTo: null } => $"is {InFlightText(deployment)}",
+            { IsInFlight: true } => InFlightText(deployment),
+            { State: DeployStageState.Canceled } or { StoppedBy: DeployStop.Rejected } => $"was {FailedWord(deployment)}",
+            _ => FailedWord(deployment),
+        };
+    }
+
     /// <summary><see cref="InFlightText"/> set between commas after the deployment: <c>queued</c>, <c>which may go to Prod</c>.</summary>
     public static string InFlightAside(Deployment deployment)
     {
@@ -92,7 +116,14 @@ public static class DeploymentPresenter
     public static BadgeTone IncomingTone(TargetDeployments target)
     {
         ArgumentNullException.ThrowIfNull(target);
-        return (target.Incoming.Count > 0 ? target.Incoming[0] : null)?.State switch
+        return target.Incoming.Count > 0 ? InFlightTone(target.Incoming[0]) : BadgeTone.Running;
+    }
+
+    /// <summary>The tone of a deployment on its way: waiting for an approval, running, or neutral while queued.</summary>
+    public static BadgeTone InFlightTone(Deployment deployment)
+    {
+        ArgumentNullException.ThrowIfNull(deployment);
+        return deployment.State switch
         {
             DeployStageState.Waiting => BadgeTone.Waiting,
             DeployStageState.Queued => BadgeTone.Neutral,
@@ -159,6 +190,18 @@ public static class DeploymentPresenter
     {
         ArgumentNullException.ThrowIfNull(target);
         return target.Superseded.Count > 0 ? $"{Number(target.Superseded.Count)} superseded" : string.Empty;
+    }
+
+    /// <summary>
+    /// What a card says of one that still runs or waits after a newer one was deployed, in the pane's words: <c>older,
+    /// superseded by v2.8.0</c>; without versions to compare not that it is older.
+    /// </summary>
+    /// <param name="superseded">The deployment and what supersedes it.</param>
+    /// <param name="by">What supersedes it, as the card names it.</param>
+    public static string OlderNote(SupersededDeployment superseded, string by)
+    {
+        ArgumentNullException.ThrowIfNull(superseded);
+        return superseded.IsByVersion ? $"older, superseded by {by}" : $"superseded by {by}";
     }
 
     /// <summary>Why the superseded ones are: a newer version, or only a run queued later (which may have the older code).</summary>

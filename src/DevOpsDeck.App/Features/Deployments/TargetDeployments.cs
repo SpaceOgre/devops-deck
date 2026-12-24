@@ -91,6 +91,18 @@ public sealed record Deployment(
     /// <summary>The commit of what it deployed, a redeploy's from its source run; null when not known.</summary>
     public string? Commit { get; init; }
 
+    /// <summary>
+    /// When the run that built it was queued (a redeploy's: the run it deployed again); null when that run was not read with
+    /// its time.
+    /// </summary>
+    public DateTimeOffset? BuiltAt { get; init; }
+
+    /// <summary>How many stages its run has, as its timeline names them; 0 when not known.</summary>
+    public int RunStages { get; init; }
+
+    /// <summary>How many of <see cref="RunStages"/> are over, whatever their result.</summary>
+    public int RunStagesDone { get; init; }
+
     /// <summary>Stopped by a rejected approval: someone's decision, shown as "rejected" in the neutral tone, never as a fault.</summary>
     public bool IsRejected => State == DeployStageState.Failed && StoppedBy == DeployStop.Rejected;
 
@@ -187,7 +199,11 @@ public sealed record UnknownRun(int RunId, string Error, bool IsFinished = false
 /// <param name="RedeployOf">The run it deploys again, for a redeploy.</param>
 /// <param name="Ref">The full ref it is built from, when known.</param>
 /// <param name="Commit">The commit it is built from, when known.</param>
-public sealed record RunSource(string Label, VersionNumber? Version, int? RedeployOf, string? Ref = null, string? Commit = null);
+public sealed record RunSource(string Label, VersionNumber? Version, int? RedeployOf, string? Ref = null, string? Commit = null)
+{
+    /// <summary>When the run that built it was queued; null when not known.</summary>
+    public DateTimeOffset? BuiltAt { get; init; }
+}
 
 /// <summary>The deploy targets' verdict on one approval.</summary>
 /// <param name="Newer">What supersedes it, as the approvals name a newer run; null: nothing does.</param>

@@ -111,6 +111,10 @@ lists every page, pane and dialog it has: a new one gets a stop there. `OtherTea
 missing, `OtherTeamWindowTests` that no error, empty box or word of the first team shows; the app's own words that still do
 are its known list.
 
+`fixtures/five-environments` (`make_five_environments.py`) is the same team **with a profile** of five environments with long
+names, and apps on five, two and one of them: `OtherTeamTour.EnvironmentStops`, visited by both tests. It is `"basedOn"`
+the other team's set: a connection and answers of its own come before that set's.
+
 ### Action names
 
 `--action` takes these names, each where its page or pane is shown. Each page has its own item, so two changes

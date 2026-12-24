@@ -1,0 +1,46 @@
+{
+  "count": 1,
+  "value": [
+    {
+      "id": 6401,
+      "buildNumber": "2026.49.1",
+      "status": "completed",
+      "result": "succeeded",
+      "queueTime": "2026-12-04T13:00:00Z",
+      "startTime": "2026-12-04T13:00:00Z",
+      "finishTime": "2026-12-04T13:20:00Z",
+      "sourceBranch": "refs/heads/main",
+      "sourceVersion": "fbc66ed61c2278ad6fb71bbc87167983758f28d0",
+      "reason": "individualCI",
+      "requestedFor": {
+        "id": "5a3c1e00-0000-4000-8000-000000000002",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAy",
+        "displayName": "Robin Sample",
+        "uniqueName": "robin.sample@example.test"
+      },
+      "requestedBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000002",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAy",
+        "displayName": "Robin Sample",
+        "uniqueName": "robin.sample@example.test"
+      },
+      "definition": {
+        "id": 64,
+        "name": "customer-statements ship",
+        "path": "\\"
+      },
+      "repository": {
+        "id": "5a3c1e00-0000-4000-8000-000000000612",
+        "type": "TfsGit"
+      },
+      "triggerInfo": {
+        "ci.message": "Match by reference first"
+      },
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000112/_build/results?buildId=6401"
+        }
+      }
+    }
+  ]
+}

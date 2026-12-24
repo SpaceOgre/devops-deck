@@ -294,6 +294,9 @@ public static class DeploymentRules
                     : null,
                 SourceRef = source.Ref,
                 Commit = source.Commit,
+                BuiltAt = source.BuiltAt,
+                RunStages = stages.Count,
+                RunStagesDone = stages.Count(s => s.State is not (DeployStageState.Queued or DeployStageState.Waiting or DeployStageState.Running)),
             });
         }
 
@@ -310,16 +313,16 @@ public static class DeploymentRules
         ArgumentNullException.ThrowIfNull(list);
         ArgumentNullException.ThrowIfNull(profile);
         var sourceId = SourceRunOf(run, profile.Deployments?.RedeployFor(run.DefinitionId));
-        var (branch, commit) = (run.SourceBranch, run.Commit);
+        var (branch, commit, builtAt) = (run.SourceBranch, run.Commit, run.QueuedAt);
         if (sourceId is { } id)
         {
             if (list.Runs.FirstOrDefault(r => r.Id == id) is { } held)
             {
-                (branch, commit) = (held.SourceBranch, held.Commit);
+                (branch, commit, builtAt) = (held.SourceBranch, held.Commit, held.QueuedAt);
             }
             else if (list.Sources?.FirstOrDefault(s => s.Id == id) is { } read)
             {
-                (branch, commit) = (read.SourceBranch, read.Commit);
+                (branch, commit, builtAt) = (read.SourceBranch, read.Commit, null);
             }
             else
             {
@@ -327,7 +330,7 @@ public static class DeploymentRules
             }
         }
 
-        return new RunSource(Label(branch, commit), VersionNames.FromRef(branch, profile.Versioning), sourceId, branch, commit);
+        return new RunSource(Label(branch, commit), VersionNames.FromRef(branch, profile.Versioning), sourceId, branch, commit) { BuiltAt = builtAt };
     }
 
     /// <summary>
