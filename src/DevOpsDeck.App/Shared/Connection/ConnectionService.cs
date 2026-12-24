@@ -325,6 +325,7 @@ public sealed partial class ConnectionService : ObservableObject
         try
         {
             ForgetHiddenRuns(cacheKey);
+            ForgetChosenWikis(cacheKey);
             await _sync.StopConnectionAsync(cacheKey);
             await _sync.Store.DeleteConnectionAsync(cacheKey);
         }
@@ -403,7 +404,8 @@ public sealed partial class ConnectionService : ObservableObject
     /// <summary>
     /// Stops working with <paramref name="project"/>: its entry in the settings goes, its sync sources are stopped, and then
     /// its lists are deleted from this computer. The other projects, the token and what is stored for the organisation stay,
-    /// and so do the choices kept for the project in the settings, as after <see cref="DisconnectAsync"/>. The first project
+    /// and so do the choices kept for the project in the settings, as after <see cref="DisconnectAsync"/>, but for the pipeline
+    /// runs hidden and the wiki chosen in it. The first project
     /// is not removed this way (disconnect, or connect to another), and a project not worked with is no error. Returns what
     /// could not be deleted, in a sentence, or null.
     /// </summary>
@@ -421,6 +423,11 @@ public sealed partial class ConnectionService : ObservableObject
         if (_settings.Current.PipelineRuns?.HiddenRuns is not null)
         {
             _settings.Update(s => s with { PipelineRuns = s.PipelineRunOptions.WithoutHiddenRuns(project) });
+        }
+
+        if (_settings.Current.Wiki is not null)
+        {
+            _settings.Update(s => s with { Wiki = s.Wiki?.Without(project) });
         }
 
         UseOthers([.. _others.Where(p => p.Key != project)]);
@@ -480,6 +487,7 @@ public sealed partial class ConnectionService : ObservableObject
                 await _sync.StopConnectionAsync(cacheKey);
                 await TokenAccess.ForgetAsync(() => _sync.Store.DeleteConnectionAsync(cacheKey));
                 ForgetHiddenRuns(cacheKey);
+                ForgetChosenWikis(cacheKey);
             }
         }
         finally
@@ -606,6 +614,15 @@ public sealed partial class ConnectionService : ObservableObject
         if (_settings.Current.PipelineRuns?.HiddenRuns is not null)
         {
             _settings.Update(s => s with { PipelineRuns = s.PipelineRunOptions.WithoutHiddenRuns(cacheKey) });
+        }
+    }
+
+    // Which wiki the Wiki page shows in each project of an organisation the app no longer works with.
+    private void ForgetChosenWikis(string cacheKey)
+    {
+        if (_settings.Current.Wiki is not null)
+        {
+            _settings.Update(s => s with { Wiki = s.Wiki?.Without(cacheKey) });
         }
     }
 

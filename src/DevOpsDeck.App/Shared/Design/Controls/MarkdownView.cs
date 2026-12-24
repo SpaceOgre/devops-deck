@@ -231,6 +231,16 @@ public class MarkdownView : TemplatedControl, IMarkdownRenderHost
         }
     }
 
+    /// <summary>Draws the same text once more, so its pictures are asked for again: <see cref="Images"/> loads them anew.</summary>
+    public void RenderAgain()
+    {
+        if (_viewer is not null && !IsFallback)
+        {
+            _viewer.Markdown = string.Empty;
+            Render();
+        }
+    }
+
     /// <summary>Copies the selected text, as the viewer's own Ctrl+C does (path break marks taken out).</summary>
     public Task CopySelectionAsync() => _viewer?.CopyToClipboardAsync() ?? Task.CompletedTask;
 
@@ -361,13 +371,10 @@ public class MarkdownView : TemplatedControl, IMarkdownRenderHost
     // position does not see the empty one. A section the user opened stays open.
     private void RenderAgainForMentions()
     {
-        if (_viewer is null || IsFallback || !MarkdownMentions.MayHaveMentions(Markdown))
+        if (MarkdownMentions.MayHaveMentions(Markdown))
         {
-            return;
+            RenderAgain();
         }
-
-        _viewer.Markdown = string.Empty;
-        Render();
     }
 
     private void Render()

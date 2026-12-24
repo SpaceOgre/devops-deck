@@ -1,5 +1,6 @@
 using DevOpsDeck.App.Features.Wiki;
 using DevOpsDeck.App.Tests.Support;
+using DevOpsDeck.AzureDevOps;
 
 namespace DevOpsDeck.App.Tests.Features.Wiki;
 
@@ -47,9 +48,15 @@ public sealed class WikiPagesTests
         await Assert.That(page.Content).StartsWith("One of us is on call");
         await Assert.That(string.Join('|', pages.Level(place, "/How we work/On call")!.Select(p => p.Title))).IsEqualTo("When an alert comes|Who to call|After an incident");
         await Assert.That(fixtures.Requests.Count).IsEqualTo(2);
-        await Assert.That(pages.IsFresh(page)).IsTrue();
+        await Assert.That(pages.FreshPage(place, "/How we work/On call")).IsSameReferenceAs(page);
+        await Assert.That(pages.FreshLevel(place, "/How we work/On call")).IsNotNull();
         fixtures.Time.Advance(WikiPages.MaxAge);
-        await Assert.That(pages.IsFresh(page)).IsFalse();
+        await Assert.That(pages.FreshPage(place, "/How we work/On call")).IsNull();
+        await Assert.That(pages.FreshLevel(place, "/How we work/On call")).IsNull();
+
+        // Old, and still there to show.
+        await Assert.That(pages.Page(place, "/How we work/On call")).IsSameReferenceAs(page);
+        await Assert.That(pages.Level(place, "/How we work/On call")).IsNotNull();
     }
 
     [Test]
@@ -64,6 +71,54 @@ public sealed class WikiPagesTests
         await Assert.That(string.Join('|', WikiTree.Find(all, "call").Select(p => p.Title))).IsEqualTo("On call|Who to call|When an alert comes|After an incident");
         await Assert.That(WikiTree.Find(all, "  ")).IsEmpty();
         await Assert.That(fixtures.Requests.Count).IsEqualTo(2);
+    }
+
+    [Test]
+    public async Task All_who_look_for_a_title_wait_for_one_read_and_one_that_failed_is_tried_again()
+    {
+        using var fixtures = new DefaultFixtures();
+        var (pages, place) = await OpenAsync(fixtures);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        fixtures.Capture.Hold = _ => release.Task;
+        using var stop = new CancellationTokenSource();
+
+        var first = pages.AllAsync(place, stop.Token);
+        var second = pages.AllAsync(place, default);
+        await stop.CancelAsync();
+        await Assert.That(async () => await first).Throws<OperationCanceledException>();
+
+        // F5 meanwhile: what was asked before it is not kept as new.
+        pages.Outdate(place);
+        var third = pages.AllAsync(place, default);
+        release.SetResult();
+        await Assert.That((await second).Count).IsEqualTo((await third).Count);
+        await Assert.That(fixtures.Requests.Count).IsEqualTo(3);
+        await Assert.That(await pages.AllAsync(place, default)).IsSameReferenceAs(await third);
+
+        pages.Outdate(place);
+        fixtures.Capture.NoAnswer = (_, _) => true;
+        await Assert.That(async () => await pages.AllAsync(place, default)).Throws<AdoApiException>();
+        fixtures.Capture.NoAnswer = null;
+        await Assert.That((await pages.AllAsync(place, default)).Count).IsGreaterThan(0);
+    }
+
+    [Test]
+    public async Task Whether_a_page_is_there_is_said_only_from_what_was_read()
+    {
+        using var fixtures = new DefaultFixtures();
+        var (pages, place) = await OpenAsync(fixtures);
+
+        await Assert.That(pages.HasPage(place, "/Billing")).IsNull();
+        await pages.ReadLevelAsync(place, "/", default);
+        await Assert.That(pages.HasPage(place, "/billing")).IsTrue();
+        await Assert.That(pages.Written(place, "/billing")).IsEqualTo("/Billing");
+        await Assert.That(pages.HasPage(place, "/Node.js")).IsFalse();
+        await Assert.That(pages.HasPage(place, "/Billing/Reminders")).IsNull();
+
+        // An old level still knows its pages, but not that there is no other.
+        fixtures.Time.Advance(WikiPages.MaxAge);
+        await Assert.That(pages.HasPage(place, "/Billing")).IsTrue();
+        await Assert.That(pages.HasPage(place, "/Node.js")).IsNull();
     }
 
     [Test]

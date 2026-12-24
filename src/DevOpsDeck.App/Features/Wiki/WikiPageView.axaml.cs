@@ -40,6 +40,7 @@ public partial class WikiPageView : UserControl
         if (_page is { } old)
         {
             old.TextShown -= OnTextShown;
+            old.PicturesAgain -= OnPicturesAgain;
             old.GoToHeading -= OnGoToHeading;
             old.PropertyChanged -= OnPageChanged;
         }
@@ -48,6 +49,7 @@ public partial class WikiPageView : UserControl
         if (page is not null)
         {
             page.TextShown += OnTextShown;
+            page.PicturesAgain += OnPicturesAgain;
             page.GoToHeading += OnGoToHeading;
             page.PropertyChanged += OnPageChanged;
             if (page.TakeWaitingHeading() is { } heading)
@@ -75,6 +77,8 @@ public partial class WikiPageView : UserControl
     }
 
     private void OnTextShown(object? sender, EventArgs e) => Scroll.Offset = default;
+
+    private void OnPicturesAgain(object? sender, EventArgs e) => Text.RenderAgain();
 
     // The text is laid out first: it may have been given a moment ago.
     private void OnGoToHeading(object? sender, int index) =>

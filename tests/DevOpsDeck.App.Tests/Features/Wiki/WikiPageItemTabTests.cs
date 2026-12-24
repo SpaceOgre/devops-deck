@@ -16,10 +16,11 @@ namespace DevOpsDeck.App.Tests.Features.Wiki;
 public sealed class WikiPageItemTabTests
 {
     private const string Own = "https://dev.azure.com/fabrikam-sample/Sample%20Project/_wiki/wikis/Sample-Project.wiki";
+    private const string Host = "https://dev.azure.com/fabrikam-sample/Sample%20Project/_wiki/wikis/";
     private const string AlertLink = Own + "?pagePath=/How%20we%20work/On%20call/When%20an%20alert%20comes";
 
     [Test]
-    public async Task A_page_by_its_path_takes_2_wiki_requests_then_none_and_1_on_refresh()
+    public async Task A_page_by_its_path_takes_2_wiki_requests_then_none_and_2_on_refresh()
     {
         using var fixtures = new DefaultFixtures();
         using var test = fixtures.Services();
@@ -42,7 +43,7 @@ public sealed class WikiPageItemTabTests
         shell.NavigateTo("sprints");
         shell.Refresh();
         await SettledAsync(shell, test);
-        await Assert.That(Wiki(fixtures)).IsEqualTo(3);
+        await Assert.That(Wiki(fixtures)).IsEqualTo(4).Because("the list of wikis is read again too");
         await Assert.That(fixtures.Handler.Unmapped).IsEmpty();
     }
 
@@ -74,6 +75,87 @@ public sealed class WikiPageItemTabTests
 
         await Assert.That(tab.ErrorText).IsNotNull();
         await Assert.That(tab.ErrorText!).Contains(words);
+    }
+
+    [Test]
+    public async Task A_wiki_made_since_the_list_was_read_is_looked_for_once_more()
+    {
+        using var fixtures = new DefaultFixtures();
+        using var test = fixtures.Services();
+        var shell = Shell(test);
+        var isMade = false;
+        fixtures.Capture.MapBody = (uri, body) => isMade || !uri.Contains("/_apis/wiki/wikis?", StringComparison.Ordinal) ? body : body.Replace("Orders handbook", "Another", StringComparison.Ordinal);
+        await OpenAsync(shell, AlertLink);
+        isMade = true;
+        var before = Wiki(fixtures);
+
+        var tab = await OpenAsync(shell, Host + "Orders%20handbook?pagePath=/Start%20here");
+
+        await Assert.That(tab.ErrorText).IsNull();
+        await Assert.That(tab.Title).IsEqualTo("Start here");
+        await Assert.That(Wiki(fixtures)).IsEqualTo(before + 2);
+    }
+
+    [Test]
+    public async Task One_page_is_one_item_however_its_link_is_written()
+    {
+        using var fixtures = new DefaultFixtures();
+        using var test = fixtures.Services();
+        var shell = Shell(test);
+
+        // Nothing is known yet: two links, two tabs, until they are read.
+        var one = shell.OpenBeside(WorkItemTextLinks.ItemOf(fixtures.Connection, new Uri(AlertLink))!.Value)!;
+        var two = shell.OpenBeside(WorkItemTextLinks.ItemOf(fixtures.Connection, new Uri(Own + "/45/Any-name"))!.Value)!;
+        await Assert.That(shell.SidePane.Tabs.Count).IsEqualTo(2);
+        await Task.WhenAll(one.Loaded, two.Loaded);
+
+        await Assert.That(shell.SidePane.Tabs.Single().Tab).IsSameReferenceAs(two).Because("the one shown stays");
+        foreach (var link in new[] { AlertLink, Own + "/45/Other-name", Own + "?wikiVersion=GBwikiMain&pagePath=/how%20we%20work/on%20call/when%20an%20alert%20comes" })
+        {
+            await Assert.That(await OpenAsync(shell, link)).IsSameReferenceAs(two).Because(link);
+        }
+
+        // And it is the Wiki page's own row.
+        using var page = new WikiViewModel(test.Services.Connection.Primary!, test.Services);
+        page.OnShown();
+        await page.WhenLoadedAsync();
+        page.StartAction(WikiViewModel.OpenPageAction + "How we work/On call/When an alert comes");
+        await page.WhenLoadedAsync();
+        await Assert.That(page.Lists(two.Ref)).IsTrue();
+    }
+
+    [Test]
+    public async Task In_the_main_area_the_page_learns_that_the_wiki_page_lists_it()
+    {
+        using var fixtures = new DefaultFixtures();
+        using var test = fixtures.Services();
+        var shell = Shell(test);
+        shell.NavigateTo("wiki");
+        await SettledAsync(shell, test);
+        var tab = shell.OpenBeside(fixtures.Connection.Item(WikiLink.ItemKind, "Sample-Project.wiki//%2FBilling"))!;
+        shell.SidePane.Main.Move(shell.SidePane.Tabs.Single());
+        await tab.Loaded;
+
+        await Assert.That(shell.SidePane.Main.ShowInText).IsEqualTo("Show in Wiki");
+    }
+
+    [Test]
+    public async Task A_page_read_some_minutes_ago_shows_its_text_when_nothing_answers()
+    {
+        using var fixtures = new DefaultFixtures();
+        using var test = fixtures.Services();
+        var shell = Shell(test);
+        await OpenAsync(shell, AlertLink);
+        shell.SidePane.Close(shell.SidePane.Tabs.Single());
+        test.Time.Advance(WikiPages.MaxAge);
+        fixtures.Capture.NoAnswer = (_, _) => true;
+
+        var tab = await OpenAsync(shell, AlertLink);
+
+        var page = (WikiPageViewModel)tab.Content!;
+        await Assert.That(tab.ErrorText).IsNull();
+        await Assert.That(page.Markdown).IsNotNull();
+        await Assert.That(page.PageLoad.Error).IsNotNull();
     }
 
     [Test]

@@ -45,11 +45,16 @@ public static partial class WikiText
         var lines = new List<string>(written.Length);
         var contentsAt = -1;
         var hasSubPages = false;
+        var code = IndentedCode(written);
         for (var i = Header(written, lines); i < written.Length; i++)
         {
             var line = written[i];
             var trimmed = line.Trim();
-            if (FenceOf(trimmed) is { } fence)
+            if (code.Contains(i))
+            {
+                lines.Add(line);
+            }
+            else if (FenceOf(trimmed) is { } fence)
             {
                 var end = EndOfFence(written, i + 1, fence);
                 var language = trimmed[fence.Length..].Trim();
@@ -137,6 +142,20 @@ public static partial class WikiText
             "QUERY-TABLE" when !isFence => "Work item query",
             _ => null,
         };
+    }
+
+    // The lines that are code by standing four spaces in. Only the parser knows them from a line in a list, so it is asked when
+    // there is one that would be read as something else.
+    private static HashSet<int> IndentedCode(string[] written)
+    {
+        if (!written.Any(l => (l.StartsWith("    ", StringComparison.Ordinal) || l.TrimStart(' ').StartsWith('\t')) && l.TrimStart() is ['[', '[', ..] or ['$', '$', ..] or [':', ':', ..] or ['`', '`', ..] or ['~', '~', ..]))
+        {
+            return [];
+        }
+
+        return [.. Markdig.Markdown.Parse(string.Join('\n', written), MarkdownText.Pipeline).Descendants<CodeBlock>()
+            .Where(b => b is not FencedCodeBlock)
+            .SelectMany(b => Enumerable.Range(b.Line, b.Lines.Count))];
     }
 
     // ``` or ~~~ with what follows, or null. A line such as ```x``` is code in a line, not a fence.

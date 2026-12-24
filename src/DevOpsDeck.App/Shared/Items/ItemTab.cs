@@ -62,7 +62,10 @@ public abstract partial class ItemTab<TData> : ObservableObject, IItemTab
         };
     }
 
-    public ItemRef Ref { get; }
+    /// <inheritdoc />
+    /// <remarks>A kind whose links write one item in several ways gives it its one form once the item is read.</remarks>
+    [ObservableProperty]
+    public partial ItemRef Ref { get; protected set; }
 
     public abstract ActiveConnection? Connection { get; }
 

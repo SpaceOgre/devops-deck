@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using DevOpsDeck.App.Shared.Design.Controls;
 using MarkView.Avalonia;
 
 namespace DevOpsDeck.App.Shared.Design.Markdown;
@@ -38,6 +39,11 @@ internal static partial class HeadingScroll
         // The control's content is a grid with the panel of the text's blocks in it, every block a child of it.
         var text = (viewer.Content as Panel)?.Children.OfType<Panel>().MaxBy(p => p.Children.Count);
         var found = text?.Children.SelectMany(block => HeadingsIn(block).Select(heading => (Block: block, Heading: heading))).ElementAtOrDefault(index) ?? default;
+        if (found.Heading is { } wantedHeading)
+        {
+            OpenAround(wantedHeading);
+        }
+
         var isDrawn = found.Heading is not null && IsDrawn(found.Heading);
         var last = Math.Max(0, pane.Extent.Height - pane.Viewport.Height);
         var place = isDrawn ? found.Heading!.TranslatePoint(default, pane)?.Y : found.Block is null ? null : Guess(found.Block, text!, pane);
@@ -51,6 +57,18 @@ internal static partial class HeadingScroll
 
         pane.Offset = pane.Offset.WithY(wanted);
         Dispatcher.UIThread.Post(() => Step(viewer, pane, index, pane.Offset.Y, steps - 1), DispatcherPriority.Background);
+    }
+
+    // A heading in a closed <details> section shows once the section is open, and those around it.
+    private static void OpenAround(TextBlock heading)
+    {
+        foreach (var body in heading.GetLogicalAncestors().OfType<StackPanel>())
+        {
+            if ((body.Parent as Panel)?.Children.OfType<MarkdownDetails>().FirstOrDefault(d => d.Body == body) is { IsExpanded: false } section)
+            {
+                section.IsExpanded = true;
+            }
+        }
     }
 
     private static IEnumerable<TextBlock> HeadingsIn(Control block) =>

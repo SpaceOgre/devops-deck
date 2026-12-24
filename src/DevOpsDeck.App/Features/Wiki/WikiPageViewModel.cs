@@ -9,6 +9,7 @@ using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Shared.Lists;
 using DevOpsDeck.App.Shared.Panes;
 using DevOpsDeck.App.Shell;
+using DevOpsDeck.AzureDevOps;
 
 namespace DevOpsDeck.App.Features.Wiki;
 
@@ -68,6 +69,9 @@ public sealed partial class WikiPageViewModel : ObservableObject, IPaneRefresh, 
 
     /// <summary>Raised when another page's text is shown: the view begins at its top.</summary>
     public event EventHandler? TextShown;
+
+    /// <summary>Raised when the text is the same and its pictures are to be read again: the view draws it once more.</summary>
+    public event EventHandler? PicturesAgain;
 
     /// <summary>Raised to scroll to the heading with that id.</summary>
     public event EventHandler<int>? GoToHeading;
@@ -298,17 +302,45 @@ public sealed partial class WikiPageViewModel : ObservableObject, IPaneRefresh, 
     private void Load(bool again)
     {
         var (place, page) = Shown!;
-        var connection = _host.Connection;
+        var old = Read is null ? _pages.Page(place, page.Path) : null;
+        WikiDocument? oldText = null;
         PageLoad.Start(
             async ct =>
             {
-                var read = !again && _pages.Page(place, page.Path) is { } kept && _pages.IsFresh(kept) ? kept : await _pages.ReadPageAsync(place, page.Path, ct);
-                var web = new WikiShown(place, read.Page).WebAddress(connection).AbsoluteUri;
-                var document = await Task.Run(() => ReadText(read, web, p => WikiAddress.Page(connection, place.Wiki.Name, p, place.Branch)?.AbsoluteUri), ct);
-                return (read, document);
+                try
+                {
+                    var read = (again ? null : _pages.FreshPage(place, page.Path)) ?? await _pages.ReadPageAsync(place, page.Path, ct);
+                    return (read, document: await ReadTextAsync(place, read, ct));
+                }
+                catch (AdoApiException ex) when (old is not null && ex.Kind is AdoErrorKind.Network or AdoErrorKind.Server or AdoErrorKind.RateLimited)
+                {
+                    oldText = await ReadTextAsync(place, old!, ct);
+                    throw;
+                }
             },
-            result => ShowText(place, result.read, result.document),
-            "Could not load the page");
+            result =>
+            {
+                ShowText(place, result.read, result.document);
+                ReadChange(place, result.read.Page);
+                ReadMentions(result.document.Markdown);
+                _host.PageRead(place, result.read);
+            },
+            "Could not load the page",
+            end =>
+            {
+                // Azure DevOps cannot be reached: the text read before, under the error and with the time it was read.
+                if (end == SelectionLoadEnd.Failed && oldText is not null)
+                {
+                    ShowText(place, old!, oldText);
+                }
+            });
+    }
+
+    private Task<WikiDocument> ReadTextAsync(WikiPlace place, WikiPageRead read, CancellationToken cancellationToken)
+    {
+        var connection = _host.Connection;
+        var web = new WikiShown(place, read.Page).WebAddress(connection).AbsoluteUri;
+        return Task.Run(() => ReadText(read, web, p => WikiAddress.Page(connection, place.Wiki.Name, p, place.Branch)?.AbsoluteUri), cancellationToken);
     }
 
     // A text that cannot be read for its headings is shown as it is: the view then says so itself.
@@ -329,12 +361,13 @@ public sealed partial class WikiPageViewModel : ObservableObject, IPaneRefresh, 
     private void ShowText(WikiPlace place, WikiPageRead read, WikiDocument document)
     {
         var isFirst = Markdown is null;
+        var before = (Markdown, Images);
         Shown = new WikiShown(place, read.Page);
         Read = read;
         _headings = document.Headings;
-        var pictures = new WikiPictures(_host.Connection, place, _images);
+        var pictures = _pages.PicturesOf(place, read, _images);
         Watch(pictures);
-        Addresses = new WikiLinks(_host.Connection, place, read.Page);
+        Addresses = new WikiLinks(_host.Connection, place, read.Page, path => _pages.HasPage(place, path));
         Images = pictures;
         Markdown = document.Markdown;
         var top = _headings.Count == 0 ? 0 : _headings.Min(h => h.Level);
@@ -343,12 +376,13 @@ public sealed partial class WikiPageViewModel : ObservableObject, IPaneRefresh, 
         {
             TextShown?.Invoke(this, EventArgs.Empty);
         }
+        else if (before.Markdown == Markdown && !ReferenceEquals(before.Images, pictures) && document.Markdown.Contains("![", StringComparison.Ordinal))
+        {
+            PicturesAgain?.Invoke(this, EventArgs.Empty);
+        }
 
         GoTo(_anchor);
         _anchor = null;
-        ReadChange(place, read.Page);
-        ReadMentions(document.Markdown);
-        _host.PageRead(place, read);
     }
 
     private void ReadChange(WikiPlace place, WikiPageRef page) => ChangeLoad.Start(
@@ -394,11 +428,13 @@ public sealed partial class WikiPageViewModel : ObservableObject, IPaneRefresh, 
         _pictures?.Refused -= OnPicturesRefused;
         _pictures = pictures;
         _pictures?.Refused += OnPicturesRefused;
-        PicturesText = null;
+        PicturesText = pictures?.IsRefused == true ? RefusedText : null;
     }
 
-    private void OnPicturesRefused(object? sender, EventArgs e) =>
-        PicturesText = $"The pictures do not show: they are files of the wiki's repository, which this token may not read. It needs {TokenScopes.Code.Scope} (Read).";
+    private void OnPicturesRefused(object? sender, EventArgs e) => PicturesText = RefusedText;
+
+    private static string RefusedText =>
+        $"The pictures do not show: they are files of the wiki's repository, which this token may not read. It needs {TokenScopes.Code.Scope} (Read).";
 
     private Task OpenLinkAsync(Uri? uri)
     {
@@ -406,7 +442,7 @@ public sealed partial class WikiPageViewModel : ObservableObject, IPaneRefresh, 
         if (WikiAddress.Read(connection, uri) is { NamesPage: true } link)
         {
             // The page itself: one of its headings, or a box's "Open in browser".
-            if (Shown is { } shown && link.Names(shown.Place.Wiki) && link.Path == shown.Page.Path)
+            if (Shown is { } shown && link.IsPage(shown.Place, shown.Page.Path))
             {
                 if (link.Anchor is null)
                 {

@@ -22,6 +22,24 @@ public static class WikiLinkPlaces
         ArgumentNullException.ThrowIfNull(wikis);
         return WikiPlace.All(wikis).FirstOrDefault(p => link.Names(p.Wiki) && (link.Branch is null || string.Equals(link.Branch, p.Branch, StringComparison.Ordinal)));
     }
+
+    /// <summary>
+    /// The same for a link followed from <paramref name="here"/>: one that names no branch stays on the branch being read when it
+    /// is in the same wiki.
+    /// </summary>
+    public static WikiPlace? PlaceIn(this WikiLink link, WikiList wikis, WikiPlace? here)
+    {
+        ArgumentNullException.ThrowIfNull(link);
+        return here is not null && link.Branch is null && link.Names(here.Wiki) ? here : link.PlaceIn(wikis);
+    }
+
+    /// <summary>Whether it leads to the page at <paramref name="path"/> of <paramref name="here"/>, on that branch.</summary>
+    public static bool IsPage(this WikiLink link, WikiPlace here, string path)
+    {
+        ArgumentNullException.ThrowIfNull(link);
+        ArgumentNullException.ThrowIfNull(here);
+        return link.Path == path && link.Names(here.Wiki) && (link.Branch is null || link.Branch == here.Branch);
+    }
 }
 
 /// <summary>
@@ -79,11 +97,28 @@ public static class WikiAddress
         return ItemAddresses.Parse(connection.Organization, connection.Project, connection.ProjectId, uri) is { Scope: ItemAddressScope.ThisProject, Wiki: { } wiki } ? wiki : null;
     }
 
-    /// <summary>The page at <paramref name="path"/> of <paramref name="place"/> as an item of <paramref name="connection"/>'s project.</summary>
+    /// <summary>
+    /// The page at <paramref name="path"/> of <paramref name="place"/> as an item of <paramref name="connection"/>'s project: the
+    /// one form of a page's reference, by the wiki's id, the branch and the path.
+    /// </summary>
     public static ItemRef RefOf(ActiveConnection connection, WikiPlace place, string path)
     {
         ArgumentNullException.ThrowIfNull(connection);
         ArgumentNullException.ThrowIfNull(place);
         return connection.Item(WikiLink.ItemKind, new WikiLink(place.Wiki.Id.ToString("D"), path, null, place.Branch, null).ItemId);
+    }
+
+    /// <summary>
+    /// The page <paramref name="link"/> names in that form as far as <paramref name="pages"/> knows its wiki and its path, without a
+    /// request; else as the link writes it.
+    /// </summary>
+    public static ItemRef RefOf(ActiveConnection connection, WikiPages pages, WikiLink link)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+        ArgumentNullException.ThrowIfNull(pages);
+        ArgumentNullException.ThrowIfNull(link);
+        return pages.Wikis is { } wikis && link.PlaceIn(wikis) is { } place && (link.Path ?? (link.PageId is { } number ? pages.PathOf(place, number) : null)) is { } path
+            ? RefOf(connection, place, pages.Written(place, path))
+            : connection.Item(WikiLink.ItemKind, link.ItemId);
     }
 }

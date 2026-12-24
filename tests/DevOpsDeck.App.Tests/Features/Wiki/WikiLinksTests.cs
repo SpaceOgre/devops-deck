@@ -21,6 +21,10 @@ public sealed class WikiLinksTests
     [Arguments("../Releasing", "/How we work/Releasing", null)]
     [Arguments("/A%2Db/New-here%3F", "/A-b/New here?", null)]
     [Arguments("/Notes/v2.8", "/Notes/v2.8", null)]
+    [Arguments("/Tools/Node.js", "/Tools/Node.js", null)]
+    [Arguments("/Tools/Vue.js.md", "/Tools/Vue.js", null)]
+    [Arguments("/Orders/Order-states?anchor=who-moves-it", "/Orders/Order states", "who-moves-it")]
+    [Arguments("/Orders/Order-states?anchor=not-this#this", "/Orders/Order states", "this")]
     public async Task A_link_names_a_page(string url, string path, string? anchor)
     {
         using var fixtures = new DefaultFixtures();
@@ -29,6 +33,23 @@ public sealed class WikiLinksTests
         var read = WikiAddress.Read(fixtures.Connection, new Uri(links.Resolve(url, isImage: false)!));
 
         await Assert.That(read).IsEqualTo(new WikiLink("Sample-Project.wiki", path, null, "wikiMain", anchor));
+    }
+
+    // An ending names a file only as far as the pages that were read allow it.
+    [Test]
+    [Arguments("/Tools/Node.js", null, true)]
+    [Arguments("/Tools/Node.js", true, true)]
+    [Arguments("/Tools/build.js", false, false)]
+    [Arguments("/Tools/plan.pdf", null, false)]
+    [Arguments("/Tools/How-we-write-a.pdf", true, true)]
+    [Arguments("/Tools/v2.8", false, true)]
+    [Arguments("/.attachments/Node.js", true, false)]
+    public async Task A_title_may_end_as_a_file_does(string url, bool? known, bool isPage)
+    {
+        using var fixtures = new DefaultFixtures();
+        var links = new WikiLinks(fixtures.Connection, new WikiPlace(_own, "wikiMain"), new WikiPageRef("/A", "/A.md", false), _ => known);
+
+        await Assert.That(links.Resolve(url, isImage: false)!.Contains("/_wiki/", StringComparison.Ordinal)).IsEqualTo(isPage);
     }
 
     [Test]

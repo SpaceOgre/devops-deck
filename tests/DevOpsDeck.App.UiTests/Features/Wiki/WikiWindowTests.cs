@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.VisualTree;
 using DevOpsDeck.App.Features.Wiki;
 using DevOpsDeck.App.Shared.Design.Controls;
+using DevOpsDeck.App.Shared.Design.Markdown;
 using DevOpsDeck.App.Shared.Panes;
 using DevOpsDeck.App.Tests.Support;
 using DevOpsDeck.App.UiTests.Support;
@@ -114,6 +115,78 @@ public sealed class WikiWindowTests
             startPage: "sprints");
 
         await Assert.That(problems).IsEmpty();
+    }
+
+    [Test]
+    public async Task A_heading_in_a_closed_section_opens_it()
+    {
+        var problems = await HeadlessApp.RunAsync(async () =>
+        {
+            var found = new List<string>();
+            var filler = string.Join("\n\n", Enumerable.Repeat("Some words.", 40));
+            var view = new MarkdownView { Markdown = $"# First\n\n{filler}\n\n<details>\n<summary>More</summary>\n\n## Inside\n\n{filler}\n\n</details>\n\n{filler}" };
+            var scroll = new ScrollViewer { Content = view };
+            var window = new Window { Content = scroll, Width = 700, Height = 400 };
+            window.Show();
+            try
+            {
+                await Layouts.SettleAsync(window);
+                view.ScrollToHeading(1);
+                await Layouts.UntilAsync(
+                    window,
+                    () => view.GetVisualDescendants().OfType<TextBlock>().Any(t => t.IsEffectivelyVisible && t.Classes.Contains("markdown-h2") && Math.Abs(Boxes.OrEmpty(t, scroll).Top) <= 2),
+                    "the heading inside at the top");
+                if (!view.GetVisualDescendants().OfType<MarkdownDetails>().Single().IsExpanded)
+                {
+                    found.Add("the section is closed");
+                }
+            }
+            finally
+            {
+                window.Close();
+            }
+
+            return found;
+        });
+
+        await Assert.That(problems).IsEmpty();
+    }
+
+    [Test]
+    public async Task Pictures_that_did_not_come_are_asked_for_again_when_the_text_is_drawn_again()
+    {
+        var asked = 0;
+        await HeadlessApp.RunAsync(async () =>
+        {
+            var images = () => new CountedImages(() => asked++);
+            var view = new MarkdownView { Images = images(), Markdown = "![one](https://example.test/a.png)" };
+            var window = new Window { Content = view, Width = 700, Height = 400 };
+            window.Show();
+            try
+            {
+                await Layouts.UntilAsync(window, () => asked == 1, "the picture to be asked for");
+                view.Images = images();
+                view.RenderAgain();
+                await Layouts.UntilAsync(window, () => asked == 2, "the picture to be asked for again");
+            }
+            finally
+            {
+                window.Close();
+            }
+
+            return true;
+        });
+
+        await Assert.That(asked).IsEqualTo(2);
+    }
+
+    private sealed class CountedImages(Action asked) : IMarkdownImages
+    {
+        public Task<Stream> OpenAsync(Uri uri, CancellationToken cancellationToken)
+        {
+            asked();
+            throw new HttpRequestException("No answer.");
+        }
     }
 
     // A long text is drawn as it comes near: the way to its last heading passes what is not there yet.

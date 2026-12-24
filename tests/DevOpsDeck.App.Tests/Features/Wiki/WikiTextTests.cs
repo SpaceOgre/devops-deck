@@ -33,6 +33,25 @@ public sealed class WikiTextTests
     }
 
     [Test]
+    [Arguments("    [[_TOC_]]")]
+    [Arguments("Text\n\n    $$\n    x^2\n    $$\n\nMore")]
+    [Arguments("Text\n\n    ::: mermaid\n    graph LR\n    :::")]
+    [Arguments("\t[[_TOSP_]]")]
+    [Arguments("    ```mermaid\n    graph LR\n    ```")]
+    [Arguments("- One\n\n      [[_TOC_]]")]
+    public async Task Indented_code_is_left_as_it_is_written(string code)
+    {
+        await Assert.That(Read(code, new WikiPageRef("/A/B", null, false)).Markdown).IsEqualTo(code);
+    }
+
+    // Four spaces in a list, or after a line of text, are not code.
+    [Test]
+    public async Task What_only_stands_further_in_is_no_code()
+    {
+        await Assert.That(Read("1. One\n\n    ::: mermaid\n    graph LR\n    :::").Markdown).Contains("Diagram (Mermaid)");
+    }
+
+    [Test]
     public async Task The_pages_below_are_links_and_nothing_when_there_are_none()
     {
         var page = Read("[[_TOSP_]]", new WikiPageRef("/A/B [1]", null, false), new WikiPageRef("/A/C", null, true));

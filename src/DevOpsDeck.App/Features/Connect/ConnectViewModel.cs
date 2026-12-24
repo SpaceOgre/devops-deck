@@ -303,7 +303,7 @@ public sealed partial class ConnectViewModel : ObservableObject, IActionPage, IL
             var unapplied = Kept.HasUnapplied ? "your changes to the team profile that are not applied, " : string.Empty;
             if (_current is { } current)
             {
-                return $"{current.Organization.Name} is then removed from this computer: its token, {Profile(", ")}{unapplied}the stored lists and which pipeline runs you hid.";
+                return $"{current.Organization.Name} is then removed from this computer: its token, {Profile(", ")}{unapplied}the stored lists, which pipeline runs you hid and which wiki you chose.";
             }
 
             if (_withoutToken is not { } saved || Organization is null)
@@ -313,7 +313,7 @@ public sealed partial class ConnectViewModel : ObservableObject, IActionPage, IL
 
             if (!IsAgain)
             {
-                return $"What is stored of the connection before is then removed from this computer: {Profile(", ")}the lists and which pipeline runs you hid.";
+                return $"What is stored of the connection before is then removed from this computer: {Profile(", ")}the lists, which pipeline runs you hid and which wiki you chose.";
             }
 
             var gone = new List<string>();

@@ -25,6 +25,7 @@ public sealed partial class WikiBoard : ObservableObject, IWikiPageHost, IDispos
     private readonly Dictionary<(string Place, string Path), WikiRowViewModel> _rows = [];
     private readonly Dictionary<string, HashSet<string>> _open = [];
     private ConnectionShared<WikiLists>.Lease? _lease;
+    private WikiPlace? _place;
     private bool _isChoosing;
 
     public WikiBoard(ActiveConnection connection, AppServices services, PaneFocus panes)
@@ -58,16 +59,16 @@ public sealed partial class WikiBoard : ObservableObject, IWikiPageHost, IDispos
     /// <summary>The wiki shown; remembered for the project.</summary>
     public WikiPlace? Place
     {
-        get;
+        get => _place;
         set
         {
             // The box says null while its items change.
-            if (value is null || value == field)
+            if (value is null || value == _place)
             {
                 return;
             }
 
-            field = value;
+            _place = value;
             OnPropertyChanged();
             if (!_isChoosing)
             {
@@ -159,7 +160,10 @@ public sealed partial class WikiBoard : ObservableObject, IWikiPageHost, IDispos
         }
     }
 
-    /// <summary>F5: the wikis, and every level that is open; the page itself is the pane's.</summary>
+    /// <summary>
+    /// The Refresh button, F5 and the palette: the wikis, every level that is open, and the page being read. F5 asks the pane
+    /// too, which knows then that it was read already.
+    /// </summary>
     [RelayCommand]
     public void Refresh()
     {
@@ -170,26 +174,55 @@ public sealed partial class WikiBoard : ObservableObject, IWikiPageHost, IDispos
         }
 
         _pages.Outdate(place);
+        Detail.RefreshInPane(SelectionLoad.Mark());
         if (IsFinding)
         {
+            // The tree is read when it shows again.
             Find();
+            return;
         }
 
-        // The selected page's own level comes with the page.
-        var levels = Rows.Where(r => r.IsOpen && r != Selection.Selected).Select(r => r.Page.Path).Prepend(WikiClient.Root).ToList();
-        TreeLoad.Start(
-            async ct =>
-            {
-                foreach (var level in levels)
-                {
-                    await _pages.ReadLevelAsync(place, level, ct);
-                }
-
-                return place;
-            },
-            _ => ShowRows(),
-            "Could not load the pages");
+        ReadTree(place);
     }
+
+    // Reads what the tree shows and is old.
+    private void ReadTree(WikiPlace place)
+    {
+        if (NextOld(place, []) is not null)
+        {
+            TreeLoad.Start(ct => ReadOldAsync(place, ct), _ => ShowRows(), "Could not load the pages");
+        }
+    }
+
+    // The levels above come first, as they say which of those below are still there. A page that is gone meanwhile takes only
+    // its own level away.
+    private async Task<WikiPlace> ReadOldAsync(WikiPlace place, CancellationToken cancellationToken)
+    {
+        var read = new HashSet<string>(StringComparer.Ordinal);
+        while (NextOld(place, read) is { } level)
+        {
+            read.Add(level);
+            try
+            {
+                await _pages.ReadLevelAsync(place, level, cancellationToken);
+            }
+            catch (AdoApiException ex) when (ex.Kind == AdoErrorKind.NotFound && level != WikiClient.Root)
+            {
+                _pages.DropLevel(place, level);
+                OpenIn(place).Remove(level);
+            }
+        }
+
+        return place;
+    }
+
+    // The first level or an open one that is to be read again, or null. The selected page's own comes with the page.
+    private string? NextOld(WikiPlace place, HashSet<string> read) =>
+        WikiTree.Rows(path => _pages.Level(place, path), OpenIn(place)).Where(r => r.IsOpen).Select(r => r.Page.Path).Prepend(WikiClient.Root)
+            .FirstOrDefault(path => !read.Contains(path) && _pages.FreshLevel(place, path) is null && !IsReadWithPage(place, path));
+
+    private bool IsReadWithPage(WikiPlace place, string path) =>
+        Detail.PageLoad.IsLoading && Detail.Shown is { } shown && shown.Place == place && shown.Page.Path == path;
 
     /// <summary>Opens the row, or closes it: the chevron, Left and Right.</summary>
     public void Toggle(WikiRowViewModel row)
@@ -216,7 +249,7 @@ public sealed partial class WikiBoard : ObservableObject, IWikiPageHost, IDispos
 
         open.Add(row.Page.Path);
         ShowRows();
-        if (_pages.Level(row.Place, row.Page.Path) is null && !(row == Selection.Selected && Detail.PageLoad.IsLoading))
+        if (_pages.FreshLevel(row.Place, row.Page.Path) is null && !IsReadWithPage(row.Place, row.Page.Path))
         {
             row.Below.PropertyChanged -= OnLoadChanged;
             row.Below.PropertyChanged += OnLoadChanged;
@@ -271,7 +304,7 @@ public sealed partial class WikiBoard : ObservableObject, IWikiPageHost, IDispos
     public bool OpenPage(WikiLink link)
     {
         ArgumentNullException.ThrowIfNull(link);
-        if (Lists?.Value is not { } wikis || link.PlaceIn(wikis) is not { } place)
+        if (Lists?.Value is not { } wikis || link.PlaceIn(wikis, Place) is not { } place)
         {
             return false;
         }
@@ -283,8 +316,6 @@ public sealed partial class WikiBoard : ObservableObject, IWikiPageHost, IDispos
             return true;
         }
 
-        // Its branch, when the link names none and the wiki is the one shown.
-        place = link.Branch is null && Place is { } shown && link.Names(shown.Wiki) ? shown : place;
         TreeLoad.Start(
             async ct =>
             {
@@ -318,7 +349,13 @@ public sealed partial class WikiBoard : ObservableObject, IWikiPageHost, IDispos
         await (Lists?.WhenLoadedAsync() ?? Task.CompletedTask);
         await Task.Yield();
         await FindLoad.Loaded;
-        await TreeLoad.Loaded;
+
+        // Showing another wiki's page starts a read of what is open there.
+        while (!TreeLoad.Loaded.IsCompleted)
+        {
+            await TreeLoad.Loaded;
+        }
+
         foreach (var row in Rows.ToList())
         {
             await row.Below.Loaded;
@@ -392,8 +429,7 @@ public sealed partial class WikiBoard : ObservableObject, IWikiPageHost, IDispos
         var next = places.FirstOrDefault(p => p.Id == chosen) ?? (places.Count > 0 ? places[0] : null);
         if (next is null)
         {
-            Rows.Clear();
-            Selection.Clear();
+            ShowNoPlace();
         }
 
         Place = next;
@@ -404,17 +440,31 @@ public sealed partial class WikiBoard : ObservableObject, IWikiPageHost, IDispos
         Told();
     }
 
-    // Another wiki: its first level, unless it was read before.
+    // Another wiki: what it shows, read unless it was a moment ago. What was asked for in the one before is not waited for.
     private void ShowPlace()
     {
+        LeavePlace();
+        ShowRows();
+        if (Place is { } place)
+        {
+            ReadTree(place);
+        }
+    }
+
+    // The project has no wiki any more.
+    private void ShowNoPlace()
+    {
+        _place = null;
+        LeavePlace();
+        Rows.Clear();
+    }
+
+    private void LeavePlace()
+    {
+        TreeLoad.Stop();
         FindLoad.Stop();
         Selection.Clear();
         FindText = string.Empty;
-        ShowRows();
-        if (Place is { } place && _pages.Level(place, WikiClient.Root) is null)
-        {
-            TreeLoad.Start(ct => _pages.ReadLevelAsync(place, WikiClient.Root, ct), _ => ShowRows(), "Could not load the pages");
-        }
     }
 
     private void ShowRows()
@@ -436,6 +486,12 @@ public sealed partial class WikiBoard : ObservableObject, IWikiPageHost, IDispos
         if (Selection.Selected is not { } selected || Rows.Contains(selected))
         {
             Selection.Keep();
+        }
+
+        // A level that could not be read when it was opened may have come since, with its page or F5.
+        foreach (var row in Rows.Where(r => r.Below.Failed && _pages.FreshLevel(place, r.Page.Path) is not null))
+        {
+            row.Below.Stop();
         }
 
         Told();
@@ -481,33 +537,76 @@ public sealed partial class WikiBoard : ObservableObject, IWikiPageHost, IDispos
         if (Selection.Selected is not { } row)
         {
             ShowRows();
+            ReadTree(place);
             return;
         }
 
-        TreeLoad.Start(ct => FindRowAsync(place, row.Page.Path, ct), _ => ShowRows(), "Could not load the pages");
+        TreeLoad.Start(
+            async ct =>
+            {
+                await FindRowAsync(place, row.Page.Path, ct);
+                return await ReadOldAsync(place, ct);
+            },
+            _ => ShowRows(),
+            "Could not load the pages",
+            end =>
+            {
+                if (end == SelectionLoadEnd.Failed)
+                {
+                    ShowRows();
+                }
+            });
     }
 
-    // The page at a path, whatever case it is written in, once every level down to it is read; null when there is none.
+    // The page at a path, whatever case it is written in, once every level down to it is read; null when there is none. A
+    // level read some minutes ago may lack a page made since, so it never says alone that there is none.
     private async Task<WikiPageRef?> FindRowAsync(WikiPlace place, string path, CancellationToken cancellationToken)
     {
+        var (found, usedKept) = await WalkAsync(place, path, again: false, cancellationToken);
+        if (found is null && usedKept)
+        {
+            (found, _) = await WalkAsync(place, path, again: true, cancellationToken);
+        }
+
+        if (found is not null)
+        {
+            // Its own row shows, so what is above it is open.
+            OpenIn(place).UnionWith(WikiTree.Above(found.Path));
+        }
+
+        return found;
+    }
+
+    private async Task<(WikiPageRef? Found, bool UsedKept)> WalkAsync(WikiPlace place, string path, bool again, CancellationToken cancellationToken)
+    {
         var at = WikiClient.Root;
+        var usedKept = false;
         WikiPageRef? found = null;
         foreach (var step in WikiTree.Above(path).Append(path))
         {
             var title = step[(step.LastIndexOf('/') + 1)..];
-            var level = _pages.Level(place, at) ?? await _pages.ReadLevelAsync(place, at, cancellationToken);
+            var level = again ? null : _pages.FreshLevel(place, at);
+            usedKept |= level is not null;
+            try
+            {
+                level ??= await _pages.ReadLevelAsync(place, at, cancellationToken);
+            }
+            catch (AdoApiException ex) when (ex.Kind == AdoErrorKind.NotFound && at != WikiClient.Root)
+            {
+                _pages.DropLevel(place, at);
+                return (null, usedKept);
+            }
+
             found = level.FirstOrDefault(p => p.Title == title) ?? level.FirstOrDefault(p => string.Equals(p.Title, title, StringComparison.OrdinalIgnoreCase));
             if (found is null)
             {
-                return null;
+                return (null, usedKept);
             }
 
             at = found.Path;
         }
 
-        // Its own row shows, so what is above it is open.
-        OpenIn(place).UnionWith(WikiTree.Above(at));
-        return found;
+        return (found, usedKept);
     }
 
     private void Reveal(WikiPlace place, WikiPageRef? page, WikiLink link)

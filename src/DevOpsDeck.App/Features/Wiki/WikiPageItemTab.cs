@@ -7,9 +7,9 @@ namespace DevOpsDeck.App.Features.Wiki;
 
 /// <summary>
 /// One wiki page beside the selection (kind <see cref="WikiLink.ItemKind"/>): its content is the Wiki page's own
-/// <see cref="WikiPageViewModel"/>. A read is one request for the page, with the project's wikis before it when they were not
-/// read since the connection (one), and the page's path when the link has only its number (one). Shown again within
-/// <see cref="WikiPages.MaxAge"/> it asks for nothing; it is never polled.
+/// <see cref="WikiPageViewModel"/>. A read is one request for the page, with the project's wikis before it (one) when they were
+/// not read since the connection, do not hold the link's wiki, or are read again (F5), and the page's path when the link has only
+/// its number (one). Shown again within <see cref="WikiPages.MaxAge"/> it asks for nothing; it is never polled.
 /// </summary>
 public sealed class WikiPageItemTab : ItemTab<(WikiPlace Place, WikiPageRef Page)>, IWikiPageHost
 {
@@ -20,7 +20,7 @@ public sealed class WikiPageItemTab : ItemTab<(WikiPlace Place, WikiPageRef Page
     private readonly WikiPages _pages;
 
     public WikiPageItemTab(WikiLink link, ActiveConnection connection, AppServices services, IItemOpener? opener = null)
-        : base(connection?.Item(WikiLink.ItemKind, link?.ItemId!) ?? default, services?.Time!, link?.Title ?? string.Empty, Label, KindIcons.Wiki)
+        : base(connection is null || services is null || link is null ? default : WikiAddress.RefOf(connection, WikiPages.For(connection, services.Sync.Time), link), services?.Time!, link?.Title ?? string.Empty, Label, KindIcons.Wiki)
     {
         ArgumentNullException.ThrowIfNull(services);
         _link = link ?? throw new ArgumentNullException(nameof(link));
@@ -52,11 +52,9 @@ public sealed class WikiPageItemTab : ItemTab<(WikiPlace Place, WikiPageRef Page
             return false;
         }
 
-        var place = _pages.Wikis is { } wikis ? link.PlaceIn(wikis) : null;
-        var item = place is not null && link.Path is { } path
-            ? WikiAddress.RefOf(Connection, place, path)
-            : Connection.Item(WikiLink.ItemKind, link.ItemId);
-        var tab = Opener.OpenBeside(item);
+        var here = _pages.Wikis is { } wikis ? link.PlaceIn(wikis, Detail.Shown?.Place) : null;
+        var named = here is null ? link : link with { Wiki = here.Wiki.Id.ToString("D"), Branch = here.Branch };
+        var tab = Opener.OpenBeside(WikiAddress.RefOf(Connection, _pages, named));
         if (link.Anchor is { } anchor)
         {
             tab?.StartAction(WikiLink.GoToAction + anchor);
@@ -90,6 +88,9 @@ public sealed class WikiPageItemTab : ItemTab<(WikiPlace Place, WikiPageRef Page
         {
             Detail.Update();
         }
+
+        // Last: a tab that turns out to be of a page already open may be closed by it.
+        Ref = WikiAddress.RefOf(Connection, place, page.Path);
     }
 
     protected override void Dispose(bool disposing)
@@ -104,12 +105,18 @@ public sealed class WikiPageItemTab : ItemTab<(WikiPlace Place, WikiPageRef Page
 
     private async Task<(WikiPlace Place, WikiPageRef Page)> ReadAsync(bool again, CancellationToken cancellationToken)
     {
-        var wikis = _pages.Wikis ?? await _pages.ReadWikisAsync(cancellationToken);
-        var place = _link.PlaceIn(wikis) ?? throw new AdoApiException(AdoErrorKind.NotFound, $"The project shows no wiki {_link.Wiki}{(_link.Branch is { } branch ? $" with the branch {branch}" : string.Empty)}.");
+        var known = again ? null : _pages.Wikis;
+        var place = _link.PlaceIn(known ?? await _pages.ReadWikisAsync(cancellationToken));
+
+        // A wiki made since the list was read, or since it was stored.
+        place ??= known is null ? null : _link.PlaceIn(await _pages.ReadWikisAsync(cancellationToken));
+        _ = place ?? throw new AdoApiException(AdoErrorKind.NotFound, $"The project shows no wiki {_link.Wiki}{(_link.Branch is { } branch ? $" with the branch {branch}" : string.Empty)}.");
         var path = _link.Path
             ?? await _pages.ReadPathAsync(place.Wiki, _link.PageId!.Value, cancellationToken)
             ?? throw new AdoApiException(AdoErrorKind.NotFound, $"There is no page {_link.PageId} in {place.Name}.");
-        var read = !again && _pages.Page(place, path) is { } kept && _pages.IsFresh(kept) ? kept : await _pages.ReadPageAsync(place, path, cancellationToken);
+
+        // One read some minutes ago is enough to show: the page's own pane reads it again, or says that it cannot.
+        var read = (again ? null : _pages.Page(place, path)) ?? await _pages.ReadPageAsync(place, path, cancellationToken);
         return (place, read.Page);
     }
 }

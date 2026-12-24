@@ -231,8 +231,10 @@ public sealed class WikiPageTests
         var tree = Tree(page);
         var before = Wiki(fixtures);
 
+        // As the shell's F5 does: the page, then its pane.
+        var pressed = SelectionLoad.Mark();
         page.Refresh();
-        page.Board.Detail.RefreshInPane(SelectionLoad.Mark());
+        await Assert.That(page.Board.Detail.RefreshInPane(pressed)).IsFalse();
         await test.Services.Sync.WhenSettledAsync();
         await page.WhenLoadedAsync();
 

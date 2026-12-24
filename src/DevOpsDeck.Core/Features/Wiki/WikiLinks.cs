@@ -11,7 +11,8 @@ namespace DevOpsDeck.App.Features.Wiki;
 /// <param name="connection">The project.</param>
 /// <param name="place">The wiki the page is in.</param>
 /// <param name="page">The page the text is of.</param>
-public sealed class WikiLinks(ActiveConnection connection, WikiPlace place, WikiPageRef page) : IMarkdownAddresses
+/// <param name="hasPage">Whether the wiki has a page at a path, or null when that is not known (<see cref="WikiPages.HasPage"/>).</param>
+public sealed class WikiLinks(ActiveConnection connection, WikiPlace place, WikiPageRef page, Func<string, bool?>? hasPage = null) : IMarkdownAddresses
 {
     public string? Resolve(string url, bool isImage)
     {
@@ -36,14 +37,32 @@ public sealed class WikiLinks(ActiveConnection connection, WikiPlace place, Wiki
         var hash = written.IndexOf('#', StringComparison.Ordinal);
         var anchor = hash < 0 ? null : Uri.UnescapeDataString(written[(hash + 1)..]);
         var path = hash < 0 ? written : written[..hash];
-        path = path.IndexOf('?', StringComparison.Ordinal) is var query and >= 0 ? path[..query] : path;
+        if (path.IndexOf('?', StringComparison.Ordinal) is var query and >= 0)
+        {
+            anchor ??= AnchorIn(path[(query + 1)..]);
+            path = path[..query];
+        }
+
         if (path.Length == 0)
         {
             return null;
         }
 
-        return isImage || IsFile(path) ? File(Uri.UnescapeDataString(path), isImage) : Page(path, anchor);
+        if (isImage || IsAttachment(path))
+        {
+            return File(Uri.UnescapeDataString(path), isImage);
+        }
+
+        return PageAt(path) is { } target && !IsFile(path, target)
+            ? WikiAddress.Page(connection, place.Wiki.Name, target, place.Branch, anchor)?.AbsoluteUri
+            : File(Uri.UnescapeDataString(path), isImage: false);
     }
+
+    // The heading as Azure DevOps writes it into an address: ?anchor=first-steps.
+    private static string? AnchorIn(string query) => query.Split('&')
+        .Where(p => p.StartsWith("anchor=", StringComparison.OrdinalIgnoreCase) && p.Length > "anchor=".Length)
+        .Select(p => Uri.UnescapeDataString(p["anchor=".Length..].Replace('+', ' ')))
+        .FirstOrDefault();
 
     private string? File(string path, bool isImage)
     {
@@ -64,17 +83,12 @@ public sealed class WikiLinks(ActiveConnection connection, WikiPlace place, Wiki
         return isImage ? WikiFiles.Picture(connection, place, full) : WikiFiles.Web(connection, place, full);
     }
 
-    private string? Page(string path, string? anchor)
-    {
-        // A page's path has no "." or "..", so those are worked out before its names are read as Azure DevOps writes files.
-        if (WikiFiles.Join(FolderOf(page.Path), path) is not { } full || full == "/")
-        {
-            return null;
-        }
-
-        var target = WikiAddress.PagePath(full, path.StartsWith('/') ? place.Wiki.MappedPath : null);
-        return WikiAddress.Page(connection, place.Wiki.Name, target, place.Branch, anchor)?.AbsoluteUri;
-    }
+    // The path of the page a link leads to when it is one; null when it leads out of the wiki. A page's path has no "." or
+    // "..", so those are worked out before its names are read as Azure DevOps writes files.
+    private string? PageAt(string path) =>
+        WikiFiles.Join(FolderOf(page.Path), path) is { } full && full != "/"
+            ? WikiAddress.PagePath(full, path.StartsWith('/') ? place.Wiki.MappedPath : null)
+            : null;
 
     // The folder in the form a link writes it, so that PagePath reads it back to the same names.
     private static string FolderOf(string pagePath) => string.Join('/', WikiPageRef.ParentOf(pagePath).Split('/').Select(s => Uri.EscapeDataString(s).Replace("-", "%2D", StringComparison.Ordinal)));
@@ -89,12 +103,22 @@ public sealed class WikiLinks(ActiveConnection connection, WikiPlace place, Wiki
     private static readonly System.Buffers.SearchValues<char> _schemeChars =
         System.Buffers.SearchValues.Create("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789+-.");
 
-    // A page's title may hold a dot ("v2.8"), so only the attachments and the usual files count as files.
-    private static bool IsFile(string path) =>
+    private static bool IsAttachment(string path) =>
         path.Contains(WikiFiles.Attachments, StringComparison.OrdinalIgnoreCase)
-        || path.StartsWith(WikiFiles.Attachments[1..], StringComparison.OrdinalIgnoreCase)
-        || _files.Any(e => path.EndsWith(e, StringComparison.OrdinalIgnoreCase));
+        || path.StartsWith(WikiFiles.Attachments[1..], StringComparison.OrdinalIgnoreCase);
 
-    private static readonly string[] _files =
-        [".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".pdf", ".zip", ".docx", ".xlsx", ".pptx", ".csv", ".txt", ".json", ".xml", ".yml", ".yaml", ".ps1", ".sql", ".cs", ".js", ".ts", ".html"];
+    // A page's title may end as a file's name does ("Node.js", "v2.8"). The pages that were read decide; without them an ending
+    // that titles do not have is a file's, and one they may have is a page's.
+    private bool IsFile(string path, string target)
+    {
+        var isDocument = Ends(path, _documents);
+        return (isDocument || Ends(path, _sources)) && (hasPage?.Invoke(target) is { } known ? !known : isDocument);
+    }
+
+    private static bool Ends(string path, string[] endings) => endings.Any(e => path.EndsWith(e, StringComparison.OrdinalIgnoreCase));
+
+    private static readonly string[] _documents =
+        [".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".pdf", ".zip", ".docx", ".xlsx", ".pptx", ".csv", ".txt"];
+
+    private static readonly string[] _sources = [".json", ".xml", ".yml", ".yaml", ".ps1", ".sql", ".cs", ".js", ".ts", ".html"];
 }
