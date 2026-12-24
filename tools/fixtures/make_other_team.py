@@ -148,9 +148,11 @@ TYPES = {
 
 def backlog_configuration() -> dict:
     def level(category: str, name: str, rank: int, kind: str, types: list) -> dict:
+        columns = [("Title", "System.Title"), ("Effort", "Microsoft.VSTS.Scheduling.Effort")]
         refs = [{"name": t, "url": f"{ORG}/_apis/wit/workItemTypes/{quote(t)}"} for t in types]
         return {"id": category, "name": name, "rank": rank, "workItemCountLimit": 1000, "workItemTypes": refs, "defaultWorkItemType": refs[0],
-                "color": "009ccc", "isHidden": False, "type": kind}
+                "color": "009ccc", "isHidden": False, "type": kind,
+                "columnFields": [{"columnFieldReference": {"name": n, "referenceName": f}, "width": 100} for n, f in columns]}
     return {
         "taskBacklog": level("Microsoft.TaskCategory", "Chores", 0, "task", ["Chore"]),
         "requirementBacklog": level("Microsoft.RequirementCategory", "Requirements", 1, "requirement", ["Requirement", "Compliance check", "Defect"]),
@@ -228,6 +230,7 @@ def item(row: tuple, details: bool) -> dict:
         fields["Microsoft.VSTS.Scheduling.Effort"] = float(effort)
     result = {"id": id_, "rev": 3, "fields": fields, "url": f"{ORG}/_apis/wit/workItems/{id_}"}
     if details:
+        fields |= {"System.CreatedDate": "2026-11-14T08:15:00Z", "System.CreatedBy": IVO, "System.ChangedBy": NOOR}
         def link(rel: str, other: int, name: str) -> dict:
             return {"rel": rel, "url": f"{ORG}/_apis/wit/workItems/{other}", "attributes": {"isLocked": False, "name": name}}
         relations = [link("System.LinkTypes.Hierarchy-Reverse", parent, "Parent")] if parent else []

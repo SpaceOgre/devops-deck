@@ -102,6 +102,7 @@ public sealed partial class WorkItemDetailViewModel : ObservableObject, IPaneRef
             () => Selected,
             () => ShowLinks(keep: true),
             OpenChangeInBrowserAsync);
+        Top = new WorkItemPaneTop(this, _lists);
         foreach (var load in AllLoads)
         {
             load.PropertyChanged += OnLoadChanged;
@@ -121,6 +122,9 @@ public sealed partial class WorkItemDetailViewModel : ObservableObject, IPaneRef
             Rendering = Rendering with { Images = value?.Images };
         }
     }
+
+    /// <summary>The header, the row of buttons and the facts.</summary>
+    public WorkItemPaneTop Top { get; }
 
     /// <summary>How the pane's Markdown views get their images, links and mentions (one object for every text and comment).</summary>
     public WorkItemTextRendering Rendering { get; private set; }
@@ -155,7 +159,7 @@ public sealed partial class WorkItemDetailViewModel : ObservableObject, IPaneRef
     /// <summary>Its linked pull requests (one Get Pull Request By Id each, <see cref="LoadWorkItemPullRequests"/>).</summary>
     public SelectionLoad PullRequestReads { get; } = new();
 
-    private SelectionLoad[] AllLoads => [Details, Children, Discussion, MentionedWorkItems, MentionedPeople, PullRequestReads];
+    private SelectionLoad[] AllLoads => [Details, Children, Discussion, MentionedWorkItems, MentionedPeople, PullRequestReads, Top.Settings];
 
     // The selected row's pull requests while their read is on its way (rows fill in as each answer comes), else null.
     private (WorkItemRowViewModel Row, List<LinkedPullRequest> List)? _readingPullRequests;
@@ -191,7 +195,7 @@ public sealed partial class WorkItemDetailViewModel : ObservableObject, IPaneRef
     [ObservableProperty]
     public partial IReadOnlyList<CursorItem> ChangeLinks { get; private set; } = [];
 
-    /// <summary>How many children the item has (the section's count), or empty before they are known.</summary>
+    /// <summary>How many children the item has, and how many are done (<see cref="WorkItemChild.CountText"/>).</summary>
     [ObservableProperty]
     public partial string ChildrenCount { get; private set; } = string.Empty;
 
@@ -443,12 +447,6 @@ public sealed partial class WorkItemDetailViewModel : ObservableObject, IPaneRef
     /// <summary>Why the selected item is read-only here (it is in another project); null for this project's.</summary>
     public string? OtherProjectNote => Selected?.Snapshot is { } item ? WorkItemOtherProject.NoteOf(item, _lists.Connection) : null;
 
-    /// <summary>The line under the buttons for Assign to me; another project's item says it once, above them.</summary>
-    public string? AssignReason => OtherProjectNote is null ? AssignToMeAction.UnavailableReason : null;
-
-    /// <summary>The same for Move to sprint.</summary>
-    public string? MoveReason => OtherProjectNote is null ? MoveToSprintAction.UnavailableReason : null;
-
     private ActionAvailability OwnProject(WorkItemSnapshot item, Func<ActionAvailability> check) =>
         WorkItemOtherProject.Check(item, _lists.Connection, check);
 
@@ -495,6 +493,7 @@ public sealed partial class WorkItemDetailViewModel : ObservableObject, IPaneRef
         TagEditing.Detach();
         Selection.SelectionChanged -= OnSelectionChanged;
         Selection.SelectedRowChanged -= OnSelectedRowChanged;
+        Top.Dispose();
         Links.PropertyChanged -= OnLinksChanged;
         foreach (var load in AllLoads)
         {
@@ -510,7 +509,9 @@ public sealed partial class WorkItemDetailViewModel : ObservableObject, IPaneRef
     private void OnSelectionChanged(object? sender, EventArgs e)
     {
         Refresh();
-        foreach (var load in AllLoads)
+
+        // The team's settings are not the item's: their read goes on.
+        foreach (var load in AllLoads.Where(l => l != Top.Settings))
         {
             load.Stop();
         }
@@ -681,6 +682,7 @@ public sealed partial class WorkItemDetailViewModel : ObservableObject, IPaneRef
     public bool RefreshInPane(long since)
     {
         TagEditing.Reread();
+        Top.AskSettingsAgain();
         if (Services is null || Selected is not { Snapshot: not null, PaneData: { } data } row)
         {
             return false;
@@ -736,8 +738,9 @@ public sealed partial class WorkItemDetailViewModel : ObservableObject, IPaneRef
         PullRequestsCount = pullRequests is { Count: > 0 } ? pullRequests.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) : string.Empty;
         HasPullRequests = pullRequests is { Count: > 0 };
         HasNoPullRequests = Selected?.PaneData?.Details is { } read && LoadWorkItemPullRequests.LinksOf(read.GitLinks ?? WorkItemGitLinks.None).Count == 0;
-        ChildrenCount = children is { Count: > 0 } ? children.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) : string.Empty;
+        ChildrenCount = WorkItemChild.CountText(children);
         HasNoChildren = Selected?.PaneData?.Details is { ChildIds.Count: 0 };
+        Top.Refresh();
     }
 
     private static ItemRef? RefOfLink(object link) => link switch
@@ -851,6 +854,7 @@ public sealed partial class WorkItemDetailViewModel : ObservableObject, IPaneRef
             return;
         }
 
+        Top.StartSettings();
         if (row.PaneData is not { } data || data.Rev != item.Rev)
         {
             var previous = row.PaneData;
@@ -1121,6 +1125,7 @@ public sealed partial class WorkItemDetailViewModel : ObservableObject, IPaneRef
             HasDetails = false;
         }
 
+        Top.Show(row, data?.Details?.Facts);
         ShowTags();
         ShowLinks(keepCursor);
         ShowDiscussion(row, data?.Discussion);
@@ -1177,7 +1182,6 @@ public sealed partial class WorkItemDetailViewModel : ObservableObject, IPaneRef
         ShowTags();
         _bound.Refresh();
         OnPropertyChanged(nameof(OtherProjectNote));
-        OnPropertyChanged(nameof(AssignReason));
-        OnPropertyChanged(nameof(MoveReason));
+        Top.Refresh();
     }
 }

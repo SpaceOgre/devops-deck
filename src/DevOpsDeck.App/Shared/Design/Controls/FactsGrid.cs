@@ -85,7 +85,9 @@ internal sealed class FactAutomationPeer(Fact owner) : ContentControlAutomationP
 
 /// <summary>
 /// A pane's <see cref="Fact"/>s in columns of one width: as many as fit at <see cref="MinColumnWidth"/>, at most
-/// <see cref="MaxColumns"/> and never fewer than two. A fact that is not there leaves no hole.
+/// <see cref="MaxColumns"/> and never fewer than two. A fact that is not there leaves no hole. While more facts are being
+/// read (<see cref="IsFilling"/>) it keeps room for one more row, and until its <see cref="Subject"/> changes it does not get
+/// lower, so what is under it does not jump up.
 /// </summary>
 public class FactsGrid : Panel
 {
@@ -103,9 +105,32 @@ public class FactsGrid : Panel
     public static readonly StyledProperty<double> RowSpacingProperty =
         AvaloniaProperty.Register<FactsGrid, double>(nameof(RowSpacing));
 
+    public static readonly StyledProperty<bool> IsFillingProperty =
+        AvaloniaProperty.Register<FactsGrid, bool>(nameof(IsFilling));
+
+    public static readonly StyledProperty<object?> SubjectProperty =
+        AvaloniaProperty.Register<FactsGrid, object?>(nameof(Subject));
+
+    private (double Width, double Height) _kept;
+
     static FactsGrid()
     {
-        AffectsMeasure<FactsGrid>(MinColumnWidthProperty, ColumnSpacingProperty, RowSpacingProperty);
+        AffectsMeasure<FactsGrid>(MinColumnWidthProperty, ColumnSpacingProperty, RowSpacingProperty, IsFillingProperty, SubjectProperty);
+        SubjectProperty.Changed.AddClassHandler<FactsGrid>((grid, _) => grid._kept = default);
+    }
+
+    /// <summary>More facts are being read.</summary>
+    public bool IsFilling
+    {
+        get => GetValue(IsFillingProperty);
+        set => SetValue(IsFillingProperty, value);
+    }
+
+    /// <summary>What the facts are about (the item's id); null: the grid is as high as its facts.</summary>
+    public object? Subject
+    {
+        get => GetValue(SubjectProperty);
+        set => SetValue(SubjectProperty, value);
     }
 
     public double MinColumnWidth
@@ -140,9 +165,21 @@ public class FactsGrid : Panel
         }
 
         var rows = Rows(columns).ToList();
-        return new Size(
-            rows.Count == 0 ? 0 : (columns * column) + ((columns - 1) * ColumnSpacing),
-            rows.Sum(HeightOf) + (Math.Max(0, rows.Count - 1) * RowSpacing));
+        var height = rows.Sum(HeightOf) + (Math.Max(0, rows.Count - 1) * RowSpacing);
+        if (IsFilling && rows.Count > 0)
+        {
+            // As high as the plainest fact: one with a note is higher than what comes.
+            height += RowSpacing + rows.Min(r => r.Min(c => c.DesiredSize.Height));
+        }
+
+        if (Subject is not null)
+        {
+            // Another width lays the facts out anew: what was kept says nothing there.
+            height = _kept.Width == availableSize.Width ? Math.Max(height, _kept.Height) : height;
+            _kept = (availableSize.Width, height);
+        }
+
+        return new Size(rows.Count == 0 ? 0 : (columns * column) + ((columns - 1) * ColumnSpacing), height);
     }
 
     protected override Size ArrangeOverride(Size finalSize)
@@ -165,7 +202,8 @@ public class FactsGrid : Panel
 
     private IEnumerable<Control[]> Rows(int columns) => Children.Where(c => c.IsVisible).Chunk(columns);
 
-    private double ColumnWidth(double width, int columns) => Math.Max(0, (width - ((columns - 1) * ColumnSpacing)) / columns);
+    // Whole pixels: each column is placed on one, so a part of a pixel would push the last one out.
+    private double ColumnWidth(double width, int columns) => Math.Max(0, Math.Floor((width - ((columns - 1) * ColumnSpacing)) / columns));
 
     private static double HeightOf(Control[] row) => row.Max(c => c.DesiredSize.Height);
 }

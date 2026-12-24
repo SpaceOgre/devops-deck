@@ -28,6 +28,45 @@ public sealed record WorkItemDetails(
 {
     /// <summary>Its tags, in their order.</summary>
     public IReadOnlyList<string> Tags { get; init; } = [];
+
+    /// <summary>What the pane says of it besides its row, from the same answer.</summary>
+    public WorkItemFacts Facts { get; init; } = WorkItemFacts.None;
+}
+
+/// <summary>A work item's facts that no list reads. One that Azure DevOps did not send is null: never an empty text or 0.</summary>
+/// <param name="Priority">Its priority, as sent.</param>
+/// <param name="AreaPath">Its area path, with the project first.</param>
+/// <param name="CreatedBy">Who created it.</param>
+/// <param name="CreatedAt">When.</param>
+/// <param name="ChangedBy">Who changed it last.</param>
+/// <param name="ChangedAt">When.</param>
+/// <param name="Numbers">Every field that holds a number: which of them is the estimate, the team's backlog says (<see cref="BacklogSizeFields"/>).</param>
+public sealed record WorkItemFacts(
+    string? Priority,
+    string? AreaPath,
+    string? CreatedBy,
+    DateTimeOffset? CreatedAt,
+    string? ChangedBy,
+    DateTimeOffset? ChangedAt,
+    IReadOnlyDictionary<string, double> Numbers)
+{
+    public static WorkItemFacts None { get; } = new(null, null, null, null, null, null, new Dictionary<string, double>());
+
+    /// <summary>The area below the project (<c>Web team</c>); null for the project's root, which says nothing.</summary>
+    public string? Area => AreaPath is { } path && path.Contains('\\', StringComparison.Ordinal) ? WorkItemRules.IterationBelowProject(path) : null;
+
+    /// <summary>The number in <paramref name="field"/> as people write it (<c>5</c>, <c>2.5</c>); null without the field or its value.</summary>
+    public string? NumberOf(string? field) =>
+        field is not null && Numbers.TryGetValue(field, out var number) ? number.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) : null;
+
+    internal static WorkItemFacts Of(WorkItem item) => new(
+        item.GetString(WorkItem.PriorityField),
+        item.GetString(WorkItem.AreaPathField),
+        item.CreatedBy?.DisplayName,
+        item.CreatedDate,
+        item.ChangedBy?.DisplayName,
+        item.ChangedDate,
+        item.Numbers);
 }
 
 /// <summary>
@@ -73,6 +112,7 @@ public static class LoadWorkItemDetails
             WorkItemGitLinks.Of(item.Relations))
         {
             Tags = TagNames.Parse(item.GetString(WorkItem.TagsField)),
+            Facts = WorkItemFacts.Of(item),
         };
     }
 }

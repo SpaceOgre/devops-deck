@@ -13,7 +13,7 @@ namespace DevOpsDeck.App.Shared.Design.Controls;
 /// and may begin with a project's name. The time is always in words, "Read 10:30", and stands out while
 /// <see cref="IsReadOld"/>. In a narrow pane the id line's texts are cut and the time stays.
 /// </summary>
-[PseudoClasses(":old")]
+[PseudoClasses(":old", ":strong-kind")]
 [TemplatePart("PART_Where", typeof(Panel))]
 public class PaneHeader : TemplatedControl
 {
@@ -22,6 +22,9 @@ public class PaneHeader : TemplatedControl
 
     public static readonly StyledProperty<string?> KindProperty =
         AvaloniaProperty.Register<PaneHeader, string?>(nameof(Kind));
+
+    public static readonly StyledProperty<bool> IsKindStrongProperty =
+        AvaloniaProperty.Register<PaneHeader, bool>(nameof(IsKindStrong));
 
     public static readonly StyledProperty<string?> IdProperty =
         AvaloniaProperty.Register<PaneHeader, string?>(nameof(Id));
@@ -69,6 +72,13 @@ public class PaneHeader : TemplatedControl
     {
         get => GetValue(KindProperty);
         set => SetValue(KindProperty, value);
+    }
+
+    /// <summary>The kind is what one looks for first (a work item's type): in the text colour and semibold, beside a large icon.</summary>
+    public bool IsKindStrong
+    {
+        get => GetValue(IsKindStrongProperty);
+        set => SetValue(IsKindStrongProperty, value);
     }
 
     /// <summary>Its id, in monospace.</summary>
@@ -146,6 +156,10 @@ public class PaneHeader : TemplatedControl
         {
             ReadText = string.IsNullOrEmpty(ReadAt) ? null : IsReadOld ? $"Read {ReadAt}, press F5" : $"Read {ReadAt}";
             PseudoClasses.Set(":old", IsReadOld);
+        }
+        else if (change.Property == IsKindStrongProperty)
+        {
+            PseudoClasses.Set(":strong-kind", IsKindStrong);
         }
         else if (change.Property == ProjectProperty)
         {

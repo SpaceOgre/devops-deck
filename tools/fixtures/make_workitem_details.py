@@ -229,6 +229,25 @@ def comments_for():
 TAGS = {4101: "Billing; Export", 4102: "Backend; Needs design", 4112: "Frontend; Överföring"}
 
 
+# What the pane's facts show, from the details read only: the first seven days of November, one person after the other. Some
+# items lack one, as in a real project: 4103 has no priority, 4110 no estimate, and an item outside an area is at its root.
+SIZES = {"User Story": ("Microsoft.VSTS.Scheduling.StoryPoints", [5, 3, 8, 2]), "Task": ("Microsoft.VSTS.Scheduling.RemainingWork", [4, 6.5, 0, 2])}
+
+
+def add_facts(fields):
+    number = fields["System.Id"]
+    creator, changer = list(PEOPLE.values())[number % 4], list(PEOPLE.values())[(number + 2) % 4]
+    fields.setdefault("System.AreaPath", PROJECT if number == 4102 else PROJECT + "\\Web team")
+    fields["System.CreatedDate"] = f"2026-11-{number % 7 + 10:02}T08:15:00Z"
+    for field, (name, pid, descriptor) in (("System.CreatedBy", creator), ("System.ChangedBy", changer)):
+        fields[field] = {"displayName": name, "id": pid, "descriptor": descriptor, "uniqueName": name.split()[0].lower() + "@example.test"}
+    if number != 4103:
+        fields["Microsoft.VSTS.Common.Priority"] = number % 3 + 1
+    if number != 4110 and fields["System.WorkItemType"] in SIZES:
+        field, sizes = SIZES[fields["System.WorkItemType"]]
+        fields.setdefault(field, sizes[number % 4])
+
+
 def project_of(item):
     return item["fields"]["System.TeamProject"]
 
@@ -267,6 +286,8 @@ def details(batch):
                 fields.pop(field, None)
             if fmt is not None:
                 formats[field] = fmt
+        if w["id"] != OTHER_ITEM["id"]:
+            add_facts(fields)
         if w["id"] in TAGS:
             fields["System.Tags"] = TAGS[w["id"]]
         if w["id"] not in TEXTS and fields.get("System.Description"):

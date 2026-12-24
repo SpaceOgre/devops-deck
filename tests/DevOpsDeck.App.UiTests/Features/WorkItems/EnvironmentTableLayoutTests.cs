@@ -12,7 +12,7 @@ using DevOpsDeck.App.UiTests.Support;
 namespace DevOpsDeck.App.UiTests.Features.WorkItems;
 
 /// <summary>
-/// The work item pane's Environments section is a table that keeps its columns together (before: on a
+/// The work item pane's table of changes under "Where it runs" is a table that keeps its columns together (before: on a
 /// 1500 px pane the cells sat at the far right, a thousand pixels from their change). Fixture task 4132 (a hotfix into
 /// release/2.7 and its port to main, both with cells, the port with the longest metadata; Test, Prod and Demo) in a real (headless) <see cref="WorkItemDetailView"/>,
 /// from 1600 px down to the side pane's minimum (400): each cell under its column header, the cells right after the
@@ -70,6 +70,7 @@ public class EnvironmentTableLayoutTests
                 await shell.WhenIdleAsync();
                 shell.StartAction($"select-work-item:{id}");
                 await shell.WhenIdleAsync();
+                ((WorkItemDetailViewModel)window.GetVisualDescendants().OfType<WorkItemDetailView>().First(v => v.IsEffectivelyVisible).DataContext!).Top.AreChangesOpen = true;
                 Layouts.Settle(window, rounds: 2);
 
                 var problems = new List<string>();
@@ -161,6 +162,7 @@ public class EnvironmentTableLayoutTests
             using var tab = new WorkItemItemTab(id, fixtures.Connection, test.Services, new NoOpener());
             tab.OnShown();
             await tab.WhenIdleAsync();
+            tab.Detail.Top.AreChangesOpen = true;
             var view = new WorkItemDetailView { DataContext = tab.Detail };
             var window = new Window { Width = 1600, Height = 4000, Content = view };
             window.Show();

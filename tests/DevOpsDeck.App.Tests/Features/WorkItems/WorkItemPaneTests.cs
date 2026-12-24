@@ -135,7 +135,8 @@ public class WorkItemPaneTests
         var children = detail.ChildLinks.Select(c => (WorkItemChild)c.Value).ToList();
         await Assert.That(children.Count).IsGreaterThan(0);
         await Assert.That(children.Select(c => c.Ref.Id)).Contains("4150");
-        await Assert.That(detail.ChildrenCount).IsEqualTo(children.Count.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        await Assert.That(detail.ChildrenCount).IsEqualTo("1 of 5 done");
+        await Assert.That(detail.Top.ChildrenHeading).IsEqualTo("Task and Bug");
         await Assert.That(children.Single(c => c.Ref.Id == "4150").AssigneeText).IsEqualTo("Robin Sample");
         await Assert.That(detail.Links.Items.Count).IsEqualTo(detail.ParentLinks.Count + children.Count);
 

@@ -1,5 +1,6 @@
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Items;
+using DevOpsDeck.App.Shared.Lists;
 using DevOpsDeck.App.Shared.People;
 
 namespace DevOpsDeck.App.Features.WorkItems;
@@ -11,7 +12,8 @@ namespace DevOpsDeck.App.Features.WorkItems;
 /// </summary>
 /// <param name="Item">The child, with its icon and colours.</param>
 /// <param name="Assignee">Who it is assigned to, or null.</param>
-public sealed record WorkItemChild(LinkedWorkItem Item, PersonKey? Assignee)
+/// <param name="Category">Its state's category; unknown when its type's states could not be read.</param>
+public sealed record WorkItemChild(LinkedWorkItem Item, PersonKey? Assignee, WorkItemStateCategory Category = WorkItemStateCategory.Unknown)
 {
     public ItemRef Ref => Item.Ref;
 
@@ -22,7 +24,34 @@ public sealed record WorkItemChild(LinkedWorkItem Item, PersonKey? Assignee)
     public string ToolTip => $"{Item.Snapshot.Name}: {Item.Title} ({Item.State}, {AssigneeText}). Opens beside; Ctrl+click opens it in the browser.";
 
     public static WorkItemChild Of(WorkItemSnapshot item, WorkItemTypeStates? type) =>
-        new(LinkedWorkItem.Create(item, type), PersonOf(item));
+        new(LinkedWorkItem.Create(item, type), PersonOf(item), WorkItemRules.CategoryOf(type?.States ?? [], item.State));
+
+    /// <summary>
+    /// What the children are called: their types' names as Azure DevOps has them (<c>Task and Bug</c>), never made plural here,
+    /// since a team names its types itself; <c>Child items</c> before any is read.
+    /// </summary>
+    public static string Heading(IReadOnlyList<WorkItemChild>? children) =>
+        (children ?? []).Select(c => c.Item.Snapshot.Type).Where(t => t.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList() is { Count: > 0 } types
+            ? WordText.Join(types)
+            : "Child items";
+
+    /// <summary>
+    /// How many are done, by their states' categories (<c>2 of 3 done</c>); a removed one is not counted. Only how many there
+    /// are when a category is not known; empty without children.
+    /// </summary>
+    public static string CountText(IReadOnlyList<WorkItemChild>? children)
+    {
+        var culture = System.Globalization.CultureInfo.InvariantCulture;
+        if (children is not { Count: > 0 })
+        {
+            return string.Empty;
+        }
+
+        var counted = children.Where(c => c.Category != WorkItemStateCategory.Removed).ToList();
+        return counted.Count == 0 || counted.Any(c => c.Category == WorkItemStateCategory.Unknown)
+            ? children.Count.ToString(culture)
+            : string.Create(culture, $"{counted.Count(c => c.Category == WorkItemStateCategory.Completed)} of {counted.Count} done");
+    }
 
     /// <summary>The assignee of <paramref name="item"/> as an avatar shows them, or null when unassigned.</summary>
     public static PersonKey? PersonOf(WorkItemSnapshot item)

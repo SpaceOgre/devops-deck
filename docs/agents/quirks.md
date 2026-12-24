@@ -427,14 +427,13 @@ what a team's own pipelines or extensions may do, which Azure DevOps does not pr
 - `teamsettings/iterations?$timeframe=current` returns only one iteration even when two sprints overlap; read
   all of them and work the phase out from the dates.
 - The Sprints page's team query: Team Field Values - Get (`teamsettings/teamfieldvalues`: `field.referenceName`,
-  `values[].value` and `includeChildren`), WIQL's `$top` query parameter (documented: "The max number of results to
-  return") and `UNDER` on the area path. A team whose team field is not the area path is handled as written (its field
+  `values[].value` and `includeChildren`), WIQL's `$top` query parameter (documented) and `UNDER` on the area path. A team whose team field is not the area path is handled as written (its field
   in brackets), unchecked.
 - The Backlog view and Move to sprint (see [Move to sprint](work-items-sprints.md#move-to-sprint)):
   - Documented: Teamsettings - Get (`backlogIteration`, `bugsBehavior` `off`/`asRequirements`/`asTasks`; the sample's
     `backlogIteration.path` is `""` for the project's root), Backlog Configuration - Get (`requirementBacklog`,
     `taskBacklog`, `portfolioBacklogs` with their `workItemTypes`, `backlogFields.typeFields`,
-    `workItemTypeMappedStates`), the backlog iteration rule ("Only work items assigned to an iteration equal to or under
+    `workItemTypeMappedStates`, each level's `columnFields` with `columnFieldReference.name`), the backlog iteration rule ("Only work items assigned to an iteration equal to or under
     this backlog iteration appear in the team's backlogs and boards"), Work Items - Update with `test /rev` and an
     `IterationPath` move, `workitemsbatch` at most 200 ids, and `$batch` not being atomic ("Failed requests do not affect
     subsequent requests"; reference pages for 4.1 and 6.1 only).

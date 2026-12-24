@@ -1,8 +1,9 @@
 <!--
   The detail pane for the selected work item (part of the slice's public contract; home, the Sprints page and a side
-  pane tab show it). On top, as on the pull request pane: type, id, state, title, the facts and the actions. Under them
-  two tabs: Overview (the description, acceptance criteria and the other text fields, formatted: Markdown as written, HTML
-  translated, never rendered as HTML; then the children, the pull requests and the environments) and Discussion (the comments, newest first, and Comment).
+  pane tab show it). On top, as on every pane: type, id and title, what needs attention, one row of buttons that starts with
+  the state, the facts and the tags. Under them two tabs: Overview (the description, acceptance criteria and the other text
+  fields, formatted: Markdown as written, HTML translated, never rendered as HTML; then where it runs, the children and the
+  pull requests) and Discussion (the comments, newest first).
 -->
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -31,22 +32,20 @@
             </StackPanel>
         </DataTemplate>
 
-        <!-- One link on the pane's cursor: the parent (an ItemLink) or a child (a WorkItemChild). -->
+        <!-- The parent, a link on the pane's cursor, in its fact: a click or Enter opens it beside, Ctrl+click or Shift+Enter in the
+             browser. Its icon is small and its type is in the note, so the item's own type in the header is the clear one. -->
         <DataTemplate x:Key="ParentLinkTemplate" x:DataType="panes:CursorItem">
             <c:LinkButton Classes="ghost" Classes.link-cursor="{Binding IsCursor}" Click="OnLinkClick"
                           AutomationProperties.Name="{Binding ((items:ItemLink)Value).ToolTip}"
                           ToolTip.Tip="{Binding ((items:ItemLink)Value).ToolTip}"
-                          HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                          Padding="0" BorderThickness="0" Height="{StaticResource Size.Row}">
-                <c:TitleFirstRowPanel DataContext="{Binding Value}" x:DataType="items:ItemLink"
-                                      Spacing="{StaticResource Space.2}" MinimumMetadataWidth="{StaticResource Size.Row.Compact}" Background="Transparent">
-                    <c:ColourIcon c:TitleFirstRowPanel.Role="Leading" Data="{Binding IconKey, Converter={x:Static design:ResourceGeometryConverter.Instance}}"
-                                  Colour="{Binding IconColour}" />
-                    <TextBlock c:TitleFirstRowPanel.Role="Title" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                    <TextBlock c:TitleFirstRowPanel.Role="Id" Classes="small mono muted" Text="{Binding Label}" VerticalAlignment="Center" />
-                    <TextBlock c:TitleFirstRowPanel.Role="Metadata" Classes="small muted" Text="{Binding Note}"
-                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                </c:TitleFirstRowPanel>
+                          HorizontalAlignment="Left" Padding="0" BorderThickness="0">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.1}" DataContext="{Binding Value}" x:DataType="items:ItemLink">
+                    <c:ColourIcon Data="{Binding IconKey, Converter={x:Static design:ResourceGeometryConverter.Instance}}" Colour="{Binding IconColour}" />
+                    <TextBlock Grid.Column="1" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                               IsVisible="{Binding Title, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <TextBlock Grid.Column="1" Classes="mono" Text="{Binding Label}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                               IsVisible="{Binding Title, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
+                </Grid>
             </c:LinkButton>
         </DataTemplate>
 
@@ -97,7 +96,7 @@
             </c:LinkButton>
         </DataTemplate>
 
-        <!-- One change of the Environments section: a pull request of the versioned repository, with one cell per environment; a
+        <!-- One change of "Where it runs": a pull request of the versioned repository, with one cell per environment; a
              row of the section's EnvironmentTable, so its cells sit right after the change column. Not on the cursor (its pull
              request is, in the Pull requests section): a click opens it as that row would. -->
         <DataTemplate x:Key="ChangeLinkTemplate" x:DataType="panes:CursorItem">
@@ -159,82 +158,62 @@
         <DockPanel IsVisible="{Binding HasSelection}">
             <c:ReadableWidth DockPanel.Dock="Top">
             <StackPanel Margin="{StaticResource Inset.PaneHeader}" Spacing="{StaticResource Space.4}">
-                <TextBlock Classes="small muted" Text="{Binding Selected.UpdatedText}"
-                           ToolTip.Tip="{Binding Selected.UpdatedToolTip}"
-                           IsVisible="{Binding Selected.UpdatedText, Converter={x:Static StringConverters.IsNotNullOrEmpty}, FallbackValue=False}" />
-                <!-- Header -->
-                <StackPanel Spacing="{StaticResource Space.2}">
-                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
-                        <c:ColourIcon Data="{Binding Selected.IconKey, Converter={x:Static design:ResourceGeometryConverter.Instance}, FallbackValue={x:Null}}"
+                <c:PaneHeader Kind="{Binding Selected.Type, FallbackValue={x:Null}}" IsKindStrong="True" Id="{Binding Selected.IdText, FallbackValue={x:Null}}"
+                              Title="{Binding Selected.Title, FallbackValue={x:Null}}"
+                              ReadAt="{Binding Selected.ReadAt, FallbackValue={x:Null}}" IsReadOld="{Binding Top.IsReadOld}">
+                    <c:PaneHeader.Leading>
+                        <c:ColourIcon Width="{StaticResource Size.Icon.Large}" Height="{StaticResource Size.Icon.Large}"
+                                      Data="{Binding Selected.IconKey, Converter={x:Static design:ResourceGeometryConverter.Instance}, FallbackValue={x:Null}}"
                                       Colour="{Binding Selected.TypeColour, FallbackValue={x:Null}}" />
-                        <TextBlock Classes="secondary" Text="{Binding Selected.Type}" VerticalAlignment="Center" />
-                        <SelectableTextBlock Classes="mono muted" Text="{Binding Selected.IdText}" VerticalAlignment="Center" />
-                        <c:StateLabel Text="{Binding Selected.State}" Status="{Binding Selected.StateStatus, FallbackValue=Neutral}"
-                                      Colour="{Binding Selected.StateColour, Converter={x:Static design:HexColourBrushConverter.Instance}, FallbackValue={x:Null}}" />
-                    </StackPanel>
-                    <SelectableTextBlock Classes="heading" Text="{Binding Selected.Title}" TextWrapping="Wrap" />
-                    <tags:TagEditorView DataContext="{Binding TagEditing}" />
-                </StackPanel>
+                    </c:PaneHeader.Leading>
+                    <!-- Only where the state is no button: another project's item, or a type whose states are not known. -->
+                    <c:PaneHeader.Badge>
+                        <c:StateLabel Text="{Binding Selected.State, FallbackValue={x:Null}}" Status="{Binding Selected.StateStatus, FallbackValue=Neutral}"
+                                      Colour="{Binding Selected.StateColour, Converter={x:Static design:HexColourBrushConverter.Instance}, FallbackValue={x:Null}}"
+                                      IsVisible="{Binding Top.ShowsStateInHeader}" />
+                    </c:PaneHeader.Badge>
+                </c:PaneHeader>
 
-                <!-- Facts -->
-                <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="{StaticResource Space.4}" RowSpacing="{StaticResource Space.2}">
-                    <TextBlock Classes="muted" Text="Assigned to" />
-                    <DockPanel Grid.Column="1" HorizontalSpacing="{StaticResource Space.2}">
-                        <c:Avatar DockPanel.Dock="Left" Person="{Binding Selected.AssignedToPerson, FallbackValue={x:Null}}"
-                                  IsVisible="{Binding Selected.AssignedToPerson, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}" />
-                        <SelectableTextBlock Classes="secondary" Text="{Binding Selected.AssignedTo}" TextWrapping="Wrap" VerticalAlignment="Center" />
-                    </DockPanel>
-                    <TextBlock Grid.Row="1" Classes="muted" Text="Sprint" />
+                <c:AttentionBox Status="{Binding Top.Attention.Status, FallbackValue=Neutral}" Title="{Binding Top.Attention.Title, FallbackValue={x:Null}}"
+                                Detail="{Binding Top.Attention.Detail, FallbackValue={x:Null}}" Subject="{Binding Selected.IdText, FallbackValue={x:Null}}" />
+
+                <!-- One row, then More. The state first: its menu has every state of the type. Comment leaves first, then Move to
+                     sprint, then Assign to me; the next state stays longest. -->
+                <c:ActionRow Subject="{Binding Selected.IdText, FallbackValue={x:Null}}" More="{Binding Top.More}" Reason="{Binding Top.Reason}">
+                    <c:ActionMenuButton Text="{Binding Selected.State, FallbackValue={x:Null}}" Entries="{Binding Top.States}" MenuName="Move to"
+                                        c:ActionRow.IsOffered="{Binding Top.OffersState}">
+                        <c:ActionMenuButton.Leading>
+                            <c:ColourDot Status="{Binding Selected.StateStatus, FallbackValue=Neutral}"
+                                         Colour="{Binding Selected.StateColour, Converter={x:Static design:HexColourBrushConverter.Instance}, FallbackValue={x:Null}}" />
+                        </c:ActionMenuButton.Leading>
+                    </c:ActionMenuButton>
+                    <c:ActionButton Classes="primary" For="{Binding NextStateAction}" Text="{Binding Top.NextText}" ShortText="Next"
+                                    c:ActionRow.Shortens="4" c:ActionRow.Leaves="6" c:ActionRow.IsOffered="{Binding Top.OffersNext}" />
+                    <c:ActionButton For="{Binding AssignToMeAction}" c:ActionRow.Leaves="5" c:ActionRow.IsOffered="{Binding Top.OffersAssign}" />
+                    <c:ActionButton For="{Binding MoveToSprintAction}" c:ActionRow.Leaves="3" c:ActionRow.IsOffered="{Binding Top.OffersMove}" />
+                    <c:ActionButton For="{Binding NewCommentAction}" c:ActionRow.Leaves="2" c:ActionRow.IsOffered="{Binding Top.OffersChanges}" />
+                </c:ActionRow>
+
+                <!-- What the list knows stands first and still; the rest comes with the item's own read. -->
+                <c:FactsGrid Subject="{Binding Selected.IdText, FallbackValue={x:Null}}" IsFilling="{Binding Top.IsReadingFacts}">
+                    <c:Fact Label="Assigned to" Text="{Binding Selected.AssignedTo, FallbackValue={x:Null}}">
+                        <c:Fact.Leading>
+                            <c:Avatar Person="{Binding Selected.AssignedToPerson, FallbackValue={x:Null}}"
+                                      IsVisible="{Binding Selected.AssignedToPerson, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}" />
+                        </c:Fact.Leading>
+                    </c:Fact>
                     <!-- The item's own sprint (never the group it is listed in); for a story listed outside it, why it is here. -->
-                    <StackPanel Grid.Row="1" Grid.Column="1" Spacing="{StaticResource Space.1}">
-                        <SelectableTextBlock Classes="secondary" Text="{Binding Selected.Sprint}" TextWrapping="Wrap" />
-                        <TextBlock Classes="small muted" Text="{Binding Selected.SprintListedNote, FallbackValue=''}" TextWrapping="Wrap"
-                                   IsVisible="{Binding Selected.HasSprintListedNote, FallbackValue=False}" />
-                    </StackPanel>
-                    <TextBlock Grid.Row="2" Classes="muted" Text="Parent" />
-                    <!-- The parent: a click or Enter opens it beside, Ctrl+click or Shift+Enter in the browser. -->
-                    <ItemsControl Grid.Row="2" Grid.Column="1" ItemsSource="{Binding ParentLinks}" ItemTemplate="{StaticResource ParentLinkTemplate}" />
-                    <TextBlock Grid.Row="2" Grid.Column="1" Classes="muted" Text="None" IsVisible="{Binding !Selected.HasParent}" />
-                </Grid>
-
-                <!-- Actions: each goes through the confirm dialog, except Open. -->
-                <StackPanel Spacing="{StaticResource Space.2}">
-                    <!-- Another project's item: read-only, said once. -->
-                    <TextBlock Classes="secondary" Text="{Binding OtherProjectNote}" TextWrapping="Wrap"
-                               IsVisible="{Binding OtherProjectNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                    <c:SectionHeader Title="Move to" IsVisible="{Binding OtherProjectNote, Converter={x:Static ObjectConverters.IsNull}}" />
-                    <ItemsControl ItemsSource="{Binding StateOptions}">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <WrapPanel ItemSpacing="{StaticResource Space.2}" LineSpacing="{StaticResource Space.2}" />
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="wi:WorkItemStateOption">
-                                <c:ActionButton Command="{Binding Command}" Classes.primary="{Binding IsNext}"
-                                                Text="{Binding Name}" Keys="{Binding Shortcut}" ToolTip.Tip="{Binding ToolTip}">
-                                    <c:ActionButton.Leading>
-                                        <c:ColourDot Status="{Binding Status}"
-                                                     Colour="{Binding Colour, Converter={x:Static design:HexColourBrushConverter.Instance}}" />
-                                    </c:ActionButton.Leading>
-                                </c:ActionButton>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                    <TextBlock Classes="small muted" Text="{Binding StateUnavailableReason}" TextWrapping="Wrap"
-                               IsVisible="{Binding StateUnavailableReason, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                    <WrapPanel ItemSpacing="{StaticResource Space.2}" LineSpacing="{StaticResource Space.2}">
-                        <c:ActionButton For="{Binding AssignToMeAction}" />
-                        <c:ActionButton For="{Binding MoveToSprintAction}" />
-                        <c:ActionButton For="{Binding NewCommentAction}" />
-                        <c:ActionButton Classes="ghost" For="{Binding OpenAction}" />
-                        <Button Classes="ghost" Content="Send to Claude..." Command="{Binding SendToClaudeCommand}" IsVisible="{Binding HasClaude}" />
-                    </WrapPanel>
-                    <TextBlock Classes="small muted" Text="{Binding AssignReason}" TextWrapping="Wrap"
-                               IsVisible="{Binding AssignReason, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                    <TextBlock Classes="small muted" Text="{Binding MoveReason}" TextWrapping="Wrap"
-                               IsVisible="{Binding MoveReason, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                </StackPanel>
+                    <c:Fact Label="Sprint" Text="{Binding Top.Sprint}" Note="{Binding Selected.SprintListedNote, FallbackValue={x:Null}}" />
+                    <c:Fact Label="Parent" Text="{Binding Top.NoParent}" />
+                    <c:Fact Label="Parent" Content="{Binding Top.Parent}" ContentTemplate="{StaticResource ParentLinkTemplate}" Note="{Binding Top.ParentNote}" />
+                    <c:Fact Label="Priority" Text="{Binding Top.Priority}" />
+                    <c:Fact Label="{Binding Top.EstimateLabel}" Text="{Binding Top.Estimate}" />
+                    <c:Fact Label="{Binding Top.RemainingLabel}" Text="{Binding Top.Remaining}" />
+                    <c:Fact Label="Area" Text="{Binding Top.Area}" />
+                    <c:Fact Label="Created" Text="{Binding Top.Created}" ToolTip.Tip="{Binding Top.CreatedToolTip}" />
+                    <c:Fact Label="Changed" Text="{Binding Top.Changed}" ToolTip.Tip="{Binding Top.ChangedToolTip}" />
+                </c:FactsGrid>
+                <tags:TagEditorView DataContext="{Binding TagEditing}" />
             </StackPanel>
             </c:ReadableWidth>
 
@@ -249,11 +228,13 @@
                 <ScrollViewer IsVisible="{Binding IsOverviewTab}">
                     <c:ReadableWidth>
                     <StackPanel Margin="{StaticResource Inset.PaneBody}" Spacing="{StaticResource Space.6}">
-                        <!-- Description: formatted once read (Markdown as written, HTML translated); the row's plain text until then. -->
-                        <StackPanel Spacing="{StaticResource Space.1}">
-                            <c:SectionHeader Title="Description" />
-                            <ContentControl Content="{Binding Description}" ContentTemplate="{StaticResource WorkItemTextTemplate}"
-                                            IsVisible="{Binding !Description.IsEmpty}" />
+                        <!-- What it is about: formatted once read (Markdown as written, HTML translated), the row's plain text until
+                             then. A long one is folded. -->
+                        <StackPanel Spacing="{StaticResource Space.1}" AutomationProperties.Name="Description">
+                            <c:FoldedContent CutHeight="{StaticResource Size.Folded}" Spacing="{StaticResource Space.1}" IsOpen="{Binding Top.IsDescriptionOpen}"
+                                             IsVisible="{Binding !Description.IsEmpty}">
+                                <ContentControl Content="{Binding Description}" ContentTemplate="{StaticResource WorkItemTextTemplate}" />
+                            </c:FoldedContent>
                             <TextBlock Classes="small muted" Text="No description." IsVisible="{Binding Description.IsEmpty}" />
                             <TextBlock Classes="small muted" Text="Loading the formatted texts…" IsVisible="{Binding IsLoadingDetails}" />
                             <TextBlock Classes="small" Text="{Binding Details.Error}" TextWrapping="Wrap"
@@ -261,7 +242,7 @@
                         </StackPanel>
 
                         <!-- Acceptance criteria, repro steps, system info: each only when it has text. -->
-                        <ItemsControl ItemsSource="{Binding TextSections}">
+                        <ItemsControl ItemsSource="{Binding TextSections}" IsVisible="{Binding !!TextSections.Count}">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
                                     <StackPanel Spacing="{StaticResource Space.6}" />
@@ -277,31 +258,49 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
 
-                        <!-- Children: links on the pane's cursor (j/k, Enter beside, Shift+Enter in the browser). -->
-                        <StackPanel IsVisible="{Binding HasDetails}">
-                            <c:SectionHeader Title="Child items" Count="{Binding ChildrenCount}" />
-                            <Separator />
-                            <ItemsControl ItemsSource="{Binding ChildLinks}" ItemTemplate="{StaticResource ChildLinkTemplate}" />
-                            <TextBlock Classes="small muted" Margin="{StaticResource Inset.RowLine.Flush}" Text="No child items."
-                                       IsVisible="{Binding HasNoChildren}" />
-                            <TextBlock Classes="small muted" Margin="{StaticResource Inset.RowLine.Flush}" Text="Loading the child items…"
-                                       IsVisible="{Binding Children.IsLoading}" />
-                            <TextBlock Classes="small" Margin="{StaticResource Inset.RowLine.Flush}" Text="{Binding Children.Error}" TextWrapping="Wrap"
-                                       IsVisible="{Binding Children.Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                        </StackPanel>
-                        <!-- Pull requests: every one the item links, in its order, each read for its title and state (links on the
-                             pane's cursor after the children). Before Environments, which looks at some of them. -->
-                        <StackPanel IsVisible="{Binding HasDetails}">
-                            <c:SectionHeader Title="Pull requests" Count="{Binding PullRequestsCount}" />
-                            <Separator />
-                            <ItemsControl ItemsSource="{Binding PullRequestLinks}" ItemTemplate="{StaticResource PullRequestLinkTemplate}" />
-                            <TextBlock Classes="small muted" Margin="{StaticResource Inset.RowLine.Flush}" Text="No pull requests linked."
-                                       IsVisible="{Binding HasNoPullRequests}" />
-                            <TextBlock Classes="small" Margin="{StaticResource Inset.RowLine.Flush}" Text="{Binding PullRequestReads.Error}" TextWrapping="Wrap"
-                                       IsVisible="{Binding PullRequestReads.Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                        </StackPanel>
-                        <!-- Environments: which environment has this item, worked out live for it only. -->
-                        <StackPanel IsVisible="{Binding Environments.IsShown}" Spacing="{StaticResource Space.1}">
+                        <!-- Where it runs: which environment has this item, worked out live for it only. In short as chips; what they rest on,
+                             change by change, opens under them. What could not be read is said without opening. -->
+                        <StackPanel IsVisible="{Binding Environments.IsShown}" Spacing="{StaticResource Space.2}">
+                            <c:SectionHeader Title="Where it runs" />
+                            <ItemsControl ItemsSource="{Binding Environments.Chips}" IsVisible="{Binding Environments.HasChips}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel ItemSpacing="{StaticResource Space.2}" LineSpacing="{StaticResource Space.1}" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="wi:EnvironmentChip">
+                                        <c:PriorityRowPanel Spacing="{StaticResource Space.1}" Background="Transparent" ToolTip.Tip="{Binding ToolTip}">
+                                            <c:ColourDot Status="Neutral" IsVisible="{Binding HasColour}" VerticalAlignment="Center"
+                                                         Colour="{Binding Colour, Converter={x:Static design:HexColourBrushConverter.Instance}}" />
+                                            <c:Badge c:PriorityRowPanel.GiveWay="1" c:PriorityRowPanel.Minimum="0" c:PriorityRowPanel.Drops="False"
+                                                     Text="{Binding Text}" Tone="{Binding Tone}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                        </c:PriorityRowPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Classes="small muted" Margin="{StaticResource Inset.RowLine.Flush}" Text="Checking which environments have it…"
+                                       IsVisible="{Binding Environments.IsLoadingFirst}" />
+                            <TextBlock Classes="small" Margin="{StaticResource Inset.RowLine.Flush}" Text="{Binding Environments.Load.Error}" TextWrapping="Wrap"
+                                       IsVisible="{Binding Environments.Load.Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                            <TextBlock Margin="{StaticResource Inset.RowLine.Flush}" Text="{Binding Environments.Overall}" TextWrapping="Wrap"
+                                       IsVisible="{Binding !Environments.HasChips}" />
+                            <ItemsControl ItemsSource="{Binding Environments.Notes}" Margin="{StaticResource Inset.RowLine.Flush}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="x:String">
+                                        <TextBlock Classes="small muted" Text="{Binding}" TextWrapping="Wrap" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Button Classes="ghost link" Margin="{StaticResource Inset.FlushButton}" HorizontalAlignment="Left"
+                                    Content="{Binding Top.ChangesToggle}" Command="{Binding Top.ToggleChangesCommand}" IsVisible="{Binding Environments.HasAnswer}" />
+                            <StackPanel Name="Changes" Spacing="{StaticResource Space.1}">
+                            <StackPanel.IsVisible>
+                                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                    <Binding Path="Top.AreChangesOpen" />
+                                    <Binding Path="Environments.HasAnswer" />
+                                </MultiBinding>
+                            </StackPanel.IsVisible>
                             <!-- A table that keeps its columns together: the change column as wide as needed (up to a token), the
                                  environments right after it, left-aligned and never wider than Size.EnvironmentTable.Max. -->
                             <wi:EnvironmentTable HorizontalAlignment="Left" MaxWidth="{StaticResource Size.EnvironmentTable.Max}"
@@ -311,7 +310,7 @@
                                                  CellWidth="{StaticResource Size.ReleaseCell}" Gap="{StaticResource Space.2}">
                             <StackPanel Spacing="{StaticResource Space.1}">
                             <wi:EnvironmentTableRow>
-                                <c:SectionHeader Title="Environments" VerticalAlignment="Bottom" />
+                                <c:SectionHeader Title="Changes" VerticalAlignment="Bottom" />
                                 <ItemsControl ItemsSource="{Binding Environments.Columns}" VerticalAlignment="Center">
                                     <ItemsControl.ItemsPanel>
                                         <ItemsPanelTemplate>
@@ -340,12 +339,8 @@
                             <ItemsControl ItemsSource="{Binding ChangeLinks}" ItemTemplate="{StaticResource ChangeLinkTemplate}" />
                             </StackPanel>
                             </wi:EnvironmentTable>
-                            <TextBlock Classes="small muted" Margin="{StaticResource Inset.RowLine.Flush}" Text="Checking which environments have it…"
-                                       IsVisible="{Binding Environments.IsLoadingFirst}" />
-                            <TextBlock Classes="small" Margin="{StaticResource Inset.RowLine.Flush}" Text="{Binding Environments.Load.Error}" TextWrapping="Wrap"
-                                       IsVisible="{Binding Environments.Load.Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                             <TextBlock Margin="{StaticResource Inset.RowLine.Flush}" Text="{Binding Environments.Overall}" TextWrapping="Wrap"
-                                       IsVisible="{Binding Environments.Overall, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                       IsVisible="{Binding Environments.HasChips}" />
                             <TextBlock Classes="small muted" Margin="{StaticResource Inset.RowLine.Flush}" Text="{Binding Environments.LooksAt}" TextWrapping="Wrap"
                                        IsVisible="{Binding Environments.LooksAt, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                             <TextBlock Classes="small muted" Margin="{StaticResource Inset.RowLine.Flush}" Text="{Binding Environments.AlsoLinked}" TextWrapping="Wrap"
@@ -357,13 +352,32 @@
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
-                            <ItemsControl ItemsSource="{Binding Environments.Notes}" Margin="{StaticResource Inset.RowLine.Flush}">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="x:String">
-                                        <TextBlock Classes="small muted" Text="{Binding}" TextWrapping="Wrap" />
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
+                            </StackPanel>
+                        </StackPanel>
+
+                        <!-- Children: links on the pane's cursor (j/k, Enter beside, Shift+Enter in the browser). -->
+                        <StackPanel IsVisible="{Binding HasDetails}">
+                            <c:SectionHeader Title="{Binding Top.ChildrenHeading}" Count="{Binding ChildrenCount}" />
+                            <Separator />
+                            <ItemsControl ItemsSource="{Binding ChildLinks}" ItemTemplate="{StaticResource ChildLinkTemplate}" />
+                            <TextBlock Classes="small muted" Margin="{StaticResource Inset.RowLine.Flush}" Text="No child items."
+                                       IsVisible="{Binding HasNoChildren}" />
+                            <TextBlock Classes="small muted" Margin="{StaticResource Inset.RowLine.Flush}" Text="Loading the child items…"
+                                       IsVisible="{Binding Children.IsLoading}" />
+                            <TextBlock Classes="small" Margin="{StaticResource Inset.RowLine.Flush}" Text="{Binding Children.Error}" TextWrapping="Wrap"
+                                       IsVisible="{Binding Children.Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                        </StackPanel>
+
+                        <!-- Pull requests: every one the item links, in its order, each read for its title and state (links on the
+                             pane's cursor after the children). -->
+                        <StackPanel IsVisible="{Binding HasDetails}">
+                            <c:SectionHeader Title="Pull requests" Count="{Binding PullRequestsCount}" />
+                            <Separator />
+                            <ItemsControl ItemsSource="{Binding PullRequestLinks}" ItemTemplate="{StaticResource PullRequestLinkTemplate}" />
+                            <TextBlock Classes="small muted" Margin="{StaticResource Inset.RowLine.Flush}" Text="No pull requests linked."
+                                       IsVisible="{Binding HasNoPullRequests}" />
+                            <TextBlock Classes="small" Margin="{StaticResource Inset.RowLine.Flush}" Text="{Binding PullRequestReads.Error}" TextWrapping="Wrap"
+                                       IsVisible="{Binding PullRequestReads.Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                         </StackPanel>
                     </StackPanel>
                     </c:ReadableWidth>

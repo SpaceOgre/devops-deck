@@ -25,6 +25,39 @@ public sealed record EnvironmentColumn(string Environment, BadgeTone Tone, HexCo
     public bool HasColour => Colour is not null;
 }
 
+/// <summary>An environment in a word or two, under "Where it runs".</summary>
+/// <param name="Text"><c>Prod v2.7.1</c> (all of the item is there), <c>Test: partly</c>, <c>Demo: not yet</c>.</param>
+/// <param name="Tone">The environment's own tone while all of the item is there; else neutral.</param>
+/// <param name="Colour">The profile's colour beside a neutral badge while all of it is there; else null.</param>
+/// <param name="ToolTip">What runs there, in words.</param>
+public sealed record EnvironmentChip(string Text, BadgeTone Tone, HexColour? Colour, string ToolTip)
+{
+    public bool HasColour => Colour is not null;
+
+    /// <summary>The chip of <paramref name="run"/>; null when no change says anything about it.</summary>
+    public static EnvironmentChip? Of(EnvironmentRun run, EnvironmentSummary? summary, EnvironmentColumn column)
+    {
+        ArgumentNullException.ThrowIfNull(run);
+        ArgumentNullException.ThrowIfNull(column);
+        return summary?.State switch
+        {
+            null => null,
+            EnvironmentPresence.On => new($"{run.Environment} {run.Current?.Label}".TrimEnd(), column.Tone, column.Colour, column.ToolTip),
+            var state => new(
+                $"{run.Environment}: {state switch
+                {
+                    EnvironmentPresence.Pending => "pending",
+                    EnvironmentPresence.Partly => "partly",
+                    EnvironmentPresence.Off => "not yet",
+                    _ => "not known",
+                }}",
+                BadgeTone.Neutral,
+                null,
+                column.ToolTip),
+        };
+    }
+}
+
 /// <summary>One cell: whether one environment has one change.</summary>
 /// <param name="State">The answer.</param>
 /// <param name="ToolTip">The answer in words, with what runs there.</param>
@@ -253,6 +286,17 @@ public sealed partial class WorkItemEnvironmentsPane : ObservableObject, IDispos
     [ObservableProperty]
     public partial IReadOnlyList<EnvironmentColumn> Columns { get; private set; } = [];
 
+    /// <summary>The same in short: one chip per environment that a change says something about.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasChips))]
+    public partial IReadOnlyList<EnvironmentChip> Chips { get; private set; } = [];
+
+    /// <summary>A change says something about an environment; without one the overall line says why.</summary>
+    public bool HasChips => Chips.Count > 0;
+
+    /// <summary>The table of changes has something to show.</summary>
+    public bool HasAnswer => Answer is not null;
+
     [ObservableProperty]
     public partial IReadOnlyList<EnvironmentChangeRow> Rows { get; private set; } = [];
 
@@ -416,6 +460,7 @@ public sealed partial class WorkItemEnvironmentsPane : ObservableObject, IDispos
             EnvironmentTone.ColourOf(connection.Profile, run.Environment),
             SummaryText(answer.Summaries[index]),
             ColumnToolTip(run, answer.Summaries[index])))];
+        Chips = [.. answer.Runs.Select((run, index) => EnvironmentChip.Of(run, answer.Summaries[index], Columns[index])).OfType<EnvironmentChip>()];
         var main = connection.Profile.Versioning?.MainBranchName ?? Shared.Profiles.VersioningSettings.DefaultMainBranch;
         Rows = [.. answer.Changes.Where(r => WorkItemEnvironmentsRule.IsInTable(r.Change)).Select(result => new EnvironmentChangeRow(
             result,
@@ -428,6 +473,7 @@ public sealed partial class WorkItemEnvironmentsPane : ObservableObject, IDispos
         AlsoLinked = answer.AlsoLinked;
         Notes = answer.Notes;
         Disagreements = answer.Disagreements;
+        OnPropertyChanged(nameof(HasAnswer));
         OnPropertyChanged(nameof(IsLoadingFirst));
         _linksChanged();
     }
@@ -437,6 +483,7 @@ public sealed partial class WorkItemEnvironmentsPane : ObservableObject, IDispos
         IsShown = isShown;
         Answer = null;
         Columns = [];
+        Chips = [];
         if (Rows.Count > 0)
         {
             Rows = [];
@@ -448,6 +495,7 @@ public sealed partial class WorkItemEnvironmentsPane : ObservableObject, IDispos
         AlsoLinked = string.Empty;
         Notes = [];
         Disagreements = [];
+        OnPropertyChanged(nameof(HasAnswer));
         OnPropertyChanged(nameof(IsLoadingFirst));
     }
 

@@ -33,6 +33,9 @@ public interface IWorkItemDetailHost
     /// </summary>
     IReadOnlyList<Sprints.Sprint> TeamSprints => [];
 
+    /// <summary>When the rows were last read, and whether the latest read failed (the pane's time stands out then).</summary>
+    (DateTimeOffset? At, bool Failed) LastRead => (null, false);
+
     /// <summary>
     /// Told after a move which items are now where, at which revision, so the list can show it before a read that started
     /// after the move confirms it (and a second move tests the revision the answer gave). Nothing by default.
@@ -55,6 +58,8 @@ public sealed class WorkItemDetailHostWithOpener(IWorkItemDetailHost lists, IIte
     public IItemOpener? Opener => opener;
 
     public IReadOnlyList<Sprints.Sprint> TeamSprints => lists.TeamSprints;
+
+    public (DateTimeOffset? At, bool Failed) LastRead => lists.LastRead;
 
     public void RefreshNow() => lists.RefreshNow();
 

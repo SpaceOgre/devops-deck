@@ -43,7 +43,7 @@ public sealed partial class GuideTests
         ["shell-and-panes.md#Keeping up"] = 4700,
         ["work-items-sprints.md#Backlog view"] = 1600,
         ["work-items-sprints.md#Work items"] = 4600,
-        ["work-items-sprints.md#Environments of a work item"] = 3900,
+        ["work-items-sprints.md#Environments of a work item"] = 3700,
     };
 
     // First parts of a name in backticks that are not this repository's: .NET, Avalonia, MarkView, Azure DevOps' fields and enums.

@@ -193,5 +193,6 @@ public sealed partial class WorkItemPanel : ObservableObject, IDisposable
     {
         OnPropertyChanged(nameof(Error));
         OnPropertyChanged(nameof(Status));
+        Detail.Top.RefreshRead();
     }
 }

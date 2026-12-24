@@ -19,6 +19,9 @@ public readonly record struct RowLayout(double Title, double Metadata, double Ba
 /// </summary>
 public static class RowFit
 {
+    /// <summary>The narrowest title beside a row's id; where less would be left, the id goes and the title takes its room.</summary>
+    public const double MinimumTitleBesideId = 48;
+
     public static RowLayout Compute(double width, double spacing, RowParts parts, double minimumMetadata)
     {
         var gaps = parts.FixedCount; // one gap between each of the fixed parts and the title

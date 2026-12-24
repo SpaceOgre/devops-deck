@@ -44,6 +44,8 @@ public sealed partial class TeamWorkItemLists : ConnectionList<WorkItemList>, IW
     /// <summary>The last list read, or null before the first.</summary>
     public WorkItemList? Value { get; private set; }
 
+    public (DateTimeOffset? At, bool Failed) LastRead => (Source.LastUpdated, Source.LastError is not null);
+
     /// <summary>The team's iterations of <see cref="Value"/> (Move to sprint's targets).</summary>
     public IReadOnlyList<Sprint> TeamSprints => Value?.Sprints ?? [];
 

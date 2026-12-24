@@ -653,20 +653,20 @@
         <Setter Property="Focusable" Value="False" />
         <Setter Property="Template">
             <ControlTemplate>
-                <Grid ColumnDefinitions="Auto,Auto,*,Auto"
-                      ColumnSpacing="{StaticResource Space.2}"
-                      Background="{TemplateBinding Background}"
-                      Margin="{TemplateBinding Padding}">
-                    <TextBlock Text="{TemplateBinding Title}" VerticalAlignment="Center" />
-                    <TextBlock Grid.Column="1"
-                               Classes="muted"
+                <!-- The title gives way, with an ellipsis; the count and what stands at the end stay whole. -->
+                <c:PriorityRowPanel Spacing="{StaticResource Space.2}"
+                                    Background="{TemplateBinding Background}"
+                                    Margin="{TemplateBinding Padding}">
+                    <TextBlock c:PriorityRowPanel.GiveWay="1" c:PriorityRowPanel.Minimum="0" c:PriorityRowPanel.Drops="False"
+                               Text="{TemplateBinding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    <TextBlock Classes="muted"
                                Text="{TemplateBinding Count}"
                                FontWeight="Normal"
                                VerticalAlignment="Center" />
-                    <ContentPresenter Grid.Column="3"
+                    <ContentPresenter c:PriorityRowPanel.DockRight="True"
                                       Content="{TemplateBinding Trailing}"
                                       VerticalAlignment="Center" />
-                </Grid>
+                </c:PriorityRowPanel>
             </ControlTemplate>
         </Setter>
     </ControlTheme>
@@ -1337,7 +1337,8 @@
                             BorderThickness="{TemplateBinding BorderThickness}"
                             CornerRadius="{TemplateBinding CornerRadius}"
                             Padding="{TemplateBinding Padding}">
-                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}">
+                        <!-- In a narrow pane the title gives way first, so the state stays whole. -->
+                        <c:PriorityRowPanel Spacing="{StaticResource Space.1}">
                             <c:ColourIcon Width="{StaticResource Size.Icon}" Height="{StaticResource Size.Icon}"
                                           Data="{Binding Mention.IconKey, RelativeSource={RelativeSource TemplatedParent}, Converter={x:Static design:ResourceGeometryConverter.Instance}}"
                                           Colour="{Binding Mention.IconColour, RelativeSource={RelativeSource TemplatedParent}}" />
@@ -1345,13 +1346,14 @@
                                        Text="{Binding Mention.IdText, RelativeSource={RelativeSource TemplatedParent}}" />
                             <TextBlock FontSize="{TemplateBinding FontSize}" Foreground="{TemplateBinding Foreground}" VerticalAlignment="Center"
                                        MaxWidth="{StaticResource Size.Mention.Title}" TextTrimming="CharacterEllipsis"
+                                       c:PriorityRowPanel.GiveWay="1" c:PriorityRowPanel.Minimum="{StaticResource Size.Row.Compact}"
                                        Text="{Binding Mention.Title, RelativeSource={RelativeSource TemplatedParent}}" />
                             <c:StateLabel Height="{x:Static x:Double.NaN}"
                                           Text="{Binding Mention.State, RelativeSource={RelativeSource TemplatedParent}}"
                                           Status="{Binding Mention.StateStatus, RelativeSource={RelativeSource TemplatedParent}}"
                                           Colour="{Binding Mention.StateColour, RelativeSource={RelativeSource TemplatedParent}, Converter={x:Static design:HexColourBrushConverter.Instance}}"
                                           IsVisible="{Binding Mention.State, RelativeSource={RelativeSource TemplatedParent}, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                        </StackPanel>
+                        </c:PriorityRowPanel>
                     </Border>
                     <Border Name="PART_FocusRing"
                             Margin="{StaticResource Inset.FocusRing}"
@@ -2339,8 +2341,8 @@
                     <c:PriorityRowPanel Spacing="{StaticResource Space.2}">
                         <ContentPresenter Content="{TemplateBinding Leading}" VerticalAlignment="Center"
                                           IsVisible="{TemplateBinding Leading, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                        <TextBlock c:PriorityRowPanel.GiveWay="2" c:PriorityRowPanel.Minimum="0" c:PriorityRowPanel.Drops="False"
-                                   Classes="secondary" Text="{TemplateBinding Kind}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                        <TextBlock Name="PART_Kind" c:PriorityRowPanel.GiveWay="2" c:PriorityRowPanel.Minimum="0" c:PriorityRowPanel.Drops="False"
+                                   Foreground="{DynamicResource Text.Secondary}" Text="{TemplateBinding Kind}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
                                    IsVisible="{TemplateBinding Kind, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                         <SelectableTextBlock c:PriorityRowPanel.GiveWay="3" c:PriorityRowPanel.Minimum="0" c:PriorityRowPanel.Drops="False"
                                              Classes="mono muted" Text="{TemplateBinding Id}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
@@ -2359,6 +2361,11 @@
                 </StackPanel>
             </ControlTemplate>
         </Setter>
+        <Style Selector="^:strong-kind /template/ TextBlock#PART_Kind">
+            <Setter Property="Foreground" Value="{DynamicResource Text.Primary}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FontSize" Value="{StaticResource FontSize.Large}" />
+        </Style>
         <Style Selector="^:old /template/ TextBlock#PART_Read">
             <Setter Property="Foreground" Value="{DynamicResource Status.Waiting.Foreground}" />
             <Setter Property="FontWeight" Value="SemiBold" />

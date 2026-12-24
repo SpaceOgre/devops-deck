@@ -23,6 +23,13 @@ public sealed record TypeStateCategory(string Type, string State, WorkItemStateC
 public sealed record BacklogLevel(
     string Id, string Name, IReadOnlyList<string> Types, string? DefaultType, bool IsRequirement = false, bool IsHidden = false);
 
+/// <summary>The fields that say how big an item is, as the team's configuration names them.</summary>
+/// <param name="Estimate">The estimate's field; null when the configuration names none.</param>
+/// <param name="EstimateName">What people call it (<c>Story Points</c>), from a backlog level's columns; null when no column shows it.</param>
+/// <param name="Remaining">The remaining work's field; null when the configuration names none.</param>
+/// <param name="RemainingName">What people call it; null when no column shows it.</param>
+public sealed record BacklogSizeFields(string? Estimate, string? EstimateName, string? Remaining, string? RemainingName);
+
 /// <summary>
 /// The team's backlog as its own configuration says (never a hardcoded type list): which types are on the requirement
 /// level (stories) and the task level (tasks, and bugs when the team keeps them there), the field the backlog is ordered
@@ -43,6 +50,7 @@ public sealed record BacklogLevel(
 /// <param name="DefaultRequirementType">The type a new story gets (<c>requirementBacklog.defaultWorkItemType</c>); null when not sent.</param>
 /// <param name="ParentTypes">The types of the portfolio level right above the requirement level (Feature); null or empty when none.</param>
 /// <param name="Levels">Every level but the task level, highest first; null in a value cached before levels were read.</param>
+/// <param name="Sizes">The estimate and remaining work fields; null in a value cached before they were read.</param>
 public sealed record TeamBacklog(
     IReadOnlyList<string> RequirementTypes,
     IReadOnlyList<string> TaskTypes,
@@ -52,7 +60,8 @@ public sealed record TeamBacklog(
     IReadOnlyList<TypeStateCategory> States,
     string? DefaultRequirementType = null,
     IReadOnlyList<string>? ParentTypes = null,
-    IReadOnlyList<BacklogLevel>? Levels = null)
+    IReadOnlyList<BacklogLevel>? Levels = null,
+    BacklogSizeFields? Sizes = null)
 {
     /// <summary>How long the team's settings are used before they are read again without F5: the app stays open for weeks.</summary>
     public static readonly TimeSpan MaxAge = TimeSpan.FromHours(1);
@@ -225,10 +234,15 @@ public sealed record TeamBacklog(
         ArgumentNullException.ThrowIfNull(configuration);
         static List<string> Types(BacklogLevelConfiguration? level) =>
             [.. (level?.WorkItemTypes ?? []).Select(t => t.Name).OfType<string>().Where(n => n.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase)];
-        var order = configuration.BacklogFields?.TypeFields is { } fields
-            && fields.FirstOrDefault(f => string.Equals(f.Key, BacklogFields.OrderRole, StringComparison.OrdinalIgnoreCase)).Value is { Length: > 0 } field
-            ? field
-            : null;
+        var order = configuration.BacklogFields?.OrderField;
+        var estimate = configuration.BacklogFields?.EffortField;
+        var remaining = configuration.BacklogFields?.RemainingWorkField;
+        string? NameOf(string? field) => field is null ? null
+            : new[] { configuration.RequirementBacklog, configuration.TaskBacklog }.Concat(configuration.PortfolioBacklogs ?? [])
+                .SelectMany(l => l?.ColumnFields ?? [])
+                .FirstOrDefault(c => string.Equals(c.ColumnFieldReference?.ReferenceName, field, StringComparison.OrdinalIgnoreCase))?.ColumnFieldReference?.Name is { Length: > 0 } name
+                ? name
+                : null;
         var states = new List<TypeStateCategory>();
         foreach (var type in configuration.WorkItemTypeMappedStates ?? [])
         {
@@ -264,7 +278,8 @@ public sealed record TeamBacklog(
             Types(configuration.PortfolioBacklogs?
                 .Where(l => l.Rank is { } rank && rank > (configuration.RequirementBacklog?.Rank ?? 0))
                 .MinBy(l => l.Rank)),
-            [.. portfolio.Append(Level(configuration.RequirementBacklog, true)).OfType<BacklogLevel>()]);
+            [.. portfolio.Append(Level(configuration.RequirementBacklog, true)).OfType<BacklogLevel>()],
+            new BacklogSizeFields(estimate, NameOf(estimate), remaining, NameOf(remaining)));
     }
 
     /// <summary>Reads the team's settings and backlog configuration now (2 requests), for every other caller too.</summary>

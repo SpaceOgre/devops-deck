@@ -34,6 +34,9 @@ public sealed partial class WorkItemRowViewModel(int id) : FetchedRow, IPaneSubj
     /// </summary>
     public WorkItemPaneData? PaneData { get; set; }
 
+    /// <summary>Whether the pane shows its long description whole.</summary>
+    public bool IsDescriptionOpen { get; set; }
+
     /// <summary>The id as text, shown in a monospace font.</summary>
     public string IdText { get; } = id.ToString(CultureInfo.InvariantCulture);
 
