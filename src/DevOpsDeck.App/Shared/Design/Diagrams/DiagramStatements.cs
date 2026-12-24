@@ -103,7 +103,7 @@ internal sealed partial record DiagramStatements(string Name, DiagramTypes Type,
     private static partial Regex FlowHeader();
 
     [GeneratedRegex(@"^(?:(?<open>subgraph)\s+(?:(?<named>" + FlowId + @")\s*\[" + FlowWords + @"\]|(?<named>(?<t>[^\[\]""]+))|""(?<t>[^""]+)"")|(?<close>end)|direction\s+(?:TB|TD|BT|RL|LR)|"
-        + FlowNode + @"(?:\s*&\s*" + FlowNode + ")*(?:" + FlowLink + FlowNode + @"(?:\s*&\s*" + FlowNode + ")*)*)$", Options, Timeout)]
+        + FlowNode + @"(?:(?:\s*&\s*|" + FlowLink + ")" + FlowNode + ")*)$", Options, Timeout)]
     private static partial Regex Flow();
 
     [GeneratedRegex("^(?:" + Style + @"|(?<look>linkStyle\s+(?:default|\d+(?:\s*,\s*\d+)*)(?:\s+interpolate\s+\w+)?(?:" + Css + ")?)|" + UseClass + "|" + Click + ")$", Options, Timeout)]
