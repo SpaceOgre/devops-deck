@@ -2,6 +2,7 @@ using DevOpsDeck.App.Features.Deployments;
 using DevOpsDeck.App.Features.Pipelines;
 using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Connection;
+using DevOpsDeck.App.Shared.Design;
 using DevOpsDeck.App.Tests.Support;
 using DevOpsDeck.AzureDevOps.Dtos;
 using TUnit.Core.Executors;
@@ -204,6 +205,212 @@ public class AnsweredApprovalsTests
     }
 
     [Test]
+    public async Task How_many_more_are_needed_and_who_answered_come_from_the_latest_read_that_has_my_answer()
+    {
+        using var fixtures = new DefaultFixtures();
+        var answered = AnsweredApprovals.For(fixtures.Connection);
+        ApproverSnapshot By(string name, ApproverStatus status) => new(name, name, false, status, null, null);
+        var before = SampleApproval.Pending with
+        {
+            MinRequiredApprovers = 3,
+            Approvers = [By("Alex Example", ApproverStatus.Pending), By("Robin Sample", ApproverStatus.Pending), By("Noor Sample", ApproverStatus.Pending)],
+        };
+        IReadOnlyList<ApproverSnapshot> mine = [By("Alex Example", ApproverStatus.Approved), .. before.Approvers.Skip(1)];
+        answered.Accepted(before.Id, new ApprovalAnswer(ApproverStatus.Approved, ApproverStatus.Pending, 2, DateTimeOffset.UnixEpoch) { Approvers = mine });
+
+        // A read from before my answer: both from the answer.
+        await Is(before, "waiting for 2 more approvers.", "1 of 3");
+
+        // Another one approved since: both from the read, and still so when an older one is applied again.
+        var later = before with { MyAnswer = ApproverStatus.Approved, Approvers = [.. mine.Take(1), By("Robin Sample", ApproverStatus.Approved), mine[2]] };
+        await Is(later, "waiting for 1 more approver.", "2 of 3");
+        await Is(before, "waiting for 1 more approver.", "2 of 3");
+        await Is(answered.Apply(later), "waiting for 1 more approver.", "2 of 3");
+
+        async Task Is(ApprovalSnapshot read, string end, string of)
+        {
+            var shown = answered.Apply(read);
+            await Assert.That(shown.Answer!.Text).EndsWith(end);
+            await Assert.That(ApprovalRules.ApprovedOf(shown)).IsEqualTo(of);
+        }
+    }
+
+    [Test]
+    [Arguments(ApproverStatus.Rejected, "It was rejected by Robin Sample.", "Rejected")]
+    [Arguments(ApproverStatus.TimedOut, "It timed out.", "Timed out")]
+    [Arguments(ApproverStatus.Canceled, "It was cancelled.", "Cancelled")]
+    [Arguments(ApproverStatus.Skipped, "It was skipped.", "Skipped")]
+    public async Task One_I_approved_that_ended_another_way_says_how_and_is_no_success(ApproverStatus end, string said, string header)
+    {
+        using var fixtures = new DefaultFixtures();
+        var answered = AnsweredApprovals.For(fixtures.Connection);
+        var read = SampleApproval.Pending with
+        {
+            Status = end,
+            MyAnswer = ApproverStatus.Approved,
+            Approvers = [new("Alex Example", "1", false, ApproverStatus.Approved, null, null), new("Robin Sample", "2", false, end, null, null)],
+        };
+
+        // Answered in the browser, then here.
+        await Is($"You already answered it: approved. {said}");
+        answered.Accepted(read.Id, new ApprovalAnswer(ApproverStatus.Approved, ApproverStatus.Pending, 1, DateTimeOffset.UnixEpoch));
+        await Is($"You approved this at {DateTimeOffset.UnixEpoch.ToLocalTime():HH:mm}. {said}");
+        await Assert.That(answered.Answer(read.Id)!.Overall).IsEqualTo(end);
+
+        async Task Is(string text)
+        {
+            var shown = answered.Apply(read);
+            var row = new ApprovalRowViewModel(read.Id);
+            row.Update(shown, fixtures.Time.GetUtcNow());
+            var box = ApprovalAttention.Of(shown, AnswerApproval.Check(shown).Reason, isKept: true)!;
+            await Assert.That($"{box.Title} {box.Detail}").IsEqualTo(text);
+            await Assert.That((box.Status, row.Status, row.HeaderText)).IsEqualTo((StatusKind.Neutral, StatusKind.Neutral, header));
+            await Assert.That(row.WaitingForLine).IsEqualTo($"You approved. {said}");
+        }
+    }
+
+    [Test]
+    public async Task The_row_of_one_that_is_over_waits_for_nobody()
+    {
+        ApproverSnapshot alex = new("Alex Example", "1", false, ApproverStatus.Approved, null, null);
+        var over = SampleApproval.Pending with { Status = ApproverStatus.Approved, Approvers = [alex] };
+        await Assert.That(ApprovalRules.WaitingForLine(over, "1h")).IsEqualTo("1 of 1 approved: Alex Example.");
+        await Assert.That(ApprovalRules.WaitingForLine(over with { Approvers = [] }, "1h")).IsEqualTo("It was approved.");
+        await Assert.That(ApprovalRules.WaitingForLine(over with { Status = ApproverStatus.Rejected, MyAnswer = ApproverStatus.Rejected }, "1h")).IsEqualTo("You rejected.");
+        await Assert.That(ApprovalRules.WaitingForLine(over with { Status = ApproverStatus.TimedOut, Approvers = [] }, "1h")).IsEqualTo("It timed out.");
+    }
+
+    [Test]
+    public async Task Who_rejected_it_is_named_only_when_that_is_known()
+    {
+        ApproverSnapshot group = new("[Sample Project]\\Release approvers", "9", true, ApproverStatus.Rejected, null, null);
+        await Assert.That(ApprovalRules.EndedText(ApproverStatus.Rejected, [])).IsEqualTo("It was rejected.");
+        await Assert.That(ApprovalRules.EndedText(ApproverStatus.Rejected, [group])).IsEqualTo("It was rejected.");
+        await Assert.That(ApprovalRules.EndedText(ApproverStatus.Rejected, [group with { AnsweredBy = "Noor Sample" }])).IsEqualTo("It was rejected by Noor Sample.");
+        await Assert.That(ApprovalRules.EndedText(ApproverStatus.Approved, [])).IsNull();
+        await Assert.That(ApprovalRules.EndedText(ApproverStatus.Pending, [])).IsNull();
+    }
+
+    [Test]
+    public async Task After_my_answer_what_the_targets_judged_stands_also_that_nothing_supersedes_it()
+    {
+        using var fixtures = new DefaultFixtures();
+        var queuedLater = new NewerRunSnapshot(9132, "orders-api Deploy 9132", NewerRunProgress.Waiting, null);
+        var byVersion = queuedLater with { Warning = "v2.9.0 supersedes it.", IsByVersion = true };
+        var guard = new ApprovalGuard("Prod", "Not compared.");
+        var read = SampleApproval.Pending with { Newer = queuedLater };
+
+        // The targets overruled the run queued later, or judged another; then they are released.
+        await Is(null, null, new Targets { IsRead = true });
+        await Is(byVersion, guard, new Targets { IsRead = true, Newer = byVersion, Guard = guard });
+
+        // Never judged: the approval's own rule stands, with and without targets.
+        await Is(queuedLater, null, null);
+        await Is(queuedLater, null, new Targets { IsRead = false });
+
+        async Task Is(NewerRunSnapshot? newer, ApprovalGuard? guarded, Targets? targets)
+        {
+            var one = read with { Id = Guid.NewGuid() };
+            var shown = ApprovalRules.WithTargets(one, targets);
+            var answered = AnsweredApprovals.For(fixtures.Connection);
+            answered.Accepted(one.Id, new ApprovalAnswer(ApproverStatus.Approved, ApproverStatus.Pending, 1, DateTimeOffset.UnixEpoch)
+            {
+                IsJudged = shown.IsJudged,
+                OwnNewer = shown.OwnNewer,
+                Newer = shown.Newer,
+                Guard = shown.Guard,
+            });
+            targets?.IsRead = false;
+            var again = ApprovalRules.WithTargets(answered.Apply(one with { MyAnswer = ApproverStatus.Approved }), targets);
+            await Assert.That((again.Newer, again.Guard)).IsEqualTo((newer, guarded));
+        }
+    }
+
+    [Test]
+    public async Task A_run_that_comes_after_my_answer_is_said_though_the_targets_are_read_no_more()
+    {
+        using var fixtures = new DefaultFixtures();
+        var overruled = new NewerRunSnapshot(9132, "orders-api Deploy 9132", NewerRunProgress.Waiting, null);
+        var later = overruled with { Id = 9140, Name = "orders-api Deploy 9140" };
+        const string laterText = "A run queued later, orders-api Deploy 9140, is also waiting at Deploy to Test. Approving this one may deploy older code: approve the one you mean.";
+        var judged = new NewerRunSnapshot(9135, "orders-api Deploy 9135", NewerRunProgress.Waiting, null, "v2.9.0 supersedes it.", IsByVersion: true);
+
+        // Nothing superseded it when I answered, with and without a run that was overruled.
+        foreach (var before in new[] { overruled, null })
+        {
+            await Is(before, null, before, null, null);
+            await Is(before, null, later, later.Id, laterText);
+        }
+
+        // One was judged newer: it stays, with its button, and the later one is said under it.
+        await Is(overruled, judged, overruled, judged.Id, "v2.9.0 supersedes it.");
+        await Is(overruled, judged, judged with { Warning = null, IsByVersion = false }, judged.Id, "v2.9.0 supersedes it.");
+        await Is(overruled, judged, later, judged.Id, $"v2.9.0 supersedes it. {laterText}");
+
+        async Task Is(NewerRunSnapshot? own, NewerRunSnapshot? verdict, NewerRunSnapshot? ownSince, int? id, string? warning)
+        {
+            var targets = new Targets { IsRead = true, Newer = verdict };
+            var one = SampleApproval.Pending with { Id = Guid.NewGuid(), Newer = own };
+            var shown = ApprovalRules.WithTargets(one, targets);
+            var answered = AnsweredApprovals.For(fixtures.Connection);
+            answered.Accepted(one.Id, new ApprovalAnswer(ApproverStatus.Approved, ApproverStatus.Pending, 1, DateTimeOffset.UnixEpoch)
+            {
+                IsJudged = shown.IsJudged,
+                OwnNewer = shown.OwnNewer,
+                Newer = shown.Newer,
+                Guard = shown.Guard,
+            });
+            targets.IsRead = false;
+
+            // As read, and as a kept row is worked out again from what it shows.
+            var again = ApprovalRules.WithTargets(answered.Apply(one with { MyAnswer = ApproverStatus.Approved, Newer = ownSince }), targets);
+            foreach (var approval in new[] { again, ApprovalRules.WithTargets(answered.Apply(again), targets) })
+            {
+                var row = new ApprovalRowViewModel(one.Id);
+                row.Update(approval, fixtures.Time.GetUtcNow());
+                await Assert.That((approval.Newer?.Id, row.HasNewer)).IsEqualTo((id, id is not null));
+                var box = ApprovalAttention.Of(approval, "You approved this.", isKept: true)!;
+                await Assert.That((box.Detail?.Replace('\n', ' '), box.Status)).IsEqualTo((warning, warning is null ? StatusKind.Succeeded : StatusKind.Waiting));
+            }
+        }
+    }
+
+    [Test]
+    public async Task One_answered_in_the_browser_says_that_it_was_not_compared_once_the_targets_are_read_no_more()
+    {
+        var read = SampleApproval.Pending with { MyAnswer = ApproverStatus.Approved };
+        var released = ApprovalRules.WithTargets(read, new Targets());
+        await Assert.That(ApprovalAttention.Of(released, "You already answered it: approved.", false)!.Detail!).Contains("What it deploys was not compared with what runs now.");
+        var judged = ApprovalRules.WithTargets(read, new Targets { IsRead = true });
+        await Assert.That(ApprovalAttention.Of(judged, "You already answered it: approved.", false)!.Detail!).DoesNotContain("not compared");
+    }
+
+    private sealed class Targets : IApprovalTargets
+    {
+        public event EventHandler? Changed
+        {
+            add { }
+            remove { }
+        }
+
+        public bool IsRead { get; set; }
+
+        public NewerRunSnapshot? Newer { get; init; }
+
+        public ApprovalGuard? Guard { get; init; }
+
+        public ApprovalReadState State => IsRead ? ApprovalReadState.Read : ApprovalReadState.Reading;
+
+        public bool TryNewer(Guid approvalId, out NewerRunSnapshot? newer)
+        {
+            newer = Newer;
+            return IsRead;
+        }
+
+        public ApprovalGuard? GuardOf(ApprovalSnapshot approval) => IsRead ? Guard : null;
+    }
+
+    [Test]
     public async Task A_stage_waiting_for_an_approval_I_answered_is_no_longer_waiting()
     {
         using var fixtures = new DefaultFixtures();
@@ -212,6 +419,9 @@ public class AnsweredApprovalsTests
         var run = new DeployRunSnapshot(1, 51, "p", "n", RunState.Running, "refs/heads/main", null, null, null, null, [], new Dictionary<string, string>(), "x", Stages: [stage]);
         var list = new DeploymentList([run], [], DeploymentList.CurrentVersion);
 
+        await Assert.That(DeploymentOverlay.WithAnswers(list, answered)).IsSameReferenceAs(list);
+        // Timed out after my answer: nothing was let through, so it does not run.
+        answered.Accepted(_plain, new ApprovalAnswer(ApproverStatus.Approved, ApproverStatus.TimedOut, null, DateTimeOffset.UnixEpoch));
         await Assert.That(DeploymentOverlay.WithAnswers(list, answered)).IsSameReferenceAs(list);
         answered.Accepted(_plain, new ApprovalAnswer(ApproverStatus.Rejected, ApproverStatus.Rejected, null, DateTimeOffset.UnixEpoch));
 

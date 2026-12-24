@@ -11,7 +11,7 @@ namespace DevOpsDeck.App.Features.PullRequests;
 public sealed class PullRequestPaneTop : ObservableObject
 {
     /// <summary>How much older than its list the pane may be before the time stands out.</summary>
-    public static readonly TimeSpan OldAfter = TimeSpan.FromMinutes(2);
+    public static readonly TimeSpan OldAfter = Shared.Panes.PaneAttention.OldAfter;
 
     private readonly PullRequestDetailViewModel _pane;
     private readonly IPullRequestDetailHost _lists;

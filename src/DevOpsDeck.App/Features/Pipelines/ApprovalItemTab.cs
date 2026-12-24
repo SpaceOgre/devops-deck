@@ -31,7 +31,11 @@ public sealed class ApprovalItemTab : ItemTab<Snapshot<ApprovalSnapshot>>, IPipe
         Connection = connection ?? throw new ArgumentNullException(nameof(connection));
         Id = id;
         Status = StatusKind.Waiting;
-        Detail = new ApprovalDetailViewModel(this, services.Actions, services.Launcher, services.Clipboard, () => _rows, AfterAnswer) { DeployTargets = services.DeployTargets };
+        Detail = new ApprovalDetailViewModel(this, services.Actions, services.Launcher, services.Clipboard, () => _rows, AfterAnswer)
+        {
+            DeployTargets = services.DeployTargets,
+            News = new ApprovalNews(Connection, services.ApprovalContents, services.Time, services.Sync.Visibility) { IsShown = false },
+        };
         PropertyChanged += OnReadFailed;
         _answered = AnsweredApprovals.For(Connection);
         _answered.Time = services.Time;
@@ -64,6 +68,9 @@ public sealed class ApprovalItemTab : ItemTab<Snapshot<ApprovalSnapshot>>, IPipe
     protected override bool StartContentAction(string name) => Detail.StartAction(name);
 
     DateTimeOffset IPipelineDetailHost.Now => Now;
+
+    /// <summary>A shown list that holds it, and this tab's own read.</summary>
+    public (DateTimeOffset? At, bool Failed) LastRead => (ShownListReadAt, ErrorText is not null);
 
     /// <summary>The item reference of approval <paramref name="id"/>.</summary>
     public static ItemRef RefOf(Guid id) => new(PipelinesFeature.ApprovalItemKind, id.ToString("D"));
@@ -116,6 +123,7 @@ public sealed class ApprovalItemTab : ItemTab<Snapshot<ApprovalSnapshot>>, IPipe
     {
         base.ShownChanged();
         _targets?.IsPageVisible = IsShown;
+        Detail.News.IsShown = IsShown;
     }
 
     // As the lists show it: my answer, and the deploy targets' verdict (ApprovalRules.WithTargets, the one place for it).
@@ -132,6 +140,11 @@ public sealed class ApprovalItemTab : ItemTab<Snapshot<ApprovalSnapshot>>, IPipe
         {
             _readFailed = true;
             row.Update(Judged(shown), Now);
+        }
+
+        if (e.PropertyName == nameof(ErrorText))
+        {
+            Detail.Top.RefreshRead();
         }
     }
 
@@ -163,13 +176,7 @@ public sealed class ApprovalItemTab : ItemTab<Snapshot<ApprovalSnapshot>>, IPipe
         Name = row.Name;
         ShortLabel = data.ShortLabel;
         Title = row.Title;
-        Status = data.Status switch
-        {
-            ApproverStatus.Pending or ApproverStatus.NotYet => StatusKind.Waiting,
-            ApproverStatus.Approved => StatusKind.Succeeded,
-            ApproverStatus.TimedOut => StatusKind.Waiting,
-            _ => StatusKind.Neutral,
-        };
+        Status = row.Status;
     }
 
     // My answer (from this tab or any other view) shows at once, also when no read follows or it fails.

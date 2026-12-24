@@ -132,6 +132,14 @@ public static class DeploymentPresenter
         };
     }
 
+    /// <summary><see cref="FailedTone"/> as a status, for a box about it.</summary>
+    public static StatusKind FailedStatus(Deployment deployment) => FailedTone(deployment) switch
+    {
+        BadgeTone.Failed => StatusKind.Failed,
+        BadgeTone.Waiting => StatusKind.Waiting,
+        _ => StatusKind.Neutral,
+    };
+
     /// <summary>The failed badge: <c>failed main @ 6d7e8f9</c>, <c>rejected 20261212.4</c>; empty without one.</summary>
     public static string FailedBadge(TargetDeployments target)
     {

@@ -3,6 +3,7 @@ using DevOpsDeck.App.Shared.Design;
 using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Shared.Lists;
 using DevOpsDeck.App.Shared.Panes;
+using DevOpsDeck.App.Shared.People;
 
 namespace DevOpsDeck.App.Features.Pipelines;
 
@@ -50,9 +51,11 @@ public sealed partial class ApprovalRowViewModel(Guid id) : FetchedRow, IPaneSub
     [ObservableProperty]
     public partial string CommitLine { get; private set; } = string.Empty;
 
-    /// <summary>Who requested the run and why: <c>Robin Sample · Manual</c>.</summary>
-    [ObservableProperty]
-    public partial string RequestedLine { get; private set; } = string.Empty;
+    /// <summary>Who requested the run; null when the run is not known.</summary>
+    public PersonKey? Requester => Snapshot?.Run is { } run ? new PersonKey(run.RequestedForId, run.RequestedFor, Descriptor: run.RequestedForDescriptor) : null;
+
+    /// <summary>Why the run was made: <c>Manual</c>.</summary>
+    public string? RequestReason => Snapshot?.Run?.Reason;
 
     /// <summary>The resource and its type: <c>Prod (environment)</c>; "Not read" when unknown.</summary>
     [ObservableProperty]
@@ -92,9 +95,6 @@ public sealed partial class ApprovalRowViewModel(Guid id) : FetchedRow, IPaneSub
     /// <summary>A two-line row's first line: app, environment and version.</summary>
     public string TargetLine => Snapshot is { } a ? ApprovalRules.TargetLine(a) : string.Empty;
 
-    /// <summary>Every target the stage deploys (<see cref="ApprovalRules.DeploysSentence"/>); empty when none is known.</summary>
-    public string DeploysText => Snapshot is { } a ? ApprovalRules.DeploysSentence(a) ?? string.Empty : string.Empty;
-
     /// <summary>A two-line row's second line: who requested it or whom it waits for, and how long.</summary>
     public string WaitingForLine => Snapshot is { } a ? ApprovalRules.WaitingForLine(a, Age) : string.Empty;
 
@@ -116,8 +116,11 @@ public sealed partial class ApprovalRowViewModel(Guid id) : FetchedRow, IPaneSub
 
     public string HeaderText => Snapshot?.Answer is { } answer
         ? answer.Mine == ApproverStatus.Rejected ? "Rejected by you"
-            : answer.Overall == ApproverStatus.Pending ? "Approved by you, waiting for others" : "Approved by you"
-        : ForOthers ? "Waiting for others" : "Waiting for your approval";
+            : answer.Overall == ApproverStatus.Pending ? "Approved by you, waiting for others"
+            : answer.Overall == ApproverStatus.Approved ? "Approved by you"
+            : WordText.Capital(PipelineRunRules.StatusText(answer.Overall))
+        : Snapshot is { Status: not (ApproverStatus.Pending or ApproverStatus.NotYet) and var ended } ? WordText.Capital(PipelineRunRules.StatusText(ended))
+        : ForOthers ? "Waiting for others" : "Waits for your approval";
 
     public bool HasNewer => NewerWarning.Length > 0;
 
@@ -145,7 +148,13 @@ public sealed partial class ApprovalRowViewModel(Guid id) : FetchedRow, IPaneSub
 
     HexColour? IPaneSubject.IconColour => null;
 
-    StatusKind IPaneSubject.Status => StatusKind.Waiting;
+    /// <summary>The icon of the row and of its pane: waiting until it is over, then how it ended.</summary>
+    public StatusKind Status => Snapshot switch
+    {
+        { Status: ApproverStatus.Approved } => StatusKind.Succeeded,
+        { Answer.Mine: ApproverStatus.Rejected } or { Status: not (ApproverStatus.Pending or ApproverStatus.NotYet) } => StatusKind.Neutral,
+        _ => StatusKind.Waiting,
+    };
 
     public void Update(ApprovalSnapshot approval, DateTimeOffset now)
     {
@@ -159,7 +168,6 @@ public sealed partial class ApprovalRowViewModel(Guid id) : FetchedRow, IPaneSub
         Age = TimeText.Age(approval.WaitingSince, now);
         Branch = run is null ? string.Empty : PipelineRunRules.BranchText(run.SourceBranch, run.PullRequestId);
         CommitLine = PipelineRunRules.CommitText(run);
-        RequestedLine = run is null ? "Not known" : $"{run.RequestedFor} · {run.Reason}";
         ResourceLine = approval.Resource is { } resource
             ? approval.ResourceType is { } type ? $"{resource} ({type})" : resource
             : "Not read";
@@ -173,6 +181,7 @@ public sealed partial class ApprovalRowViewModel(Guid id) : FetchedRow, IPaneSub
         var newer = approval.Newer is { } n ? $"\n{(n.IsByVersion ? "A newer run" : "A run queued later")} waits or ran there: {n.Name}" : string.Empty;
         var requester = run is null ? string.Empty : $" · requested by {run.RequestedFor}";
         ToolTip = $"{approval.Pipeline} · {approval.RunName}\n{approval.Waiting}{requester}{newer}";
+        OnPropertyChanged(nameof(Status));
         OnPropertyChanged(nameof(HasNewer));
         OnPropertyChanged(nameof(NewerText));
         OnPropertyChanged(nameof(HasCommit));
@@ -180,7 +189,8 @@ public sealed partial class ApprovalRowViewModel(Guid id) : FetchedRow, IPaneSub
         OnPropertyChanged(nameof(HasTimeout));
         OnPropertyChanged(nameof(Name));
         OnPropertyChanged(nameof(TargetLine));
-        OnPropertyChanged(nameof(DeploysText));
+        OnPropertyChanged(nameof(Requester));
+        OnPropertyChanged(nameof(RequestReason));
         OnPropertyChanged(nameof(WaitingForLine));
         OnPropertyChanged(nameof(ForOthers));
         OnPropertyChanged(nameof(MayAnswer));

@@ -188,8 +188,19 @@ public sealed class DeploymentApprovalTargets : IApprovalTargetsLease
     [
         .. (_lease?.Value.Targets ?? [])
             .Where(t => t.Deployments.Any(d => d.WaitsFor(approvalId)))
-            .Select(t => new ApprovalTarget(t.Target.App, t.Target.Environment)),
+            .Select(t => Target(t, t.Deployments.First(d => d.WaitsFor(approvalId)))),
     ];
+
+    private ApprovalTarget Target(TargetDeployments target, Deployment waiting) => new(target.Target.App, target.Target.Environment)
+    {
+        Now = target.Current is { } now ? new ApprovalVersion(now.Label, now.Version is not null, now.Time) : null,
+        LastKnown = target.LastKnown is { } last ? new ApprovalVersion(last.Label, last.Version is not null, last.Time) : null,
+        Comes = new ApprovalVersion(waiting.Label, waiting.Version is not null),
+        Change = DeployGuards.ChangeOf(waiting, target),
+        PartsNote = waiting.PartsNote,
+        HasContents = _connection.Profile.Versioning is { } versioning
+            && string.Equals(target.Target.App, versioning.Repository, StringComparison.OrdinalIgnoreCase),
+    };
 
     public Task WhenReadAsync() => _lease?.Value.Source.FirstLoad ?? Task.CompletedTask;
 

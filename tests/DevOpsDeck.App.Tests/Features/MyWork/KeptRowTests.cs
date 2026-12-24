@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using DevOpsDeck.App.Features.MyWork;
 using DevOpsDeck.App.Features.PullRequests;
 using DevOpsDeck.App.Shared.Actions;
+using DevOpsDeck.App.Shared.Design;
 using DevOpsDeck.App.Shared.Lists;
 using DevOpsDeck.App.Shared.Notifications;
 using DevOpsDeck.App.Shared.Settings;
@@ -348,6 +349,45 @@ public class KeptRowTests
         await Assert.That(home.StartAction("approve-deployment")).IsFalse();
         await Assert.That(home.StartAction("reject-deployment")).IsFalse();
         await Assert.That(fixtures.Bodies.Count(b => b.Method == "PATCH")).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task An_approval_I_approved_that_another_rejects_says_so_on_the_row_and_in_the_pane()
+    {
+        using var fixtures = new DefaultFixtures();
+        using var test = fixtures.Services();
+        using var home = await OpenHomeAsync(test);
+        var panel = home.Approvals!;
+        var row = panel.Rows[0];
+        Select(panel.Detail.Selection, row);
+        await home.WhenLoadedAsync();
+        await RunAsync(test, home, "approve-deployment");
+        await home.WhenLoadedAsync();
+
+        fixtures.Capture.MapBody = (uri, body) =>
+        {
+            if (!uri.Contains($"/approvals/{row.Id}", StringComparison.Ordinal))
+            {
+                return body;
+            }
+
+            var read = JsonNode.Parse(body)!;
+            read["status"] = "rejected";
+            foreach (var step in read["steps"]!.AsArray())
+            {
+                step!["status"] = (string?)step["assignedApprover"]!["displayName"] == "Alex Example" ? "approved" : "rejected";
+                step["actualApprover"] = step["assignedApprover"]!.DeepClone();
+            }
+
+            return read.ToJsonString();
+        };
+        await RefreshAsync(panel.Lists.Source);
+        await home.WhenLoadedAsync();
+
+        await Assert.That(home.Selected).IsSameReferenceAs(row);
+        await Assert.That((row.KeptReason, row.HeaderText, row.Status)).IsEqualTo(("Rejected", "Rejected", StatusKind.Neutral));
+        await Assert.That(panel.Detail.Top.Attention!.Detail).IsEqualTo("It was rejected by Robin Sample.");
+        await Assert.That(panel.Detail.Top.Attention.Status).IsEqualTo(StatusKind.Neutral);
     }
 
     [Test]
