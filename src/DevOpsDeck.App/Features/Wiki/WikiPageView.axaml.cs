@@ -50,6 +50,10 @@ public partial class WikiPageView : UserControl
             page.TextShown += OnTextShown;
             page.GoToHeading += OnGoToHeading;
             page.PropertyChanged += OnPageChanged;
+            if (page.TakeWaitingHeading() is { } heading)
+            {
+                OnGoToHeading(page, heading);
+            }
         }
 
         PlaceOutline();
@@ -73,6 +77,6 @@ public partial class WikiPageView : UserControl
     private void OnTextShown(object? sender, EventArgs e) => Scroll.Offset = default;
 
     // The text is laid out first: it may have been given a moment ago.
-    private void OnGoToHeading(object? sender, string id) =>
-        Dispatcher.UIThread.Post(() => Text.ScrollToHeading(id), DispatcherPriority.Loaded);
+    private void OnGoToHeading(object? sender, int index) =>
+        Dispatcher.UIThread.Post(() => Text.ScrollToHeading(index), DispatcherPriority.Loaded);
 }

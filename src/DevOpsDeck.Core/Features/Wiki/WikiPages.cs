@@ -66,6 +66,16 @@ public sealed class WikiPages
         }
     }
 
+    /// <summary>The project's wikis as last read; null before.</summary>
+    public WikiList? Wikis { get; set; }
+
+    /// <summary>Reads the project's wikis: one request.</summary>
+    public async Task<WikiList> ReadWikisAsync(CancellationToken cancellationToken)
+    {
+        var wikis = await LoadWikis.RunAsync(_connection, cancellationToken);
+        return Wikis = wikis;
+    }
+
     /// <summary>Reads the pages directly below <paramref name="path"/>: one request.</summary>
     public async Task<IReadOnlyList<WikiPageRef>> ReadLevelAsync(WikiPlace place, string path, CancellationToken cancellationToken)
     {
@@ -80,6 +90,9 @@ public sealed class WikiPages
         var below = KeepLevel(place, path, page);
         var read = new WikiPageRead(Ref(page, path) with { HasSubPages = below.Count > 0 }, page.Id, page.Content ?? string.Empty, below, _time.GetUtcNow());
         _pages[(place.Id, path)] = read;
+
+        // Its text may be another now, and so who wrote it.
+        _changes.Remove((place.Id, path));
         while (_pages.Count > MaxKept)
         {
             _pages.Remove(_pages.MinBy(p => p.Value.ReadAt).Key);

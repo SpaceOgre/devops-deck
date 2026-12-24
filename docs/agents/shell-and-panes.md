@@ -385,7 +385,7 @@ a local Help topic, and retrying a failed read do not create a new fetch time.
   (`IPullRequestDetailHost`, `IWorkItemDetailHost`, `IPipelineDetailHost`); the lists implement it as before, and a tab
   implements it for one item, so its actions refresh the tab (and the list, when one runs).
 - `INavigator.OpenBeside(ItemRef)` gives the tab, or null with a notice in the footer (`PaneFocus.Notice`): "Cannot
-  open wikipage:12: no page knows that kind of item.", "… not connected to Azure DevOps.", "… 'abc' is not a work item
+  open board:12: no page knows that kind of item.", "… not connected to Azure DevOps.", "… 'abc' is not a work item
   id.". The tab opens in the side pane (below). **The one exception to "not connected"**: a kind registered with
   `ItemKindDefinition.IsLocal` (the app's own item, read from the app itself, never from Azure DevOps) opens without a
   connection, and its tabs stay open when the connection changes. Only `help` sets it; `HelpBesideTests` checks that

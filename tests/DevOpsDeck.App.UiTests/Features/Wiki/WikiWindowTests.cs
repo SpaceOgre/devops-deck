@@ -1,0 +1,207 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.VisualTree;
+using DevOpsDeck.App.Features.Wiki;
+using DevOpsDeck.App.Shared.Design.Controls;
+using DevOpsDeck.App.Shared.Panes;
+using DevOpsDeck.App.Tests.Support;
+using DevOpsDeck.App.UiTests.Support;
+
+namespace DevOpsDeck.App.UiTests.Features.Wiki;
+
+/// <summary>
+/// The Wiki page in the app's window: finding a page and walking the tree by the keyboard, scrolling to a heading, and a
+/// page's text with "On this page" at every width.
+/// </summary>
+public sealed class WikiWindowTests
+{
+    private const string Alert = "/How we work/On call/When an alert comes";
+    private static readonly int[] _parts = [100, 3, 60];
+
+    [Test]
+    public async Task A_page_is_found_walked_to_and_scrolled_by_the_keyboard_and_the_outline()
+    {
+        var checks = 0;
+        var problems = await ShellWindow.RunAsync(
+            async (window, shell, _, found) =>
+            {
+                window.Height = 420;
+                var page = (WikiViewModel)shell.CurrentPage!;
+                var view = window.GetVisualDescendants().OfType<WikiView>().Single();
+                var search = view.GetVisualDescendants().OfType<TextBox>().Single(b => b.Name == "SearchBox");
+                void Check(bool holds, string what)
+                {
+                    checks++;
+                    if (!holds)
+                    {
+                        found.Add($"{what}; focus on {Keys.Describe(window.FocusManager?.GetFocusedElement())}, selected {page.SubjectName}");
+                    }
+                }
+
+                async Task PressAsync(Key key)
+                {
+                    Keys.Press(window, key, RawInputModifiers.None);
+                    await page.WhenLoadedAsync();
+                    await Layouts.SettleAsync(window);
+                }
+
+                // The tree: down to a page with pages below it, open, in, out, closed.
+                shell.Panes.FocusRows();
+                await Layouts.SettleAsync(window);
+                await PressAsync(Key.J);
+                Check(page.SubjectName == "How we work", "j selects the next page");
+                await PressAsync(Key.Right);
+                Check(page.Board.Rows.Any(r => r.Page.Title == "On call"), "Right opens the level");
+                await PressAsync(Key.Right);
+                Check(page.SubjectName == "Code review", "Right again goes in");
+                await PressAsync(Key.Left);
+                Check(page.SubjectName == "How we work", "Left goes to the page above");
+                await PressAsync(Key.Left);
+                Check(page.Board.Rows.All(r => r.Page.Title != "On call"), "Left closes the level");
+
+                // Finding: "/" to the box, Esc back to the row, Enter to the first page found.
+                window.KeyTextInput("/");
+                await Layouts.SettleAsync(window);
+                Check(search.IsFocused && string.IsNullOrEmpty(search.Text), "/ focuses the box and is not written in it");
+                await PressAsync(Key.Escape);
+                Check(!search.IsFocused && shell.Panes.IsListFocused, "Esc gives the keyboard back to the list");
+                window.KeyTextInput("/");
+                window.KeyTextInput("alert");
+                await page.WhenLoadedAsync();
+                await Layouts.SettleAsync(window);
+                Check(page.Board.Rows.Count > 0 && page.Board.IsFinding, "typing finds");
+                await PressAsync(Key.Enter);
+                Check(!search.IsFocused && page.SubjectName == "When an alert comes", "Enter goes to the first page found");
+
+                // Scrolling: a line of "On this page", and a link's heading on a page that is open.
+                var reader = view.GetVisualDescendants().OfType<WikiPageView>().Single();
+                var scroll = reader.GetVisualDescendants().OfType<ScrollViewer>().Single(s => s.Name == "Scroll");
+                Check(scroll.Offset.Y == 0, "a page opens at its top");
+                page.Board.Detail.Headings[^1].GoTo.Execute(null);
+                await Layouts.SettleAsync(window);
+                Check(scroll.Offset.Y > 0, "a line of On this page scrolls");
+                page.StartAction(WikiViewModel.OpenPageAction + "/Welcome");
+                await page.WhenLoadedAsync();
+                await Layouts.SettleAsync(window);
+                Check(scroll.Offset.Y == 0, "the next page opens at its top");
+            },
+            startPage: "wiki",
+            width: 1100);
+
+        await Assert.That(problems).IsEmpty();
+        await Assert.That(checks).IsEqualTo(12);
+    }
+
+    [Test]
+    public async Task A_heading_asked_for_before_the_page_beside_is_drawn_is_scrolled_to()
+    {
+        var problems = await ShellWindow.RunAsync(
+            async (window, shell, _, found) =>
+            {
+                window.Height = 420;
+                shell.StartAction("open-beside:wikipage:Sample-Project.wiki//" + Uri.EscapeDataString(Alert));
+                shell.SidePane.ActiveTab!.StartAction("go-to:restart-one-app");
+                await shell.WhenIdleAsync();
+                await Layouts.SettleAsync(window);
+                var scroll = window.GetVisualDescendants().OfType<WikiPageView>().Single().GetVisualDescendants().OfType<ScrollViewer>().Single(s => s.Name == "Scroll");
+                if (scroll.Offset.Y <= 0)
+                {
+                    found.Add($"at {scroll.Offset.Y} of {scroll.Extent.Height}, seen {scroll.Viewport.Height}");
+                }
+            },
+            startPage: "sprints");
+
+        await Assert.That(problems).IsEmpty();
+    }
+
+    // A long text is drawn as it comes near: the way to its last heading passes what is not there yet.
+    [Test]
+    public async Task A_heading_far_down_a_long_text_comes_to_the_top()
+    {
+        var problems = await HeadlessApp.RunAsync(async () =>
+        {
+            var found = new List<string>();
+            var text = string.Join("\n\n", Enumerable.Range(0, 120).Select(i => $"## Part {i}\n\n{string.Concat(Enumerable.Repeat("Some words of the part. ", 30))}\n\n| A | B |\n| --- | --- |\n| 1 | 2 |"));
+            var view = new MarkdownView { Markdown = text };
+            var scroll = new ScrollViewer { Content = view };
+            var window = new Window { Content = scroll, Width = 700, Height = 500 };
+            window.Show();
+            try
+            {
+                await Layouts.SettleAsync(window);
+                foreach (var part in _parts)
+                {
+                    view.ScrollToHeading(part);
+                    bool AtTop() => view.GetVisualDescendants().OfType<TextBlock>()
+                        .Any(t => t.Classes.Contains("markdown-h2") && Math.Abs(Boxes.OrEmpty(t, scroll).Top) <= 2 && t.Inlines?.Text == $"Part {part}");
+                    await Layouts.UntilAsync(window, AtTop, $"part {part} at the top");
+                }
+            }
+            finally
+            {
+                window.Close();
+            }
+
+            return found;
+        });
+
+        await Assert.That(problems).IsEmpty();
+    }
+
+    [Test]
+    public async Task On_this_page_stands_beside_the_text_from_its_width_and_nothing_lies_over_or_outside()
+    {
+        var (problems, widths) = await HeadlessApp.RunAsync(async () =>
+        {
+            var found = new List<string>();
+            using var fixtures = new DefaultFixtures();
+            using var test = fixtures.Services();
+            using var page = new WikiViewModel(fixtures.Connection, test.Services, new PaneFocus());
+            page.OnShown();
+            await page.WhenLoadedAsync();
+            page.StartAction(WikiViewModel.OpenPageAction + Alert);
+            await page.WhenLoadedAsync();
+            var view = new WikiPageView { DataContext = page.Board.Detail };
+            var window = new Window { Content = view, Width = 1300, Height = 800 };
+            window.Show();
+            try
+            {
+                await Layouts.SettleAsync(window);
+                var outline = view.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "Outline");
+                var text = view.GetVisualDescendants().OfType<MarkdownView>().Single(t => t.Name == "Text");
+                var least = LayoutWidths.Token("Size.PageOutline.PaneMin");
+                var swept = LayoutWidths.Sweep(1300, 320, LayoutWidths.PaneContentFull());
+                foreach (var width in swept)
+                {
+                    Layouts.ToWidth(window, width);
+                    var words = Boxes.Of(text, view);
+                    if (outline.IsVisible != width >= least)
+                    {
+                        found.Add($"{width}: On this page is {(outline.IsVisible ? "shown" : "left out")}");
+                    }
+
+                    if (words.Right > width || words.Width < 200)
+                    {
+                        found.Add($"{width}: the text is at {words}");
+                    }
+
+                    if (outline.IsVisible && (Boxes.Of(outline, view) is var beside && (beside.Left < words.Right || beside.Right > width)))
+                    {
+                        found.Add($"{width}: On this page is at {beside}, the text at {words}");
+                    }
+                }
+
+                return (found, swept.Count);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+
+        await Assert.That(problems).IsEmpty();
+        await Assert.That(widths).IsGreaterThan(40);
+    }
+}

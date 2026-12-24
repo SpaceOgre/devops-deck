@@ -147,13 +147,13 @@ public class PaletteSearchTests
     }
 
     [Test]
-    public async Task Code_wiki_and_all_results_open_in_the_browser_on_the_organisations_host()
+    public async Task Code_and_all_results_open_in_the_browser_on_the_organisations_host()
     {
         using var fixtures = new DefaultFixtures();
         using var test = fixtures.Services();
         var shell = Shell(test);
 
-        foreach (var (group, row) in new[] { ("Code", 0), ("Wiki pages", 0), ("Work items", 5) })
+        foreach (var (group, row) in new[] { ("Code", 0), ("Work items", 5) })
         {
             shell.OpenPalette();
             await Search(shell, "invoice");
@@ -163,10 +163,31 @@ public class PaletteSearchTests
         await Assert.That(test.Launcher.Opened.Select(u => u.AbsoluteUri)).IsEquivalentTo(
         [
             Web + "_git/orders-api?path=%2Fsrc%2FOrders.Api%2FExport%2FInvoiceExporter.cs&version=GBmain",
-            Web + "_wiki/wikis/Sample-Project.wiki?pagePath=%2FBilling%2FHow%20invoice%20numbers%20are%20made&wikiVersion=GBwikiMain",
             Web + "_search?text=invoice&type=workitem",
         ], TUnit.Assertions.Enums.CollectionOrdering.Matching);
         await Assert.That(shell.SidePane.Tabs).IsEmpty();
+    }
+
+    [Test]
+    public async Task A_wiki_page_opens_beside_and_with_Shift_in_the_browser()
+    {
+        using var fixtures = new DefaultFixtures();
+        using var test = fixtures.Services();
+        var shell = Shell(test);
+        shell.OpenPalette();
+        await Search(shell, "invoice");
+        var hit = Entries(shell.Palette, "Wiki pages")[0].Command;
+
+        shell.Palette.Run(hit);
+        await shell.SidePane.ActiveTab!.Loaded;
+
+        await Assert.That(shell.SidePane.ActiveTab!.Title).IsEqualTo("How invoice numbers are made");
+        await Assert.That(shell.SidePane.ActiveTab!.ErrorText).IsNull();
+        await Assert.That(test.Launcher.Opened).IsEmpty();
+
+        hit.RunInBrowser!();
+        await Assert.That(test.Launcher.Opened.Single().AbsoluteUri)
+            .IsEqualTo(Web + "_wiki/wikis/Sample-Project.wiki?pagePath=%2FBilling%2FHow%20invoice%20numbers%20are%20made&wikiVersion=GBwikiMain");
     }
 
     [Test]

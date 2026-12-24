@@ -8,8 +8,8 @@ using DevOpsDeck.AzureDevOps;
 namespace DevOpsDeck.App.Features.Search;
 
 /// <summary>
-/// The code and wiki groups of the palette's search, one request each to the search service. A result opens in the
-/// browser: the app has no place for a file or a wiki page. The work items group is the Work items slice's.
+/// The code and wiki groups of the palette's search, one request each to the search service. A file opens in the
+/// browser, as the app has no place for one; a wiki page beside. The work items group is the Work items slice's.
 /// </summary>
 public static class SearchFeature
 {
@@ -29,7 +29,7 @@ public static class SearchFeature
         });
         shell.AddSearchSource(new PaletteSearchSource(
             "Wiki pages",
-            "Icon.FileText",
+            KindIcons.Wiki,
             "Wiki",
             "All wiki pages in the browser",
             ReadWikiAsync,
@@ -68,7 +68,8 @@ public static class SearchFeature
 
             var wiki = SearchText.Plain(result.Wiki?.Name);
             var web = WikiAddress.Page(connection, wiki, pagePath, result.Wiki?.Version);
-            hits.Add(new SearchHit(title, wiki, "Icon.FileText", null, null, web ?? all));
+            var page = new WikiLink(wiki, pagePath, null, result.Wiki?.Version, null);
+            hits.Add(new SearchHit(title, wiki, KindIcons.Wiki, null, connection.Item(WikiLink.ItemKind, page.ItemId), web ?? all));
         }
 
         var received = answer.Results?.Count ?? 0;

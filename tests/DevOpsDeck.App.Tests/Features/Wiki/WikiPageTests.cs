@@ -1,6 +1,7 @@
 using DevOpsDeck.App.Features.Wiki;
 using DevOpsDeck.App.Features.WorkItems;
 using DevOpsDeck.App.Shared.Connection;
+using DevOpsDeck.App.Shared.Lists;
 using DevOpsDeck.App.Shared.Panes;
 using DevOpsDeck.App.Tests.Support;
 using TUnit.Core.Executors;
@@ -23,7 +24,7 @@ public sealed class WikiPageTests
         using var test = fixtures.Services();
         using var page = await OpenAsync(fixtures, test);
 
-        await Assert.That(Tree(page)).IsEqualTo("Welcome|>How we work|>Orders|>Search|>Billing|New here?");
+        await Assert.That(Tree(page)).IsEqualTo("Welcome|>How we work|>Orders|>Search|>Billing|>Release notes|New here?");
         await Assert.That(page.SubjectName).IsEqualTo("Welcome");
         await Assert.That(page.Board.Detail.Markdown).IsNotNull();
         await Assert.That(page.Board.EmptyText).IsNull();
@@ -46,7 +47,7 @@ public sealed class WikiPageTests
 
         // The page brought the level below it, so opening it asks for nothing.
         await Assert.That(fixtures.Requests.Count).IsEqualTo(before);
-        await Assert.That(Tree(page)).IsEqualTo("Welcome|vHow we work|-Code review|->On call|->Releasing|>Orders|>Search|>Billing|New here?");
+        await Assert.That(Tree(page)).IsEqualTo("Welcome|vHow we work|-Code review|->On call|->Releasing|>Orders|>Search|>Billing|>Release notes|New here?");
         await Assert.That(page.FoldSelection(1)).IsTrue();
         await Assert.That(page.SubjectName).IsEqualTo("Code review");
         await Assert.That(page.FoldSelection(1)).IsFalse();
@@ -68,7 +69,7 @@ public sealed class WikiPageTests
         page.Board.Rows.Single(r => r.Page.Title == "Billing").Toggle();
         await page.WhenLoadedAsync();
 
-        await Assert.That(Tree(page)).EndsWith("vBilling|-Reminders|New here?");
+        await Assert.That(Tree(page)).EndsWith("vBilling|-Reminders|-How invoice numbers are made|>Release notes|New here?");
         await Assert.That(page.SubjectName).IsEqualTo("Welcome");
         await Assert.That(fixtures.Requests.Count).IsEqualTo(before + 1);
     }
@@ -85,7 +86,7 @@ public sealed class WikiPageTests
         page.Board.Rows.Single(r => r.Page.Title == "How we work").Toggle();
 
         await Assert.That(page.SubjectName).IsEqualTo("How we work");
-        await Assert.That(Tree(page)).IsEqualTo("Welcome|>How we work|>Orders|>Search|>Billing|New here?");
+        await Assert.That(Tree(page)).IsEqualTo("Welcome|>How we work|>Orders|>Search|>Billing|>Release notes|New here?");
     }
 
     [Test]
@@ -161,13 +162,13 @@ public sealed class WikiPageTests
         using var test = fixtures.Services();
         using var page = await OpenAsync(fixtures, test);
         var detail = page.Board.Detail;
-        var went = new List<string>();
-        detail.GoToHeading += (_, id) => went.Add(id);
+        var went = new List<int>();
+        detail.GoToHeading += (_, index) => went.Add(index);
 
         await detail.OpenLinkCommand.ExecuteAsync(WikiAddress.Page(fixtures.Connection, "Sample-Project.wiki", Alert, null, "how-serious-is-it"));
         await page.WhenLoadedAsync();
         await Assert.That(page.SubjectName).IsEqualTo("When an alert comes");
-        await Assert.That(string.Join('|', went)).IsEqualTo("how-serious-is-it");
+        await Assert.That(went).IsEquivalentTo([1]);
 
         // By its number.
         await detail.OpenLinkCommand.ExecuteAsync(new Uri($"{fixtures.Connection.ProjectUrl}_wiki/wikis/Sample-Project.wiki/41/Welcome"));
@@ -231,7 +232,7 @@ public sealed class WikiPageTests
         var before = Wiki(fixtures);
 
         page.Refresh();
-        page.Board.Detail.RefreshInPane(System.Diagnostics.Stopwatch.GetTimestamp());
+        page.Board.Detail.RefreshInPane(SelectionLoad.Mark());
         await test.Services.Sync.WhenSettledAsync();
         await page.WhenLoadedAsync();
 

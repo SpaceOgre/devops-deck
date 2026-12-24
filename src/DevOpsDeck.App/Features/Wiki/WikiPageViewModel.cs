@@ -48,6 +48,7 @@ public sealed partial class WikiPageViewModel : ObservableObject, IPaneRefresh, 
     private readonly DescriptionImages _images;
     private WikiPictures? _pictures;
     private string? _anchor;
+    private int? _waiting;
 
     public WikiPageViewModel(IWikiPageHost host, AppServices services)
     {
@@ -55,7 +56,7 @@ public sealed partial class WikiPageViewModel : ObservableObject, IPaneRefresh, 
         _services = services ?? throw new ArgumentNullException(nameof(services));
         _pages = WikiPages.For(host.Connection, services.Sync.Time);
         _images = new DescriptionImages(host.Connection.Http, services.AnonymousHttp, services.Time);
-        _bound = new BoundActions<WikiShown>(services.Actions, () => Shown);
+        _bound = new BoundActions<WikiShown>(services.Actions, () => Shown, connection: () => _host.Connection);
         OpenAction = _bound.Add(WikiActions.Open, null, page => WikiActions.OpenPage(_host.Connection, page, _services.Launcher));
         CopyLinkAction = _bound.Add(WikiActions.CopyLink, null, page => WikiActions.CopyPageLink(_host.Connection, page, _services.Clipboard));
         CopyPathAction = _bound.Add(WikiActions.CopyPath, null, page => WikiActions.CopyPagePath(page, _services.Clipboard));
@@ -69,7 +70,7 @@ public sealed partial class WikiPageViewModel : ObservableObject, IPaneRefresh, 
     public event EventHandler? TextShown;
 
     /// <summary>Raised to scroll to the heading with that id.</summary>
-    public event EventHandler<string>? GoToHeading;
+    public event EventHandler<int>? GoToHeading;
 
     /// <summary>The page the pane is about, also while it is read; null: none.</summary>
     [ObservableProperty]
@@ -179,8 +180,10 @@ public sealed partial class WikiPageViewModel : ObservableObject, IPaneRefresh, 
             return;
         }
 
+        // A tab is asked for a heading before it knows its page.
+        var asked = anchor ?? (Shown is null ? _anchor : null);
         Clear();
-        _anchor = anchor;
+        _anchor = asked;
         Shown = new WikiShown(place, page);
         _bound.Refresh();
         Load(again: false);
@@ -198,13 +201,52 @@ public sealed partial class WikiPageViewModel : ObservableObject, IPaneRefresh, 
         {
             _anchor = anchor;
         }
-        else if (WikiHeadings.Find(_headings, anchor) is { } heading)
+        else if (WikiHeadings.Find(_headings, anchor) is { } heading && Enumerable.Range(0, _headings.Count).First(i => ReferenceEquals(_headings[i], heading)) is var index)
         {
-            GoToHeading?.Invoke(this, heading.Id);
+            Reach(index);
         }
     }
 
-    public bool StartAction(string name) => _bound.Start(name);
+    /// <summary>The heading asked for before a view listened, once: a view asks when it starts to show the page.</summary>
+    public int? TakeWaitingHeading()
+    {
+        var heading = _waiting;
+        _waiting = null;
+        return heading;
+    }
+
+    private void Reach(int heading)
+    {
+        if (GoToHeading is { } reach)
+        {
+            reach(this, heading);
+        }
+        else
+        {
+            _waiting = heading;
+        }
+    }
+
+    public bool StartAction(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        if (name.StartsWith(WikiLink.GoToAction, StringComparison.Ordinal))
+        {
+            GoTo(name[WikiLink.GoToAction.Length..]);
+            return true;
+        }
+
+        return _bound.Start(name);
+    }
+
+    /// <summary>Shows the page again as <see cref="WikiPages"/> now has it, when its tab has read it.</summary>
+    internal void Update()
+    {
+        if (Shown is not null)
+        {
+            Load(again: false);
+        }
+    }
 
     internal bool CanStart(string name) => _bound.CanRun(name);
 
@@ -247,7 +289,7 @@ public sealed partial class WikiPageViewModel : ObservableObject, IPaneRefresh, 
         }
 
         Watch(null);
-        _anchor = null;
+        (_anchor, _waiting) = (null, null);
         _headings = [];
         (Read, Markdown, Headings, ChangedText, ChangedAt) = (null, null, [], null, null);
         _mentions.Show([], []);
@@ -296,7 +338,7 @@ public sealed partial class WikiPageViewModel : ObservableObject, IPaneRefresh, 
         Images = pictures;
         Markdown = document.Markdown;
         var top = _headings.Count == 0 ? 0 : _headings.Min(h => h.Level);
-        Headings = _headings.Count < 2 ? [] : [.. _headings.Select(h => new WikiHeadingLine(h.Text, Math.Min(h.Level - top, 3), new RelayCommand(() => GoToHeading?.Invoke(this, h.Id))))];
+        Headings = _headings.Count < 2 ? [] : [.. _headings.Select((h, i) => new WikiHeadingLine(h.Text, Math.Min(h.Level - top, 3), new RelayCommand(() => Reach(i))))];
         if (isFirst)
         {
             TextShown?.Invoke(this, EventArgs.Empty);
@@ -360,9 +402,28 @@ public sealed partial class WikiPageViewModel : ObservableObject, IPaneRefresh, 
 
     private Task OpenLinkAsync(Uri? uri)
     {
-        // A box's "Open in browser" is a link to the page itself.
-        var isThisPage = uri is not null && Shown is { } shown && uri.AbsoluteUri == shown.WebAddress(_host.Connection).AbsoluteUri;
-        return !isThisPage && WikiAddress.Read(_host.Connection, uri) is { } link && _host.OpenPage(link) ? Task.CompletedTask : OpenLinkInBrowserAsync(uri);
+        var connection = _host.Connection;
+        if (WikiAddress.Read(connection, uri) is { NamesPage: true } link)
+        {
+            // The page itself: one of its headings, or a box's "Open in browser".
+            if (Shown is { } shown && link.Names(shown.Place.Wiki) && link.Path == shown.Page.Path)
+            {
+                if (link.Anchor is null)
+                {
+                    return OpenLinkInBrowserAsync(uri);
+                }
+
+                GoTo(link.Anchor);
+                return Task.CompletedTask;
+            }
+
+            if (_host.OpenPage(link))
+            {
+                return Task.CompletedTask;
+            }
+        }
+
+        return WorkItemTextLinks.OpenAsync(connection, _host.Opener, uri, () => OpenLinkInBrowserAsync(uri));
     }
 
     private Task OpenLinkInBrowserAsync(Uri? uri) =>
@@ -370,7 +431,7 @@ public sealed partial class WikiPageViewModel : ObservableObject, IPaneRefresh, 
 
     private Task OpenMentionAsync(MarkdownMention? mention) =>
         mention is { Kind: MentionKind.WorkItem } && _mentions.WorkItem(mention.Id) is { } item
-            ? ItemLinks.OpenAsync(_host.Opener, item.Ref, () => OpenMentionInBrowserAsync(mention))
+            ? ItemLinks.OpenAsync(_host.Opener, item.RefIn(_host.Connection), () => OpenMentionInBrowserAsync(mention))
             : Task.CompletedTask;
 
     private Task OpenMentionInBrowserAsync(MarkdownMention? mention) =>

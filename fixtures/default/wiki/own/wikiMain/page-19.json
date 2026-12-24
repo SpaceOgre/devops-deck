@@ -4,6 +4,12 @@
   "gitItemPath": "/Billing.md",
   "subPages": [
     {
+      "path": "/Billing/How invoice numbers are made",
+      "order": 1,
+      "gitItemPath": "/Billing/How-invoice-numbers-are-made.md",
+      "subPages": []
+    },
+    {
       "path": "/Billing/Reminders",
       "order": 0,
       "gitItemPath": "/Billing/Reminders.md",

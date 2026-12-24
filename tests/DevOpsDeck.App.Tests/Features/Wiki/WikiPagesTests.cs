@@ -31,8 +31,8 @@ public sealed class WikiPagesTests
 
         var level = await pages.ReadLevelAsync(place, "/", default);
 
-        await Assert.That(string.Join('|', level.Select(p => p.Title))).IsEqualTo("Welcome|How we work|Orders|Search|Billing|New here?");
-        await Assert.That(string.Join('|', level.Where(p => p.HasSubPages).Select(p => p.Title))).IsEqualTo("How we work|Orders|Search|Billing");
+        await Assert.That(string.Join('|', level.Select(p => p.Title))).IsEqualTo("Welcome|How we work|Orders|Search|Billing|Release notes|New here?");
+        await Assert.That(string.Join('|', level.Where(p => p.HasSubPages).Select(p => p.Title))).IsEqualTo("How we work|Orders|Search|Billing|Release notes");
         await Assert.That(fixtures.Requests.Count).IsEqualTo(2);
     }
 

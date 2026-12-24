@@ -22,6 +22,9 @@ public enum ItemAddressKind
     /// <summary>A pipeline (its definition): <c>_build?definitionId={id}</c> (the app has no place to show one by id).</summary>
     Pipeline,
 
+    /// <summary>A page of a wiki: <c>_wiki/wikis/{wiki}?pagePath=…</c> or <c>_wiki/wikis/{wiki}/{id}/{name}</c>.</summary>
+    WikiPage,
+
     /// <summary>Any other page of the organisation.</summary>
     Page,
 }
@@ -55,7 +58,7 @@ public sealed record CodeAddress(string Repository, string? Path, string? Versio
 /// <param name="Uri">The address as given (opened as is in the browser).</param>
 /// <param name="Scope">Whose it is.</param>
 /// <param name="Kind">What it is the page of (<see cref="ItemAddressKind.Page"/> for another organisation's address).</param>
-/// <param name="Id">The item's id as Azure DevOps writes it (<c>4821</c>; a commit's id in lower case), or null for a page.</param>
+/// <param name="Id">The item's id as Azure DevOps writes it (<c>4821</c>; a commit's id in lower case; a wiki page's <see cref="WikiLink.ItemId"/>), or null for a page.</param>
 /// <param name="Project">The project segment as written (unescaped), or null when the address has none.</param>
 public sealed record ItemAddress(Uri Uri, ItemAddressScope Scope, ItemAddressKind Kind, string? Id, string? Project)
 {
@@ -68,9 +71,12 @@ public sealed record ItemAddress(Uri Uri, ItemAddressScope Scope, ItemAddressKin
     /// <summary>What a <see cref="ItemAddressKind.Page"/> of the connected project shows of a repository, or null.</summary>
     public CodeAddress? Code { get; init; }
 
-    /// <summary>Whether it is an item of the connected project that the app shows by id: a work item, pull request or run.</summary>
+    /// <summary>What it names of a wiki: a page (<see cref="ItemAddressKind.WikiPage"/>), or a wiki alone; else null.</summary>
+    public WikiLink? Wiki { get; init; }
+
+    /// <summary>Whether it is an item of the connected project that the app shows by id: a work item, pull request, run or wiki page.</summary>
     public bool IsOpenableItem => Scope == ItemAddressScope.ThisProject
-        && Kind is ItemAddressKind.WorkItem or ItemAddressKind.PullRequest or ItemAddressKind.PipelineRun;
+        && Kind is ItemAddressKind.WorkItem or ItemAddressKind.PullRequest or ItemAddressKind.PipelineRun or ItemAddressKind.WikiPage;
 
     /// <summary>The id as a number (work items, pull requests, runs, pipelines), or null.</summary>
     public int? Number => ItemAddresses.IdOf(Id);
@@ -142,13 +148,16 @@ public static class ItemAddresses
         var query = QueryOf(uri);
         string? projectSegment = segments.Count > 0 && !segments[0].StartsWith('_') ? segments[0] : null;
         var rest = projectSegment is null ? segments : segments.Skip(1).ToList();
-        var (kind, id, owner) = KindOf(rest, query);
+        var wiki = WikiOf(rest, query, uri);
+        var (kind, id, owner) = wiki is { NamesPage: true } ? (ItemAddressKind.WikiPage, wiki.ItemId, null) : KindOf(rest, query);
         if (kind == ItemAddressKind.Page)
         {
             var isCode = projectSegment is not null && IsProject(projectSegment, project, projectId) && rest is [var git, _] && Is(git, "_git");
             return page with
             {
                 Project = projectSegment,
+                Scope = wiki is null || (projectSegment is not null && IsProject(projectSegment, project, projectId)) ? page.Scope : ItemAddressScope.OtherProject,
+                Wiki = wiki,
                 Code = isCode ? new CodeAddress(rest[1], query.GetValueOrDefault("path"), query.GetValueOrDefault("version")) : null,
             };
         }
@@ -164,6 +173,7 @@ public static class ItemAddresses
         var mine = (projectSegment is null && kind == ItemAddressKind.WorkItem) || (named is not null && IsProject(named, project, projectId));
         return new ItemAddress(uri, mine ? ItemAddressScope.ThisProject : ItemAddressScope.OtherProject, kind, id, named)
         {
+            Wiki = wiki,
             File = kind == ItemAddressKind.PullRequest && query.TryGetValue("path", out var file) && file.Length > 0 ? file : null,
             FilesSection = kind == ItemAddressKind.PullRequest && query.TryGetValue("_a", out var section) && Is(section, "files"),
         };
@@ -251,6 +261,26 @@ public static class ItemAddresses
         }
 
         return (ItemAddressKind.Page, null, null);
+    }
+
+    // A wiki of the project, and the page of it, from the segments after the project. The forms are in docs/agents/wiki.md.
+    // A tag's or a commit's version is not one the app reads.
+    private static WikiLink? WikiOf(List<string> rest, Dictionary<string, string> query, Uri uri)
+    {
+        if (rest is not [var area, var wikis, var wiki, .. var page] || !Is(area, "_wiki") || !Is(wikis, "wikis")
+            || (query.TryGetValue("wikiVersion", out var version) && !version.StartsWith("GB", StringComparison.Ordinal)))
+        {
+            return null;
+        }
+
+        var anchor = uri.Fragment.Length > 1 ? Uri.UnescapeDataString(uri.Fragment[1..]) : query.GetValueOrDefault("anchor")?.TrimStart('#');
+        var link = new WikiLink(wiki, null, null, version?[2..], string.IsNullOrEmpty(anchor) ? null : anchor);
+        return page switch
+        {
+            [] => link with { Path = query.GetValueOrDefault("pagePath") is { Length: > 0 } path ? "/" + path.Trim('/') : null },
+            [var number, ..] when page.Count <= 2 && IdOf(number) is { } id => link with { PageId = id },
+            _ => null,
+        };
     }
 
     // The query's parameters, unescaped, names without case; the first of a repeated name wins.

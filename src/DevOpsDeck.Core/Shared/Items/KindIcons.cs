@@ -55,6 +55,7 @@ public static class KindIcons
         "workitem" => WorkItem,
         "pipelinerun" => PipelineRun,
         "approval" => Approval,
+        WikiLink.ItemKind => Wiki,
         "help" => Help,
         _ => null,
     };

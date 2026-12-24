@@ -5,15 +5,35 @@
   "subPages": [
     {
       "path": "/New here?",
-      "order": 5,
+      "order": 6,
       "gitItemPath": "/New-here%3F.md",
       "subPages": []
+    },
+    {
+      "path": "/Release notes",
+      "order": 5,
+      "gitItemPath": "/Release-notes.md",
+      "subPages": [
+        {
+          "path": "/Release notes/Invoice export - first release",
+          "order": 0,
+          "gitItemPath": "/Release-notes/Invoice-export-%2D-first-release.md",
+          "subPages": []
+        }
+      ],
+      "isParentPage": true
     },
     {
       "path": "/Billing",
       "order": 4,
       "gitItemPath": "/Billing.md",
       "subPages": [
+        {
+          "path": "/Billing/How invoice numbers are made",
+          "order": 1,
+          "gitItemPath": "/Billing/How-invoice-numbers-are-made.md",
+          "subPages": []
+        },
         {
           "path": "/Billing/Reminders",
           "order": 0,

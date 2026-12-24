@@ -296,6 +296,9 @@ public sealed partial class WikiBoard : ObservableObject, IWikiPageHost, IDispos
         return true;
     }
 
+    /// <summary>Whether the rows shown hold <paramref name="item"/>.</summary>
+    public WikiRowViewModel? RowOf(ItemRef item) => Rows.FirstOrDefault(r => r.Ref == item);
+
     public void PageRead(WikiPlace place, WikiPageRead page)
     {
         if (Selection.Selected is { } row && row.Place == place)
@@ -527,7 +530,7 @@ public sealed partial class WikiBoard : ObservableObject, IWikiPageHost, IDispos
     {
         if (!_rows.TryGetValue((place.Id, page.Path), out var row))
         {
-            _rows[(place.Id, page.Path)] = row = new WikiRowViewModel(place, page, Toggle);
+            _rows[(place.Id, page.Path)] = row = new WikiRowViewModel(Connection, place, page, Toggle);
         }
 
         return row;

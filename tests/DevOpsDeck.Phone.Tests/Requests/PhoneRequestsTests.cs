@@ -34,6 +34,7 @@ public sealed class PhoneRequestsTests
         "GitClient.GetCommitsAsync",
         "GitClient.GetCommonCommitAsync",
         "GitClient.GetIterationChangesSinceAsync",
+        "GitClient.GetLastCommitAsync",
         "GitClient.ListAbandonedPullRequestsAsync",
         "GitClient.ListCommitsAsync",
         "GitClient.ListLabelsAsync",
@@ -41,6 +42,9 @@ public sealed class PhoneRequestsTests
         "TestClient.GetCoverageModulesAsync",
         "TestClient.GetCoverageSummaryAsync",
         "TestClient.ListResultsAsync",
+        "WikiClient.GetPageAsync",
+        "WikiClient.GetPageByIdAsync",
+        "WikiClient.ListAsync",
         "WorkItemsClient.QueryArtifactUrisAsync",
     ];
 

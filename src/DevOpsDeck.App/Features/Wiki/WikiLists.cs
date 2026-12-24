@@ -17,9 +17,10 @@ public sealed class WikiLists : ConnectionList<WikiList>
     private static readonly ConnectionShared<WikiLists> _shared = new();
 
     private WikiLists(ActiveConnection connection, SyncEngine sync)
-        : base(connection, sync, new SyncSourceOptions(LoadWikis.SourceKey(connection), VisibleInterval, BackgroundInterval) { Area = AccessArea.Wiki }, WikiJsonContext.Default.WikiList)
-    {
-    }
+        : base(connection, sync, new SyncSourceOptions(LoadWikis.SourceKey(connection), VisibleInterval, BackgroundInterval) { Area = AccessArea.Wiki }, WikiJsonContext.Default.WikiList) =>
+        _pages = WikiPages.For(connection, sync.Time);
+
+    private readonly WikiPages _pages;
 
     /// <summary>Raised after <see cref="Value"/> changed.</summary>
     public event EventHandler? Changed;
@@ -56,6 +57,7 @@ public sealed class WikiLists : ConnectionList<WikiList>
     protected override void Apply(WikiList value)
     {
         Value = value;
+        _pages.Wikis = value;
         Changed?.Invoke(this, EventArgs.Empty);
     }
 }

@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using DevOpsDeck.App.Shared.Connection;
+using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Shared.Panes;
 using DevOpsDeck.App.Shared.Settings;
 using DevOpsDeck.App.Shell;
@@ -8,7 +9,7 @@ using DevOpsDeck.App.Shell;
 namespace DevOpsDeck.App.Features.Wiki;
 
 /// <summary>The Wiki page: the project's wikis as a tree of pages, and the page being read.</summary>
-public sealed class WikiViewModel : ObservableObject, IPageLifecycle, IRefreshable, ILoadingPage, IActionPage, IPanePage, IDisposable
+public sealed class WikiViewModel : ObservableObject, IPageLifecycle, IRefreshable, ILoadingPage, IActionPage, IPanePage, IItemListPage, IDisposable
 {
     /// <summary><c>--action open-page:/How we work/On call</c> shows that page (with <c>#a heading</c>, there).</summary>
     public const string OpenPageAction = "open-page:";
@@ -56,6 +57,19 @@ public sealed class WikiViewModel : ObservableObject, IPageLifecycle, IRefreshab
     public object? MoveSelection(int delta) => Board.Selection.Move(delta);
 
     public bool FoldSelection(int direction) => Board.Fold(direction);
+
+    public bool Lists(ItemRef item) => Board.RowOf(item) is not null;
+
+    public bool SelectItem(ItemRef item)
+    {
+        if (Board.RowOf(item) is not { } row)
+        {
+            return false;
+        }
+
+        Board.Selection.SelectRow(row);
+        return true;
+    }
 
     public void OnShown()
     {

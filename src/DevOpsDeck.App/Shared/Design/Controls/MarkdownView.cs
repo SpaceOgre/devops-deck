@@ -222,8 +222,14 @@ public class MarkdownView : TemplatedControl, IMarkdownRenderHost
     /// </summary>
     public bool HasTextSelection => _viewer?.HasSelection == true;
 
-    /// <summary>Scrolls the page the text sits in to the heading with that id.</summary>
-    public void ScrollToHeading(string id) => _viewer?.ScrollToAnchor(id);
+    /// <summary>Scrolls the pane the text is in to its heading at <paramref name="index"/>, counted from the first.</summary>
+    public void ScrollToHeading(int index)
+    {
+        if (_viewer is { } viewer)
+        {
+            HeadingScroll.To(viewer, index);
+        }
+    }
 
     /// <summary>Copies the selected text, as the viewer's own Ctrl+C does (path break marks taken out).</summary>
     public Task CopySelectionAsync() => _viewer?.CopyToClipboardAsync() ?? Task.CompletedTask;

@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Design;
 using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Shared.Lists;
@@ -9,15 +10,13 @@ namespace DevOpsDeck.App.Features.Wiki;
 /// <summary>A page in the tree, or among those found. Updated in place, so the selection stays.</summary>
 public sealed partial class WikiRowViewModel : FetchedRow, IPaneSubject
 {
-    /// <summary>The kind a page's <see cref="Ref"/> names.</summary>
-    public const string ItemKind = "wikipage";
-
     private readonly Action<WikiRowViewModel> _toggle;
 
-    public WikiRowViewModel(WikiPlace place, WikiPageRef page, Action<WikiRowViewModel> toggle)
+    public WikiRowViewModel(ActiveConnection connection, WikiPlace place, WikiPageRef page, Action<WikiRowViewModel> toggle)
     {
         Place = place ?? throw new ArgumentNullException(nameof(place));
         Page = page ?? throw new ArgumentNullException(nameof(page));
+        Ref = WikiAddress.RefOf(connection, place, page.Path);
         _toggle = toggle ?? throw new ArgumentNullException(nameof(toggle));
     }
 
@@ -55,7 +54,7 @@ public sealed partial class WikiRowViewModel : FetchedRow, IPaneSubject
     /// <summary>Its path, with every title in full.</summary>
     public string ToolTip => string.Join(" / ", [.. Page.Above, Page.Title]);
 
-    public ItemRef Ref => new(ItemKind, $"{Place.Id}{Page.Path}");
+    public ItemRef Ref { get; }
 
     public string SubjectName => Page.Title;
 

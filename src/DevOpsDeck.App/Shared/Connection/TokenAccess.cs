@@ -75,8 +75,6 @@ public sealed class TokenAccess(Func<ActiveConnection?> current, ISnapshotStore 
     /// <summary>The snapshot key the last check is kept under.</summary>
     public const string CheckKey = "token-check";
 
-    private const string SearchText = "a";
-
     private int _generation;
     private (string CacheKey, TokenCheck Check)? _last;
     private (int Generation, string CacheKey, Task<TokenCheck?> Task)? _running;

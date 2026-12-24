@@ -1,5 +1,6 @@
 using DevOpsDeck.App.Shared.Access;
 using DevOpsDeck.App.Shared.Items;
+using DevOpsDeck.App.Shared.Panes;
 using DevOpsDeck.App.Shell;
 
 namespace DevOpsDeck.App.Features.Wiki;
@@ -22,11 +23,28 @@ public static class WikiFeature
         {
             RequiresConnection = true,
             Area = AccessArea.Wiki,
+            ListsKinds = [WikiLink.ItemKind],
         });
         shell.AddView<WikiViewModel>(() => new WikiView());
+
+        // A page beside the selection, or in the main area: from a link in any text, a pasted address or the search.
+        shell.AddView<WikiPageViewModel>(() => new WikiPageView());
+        shell.AddItemKind(new ItemKindDefinition(WikiLink.ItemKind, "wiki page", OpenItem)
+        {
+            Keys = WikiKeyboard.Kind,
+            Area = AccessArea.Wiki,
+            Address = ItemAddressKind.WikiPage,
+            WebAddress = (connection, id) => WikiLink.OfItemId(id) is { Path: { } path } link ? WikiAddress.Page(connection, link.Wiki, path, link.Branch) : null,
+            PartAction = address => address.Wiki?.Anchor is { } anchor ? WikiLink.GoToAction + anchor : null,
+        });
         shell.AddSubjectCommands(SubjectCommands);
         shell.AddPageCommands(PageKey, PageCommands);
     }
+
+    private static WikiPageItemTab? OpenItem(FeatureContext context, string id) =>
+        WikiLink.OfItemId(id) is { } link && context.Connection is { } connection
+            ? new WikiPageItemTab(link, connection, context.Services, context.Navigator)
+            : null;
 
     internal static IEnumerable<PaletteCommand> SubjectCommands(FeatureContext context, object content) =>
         content is WikiPageViewModel { Shown: { } shown } page

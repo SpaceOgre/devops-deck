@@ -1341,16 +1341,15 @@ public sealed partial class PullRequestDetailViewModel : ObservableObject, IPane
     }
 
     /// <summary>
-    /// A link clicked in the description: an http(s) address opens in the browser (fixture mode prints it); anything
-    /// else does nothing. Links never open by themselves, and nothing is sent to Azure DevOps.
+    /// A link clicked in a text: a wiki page of a project the app works with opens beside, any other http(s) address in
+    /// the browser (fixture mode prints it); anything else does nothing. Links never open by themselves.
     /// </summary>
     [RelayCommand]
-    public async Task OpenLinkAsync(Uri? uri)
+    public Task OpenLinkAsync(Uri? uri)
     {
-        if (MarkdownLinks.IsWeb(uri))
-        {
-            await _launcher.OpenAsync(uri!);
-        }
+        return WorkItemTextLinks.ItemOf(_lists.Connection, uri) is { Kind: WikiLink.ItemKind }
+            ? WorkItemTextLinks.OpenAsync(_lists.Connection, _lists.Opener, uri, InBrowserAsync) : InBrowserAsync();
+        Task InBrowserAsync() => MarkdownLinks.IsWeb(uri) ? _launcher.OpenAsync(uri!) : Task.CompletedTask;
     }
 
     public void Dispose()

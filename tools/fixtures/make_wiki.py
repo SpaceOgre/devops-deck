@@ -138,7 +138,13 @@ PAGES = {
         "Known problems": ("- A retried order may be shown twice for a minute.\n", None),
     }),
     "Search": ("How orders are found.\n", {"Indexing": ("The index is made again every night.\n", None)}),
-    "Billing": ("Invoices leave on the first of the month.\n", {"Reminders": ("A reminder is sent after ten days.\n", None)}),
+    "Billing": ("Invoices leave on the first of the month.\n", {
+        "Reminders": ("A reminder is sent after ten days.\n", None),
+        "How invoice numbers are made": ("Invoice numbers are made from the year and a counter. A number is never used twice.\n\n## The year\n\nThe year the invoice is sent.\n\n## The counter\n\nIt starts at 1 each year.\n", None),
+    }),
+    "Release notes": ("What each release brought.\n", {
+        "Invoice export - first release": ("The export writes each invoice as one line of a CSV file.\n", None),
+    }),
     "New here?": ("Ask anyone. Start with [How we work](/How-we-work).\n", None),
 }
 

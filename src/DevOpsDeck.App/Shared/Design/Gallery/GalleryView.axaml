@@ -341,6 +341,7 @@
                                 <c:GlyphIcon Data="{StaticResource Icon.Release}" ToolTip.Tip="Releases" />
                                 <c:GlyphIcon Data="{StaticResource Icon.Pipelines}" ToolTip.Tip="Pipelines" />
                                 <c:GlyphIcon Data="{StaticResource Icon.Deployment}" ToolTip.Tip="Deployments" />
+                                <c:GlyphIcon Data="{StaticResource Icon.Wiki}" ToolTip.Tip="Wiki" />
                                 <c:GlyphIcon Data="{StaticResource Icon.Settings}" ToolTip.Tip="Settings" />
                                 <!-- Short: a horizontal StackPanel measures with no width limit, so a long label cannot wrap
                                      and runs past the card's edge. Each icon's tooltip names its page. -->

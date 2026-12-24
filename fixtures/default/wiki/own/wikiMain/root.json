@@ -5,9 +5,16 @@
   "subPages": [
     {
       "path": "/New here?",
-      "order": 5,
+      "order": 6,
       "gitItemPath": "/New-here%3F.md",
       "subPages": []
+    },
+    {
+      "path": "/Release notes",
+      "order": 5,
+      "gitItemPath": "/Release-notes.md",
+      "subPages": [],
+      "isParentPage": true
     },
     {
       "path": "/Billing",

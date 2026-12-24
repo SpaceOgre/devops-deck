@@ -1,4 +1,5 @@
 using DevOpsDeck.App.Features.Wiki;
+using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Tests.Support;
 
 namespace DevOpsDeck.App.Tests.Features.Wiki;
