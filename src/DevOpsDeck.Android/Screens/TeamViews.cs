@@ -36,13 +36,8 @@ internal static class PipelinesTop
     internal static bool IsShown(PhoneSession session, TeamPages? team, PipelinesTab tab) =>
         ReferenceEquals(session.Team, team) && (team?.Tab ?? PipelinesTab.Runs) == tab;
 
-    /// <summary>What is said under a failure while something older is shown, or nothing is.</summary>
-    internal static string? After(Trouble trouble, string? readAt) => trouble.Kind switch
-    {
-        TroubleKind.NoNetwork when readAt is not null => $"This is from {readAt}.",
-        TroubleKind.NoNetwork => "Pull down to try again.",
-        _ => null,
-    };
+    /// <summary>What is said under a failure. Since when what is shown is stands over the list, after any failure.</summary>
+    internal static string? After(Trouble trouble, bool isShown) => trouble.Kind == TroubleKind.NoNetwork && !isShown ? "Pull down to try again." : null;
 }
 
 /// <summary>The Deployments tab: a card for each app, with what runs in each environment and what is on its way.</summary>
@@ -88,7 +83,7 @@ internal sealed class DeploymentsView : ScreenView
         _line.Line = _page.Line;
         var at = load.ReadAt is { } read ? Trouble.Clock(read, _session.Time) : null;
         var trouble = load.IsReading && at is null ? null : load.Trouble;
-        Fill(_says, Says(load.IsSlow, trouble is null ? null : Part("trouble", [trouble, at], () => TroubleBanner(trouble, PipelinesTop.After(trouble, at)))));
+        Fill(_says, Says(load.IsSlow, trouble is null ? null : Part("trouble", [trouble, at], () => TroubleBanner(trouble, PipelinesTop.After(trouble, at is not null)))));
 
         if (load.Value is null)
         {
@@ -97,12 +92,14 @@ internal sealed class DeploymentsView : ScreenView
         }
 
         var width = Cards.BadgeWidth(_page.Apps.SelectMany(a => a.Rows).Select(r => r.Environment));
-        Fill(_body, [.. _page.Apps.SelectMany(app => new[]
+        Fill(_body, [.. Old(_page.Old), .. _page.Apps.SelectMany(app => new[]
         {
             Part($"name {app.Name}", [], () => Heading(app.Name)),
             Part($"app {app.Name}", [width, .. app.Rows.Select(r => (r.Spoken, r.Status, r.Card.RunId))], () => Cards.Of([.. app.Rows.Select((r, i) => Row(r, width, i == 0))])),
         })]);
     }
+
+    private IEnumerable<Control> Old(string? text) => text is null ? [] : [Part("old", [text], () => Line(text))];
 
     private static Border Heading(string name)
     {
@@ -178,7 +175,7 @@ internal sealed class ReleasesView : ScreenView
         var at = _page.ReadAt is { } read ? Trouble.Clock(read, _session.Time) : null;
         var isFirst = versions.IsReading && at is null;
         var trouble = isFirst ? null : versions.Trouble ?? (runs is { IsReading: false } ? runs.Trouble : null);
-        Fill(_says, Says(versions.IsSlow || runs?.IsSlow == true, trouble is null ? null : Part("trouble", [trouble, at], () => TroubleBanner(trouble, PipelinesTop.After(trouble, at)))));
+        Fill(_says, Says(versions.IsSlow || runs?.IsSlow == true, trouble is null ? null : Part("trouble", [trouble, at], () => TroubleBanner(trouble, PipelinesTop.After(trouble, at is not null)))));
 
         if (_page.Groups is not { } groups)
         {
@@ -189,11 +186,17 @@ internal sealed class ReleasesView : ScreenView
 
         // A column for each environment while they have room, else each is named under its version: no name is ever cut.
         var environments = _page.Environments;
-        var badge = Math.Max(Cards.BadgeWidth(environments), Sizes.Icon);
+        var words = groups.SelectMany(g => g.Rows.Concat(g.Hotfixes)).SelectMany(r => r.Cells).Select(c => c.Word).OfType<string>().Distinct();
+        var badge = words.Select(w => Math.Ceiling(Ui.SmallWidth(w)) + 1).Append(Cards.BadgeWidth(environments)).Append(Sizes.Icon).Max();
         var width = _body.Bounds.Width;
         double? column = environments.Count > 0 && environments.Count * (badge + Sizes.Gap) <= width * MostForColumns ? badge : null;
 
         List<Control> parts = [];
+        if (_page.Old is { } old)
+        {
+            parts.Add(Part("old", [old], () => Line(old)));
+        }
+
         if (_page.NotKnown is { } unknown)
         {
             parts.Add(Part("not known", [unknown], () => Line(unknown)));
@@ -274,16 +277,20 @@ internal sealed class ReleasesView : ScreenView
         }
 
         var content = Ui.Beside(Ui.Icon("Icon.Release", colour: row.IsNext ? "Text.Muted" : "Text.Secondary"), words);
-        return Ui.RowOf(Columns(content, column, [.. row.Cells.Select(c => Cards.Sign(c.Status))]), row.Spoken, () => _shell.Navigation.Push(row.Opens));
+        return Ui.RowOf(Columns(content, column, [.. row.Cells.Select(c => Cards.Sign(c.Status, c.Word))]), row.Spoken, () => _shell.Navigation.Push(row.Opens));
     });
 
     private static Control Cell(ReleaseCell cell)
     {
         var name = new DockPanel { HorizontalSpacing = Sizes.SmallGap };
-        var sign = Cards.Sign(cell.Status);
-        DockPanel.SetDock(sign, Dock.Left);
-        name.Children.Add(sign);
-        name.Children.Add(Ui.Small(cell.Environment.Name, "Text.Secondary"));
+        if (cell.Word is null)
+        {
+            var sign = Cards.Sign(cell.Status);
+            DockPanel.SetDock(sign, Dock.Left);
+            name.Children.Add(sign);
+        }
+
+        name.Children.Add(Ui.Small(cell.Word is { } word ? $"{cell.Environment.Name} {word}" : cell.Environment.Name, "Text.Secondary"));
         return name;
     }
 
@@ -365,7 +372,7 @@ internal sealed class ReleaseView : ScreenView
         var at = releases.ReadAt is { } read ? Trouble.Clock(read, _session.Time) : null;
         if (trouble is not null)
         {
-            parts.Add(Part("trouble", [trouble, at], () => TroubleBanner(trouble, PipelinesTop.After(trouble, at))));
+            parts.Add(Part("trouble", [trouble, at], () => TroubleBanner(trouble, PipelinesTop.After(trouble, at is not null))));
         }
         else if (releases.Versions.IsSlow || runs?.IsSlow == true || page.Contents.IsSlow)
         {
@@ -373,6 +380,11 @@ internal sealed class ReleaseView : ScreenView
         }
 
         parts.Add(Part("title", [page.Name, page.About], () => Title(page.Name, page.About)));
+        if (page.Old is { } old)
+        {
+            parts.Add(Part("old", [old], () => Line(old)));
+        }
+
         if (page.NotFound is { } notFound)
         {
             parts.Add(Part("not found", [notFound], () => Line(notFound)));
@@ -444,6 +456,11 @@ internal sealed class ReleaseView : ScreenView
         if (page.Words is { } words)
         {
             yield return Part("in it", [words.Summary], () => Ui.Section("What is in it", words.Summary));
+            if (page.OldContents is { } old)
+            {
+                yield return Part("old contents", [old], () => Line(old));
+            }
+
             foreach (var item in page.Items)
             {
                 yield return Part($"item {item.Item.Id} {item.IsUnder}", [item], () => ItemRows.OfRelease(_shell, item));

@@ -36,7 +36,7 @@ public sealed class DeploymentsPage
     private readonly ActiveConnection _connection;
     private readonly ISnapshotStore _store;
     private readonly TimeProvider _time;
-    private Task? _reading;
+    private readonly ReadTurn _turn;
     private PendingApprovals? _pending;
     private bool _isStopped;
 
@@ -47,6 +47,7 @@ public sealed class DeploymentsPage
         _time = time;
         Runs = new(ReadSubject.Deployments, time);
         Runs.Changed += OnRead;
+        _turn = new(ReadAsync);
     }
 
     public event Action? Changed;
@@ -57,6 +58,9 @@ public sealed class DeploymentsPage
     public IReadOnlyList<DeployedApp> Apps { get; private set; } = [];
 
     public PlaceLine Line => LineOf(Runs, _time);
+
+    /// <summary>Since when the targets are, once they could not be read again: <c>These are from 10:31.</c>; else null.</summary>
+    public string? Old => Runs is { Trouble: not null, Value.List.IsCurrent: true, ReadAt: { } at } ? $"These are from {Trouble.Clock(at, _time)}." : null;
 
     /// <summary>Each target's state, by the desktop's rules; empty until something was read.</summary>
     internal IReadOnlyList<TargetDeployments> Targets { get; private set; } = [];
@@ -80,10 +84,10 @@ public sealed class DeploymentsPage
     /// Reads the targets when they are due. While one waits, the approvals alone are asked at every return: the answer is
     /// given in the browser.
     /// </summary>
-    public Task OpenAsync() => ReadAsync(pulled: false);
+    public Task OpenAsync() => _turn.Start(pulled: false);
 
     /// <summary>Reads them again (pulled down).</summary>
-    public Task RefreshAsync() => ReadAsync(pulled: true);
+    public Task RefreshAsync() => _turn.Start(pulled: true);
 
     /// <summary>Says the same again as of now: how long ago things were.</summary>
     public void Tell()
@@ -123,10 +127,11 @@ public sealed class DeploymentsPage
 
     private void Work()
     {
-        // Stages that an older version of the app stored mean something else.
+        // Everything that shows a target takes it from here. The phone sends and answers nothing, so nothing is added to the
+        // list; what an unfinished run only might do is taken out of it.
         var list = Runs.Value?.List;
         var isRead = list?.IsCurrent != false;
-        Targets = list is null ? [] : DeploymentRules.StateOfAll(isRead ? list : DeploymentList.Empty, _connection.Profile);
+        Targets = list is null ? [] : DeploymentOverlay.TargetsOf(list, _connection.Profile, StartedRuns.For(_connection), _ => null);
         var profile = _connection.Profile;
         var order = DeploymentCard.Columns(profile);
         var now = _time.GetUtcNow();
@@ -142,21 +147,11 @@ public sealed class DeploymentsPage
         Changed?.Invoke();
     }
 
-    private Task ReadAsync(bool pulled)
+    private async Task ReadAsync(bool pulled)
     {
-        if (_reading is { IsCompleted: false } running)
+        if (!_isStopped && (pulled || Runs.IsDue || await IsAnsweredAsync()))
         {
-            return running;
-        }
-
-        return _isStopped ? Task.CompletedTask : _reading = RunAsync();
-
-        async Task RunAsync()
-        {
-            if (pulled || Runs.IsDue || await IsAnsweredAsync())
-            {
-                await AllAsync();
-            }
+            await AllAsync();
         }
     }
 

@@ -35,7 +35,7 @@ public sealed record ReleaseItem(WorkItemRow Item, bool IsUnder, string? Note);
 public sealed class ReleasePage
 {
     private readonly ReleasesPage _releases;
-    private Task? _reading;
+    private readonly ReadTurn _turn;
     private string? _contentsOf;
     private bool _isClosed;
 
@@ -44,6 +44,7 @@ public sealed class ReleasePage
         Version = version;
         _releases = releases;
         Contents = new(ReadSubject.VersionContents, releases.Time);
+        _turn = new(ReadAsync);
         Contents.Changed += OnChanged;
         releases.Changed += OnChanged;
     }
@@ -70,11 +71,20 @@ public sealed class ReleasePage
         : data.MayHaveMoreTags ? $"{Name} is not among the version tags that were read. The repository has more; the oldest were not read."
         : $"{_releases.Connection.Profile.Versioning!.Repository} has no version tag {Name}.";
 
+    /// <summary>
+    /// Since when what is said of it is: once it could not be read again, and until the first read when it comes from what the
+    /// phone kept (a link opens this page alone). Else null.
+    /// </summary>
+    public string? Old => Entry is null ? null : _releases.OldText(ofOne: true);
+
+    /// <summary>Since when its work items are, once they could not be read again; else null.</summary>
+    public string? OldContents => Contents is { Trouble: not null, Value: not null, ReadAt: { } at } ? $"What is in it is from {Trouble.Clock(at, _releases.Time)}." : null;
+
     /// <summary>When it was tagged, or that it is not.</summary>
     public string? About => Entry is not { } entry ? null
         : entry.Tag is not { } tag ? "Not tagged yet"
         : tag.Date is { } date ? $"Tagged {ReleaseWords.TimeOf(date)}"
-        : "Tagged";
+        : "Tagged (date not read)";
 
     /// <summary>Its page in the browser, known from its tag alone; a version that is not tagged has its branch's, or the repository's.</summary>
     public Uri Address => Entry is { Next: { Branch.Length: > 0 } next }
@@ -131,10 +141,10 @@ public sealed class ReleasePage
     private ReleaseEntry? Entry => _releases.Find(Version);
 
     /// <summary>Reads what is due: the versions and the deployments, then what is in it.</summary>
-    public Task OpenAsync() => ReadAsync(pulled: false);
+    public Task OpenAsync() => _turn.Start(pulled: false);
 
     /// <summary>Reads all of it again (pulled down).</summary>
-    public Task RefreshAsync() => ReadAsync(pulled: true);
+    public Task RefreshAsync() => _turn.Start(pulled: true);
 
     internal void Close()
     {
@@ -167,7 +177,7 @@ public sealed class ReleasePage
             return Task.CompletedTask;
         }
 
-        return _reading is { IsCompleted: false } running ? running : _reading = RunAsync();
+        return RunAsync();
 
         async Task RunAsync()
         {
@@ -184,7 +194,8 @@ public sealed class ReleasePage
                 Contents.Clear();
             }
 
-            if (pulled || Contents.IsDue && (Contents.Value is null || Contents.Trouble is not null || !range.IsFixed))
+            if (pulled || Contents.IsDue && (Contents.Value is null || Contents.Trouble is not null || !range.IsFixed)
+                || Contents.Value is { } shown && _releases.Contents.IsOutdated(shown))
             {
                 _contentsOf = range.Key;
                 await Contents.RunAsync(ct => _releases.Contents.RunAsync(data, range, ct, again: pulled));

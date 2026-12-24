@@ -108,9 +108,16 @@ internal static class Cards
         return button;
     }
 
-    /// <summary>A status, or a dash where nothing is or was.</summary>
-    internal static Control Sign(StatusKind? status)
+    /// <summary>A status, or a dash where nothing is or was; <paramref name="word"/> in its place when there is one.</summary>
+    internal static Control Sign(StatusKind? status, string? word = null)
     {
+        if (word is not null)
+        {
+            var said = Ui.Small(word);
+            said.VerticalAlignment = VerticalAlignment.Top;
+            return said;
+        }
+
         if (status is { } known)
         {
             var icon = Ui.StatusIcon(known);

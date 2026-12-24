@@ -1,12 +1,15 @@
 using System.Net;
 using System.Text.Json;
+using DevOpsDeck.App.Features.Deployments;
 using DevOpsDeck.App.Features.Releases;
 using DevOpsDeck.App.Shared.Design;
+using DevOpsDeck.App.Shared.Lists;
 using DevOpsDeck.App.Shared.Profiles;
 using DevOpsDeck.Phone.Fixtures;
 using DevOpsDeck.Phone.Links;
 using DevOpsDeck.Phone.Team;
 using DevOpsDeck.Phone.Tests.Support;
+using TUnit.Assertions.Enums;
 
 namespace DevOpsDeck.Phone.Tests.Team;
 
@@ -114,6 +117,76 @@ public sealed class TeamPagesTests
         await Assert.That((empty.Opens, empty.Status)).IsEqualTo((null, StatusKind.Neutral));
     }
 
+    /// <summary>
+    /// Every run on its way is told as the desktop tells it: its rules on the same list, with nothing sent from here. The
+    /// list alone would say that a CI build is queued for every environment.
+    /// </summary>
+    [Test]
+    [Arguments("default")]
+    [Arguments("runs-on-their-way")]
+    [Arguments("five-environments")]
+    public async Task The_runs_on_their_way_are_told_as_on_the_desktop(string set)
+    {
+        using var phone = new InventedPhone(time: _watched.Time, fixtures: set);
+        var team = Use(phone, set);
+        var page = team.Deployments!;
+        await (team.Releases?.OpenAsync() ?? page.OpenAsync());
+        await Assert.That(phone.Unanswered).IsEmpty();
+        var (connection, list) = (team.Connection, page.Runs.Value!.List);
+        var profile = connection.Profile;
+        var desktop = DeploymentRules.StateOfAll(DeploymentOverlay.Apply(list, profile, StartedRuns.For(connection)), profile);
+        await Assert.That(CardsOf(page.Targets)).IsEquivalentTo(CardsOf(desktop), CollectionOrdering.Matching);
+        await Assert.That(page.Apps.SelectMany(a => a.Rows).Select(r => r.Card.Spoken).Order()).IsEquivalentTo(CardsOf(desktop).Order(), CollectionOrdering.Matching);
+        await Assert.That(CardsOf(DeploymentRules.StateOfAll(list, profile)).SequenceEqual(CardsOf(desktop))).IsEqualTo(set != "runs-on-their-way");
+        if (team.Releases is not { } releases)
+        {
+            return;
+        }
+
+        // The cells and a version's page speak of the same targets.
+        var deployed = VersionDeployments.Of(desktop, profile);
+        foreach (var row in releases.Groups!.SelectMany(g => g.Rows.Concat(g.Hotfixes)).Where(r => !r.IsNext))
+        {
+            var tag = releases.Versions.Value!.Tags.Single(t => t.Name == row.Name);
+            var lines = row.Cells.Select(c => EnvironmentLine.Of(tag.Version, tag.Date, c.Environment.Name, deployed)).ToList();
+            await Assert.That(row.Cells.Select(c => c.Sentence)).IsEquivalentTo(lines.Select(l => l.Sentence), CollectionOrdering.Matching);
+            await Assert.That(row.Cells.Select(c => c.Status)).IsEquivalentTo(lines.Select(l => l.Ran ? l.Status : (StatusKind?)null), CollectionOrdering.Matching);
+            await Assert.That(team.Release(row.Name)!.Facts.Select(f => f.Text)).IsEquivalentTo(
+                lines.SelectMany(l => l.Ran ? l.Lines.Select(x => x.Text) : [l.Text]).Select(WordText.Capital), CollectionOrdering.Matching);
+        }
+
+        IEnumerable<string> CardsOf(IEnumerable<TargetDeployments> targets) => targets.Select(t => DeploymentCard.Of(t, _watched.Time.GetUtcNow(), page.WhoseIs).Spoken);
+    }
+
+    /// <summary>What the four runs of that set are, one by one.</summary>
+    [Test]
+    public async Task A_run_goes_only_where_it_is_known_to_go()
+    {
+        using var phone = new InventedPhone(fixtures: "runs-on-their-way");
+        var team = Use(phone, "runs-on-their-way");
+        var page = team.Deployments!;
+        await page.OpenAsync();
+        var targets = page.Targets.ToDictionary(t => t.Key);
+        await Assert.That(page.Runs.Value!.List.Runs.Take(4).Select(r => r.Id)).IsEquivalentTo([9184, 9183, 9182, 9181]);
+        var all = page.Targets.SelectMany(t => t.Incoming.Select(d => (t.Key, Run: d)).Concat(t.Superseded.Select(s => (t.Key, Run: s.Deployment)))).ToList();
+
+        // A CI build and a pull request's build are on their way to nowhere, and supersede no approval that waits.
+        await Assert.That(all.Where(d => d.Run.RunId is 9181 or 9182)).IsEmpty();
+        await Assert.That(targets["orders-api/Test"].Incoming.Single().RunId).IsEqualTo(9131);
+        await Assert.That(targets["orders-api/Test"].Superseded.Any(s => s.Deployment.RunId == 9131)).IsFalse();
+
+        // One that was just queued is there before its timeline says anything.
+        await Assert.That(all.Where(d => d.Run.RunId == 9183).Select(d => (d.Key, d.Run.State, d.Run.MayGoTo))).IsEquivalentTo([("orders-api docs/Test", DeployStageState.Queued, (string?)null)]);
+
+        // Of two modes that fit, only what both deploy is sure.
+        await Assert.That(all.Where(d => d.Run.RunId == 9184).Select(d => (d.Key, d.Run.MayGoTo))).IsEquivalentTo([("orders-api/Prod", "Prod"), ("orders-api/Demo", (string?)null)]);
+
+        // What still waits is what the approvals are asked for: nothing was answered, so a return reads nothing more.
+        var requests = phone.Requests.Count;
+        await page.OpenAsync();
+        await Assert.That(phone.Requests.Count - requests).IsEqualTo(1);
+    }
+
     [Test]
     public async Task While_one_waits_a_return_asks_only_for_the_approvals_and_an_answer_reads_the_rest()
     {
@@ -130,6 +203,47 @@ public sealed class TeamPagesTests
         await page.OpenAsync();
         await Assert.That(_watched.Asked.Count).IsGreaterThan(5);
         await Assert.That(page.Apps.SelectMany(a => a.Rows).Any(r => r.Spoken.Contains("waits for you", StringComparison.Ordinal))).IsFalse();
+    }
+
+    /// <summary>A return asks only for the approvals; pulling down meanwhile reads all of it when that is over, once.</summary>
+    [Test]
+    public async Task Pulling_down_during_another_read_reads_everything_after_it()
+    {
+        TaskCompletionSource? hold = null;
+        using var phone = _watched.Open(around: inner => new WaitingNetwork(inner, _ => hold?.Task ?? Task.CompletedTask));
+        var team = Use(phone);
+        await team.Releases!.OpenAsync();
+        var release = team.Release("v2.8.0")!;
+        await release.OpenAsync();
+        var whole = await CountAsync(team.Deployments!.RefreshAsync);
+        await Assert.That(whole).IsGreaterThan(10);
+        await Assert.That(await PulledAsync(team.Deployments.OpenAsync, team.Deployments.RefreshAsync)).IsEqualTo(whole + 1);
+        whole = await CountAsync(team.Releases.RefreshAsync);
+        await Assert.That(await PulledAsync(team.Releases.OpenAsync, team.Releases.RefreshAsync)).IsEqualTo(whole + 1);
+        whole = await CountAsync(release.RefreshAsync);
+        await Assert.That(await PulledAsync(release.OpenAsync, release.RefreshAsync)).IsEqualTo(whole + 1);
+
+        // The read that runs is the page's of another tab.
+        whole = await CountAsync(team.Releases.RefreshAsync);
+        await Assert.That(await PulledAsync(team.Deployments.OpenAsync, team.Releases.RefreshAsync)).IsEqualTo(whole + 1);
+
+        async Task<int> CountAsync(Func<Task> read)
+        {
+            _watched.Clear();
+            await read();
+            return _watched.Asked.Count;
+        }
+
+        Task<int> PulledAsync(Func<Task> open, Func<Task> pull) => CountAsync(async () =>
+        {
+            hold = new();
+            var opened = open();
+            var pulled = Task.WhenAll(pull(), pull());
+            await Assert.That(pulled.IsCompleted).IsFalse();
+            hold.SetResult();
+            hold = null;
+            await Task.WhenAll(opened, pulled);
+        });
     }
 
     [Test]
@@ -339,6 +453,90 @@ public sealed class TeamPagesTests
         await page.RefreshAsync();
         await Assert.That(page.Versions.ReadAt!.Value).IsGreaterThan(first!.Value);
         await Assert.That(page.ReadAt).IsEqualTo(first);
+    }
+
+    /// <summary>After any failure, not only without a network, what stays on the screen says since when it is.</summary>
+    [Test]
+    [Arguments(HttpStatusCode.Unauthorized)]
+    [Arguments(HttpStatusCode.Forbidden)]
+    [Arguments(HttpStatusCode.InternalServerError)]
+    [Arguments(HttpStatusCode.TooManyRequests)]
+    public async Task What_could_not_be_read_again_says_since_when_it_is(HttpStatusCode refused)
+    {
+        var fails = "";
+        using var phone = _watched.Open(path => fails.Split(' ', StringSplitOptions.RemoveEmptyEntries).Any(path.Contains) ? new HttpResponseMessage(refused) : null);
+        var team = Use(phone);
+        var (deployments, releases, release) = (team.Deployments!, team.Releases!, team.Release("v2.8.0")!);
+        await release.OpenAsync();
+        await Assert.That((deployments.Old, releases.Old, release.Old, release.OldContents)).IsEqualTo((null, null, null, null));
+        var first = Trouble.Clock(_watched.Time.GetUtcNow(), _watched.Time);
+
+        // Only where they are: the versions are of now.
+        fails = "/_apis/build/";
+        _watched.Time.Advance(TimeSpan.FromMinutes(30));
+        await release.RefreshAsync();
+        await Assert.That(deployments.Old).IsEqualTo($"These are from {first}.");
+        await Assert.That(releases.Old).IsEqualTo($"Where they are deployed is from {first}.");
+        await Assert.That((release.Old, release.OldContents)).IsEqualTo(($"Where it is deployed is from {first}.", null));
+
+        // Both, and another day.
+        fails = "/_apis/";
+        _watched.Time.Advance(TimeSpan.FromDays(1));
+        await releases.RefreshAsync();
+        await Assert.That(deployments.Old).IsEqualTo($"These are from {(first.Contains(' ', StringComparison.Ordinal) ? first : $"yesterday {first}")}.");
+        await Assert.That(releases.Old!).StartsWith("The versions are from yesterday ").And.Contains(", where they are deployed from yesterday ");
+
+        // Until all of it is read again.
+        fails = "";
+        _watched.Time.Advance(TimeSpan.FromHours(1));
+        await release.RefreshAsync();
+        await Assert.That((deployments.Old, releases.Old, release.Old, release.OldContents)).IsEqualTo((null, null, null, null));
+    }
+
+    [Test]
+    public async Task What_is_in_a_version_says_since_when_it_is_too()
+    {
+        var fails = false;
+        using var phone = _watched.Open(path => fails && path.EndsWith("/commitsbatch", StringComparison.Ordinal) ? new HttpResponseMessage(HttpStatusCode.InternalServerError) : null);
+        var release = Use(phone).Release("v2.8.0")!;
+        await release.OpenAsync();
+        var first = Trouble.Clock(_watched.Time.GetUtcNow(), _watched.Time);
+        fails = true;
+        _watched.Time.Advance(TimeSpan.FromMinutes(5));
+        await release.RefreshAsync();
+        await Assert.That((release.Old, release.OldContents, release.Items.Count)).IsEqualTo((null, $"What is in it is from {first}.", 8));
+    }
+
+    /// <summary>A link opens the page alone, so it says itself that what it shows was kept; the first read ends that.</summary>
+    [Test]
+    public async Task A_version_from_what_was_kept_says_since_when_it_is_until_it_is_read()
+    {
+        using var phone = _watched.Open();
+        await Use(phone).Releases!.OpenAsync();
+        await phone.Store.InUse;
+        var first = Trouble.Clock(_watched.Time.GetUtcNow(), _watched.Time);
+        _watched.Time.Advance(TimeSpan.FromMinutes(5));
+        phone.Session.Use(ProfileOf("default"));
+        await phone.Session.ShowStoredTeamAsync();
+        var release = phone.Session.Team!.Release("v2.8.0")!;
+        await Assert.That(release.Old).IsEqualTo($"This is from {first}.");
+        await release.OpenAsync();
+        await Assert.That(release.Old).IsNull();
+    }
+
+    /// <summary>One that an environment went past is not one that nothing deployed: the desktop writes "skipped", never a dash.</summary>
+    [Test]
+    public async Task A_skipped_version_says_so()
+    {
+        using var phone = new InventedPhone();
+        var team = Use(phone);
+        await team.Releases!.OpenAsync();
+        var cells = team.Releases.Groups!.SelectMany(g => g.Rows.Concat(g.Hotfixes)).SelectMany(r => r.Cells.Select(c => (r.Name, Cell: c))).ToList();
+        var skipped = cells.Where(c => c.Cell.Sentence.StartsWith("skipped", StringComparison.Ordinal)).ToList();
+        await Assert.That(skipped.Select(c => $"{c.Name} {c.Cell.Environment.Name}")).Contains("v2.6.3 Prod");
+        await Assert.That(skipped.All(c => c.Cell is { Word: "skipped", Status: null })).IsTrue();
+        await Assert.That(cells.Except(skipped).All(c => c.Cell.Word is null)).IsTrue();
+        await Assert.That(team.Release("v2.6.3")!.Facts.Single(f => f.Environment.Name == "Prod").Text).IsEqualTo("Skipped");
     }
 
     [Test]

@@ -16,6 +16,7 @@
     <None Include="..\..\fixtures\other-team\**" Link="fixtures\other-team\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\fixtures\two-projects\**" Link="fixtures\two-projects\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\fixtures\five-environments\**" Link="fixtures\five-environments\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\fixtures\runs-on-their-way\**" Link="fixtures\runs-on-their-way\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <!-- A data folder written by the last version before several projects (UpgradeTests). -->
     <None Update="Upgrade\one-project\**" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\profiles\example.profile.json" Link="profiles\example.profile.json" CopyToOutputDirectory="PreserveNewest" />

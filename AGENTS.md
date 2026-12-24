@@ -129,6 +129,7 @@ fixtures/work-items-only/       the default set for a person who may only see wo
 fixtures/other-team/            a second project whose team works in another way: its own process, no profile (generated)
 fixtures/five-environments/     that team with a profile of five environments with long names (generated)
 fixtures/two-projects/          the default set with that team's project as a second one of the organisation
+fixtures/runs-on-their-way/     the default set with unfinished runs that the app did not start (generated)
 fixtures/stress/                three invented pull requests with many threads and files, for --timing-probe (generated)
 profiles/                       example.profile.json (invented)
 docs/design/                    the eighteen committed pictures and app-icon-sizes.png (see "Screenshots")
@@ -153,6 +154,7 @@ tools/
                                 make_stress.py: writes fixtures/stress (fixed seed, so it is the same every run);
                                 make_other_team.py: writes fixtures/other-team;
                                 make_five_environments.py: writes fixtures/five-environments;
+                                make_runs_on_their_way.py: writes fixtures/runs-on-their-way;
                                 make_workitem_details.py: the work item pane's texts, relations and comments;
                                 make_workitem_environments.py: the work items' environment fields and links;
                                 make_diff_4821.py: !4821's file contents for the diff viewer;

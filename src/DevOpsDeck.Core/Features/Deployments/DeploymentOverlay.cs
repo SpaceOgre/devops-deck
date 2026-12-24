@@ -12,6 +12,22 @@ namespace DevOpsDeck.App.Features.Deployments;
 public static class DeploymentOverlay
 {
     /// <summary>
+    /// Each target's state from the last list read, in profile order: what every screen that shows a target goes through, on
+    /// the desktop and on the phone. A list cached by an older version of the app holds stages that mean something else, so
+    /// nothing is told from it.
+    /// </summary>
+    /// <param name="read">The last list read (or cached), as it was read.</param>
+    /// <param name="profile">The profile that names the targets.</param>
+    /// <param name="started">What the app sent; none for one that only reads.</param>
+    /// <param name="answered">What the app answered an approval with, or null for one it did not answer.</param>
+    public static IReadOnlyList<TargetDeployments> TargetsOf(
+        DeploymentList read, ConnectionProfile profile, StartedRuns started, Func<Guid, ApprovalAnswer?> answered)
+    {
+        ArgumentNullException.ThrowIfNull(read);
+        return DeploymentRules.StateOfAll(WithAnswers(Apply(read.IsCurrent ? read : DeploymentList.Empty, profile, started), answered), profile);
+    }
+
+    /// <summary>
     /// The list the targets are worked out from. <paramref name="read"/> is the last list read; a run the app started is
     /// dropped from <paramref name="started"/> once the list shows it finished.
     /// </summary>

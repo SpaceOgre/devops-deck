@@ -11,11 +11,12 @@ namespace DevOpsDeck.Phone.Team;
 /// <summary>What became of a version in one environment: an icon, or a dash where nothing deployed it.</summary>
 /// <param name="Environment">The environment.</param>
 /// <param name="Status">The icon; null: a dash.</param>
+/// <param name="Word">What stands in place of the dash: that the environment went past it to a higher patch; else null.</param>
 /// <param name="Sentence">The same in words, for a screen reader.</param>
-public sealed record ReleaseCell(EnvironmentName Environment, StatusKind? Status, string Sentence)
+public sealed record ReleaseCell(EnvironmentName Environment, StatusKind? Status, string? Word, string Sentence)
 {
     internal static ReleaseCell Of(EnvironmentLine line, ConnectionProfile profile) =>
-        new(EnvironmentName.Of(profile, line.Environment), line.Ran ? line.Status : null, line.Sentence);
+        new(EnvironmentName.Of(profile, line.Environment), line.Ran ? line.Status : null, line.State == ReleaseCellState.Skipped ? TargetFact.WordOf(line.State) : null, line.Sentence);
 }
 
 /// <summary>A version in the list.</summary>
@@ -71,7 +72,7 @@ public sealed class ReleasesPage
     private IReadOnlyList<ReleaseSection> _sections = [];
     private Guid? _nextEarlier;
     private Guid? _nextLater;
-    private Task? _reading;
+    private readonly ReadTurn _turn;
     private bool _isStopped;
 
     internal ReleasesPage(ActiveConnection connection, DeploymentsPage? deployments, ISnapshotStore store, TimeProvider time)
@@ -83,6 +84,7 @@ public sealed class ReleasesPage
         Deployments = ReleaseAttempts.NeedsDeployments(connection) ? deployments : null;
         Contents = new LoadVersionContents(connection, store, time);
         Versions = new(ReadSubject.Versions, time);
+        _turn = new(ReadAsync);
         Versions.Changed += Work;
         Deployments?.Changed += Work;
     }
@@ -127,6 +129,9 @@ public sealed class ReleasesPage
 
     public PlaceLine Line => DeploymentsPage.LineOf(Versions, _time, ReadAt);
 
+    /// <summary>Since when what is shown is, once the versions or where they are could not be read again; else null.</summary>
+    public string? Old => OldText(ofOne: false);
+
     internal ActiveConnection Connection { get; }
 
     /// <summary>What the versions hold; it keeps what does not change.</summary>
@@ -153,10 +158,10 @@ public sealed class ReleasesPage
     }
 
     /// <summary>Reads the versions, and where they are deployed, when they are due.</summary>
-    public Task OpenAsync() => ReadAsync(pulled: false);
+    public Task OpenAsync() => _turn.Start(pulled: false);
 
     /// <summary>Reads both again (pulled down).</summary>
-    public Task RefreshAsync() => ReadAsync(pulled: true);
+    public Task RefreshAsync() => _turn.Start(pulled: true);
 
     public void ShowEarlier() => Show(_nextEarlier, _opened);
 
@@ -178,6 +183,21 @@ public sealed class ReleasesPage
             : null;
     }
 
+    /// <summary><see cref="Old"/>, or the same for the page of one version, which says it also of what the phone kept and has not read yet.</summary>
+    internal string? OldText(bool ofOne)
+    {
+        var versions = Versions is { Value: not null, ReadAt: { } v } && (Versions.Trouble is not null || ofOne && Versions.IsStored) ? Trouble.Clock(v, _time) : null;
+        var runs = AreDeploymentsKnown && Deployments!.Runs is { ReadAt: { } r } read && (read.Trouble is not null || ofOne && read.IsStored) ? Trouble.Clock(r, _time) : null;
+        return (versions, runs) switch
+        {
+            (null, null) => null,
+            (null, _) => $"Where {(ofOne ? "it is" : "they are")} deployed is from {runs}.",
+            _ when runs == versions || !AreDeploymentsKnown => $"{(ofOne ? "This is" : "These are")} from {versions}.",
+            (_, null) => $"The versions are from {versions}.",
+            _ => $"The versions are from {versions}, where {(ofOne ? "it is" : "they are")} deployed from {runs}.",
+        };
+    }
+
     internal void Stop()
     {
         _isStopped = true;
@@ -197,12 +217,7 @@ public sealed class ReleasesPage
 
     private Task ReadAsync(bool pulled)
     {
-        if (_reading is { IsCompleted: false } running)
-        {
-            return running;
-        }
-
-        return _isStopped ? Task.CompletedTask : _reading = Task.WhenAll(VersionsAsync(), (pulled ? Deployments?.RefreshAsync() : Deployments?.OpenAsync()) ?? Task.CompletedTask);
+        return _isStopped ? Task.CompletedTask : Task.WhenAll(VersionsAsync(), (pulled ? Deployments?.RefreshAsync() : Deployments?.OpenAsync()) ?? Task.CompletedTask);
 
         async Task VersionsAsync()
         {

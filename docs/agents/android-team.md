@@ -28,15 +28,26 @@ are no tabs, and Settings says what a profile would give. What they say is the d
 `DeploymentCard`, `ReleaseGroups`, `EnvironmentLine`, `ReleaseAttention`, `VersionContentsWords`
 ([Deployments and Releases](deployments-releases.md), [the cards](deployment-cards.md)). Never a rule or a word of the phone's own.
 
+**A target's state comes from one place**, `DeploymentOverlay.TargetsOf`, which the desktop's `DeploymentLists` calls too:
+`DeploymentsPage.Targets` is its only caller here, and the cards, the cells, a version's page and the check that an approval
+was answered all take it from there. Never `DeploymentRules.StateOfAll` on the list as it was read: an unfinished CI or pull
+request build has every deploy stage pending, and would be "queued" for production and supersede what waits.
+
 - **Deployments** (`DeploymentsPage`) has a card for each app and in it a row for each environment, in the profile's order:
   what runs there, and under it everything in flight and what went wrong. A target without a deployment among the runs
   read is "not known". **A tap opens the run of the first line**, else the one that runs there (`DeploymentCard.RunId`); a
   run that was deleted opens nothing.
 - **Releases** (`ReleasesPage`) has the sprints that matter now with their versions, and a column for each environment. Where
   the columns would take more than about half of the width (many or long names, the largest text), each environment is
-  named under its version instead: no name is cut. "Updated" is the older time of the versions and the deployments.
-- **When the deployments cannot be read** the versions are there without columns, and a line says that it is not known
+  named under its version instead: no name is cut. An environment that went past a version says "skipped", never a dash.
+  "Updated" is the older time of the versions and the deployments.
+- **When the deployments could never be read** the versions are there without columns, and a line says that it is not known
   where they are. Nothing then says "not deployed".
+- **What is old says so.** After any read that failed, what was read or stored before stays, columns too, under a line with its
+  time ("These are from yesterday 16:40.", "Where they are deployed is from 10:31."): `Old` of each page. A version's page
+  says it also of what the phone kept, until the first read is in.
+- **Pulling down** always reads everything: while another read runs, which may ask for the approvals alone, it waits for that
+  one (`ReadTurn`).
 - **A version** (`ReleasePage`): what needs attention, each environment, and its work items. "Open in browser to approve"
   opens the run, one button for each run that waits for me. "Waiting for 2h" counts from the approval, and is left out
   when that is not known. No button starts or answers anything.
@@ -51,11 +62,12 @@ are no tabs, and Settings says what a profile would give. What they say is the d
   without Build keeps the versions, and one without Code the deployments.
 - **Stored**, with the switch and in the place of [the lists](android.md#what-is-stored): of the deployments the runs of the profile's
   pipelines (number, branch, tags, stages, times, and the values a run was started with, which the profile's `when`
-  compares); of the versions the tags, their dates and the sprints; of a version's contents what never changes between two
-  tags. Whose approval waits is never stored.
+  compares); of the versions the tags, their dates and the sprints. What is in a version is kept in memory only, and whose
+  approval waits is never stored.
 
 ## Trying it
 
 A fixture build has no profile at its start. Push `fixtures/default/team.profile.json` to the emulator's Download folder and
 choose it in Settings. `-p:PhoneFixtureFolder=<folder>` makes a fixture build of another set, which has to be complete in
-itself: the tests follow a manifest's `basedOn`, the build does not.
+itself: the tests follow a manifest's `basedOn`, the build does not. `fixtures/runs-on-their-way` has the unfinished runs that
+the default set lacks ([its runs](running-and-screenshots.md#another-teams-fixtures)).
