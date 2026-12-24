@@ -21,6 +21,8 @@ namespace DevOpsDeck.App.Tests.Features;
 /// The request counts the guides in docs/agents/ state for the default fixture, the first refresh and the next one, so a change that
 /// asks Azure DevOps for more than it says fails here.
 /// </summary>
+// As in the app, all that comes back from a read runs on one thread: on the thread pool two loads can meet halfway.
+[TestExecutor<DedicatedThreadExecutor>]
 public class RequestCountTests
 {
     [Test]
@@ -428,7 +430,7 @@ public class RequestCountTests
 
     // A job waiting to start, in a run still in progress, is followed too.
     [Test]
-    public Task A_job_beside_waiting_to_start_is_followed_while_its_run_is_in_progress() => OneThread.RunAsync(async () =>
+    public async Task A_job_beside_waiting_to_start_is_followed_while_its_run_is_in_progress()
     {
         using var fixtures = new DefaultFixtures(withApprovals: false);
         using var test = fixtures.Services();
@@ -442,7 +444,7 @@ public class RequestCountTests
         await Assert.That(tab.IsFollowing).IsTrue();
         await TickAsync(test, tab);
         await Assert.That(Timelines(fixtures)).IsEqualTo(timeline + 1);
-    });
+    }
 
     // An interval that ended just as the tab was hidden (its continuation waiting for the UI thread behind the
     // hide) read the timeline anyway.
