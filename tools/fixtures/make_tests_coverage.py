@@ -29,7 +29,8 @@ The builds:
   three top folders, lines only, no blocks), which the Coverage tab shows as a folder tree.
 
 Besides, results-30451-top1/-last.json and results-30454-top1/-last.json name 9117's two test runs without failures
-(the failed ones answer both ends with their failed results).
+(the failed ones answer both ends with their failed results), and results-30480-* and results-30490-* the one test run of 9145
+and of 9120, which the phone names too (the desktop names a test run only when there are several).
 
 The manifest lines that answer them are written by hand (the "Test results and coverage" block in
 fixtures/default/manifest.json).
@@ -269,6 +270,13 @@ def main():
                                                 "Sample.Search.Contract.Tests.dll"))
     write("results-30454-last.json", one_result(30454, 100248, "Sample.Search.Contract.Tests", "PagingContractTests", "Cursor_is_opaque",
                                                 "Sample.Search.Contract.Tests.dll"))
+
+    # The only test runs of 9145 and 9120: the phone lists them by name.
+    for run, last in ((30480, 1204), (30490, 640)):
+        write(f"results-{run}-top1.json", one_result(run, 100401, "Sample.Orders.Domain.Tests", "OrderTests", "Adds_a_line",
+                                                     "Sample.Orders.Domain.Tests.dll"))
+        write(f"results-{run}-last.json", one_result(run, 100400 + last, "Sample.Orders.Domain.Tests", "OrderTotalsTests", "Rounds_to_the_cent",
+                                                     "Sample.Orders.Domain.Tests.dll"))
 
     # 9111: search-indexer CI, succeeded: three result files published under one title.
     write("runs-9111.json", listing([

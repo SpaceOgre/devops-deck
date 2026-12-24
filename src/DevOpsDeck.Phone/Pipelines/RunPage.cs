@@ -15,8 +15,8 @@ public sealed record LogPlace(JobSnapshot Job, StepSnapshot? Step)
 }
 
 /// <summary>
-/// One pipeline run: itself and its stages (2 requests, and 1 for each stage an approval stopped), and when a job failed its
-/// tests (1, and 1 for each test run with failures, at most 5). While a stage waits, each time it is opened asks who for (1).
+/// One pipeline run: itself and its stages (2 requests, and 1 for each stage an approval stopped), and the numbers of its
+/// tests (1; the tests themselves are read by <see cref="Results"/>). While a stage waits, each time it is opened asks who for (1).
 /// A finished run keeps its stages and tests while it is the
 /// same: coming back to it reads only the run. Kept in memory only.
 /// </summary>
@@ -28,7 +28,6 @@ public sealed class RunPage
     private readonly TimeProvider _time;
     private readonly HashSet<string> _toggled = [];
     private DateTimeOffset? _stagesOf;
-    private DateTimeOffset? _testsOf;
     private Task? _reading;
     private bool _isClosed;
 
@@ -47,6 +46,7 @@ public sealed class RunPage
         Stages.Changed += OnChanged;
         Tests.Changed += OnChanged;
         Approvals.Changed += OnChanged;
+        Results = new(this, connection, time);
     }
 
     public event Action? Changed;
@@ -57,8 +57,21 @@ public sealed class RunPage
 
     public Load<IReadOnlyList<StageSnapshot>> Stages { get; }
 
-    /// <summary>The failed tests; read only when a job failed (<see cref="WantsTests"/>).</summary>
-    public Load<RunTests> Tests { get; }
+    /// <summary>Its test runs with their numbers, and none of their tests (<see cref="WantsTests"/>).</summary>
+    public Load<OfRun<RunTests>> Tests { get; }
+
+    /// <summary>What its page of tests shows. Kept with the run, so opening it again reads nothing new of a finished one.</summary>
+    public TestsPage Results { get; }
+
+    /// <summary>The numbers of its tests, when they are of the run as it is now: not of the attempt before a rerun.</summary>
+    public RunTests? TestNumbers => Tests.Value is { } read && IsNow(read) ? read.Value : null;
+
+    /// <summary>The line for its tests; null when it has none to speak of, or nothing of the run was read.</summary>
+    public TestsLine? TestsLine =>
+        TestNumbers is { } tests ? tests.IsEmpty ? null : TestWords.Line(tests, Run.Value!.IsActive)
+        : !WantsTests ? null
+        : Tests is { Trouble: { } trouble, IsReading: false } ? new(null, trouble.Text)
+        : Run.Trouble is null && Stages.Trouble is null ? new(null, "Reading") : null;
 
     /// <summary>
     /// The approvals that wait, read only while a stage of this run does. Asked at every return: the answer is given in the
@@ -77,7 +90,8 @@ public sealed class RunPage
     /// <summary>Its page in the browser, known from its id alone.</summary>
     public Uri Address => PipelineRunAddress.Url(_connection, Id);
 
-    public RunProblem? Problem => Shown is { } run ? RunWords.Problem(run, Tests.Value) : null;
+    /// <summary>What stopped it. Of its tests only how many failed, once it ended.</summary>
+    public RunProblem? Problem => Shown is { } run ? RunWords.Problem(run, run.IsActive ? null : Results.Failed ?? TestNumbers) : null;
 
     /// <summary>
     /// The stages that wait for an approval, those that wait for me first. Whose it is comes only from <see cref="Approvals"/>,
@@ -98,13 +112,11 @@ public sealed class RunPage
         }
     }
 
-    /// <summary>Its tests can say why it failed: a job of it failed, or it ended with only a part succeeded.</summary>
-    public bool WantsTests => Run.Value is { IsActive: false } run && (HasFailedJob || run.Result == RunResult.PartiallySucceeded);
+    /// <summary>It can have test results: it ended, or something of it has started.</summary>
+    public bool WantsTests => Run.Value is { } run && (!run.IsActive || (Stages.Value ?? []).Any(s => s.State != StageState.Pending));
 
-    /// <summary>Whether its page has a part for the failed tests: of a run that partly succeeded only when there are any.</summary>
-    public bool ShowsTests => WantsTests && (HasFailedJob || Tests.Trouble is not null || Tests.Value is { HasFailures: true });
-
-    private bool HasFailedJob => (Stages.Value ?? []).Any(s => s.FailedJobs.Count > 0);
+    // They were not read yet, or of another attempt; or they can be others in a while: the run goes on, or publishes them late.
+    private bool AreTestsDue => TestNumbers is not { } tests || Tests.IsDue && (Run.Value!.IsActive || tests.AnyInProgress || tests.IsEmpty && MayStillPublish);
 
     private IEnumerable<StageSnapshot> WaitingStages => Shown is { IsActive: true } run ? (run.Stages ?? []).Where(s => s.AwaitingApproval) : [];
 
@@ -158,9 +170,17 @@ public sealed class RunPage
         Stages.Stop();
         Tests.Stop();
         Approvals.Stop();
+        Results.Close();
     }
 
-    private void OnChanged() => Changed?.Invoke();
+    /// <summary>Azure DevOps shows tests and coverage a little after a run ended.</summary>
+    internal bool MayStillPublish => Run.Value is { FinishedAt: { } end } && _time.GetUtcNow() - end < RunTestRules.PublishWindow;
+
+    /// <summary>Whether what was read is of the run as it is now.</summary>
+    internal bool IsNow<T>(OfRun<T> read) => Run.Value is { } run && read.End == run.FinishedAt;
+
+    /// <summary>The page of tests changed; it is drawn from this one's news.</summary>
+    internal void OnChanged() => Changed?.Invoke();
 
     private void Toggle(string key)
     {
@@ -212,10 +232,10 @@ public sealed class RunPage
                 return;
             }
 
-            if (WantsTests && (pulled || Tests.Trouble is null ? Tests.Value is null || pulled || _testsOf != _stagesOf : Tests.IsDue)
-                && await Tests.RunAsync(ct => RunTestRules.ReadTestsAsync(_connection, Id, RunTestRules.MaxFailedShown, ct)))
+            if (WantsTests && (pulled || (Tests.Trouble is null ? AreTestsDue : Tests.IsDue)))
             {
-                _testsOf = _stagesOf;
+                var end = Run.Value!.FinishedAt;
+                await Tests.RunAsync(async ct => new OfRun<RunTests>(await RunTestRules.ReadTestRunsAsync(_connection, Id, ct), end));
             }
         }
 

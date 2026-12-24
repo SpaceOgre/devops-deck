@@ -11,12 +11,9 @@ using DevOpsDeck.PhoneUi.Controls;
 
 namespace DevOpsDeck.PhoneUi.Screens;
 
-/// <summary>One pipeline run: what failed first, its stages with their jobs and steps, and the failed tests. It only shows.</summary>
+/// <summary>One pipeline run: what failed first, the numbers of its tests, and its stages with their jobs and steps. It only shows.</summary>
 internal sealed class RunView : ScreenView
 {
-    // A run can have hundreds of failed tests; the browser has a page for them.
-    private const int MostTests = 50;
-    private const int MostLinesOfATest = 6;
     private const int MostOfAnError = 200;
 
     private readonly Shell _shell;
@@ -87,6 +84,11 @@ internal sealed class RunView : ScreenView
             parts.Add(Part("problem", [problem], () => RunRows.Box(problem.Title, [.. problem.Lines.Select(l => Ui.Small(l, "Text.Secondary"))], problem.Status)));
         }
 
+        if (_page.TestsLine is { } tests)
+        {
+            parts.Add(Part("tests", [tests], () => Tests(tests)));
+        }
+
         if (run?.Stages is { Count: > 0 } stages)
         {
             var hasStages = !run.HasOnlyImplicitStage;
@@ -100,11 +102,6 @@ internal sealed class RunView : ScreenView
         else if (trouble is null)
         {
             parts.Add(Part("reading", [], () => Line("Reading")));
-        }
-
-        if (_page.ShowsTests)
-        {
-            parts.Add(Part("tests", [_page.Tests.Value, _page.Tests.IsReading && _page.Tests.Value is null, _page.Tests.Trouble], Tests));
         }
 
         Fill(_body, parts);
@@ -267,48 +264,21 @@ internal sealed class RunView : ScreenView
         return row;
     }
 
-    private StackPanel Tests()
+    // The numbers alone: what failed is on their page.
+    private Control Tests(TestsLine line)
     {
-        var tests = _page.Tests.Value;
-        var section = new StackPanel { Children = { Ui.Section("Failed tests", tests is { FailedTotal: > 0 and var failed } ? Ui.Count((int)failed) : null) } };
-        if (_page.Tests is { Trouble: { } trouble, IsReading: false })
+        var words = Ui.Small(line.Text, "Text.Secondary");
+        if (line.Failed is { } failed)
         {
-            // It is only these: the run and its stages were read.
-            section.Children.Add(TroubleBanner(trouble));
-        }
-        else if (tests is null)
-        {
-            section.Children.Add(Line("Reading"));
+            words.Text = null;
+            words.Inlines!.Add(new Avalonia.Controls.Documents.Run(failed).Token(Avalonia.Controls.Documents.TextElement.ForegroundProperty, "Status.Failed.Foreground"));
+            words.Inlines.Add(line.Whole[failed.Length..]);
         }
 
-        if (tests is null)
-        {
-            return section;
-        }
-
-        if (tests.Failed.Count == 0)
-        {
-            section.Children.Add(Line(tests.IsEmpty ? "It published no test results." : tests.FailedTotal > 0 ? "They could not be listed. The browser has them." : "No test failed."));
-        }
-
-        section.Children.AddRange(tests.Failed.Take(MostTests).Select(t =>
-        {
-            var message = string.IsNullOrWhiteSpace(t.Message) ? null : t.Message.Trim();
-            var words = message is null ? null : Ui.Small(message, "Text.Secondary");
-            if (words is not null)
-            {
-                words.MaxLines = MostLinesOfATest;
-                words.TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis;
-            }
-
-            return Ui.ListRow(null, Ui.Text(t.Name), words, t.Name, null);
-        }));
-        if (tests.FailedTotal > Math.Min(tests.Failed.Count, MostTests) && tests.Failed.Count > 0)
-        {
-            section.Children.Add(Line($"The first {Ui.Count(Math.Min(tests.Failed.Count, MostTests))} are shown. The browser has all of them."));
-        }
-
-        return section;
+        var content = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = Sizes.Gap };
+        content.Children.Add(Ui.Beside(Ui.Icon("Icon.Phone.Tests", colour: "Text.Accent"), Ui.Column(Sizes.SmallGap, Ui.Text("Tests", bold: true), words)));
+        content.Children.Add(Ui.Icon("Icon.ChevronRight", Sizes.SmallIcon, "Text.Muted").At(column: 1));
+        return Ui.RowOf(content, $"Tests, {line.Whole}", () => _shell.Navigation.Push(new TestsScreen(_page.Id)));
     }
 
     private void Open(int log) => _shell.Navigation.Push(new LogScreen(_page.Id, log));

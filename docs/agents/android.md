@@ -77,7 +77,7 @@ Measured on the fixtures. Only what is on the screen is read; nothing in the bac
 | My work | 2 lists, 3 for each pull request in them, 1 for the sprints, 1 query and 1 or 2 batches of work items, 2 for each work item type not seen before; 1 for who is signed in while that is not known. The fixtures' 7 pull requests and 9 work items: 36. And [what waits and what failed](#what-my-work-has-of-them): 15, then 2 at each refresh | Opened or come back to when what is shown is older than 2 minutes; pulled down |
 | A whole list from My work | None of its own: it shows what My work holds | As My work |
 | Pipelines | 1 list (at most 200 runs of the last 7 days), and the stages of the runs that are not known yet. The fixtures' 24 runs: 18. Mine, Everyone, a pipeline: none | As My work |
-| A run | 1 for itself and 1 for its stages, 1 for each stage an approval stopped, 1 for its test runs when a job of it failed or it partly succeeded and 1 for each of those with failures (at most 5). 1 more for its stages when it ended between the two answers. A finished one after that: 1, while it did not finish again. **While a stage waits**, 1 for the approvals at every return, and the run again when the approval is gone | As a pull request |
+| A run | 1 for itself and 1 for its stages, 1 for each stage an approval stopped, and 1 for the numbers of its tests once something of it has started, whether it went well or not. 1 more for its stages when it ended between the two answers. A finished one after that: 1, while it did not finish again. **While a stage waits**, 1 for the approvals at every return, and the run again when the approval is gone | As a pull request |
 | A step's log | 1; 3 when it is over 2 MB, and at most 6 when its last lines are much longer than its first. None again for a finished step | Opened, or pulled down |
 | Deployments ([with a profile](android-team.md)) | The runs lists of the targets' pipelines, the unfinished runs, and the stages not known yet; the approvals when one waits. The fixtures' 9 targets: 32, then 14 at a refresh. **While an approval waits**, 1 at every return, and all of it when that approval is gone | As My work |
 | Releases (with a profile) | The sprints, the repositories, the tags with their dates, and the deployments as above. The fixtures: 38 as the first thing read, 7 after Deployments; 16 at a refresh. Another sprint, older versions: none | As My work |
@@ -130,7 +130,7 @@ Every rule and word is the desktop's, from Core ([Pipelines](pipelines.md), [Log
   else is closed until it is tapped; under a closed stage that failed stand its failed steps, which open their logs. A stage that has not started
   has a neutral mark (the desktop's is the clock), so that it does not look like one that waits for somebody. "With issues" keeps the desktop's
   mark, the same clock: the design system has one mark in that colour. A stage that a rejection or a time-out stopped says by whom and when. The run is found by its id in the answer,
-  never as the first of it. A run that partly succeeded shows failed tests when there are any, as on the desktop.
+  never as the first of it. Its tests: [Tests on the phone](android-tests.md).
 - **Whose approval it is** (`RunPage.Waits`) comes only from the approvals read for this page, by `StageSnapshot.WaitingApprovalId`: at every
   return, because the answer is given in the browser a moment before, and a second approver may still be waited for. Mine comes first, the other
   stages that wait after it. Not read, or from an older list, the page says only that it waits. My work drops what this read no longer has.
@@ -150,16 +150,17 @@ Rows whose last read failed say from when they are, and a list of approvals that
 
 ### A token without the scopes, and a person without access
 
-- **Two scopes, both optional**: Build (Read) for runs, stages, logs and approvals, Test Management (Read) for the failed tests. A token
+- **Two scopes, both optional**: Build (Read) for runs, stages, logs and approvals, Test Management (Read) for the tests and their coverage. A token
   made before the phone had pipelines works as it did: it loses these pages only (`PipelinesTests`).
-- The Pipelines page, or the failed tests of a run, then names the scope and has the button for a new token. My work says it in one quiet line at its end, never as a
+- The Pipelines page, or the "Tests" row of a run, then names the scope and has the button for a new token. My work says it in one quiet line at its end, never as a
   banner.
 - **Azure DevOps answers a missing scope and a missing permission alike**, so the words name both. After two refusals in a row My work
   stops asking ([the rule](limited-access.md#when-something-is-left-out)); the phone counts a 401 as well, for a token without the scope. No other failure counts. A
   successful read of the Pipelines page, which stays in the bar so that there is a way back, begins again.
 - While runs are refused, a link to one goes to the browser.
 - **What it rests on.** Documented (REST 7.1, read 2026-12-24): `vso.build` for the runs, a timeline, a log, the approvals and the checks
-  behind one, and `vso.test` for test runs and results. Not tried with a real token that has only these.
+  behind one, and `vso.test` for test runs, results and Get Build Code Coverage. That the coverage's
+  short form needs the same is [assumed](platform.md#test-results-and-coverage-client). Not tried with a real token that has only these.
 
 ## Sprints, work items and search
 
@@ -235,7 +236,7 @@ them.
 - **The check** asks who the token belongs to first. That needs no scope, so a refused token is told apart from a missing
   scope: after it, 401 and 403 both mean a scope (or access) that is missing. Code, Work Items, and Project and Team are
   needed; without Graph or Identity the app shows initials, or mentions without a name, and without Build or Test Management
-  [no pipelines or no failed tests](#a-token-without-the-scopes-and-a-person-without-access). It cannot see whether a token can
+  [no pipelines or no test results](#a-token-without-the-scopes-and-a-person-without-access). It cannot see whether a token can
   also write, says so, and names the two [optional permissions](android-writing.md#the-permissions).
 - **Nothing is chosen for the person**: with several projects and none in the link, the project is theirs to choose.
 - **A new token** keeps the settings and the screens that were open. **Another project** uses the stored token. The

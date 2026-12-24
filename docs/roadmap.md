@@ -13,7 +13,7 @@ What is planned, in rough order. It is a direction and not a promise, and it has
 
 ## Next
 
-- **The phone app**: the test results of a run, the wiki to read, and approving or rejecting a deployment with your fingerprint.
+- **The phone app**: the wiki to read, and approving or rejecting a deployment with your fingerprint.
 - **Images in comments, descriptions and wiki pages**: paste one, drop it or choose a file, on the desktop first and then on the phone.
 - **The library of variable groups**: showing them, then editing them.
 

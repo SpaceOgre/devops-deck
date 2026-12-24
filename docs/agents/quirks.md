@@ -170,7 +170,7 @@ what a team's own pipelines or extensions may do, which Azure DevOps does not pr
     uses to count only the latest attempt of a rerun job. Assumed: that a rerun of failed jobs raises the job's (or
     phase's, or stage's) attempt there; test runs without it are told apart only by name.
   - Assumed: that results and coverage may be published a few minutes after a build is marked finished (an early empty
-    answer is asked again within `CheckTests.PublishWindow`), and that Runs - List answers an empty list, not a 404, for
+    answer is asked again within `RunTestRules.PublishWindow`), and that Runs - List answers an empty list, not a 404, for
     a build without tests (a 404 is shown as an error).
   - Documented, not seen: Get Build Code Coverage's `configuration` (flavour and platform) per entry, used to label
     modules when a build has several.
