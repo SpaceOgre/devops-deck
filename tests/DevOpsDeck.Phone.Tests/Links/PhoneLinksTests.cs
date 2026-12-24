@@ -17,18 +17,29 @@ public sealed class PhoneLinksTests
 
     private static readonly Screen _myWork = new PlaceScreen(Place.MyWork);
 
-    /// <summary>The link started the app: nothing under it is read, and back leaves the app.</summary>
+    /// <summary>
+    /// The link started the app: each time there is a screen to show, it is the link's (<c>Shell.ShowTop</c> makes no other), and
+    /// back leaves the app.
+    /// </summary>
     [Test]
     public async Task A_link_that_starts_the_app_is_its_first_screen()
     {
         using var phone = new InventedApp(startsConnected: true);
         List<Screen> shown = [];
-        phone.App.Changed += () => shown.Add(phone.App.Navigation.Top);
+        void Look()
+        {
+            if (phone.App is { Session: not null, Front: PhoneFront.Screens, IsAway: false })
+            {
+                shown.Add(phone.App.Navigation.Top);
+            }
+        }
+
+        phone.App.Changed += Look;
+        phone.App.Navigation.Changed += Look;
         await Assert.That(phone.App.Links.Receive(PullRequest, isShared: false)).IsEqualTo(new LinkReceipt(OpensApp: true));
         phone.App.Links.Opened();
         await phone.App.StartAsync();
-        await Assert.That(shown[^1]).IsEqualTo(new PullRequestScreen(4821));
-        await Assert.That(phone.Invented.Requests).IsEmpty();
+        await Assert.That(shown.Distinct()).IsEquivalentTo(new Screen[] { new PullRequestScreen(4821) });
         await Assert.That(phone.App.CanGoBack).IsFalse();
         await Assert.That(phone.App.Navigation.Back()).IsFalse();
 
@@ -277,13 +288,68 @@ public sealed class PhoneLinksTests
         await page.OpenAsync();
         await Assert.That(phone.Invented.Requests.Count).IsEqualTo(1);
         await Assert.That(page.Found!.Branch).IsEqualTo(branch);
-        phone.App.Navigation.Replace(page.Found);
+        phone.App.Navigation.Found(page.Found);
         await Assert.That(phone.App.CanGoBack).IsFalse();
 
         // Known now: the next one opens at once.
         phone.App.Links.Receive($"{Project}/_git/orders-api?path=%2Fsrc", isShared: false);
         await Assert.That(phone.App.Navigation.Top).IsTypeOf<CodeFolderScreen>();
         page.Close();
+    }
+
+    /// <summary>The folder's screen gave way to the file: the same link again adds nothing, also when its repository has to be read first.</summary>
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task A_file_that_is_open_is_not_opened_again(bool isRepositoryKnown)
+    {
+        using var phone = await OpenAsync();
+        var (navigation, link) = (phone.App.Navigation, $"{Project}/_git/docs-site?path=%2Fguide.md");
+        phone.App.Links.Receive(link, isShared: false);
+        var page = phone.App.Session!.CodeLink((CodeLinkScreen)navigation.Top);
+        await page.OpenAsync();
+        var found = page.Found!;
+        navigation.Found(found);
+        navigation.Replace(new CodeFileScreen(found.Repository, found.Branch, found.Path));
+        var open = navigation.Stack.ToList();
+        if (isRepositoryKnown)
+        {
+            phone.App.Links.Receive(link, isShared: false);
+        }
+        else
+        {
+            navigation.Push(new CodeLinkScreen("docs-site", null, "/guide.md"));
+            navigation.Found(found);
+        }
+
+        await Assert.That(navigation.Stack).IsEquivalentTo(open);
+        phone.App.Back();
+        await Assert.That(navigation.Stack).IsEquivalentTo(new Screen[] { _myWork });
+
+        // Another file of it is another screen.
+        navigation.Push(open[^1]);
+        phone.App.Links.Receive($"{Project}/_git/docs-site?path=%2Fother.md", isShared: false);
+        await Assert.That(navigation.Stack.Count).IsEqualTo(3);
+        page.Close();
+    }
+
+    /// <summary>Android's filter lets these in by host and path. They may be made to mislead: said, and not given to the browser.</summary>
+    [Test]
+    [Arguments("https://dev.azure.com:8443/fabrikam-sample/_workitems/edit/4102")]
+    [Arguments("https://someone@dev.azure.com/fabrikam-sample/_workitems/edit/4102")]
+    [Arguments("https://x.vsrm.visualstudio.com/_workitems/edit/4102")]
+    [Arguments("https://dev.azure.com\u200D/fabrikam-sample/_workitems/edit/4102")]
+    [Arguments(null)]
+    public async Task A_tapped_address_it_refuses_is_said_and_goes_nowhere(string? address)
+    {
+        using var phone = await OpenAsync();
+        foreach (var text in new[] { address, $"{Item}?a={new string('x', LinkText.MaxAddress)}" })
+        {
+            await Assert.That(phone.App.Links.Receive(text, isShared: false)).IsEqualTo(new LinkReceipt(OpensApp: true));
+            await Assert.That(phone.App.Links.TakeWords()).IsEqualTo(LinkWords.NotOpened);
+        }
+
+        await Assert.That(phone.App.Navigation.Stack).IsEquivalentTo(new Screen[] { _myWork });
     }
 
     [Test]

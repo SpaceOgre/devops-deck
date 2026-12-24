@@ -40,7 +40,7 @@ internal sealed class CodeLinkView : ScreenView
     {
         if (_page.Found is { } found && _shell.Navigation.Top == _screen)
         {
-            _shell.Navigation.Replace(found);
+            _shell.Navigation.Found(found);
             return;
         }
 

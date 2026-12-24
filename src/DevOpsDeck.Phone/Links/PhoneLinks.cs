@@ -46,7 +46,9 @@ public sealed class PhoneLinks
 
         if (addresses.FirstOrDefault(LinkScreens.IsAzureDevOps) is not { } address)
         {
-            return Say(LinkWords.NoLink);
+            // Android's filter lets a tapped one in by its host and path: a port, a name before the host or an odd host is seen
+            // only here. It may be made to mislead, so the browser does not get it either.
+            return Say(isShared ? LinkWords.NoLink : LinkWords.NotOpened);
         }
 
         // Sent back by the browser it was just given to: once more would go round for ever.

@@ -13,6 +13,8 @@ public static class LinkWords
 
     public const string NoLink = "There is no Azure DevOps link in what you shared.";
 
+    public const string NotOpened = "This link is not written as an Azure DevOps link is, so it was not opened.";
+
     public const string NoBrowser = "This phone has no browser for that link.";
 
     public const string Title = "Open Azure DevOps links here";

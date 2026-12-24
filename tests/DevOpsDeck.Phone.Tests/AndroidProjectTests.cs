@@ -153,6 +153,19 @@ public sealed partial class AndroidProjectTests
             .Contains("if (Phone.Links.LinkScreens.IsAzureDevOps(address))").And.Contains("return Browser.Open(this, address);");
     }
 
+    /// <summary>
+    /// No screen is made, and so none is read, before there is a connection to show and the app is in front: that is when a link
+    /// that started the app is on top (<c>PhoneLinksTests</c>), and My work under it is not made.
+    /// </summary>
+    [Test]
+    public async Task No_screen_is_made_before_a_link_is_on_top()
+    {
+        var show = Body(Files("android").Single(f => f.Name == "Shell.cs").Text, "private void ShowTop()");
+        await Assert.That(show).Contains(
+            "if (_front is not null || _app.Session is not { } session || !ReferenceEquals(_shown, session) || _app.IsAway && _views.Count == 0)");
+        await Assert.That(show.IndexOf("return;", StringComparison.Ordinal)).IsLessThan(show.IndexOf("Shown(i);", StringComparison.Ordinal));
+    }
+
     /// <summary>The lines that keep a token on the screen from staying anywhere else.</summary>
     [Test]
     public async Task The_token_step_stays_protected()

@@ -299,11 +299,14 @@ so this is a narrow door.
 - **What the app does not show goes to the browser**, by the browser's package name (`Browser`), so Android cannot give it back.
   The same holds for every address of Azure DevOps that the app itself opens in the browser. When the browser returns an address
   at once, nothing is done (`PhoneLinks.Receive`). A shared text without an address of Azure DevOps goes nowhere: the app says so.
+  **The exception**: a tapped address that Android's filter lets in and the app refuses (a port, a name before the host, a host
+  with one more part or that is none, over 8,000 characters) is not given to the browser either, since it may be made to
+  mislead. The app says that it was not opened.
 - **It waits** in memory (`PhoneLinks.Open`): until the app is in front, behind the lock, and while a token is asked for or a project chosen, which it
   neither ends nor changes; the app says that it waits. When another project is chosen, it does not open. Without a connection
   the app says so and keeps nothing.
 - **Back** goes to what was open (`Navigation.Arrive`). A link that started the app has nothing under it: back leaves to the mail,
-  and My work is not read. Once the person opens the app by its icon, back goes to My work.
+  and My work is not made, so not read (`Shell.ShowTop`). Once the person opens the app by its icon, back goes to My work.
 - **Code** is named by its repository's name and not its id: `CodeLinkView` reads the repositories first and then gives way to the
   folder. A repository that is not there is said, with a button for the browser.
 - **Settings, Links** says what Android says (`LinkState`, from `DomainVerificationManager`): "Open supported links" ("In the app" on Android 16), and which of

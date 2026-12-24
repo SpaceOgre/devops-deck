@@ -98,6 +98,52 @@ public sealed class LinkScreensTests
     public async Task A_bracket_of_the_address_itself_stays() =>
         await Assert.That(LinkText.Shared($"({Project}/_git/web?path=/a(1).md)").Single().AbsoluteUri).EndsWith("/a(1).md");
 
+    /// <summary>Only what the text around an address put at its end is taken away.</summary>
+    [Test]
+    [Arguments("see {0}", "/src/__tests__")]
+    [Arguments("see {0}.", "/src/__tests__")]
+    [Arguments("*{0}*", "/src/__tests__")]
+    [Arguments("_{0}_", "/src/__tests__")]
+    [Arguments("**{0}**, then", "/src/a*")]
+    [Arguments("**_{0}_**!", "/src/a")]
+    [Arguments("[{0}]", "/src/a[1]")]
+    [Arguments("({0}).", "/src/a(1)")]
+    [Arguments("[the file]({0})", "/src/a")]
+    [Arguments("({{{0}}})", "/src/a")]
+    public async Task What_an_address_ends_in_itself_stays(string text, string path)
+    {
+        var shared = LinkText.Shared(string.Format(System.Globalization.CultureInfo.InvariantCulture, text, $"{Project}/_git/web?path={path}")).Single();
+        await Assert.That(LinkScreens.For(shared, _saved)).IsEqualTo(new CodeLinkScreen("web", null, path));
+    }
+
+    [Test]
+    public async Task Any_number_of_brackets_after_it_are_the_text_s()
+    {
+        var link = $"{Project}/_workitems/edit/4102";
+        await Assert.That(LinkText.Shared(link + new string(')', LinkText.MaxAddress - link.Length)).Single().AbsoluteUri).IsEqualTo(link);
+    }
+
+    /// <summary>.NET makes an address of such a host and throws when its IDN form is read: it is none, tapped, shared or wrapped.</summary>
+    [Test]
+    [Arguments("\u200C")]
+    [Arguments("\u200D")]
+    [Arguments("\uFFFD")]
+    public async Task A_host_that_is_none_is_no_address(string odd)
+    {
+        foreach (var bad in new[] { $"https://a{odd}.test/x", $"https://dev.azure.com{odd}/fabrikam-sample/_workitems/edit/4102", $"https://fabrikam-sample{odd}.visualstudio.com/_workitems/edit/4102" })
+        {
+            var wrapped = $"https://eur01.safelinks.protection.outlook.com/?url={Uri.EscapeDataString(bad)}&data=1";
+            foreach (var address in new[] { bad, wrapped })
+            {
+                await Assert.That(LinkText.Tapped(address)).IsEmpty();
+                await Assert.That(LinkText.Shared($"See {address} and {Project}/_workitems/edit/4102").Single().AbsoluteUri).IsEqualTo($"{Project}/_workitems/edit/4102");
+            }
+
+            await Assert.That(LinkScreens.IsAzureDevOps(new Uri(bad))).IsFalse();
+            await Assert.That(LinkScreens.For(new Uri(bad), _saved)).IsNull();
+        }
+    }
+
     /// <summary>What the look ends in could be cut to another number, so it is none.</summary>
     [Test]
     public async Task A_very_long_text_is_read_to_a_limit_and_never_through_a_number()

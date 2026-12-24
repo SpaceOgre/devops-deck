@@ -175,6 +175,9 @@ public sealed class Navigation
         {
             (WorkItemScreen shown, WorkItemScreen next) => shown.Id == next.Id,
             (PullRequestScreen shown, PullRequestScreen { Tab: PullRequestTab.Overview } next) => shown.Id == next.Id,
+
+            // An address does not say whether its path is a file's: the folder's screen finds out.
+            (CodeFileScreen shown, CodeFolderScreen next) => (shown.Repository, shown.Branch, shown.Path) == (next.Repository, next.Branch, next.Path),
             _ => Top == screen,
         };
         if (!isThere)
@@ -191,6 +194,16 @@ public sealed class Navigation
         }
 
         Changed?.Invoke();
+    }
+
+    /// <summary>The repository of the link on top is known: <paramref name="code"/> takes its place, or what is under it when that is the same.</summary>
+    public void Found(CodeFolderScreen code)
+    {
+        if (Top is CodeLinkScreen)
+        {
+            _stack.RemoveAt(_stack.Count - 1);
+            Arrive(code, startsApp: false);
+        }
     }
 
     /// <summary>The person opened the app by hand: back stays in it.</summary>

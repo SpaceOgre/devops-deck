@@ -50,6 +50,7 @@ public sealed class PhoneRequestsTests
     [
         "AdoHttp.ReadBoundedAsync",
         "AdoHttp.WithoutRetries",
+        "AdoOrganization.HostOf",
         "AdoOrganization.IsGraphAvatar",
         "AdoOrganization.IsIdentitiesRead",
         "AdoOrganization.IsSearch",

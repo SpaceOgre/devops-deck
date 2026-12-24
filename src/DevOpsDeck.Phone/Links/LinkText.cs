@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using DevOpsDeck.AzureDevOps;
 
 namespace DevOpsDeck.Phone.Links;
 
@@ -29,7 +30,7 @@ internal static partial class LinkText
         return [.. Address().Matches(part)
             .Take(MaxAddresses)
             .Where(m => m.Length <= MaxAddress && (part.Length == text.Length || m.Index + m.Length < part.Length))
-            .Select(m => Read(WithoutSentence(m.Value)))
+            .Select(m => Read(WithoutSentence(part, m.Index, m.Length)))
             .OfType<Uri>()];
     }
 
@@ -37,29 +38,52 @@ internal static partial class LinkText
 
     /// <summary>
     /// The address that Outlook's Safe Links wrapped (<c>https://{region}.safelinks.protection.outlook.com/?url=…</c>), read
-    /// from the wrapped one itself; any other address as it is.
+    /// from the wrapped one itself; any other address as it is. Null when one has a host that is none.
     /// </summary>
     private static Uri? Unwrapped(Uri address)
     {
-        if (address.Scheme != Uri.UriSchemeHttps || !address.IdnHost.EndsWith(".safelinks.protection.outlook.com", StringComparison.OrdinalIgnoreCase))
+        if (AdoOrganization.HostOf(address) is not { } host)
+        {
+            return null;
+        }
+
+        if (address.Scheme != Uri.UriSchemeHttps || !host.EndsWith(".safelinks.protection.outlook.com", StringComparison.OrdinalIgnoreCase))
         {
             return address;
         }
 
         var inner = address.Query.TrimStart('?').Split('&').FirstOrDefault(p => p.StartsWith("url=", StringComparison.OrdinalIgnoreCase));
-        return inner is not null && Uri.TryCreate(Uri.UnescapeDataString(inner[4..]), UriKind.Absolute, out var read) ? read : null;
+        return inner is not null && Uri.TryCreate(Uri.UnescapeDataString(inner[4..]), UriKind.Absolute, out var read)
+            && AdoOrganization.HostOf(read) is not null ? read : null;
     }
 
-    // The point after a sentence, and the bracket around an address, unless the address opened it.
-    private static string WithoutSentence(string address)
+    // Without what the text around it put at its end: the point after a sentence, a bracket that the address did not open, and
+    // the * or _ of bold and slanted text, which then stands before the address too. "/src/__tests__" ends in its own.
+    private static string WithoutSentence(string text, int start, int length)
     {
-        while (address.Length > 0 && (".,;:!?'*_]}".Contains(address[^1], StringComparison.Ordinal)
-            || address[^1] == ')' && address.Count(c => c == ')') > address.Count(c => c == '(')))
+        var address = text.AsSpan(start, length);
+        var round = address.Count(')') - address.Count('(');
+        var square = address.Count(']') - address.Count('[');
+        var curly = address.Count('}') - address.Count('{');
+        var marks = text.AsSpan(0, start);
+        marks = marks[(marks.LastIndexOfAnyExcept('*', '_') + 1)..];
+        var (stars, lines) = (marks.Count('*'), marks.Count('_'));
+        var end = length;
+        while (end > 0 && address[end - 1] switch
         {
-            address = address[..^1];
+            '.' or ',' or ';' or ':' or '!' or '?' or '\'' => true,
+            ')' => round-- > 0,
+            ']' => square-- > 0,
+            '}' => curly-- > 0,
+            '*' => stars-- > 0,
+            '_' => lines-- > 0,
+            _ => false,
+        })
+        {
+            end--;
         }
 
-        return address;
+        return address[..end].ToString();
     }
 
     [GeneratedRegex(@"https://[^\s<>""]+", RegexOptions.IgnoreCase)]
