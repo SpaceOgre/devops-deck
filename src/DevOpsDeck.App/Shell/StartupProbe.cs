@@ -1,5 +1,6 @@
 using System.Globalization;
 using Avalonia.Controls;
+using Avalonia.Rendering.Composition;
 using Avalonia.Threading;
 
 namespace DevOpsDeck.App.Shell;
@@ -32,7 +33,23 @@ internal static class StartupProbe
         {
             StartupStages.Mark(StartupStages.Opened);
             var drawn = new TaskCompletionSource<double>(TaskCreationOptions.RunContinuationsAsynchronously);
-            FirstFrame.Tell(window, () => drawn.TrySetResult(StartupStages.SinceProcessStart()));
+            window.RequestAnimationFrame(_ =>
+            {
+                // Called as the first frame starts, before its layout and render; the batch this frame commits completes
+                // Rendered once the render thread has drawn it.
+                if (ElementComposition.GetElementVisual(window)?.Compositor is { } compositor)
+                {
+                    compositor.RequestCompositionBatchCommitAsync().Rendered.ContinueWith(
+                        _ => drawn.TrySetResult(StartupStages.SinceProcessStart()),
+                        CancellationToken.None,
+                        TaskContinuationOptions.ExecuteSynchronously,
+                        TaskScheduler.Default);
+                }
+                else
+                {
+                    drawn.TrySetResult(StartupStages.SinceProcessStart());
+                }
+            });
             await Dispatcher.UIThread.InvokeAsync(() => StartupStages.Mark(StartupStages.Idle), DispatcherPriority.Background);
             var firstFrame = await drawn.Task;
             StartupStages.Mark(StartupStages.FirstFrame, firstFrame);

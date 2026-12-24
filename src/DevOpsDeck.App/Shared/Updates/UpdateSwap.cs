@@ -5,8 +5,14 @@ internal enum PrepareResult
 {
     Prepared,
 
-    /// <summary>The app may not write in its own folder, or its exe has another name than the download's.</summary>
+    /// <summary>The app cannot replace its own exe here: the folder's rights, the exe's name or the disk.</summary>
     NotHere,
+
+    /// <summary>Beside the app is a folder with the new version's name that no update made.</summary>
+    FolderTaken,
+
+    /// <summary>Another update of this folder is under way, or what one left is still held.</summary>
+    InUse,
 
     /// <summary>The download is not the published one, or is no longer there.</summary>
     Gone,
@@ -16,41 +22,144 @@ internal enum PrepareResult
 
     /// <summary>It could not be unpacked: no room, most likely.</summary>
     NotSaved,
+
+    /// <summary>The new version was unpacked, and its installer did not start.</summary>
+    NoInstaller,
 }
 
 /// <summary>
-/// The running app's part of the exchange: it unpacks the checked download beside itself, and tells afterwards how it went.
-/// The files are exchanged by the new version, once this one has closed (<c>Shell/UpdateInstaller</c>).
+/// The running app's part of an update: it unpacks the checked download beside itself, starts the installer
+/// (<c>Shell/UpdateInstaller</c>), gives it the word as it closes, and tells afterwards how it went.
 /// </summary>
-/// <param name="updates">The updates' folder.</param>
+/// <param name="updates">The updates' folder, which holds the download.</param>
 /// <param name="exe">The running exe.</param>
-internal sealed class UpdateSwap(string updates, string exe)
+/// <param name="version">Its version.</param>
+internal sealed class UpdateSwap(string updates, string exe, string version)
 {
-    private const string NextPrefix = "next-";
-    private const string BeforePrefix = "before-";
+    private readonly string _program = Path.GetDirectoryName(exe)!;
+    private readonly SwapFile _file = new(Path.GetDirectoryName(exe)!);
+    private InstallerProcess? _installer;
 
-    private readonly SwapFile _file = new(updates);
+    /// <summary>Whether this process is the one running instance: the installer takes its place, so a second one installs nothing.</summary>
+    public bool IsOnly { get; init; } = true;
 
-    /// <summary>Checks <paramref name="offer"/>'s download again and unpacks it. Nothing in the program's folder is changed.</summary>
-    public async Task<PrepareResult> PrepareAsync(Update offer, UpdateVersion current, CancellationToken cancellationToken)
+    /// <summary>Starts the installer of a version in the program's folder.</summary>
+    internal Func<string, string, CancellationToken, Task<InstallerProcess?>> Launch { get; init; } = InstallerProcess.StartAsync;
+
+    /// <summary>Told after each change; the tests cut the process there.</summary>
+    internal Action<string>? Done { get; init; }
+
+    /// <summary>
+    /// Checks <paramref name="offer"/>'s download again, unpacks it into the new version's folder and starts the installer,
+    /// which waits. What stops it leaves nothing behind.
+    /// </summary>
+    public async Task<PrepareResult> PrepareAsync(Update offer, CancellationToken cancellationToken)
     {
-        var program = Path.GetDirectoryName(exe)!;
-        if (!string.Equals(Path.GetFileName(exe), SwapState.Exe, StringComparison.OrdinalIgnoreCase) || !ProgramFiles.CanWrite(program))
+        Cancel();
+        if (!string.Equals(Path.GetFileName(exe), AppFiles.Exe, StringComparison.OrdinalIgnoreCase)
+            || !ProgramFiles.IsFolder(Path.Combine(_program, AppFiles.FolderOf(version)))
+            || !ProgramFiles.IsSafeDisk(_program) || !ProgramFiles.CanWrite(_program))
         {
             return PrepareResult.NotHere;
         }
 
-        var id = Guid.NewGuid().ToString("N");
-        var next = Path.Combine(updates, NextPrefix + id);
+        var to = offer.Version.ToString();
+        var result = await UnpackAsync(offer, to, cancellationToken);
+        if (result != PrepareResult.Prepared)
+        {
+            return result;
+        }
+
         try
         {
-            CleanUp();
-            if (await UpdateUnpacker.UnpackAsync(Path.Combine(updates, offer.File.Name), offer.File, next, cancellationToken) is not { } files)
+            _installer = await Launch(_program, to, cancellationToken);
+        }
+        finally
+        {
+            if (_installer is null)
+            {
+                Forget();
+            }
+        }
+
+        return _installer is null ? PrepareResult.NoInstaller : PrepareResult.Prepared;
+    }
+
+    /// <summary>The last thing the app does: the installer goes to work. False when it is no longer there.</summary>
+    public bool LetGo() => _installer?.LetGo() == true;
+
+    /// <summary>Nothing is installed after all; nothing when nothing was to be.</summary>
+    public void Cancel()
+    {
+        if (_installer is not null)
+        {
+            _installer.Cancel();
+            _installer = null;
+            Forget();
+        }
+    }
+
+    /// <summary>The update that ended with the version in use, once; null when there is nothing to tell.</summary>
+    public SwapState? TakeEnded()
+    {
+        if (_file.Read() is not { Step: SwapStep.Ended, IsTold: false } state || state.From != version || state.Outcome == SwapOutcome.Cancelled)
+        {
+            return null;
+        }
+
+        _file.Write(state with { IsTold = true });
+        return state;
+    }
+
+    /// <summary>Deletes what an update that is over left. It waits some seconds for an installer that still closes.</summary>
+    public void CleanUp()
+    {
+        if (!_file.Exists)
+        {
+            return;
+        }
+
+        IDisposable? held = null;
+        DiskRetry.Run(() => held = _file.TryHold() ?? throw new IOException("Another update is under way."));
+        using (held)
+        {
+            _ = TryCleanUp();
+        }
+    }
+
+    private async Task<PrepareResult> UnpackAsync(Update offer, string to, CancellationToken cancellationToken)
+    {
+        using var held = _file.TryHold();
+        var isBegun = false;
+        try
+        {
+            if (held is null || !TryCleanUp())
+            {
+                return PrepareResult.InUse;
+            }
+
+            var folder = Path.Combine(_program, AppFiles.FolderOf(to));
+            if (Path.Exists(folder))
+            {
+                return PrepareResult.FolderTaken;
+            }
+
+            var state = new SwapState(SwapStep.Unpacking, version, to, [.. AppFiles.Libraries, .. AppFiles.Texts], []);
+            var isPublished = await UpdateUnpacker.UnpackAsync(Path.Combine(updates, offer.File.Name), offer.File, to, folder, files =>
+            {
+                state = state with { NewFiles = files };
+                _file.Write(state);
+                isBegun = true;
+                Done?.Invoke("unpacking");
+            }, cancellationToken);
+            if (!isPublished)
             {
                 return PrepareResult.Gone;
             }
 
-            _file.Write(new SwapState(SwapStep.Prepared, program, current.ToString(), offer.Version.ToString(), NextPrefix + id, BeforePrefix + id, files));
+            _file.Write(state with { Step = SwapStep.Prepared });
+            isBegun = false;
+            Done?.Invoke("prepared");
             return PrepareResult.Prepared;
         }
         catch (InvalidDataException)
@@ -65,38 +174,59 @@ internal sealed class UpdateSwap(string updates, string exe)
         {
             return PrepareResult.NotSaved;
         }
+        finally
+        {
+            if (isBegun)
+            {
+                Try(() => TryCleanUp());
+            }
+        }
     }
 
-    /// <summary>The exchange that ended with the version in use, once; null when there was none.</summary>
-    public SwapState? TakeEnded()
+    // False when there is something to finish first, which only a start can do. The state goes last: it names the rest.
+    private bool TryCleanUp()
     {
-        if (_file.Read() is not { IsUnderWay: false } state)
+        if (!_file.Exists)
         {
-            return null;
+            return true;
         }
 
+        if (_file.ReadThere() is not { } state)
+        {
+            // It names nothing that can be trusted.
+            _file.Delete();
+            return true;
+        }
+
+        if (state.Step == SwapStep.PuttingBack || (state.Step == SwapStep.Replacing && state.To == version))
+        {
+            return false;
+        }
+
+        new ProgramFiles(_program, state, Done).CleanUp(version);
         _file.Delete();
-        return state.Step == SwapStep.Ended ? state : null;
+        Done?.Invoke("cleaned up");
+        return true;
     }
 
-    /// <summary>Deletes unpacked versions that no exchange needs; one still in use goes the next time.</summary>
-    public void CleanUp()
+    // The next start has nothing to tell of it, and deletes what was unpacked.
+    private void Forget() => Try(() =>
     {
-        if (!Directory.Exists(updates) || _file.Read() is { IsUnderWay: true })
+        if (_file.Read() is { Step: SwapStep.Prepared } state)
         {
-            return;
+            _file.Write(state with { Step = SwapStep.Ended, Outcome = SwapOutcome.Cancelled });
         }
+    });
 
-        foreach (var folder in Directory.EnumerateDirectories(updates, NextPrefix + "*").Concat(Directory.EnumerateDirectories(updates, BeforePrefix + "*")).ToList())
+    private static void Try(Action change)
+    {
+        try
         {
-            try
-            {
-                Directory.Delete(folder, recursive: true);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                // The installer may still be closing.
-            }
+            change();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // The state is still there, and a later start does it.
         }
     }
 }

@@ -653,6 +653,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
     /// <inheritdoc cref="ExitGuard.SendBeforeExit"/>
     public bool SendBeforeExit(Action exit) => _exitGuard.SendBeforeExit(exit);
 
+    /// <inheritdoc cref="ExitGuard.WaitAgain"/>
+    public void WaitAgain() => _exitGuard.WaitAgain();
+
     /// <summary>Drops the cached view models of pages tied to the connection (after connecting or disconnecting).</summary>
     public void ResetConnectionPages()
     {

@@ -28,6 +28,38 @@ public class SqliteSnapshotStoreTests
         await Assert.That(read.Value.Items).IsEquivalentTo(value.Items);
     }
 
+    /// <summary>The version before is put back after an update that did not start, over a cache that the new one has opened.</summary>
+    [Test]
+    public async Task What_a_newer_version_added_does_not_stop_an_older_one()
+    {
+        using var folder = new TempFolder();
+        var file = folder.File("snapshots.db");
+        using (var store = SqliteSnapshotStore.Open(file))
+        {
+            await store.SetAsync("org", "key", new ItemList([new("1", "One")]), _fetched, SyncTestJsonContext.Default.ItemList);
+        }
+
+        using (var newer = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={file};Pooling=False"))
+        {
+            newer.Open();
+            using var command = newer.CreateCommand();
+            command.CommandText =
+                """
+                CREATE TABLE later (id TEXT NOT NULL PRIMARY KEY);
+                ALTER TABLE snapshots ADD COLUMN later TEXT;
+                INSERT INTO snapshots (connection, source_key, payload, fetched_at, later) VALUES ('org', 'reshaped', '[1, 2]', 0, 'x');
+                PRAGMA user_version = 7;
+                """;
+            command.ExecuteNonQuery();
+        }
+
+        using var older = SqliteSnapshotStore.Open(file);
+        await Assert.That((await older.GetAsync("org", "key", SyncTestJsonContext.Default.ItemList))!.Value.Items[0].Title).IsEqualTo("One");
+        await Assert.That(await older.GetAsync("org", "reshaped", SyncTestJsonContext.Default.ItemList)).IsNull();
+        await older.SetAsync("org", "reshaped", new ItemList([new("2", "Two")]), _fetched, SyncTestJsonContext.Default.ItemList);
+        await Assert.That((await older.GetAsync("org", "reshaped", SyncTestJsonContext.Default.ItemList))!.Value.Items[0].Title).IsEqualTo("Two");
+    }
+
     [Test]
     public async Task A_new_snapshot_replaces_the_old_one()
     {

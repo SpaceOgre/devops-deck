@@ -1,5 +1,7 @@
 using System.IO.Compression;
+using System.Security.AccessControl;
 using System.Security.Cryptography;
+using System.Security.Principal;
 using System.Text;
 using DevOpsDeck.App.Shared.Updates;
 using DevOpsDeck.App.Tests.Support;
@@ -11,24 +13,54 @@ namespace DevOpsDeck.App.Tests.Shared.Updates;
 public sealed class UpdateUnpackerTests : IDisposable
 {
     private const string Top = "DevOpsDeck-1.2.0-win-x64/";
+    private const string Own = Top + "DevOpsDeck-1.2.0/";
 
     private readonly TempFolder _folder = new();
 
     private string Download => _folder.File("DevOpsDeck-1.2.0-win-x64.zip");
 
-    private string Next => _folder.File("next-1");
+    private string Next => _folder.File("DevOpsDeck-1.2.0");
 
     public void Dispose() => _folder.Dispose();
 
     internal static byte[] Zip(params (string Name, string Text)[] files) => Zip(0, files);
 
     [Test]
-    public async Task The_files_of_a_version_are_unpacked()
+    public async Task The_exe_and_the_files_of_its_folder_are_unpacked_into_one()
     {
-        var names = await UnpackAsync(Zip((Top, ""), (Top + "DevOpsDeck.exe", "exe"), (Top + "THIRD-PARTY-NOTICES.md", "notices")));
+        var names = await UnpackAsync(Zip((Top, ""), (Top + "DevOpsDeck.exe", "exe"), (Own, ""), (Own + "THIRD-PARTY-NOTICES.md", "notices")));
 
-        await Assert.That(names!).IsEquivalentTo(["DevOpsDeck.exe", "THIRD-PARTY-NOTICES.md"]);
+        await Assert.That(names!).IsEquivalentTo(["THIRD-PARTY-NOTICES.md"]);
+        await Assert.That(Directory.GetFileSystemEntries(Next).Select(f => Path.GetFileName(f)!)).IsEquivalentTo(["DevOpsDeck.exe", "THIRD-PARTY-NOTICES.md"]);
         await Assert.That(await File.ReadAllTextAsync(Path.Combine(Next, "DevOpsDeck.exe"))).IsEqualTo("exe");
+    }
+
+    [Test]
+    [RunOn(OS.Windows)]
+    public async Task What_is_unpacked_has_the_rights_of_the_programs_folder_and_none_of_its_own()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        using var me = WindowsIdentity.GetCurrent();
+        var program = new DirectoryInfo(_folder.Path);
+        var rights = program.GetAccessControl();
+        var guests = new SecurityIdentifier(WellKnownSidType.BuiltinGuestsSid, null);
+        rights.AddAccessRule(new FileSystemAccessRule(guests, FileSystemRights.Read, InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Allow));
+        program.SetAccessControl(rights);
+        await UnpackAsync(Zip((Top + "DevOpsDeck.exe", "exe")));
+
+        var given = new FileInfo(Path.Combine(Next, "DevOpsDeck.exe")).GetAccessControl().GetAccessRules(true, true, typeof(SecurityIdentifier)).Cast<FileSystemAccessRule>().ToList();
+        var (own, forGuests) = (0, 0);
+        foreach (var rule in given)
+        {
+            own += rule.IsInherited ? 0 : 1;
+            forGuests += rule.IdentityReference.Equals(guests) ? 1 : 0;
+        }
+
+        await Assert.That((own, forGuests)).IsEqualTo((0, 1));
     }
 
     [Test]
@@ -36,7 +68,7 @@ public sealed class UpdateUnpackerTests : IDisposable
     public async Task Between_the_check_and_the_unpacking_nobody_can_change_the_download()
     {
         var refused = new List<string>();
-        var names = await UnpackAsync(Zip((Top + "DevOpsDeck.exe", "exe")), whenChecked: () =>
+        await UnpackAsync(Zip((Top + "DevOpsDeck.exe", "exe")), begin: () =>
         {
             Try("write", () => File.WriteAllText(Download, "other"));
             Try("delete", () => File.Delete(Download));
@@ -49,7 +81,6 @@ public sealed class UpdateUnpackerTests : IDisposable
         });
 
         await Assert.That(refused).IsEquivalentTo(["write", "delete", "rename", "replace"]);
-        await Assert.That(names!).IsEquivalentTo(["DevOpsDeck.exe"]);
         await Assert.That(await File.ReadAllTextAsync(Path.Combine(Next, "DevOpsDeck.exe"))).IsEqualTo("exe");
 
         void Try(string what, Action change)
@@ -71,21 +102,26 @@ public sealed class UpdateUnpackerTests : IDisposable
         var published = Zip((Top + "DevOpsDeck.exe", "exe"));
         await File.WriteAllBytesAsync(Download, Zip((Top + "DevOpsDeck.exe", "bad")));
 
-        await Assert.That(await UpdateUnpacker.UnpackAsync(Download, Signed(published), Next, CancellationToken.None)).IsNull();
+        await Assert.That(await UpdateUnpacker.UnpackAsync(Download, Signed(published), "1.2.0", Next, _ => { }, CancellationToken.None)).IsFalse();
         await Assert.That(Directory.Exists(Next)).IsFalse();
     }
 
     [Test]
     [Arguments("../DevOpsDeck.dll")]
     [Arguments(Top + "../evil.dll")]
-    [Arguments(Top + "..\\evil.dll")]
-    [Arguments(Top + "sub/evil.dll")]
+    [Arguments(Own + "../evil.dll")]
+    [Arguments(Own + "..\\evil.dll")]
+    [Arguments(Own + "sub/evil.dll")]
+    [Arguments(Top + "evil.dll")]
+    [Arguments(Top + "DevOpsDeck-1.3.0/evil.dll")]
     [Arguments("C:/evil.dll")]
     [Arguments("/evil.dll")]
-    [Arguments(Top + "a.dll:stream")]
-    [Arguments(Top + "NUL.dll")]
-    [Arguments(Top + "a.dll.")]
+    [Arguments(Own + "a.dll:stream")]
+    [Arguments(Own + "NUL.dll")]
+    [Arguments(Own + "a.dll.")]
     [Arguments(Top + "devopsdeck.EXE")]
+    [Arguments(Own + "DevOpsDeck.exe")]
+    [Arguments(Own + "devopsdeck.EXE")]
     [Arguments("other/a.dll")]
     public async Task A_name_that_is_no_file_of_the_version_refuses_the_whole_zip(string name)
     {
@@ -102,35 +138,36 @@ public sealed class UpdateUnpackerTests : IDisposable
     [Test]
     public async Task A_zip_without_the_program_or_a_folder_already_there_is_refused()
     {
-        await Assert.That(() => UnpackAsync(Zip((Top + "a.dll", "a")))).Throws<InvalidDataException>();
+        await Assert.That(() => UnpackAsync(Zip((Own + "a.dll", "a")))).Throws<InvalidDataException>();
         Directory.CreateDirectory(Next);
         await Assert.That(() => UnpackAsync(Zip((Top + "DevOpsDeck.exe", "exe")))).Throws<IOException>();
+        await Assert.That(Directory.GetFileSystemEntries(Next)).IsEmpty();
     }
 
     [Test]
-    [Arguments("""{ "step": "replacing" }""")]
-    [Arguments("not json")]
-    [Arguments("null")]
-    public async Task A_state_that_is_not_whole_is_none(string text)
+    [Arguments(199, true)]
+    [Arguments(200, false)]
+    public async Task A_version_has_at_most_200_files(int others, bool isUnpacked)
     {
-        await File.WriteAllTextAsync(_folder.File(SwapFile.Name), text);
-
-        await Assert.That(new SwapFile(_folder.Path).Read()).IsNull();
-    }
-
-    [Test]
-    public async Task A_state_whose_names_leave_their_folder_is_none()
-    {
-        var state = new SwapState(SwapStep.Replacing, _folder.Path, "1.1.0", "1.2.0", "next-1", "before-1", [SwapState.Exe, "a.dll"]);
-        var file = new SwapFile(_folder.Path);
-        file.Write(state);
-        await Assert.That(file.Read()!.Files).IsEquivalentTo(state.Files);
-
-        foreach (var bad in (SwapState[])[state with { Next = ".." }, state with { Before = "a/b" }, state with { Files = [SwapState.Exe, "../x"] }, state with { Program = "here" }])
+        var zip = Zip([(Top + "DevOpsDeck.exe", "exe"), .. Enumerable.Range(0, others).Select(i => ($"{Own}{i}.dll", ""))]);
+        if (isUnpacked)
         {
-            file.Write(bad);
-            await Assert.That(file.Read()).IsNull();
+            await Assert.That((await UnpackAsync(zip))!).Count().IsEqualTo(others);
         }
+        else
+        {
+            await Assert.That(() => UnpackAsync(zip)).Throws<InvalidDataException>();
+        }
+    }
+
+    [Test]
+    public async Task More_than_a_version_can_hold_is_not_written_to_the_disk()
+    {
+        // The two together are one byte over; each alone is not.
+        var zip = Zip((Top + "DevOpsDeck.exe", "12345"), (Own + "a.dll", "123456"));
+
+        await Assert.That(() => UnpackAsync(zip, maxBytes: 10)).Throws<InvalidDataException>();
+        await Assert.That(new DirectoryInfo(Next).EnumerateFiles().Sum(f => f.Length)).IsLessThanOrEqualTo(10);
     }
 
     private static UpdateManifestFile Signed(byte[] zip) =>
@@ -153,9 +190,14 @@ public sealed class UpdateUnpackerTests : IDisposable
         return stream.ToArray();
     }
 
-    private async Task<IReadOnlyList<string>?> UnpackAsync(byte[] zip, Action? whenChecked = null)
+    private async Task<IReadOnlyList<string>?> UnpackAsync(byte[] zip, Action? begin = null, long maxBytes = UpdateUnpacker.MaxBytes)
     {
         await File.WriteAllBytesAsync(Download, zip);
-        return await UpdateUnpacker.UnpackAsync(Download, Signed(zip), Next, CancellationToken.None, whenChecked);
+        IReadOnlyList<string>? names = null;
+        return await UpdateUnpacker.UnpackAsync(Download, Signed(zip), "1.2.0", Next, files =>
+        {
+            names = files;
+            begin?.Invoke();
+        }, CancellationToken.None, maxBytes) ? names : null;
     }
 }

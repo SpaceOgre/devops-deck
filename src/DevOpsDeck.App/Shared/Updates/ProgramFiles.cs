@@ -1,36 +1,28 @@
 namespace DevOpsDeck.App.Shared.Updates;
 
 /// <summary>
-/// The changes in the program's folder, in the order that leaves a version that starts wherever they stop. Each file comes
-/// in under another name first and takes its place by a rename, which is whole or not at all. The exe goes last when a
-/// version comes in and first when it is put back, so whenever the others are mixed the exe is the old one, and it puts
-/// them right before it loads any of them (<see cref="Repair"/>).
+/// The changes in the program's folder. Each version has a folder of its own with all but the exe, so one rename of the exe,
+/// which is whole or not at all, changes the version: at every point the exe that is there finds its own files beside it.
 /// </summary>
-/// <param name="state">What is exchanged.</param>
-/// <param name="updates">The updates' folder.</param>
+/// <param name="program">The program's folder.</param>
+/// <param name="state">The update.</param>
 /// <param name="done">Told after each change; the tests cut the process there.</param>
-internal sealed class ProgramFiles(SwapState state, string updates, Action<string>? done = null)
+internal sealed class ProgramFiles(string program, SwapState state, Action<string>? done = null)
 {
-    private const string Coming = ".devopsdeck-new";
-
-    private readonly string _next = Path.Combine(updates, state.Next);
-    private readonly string _before = Path.Combine(updates, state.Before);
-
-    private IEnumerable<string> Others => state.Files.Where(f => f != SwapState.Exe);
+    private readonly string _exe = Path.Combine(program, AppFiles.Exe);
+    private readonly string _coming = Path.Combine(program, AppFiles.Exe + ".new");
+    private readonly string _old = Path.Combine(program, AppFiles.FolderOf(state.From));
+    private readonly string _new = Path.Combine(program, AppFiles.FolderOf(state.To));
 
     /// <summary>
-    /// Whether no process runs from the folder: Windows opens none of a running program's files for writing. A folder or file
-    /// that refuses this person throws <see cref="UnauthorizedAccessException"/>.
+    /// Whether no process runs or holds the exe: Windows opens none of a running program for writing. A folder or file that
+    /// refuses this person throws <see cref="UnauthorizedAccessException"/>.
     /// </summary>
     public bool IsFree(TimeSpan limit)
     {
         try
         {
-            foreach (var file in state.Files.Select(InProgram).Where(File.Exists))
-            {
-                DiskRetry.Run(() => new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None).Dispose(), limit);
-            }
-
+            DiskRetry.Run(() => new FileStream(_exe, FileMode.Open, FileAccess.ReadWrite, FileShare.None).Dispose(), limit);
             return true;
         }
         catch (IOException)
@@ -39,93 +31,43 @@ internal sealed class ProgramFiles(SwapState state, string updates, Action<strin
         }
     }
 
-    /// <summary>Copies the files that will be replaced to the updates' folder; gives those the old version has not.</summary>
-    public IReadOnlyList<string> Keep()
-    {
-        if (Directory.Exists(_before))
-        {
-            Directory.Delete(_before, recursive: true);
-        }
-
-        Directory.CreateDirectory(_before);
-        var added = new List<string>();
-        foreach (var name in state.Files)
-        {
-            if (File.Exists(InProgram(name)))
-            {
-                Copy(InProgram(name), Path.Combine(_before, name));
-            }
-            else
-            {
-                added.Add(name);
-            }
-
-            done?.Invoke($"kept {name}");
-        }
-
-        return added;
-    }
-
-    /// <summary>Copies the new files into the folder under other names: all that needs room on the disk is done then.</summary>
+    /// <summary>Copies the old exe into its version's folder and the new one beside its place: all that needs room on the disk.</summary>
     public void Bring()
     {
-        foreach (var name in state.Files)
-        {
-            Copy(Path.Combine(_next, name), InProgram(name) + Coming);
-            done?.Invoke($"brought {name}");
-        }
+        Copy(_exe, Path.Combine(_old, AppFiles.Exe));
+        done?.Invoke("kept the old exe");
+        Copy(Path.Combine(_new, AppFiles.Exe), _coming);
+        done?.Invoke("brought the new exe");
     }
 
-    /// <summary>The new files take their places, the exe last.</summary>
+    /// <summary>The new version takes the old one's place.</summary>
     public void Place()
     {
-        foreach (var name in Others.Append(SwapState.Exe))
-        {
-            Rename(name);
-            done?.Invoke($"placed {name}");
-        }
+        DiskRetry.Run(() => File.Move(_coming, _exe, overwrite: true));
+        done?.Invoke("placed the new exe");
     }
 
-    /// <summary>Whether the old version's files are all still there to put back.</summary>
-    public bool HasBefore => state.Files.All(f => state.Added?.Contains(f) == true || File.Exists(Path.Combine(_before, f)));
+    /// <summary>Whether the old version is still there to put back.</summary>
+    public bool HasOld => IsFolder(_old) && File.Exists(Path.Combine(_old, AppFiles.Exe));
 
-    /// <summary>Puts the old exe back; <see cref="Repair"/> does the rest.</summary>
-    public void PutBackExe()
+    /// <summary>The old version takes its place back. It needs no room on the disk.</summary>
+    public void PutBack()
     {
-        Copy(Path.Combine(_before, SwapState.Exe), InProgram(SwapState.Exe) + Coming);
-        done?.Invoke("brought back the exe");
-        Rename(SwapState.Exe);
-        done?.Invoke("put back the exe");
+        DiskRetry.Run(() => File.Move(Path.Combine(_old, AppFiles.Exe), _exe, overwrite: true));
+        done?.Invoke("put back the old exe");
     }
 
-    /// <summary>With the old exe in its place: makes all other files the old version's, however many of them are.</summary>
-    public void Repair()
+    /// <summary>
+    /// Deletes what the update left: the folder of each version but the one that <paramref name="runs"/>, and the copies of the
+    /// exe. Only the files that the state names; a folder that holds another one stays with it.
+    /// </summary>
+    public void CleanUp(string runs)
     {
-        foreach (var name in Others)
-        {
-            if (state.Added?.Contains(name) == true)
-            {
-                DiskRetry.Run(() => File.Delete(InProgram(name)));
-            }
-            else
-            {
-                Copy(Path.Combine(_before, name), InProgram(name) + Coming);
-                Rename(name);
-            }
-
-            done?.Invoke($"put back {name}");
-        }
-
-        DeleteBrought();
-    }
-
-    /// <summary>Deletes what came in and did not take its place.</summary>
-    public void DeleteBrought()
-    {
-        foreach (var name in state.Files)
-        {
-            DiskRetry.Run(() => File.Delete(InProgram(name) + Coming));
-        }
+        DiskRetry.Run(() => File.Delete(_coming));
+        Delete(_old, state.From == runs ? [] : state.OldFiles);
+        done?.Invoke("cleaned the old folder");
+        Delete(_new, state.To == runs ? [] : state.NewFiles);
+        done?.Invoke("cleaned the new folder");
     }
 
     /// <summary>Whether this person may make and delete a file in <paramref name="program"/>.</summary>
@@ -134,7 +76,7 @@ internal sealed class ProgramFiles(SwapState state, string updates, Action<strin
         try
         {
             using var _ = new FileStream(
-                Path.Combine(program, Guid.NewGuid().ToString("N") + Coming), FileMode.CreateNew, FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose);
+                Path.Combine(program, $"{AppFiles.Exe}.{Guid.NewGuid():N}"), FileMode.CreateNew, FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose);
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -143,12 +85,45 @@ internal sealed class ProgramFiles(SwapState state, string updates, Action<strin
         }
     }
 
-    private string InProgram(string name) => Path.Combine(state.Program, name);
+    /// <summary>Whether a rename on the disk of <paramref name="program"/> is whole or not at all: not on FAT, nor for sure on a share.</summary>
+    public static bool IsSafeDisk(string program)
+    {
+        try
+        {
+            var drive = new DriveInfo(Path.GetPathRoot(Path.GetFullPath(program))!);
+            return drive.DriveType != DriveType.Network && drive.DriveFormat is "NTFS" or "ReFS";
+        }
+        catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException)
+        {
+            // A path of a share has no drive.
+            return false;
+        }
+    }
 
-    private void Rename(string name) =>
-        DiskRetry.Run(() => File.Move(InProgram(name) + Coming, InProgram(name), overwrite: true));
+    /// <summary>Whether it is a folder of its own, not a link to another one, which is never followed.</summary>
+    public static bool IsFolder(string path) =>
+        new DirectoryInfo(path) is { Exists: true } folder && !folder.Attributes.HasFlag(FileAttributes.ReparsePoint);
 
-    // Its bytes, not its attributes or its rights, which are those of the folder it comes into.
+    private static void Delete(string folder, IReadOnlyList<string> files)
+    {
+        if (!IsFolder(folder))
+        {
+            return;
+        }
+
+        foreach (var name in files.Append(AppFiles.Exe))
+        {
+            DiskRetry.Run(() => File.Delete(Path.Combine(folder, name)));
+        }
+
+        if (!Directory.EnumerateFileSystemEntries(folder).Any())
+        {
+            DiskRetry.Run(() => Directory.Delete(folder));
+        }
+    }
+
+    // Its bytes, not its attributes or its rights, which are those of the folder it comes into. Whole and on the disk before
+    // anything rests on it.
     private static void Copy(string from, string to) => DiskRetry.Run(() =>
     {
         using var source = new FileStream(from, FileMode.Open, FileAccess.Read, FileShare.Read);

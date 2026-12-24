@@ -121,7 +121,7 @@ src/
       Mentions/                 suggesting people while @ is typed in a comment: the text model and the list's state
       Tags/                     the tag editor and picker of a pull request and a work item, the tags' names and colours
       Access/                   what the signed-in person may not see: the areas and the rule (Core), what is kept, asking again
-      Updates/                  the signed update file: its key, reading and checking it, looking once a day, the download, the exchange of the app's files (see updates.md)
+      Updates/                  the signed update file: its key, reading and checking it, looking once a day, the download, the exchange of the app's exe (see updates.md)
       Actions/                  the confirm-then-send pipeline for every write to Azure DevOps (see "Actions")
     Shell/                      main window, rail, navigation, command palette, arguments, Fixtures/ (fixture mode),
                                 SidePane/ (its view), the notification service, tray and single instance, the probes
@@ -368,7 +368,9 @@ longer to build).
 ## Publishing
 
 The app ships as **Native AOT**: one native executable plus native libraries (Skia, HarfBuzz, ANGLE, SQLite), no .NET
-runtime to install. On win-x64 that is 5 files, about 69 MB (the exe 51 MB), measured on 2026-12-17. The first frame
+runtime to install. On win-x64 that is `DevOpsDeck.exe` and beside it `DevOpsDeck-<version>/` with the four libraries and the
+licence texts, about 92 MB (the exe 71 MB), measured on 2026-12-24. The exe takes its libraries from that folder only
+(`Shell/NativeLibraries`), so an update replaces one file ([The exchange](docs/agents/updates.md#the-exchange)). The first frame
 is drawn about 0.35 s after process start in fixture mode and about 0.5 s plain (`--startup-probe`, median of 20 runs on
 a laptop on mains power with other apps open; with those apps busy, 0.1 to 0.15 s more, and
 single runs from 0.3 to 1 s). An empty window takes about 0.2 s, a self-contained ReadyToRun build about 1 s and 127 MB. Where the time goes, what must not
@@ -495,7 +497,7 @@ git -C <repo> push origin v0.2.0
   the assembly, file and informational version and what the title bar and Settings show. Builds without it keep
   `Directory.Build.props`'s version. The publish also passes `-p:ReleaseBuild=true`: only such a copy looks for updates.
 - The Windows job restores, builds, tests, publishes win-x64 with Native AOT, runs both `--startup-probe` smoke tests,
-  checks the exe's version and zips the published files (no symbols) with `LICENSE` and `THIRD-PARTY-NOTICES.md` as `DevOpsDeck-<version>-win-x64.zip` with a
+  checks the exe's version and zips what was published, as it is, as `DevOpsDeck-<version>-win-x64.zip` with a
   `.sha256` file. The files are then signed for the app's own updates, after the owner's approval in GitHub
   ([In the release](docs/agents/updates.md#in-the-release)). A last job creates a **draft** release for the tag with those files attached. Its
   text is the version's file in `docs/releases/`, when there is one, then how to install, then GitHub's generated list.

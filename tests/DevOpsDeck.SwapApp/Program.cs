@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.Versioning;
 using System.Security.Cryptography;
 using System.Text;
 using DevOpsDeck.App.Shared.Updates;
@@ -7,91 +8,120 @@ using DevOpsDeck.App.Shell;
 namespace DevOpsDeck.SwapApp;
 
 /// <summary>
-/// An app of invented versions. Which one an exe is, and how it behaves, stands in a line after the end of the program:
-/// <c>1.2.0 crash</c>. Its other files hold the version they belong to, and it starts only with its own, as a native library of
-/// another version would stop the real app. All it reads and writes is under the folder that <c>SWAP_ROOT</c> names.
+/// An app of invented versions, which starts, updates and ends by the app's own classes. Which version an exe is, and how it
+/// behaves, stands in a line after the end of the program: <c>1.2.0 crash</c>. The files in its folder hold the version they
+/// belong to, and it starts only with its own. All it reads and writes is under the folder that <c>SWAP_ROOT</c> names.
 /// </summary>
+[SupportedOSPlatform("windows")]
 internal static class Program
 {
-    private const int Mixed = 9;
-
     private static readonly string _root = Environment.GetEnvironmentVariable("SWAP_ROOT")!;
-    private static readonly string _updates = Path.Combine(_root, "updates");
     private static readonly string _settings = Path.Combine(_root, "data", "settings.json");
     private static readonly string _identity = Environment.GetEnvironmentVariable("SWAP_IDENTITY")!;
     private static readonly EventWaitHandle _stop = new(false, EventResetMode.ManualReset, Environment.GetEnvironmentVariable("SWAP_STOP"));
     private static readonly string _exe = Environment.ProcessPath!;
+    private static string _version = string.Empty;
 
     public static int Main(string[] args)
     {
         var own = File.ReadLines(_exe, Encoding.Latin1).Last().Split(' ');
-        var (version, behaviour) = (own[0], own[1]);
+        _version = own[0];
         DiskRetry.Limit = TimeSpan.FromSeconds(Limit("SWAP_DISK", 10));
-        if (args is [UpdateInstaller.Argument])
+        var start = new AppStart(_exe, _version, Environment.GetEnvironmentVariable("SWAP_OWN_BUILD") is null, _settings, _identity, text => Say($"{_version} box: {text}"), Done);
+        if (args is [InstallerProcess.Argument])
         {
-            return new UpdateInstaller(_updates, _settings, _identity, Done)
-            {
-                CloseLimit = TimeSpan.FromSeconds(Limit("SWAP_CLOSE", 20)),
-                StartLimit = TimeSpan.FromSeconds(Limit("SWAP_START", 60)),
-            }.Run(_exe);
+            return own[1] == "no-installer"
+                ? 1
+                : start.Installer(TimeSpan.FromSeconds(Limit("SWAP_CLOSE", 20)), TimeSpan.FromSeconds(Limit("SWAP_START", 60)))?.Run(Console.In, Console.Out) ?? 1;
         }
 
-        var instance = SingleInstance.TryClaim(_identity);
-        var isOnly = instance is not null;
-        if (instance is null)
+        return start.Run(() => HandsOver(args), UseLibraries, () => Run(start, own[1], args));
+    }
+
+    private static bool HandsOver(string[] args)
+    {
+        var message = args is ["click", var click] ? InstanceMessage.Open(click)! : InstanceMessage.Show;
+        if (!SingleInstance.Send(_identity, message, SingleInstance.SendTimeout))
         {
-            var message = args is ["click", var click] ? InstanceMessage.Open(click)! : InstanceMessage.Show;
-            if (SingleInstance.Send(_identity, message, SingleInstance.SendTimeout))
-            {
-                Say($"{version} handed over");
-                return 0;
-            }
+            return false;
         }
 
-        var update = new UpdateStart(_updates, _settings, Path.GetDirectoryName(_exe)!, version, Done);
-        if (!update.GoesOn(isOnly))
-        {
-            instance?.Dispose();
-            return 0;
-        }
+        Say($"{_version} handed over");
+        return true;
+    }
 
-        // The other files are loaded from here on.
-        if (Directory.GetFiles(Path.GetDirectoryName(_exe)!, "*.dll").Any(f => File.ReadAllText(f) != version))
-        {
-            Say($"{version} mixed");
-            return Mixed;
-        }
+    // As a native library of another version would stop the real app.
+    private static string? UseLibraries()
+    {
+        var program = Path.GetDirectoryName(_exe)!;
+        return NativeLibraries.Problem(program, _version)
+            ?? (Directory.GetFiles(Path.Combine(program, AppFiles.FolderOf(_version)), "*.dll").Any(f => File.ReadAllText(f) != _version) ? "mixed" : null);
+    }
 
-        Say($"{version} started {string.Join(' ', args)}".TrimEnd());
-        if (behaviour == "newer-settings")
-        {
-            File.WriteAllText(_settings, $$"""{ "theme": { "{{version}}": 1 } }""");
-        }
-
+    private static int Run(AppStart start, string behaviour, string[] args)
+    {
+        Say($"{_version} started {string.Join(' ', args)}".TrimEnd());
         switch (behaviour)
         {
-            case "crash" or "newer-settings":
+            case "newer-settings":
+                File.WriteAllText(_settings, $$"""{ "theme": { "{{_version}}": 1 } }""");
+                return 3;
+            case "crash":
+                return 3;
+            case "crash-once" when !File.Exists(Path.Combine(_root, "crashed")):
+                File.WriteAllText(Path.Combine(_root, "crashed"), string.Empty);
                 return 3;
             case "leave":
                 return 0;
+            case "sign-out":
+                // What Windows ends a process with when the person signs out.
+                return 0x40010004;
             case "hang":
                 // Longer than any limit of a test, and an end all the same.
                 _ = _stop.WaitOne(TimeSpan.FromMinutes(5));
                 return 0;
         }
 
-        instance?.Attach(request => Say($"{version} received {request.ClickArguments ?? "show"}"));
-        if (update.IsFirst)
+        start.Instance?.Attach(request => Say($"{_version} received {request.ClickArguments ?? "show"}"));
+        if (start.Update is { IsFirst: true } first)
         {
-            update.Confirm();
+            first.Confirm();
         }
 
-        Say($"{version} up");
-        if (args is ["update", var to])
+        Say($"{_version} up");
+        var swap = new UpdateSwap(Path.Combine(_root, "updates"), _exe, _version) { Done = Done };
+        if (swap.TakeEnded() is { } ended)
         {
-            Prepare(version, to);
-            instance?.Dispose();
-            return UpdateInstaller.Launch(_updates) ? 0 : 4;
+            Say($"{_version} tells {ended.Outcome}");
+        }
+
+        try
+        {
+            swap.CleanUp();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Say($"{_version} could not clean up");
+        }
+
+        if (args is ["update", var then] && Prepare(swap) == PrepareResult.Prepared)
+        {
+            switch (then)
+            {
+                case "close":
+                    start.OnExit(swap.LetGo);
+                    return 0;
+                case "lose-the-installer":
+                    start.OnExit(() => false);
+                    return 0;
+                case "die":
+                    Die();
+                    break;
+                case "stay":
+                    swap.Cancel();
+                    Say($"{_version} stays");
+                    break;
+            }
         }
 
         // Until the test is done with it.
@@ -99,30 +129,51 @@ internal static class Program
         return 0;
     }
 
-    private static void Prepare(string from, string to)
+    private static PrepareResult Prepare(UpdateSwap swap)
     {
-        var name = $"DevOpsDeck-{to}-win-x64.zip";
-        var bytes = File.ReadAllBytes(Path.Combine(_updates, name));
-        var file = new UpdateManifestFile("win-x64", name, bytes.Length, Convert.ToHexStringLower(SHA256.HashData(bytes)));
-        _ = UpdateVersion.TryParse(from, out var current);
-        _ = UpdateVersion.TryParse(to, out var next);
-        Say($"{from} {new UpdateSwap(_updates, _exe).PrepareAsync(new Update(next!, file, []), current!, CancellationToken.None).GetAwaiter().GetResult()}");
+        const string To = "1.2.0";
+        const string Name = $"DevOpsDeck-{To}-win-x64.zip";
+        var bytes = File.ReadAllBytes(Path.Combine(_root, "updates", Name));
+        var file = new UpdateManifestFile("win-x64", Name, bytes.Length, Convert.ToHexStringLower(SHA256.HashData(bytes)));
+        _ = UpdateVersion.TryParse(To, out var next);
+        var result = swap.PrepareAsync(new Update(next!, file, []), CancellationToken.None).GetAwaiter().GetResult();
+        Say($"{_version} {result}");
+        return result;
     }
 
     private static double Limit(string name, double seconds) =>
         Environment.GetEnvironmentVariable(name) is { } text ? double.Parse(text, System.Globalization.CultureInfo.InvariantCulture) : seconds;
 
-    // After each change: noted, and at the one the test names the process is gone, once, as by a power cut.
+    // After each change: noted, and at the one the test names the disk is full, or the process waits for the test, or it is
+    // gone, once, as by a power cut.
     private static void Done(string step)
     {
         Append("steps.txt", step);
-        if (step == Environment.GetEnvironmentVariable("SWAP_CUT_AT") && !File.Exists(Path.Combine(_root, "cut")))
+        if (Is("SWAP_FAIL_AT"))
+        {
+            throw new IOException("As on a full disk.");
+        }
+
+        if (Is("SWAP_WAIT_AT"))
+        {
+            using var goOn = EventWaitHandle.OpenExisting(Environment.GetEnvironmentVariable("SWAP_STOP") + ".GoOn");
+            _ = goOn.WaitOne(TimeSpan.FromMinutes(1));
+        }
+
+        if (Is("SWAP_CUT_AT") && !File.Exists(Path.Combine(_root, "cut")))
         {
             File.WriteAllText(Path.Combine(_root, "cut"), step);
-            using var me = Process.GetCurrentProcess();
-            me.Kill();
-            me.WaitForExit();
+            Die();
         }
+
+        bool Is(string name) => step == Environment.GetEnvironmentVariable(name);
+    }
+
+    private static void Die()
+    {
+        using var me = Process.GetCurrentProcess();
+        me.Kill();
+        me.WaitForExit();
     }
 
     private static void Say(string line) => Append("said.txt", line);
@@ -134,6 +185,6 @@ internal static class Program
         {
             using var stream = new FileStream(Path.Combine(_root, file), FileMode.Append, FileAccess.Write, FileShare.Read);
             stream.Write(bytes);
-        });
+        }, TimeSpan.FromSeconds(10));
     }
 }

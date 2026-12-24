@@ -38,6 +38,7 @@ internal static class UpdateExamples
             "ready" or Restart => found with { Phase = UpdatePhase.Ready },
             "installing" => found with { Phase = UpdatePhase.Ready, IsInstalling = true },
             "not-here" => found with { Phase = UpdatePhase.Ready, Problem = UpdateProblem.NotHere },
+            "folder-taken" => found with { Phase = UpdatePhase.Ready, Problem = UpdateProblem.FolderTaken },
             "in-use" => found with { Phase = UpdatePhase.Ready, Problem = UpdateProblem.InUse },
             "not-installed" => found with { Phase = UpdatePhase.Ready, Problem = UpdateProblem.NotInstalled },
             "put-back" => none with { Problem = UpdateProblem.PutBack, Failed = "9.2.0" },

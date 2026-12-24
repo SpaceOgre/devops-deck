@@ -1,0 +1,202 @@
+using System.Diagnostics;
+using System.Security.Cryptography;
+using DevOpsDeck.App.Shared.Updates;
+using DevOpsDeck.App.Tests.Support;
+using TUnit.Core.Enums;
+
+namespace DevOpsDeck.App.Tests.Shared.Updates;
+
+/// <summary>What the running app writes and deletes in its own folder, and what it leaves alone.</summary>
+[RunOn(OS.Windows)]
+public sealed class UpdateSwapTests : IDisposable
+{
+    private readonly TempFolder _folder = new();
+    private readonly StringWriter _word = new();
+
+    public UpdateSwapTests()
+    {
+        Directory.CreateDirectory(InProgram("DevOpsDeck-1.1.0"));
+        Directory.CreateDirectory(_folder.File("updates"));
+        File.WriteAllText(InProgram("DevOpsDeck.exe"), "old");
+        File.WriteAllText(InProgram("DevOpsDeck-1.1.0", "libSkiaSharp.dll"), "old");
+        File.WriteAllText(InProgram("notes.txt"), "not the app's");
+    }
+
+    private SwapFile State => new(Program);
+
+    private string Program => _folder.File("program");
+
+    public void Dispose()
+    {
+        _word.Dispose();
+        _folder.Dispose();
+    }
+
+    [Test]
+    public async Task The_installer_gets_the_word_only_as_the_app_ends()
+    {
+        var swap = Swap();
+        await Assert.That(await swap.PrepareAsync(Offer(), CancellationToken.None)).IsEqualTo(PrepareResult.Prepared);
+        await Assert.That(_word.ToString()).IsEqualTo(string.Empty);
+
+        await Assert.That(swap.LetGo()).IsTrue();
+        await Assert.That(_word.ToString().Trim()).IsEqualTo(InstallerProcess.Go);
+    }
+
+    [Test]
+    public async Task A_folder_that_no_update_made_is_not_written_into()
+    {
+        Directory.CreateDirectory(InProgram("DevOpsDeck-1.2.0"));
+        await File.WriteAllTextAsync(InProgram("DevOpsDeck-1.2.0", "mine.txt"), "mine");
+
+        await Assert.That(await Swap().PrepareAsync(Offer(), CancellationToken.None)).IsEqualTo(PrepareResult.FolderTaken);
+        await Assert.That(Directory.GetFiles(InProgram("DevOpsDeck-1.2.0")).Select(f => Path.GetFileName(f)!)).IsEquivalentTo(["mine.txt"]);
+        await Assert.That(State.Exists).IsFalse();
+    }
+
+    [Test]
+    public async Task While_another_update_of_the_folder_is_under_way_nothing_is_changed()
+    {
+        var state = Installed() with { Step = SwapStep.Prepared };
+        State.Write(state);
+        using (State.TryHold())
+        {
+            await Assert.That(await Swap().PrepareAsync(Offer(), CancellationToken.None)).IsEqualTo(PrepareResult.InUse);
+        }
+
+        await Assert.That(State.Read()!.Step).IsEqualTo(SwapStep.Prepared);
+        await Assert.That(File.Exists(InProgram("DevOpsDeck-update.lock"))).IsFalse();
+    }
+
+    [Test]
+    [Arguments("1.2.0", nameof(SwapStep.Replacing))]
+    [Arguments("1.2.0", nameof(SwapStep.PuttingBack))]
+    [Arguments("1.1.0", nameof(SwapStep.PuttingBack))]
+    public async Task An_exchange_that_a_start_has_to_finish_is_not_written_over(string runs, string step)
+    {
+        State.Write(Installed() with { Step = Enum.Parse<SwapStep>(step) });
+        Directory.CreateDirectory(InProgram("DevOpsDeck-1.2.0"));
+
+        await Assert.That(await Swap(runs).PrepareAsync(Offer(), CancellationToken.None)).IsEqualTo(PrepareResult.InUse);
+        await Assert.That(State.Read()!.Step.ToString()).IsEqualTo(step);
+        await Assert.That(File.Exists(InProgram("DevOpsDeck-1.1.0", "libSkiaSharp.dll"))).IsTrue();
+    }
+
+    [Test]
+    public async Task What_stops_the_unpacking_leaves_nothing_behind()
+    {
+        var offer = Offer();
+        using var stop = new CancellationTokenSource();
+        var swap = Swap(done: step =>
+        {
+            if (step == "unpacking")
+            {
+                stop.Cancel();
+            }
+        });
+
+        await Assert.That(() => swap.PrepareAsync(offer, stop.Token)).Throws<OperationCanceledException>();
+        await Assert.That(Directory.GetFileSystemEntries(Program).Select(f => Path.GetFileName(f)!)).IsEquivalentTo(["DevOpsDeck.exe", "DevOpsDeck-1.1.0", "notes.txt"]);
+    }
+
+    [Test]
+    public async Task Only_files_that_the_state_names_are_deleted()
+    {
+        Next();
+        await File.WriteAllTextAsync(InProgram("DevOpsDeck-1.1.0", "mine.txt"), "mine");
+        State.Write(Installed());
+
+        Swap("1.2.0").CleanUp();
+
+        await Assert.That(Directory.GetFiles(Program, "*", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(Program, f).Replace('\\', '/'))).IsEquivalentTo(
+            ["DevOpsDeck.exe", "notes.txt", "DevOpsDeck-1.1.0/mine.txt", "DevOpsDeck-1.2.0/libSkiaSharp.dll"]);
+    }
+
+    [Test]
+    public async Task A_link_is_not_followed()
+    {
+        Next();
+        var elsewhere = _folder.File("elsewhere");
+        Directory.Move(InProgram("DevOpsDeck-1.1.0"), elsewhere);
+        using (var link = Process.Start(new ProcessStartInfo("cmd.exe", ["/c", "mklink", "/J", InProgram("DevOpsDeck-1.1.0"), elsewhere]) { CreateNoWindow = true })!)
+        {
+            await link.WaitForExitAsync().WaitAsync(Wait.Limit);
+        }
+
+        await Assert.That(Directory.Exists(InProgram("DevOpsDeck-1.1.0"))).IsTrue();
+        State.Write(Installed());
+        Swap("1.2.0").CleanUp();
+        await Assert.That(File.Exists(Path.Combine(elsewhere, "libSkiaSharp.dll"))).IsTrue();
+
+        // Nor is the version in use one that lies elsewhere.
+        await Assert.That(await Swap().PrepareAsync(Offer(), CancellationToken.None)).IsEqualTo(PrepareResult.NotHere);
+        Directory.Delete(InProgram("DevOpsDeck-1.1.0"));
+    }
+
+    [Test]
+    [Arguments("""{ "step": "replacing" }""")]
+    [Arguments("not json")]
+    [Arguments("null")]
+    public async Task A_state_that_is_not_whole_deletes_nothing_but_itself(string text)
+    {
+        Next();
+        await File.WriteAllTextAsync(InProgram(SwapFile.Name), text);
+        await Assert.That(State.Read()).IsNull();
+
+        Swap().CleanUp();
+
+        await Assert.That(State.Exists).IsFalse();
+        await Assert.That(Directory.Exists(InProgram("DevOpsDeck-1.2.0"))).IsTrue();
+    }
+
+    [Test]
+    public async Task A_state_whose_names_leave_the_folder_is_none()
+    {
+        State.Write(Installed());
+        await Assert.That(State.Read()!.To).IsEqualTo("1.2.0");
+
+        foreach (var bad in (SwapState[])
+            [
+                Installed() with { To = "../1.2.0" }, Installed() with { To = "1.2" }, Installed() with { From = "1.1.0\n" }, Installed() with { From = "1.2.0" },
+                Installed() with { OldFiles = ["../x"] }, Installed() with { NewFiles = ["a/b"] },
+            ])
+        {
+            State.Write(bad);
+            await Assert.That(State.Read()).IsNull();
+        }
+    }
+
+    [Test]
+    [Arguments(@"\\server\share\DevOpsDeck")]
+    [Arguments("relative")]
+    public async Task A_share_is_no_safe_disk(string program)
+    {
+        await Assert.That(ProgramFiles.IsSafeDisk(program)).IsEqualTo(program == "relative");
+    }
+
+    private static SwapState Installed() => new(SwapStep.Installed, "1.1.0", "1.2.0", ["libSkiaSharp.dll"], ["libSkiaSharp.dll"]);
+
+    private string InProgram(params string[] names) => Path.Combine([Program, .. names]);
+
+    private void Next()
+    {
+        Directory.CreateDirectory(InProgram("DevOpsDeck-1.2.0"));
+        File.WriteAllText(InProgram("DevOpsDeck-1.2.0", "DevOpsDeck.exe"), "new");
+        File.WriteAllText(InProgram("DevOpsDeck-1.2.0", "libSkiaSharp.dll"), "new");
+        File.WriteAllText(InProgram("DevOpsDeck.exe.new"), "new");
+    }
+
+    private UpdateSwap Swap(string runs = "1.1.0", Action<string>? done = null) => new(_folder.File("updates"), InProgram("DevOpsDeck.exe"), runs)
+    {
+        Launch = (_, _, _) => Task.FromResult<InstallerProcess?>(new InstallerProcess(_word)),
+        Done = done,
+    };
+
+    private Update Offer()
+    {
+        var zip = UpdateUnpackerTests.Zip(("DevOpsDeck-1.2.0-win-x64/DevOpsDeck.exe", "new"), ("DevOpsDeck-1.2.0-win-x64/DevOpsDeck-1.2.0/libSkiaSharp.dll", "new"));
+        File.WriteAllBytes(_folder.File("updates/DevOpsDeck-1.2.0-win-x64.zip"), zip);
+        _ = UpdateVersion.TryParse("1.2.0", out var version);
+        return new Update(version!, new UpdateManifestFile("win-x64", "DevOpsDeck-1.2.0-win-x64.zip", zip.Length, Convert.ToHexStringLower(SHA256.HashData(zip))), []);
+    }
+}

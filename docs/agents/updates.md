@@ -26,7 +26,10 @@ new version in its place and the old one back when the new one does not start. A
 - **Nothing without a press.** It looks by itself; it downloads when the person presses Download, or by itself once they
   have turned that on (off at first). It installs only when they press Restart and update: not on Exit, not later, and
   not because of a switch.
-- **At every point there is a version that starts**, wherever the exchange is cut: see [The exchange](#the-exchange).
+- **At every point there is an exe with its own files beside it**, wherever an update is cut: see [The exchange](#the-exchange).
+- **Only the signed zip is taken from the updates' folder**, which any program of the person can write to. All else that an
+  update rests on lies in the program's folder: who can write there can replace the exe itself.
+- **Only what the state names is deleted** in the program's folder, by checked names, never by a pattern and never through a link.
 - **The person's data is not touched**, but for one copy of `settings.json`. Drafts and other texts are never put back or removed.
 - **Never administrator rights**, a service, a scheduled task, a registry key or a second program in the download.
 
@@ -57,12 +60,15 @@ follows is the signed JSON (`UpdateManifest`): the version, one download per pla
 | `UpdateClient` | The two requests, with an HTTP client of its own. |
 | `UpdateFolder` | The kept update file and the one download on the disk. |
 | `UpdateService` | When it looks, what is on offer (`UpdateState`), the download, Skip, what is remembered (`UpdateSettings`), and Restart and update until the window closes. |
-| `UpdateSwap`, `UpdateUnpacker` | The app's own part: checks and unpacks, writes the state, and tells afterwards how it ended. |
-| `SwapState`, `SwapFile` | How far the exchange is, on the disk (`swap.json`). |
-| `ProgramFiles`, `DiskRetry` | The changes in the program's folder, in their order; each tried again for 10 s, as a scanner may hold a file. |
+| `AppFiles` | The form of a published version: the exe, the name of its folder and what is in it. |
+| `UpdateSwap`, `UpdateUnpacker` | The app's own part: checks and unpacks, writes the state, starts the installer, tells afterwards how it ended and cleans up. |
+| `SwapState`, `SwapFile` | How far the update is, on the disk (`DevOpsDeck-update.json` beside the exe), and the lock on the folder. |
+| `ProgramFiles`, `DiskRetry` | The changes in the program's folder; each tried again for 10 s, as a scanner may hold a file. |
+| `InstallerProcess` | The app's side of the talk with the installer. |
 | `SettingsCopy` | The copy of the settings. |
 | `UpdateInstaller` (in `Shell/`) | The exchange, run by the new version's exe. |
-| `UpdateStart` (in `Shell/`) | What a start does about an exchange that was cut short. |
+| `UpdateStart`, `AppStart` (in `Shell/`) | What a start does about an update that was cut short; the order of a start and an end, shared with the tests' app. |
+| `NativeLibraries` (in `Shell/`) | Loads a version's libraries from its own folder. |
 
 A prerelease is offered only to somebody who has one. A version without a download for the platform is no update for it.
 
@@ -90,9 +96,7 @@ A prerelease is offered only to somebody who has one. A version without a downlo
 ## What is kept
 
 `AppPaths.UpdatesDirectory`: `%LOCALAPPDATA%/DevOpsDeck/updates` on Windows, `updates` in the data folder elsewhere. It holds
-the signed update file and at most one zip, and during an exchange its state (`swap.json`), the new version unpacked
-(`next-…`) and the files it replaces (`before-…`); only those names are ever deleted. The two folders go at the next start
-with nothing under way. A zip is written as `.part`
+the signed update file and at most one zip; only those names are ever deleted. A zip is written as `.part`
 and gets its name once its size and hash are right. At the next start both are checked again from the signature on, without
 a request; what is installed since, or no longer passes, and what an interrupted run left, is deleted. Skip deletes them
 too. A file that another program holds then is tried again
@@ -113,9 +117,11 @@ every 10 s, six times in all. With "Download them by itself" on, a download that
 - **Restart and update** asks once. The app closes when no dialog is open and nothing is being sent, and it opens again on
   Settings › About; the side pane's tabs do not come back, as after any start. What closing asks about or sends first, it
   asks and sends here too; whoever keeps the app open then installs nothing later (`CloseToTray.UpdatesOnExit`).
-- **What went wrong** is one card after the app is back: not installed here (the folder cannot be written, or the exe was
-  renamed), in use elsewhere, interrupted, or "You are back on" with the log's folder. A version that did not start is
-  skipped from then on.
+- **What went wrong** is one card, at once or after the app is back: not installed here (the folder cannot be written, the exe
+  was renamed, the disk is not NTFS or ReFS, or a folder with the new version's name is in the way), held by another program,
+  interrupted, or "You are back on" with the log's folder. A version is skipped from then on only when two starts of it were
+  seen to fail.
+- **A second window** (the first did not answer) does not offer Restart and update: the installer takes the one instance's place.
 - **A Mac** is only told: Open in browser. The release has a folder of files for it, not an `.app`.
 - **Once per version** a message at the bottom right (`UpdateNews`), when the app found it by itself. It takes no focus,
   lies under every dialog and gives way to an action being sent and its result. After that a dot, on Settings in the rail and on About in its menu.
@@ -124,56 +130,86 @@ every 10 s, six times in all. With "Download them by itself" on, a download that
 ## From the check to the unpacking
 
 `UpdatePackage` answers for the bytes it read, not for the file afterwards. An open stream alone keeps nobody from changing
-the file: Windows allows it unless the open denies it, and a Mac has no lock that binds other programs. So whoever unpacks:
+the file: Windows allows it unless the open denies it. A Mac has no lock that binds other programs; nothing is unpacked there. So whoever unpacks:
 
 - opens the file once, denying others to write or delete it (the share mode `Read`), and keeps it open from the check to the end;
 - unpacks from that same stream, rewound, never by the file's path, which would open whatever is there by then;
-- keeps the download and what is unpacked in a folder that only the person can write to. On a Mac nothing else keeps others from
-  changing the file.
+- unpacks into the program's folder, whose rights the new files get, and into a folder that was not there.
 
-`UpdateUnpacker` does it, and `UpdateUnpackerTests` try to write, delete, rename and replace the file in between. It takes only
-what `release.yml` makes: one folder with the zip's name and plain files in it. A path that leaves the folder, a link, a
-device's name, a name twice, no `DevOpsDeck.exe` or more than 1 GB refuses the whole zip, and the card says to get it in the browser.
+Before that, `UpdateService` reads the kept update file again and checks its signature: the size and hash come from there, not
+from what an earlier look had in memory. `UpdateUnpackerTests` try to write, delete, rename and replace the zip in between.
+`UpdateUnpacker` takes only what `release.yml` makes: one folder with the zip's name, in it `DevOpsDeck.exe` and one folder with
+plain files, named after the version. Another path, a link, a device's name, a name twice, no exe, more than 200 files or
+1 GB refuses the whole zip, and the card says to get it in the browser.
 
 ## The exchange
 
-A running exe cannot be replaced, so **the new version's own exe** does it, from the folder it was unpacked into, started
-with `--install-update` once the old app has closed. By hand the argument does nothing.
+**One file is replaced.** A published version is `DevOpsDeck.exe`, which holds all of the app's code, and beside it
+`DevOpsDeck-1.2.0/` with its native libraries and licence texts. The exe loads them from the folder of its own version and
+nowhere else (`NativeLibraries`), so two versions lie side by side and never mix, and a rename of the exe, which is whole or
+not at all, changes the version. There is nothing to repair after a cut.
 
-The exe holds all of the app's code; the other files are native libraries it loads later. So the exe decides which version
-starts. It goes **last** when a version comes in and **first** when it is put back: while the others are mixed, the exe is
-always the old one, and it puts them right before it loads any (`UpdateStart`, from `Program.Main`).
+A running exe cannot be replaced, so **the new version's own exe** does it, from its folder, started with `--install-update`.
 
-| Step | `swap.json` says | A start after a cut here |
+| Step | The state says | The next start after a cut here |
 |---|---|---|
-| The app checks and unpacks, writes the state, closes and starts the installer | `prepared` | The old version. The update is offered again |
-| The installer takes the single instance's place, looks that no process uses the files, copies them to `before-…` and brings the new ones into the folder as `….devopsdeck-new`. All room on the disk is taken now | `prepared` | The old version, which deletes what came in |
-| Each file takes its place by a rename, the exe last | `replacing` | The old exe puts its files back; or the new exe, whose files are all there, goes on |
-| It starts the new version, which copies the settings and notes that it was tried | `placed` | The new version. Once tried, it is put back |
-| The new version draws its first frame | none: the file is deleted, and the settings copy | The new version |
-| It ended before that, or 2 minutes passed: the old exe is put back, then the rest and the settings | `puttingBack` | Whichever exe is there finishes it |
+| The app checks the zip and unpacks it, exe included, into `DevOpsDeck-1.2.0/` | `unpacking` | The old version. It says nothing: the app itself was cut off |
+| It starts the installer, which answers that it is ready and waits. The app closes, and its last act is the word to go on | `prepared` | The old version, which says that it was interrupted |
+| Once the app's process is gone, the installer takes the single instance's place and looks that nobody holds the exe. It copies the old exe into `DevOpsDeck-1.1.0/`, its own beside the old one as `DevOpsDeck.exe.new`, and the settings: all that needs room on the disk | `prepared` | The same |
+| One rename: the new exe is in place | `replacing` | The version whose exe is there. The old one says that it was interrupted; the new one is watched, as below |
+| It starts the new version and watches. The new one works | `installed` | The new version |
+| Two starts failed. One rename: the old exe is back, then the settings | `puttingBack` | Whichever exe is there finishes it |
 | Over, with the old version | `ended`, with the reason | The old version, which tells it once |
 
+The version in use then deletes the other one's folder, the copies of the exe and, last, the state.
+
+- **It works** when its window has opened and its thread has come to what waits behind that. Not a drawn frame: a locked or
+  closed session draws none. The app then sets an event that exists while an installer watches.
+- **It failed** when the installer itself saw it end with an error or not work within 2 minutes awake. One failure gets a
+  second start. The person closing it, a sign-out, a power cut or a killed installer says nothing about the version: it stays,
+  and its next start gives way to the installer, which watches again.
+- **The installer does nothing without the word.** Its input ends with the app's process: without the word before that (the app
+  was kept open or was killed) it ends. When it does not get ready within a minute, the app stays open and says so; when it is
+  gone at the last moment, the app starts itself again. By hand it finds no word, or is not where the state says.
+- **What stops it before the rename** starts the old version, which tells why. When a version that fails cannot be put back,
+  a plain message of Windows says so.
+- **The disk says it first.** The exe is put back only once `puttingBack` is written.
+- **The state is beside the exe**, with names relative to it: a second copy of the app has its own, and a moved folder or another
+  drive letter changes nothing. `DevOpsDeck-update.lock` is held by whoever works on the folder, also from another Windows
+  session of the same or another person; a start that finds it held just goes on, as its files are whole.
+- **A folder that is there already** with the new version's name, and that no state names, is not written into. A file in a
+  version's folder that the state does not name stays, and the folder with it.
+- **Run as administrator** nothing is different: only the signed zip is trusted of what others can write, and what the app starts
+  gets the rights the app has, never more.
+- **Settings that could not be read** are not copied over a good copy. They are copied once per update, before the new version can
+  have changed them.
+- **An older version over a newer one's data**: the settings come back; the drafts' file has a version number
+  ([Draft comments](draft-comments.md)); `snapshots.db` is a cache whose tables a later version may add to, and never change or
+  drop a column of: a value in a form it does not know is no value (`SqliteSnapshotStoreTests`).
 - **A start or a click on a notification meanwhile** hands over to the installer as to a running app
   ([Tray and background](people-notifications.md#tray-and-background)); it passes a click on to the version that starts.
-- **Settings that could not be read** are not copied over a good copy.
-- When the old exe cannot be put back (a full disk), the new version stays and its next start counts as its first.
-- A window that opens minimised draws no frame: having opened is enough then.
-- A file that only the old version had stays in the program's folder: nothing knows whether it is the app's.
-- **Not covered**: a power cut may lose what the disk itself had not written, though each file and the state are flushed first.
+- **Not covered**: a power cut may lose what the disk itself had not written, though each file and the state are flushed first. A
+  program that ends without an error before its window opens is never concluded to have failed. Another disk mounted into a
+  folder of an NTFS one is taken for NTFS.
+
+**Where libraries are looked for**: Skia, HarfBuzz and SQLite by their full path in the version's folder; ANGLE, which Avalonia
+loads by its name, in that folder and the system's; every import of the app's own in the system's folder. Not beside the exe, in the
+current folder or in PATH. A folder that is missing or lacks a library is said in a message of Windows. The build output and a
+Mac have them where .NET puts them, and nothing is changed there. A new native library goes into `AppFiles.Libraries`.
 
 **The tests** (`UpdateInstallTests`) start real processes of an invented app, `tests/DevOpsDeck.SwapApp`, published as one exe
-that uses these classes, in a temporary folder with an identity of its own. A process is killed after each step, both ways.
-A new change on the disk calls `done` with a name, and two tests fail until that name is in their list. The real app cannot be run
-through it by a test: its data folder is the user's.
+that starts by `AppStart` too, in a temporary folder with an identity of its own. A process is killed after each step, both ways,
+and each case says which version runs then and what it tells. A new change on the disk calls `done` with a name, and tests fail
+until that name is in their list. The real app cannot be run through it by a test: its data folder is the user's.
 
 ## Change together
 
 The form of the file is written by `tools/release/make-update-file.ps1` and read by `UpdateReader`;
 `MakeUpdateFileTests` runs the script and reads what it made. The form of a version is in `UpdateVersion` and in the
 `version` job of `release.yml`; the names of the zips are in that workflow, the script and `UpdateReader`.
-That a zip is one folder of plain files is in that workflow and in `UpdateUnpacker`: apps already out there refuse to install
-another form. So does the order in `ProgramFiles` rest on the exe holding all of the app's own code (Native AOT). The repository's
+The form of a published version is in `DevOpsDeck.App.csproj` (`PublishIntoVersionFolder`), `AppFiles`, `UpdateUnpacker` and the
+Zip step of that workflow: apps already out there refuse to install another one. All of it rests on the exe holding all of
+the app's own code (Native AOT). The repository's
 address is in `UpdateAddresses` alone.
 
 ## In the release

@@ -21,30 +21,41 @@ internal sealed class SwapTrial : IDisposable
     private readonly Dictionary<string, string> _environment = [];
     private readonly EventWaitHandle _stop;
 
+    // What a published version has in its folder.
+    private static readonly string[] _files = [.. AppFiles.Libraries, .. AppFiles.Texts];
+
+    private readonly EventWaitHandle _goOn;
+
     /// <param name="next">How the new version behaves: <c>ok</c>, <c>crash</c>, <c>hang</c>.</param>
     public SwapTrial(string next = "ok")
     {
         _stop = new EventWaitHandle(false, EventResetMode.ManualReset, StopName);
+        _goOn = new EventWaitHandle(false, EventResetMode.ManualReset, StopName + ".GoOn");
+        Program = _folder.File("program");
         Directory.CreateDirectory(Program);
         Directory.CreateDirectory(Updates);
         Directory.CreateDirectory(Path.GetDirectoryName(SettingsFile)!);
         File.WriteAllText(SettingsFile, Settings);
         File.WriteAllText(Drafts, "the user's words");
         File.WriteAllText(Path.Combine(Program, "notes.txt"), "not the app's");
-        File.WriteAllBytes(Path.Combine(Program, SwapState.Exe), Exe("1.1.0 ok"));
-        File.WriteAllText(Path.Combine(Program, "a.dll"), "1.1.0");
-        File.WriteAllText(Path.Combine(Program, "b.dll"), "1.1.0");
-        using var zip = ZipFile.Open(Path.Combine(Updates, "DevOpsDeck-1.2.0-win-x64.zip"), ZipArchiveMode.Create);
-        Add(zip, SwapState.Exe, Exe($"1.2.0 {next}"));
-        foreach (var name in (string[])["a.dll", "b.dll", "c.dll"])
+        File.WriteAllBytes(Path.Combine(Program, AppFiles.Exe), Exe("1.1.0 ok"));
+        Directory.CreateDirectory(Path.Combine(Program, AppFiles.FolderOf("1.1.0")));
+        foreach (var name in _files)
         {
-            Add(zip, name, "1.2.0"u8.ToArray());
+            File.WriteAllText(Path.Combine(Program, AppFiles.FolderOf("1.1.0"), name), "1.1.0");
+        }
+
+        using var zip = ZipFile.Open(Path.Combine(Updates, "DevOpsDeck-1.2.0-win-x64.zip"), ZipArchiveMode.Create);
+        Add(zip, AppFiles.Exe, Exe($"1.2.0 {next}"));
+        foreach (var name in _files.Append("new.dll"))
+        {
+            Add(zip, $"{AppFiles.FolderOf("1.2.0")}/{name}", "1.2.0"u8.ToArray());
         }
     }
 
     private string StopName => $"{_identity}.Stop";
 
-    public string Program => _folder.File("program");
+    public string Program { get; private set; }
 
     public string Updates => _folder.File("updates");
 
@@ -58,7 +69,10 @@ internal sealed class SwapTrial : IDisposable
 
     public bool WasCut => File.Exists(_folder.File("cut"));
 
-    public SwapState? State => new SwapFile(Updates).Read();
+    public SwapState? State => new SwapFile(Program).Read();
+
+    /// <summary>The version whose exe is in its place.</summary>
+    public string InPlace => File.ReadLines(Path.Combine(Program, AppFiles.Exe), Encoding.Latin1).Last().Split(' ')[0];
 
     /// <summary>For the processes started from now on, and those they start.</summary>
     public SwapTrial With(string name, string value)
@@ -69,10 +83,26 @@ internal sealed class SwapTrial : IDisposable
 
     public void Without(string name) => _environment.Remove(name);
 
-    /// <summary>Starts what is in the program's folder.</summary>
-    public Process Start(params string[] arguments)
+    /// <summary>The person moves the app's folder.</summary>
+    public void Move()
     {
-        var start = new ProcessStartInfo(Path.Combine(Program, SwapState.Exe), arguments) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = _folder.Path };
+        var to = _folder.File("moved");
+        Directory.Move(Program, to);
+        Program = to;
+    }
+
+    /// <summary>Lets go on what waits at the step that <c>SWAP_WAIT_AT</c> names.</summary>
+    public void GoOn() => _goOn.Set();
+
+    /// <summary>Starts what is in the program's folder.</summary>
+    public Process Start(params string[] arguments) => StartExe(AppFiles.Exe, arguments);
+
+    /// <summary>Starts an exe by hand: nobody gives it a word.</summary>
+    /// <param name="exe">Its path in the program's folder.</param>
+    /// <param name="arguments">Its arguments.</param>
+    public Process StartExe(string exe, params string[] arguments)
+    {
+        var start = new ProcessStartInfo(Path.Combine(Program, exe), arguments) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, WorkingDirectory = _folder.Path };
         start.Environment["SWAP_ROOT"] = _folder.Path;
         start.Environment["SWAP_IDENTITY"] = _identity;
         start.Environment["SWAP_STOP"] = StopName;
@@ -81,16 +111,21 @@ internal sealed class SwapTrial : IDisposable
             start.Environment[name] = value;
         }
 
-        return Process.Start(start)!;
+        var process = Process.Start(start)!;
+        process.StandardInput.Close();
+        return process;
     }
 
-    /// <summary>Starts the old version, which prepares the new one, closes and hands over to it.</summary>
-    public void Update()
+    /// <summary>Starts the old version, which prepares the new one, and then closes to let the installer work, or does <paramref name="then"/>.</summary>
+    public void Update(string then = "close")
     {
-        using var _ = Start("update", "1.2.0");
+        using var _ = Start("update", then);
     }
 
     public Task UntilSaidAsync(string line, int times = 1) => UntilAsync(() => Said.Count(l => l == line) >= times, $"'{line}'");
+
+    /// <summary>Waits until the process was cut off at the step that <c>SWAP_CUT_AT</c> names.</summary>
+    public Task UntilCutAsync() => UntilAsync(() => WasCut, "the cut");
 
     /// <summary>Waits for <paramref name="met"/>; a failure says what the processes said and did.</summary>
     public async Task UntilAsync(Func<bool> met, string what)
@@ -109,23 +144,33 @@ internal sealed class SwapTrial : IDisposable
     public async Task CloseAsync()
     {
         _stop.Set();
+        _goOn.Set();
         await Wait.UntilAsync(() => Own().Count == 0, "the processes to close", limit: TimeSpan.FromMinutes(1));
         _stop.Reset();
     }
 
-    /// <summary>What is wrong with the program's folder for <paramref name="version"/>; empty when it is whole.</summary>
-    public IEnumerable<string> Wrong(string version)
+    /// <summary>What is wrong with the version whose exe is in its place; empty when it has all its files and only those.</summary>
+    public IEnumerable<string> Broken()
     {
-        var expected = new List<string> { "a.dll", "b.dll", "notes.txt", SwapState.Exe };
-        if (version == "1.2.0")
+        if (!File.Exists(Path.Combine(Program, AppFiles.Exe)))
         {
-            expected.Add("c.dll");
+            return ["no exe"];
         }
 
-        var there = Directory.GetFiles(Program).Select(f => Path.GetFileName(f)!).ToList();
-        return there.Except(expected).Select(f => $"{f} is left")
+        var version = InPlace;
+        var folder = Path.Combine(Program, AppFiles.FolderOf(version));
+        return _files.Where(f => !File.Exists(Path.Combine(folder, f)) || File.ReadAllText(Path.Combine(folder, f)) != version).Select(f => $"{version} has no {f} of its own");
+    }
+
+    /// <summary>What is wrong with the program's folder once <paramref name="version"/> is alone in it; empty when all is as it was unpacked.</summary>
+    public IEnumerable<string> Wrong(string version)
+    {
+        var expected = _files.Concat(version == "1.2.0" ? ["new.dll"] : []).Select(f => $"{AppFiles.FolderOf(version)}{Path.DirectorySeparatorChar}{f}").Concat(["notes.txt", AppFiles.Exe]).ToList();
+        var there = Directory.GetFiles(Program, "*", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(Program, f)).ToList();
+        return Broken().Concat(InPlace == version ? [] : [$"{InPlace} is in place"])
+            .Concat(there.Except(expected).Select(f => $"{f} is left"))
             .Concat(expected.Except(there).Select(f => $"{f} is missing"))
-            .Concat(there.Where(f => f.EndsWith(".dll", StringComparison.Ordinal) && File.ReadAllText(Path.Combine(Program, f)) != version).Select(f => $"{f} is another version's"));
+            .Concat(Directory.GetDirectories(Program).Where(d => Path.GetFileName(d) != AppFiles.FolderOf(version)).Select(d => $"{Path.GetFileName(d)} is left"));
     }
 
     public void Dispose()
@@ -137,6 +182,7 @@ internal sealed class SwapTrial : IDisposable
         }
 
         _stop.Dispose();
+        _goOn.Dispose();
         _folder.Dispose();
     }
 

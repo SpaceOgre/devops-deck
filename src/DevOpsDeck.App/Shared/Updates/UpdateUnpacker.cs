@@ -1,46 +1,52 @@
 using System.IO.Compression;
-using System.Security.AccessControl;
-using System.Security.Principal;
 
 namespace DevOpsDeck.App.Shared.Updates;
 
 /// <summary>
 /// Checks a download and unpacks it from the same open stream, which nobody can write to or delete meanwhile, into a new
-/// folder that only this person can write to.
+/// folder beside the program, with the rights of the program's folder.
 /// </summary>
 internal static class UpdateUnpacker
 {
     // Far above a real version; a zip can claim any size.
     private const int MaxFiles = 200;
-    private const long MaxBytes = 1024L * 1024 * 1024;
+    public const long MaxBytes = 1024L * 1024 * 1024;
 
     // The type of a file in the Unix half of a zip entry's attributes, and a link's.
     private const int UnixType = 0xF000;
     private const int UnixLink = 0xA000;
 
     /// <summary>
-    /// The names of the files unpacked into <paramref name="folder"/>, which must not exist. An
-    /// <see cref="InvalidDataException"/> is a zip that is not what release.yml makes; null when it is not the published one.
+    /// Unpacks a version into <paramref name="folder"/>, which must not exist: its exe, and beside it the files of its own
+    /// folder. False when the zip is not the published one; an <see cref="InvalidDataException"/> is one that is not in the
+    /// form that release.yml makes.
     /// </summary>
     /// <param name="zip">The download.</param>
     /// <param name="file">What was signed for it.</param>
+    /// <param name="version">The version it holds.</param>
     /// <param name="folder">The new folder.</param>
+    /// <param name="begin">Told the files, but for the exe, between the check and the unpacking, before the folder is made.</param>
     /// <param name="cancellationToken">Stops it.</param>
-    /// <param name="whenChecked">Told between the check and the unpacking, for a test.</param>
-    public static async Task<IReadOnlyList<string>?> UnpackAsync(string zip, UpdateManifestFile file, string folder, CancellationToken cancellationToken, Action? whenChecked = null)
+    /// <param name="maxBytes">Set by a test, which cannot write 1 GB each time.</param>
+    public static async Task<bool> UnpackAsync(string zip, UpdateManifestFile file, string version, string folder, Action<IReadOnlyList<string>> begin, CancellationToken cancellationToken, long maxBytes = MaxBytes)
     {
         await using var stream = new FileStream(zip, FileMode.Open, FileAccess.Read, FileShare.Read);
         if (await UpdatePackage.CheckAsync(stream, file, cancellationToken) != UpdatePackageResult.AsPublished)
         {
-            return null;
+            return false;
         }
 
-        whenChecked?.Invoke();
         stream.Position = 0;
         await using var archive = new ZipArchive(stream, ZipArchiveMode.Read, leaveOpen: true);
-        var entries = Entries(archive, Path.GetFileNameWithoutExtension(file.Name));
-        CreatePrivate(folder);
-        var left = MaxBytes;
+        var entries = Entries(archive, Path.GetFileNameWithoutExtension(file.Name) + "/", AppFiles.FolderOf(version) + "/");
+        begin([.. entries.Select(e => e.Name).Where(n => n != AppFiles.Exe)]);
+        if (Path.Exists(folder))
+        {
+            throw new IOException("The folder is there already.");
+        }
+
+        Directory.CreateDirectory(folder);
+        var left = maxBytes;
         foreach (var (name, entry) in entries)
         {
             await using var from = await entry.OpenAsync(cancellationToken);
@@ -49,23 +55,25 @@ internal static class UpdateUnpacker
             to.Flush(flushToDisk: true);
         }
 
-        return [.. entries.Select(e => e.Name)];
+        return true;
     }
 
-    // One folder with the zip's name, and files directly in it, as release.yml makes it. Anything else refuses the whole.
-    private static List<(string Name, ZipArchiveEntry Entry)> Entries(ZipArchive archive, string top)
+    // One folder with the zip's name; in it the exe, and one folder with plain files. Anything else refuses the whole.
+    private static List<(string Name, ZipArchiveEntry Entry)> Entries(ZipArchive archive, string top, string own)
     {
         var entries = new List<(string Name, ZipArchiveEntry Entry)>();
         foreach (var entry in archive.Entries)
         {
             var path = entry.FullName.Replace('\\', '/');
-            if (path == top + "/")
+            if (path == top || path == top + own)
             {
                 continue;
             }
 
-            var name = path.StartsWith(top + "/", StringComparison.Ordinal) ? path[(top.Length + 1)..] : string.Empty;
-            if (!SwapState.IsFileName(name) || ((entry.ExternalAttributes >> 16) & UnixType) == UnixLink
+            var isExe = path == top + AppFiles.Exe;
+            var name = isExe ? AppFiles.Exe : path.StartsWith(top + own, StringComparison.Ordinal) ? path[(top + own).Length..] : string.Empty;
+            if (!SwapState.IsFileName(name) || (!isExe && string.Equals(name, AppFiles.Exe, StringComparison.OrdinalIgnoreCase))
+                || ((entry.ExternalAttributes >> 16) & UnixType) == UnixLink
                 || ((FileAttributes)(entry.ExternalAttributes & 0xFFFF)).HasFlag(FileAttributes.ReparsePoint)
                 || entries.Exists(e => string.Equals(e.Name, name, StringComparison.OrdinalIgnoreCase))
                 || entries.Count == MaxFiles)
@@ -76,7 +84,7 @@ internal static class UpdateUnpacker
             entries.Add((name, entry));
         }
 
-        return entries.Exists(e => e.Name == SwapState.Exe) ? entries : throw new InvalidDataException("The zip holds no program.");
+        return entries.Exists(e => e.Name == AppFiles.Exe) ? entries : throw new InvalidDataException("The zip holds no program.");
     }
 
     private static async Task<long> CopyAsync(Stream from, Stream to, long left, CancellationToken cancellationToken)
@@ -95,33 +103,5 @@ internal static class UpdateUnpacker
         }
 
         return left;
-    }
-
-    private static void CreatePrivate(string folder)
-    {
-        if (Path.Exists(folder))
-        {
-            throw new IOException("The folder is there already.");
-        }
-
-        if (!OperatingSystem.IsWindows())
-        {
-            Directory.CreateDirectory(folder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-            return;
-        }
-
-        // Nothing is inherited: a folder above may let others write.
-        var security = new DirectorySecurity();
-        security.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
-        using var me = WindowsIdentity.GetCurrent();
-        SecurityIdentifier[] allowed =
-            [me.User!, new(WellKnownSidType.LocalSystemSid, null), new(WellKnownSidType.BuiltinAdministratorsSid, null)];
-        foreach (var who in allowed)
-        {
-            security.AddAccessRule(new FileSystemAccessRule(
-                who, FileSystemRights.FullControl, InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Allow));
-        }
-
-        new DirectoryInfo(folder).Create(security);
     }
 }

@@ -52,6 +52,7 @@ public sealed partial class UpdatesViewModel : ObservableObject, IDisposable
         { Ability: UpdateAbility.Tells } => $"You have {Current}. The download is a folder that takes the place of the one you have.",
         { Phase: UpdatePhase.Downloading } => $"You have {Current}. {State.Percent} % of {Size}.",
         { IsInstalling: true } => $"You have {Current}. Preparing {Offered}. The app closes when nothing is being sent.",
+        { Phase: UpdatePhase.Ready } when !_updates.CanInstall => $"You have {Current}. This is a second window of DevOpsDeck: update from the first one.",
         { Phase: UpdatePhase.Ready } => $"You have {Current}. Downloaded and checked, {Size}.",
         _ => $"You have {Current}. The download is {Size}.",
     };
@@ -69,7 +70,7 @@ public sealed partial class UpdatesViewModel : ObservableObject, IDisposable
 
     public bool CanStop => State.Phase == UpdatePhase.Downloading;
 
-    public bool CanRestart => State.Phase == UpdatePhase.Ready;
+    public bool CanRestart => State.Phase == UpdatePhase.Ready && _updates.CanInstall;
 
     /// <summary>A Mac: the person fetches it.</summary>
     public bool CanFetch => HasOffer && State.Ability == UpdateAbility.Tells;
@@ -85,7 +86,7 @@ public sealed partial class UpdatesViewModel : ObservableObject, IDisposable
         UpdateProblem.BrokeOff => $"The download of version {Offered} broke off",
         UpdateProblem.NotAsPublished => $"Version {Offered} was not kept",
         UpdateProblem.NotSaved => $"Version {Offered} could not be saved",
-        UpdateProblem.NotHere => $"Version {Offered} cannot be installed here",
+        UpdateProblem.NotHere or UpdateProblem.FolderTaken => $"Version {Offered} cannot be installed here",
         UpdateProblem.NotInstallable => $"Version {Offered} cannot be installed by this one",
         UpdateProblem.InUse or UpdateProblem.NotInstalled => "The new version was not installed",
         UpdateProblem.PutBack => $"You are back on {Current}",
@@ -101,11 +102,12 @@ public sealed partial class UpdatesViewModel : ObservableObject, IDisposable
         UpdateProblem.BrokeOff => "Nothing of it was kept. Try again later.",
         UpdateProblem.NotAsPublished => "The download is not the one that was published, so it was deleted.",
         UpdateProblem.NotSaved => "The file could not be written. Is there room on the disk?",
-        UpdateProblem.NotHere => "The app may not change the files in its own folder, or its file was renamed. Get the new version in the browser.",
+        UpdateProblem.NotHere => "The app may not change its own folder, its file was renamed, or the disk is not one where that is safe (NTFS). Get the new version in the browser.",
+        UpdateProblem.FolderTaken => $"Beside the app is already a folder {AppFiles.FolderOf(Offered)}, which this app did not make. Move it away and try again.",
         UpdateProblem.NotInstallable => "Its form is a later one. Get it in the browser.",
-        UpdateProblem.InUse => "DevOpsDeck also ran somewhere else from the same folder, perhaps for another person on this computer. Close it there, or get the new version in the browser.",
+        UpdateProblem.InUse => "Another program held the app's files: a virus scanner, or DevOpsDeck open for another person on this computer. Try again in a while, or get the new version in the browser.",
         UpdateProblem.NotInstalled => $"It was interrupted, or the app's folder did not take the files. You still have {Current}.",
-        UpdateProblem.PutBack => $"Version {State.Failed} did not start on this computer. It is not offered again.",
+        UpdateProblem.PutBack => $"Version {State.Failed} did not start on this computer, twice. It is not offered again.",
         _ => string.Empty,
     };
 

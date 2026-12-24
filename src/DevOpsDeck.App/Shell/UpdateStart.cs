@@ -1,125 +1,111 @@
+using System.Runtime.Versioning;
 using DevOpsDeck.App.Shared.Updates;
 
 namespace DevOpsDeck.App.Shell;
 
 /// <summary>
-/// What a start of the app does about an exchange of its files that is under way or was cut short, before it loads anything
-/// from its folder. Nearly every start finds none, which costs one look at the disk.
+/// What a start of the app does about an update that is under way or was cut short. The exe that runs always has its own files,
+/// so there is nothing to repair: the old version notes that it is over, and a new one that has not shown yet that it works
+/// gives way to the installer, which starts and watches it. Nearly every start finds nothing, for one look at the disk.
 /// </summary>
-/// <param name="updates">The updates' folder.</param>
-/// <param name="settings">The settings file.</param>
 /// <param name="program">The folder of the running exe.</param>
 /// <param name="version">Its version.</param>
+/// <param name="settings">The settings file.</param>
+/// <param name="identity">The single instance's identity.</param>
 /// <param name="done">Told after each change; the tests cut the process there.</param>
-internal sealed class UpdateStart(string updates, string settings, string program, string version, Action<string>? done = null)
+internal sealed class UpdateStart(string program, string version, string settings, string identity, Action<string>? done = null)
 {
-    private readonly SwapFile _file = new(updates);
-    private readonly SettingsCopy _settings = new(settings);
+    private readonly SwapFile _file = new(program);
 
-    /// <summary>Whether this is the new version's first start: <see cref="Confirm"/> ends the exchange.</summary>
+    /// <summary>Whether this version has not shown yet that it works: <see cref="Confirm"/> says it.</summary>
     public bool IsFirst { get; private set; }
 
-    /// <summary>Whether to go on starting; false when another process puts the files right, and starts the app then.</summary>
+    /// <summary>Whether to go on starting; false when the installer starts the app instead, once this process is gone.</summary>
     /// <param name="isOnly">Whether this process is the one running instance.</param>
     public bool GoesOn(bool isOnly)
     {
-        if (!_file.Exists || _file.Read() is not { } state || !IsHere(state.Program))
+        if (!_file.Exists || _file.Read() is not { } state)
         {
             return true;
         }
 
+        IsFirst = version == state.To && state.Step is SwapStep.Replacing or SwapStep.PuttingBack;
         if (!isOnly)
         {
-            // Somebody else is at it, or this is a second window: with files that may be mixed it must not start.
-            return state.Step is not (SwapStep.Replacing or SwapStep.PuttingBack);
+            return true;
         }
 
         try
         {
-            if (version == state.From)
+            using (var held = _file.TryHold())
             {
-                GoOnAsOld(state);
-                return true;
+                // Held: the installer started this process, or works for another session. It sees to the rest.
+                if (held is null || _file.Read() is not { } now)
+                {
+                    return true;
+                }
+
+                if (version == now.From)
+                {
+                    Conclude(now);
+                }
             }
 
-            return version != state.To || GoOnAsNew(state);
+            return !IsFirst || InstallerProcess.StartAsync(program, version, CancellationToken.None).GetAwaiter().GetResult()?.LetGo() != true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // The next start tries again. This one may still work: most versions share their other files.
+            // The next start tries again. This one has all its files.
             return true;
         }
     }
 
-    /// <summary>The new version has drawn its first frame: it stays.</summary>
+    /// <summary>The new version's window has opened and its thread answers: it stays.</summary>
+    [SupportedOSPlatform("windows")]
     public void Confirm()
     {
         IsFirst = false;
-        _file.Delete();
-        done?.Invoke("confirmed");
-        _settings.Delete();
+        if (EventWaitHandle.TryOpenExisting(UpdateInstaller.WorksName(identity), out var works))
+        {
+            using (works)
+            {
+                works.Set();
+            }
+
+            return;
+        }
+
+        // Nobody watches: this session has no installer.
+        if (_file.Read() is { Step: SwapStep.Replacing or SwapStep.PuttingBack } state && state.To == version)
+        {
+            _file.Write(state with { Step = SwapStep.Installed });
+            done?.Invoke("confirmed");
+        }
     }
 
-    private void GoOnAsOld(SwapState state)
+    // This is the old version, so the new exe is not in its place, or no longer.
+    private void Conclude(SwapState state)
     {
-        if (state.Step is SwapStep.Replacing or SwapStep.PuttingBack)
+        SwapOutcome? outcome = state.Step switch
         {
-            new ProgramFiles(state, updates, done).Repair();
-            if (state is { Step: SwapStep.PuttingBack, HasSettings: true })
-            {
-                _settings.PutBack();
-                done?.Invoke("put back the settings");
-            }
+            // The app itself was cut off: the person sees that it closed.
+            SwapStep.Unpacking => SwapOutcome.Cancelled,
+            SwapStep.Prepared or SwapStep.Replacing => SwapOutcome.None,
+            SwapStep.PuttingBack => SwapOutcome.DidNotStart,
+            _ => null,
+        };
+        if (outcome is not { } reason)
+        {
+            return;
+        }
 
-            _file.Write(state with { Step = SwapStep.Ended, Outcome = state.Step == SwapStep.PuttingBack ? SwapOutcome.DidNotStart : SwapOutcome.None });
-        }
-        else if (state.Step == SwapStep.Prepared)
+        if (state is { Step: SwapStep.PuttingBack, HasSettings: true })
         {
-            // Cut short before anything was replaced, or not begun: an installer that still waits begins only after this app.
-            new ProgramFiles(state, updates).DeleteBrought();
+            new SettingsCopy(settings).PutBack();
+            done?.Invoke("put back the settings");
         }
-        else if (state.Step == SwapStep.Placed)
-        {
-            // Unpacked by hand over the new version.
-            _file.Delete();
-        }
+
+        _file.Write(state with { Step = SwapStep.Ended, Outcome = reason });
+        done?.Invoke("ended");
     }
-
-    // False: it was started before and did not get to its first frame, so the old one is put back.
-    private bool GoOnAsNew(SwapState state)
-    {
-        if (state.Step == SwapStep.PuttingBack || state.IsTried)
-        {
-            if (!new ProgramFiles(state, updates).HasBefore)
-            {
-                // Somebody emptied the folder: there is nothing to put back.
-                IsFirst = true;
-                return true;
-            }
-
-            if (state.Step != SwapStep.PuttingBack)
-            {
-                _file.Write(state with { Step = SwapStep.PuttingBack });
-                done?.Invoke("decided to put back");
-            }
-
-            // Without an installer there is only this version: when it draws its first frame after all, it stays.
-            IsFirst = !UpdateInstaller.Launch(updates);
-            return IsFirst;
-        }
-
-        if (state.Step is SwapStep.Replacing or SwapStep.Placed)
-        {
-            var hasSettings = _settings.Keep();
-            done?.Invoke("copied the settings");
-            _file.Write(state with { Step = SwapStep.Placed, IsTried = true, HasSettings = hasSettings });
-            IsFirst = true;
-            done?.Invoke("tried");
-        }
-
-        return true;
-    }
-
-    private bool IsHere(string folder) =>
-        string.Equals(Path.TrimEndingDirectorySeparator(folder), Path.TrimEndingDirectorySeparator(program), StringComparison.OrdinalIgnoreCase);
 }

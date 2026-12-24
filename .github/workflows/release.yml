@@ -151,17 +151,22 @@ jobs:
           $log = Join-Path $env:APPDATA 'DevOpsDeck/logs/devopsdeck.log'
           if (-not (Select-String -LiteralPath $log -SimpleMatch "DevOpsDeck $env:VERSION (release build) started" -Quiet)) { throw 'The exe has lost its ReleaseBuild mark.' }
 
-      # The csproj already keeps debug symbols out of the publish folder; *.pdb and *.dbg are dropped again here
-      # so a change there can never put 100+ MB of symbols in the download.
+      # What was published and started above, as it is: the exe, and one folder named after the version with all else
+      # (DevOpsDeck.App.csproj). An app out there refuses to install any other form (Shared/Updates/UpdateUnpacker), so this
+      # step does too; it also keeps 100+ MB of debug symbols out of the download.
       - name: Zip
         shell: pwsh
         run: |
           $name = "DevOpsDeck-$env:VERSION-win-x64"
           $stage = Join-Path 'dist' $name
           New-Item -ItemType Directory -Force $stage | Out-Null
-          Get-ChildItem publish/win-x64 -File | Where-Object { $_.Extension -notin '.pdb', '.dbg' } | Copy-Item -Destination $stage
-          Copy-Item LICENSE, THIRD-PARTY-NOTICES.md -Destination $stage
-          Get-ChildItem publish/win-x64 | Format-Table Name, Length
+          $names = @(Get-ChildItem publish/win-x64 -Recurse -File -Name | ForEach-Object { $_.Replace('\', '/') })
+          $own = "DevOpsDeck-$env:VERSION/"
+          $names | ForEach-Object { "  $_" }
+          $other = @($names | Where-Object { $_ -cne 'DevOpsDeck.exe' -and $_ -cnotmatch "^$([regex]::Escape($own))[A-Za-z0-9._-]+\.(dll|md)$" -and $_ -cne "${own}LICENSE" })
+          if ($other) { throw "The published version holds something else than its exe and its folder: $other" }
+          foreach ($needed in 'DevOpsDeck.exe', "${own}LICENSE", "${own}THIRD-PARTY-NOTICES.md") { if ($names -cnotcontains $needed) { throw "$needed is missing." } }
+          Copy-Item publish/win-x64/* -Destination $stage -Recurse
           Compress-Archive -Path $stage -DestinationPath "dist/$name.zip" -CompressionLevel Optimal
           $hash = (Get-FileHash "dist/$name.zip" -Algorithm SHA256).Hash.ToLowerInvariant()
           # sha256sum format, so `sha256sum -c` checks it; on Windows compare with Get-FileHash.
@@ -362,7 +367,7 @@ jobs:
             else
               echo "::notice::No $about: the draft gets the install text only." >&2
             fi
-            echo "Windows: download \`DevOpsDeck-$VERSION-win-x64.zip\`, extract it and run \`DevOpsDeck.exe\`; no .NET install is needed."
+            echo "Windows: download \`DevOpsDeck-$VERSION-win-x64.zip\`, extract all of it into a folder of your own and run \`DevOpsDeck.exe\`; no .NET install is needed."
             echo "The exe is not code-signed, so SmartScreen may say \"Windows protected your PC\": choose More info, then Run anyway."
             if [ -f "dist/DevOpsDeck-$VERSION-osx-arm64.zip" ]; then
               echo

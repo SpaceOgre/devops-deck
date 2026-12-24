@@ -186,7 +186,7 @@ public partial class App : Application
             NotificationRegistrar = registrar,
             NotificationMemory = snapshots,
             ViewedFiles = snapshots,
-            Updates = AppServices.CreateUpdates(settings, paths, fixtures is null ? UpdateClient.Create(time) : UpdateClient.Offline(time), AppVersion.IsRelease, time, log),
+            Updates = AppServices.CreateUpdates(settings, paths, fixtures is null ? UpdateClient.Create(time) : UpdateClient.Offline(time), AppVersion.IsRelease, isOnly: Program.Start?.Instance is not null, time, log),
         };
         StartupStages.Mark(StartupStages.Services);
         desktop.Exit += (_, _) =>
@@ -200,13 +200,17 @@ public partial class App : Application
             anonymousHttp.Dispose();
             Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
             (registrar as IDisposable)?.Dispose();
-            if (closer?.UpdatesOnExit == true)
+            if (closer?.UpdatesOnExit == true && services.Updates.Swap is { } swap)
             {
-                Program.OnExit = () =>
+                Program.Start?.OnExit(() =>
                 {
                     InstanceHandOver.LetOthersComeForward();
-                    _ = UpdateInstaller.Launch(paths.UpdatesDirectory);
-                };
+                    return swap.LetGo();
+                });
+            }
+            else
+            {
+                services.Updates.Swap?.Cancel();
             }
 
             log.Info("app", "Exiting.");
@@ -243,12 +247,13 @@ public partial class App : Application
             window.Opened += (_, _) => Dispatcher.UIThread.Post(services.Updates.Start, DispatcherPriority.Background);
             services.Updates.Installing += (_, _) =>
             {
+                viewModel.WaitAgain();
                 closer.ExitToUpdate();
                 window.Close();
             };
         }
 
-        if (Program.Update is { IsFirst: true } update)
+        if (OperatingSystem.IsWindows() && Program.Start?.Update is { IsFirst: true } update)
         {
             ConfirmUpdate(window, update, log);
         }
@@ -315,7 +320,7 @@ public partial class App : Application
         }
 
         // A second start of the app hands over to this one (Program.Main): it shows the window, and opens a toast's click.
-        if (Program.Instance is { } instance)
+        if (Program.Start?.Instance is { } instance)
         {
             instance.Log = log;
             instance.Attach(request => Dispatcher.UIThread.Post(() =>
@@ -429,32 +434,24 @@ public partial class App : Application
         Show(desktop, window, arguments, whenReady, avatars.WhenIdleAsync);
     }
 
-    // The first start after an update: with its first frame drawn it stays, else the version before is put back. A window
-    // that opens minimised draws none.
-    private static void ConfirmUpdate(Window window, UpdateStart update, IAppLog log) => window.Opened += (_, _) =>
-    {
-        void Confirm() => Task.Run(() =>
-        {
-            try
+    // It works once the window has opened, for which the libraries are loaded and the first page is laid out, and the UI
+    // thread has come to what waits behind that. Not a drawn frame: a locked or closed session draws none.
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    private static void ConfirmUpdate(Window window, UpdateStart update, IAppLog log) =>
+        window.Opened += (_, _) => Dispatcher.UIThread.Post(
+            () => Task.Run(() =>
             {
-                update.Confirm();
-                log.Info("updates", $"Installed {AppVersion.Current}.");
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                log.Warning("updates", $"The end of the update could not be noted: {ex.GetType().Name}.");
-            }
-        });
-
-        if (window.WindowState == WindowState.Minimized)
-        {
-            Confirm();
-        }
-        else
-        {
-            FirstFrame.Tell(window, Confirm);
-        }
-    };
+                try
+                {
+                    update.Confirm();
+                    log.Info("updates", $"Installed {AppVersion.Current}.");
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    log.Warning("updates", $"The end of the update could not be noted: {ex.GetType().Name}.");
+                }
+            }),
+            DispatcherPriority.Background);
 
     // A click on a toast: the window comes forward, restored if it was minimised (Windows lets the process that a toast
     // activated take the foreground).

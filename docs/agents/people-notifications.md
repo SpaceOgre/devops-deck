@@ -483,7 +483,7 @@ for 1 hour" in the tray.
   and sends `DevOpsDeck/1 open kind=…&item=…`, which the first opens as its own click. The message is a fixed line of
   printable ASCII, at most 512 bytes, read with a 2 s limit; anything else, and arguments `NotificationActivation.TryParse`
   refuses, is dropped and logged without its text. A start whose message gets no answer in 5 s (the first is hung or
-  exiting) starts as before (not while an update [exchanges the files](updates.md#the-exchange)), a second instance, which the notifications mutex (see [Windows toasts](#windows-toasts)) keeps from showing toasts twice.
+  exiting) starts as before, a second instance, which the notifications mutex (see [Windows toasts](#windows-toasts)) keeps from showing toasts twice.
   **Takes no part** (`SingleInstance.TakesPart`): fixture mode, `--gallery`, `--screenshot`, `--startup-probe`,
   `--timing-probe`, `--unregister` and the `--…-check` verbs, so agents run several fixture instances at once and a
   probe never focuses the user's window. `--view` and `--action` on a second start are dropped (the first is shown as it

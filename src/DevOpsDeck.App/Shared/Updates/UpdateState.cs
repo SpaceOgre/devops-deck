@@ -57,19 +57,22 @@ internal enum UpdateProblem
     /// <summary>The download was there and checked, and was deleted or changed since.</summary>
     Gone,
 
-    /// <summary>The app may not write in its own folder.</summary>
+    /// <summary>The app cannot replace its own exe where it is.</summary>
     NotHere,
+
+    /// <summary>Beside the app is a folder with the new version's name that is not the app's doing.</summary>
+    FolderTaken,
 
     /// <summary>The download is not in a form this version can install.</summary>
     NotInstallable,
 
-    /// <summary>Another process ran from the app's folder, so nothing was replaced.</summary>
+    /// <summary>Another program held the app's exe, so nothing was replaced.</summary>
     InUse,
 
-    /// <summary>The new files could not be put in place; the version in use is as it was.</summary>
+    /// <summary>It was interrupted, or the new exe could not be put in place; the version in use is as it was.</summary>
     NotInstalled,
 
-    /// <summary>The new version did not start, and the one before was put back.</summary>
+    /// <summary>Two starts of the new version failed, and the one before was put back.</summary>
     PutBack,
 }
 
@@ -112,7 +115,7 @@ internal sealed record UpdateState(
     string? Failed = null)
 {
     /// <summary>Whether the problem is about installing: a look the app makes by itself does not take it away.</summary>
-    public bool IsAboutInstalling => Problem is UpdateProblem.NotHere or UpdateProblem.NotInstallable or UpdateProblem.InUse or UpdateProblem.NotInstalled or UpdateProblem.PutBack;
+    public bool IsAboutInstalling => Problem is UpdateProblem.NotHere or UpdateProblem.FolderTaken or UpdateProblem.NotInstallable or UpdateProblem.InUse or UpdateProblem.NotInstalled or UpdateProblem.PutBack;
 
     public bool CanLook => Ability is UpdateAbility.Tells or UpdateAbility.Downloads;
 
