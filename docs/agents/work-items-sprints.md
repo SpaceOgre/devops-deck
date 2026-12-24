@@ -209,7 +209,7 @@ visible 60 s, background 5 min, leased only while the Backlog view is shown; a n
 |---|---|---|
 | Iterations | `GET {project}/{team}/_apis/work/teamsettings/iterations` | as the Sprints view |
 | Team settings | `GET {project}/{team}/_apis/work/teamsettings` | Teamsettings - Get 7.1: `backlogIteration` (its `path` relative to the project, `""` for the root) and `bugsBehavior` |
-| Backlog configuration | `GET {project}/{team}/_apis/work/backlogconfiguration` | Backlog Configuration - Get: `requirementBacklog` / `taskBacklog` types, `backlogFields.typeFields.Order`, `workItemTypeMappedStates` (each type's states by category) |
+| Backlog configuration | `GET {project}/{team}/_apis/work/backlogconfiguration` | Backlog Configuration - Get: `requirementBacklog` / `taskBacklog` types, `backlogFields.typeFields.Order`, `workItemTypeMappedStates` (each type's states by category), the levels' `columnFields` (what the team calls its estimate) |
 | The team's areas | `GET {project}/{team}/_apis/work/teamsettings/teamfieldvalues` | as the Sprints view |
 | Stories | `POST {project}/_apis/wit/wiql?$top=401` | the requirement types `IN`, `UNDER` the backlog iteration, `NOT IN` the past sprints' paths, `State NOT IN` the completed and removed states (the configuration's; for a state it does not map, the type's own, from the states cache), the team's areas, `ORDER BY [order] ASC, [System.Id] ASC` |
 | Their fields | `POST _apis/wit/workitemsbatch` | per 200, kept in the WIQL's order |
@@ -508,25 +508,17 @@ What it shows:
   on to 120 px, overlaps only): nothing overlaps or leaves the row, icon, id and age whole on line 1, the state whole on
   line 2, the avatar whole in front of its name or gone with it, line 1 trims only its title, and a child's lines share
   their indent (line 2 starts 24 px right of line 1, line 1 24 px in).
-- **Density**: at 1440 x 900 the Sprints page shows 15 rows where it showed 22. Home's work items start below the
-  approvals, pull requests and runs, at 1440 x 900 under the fold before and after. Other work item rows stay one line: a pull request's linked work items
+- Other work item rows stay one line: a pull request's linked work items
   (`LinkedWorkItemRow`), the work item pane's child items and its Environments table are their own controls.
-- Detail pane (see **The pane** below): on top, always shown, type (its icon in the type's colour), id, state, title,
-  assigned to, its own sprint (`WorkItemRules.SprintLine`, the one rule for a listed row and a side pane
-  tab: from the item's own iteration, never the group it is listed in; a relevant sprint with its phase, "Sprint 23 ·
+- Detail pane (see **The pane** below): on top, always shown, the header, one row of buttons, the facts and the tags; then
+  two tabs, **Overview** and **Discussion** (the comments, newest first).
+- The sprint line of an item (`WorkItemRules.SprintLine`, the one rule for a listed row and a side pane tab): from the item's
+  own iteration, never the group it is listed in; a relevant sprint with its phase, "Sprint 23 ·
   test · 5 days left", another of the team's sprints by its plain name, "Backlog (no sprint)" for the project's root, no
   path, or the team's backlog iteration (`TeamBacklog.BacklogIterationPath`, ignoring case, below the project too, such as
   `Sample Project\Web team`; a path below it keeps its path; the backlog iteration is known only once the team's settings are
-  read (`TeamBacklog`), so whoever worked the line out before works it out again when they
-  arrive: my work items are grouped again once they are read after the first list (`WorkItemLists`), the Sprints view
-  likewise (`SprintBoard.BacklogSettingsRead`), and a side pane tab reads them itself when its line would otherwise show a
-  path (opened from a link before any page read them)), and any other path's last part (another team's sprint, "Sprint 9", or an iteration when no running list knows
-  the team's sprints; before: another team's sprint said "Backlog (no sprint)"); a
-  story listed outside its own sprint adds the muted line "Listed here for the items under it in Sprint 24."), parent
-  (its type's icon and colour, type, id, title), "Move to" and the actions; then
-  two tabs, **Overview** (the description, the acceptance criteria and a bug's repro steps and system info, each
-  formatted, then the child items and, with deploy targets and versioning, the **Environments** section) and
-  **Discussion** (the comments, newest first, and Comment).
+  read (`TeamBacklog`), so the line is worked out again when
+  they arrive, and a side pane tab reads them itself when it would show a path)), and any other path's last part.
 - Keys: j/k or the arrows move across the groups (on home, across pull requests too), T moves to the next state, M
   assigns to me, N writes a comment (on the Discussion tab, which it shows), 1 and 2 switch tabs (also on the number
   pad), O opens in the browser (Enter focuses the detail pane). The same actions are palette commands ("Work item: move
@@ -541,12 +533,29 @@ What it shows:
 `LoadWorkItemChildren`, `WorkItemChild`, `LoadWorkItemDiscussion`, `WorkItemCommentRow`, `AddWorkItemComment`,
 `WorkItemMentions`, `WorkItemPaneData`, `WorkItemTab`). What was decided, and why:
 
-- **Tabs, not one long page**: the header and the actions stay on top and the rest splits into Overview and Discussion
-  (`TabBar`, as the pull request pane). Why: a story's description, acceptance criteria and children already fill the
-  pane at 400 px (the side pane's minimum) and in narrow mode's stage; a discussion of tens of comments under them would
-  push the comments, the one part that changes, out of reach. Two tabs, not more: children are short and belong with
-  what the item is; a History tab is left for later. Each tab keeps its own scroll. A new selection shows Overview, as a
-  pull request does on first look; N and `new-comment` show Discussion first.
+- **The top** (`WorkItemPaneTop`, the [detail pane pieces](design-system.md#detail-pane-pieces)), one order on every surface:
+  - **Header**: the type's icon in its colour, its name semibold (`PaneHeader.IsKindStrong`) and the id, muted: the item's
+    own type is the clearest thing there, and its parent's, a small icon and a muted note among the facts, is weaker. The time is
+    the last read, in the waiting colour when a read failed or the list is two minutes newer (`IWorkItemDetailHost.LastRead`).
+  - **Needs attention**: only an environment field that disagrees with what runs (**Disagreement**, below).
+  - **Buttons**: the **state** (its menu has every state of the type, each in its colour, in workflow order), **Next: Closed**
+    (only with a next state), **Assign to me** (while nobody has it; else in More), **Move to sprint…** (else in More, with why not), **Comment**, More (Send
+    to Claude…, Copy id, Copy link, Open in browser). In a narrow pane Comment goes to More first, then Move to sprint, then
+    Assign to me. Without known states, and for another project's item, the header says the state.
+  - **Facts**: assigned to, sprint (its days left only while it runs, by its own dates, without the phase; a story listed outside
+    its own sprint adds "Listed here for the items under it in Sprint 24."), parent; then, from the item's own read, priority,
+    estimate, remaining work, area (below the project), created and changed (the exact time in the tooltip). The list's stand
+    first, so nothing moves when the others come, and the grid keeps room for those (`FactsGrid.IsFilling`). What an item does
+    not have is left out.
+  - **The estimate's field and its name are the team's**: `backlogFields.typeFields` (`Effort`, `RemainingWork`) name the
+    fields and the levels' `columnFields` what the team calls them ("Story Points", "Effort"; else "Estimate" and "Remaining
+    work"). `TeamBacklog.Sizes`; when no list read them, the pane does, once per connection (2 requests); a failure leaves the two
+    facts out until F5.
+- **Overview, in this order**: the description without a heading, folded when long (what was opened stays so on its row), the other
+  texts, **Where it runs**, the children, the pull requests.
+- **Tabs, not one long page**: the top stays and the rest splits into Overview and Discussion (`TabBar`): in a 400 px pane a
+  long story would push its comments out of reach. A new selection shows Overview; N and
+  `new-comment` show Discussion first.
 - **Formatted texts** (`WorkItemText.Of`): the description (`System.Description`), `Microsoft.VSTS.Common.
   AcceptanceCriteria`, `Microsoft.VSTS.TCM.ReproSteps` and `Microsoft.VSTS.TCM.SystemInfo`, each shown only when it has
   text, through `MarkdownView` with the pull request pane's rules (the same pipeline, `DescriptionImages` (now in
@@ -554,21 +563,19 @@ What it shows:
   the field's entry in the item's `multilineFieldsFormat` (`markdown` or `html`, ignoring case) when Azure DevOps sends
   it; else **the stated rule**: a text holding a tag of a common HTML element (`HtmlMarkdown.LooksLikeHtml`: `<div>`,
   `<p>`, `<br>`, `<a …>`, `<b>`, lists, tables, headings, …) is HTML, any other Markdown; such a guess shows a muted line
-  under the text ("Azure DevOps did not say whether this is Markdown or HTML: read as HTML, since it holds HTML tags.",
-  `WorkItemText.FormatNote`). HTML goes through `HtmlMarkdown` (see [Markdown](markdown.md#markdown)); one that cannot be translated (over
+  under the text (`WorkItemText.FormatNote`). HTML goes through `HtmlMarkdown` (see [Markdown](markdown.md#markdown)); one that cannot be translated (over
   500,000 characters, or anything failing) falls back to `HtmlText.ToPlainText` with the old note. Before the texts are
   read the row's description shows as plain text (no flash of nothing); the list's batch is unchanged.
 - **Children** (`LoadWorkItemChildren`): the item's `System.LinkTypes.Hierarchy-Forward` relations, in the order Azure
   DevOps lists them (`WorkItem.ChildIds`), each from a running list when one holds it (my work items, then the team's:
   no request), the rest in one `workitemsbatch` (`LinkedWorkItems`, plus a states and a type call per type not read in
   the last day). A row: the type's icon in its colour, title, id, the assignee's avatar and name ("Unassigned"), the
-  state (`StateLabel`). They are on the pane's link cursor after the parent: a click and Enter open beside
+  state (`StateLabel`). The heading is the types' own names ("Task and Bug") with "2 of 3 done" by the states' categories, removed
+  ones not counted; "3, 1 could not be read" when a linked one was not returned (`WorkItemChild.Heading`, `CountText`). They are on the pane's link cursor after the parent: a click and Enter open beside
   (`workitem:<id>`), Ctrl+click and Shift+Enter the browser.
 - **Pull requests** (`LoadWorkItemPullRequests` and `LinkedPullRequest` in Core; `WorkItemPullRequests.cs`: `WorkItemPullRequestRow`,
-  `WorkItemPullRequestsRule`), a section on the Overview tab **after Child items and before Environments**, with its count
-  ("Pull requests 5"). Why there: the reader scans what the item is (texts), its breakdown (children), then the work done
-  for it, and only then where that work is deployed; the Environments section is worked out from these pull requests, so
-  it follows them. Links into other repositories are read too, so that an abandoned one can be told:
+  `WorkItemPullRequestsRule`), the last section of the Overview tab, with its count
+  ("Pull requests 5"). Links into other repositories are read too, so that an abandoned one can be told:
   - **One row per pull request link**, in the order the item's relations list them (`WorkItemGitLinks.Of`, once each), for
     every connection: it does not depend on deploy targets or `versioning`. A row (one line, `TitleFirstRowPanel`): the
     pull request icon, the title, `!id`, the repository's name when it is not `versioning.repository` (ignoring case;
@@ -576,8 +583,7 @@ What it shows:
     `WorkItemPullRequestsRule.ShowsRepository`) and a state badge: **Active** (running tone), **Draft**, **Completed**
     (succeeded tone), **Abandoned** (neutral). An abandoned row's title is muted (`IsMuted`). No pull request link: "No
     pull requests linked." The repository's name goes with the id and is never cut: in a narrow pane (the 440 px side
-    tab) only the title gives way, with an ellipsis, the same on every row (a review finding on #103: as metadata, one
-    row dropped its name at 1000 px while another only shortened it). `PullRequestSectionLayoutTests` sweeps it.
+    tab) only the title gives way, with an ellipsis, the same on every row. `PullRequestSectionLayoutTests` sweeps it.
   - **Reads** (`LoadWorkItemPullRequests.ReadAsync`): every linked pull request in the project, in any repository, is
     read with one Get Pull Request By Id (`GET {project}/_apis/git/pullrequests/{id}`, repository-agnostic), at most
     `RequestGate.PerRefresh` (6) at once (one slow read holds only its own row), only for the selected item, the first
@@ -592,8 +598,7 @@ What it shows:
   - **Kept, and how fresh**: the answers are kept with the item's pane data (`WorkItemPaneData.PullRequests`) while its
     revision stays, so selecting it again reads nothing. A pull request's state changes without the work item's revision
     changing, so the item selected again more than `LoadWorkItemPullRequests.MaxAge` (5 minutes) after its read reads them
-    again (decided over an "as of 09:41" in the header: a re-read only when the item is looked at again costs five
-    requests at most every five minutes and shows the truth instead of its age); F5 reads them at once. Another revision
+    again; F5 reads them at once. Another revision
     (an edit, a refresh that changes the item) and F5 keep the rows read before until the new answers replace them.
   - **Links**: the rows are on the pane's link cursor **after the children** (parent, children, pull requests): Enter or a
     click opens one beside (`pullrequest:<id>`), Shift+Enter or Ctrl+click the browser; the palette lists "Work item:
@@ -732,6 +737,9 @@ What must change together:
   Ready to verify (yellow) resolved, Closed (green), Removed (white); the bug's New has no colour, to show the fallback.
   The types' colours: User Story blue (`009CCC`), Task yellow (`F2CB1D`, darkened on the light theme), Bug red
   (`CC293D`) and Feature without one (the neutral fallback, on 4124's parent line).
+- The pane's top: `WorkItemPaneTop`, `WorkItemDetails.Facts` (`WorkItem`'s field names), `BacklogSizeFields`, the view and
+  `WorkItemPaneTopTests`, `WorkItemPaneTopViewTests` (every width); the facts' fixtures: `add_facts` in
+  `make_workitem_details.py`, the `columnFields` in `make_backlog.py` and `make_other_team.py`.
 - The pane: a text field (`LoadWorkItemDetails.SectionFields`, `WorkItemText`), the format rule (`WorkItemText.Of`,
   `HtmlMarkdown.LooksLikeHtml`) and `WorkItemPaneTests`; children (`WorkItem.ChildIds`, `LoadWorkItemChildren`,
   `WorkItemChild`, the view's `ChildLinkTemplate`); the discussion (`WorkItemComment` DTOs, `LoadWorkItemDiscussion`,
@@ -797,8 +805,12 @@ work item is on, in two parts with different costs.
   last environment reached by name only ("Prod", tooltip all of them). They are the first part of line 2 to give way
   (see [Work items](#work-items), **Give-way order**); `WorkItemRowLayoutTests` sweeps rows with 1, 2 and 3 environments.
 
-**The pane's Environments section** (`WorkItemEnvironmentsPane`, `WorkItemEnvironmentsRule`, `LoadWorkItemEnvironments`,
-`WorkItemGitLinks`, `EnvironmentChangeRow`), on the Overview tab after the child items, for the selected item only:
+**The pane's section "Where it runs"** (also called the Environments section here; `WorkItemEnvironmentsPane`, `WorkItemEnvironmentsRule`, `LoadWorkItemEnvironments`,
+`WorkItemGitLinks`, `EnvironmentChangeRow`), on the Overview tab after the texts, for the selected item only:
+
+- **In short first**: a badge per environment (`EnvironmentChip`): "Prod v2.7.1" in the environment's colour when all of it is
+  there, else neutral, "Test: partly", "pending", "Demo: not yet", "not known"; the tooltip says why. What could not be read is
+  said beside them. **Show the changes** opens the table (closed at first, then as the user left it).
 
 - **When**: only for a connection with deploy targets **and** `versioning` (`WorkItemEnvironmentsRule.Applies`; "does A
   contain B" answers only on the versioned repository, `CommitAncestry`), and only for an item whose relations (read by
@@ -890,33 +902,27 @@ work item is on, in two parts with different costs.
   Each environment column is as wide as its header badge or widest cell needs, at least `Size.ReleaseCell` (in a fixed
   column a long environment name was clipped mid-word). The table is
   left-aligned and never wider than `Size.EnvironmentTable.Max` (760: the change column's 560, the gap and three
-  environments), so on a wide pane the cells stay beside their change (before: on a 1500 px pane they sat a
-  thousand pixels away). In a narrower pane (the 400 px side pane, narrow mode's stage) the change column gives way
+  environments), so on a wide pane the cells stay beside their change. In a narrower pane (the 400 px side pane, narrow mode's stage) the change column gives way
   first, down to `Size.EnvironmentTable.Change.Min` (120). Inside the change, the status is never trimmed: it has two forms,
   the full state with its version (`EnvironmentChangeRow.Metadata`, the panel's `Badges` role) while the title fits whole
   beside it, else the one word from `EnvironmentChangeRow.ShortState` (`open`, `merged`, `port`, `abandoned`; the panel's
   `CompactBadges` role), and the title trims beside the short form. The short form goes only when the title is at
   `Size.EnvironmentTable.Title.Min` (80, the readable minimum; `TitleFirstRowPanel.MinimumTitleWidth`) and there is still
   no room. Both forms keep the full state as their tooltip. `RowFit.ComputeTitleFirst` gives the order; the pull request
-  and work item rows keep `RowFit.Compute`. At 1000 px the pane is about 460 px wide, and the change column about 230
-  px, so the old rule showed a cut state ("mer...") beside a shorter title. The change's icon and id always show. Then
+  and work item rows keep `RowFit.Compute`. The change's icon and id always show. Then
   the widest environment columns narrow, to one level and never below `Size.ReleaseCell`
   (`EnvironmentTable.Fit`), and their header badge trims with an ellipsis (`Badge.TextTrimming`); the column's tooltip
   starts with the environment's name. When the columns at `Size.ReleaseCell` still do not fit beside the change column's
-  minimum (four or five environments in the side pane; before: the last columns were cut off),
+  minimum,
   the change column gives way again, down to `Size.EnvironmentTable.Change.Floor` (80: its icon and id), and below that
   the columns share what is left. A coming cell's version trims with an ellipsis in a narrowed column (the cell's
-  tooltip says it whole); the other cells' text is one character. Nothing is clipped. `EnvironmentTableLayoutTests` sweeps the pane from 1600 to
-  400 px (task 4132: a hotfix and its port; the sweep also checks that no status is trimmed), and the real window at 1000 px
-  with task 4137 checks every change's short status whole, and again with the profile's Test renamed to the invented
-  "Integration-East" for 4132 and for 4134 (no merged change: the header alone): each badge inside its column, whole
-  while the change column can still give way, else trimmed with an ellipsis; and with four and five environments
-  (invented Staging and Training, with and without the long name, and 4136 with its coming cells): every column inside the
-  pane, each cell's text inside its cell or trimmed with an ellipsis. `EnvironmentTableFitTests` covers how the
+  tooltip says it whole); the other cells' text is one character. Nothing is clipped. `EnvironmentTableLayoutTests` sweeps the pane
+  (long names, four and five environments, the real window at 1000 px); `EnvironmentTableFitTests` covers how the
   columns narrow.
-- **Disagreement** (`WorkItemEnvironmentsRule.Disagreements`): a muted line when the row's field and the live answer
-  differ: "Custom.OnDemo says it is on Demo since v2.7.1, but the live check finds it is not there." (or "only part
-  of it", or "… is empty, but the live check finds it on Prod."). A "not known" or a "pending" never disagrees, nor does
+- **Disagreement** (`WorkItemEnvironmentsRule.Disagreements`): the pane's attention box, and a muted line under the table,
+  when the row's field and the live answer
+  differ: "The work item says it is on Demo since v2.7.1, but the live check finds it is not there." (or "only part
+  of it", or "… does not say it is on Prod, but …"), then the field's name. A "not known" or a "pending" never disagrees, nor does
   an item with nothing counted (a feature branch); with the per-branch roll-up a hotfix with its port agrees.
 - **States and notes** (`EnvironmentChangeRow.StateText` and `VersionText`, `LoadWorkItemEnvironments.Notes`): "merged
   into release/2.7", "port to main", "not in main yet · merged into …", "open into release/2.7: not merged yet", "open into feature/x: not counted", "completed, but Azure DevOps sent no merge commit: not
@@ -926,12 +932,8 @@ work item is on, in two parts with different costs.
   asks again") and the cap ("Stopped after 30 checks, the most one selection makes: the cells not checked say not
   known.", `CommitAncestry.MaxChecksPerSelection`: cells, what is on its way, versions and since when share it, in that
   order, each pass over every change before the next).
-- **Story roll-up** (decided): none. A story shows its own links only; its children's badges are on their own rows
-  under it (the field badge carries what the deploy step wrote), and a roll-up of their live answers would cost each
-  child's checks on every selection of the story. A roll-up would say that a story is on when it and each child
-  task or bug that has pull requests are; "n of m" when partly. Its cost here would be one details read per child (for
-  its links; the children's batch has no relations), one pull request read per child pull request, and each child's
-  checks on every selection, inside the one cap of 30: a follow-up, not built.
+- **Story roll-up** (decided): none. A story shows its own links only: its children's badges are on their own rows, and their live
+  answers would cost each child's reads and checks on every selection of the story.
 - **Links**: the table's rows are not on the link cursor (each pull request is one stop, its Pull requests row); a click
   on one puts the cursor on its Pull requests row and opens it beside (`WorkItemDetailViewModel.OpenChangeAsync`),
   Ctrl+click the browser.

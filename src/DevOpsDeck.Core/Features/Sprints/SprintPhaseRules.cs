@@ -54,6 +54,22 @@ public static class SprintPhaseRules
     /// <summary>The calendar day of a date Azure DevOps sends at midnight UTC.</summary>
     public static DateOnly Day(DateTimeOffset value) => DateOnly.FromDateTime(value.UtcDateTime);
 
+    /// <summary>
+    /// A sprint by name, with the days left until its last day while it runs (<c>Sprint 22, 2 days left</c>): its own dates,
+    /// no phase. The name alone before it starts, after it, and without dates.
+    /// </summary>
+    public static string WithDaysLeft(Sprint sprint, DateOnly today)
+    {
+        ArgumentNullException.ThrowIfNull(sprint);
+        if (sprint is not { Start: { } start, Finish: { } finish } || Day(start) > today || Day(finish) < today)
+        {
+            return sprint.Name;
+        }
+
+        var days = Day(finish).DayNumber - today.DayNumber + 1;
+        return days == 1 ? $"{sprint.Name}, last day" : string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{sprint.Name}, {days} days left");
+    }
+
     /// <summary>Today in the user's time zone, from <paramref name="time"/>.</summary>
     public static DateOnly Today(TimeProvider time)
     {

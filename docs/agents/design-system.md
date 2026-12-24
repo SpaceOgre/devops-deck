@@ -336,6 +336,7 @@ What a detail pane is made of, from the top. The panes take them over one after 
 
 - **`PaneHeader`**: `Leading` (the kind's icon or a status), `Kind`, `Id`, `Place` (a repository) and a `Badge` on the first
   line, with `ReadAt` at its right ("Read 10:30", never a bare time; `IsReadOld`: "Read 10:12, press F5" in the waiting colour).
+  `IsKindStrong` where the kind is what one looks for first (a work item's type), with a `Size.Icon.Large` icon.
   Then `Title`, `Project` (only where there are several), and who and where as the content, which wraps.
 - **`AttentionBox`**: what needs attention first: `Status` as an edge and an icon, `Title` in words, at most two lines of
   `Detail`, and at most one button (the content). Without a title there is no box. It has the settings card's surface and
@@ -358,6 +359,7 @@ What a detail pane is made of, from the top. The panes take them over one after 
   cannot be done says why (`Reason`), and one without a command is only read.
 - **`FactsGrid`** with `Fact`s (`Label`, `Text`, `Leading`, `Note`, or a link as the content): two to four columns
   (`Size.Fact.Min`). A fact without a value is not there and leaves no hole: never an empty label, never 0 for what is not known.
+  With `Subject` (the item's id) it does not get lower while the item stays, and `IsFilling` keeps a row for what is being read.
 - **`FoldedContent`**: a long text cut at `Size.Folded` with **Show all** under it. What is only a little longer shows whole; a
   link reached with Tab below the cut opens it.
 - **`SectionPair`**: two sections beside each other while each gets `Size.Section.Min`, else under each other.

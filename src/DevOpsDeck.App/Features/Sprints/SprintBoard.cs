@@ -222,6 +222,8 @@ public sealed partial class SprintBoard : ObservableObject, IWorkItemDetailHost,
     /// </summary>
     public void BacklogSettingsRead() => Apply();
 
+    (DateTimeOffset? At, bool Failed) IWorkItemDetailHost.LastRead => (Lists?.Source.LastUpdated, Lists?.Source.LastError is not null);
+
     void IWorkItemDetailHost.RefreshNow() => Lists?.RefreshNow();
 
     /// <summary>Completes once the team's list has loaded (at once while the page is hidden).</summary>
@@ -391,5 +393,6 @@ public sealed partial class SprintBoard : ObservableObject, IWorkItemDetailHost,
     {
         OnPropertyChanged(nameof(Error));
         OnPropertyChanged(nameof(Status));
+        Detail.Top.RefreshRead();
     }
 }

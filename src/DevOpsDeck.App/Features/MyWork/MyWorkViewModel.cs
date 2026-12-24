@@ -289,6 +289,9 @@ public sealed partial class MyWorkViewModel : ObservableObject, IPageLifecycle, 
 
     public string Team => _connection.Current?.Team ?? string.Empty;
 
+    /// <summary>The three whole, for the line's tooltip: a narrow list cuts them.</summary>
+    public string ConnectionLine => $"{Organization} / {Project} · {Team}";
+
     public bool IsChecking => _connection.State == ConnectionState.Checking;
 
     /// <summary>Why the connection check failed (wrong token, offline), or null.</summary>

@@ -47,6 +47,10 @@ public sealed record WorkItem(
     public const string ParentField = "System.Parent";
     public const string ChangedDateField = "System.ChangedDate";
     public const string ChangedByField = "System.ChangedBy";
+    public const string CreatedDateField = "System.CreatedDate";
+    public const string CreatedByField = "System.CreatedBy";
+    public const string AreaPathField = "System.AreaPath";
+    public const string PriorityField = "Microsoft.VSTS.Common.Priority";
     public const string DescriptionField = "System.Description";
 
     /// <summary>The name of the project the work item is in.</summary>
@@ -94,6 +98,13 @@ public sealed record WorkItem(
     [JsonIgnore]
     public IdentityRef? ChangedBy => GetIdentity(ChangedByField);
 
+    /// <summary>Who created it; null when not read.</summary>
+    [JsonIgnore]
+    public IdentityRef? CreatedBy => GetIdentity(CreatedByField);
+
+    [JsonIgnore]
+    public DateTimeOffset? CreatedDate => GetDate(CreatedDateField);
+
     /// <summary>Who it is assigned to; null when unassigned (Azure DevOps then leaves the field out).</summary>
     [JsonIgnore]
     public IdentityRef? AssignedTo => GetIdentity(AssignedToField);
@@ -121,6 +132,13 @@ public sealed record WorkItem(
             _ => value.GetRawText(),
         }
         : null;
+
+    /// <summary>Every field that holds a number, by reference name (any case).</summary>
+    [JsonIgnore]
+    public IReadOnlyDictionary<string, double> Numbers =>
+        (Fields ?? new Dictionary<string, JsonElement>())
+            .Where(f => f.Value.ValueKind == JsonValueKind.Number && f.Value.TryGetDouble(out _))
+            .ToDictionary(f => f.Key, f => f.Value.GetDouble(), StringComparer.OrdinalIgnoreCase);
 
     /// <summary>A whole-number field; null when absent or not a number.</summary>
     public int? GetInt(string field) => Field(field) switch

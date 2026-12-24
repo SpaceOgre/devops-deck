@@ -181,14 +181,18 @@ def wiql(ids):
     }
 
 
-def level(lid, name, rank, kind, types, default):
+def column(name, field):
+    return {"columnFieldReference": {"name": name, "referenceName": field, "url": f"{ORG}/_apis/wit/fields/{field}"}, "width": 100}
+
+
+def level(lid, name, rank, kind, types, default, columns=()):
     return {
         "id": lid,
         "name": name,
         "rank": rank,
         "workItemCountLimit": 1000,
         "addPanelFields": [],
-        "columnFields": [],
+        "columnFields": [column("Title", "System.Title"), *columns],
         "workItemTypes": [{"name": t, "url": f"{ORG}/_apis/wit/workItemTypes/{t.replace(' ', '%20')}"} for t in types],
         "defaultWorkItemType": {"name": default, "url": f"{ORG}/_apis/wit/workItemTypes/{default.replace(' ', '%20')}"},
         "color": "009ccc",
@@ -199,8 +203,10 @@ def level(lid, name, rank, kind, types, default):
 
 def backlog_configuration():
     return {
-        "taskBacklog": level("Microsoft.TaskCategory", "Tasks", 0, "task", ["Task", "Bug"], "Task"),
-        "requirementBacklog": level("Microsoft.RequirementCategory", "Stories", 1, "requirement", ["User Story"], "User Story"),
+        "taskBacklog": level("Microsoft.TaskCategory", "Tasks", 0, "task", ["Task", "Bug"], "Task",
+                             [column("Remaining Work", "Microsoft.VSTS.Scheduling.RemainingWork")]),
+        "requirementBacklog": level("Microsoft.RequirementCategory", "Stories", 1, "requirement", ["User Story"], "User Story",
+                                    [column("Story Points", "Microsoft.VSTS.Scheduling.StoryPoints")]),
         "portfolioBacklogs": [
             level("Custom.IdeaCategory", "Ideas", 4, "portfolio", ["Idea"], "Idea"),
             level("Microsoft.EpicCategory", "Epics", 3, "portfolio", ["Epic"], "Epic"),

@@ -22,6 +22,22 @@
         "Custom.OnProd": "v2.7.1",
         "System.TeamProject": "Sample Project",
         "Microsoft.VSTS.Common.AcceptanceCriteria": "1. A month with **no invoices** gives a file with the header row only.\n2. An invoice line with a comma in its text is quoted.\n3. The file downloads as `invoices-2026-11.csv`.",
+        "System.AreaPath": "Sample Project\\Web team",
+        "System.CreatedDate": "2026-11-16T08:15:00Z",
+        "System.CreatedBy": {
+          "displayName": "Robin Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000002",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAy",
+          "uniqueName": "robin@example.test"
+        },
+        "System.ChangedBy": {
+          "displayName": "Ivo Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000012",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+          "uniqueName": "ivo@example.test"
+        },
+        "Microsoft.VSTS.Common.Priority": 1,
+        "Microsoft.VSTS.Scheduling.StoryPoints": 3,
         "System.Tags": "Billing; Export"
       },
       "multilineFieldsFormat": {
@@ -76,6 +92,22 @@
         "Custom.OnTest": "v2.7.1",
         "Custom.OnProd": "v2.7.1",
         "System.TeamProject": "Sample Project",
+        "System.AreaPath": "Sample Project",
+        "System.CreatedDate": "2026-11-10T08:15:00Z",
+        "System.CreatedBy": {
+          "displayName": "Noor Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000011",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+          "uniqueName": "noor@example.test"
+        },
+        "System.ChangedBy": {
+          "displayName": "Alex Example",
+          "id": "5a3c1e00-0000-4000-8000-000000000001",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+          "uniqueName": "alex@example.test"
+        },
+        "Microsoft.VSTS.Common.Priority": 2,
+        "Microsoft.VSTS.Scheduling.RemainingWork": 0,
         "System.Tags": "Backend; Needs design"
       },
       "relations": [
@@ -110,7 +142,21 @@
         "System.Parent": 4101,
         "Custom.OnTest": "v2.7.1",
         "Microsoft.VSTS.TCM.ReproSteps": "<p>Steps:</p><ol><li>Export November as a customer in UTC+2</li><li>Open the file</li></ol><p>The first of December is in the file.</p>",
-        "Microsoft.VSTS.TCM.SystemInfo": "<div>Export service 2.7.1, Firefox 133 on Windows 11.</div>"
+        "Microsoft.VSTS.TCM.SystemInfo": "<div>Export service 2.7.1, Firefox 133 on Windows 11.</div>",
+        "System.AreaPath": "Sample Project\\Web team",
+        "System.CreatedDate": "2026-11-11T08:15:00Z",
+        "System.CreatedBy": {
+          "displayName": "Ivo Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000012",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+          "uniqueName": "ivo@example.test"
+        },
+        "System.ChangedBy": {
+          "displayName": "Robin Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000002",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAy",
+          "uniqueName": "robin@example.test"
+        }
       },
       "relations": [
         {
@@ -142,7 +188,23 @@
         },
         "System.Parent": 4110,
         "Custom.OnTest": "20261212.1",
-        "System.TeamProject": "Sample Project"
+        "System.TeamProject": "Sample Project",
+        "System.AreaPath": "Sample Project\\Web team",
+        "System.CreatedDate": "2026-11-12T08:15:00Z",
+        "System.CreatedBy": {
+          "displayName": "Ivo Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000012",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+          "uniqueName": "ivo@example.test"
+        },
+        "System.ChangedBy": {
+          "displayName": "Robin Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000002",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAy",
+          "uniqueName": "robin@example.test"
+        },
+        "Microsoft.VSTS.Common.Priority": 2,
+        "Microsoft.VSTS.Scheduling.RemainingWork": 2
       },
       "relations": [
         {
@@ -175,6 +237,22 @@
         "System.Parent": 4110,
         "System.Description": "<div>Show the customer reference after the order id.</div><ul><li>Sortable</li><li>Filter box matches anywhere in the reference</li></ul><p>See <a href=\"https://example.test/spec/orders\">the spec</a> &amp; the mock-up.</p>",
         "System.TeamProject": "Sample Project",
+        "System.AreaPath": "Sample Project\\Web team",
+        "System.CreatedDate": "2026-11-13T08:15:00Z",
+        "System.CreatedBy": {
+          "displayName": "Alex Example",
+          "id": "5a3c1e00-0000-4000-8000-000000000001",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+          "uniqueName": "alex@example.test"
+        },
+        "System.ChangedBy": {
+          "displayName": "Noor Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000011",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+          "uniqueName": "noor@example.test"
+        },
+        "Microsoft.VSTS.Common.Priority": 3,
+        "Microsoft.VSTS.Scheduling.RemainingWork": 4,
         "System.Tags": "Frontend; Överföring"
       },
       "multilineFieldsFormat": {
@@ -210,7 +288,22 @@
         },
         "System.Parent": 4110,
         "System.Description": "<div>Searching for <code>AB-1024</code> finds nothing; <code>AB1024</code> works.</div>",
-        "System.TeamProject": "Sample Project"
+        "System.TeamProject": "Sample Project",
+        "System.AreaPath": "Sample Project\\Web team",
+        "System.CreatedDate": "2026-11-14T08:15:00Z",
+        "System.CreatedBy": {
+          "displayName": "Robin Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000002",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAy",
+          "uniqueName": "robin@example.test"
+        },
+        "System.ChangedBy": {
+          "displayName": "Ivo Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000012",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+          "uniqueName": "ivo@example.test"
+        },
+        "Microsoft.VSTS.Common.Priority": 1
       },
       "multilineFieldsFormat": {
         "System.Description": "html"
@@ -243,7 +336,23 @@
           "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
           "uniqueName": "alex.example@example.test"
         },
-        "System.TeamProject": "Sample Project"
+        "System.TeamProject": "Sample Project",
+        "System.AreaPath": "Sample Project\\Web team",
+        "System.CreatedDate": "2026-11-15T08:15:00Z",
+        "System.CreatedBy": {
+          "displayName": "Noor Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000011",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+          "uniqueName": "noor@example.test"
+        },
+        "System.ChangedBy": {
+          "displayName": "Alex Example",
+          "id": "5a3c1e00-0000-4000-8000-000000000001",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+          "uniqueName": "alex@example.test"
+        },
+        "Microsoft.VSTS.Common.Priority": 2,
+        "Microsoft.VSTS.Scheduling.RemainingWork": 0
       },
       "relations": [],
       "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4114"
@@ -266,7 +375,23 @@
         },
         "System.Description": "<div>Customers who saved a card can pay an invoice in <b>one step</b>.</div><ul><li>Saved cards only</li><li>3-D Secure still applies</li></ul>",
         "Microsoft.VSTS.Common.StackRank": 2000.0,
-        "System.TeamProject": "Sample Project"
+        "System.TeamProject": "Sample Project",
+        "System.AreaPath": "Sample Project\\Web team",
+        "System.CreatedDate": "2026-11-14T08:15:00Z",
+        "System.CreatedBy": {
+          "displayName": "Alex Example",
+          "id": "5a3c1e00-0000-4000-8000-000000000001",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+          "uniqueName": "alex@example.test"
+        },
+        "System.ChangedBy": {
+          "displayName": "Noor Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000011",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+          "uniqueName": "noor@example.test"
+        },
+        "Microsoft.VSTS.Common.Priority": 2,
+        "Microsoft.VSTS.Scheduling.StoryPoints": 5
       },
       "relations": [
         {
@@ -321,7 +446,23 @@
           "uniqueName": "alex.example@example.test"
         },
         "System.Parent": 4120,
-        "System.TeamProject": "Sample Project"
+        "System.TeamProject": "Sample Project",
+        "System.AreaPath": "Sample Project\\Web team",
+        "System.CreatedDate": "2026-11-15T08:15:00Z",
+        "System.CreatedBy": {
+          "displayName": "Robin Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000002",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAy",
+          "uniqueName": "robin@example.test"
+        },
+        "System.ChangedBy": {
+          "displayName": "Ivo Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000012",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+          "uniqueName": "ivo@example.test"
+        },
+        "Microsoft.VSTS.Common.Priority": 3,
+        "Microsoft.VSTS.Scheduling.RemainingWork": 6.5
       },
       "relations": [
         {
@@ -352,7 +493,23 @@
           "uniqueName": "alex.example@example.test"
         },
         "System.Parent": 4120,
-        "System.TeamProject": "Sample Project"
+        "System.TeamProject": "Sample Project",
+        "System.AreaPath": "Sample Project\\Web team",
+        "System.CreatedDate": "2026-11-16T08:15:00Z",
+        "System.CreatedBy": {
+          "displayName": "Noor Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000011",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+          "uniqueName": "noor@example.test"
+        },
+        "System.ChangedBy": {
+          "displayName": "Alex Example",
+          "id": "5a3c1e00-0000-4000-8000-000000000001",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+          "uniqueName": "alex@example.test"
+        },
+        "Microsoft.VSTS.Common.Priority": 1,
+        "Microsoft.VSTS.Scheduling.RemainingWork": 0
       },
       "relations": [
         {
@@ -383,7 +540,23 @@
           "uniqueName": "alex.example@example.test"
         },
         "System.Parent": 4120,
-        "System.TeamProject": "Sample Project"
+        "System.TeamProject": "Sample Project",
+        "System.AreaPath": "Sample Project\\Web team",
+        "System.CreatedDate": "2026-11-10T08:15:00Z",
+        "System.CreatedBy": {
+          "displayName": "Ivo Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000012",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+          "uniqueName": "ivo@example.test"
+        },
+        "System.ChangedBy": {
+          "displayName": "Robin Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000002",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAy",
+          "uniqueName": "robin@example.test"
+        },
+        "Microsoft.VSTS.Common.Priority": 2,
+        "Microsoft.VSTS.Scheduling.RemainingWork": 2
       },
       "relations": [
         {
@@ -415,7 +588,22 @@
         },
         "System.Parent": 4090,
         "System.TeamProject": "Sample Project",
-        "System.Description": "Paying with a saved card fails when the card **expired** this month.\n\n- Seen in Sprint 24\n- Workaround: add the card again"
+        "System.Description": "Paying with a saved card fails when the card **expired** this month.\n\n- Seen in Sprint 24\n- Workaround: add the card again",
+        "System.AreaPath": "Sample Project\\Web team",
+        "System.CreatedDate": "2026-11-11T08:15:00Z",
+        "System.CreatedBy": {
+          "displayName": "Alex Example",
+          "id": "5a3c1e00-0000-4000-8000-000000000001",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+          "uniqueName": "alex@example.test"
+        },
+        "System.ChangedBy": {
+          "displayName": "Noor Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000011",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+          "uniqueName": "noor@example.test"
+        },
+        "Microsoft.VSTS.Common.Priority": 3
       },
       "relations": [
         {
@@ -448,7 +636,22 @@
         "System.Description": "<h2>Find an order by its reference</h2><p>Support staff can find an order by the reference the <b>customer</b> quotes, <i>not only</i> by the order id. <s>Search by e-mail</s> is out of scope. <u>Underlined</u> text shows as plain text.<br>A line break, then <code>ORD-2026-0042</code> and <kbd>Ctrl+K</kbd>.</p><div>Asked for by <a href=\"#\" data-vss-mention=\"version:2.0,5a3c1e00-0000-4000-8000-000000000011\">@Noor Sample</a> after the review on <a href=\"https://wiki.example.test/support/order-search\">the support wiki</a>; see <a href=\"https://dev.azure.com/fabrikam-sample/Sample%20Project/_workitems/edit/4112\">#4112</a>.</div><ol><li>Search by the reference<ul><li>exact match first</li><li>then a prefix match</li></ul></li><li>Show the order's status</li></ol><blockquote>Customers read the reference from their confirmation e-mail.</blockquote><pre>GET /orders?reference=AB-1024\n  200 OK\n  [ { \"id\": 4711 } ]</pre><table><thead><tr><th>Reference</th><th>Finds</th></tr></thead><tbody><tr><td>AB-1024</td><td>order 4711</td></tr><tr><td>ab-1024</td><td><i>the same</i></td></tr></tbody></table><hr><p><img src=\"https://images.example.test/order-search.png\" alt=\"The search box\" width=\"400\" style=\"border:1px\"></p><script>alert('never runs')</script><style>p { color: red }</style><iframe src=\"https://evil.example.test/frame\"></iframe><p onclick=\"steal()\">A paragraph with an event handler, shown as text.</p><p><a href=\"javascript:alert(1)\">A script link</a>, <a href=\"file:///C:/secrets.txt\">a file link</a> and <img src=\"data:image/png;base64,iVBORw0KGgo=\" alt=\"a data image\"> stay text.</p><p><img src=\"https://vssps.dev.azure.com/fabrikam-sample/_apis/graph/Subjects/x/avatars\" alt=\"An image on the identity service\"></p><form action=\"https://evil.example.test/\"><input value=\"secret\"><button>Send</button></form><!-- a comment that is never shown --><custom-tag>Unknown tags keep their text.</custom-tag><p>Text that looks like Markdown stays as written: **not bold**, # not a heading, [not](a link).</p><div><b>Unclosed bold <i>and italic</div>",
         "Microsoft.VSTS.Common.StackRank": 1000.0,
         "System.TeamProject": "Sample Project",
-        "Microsoft.VSTS.Common.AcceptanceCriteria": "<ul><li>A reference finds its order in <b>under a second</b>.</li><li>No match says so.</li></ul><div>Measured as in <a href=\"https://wiki.example.test/support/search-timing\">the timing notes</a>.</div>"
+        "Microsoft.VSTS.Common.AcceptanceCriteria": "<ul><li>A reference finds its order in <b>under a second</b>.</li><li>No match says so.</li></ul><div>Measured as in <a href=\"https://wiki.example.test/support/search-timing\">the timing notes</a>.</div>",
+        "System.AreaPath": "Sample Project\\Web team",
+        "System.CreatedDate": "2026-11-11T08:15:00Z",
+        "System.CreatedBy": {
+          "displayName": "Noor Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000011",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+          "uniqueName": "noor@example.test"
+        },
+        "System.ChangedBy": {
+          "displayName": "Alex Example",
+          "id": "5a3c1e00-0000-4000-8000-000000000001",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+          "uniqueName": "alex@example.test"
+        },
+        "Microsoft.VSTS.Common.Priority": 1
       },
       "multilineFieldsFormat": {
         "System.Description": "html",
@@ -515,7 +718,22 @@
           "uniqueName": "robin.sample@example.test"
         },
         "System.TeamProject": "Sample Project",
-        "Microsoft.VSTS.Common.StackRank": 2000.0
+        "Microsoft.VSTS.Common.StackRank": 2000.0,
+        "System.AreaPath": "Sample Project\\Web team",
+        "System.CreatedDate": "2026-11-12T08:15:00Z",
+        "System.CreatedBy": {
+          "displayName": "Noor Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000011",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+          "uniqueName": "noor@example.test"
+        },
+        "System.ChangedBy": {
+          "displayName": "Alex Example",
+          "id": "5a3c1e00-0000-4000-8000-000000000001",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+          "uniqueName": "alex@example.test"
+        },
+        "Microsoft.VSTS.Common.Priority": 2
       },
       "relations": [
         {
@@ -563,7 +781,23 @@
         },
         "System.Parent": 4101,
         "System.Description": "<div>Headers in the user's language.</div>",
-        "System.TeamProject": "Sample Project"
+        "System.TeamProject": "Sample Project",
+        "System.AreaPath": "Sample Project\\Web team",
+        "System.CreatedDate": "2026-11-10T08:15:00Z",
+        "System.CreatedBy": {
+          "displayName": "Noor Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000011",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+          "uniqueName": "noor@example.test"
+        },
+        "System.ChangedBy": {
+          "displayName": "Alex Example",
+          "id": "5a3c1e00-0000-4000-8000-000000000001",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+          "uniqueName": "alex@example.test"
+        },
+        "Microsoft.VSTS.Common.Priority": 3,
+        "Microsoft.VSTS.Scheduling.RemainingWork": 0
       },
       "multilineFieldsFormat": {
         "System.Description": "html"
@@ -618,7 +852,23 @@
         "Custom.OnTest": "v2.7.1",
         "Custom.OnProd": "v2.7.1",
         "Custom.OnDemo": "v2.7.1",
-        "System.TeamProject": "Sample Project"
+        "System.TeamProject": "Sample Project",
+        "System.AreaPath": "Sample Project\\Web team",
+        "System.CreatedDate": "2026-11-11T08:15:00Z",
+        "System.CreatedBy": {
+          "displayName": "Ivo Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000012",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+          "uniqueName": "ivo@example.test"
+        },
+        "System.ChangedBy": {
+          "displayName": "Robin Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000002",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAy",
+          "uniqueName": "robin@example.test"
+        },
+        "Microsoft.VSTS.Common.Priority": 1,
+        "Microsoft.VSTS.Scheduling.StoryPoints": 2
       },
       "multilineFieldsFormat": {
         "System.Description": "html"
@@ -725,7 +975,23 @@
         "System.Parent": 4131,
         "Custom.OnTest": "v2.7.1",
         "Custom.OnProd": "v2.7.1",
-        "System.TeamProject": "Sample Project"
+        "System.TeamProject": "Sample Project",
+        "System.AreaPath": "Sample Project\\Web team",
+        "System.CreatedDate": "2026-11-12T08:15:00Z",
+        "System.CreatedBy": {
+          "displayName": "Alex Example",
+          "id": "5a3c1e00-0000-4000-8000-000000000001",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+          "uniqueName": "alex@example.test"
+        },
+        "System.ChangedBy": {
+          "displayName": "Noor Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000011",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+          "uniqueName": "noor@example.test"
+        },
+        "Microsoft.VSTS.Common.Priority": 2,
+        "Microsoft.VSTS.Scheduling.RemainingWork": 4
       },
       "relations": [
         {
@@ -769,7 +1035,22 @@
         "System.ChangedDate": "2026-12-12T08:45:00Z",
         "System.Parent": 4131,
         "System.Description": "<div>Seen with more than 40 lines.</div>",
-        "System.TeamProject": "Sample Project"
+        "System.TeamProject": "Sample Project",
+        "System.AreaPath": "Sample Project\\Web team",
+        "System.CreatedDate": "2026-11-13T08:15:00Z",
+        "System.CreatedBy": {
+          "displayName": "Robin Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000002",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAy",
+          "uniqueName": "robin@example.test"
+        },
+        "System.ChangedBy": {
+          "displayName": "Ivo Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000012",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+          "uniqueName": "ivo@example.test"
+        },
+        "Microsoft.VSTS.Common.Priority": 3
       },
       "multilineFieldsFormat": {
         "System.Description": "html"
@@ -803,7 +1084,23 @@
           "uniqueName": "mika@example.test"
         },
         "System.Parent": 4110,
-        "System.TeamProject": "Sample Project"
+        "System.TeamProject": "Sample Project",
+        "System.AreaPath": "Sample Project\\Web team",
+        "System.CreatedDate": "2026-11-14T08:15:00Z",
+        "System.CreatedBy": {
+          "displayName": "Noor Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000011",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+          "uniqueName": "noor@example.test"
+        },
+        "System.ChangedBy": {
+          "displayName": "Alex Example",
+          "id": "5a3c1e00-0000-4000-8000-000000000001",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+          "uniqueName": "alex@example.test"
+        },
+        "Microsoft.VSTS.Common.Priority": 1,
+        "Microsoft.VSTS.Scheduling.RemainingWork": 0
       },
       "relations": [
         {
@@ -844,7 +1141,23 @@
         },
         "System.Description": "<div>Support staff can export a customer's orders as CSV.</div>",
         "Microsoft.VSTS.Common.StackRank": 3000.0,
-        "System.TeamProject": "Sample Project"
+        "System.TeamProject": "Sample Project",
+        "System.AreaPath": "Sample Project\\Web team",
+        "System.CreatedDate": "2026-11-15T08:15:00Z",
+        "System.CreatedBy": {
+          "displayName": "Ivo Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000012",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+          "uniqueName": "ivo@example.test"
+        },
+        "System.ChangedBy": {
+          "displayName": "Robin Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000002",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAy",
+          "uniqueName": "robin@example.test"
+        },
+        "Microsoft.VSTS.Common.Priority": 2,
+        "Microsoft.VSTS.Scheduling.StoryPoints": 2
       },
       "multilineFieldsFormat": {
         "System.Description": "html"
@@ -894,7 +1207,23 @@
           "uniqueName": "ivo@example.test"
         },
         "System.Parent": 4135,
-        "System.TeamProject": "Sample Project"
+        "System.TeamProject": "Sample Project",
+        "System.AreaPath": "Sample Project\\Web team",
+        "System.CreatedDate": "2026-11-16T08:15:00Z",
+        "System.CreatedBy": {
+          "displayName": "Alex Example",
+          "id": "5a3c1e00-0000-4000-8000-000000000001",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+          "uniqueName": "alex@example.test"
+        },
+        "System.ChangedBy": {
+          "displayName": "Noor Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000011",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+          "uniqueName": "noor@example.test"
+        },
+        "Microsoft.VSTS.Common.Priority": 3,
+        "Microsoft.VSTS.Scheduling.RemainingWork": 4
       },
       "relations": [
         {
@@ -928,7 +1257,23 @@
         "System.IterationPath": "Sample Project\\Sprint 23",
         "System.ChangedDate": "2026-12-11T09:00:00Z",
         "System.Parent": 4135,
-        "System.TeamProject": "Sample Project"
+        "System.TeamProject": "Sample Project",
+        "System.AreaPath": "Sample Project\\Web team",
+        "System.CreatedDate": "2026-11-10T08:15:00Z",
+        "System.CreatedBy": {
+          "displayName": "Robin Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000002",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAy",
+          "uniqueName": "robin@example.test"
+        },
+        "System.ChangedBy": {
+          "displayName": "Ivo Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000012",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+          "uniqueName": "ivo@example.test"
+        },
+        "Microsoft.VSTS.Common.Priority": 1,
+        "Microsoft.VSTS.Scheduling.RemainingWork": 6.5
       },
       "relations": [
         {
@@ -1005,7 +1350,23 @@
         },
         "System.Parent": 4135,
         "System.Description": "<div>Moved to Sprint 24.</div>",
-        "System.TeamProject": "Sample Project"
+        "System.TeamProject": "Sample Project",
+        "System.AreaPath": "Sample Project\\Web team",
+        "System.CreatedDate": "2026-11-11T08:15:00Z",
+        "System.CreatedBy": {
+          "displayName": "Noor Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000011",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+          "uniqueName": "noor@example.test"
+        },
+        "System.ChangedBy": {
+          "displayName": "Alex Example",
+          "id": "5a3c1e00-0000-4000-8000-000000000001",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+          "uniqueName": "alex@example.test"
+        },
+        "Microsoft.VSTS.Common.Priority": 2,
+        "Microsoft.VSTS.Scheduling.RemainingWork": 0
       },
       "multilineFieldsFormat": {
         "System.Description": "html"
@@ -1057,7 +1418,22 @@
           "uniqueName": "tove@example.test"
         },
         "Custom.OnTest": "v2.7.1",
-        "System.TeamProject": "Sample Project"
+        "System.TeamProject": "Sample Project",
+        "System.AreaPath": "Sample Project\\Web team",
+        "System.CreatedDate": "2026-11-12T08:15:00Z",
+        "System.CreatedBy": {
+          "displayName": "Ivo Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000012",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+          "uniqueName": "ivo@example.test"
+        },
+        "System.ChangedBy": {
+          "displayName": "Robin Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000002",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAy",
+          "uniqueName": "robin@example.test"
+        },
+        "Microsoft.VSTS.Common.Priority": 3
       },
       "relations": [
         {
@@ -1099,7 +1475,23 @@
         },
         "System.Description": "<div>Duplicates come from guest checkouts.</div>",
         "Microsoft.VSTS.Common.StackRank": 4000.0,
-        "System.TeamProject": "Sample Project"
+        "System.TeamProject": "Sample Project",
+        "System.AreaPath": "Sample Project\\Web team",
+        "System.CreatedDate": "2026-11-13T08:15:00Z",
+        "System.CreatedBy": {
+          "displayName": "Alex Example",
+          "id": "5a3c1e00-0000-4000-8000-000000000001",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+          "uniqueName": "alex@example.test"
+        },
+        "System.ChangedBy": {
+          "displayName": "Noor Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000011",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+          "uniqueName": "noor@example.test"
+        },
+        "Microsoft.VSTS.Common.Priority": 1,
+        "Microsoft.VSTS.Scheduling.StoryPoints": 5
       },
       "multilineFieldsFormat": {
         "System.Description": "html"
@@ -1149,7 +1541,23 @@
           "uniqueName": "noor@example.test"
         },
         "System.Parent": 4140,
-        "System.TeamProject": "Sample Project"
+        "System.TeamProject": "Sample Project",
+        "System.AreaPath": "Sample Project\\Web team",
+        "System.CreatedDate": "2026-11-14T08:15:00Z",
+        "System.CreatedBy": {
+          "displayName": "Robin Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000002",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAy",
+          "uniqueName": "robin@example.test"
+        },
+        "System.ChangedBy": {
+          "displayName": "Ivo Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000012",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+          "uniqueName": "ivo@example.test"
+        },
+        "Microsoft.VSTS.Common.Priority": 2,
+        "Microsoft.VSTS.Scheduling.RemainingWork": 6.5
       },
       "relations": [
         {
@@ -1180,7 +1588,23 @@
           "uniqueName": "robin.sample@example.test"
         },
         "System.Parent": 4140,
-        "System.TeamProject": "Sample Project"
+        "System.TeamProject": "Sample Project",
+        "System.AreaPath": "Sample Project\\Web team",
+        "System.CreatedDate": "2026-11-15T08:15:00Z",
+        "System.CreatedBy": {
+          "displayName": "Noor Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000011",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+          "uniqueName": "noor@example.test"
+        },
+        "System.ChangedBy": {
+          "displayName": "Alex Example",
+          "id": "5a3c1e00-0000-4000-8000-000000000001",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+          "uniqueName": "alex@example.test"
+        },
+        "Microsoft.VSTS.Common.Priority": 3,
+        "Microsoft.VSTS.Scheduling.RemainingWork": 0
       },
       "relations": [
         {
@@ -1205,7 +1629,22 @@
         "System.IterationPath": "Sample Project\\Sprint 24",
         "System.ChangedDate": "2026-12-14T09:10:00Z",
         "System.Parent": 4140,
-        "System.TeamProject": "Sample Project"
+        "System.TeamProject": "Sample Project",
+        "System.AreaPath": "Sample Project\\Web team",
+        "System.CreatedDate": "2026-11-16T08:15:00Z",
+        "System.CreatedBy": {
+          "displayName": "Ivo Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000012",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+          "uniqueName": "ivo@example.test"
+        },
+        "System.ChangedBy": {
+          "displayName": "Robin Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000002",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAy",
+          "uniqueName": "robin@example.test"
+        },
+        "Microsoft.VSTS.Common.Priority": 1
       },
       "relations": [
         {
@@ -1229,7 +1668,23 @@
         "System.State": "New",
         "System.IterationPath": "Sample Project\\Sprint 24",
         "System.ChangedDate": "2026-12-13T12:00:00Z",
-        "System.TeamProject": "Sample Project"
+        "System.TeamProject": "Sample Project",
+        "System.AreaPath": "Sample Project\\Web team",
+        "System.CreatedDate": "2026-11-10T08:15:00Z",
+        "System.CreatedBy": {
+          "displayName": "Alex Example",
+          "id": "5a3c1e00-0000-4000-8000-000000000001",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+          "uniqueName": "alex@example.test"
+        },
+        "System.ChangedBy": {
+          "displayName": "Noor Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000011",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+          "uniqueName": "noor@example.test"
+        },
+        "Microsoft.VSTS.Common.Priority": 2,
+        "Microsoft.VSTS.Scheduling.RemainingWork": 4
       },
       "relations": [],
       "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4144"
@@ -1251,7 +1706,23 @@
           "uniqueName": "ivo@example.test"
         },
         "System.Parent": 4120,
-        "System.TeamProject": "Sample Project"
+        "System.TeamProject": "Sample Project",
+        "System.AreaPath": "Sample Project\\Web team",
+        "System.CreatedDate": "2026-11-11T08:15:00Z",
+        "System.CreatedBy": {
+          "displayName": "Robin Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000002",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAy",
+          "uniqueName": "robin@example.test"
+        },
+        "System.ChangedBy": {
+          "displayName": "Ivo Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000012",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+          "uniqueName": "ivo@example.test"
+        },
+        "Microsoft.VSTS.Common.Priority": 3,
+        "Microsoft.VSTS.Scheduling.RemainingWork": 6.5
       },
       "relations": [
         {
@@ -1283,7 +1754,23 @@
           "uniqueName": "robin@example.test"
         },
         "System.Description": "<p>List the steps to roll the receipts service back to the previous release, and who to call.</p>",
-        "System.TeamProject": "Sample Project"
+        "System.TeamProject": "Sample Project",
+        "System.AreaPath": "Sample Project\\Web team",
+        "System.CreatedDate": "2026-11-16T08:15:00Z",
+        "System.CreatedBy": {
+          "displayName": "Noor Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000011",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+          "uniqueName": "noor@example.test"
+        },
+        "System.ChangedBy": {
+          "displayName": "Alex Example",
+          "id": "5a3c1e00-0000-4000-8000-000000000001",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+          "uniqueName": "alex@example.test"
+        },
+        "Microsoft.VSTS.Common.Priority": 2,
+        "Microsoft.VSTS.Scheduling.RemainingWork": 0
       },
       "multilineFieldsFormat": {
         "System.Description": "html"
@@ -1317,7 +1804,23 @@
           "uniqueName": "alex.example@example.test"
         },
         "Microsoft.VSTS.Common.StackRank": 7000.0,
-        "System.TeamProject": "Sample Project"
+        "System.TeamProject": "Sample Project",
+        "System.AreaPath": "Sample Project\\Web team",
+        "System.CreatedDate": "2026-11-12T08:15:00Z",
+        "System.CreatedBy": {
+          "displayName": "Alex Example",
+          "id": "5a3c1e00-0000-4000-8000-000000000001",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+          "uniqueName": "alex@example.test"
+        },
+        "System.ChangedBy": {
+          "displayName": "Noor Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000011",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+          "uniqueName": "noor@example.test"
+        },
+        "Microsoft.VSTS.Common.Priority": 3,
+        "Microsoft.VSTS.Scheduling.StoryPoints": 5
       },
       "relations": [
         {
@@ -1366,7 +1869,23 @@
         "System.IterationPath": "Sample Project",
         "System.ChangedDate": "2026-12-10T10:05:00Z",
         "System.Parent": 4160,
-        "System.TeamProject": "Sample Project"
+        "System.TeamProject": "Sample Project",
+        "System.AreaPath": "Sample Project\\Web team",
+        "System.CreatedDate": "2026-11-13T08:15:00Z",
+        "System.CreatedBy": {
+          "displayName": "Robin Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000002",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAy",
+          "uniqueName": "robin@example.test"
+        },
+        "System.ChangedBy": {
+          "displayName": "Ivo Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000012",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+          "uniqueName": "ivo@example.test"
+        },
+        "Microsoft.VSTS.Common.Priority": 1,
+        "Microsoft.VSTS.Scheduling.RemainingWork": 6.5
       },
       "relations": [
         {
@@ -1397,7 +1916,23 @@
           "uniqueName": "ivo@example.test"
         },
         "System.Parent": 4160,
-        "System.TeamProject": "Sample Project"
+        "System.TeamProject": "Sample Project",
+        "System.AreaPath": "Sample Project\\Web team",
+        "System.CreatedDate": "2026-11-14T08:15:00Z",
+        "System.CreatedBy": {
+          "displayName": "Noor Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000011",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+          "uniqueName": "noor@example.test"
+        },
+        "System.ChangedBy": {
+          "displayName": "Alex Example",
+          "id": "5a3c1e00-0000-4000-8000-000000000001",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+          "uniqueName": "alex@example.test"
+        },
+        "Microsoft.VSTS.Common.Priority": 2,
+        "Microsoft.VSTS.Scheduling.RemainingWork": 0
       },
       "relations": [
         {
@@ -1428,7 +1963,22 @@
           "uniqueName": "alex.example@example.test"
         },
         "System.Parent": 4160,
-        "System.TeamProject": "Sample Project"
+        "System.TeamProject": "Sample Project",
+        "System.AreaPath": "Sample Project\\Web team",
+        "System.CreatedDate": "2026-11-15T08:15:00Z",
+        "System.CreatedBy": {
+          "displayName": "Ivo Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000012",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+          "uniqueName": "ivo@example.test"
+        },
+        "System.ChangedBy": {
+          "displayName": "Robin Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000002",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAy",
+          "uniqueName": "robin@example.test"
+        },
+        "Microsoft.VSTS.Common.Priority": 3
       },
       "relations": [
         {
@@ -1459,7 +2009,23 @@
           "uniqueName": "noor@example.test"
         },
         "System.Parent": 4160,
-        "System.TeamProject": "Sample Project"
+        "System.TeamProject": "Sample Project",
+        "System.AreaPath": "Sample Project\\Web team",
+        "System.CreatedDate": "2026-11-16T08:15:00Z",
+        "System.CreatedBy": {
+          "displayName": "Alex Example",
+          "id": "5a3c1e00-0000-4000-8000-000000000001",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+          "uniqueName": "alex@example.test"
+        },
+        "System.ChangedBy": {
+          "displayName": "Noor Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000011",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+          "uniqueName": "noor@example.test"
+        },
+        "Microsoft.VSTS.Common.Priority": 1,
+        "Microsoft.VSTS.Scheduling.RemainingWork": 4
       },
       "relations": [
         {
@@ -1485,7 +2051,23 @@
         "System.ChangedDate": "2026-12-08T08:30:00Z",
         "System.Parent": 4090,
         "Microsoft.VSTS.Common.StackRank": 9000.0,
-        "System.TeamProject": "Sample Project"
+        "System.TeamProject": "Sample Project",
+        "System.AreaPath": "Sample Project\\Web team",
+        "System.CreatedDate": "2026-11-10T08:15:00Z",
+        "System.CreatedBy": {
+          "displayName": "Robin Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000002",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAy",
+          "uniqueName": "robin@example.test"
+        },
+        "System.ChangedBy": {
+          "displayName": "Ivo Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000012",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+          "uniqueName": "ivo@example.test"
+        },
+        "Microsoft.VSTS.Common.Priority": 2,
+        "Microsoft.VSTS.Scheduling.StoryPoints": 3
       },
       "relations": [
         {
@@ -1516,7 +2098,23 @@
           "uniqueName": "noor@example.test"
         },
         "Microsoft.VSTS.Common.StackRank": 8000.0,
-        "System.TeamProject": "Sample Project"
+        "System.TeamProject": "Sample Project",
+        "System.AreaPath": "Sample Project\\Web team",
+        "System.CreatedDate": "2026-11-11T08:15:00Z",
+        "System.CreatedBy": {
+          "displayName": "Noor Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000011",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+          "uniqueName": "noor@example.test"
+        },
+        "System.ChangedBy": {
+          "displayName": "Alex Example",
+          "id": "5a3c1e00-0000-4000-8000-000000000001",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+          "uniqueName": "alex@example.test"
+        },
+        "Microsoft.VSTS.Common.Priority": 3,
+        "Microsoft.VSTS.Scheduling.StoryPoints": 8
       },
       "relations": [
         {
@@ -1541,7 +2139,23 @@
         "System.IterationPath": "Sample Project",
         "System.ChangedDate": "2026-12-13T16:50:00Z",
         "System.Parent": 4166,
-        "System.TeamProject": "Sample Project"
+        "System.TeamProject": "Sample Project",
+        "System.AreaPath": "Sample Project\\Web team",
+        "System.CreatedDate": "2026-11-12T08:15:00Z",
+        "System.CreatedBy": {
+          "displayName": "Ivo Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000012",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+          "uniqueName": "ivo@example.test"
+        },
+        "System.ChangedBy": {
+          "displayName": "Robin Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000002",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAy",
+          "uniqueName": "robin@example.test"
+        },
+        "Microsoft.VSTS.Common.Priority": 1,
+        "Microsoft.VSTS.Scheduling.RemainingWork": 2
       },
       "relations": [
         {
@@ -1572,7 +2186,23 @@
           "uniqueName": "ivo@example.test"
         },
         "Microsoft.VSTS.Common.StackRank": 11000.0,
-        "System.TeamProject": "Sample Project"
+        "System.TeamProject": "Sample Project",
+        "System.AreaPath": "Sample Project\\Web team",
+        "System.CreatedDate": "2026-11-13T08:15:00Z",
+        "System.CreatedBy": {
+          "displayName": "Alex Example",
+          "id": "5a3c1e00-0000-4000-8000-000000000001",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+          "uniqueName": "alex@example.test"
+        },
+        "System.ChangedBy": {
+          "displayName": "Noor Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000011",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+          "uniqueName": "noor@example.test"
+        },
+        "Microsoft.VSTS.Common.Priority": 2,
+        "Microsoft.VSTS.Scheduling.StoryPoints": 5
       },
       "relations": [],
       "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4168"
@@ -1594,7 +2224,23 @@
           "uniqueName": "robin@example.test"
         },
         "Microsoft.VSTS.Common.StackRank": 10000.0,
-        "System.TeamProject": "Sample Project"
+        "System.TeamProject": "Sample Project",
+        "System.AreaPath": "Sample Project\\Web team",
+        "System.CreatedDate": "2026-11-14T08:15:00Z",
+        "System.CreatedBy": {
+          "displayName": "Robin Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000002",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAy",
+          "uniqueName": "robin@example.test"
+        },
+        "System.ChangedBy": {
+          "displayName": "Ivo Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000012",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+          "uniqueName": "ivo@example.test"
+        },
+        "Microsoft.VSTS.Common.Priority": 3,
+        "Microsoft.VSTS.Scheduling.StoryPoints": 3
       },
       "relations": [],
       "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4169"
@@ -1616,7 +2262,23 @@
           "uniqueName": "tove@example.test"
         },
         "Microsoft.VSTS.Common.StackRank": 5000.0,
-        "System.TeamProject": "Sample Project"
+        "System.TeamProject": "Sample Project",
+        "System.AreaPath": "Sample Project\\Web team",
+        "System.CreatedDate": "2026-11-15T08:15:00Z",
+        "System.CreatedBy": {
+          "displayName": "Noor Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000011",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+          "uniqueName": "noor@example.test"
+        },
+        "System.ChangedBy": {
+          "displayName": "Alex Example",
+          "id": "5a3c1e00-0000-4000-8000-000000000001",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+          "uniqueName": "alex@example.test"
+        },
+        "Microsoft.VSTS.Common.Priority": 1,
+        "Microsoft.VSTS.Scheduling.StoryPoints": 8
       },
       "relations": [
         {
@@ -1655,7 +2317,23 @@
           "uniqueName": "tove@example.test"
         },
         "System.Parent": 4170,
-        "System.TeamProject": "Sample Project"
+        "System.TeamProject": "Sample Project",
+        "System.AreaPath": "Sample Project\\Web team",
+        "System.CreatedDate": "2026-11-16T08:15:00Z",
+        "System.CreatedBy": {
+          "displayName": "Ivo Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000012",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+          "uniqueName": "ivo@example.test"
+        },
+        "System.ChangedBy": {
+          "displayName": "Robin Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000002",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAy",
+          "uniqueName": "robin@example.test"
+        },
+        "Microsoft.VSTS.Common.Priority": 2,
+        "Microsoft.VSTS.Scheduling.RemainingWork": 2
       },
       "relations": [
         {
@@ -1680,7 +2358,22 @@
         "System.IterationPath": "Sample Project\\Sprint 25",
         "System.ChangedDate": "2026-12-12T10:20:00Z",
         "System.Parent": 4170,
-        "System.TeamProject": "Sample Project"
+        "System.TeamProject": "Sample Project",
+        "System.AreaPath": "Sample Project\\Web team",
+        "System.CreatedDate": "2026-11-10T08:15:00Z",
+        "System.CreatedBy": {
+          "displayName": "Alex Example",
+          "id": "5a3c1e00-0000-4000-8000-000000000001",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+          "uniqueName": "alex@example.test"
+        },
+        "System.ChangedBy": {
+          "displayName": "Noor Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000011",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+          "uniqueName": "noor@example.test"
+        },
+        "Microsoft.VSTS.Common.Priority": 3
       },
       "relations": [
         {
@@ -1711,7 +2404,23 @@
           "uniqueName": "alex.example@example.test"
         },
         "Microsoft.VSTS.Common.StackRank": 6000.0,
-        "System.TeamProject": "Sample Project"
+        "System.TeamProject": "Sample Project",
+        "System.AreaPath": "Sample Project\\Web team",
+        "System.CreatedDate": "2026-11-11T08:15:00Z",
+        "System.CreatedBy": {
+          "displayName": "Robin Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000002",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAy",
+          "uniqueName": "robin@example.test"
+        },
+        "System.ChangedBy": {
+          "displayName": "Ivo Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000012",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+          "uniqueName": "ivo@example.test"
+        },
+        "Microsoft.VSTS.Common.Priority": 1,
+        "Microsoft.VSTS.Scheduling.StoryPoints": 3
       },
       "relations": [],
       "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4173"
@@ -1734,7 +2443,22 @@
         },
         "System.Parent": 4320,
         "Microsoft.VSTS.Common.StackRank": 1000.0,
-        "System.TeamProject": "Sample Project"
+        "System.TeamProject": "Sample Project",
+        "System.AreaPath": "Sample Project\\Web team",
+        "System.CreatedDate": "2026-11-15T08:15:00Z",
+        "System.CreatedBy": {
+          "displayName": "Noor Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000011",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+          "uniqueName": "noor@example.test"
+        },
+        "System.ChangedBy": {
+          "displayName": "Alex Example",
+          "id": "5a3c1e00-0000-4000-8000-000000000001",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+          "uniqueName": "alex@example.test"
+        },
+        "Microsoft.VSTS.Common.Priority": 3
       },
       "relations": [
         {
@@ -1773,7 +2497,22 @@
           "uniqueName": "tove@example.test"
         },
         "Microsoft.VSTS.Common.StackRank": 2000.0,
-        "System.TeamProject": "Sample Project"
+        "System.TeamProject": "Sample Project",
+        "System.AreaPath": "Sample Project\\Web team",
+        "System.CreatedDate": "2026-11-16T08:15:00Z",
+        "System.CreatedBy": {
+          "displayName": "Ivo Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000012",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+          "uniqueName": "ivo@example.test"
+        },
+        "System.ChangedBy": {
+          "displayName": "Robin Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000002",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAy",
+          "uniqueName": "robin@example.test"
+        },
+        "Microsoft.VSTS.Common.Priority": 1
       },
       "relations": [
         {
@@ -1797,7 +2536,22 @@
         "System.State": "New",
         "System.IterationPath": "Sample Project",
         "System.ChangedDate": "2026-12-12T09:00:00Z",
-        "System.TeamProject": "Sample Project"
+        "System.TeamProject": "Sample Project",
+        "System.AreaPath": "Sample Project\\Web team",
+        "System.CreatedDate": "2026-11-10T08:15:00Z",
+        "System.CreatedBy": {
+          "displayName": "Alex Example",
+          "id": "5a3c1e00-0000-4000-8000-000000000001",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+          "uniqueName": "alex@example.test"
+        },
+        "System.ChangedBy": {
+          "displayName": "Noor Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000011",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+          "uniqueName": "noor@example.test"
+        },
+        "Microsoft.VSTS.Common.Priority": 2
       },
       "relations": [],
       "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4312"
@@ -1818,7 +2572,22 @@
           "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
           "uniqueName": "ivo@example.test"
         },
-        "System.TeamProject": "Sample Project"
+        "System.TeamProject": "Sample Project",
+        "System.AreaPath": "Sample Project\\Web team",
+        "System.CreatedDate": "2026-11-11T08:15:00Z",
+        "System.CreatedBy": {
+          "displayName": "Robin Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000002",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAy",
+          "uniqueName": "robin@example.test"
+        },
+        "System.ChangedBy": {
+          "displayName": "Ivo Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000012",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+          "uniqueName": "ivo@example.test"
+        },
+        "Microsoft.VSTS.Common.Priority": 3
       },
       "relations": [],
       "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4313"
@@ -1841,7 +2610,22 @@
         },
         "System.Parent": 4310,
         "Microsoft.VSTS.Common.StackRank": 1000.0,
-        "System.TeamProject": "Sample Project"
+        "System.TeamProject": "Sample Project",
+        "System.AreaPath": "Sample Project\\Web team",
+        "System.CreatedDate": "2026-11-12T08:15:00Z",
+        "System.CreatedBy": {
+          "displayName": "Noor Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000011",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+          "uniqueName": "noor@example.test"
+        },
+        "System.ChangedBy": {
+          "displayName": "Alex Example",
+          "id": "5a3c1e00-0000-4000-8000-000000000001",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+          "uniqueName": "alex@example.test"
+        },
+        "Microsoft.VSTS.Common.Priority": 1
       },
       "relations": [
         {
@@ -1867,7 +2651,22 @@
         "System.ChangedDate": "2026-12-03T09:00:00Z",
         "System.Parent": 4311,
         "Microsoft.VSTS.Common.StackRank": 3000.0,
-        "System.TeamProject": "Sample Project"
+        "System.TeamProject": "Sample Project",
+        "System.AreaPath": "Sample Project\\Web team",
+        "System.CreatedDate": "2026-11-13T08:15:00Z",
+        "System.CreatedBy": {
+          "displayName": "Ivo Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000012",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+          "uniqueName": "ivo@example.test"
+        },
+        "System.ChangedBy": {
+          "displayName": "Robin Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000002",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAy",
+          "uniqueName": "robin@example.test"
+        },
+        "Microsoft.VSTS.Common.Priority": 2
       },
       "relations": [
         {
@@ -1898,7 +2697,22 @@
           "uniqueName": "tove@example.test"
         },
         "Microsoft.VSTS.Common.StackRank": 1000.0,
-        "System.TeamProject": "Sample Project"
+        "System.TeamProject": "Sample Project",
+        "System.AreaPath": "Sample Project\\Web team",
+        "System.CreatedDate": "2026-11-11T08:15:00Z",
+        "System.CreatedBy": {
+          "displayName": "Alex Example",
+          "id": "5a3c1e00-0000-4000-8000-000000000001",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+          "uniqueName": "alex@example.test"
+        },
+        "System.ChangedBy": {
+          "displayName": "Noor Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000011",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+          "uniqueName": "noor@example.test"
+        },
+        "Microsoft.VSTS.Common.Priority": 1
       },
       "relations": [
         {
@@ -1930,7 +2744,22 @@
         },
         "System.Parent": 4090,
         "Microsoft.VSTS.Common.StackRank": 2000.0,
-        "System.TeamProject": "Sample Project"
+        "System.TeamProject": "Sample Project",
+        "System.AreaPath": "Sample Project\\Web team",
+        "System.CreatedDate": "2026-11-12T08:15:00Z",
+        "System.CreatedBy": {
+          "displayName": "Robin Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000002",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAy",
+          "uniqueName": "robin@example.test"
+        },
+        "System.ChangedBy": {
+          "displayName": "Ivo Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000012",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+          "uniqueName": "ivo@example.test"
+        },
+        "Microsoft.VSTS.Common.Priority": 2
       },
       "relations": [
         {
@@ -1955,7 +2784,22 @@
         "System.IterationPath": "Sample Project",
         "System.ChangedDate": "2026-12-09T12:00:00Z",
         "Microsoft.VSTS.Common.StackRank": 3000.0,
-        "System.TeamProject": "Sample Project"
+        "System.TeamProject": "Sample Project",
+        "System.AreaPath": "Sample Project\\Web team",
+        "System.CreatedDate": "2026-11-13T08:15:00Z",
+        "System.CreatedBy": {
+          "displayName": "Noor Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000011",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+          "uniqueName": "noor@example.test"
+        },
+        "System.ChangedBy": {
+          "displayName": "Alex Example",
+          "id": "5a3c1e00-0000-4000-8000-000000000001",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+          "uniqueName": "alex@example.test"
+        },
+        "Microsoft.VSTS.Common.Priority": 3
       },
       "relations": [],
       "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4322"
@@ -1977,7 +2821,22 @@
           "uniqueName": "noor@example.test"
         },
         "Microsoft.VSTS.Common.StackRank": 4000.0,
-        "System.TeamProject": "Sample Project"
+        "System.TeamProject": "Sample Project",
+        "System.AreaPath": "Sample Project\\Web team",
+        "System.CreatedDate": "2026-11-14T08:15:00Z",
+        "System.CreatedBy": {
+          "displayName": "Ivo Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000012",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+          "uniqueName": "ivo@example.test"
+        },
+        "System.ChangedBy": {
+          "displayName": "Robin Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000002",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAy",
+          "uniqueName": "robin@example.test"
+        },
+        "Microsoft.VSTS.Common.Priority": 1
       },
       "relations": [],
       "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4323"
@@ -1993,7 +2852,22 @@
         "System.IterationPath": "Sample Project",
         "System.ChangedDate": "2026-11-30T12:00:00Z",
         "Microsoft.VSTS.Common.StackRank": 5000.0,
-        "System.TeamProject": "Sample Project"
+        "System.TeamProject": "Sample Project",
+        "System.AreaPath": "Sample Project\\Web team",
+        "System.CreatedDate": "2026-11-15T08:15:00Z",
+        "System.CreatedBy": {
+          "displayName": "Alex Example",
+          "id": "5a3c1e00-0000-4000-8000-000000000001",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+          "uniqueName": "alex@example.test"
+        },
+        "System.ChangedBy": {
+          "displayName": "Noor Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000011",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+          "uniqueName": "noor@example.test"
+        },
+        "Microsoft.VSTS.Common.Priority": 2
       },
       "relations": [],
       "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4324"
@@ -2014,7 +2888,22 @@
           "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
           "uniqueName": "alex.example@example.test"
         },
-        "System.TeamProject": "Sample Project"
+        "System.TeamProject": "Sample Project",
+        "System.AreaPath": "Sample Project\\Web team",
+        "System.CreatedDate": "2026-11-16T08:15:00Z",
+        "System.CreatedBy": {
+          "displayName": "Robin Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000002",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAy",
+          "uniqueName": "robin@example.test"
+        },
+        "System.ChangedBy": {
+          "displayName": "Ivo Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000012",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+          "uniqueName": "ivo@example.test"
+        },
+        "Microsoft.VSTS.Common.Priority": 3
       },
       "relations": [],
       "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4325"
@@ -2029,7 +2918,22 @@
         "System.State": "New",
         "System.IterationPath": "Sample Project",
         "System.ChangedDate": "2026-12-14T06:10:00Z",
-        "System.TeamProject": "Sample Project"
+        "System.TeamProject": "Sample Project",
+        "System.AreaPath": "Sample Project\\Web team",
+        "System.CreatedDate": "2026-11-10T08:15:00Z",
+        "System.CreatedBy": {
+          "displayName": "Noor Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000011",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+          "uniqueName": "noor@example.test"
+        },
+        "System.ChangedBy": {
+          "displayName": "Alex Example",
+          "id": "5a3c1e00-0000-4000-8000-000000000001",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+          "uniqueName": "alex@example.test"
+        },
+        "Microsoft.VSTS.Common.Priority": 1
       },
       "relations": [],
       "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4326"
@@ -2050,7 +2954,22 @@
           "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAy",
           "uniqueName": "robin@example.test"
         },
-        "System.TeamProject": "Sample Project"
+        "System.TeamProject": "Sample Project",
+        "System.AreaPath": "Sample Project\\Web team",
+        "System.CreatedDate": "2026-11-11T08:15:00Z",
+        "System.CreatedBy": {
+          "displayName": "Ivo Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000012",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+          "uniqueName": "ivo@example.test"
+        },
+        "System.ChangedBy": {
+          "displayName": "Robin Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000002",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAy",
+          "uniqueName": "robin@example.test"
+        },
+        "Microsoft.VSTS.Common.Priority": 2
       },
       "relations": [],
       "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4327"
@@ -2071,7 +2990,22 @@
           "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
           "uniqueName": "ivo@example.test"
         },
-        "System.TeamProject": "Sample Project"
+        "System.TeamProject": "Sample Project",
+        "System.AreaPath": "Sample Project\\Web team",
+        "System.CreatedDate": "2026-11-12T08:15:00Z",
+        "System.CreatedBy": {
+          "displayName": "Alex Example",
+          "id": "5a3c1e00-0000-4000-8000-000000000001",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDAx",
+          "uniqueName": "alex@example.test"
+        },
+        "System.ChangedBy": {
+          "displayName": "Noor Sample",
+          "id": "5a3c1e00-0000-4000-8000-000000000011",
+          "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+          "uniqueName": "noor@example.test"
+        },
+        "Microsoft.VSTS.Common.Priority": 3
       },
       "relations": [],
       "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4328"

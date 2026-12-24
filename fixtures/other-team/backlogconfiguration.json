@@ -16,7 +16,23 @@
     },
     "color": "009ccc",
     "isHidden": false,
-    "type": "task"
+    "type": "task",
+    "columnFields": [
+      {
+        "columnFieldReference": {
+          "name": "Title",
+          "referenceName": "System.Title"
+        },
+        "width": 100
+      },
+      {
+        "columnFieldReference": {
+          "name": "Effort",
+          "referenceName": "Microsoft.VSTS.Scheduling.Effort"
+        },
+        "width": 100
+      }
+    ]
   },
   "requirementBacklog": {
     "id": "Microsoft.RequirementCategory",
@@ -43,7 +59,23 @@
     },
     "color": "009ccc",
     "isHidden": false,
-    "type": "requirement"
+    "type": "requirement",
+    "columnFields": [
+      {
+        "columnFieldReference": {
+          "name": "Title",
+          "referenceName": "System.Title"
+        },
+        "width": 100
+      },
+      {
+        "columnFieldReference": {
+          "name": "Effort",
+          "referenceName": "Microsoft.VSTS.Scheduling.Effort"
+        },
+        "width": 100
+      }
+    ]
   },
   "portfolioBacklogs": [
     {
@@ -63,7 +95,23 @@
       },
       "color": "009ccc",
       "isHidden": false,
-      "type": "portfolio"
+      "type": "portfolio",
+      "columnFields": [
+        {
+          "columnFieldReference": {
+            "name": "Title",
+            "referenceName": "System.Title"
+          },
+          "width": 100
+        },
+        {
+          "columnFieldReference": {
+            "name": "Effort",
+            "referenceName": "Microsoft.VSTS.Scheduling.Effort"
+          },
+          "width": 100
+        }
+      ]
     },
     {
       "id": "Custom.ThemeCategory",
@@ -82,7 +130,23 @@
       },
       "color": "009ccc",
       "isHidden": false,
-      "type": "portfolio"
+      "type": "portfolio",
+      "columnFields": [
+        {
+          "columnFieldReference": {
+            "name": "Title",
+            "referenceName": "System.Title"
+          },
+          "width": 100
+        },
+        {
+          "columnFieldReference": {
+            "name": "Effort",
+            "referenceName": "Microsoft.VSTS.Scheduling.Effort"
+          },
+          "width": 100
+        }
+      ]
     }
   ],
   "hiddenBacklogs": [],

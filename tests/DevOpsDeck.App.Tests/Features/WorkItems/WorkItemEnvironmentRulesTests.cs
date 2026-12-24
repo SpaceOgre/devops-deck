@@ -199,16 +199,16 @@ public class WorkItemEnvironmentRulesTests
             new("Lab", new EnvironmentSummary(EnvironmentPresence.On, 1, 1)),
         ]);
 
-        await Assert.That(notes).IsEquivalentTo(
+        await Assert.That(notes.Select(n => n.Note)).IsEquivalentTo(
         [
-            "Custom.OnProd says it is on Prod since v2.7.1, but the live check finds it is not there.",
-            "Custom.OnStaging is empty, but the live check finds it on Staging.",
+            "The work item says it is on Prod since v2.7.1, but the live check finds it is not there. (Custom.OnProd)",
+            "The work item does not say it is on Staging, but the live check finds it there. (Custom.OnStaging)",
         ], TUnit.Assertions.Enums.CollectionOrdering.Matching);
 
         // Unknown and pending never disagree; partly says so.
         await Assert.That(WorkItemEnvironmentsRule.Disagreements(item, _fields, [new("Prod", new EnvironmentSummary(EnvironmentPresence.Unknown, 0, 1))])).IsEmpty();
         await Assert.That(WorkItemEnvironmentsRule.Disagreements(item, _fields, [new("Prod", new EnvironmentSummary(EnvironmentPresence.Pending, 1, 1))])).IsEmpty();
-        await Assert.That(WorkItemEnvironmentsRule.Disagreements(item, _fields, [new("Prod", new EnvironmentSummary(EnvironmentPresence.Partly, 1, 2))]).Single())
+        await Assert.That(WorkItemEnvironmentsRule.Disagreements(item, _fields, [new("Prod", new EnvironmentSummary(EnvironmentPresence.Partly, 1, 2))]).Single().Text)
             .Contains("only part of it");
     }
 

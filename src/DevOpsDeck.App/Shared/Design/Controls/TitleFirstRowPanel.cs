@@ -15,7 +15,10 @@ public enum RowRole
     /// <summary>The title: trims last.</summary>
     Title,
 
-    /// <summary>The id after the title; keeps its width.</summary>
+    /// <summary>
+    /// The id after the title; keeps its width, and goes whole when the title beside it would be under
+    /// <see cref="RowFit.MinimumTitleBesideId"/> (a run's long name): a cut id says nothing, and the row's tooltip has it.
+    /// </summary>
     Id,
 
     /// <summary>Repository, author or assignee: trims first, then goes.</summary>
@@ -59,6 +62,7 @@ public sealed class TitleFirstRowPanel : Panel
         AvaloniaProperty.RegisterAttached<TitleFirstRowPanel, Control, RowRole>("Role");
 
     private RowLayout _layout;
+    private bool _dropsId;
 
     static TitleFirstRowPanel()
     {
@@ -121,6 +125,13 @@ public sealed class TitleFirstRowPanel : Panel
             : MinimumTitleWidth > 0
                 ? RowFit.ComputeTitleFirst(availableSize.Width, Spacing, parts, MinimumTitleWidth)
                 : RowFit.Compute(availableSize.Width, Spacing, parts, MinimumMetadataWidth);
+        var id = Natural(RowRole.Id);
+        _dropsId = id > 0 && MinimumTitleWidth <= 0 && _layout.Title < Math.Min(parts.Title, RowFit.MinimumTitleBesideId);
+        if (_dropsId)
+        {
+            parts = parts with { Fixed = parts.Fixed - id, FixedCount = parts.FixedCount - 1 };
+            _layout = RowFit.Compute(availableSize.Width, Spacing, parts, MinimumMetadataWidth);
+        }
 
         // Measure the trimmed parts again at their width, so the text lays out with its ellipsis.
         Part(RowRole.Title)?.Measure(new Size(_layout.Title, availableSize.Height));
@@ -164,7 +175,7 @@ public sealed class TitleFirstRowPanel : Panel
 
         Place(Part(RowRole.Leading), Natural(RowRole.Leading));
         Place(Part(RowRole.Title), _layout.Title);
-        Place(Part(RowRole.Id), Natural(RowRole.Id));
+        Place(Part(RowRole.Id), _dropsId ? 0 : Natural(RowRole.Id));
         Place(Part(RowRole.Metadata), _layout.Metadata);
 
         // Badges and age sit at the right end. Without compact badges, the badges are their own compact form.
@@ -185,7 +196,7 @@ public sealed class TitleFirstRowPanel : Panel
 
         if (shown is not null)
         {
-            right -= width > 0 ? width + Spacing : 0;
+            right -= width > 0 ? width + (Part(RowRole.Age) is null ? 0 : Spacing) : 0;
             shown.Arrange(new Rect(right, 0, Math.Max(0, width), finalSize.Height));
         }
 

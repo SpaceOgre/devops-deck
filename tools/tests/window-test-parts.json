@@ -28,6 +28,7 @@
     "SearchPickerReleaseTests",
     "SidePaneTabKeysTests",
     "SinceMyReviewViewTests",
+    "WorkItemPaneTopViewTests",
     "WorkItemRowLayoutTests"
   ],
   [

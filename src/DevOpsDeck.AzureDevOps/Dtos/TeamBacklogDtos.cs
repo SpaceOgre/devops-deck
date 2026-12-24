@@ -45,8 +45,17 @@ public sealed record BacklogConfiguration(
 /// <param name="TypeFields">Role (<c>Order</c>, <c>Effort</c>, <c>RemainingWork</c>, <c>Activity</c>) to field reference name.</param>
 public sealed record BacklogFields(IReadOnlyDictionary<string, string>? TypeFields)
 {
-    /// <summary>The role of the field the backlog is ordered by.</summary>
-    public const string OrderRole = "Order";
+    /// <summary>The reference name of the field the backlog is ordered by; null when the configuration names none.</summary>
+    public string? OrderField => FieldOf("Order");
+
+    /// <summary>The field that holds an item's estimate (story points, effort, size); null when none is named.</summary>
+    public string? EffortField => FieldOf("Effort");
+
+    /// <summary>The field that holds a task's remaining work; null when none is named.</summary>
+    public string? RemainingWorkField => FieldOf("RemainingWork");
+
+    private string? FieldOf(string role) =>
+        TypeFields?.FirstOrDefault(f => string.Equals(f.Key, role, StringComparison.OrdinalIgnoreCase)).Value is { Length: > 0 } field ? field : null;
 }
 
 /// <summary>One backlog level (Backlogs - List's <c>BacklogLevelConfiguration</c>).</summary>
@@ -56,13 +65,24 @@ public sealed record BacklogFields(IReadOnlyDictionary<string, string>? TypeFiel
 /// <param name="Rank">The level's rank: higher sits above (the task level is lowest).</param>
 /// <param name="DefaultWorkItemType">The type a new item on this level gets.</param>
 /// <param name="IsHidden">Whether the team hides the level.</param>
+/// <param name="ColumnFields">The level's columns, each with its field and that field's name.</param>
 public sealed record BacklogLevelConfiguration(
     string? Id,
     string? Name,
     IReadOnlyList<WorkItemTypeReference>? WorkItemTypes,
     int? Rank = null,
     WorkItemTypeReference? DefaultWorkItemType = null,
-    bool? IsHidden = null);
+    bool? IsHidden = null,
+    IReadOnlyList<BacklogColumn>? ColumnFields = null);
+
+/// <summary>One column of a backlog level (<c>BacklogColumn</c>).</summary>
+/// <param name="ColumnFieldReference">The field it shows.</param>
+public sealed record BacklogColumn(WorkItemFieldName? ColumnFieldReference);
+
+/// <summary>A field by its reference name and the name people read (<c>WorkItemFieldReference</c>).</summary>
+/// <param name="Name">The name (<c>Story Points</c>).</param>
+/// <param name="ReferenceName">The reference name (<c>Microsoft.VSTS.Scheduling.StoryPoints</c>).</param>
+public sealed record WorkItemFieldName(string? Name, string? ReferenceName);
 
 /// <summary>A work item type by name.</summary>
 /// <param name="Name">The type's name (<c>User Story</c>).</param>

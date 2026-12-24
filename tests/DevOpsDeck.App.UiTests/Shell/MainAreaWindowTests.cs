@@ -8,6 +8,7 @@ using Avalonia.VisualTree;
 using DevOpsDeck.App.Features.Help;
 using DevOpsDeck.App.Features.PullRequests;
 using DevOpsDeck.App.Features.Sprints;
+using DevOpsDeck.App.Features.WorkItems;
 using DevOpsDeck.App.Shared.Design;
 using DevOpsDeck.App.Shared.Design.Controls;
 using DevOpsDeck.App.Shared.Items;
@@ -159,6 +160,10 @@ public class MainAreaWindowTests
                 var view = window.GetVisualDescendants().OfType<PullRequestDetailView>().Single(v => v.IsEffectivelyVisible && Part(window, "Side").IsVisualAncestorOf(v));
                 var body = Scroller(view);
                 body.Offset = new Vector(0, 120);
+
+                // The story's pane with its long text open, so there is something to scroll.
+                window.GetVisualDescendants().OfType<FoldedContent>().First(f => f.IsEffectivelyVisible && f.DataContext is WorkItemDetailViewModel).IsOpen = true;
+                await Layouts.SettleAsync(window);
                 var selection = Scroller(window.GetVisualDescendants().OfType<Control>().First(PaneStage.GetIsDetail));
                 selection.Offset = new Vector(0, 140);
                 await Layouts.SettleAsync(window);

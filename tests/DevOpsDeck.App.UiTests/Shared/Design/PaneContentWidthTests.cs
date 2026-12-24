@@ -130,9 +130,10 @@ public class PaneContentWidthTests
             await board.WhenLoadedAsync();
             Dispatcher.UIThread.RunJobs();
 
-            // 4131: children, the Environments section's table and a discussion.
+            // 4131: children, the table of changes and a discussion.
             board.Detail.Selection.SelectRow(board.VisibleRows().Single(r => r.Id == 4131));
             await board.Detail.WhenIdleAsync();
+            board.Detail.Top.AreChangesOpen = true;
             var view = new WorkItemDetailView { DataContext = board.Detail };
             var window = Show(view);
             var found = new List<string>();

@@ -112,11 +112,11 @@ public class PullRequestSectionLayoutTests
             }
         }
 
-        // The Pull requests section comes before the Environments section.
+        // Where it runs comes first, then the children and the pull requests.
         var headers = view.GetVisualDescendants().OfType<SectionHeader>().Where(h => h.IsEffectivelyVisible).Select(h => h.Title).ToList();
         var pullRequests = headers.IndexOf("Pull requests");
-        var environments = headers.IndexOf("Environments");
-        if (pullRequests < 0 || environments < 0 || pullRequests > environments)
+        var environments = headers.IndexOf("Where it runs");
+        if (pullRequests < 0 || environments < 0 || pullRequests < environments)
         {
             yield return $"{width}: the sections are [{string.Join(", ", headers)}]";
         }

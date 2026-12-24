@@ -168,6 +168,8 @@ public sealed partial class BacklogBoard : ObservableObject, IWorkItemDetailHost
     [RelayCommand]
     public void Refresh() => Lists?.RefreshAll();
 
+    (DateTimeOffset? At, bool Failed) IWorkItemDetailHost.LastRead => (Lists?.Source.LastUpdated, Lists?.Source.LastError is not null);
+
     void IWorkItemDetailHost.RefreshNow() => ReadAgain();
 
     // After a write: the stories, not what the team's lists keep (F5 reads that too).
@@ -522,5 +524,6 @@ public sealed partial class BacklogBoard : ObservableObject, IWorkItemDetailHost
     {
         OnPropertyChanged(nameof(Error));
         OnPropertyChanged(nameof(Status));
+        Detail.Top.RefreshRead();
     }
 }

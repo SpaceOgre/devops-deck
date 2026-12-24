@@ -40,7 +40,7 @@ public sealed record WorkItemEnvironments(
     string Overall,
     string AlsoLinked,
     IReadOnlyList<string> Notes,
-    IReadOnlyList<string> Disagreements,
+    IReadOnlyList<EnvironmentDisagreement> Disagreements,
     bool CapReached,
     int Requests);
 

@@ -83,6 +83,40 @@ public class LeftOutLineLayoutTests
         await Assert.That(found).IsEmpty();
     }
 
+    [Test]
+    public async Task The_line_under_the_name_stays_inside_and_its_tooltip_says_it_whole()
+    {
+        var found = await ShellWindow.RunAsync(async (window, _, _, found) =>
+        {
+            var row = window.GetVisualDescendants().OfType<MyWorkView>().Single().FindControl<PriorityRowPanel>("ConnectionRow")!;
+            var parts = row.Children.OfType<TextBlock>().ToList();
+            foreach (var width in new[] { MainWindowMinWidth, 1440 })
+            {
+                window.Width = width;
+                await Layouts.SettleAsync(window);
+                if (parts.Max(p => p.Bounds.Right) > row.Bounds.Width + 0.5 || Boxes.Of(row, window).Right > width)
+                {
+                    found.Add($"{width}: the line ends at {parts.Max(p => p.Bounds.Right):0} of {row.Bounds.Width:0}");
+                }
+            }
+
+            // Far too narrow for the three: the team ends in an ellipsis first.
+            row.Width = 200;
+            await Layouts.SettleAsync(window);
+            if (parts.Max(p => p.Bounds.Right) > 200.5 || !parts[^1].TextLayout.TextLines[0].HasCollapsed || parts[0].TextLayout.TextLines[0].HasCollapsed)
+            {
+                found.Add($"at 200 the line ends at {parts.Max(p => p.Bounds.Right):0}, or not in the team's ellipsis");
+            }
+
+            if (ToolTip.GetTip(row) as string != "fabrikam-sample / Sample Project · Sample Project Team")
+            {
+                found.Add($"tooltip: {ToolTip.GetTip(row)}");
+            }
+        });
+
+        await Assert.That(found).IsEmpty();
+    }
+
     private const int MainWindowMinWidth = 900;
 
     private static List<string> Shown(MyWorkView view) =>

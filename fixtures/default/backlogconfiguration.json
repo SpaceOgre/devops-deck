@@ -5,7 +5,24 @@
     "rank": 0,
     "workItemCountLimit": 1000,
     "addPanelFields": [],
-    "columnFields": [],
+    "columnFields": [
+      {
+        "columnFieldReference": {
+          "name": "Title",
+          "referenceName": "System.Title",
+          "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/fields/System.Title"
+        },
+        "width": 100
+      },
+      {
+        "columnFieldReference": {
+          "name": "Remaining Work",
+          "referenceName": "Microsoft.VSTS.Scheduling.RemainingWork",
+          "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/fields/Microsoft.VSTS.Scheduling.RemainingWork"
+        },
+        "width": 100
+      }
+    ],
     "workItemTypes": [
       {
         "name": "Task",
@@ -30,7 +47,24 @@
     "rank": 1,
     "workItemCountLimit": 1000,
     "addPanelFields": [],
-    "columnFields": [],
+    "columnFields": [
+      {
+        "columnFieldReference": {
+          "name": "Title",
+          "referenceName": "System.Title",
+          "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/fields/System.Title"
+        },
+        "width": 100
+      },
+      {
+        "columnFieldReference": {
+          "name": "Story Points",
+          "referenceName": "Microsoft.VSTS.Scheduling.StoryPoints",
+          "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/fields/Microsoft.VSTS.Scheduling.StoryPoints"
+        },
+        "width": 100
+      }
+    ],
     "workItemTypes": [
       {
         "name": "User Story",
@@ -52,7 +86,16 @@
       "rank": 4,
       "workItemCountLimit": 1000,
       "addPanelFields": [],
-      "columnFields": [],
+      "columnFields": [
+        {
+          "columnFieldReference": {
+            "name": "Title",
+            "referenceName": "System.Title",
+            "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/fields/System.Title"
+          },
+          "width": 100
+        }
+      ],
       "workItemTypes": [
         {
           "name": "Idea",
@@ -73,7 +116,16 @@
       "rank": 3,
       "workItemCountLimit": 1000,
       "addPanelFields": [],
-      "columnFields": [],
+      "columnFields": [
+        {
+          "columnFieldReference": {
+            "name": "Title",
+            "referenceName": "System.Title",
+            "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/fields/System.Title"
+          },
+          "width": 100
+        }
+      ],
       "workItemTypes": [
         {
           "name": "Epic",
@@ -94,7 +146,16 @@
       "rank": 2,
       "workItemCountLimit": 1000,
       "addPanelFields": [],
-      "columnFields": [],
+      "columnFields": [
+        {
+          "columnFieldReference": {
+            "name": "Title",
+            "referenceName": "System.Title",
+            "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/fields/System.Title"
+          },
+          "width": 100
+        }
+      ],
       "workItemTypes": [
         {
           "name": "Feature",

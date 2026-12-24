@@ -41,6 +41,13 @@ public sealed class WorkItemItemTab : ItemTab<WorkItemItemTab.Read>, IWorkItemDe
         // the version tags for one answer, then gives them back, so nothing polls for a tab in the background.
         Detail.Environments.ReleasesLeasesWhenDone = true;
         Detail.IsPageVisible = true;
+        PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ErrorText))
+            {
+                Detail.Top.RefreshRead();
+            }
+        };
         KeepUp(services.Sync.Visibility, () => connection.Http.LastRateLimit, () => services.Actions.IsBusy);
     }
 
@@ -59,6 +66,8 @@ public sealed class WorkItemItemTab : ItemTab<WorkItemItemTab.Read>, IWorkItemDe
         TeamWorkItemLists.Peek(Connection)?.TeamSprints is { Count: > 0 } team ? team
         : Sprints.BacklogLists.Peek(Connection)?.Value?.Sprints is { Count: > 0 } backlog ? backlog
         : WorkItemLists.Peek(Connection)?.TeamSprints ?? [];
+
+    public (DateTimeOffset? At, bool Failed) LastRead => (ShownListReadAt, ErrorText is not null);
 
     /// <summary>Opens the links of this tab's pane beside, right after this tab (the window's navigator); null: in the browser.</summary>
     public IItemOpener? Opener { get; }
