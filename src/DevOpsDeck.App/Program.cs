@@ -21,6 +21,14 @@ internal static class Program
             return Shell.InstanceCheck.Run(args, Console.Out);
         }
 
+        // The new version's exe, from its own folder, puts itself in its place (docs/agents/updates.md).
+        if (args.Length > 0 && string.Equals(args[0], Shared.Updates.InstallerProcess.Argument, StringComparison.Ordinal))
+        {
+            return OperatingSystem.IsWindows() && Prepared(Shell.PlainMessage.Show).Installer() is { } installer
+                ? installer.Run(Console.In, Console.Out)
+                : 1;
+        }
+
         var arguments = Shell.AppArguments.Parse(args);
         if (arguments.Unregister)
         {
@@ -34,33 +42,40 @@ internal static class Program
 
         // One instance per user and session: a second ordinary start hands over to the first (shows its window, or opens a
         // toast click's item there) and exits. Fixture mode, the gallery, screenshots and the probes take no part.
-        if (Shell.SingleInstance.TakesPart(args, arguments))
-        {
-            Instance = Shell.SingleInstance.TryClaim(Shell.SingleInstance.AppIdentity);
-            if (Instance is null)
-            {
-                if (Shell.InstanceHandOver.Run(arguments))
-                {
-                    return 0;
-                }
-
-                // The running instance did not answer (hung, or exiting): start as before, a second instance.
-                Console.Error.WriteLine("DevOpsDeck is already running but did not answer; starting a second window.");
-            }
-        }
-
-        try
-        {
-            return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
-        }
-        finally
-        {
-            Instance?.Dispose();
-        }
+        var takesPart = Shell.SingleInstance.TakesPart(args, arguments);
+        Start = Prepared(tell: takesPart ? Shell.PlainMessage.Show : Console.Error.WriteLine);
+        return Start.Run(
+            takesPart ? () => Shell.InstanceHandOver.Message(arguments) : null,
+            HandsOver,
+            UseLibraries,
+            () => BuildAvaloniaApp().StartWithClassicDesktopLifetime(args));
     }
 
-    /// <summary>This process's claim to be the one running instance, or null (it takes no part, or another holds it).</summary>
-    internal static Shell.SingleInstance? Instance { get; private set; }
+    /// <summary>This process's start, which the app takes from here; null without one, as in the designer.</summary>
+    internal static Shell.AppStart? Start { get; set; }
+
+    private static Shell.AppStart Prepared(Action<string> tell) => new(
+        Environment.ProcessPath!,
+        Shell.AppVersion.Current,
+        Shell.AppVersion.IsRelease,
+        Shared.Settings.AppPaths.ForCurrentUser().SettingsFile,
+        Shell.SingleInstance.AppIdentity,
+        tell);
+
+    private static bool HandsOver(string message)
+    {
+        if (Shell.InstanceHandOver.Send(message))
+        {
+            return true;
+        }
+
+        // The running instance did not answer (hung, or exiting): start as before, a second instance.
+        Console.Error.WriteLine("DevOpsDeck is already running but did not answer; starting a second window.");
+        return false;
+    }
+
+    private static string? UseLibraries() =>
+        OperatingSystem.IsWindows() ? Shell.NativeLibraries.Use(AppContext.BaseDirectory, Shell.AppVersion.Current) : null;
 
     // Also used by the visual designer.
     public static AppBuilder BuildAvaloniaApp() =>

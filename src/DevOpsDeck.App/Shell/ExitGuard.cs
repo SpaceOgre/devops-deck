@@ -178,6 +178,12 @@ public sealed partial class ExitGuard(MainWindowViewModel shell, Func<IEnumerabl
         return true;
     }
 
+    /// <summary>
+    /// The close that comes is another one than the "Close again" that <see cref="ExitNotice"/> spoke of: it waits for what is
+    /// held as the first did.
+    /// </summary>
+    public void WaitAgain() => _givenUp = false;
+
     /// <summary>The sending a close started (<see cref="SendBeforeExit"/>), for tests.</summary>
     public Task Exiting { get; private set; } = Task.CompletedTask;
 

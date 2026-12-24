@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- An invented app of one exe and some other files, for the tests of the update's exchange of files
+       (tests/DevOpsDeck.App.Tests/Shell/UpdateInstallTests). It uses the app's own classes for it. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <SelfContained>false</SelfContained>
+    <!-- The app itself is published with its runtime; here it is only a library. -->
+    <ValidateExecutableReferencesMatchSelfContained>false</ValidateExecutableReferencesMatchSelfContained>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <PropertyGroup Condition="$([MSBuild]::IsOSPlatform('Windows'))">
+    <!-- One exe, as the real one is: whichever is in place decides which version starts. -->
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <PublishSingleFile>true</PublishSingleFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\DevOpsDeck.App\DevOpsDeck.App.csproj" />
+  </ItemGroup>
+  <Target Name="KeepOnlyOwnCode" AfterTargets="ComputeResolvedFilesToPublishList">
+    <!-- It has no window: without the packages it never loads, the exe is small and quick to copy. -->
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Extension)' == '.pdb' Or '%(RelativePath)' == 'DevOpsDeck.exe' Or '%(RelativePath)' == 'DevOpsDeck.runtimeconfig.json' Or ('%(Extension)' == '.dll' And !$([System.String]::Copy('%(Filename)').StartsWith('DevOpsDeck')))" />
+    </ItemGroup>
+  </Target>
+</Project>
