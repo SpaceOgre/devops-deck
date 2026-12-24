@@ -194,6 +194,13 @@ Every write also names its token scope in `WriteScopes`, which Settings › Conn
   (Ctrl+S), and a send that fails keeps it by itself ([Draft comments](draft-comments.md#writing-one)).
 - **An offer with a heading** (`ActionOffer.Heading`, `Line`): the offer's button stands in a box that says what to know first.
 
+## A form that asks again
+
+A send that did not go through and that the person can put right in the same dialog sets `ActionForm.AsksAgain` before it
+fails: the dialog opens again as it was left, and the form says why in its `Warning`. It never sends by itself, and the
+button means what it says (a new tag whose branch moved, or whose message was refused: [Creating a tag](tags.md)). A form
+whose scope follows the choices names it in `ActionForm.ScopeKey`.
+
 ## Direct actions
 
 The confirm is for what matters (destructive, or not easily undone), not for every

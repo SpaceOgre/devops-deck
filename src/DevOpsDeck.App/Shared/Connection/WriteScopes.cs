@@ -50,6 +50,8 @@ public static class WriteScopes
             yield return (tag, new(code, "you changed a pull request's tags"));
         }
 
+        yield return ("create-git-tag", new(code, "you created a tag"));
+        yield return ("create-git-tag-message", new(TokenScopes.TagMessages, "you created a tag with a message"));
         yield return ("Re-queue a check", new(code, "you re-queued a check"));
         yield return ("Make a check optional", new(code, "you made a check optional"));
         yield return ("make-priority", new(code, "you changed a merge queue priority"));

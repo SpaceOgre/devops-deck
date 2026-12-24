@@ -19,22 +19,29 @@ internal static partial class InstanceHandOver
     /// <summary>How long a start by COM waits for the click it was started for.</summary>
     public static readonly TimeSpan ClickWait = TimeSpan.FromSeconds(10);
 
-    /// <summary>Sends the request to the running instance; false when none answered (the caller then starts as before).</summary>
-    public static bool Run(AppArguments arguments)
+    /// <summary>What this start asks of the one that goes on for it; it waits for the click that started it.</summary>
+    public static string Message(AppArguments arguments)
     {
         ArgumentNullException.ThrowIfNull(arguments);
-        var message = InstanceMessage.Show;
-        if (arguments.ToastActivated && OperatingSystem.IsWindowsVersionAtLeast(10, 0, 17763))
-        {
-            message = InstanceMessage.Open(WaitForClick()) ?? InstanceMessage.Show;
-        }
+        return arguments.ToastActivated && OperatingSystem.IsWindowsVersionAtLeast(10, 0, 17763)
+            ? InstanceMessage.Open(WaitForClick()) ?? InstanceMessage.Show
+            : InstanceMessage.Show;
+    }
 
+    /// <summary>Sends the message to the running instance; false when none answered (the caller then starts as before).</summary>
+    public static bool Send(string message)
+    {
+        LetOthersComeForward();
+        return SingleInstance.Send(SingleInstance.AppIdentity, message, SingleInstance.SendTimeout);
+    }
+
+    /// <summary>Lets the process that goes on for this one bring its window to the front.</summary>
+    internal static void LetOthersComeForward()
+    {
         if (OperatingSystem.IsWindows())
         {
             _ = AllowSetForegroundWindow(AllowAnyProcess);
         }
-
-        return SingleInstance.Send(SingleInstance.AppIdentity, message, SingleInstance.SendTimeout);
     }
 
     [System.Runtime.InteropServices.LibraryImport("user32.dll")]

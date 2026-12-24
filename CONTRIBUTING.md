@@ -1,7 +1,8 @@
 # Contributing
 
 Thank you for wanting to help. For anything larger than a small fix, open an issue first, so that we agree on what to
-build before you build it. The [roadmap](docs/roadmap.md) says what is planned.
+build before you build it. The [milestones](https://github.com/SpaceOgre/devops-deck/milestones) say what is
+planned.
 
 ## Everything here is public, at once
 

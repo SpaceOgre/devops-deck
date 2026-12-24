@@ -40,6 +40,35 @@ public class DeployGuardTests
     // ---- What a rerun deploys, and whether it is older ----
 
     [Test]
+    public async Task What_a_tag_may_deploy_is_never_less_than_what_is_known()
+    {
+        IReadOnlyDictionary<string, string> Group(string name, string value) => new Dictionary<string, string> { [name] = value };
+        var profile = _profile with
+        {
+            Deployments = new DeploymentSettings(
+                [
+                    new DeployTarget("shop", "Test", [11], "deploy_test"),
+                    new DeployTarget("shop", "Prod", [11], "deploy_prod", When: [Group("environment", "Live")]),
+                    new DeployTarget("shop", "Demo", [11], "deploy_demo", When: [Group("demo", "true")]),
+                    new DeployTarget("site", "Prod", [12], "deploy_prod", Source: DeploySource.Branch),
+                ],
+                ParameterDefaults: new Dictionary<string, string> { ["demo"] = "false" }),
+        };
+        DeployRunSnapshot Started(int pipeline, params (string Name, string Value)[] given) =>
+            Run(1, "refs/tags/v2.8.0", 0) with { DefinitionId = pipeline, Parameters = given.ToDictionary(p => p.Name, p => p.Value) };
+        string Of(bool isAll, params DeployRunSnapshot[] started) => string.Join(' ', DeployGuards.TagTargets(started, isAll, profile).Select(t => t.Key));
+
+        // Nobody knows what "environment" will be, so production is possible; "demo" is known to be false.
+        await Assert.That(Of(false)).IsEqualTo("shop/Test shop/Prod");
+        await Assert.That(Of(true, Started(11))).IsEqualTo("shop/Test shop/Prod");
+        await Assert.That(Of(true, Started(11, ("environment", "Trial")))).IsEqualTo("shop/Test");
+
+        // What was seen to start is listed, whatever it deploys usually, together with what may start too.
+        await Assert.That(Of(false, Started(12))).IsEqualTo("site/Prod shop/Test shop/Prod");
+        await Assert.That(Of(true)).IsEqualTo("");
+    }
+
+    [Test]
     public async Task A_rerun_deploys_the_targets_of_its_failed_stages_and_of_those_after_them()
     {
         var old = Run(1, "refs/tags/v2.7.1", 0, ("deploy_test", DeployStageState.Failed), ("deploy_prod", DeployStageState.NotRun));

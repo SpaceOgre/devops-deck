@@ -60,6 +60,7 @@ or the macOS Keychain, and is sent only to Azure DevOps. The app has no server o
 | Identity (Read), optional | the names of people mentioned in comments |
 | Graph (Read), optional | profile pictures |
 | Wiki (Read), optional | the wiki, and its pages in the search |
+| Code (Read, write & manage), optional | only for a message on a new tag. It also lets the token create and manage repositories; without it a new tag has no message |
 
 Settings › Connection shows what your token can do.
 
@@ -114,7 +115,8 @@ Not yet, but it is planned. The app is made with .NET and Avalonia, which both r
 place for the token: the app uses the credential store of Windows or macOS, and has none for Linux, so it cannot connect
 there. It has not been built or tried on Linux so far.
 
-[CONTRIBUTING.md](CONTRIBUTING.md) says how to send a change, and the [roadmap](docs/roadmap.md) what is planned.
+[CONTRIBUTING.md](CONTRIBUTING.md) says how to send a change, and the
+[milestones](https://github.com/SpaceOgre/devops-deck/milestones) what is planned, as a direction: they have no dates.
 [AGENTS.md](AGENTS.md) is the guide to the code, for people and for coding agents.
 
 **Invented data only.** Every organisation, project, person and picture in this repository is made up. Please keep it so

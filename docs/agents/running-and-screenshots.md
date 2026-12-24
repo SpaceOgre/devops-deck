@@ -87,12 +87,13 @@ the app connected. Agents use fixture mode, never a real organisation; see `.cla
 | `--screenshot <file.png>` | Renders the window at 1440 x 900 once the page has loaded, writes the PNG, exits. |
 | `--width <px>` | With `--screenshot`: the window's width instead of 1440, from 900 (the window's minimum) to 3840; below 1296 a page with an item beside is in narrow mode (see [Side pane](shell-and-panes.md#side-pane)). |
 | `--full-height` | With `--screenshot`: the content's full height. |
-| `--startup-probe <file>` | Appends the ms from process start to the window's first drawn frame to `<file>` and exits once the UI thread is idle (up to 2026-12-17 it wrote that idle instant instead, which raced with the first page's data; see [Start-up path](platform.md#start-up-path)). |
+| `--startup-probe <file>` | Appends the ms from process start to the window's first drawn frame to `<file>` and exits once the UI thread is idle (see [Start-up path](platform.md#start-up-path)). |
 | `--startup-stages <file>` | With `--startup-probe`: also appends the ms at which each start-up stage was reached, as `stage<tab>ms` lines ending with `--` (see [Start-up path](platform.md#start-up-path)). |
 | `--unregister` | Windows: removes the notification registration (turns "Notify me" off, clears the app's toasts, deletes its HKCU keys and icon), prints what it removed and exits without a window (a GUI exe: in PowerShell `DevOpsDeck.exe --unregister | Out-Host` waits for it; see [Windows toasts](people-notifications.md#windows-toasts)). |
 | `-ToastActivated` | What COM starts the exe with when a toast is clicked and the app is not running: starts as usual and opens the click's item once the first page has loaded; with an instance running (one that did not hold the click activator), receives the click and hands it over to that instance, then exits (see [Tray and background](people-notifications.md#tray-and-background)). Not typed by hand. |
 | `--toast-check <step>` | The real check's steps (`tools/notifications/check.ps1`), with the check's own identity only; not for users. |
 | `--instance-check <step>` | The single instance's real check (`tools/notifications/check-instance.ps1`: `serve <seconds>`, `claim`, `send show\|open <arguments>\|raw <text>`), with its own identity only; not for users. |
+| `--install-update` | A new version takes the app's place ([The exchange](updates.md#the-exchange)). Not typed by hand. |
 | `--timing-probe <file>` | With `--action`: times each action from its start to the page being idle and laid out at 1440 x 900, then when its code colours were done (if any) and the longest UI pause meanwhile (`name: N ms, code coloured at M ms, longest UI pause P ms`), then, on a page that can (`IMeasuredRefresh`: Pull requests), runs 5 refreshes and records each one's time and the longest UI pause during it (`refresh 1: N ms, longest UI pause M ms`, from a heartbeat on the UI thread); appends the lines to `<file>` and exits. A `memory` step (an action name only the probe knows) collects the garbage (compacting) and records `memory: heap N MB, private M MB`. For `fixtures/stress`: `--view pullrequests --action tab:comments,select-pull-request:5101,select-pull-request:5102`; for the diff viewer see [Diff viewer](diff-viewer.md#measuring). |
 | `--gallery [composite\|rows\|details]` | The design system gallery (see [Gallery and screenshots](design-system.md#gallery-and-screenshots)); `rows`: only the sections slices add (the pull request and work item rows at three list widths); `details`: only the [detail pane pieces](design-system.md#detail-pane-pieces). |
 
@@ -216,8 +217,8 @@ seldom touch the same line.
   `clear-filters`, and the pull request pane's own actions.
 - **The Sprints page**: `scope:everyone|mine`, `filter:<field>=<value>` (`sprint`, `assignee` (`Unassigned` for none),
   `type`, `state`, `text`; an empty value removes it), `clear-filters`, `show-filters` and `select-work-item[:id]`.
-- **The Releases page**: `select-version[:<name>]` (the first row, or that version: `select-version:v2.8.0`, a next one
-  by its name too, `select-version:v2.9.0`), `show-earlier-sprint` and `show-later-sprint` (one sprint more, as the page's
+- **The Releases page** ([new tag](tags.md#fixtures)): `select-version[:<name>]` (the first row, or that version: `select-version:v2.8.0`, a next one
+  too, `select-version:v2.9.0`), `show-earlier-sprint` and `show-later-sprint` (one sprint more, as the page's
   buttons; false when there is none), then `open`, `copy-id` and `copy-link`.
 - **The Pipelines page**: `select-run:<id>`, `select-failed-run`, `scope:mine` or `scope:everyone`, `window:7|30|90`,
   `hide-pipeline:<name or id>`, `show-pipeline:<name or id>`, `hide-selected-pipeline`, `show-all-pipelines`,

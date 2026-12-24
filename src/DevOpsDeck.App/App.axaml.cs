@@ -65,7 +65,7 @@ public partial class App : Application
             }
             else
             {
-                StartShell(desktop, arguments, theme, shell, this);
+                StartShell(desktop, arguments, theme, shell, this, Program.Start);
             }
         }
 
@@ -100,9 +100,10 @@ public partial class App : Application
             new WorkItemRowGalleryView { DataContext = new WorkItemRowGalleryViewModel() });
     }
 
-    private static void StartShell(IClassicDesktopStyleApplicationLifetime desktop, AppArguments arguments, ThemeController theme, ShellBuilder shell, Application application)
+    private static void StartShell(IClassicDesktopStyleApplicationLifetime desktop, AppArguments arguments, ThemeController theme, ShellBuilder shell, Application application, AppStart? start)
     {
         MainWindow? window = null;
+        CloseToTray? closer = null;
         TrayController? tray = null;
         NotificationClicks? clicks = null;
         FixtureMode? fixtures = null;
@@ -185,7 +186,7 @@ public partial class App : Application
             NotificationRegistrar = registrar,
             NotificationMemory = snapshots,
             ViewedFiles = snapshots,
-            Updates = AppServices.CreateUpdates(settings, paths, fixtures is null ? UpdateClient.Create(time) : UpdateClient.Offline(time), AppVersion.IsRelease, time, log),
+            Updates = AppServices.CreateUpdates(settings, paths, fixtures is null ? UpdateClient.Create(time) : UpdateClient.Offline(time), AppVersion.IsRelease, start, time, log),
         };
         StartupStages.Mark(StartupStages.Services);
         desktop.Exit += (_, _) =>
@@ -199,6 +200,19 @@ public partial class App : Application
             anonymousHttp.Dispose();
             Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
             (registrar as IDisposable)?.Dispose();
+            if (closer?.UpdatesOnExit == true && services.Updates.Swap is { } swap)
+            {
+                start?.OnExit(() =>
+                {
+                    InstanceHandOver.LetOthersComeForward();
+                    return swap.LetGo();
+                });
+            }
+            else
+            {
+                services.Updates.Swap?.Cancel();
+            }
+
             log.Info("app", "Exiting.");
             log.Dispose();
             fixtures?.Dispose();
@@ -216,7 +230,7 @@ public partial class App : Application
         var runsInBackground = arguments.ScreenshotPath is null
             && StartupProbe.ReadOutputPath(desktop.Args) is null
             && TimingProbe.ReadOutputPath(desktop.Args) is null;
-        var closer = new CloseToTray(settings, log, allowed: fixtures is null && runsInBackground, fixtureConsole: fixtures is null ? null : Console.Error);
+        closer = new CloseToTray(settings, log, allowed: fixtures is null && runsInBackground, fixtureConsole: fixtures is null ? null : Console.Error);
         var viewModel = new MainWindowViewModel(shell.Registry, services, new WindowExit(closer, () => window));
         closer.Notifications = viewModel.Notifications;
         window = new MainWindow(shell.Views) { DataContext = viewModel };
@@ -233,8 +247,24 @@ public partial class App : Application
             window.Opened += (_, _) => Dispatcher.UIThread.Post(services.Updates.Start, DispatcherPriority.Background);
         }
 
+        services.Updates.Installing += (_, _) =>
+        {
+            viewModel.Exits.WaitAgain();
+            closer.ExitToUpdate();
+            window.Close();
+        };
+        if (OperatingSystem.IsWindows() && start?.Update is { IsWatched: true } update)
+        {
+            UpdateProof.Attach(window, start.WorksAfter, update.Opened, () => ConfirmUpdate(update, services.Updates.Swap, log));
+        }
+
         window.Closing += (_, e) =>
         {
+            if (e.CloseReason != WindowCloseReason.WindowClosing)
+            {
+                closer.ForgetUpdate();
+            }
+
             // The close button (or Alt+F4) with "keep running in the tray" chosen hides the window instead; Exit (the
             // palette's, the tray's), a programmatic close and Windows shutting down go through.
             if (e.CloseReason == WindowCloseReason.WindowClosing && !e.IsProgrammatic && closer.ShouldHide())
@@ -249,7 +279,7 @@ public partial class App : Application
             if (runsInBackground && e.CloseReason == WindowCloseReason.WindowClosing
                 && viewModel.SendBeforeExit(() =>
                 {
-                    closer.Exit();
+                    closer.Exit(goesOn: true);
                     window.Close();
                 }))
             {
@@ -264,7 +294,7 @@ public partial class App : Application
             if (runsInBackground && e.CloseReason == WindowCloseReason.WindowClosing
                 && viewModel.AskBeforeExit(() =>
                 {
-                    closer.Exit();
+                    closer.Exit(goesOn: true);
                     window.Close();
                 }))
             {
@@ -290,7 +320,7 @@ public partial class App : Application
         }
 
         // A second start of the app hands over to this one (Program.Main): it shows the window, and opens a toast's click.
-        if (Program.Instance is { } instance)
+        if (start?.Instance is { } instance)
         {
             instance.Log = log;
             instance.Attach(request => Dispatcher.UIThread.Post(() =>
@@ -324,6 +354,15 @@ public partial class App : Application
         }
 
         clicks = new NotificationClicks(viewModel.Notifications, log);
+        foreach (var message in start?.Asked ?? [])
+        {
+            // This start took it to hand it over, and nobody was there.
+            if (InstanceMessage.TryParse(message, out var asked) && asked.ClickArguments is { } own)
+            {
+                clicks.Receive(own);
+            }
+        }
+
         viewModel.Start(palette ? MainWindowViewModel.HomePage : arguments.View);
         tray?.Start();
         StartupStages.Mark(StartupStages.FirstPage);
@@ -353,55 +392,32 @@ public partial class App : Application
             return;
         }
 
-        Func<Task> whenReady = viewModel.WhenIdleAsync;
-        if (arguments.Action is { } action)
+        var actions = new StartActions(window, viewModel, arguments, fixtureMode: fixtures is not null);
+        if (runsInBackground)
         {
-            // Opens the action's confirm dialog once the page has loaded; nothing is sent unless confirmed (a direct action,
-            // sent without a dialog, runs only in fixture mode: AppArguments.RefusedAction). Several
-            // actions separated by commas run in order (select-work-item,next-state), each once what the one before it
-            // loads is in (selecting a pull request loads its threads, which reply then acts on).
-            whenReady = async () =>
-            {
-                await viewModel.WhenIdleAsync();
-                foreach (var name in action.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-                {
-                    if (string.Equals(name, OpenDetailsAction, StringComparison.OrdinalIgnoreCase))
-                    {
-                        // A view action, not a page's: opens every <details> section shown, as clicks would.
-                        await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
-                        foreach (var details in window.GetVisualDescendants().OfType<Shared.Design.Controls.MarkdownDetails>())
-                        {
-                            details.IsExpanded = true;
-                        }
-                    }
-                    else if (name.StartsWith(PersonCardAction, StringComparison.OrdinalIgnoreCase)
-                        && (name.Length == PersonCardAction.Length || name[PersonCardAction.Length] == ':'))
-                    {
-                        // A view action: opens the card of the first person mention shown, or of the mention or avatar
-                        // of that name, as a click would.
-                        await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
-                        var who = name.Length > PersonCardAction.Length ? name[(PersonCardAction.Length + 1)..] : null;
-                        if (!await PersonCardArgument.OpenAsync(window, who))
-                        {
-                            Console.Error.WriteLine($"{AppArguments.ActionArgument}: no person mention or avatar '{who}' is shown to open a card for.");
-                        }
-                    }
-                    else if (AppArguments.RefusedAction(name, fixtureMode: fixtures is not null) is { } refused)
-                    {
-                        Console.Error.WriteLine(refused);
-                    }
-                    else if (!viewModel.StartAction(name))
-                    {
-                        Console.Error.WriteLine($"{AppArguments.ActionArgument}: the page has no action '{name}' it can start now.");
-                    }
-
-                    // An action that loads (Connect's "connect", a selection) is waited for too.
-                    await viewModel.WhenIdleAsync();
-                }
-            };
+            // An ordinary start; a screenshot runs them before it draws.
+            actions.RunWhenOpened();
         }
 
-        Show(desktop, window, arguments, whenReady, avatars.WhenIdleAsync);
+        Show(desktop, window, arguments, actions.RunAsync, avatars.WhenIdleAsync);
+    }
+
+    private static void ConfirmUpdate(UpdateStart update, UpdateSwap? swap, IAppLog log)
+    {
+        try
+        {
+            if (!OperatingSystem.IsWindows() || !update.Confirm())
+            {
+                return;
+            }
+
+            log.Info("updates", $"Installed {AppVersion.Current}.");
+            swap?.CleanUp(isConfirmed: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            log.Warning("updates", $"The end of the update could not be noted: {ex.GetType().Name}.");
+        }
     }
 
     // A click on a toast: the window comes forward, restored if it was minimised (Windows lets the process that a toast
@@ -447,12 +463,6 @@ public partial class App : Application
         Dispatcher.UIThread.UnhandledException += (_, e) =>
             log.Error("app", $"Unhandled on the UI thread {e.Exception.GetType().Name}: {e.Exception.Message}");
     }
-
-    /// <summary>The <c>--action</c> that opens every Markdown <c>&lt;details&gt;</c> section shown (for a screenshot).</summary>
-    public const string OpenDetailsAction = "open-details";
-
-    /// <summary>The <c>--action</c> that opens a person's card (<c>person-card</c>, <c>person-card:Noor Sample</c>), for a screenshot.</summary>
-    public const string PersonCardAction = "person-card";
 
     private static void Show(
         IClassicDesktopStyleApplicationLifetime desktop,

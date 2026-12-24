@@ -10,10 +10,13 @@ namespace DevOpsDeck.App.Shared.Connection;
 public sealed record TokenScope(string Scope, string Access, string Purpose, string Without, string Gives, bool IsOptional = false)
 {
     /// <summary>What to tick on the token's page, in words: <c>Code: read and write</c>.</summary>
-    public string Tick => $"{Scope}: {Access.ToLowerInvariant().Replace("&", "and", StringComparison.Ordinal)}";
+    public string Tick => $"{OnPage ?? Scope}: {Access.ToLowerInvariant().Replace("&", "and", StringComparison.Ordinal)}";
 
     /// <summary>How messages name it: <c>Graph (Read)</c>.</summary>
-    public string Label => $"{Scope} ({Access})";
+    public string Label => $"{OnPage ?? Scope} ({Access})";
+
+    /// <summary>The scope as the token page names it, where <see cref="Scope"/> is a name of the app's own; else null.</summary>
+    public string? OnPage { get; init; }
 
     /// <summary>The line under the purpose: whether it can be left out, and what is then missing.</summary>
     public string Note => IsOptional ? $"Optional. Without it: {Without}" : $"Needed. Without it: {Without}";
@@ -62,6 +65,15 @@ public static class TokenScopes
         "no Wiki page, and the search finds no wiki pages.", "The wiki", IsOptional: true);
 
     /// <summary>Every scope, the needed ones first.</summary>
+    /// <summary>
+    /// The wider Code scope, for one thing only: a message on a new tag. It holds everything of <see cref="Code"/>, and more
+    /// than the app uses, so it is never asked for.
+    /// </summary>
+    public static TokenScope TagMessages { get; } = new(
+        "Code for tag messages", "Read, write & manage", "a message on a new tag; it also lets the token create and manage repositories",
+        "a new tag has no message. The app needs it for nothing else.", "Messages on new tags", IsOptional: true)
+    { OnPage = "Code" };
+
     public static IReadOnlyList<TokenScope> All { get; } =
-        [Code, Build, WorkItems, ProjectAndTeam, PipelineResources, Identity, Graph, TestManagement, Wiki];
+        [Code, Build, WorkItems, ProjectAndTeam, PipelineResources, Identity, Graph, TestManagement, Wiki, TagMessages];
 }

@@ -1,0 +1,10 @@
+{
+  "count": 1,
+  "value": [
+    {
+      "name": "refs/tags/v3.0.0",
+      "objectId": "c3e01328b6808166d2f61b7ba8d8fdc8f273a56d",
+      "peeledObjectId": "5d1e7a20b3c4d5e6f708192a3b4c5d6e7f8091a2"
+    }
+  ]
+}

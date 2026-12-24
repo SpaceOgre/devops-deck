@@ -10,6 +10,7 @@
     <Project Path="tests/DevOpsDeck.App.Tests/DevOpsDeck.App.Tests.csproj" />
     <Project Path="tests/DevOpsDeck.App.UiTests/DevOpsDeck.App.UiTests.csproj" />
     <Project Path="tests/DevOpsDeck.AzureDevOps.Tests/DevOpsDeck.AzureDevOps.Tests.csproj" />
+    <Project Path="tests/DevOpsDeck.SwapApp/DevOpsDeck.SwapApp.csproj" />
     <Project Path="tests/DevOpsDeck.Phone.Tests/DevOpsDeck.Phone.Tests.csproj" />
   </Folder>
   <Folder Name="/Solution Items/">

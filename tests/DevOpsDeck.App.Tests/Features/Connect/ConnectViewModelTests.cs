@@ -323,7 +323,7 @@ public class ConnectViewModelTests
         await PickAsync(connect, "Sample Project");
 
         // The teams, then who am I and one read for each scope but Pipeline Resources.
-        await Assert.That(test.Handler.Requests).Count().IsEqualTo(2 + 1 + TokenScopes.All.Count);
+        await Assert.That(test.Handler.Requests).Count().IsEqualTo(2 + 1 + TokenScopes.All.Count - 1);
         await Assert.That(connect.Access.Missing).IsEqualTo("Test results will be missing.");
         await Assert.That(connect.Access.Why).Contains("Test Management (Read): without it, no test results or coverage.");
         await Assert.That(connect.SaveCommand.CanExecute(null)).IsTrue();

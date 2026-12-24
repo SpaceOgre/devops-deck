@@ -322,10 +322,11 @@ public sealed partial class ActionPipeline : ObservableObject
         if (IsBusy)
         {
             ReportBusy();
+            (action.Form as IDisposable)?.Dispose();
             return Task.FromResult(ActionOutcome.Busy);
         }
 
-        var run = RunCoreAsync(action, cancellationToken);
+        var run = action.Form?.AskedAsync(() => RunCoreAsync(action, cancellationToken)) ?? RunCoreAsync(action, cancellationToken);
         LastRun = run;
         return run;
     }
@@ -486,8 +487,6 @@ public sealed partial class ActionPipeline : ObservableObject
 
             if (!confirmed)
             {
-                // A form that still reads something for its dialog stops.
-                (action.Form as IDisposable)?.Dispose();
                 LastResult ??= Kept.Notice();
                 return ActionOutcome.Cancelled;
             }
@@ -501,7 +500,7 @@ public sealed partial class ActionPipeline : ObservableObject
         }
 
         SendingMessage = action.SendingMessage ?? DefaultSendingMessage;
-        var wrote = action.Kind == ActionKind.Local ? null : TrackWrite?.Invoke(action.ScopeKey ?? NameOf(action), action.Connection);
+        var wrote = action.Kind == ActionKind.Local ? null : TrackWrite?.Invoke(action.Form?.ScopeKey ?? action.ScopeKey ?? NameOf(action), action.Connection);
         IsSending = true;
         try
         {

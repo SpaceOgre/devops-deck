@@ -1075,7 +1075,11 @@
                         <Separator />
                         <c:SectionHeader Title="PageToolbar and ErrorBanner" Count="above a page's list" />
                         <Border BorderBrush="{DynamicResource Border.Subtle}" BorderThickness="{StaticResource Edge.All}">
-                            <c:PageToolbar Title="Pull requests" Status="Updated 09:41" />
+                            <c:PageToolbar Title="Releases" Status="Updated 09:41">
+                                <c:PageToolbar.Extra>
+                                    <Button Classes="ghost" Content="New tag…" />
+                                </c:PageToolbar.Extra>
+                            </c:PageToolbar>
                         </Border>
                         <c:SectionHeader Title="PageToolbar with views" Count="tabs as the title; narrow: no status, then an icon Refresh" />
                         <Border BorderBrush="{DynamicResource Border.Subtle}" BorderThickness="{StaticResource Edge.All}">

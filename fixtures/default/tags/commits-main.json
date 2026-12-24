@@ -1,0 +1,173 @@
+{
+  "count": 12,
+  "value": [
+    {
+      "commitId": "5d1e7a20b3c4d5e6f708192a3b4c5d6e7f8091a2",
+      "comment": "Round order totals per line",
+      "author": {
+        "name": "Noor Sample",
+        "email": "noor@example.test",
+        "date": "2026-12-14T07:40:00Z"
+      },
+      "committer": {
+        "name": "Noor Sample",
+        "email": "noor@example.test",
+        "date": "2026-12-14T07:40:00Z"
+      }
+    },
+    {
+      "commitId": "650c59ed0335b5584fe94a2801415a0c71526a83",
+      "comment": "Try another cache for the price list",
+      "author": {
+        "name": "Alex Example",
+        "email": "alex@example.test",
+        "date": "2026-12-14T07:20:00Z"
+      },
+      "committer": {
+        "name": "Alex Example",
+        "email": "alex@example.test",
+        "date": "2026-12-14T07:20:00Z"
+      }
+    },
+    {
+      "commitId": "0d4da655e95cc8c9a837f7759e5bc1ab27a3c8df",
+      "comment": "Say which filter hides an order",
+      "author": {
+        "name": "Ivo Sample",
+        "email": "ivo@example.test",
+        "date": "2026-12-14T07:05:00Z"
+      },
+      "committer": {
+        "name": "Ivo Sample",
+        "email": "ivo@example.test",
+        "date": "2026-12-14T07:05:00Z"
+      }
+    },
+    {
+      "commitId": "3a4b7661de5ba40097f0e6d3585314e399895607",
+      "comment": "Keep the sort order after a refresh",
+      "author": {
+        "name": "Robin Sample",
+        "email": "robin@example.test",
+        "date": "2026-12-14T06:58:00Z"
+      },
+      "committer": {
+        "name": "Robin Sample",
+        "email": "robin@example.test",
+        "date": "2026-12-14T06:58:00Z"
+      }
+    },
+    {
+      "commitId": "72b34e89d7f164003c33f2bec0ed1ba0d42dda83",
+      "comment": "Read the customer once per request",
+      "author": {
+        "name": "Noor Sample",
+        "email": "noor@example.test",
+        "date": "2026-12-14T06:51:00Z"
+      },
+      "committer": {
+        "name": "Noor Sample",
+        "email": "noor@example.test",
+        "date": "2026-12-14T06:51:00Z"
+      }
+    },
+    {
+      "commitId": "be2630cd82d2e6260637613703b76bd0a5cb383b",
+      "comment": "Export: one column per currency",
+      "author": {
+        "name": "Alex Example",
+        "email": "alex@example.test",
+        "date": "2026-12-14T06:44:00Z"
+      },
+      "committer": {
+        "name": "Alex Example",
+        "email": "alex@example.test",
+        "date": "2026-12-14T06:44:00Z"
+      }
+    },
+    {
+      "commitId": "642e8306d2b30499c820eda1d5fd8dfdb47fdd3b",
+      "comment": "Remove the old totals endpoint",
+      "author": {
+        "name": "Ivo Sample",
+        "email": "ivo@example.test",
+        "date": "2026-12-14T06:37:00Z"
+      },
+      "committer": {
+        "name": "Ivo Sample",
+        "email": "ivo@example.test",
+        "date": "2026-12-14T06:37:00Z"
+      }
+    },
+    {
+      "commitId": "d10b641fa9eea17570c7adfd3d38ad9bc5461aee",
+      "comment": "Test the rounding of negative rows",
+      "author": {
+        "name": "Noor Sample",
+        "email": "noor@example.test",
+        "date": "2026-12-14T06:30:00Z"
+      },
+      "committer": {
+        "name": "Noor Sample",
+        "email": "noor@example.test",
+        "date": "2026-12-14T06:30:00Z"
+      }
+    },
+    {
+      "commitId": "ef526f1e8f9a5aa5fd2990d125435650362d7290",
+      "comment": "Log a refused payment with its reason code",
+      "author": {
+        "name": "Robin Sample",
+        "email": "robin@example.test",
+        "date": "2026-12-14T06:23:00Z"
+      },
+      "committer": {
+        "name": "Robin Sample",
+        "email": "robin@example.test",
+        "date": "2026-12-14T06:23:00Z"
+      }
+    },
+    {
+      "commitId": "479a8d557d19fb81f0c9554782c328bf75d21aef",
+      "comment": "Start the next version",
+      "author": {
+        "name": "Robin Sample",
+        "email": "robin@example.test",
+        "date": "2026-12-14T06:16:00Z"
+      },
+      "committer": {
+        "name": "Robin Sample",
+        "email": "robin@example.test",
+        "date": "2026-12-14T06:16:00Z"
+      }
+    },
+    {
+      "commitId": "10a94bb0429eaa3c54b3c4f9e15a7d5f8e761cab",
+      "comment": "Bump the version to 2.8.0",
+      "author": {
+        "name": "Robin Sample",
+        "email": "robin@example.test",
+        "date": "2026-12-14T06:00:00Z"
+      },
+      "committer": {
+        "name": "Robin Sample",
+        "email": "robin@example.test",
+        "date": "2026-12-14T06:00:00Z"
+      }
+    },
+    {
+      "commitId": "512c99f36b56bd715ee3e075f0261497ca3b0288",
+      "comment": "Show the customer reference column in the order list",
+      "author": {
+        "name": "Noor Sample",
+        "email": "noor@example.test",
+        "date": "2026-12-11T16:00:00Z"
+      },
+      "committer": {
+        "name": "Noor Sample",
+        "email": "noor@example.test",
+        "date": "2026-12-11T16:00:00Z"
+      }
+    }
+  ]
+}

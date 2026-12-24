@@ -56,7 +56,11 @@
                     BorderBrush="{DynamicResource Border.Subtle}"
                     BorderThickness="{StaticResource Edge.Right}">
                 <DockPanel>
-                    <c:PageToolbar DockPanel.Dock="Top" Title="Releases" Status="{Binding Board.Status}" RefreshCommand="{Binding Board.RefreshCommand}" />
+                    <c:PageToolbar DockPanel.Dock="Top" Title="Releases" Status="{Binding Board.Status}" RefreshCommand="{Binding Board.RefreshCommand}">
+                        <c:PageToolbar.Extra>
+                            <Button Classes="ghost" Content="New tag…" Command="{Binding Board.NewTagCommand}" ToolTip.Tip="Create a tag: a dialog shows what it will be put on first" />
+                        </c:PageToolbar.Extra>
+                    </c:PageToolbar>
 
                     <ScrollViewer>
                         <StackPanel Margin="{StaticResource Inset.1}">

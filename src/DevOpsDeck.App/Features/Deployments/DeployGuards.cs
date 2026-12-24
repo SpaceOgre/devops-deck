@@ -95,6 +95,59 @@ public static class DeployGuards
         ];
     }
 
+    /// <summary>The profile's targets that a run of <paramref name="run"/>'s pipeline, queued as it was, deploys.</summary>
+    internal static IEnumerable<DeployTarget> TargetsOf(DeployRunSnapshot run, ConnectionProfile profile) =>
+        profile.Targets.Where(t => MayDeploy(t, run, profile));
+
+    /// <summary>
+    /// The targets a new tag may be deployed to: those of the pipelines an earlier tag started (<paramref name="started"/>),
+    /// and, when they do not tell all (<paramref name="isAll"/> false), every target the profile deploys tags to, when
+    /// production is among them. A parameter that nobody gave and the profile has no default for may have any value.
+    /// </summary>
+    public static IReadOnlyList<DeployTarget> TagTargets(IReadOnlyList<DeployRunSnapshot> started, bool isAll, ConnectionProfile profile)
+    {
+        ArgumentNullException.ThrowIfNull(started);
+        ArgumentNullException.ThrowIfNull(profile);
+        bool May(DeployTarget target, int pipeline, IReadOnlyDictionary<string, string> parameters) =>
+            target.Pipelines.Contains(pipeline) && DeploymentRules.MayMeetWhen(target.When, parameters, profile.Deployments?.DefaultsFor(pipeline));
+
+        var none = new Dictionary<string, string>();
+        var guessed = isAll ? [] : profile.Targets.Where(t => t.Source == DeploySource.Tag && t.Pipelines.Any(p => May(t, p, none))).ToList();
+        return
+        [
+            .. started.SelectMany(r => profile.Targets.Where(t => May(t, r.DefinitionId, r.Parameters)))
+                .Concat(guessed.Any(t => profile.IsProduction(t.Environment)) ? guessed : [])
+                .DistinctBy(t => t.Key, StringComparer.OrdinalIgnoreCase),
+        ];
+    }
+
+    /// <summary>
+    /// What a new <paramref name="tag"/> deploys to <paramref name="deployed"/>, against what runs there now. A target that is
+    /// not among <paramref name="targets"/> (they were not read) cannot be compared.
+    /// </summary>
+    public static IReadOnlyList<RunDeploy> TagDeploys(
+        IReadOnlyList<DeployTarget> deployed, string tag, string commit, IReadOnlyList<TargetDeployments> targets, ConnectionProfile profile)
+    {
+        ArgumentNullException.ThrowIfNull(deployed);
+        ArgumentNullException.ThrowIfNull(targets);
+        ArgumentNullException.ThrowIfNull(profile);
+        var refName = GitRefs.TagsPrefix + tag;
+        var source = new RunSource(tag, VersionNames.FromRef(refName, profile.Versioning), null, refName, commit);
+        return
+        [
+            .. from target in deployed
+               let now = targets.FirstOrDefault(t => t.Key == target.Key)
+               select new RunDeploy(
+                   DeploymentPresenter.KeyText(target.Key),
+                   target.Environment,
+                   profile.IsProduction(target.Environment),
+                   DeploymentForm.Now(now),
+                   tag,
+                   AgeOf(source, now),
+                   now?.Incoming.FirstOrDefault(d => d.MayGoTo is null) is { } other ? DeploymentForm.InFlight(other) : null),
+        ];
+    }
+
     private static bool MayDeploy(DeployTarget target, DeployRunSnapshot run, ConnectionProfile profile) =>
         target.Pipelines.Contains(run.DefinitionId) && DeploymentRules.MeetsWhen(target.When, run.Parameters, profile.Deployments?.DefaultsFor(run.DefinitionId));
 

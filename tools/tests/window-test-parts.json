@@ -33,6 +33,7 @@
     "SearchPickerReleaseTests",
     "SidePaneTabKeysTests",
     "SinceMyReviewViewTests",
+    "UpdateEndTests",
     "UpdateMessageTests",
     "WorkItemPaneTopViewTests",
     "WorkItemRowLayoutTests"
@@ -69,6 +70,7 @@
     "RunPaneTabsViewTests",
     "RunTestsLayoutTests",
     "SideTabKeysTests",
+    "VersionTagWindowTests",
     "WikiWindowTests",
     "WorkItemPaneLinkTests"
   ],
