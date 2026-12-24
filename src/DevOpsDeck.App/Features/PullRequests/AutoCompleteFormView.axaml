@@ -1,0 +1,38 @@
+<!--
+  How to merge, asked in the Set auto-complete dialog (ConfirmDialog.Form) when neither the pull request, a policy nor the
+  profile decides it: why it is asked, the strategies (none chosen beforehand), then what the chosen one does.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:pr="using:DevOpsDeck.App.Features.PullRequests"
+             x:Class="DevOpsDeck.App.Features.PullRequests.AutoCompleteFormView"
+             x:DataType="pr:AutoCompleteForm">
+    <StackPanel Spacing="{StaticResource Space.1}">
+        <TextBlock Classes="small secondary" Text="Merge strategy" />
+        <ComboBox ItemsSource="{Binding Ways}" SelectedItem="{Binding Way, Mode=TwoWay}"
+                  PlaceholderText="Choose how to merge" HorizontalAlignment="Stretch" AutomationProperties.Name="Merge strategy">
+            <ComboBox.Styles>
+                <!-- In the window's overlay, so a screenshot draws the open list. -->
+                <Style Selector="Popup#PART_Popup">
+                    <Setter Property="ShouldUseOverlayLayer" Value="True" />
+                </Style>
+            </ComboBox.Styles>
+            <ComboBox.SelectionBoxItemTemplate>
+                <DataTemplate x:DataType="pr:MergeWay">
+                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                </DataTemplate>
+            </ComboBox.SelectionBoxItemTemplate>
+            <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="pr:MergeWay">
+                    <StackPanel>
+                        <TextBlock Text="{Binding Name}" />
+                        <TextBlock Classes="small muted" Text="{Binding Meaning}" TextWrapping="Wrap" />
+                    </StackPanel>
+                </DataTemplate>
+            </ComboBox.ItemTemplate>
+        </ComboBox>
+        <TextBlock Classes="small" Text="{Binding Way.Meaning, FallbackValue={x:Null}}" TextWrapping="Wrap"
+                   IsVisible="{Binding Way, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <TextBlock Classes="small muted" Text="{Binding Why}" TextWrapping="Wrap" />
+    </StackPanel>
+</UserControl>

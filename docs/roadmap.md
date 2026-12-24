@@ -5,8 +5,7 @@ What is planned, in rough order. It is a direction and not a promise, and it has
 
 ## Now
 
-- **Works for any project**: the last places where the app takes one way of working for granted, such as how a pull request is
-  merged without a team profile.
+- **Works for any project**: the last places where the app takes one way of working for granted.
 
 ## Next
 

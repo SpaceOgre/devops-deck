@@ -1,27 +1,29 @@
 using DevOpsDeck.App.Features.PullRequests;
 using DevOpsDeck.AzureDevOps.Dtos;
+using TUnit.Assertions.Enums;
 
 namespace DevOpsDeck.App.Tests.Features.PullRequests;
 
 public class MergeStrategyRulesTests
 {
     private static readonly MergeStrategyPolicy _squashOnly = new(true, false, false, false);
+    private static readonly MergeStrategyPolicy _nothing = new(false, false, false, false);
 
     [Test]
     public async Task The_pull_requests_own_strategy_is_kept_over_the_default_and_a_policy_that_allows_it()
     {
         var rebaseOrSquash = new MergeStrategyPolicy(true, false, true, false);
 
-        await Assert.That(MergeStrategyRules.Choose(PullRequestMergeStrategy.Rebase, null, PullRequestMergeStrategy.NoFastForward))
+        await Assert.That(MergeStrategyRules.Decided(PullRequestMergeStrategy.Rebase, null, PullRequestMergeStrategy.NoFastForward))
             .IsEqualTo(new MergeStrategyChoice(PullRequestMergeStrategy.Rebase, MergeStrategySource.PullRequest));
-        await Assert.That(MergeStrategyRules.Choose(PullRequestMergeStrategy.Rebase, rebaseOrSquash, PullRequestMergeStrategy.NoFastForward))
+        await Assert.That(MergeStrategyRules.Decided(PullRequestMergeStrategy.Rebase, rebaseOrSquash, PullRequestMergeStrategy.NoFastForward))
             .IsEqualTo(new MergeStrategyChoice(PullRequestMergeStrategy.Rebase, MergeStrategySource.PullRequest));
     }
 
     [Test]
     public async Task The_pull_requests_own_strategy_gives_way_to_a_policy_that_forbids_it()
     {
-        var choice = MergeStrategyRules.Choose(PullRequestMergeStrategy.Rebase, _squashOnly, PullRequestMergeStrategy.NoFastForward);
+        var choice = MergeStrategyRules.Decided(PullRequestMergeStrategy.Rebase, _squashOnly, PullRequestMergeStrategy.NoFastForward);
 
         await Assert.That(choice).IsEqualTo(new MergeStrategyChoice(PullRequestMergeStrategy.Squash, MergeStrategySource.BranchPolicy));
     }
@@ -29,43 +31,76 @@ public class MergeStrategyRulesTests
     [Test]
     public async Task A_policy_that_allows_nothing_keeps_the_pull_requests_own_strategy()
     {
-        var choice = MergeStrategyRules.Choose(PullRequestMergeStrategy.NoFastForward, new MergeStrategyPolicy(false, false, false, false), null);
+        var choice = MergeStrategyRules.Decided(PullRequestMergeStrategy.NoFastForward, _nothing, null);
 
         await Assert.That(choice).IsEqualTo(new MergeStrategyChoice(PullRequestMergeStrategy.NoFastForward, MergeStrategySource.PullRequest));
     }
 
     [Test]
-    public async Task Without_its_own_the_policy_decides_and_squash_wins_when_allowed()
-    {
-        var everything = new MergeStrategyPolicy(true, true, true, true);
-
-        await Assert.That(MergeStrategyRules.Choose(null, _squashOnly, PullRequestMergeStrategy.NoFastForward))
-            .IsEqualTo(new MergeStrategyChoice(PullRequestMergeStrategy.Squash, MergeStrategySource.BranchPolicy));
-        await Assert.That(MergeStrategyRules.Choose(PullRequestMergeStrategy.Unknown, everything, PullRequestMergeStrategy.Rebase))
-            .IsEqualTo(new MergeStrategyChoice(PullRequestMergeStrategy.Squash, MergeStrategySource.BranchPolicy));
-    }
-
-    [Test]
-    [Arguments(false, true, true, true, PullRequestMergeStrategy.Rebase)]
-    [Arguments(false, true, false, true, PullRequestMergeStrategy.RebaseMerge)]
+    [Arguments(true, false, false, false, PullRequestMergeStrategy.Squash)]
     [Arguments(false, true, false, false, PullRequestMergeStrategy.NoFastForward)]
-    public async Task A_policy_that_disallows_squash_gives_the_first_allowed_of_rebase_rebase_merge_no_fast_forward(
+    [Arguments(false, false, true, false, PullRequestMergeStrategy.Rebase)]
+    [Arguments(false, false, false, true, PullRequestMergeStrategy.RebaseMerge)]
+    public async Task A_policy_that_allows_exactly_one_decides(
         bool squash, bool noFastForward, bool rebase, bool rebaseMerge, PullRequestMergeStrategy expected)
     {
-        var choice = MergeStrategyRules.Choose(null, new MergeStrategyPolicy(squash, noFastForward, rebase, rebaseMerge), PullRequestMergeStrategy.Squash);
+        var policy = new MergeStrategyPolicy(squash, noFastForward, rebase, rebaseMerge);
 
-        await Assert.That(choice).IsEqualTo(new MergeStrategyChoice(expected, MergeStrategySource.BranchPolicy));
+        await Assert.That(MergeStrategyRules.Decided(null, policy, null)).IsEqualTo(new MergeStrategyChoice(expected, MergeStrategySource.BranchPolicy));
+        await Assert.That(MergeStrategyRules.Decided(PullRequestMergeStrategy.Unknown, policy, PullRequestMergeStrategy.Unknown))
+            .IsEqualTo(new MergeStrategyChoice(expected, MergeStrategySource.BranchPolicy));
     }
 
     [Test]
-    public async Task Without_a_policy_the_connections_default_and_else_squash()
+    public async Task The_profiles_default_decides_without_a_policy_and_among_several_when_it_is_one_of_them()
     {
-        await Assert.That(MergeStrategyRules.Choose(null, null, PullRequestMergeStrategy.RebaseMerge))
-            .IsEqualTo(new MergeStrategyChoice(PullRequestMergeStrategy.RebaseMerge, MergeStrategySource.ConnectionDefault));
-        await Assert.That(MergeStrategyRules.Choose(null, null, null))
-            .IsEqualTo(new MergeStrategyChoice(PullRequestMergeStrategy.Squash, MergeStrategySource.ConnectionDefault));
-        await Assert.That(MergeStrategyRules.Choose(null, new MergeStrategyPolicy(false, false, false, false), PullRequestMergeStrategy.Unknown))
-            .IsEqualTo(new MergeStrategyChoice(PullRequestMergeStrategy.Squash, MergeStrategySource.ConnectionDefault));
+        var expected = new MergeStrategyChoice(PullRequestMergeStrategy.RebaseMerge, MergeStrategySource.ProfileDefault);
+
+        await Assert.That(MergeStrategyRules.Decided(null, null, PullRequestMergeStrategy.RebaseMerge)).IsEqualTo(expected);
+        await Assert.That(MergeStrategyRules.Decided(null, new MergeStrategyPolicy(true, false, false, true), PullRequestMergeStrategy.RebaseMerge)).IsEqualTo(expected);
+        await Assert.That(MergeStrategyRules.Decided(null, _nothing, PullRequestMergeStrategy.RebaseMerge)).IsEqualTo(expected);
+    }
+
+    [Test]
+    public async Task Nothing_is_decided_when_nobody_said_it()
+    {
+        var squashOrRebase = new MergeStrategyPolicy(true, false, true, false);
+
+        await Assert.That(MergeStrategyRules.Decided(null, null, null)).IsNull();
+        await Assert.That(MergeStrategyRules.Decided(PullRequestMergeStrategy.Unknown, null, PullRequestMergeStrategy.Unknown)).IsNull();
+        await Assert.That(MergeStrategyRules.Decided(null, _nothing, null)).IsNull();
+        await Assert.That(MergeStrategyRules.Decided(null, squashOrRebase, null)).IsNull();
+        // One the policy forbids, the pull request's own or the profile's, does not decide between the others.
+        await Assert.That(MergeStrategyRules.Decided(PullRequestMergeStrategy.NoFastForward, squashOrRebase, PullRequestMergeStrategy.RebaseMerge)).IsNull();
+    }
+
+    [Test]
+    public async Task What_can_be_chosen_is_what_the_policy_allows_else_all_four()
+    {
+        PullRequestMergeStrategy[] all =
+            [PullRequestMergeStrategy.NoFastForward, PullRequestMergeStrategy.Squash, PullRequestMergeStrategy.Rebase, PullRequestMergeStrategy.RebaseMerge];
+
+        await Assert.That(MergeStrategyRules.Allowed(null)).IsEquivalentTo(all, CollectionOrdering.Matching);
+        await Assert.That(MergeStrategyRules.Allowed(_nothing)).IsEquivalentTo(all, CollectionOrdering.Matching);
+        await Assert.That(MergeStrategyRules.Allowed(new MergeStrategyPolicy(true, false, true, false)))
+            .IsEquivalentTo([PullRequestMergeStrategy.Squash, PullRequestMergeStrategy.Rebase], CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task Why_it_is_asked_names_what_does_not_decide()
+    {
+        var squashOrRebase = new MergeStrategyPolicy(true, false, true, false);
+
+        await Assert.That(MergeStrategyRules.WhyAsked(null, null, null, "main"))
+            .IsEqualTo("Neither the pull request, a policy on main nor a team profile says how to merge it.");
+        await Assert.That(MergeStrategyRules.WhyAsked(null, squashOrRebase, null, "main"))
+            .IsEqualTo("The merge strategy policy on main allows these. Neither the pull request nor a team profile says which.");
+        await Assert.That(MergeStrategyRules.WhyAsked(PullRequestMergeStrategy.NoFastForward, squashOrRebase, null, "main"))
+            .IsEqualTo("The merge strategy policy on main allows these. The pull request's own, Merge (no fast-forward), is not one of them.");
+        await Assert.That(MergeStrategyRules.WhyAsked(null, squashOrRebase, PullRequestMergeStrategy.RebaseMerge, "main"))
+            .IsEqualTo("The merge strategy policy on main allows these. The team profile's default, Semi-linear merge, is not one of them.");
+        await Assert.That(MergeStrategyRules.WhyAsked(null, _nothing, null, "main"))
+            .IsEqualTo("The merge strategy policies on main allow no strategy in common, so it may not complete with any of these.");
     }
 
     [Test]

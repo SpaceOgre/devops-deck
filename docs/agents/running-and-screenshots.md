@@ -117,9 +117,9 @@ are its known list.
 that add names to different pages do not touch the same line.
 
 - **A pull request (any pane that shows one)**: `approve`, `approve-suggestions`, `wait`, `reject`, `reset`,
-  `autocomplete`, `cancel-autocomplete`, `select-draft,publish`, `mark-draft`, `tab:overview|comments|files|commits` (or
+  `autocomplete` (asking: `merge-strategy:squash|noFastForward|rebase|rebaseMerge`), `cancel-autocomplete`, `select-draft,publish`, `mark-draft`, `tab:overview|comments|files|commits` (or
   `tab:1` to `tab:4`), `new-comment`, `reply`, `resolve-thread`, `reactivate-thread`, `expand-thread`, `reactivate` (an abandoned one),
-  `tags[:<text>]` (opens the tag picker with the text typed), `add-tag:<tag>`, `remove-tag:<tag>`, `create-tag:<tag>`
+  `tags[:<text>]` (the tag picker, text typed), `add-tag:<tag>`, `remove-tag:<tag>`, `create-tag:<tag>`
   (its dialog).
 - **A work item**: `select-work-item,next-state`, `state:<name>`, `assign-to-me`, `tab:overview|discussion` (or `tab:1`,
   `tab:2`), `new-comment` (the comment dialog) and `move-to-sprint` (the picker) or

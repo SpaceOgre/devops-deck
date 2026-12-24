@@ -62,6 +62,7 @@ public static class PullRequestsFeature
         }
         shell.AddView<PullRequestDetailViewModel>(() => new PullRequestDetailView());
         shell.AddView<PublishDraftsForm>(() => new PublishDraftsView());
+        shell.AddView<AutoCompleteForm>(() => new AutoCompleteFormView());
         shell.AddPageCommands(PageKey, Commands);
         shell.AddSubjectCommands(SubjectCommands);
     }

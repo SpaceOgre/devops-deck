@@ -16,13 +16,13 @@ public static class ConnectionProfileText
         return string.IsNullOrWhiteSpace(profile.MergeQueue?.StatusContext) ? "none" : profile.MergeQueue.StatusContext;
     }
 
-    /// <summary>The default merge strategy in words, or what is used without one.</summary>
+    /// <summary>The default merge strategy in words, or "not set".</summary>
     public static string MergeStrategy(ConnectionProfile profile)
     {
         ArgumentNullException.ThrowIfNull(profile);
         return profile.PullRequests?.DefaultMergeStrategy is { } strategy and not PullRequestMergeStrategy.Unknown
             ? Describe(strategy)
-            : $"not set ({Describe(PullRequestMergeStrategy.Squash)})";
+            : "not set";
     }
 
     /// <summary>How many days a sprint stays releasing, the default when the release section does not say, "not set" without the section (no phases).</summary>

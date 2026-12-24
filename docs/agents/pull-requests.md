@@ -293,11 +293,13 @@ built by one method so that the dialog shows what is sent:
 - **Drafts**: Azure DevOps disables voting on a draft, so votes and auto-complete are off with a reason that says who
   can publish it. Publish and Mark as draft are for the author only; marking as a draft removes every vote, and
   publishing notifies the required reviewers and starts the policies: the dialogs say it.
-- **The merge strategy is always sent** (`MergeStrategyRules.Choose`): without one Azure DevOps uses a merge commit,
-  which a squash-only policy blocks. In order: the pull request's own, unless the target branch's policy forbids it;
-  the policy's (squash when allowed, then rebase, rebase with merge commit, no fast-forward; with two policies only
-  what both allow); the profile's `pullRequests.defaultMergeStrategy`; squash. A row without details knows no policy, so
-  it goes to the profile's. The dialog names it and why.
+- **The merge strategy is always sent, and never the app's own idea** (`MergeStrategyRules.Decided`): without one Azure
+  DevOps uses a merge commit, which a squash-only policy blocks. In order: the pull request's own; the only one the target
+  branch's policy allows (with two policies, what both allow); the profile's `pullRequests.defaultMergeStrategy`. One the
+  policy forbids decides nothing. The dialog names it and why.
+- **When nothing decides it, the dialog asks** (`AutoCompleteForm`): what the policy allows, else all four, in Azure
+  DevOps' names and order, each with what it does. Nothing is chosen beforehand; until then there is no request and Confirm is
+  off. The choice is not kept. `--action merge-strategy:<name>` chooses.
 - **After the merge** (`SetAutoComplete.Options`): the pull request's own completion options, else the user's in
   Settings (`AutoCompleteDefaults`). The web remembers the user's last choice, but no documented REST call reads that,
   so the app keeps its own. The dialog says both options and where they come from; the line in the

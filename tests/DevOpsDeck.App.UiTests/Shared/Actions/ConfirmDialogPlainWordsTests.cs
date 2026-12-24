@@ -18,6 +18,7 @@ using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Design.Controls;
 using DevOpsDeck.App.Shared.Panes;
+using DevOpsDeck.App.Shared.Settings;
 using DevOpsDeck.App.Shell;
 using DevOpsDeck.App.Tests.Support;
 using DevOpsDeck.App.UiTests.Shell;
@@ -60,6 +61,20 @@ public partial class ConfirmDialogPlainWordsTests
     [
         new("vote", [typeof(VotePullRequest)], "pullrequests", ["select-pull-request:4821", "approve"], ["!4821", "orders-api · "]),
         new("set auto-complete", [typeof(SetAutoComplete)], "pullrequests", ["select-pull-request:4809", "autocomplete"], ["!4809", "Merge strategy: "]),
+        new("set auto-complete, how to merge asked", [typeof(SetAutoComplete)], "pullrequests", ["select-pull-request:4809"],
+            ["!4809", "Merge strategy", "Squash commit", "All commits become one new commit on main.", "nor a team profile"])
+        {
+            // The fixtures' profile decides it, so the dialog is asked for here without one.
+            Ask = shell =>
+            {
+                var (connection, pr) = Selected(shell);
+                var without = new ActiveConnection(connection.Http, connection.Project, connection.ProjectId, connection.Team, connection.TeamId);
+                var action = SetAutoComplete.Create(without, pr, Guid.NewGuid(), AutoCompleteDefaults.Default, null) with { Name = PullRequestActions.SetAutoComplete.Name };
+                _ = shell.Services.Actions.RunAsync(action);
+                action.Form!.Fill("merge-strategy:squash");
+                return Task.CompletedTask;
+            },
+        },
         new("cancel auto-complete", [typeof(CancelAutoComplete)], "pullrequests", ["select-pull-request:4821", "cancel-autocomplete"], ["!4821", "orders-api · "]),
         new("mark as draft", [typeof(MarkPullRequestAsDraft)], "pullrequests", ["select-pull-request:4821", "mark-draft"], ["!4821", "orders-api · "]),
         new("publish", [typeof(PublishPullRequest)], "pullrequests", ["select-draft", "publish"], ["Publish"]),

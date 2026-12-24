@@ -55,10 +55,9 @@ public class OtherRowDetailsTests
         await Assert.That(PullRequestPresenter.SummaryBadges(row.Snapshot!).Select(b => b.Text)).Contains("Checks running");
         await Assert.That(fixtures.Handler.Unmapped).IsEmpty();
 
-        // Auto-complete on it now gets the branch's merge strategy policy instead of the connection's default.
-        var choice = MergeStrategyRules.Choose(row.Snapshot.Completion?.MergeStrategy, row.Snapshot.MergePolicy, PullRequestMergeStrategy.Rebase);
-        await Assert.That(choice.Strategy).IsEqualTo(PullRequestMergeStrategy.Squash);
-        await Assert.That(choice.Source).IsEqualTo(MergeStrategySource.BranchPolicy);
+        // Auto-complete on it now gets the branch's merge strategy policy instead of the profile's default.
+        var choice = MergeStrategyRules.Decided(row.Snapshot.Completion?.MergeStrategy, row.Snapshot.MergePolicy, PullRequestMergeStrategy.Rebase);
+        await Assert.That(choice).IsEqualTo(new MergeStrategyChoice(PullRequestMergeStrategy.Squash, MergeStrategySource.BranchPolicy));
     }
 
     [Test]

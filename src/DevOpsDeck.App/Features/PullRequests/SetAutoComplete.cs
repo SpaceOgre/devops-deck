@@ -12,8 +12,8 @@ namespace DevOpsDeck.App.Features.PullRequests;
 /// Sets auto-complete as me: <c>PATCH …/pullRequests/{id}</c> with <c>autoCompleteSetBy</c> and
 /// <c>completionOptions</c>. Keeps the completion options already on the pull request; without any, it uses the user's
 /// <see cref="AutoCompleteDefaults"/> from Settings (delete the source branch: on; complete linked work items: off,
-/// unless changed). Always sends a merge strategy, chosen by
-/// <see cref="MergeStrategyRules.Choose"/>, so Azure DevOps never falls back to a merge commit a branch policy blocks.
+/// unless changed). Always sends a merge strategy, so Azure DevOps never falls back to a merge commit a branch policy blocks:
+/// the one <see cref="MergeStrategyRules.Decided"/> gives, else the one chosen in the dialog (<see cref="AutoCompleteForm"/>).
 /// Shortcut: C.
 /// </summary>
 public static class SetAutoComplete
@@ -37,25 +37,21 @@ public static class SetAutoComplete
             : ActionAvailability.Available;
     }
 
-    /// <summary>The merge strategy to send and why: the pull request's, the target's policy, or the connection's default.</summary>
-    public static MergeStrategyChoice Strategy(PullRequestSnapshot pr, PullRequestMergeStrategy? connectionDefault)
+    /// <summary>The merge strategy to send and why, or null when nothing decides it and the dialog asks (<see cref="MergeStrategyRules.Decided"/>).</summary>
+    public static MergeStrategyChoice? Strategy(PullRequestSnapshot pr, PullRequestMergeStrategy? profileDefault)
     {
         ArgumentNullException.ThrowIfNull(pr);
-        return MergeStrategyRules.Choose(pr.Completion?.MergeStrategy, pr.MergePolicy, connectionDefault);
+        return MergeStrategyRules.Decided(pr.Completion?.MergeStrategy, pr.MergePolicy, profileDefault);
     }
 
     /// <summary>
     /// The completion options to send: the pull request's own, else the user's <paramref name="defaults"/>, always
-    /// with a merge strategy.
+    /// with <paramref name="strategy"/>.
     /// </summary>
-    public static GitPullRequestCompletionOptions Options(
-        PullRequestSnapshot pr,
-        PullRequestMergeStrategy? connectionDefault,
-        AutoCompleteDefaults defaults)
+    public static GitPullRequestCompletionOptions Options(PullRequestSnapshot pr, PullRequestMergeStrategy strategy, AutoCompleteDefaults defaults)
     {
         ArgumentNullException.ThrowIfNull(pr);
         ArgumentNullException.ThrowIfNull(defaults);
-        var strategy = Strategy(pr, connectionDefault).Strategy;
         return pr.Completion is { } current
             ? current.ToOptions() with { MergeStrategy = strategy }
             : new GitPullRequestCompletionOptions(strategy, defaults.DeleteSourceBranch, defaults.TransitionWorkItems);
@@ -105,22 +101,47 @@ public static class SetAutoComplete
     {
         ArgumentNullException.ThrowIfNull(connection);
         ArgumentNullException.ThrowIfNull(pr);
-        var connectionDefault = connection.Profile.PullRequests?.DefaultMergeStrategy;
-        var choice = Strategy(pr, connectionDefault);
-        var options = Options(pr, connectionDefault, defaults);
-        var path = GitClient.PullRequestPath(connection.Project, pr.RepositoryId, pr.Id);
-        var strategy = MergeStrategyRules.Describe(choice.Strategy);
-        return ActionRequest.ForWrite(
-            $"Set auto-complete on !{pr.Id}?",
-            $"Azure DevOps completes the pull request as you once every required policy and review passes. {AfterMerge(pr, options)} "
-                + $"Merge strategy: {strategy} ({MergeStrategyRules.DescribeSource(choice.Source, pr.TargetBranch)}).{Kept(options)}{MergeQueueNote.OnSet(connection, pr)}",
-            WriteRequest.Json(connection.Http, "PATCH", path, GitClient.AutoCompleteBody(me, options), AdoJsonContext.Default.PullRequestAutoCompleteUpdate),
-            $"{pr.Repository} · {pr.SourceBranch} → {pr.TargetBranch}",
-            "Set auto-complete",
-            ct => connection.Git.SetAutoCompleteAsync(connection.Project, pr.RepositoryId, pr.Id, me, options, ct)) with
+        var profileDefault = connection.Profile.PullRequests?.DefaultMergeStrategy;
+        var title = $"Set auto-complete on !{pr.Id}?";
+        const string Confirm = "Set auto-complete";
+        if (Strategy(pr, profileDefault) is not { } choice)
         {
-            SuccessMessage = $"Auto-complete set on !{pr.Id} ({strategy.ToLowerInvariant()}).",
+            // Only the strategy is open: what else happens is the same whichever is chosen.
+            var form = new AutoCompleteForm(connection, pr, me, defaults);
+            return ActionRequest.ForForm(title, Consequence(connection, pr, defaults, string.Empty), form, Confirm) with { Refresh = refresh };
+        }
+
+        var strategy = $" Merge strategy: {MergeStrategyRules.Describe(choice.Strategy)} ({MergeStrategyRules.DescribeSource(choice.Source, pr.TargetBranch)}).";
+        return ActionRequest.ForWrite(
+            title,
+            Consequence(connection, pr, defaults, strategy),
+            Request(connection, pr, me, Options(pr, choice.Strategy, defaults)),
+            SubjectOf(pr),
+            Confirm,
+            ct => SendAsync(connection, pr, me, Options(pr, choice.Strategy, defaults), ct)) with
+        {
+            SuccessMessage = Done(pr, choice.Strategy),
             Refresh = refresh,
         };
+    }
+
+    internal static string SubjectOf(PullRequestSnapshot pr) => $"{pr.Repository} · {pr.SourceBranch} → {pr.TargetBranch}";
+
+    internal static string Done(PullRequestSnapshot pr, PullRequestMergeStrategy strategy) =>
+        $"Auto-complete set on !{pr.Id} ({MergeStrategyRules.Describe(strategy).ToLowerInvariant()}).";
+
+    internal static WriteRequest Request(ActiveConnection connection, PullRequestSnapshot pr, Guid me, GitPullRequestCompletionOptions options) =>
+        WriteRequest.Json(
+            connection.Http, "PATCH", GitClient.PullRequestPath(connection.Project, pr.RepositoryId, pr.Id), GitClient.AutoCompleteBody(me, options),
+            AdoJsonContext.Default.PullRequestAutoCompleteUpdate);
+
+    internal static Task SendAsync(ActiveConnection connection, PullRequestSnapshot pr, Guid me, GitPullRequestCompletionOptions options, CancellationToken cancellationToken) =>
+        connection.Git.SetAutoCompleteAsync(connection.Project, pr.RepositoryId, pr.Id, me, options, cancellationToken);
+
+    private static string Consequence(ActiveConnection connection, PullRequestSnapshot pr, AutoCompleteDefaults defaults, string strategy)
+    {
+        var options = pr.Completion?.ToOptions() ?? new GitPullRequestCompletionOptions(null, defaults.DeleteSourceBranch, defaults.TransitionWorkItems);
+        return $"Azure DevOps completes the pull request as you once every required policy and review passes. {AfterMerge(pr, options)}"
+            + $"{strategy}{Kept(options)}{MergeQueueNote.OnSet(connection, pr)}";
     }
 }

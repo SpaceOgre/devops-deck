@@ -12,8 +12,8 @@ public enum MergeStrategySource
     /// <summary>The target branch's "Require a merge strategy" policy.</summary>
     BranchPolicy,
 
-    /// <summary>The connection's default (the profile's <c>pullRequests.defaultMergeStrategy</c>, else squash).</summary>
-    ConnectionDefault,
+    /// <summary>The team profile's <c>pullRequests.defaultMergeStrategy</c>.</summary>
+    ProfileDefault,
 }
 
 /// <summary>The merge strategy to send and why.</summary>
@@ -32,51 +32,61 @@ public sealed record MergeStrategyChoice(PullRequestMergeStrategy Strategy, Merg
 public sealed record MergeStrategyPolicy(bool AllowSquash, bool AllowNoFastForward, bool AllowRebase, bool AllowRebaseMerge);
 
 /// <summary>
-/// Which merge strategy "Set auto-complete" sends, so it never falls back to Azure DevOps's default (a merge commit)
-/// that a branch policy may block. Plain functions; where the rule comes from is in <c>docs/agents/pull-requests.md</c>.
+/// Which merge strategy "Set auto-complete" sends, or that the person has to choose it: never Azure DevOps's default (a merge
+/// commit), which a branch policy may block, and never one of the app's own. Plain functions; where the rule comes from is in <c>docs/agents/pull-requests.md</c>.
 /// </summary>
 public static class MergeStrategyRules
 {
-    /// <summary>The strategy used when neither the pull request, a policy nor the profile names one.</summary>
-    public const PullRequestMergeStrategy FallbackDefault = PullRequestMergeStrategy.Squash;
+    // In the order of Azure DevOps's own complete dialog.
+    private static readonly PullRequestMergeStrategy[] _all =
+        [PullRequestMergeStrategy.NoFastForward, PullRequestMergeStrategy.Squash, PullRequestMergeStrategy.Rebase, PullRequestMergeStrategy.RebaseMerge];
 
     /// <summary>
-    /// The strategy to send: the pull request's own when there is no policy or the policy allows it, else what the
-    /// target branch's merge strategy policy allows (squash if allowed, else the first of rebase, rebase with merge
-    /// commit, no fast-forward), else <paramref name="connectionDefault"/>, else squash. A pull request's own strategy
-    /// that the policy forbids would block completion, so the policy's pick replaces it.
+    /// The strategy to send when something decides it, else null: then the person has to choose one of
+    /// <see cref="Allowed"/>, and nothing is sent before that. In order: the pull request's own, the only one the target
+    /// branch's merge strategy policy allows, <paramref name="profileDefault"/>. One the policy forbids would block
+    /// completion, so it decides nothing.
     /// </summary>
-    public static MergeStrategyChoice Choose(
+    public static MergeStrategyChoice? Decided(
         PullRequestMergeStrategy? current,
         MergeStrategyPolicy? policy,
-        PullRequestMergeStrategy? connectionDefault)
+        PullRequestMergeStrategy? profileDefault)
     {
-        var fromPolicy = policy is null ? null : FromPolicy(policy);
-        if (IsKnown(current) && (fromPolicy is null || Allows(policy!, current!.Value)))
-        {
-            return new MergeStrategyChoice(current!.Value, MergeStrategySource.PullRequest);
-        }
-
-        if (fromPolicy is { } allowed)
-        {
-            return new MergeStrategyChoice(allowed, MergeStrategySource.BranchPolicy);
-        }
-
-        return new MergeStrategyChoice(IsKnown(connectionDefault) ? connectionDefault!.Value : FallbackDefault, MergeStrategySource.ConnectionDefault);
+        var allowed = Allowed(policy);
+        return current is { } own && allowed.Contains(own) ? new MergeStrategyChoice(own, MergeStrategySource.PullRequest)
+            : allowed is [var only] ? new MergeStrategyChoice(only, MergeStrategySource.BranchPolicy)
+            : profileDefault is { } set && allowed.Contains(set) ? new MergeStrategyChoice(set, MergeStrategySource.ProfileDefault)
+            : null;
     }
 
-    /// <summary>The policy's pick: squash if allowed, else rebase, rebase with merge commit, no fast-forward; null when it allows none.</summary>
-    public static PullRequestMergeStrategy? FromPolicy(MergeStrategyPolicy policy)
+    /// <summary>
+    /// The strategies the policy allows, in the order Azure DevOps lists them: all four without a policy, and also when it
+    /// allows none (two policies with nothing in common), which no choice here can put right.
+    /// </summary>
+    public static IReadOnlyList<PullRequestMergeStrategy> Allowed(MergeStrategyPolicy? policy) =>
+        policy is not null && _all.Where(s => Allows(policy, s)).ToList() is { Count: > 0 } allowed ? allowed : _all;
+
+    /// <summary>Why the person is asked, in words: what does not decide it.</summary>
+    public static string WhyAsked(
+        PullRequestMergeStrategy? current,
+        MergeStrategyPolicy? policy,
+        PullRequestMergeStrategy? profileDefault,
+        string targetBranch)
     {
-        ArgumentNullException.ThrowIfNull(policy);
-        return policy switch
+        if (policy is null)
         {
-            { AllowSquash: true } => PullRequestMergeStrategy.Squash,
-            { AllowRebase: true } => PullRequestMergeStrategy.Rebase,
-            { AllowRebaseMerge: true } => PullRequestMergeStrategy.RebaseMerge,
-            { AllowNoFastForward: true } => PullRequestMergeStrategy.NoFastForward,
-            _ => null,
-        };
+            return $"Neither the pull request, a policy on {targetBranch} nor a team profile says how to merge it.";
+        }
+
+        if (!_all.Any(s => Allows(policy, s)))
+        {
+            return $"The merge strategy policies on {targetBranch} allow no strategy in common, so it may not complete with any of these.";
+        }
+
+        var forbidden = IsKnown(current) ? $"The pull request's own, {Describe(current!.Value)}, is not one of them."
+            : IsKnown(profileDefault) ? $"The team profile's default, {Describe(profileDefault!.Value)}, is not one of them."
+            : "Neither the pull request nor a team profile says which.";
+        return $"The merge strategy policy on {targetBranch} allows these. {forbidden}";
     }
 
     /// <summary>
@@ -136,7 +146,16 @@ public static class MergeStrategyRules
     {
         MergeStrategySource.PullRequest => "already chosen on the pull request",
         MergeStrategySource.BranchPolicy => $"allowed by the merge strategy policy on {targetBranch}",
-        _ => "the connection's default",
+        _ => "the team profile's default",
+    };
+
+    /// <summary>What a strategy does to the target branch's history, in plain words.</summary>
+    public static string Meaning(PullRequestMergeStrategy strategy, string targetBranch) => strategy switch
+    {
+        PullRequestMergeStrategy.Squash => $"All commits become one new commit on {targetBranch}.",
+        PullRequestMergeStrategy.Rebase => $"Each commit is replayed on top of {targetBranch}, without a merge commit.",
+        PullRequestMergeStrategy.RebaseMerge => $"Each commit is replayed on top of {targetBranch}, then joined by a merge commit.",
+        _ => $"Every commit is kept, and a merge commit joins them to {targetBranch}.",
     };
 
     private static bool IsKnown(PullRequestMergeStrategy? strategy) =>

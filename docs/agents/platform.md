@@ -125,7 +125,7 @@ The root [AGENTS.md](../../AGENTS.md) rules apply: read it first.
   (`mergeQueue`, `pullRequests`, `release`, `environments`, `deployments`, `versioning`; the last three absent in older
   files, which read with none); `SavedConnection.Profile` and `SavedConnection.Create` map them. `ConnectionProfileText`
   (in `Shared/Profiles/`) puts them in words for Settings and for the notice after an import: the merge queue's status
-  context or "none", the default merge strategy or "not set (Squash commit)", the releasing days, "not set (3 days)"
+  context or "none", the default merge strategy or "not set", the releasing days, "not set (3 days)"
   (`ConnectionProfile.DefaultReleasingDays`) or "not set", the deployments ("7 targets on 3 environments": distinct environments of
   the targets) or "not set", the versioning ("v{major}.{minor}.{patch} on orders-api") or "not set". Its accessors only
   look up, with no rules: `HasDeployments` (at least one target: the Deployments page), `HasVersioning` (the Releases
@@ -136,7 +136,7 @@ The root [AGENTS.md](../../AGENTS.md) rules apply: read it first.
 - A profile (`*.profile.json`, `Shared/Profiles/`) describes an organisation, project, team, repositories,
   pipelines, environments, release, merge queue, pull request, deployments and versioning settings
   (`pullRequests.defaultMergeStrategy`: `squash`, `noFastForward`, `rebase` or `rebaseMerge`, the merge strategy
-  auto-complete falls back to; squash when left out). `ProfileReader` reads it through `ProfileJsonContext`, ignores
+  auto-complete falls back to). `ProfileReader` reads it through `ProfileJsonContext`, ignores
   unknown properties and returns one readable sentence for a bad file: JSON errors with System.Text.Json's line, and
   the checks of `ProfileValidation` with the line and path of the entry at fault (`ProfileLines` reads the text once
   more for them: "p.json, line 14: "deployments.targets[2]" (web · Demo) names the environment "Demo", which
