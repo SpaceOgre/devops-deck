@@ -246,3 +246,9 @@ public sealed record ApprovalList(
 [JsonSourceGenerationOptions(UseStringEnumConverter = true)]
 [JsonSerializable(typeof(ApprovalList))]
 internal sealed partial class ApprovalsJsonContext : JsonSerializerContext;
+
+/// <summary>The approvals that wait at one moment, from the list call alone.</summary>
+/// <param name="Mine">Those that wait for me, with since when.</param>
+/// <param name="All">Every one that was read, mine and those of others.</param>
+/// <param name="ListCapped">Whether the list call answered as many as it asks for, so more may wait.</param>
+public sealed record PendingApprovals(IReadOnlyDictionary<Guid, DateTimeOffset?> Mine, IReadOnlySet<Guid> All, bool ListCapped);

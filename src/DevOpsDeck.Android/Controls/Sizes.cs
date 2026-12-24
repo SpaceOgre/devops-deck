@@ -62,6 +62,9 @@ internal static class Sizes
     /// <summary>The widest text column on a tablet or a phone on its side.</summary>
     internal const double Reading = 720;
 
+    /// <summary>The coloured edge of a box.</summary>
+    internal const double BoxEdge = 3;
+
     /// <summary>The line under a chosen tab.</summary>
     internal const double TabLine = 2;
 

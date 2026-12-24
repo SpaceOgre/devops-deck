@@ -155,7 +155,7 @@ internal sealed class PullRequestView : ScreenView
         ];
     }
 
-    private static Control Checks(PullRequestSnapshot pr)
+    private Control Checks(PullRequestSnapshot pr)
     {
         var checks = PullRequestPresenter.Checks(pr);
         var section = new StackPanel { Children = { Ui.Section("Checks") } };
@@ -166,7 +166,7 @@ internal sealed class PullRequestView : ScreenView
 
         section.Children.AddRange(checks.Count == 0
             ? [Line("No checks run on this pull request.")]
-            : checks.Select(c => Fact(Ui.StatusIcon(c.Status), c.Name, c.Metadata)));
+            : checks.Select(c => Fact(Ui.StatusIcon(c.Status), c.Name, c.Metadata, tap: c.RunId is { } run ? () => _shell.OpenLink(_session.RunAddress(run)) : null)));
         return section;
     }
 
@@ -184,8 +184,8 @@ internal sealed class PullRequestView : ScreenView
         return section;
     }
 
-    private static Control Fact(Control icon, string name, string detail, StatusKind? status = null) =>
-        Ui.ListRow(icon, Ui.Text(name), Ui.Small(detail, status is null or StatusKind.Neutral ? "Text.Muted" : $"Status.{status}.Foreground"), name, null);
+    private static Control Fact(Control icon, string name, string detail, StatusKind? status = null, Action? tap = null) =>
+        Ui.ListRow(icon, Ui.Text(name), Ui.Small(detail, status is null or StatusKind.Neutral ? "Text.Muted" : $"Status.{status}.Foreground"), tap is null ? name : $"{name}, {detail}", tap);
 
     private IReadOnlyList<Control> Comments(PullRequestDetails details)
     {

@@ -1,7 +1,7 @@
 # The phone app
 
 The Android companion of DevOpsDeck: it reads and never writes. What it has now: connecting, My work, the
-sprints and the backlog, the pull request lists, one pull request (Overview, Comments and Files), one work item (Overview
+sprints and the backlog, the pipeline runs with one run and a step's log, the pull request lists, one pull request (Overview, Comments and Files), one work item (Overview
 and Discussion), the code (repositories, folders and files on a branch), the search in work items and in code, Settings, and links from other apps. The root [AGENTS.md](../../AGENTS.md) rules apply: read it
 first, then [core.md](core.md).
 
@@ -18,7 +18,7 @@ first, then [core.md](core.md).
 A rule, a state or a text that needs no Android goes in `DevOpsDeck.Phone`, where the normal tests reach it. Its state has no locks: it is
 used from the UI thread, and each test has one thread for the same reason (`Support/OneThread.cs`). A screen draws
 what a page there (`PhoneLists`, `SprintsPage`, `PullRequestPage`, `WorkItemPage`, `SearchPage`, `FilePage`,
-`RepositoriesPage`, `FolderPage`, `BranchesPage`, `CodeFilePage`) says and decides nothing.
+`RepositoriesPage`, `FolderPage`, `BranchesPage`, `CodeFilePage`, `PipelinesPage`, `RunPage`, `LogPage`) says and decides nothing.
 
 The Android project's namespace is `DevOpsDeck.PhoneUi`: in a namespace that ends in `Android`, Android's own cannot be
 written. The design (tokens, icons, Markdown) is linked from the desktop app; what a library would need is in
@@ -51,7 +51,7 @@ dotnet build src/DevOpsDeck.Android -c Release -p:PhoneFixtures=true -p:PhoneAbi
   the emulator with a data image of its own (`-data`), and take it offline, or a new image is busy with updates and
   everything seems slow.
 - Settings has two rows in a fixture build only. **Pretend** gives a wrong state on every request from then on
-  (`InventedAzureDevOps.Pretends`: no network, an expired token, a missing Code scope, no pictures, a search that is refused, asked to wait, slow).
+  (`InventedAzureDevOps.Pretends`: no network, an expired token, a missing Code scope, no pictures, a search that is refused, a token without the scope for pipelines or for tests, a person without access to pipelines, no runs, asked to wait, slow).
   **What is stored of the token** shows the encrypted bytes and searches the app's private files for the plain token. The
   first start is connected already; Disconnect leads to connecting, which takes any text as a token.
 - To look at the app's own files, or to take its Keystore key away, build a fixture build with `-c Debug
@@ -92,10 +92,13 @@ Measured on the fixtures. Only what is on the screen is read; nothing is read in
 
 | Screen | Requests | When |
 |---|---|---|
-| Connecting: Check it | 8: who the token belongs to, the projects, the teams, the teams you are in, the repositories, the sprints, one picture, one name. Not tried again by themselves | The button; also "Change" in Settings |
+| Connecting: Check it | 10: who the token belongs to, the projects, the teams, the teams you are in, the repositories, the sprints, one picture, one name, one run, one test run. Not tried again by themselves | The button; also "Change" in Settings |
 | Connecting: another project | 2: its teams, and the ones you are in | Chosen |
 | Settings | None | |
-| My work | 2 lists, 3 for each pull request in them, 1 for the sprints, 1 query and 1 or 2 batches of work items, 2 for each work item type not seen before; 1 for who is signed in while that is not known. The fixtures' 7 pull requests and 9 work items: 36 | Opened or come back to when what is shown is older than 2 minutes; pulled down |
+| My work | 2 lists, 3 for each pull request in them, 1 for the sprints, 1 query and 1 or 2 batches of work items, 2 for each work item type not seen before; 1 for who is signed in while that is not known. The fixtures' 7 pull requests and 9 work items: 36. And [what waits and what failed](#what-my-work-has-of-them): 15, then 2 at each refresh | Opened or come back to when what is shown is older than 2 minutes; pulled down |
+| Pipelines | 1 list (at most 200 runs of the last 7 days), and the stages of the runs that are not known yet. The fixtures' 24 runs: 18. Mine, Everyone and a pipeline: none | As My work |
+| A run | 1 for itself and 1 for its stages, 1 for each stage an approval stopped, 1 for its test runs when a job of it failed or it partly succeeded and 1 for each of those with failures (at most 5). 1 more for its stages when it ended between the two answers. A finished one after that: 1, while it did not finish again. **While a stage waits**, 1 for the approvals at every return, and the run again when the approval is gone | As a pull request |
+| A step's log | 1; 3 when it is over 2 MB, and at most 6 when its last lines are much longer than its first. None again for a step that is finished | Opened, or pulled down |
 | Pull requests | The same lists without the work items: nothing after My work | As My work |
 | A pull request | 4 for itself, 2 for its files, 1 or 2 for its work items, 2 for each new type, 1 for the mentioned people and 1 for each mentioned pull request, all at once: the tabs need no more. !4821: 17 | Opened or come back to when what is shown is older than 2 minutes; pulled down |
 | A file | At most 2 (before and after). None for one of the last 5 files read of an open pull request, while it is the same version | Opened, when it was not read yet; and what its pull request needs, as above |
@@ -124,6 +127,48 @@ every return to the app asks it (`ScreenView.Opened`), so what it lets through i
 - A missing scope and an item that cannot be read wait 2 minutes as well. After any other failure only the part that
   failed is read again.
 - Pulling down always asks.
+
+## Pipelines
+
+Every rule and word is the desktop's, from Core ([Pipelines](pipelines.md), [Logs and tests](run-logs-and-tests.md),
+[Deploy approvals](deploy-approvals.md)): how a run is grouped, what failed first, what stopped a stage, which failures are gone.
+
+- **`PipelinesPage`** has the runs of the last 7 days, Running and Finished, yours at first or everyone's. Whose and which pipeline
+  are chosen from what was read, without a request. When Azure DevOps cut the list the page says so.
+- **`RunPage`** says on top what failed first and why, or what the run waits for. What runs is open from the start, everything
+  else is closed until it is tapped; under a closed stage that failed stand its failed steps, which open their logs. A stage that has not started
+  has a neutral mark (the desktop's is the clock), so that it does not look like one that waits for somebody. "With issues" keeps the desktop's
+  mark, the same clock: the design system has one mark in that colour. A stage that a rejection or a time-out stopped says by whom and when. The run is found by its id in the answer,
+  never as the first of it. A run that partly succeeded shows failed tests when there are any, as on the desktop.
+- **Whose approval it is** (`RunPage.Waits`) comes only from the approvals read for this page, by `StageSnapshot.WaitingApprovalId`: at every
+  return, because the answer is given in the browser a moment before, and a second approver may still be waited for. Mine comes first, the other
+  stages that wait after it. Not read, or from an older list, the page says only that it waits. My work drops what this read no longer has.
+- **`LogPage`** begins at the first error, or at the end of a log without one. It keeps the last 5,000 lines and 2 MB, a line stops at 2,000
+  characters, and it says what was cut. What it shows is the log's end; only of a last line over 2 MB, or a log without a line count, it is a beginning,
+  and then the note names the lines.
+- **An approval is only shown.** There is no button that answers one: "Open in browser to approve" opens the run in the web. What runs
+  there now is not said, because the phone has no profile to know it by.
+- **A check of a pull request** that is a run opens that run.
+
+### What My work has of them
+
+`MyRuns`: "Waiting for my approval" and "My runs that failed" (at most 10), above the rest and only when there are any. The first read costs
+2 lists, and then for what is new in them: the runs, the stages and the checks of the approvals, and the stages of the failed runs. The
+fixtures' 2 approvals and 5 failures: 13. What is known is kept, so a refresh is the 2 lists alone, as it is when nothing waits or failed.
+Rows whose last read failed say from when they are, and a list of approvals that was cut (100 of the project) says so.
+
+### A token without the scopes, and a person without access
+
+- **Two scopes, both optional**: Build (Read) for runs, stages, logs and approvals, Test Management (Read) for the failed tests. A token
+  made before the phone had pipelines works as it did: it loses these pages only (`PipelinesTests`).
+- The Pipelines page, or the failed tests of a run, then names the scope and has the button for a new token. My work says it in one quiet line at its end, never as a
+  banner.
+- **Azure DevOps answers a missing scope and a missing permission alike**, so the words name both. After two refusals in a row My work
+  stops asking ([the rule](limited-access.md#when-something-is-left-out)); the phone counts a 401 as well, for a token without the scope. No other failure counts. A
+  successful read of the Pipelines page, which stays in the bar so that there is a way back, begins again.
+- While runs are refused, a link to one goes to the browser.
+- **What it rests on.** Documented (REST 7.1, read 2026-12-24): `vso.build` for the runs, a timeline, a log, the approvals and the checks
+  behind one, and `vso.test` for test runs and results. Not tried with a real token that has only these.
 
 ## Sprints, work items and search
 
@@ -186,7 +231,8 @@ them.
   comes back from the saved state; the token never does.
 - **The check** asks who the token belongs to first. That needs no scope, so a refused token is told apart from a missing
   scope: after it, 401 and 403 both mean a scope (or access) that is missing. Code, Work Items, and Project and Team are
-  needed; without Graph or Identity the app shows initials, or mentions without a name. It cannot see whether a token can
+  needed; without Graph or Identity the app shows initials, or mentions without a name, and without Build or Test Management
+  [no pipelines or no failed tests](#a-token-without-the-scopes-and-a-person-without-access). It cannot see whether a token can
   also write, and says so.
 - **Nothing is chosen for the person**: with several projects and none in the link, the project is theirs to choose.
 - **A new token** keeps the settings and the screens that were open. **Another project** uses the stored token. The
@@ -283,7 +329,7 @@ person whose network needs such an authority sees "No network" and has to use an
 
 ## Links
 
-A link in an email or a chat opens its screen: a work item, a pull request, a file or a folder. A link is input from strangers,
+A link in an email or a chat opens its screen: a work item, a pull request, a pipeline run, a file or a folder. A link is input from strangers,
 so this is a narrow door.
 
 - **`LinkActivity`** is the only part that takes links, a tapped one (`VIEW`, https, `dev.azure.com` and `*.visualstudio.com`, the
@@ -309,6 +355,8 @@ so this is a narrow door.
   and My work is not made, so not read (`Shell.ShowTop`). Once the person opens the app by its icon, back goes to My work.
 - **Code** is named by its repository's name and not its id: `CodeLinkView` reads the repositories first and then gives way to the
   folder. A repository that is not there is said, with a button for the browser.
+- **A run's address** has its id in the query (`_build/results?buildId=`), which Android's filter does not see. One without a usable id
+  goes to the browser like whatever the app does not show, once.
 - **Settings, Links** says what Android says (`LinkState`, from `DomainVerificationManager`): "Open supported links" ("In the app" on Android 16), and which of
   the two addresses are ticked. The app cannot turn them on: these are Microsoft's addresses, so Android wants the person's
   choice. Its button opens Android's page.
@@ -329,14 +377,15 @@ need no button (pull down).
 - **The lists** (`ListStore`, one file per list): ids, titles, states, names and dates, so the app starts with something to
   see. Of the sprints only the current ones, without their items' descriptions and people's sign-in names
   (`SprintItems.ToStore`). In `NoBackupFilesDir`.
+- **Of the runs** the same as of the lists: pipeline, number, branch, who, state and times, and which stage failed. Never a log, an error's text or a test.
 - **The repositories opened last** (at most 5, in the same place): id, name and the branch they were left on. No path, folder, file or README.
 - **Where you were** (`Navigation.Save`, in Android's saved state): the stack of screens as kinds, ids, a file's or folder's path
   and its branch, never search text.
   It survives rotation, and Android stopping the app. While a token is asked for, the organisation's address too.
 - **Of a link from another app** only the screen it opened, as above. A link that waits, or one to code whose repository is not
   known yet (`CodeLinkScreen`), is in memory only.
-- **Nothing else**: descriptions, comments, changes, folders, READMEs and files are in memory only and go when their pull request,
-  work item, folder or file closes; search text goes with the search.
+- **Nothing else**: descriptions, comments, changes, folders, READMEs, files, logs and test results are in memory only and go when their pull request,
+  work item, folder, file or run closes; search text goes with the search.
 - Nothing is backed up or moved to a new phone: `allowBackup` is off and `data_extraction_rules.xml` excludes everything.
 
 ## Comments and long lines in a file
@@ -350,7 +399,7 @@ need no button (pull down).
 
 ## Screens
 
-- `Shell` follows `Navigation`: one stack, the four places at the bottom, Android's back. A screen that is on the stack
+- `Shell` follows `Navigation`: one stack, the five places at the bottom, each as wide as its word needs, Android's back. A screen that is on the stack
   keeps its view, and so its scroll place.
 - **The start**: Android's own start picture (`Resources/values/styles.xml`, `drawable/start.xml`), then `Cover` with the same
   logo in the same place and the name under it, until the first screen has been drawn. No least time. `LockView` has them in
@@ -365,7 +414,7 @@ need no button (pull down).
 - Sizes: `PhoneType` sets the design's font sizes to a phone's, times Android's font size setting; when that changes the
   activity is made anew. The words of the bar at the bottom stop growing at 1.3, with a size of their own (`TextSize.InBar`):
   a size set on a text goes when the theme changes. Whatever is tapped is at least 48 dp.
-- **The four places begin at the same height** (`PlaceHeader`): a title and one line under it (`PlaceLine`), each on one line
+- **The five places begin at the same height** (`PlaceHeader`): a title and one line under it (`PlaceLine`), each on one line
   at every font size, with the search and Settings beside them. The title stops growing at 1.3 (`TextSize.Place`), and a long
   sprint name is cut in its middle. When the line is too long its time goes first, whole, and only then is the rest cut. What
   went wrong, and that an answer takes long, stands under the header (`ScreenView.Says`), never in the line.
@@ -388,7 +437,7 @@ need no button (pull down).
 
 ## Not tried
 
-- The code search, and folders and files on a branch, against Azure DevOps: only with the invented data.
+- The code search, folders and files on a branch, and all of Pipelines, against Azure DevOps: only with the invented data.
 - On a real phone. TalkBack. A real fingerprint or face: the emulator was asked for its PIN. The lock in split screen. Under a sheet, what is
   dimmed can still be reached by a screen reader.
 - Links from a real mail app, a real Safe Links address, and what a real browser does with the address it is given.

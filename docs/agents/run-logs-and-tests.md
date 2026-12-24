@@ -27,7 +27,9 @@ open job takes the place of the tabs; Esc goes back to the tab it left.
 - Read and parsed off the UI thread, one `SelectionLoad`: another step, job or run stops the read before it.
 - **A log is held only while it is shown**: never in `snapshots.db`, never in the app's log file.
 - **Capped** (`LoadJobLog.Limits`): the last lines are kept, and what was left out is said above the log. Beyond
-  the download cap the line count is asked for and only the last part read.
+  the download cap the line count is asked for and only the last part read: as many lines as should fit by the length of the first ones, and
+  fewer, at most 3 times, when the last ones are longer (`BuildClient.GetLogTailAsync`, shared with the phone). So the end shown is the log's
+  end. When it cannot be (no line count, or a last line over the cap) the note names the lines shown.
 - **A running step has no log yet**, as documented: the agent uploads a step's log when the step ends,
   and the live lines have no documented read. So the app says that instead of "nothing was written". Following the
   web's live console would need a push channel from the organisation's host: not built, and a decision for the review if it is ever wanted.

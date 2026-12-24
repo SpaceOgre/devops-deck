@@ -34,6 +34,7 @@ public sealed class NavigationTests
     [Arguments(Place.MyWork, "My work")]
     [Arguments(Place.Sprints, "Sprints")]
     [Arguments(Place.PullRequests, "Pull requests")]
+    [Arguments(Place.Pipelines, "Pipelines")]
     [Arguments(Place.Code, "Code")]
     public async Task Settings_goes_back_to_the_place_it_was_opened_from(Place place, string name)
     {

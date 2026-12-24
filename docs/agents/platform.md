@@ -410,7 +410,7 @@ GitRefs.cs              refs/heads/ and refs/tags/, and a ref's short name: the 
   organisation's own host and path only, like every other read; `Accept: text/plain`; the answer is read as a stream
   line by line (`TextTailReader`: UTF-8 unless a byte order mark says otherwise, `\r\n`, `\n` and `\r` end a line)
   and only its tail is kept (`TextTailLimits`: lines, kept bytes, a line's characters, and the bytes downloaded, past
-  which it stops reading and says so, `TextTail.ReachedDownloadCap`), with the total line count, so line numbers stay
+  which it stops reading, also inside a line, and says so, `TextTail.ReachedDownloadCap`), with the total line count, so line numbers stay
   true. A 203, an HTML content type or a body whose first character is `<` is `SignInRequired` (the page's text is
   never kept); other failures are the same `AdoApiException`s as JSON reads (an error body is read up to 64 KB). The
   text never reaches a log line or an exception message. `BuildLogTests`.

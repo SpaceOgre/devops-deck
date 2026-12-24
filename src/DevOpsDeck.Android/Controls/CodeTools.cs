@@ -24,11 +24,11 @@ internal sealed class CodeTools : Border
     private readonly Button _next;
     private int _moves;
 
-    internal CodeTools(CodeList code, FindInFile find)
+    internal CodeTools(CodeList code, FindInFile find, string name = "Find in file")
     {
         _code = code;
         _find = find;
-        _box = Ui.Filter("Find in file", find.Text, find.Type);
+        _box = Ui.Filter(name, find.Text, find.Type);
         _box.InnerRightContent = new Border { Child = _count, Padding = new Thickness(Sizes.SmallGap, 0, Sizes.Gap, 0) };
         _box.KeyDown += (_, e) =>
         {
@@ -46,7 +46,7 @@ internal sealed class CodeTools : Border
         _finding.Children.Add(_next.At(column: 2));
         _finding.Children.Add(Ui.Flat(Ui.Icon("Icon.Close", Sizes.BarIcon), Stop, "Close the search").At(column: 3));
 
-        _tools.Children.Add(Tool("Find in file", "Icon.Search", "Text.Secondary", Begin));
+        _tools.Children.Add(Tool(name, "Icon.Search", "Text.Secondary", Begin));
         DrawWrap();
         Child = new Panel { Children = { _tools, _finding } };
         BorderThickness = new Thickness(0, 1, 0, 0);
