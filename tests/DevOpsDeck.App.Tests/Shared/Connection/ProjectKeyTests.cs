@@ -148,7 +148,33 @@ public sealed partial class ProjectKeyTests
 
         // As many as the test above names, the backlog's level and the project's and team's own keys apart.
         await Assert.That(makers.Count).IsGreaterThanOrEqualTo(17);
+        foreach (var maker in makers.Where(m => m.DeclaringType != typeof(TokenAccess) && m.DeclaringType != typeof(ProjectKey)))
+        {
+            // What one project's removal deletes: its own, whatever comes after its id, and nothing of the other's.
+            var key = (string)maker.Invoke(null, [c, .. maker.GetParameters().Skip(1).Select(Sample)])!;
+            if (key.Contains('|', StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            await Assert.That(c.Key.Owns(key)).IsTrue().Because(key);
+            await Assert.That(other.Key.Owns(key)).IsFalse().Because(key);
+        }
+
         await Assert.That(string.Join('\n', wrong)).IsEqualTo(string.Empty);
+    }
+
+    [Test]
+    public async Task A_projects_own_id_decides_whose_a_key_is_and_not_one_that_comes_after_it()
+    {
+        var project = new ProjectKey("https://dev.azure.com/fabrikam-sample/", Guid.Parse(Id));
+        var team = new ProjectKey(project.Organisation, Guid.Parse(TeamId));
+
+        await Assert.That(project.Owns(project.TeamSource("work/backlog", Guid.Parse(TeamId), "Custom.Level"))).IsTrue();
+        await Assert.That(team.Owns(project.TeamSource("work/backlog", Guid.Parse(TeamId)))).IsFalse();
+        await Assert.That(team.Owns(project.Source("git/version-tags", TeamId))).IsFalse();
+        await Assert.That(project.Owns(TokenAccess.SourceKey)).IsFalse();
+        await Assert.That(project.Owns(TokenAccess.CheckKey)).IsFalse();
     }
 
     [Test]

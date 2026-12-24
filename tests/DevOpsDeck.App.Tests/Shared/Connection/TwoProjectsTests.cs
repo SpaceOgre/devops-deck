@@ -1,8 +1,6 @@
 using DevOpsDeck.App.Features.PullRequests;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Tests.Support;
-using DevOpsDeck.AzureDevOps;
-using DevOpsDeck.AzureDevOps.Auth;
 using TUnit.Core.Executors;
 
 namespace DevOpsDeck.App.Tests.Shared.Connection;
@@ -96,49 +94,5 @@ public class TwoProjectsTests
     {
         var stored = await two.Fixtures.Snapshots.GetAsync(connection.CacheKey, LoadPullRequests.CreatedByMeKey(connection), LoadPullRequests.ListType);
         return [.. stored!.Value.Items.Select(i => i.Id)];
-    }
-
-    // The default fixtures' project and the other team's, which are of one organisation, on one transport.
-    private sealed class TwoProjects : IDisposable
-    {
-        private readonly DefaultFixtures _other = new(otherTeam: true);
-        private readonly HttpClient _http;
-
-        public TwoProjects(bool knowsUserId = true)
-        {
-            _http = new HttpClient(new ByProject(Fixtures.Capture, _other.Capture, _other.Connection.Project)) { Timeout = Timeout.InfiniteTimeSpan };
-            var session = new OrganisationSession(
-                new AdoHttp(_http, Fixtures.Connection.Organization, new PatCredential("invented"), new AdoHttpOptions { Delay = (_, _) => Task.CompletedTask }),
-                knowsUserId ? DefaultFixtures.Me : null);
-            First = On(session, Fixtures.Connection);
-            Second = On(session, _other.Connection);
-        }
-
-        public DefaultFixtures Fixtures { get; } = new();
-
-        public ActiveConnection First { get; }
-
-        public ActiveConnection Second { get; }
-
-        public void Dispose()
-        {
-            _http.Dispose();
-            _other.Dispose();
-            Fixtures.Dispose();
-        }
-
-        private static ActiveConnection On(OrganisationSession session, ActiveConnection of) =>
-            new(session, of.Project, of.ProjectId, of.Team, of.TeamId, of.Profile);
-    }
-
-    // An address under the second project goes to its fixtures, every other to the first's.
-    private sealed class ByProject(HttpMessageHandler first, HttpMessageHandler second, string secondProject) : HttpMessageHandler
-    {
-        private readonly HttpMessageInvoker _first = new(first, disposeHandler: false);
-        private readonly HttpMessageInvoker _second = new(second, disposeHandler: false);
-
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
-            (request.RequestUri!.AbsolutePath.Contains($"/{Uri.EscapeDataString(secondProject)}/", StringComparison.Ordinal) ? _second : _first)
-                .SendAsync(request, cancellationToken);
     }
 }

@@ -3,7 +3,7 @@ namespace DevOpsDeck.App.Shared.Profiles;
 /// <summary>
 /// The sections of an imported profile that the connection keeps (the profile file itself is not kept): saved with the
 /// connection in settings, and read by the slices through <c>ActiveConnection.Profile</c>. A new section the slices
-/// need goes here, in <see cref="Profile.ConnectionProfile"/>, in <c>SavedConnection</c> and in <c>FixtureConnection</c>.
+/// need goes here, in <see cref="Profile.ConnectionProfile"/>, in <c>SavedConnection</c>, <c>SavedProject</c> and <c>FixtureConnection</c>.
 /// The accessors only look things up; the rules that use them belong to the slices.
 /// </summary>
 /// <param name="MergeQueue">The merge queue's status context and label; null when there is none.</param>

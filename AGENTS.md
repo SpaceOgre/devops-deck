@@ -127,6 +127,7 @@ fixtures/default/               invented Azure DevOps responses for fixture mode
 fixtures/work-items-only/       the default set for a person who may only see work items (it refuses the rest)
 fixtures/other-team/            a second project whose team works in another way: its own process, no profile (generated)
 fixtures/five-environments/     that team with a profile of five environments with long names (generated)
+fixtures/two-projects/          the default set with that team's project as a second one of the organisation
 fixtures/stress/                three invented pull requests with many threads and files, for --timing-probe (generated)
 profiles/                       example.profile.json (invented)
 docs/design/                    the eighteen committed pictures and app-icon-sizes.png (see "Screenshots")
