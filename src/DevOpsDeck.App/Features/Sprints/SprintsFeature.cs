@@ -24,7 +24,7 @@ public static class SprintsFeature
             "Sprints",
             KindIcons.Sprint,
             RailPlacement.Top,
-            context => new SprintsViewModel(context.Services.Connection.Current!, context.Services, context.Panes))
+            context => new SprintsViewModel(context.Services.Connection.Primary!, context.Services, context.Panes))
         {
             RequiresConnection = true,
             ListsKinds = [WorkItems.WorkItemsFeature.ItemKind],

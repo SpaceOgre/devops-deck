@@ -14,7 +14,7 @@ public sealed record MergeQueuePageSettings(bool ShowPage = true, IReadOnlyList<
     public static MergeQueuePageSettings Default { get; } = new();
 
     /// <summary>
-    /// The queue chosen in <paramref name="project"/> (<see cref="HiddenPipelines.KeyOf"/>), or null: all queues. An entry
+    /// The queue chosen in <paramref name="project"/> (<see cref="Connection.ProjectKey"/>), or null: all queues. An entry
     /// that is null or lacks its project, repository or branch (a hand-edited file) is ignored.
     /// </summary>
     public ChosenMergeQueueSetting? ChosenIn(string project) =>
@@ -41,7 +41,7 @@ public sealed record MergeQueuePageSettings(bool ShowPage = true, IReadOnlyList<
 }
 
 /// <summary>The one queue the Merge queue page shows in a project of an organisation.</summary>
-/// <param name="Project">The organisation's address and the project's id (<see cref="HiddenPipelines.KeyOf"/>).</param>
+/// <param name="Project">The organisation's address and the project's id (<see cref="Connection.ProjectKey"/>).</param>
 /// <param name="Repository">The repository's name.</param>
 /// <param name="Branch">The target branch, without <c>refs/heads/</c> (as the rows show it).</param>
 public sealed record ChosenMergeQueueSetting(string Project, string Repository, string Branch);

@@ -53,7 +53,7 @@ public class LimitedAccessTests
         var goTo = shell.BuildCommands().Select(c => c.Title).ToList();
         await Assert.That(goTo).DoesNotContain("Go to Pull requests");
         await Assert.That(goTo).Contains("Go to Sprints");
-        await Assert.That(registry.ViewProblem("pipelines", test.Services.Connection.Current)).Contains("pipelines is left out, Azure DevOps refused to show the runs");
+        await Assert.That(registry.ViewProblem("pipelines", test.Services.Connection.Primary)).Contains("pipelines is left out, Azure DevOps refused to show the runs");
         shell.NavigateTo("pipelines");
         await Assert.That(shell.CurrentPageKey).IsEqualTo("home");
 
@@ -161,7 +161,7 @@ public class LimitedAccessTests
         // The access is back: the page is, and it is the start page again.
         await test.Services.Access.CheckAsync();
         await Assert.That(Rail(shell)).Contains("pipelines");
-        await Assert.That(registry.StartPage(test.Services.Connection.Current)).IsEqualTo("pipelines");
+        await Assert.That(registry.StartPage(test.Services.Connection.Primary)).IsEqualTo("pipelines");
     }
 
     [Test]
@@ -308,7 +308,7 @@ public class LimitedAccessTests
         if (confirming)
         {
             var approval = Home(shell).Approvals!.Rows[0].Snapshot!;
-            asked = test.Services.Actions.RunAsync(RejectDeployment.Create(test.Services.Connection.Current!, approval, null));
+            asked = test.Services.Actions.RunAsync(RejectDeployment.Create(test.Services.Connection.Primary!, approval, null));
             await Assert.That(test.Services.Actions.IsBusy).IsTrue();
         }
         else
@@ -477,7 +477,7 @@ public class LimitedAccessTests
 
         // It remembers an earlier start, without what waits for me now.
         var name = NotificationKinds.Name(NotificationKind.ReviewRequested);
-        var connection = test.Services.Connection.Current!.CacheKey;
+        var connection = test.Services.Connection.Primary!.CacheKey;
         await test.Snapshots.RecordNotificationsAsync(connection, name, ["review:1"], test.Time.GetUtcNow());
         if (!whileRunning)
         {
@@ -495,7 +495,7 @@ public class LimitedAccessTests
         await service.WhenIdleAsync();
         await Assert.That((await test.Snapshots.GetNotificationsAsync(connection, name)).HasBaseline).IsFalse();
         await Assert.That(service.Subscribed).IsEquivalentTo([NotificationKind.MyRunFailed, NotificationKind.ApprovalWaiting]);
-        await Assert.That(PullRequestLists.Peek(test.Services.Connection.Current!)).IsNull();
+        await Assert.That(PullRequestLists.Peek(test.Services.Connection.Primary!)).IsNull();
 
         await test.Services.Access.CheckAsync();
 

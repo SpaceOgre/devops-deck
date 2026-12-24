@@ -313,7 +313,7 @@ public class PlanViewTests
         using var cancel = new CancellationTokenSource();
 
         var (message, all) = await PlanSend.SendAsync(
-            page.Services.Services.Connection.Current!,
+            page.Services.Services.Connection.Primary!,
             built,
             page.Board.Draft,
             () => true,
@@ -447,7 +447,7 @@ public class PlanViewTests
         await using var page = await Plan.OpenAsync();
         page.Move(4165);
         var store = page.Services.Services.Drafts.OfType<PlanStore>().Single();
-        var current = page.Services.Services.Connection.Current!;
+        var current = page.Services.Services.Connection.Primary!;
 
         await Assert.That(store.BelongsTo(current.Organization.BaseUri, current.ProjectId, current.TeamId)).IsTrue();
         await Assert.That(store.BelongsTo(current.Organization.BaseUri, Guid.NewGuid(), current.TeamId)).IsFalse();

@@ -290,7 +290,7 @@ public class DeployGuardTests
         using var fixtures = new DefaultFixtures();
         using var test = fixtures.Services();
         test.Services.Connection.LoadSaved();
-        using var tab = new PipelineRunItemTab(9125, test.Services.Connection.Current!, test.Services);
+        using var tab = new PipelineRunItemTab(9125, test.Services.Connection.Primary!, test.Services);
         tab.OnShown();
         await tab.WhenIdleAsync();
 
@@ -304,7 +304,7 @@ public class DeployGuardTests
         await Assert.That(action.Consequence).Contains("\nweb · Demo: main @ ");
         await Assert.That(action.Consequence).EndsWith(", if Deploy to Demo runs after it");
         await Assert.That(action.ConfirmsOnEnter).IsFalse();
-        await Assert.That(DeploymentLists.Peek(test.Services.Connection.Current!)).IsNull();
+        await Assert.That(DeploymentLists.Peek(test.Services.Connection.Primary!)).IsNull();
         test.Services.Actions.Cancel();
     }
 

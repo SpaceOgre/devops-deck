@@ -49,7 +49,7 @@ public static class LoadPipelineSummaries
     public static string SourceKey(ActiveConnection connection)
     {
         ArgumentNullException.ThrowIfNull(connection);
-        return $"build/definitions/latest/{connection.ProjectId:N}";
+        return connection.Key.Source("build/definitions/latest");
     }
 
     /// <summary>How many pipelines the view keeps: one more is asked for, to know that there are more.</summary>

@@ -31,7 +31,7 @@ public static class LoadDeployments
     public static string SourceKey(ActiveConnection connection)
     {
         ArgumentNullException.ThrowIfNull(connection);
-        return $"deployments/{connection.ProjectId:N}";
+        return connection.Key.Source("deployments");
     }
 
     /// <summary>One runs list a refresh sends: the pipelines, the run tag (null: untagged) and how many runs.</summary>

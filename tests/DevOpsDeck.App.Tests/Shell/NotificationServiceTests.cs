@@ -127,7 +127,7 @@ public class NotificationServiceTests
         await Assert.That(shown.Title).IsEqualTo("Review requested by Noor Sample");
         await Assert.That(shown.Body).IsEqualTo("!4823 Secret title · sample-repo");
         await Assert.That(shown.Item!.ToString()).IsEqualTo("pullrequest:4823");
-        await Assert.That(shown.Connection).IsEqualTo(setup.Test.Services.Connection.Current!.CacheKey);
+        await Assert.That(shown.Connection).IsEqualTo(setup.Test.Services.Connection.Primary!.CacheKey);
         await Assert.That(shown.ExpiresAt).IsEqualTo(setup.Test.Time.GetUtcNow() + NotificationService.Expiry);
     }
 
@@ -202,7 +202,7 @@ public class NotificationServiceTests
 
         feed.RaiseFailing();
         await setup.Service.WhenIdleAsync();
-        var connection = setup.Test.Services.Connection.Current!.CacheKey;
+        var connection = setup.Test.Services.Connection.Primary!.CacheKey;
         await Assert.That((await setup.Test.Snapshots.GetNotificationsAsync(connection, "review-requested")).HasBaseline).IsFalse();
 
         // The next good value is the baseline, so nothing shows.
@@ -312,7 +312,7 @@ public class NotificationServiceTests
     {
         using var setup = new Setup();
         setup.Service.Start();
-        var connection = setup.Test.Services.Connection.Current!.CacheKey;
+        var connection = setup.Test.Services.Connection.Primary!.CacheKey;
         var toast = new NotificationToast(
             NotificationKind.WorkItemAssigned, "workitem:4150", "Assigned to you", "Task 4150", new ItemRef("workitem", "4150"), null, connection, 1, DateTimeOffset.MaxValue);
 

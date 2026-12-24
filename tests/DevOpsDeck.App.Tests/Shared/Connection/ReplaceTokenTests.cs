@@ -30,7 +30,7 @@ public class ReplaceTokenTests
         await Assert.That(test.Secrets.Read(Key)).IsEqualTo(NewToken);
         await Assert.That(dialog.Token).IsEmpty();
         await Assert.That(await HasStoredListsAsync(test)).IsTrue();
-        await Assert.That(test.Services.Connection.Current!.Team).IsEqualTo("Sample Project Team");
+        await Assert.That(test.Services.Connection.Primary!.Team).IsEqualTo("Sample Project Team");
         await Assert.That(test.Services.Actions.LastResult!.Message).IsEqualTo("The token is replaced.");
         await test.Services.Connection.TokenAccess.Started;
 
@@ -53,7 +53,7 @@ public class ReplaceTokenTests
         }
 
         using var test = await ConnectedAsync(handler, signedInAs: when == "other person" ? "Someone Else" : "Test User");
-        var before = test.Services.Connection.Current;
+        var before = test.Services.Connection.Primary;
         var asked = test.Services.ReplaceToken.AskAsync();
         var dialog = test.Services.ReplaceToken.Current!;
         dialog.Token = NewToken;
@@ -71,7 +71,7 @@ public class ReplaceTokenTests
         await Assert.That(await asked).IsFalse();
         await Assert.That(test.Secrets.Read(Key)).IsEqualTo(SampleJson.Token);
         await Assert.That(await HasStoredListsAsync(test)).IsTrue();
-        await Assert.That(test.Services.Connection.Current).IsSameReferenceAs(before);
+        await Assert.That(test.Services.Connection.Primary).IsSameReferenceAs(before);
         await Assert.That(dialog.Token).IsEmpty();
     }
 
@@ -215,10 +215,10 @@ public class ReplaceTokenTests
         SampleConnection.Seed(test, signedInAs: signedInAs);
         test.Services.Connection.LoadSaved();
         await test.Snapshots.SetAsync(
-            test.Services.Connection.Current!.CacheKey, "pull-requests", new ItemList([]), test.Time.GetUtcNow(), SyncTestJsonContext.Default.ItemList);
+            test.Services.Connection.Primary!.CacheKey, "pull-requests", new ItemList([]), test.Time.GetUtcNow(), SyncTestJsonContext.Default.ItemList);
         return test;
     }
 
     private static async Task<bool> HasStoredListsAsync(TestServices test) =>
-        await test.Snapshots.GetAsync(test.Services.Connection.Current!.CacheKey, "pull-requests", SyncTestJsonContext.Default.ItemList) is not null;
+        await test.Snapshots.GetAsync(test.Services.Connection.Primary!.CacheKey, "pull-requests", SyncTestJsonContext.Default.ItemList) is not null;
 }

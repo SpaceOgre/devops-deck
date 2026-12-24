@@ -123,7 +123,7 @@ public class ProfileEditorConnectionTests
     }
 
     private static void Post(TestServices test, int pullRequest) =>
-        PostedStatuses.For(test.Services.Connection.Current!).Keep(
+        PostedStatuses.For(test.Services.Connection.Primary!).Keep(
             pullRequest, [new GitPullRequestStatus(1, GitStatusState.Pending, $"Car {pullRequest}", new("release-train", "position"), null, null)]);
 
     private static List<int> Shown(ProfileEditorViewModel editor) => [.. editor.MergeQueue!.Readings.Rows.Select(r => r.PullRequest)];

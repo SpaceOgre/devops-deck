@@ -68,8 +68,7 @@ public static class LoadBacklog
     public static string SourceKey(ActiveConnection connection, string? levelId = null)
     {
         ArgumentNullException.ThrowIfNull(connection);
-        var key = $"work/backlog/{connection.ProjectId:N}/{connection.TeamId:N}";
-        return levelId is null ? key : $"{key}/{levelId}";
+        return connection.Key.TeamSource("work/backlog", connection.TeamId, levelId);
     }
 
     /// <summary>

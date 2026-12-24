@@ -119,7 +119,7 @@ public class BacklogLevelsTests
     {
         using var fixtures = new DefaultFixtures(withApprovals: false);
         using var test = fixtures.Services();
-        var team = ChosenBacklogLevel.KeyOf(fixtures.Connection.CacheKey, fixtures.Connection.ProjectId, fixtures.Connection.TeamId);
+        var team = fixtures.Connection.Key.Team(fixtures.Connection.TeamId);
         test.Services.Settings.Update(s => s with { Sprints = s.SprintsOptions.WithLevel(team, "Custom.GoneCategory").WithLevel("another team", "Kept") });
 
         using var page = await BacklogViewTests.OpenBacklogAsync(test);
@@ -845,7 +845,7 @@ public class BacklogLevelsTests
         await using var page = await Level.OpenAsync("Ideas");
         var asked = 0;
         page.Board.Lists!.Source.RefreshAsked += (_, _) => asked++;
-        BacklogLists.RefreshShown(page.Services.Services.Connection.Current!);
+        BacklogLists.RefreshShown(page.Services.Services.Connection.Primary!);
         await Assert.That(asked).IsEqualTo(1);
     }
 

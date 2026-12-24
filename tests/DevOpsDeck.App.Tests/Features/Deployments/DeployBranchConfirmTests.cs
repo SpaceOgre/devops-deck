@@ -70,7 +70,7 @@ public class DeployBranchConfirmTests
         using var fixtures = new DefaultFixtures();
         using var test = fixtures.Services();
         using var page = await OpenAsync(test, Mode("branch", ["Test", "Prod"]));
-        var connection = test.Services.Connection.Current!;
+        var connection = test.Services.Connection.Primary!;
         var now = connection;
         var target = page.Targets.Lists!.Target("orders-api/Test")!;
         using var form = new DeployForm(connection, target, page.Targets.Lists.Targets, [], () => null, () => now);
@@ -177,7 +177,7 @@ public class DeployBranchConfirmTests
         var prod = lists.Target("orders-api/Prod")!;
         async Task<DeployForm> OpenWith(TargetDeployments changed)
         {
-            var form = new DeployForm(test.Services.Connection.Current!, lists.Target("orders-api/Test")!, [.. lists.Targets.Select(t => t.Key == changed.Key ? changed : t)], [], () => null);
+            var form = new DeployForm(test.Services.Connection.Primary!, lists.Target("orders-api/Test")!, [.. lists.Targets.Select(t => t.Key == changed.Key ? changed : t)], [], () => null);
             await form.WhenCheckedAsync();
             return form;
         }
@@ -206,7 +206,7 @@ public class DeployBranchConfirmTests
         using var fixtures = new DefaultFixtures();
         using var test = fixtures.Services();
         using var page = await OpenAsync(test, Mode("refs/heads/main", ["Test", "Prod"]));
-        var connection = test.Services.Connection.Current!;
+        var connection = test.Services.Connection.Primary!;
         var targets = page.Targets.Lists!.Targets;
         var now = isMissed ? $"not known (v2.7.1 on {PipelineRunRules.At(targets.Single(t => t.Key == "orders-api/Prod").Current!.Time)}, later runs not all read)" : "not known";
         TargetDeployments[] unknown = [.. targets.Select(t => t.Environment!.Production ? t with { Current = null, LastKnown = isMissed ? targets.Single(o => o.Key == "orders-api/Prod").Current : null } : t)];

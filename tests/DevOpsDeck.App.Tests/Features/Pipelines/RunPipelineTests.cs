@@ -229,7 +229,7 @@ public class RunPipelineTests
         await CheckAsync(form);
         await Assert.That(pipeline.CanConfirm).IsTrue();
 
-        var profile = test.Services.Connection.Current!.Profile;
+        var profile = test.Services.Connection.Primary!.Profile;
         await Assert.That(test.Services.Connection.ApplyProfile(profile with { Deployments = profile.Deployments! with { Deploy = new DevOpsDeck.App.Shared.Profiles.DeploySettings(41) } }, null)).IsTrue();
 
         await Assert.That(form.Problem).IsEqualTo(RunPipelineRules.DeployPipelineReason);
@@ -552,7 +552,7 @@ public class RunPipelineTests
     internal static async Task<PipelinesViewModel> OpenAsync(TestServices test, IItemOpener? opener = null)
     {
         test.Services.Connection.LoadSaved();
-        var page = new PipelinesViewModel(test.Services.Connection.Current!, test.Services, new PaneFocus { Opener = opener });
+        var page = new PipelinesViewModel(test.Services.Connection.Primary!, test.Services, new PaneFocus { Opener = opener });
         page.OnShown();
         await page.WhenLoadedAsync();
         return page;

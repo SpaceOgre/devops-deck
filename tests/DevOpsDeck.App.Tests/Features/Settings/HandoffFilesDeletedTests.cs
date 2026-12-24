@@ -40,7 +40,7 @@ public class HandoffFilesDeletedTests
 
         await Assert.That(tokenAtDelete).IsNull();
         await Assert.That(test.Secrets.Read("pat/sample-org")).IsNull();
-        await Assert.That(test.Services.Connection.Current).IsNull();
+        await Assert.That(test.Services.Connection.Primary).IsNull();
         await Assert.That(test.Services.Settings.Current.Connection).IsNull();
         await Assert.That(navigator.CurrentPageKey).IsEqualTo(MainWindowViewModel.ConnectPage);
         await Assert.That(Directory.GetFiles(files.Folder).Length).IsEqualTo(fails ? 1 : 0);
@@ -55,7 +55,7 @@ public class HandoffFilesDeletedTests
     public async Task Draft_comments_go_with_the_connection_after_being_named_and_stay_when_only_lists_are_cleared(bool disconnects)
     {
         using var test = Connected();
-        var drafts = test.Services.CommentDrafts.For(test.Services.Connection.Current!.CacheKey);
+        var drafts = test.Services.CommentDrafts.For(test.Services.Connection.Primary!.CacheKey);
         foreach (var project in new[] { "Sample Project", "Another Project" })
         {
             drafts.Save(new DevOpsDeck.App.Shared.Drafts.CommentDraft
@@ -98,7 +98,7 @@ public class HandoffFilesDeletedTests
             files.DeleteFile = _ => throw new IOException("held open");
         }
 
-        var before = test.Services.Connection.Current;
+        var before = test.Services.Connection.Primary;
         using var viewModel = new SettingsViewModel(test.Services, new RecordingNavigator());
 
         var clearing = viewModel.Connection.ClearCacheAsync();
@@ -108,8 +108,8 @@ public class HandoffFilesDeletedTests
         await clearing;
 
         await Assert.That(Directory.GetFiles(files.Folder).Length).IsEqualTo(fails ? 1 : 0);
-        await Assert.That(test.Services.Connection.Current).IsNotNull();
-        await Assert.That(test.Services.Connection.Current).IsNotSameReferenceAs(before);
+        await Assert.That(test.Services.Connection.Primary).IsNotNull();
+        await Assert.That(test.Services.Connection.Primary).IsNotSameReferenceAs(before);
         await Assert.That(test.Services.Actions.LastResult!.Message).StartsWith(fails
             ? "Cleared the stored lists, but the files written for Send to Claude could not all be deleted"
             : "Cleared the stored lists of sample-org.");

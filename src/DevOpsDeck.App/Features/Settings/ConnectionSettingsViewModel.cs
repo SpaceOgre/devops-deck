@@ -51,9 +51,9 @@ public sealed partial class ConnectionSettingsViewModel : ObservableObject, IDis
         ? "Removes the token and all that was read from this computer"
         : "Removes the token, the team profile and all that was read from this computer";
 
-    public bool IsConnected => _services.Connection.Current is not null;
+    public bool IsConnected => _services.Connection.Primary is not null;
 
-    public string Organization => _services.Connection.Current?.Organization.BaseUri.AbsoluteUri.TrimEnd('/') ?? string.Empty;
+    public string Organization => _services.Connection.Primary?.Organization.BaseUri.AbsoluteUri.TrimEnd('/') ?? string.Empty;
 
     public string SignedInAs => _services.Connection.SignedInAs is { } name ? $"Signed in as {name}" : "Signed in";
 
@@ -94,7 +94,7 @@ public sealed partial class ConnectionSettingsViewModel : ObservableObject, IDis
     [RelayCommand(CanExecute = nameof(IsConnected))]
     public async Task DisconnectAsync()
     {
-        if (_services.Connection.Current is not { } current || !Disconnect.Check(_services.Connection).CanRun)
+        if (_services.Connection.Primary is not { } current || !Disconnect.Check(_services.Connection).CanRun)
         {
             return;
         }
@@ -103,7 +103,7 @@ public sealed partial class ConnectionSettingsViewModel : ObservableObject, IDis
         var outcome = await _services.Actions.RunAsync(Disconnect.Create(_services.Connection, current, unsent, _services.Claude.Files, _services.KeptProfile, _services.CommentDrafts.For(current.CacheKey)));
 
         // Also when something could not be deleted (the notice says what): the connection is gone all the same.
-        if (outcome == ActionOutcome.Sent || (outcome == ActionOutcome.Failed && _services.Connection.Current is null))
+        if (outcome == ActionOutcome.Sent || (outcome == ActionOutcome.Failed && _services.Connection.Primary is null))
         {
             foreach (var draft in _services.Drafts)
             {
@@ -121,7 +121,7 @@ public sealed partial class ConnectionSettingsViewModel : ObservableObject, IDis
     [RelayCommand(CanExecute = nameof(IsConnected))]
     public async Task ClearCacheAsync()
     {
-        if (_services.Connection.Current is { } current && ClearCache.Check(_services.Connection).CanRun)
+        if (_services.Connection.Primary is { } current && ClearCache.Check(_services.Connection).CanRun)
         {
             await _services.Actions.RunAsync(ClearCache.Create(_services.Connection, current, _services.Avatars, _services.Claude.Files));
         }
@@ -154,7 +154,7 @@ public sealed partial class ConnectionSettingsViewModel : ObservableObject, IDis
         ClearCacheCommand.NotifyCanExecuteChanged();
     }
 
-    private ConnectedProject? ReadProject() => _services.Connection.Current is { } current
+    private ConnectedProject? ReadProject() => _services.Connection.Primary is { } current
         ? new ConnectedProject(current.Project, current.Team, _services.KeptProfile.Exists ? _services.KeptProfile.Name ?? "yes" : null)
         : null;
 }

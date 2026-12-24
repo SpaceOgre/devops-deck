@@ -541,7 +541,7 @@ public class BacklogReorderTests
         using var fixtures = new DefaultFixtures(withApprovals: false);
         using var test = fixtures.Services();
         test.Services.Connection.LoadSaved();
-        var connection = test.Services.Connection.Current!;
+        var connection = test.Services.Connection.Primary!;
         var reads = 0;
         fixtures.Capture.Hold = uri => uri.Contains("backlogconfiguration", StringComparison.Ordinal) && Interlocked.Increment(ref reads) == 1
             ? Task.FromException(new InvalidOperationException("Broken by the test."))

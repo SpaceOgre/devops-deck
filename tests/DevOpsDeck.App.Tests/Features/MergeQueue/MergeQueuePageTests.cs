@@ -32,11 +32,11 @@ public class MergeQueuePageTests
         using var test = fixtures.Services();
         using var page = await OpenAsync(test);
         var row = page.Panel.VisibleRows().Single(r => r.Id == 4821).PullRequest;
-        var drafts = test.Services.CommentDrafts.For(test.Services.Connection.Current!.CacheKey);
+        var drafts = test.Services.CommentDrafts.For(test.Services.Connection.Primary!.CacheKey);
         var draft = new DevOpsDeck.App.Shared.Drafts.CommentDraft
         {
             Id = Guid.NewGuid(),
-            AuthorId = test.Services.Connection.Current.UserId,
+            AuthorId = test.Services.Connection.Primary.UserId,
             Project = "Sample Project",
             RepositoryId = row.Snapshot!.RepositoryId,
             PullRequestId = 4821,
@@ -398,7 +398,7 @@ public class MergeQueuePageTests
         using var fixtures = new DefaultFixtures();
         using var test = fixtures.Services();
         using var page = await OpenAsync(test);
-        var connection = test.Services.Connection.Current!;
+        var connection = test.Services.Connection.Primary!;
 
         await Assert.That(MergeQueueLists.Peek(connection)).IsNotNull();
         page.OnHidden();
@@ -697,7 +697,7 @@ public class MergeQueuePageTests
         await Assert.That(shell.RailTop.Select(r => r.Key)).DoesNotContain(MergeQueueFeature.PageKey);
         await Assert.That(shell.CurrentPageKey).IsEqualTo(MainWindowViewModel.HomePage);
         await Assert.That(shell.IsPageCreated(MergeQueueFeature.PageKey)).IsFalse();
-        await Assert.That(MergeQueueLists.Peek(test.Services.Connection.Current!)).IsNull();
+        await Assert.That(MergeQueueLists.Peek(test.Services.Connection.Primary!)).IsNull();
 
         _ = test.Services.Settings.Update(s => s with { MergeQueue = new MergeQueuePageSettings(ShowPage: true) });
         await Assert.That(shell.RailTop.Select(r => r.Key).ToList().IndexOf(MergeQueueFeature.PageKey)).IsEqualTo(2);
@@ -811,10 +811,10 @@ public class MergeQueuePageTests
         using var fixtures = new DefaultFixtures();
         using var test = fixtures.Services();
         using var page = await OpenAsync(test);
-        using var tab = new PullRequestItemTab(4821, test.Services.Connection.Current!, test.Services);
+        using var tab = new PullRequestItemTab(4821, test.Services.Connection.Primary!, test.Services);
         tab.OnShown();
         await tab.WhenIdleAsync();
-        var source = MergeQueueLists.Peek(test.Services.Connection.Current!)!.Source;
+        var source = MergeQueueLists.Peek(test.Services.Connection.Primary!)!.Source;
         var parked = await source.ParkedAsync();
         var refreshed = source.ParkedAsync(parked.Number);
 
@@ -827,7 +827,7 @@ public class MergeQueuePageTests
     internal static async Task<MergeQueueViewModel> OpenAsync(TestServices test)
     {
         test.Services.Connection.LoadSaved();
-        var page = new MergeQueueViewModel(test.Services.Connection.Current!, test.Services);
+        var page = new MergeQueueViewModel(test.Services.Connection.Primary!, test.Services);
         page.OnShown();
         await page.WhenLoadedAsync();
         return page;

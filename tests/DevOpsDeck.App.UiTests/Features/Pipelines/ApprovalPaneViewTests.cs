@@ -28,7 +28,7 @@ public class ApprovalPaneViewTests
             using var fixtures = new DefaultFixtures();
             using var test = fixtures.Services();
             test.Services.Connection.LoadSaved();
-            using var page = new DeploymentsViewModel(test.Services.Connection.Current!, test.Services, null);
+            using var page = new DeploymentsViewModel(test.Services.Connection.Primary!, test.Services, null);
             page.OnShown();
             await page.WhenLoadedAsync();
             var approval = new ApprovalDetailView { DataContext = page.Approvals!.Detail };
@@ -96,7 +96,7 @@ public class ApprovalPaneViewTests
             using var fixtures = new DefaultFixtures();
             using var test = fixtures.Services();
             test.Services.Connection.LoadSaved();
-            using var page = new DeploymentsViewModel(test.Services.Connection.Current!, test.Services, null);
+            using var page = new DeploymentsViewModel(test.Services.Connection.Primary!, test.Services, null);
             page.OnShown();
             await page.WhenLoadedAsync();
             _ = page.StartAction("select-approval");

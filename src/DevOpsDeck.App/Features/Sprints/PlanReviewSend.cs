@@ -20,7 +20,7 @@ internal sealed class PlanReviewSend(
     // What the last send read when it found something else than its review showed.
     private BacklogList? _changed;
 
-    private bool IsSameConnection => ReferenceEquals(connection, services.Connection.Current);
+    private bool IsSameConnection => ReferenceEquals(connection, services.Connection.Primary);
 
     public static string TooManyChildren =>
         $"There are more than {LoadBacklog.MaxChildren.ToString(CultureInfo.InvariantCulture)} tasks and bugs under the planned stories, so the plan cannot be sent from here: take some stories out of it.";

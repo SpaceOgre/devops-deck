@@ -52,7 +52,7 @@ public static class LoadProjectPipelineRuns
     public static string SourceKey(ActiveConnection connection)
     {
         ArgumentNullException.ThrowIfNull(connection);
-        return $"build/runs/project/{connection.ProjectId:N}";
+        return connection.Key.Source("build/runs/project");
     }
 
     /// <summary>The default query (the last 7 days, nothing hidden).</summary>

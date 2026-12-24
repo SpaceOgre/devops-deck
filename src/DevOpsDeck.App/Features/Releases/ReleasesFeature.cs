@@ -23,7 +23,7 @@ public static class ReleasesFeature
             "Releases",
             KindIcons.Release,
             RailPlacement.Top,
-            context => new ReleasesViewModel(context.Services.Connection.Current!, context.Services, context.Panes))
+            context => new ReleasesViewModel(context.Services.Connection.Primary!, context.Services, context.Panes))
         {
             RequiresConnection = true,
             Area = AccessArea.Releases,
@@ -40,7 +40,7 @@ public static class ReleasesFeature
     // The selected version's commands, while the version pane is the subject: its actions, then its work items beside.
     internal static IEnumerable<PaletteCommand> SubjectCommands(FeatureContext context, object content)
     {
-        if (content is not ReleaseDetailViewModel { Selected: { } row } detail || !IsAvailable(context.Services.Connection.Current))
+        if (content is not ReleaseDetailViewModel { Selected: { } row } detail || !IsAvailable(context.Services.Connection.Primary))
         {
             yield break;
         }

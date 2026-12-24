@@ -25,7 +25,7 @@ public class PageRequestTests
         using var fixtures = new DefaultFixtures();
         using var test = fixtures.Services();
         test.Services.Connection.LoadSaved();
-        using var page = new DeploymentsViewModel(test.Services.Connection.Current!, test.Services);
+        using var page = new DeploymentsViewModel(test.Services.Connection.Primary!, test.Services);
         page.OnShown();
         await page.WhenLoadedAsync();
 
@@ -78,7 +78,7 @@ public class PageRequestTests
         using var home = new MyWorkViewModel(test.Services);
         home.OnShown();
         await home.WhenLoadedAsync();
-        var lists = WorkItemLists.Peek(test.Services.Connection.Current!)!;
+        var lists = WorkItemLists.Peek(test.Services.Connection.Primary!)!;
         await test.Sync.WhenSettledAsync();
 
         var before = fixtures.Requests.Count;
@@ -102,7 +102,7 @@ public class PageRequestTests
         using var fixtures = new DefaultFixtures(withApprovals: false);
         using var test = fixtures.Services();
         using var page = await BacklogViewTests.OpenAsync(test);
-        var team = TeamWorkItemLists.Peek(test.Services.Connection.Current!)!.Source;
+        var team = TeamWorkItemLists.Peek(test.Services.Connection.Primary!)!.Source;
         await Assert.That(Sent(fixtures, 0)).IsEqualTo(18);
         await AssertSentAsync(await PollAndF5Async(fixtures, test, page.Refresh, page.WhenLoadedAsync, team), 3, 7);
 
@@ -146,7 +146,7 @@ public class PageRequestTests
         using var fixtures = new DefaultFixtures();
         using var test = fixtures.Services();
         test.Services.Connection.LoadSaved();
-        using var page = new ReleasesViewModel(test.Services.Connection.Current!, test.Services);
+        using var page = new ReleasesViewModel(test.Services.Connection.Primary!, test.Services);
         page.OnShown();
         await page.WhenLoadedAsync();
 
@@ -163,7 +163,7 @@ public class PageRequestTests
         fixtures.Capture.MapBody = (uri, text) => uri.Contains("/git/repositories?", StringComparison.Ordinal)
             ? text.Replace("\"orders-api\"", "\"orders-old\"", StringComparison.Ordinal)
             : text;
-        using var page = new ReleasesViewModel(test.Services.Connection.Current!, test.Services);
+        using var page = new ReleasesViewModel(test.Services.Connection.Primary!, test.Services);
         page.OnShown();
         await page.WhenLoadedAsync();
         await Assert.That(page.Board.Lists!.Value!.RepositoryId).IsNull();

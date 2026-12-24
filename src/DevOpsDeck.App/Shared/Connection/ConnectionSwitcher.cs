@@ -114,7 +114,7 @@ public sealed class ConnectionSwitcher(ConnectionService connection, ActionPipel
     {
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(team);
-        if (_connection.Current is not { } current || (project.Id == current.ProjectId && team.Id == current.TeamId))
+        if (_connection.Primary is not { } current || (project.Id == current.ProjectId && team.Id == current.TeamId))
         {
             return false;
         }
@@ -122,7 +122,7 @@ public sealed class ConnectionSwitcher(ConnectionService connection, ActionPipel
         var lost = LostDrafts(current.Organization.BaseUri, project.Id, team.Id);
         var document = _connection.ProfileDocument;
         var losesProfile = !keepProfile && (document is not null || current.Profile != ConnectionProfile.None);
-        if (!await MayDropAsync(lost, losesProfile) || !ReferenceEquals(current, _connection.Current))
+        if (!await MayDropAsync(lost, losesProfile) || !ReferenceEquals(current, _connection.Primary))
         {
             return false;
         }
@@ -158,7 +158,7 @@ public sealed class ConnectionSwitcher(ConnectionService connection, ActionPipel
     public bool IsForCurrent(Profile profile)
     {
         ArgumentNullException.ThrowIfNull(profile);
-        return _connection.Current is { } current
+        return _connection.Primary is { } current
             && AdoOrganization.TryParse(profile.OrganizationUrl, out var organization, out _)
             && ConnectionService.IsSameOrganization(current.Organization, organization)
             && _connection.HasSavedToken(current.Organization);
@@ -173,7 +173,7 @@ public sealed class ConnectionSwitcher(ConnectionService connection, ActionPipel
     public async Task<bool> ApplyAsync(Profile profile, string? text, string name)
     {
         ArgumentNullException.ThrowIfNull(profile);
-        if (_connection.Current is not { } current)
+        if (_connection.Primary is not { } current)
         {
             return false;
         }
@@ -185,13 +185,13 @@ public sealed class ConnectionSwitcher(ConnectionService connection, ActionPipel
             return false;
         }
 
-        if (!ReferenceEquals(current, _connection.Current) || !await MayReplaceAsync(name, project, team))
+        if (!ReferenceEquals(current, _connection.Primary) || !await MayReplaceAsync(name, project, team))
         {
             return false;
         }
 
         var lost = LostDrafts(current.Organization.BaseUri, project.Id, team.Id);
-        if (!await MayDropAsync(lost, losesProfile: _kept.Exists) || !ReferenceEquals(current, _connection.Current)
+        if (!await MayDropAsync(lost, losesProfile: _kept.Exists) || !ReferenceEquals(current, _connection.Primary)
             || !await SaveAsync(current, project, team, profile.ConnectionProfile, text))
         {
             return false;

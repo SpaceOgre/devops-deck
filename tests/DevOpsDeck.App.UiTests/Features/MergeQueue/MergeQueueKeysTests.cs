@@ -26,7 +26,7 @@ public class MergeQueueKeysTests
             using var fixtures = new DefaultFixtures();
             using var test = fixtures.Services();
             test.Services.Connection.LoadSaved();
-            using var page = new MergeQueueViewModel(test.Services.Connection.Current!, test.Services);
+            using var page = new MergeQueueViewModel(test.Services.Connection.Primary!, test.Services);
             var (window, view) = await ShowAsync(page);
             var search = view.FindControl<TextBox>("SearchBox")!;
             page.StartAction("select-pull-request:4821");
@@ -83,7 +83,7 @@ public class MergeQueueKeysTests
             using var fixtures = new DefaultFixtures();
             using var test = fixtures.Services();
             test.Services.Connection.LoadSaved();
-            using var page = new MergeQueueViewModel(test.Services.Connection.Current!, test.Services);
+            using var page = new MergeQueueViewModel(test.Services.Connection.Primary!, test.Services);
             var (window, view) = await ShowAsync(page);
             var search = view.FindControl<TextBox>("SearchBox")!;
             var pullRequest = page.Panel.Detail.PullRequest;
@@ -131,7 +131,7 @@ public class MergeQueueKeysTests
             using var fixtures = new DefaultFixtures();
             using var test = fixtures.Services();
             test.Services.Connection.LoadSaved();
-            using var page = new MergeQueueViewModel(test.Services.Connection.Current!, test.Services);
+            using var page = new MergeQueueViewModel(test.Services.Connection.Primary!, test.Services);
             var (window, view) = await ShowAsync(page);
             var picker = view.FindControl<ComboBox>("QueuePicker")!;
             var selected = page.Panel.Detail.Selected;
@@ -177,7 +177,7 @@ public class MergeQueueKeysTests
             using var fixtures = new DefaultFixtures();
             using var test = fixtures.Services();
             test.Services.Connection.LoadSaved();
-            using var page = new MergeQueueViewModel(test.Services.Connection.Current!, test.Services);
+            using var page = new MergeQueueViewModel(test.Services.Connection.Primary!, test.Services);
             var (window, view) = await ShowAsync(page);
             var picker = view.FindControl<ComboBox>("QueuePicker")!;
             page.StartAction("queue:orders-api → main");

@@ -29,7 +29,7 @@ public static class LoadVersionTags
     {
         ArgumentNullException.ThrowIfNull(connection);
         var repository = connection.Profile.Versioning?.Repository ?? string.Empty;
-        return $"git/version-tags/{connection.ProjectId:N}/{repository.ToLowerInvariant()}";
+        return connection.Key.Source("git/version-tags", repository.ToLowerInvariant());
     }
 
     /// <param name="connection">The connection.</param>

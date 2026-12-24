@@ -356,7 +356,7 @@ public class ReleasesPageTests
         using var test = fixtures.Services();
         test.Time.SetUtcNow(new DateTimeOffset(2026, 12, 24, 9, 30, 0, TimeSpan.Zero));
         test.Services.Connection.LoadSaved();
-        using var page = new ReleasesViewModel(test.Services.Connection.Current!, test.Services, null);
+        using var page = new ReleasesViewModel(test.Services.Connection.Primary!, test.Services, null);
         page.OnShown();
         await page.Board.Lists!.WhenLoadedAsync();
 
@@ -425,7 +425,7 @@ public class ReleasesPageTests
 
         // v2.6.10 is tagged: v2.6.4 is now the sixth. It stays shown (and selected) beside the newest five.
         var lists = page.Board.Lists!;
-        var versioning = test.Services.Connection.Current!.Profile.Versioning!;
+        var versioning = test.Services.Connection.Primary!.Profile.Versioning!;
         var tags = lists.Value!.Tags.Append(Sample.Tag("v2.6.10", "2026-12-14")).ToList();
         var sprint = new ReleaseSprint(lists.SprintDates.Single(d => d.Sprint.Name == "Sprint 21"), ReleasePhase.Ended, null, IsOpened: true);
         var section = ReleaseGroups.Build([sprint], lists.SprintVersions, tags, page.Board.Environments, VersionDeployments.None, versioning).Single();
@@ -462,7 +462,7 @@ public class ReleasesPageTests
     private static async Task<ReleasesViewModel> OpenAsync(TestServices test, PaneFocus? panes = null)
     {
         test.Services.Connection.LoadSaved();
-        var page = new ReleasesViewModel(test.Services.Connection.Current!, test.Services, panes);
+        var page = new ReleasesViewModel(test.Services.Connection.Primary!, test.Services, panes);
         page.OnShown();
         await page.WhenLoadedAsync();
         return page;

@@ -6,7 +6,7 @@ namespace DevOpsDeck.App.Shared.People;
 /// thread <c>identities</c>, work item identity fields, runs' requested-for, approvers, the signed-in user's
 /// <c>connectionData</c>) feeds it as the answer is read (<c>AdoHttp.OnSignInName</c>), never a group. Nothing is read to
 /// fill it. In memory for the run only: never written to <c>snapshots.db</c>, a setting or the log; at most
-/// <see cref="Capacity"/> people (the oldest learned go first); one per <c>ActiveConnection</c>, so it goes with the
+/// <see cref="Capacity"/> people (the oldest learned go first); one per <c>OrganisationSession</c>, so it goes with the
 /// connection and with Clear stored lists. Ids are compared as GUIDs. No Avalonia types; thread-safe.
 /// </summary>
 public sealed class PersonSignInNames

@@ -31,7 +31,7 @@ public sealed class KeptProfile(
         {
             var (address, project, team, profile, document) = connection switch
             {
-                { Current: { } current } => (current.Organization.BaseUri.AbsoluteUri, current.Project, current.Team, current.Profile, connection.ProfileDocument),
+                { Primary: { } current } => (current.Organization.BaseUri.AbsoluteUri, current.Project, current.Team, current.Profile, connection.ProfileDocument),
                 { WithoutToken: { } saved } => (saved.OrganizationUrl, saved.Project, saved.Team, saved.Profile ?? ConnectionProfile.None, saved.ProfileDocument),
                 _ => (string.Empty, string.Empty, string.Empty, ConnectionProfile.None, null),
             };

@@ -128,7 +128,7 @@ public class ApprovalRoundTests
         using var fixtures = new DefaultFixtures();
         using var test = fixtures.Services();
         test.Services.Connection.LoadSaved();
-        var connection = test.Services.Connection.Current!;
+        var connection = test.Services.Connection.Primary!;
         using var approvals = ApprovalLists.Acquire(connection, test.Services.Sync);
         await approvals.Value.WhenLoadedAsync();
         await test.Sync.WhenSettledAsync();
@@ -158,7 +158,7 @@ public class ApprovalRoundTests
         using var fixtures = new DefaultFixtures();
         using var test = fixtures.Services();
         test.Services.Connection.LoadSaved();
-        var connection = test.Services.Connection.Current!;
+        var connection = test.Services.Connection.Primary!;
         using var approvals = ApprovalLists.Acquire(connection, test.Services.Sync);
         await approvals.Value.WhenLoadedAsync();
         await test.Sync.WhenSettledAsync();
@@ -182,7 +182,7 @@ public class ApprovalRoundTests
         using var page = await PipelinesPageTests.OpenAsync(test);
         await Assert.That(page.StartAction(select)).IsTrue();
         await page.WhenLoadedAsync();
-        var rounds = ApprovalRounds.For(test.Services.Connection.Current!, test.Time);
+        var rounds = ApprovalRounds.For(test.Services.Connection.Primary!, test.Time);
         rounds.Join(_approvals);
 
         await Assert.That(page.StartAction(action)).IsTrue();

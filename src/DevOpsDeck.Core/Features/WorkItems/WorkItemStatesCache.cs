@@ -45,7 +45,7 @@ public sealed class WorkItemStatesCache
     public static string SourceKey(ActiveConnection connection, string type)
     {
         ArgumentNullException.ThrowIfNull(connection);
-        return $"wit/states/{connection.ProjectId:N}/{type.ToUpperInvariant()}";
+        return connection.Key.Source("wit/states", type.ToUpperInvariant());
     }
 
     /// <summary>The states of <paramref name="type"/>: from memory or the store while younger than <see cref="MaxAge"/>, else Azure DevOps (then stored).</summary>

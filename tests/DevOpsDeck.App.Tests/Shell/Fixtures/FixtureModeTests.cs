@@ -52,9 +52,9 @@ public class FixtureModeTests
         await Assert.That(connection.State).IsEqualTo(ConnectionState.Connected);
         await Assert.That(connection.SignedInAs).IsEqualTo("Alex Example");
 
-        var sprints = await LoadSprints.RunAsync(connection.Current!, CancellationToken.None);
+        var sprints = await LoadSprints.RunAsync(connection.Primary!, CancellationToken.None);
         await Assert.That(sprints).Count().IsEqualTo(6);
-        await Assert.That(connection.Current!.Profile.Release!.ReleasingDays).IsEqualTo(4);
+        await Assert.That(connection.Primary!.Profile.Release!.ReleasingDays).IsEqualTo(4);
 
         await Assert.That(fixtures.Handler.Unmapped).IsEmpty();
     }
@@ -114,8 +114,8 @@ public class FixtureModeTests
         fixtures.Seed(settings, secrets, ThemePreference.Dark);
         var connection = new ConnectionService(settings, secrets, new SyncEngine(snapshots, fixtures.Time, new AppVisibility()), http);
         connection.LoadSaved();
-        var sprints = await LoadSprints.RunAsync(connection.Current!, CancellationToken.None);
-        var phases = SprintPhaseRules.Relevant(sprints, SprintPhaseRules.Today(fixtures.Time), SprintRhythm.Of(connection.Current!.Profile));
+        var sprints = await LoadSprints.RunAsync(connection.Primary!, CancellationToken.None);
+        var phases = SprintPhaseRules.Relevant(sprints, SprintPhaseRules.Today(fixtures.Time), SprintRhythm.Of(connection.Primary!.Profile));
 
         await Assert.That(phases.Select(p => p.Phase!.Value)).IsEquivalentTo(
             [SprintPhase.Releasing, SprintPhase.Test, SprintPhase.Development], TUnit.Assertions.Enums.CollectionOrdering.Matching);

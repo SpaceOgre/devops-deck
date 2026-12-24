@@ -22,7 +22,7 @@ public static class LoadApprovals
     public static string SourceKey(ActiveConnection connection)
     {
         ArgumentNullException.ThrowIfNull(connection);
-        return $"pipelines/approvals/pending/{connection.ProjectId:N}";
+        return connection.Key.Source("pipelines/approvals/pending");
     }
 
     /// <summary>The list with nothing read about the approvals that wait for others (home, and a closed group).</summary>

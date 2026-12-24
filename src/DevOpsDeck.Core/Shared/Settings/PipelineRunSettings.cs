@@ -104,7 +104,7 @@ public sealed record PipelineRunSettings(
     /// <summary>The window to read: <see cref="WindowDays"/> when it is one of <see cref="Windows"/>, else the default.</summary>
     public int Window => Windows.Contains(WindowDays) ? WindowDays : DefaultWindowDays;
 
-    /// <summary>The pipelines hidden in <paramref name="project"/> (<see cref="HiddenPipelines.KeyOf"/>), ascending; empty for none.</summary>
+    /// <summary>The pipelines hidden in <paramref name="project"/> (<see cref="Connection.ProjectKey"/>), ascending; empty for none.</summary>
     public IReadOnlyList<int> HiddenIn(string project) =>
         Hidden?.FirstOrDefault(h => string.Equals(h.Project, project, StringComparison.OrdinalIgnoreCase))?.Ids is { } ids
             ? [.. ids.Distinct().Order()]
@@ -123,13 +123,9 @@ public sealed record PipelineRunSettings(
 }
 
 /// <summary>The pipelines hidden on the Pipelines page for one project of one organisation.</summary>
-/// <param name="Project">The organisation's address and the project's id (<see cref="KeyOf"/>), so two projects never share a list.</param>
+/// <param name="Project">The organisation's address and the project's id (<see cref="Connection.ProjectKey"/>), so two projects never share a list.</param>
 /// <param name="Ids">The hidden pipelines' (definitions') ids.</param>
-public sealed record HiddenPipelines(string Project, IReadOnlyList<int> Ids)
-{
-    /// <summary>The key of a project: <c>{organisation's base address}|{project id, 32 digits}</c>.</summary>
-    public static string KeyOf(string organisation, Guid projectId) => $"{organisation}|{projectId:N}";
-}
+public sealed record HiddenPipelines(string Project, IReadOnlyList<int> Ids);
 
 /// <summary>A failed run hidden from My work on this computer: ids and a time only, never a name.</summary>
 /// <param name="Organization">The organisation's base address.</param>

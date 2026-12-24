@@ -53,7 +53,7 @@ public sealed class PipelineDefinitions(ActiveConnection connection, ISnapshotSt
     public static string SourceKey(ActiveConnection connection)
     {
         ArgumentNullException.ThrowIfNull(connection);
-        return $"build/definitions/{connection.ProjectId:N}";
+        return connection.Key.Source("build/definitions");
     }
 
     /// <summary>

@@ -271,7 +271,7 @@ public sealed record FeatureContext(AppServices Services, INavigator Navigator)
 
     /// <summary>The connection, for a read that cannot do without one (an item's peek, a search): its failure is shown as any other read's.</summary>
     public ActiveConnection RequireConnection() =>
-        Services.Connection.Current ?? throw new AdoApiException(AdoErrorKind.Unexpected, "Not connected to Azure DevOps.");
+        Services.Connection.Primary ?? throw new AdoApiException(AdoErrorKind.Unexpected, "Not connected to Azure DevOps.");
 }
 
 /// <summary>A page view model that wants to know when it is shown or hidden (to sync faster while visible).</summary>

@@ -1,3 +1,4 @@
+using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Design;
 using DevOpsDeck.App.Shared.Notifications;
 using DevOpsDeck.App.Shared.Settings;
@@ -74,7 +75,7 @@ public class SettingsStoreTests
     {
         using var folder = new TempFolder();
         var path = folder.File("settings.json");
-        var one = HiddenPipelines.KeyOf("https://dev.azure.com/fabrikam-sample/", new Guid("5a3c1e00-0000-4000-8000-000000000101"));
+        var one = new ProjectKey("https://dev.azure.com/fabrikam-sample/", new Guid("5a3c1e00-0000-4000-8000-000000000101")).ToString();
         await File.WriteAllTextAsync(path, $$"""
             { "mergeQueue": { "chosen": [ null, { "project": "{{one}}" }, { "project": "{{one}}", "repository": "", "branch": "main" },
               { "project": "{{one}}", "repository": "orders-api", "branch": "main" } ] } }
@@ -92,8 +93,8 @@ public class SettingsStoreTests
     {
         using var folder = new TempFolder();
         var path = folder.File("settings.json");
-        var one = HiddenPipelines.KeyOf("https://dev.azure.com/fabrikam-sample/", new Guid("5a3c1e00-0000-4000-8000-000000000101"));
-        var other = HiddenPipelines.KeyOf("https://dev.azure.com/fabrikam-sample/", new Guid("5a3c1e00-0000-4000-8000-000000000102"));
+        var one = new ProjectKey("https://dev.azure.com/fabrikam-sample/", new Guid("5a3c1e00-0000-4000-8000-000000000101")).ToString();
+        var other = new ProjectKey("https://dev.azure.com/fabrikam-sample/", new Guid("5a3c1e00-0000-4000-8000-000000000102")).ToString();
 
         // Written before the choice existed: all queues, and the switch kept.
         await File.WriteAllTextAsync(path, """{ "mergeQueue": { "showPage": false } }""");
@@ -118,8 +119,8 @@ public class SettingsStoreTests
     {
         using var folder = new TempFolder();
         var path = folder.File("settings.json");
-        var one = HiddenPipelines.KeyOf("https://dev.azure.com/fabrikam-sample/", new Guid("5a3c1e00-0000-4000-8000-000000000101"));
-        var other = HiddenPipelines.KeyOf("https://dev.azure.com/fabrikam-sample/", new Guid("5a3c1e00-0000-4000-8000-000000000102"));
+        var one = new ProjectKey("https://dev.azure.com/fabrikam-sample/", new Guid("5a3c1e00-0000-4000-8000-000000000101")).ToString();
+        var other = new ProjectKey("https://dev.azure.com/fabrikam-sample/", new Guid("5a3c1e00-0000-4000-8000-000000000102")).ToString();
 
         // Written before the window and the hide-list existed: only the scope.
         await File.WriteAllTextAsync(path, """{ "pipelineRuns": { "scope": "Mine" } }""");

@@ -99,7 +99,7 @@ public sealed class NotificationService : IDisposable
                 return "Off. Nothing is checked for notifications.";
             }
 
-            if (_connections.Current is null)
+            if (_connections.Primary is null)
             {
                 return "Not connected: nothing is checked until you connect.";
             }
@@ -192,7 +192,7 @@ public sealed class NotificationService : IDisposable
             "Closing the window keeps it in the tray (the notification area). Exit is in its menu.",
             null,
             null,
-            _connections.Current?.CacheKey ?? string.Empty,
+            _connections.Primary?.CacheKey ?? string.Empty,
             1,
             _time.GetUtcNow() + Expiry)
         { IsTest = true });
@@ -213,7 +213,7 @@ public sealed class NotificationService : IDisposable
         _connections.Changed += OnConnectionChanged;
         _on = KindsOn(_settings.Current);
         _enabled = _settings.Current.NotificationOptions.Enabled;
-        _shownFor = _connections.Current?.CacheKey;
+        _shownFor = _connections.Primary?.CacheKey;
         foreach (var kind in NotificationKinds.All.Where(k => !_on.Contains(k)))
         {
             Forget(kind);
@@ -305,7 +305,7 @@ public sealed class NotificationService : IDisposable
             idsOnly ? "!1234 · sample-repository" : "!1234 An invented pull request · sample-repository",
             null,
             null,
-            _connections.Current?.CacheKey ?? string.Empty,
+            _connections.Primary?.CacheKey ?? string.Empty,
             1,
             _time.GetUtcNow() + Expiry)
         { IsTest = true });
@@ -322,7 +322,7 @@ public sealed class NotificationService : IDisposable
     public bool Open(NotificationToast toast)
     {
         ArgumentNullException.ThrowIfNull(toast);
-        if (toast.IsTest || _connections.Current is not { } current || current.CacheKey != toast.Connection)
+        if (toast.IsTest || _connections.Primary is not { } current || current.CacheKey != toast.Connection)
         {
             return false;
         }
@@ -424,7 +424,7 @@ public sealed class NotificationService : IDisposable
 
     private void OnConnectionChanged(object? sender, EventArgs e)
     {
-        var key = _connections.Current?.CacheKey;
+        var key = _connections.Primary?.CacheKey;
         if (_shownFor is not null && !string.Equals(_shownFor, key, StringComparison.Ordinal))
         {
             // Another organisation, or none: a toast carries only an item's id, which means nothing there, so the ones
@@ -455,7 +455,7 @@ public sealed class NotificationService : IDisposable
             return;
         }
 
-        var connection = _connections.Current;
+        var connection = _connections.Primary;
         var wanted = connection is null ? [] : _on;
         foreach (var (kind, subscription) in _subscriptions.ToList())
         {
@@ -581,7 +581,7 @@ public sealed class NotificationService : IDisposable
         !_disposed
         && _subscriptions.TryGetValue(subscription.Kind, out var current)
         && ReferenceEquals(current, subscription)
-        && ReferenceEquals(_connections.Current, subscription.Connection);
+        && ReferenceEquals(_connections.Primary, subscription.Connection);
 
     private sealed class Subscription(NotificationFeed definition, ActiveConnection connection, INotificationFeed feed) : IDisposable
     {

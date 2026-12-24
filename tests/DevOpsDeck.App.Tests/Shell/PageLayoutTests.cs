@@ -86,7 +86,7 @@ public class PageLayoutTests
         await Assert.That(goTo.Take(3)).IsEquivalentTo(["Go to Sprints", "Go to My work", "Go to Pull requests"], CollectionOrdering.Matching);
         await Assert.That(goTo).DoesNotContain("Go to Pipelines");
         await Assert.That(goTo).Contains("Go to Settings");
-        await Assert.That(registry.ViewProblem("pipelines", test.Services.Connection.Current))
+        await Assert.That(registry.ViewProblem("pipelines", test.Services.Connection.Primary))
             .StartsWith("--view: pipelines is turned off in Settings › Pages; expected sprints, home,");
         shell.NavigateTo("pipelines");
         await Assert.That(shell.CurrentPageKey).IsEqualTo("home");
@@ -100,7 +100,7 @@ public class PageLayoutTests
         using var test = fixtures.Services();
         test.Services.Connection.LoadSaved();
         var (shell, registry) = Shell(test);
-        var connection = test.Services.Connection.Current;
+        var connection = test.Services.Connection.Primary;
         string? Start(PageLayoutSettings pages)
         {
             test.Services.Settings.Update(s => s with { Pages = pages });
@@ -263,7 +263,7 @@ public class PageLayoutTests
         var home = (MyWorkViewModel)shell.CurrentPage!;
         await Assert.That(home).IsNotSameReferenceAs(first);
         await Assert.That(home.Blocks).IsEquivalentTo(["approvals", "pullrequests", "workitems"], CollectionOrdering.Matching);
-        await Assert.That(DevOpsDeck.App.Features.Pipelines.PipelineRunLists.Peek(test.Services.Connection.Current!)).IsNull();
+        await Assert.That(DevOpsDeck.App.Features.Pipelines.PipelineRunLists.Peek(test.Services.Connection.Primary!)).IsNull();
     }
 
     [Test]
@@ -289,7 +289,7 @@ public class PageLayoutTests
         await Assert.That(Count(fixtures, ApprovalsRead)).IsGreaterThan(0);
         await Assert.That(Count(fixtures, WorkItemsRead)).IsGreaterThan(0);
         var review = await test.Snapshots.GetNotificationsAsync(
-            test.Services.Connection.Current!.CacheKey, NotificationKinds.Name(NotificationKind.ReviewRequested));
+            test.Services.Connection.Primary!.CacheKey, NotificationKinds.Name(NotificationKind.ReviewRequested));
         await Assert.That(review.HasBaseline).IsTrue();
     }
 

@@ -272,7 +272,7 @@ public class PipelinesPageTests
     internal static async Task<PipelinesViewModel> OpenAsync(TestServices test)
     {
         test.Services.Connection.LoadSaved();
-        var page = new PipelinesViewModel(test.Services.Connection.Current!, test.Services);
+        var page = new PipelinesViewModel(test.Services.Connection.Primary!, test.Services);
         page.OnShown();
         await page.WhenLoadedAsync();
         return page;

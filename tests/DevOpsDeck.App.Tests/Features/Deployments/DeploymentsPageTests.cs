@@ -194,7 +194,7 @@ public class DeploymentsPageTests
         await Assert.That(page.Targets.Lists).IsNotNull();
         page.OnHidden();
         await Assert.That(page.Targets.Lists).IsNull();
-        await Assert.That(DeploymentLists.Peek(test.Services.Connection.Current!)).IsNull();
+        await Assert.That(DeploymentLists.Peek(test.Services.Connection.Primary!)).IsNull();
 
         page.OnShown();
         await page.WhenLoadedAsync();
@@ -226,7 +226,7 @@ public class DeploymentsPageTests
     private static async Task<DeploymentsViewModel> OpenAsync(TestServices test, PaneFocus? panes = null)
     {
         test.Services.Connection.LoadSaved();
-        var page = new DeploymentsViewModel(test.Services.Connection.Current!, test.Services, panes);
+        var page = new DeploymentsViewModel(test.Services.Connection.Primary!, test.Services, panes);
         page.OnShown();
         await page.WhenLoadedAsync();
         return page;

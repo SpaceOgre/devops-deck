@@ -28,7 +28,7 @@ public sealed record SprintsPageSettings(
 {
     public static SprintsPageSettings Default { get; } = new();
 
-    /// <summary>The level chosen for <paramref name="team"/> (<see cref="ChosenBacklogLevel.KeyOf"/>), or null: the requirement level.</summary>
+    /// <summary>The level chosen for <paramref name="team"/> (<see cref="Connection.ProjectKey.Team"/>), or null: the requirement level.</summary>
     public string? LevelOf(string team) => Valid().FirstOrDefault(l => string.Equals(l.Team, team, StringComparison.OrdinalIgnoreCase))?.Level;
 
     /// <summary>These settings with <paramref name="level"/> chosen for <paramref name="team"/>; null: the requirement level (its entry goes).</summary>
@@ -46,10 +46,6 @@ public sealed record SprintsPageSettings(
 }
 
 /// <summary>The portfolio level the Backlog view shows for one team of an organisation.</summary>
-/// <param name="Team">The team (<see cref="KeyOf"/>).</param>
+/// <param name="Team">The team (<see cref="Connection.ProjectKey.Team"/>).</param>
 /// <param name="Level">The level's id in the team's backlog configuration (its category), never its name.</param>
-public sealed record ChosenBacklogLevel(string Team, string Level)
-{
-    /// <summary>The key of a team: its project's (<see cref="HiddenPipelines.KeyOf"/>) and its id.</summary>
-    public static string KeyOf(string organisation, Guid projectId, Guid teamId) => $"{HiddenPipelines.KeyOf(organisation, projectId)}|{teamId:N}";
-}
+public sealed record ChosenBacklogLevel(string Team, string Level);

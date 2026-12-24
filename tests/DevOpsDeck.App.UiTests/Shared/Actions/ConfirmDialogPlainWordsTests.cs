@@ -136,7 +136,7 @@ public partial class ConfirmDialogPlainWordsTests
             Ask = shell =>
             {
                 var item = new WorkItemSnapshot(4101, 9, "User Story", "Export invoices as CSV", "New", Guid.NewGuid(), "Robin Sample", null, null, null, string.Empty, IsMine: false, HasAssignee: true);
-                _ = shell.Services.Actions.RunAsync(AssignWorkItemToMe.Create(shell.Services.Connection.Current!, item, "alex.example@example.test", null));
+                _ = shell.Services.Actions.RunAsync(AssignWorkItemToMe.Create(shell.Services.Connection.Primary!, item, "alex.example@example.test", null));
                 return Task.CompletedTask;
             },
         },
@@ -357,7 +357,7 @@ public partial class ConfirmDialogPlainWordsTests
     private static (DevOpsDeck.App.Shared.Connection.ActiveConnection Connection, PullRequestSnapshot Pr) Selected(MainWindowViewModel shell)
     {
         var detail = (PullRequestDetailViewModel)((IPanePage)shell.CurrentPage!).SubjectContent!;
-        return (shell.Services.Connection.Current!, detail.Selected!.Snapshot!);
+        return (shell.Services.Connection.Primary!, detail.Selected!.Snapshot!);
     }
 
     // Every string the dialog holds, shown or not: texts, typed values, tooltips and accessible names.

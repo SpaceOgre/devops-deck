@@ -35,7 +35,7 @@ public static class DeploymentsFeature
             "Deployments",
             KindIcons.Deployment,
             RailPlacement.Top,
-            context => new DeploymentsViewModel(context.Services.Connection.Current!, context.Services, context.Panes))
+            context => new DeploymentsViewModel(context.Services.Connection.Primary!, context.Services, context.Panes))
         {
             RequiresConnection = true,
             ListsKinds = [Pipelines.PipelinesFeature.ApprovalItemKind],
@@ -57,7 +57,7 @@ public static class DeploymentsFeature
     // On this page only (AddPageCommands), which exists only with deploy targets: the same condition holds.
     private static IEnumerable<PaletteCommand> Commands(FeatureContext context)
     {
-        if (context.Navigator.CurrentPage is not DeploymentsViewModel page || !IsAvailable(context.Services.Connection.Current))
+        if (context.Navigator.CurrentPage is not DeploymentsViewModel page || !IsAvailable(context.Services.Connection.Primary))
         {
             yield break;
         }

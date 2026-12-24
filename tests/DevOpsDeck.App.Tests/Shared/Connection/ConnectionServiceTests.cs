@@ -67,7 +67,7 @@ public class ConnectionServiceTests
 
         await Assert.That(test.Services.Connection.State).IsEqualTo(ConnectionState.Failed);
         await Assert.That(test.Services.Connection.Error).Contains("did not accept the token");
-        await Assert.That(test.Services.Connection.Current).IsNotNull();
+        await Assert.That(test.Services.Connection.Primary).IsNotNull();
     }
 
     [Test]
@@ -76,7 +76,7 @@ public class ConnectionServiceTests
         using var test = new TestServices(SampleJson.Organisation());
         SampleConnection.Seed(test);
         test.Services.Connection.LoadSaved();
-        var key = test.Services.Connection.Current!.CacheKey;
+        var key = test.Services.Connection.Primary!.CacheKey;
         await test.Snapshots.SetAsync(key, "items", new ItemList([]), test.Time.GetUtcNow(), SyncTestJsonContext.Default.ItemList);
         var changed = 0;
         test.Services.Connection.Changed += (_, _) => changed++;
@@ -86,7 +86,7 @@ public class ConnectionServiceTests
         await Assert.That(test.Secrets.Read("pat/sample-org")).IsNull();
         await Assert.That(test.Services.Settings.Current.Connection).IsNull();
         await Assert.That(await test.Snapshots.GetAsync(key, "items", SyncTestJsonContext.Default.ItemList)).IsNull();
-        await Assert.That(test.Services.Connection.Current).IsNull();
+        await Assert.That(test.Services.Connection.Primary).IsNull();
         await Assert.That(test.Services.Connection.State).IsEqualTo(ConnectionState.NotConnected);
         await Assert.That(changed).IsEqualTo(1);
     }
@@ -97,7 +97,7 @@ public class ConnectionServiceTests
         using var test = new TestServices(SampleJson.Organisation());
         SampleConnection.Seed(test);
         test.Services.Connection.LoadSaved();
-        var key = test.Services.Connection.Current!.CacheKey;
+        var key = test.Services.Connection.Primary!.CacheKey;
         const string other = "https://dev.azure.com/other-org/";
         var now = test.Time.GetUtcNow();
         foreach (var source in new[] { "sprints", "pull-requests", "pipelines" })
@@ -122,7 +122,7 @@ public class ConnectionServiceTests
         using var test = new TestServices(SampleJson.Organisation());
         SampleConnection.Seed(test);
         test.Services.Connection.LoadSaved();
-        var key = test.Services.Connection.Current!.CacheKey;
+        var key = test.Services.Connection.Primary!.CacheKey;
         var fetchStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var options = new SyncSourceOptions("items", TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(5));
@@ -152,7 +152,7 @@ public class ConnectionServiceTests
         using var test = new TestServices(SampleJson.Organisation());
         SampleConnection.Seed(test);
         test.Services.Connection.LoadSaved();
-        var oldKey = test.Services.Connection.Current!.CacheKey;
+        var oldKey = test.Services.Connection.Primary!.CacheKey;
         const string unrelated = "https://dev.azure.com/unrelated-org/";
         var now = test.Time.GetUtcNow();
         await test.Snapshots.SetAsync(oldKey, "pull-requests", new ItemList([]), now, SyncTestJsonContext.Default.ItemList);
@@ -176,7 +176,7 @@ public class ConnectionServiceTests
         await Assert.That(await test.Snapshots.CountAsync(oldKey)).IsEqualTo(0);
         await Assert.That(await test.Snapshots.CountAsync(unrelated)).IsEqualTo(1);
         await Assert.That(test.Sync.RunningCount).IsEqualTo(0);
-        await Assert.That(test.Services.Connection.Current!.CacheKey).IsNotEqualTo(oldKey);
+        await Assert.That(test.Services.Connection.Primary!.CacheKey).IsNotEqualTo(oldKey);
     }
 
     [Test]
@@ -191,10 +191,10 @@ public class ConnectionServiceTests
         var json = JsonSerializer.Serialize(test.Services.Settings.Current, SettingsJsonContext.Default.AppSettings);
         test.Services.Settings.Save(JsonSerializer.Deserialize(json, SettingsJsonContext.Default.AppSettings)!);
 
-        await Assert.That(test.Services.Connection.Current!.Profile.PullRequests).IsEqualTo(defaults);
+        await Assert.That(test.Services.Connection.Primary!.Profile.PullRequests).IsEqualTo(defaults);
         await Assert.That(json).Contains("\"defaultMergeStrategy\": \"rebase\"");
         await Assert.That(test.Services.Connection.LoadSaved()).IsTrue();
-        await Assert.That(test.Services.Connection.Current!.Profile.PullRequests).IsEqualTo(defaults);
+        await Assert.That(test.Services.Connection.Primary!.Profile.PullRequests).IsEqualTo(defaults);
     }
 
     [Test]
@@ -203,7 +203,7 @@ public class ConnectionServiceTests
         using var test = new TestServices(SampleJson.Organisation());
         SampleConnection.Seed(test);
         test.Services.Connection.LoadSaved();
-        var key = test.Services.Connection.Current!.CacheKey;
+        var key = test.Services.Connection.Primary!.CacheKey;
         await test.Snapshots.SetAsync(key, "pull-requests", new ItemList([]), test.Time.GetUtcNow(), SyncTestJsonContext.Default.ItemList);
 
         await test.Services.Connection.SaveAsync(AdoOrganization.Parse("https://dev.azure.com/sample-org"), SampleJson.Token, "Sample Project", _projectId, "Other Team", Guid.NewGuid(), "Test User");
@@ -223,9 +223,9 @@ public class ConnectionServiceTests
 
         var expected = Guid.Parse("0a1b2c3d-0000-4000-8000-000000000001");
         await Assert.That(test.Services.Settings.Current.Connection!.UserId).IsEqualTo(expected);
-        await Assert.That(test.Services.Connection.Current!.UserId).IsEqualTo(expected);
+        await Assert.That(test.Services.Connection.Primary!.UserId).IsEqualTo(expected);
         test.Services.Connection.LoadSaved();
-        await Assert.That(await test.Services.Connection.Current!.GetUserIdAsync()).IsEqualTo(expected);
+        await Assert.That(await test.Services.Connection.Primary!.GetUserIdAsync()).IsEqualTo(expected);
     }
 
     [Test]
@@ -241,7 +241,7 @@ public class ConnectionServiceTests
         await Assert.That(test.Services.Connection.SignedInDescriptor).IsEqualTo("aad.VGVzdC1Vc2Vy");
         await Assert.That(test.Services.Settings.Current.Connection!.UserDescriptor).IsEqualTo("aad.VGVzdC1Vc2Vy");
         test.Services.Connection.LoadSaved();
-        await Assert.That(test.Services.Connection.Current!.UserDescriptor).IsEqualTo("aad.VGVzdC1Vc2Vy");
+        await Assert.That(test.Services.Connection.Primary!.UserDescriptor).IsEqualTo("aad.VGVzdC1Vc2Vy");
         await Assert.That(test.Services.Connection.SignedInDescriptor).IsEqualTo("aad.VGVzdC1Vc2Vy");
     }
 
@@ -251,7 +251,7 @@ public class ConnectionServiceTests
         using var test = new TestServices(SampleJson.Organisation());
         SampleConnection.Seed(test);
         test.Services.Connection.LoadSaved();
-        var connection = test.Services.Connection.Current!;
+        var connection = test.Services.Connection.Primary!;
 
         var first = await connection.GetSignedInUserAsync();
         var second = await connection.GetSignedInUserAsync();
@@ -283,7 +283,7 @@ public class ConnectionServiceTests
         var secrets = new WatchedSecrets(test.Secrets);
         var connection = Service(test, secrets);
         connection.LoadSaved();
-        secrets.OnDelete = key => secrets.Seen.Add($"{key} while {connection.Current!.Organization.Name} is in use");
+        secrets.OnDelete = key => secrets.Seen.Add($"{key} while {connection.Primary!.Organization.Name} is in use");
 
         var left = await SaveOtherAsync(connection);
 
@@ -297,14 +297,14 @@ public class ConnectionServiceTests
         using var test = new TestServices(SampleJson.Organisation());
         SampleConnection.Seed(test);
         test.Services.Connection.LoadSaved();
-        var before = test.Services.Connection.Current!;
+        var before = test.Services.Connection.Primary!;
         await test.Snapshots.SetAsync(before.CacheKey, "pull-requests", new ItemList([]), test.Time.GetUtcNow(), SyncTestJsonContext.Default.ItemList);
         File.Delete(test.Services.Paths.SettingsFile);
         Directory.CreateDirectory(test.Services.Paths.SettingsFile);
 
         await Assert.That(() => SaveOtherAsync(test.Services.Connection)).ThrowsException();
 
-        await Assert.That(test.Services.Connection.Current).IsSameReferenceAs(before);
+        await Assert.That(test.Services.Connection.Primary).IsSameReferenceAs(before);
         await Assert.That(test.Secrets.Read("pat/sample-org") == SampleJson.Token).IsTrue();
         await Assert.That(test.Secrets.Read("pat/other-org") is null).IsTrue();
         await Assert.That(await test.Snapshots.CountAsync(before.CacheKey)).IsEqualTo(1);
@@ -331,13 +331,13 @@ public class ConnectionServiceTests
         var secrets = new WatchedSecrets(test.Secrets) { OnDelete = _ => throw new SecretStoreException("locked") };
         var connection = Service(test, secrets);
         connection.LoadSaved();
-        var oldKey = connection.Current!.CacheKey;
+        var oldKey = connection.Primary!.CacheKey;
         await test.Snapshots.SetAsync(oldKey, "pull-requests", new ItemList([]), test.Time.GetUtcNow(), SyncTestJsonContext.Default.ItemList);
 
         var left = await SaveOtherAsync(connection);
 
         await Assert.That(left).StartsWith("You are connected to other-org, but this of sample-org could not be removed from this computer: its token");
-        await Assert.That(connection.Current!.Organization.Name).IsEqualTo("other-org");
+        await Assert.That(connection.Primary!.Organization.Name).IsEqualTo("other-org");
         await Assert.That(await test.Snapshots.CountAsync(oldKey)).IsEqualTo(0);
     }
 

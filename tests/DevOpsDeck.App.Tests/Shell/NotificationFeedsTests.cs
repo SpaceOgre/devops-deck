@@ -33,7 +33,7 @@ public class NotificationFeedsTests
         using var fixtures = new DefaultFixtures();
         using var test = fixtures.Services();
         test.Services.Connection.LoadSaved();
-        var connection = test.Services.Connection.Current!;
+        var connection = test.Services.Connection.Primary!;
         using var service = new NotificationService(Feeds(), test.Services, new RecordingNavigator());
 
         service.Start();
@@ -77,7 +77,7 @@ public class NotificationFeedsTests
         using var fixtures = new DefaultFixtures();
         using var test = fixtures.Services();
         test.Services.Connection.LoadSaved();
-        var connection = test.Services.Connection.Current!;
+        var connection = test.Services.Connection.Primary!;
         using var pullRequests = PullRequestLists.Acquire(connection, test.Services.Sync);
         using var runs = PipelineRunLists.Acquire(connection, test.Services.Sync, test.Services.Settings);
         using var approvals = ApprovalLists.Acquire(connection, test.Services.Sync);
@@ -115,7 +115,7 @@ public class NotificationFeedsTests
         using var fixtures = new DefaultFixtures();
         using var test = fixtures.Services();
         test.Services.Connection.LoadSaved();
-        var connection = test.Services.Connection.Current!;
+        var connection = test.Services.Connection.Primary!;
         var visibility = test.Services.Sync.Visibility;
         visibility.BatterySaver = () => batterySaver;
         using var service = new NotificationService(Feeds(), test.Services, new RecordingNavigator());
@@ -158,7 +158,7 @@ public class NotificationFeedsTests
         using var fixtures = new DefaultFixtures();
         using var test = fixtures.Services();
         test.Services.Connection.LoadSaved();
-        var connection = test.Services.Connection.Current!;
+        var connection = test.Services.Connection.Primary!;
         using var lists = PullRequestLists.Acquire(connection, test.Services.Sync);
         lists.IsPageVisible = true;
         using var feed = PullRequestNotifications.Feeds().Single(f => f.Kind == NotificationKind.ReviewRequested)
@@ -194,7 +194,7 @@ public class NotificationFeedsTests
         using var fixtures = new DefaultFixtures();
         using var test = fixtures.Services();
         test.Services.Connection.LoadSaved();
-        var connection = test.Services.Connection.Current!;
+        var connection = test.Services.Connection.Primary!;
         using var lease = PullRequestLists.Acquire(connection, test.Services.Sync);
         var first = await lease.Value.CreatedSource.ParkedAsync(0);
         await lease.Value.ReviewingSource.ParkedAsync(0);
@@ -214,7 +214,7 @@ public class NotificationFeedsTests
         using var fixtures = new DefaultFixtures();
         using var test = fixtures.Services();
         test.Services.Connection.LoadSaved();
-        var connection = test.Services.Connection.Current!;
+        var connection = test.Services.Connection.Primary!;
         using var service = new NotificationService(Feeds(), test.Services, new RecordingNavigator());
         service.Start();
         test.Services.Settings.Update(s => s with { Notifications = new NotificationSettings(true) });
@@ -263,7 +263,7 @@ public class NotificationFeedsTests
         using var fixtures = new DefaultFixtures();
         using var test = fixtures.Services();
         test.Services.Connection.LoadSaved();
-        var connection = test.Services.Connection.Current!;
+        var connection = test.Services.Connection.Primary!;
         using var lists = PullRequestLists.Acquire(connection, test.Services.Sync);
         await lists.Value.CreatedSource.ParkedAsync(0);
 

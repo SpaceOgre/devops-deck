@@ -32,7 +32,7 @@ public class MergeQueueRowLayoutTests
             using var fixtures = new DefaultFixtures();
             using var test = fixtures.Services();
             test.Services.Connection.LoadSaved();
-            using var page = new MergeQueueViewModel(test.Services.Connection.Current!, test.Services);
+            using var page = new MergeQueueViewModel(test.Services.Connection.Primary!, test.Services);
             page.OnShown();
             await page.WhenLoadedAsync();
             Dispatcher.UIThread.RunJobs();

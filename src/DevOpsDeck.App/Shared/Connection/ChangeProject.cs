@@ -19,7 +19,7 @@ public sealed partial class ChangeProjectPrompt(ConnectionService connection, Co
     /// <summary>Opens the dialog for the current connection; true once another project or team is in use, false when it was closed.</summary>
     public async Task<bool> AskAsync()
     {
-        if (IsOpen || connection.Current is not { } current)
+        if (IsOpen || connection.Primary is not { } current)
         {
             return false;
         }
@@ -170,7 +170,7 @@ public sealed partial class ChangeProjectViewModel : ObservableObject
             _saving = IsSaving = false;
         }
 
-        if (changed || !ReferenceEquals(_current, _connection.Current))
+        if (changed || !ReferenceEquals(_current, _connection.Primary))
         {
             _completed.TrySetResult(changed);
         }
