@@ -26,7 +26,6 @@ internal static class Program
     {
         var own = File.ReadLines(_exe, Encoding.Latin1).Last().Split(' ');
         _version = own[0];
-        DiskRetry.Limit = TimeSpan.FromSeconds(Limit("SWAP_DISK", 10));
         var start = new AppStart(_exe, _version, Environment.GetEnvironmentVariable("SWAP_OWN_BUILD") is null, _settings, _identity, Tell, Done);
         if (args is [InstallerProcess.Argument])
         {
@@ -227,6 +226,11 @@ internal static class Program
         if (Is("SWAP_WAIT_AT"))
         {
             WaitForTest();
+            if (Environment.GetEnvironmentVariable("SWAP_REFUSED") is not null)
+            {
+                // The test has put something in the way of what comes next.
+                DiskRetry.GiveUpOnce();
+            }
         }
 
         if (Is("SWAP_CUT_AT") && !File.Exists(Path.Combine(_root, "cut")))

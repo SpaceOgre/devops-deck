@@ -92,12 +92,27 @@ internal sealed class SwapTrial : IDisposable
     public void Move()
     {
         var to = _folder.File("moved");
-        Directory.Move(Program, to);
+        DiskRetry.Run(() => Directory.Move(Program, to));
         Program = to;
     }
 
     /// <summary>Lets go on what waits at the step that <c>SWAP_WAIT_AT</c> names.</summary>
     public void GoOn() => _goOn.Set();
+
+    public const string Taken = "taken";
+
+    /// <summary>A scanner takes the exe away. A running one can be renamed, not deleted.</summary>
+    public void TakeExe() => DiskRetry.Run(() => File.Move(Path.Combine(Program, AppFiles.Exe), Path.Combine(Program, Taken)));
+
+    public void GiveExeBack() => DiskRetry.Run(() => File.Move(Path.Combine(Program, Taken), Path.Combine(Program, AppFiles.Exe)));
+
+    /// <summary>Holds a file as another program does, once nobody else does.</summary>
+    public static FileStream Open(string path, FileAccess access, FileShare share)
+    {
+        FileStream? held = null;
+        DiskRetry.Run(() => held = new FileStream(path, FileMode.Open, access, share));
+        return held!;
+    }
 
     /// <summary>What waits, waits again.</summary>
     public void Hold() => _goOn.Reset();

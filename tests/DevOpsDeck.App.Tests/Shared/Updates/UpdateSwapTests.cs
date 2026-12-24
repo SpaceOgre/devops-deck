@@ -188,6 +188,21 @@ public sealed class UpdateSwapTests : IDisposable
     }
 
     [Test]
+    public async Task A_change_that_is_refused_is_tried_again()
+    {
+        var tries = 0;
+        DiskRetry.Run(() =>
+        {
+            if (++tries < 3)
+            {
+                throw new IOException("Held.");
+            }
+        });
+
+        await Assert.That(tries).IsEqualTo(3);
+    }
+
+    [Test]
     public async Task Only_the_time_in_which_the_computer_was_awake_counts()
     {
         var awake = new AwakeTime(5000);

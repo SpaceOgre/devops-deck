@@ -6,10 +6,18 @@ namespace DevOpsDeck.App.Shared.Updates;
 /// </summary>
 internal static class DiskRetry
 {
-    /// <summary>How long. Set only by the tests' own app.</summary>
-    public static TimeSpan Limit { get; set; } = TimeSpan.FromSeconds(10);
+    /// <summary>How long.</summary>
+    public static readonly TimeSpan Limit = TimeSpan.FromSeconds(10);
+
+    private static int _givesUp;
 
     private static readonly TimeSpan _pause = TimeSpan.FromMilliseconds(100);
+
+    /// <summary>
+    /// The next change that is refused is not tried again, and those after it are: for the tests' own app, which knows that what
+    /// is in the way stays there. A short limit instead would also end what waits for a scanner.
+    /// </summary>
+    internal static void GiveUpOnce() => _givesUp = 1;
 
     /// <summary>Runs <paramref name="change"/>; its last failure is thrown.</summary>
     public static void Run(Action change, TimeSpan? limit = null)
@@ -23,7 +31,7 @@ internal static class DiskRetry
                 return;
             }
             catch (Exception ex) when (ex is UnauthorizedAccessException or IOException and not (FileNotFoundException or DirectoryNotFoundException)
-                && !IsFull(ex) && Environment.TickCount64 - started < (limit ?? Limit).TotalMilliseconds)
+                && !IsFull(ex) && Interlocked.Exchange(ref _givesUp, 0) == 0 && Environment.TickCount64 - started < (limit ?? Limit).TotalMilliseconds)
             {
                 Thread.Sleep(_pause);
             }

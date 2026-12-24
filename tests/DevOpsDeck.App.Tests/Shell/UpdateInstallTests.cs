@@ -202,12 +202,11 @@ public class UpdateInstallTests
         using var trial = new SwapTrial("crash-later");
         trial.Update();
         await trial.UntilSaidAsync("1.2.0 up");
-        // A running exe can be renamed, not deleted.
-        File.Move(Path.Combine(trial.Program, AppFiles.Exe), Path.Combine(trial.Program, "taken"));
+        trial.TakeExe();
         trial.GoOn();
         await trial.UntilSaidAsync("1.1.0 tells DidNotStart");
         await trial.CloseAsync();
-        File.Delete(Path.Combine(trial.Program, "taken"));
+        DiskRetry.Run(() => File.Delete(Path.Combine(trial.Program, SwapTrial.Taken)));
 
         await Assert.That(Starts(trial)).IsEqualTo(1);
         await SameDataAsync(trial, "1.1.0");
@@ -221,11 +220,11 @@ public class UpdateInstallTests
         using var trial = new SwapTrial().With("SWAP_WAIT_AT", gone);
         trial.Update();
         await trial.UntilAsync(() => trial.Steps.Contains(gone), gone);
-        File.Move(Path.Combine(trial.Program, AppFiles.Exe), Path.Combine(trial.Program, "taken"));
+        trial.TakeExe();
         trial.GoOn();
         await trial.UntilSaidAsync("1.2.0 up");
         await trial.CloseAsync();
-        File.Delete(Path.Combine(trial.Program, "taken"));
+        DiskRetry.Run(() => File.Delete(Path.Combine(trial.Program, SwapTrial.Taken)));
 
         await SameDataAsync(trial, "1.2.0");
     }
@@ -236,12 +235,12 @@ public class UpdateInstallTests
     [Arguments("replacing", nameof(SwapOutcome.NotWritten))]
     public async Task A_disk_that_refuses_the_state_or_the_rename_leaves_the_old_version(string after, string? tells)
     {
-        using var trial = new SwapTrial().With("SWAP_WAIT_AT", after).With("SWAP_DISK", "0.2");
+        using var trial = new SwapTrial().With("SWAP_WAIT_AT", after).With("SWAP_REFUSED", "1");
         trial.Update();
         await trial.UntilAsync(() => trial.Steps.Contains(after), after);
         // A folder with the name of the file that is written, or another program that holds the exe.
         var inTheWay = Path.Combine(trial.Program, SwapFile.Name + ".part");
-        using (var held = tells is null ? null : new FileStream(Path.Combine(trial.Program, AppFiles.Exe), FileMode.Open, FileAccess.Read, FileShare.Read))
+        using (var held = tells is null ? null : SwapTrial.Open(Path.Combine(trial.Program, AppFiles.Exe), FileAccess.Read, FileShare.Read))
         {
             if (tells is null)
             {
@@ -259,7 +258,6 @@ public class UpdateInstallTests
             Directory.Delete(inTheWay);
         }
 
-        trial.Without("SWAP_DISK");
         await RunOnceAsync(trial);
         await Assert.That(trial.Said.Where(l => l.Contains(" tells ", StringComparison.Ordinal))).IsEquivalentTo([$"1.1.0 tells {tells ?? Interrupted}"]);
         await SameDataAsync(trial, "1.1.0");
@@ -291,17 +289,16 @@ public class UpdateInstallTests
     [Test]
     public async Task A_new_version_that_cannot_read_the_state_says_all_the_same_that_it_works()
     {
-        using var trial = new SwapTrial().With("SWAP_WAIT_AT", "placed the new exe").With("SWAP_DISK", "0.2").With("SWAP_START", "5");
+        using var trial = new SwapTrial().With("SWAP_WAIT_AT", "placed the new exe").With("SWAP_START", "5");
         trial.Update();
         await trial.UntilAsync(() => trial.Steps.Contains("placed the new exe"), "the new exe");
-        using (new FileStream(Path.Combine(trial.Program, SwapFile.Name), FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        using (SwapTrial.Open(Path.Combine(trial.Program, SwapFile.Name), FileAccess.ReadWrite, FileShare.None))
         {
             trial.GoOn();
             await trial.UntilSaidAsync("1.2.0 up");
         }
 
         await trial.CloseAsync();
-        trial.Without("SWAP_DISK");
         await RunOnceAsync(trial);
 
         // Two starts: the update's and the last one's. None was ended, and nothing was put back.
@@ -470,11 +467,12 @@ public class UpdateInstallTests
     [Arguments("full disk", nameof(SwapOutcome.NotWritten))]
     public async Task An_exe_that_cannot_be_replaced_stays_and_the_person_is_told(string why, string outcome)
     {
-        using var trial = new SwapTrial().With("SWAP_CLOSE", "1").With("SWAP_DISK", "0.2");
+        using var trial = new SwapTrial();
         var exe = Path.Combine(trial.Program, AppFiles.Exe);
         switch (why)
         {
             case "runs elsewhere":
+                trial.With("SWAP_CLOSE", "1");
                 // Another person's, or another session's: it is no part of this one's single instance.
                 using (trial.With("SWAP_IDENTITY", $"DevOpsDeck.SwapTrial.{Guid.NewGuid():N}").Start())
                 {
@@ -484,6 +482,8 @@ public class UpdateInstallTests
                 trial.Without("SWAP_IDENTITY");
                 break;
             case "read-only exe":
+                // The same limit is for the app to be gone, which a busy computer needs some time for.
+                trial.With("SWAP_CLOSE", "5");
                 File.SetAttributes(exe, FileAttributes.ReadOnly);
                 break;
             default:
@@ -495,9 +495,7 @@ public class UpdateInstallTests
         await trial.UntilSaidAsync($"1.1.0 tells {outcome}");
         await trial.CloseAsync();
         File.SetAttributes(exe, FileAttributes.Normal);
-        // On a busy computer the short limits may leave the deleting to the next start.
         trial.Without("SWAP_FAIL_AT");
-        trial.Without("SWAP_DISK");
         await RunOnceAsync(trial);
 
         await SameDataAsync(trial, "1.1.0");
@@ -530,13 +528,11 @@ public class UpdateInstallTests
 
         // What was in the way of putting it back is gone. The first installer still runs, from the new version's folder.
         trial.Without("SWAP_FAIL_AT");
-        trial.With("SWAP_DISK", "1");
         using var meanwhile = trial.Start("click", OtherClick);
         await trial.UntilSaidAsync($"1.1.0 received {OtherClick}");
         trial.CloseBox();
         await trial.UntilSaidAsync($"1.1.0 received {Click}");
         await trial.CloseAsync();
-        trial.Without("SWAP_DISK");
         await RunOnceAsync(trial);
 
         await SameDataAsync(trial, "1.1.0");
@@ -564,7 +560,7 @@ public class UpdateInstallTests
     [Test]
     public async Task While_an_app_of_another_folder_is_open_it_ends_and_says_so()
     {
-        using var trial = new SwapTrial("crash").With("SWAP_CLOSE", "1").With("SWAP_SLOW", "1.2.0");
+        using var trial = new SwapTrial("crash").With("SWAP_CLOSE", "5").With("SWAP_SLOW", "1.2.0");
         trial.Update();
         await trial.UntilSaidAsync("1.2.0 is slow");
         using (trial.TakePlace())
@@ -603,17 +599,16 @@ public class UpdateInstallTests
     [Test]
     public async Task An_old_version_that_does_not_start_after_it_was_put_back_is_said()
     {
-        using var trial = new SwapTrial("crash").With("SWAP_WAIT_AT", "put back the old exe").With("SWAP_DISK", "0.2");
+        using var trial = new SwapTrial("crash").With("SWAP_WAIT_AT", "put back the old exe");
         trial.Update();
         await trial.UntilAsync(() => trial.Steps.Contains("put back the old exe"), "the old exe");
-        File.Move(Path.Combine(trial.Program, AppFiles.Exe), Path.Combine(trial.Program, "taken"));
+        trial.TakeExe();
         trial.GoOn();
         await trial.UntilAsync(() => trial.Said.Any(l => l.Contains(" box: ", StringComparison.Ordinal)), "the message");
         await trial.CloseAsync();
 
         await Assert.That(trial.Said[^1]).StartsWith("1.2.0 box: DevOpsDeck could not be started: its file is gone or blocked");
-        File.Move(Path.Combine(trial.Program, "taken"), Path.Combine(trial.Program, AppFiles.Exe));
-        trial.Without("SWAP_DISK");
+        trial.GiveExeBack();
         await RunOnceAsync(trial);
         await Assert.That(trial.Said).Contains("1.1.0 tells DidNotStart");
         await SameDataAsync(trial, "1.1.0");
@@ -625,11 +620,11 @@ public class UpdateInstallTests
     [Arguments(false)]
     public async Task Without_a_copy_of_the_settings_nothing_is_replaced(bool isLocked)
     {
-        using var trial = new SwapTrial().With("SWAP_WAIT_AT", "brought the new exe").With("SWAP_DISK", "0.2");
+        using var trial = new SwapTrial().With("SWAP_WAIT_AT", "brought the new exe").With("SWAP_REFUSED", "1");
         trial.Update();
         await trial.UntilAsync(() => trial.Steps.Contains("brought the new exe"), "the new exe");
         var inTheWay = trial.SettingsFile + ".before-update.part";
-        using (isLocked ? new FileStream(trial.SettingsFile, FileMode.Open, FileAccess.ReadWrite, FileShare.None) : null)
+        using (isLocked ? SwapTrial.Open(trial.SettingsFile, FileAccess.ReadWrite, FileShare.None) : null)
         {
             if (!isLocked)
             {
@@ -641,7 +636,6 @@ public class UpdateInstallTests
         }
 
         await trial.CloseAsync();
-        trial.Without("SWAP_DISK");
         await RunOnceAsync(trial);
 
         await Assert.That(trial.Steps).DoesNotContain("copied the settings");
@@ -654,7 +648,7 @@ public class UpdateInstallTests
     {
         const string Newer = """{ "theme": "Light" }""";
         const string Own = """{ "theme": "System" }""";
-        using var trial = new SwapTrial("crash-later").With("SWAP_DISK", "0.2");
+        using var trial = new SwapTrial("crash-later").With("SWAP_WAIT_AT", "decided to put back").With("SWAP_REFUSED", "1");
         trial.Update();
         await trial.UntilSaidAsync("1.2.0 up");
         await File.WriteAllTextAsync(trial.SettingsFile, Newer);
@@ -667,7 +661,6 @@ public class UpdateInstallTests
 
         Directory.Delete(inTheWay);
         await File.WriteAllTextAsync(trial.SettingsFile, Own);
-        trial.Without("SWAP_DISK");
         await RunOnceAsync(trial);
         await Assert.That(await File.ReadAllTextAsync(trial.SettingsFile)).IsEqualTo(Own);
         await Assert.That(trial.Wrong("1.1.0")).IsEmpty();
