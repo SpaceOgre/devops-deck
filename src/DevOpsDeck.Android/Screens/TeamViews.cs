@@ -1,0 +1,466 @@
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Layout;
+using Avalonia.Media;
+using DevOpsDeck.App.Features.Deployments;
+using DevOpsDeck.App.Shared.Design;
+using DevOpsDeck.Phone;
+using DevOpsDeck.Phone.Connection;
+using DevOpsDeck.Phone.Team;
+using DevOpsDeck.PhoneUi.Controls;
+
+namespace DevOpsDeck.PhoneUi.Screens;
+
+/// <summary>What the Pipelines place has over its content: its name, and the tabs that the team profile gives.</summary>
+internal static class PipelinesTop
+{
+    internal static StackPanel Build(Shell shell, PhoneSession session, PlaceLineView line, Panel says)
+    {
+        var header = Ui.Column(0, PlaceHeader.Build(shell, Place.Pipelines, line));
+        if (session.Team is { } team)
+        {
+            header.Children.Add(Ui.Tabs([.. team.Tabs.Select(t => t.ToString())], team.Tabs.TakeWhile(t => t != team.Tab).Count(), i =>
+            {
+                team.Show(team.Tabs[i]);
+                shell.FollowTab();
+            }));
+        }
+
+        header.Children.Add(says);
+        header.MaxWidth = Sizes.Reading;
+        return header;
+    }
+
+    /// <summary>Whether a view made for <paramref name="tab"/> of <paramref name="team"/> is still the one to show.</summary>
+    internal static bool IsShown(PhoneSession session, TeamPages? team, PipelinesTab tab) =>
+        ReferenceEquals(session.Team, team) && (team?.Tab ?? PipelinesTab.Runs) == tab;
+
+    /// <summary>What is said under a failure while something older is shown, or nothing is.</summary>
+    internal static string? After(Trouble trouble, string? readAt) => trouble.Kind switch
+    {
+        TroubleKind.NoNetwork when readAt is not null => $"This is from {readAt}.",
+        TroubleKind.NoNetwork => "Pull down to try again.",
+        _ => null,
+    };
+}
+
+/// <summary>The Deployments tab: a card for each app, with what runs in each environment and what is on its way.</summary>
+internal sealed class DeploymentsView : ScreenView
+{
+    private readonly Shell _shell;
+    private readonly PhoneSession _session;
+    private readonly TeamPages _team;
+    private readonly DeploymentsPage _page;
+    private readonly PlaceLineView _line = new();
+    private readonly StackPanel _says = new();
+    private readonly StackPanel _body;
+
+    internal DeploymentsView(Shell shell, PhoneSession session, TeamPages team)
+    {
+        (_shell, _session, _team, _page) = (shell, session, team, team.Deployments!);
+        Children.Add(PipelinesTop.Build(shell, session, _line, _says));
+        (var whole, _body) = Scrolled(_page.RefreshAsync);
+        Children.Add(whole.At(row: 1));
+        _page.Changed += Draw;
+        AgeText.Moved += _page.Tell;
+        Draw();
+    }
+
+    internal override bool IsOf(Screen screen) =>
+        screen is PlaceScreen { Place: Place.Pipelines } && PipelinesTop.IsShown(_session, _team, PipelinesTab.Deployments);
+
+    internal override void Opened()
+    {
+        _page.Tell();
+        _ = _page.OpenAsync();
+    }
+
+    internal override void Closed()
+    {
+        _page.Changed -= Draw;
+        AgeText.Moved -= _page.Tell;
+    }
+
+    private void Draw()
+    {
+        var load = _page.Runs;
+        _line.Line = _page.Line;
+        var at = load.ReadAt is { } read ? Trouble.Clock(read, _session.Time) : null;
+        var trouble = load.IsReading && at is null ? null : load.Trouble;
+        Fill(_says, Says(load.IsSlow, trouble is null ? null : Part("trouble", [trouble, at], () => TroubleBanner(trouble, PipelinesTop.After(trouble, at)))));
+
+        if (load.Value is null)
+        {
+            Fill(_body, trouble is null ? [Part("no value", [load.IsReading], () => Line(load.IsReading ? "Reading" : "Not read yet"))] : []);
+            return;
+        }
+
+        var width = Cards.BadgeWidth(_page.Apps.SelectMany(a => a.Rows).Select(r => r.Environment));
+        Fill(_body, [.. _page.Apps.SelectMany(app => new[]
+        {
+            Part($"name {app.Name}", [], () => Heading(app.Name)),
+            Part($"app {app.Name}", [width, .. app.Rows.Select(r => (r.Spoken, r.Status, r.Card.RunId))], () => Cards.Of([.. app.Rows.Select((r, i) => Row(r, width, i == 0))])),
+        })]);
+    }
+
+    private static Border Heading(string name)
+    {
+        var words = Ui.Text(name, bold: true);
+        AutomationProperties.SetHeadingLevel(words, 2);
+        return Ui.Padded(words, Sizes.IconGap, 0);
+    }
+
+    private Control Row(DeploymentRow row, double width, bool isFirst)
+    {
+        var card = row.Card;
+        var words = Ui.Column(Sizes.SmallGap, Ui.Wrapped(Ui.Text(card.Version, bold: true), Ui.Text(card.Since, TextSize.Small, "Text.Muted")));
+        foreach (var line in card.Lines)
+        {
+            words.Children.Add(Ui.Small(line.IsNote ? line.Text : $"{line.Label} {line.Text}", Colour(line)));
+        }
+
+        if (card.ShareText is { } share)
+        {
+            words.Children.Add(Ui.Small(share));
+        }
+
+        return Cards.Row(row.Environment, width, words, row.Status, row.Spoken, isFirst, row.Opens is { } screen ? () => _shell.Navigation.Push(screen) : null);
+    }
+
+    private static string Colour(DeploymentCardLine line) =>
+        line.IsFailed || line.IsRunning || line.IsWaiting ? $"Status.{line.Tone}.Foreground" : "Text.Muted";
+}
+
+/// <summary>The Releases tab: the versions of each sprint, with what became of them in every environment.</summary>
+internal sealed class ReleasesView : ScreenView
+{
+    /// <summary>The most of the screen's width that a column for each environment may take.</summary>
+    private const double MostForColumns = 0.55;
+
+    private readonly Shell _shell;
+    private readonly PhoneSession _session;
+    private readonly TeamPages _team;
+    private readonly ReleasesPage _page;
+    private readonly PlaceLineView _line = new();
+    private readonly StackPanel _says = new();
+    private readonly StackPanel _body;
+
+    internal ReleasesView(Shell shell, PhoneSession session, TeamPages team)
+    {
+        (_shell, _session, _team, _page) = (shell, session, team, team.Releases!);
+        Children.Add(PipelinesTop.Build(shell, session, _line, _says));
+        (var whole, _body) = Scrolled(_page.RefreshAsync);
+        Children.Add(whole.At(row: 1));
+        _body.SizeChanged += (_, e) =>
+        {
+            if (e.WidthChanged)
+            {
+                Draw();
+            }
+        };
+        _page.Changed += Draw;
+        Draw();
+    }
+
+    internal override bool IsOf(Screen screen) =>
+        screen is PlaceScreen { Place: Place.Pipelines } && PipelinesTop.IsShown(_session, _team, PipelinesTab.Releases);
+
+    internal override void Opened() => _ = _page.OpenAsync();
+
+    internal override void Closed() => _page.Changed -= Draw;
+
+    private void Draw()
+    {
+        var versions = _page.Versions;
+        var runs = _page.Deployments?.Runs;
+        _line.Line = _page.Line;
+        var at = _page.ReadAt is { } read ? Trouble.Clock(read, _session.Time) : null;
+        var isFirst = versions.IsReading && at is null;
+        var trouble = isFirst ? null : versions.Trouble ?? (runs is { IsReading: false } ? runs.Trouble : null);
+        Fill(_says, Says(versions.IsSlow || runs?.IsSlow == true, trouble is null ? null : Part("trouble", [trouble, at], () => TroubleBanner(trouble, PipelinesTop.After(trouble, at)))));
+
+        if (_page.Groups is not { } groups)
+        {
+            var isReading = versions.IsReading || runs?.IsReading == true;
+            Fill(_body, trouble is null || isReading ? [Part("no value", [isReading], () => Line(isReading ? "Reading" : "Not read yet"))] : []);
+            return;
+        }
+
+        // A column for each environment while they have room, else each is named under its version: no name is ever cut.
+        var environments = _page.Environments;
+        var badge = Math.Max(Cards.BadgeWidth(environments), Sizes.Icon);
+        var width = _body.Bounds.Width;
+        double? column = environments.Count > 0 && environments.Count * (badge + Sizes.Gap) <= width * MostForColumns ? badge : null;
+
+        List<Control> parts = [];
+        if (_page.NotKnown is { } unknown)
+        {
+            parts.Add(Part("not known", [unknown], () => Line(unknown)));
+        }
+
+        if ((_page.None ?? _page.NoTags) is { } none)
+        {
+            parts.Add(Part("none", [none], () => Line(none)));
+        }
+
+        if (_page.CanShowEarlier)
+        {
+            parts.Add(Part("earlier", [], () => More("Show an earlier sprint", _page.ShowEarlier)));
+        }
+
+        foreach (var group in groups)
+        {
+            parts.Add(Part($"group {group.Sprint}", [group.Title, group.Phase, group.Dates, group.Note, column, .. environments], () => Heading(group, column, environments)));
+            if (group.Empty is { } empty && group.Rows.Count == 0)
+            {
+                parts.Add(Part($"empty {group.Sprint}", [empty], () => Line(empty)));
+            }
+
+            parts.AddRange(group.Rows.Select(r => Row(group, r, column)));
+            if (group.Hotfixes.Count > 0)
+            {
+                parts.Add(Part($"hotfixes {group.Sprint}", [], () => Ui.Section("Older versions", "Hotfixes")));
+                parts.AddRange(group.Hotfixes.Select(r => Row(group, r, column)));
+            }
+
+            if (group.Hidden > 0)
+            {
+                parts.Add(Part($"hidden {group.Sprint}", [group.Hidden], () => More(
+                    group.Hidden == 1 ? "Show 1 older version" : $"Show {Ui.Count(group.Hidden)} older versions", () => _page.ShowAll(group.Sprint))));
+            }
+        }
+
+        if (_page.CanShowLater)
+        {
+            parts.Add(Part("later", [], () => More("Show a later sprint", _page.ShowLater)));
+        }
+
+        if (_page.Cut is { } cut)
+        {
+            parts.Add(Part("cut", [cut], () => Line(cut)));
+        }
+
+        Fill(_body, parts);
+    }
+
+    private static Control More(string text, Action show)
+    {
+        var button = Ui.Flat(Ui.Text(text, colour: "Text.Accent"), show, text);
+        button.Margin = new Thickness(Sizes.SmallGap);
+        button.HorizontalAlignment = HorizontalAlignment.Left;
+        return button;
+    }
+
+    private static Border Heading(ReleaseGroup group, double? column, IReadOnlyList<EnvironmentName> environments)
+    {
+        var title = Ui.Text(group.Title, bold: true);
+        AutomationProperties.SetHeadingLevel(title, 2);
+        var words = Ui.Column(2, title);
+        words.Children.AddRange(new[] { group.Phase, group.Dates, group.Note }.Where(t => !string.IsNullOrEmpty(t)).Select((t, i) => Ui.Small(t!, i == 0 ? "Text.Secondary" : "Text.Muted")));
+        var row = Columns(words, column, [.. environments.Select(Cards.Environment)]);
+        return new Border { Child = row, Padding = new Thickness(Sizes.Edge, 18, Sizes.Edge, Sizes.Gap), BorderThickness = new Thickness(0, 0, 0, 1) }
+            .Token(Border.BorderBrushProperty, "Border.Subtle");
+    }
+
+    private Control Row(ReleaseGroup group, ReleaseRow row, double? column) => Part($"version {group.Sprint} {row.Key}", [row.Spoken, column], () =>
+    {
+        var words = Ui.Column(2, Ui.Text(row.Name, colour: row.IsNext ? "Text.Secondary" : "Text.Primary", bold: true), Ui.Small(row.Note));
+        if (column is null && row.Cells.Count > 0)
+        {
+            var cells = Ui.Wrapped([.. row.Cells.Select(Cell)]);
+            cells.ItemSpacing = Sizes.IconGap;
+            words.Children.Add(cells);
+        }
+
+        var content = Ui.Beside(Ui.Icon("Icon.Release", colour: row.IsNext ? "Text.Muted" : "Text.Secondary"), words);
+        return Ui.RowOf(Columns(content, column, [.. row.Cells.Select(c => Cards.Sign(c.Status))]), row.Spoken, () => _shell.Navigation.Push(row.Opens));
+    });
+
+    private static Control Cell(ReleaseCell cell)
+    {
+        var name = new DockPanel { HorizontalSpacing = Sizes.SmallGap };
+        var sign = Cards.Sign(cell.Status);
+        DockPanel.SetDock(sign, Dock.Left);
+        name.Children.Add(sign);
+        name.Children.Add(Ui.Small(cell.Environment.Name, "Text.Secondary"));
+        return name;
+    }
+
+    private static Grid Columns(Control words, double? width, IReadOnlyList<Control> cells)
+    {
+        var grid = new Grid { ColumnSpacing = Sizes.Gap, ColumnDefinitions = [new ColumnDefinition(1, GridUnitType.Star)] };
+        grid.Children.Add(words);
+        if (width is not { } column)
+        {
+            return grid;
+        }
+
+        foreach (var cell in cells)
+        {
+            grid.ColumnDefinitions.Add(new ColumnDefinition(column, GridUnitType.Pixel));
+            cell.HorizontalAlignment = HorizontalAlignment.Center;
+            grid.Children.Add(cell.At(column: grid.ColumnDefinitions.Count - 1));
+        }
+
+        return grid;
+    }
+}
+
+/// <summary>A version: what waits for me, where it is, and the work items it has.</summary>
+internal sealed class ReleaseView : ScreenView
+{
+    private readonly Shell _shell;
+    private readonly PhoneSession _session;
+    private readonly TeamPages? _team;
+    private readonly string _version;
+    private readonly ReleasePage? _page;
+    private readonly Border _header = new();
+    private readonly StackPanel _body;
+
+    internal ReleaseView(Shell shell, PhoneSession session, string version)
+    {
+        (_shell, _session, _team, _version) = (shell, session, session.Team, version);
+        _page = session.Team?.Release(version);
+        Children.Add(_header);
+        (var whole, _body) = Scrolled(() => _page?.RefreshAsync() ?? Task.CompletedTask);
+        Children.Add(whole.At(row: 1));
+        if (_page is null)
+        {
+            // It was open when the profile was removed, or replaced by one without versions.
+            _header.Child = ItemHeader.Build(shell, "Release", version, null);
+            Fill(_body, Line("Versions need your team's profile. Settings has it."));
+            return;
+        }
+
+        _page.Changed += Draw;
+        Draw();
+    }
+
+    internal override bool ShowsPlaces => false;
+
+    internal override bool IsOf(Screen screen) => screen is ReleaseScreen { Version: var version } && version == _version && ReferenceEquals(_team, _session.Team);
+
+    internal override void Opened() => _ = _page?.OpenAsync();
+
+    internal override void Closed()
+    {
+        if (_page is not null)
+        {
+            _page.Changed -= Draw;
+        }
+    }
+
+    private void Draw()
+    {
+        var page = _page!;
+        var releases = page.Releases;
+        var runs = releases.Deployments?.Runs;
+        _header.Child = Part("header", [page.Name, page.Address], () => ItemHeader.Build(_shell, "Release", page.Name, page.Address));
+
+        List<Control> parts = [];
+        var trouble = releases.Versions is { Trouble: { } ofVersions, IsReading: false } ? ofVersions
+            : runs is { Trouble: { } ofRuns, IsReading: false } ? ofRuns
+            : page.Contents is { Trouble: { } ofContents, IsReading: false } ? ofContents : null;
+        var at = releases.ReadAt is { } read ? Trouble.Clock(read, _session.Time) : null;
+        if (trouble is not null)
+        {
+            parts.Add(Part("trouble", [trouble, at], () => TroubleBanner(trouble, PipelinesTop.After(trouble, at))));
+        }
+        else if (releases.Versions.IsSlow || runs?.IsSlow == true || page.Contents.IsSlow)
+        {
+            parts.Add(Slow());
+        }
+
+        parts.Add(Part("title", [page.Name, page.About], () => Title(page.Name, page.About)));
+        if (page.NotFound is { } notFound)
+        {
+            parts.Add(Part("not found", [notFound], () => Line(notFound)));
+        }
+
+        if (page.Attention is { } attention)
+        {
+            var waits = page.MyWaits;
+            parts.Add(Part("attention", [attention, .. waits], () => RunRows.Box(attention.Title, [.. Under(attention.Detail, waits)], attention.Status)));
+            parts.AddRange(waits.Select(w => Part($"open {w.Run}", [waits.Count > 1, w.Place], () => Open(w, waits.Count > 1))));
+        }
+
+        if (page.Facts is { Count: > 0 } facts)
+        {
+            var width = Cards.BadgeWidth(facts.Select(f => f.Environment));
+            parts.Add(Part("facts", [.. facts], () => Cards.Of([.. facts.Select((f, i) => Fact(f, width, i == 0))])));
+        }
+        else if (page.IsFound && releases.NotKnown is { } unknown)
+        {
+            parts.Add(Part("unknown", [unknown], () => Line(unknown)));
+        }
+
+        parts.AddRange(InIt(page, trouble is null));
+        Fill(_body, parts);
+    }
+
+    private static Border Title(string name, string? about)
+    {
+        var title = Ui.Text(name, TextSize.Heading, bold: true);
+        AutomationProperties.SetHeadingLevel(title, 1);
+        return Ui.Padded(about is null ? title : Ui.Column(Sizes.SmallGap, title, Ui.Small(about, "Text.Secondary")), Sizes.SmallGap);
+    }
+
+    private IEnumerable<Control> Under(string? detail, IReadOnlyList<ReleaseWait> waits)
+    {
+        if (detail is not null)
+        {
+            yield return Ui.Small(detail, "Text.Secondary");
+        }
+
+        foreach (var wait in waits)
+        {
+            if (wait.Since is { } since)
+            {
+                var place = waits.Count > 1 ? $"{wait.Place}: waiting" : "Waiting";
+                yield return new AgeText(since, _session.Time, age => age == "now" ? $"{place} since just now" : $"{place} for {age}", "Text.Secondary");
+            }
+        }
+    }
+
+    // Read only: the answer is given where Azure DevOps shows everything it needs.
+    private Border Open(ReleaseWait wait, bool isOneOfMany) => Ui.Padded(
+        Ui.Primary(isOneOfMany ? $"Open in browser to approve {wait.Place}" : "Open in browser to approve", () => _shell.OpenInBrowser(wait.Run), icon: "Icon.External"), Sizes.SmallGap);
+
+    private Control Fact(ReleaseFact fact, double width, bool isFirst)
+    {
+        var words = Ui.Column(2, Ui.Text(fact.Text, colour: fact.Status is null ? "Text.Secondary" : "Text.Primary"));
+        if (fact.Note is { } note)
+        {
+            words.Children.Add(Ui.Small(note));
+        }
+
+        return Cards.Row(fact.Environment, width, words, fact.Status, string.Join(", ", new[] { fact.Environment.Name, fact.Text, fact.Note }.OfType<string>()), isFirst,
+            fact.Opens is { } screen ? () => _shell.Navigation.Push(screen) : null);
+    }
+
+    private IEnumerable<Control> InIt(ReleasePage page, bool isWell)
+    {
+        if (page.Words is { } words)
+        {
+            yield return Part("in it", [words.Summary], () => Ui.Section("What is in it", words.Summary));
+            foreach (var item in page.Items)
+            {
+                yield return Part($"item {item.Item.Id} {item.IsUnder}", [item], () => ItemRows.OfRelease(_shell, item));
+            }
+
+            foreach (var said in new[] { words.Unlinked, words.Note, words.ReleasedEarlier, words.EarlierPatches }.Where(w => !string.IsNullOrEmpty(w)))
+            {
+                yield return Part($"said {said}", [], () => Line(said!));
+            }
+        }
+        else if (page.Nothing is { } nothing)
+        {
+            yield return Part("nothing", [nothing], () => Line(nothing));
+        }
+        else if (isWell && page.NotFound is null)
+        {
+            yield return Part("reading", [], () => Line("Reading"));
+        }
+    }
+}

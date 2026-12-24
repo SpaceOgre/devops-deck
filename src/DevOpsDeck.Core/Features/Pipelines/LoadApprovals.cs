@@ -165,12 +165,21 @@ public static class LoadApprovals
     {
         ArgumentNullException.ThrowIfNull(connection);
         var me = await connection.GetUserIdAsync(cancellationToken);
-        var pending = await connection.Approvals.ListPendingAsync(connection.Project, ApprovalRules.ListTop, cancellationToken);
-        return new(
+        return Of(await connection.Approvals.ListPendingAsync(connection.Project, ApprovalRules.ListTop, cancellationToken), me);
+    }
+
+    /// <summary>The same from the list <paramref name="round"/> read, which is read here when it did not.</summary>
+    public static async Task<PendingApprovals> PendingAsync(ActiveConnection connection, ApprovalRound round, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+        ArgumentNullException.ThrowIfNull(round);
+        return Of(await round.PendingAsync(cancellationToken), await connection.GetUserIdAsync(cancellationToken));
+    }
+
+    private static PendingApprovals Of(IReadOnlyList<Approval> pending, Guid me) => new(
             pending.Where(a => ApprovalRules.IsMine(a, me)).DistinctBy(a => a.Id).ToDictionary(a => a.Id, a => a.CreatedOn),
             pending.Select(a => a.Id).ToHashSet(),
             pending.Count >= ApprovalRules.ListTop);
-    }
 
     private static async Task<(List<Approval> Mine, bool IsCapped)> PendingForMeAsync(ActiveConnection connection, Guid me, CancellationToken cancellationToken)
     {

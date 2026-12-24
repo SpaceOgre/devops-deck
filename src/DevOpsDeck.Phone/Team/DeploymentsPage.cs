@@ -1,0 +1,227 @@
+using System.Text.Json.Serialization;
+using DevOpsDeck.App.Features.Deployments;
+using DevOpsDeck.App.Features.Pipelines;
+using DevOpsDeck.App.Features.Releases;
+using DevOpsDeck.App.Shared.Connection;
+using DevOpsDeck.App.Shared.Design;
+using DevOpsDeck.App.Shared.Sync;
+using DevOpsDeck.AzureDevOps;
+
+namespace DevOpsDeck.Phone.Team;
+
+/// <summary>What runs in one environment of an app.</summary>
+/// <param name="Environment">The environment.</param>
+/// <param name="Card">What the desktop's card says, in the same words.</param>
+/// <param name="Status">The icon.</param>
+public sealed record DeploymentRow(EnvironmentName Environment, DeploymentCard Card, StatusKind Status)
+{
+    /// <summary>What a tap opens: the run that the first line is about, else the one that runs there; null when it names none.</summary>
+    public Screen? Opens => Card.RunId is { } run ? new RunScreen(run) : null;
+
+    public string Spoken => $"{Environment.Name}: {Card.Spoken}";
+}
+
+/// <summary>An app of the profile with its environments in the profile's order.</summary>
+public sealed record DeployedApp(string Name, IReadOnlyList<DeploymentRow> Rows);
+
+/// <summary>What was read of the deploy targets, and whose approvals wait, from the same read.</summary>
+public sealed record DeploymentsRead(DeploymentList List, PendingApprovals? Approvals);
+
+/// <summary>
+/// The Deployments tab: the profile's deploy targets as the desktop reads them and works them out. Whose approval one
+/// waits for is known only from a read of now, never from what the phone kept: then it only waits.
+/// </summary>
+public sealed class DeploymentsPage
+{
+    private readonly ActiveConnection _connection;
+    private readonly ISnapshotStore _store;
+    private readonly TimeProvider _time;
+    private Task? _reading;
+    private PendingApprovals? _pending;
+    private bool _isStopped;
+
+    internal DeploymentsPage(ActiveConnection connection, ISnapshotStore store, TimeProvider time)
+    {
+        _connection = connection;
+        _store = store;
+        _time = time;
+        Runs = new(ReadSubject.Deployments, time);
+        Runs.Changed += OnRead;
+    }
+
+    public event Action? Changed;
+
+    public Load<DeploymentsRead> Runs { get; }
+
+    /// <summary>Each app with its environments; empty until something was read.</summary>
+    public IReadOnlyList<DeployedApp> Apps { get; private set; } = [];
+
+    public PlaceLine Line => LineOf(Runs, _time);
+
+    /// <summary>Each target's state, by the desktop's rules; empty until something was read.</summary>
+    internal IReadOnlyList<TargetDeployments> Targets { get; private set; } = [];
+
+    private string StoreKey => LoadDeployments.SourceKey(_connection);
+
+    internal static PlaceLine LineOf<T>(Load<T> load, TimeProvider time, DateTimeOffset? readAt = null)
+        where T : class =>
+        new(null, load is { Value: null, IsReading: false, Trouble: not null } ? "Not read" : PlaceLine.ReadText(readAt ?? load.ReadAt, load.IsReading, time));
+
+    public async Task ShowStoredAsync()
+    {
+        if (await _store.GetAsync(_connection.CacheKey, StoreKey, TeamJsonContext.Default.DeploymentList) is { } stored)
+        {
+            Runs.Show(new(stored.Value, null), stored.FetchedAt);
+        }
+    }
+
+    /// <summary>
+    /// Reads the targets when they are due. While one waits, the approvals alone are asked at every return: the answer is
+    /// given in the browser.
+    /// </summary>
+    public Task OpenAsync() => ReadAsync(pulled: false);
+
+    /// <summary>Reads them again (pulled down).</summary>
+    public Task RefreshAsync() => ReadAsync(pulled: true);
+
+    /// <summary>Says the same again as of now: how long ago things were.</summary>
+    public void Tell()
+    {
+        if (Runs.Value is not null && !_isStopped)
+        {
+            Work();
+        }
+    }
+
+    /// <summary>Whose approval <paramref name="approval"/> is, by the last read.</summary>
+    internal ApprovalWaitsFor WhoseIs(Guid approval) =>
+        _pending is not { } pending ? ApprovalWaitsFor.NotKnown
+        : pending.Mine.ContainsKey(approval) ? ApprovalWaitsFor.Me
+        : pending.All.Contains(approval) ? ApprovalWaitsFor.Others
+        : ApprovalWaitsFor.NotKnown;
+
+    /// <summary>Since when an approval of mine waits; null when that is not known.</summary>
+    internal DateTimeOffset? WaitsSince(Guid approval) => _pending?.Mine.GetValueOrDefault(approval);
+
+    internal void Stop()
+    {
+        _isStopped = true;
+        Runs.Stop();
+    }
+
+    private void OnRead()
+    {
+        if (Runs.Trouble is not null)
+        {
+            // What was read of the approvals is older than a read that failed.
+            _pending = null;
+        }
+
+        Work();
+    }
+
+    private void Work()
+    {
+        // Stages that an older version of the app stored mean something else.
+        var list = Runs.Value?.List;
+        var isRead = list?.IsCurrent != false;
+        Targets = list is null ? [] : DeploymentRules.StateOfAll(isRead ? list : DeploymentList.Empty, _connection.Profile);
+        var profile = _connection.Profile;
+        var order = DeploymentCard.Columns(profile);
+        var now = _time.GetUtcNow();
+        Apps =
+        [
+            .. Targets.GroupBy(t => t.Target.App, StringComparer.OrdinalIgnoreCase).Select(app => new DeployedApp(
+                app.Key,
+                [
+                    .. app.OrderBy(t => order.TakeWhile(e => !string.Equals(e, t.Target.Environment, StringComparison.OrdinalIgnoreCase)).Count()).Select(t => new DeploymentRow(
+                        EnvironmentName.Of(profile, t.Target.Environment), DeploymentCard.Of(t, now, WhoseIs, isRead), DeploymentPresenter.Status(t))),
+                ])),
+        ];
+        Changed?.Invoke();
+    }
+
+    private Task ReadAsync(bool pulled)
+    {
+        if (_reading is { IsCompleted: false } running)
+        {
+            return running;
+        }
+
+        return _isStopped ? Task.CompletedTask : _reading = RunAsync();
+
+        async Task RunAsync()
+        {
+            if (pulled || Runs.IsDue || await IsAnsweredAsync())
+            {
+                await AllAsync();
+            }
+        }
+    }
+
+    // Whether an approval that is shown to wait does not any more: then the targets are not what they were.
+    private async Task<bool> IsAnsweredAsync()
+    {
+        var waiting = Targets.SelectMany(t => t.Incoming.Concat(t.Superseded.Select(s => s.Deployment)))
+            .Where(d => d.State == DeployStageState.Waiting)
+            .SelectMany(d => (d.OtherApprovals ?? []).Concat(d.ApprovalId is { } id ? [id] : Array.Empty<Guid>()))
+            .ToHashSet();
+        if (waiting.Count == 0 || Runs.Trouble is not null)
+        {
+            return false;
+        }
+
+        PendingApprovals? now = null;
+        try
+        {
+            now = await LoadApprovals.PendingAsync(_connection, CancellationToken.None);
+        }
+        catch (AdoApiException)
+        {
+            // Not known whose they are, then.
+        }
+
+        if (_isStopped)
+        {
+            return false;
+        }
+
+        _pending = now;
+        Work();
+        return now is { ListCapped: false } && !waiting.IsSubsetOf(now.All);
+    }
+
+    private async Task AllAsync()
+    {
+        var isRead = await Runs.RunAsync(async ct =>
+        {
+            var round = new ApprovalRound(_connection, _time);
+            var list = await LoadDeployments.RunAsync(_connection, Runs.Value?.List, null, ct, () => round);
+            ct.ThrowIfCancellationRequested();
+            PendingApprovals? pending = null;
+            if (list.Runs.Any(r => (r.Stages ?? []).Any(s => s.State == DeployStageState.Waiting)))
+            {
+                try
+                {
+                    pending = await LoadApprovals.PendingAsync(_connection, round, ct);
+                }
+                catch (AdoApiException)
+                {
+                    // The token may read runs and no approvals: what waits is said without whose it is.
+                }
+            }
+
+            _pending = pending;
+            return new(list, pending);
+        });
+        if (isRead && !_isStopped && Runs is { Value: { } read, ReadAt: { } at })
+        {
+            await _store.SetAsync(_connection.CacheKey, StoreKey, read.List, at, TeamJsonContext.Default.DeploymentList);
+        }
+    }
+}
+
+[JsonSourceGenerationOptions(UseStringEnumConverter = true)]
+[JsonSerializable(typeof(DeploymentList))]
+[JsonSerializable(typeof(ReleaseData))]
+internal sealed partial class TeamJsonContext : JsonSerializerContext;

@@ -3,6 +3,7 @@ using DevOpsDeck.AzureDevOps;
 using DevOpsDeck.Phone.Connection;
 using DevOpsDeck.Phone.Links;
 using DevOpsDeck.Phone.Storage;
+using DevOpsDeck.Phone.Team;
 
 namespace DevOpsDeck.Phone;
 
@@ -39,6 +40,11 @@ public enum PhoneFront
 public sealed class PhoneApp : IDisposable
 {
     private readonly SettingsFile _file;
+    private readonly ProfileFile _profileFile;
+    private KeptProfile? _kept;
+
+    // A file that was chosen while the app was locked: its check reads the token, which waits for the lock.
+    private (string Name, byte[] Content)? _chosen;
     private SettingsState _state;
     private bool _isStarted;
     private string? _goOnWith;
@@ -55,6 +61,9 @@ public sealed class PhoneApp : IDisposable
         Environment = environment ?? throw new ArgumentNullException(nameof(environment));
         _file = new SettingsFile(Path.Combine(environment.Folder, "settings.json"));
         (Settings, _state) = _file.Read();
+        _profileFile = new ProfileFile(Path.Combine(environment.Folder, "team-profile.json"));
+        _kept = _profileFile.Read();
+        Follow();
         Lists = new ListStore(Path.Combine(environment.Folder, "lists"), Settings.RememberLists);
         IsLocked = Settings.AskFingerprint;
         Links = new PhoneLinks(this);
@@ -77,6 +86,12 @@ public sealed class PhoneApp : IDisposable
 
     /// <summary>The connection, or null while there is none.</summary>
     public PhoneSession? Session { get; private set; }
+
+    /// <summary>The team profile that was chosen, or null.</summary>
+    public TeamProfile? Profile { get; private set; }
+
+    /// <summary>Why the last chosen file was refused, in words, or null. The profile from before is still there.</summary>
+    public string? ProfileRefusal { get; private set; }
 
     /// <summary>The steps of connecting while the person is in them, else null.</summary>
     public ConnectFlow? Connecting { get; private set; }
@@ -140,6 +155,7 @@ public sealed class PhoneApp : IDisposable
             // It may work now.
             (Settings, _state) = _file.Read();
             Lists.Turn(Settings.RememberLists);
+            Follow();
         }
 
         if (Settings.Connection is not { } saved)
@@ -153,7 +169,7 @@ public sealed class PhoneApp : IDisposable
                 var flow = ConnectFlow.New(this, _state switch
                 {
                     // It says that there is no connection: what is left of one has no other way to be removed.
-                    SettingsState.Read => LeftWords(Try(() => Environment.Secrets.Delete(KeyOf(null))), Try(Lists.DeleteAll)),
+                    SettingsState.Read => LeftWords(Try(() => Environment.Secrets.Delete(KeyOf(null))), Try(Lists.DeleteAll) & ForgetProfile()),
                     SettingsState.Unreadable => "The app could not read its settings, so it does not know what it was connected to. "
                         + "Close it and open it again. If that does not help, connect again, or remove everything from this phone.",
                     _ => null,
@@ -320,7 +336,28 @@ public sealed class PhoneApp : IDisposable
     }
 
     /// <summary>
-    /// Removes the token, the lists and the settings from the phone. The token itself still works in Azure DevOps: only
+    /// A file was chosen as the team profile. It is checked before anything is replaced, and stays on the phone: it is not
+    /// sent anywhere. While the app is locked it waits.
+    /// </summary>
+    /// <param name="fileName">What Android calls it.</param>
+    /// <param name="content">The file, or its first <see cref="TeamProfile.MaxBytes"/> and one more; null when it could not be opened.</param>
+    public void ChooseProfile(string? fileName, byte[]? content)
+    {
+        _chosen = content is null ? null : (TeamProfile.Plain(fileName), content);
+        ProfileRefusal = content is null ? TeamProfile.NotReadable : null;
+        RaiseChanged();
+    }
+
+    /// <summary>Removes the team profile from the phone.</summary>
+    public void RemoveProfile()
+    {
+        ProfileRefusal = ForgetProfile() ? null : "Android could not remove the file. Try again.";
+        Session?.Use(null);
+        RaiseChanged();
+    }
+
+    /// <summary>
+    /// Removes the token, the lists, the team profile and the settings from the phone. The token itself still works in Azure DevOps: only
     /// the person can revoke it there. The token goes first, and what cannot be removed keeps nothing else from going: the
     /// screen says so.
     /// </summary>
@@ -332,7 +369,7 @@ public sealed class PhoneApp : IDisposable
         Session = null;
         Links.Forget();
         Settings = new PhoneSettings();
-        var isRestGone = Try(() => Write(Settings)) & Try(Lists.DeleteAll);
+        var isRestGone = Try(() => Write(Settings)) & Try(Lists.DeleteAll) & ForgetProfile();
         Lists.Turn(Settings.RememberLists);
         Navigation.Go(Place.MyWork);
 
@@ -375,6 +412,7 @@ public sealed class PhoneApp : IDisposable
         var settings = Settings with { Connection = connection };
         Write(settings);
         Settings = settings;
+        Follow();
         await OpenAsync(connection, token);
     }
 
@@ -442,17 +480,60 @@ public sealed class PhoneApp : IDisposable
     {
         Session?.Dispose();
         var session = Session = PhoneSession.Open(connection, token, Environment.Network(), Lists, Environment.Time);
+        session.Use(Profile?.Used);
         await session.Lists.ShowStoredAsync();
         await session.Sprints.ShowStoredAsync();
         await session.Code.ShowStoredAsync();
         await session.Pipelines.ShowStoredAsync();
         await session.MyRuns.ShowStoredAsync();
+        await session.ShowStoredTeamAsync();
 
         // Disconnected meanwhile: connecting is on screen, and stays.
         if (ReferenceEquals(Session, session))
         {
             Begin(null);
         }
+    }
+
+    // Whether the profile is for what the phone is connected to can change with each of them.
+    private void Follow() =>
+        Profile = _kept is { } kept && Settings.Connection is { } connection ? TeamProfile.Of(kept, connection) : null;
+
+    private bool ForgetProfile()
+    {
+        (_kept, _chosen, Profile, ProfileRefusal) = (null, null, null, null);
+        return Try(_profileFile.Delete);
+    }
+
+    private void TakeProfile()
+    {
+        if (IsLocked || _isAway || _chosen is not var (name, content))
+        {
+            return;
+        }
+
+        _chosen = null;
+        if (Settings.Connection is not { } connection)
+        {
+            return;
+        }
+
+        if (!TeamProfile.TryAccept(name, content, connection, text => Token(connection).Token is { Length: >= 4 } token && text.Contains(token, StringComparison.Ordinal), out var text, out var error))
+        {
+            ProfileRefusal = error;
+            return;
+        }
+
+        var kept = new KeptProfile(name, Environment.Time.GetUtcNow(), text);
+        if (!Try(() => _profileFile.Write(kept)))
+        {
+            ProfileRefusal = "Android could not keep the file. The phone may be full.";
+            return;
+        }
+
+        _kept = kept;
+        Follow();
+        Session?.Use(Profile?.Used);
     }
 
     private void Begin(ConnectFlow? connecting)
@@ -475,6 +556,7 @@ public sealed class PhoneApp : IDisposable
     // A link that waits first: the screen under it is not made, so nothing is read for it.
     internal void RaiseChanged()
     {
+        TakeProfile();
         Links.Open();
         Changed?.Invoke();
     }

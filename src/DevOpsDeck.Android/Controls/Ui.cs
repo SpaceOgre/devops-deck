@@ -173,7 +173,17 @@ internal static class Ui
     {
         // The colour is on the content: the theme's own pressed colour would be behind white words.
         var words = Text(text, colour: isEnabled ? "Text.OnAccent" : "Text.Muted", bold: true);
-        Control content = icon is null ? words : Row(Sizes.IconGap, Icon(icon, Sizes.ButtonIcon, isEnabled ? "Text.OnAccent" : "Text.Muted"), words);
+        Control content = words;
+        if (icon is not null)
+        {
+            // Beside each other, and the words on more lines in the largest text.
+            var sign = Icon(icon, Sizes.ButtonIcon, isEnabled ? "Text.OnAccent" : "Text.Muted");
+            words.VerticalAlignment = VerticalAlignment.Center;
+            content = Beside(sign, words);
+            sign.VerticalAlignment = VerticalAlignment.Center;
+            sign.Margin = default;
+        }
+
         content.HorizontalAlignment = HorizontalAlignment.Center;
         var shape = new Border { Child = content, CornerRadius = new CornerRadius(Sizes.Radius), MinHeight = Sizes.Touch, Padding = new Thickness(Sizes.IconGap, Sizes.Gap) }
             .Token(Border.BackgroundProperty, isEnabled ? "Accent" : "Surface.Pressed");
@@ -364,7 +374,7 @@ internal static class Ui
     /// <summary>A heading over rows, with their number.</summary>
     internal static Control Section(string name, string? beside = null)
     {
-        var row = Row(Sizes.Gap, Small(name, "Text.Secondary", bold: true));
+        var row = Wrapped(Small(name, "Text.Secondary", bold: true));
         if (beside is not null)
         {
             row.Children.Add(Small(beside));
@@ -408,9 +418,14 @@ internal static class Ui
     }
 
     /// <summary>How wide a word of the bar at the bottom is as the one shown, which is the widest it gets.</summary>
-    internal static double WidthInBar(string word) => new FormattedText(
-        word, English, FlowDirection.LeftToRight, new Typeface(FontFamily.Default, weight: FontWeight.SemiBold),
-        Application.Current!.TryGetResource(TextSize.InBar, null, out var size) && size is double points ? points : 13, Brushes.Black).Width;
+    internal static double WidthInBar(string word) => WidthOf(word, TextSize.InBar, FontWeight.SemiBold);
+
+    /// <summary>How wide a small text is on one line.</summary>
+    internal static double SmallWidth(string text) => WidthOf(text, TextSize.Small, FontWeight.Normal);
+
+    private static double WidthOf(string text, string key, FontWeight weight) => new FormattedText(
+        text, English, FlowDirection.LeftToRight, new Typeface(FontFamily.Default, weight: weight),
+        Application.Current!.TryGetResource(key, null, out var size) && size is double points ? points : 13, Brushes.Black).Width;
 
     /// <summary>A rounded choice of many: what is chosen, and a sheet with the others behind it.</summary>
     internal static Control Opener(string text, string what, Action open)
