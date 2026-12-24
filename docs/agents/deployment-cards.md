@@ -2,7 +2,7 @@
 
 The [Deployments page](deployments-releases.md#deployments-page) shows each deploy target as a card when they fit.
 
-`DeploymentCardView` in an `EnvironmentColumnsPanel`; its words are `DeploymentCard` (no Avalonia types), made of
+`DeploymentCardView` in an `EnvironmentColumnsPanel`; its words are `DeploymentCard` (in [Core](core.md), so the phone app says the same), made of
 `DeploymentPresenter`'s, which the rows and the pane use too.
 
 - **Columns**: every environment that has a target, in the profile's order, the same for every app and also while a filter

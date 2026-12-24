@@ -186,7 +186,7 @@ public sealed partial class DeploymentLists : ConnectionList<DeploymentList>, ID
         var list = read.IsCurrent ? read : DeploymentList.Empty;
         _read = read;
         Value = read;
-        var shown = DeploymentOverlay.WithAnswers(DeploymentOverlay.Apply(list, Connection.Profile, _started), _answered);
+        var shown = DeploymentOverlay.WithAnswers(DeploymentOverlay.Apply(list, Connection.Profile, _started), _answered.Answer);
         Targets = DeploymentRules.StateOfAll(shown, Connection.Profile);
         Hurry();
         OnPropertyChanged(nameof(Targets));

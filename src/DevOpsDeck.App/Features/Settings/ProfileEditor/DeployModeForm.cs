@@ -306,8 +306,8 @@ public sealed partial class DeployModeEditor : ObservableObject, IEnvironmentCho
         var theirs = new DeployMode(other.Name, other.QueuedRef, Branches: [.. other.AllowedBranches.Select(b => b.Text)]);
         return (mine.OffersVersions && theirs.OffersVersions)
             || (mine.OffersBranches && theirs.OffersBranches)
-            || DeploymentActionRules.DeploysFrom(mine, theirs.Ref)
-            || DeploymentActionRules.DeploysFrom(theirs, mine.Ref);
+            || DeploymentRules.DeploysFrom(mine, theirs.Ref)
+            || DeploymentRules.DeploysFrom(theirs, mine.Ref);
     }
 
     // The names and values the mode's run sends: its parameters (the first of a repeated name, as written) and the parts

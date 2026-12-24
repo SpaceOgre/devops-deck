@@ -1,3 +1,4 @@
+using System.Globalization;
 using DevOpsDeck.App.Features.WorkItems;
 using DevOpsDeck.App.Shared.Lists;
 
@@ -166,4 +167,61 @@ public static class VersionContentsRules
 
         return ([.. kept], leftOut);
     }
+
+    /// <summary>
+    /// What a version's older-line patches did to its list: the ports it carries (fixes an older line's patch released
+    /// first, ported to main), how many patches were checked, and every one that could be in its window and was not (past
+    /// the cap, with no range, with no date read); or that the window itself is not known. Null when it is no
+    /// <c>x.y.0</c> or none was in its window.
+    /// </summary>
+    public static string? EarlierText(VersionContents contents)
+    {
+        ArgumentNullException.ThrowIfNull(contents);
+        if (contents.Earlier is not { } check)
+        {
+            return null;
+        }
+
+        if (check.WindowUnknown is { } why)
+        {
+            return $"Older lines' patches were not checked: {why}, so the window they were tagged in is not known. A fix one of them released may be listed here as new.";
+        }
+
+        if (check.Checked == 0 && check.NotChecked == 0)
+        {
+            return null;
+        }
+
+        var ports = contents.PortCount;
+        var text = ports > 0
+            ? (ports == 1
+                ? "Also carries the port of 1 fix that an older line released first. "
+                : $"Also carries the ports of {Number(ports)} fixes that older lines released first. ")
+            : string.Empty;
+        text += $"Checked against {Number(check.Checked)} {(check.Checked == 1 ? "patch" : "patches")} of older lines tagged in its window.";
+        if (check.NotChecked > 0)
+        {
+            var parts = new List<string>(3);
+            if (check.PastCap > 0)
+            {
+                parts.Add($"{Number(check.PastCap)} past the {Number(LoadVersionContents.MaxEarlierPatches)} read");
+            }
+
+            if (check.NoRange > 0)
+            {
+                parts.Add($"{Number(check.NoRange)} with no tag before it to compare with");
+            }
+
+            if (check.Undated > 0)
+            {
+                parts.Add($"{Number(check.Undated)} with no date read, which may be in it");
+            }
+
+            text += $" Not checked: {string.Join(", ", parts)}. A fix one of them released may be listed here as new.";
+        }
+
+        return text;
+    }
+
+    private static string Number(int value) => value.ToString(CultureInfo.InvariantCulture);
 }

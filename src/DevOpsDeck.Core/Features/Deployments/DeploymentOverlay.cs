@@ -95,7 +95,7 @@ public static class DeploymentOverlay
     /// granted. One that waits for more approvers stays waiting, and so does
     /// one that ended another way (timed out, cancelled), until the run is read again.
     /// </summary>
-    public static DeploymentList WithAnswers(DeploymentList list, AnsweredApprovals answered)
+    public static DeploymentList WithAnswers(DeploymentList list, Func<Guid, ApprovalAnswer?> answered)
     {
         ArgumentNullException.ThrowIfNull(list);
         ArgumentNullException.ThrowIfNull(answered);
@@ -111,7 +111,7 @@ public static class DeploymentOverlay
                 }
 
                 List<Guid> asked = [first, .. stage.OtherApprovals ?? []];
-                var answers = asked.Select(answered.Answer).OfType<ApprovalAnswer>().Where(a => a.Overall is ApproverStatus.Approved or ApproverStatus.Rejected).ToList();
+                var answers = asked.Select(answered).OfType<ApprovalAnswer>().Where(a => a.Overall is ApproverStatus.Approved or ApproverStatus.Rejected).ToList();
                 if (answers.Count == 0)
                 {
                     return stage;
@@ -119,7 +119,7 @@ public static class DeploymentOverlay
 
                 changed = true;
                 var answer = answers.FirstOrDefault(a => a.Overall == ApproverStatus.Rejected) ?? answers[0];
-                var left = asked.Where(id => answered.Answer(id) is not { Overall: ApproverStatus.Approved }).ToList();
+                var left = asked.Where(id => answered(id) is not { Overall: ApproverStatus.Approved }).ToList();
                 if (answer.Overall != ApproverStatus.Rejected && left.Count > 0)
                 {
                     return stage with { ApprovalId = left[0], OtherApprovals = left.Count > 1 ? left[1..] : null };
@@ -213,7 +213,7 @@ public static class DeploymentOverlay
     private static bool IsDeployRef(DeployRunSnapshot run, ConnectionProfile profile) =>
         VersionNames.TagOfRef(run.SourceBranch) is not null
         || (profile.Deployments?.Deploy is { } deploy && deploy.Pipeline == run.DefinitionId
-            && (deploy.Modes ?? []).Any(m => m.OffersBranches && DeploymentActionRules.DeploysFrom(m, run.SourceBranch)))
+            && (deploy.Modes ?? []).Any(m => m.OffersBranches && DeploymentRules.DeploysFrom(m, run.SourceBranch)))
         || string.Equals(
             run.SourceBranch,
             GitRefs.HeadsPrefix + (profile.Versioning?.MainBranchName ?? VersioningSettings.DefaultMainBranch),
@@ -230,7 +230,7 @@ public static class DeploymentOverlay
 
     private static bool Fits(DeployMode mode, DeploySettings deploy, DeployRunSnapshot run, IReadOnlyDictionary<string, string>? defaults) =>
         DeploymentRules.MeetsAll(OwnParameters(mode, deploy), run.Parameters, defaults)
-        && DeploymentActionRules.DeploysFrom(mode, run.SourceBranch);
+        && DeploymentRules.DeploysFrom(mode, run.SourceBranch);
 
     private static bool CountsForTagged(DeployRunSnapshot run, ConnectionProfile profile) =>
         profile.Targets.Any(t => !string.IsNullOrWhiteSpace(t.RunTag) && DeploymentRules.Counts(t, run, profile.Deployments));

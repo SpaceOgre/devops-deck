@@ -166,14 +166,14 @@ public class ReleaseGroupsTests
         var coming = sections[0].Entries.Single().Next!;
         await Assert.That(coming.Branch).IsEqualTo("main");
         await Assert.That(coming.ExpectedOn).IsEqualTo(d24.Freeze);
-        await Assert.That(ReleaseRowViewModel.NextText(coming)).IsEqualTo("next · main since v2.8.0 · expected Mon 28 Dec · w53");
+        await Assert.That(ReleaseWords.NextText(coming)).IsEqualTo("next · main since v2.8.0 · expected Mon 28 Dec · w53");
 
         // A line further ahead: its x.y.0 with its expected day and no range, after the one before it.
         var later = sections[1].Entries.Single();
         await Assert.That(later.Key).IsEqualTo("next:2.10.0");
         await Assert.That(later.Next!.Range).IsNull();
         await Assert.That(later.Next.After).IsEqualTo("v2.9.0");
-        await Assert.That(ReleaseRowViewModel.NextText(later.Next)).IsEqualTo("next · expected Mon 11 Jan · w2, after v2.9.0");
+        await Assert.That(ReleaseWords.NextText(later.Next)).IsEqualTo("next · expected Mon 11 Jan · w2, after v2.9.0");
         await Assert.That(ReleaseGroups.Title(sections[1], _versioning)).IsEqualTo("Sprint 25 · planned · v2.10 expected");
         await Assert.That(ReleaseGroups.DatesLine(sections[1])).IsEqualTo("starts Mon 28 Dec · w53 · freeze Mon 11 Jan · w2 · Prod expected Mon 18 Jan · w3");
         await Assert.That(ReleaseGroups.EmptyText(sections[1], _versioning)).IsNull();

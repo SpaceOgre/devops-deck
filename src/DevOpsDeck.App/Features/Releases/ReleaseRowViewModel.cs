@@ -92,8 +92,8 @@ public sealed partial class ReleaseRowViewModel(string key) : FetchedRow, IPaneS
         OlderLine = entry.OlderLine;
         RunNews = entry.RunNews;
         Metadata = entry.Tag is { } tag
-            ? (tag.Day is { } day ? $"tagged {ReleaseGroups.Day(day)}" : "tagged") + RunNewsText(entry.RunNews)
-            : NextText(entry.Next!);
+            ? (tag.Day is { } day ? $"tagged {ReleaseGroups.Day(day)}" : "tagged") + ReleaseWords.RunNewsText(entry.RunNews)
+            : ReleaseWords.NextText(entry.Next!);
         KeyedListDiffer.Apply(
             Cells,
             entry.Cells,
@@ -101,7 +101,7 @@ public sealed partial class ReleaseRowViewModel(string key) : FetchedRow, IPaneS
             cell => cell.Environment,
             cell => new ReleaseCellViewModel(cell, Name),
             (vm, cell) => vm.Update(cell, Name));
-        Status = StatusOf(entry.Cells);
+        Status = ReleaseWords.StatusOf(entry.Cells);
         ToolTip = entry.Tag is null
             ? entry.Next!.Range is { } range
                 ? $"{Name}: not tagged yet. What {entry.Next.Branch} has since {range.From.Name}."
@@ -119,46 +119,9 @@ public sealed partial class ReleaseRowViewModel(string key) : FetchedRow, IPaneS
                 });
     }
 
-    /// <summary>
-    /// The row's word on its runs: <c> · no deploy run</c> only when the runs read reach back to its tag, <c> · no deploy
-    /// run yet</c> for a tag younger than <see cref="LineReleases.NotYetFor"/>, and nothing otherwise (its runs may be older
-    /// than those read).
-    /// </summary>
-    public static string RunNewsText(RunNews news) => news switch
-    {
-        RunNews.Never => " · no deploy run",
-        RunNews.NotYet => " · no deploy run yet",
-        _ => string.Empty,
-    };
-
-    /// <summary>
-    /// A next row's line: <c>next · release/2.8 since v2.8.0, not tagged yet</c>, <c>next · main since v2.8.0 · expected Mon 28
-    /// Dec · w53</c>, or without a range <c>next · expected Mon 11 Jan · w2, after v2.9.0</c>.
-    /// </summary>
-    public static string NextText(NextVersion next)
-    {
-        ArgumentNullException.ThrowIfNull(next);
-        var expected = next.ExpectedOn is { } day ? $"expected {ReleaseGroups.DayWithWeek(day)}" : null;
-        if (next.Range is { } range)
-        {
-            return expected is null
-                ? $"next · {next.Branch} since {range.From.Name}, not tagged yet"
-                : $"next · {next.Branch} since {range.From.Name} · {expected}";
-        }
-
-        return $"next · {expected ?? "not tagged yet"}" + (next.After is { } after ? $", after {after}" : string.Empty);
-    }
-
     partial void OnNextChanged(NextVersion? value) => OnPropertyChanged(nameof(IsNext));
 
     partial void OnNameChanged(string value) => OnPropertyChanged(nameof(Ref));
-
-    /// <summary>The colour of the cell that needs attention most (<see cref="RunLine.Weight"/>'s order).</summary>
-    public static StatusKind StatusOf(IReadOnlyCollection<EnvironmentLine> cells)
-    {
-        ArgumentNullException.ThrowIfNull(cells);
-        return cells.MinBy(c => c.Weight)?.Status ?? StatusKind.Neutral;
-    }
 
     /// <summary>The row's position text for tests and the footer: <c>v2.8.0 (Sprint 23)</c>.</summary>
     public override string ToString() => string.Create(CultureInfo.InvariantCulture, $"{Name} ({SprintName})");
@@ -199,16 +162,6 @@ public sealed partial class ReleaseCellViewModel : ObservableObject
     /// <summary>The state as a status colour: superseded, rejected, cancelled and not run are neutral.</summary>
     public StatusKind Status => Line.Status;
 
-    /// <summary>A state as a status colour; what a failure was is its deployment's to say (<see cref="RunLine.Status"/>).</summary>
-    public static StatusKind StatusOf(ReleaseCellState state) => state switch
-    {
-        ReleaseCellState.Succeeded => StatusKind.Succeeded,
-        ReleaseCellState.Failed => StatusKind.Failed,
-        ReleaseCellState.Running or ReleaseCellState.Queued => StatusKind.Running,
-        ReleaseCellState.Waiting => StatusKind.Waiting,
-        _ => StatusKind.Neutral,
-    };
-
     /// <summary>The state in words.</summary>
     public string Text => Line.Word;
 
@@ -218,20 +171,4 @@ public sealed partial class ReleaseCellViewModel : ObservableObject
         Line = line;
         ToolTip = $"{Environment}: {version} {line.Sentence}";
     }
-
-    /// <summary><c>deployed</c>, <c>waiting for approval</c>, …</summary>
-    public static string TextOf(ReleaseCellState state) => state switch
-    {
-        ReleaseCellState.Succeeded => "deployed",
-        ReleaseCellState.Failed => "failed",
-        ReleaseCellState.Canceled => "cancelled",
-        ReleaseCellState.Running => "deploying",
-        ReleaseCellState.Queued => "queued",
-        ReleaseCellState.MayCome => "queued, and may go there",
-        ReleaseCellState.Waiting => "waiting for approval",
-        ReleaseCellState.Superseded => "superseded",
-        ReleaseCellState.Skipped => "skipped (hotfix): the environment went from a lower patch of its line straight to a higher one",
-        ReleaseCellState.NotInRunsRead => "not in the runs read (an older one, or one that could not be read, may have deployed it)",
-        _ => "not deployed",
-    };
 }

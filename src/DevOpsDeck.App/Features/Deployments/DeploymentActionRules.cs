@@ -286,22 +286,6 @@ public static class DeploymentActionRules
     }
 
     /// <summary>
-    /// Whether a run at <paramref name="sourceBranch"/> can be one of <paramref name="mode"/>: a tag when it offers versions, a
-    /// branch it allows when it offers branches, else the mode's own ref (ignoring case, as the runs are compared).
-    /// </summary>
-    public static bool DeploysFrom(DeployMode mode, string? sourceBranch)
-    {
-        ArgumentNullException.ThrowIfNull(mode);
-        return VersionNames.TagOfRef(sourceBranch) is not null && mode.OffersVersions
-            || (mode.OffersBranches
-                ? sourceBranch?.StartsWith(GitRefs.HeadsPrefix, StringComparison.Ordinal) == true && mode.AllowsBranch(GitRefs.Branch(sourceBranch))
-                : !mode.OffersVersions && string.Equals(
-                    GitRefs.Branch(mode.Ref, StringComparison.OrdinalIgnoreCase),
-                    GitRefs.Branch(sourceBranch, StringComparison.OrdinalIgnoreCase),
-                    StringComparison.OrdinalIgnoreCase));
-    }
-
-    /// <summary>
     /// The versions a tag mode offers, newest first: the version tags read (<paramref name="tags"/>) and every version the
     /// targets' deployments carry, once each; names without a version after them, by name.
     /// </summary>
