@@ -166,14 +166,17 @@ public sealed partial class UpdatesViewModel : ObservableObject, IDisposable
     private bool CanLookNow() => State is { CanLook: true, IsLooking: false } && State.Phase != UpdatePhase.Downloading;
 
     // Not the command of an awaited task: Stop has to work meanwhile, and the state says when it is done.
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(IsIdle))]
     private void Download() => _ = _updates.DownloadAsync();
 
     [RelayCommand]
     private void Stop() => _updates.StopDownload();
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(IsIdle))]
     private void Skip() => _updates.Skip();
+
+    // While it looks, the version on offer may change.
+    private bool IsIdle() => !State.IsLooking;
 
     [RelayCommand]
     private async Task OpenFolderAsync()
@@ -207,5 +210,7 @@ public sealed partial class UpdatesViewModel : ObservableObject, IDisposable
     {
         OnPropertyChanged(_all);
         LookNowCommand.NotifyCanExecuteChanged();
+        DownloadCommand.NotifyCanExecuteChanged();
+        SkipCommand.NotifyCanExecuteChanged();
     }
 }

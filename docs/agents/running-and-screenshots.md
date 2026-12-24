@@ -159,7 +159,7 @@ that add names to different pages do not touch the same line.
   `local-editor:vscode|program`; see [Local folders](local-checkouts.md#--action-and-fixtures)), `claude-route:desktop|terminal|vscode`,
   `claude-template:pull-request|comment|failed-job|story|selection` (on the Claude page), `tab:token` (Connection), `token:scopes`, `token:replace`, `project:change`, `token:check` (see [Settings › Connection](home-connect-settings.md#what-the-token-can-do)), `page:<key>:on|off|up|down|anyway|leave-out` and
   `block:<key>:on|off|up|down|anyway|leave-out` (Settings › Pages; a block of home), `check-access`, `start:<key>`, `reset-pages`, `close:exit|tray` (what
-  the close button does), `notifications:on|off`, `technical-details:on|off`, `merge-queue-page:on|off` (only with a merge queue in the profile), `update:<state>` (fixture mode only: an invented state of the updates, `none`, `newest`, `looking`, `no-answer`, `not-trusted`, `out`, `downloading`, `ready`, `refused`, `mac`, `no-key`, or `message` with the window's message), `test-notification` and
+  the close button does), `notifications:on|off`, `technical-details:on|off`, `merge-queue-page:on|off` (only with a merge queue in the profile), `update:<state>` ([invented](updates.md#what-the-person-sees)), `test-notification` and
   `remove-notification-registration` (its dialog), and Settings › Team profile's `profile:edit:<section>` (`environments`,
   `versioning`, `merge-queue`, `pull-requests`, `deployments`; another section, such as `repositories`, opens the JSON
   view on its line), `profile:deployments:targets|deploy|redeploy`, `profile:deployments:app:<name>` and

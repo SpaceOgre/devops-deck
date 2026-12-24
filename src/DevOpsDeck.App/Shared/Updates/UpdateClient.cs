@@ -81,7 +81,7 @@ internal sealed class UpdateClient : IDisposable
             using var request = new HttpRequestMessage(HttpMethod.Get, address);
             request.Headers.UserAgent.ParseAdd(UpdateReader.App);
             var response = await silence.WithinAsync(token => _http.SendAsync(request, token));
-            if ((int)response.StatusCode is 301 or 302 or 303 or 307 or 308 && response.Headers.Location is { } location)
+            if (IsRedirect(response.StatusCode) && response.Headers.Location is { } location)
             {
                 response.Dispose();
                 address = new Uri(address, location);
@@ -95,11 +95,14 @@ internal sealed class UpdateClient : IDisposable
 
             var status = response.StatusCode;
             response.Dispose();
-            throw new HttpRequestException($"GitHub answered {(int)status}.", null, status);
+            throw new HttpRequestException("GitHub refused the request.", null, status);
         }
 
         throw new HttpRequestException("GitHub sent the request on too many times.");
     }
+
+    private static bool IsRedirect(HttpStatusCode status) =>
+        status is HttpStatusCode.MovedPermanently or HttpStatusCode.Found or HttpStatusCode.SeeOther or HttpStatusCode.TemporaryRedirect or HttpStatusCode.PermanentRedirect;
 
     // A failure to read is an HttpRequestException, so that an IOException is always one of writing.
     private static async Task CopyAsync(HttpResponseMessage response, Stream to, long most, IProgress<long>? progress, Silence silence)

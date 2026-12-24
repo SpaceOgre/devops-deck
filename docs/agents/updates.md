@@ -89,7 +89,7 @@ a request; what is installed since, or no longer passes, is deleted. Skip delete
 - **A Mac** is only told: Open in browser, and the person replaces the app.
 - **Once per version** a message at the bottom right (`UpdateNews`), when the app found it by itself. It takes no focus and
   gives way to an action's result. After that a dot, on Settings in the rail and on About in its menu.
-- `--action update:<state>` shows each with invented data in fixture mode (`UpdateExamples`).
+- `--action update:<state>` shows each with invented data in fixture mode; `UpdateExamples` has the states.
 
 ## From the check to the unpacking
 
