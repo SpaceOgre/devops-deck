@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using DevOpsDeck.App.Features.GitTags;
 using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Items;
@@ -90,7 +91,7 @@ public sealed partial class ProjectPipelineRunPanel : ObservableObject, IPipelin
         RunningMore = new ShowMoreRow(this, ShowMoreGroup.Running);
         CompletedMore = new ShowMoreRow(this, ShowMoreGroup.Completed);
         Definitions = PipelineDefinitions.For(connection, services.Sync);
-        Detail = new PipelineRunDetailViewModel(this, services.Actions, services.Launcher, services.Clipboard, VisibleRows, services.Settings, () => services.Connection.Now(connection)) { Claude = services.Claude, DeployTargets = services.DeployTargets };
+        Detail = new PipelineRunDetailViewModel(this, services.Actions, services.Launcher, services.Clipboard, VisibleRows, services.Settings, () => services.Connection.Now(connection)) { Claude = services.Claude, DeployTargets = services.DeployTargets, Top = { Tagging = TagContext.For(services, connection) } };
         Scope = scope;
         var options = _settings.Current.PipelineRunOptions;
         WindowDays = options.Window;

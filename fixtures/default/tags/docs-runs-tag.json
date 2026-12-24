@@ -1,0 +1,28 @@
+{
+  "count": 1,
+  "value": [
+    {
+      "id": 9187,
+      "buildNumber": "20261214.87",
+      "status": "completed",
+      "queueTime": "2026-11-28T10:04:00Z",
+      "startTime": "2026-11-28T10:04:00Z",
+      "sourceBranch": "refs/tags/docs-2026.11",
+      "sourceVersion": "cf89982f7aff283d5b489c7922a0cae721ad3278",
+      "reason": "individualCI",
+      "definition": {
+        "id": 45,
+        "name": "docs-site CI",
+        "path": "\\Services"
+      },
+      "triggerInfo": {},
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=9187"
+        }
+      },
+      "result": "succeeded",
+      "finishTime": "2026-11-28T10:04:00Z"
+    }
+  ]
+}

@@ -1,5 +1,6 @@
 using DevOpsDeck.App.Features.Connect;
 using DevOpsDeck.App.Features.Deployments;
+using DevOpsDeck.App.Features.GitTags;
 using DevOpsDeck.App.Features.Help;
 using DevOpsDeck.App.Features.MergeQueue;
 using DevOpsDeck.App.Features.MyWork;
@@ -30,6 +31,7 @@ internal static class Features
         WorkItemsFeature.Register(shell);
         PipelinesFeature.Register(shell);
         DeploymentsFeature.Register(shell);
+        GitTagsFeature.Register(shell);
         WikiFeature.Register(shell);
         ConnectFeature.Register(shell);
         SettingsFeature.Register(shell);

@@ -1,5 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using DevOpsDeck.App.Features.GitTags;
 using DevOpsDeck.App.Shared.Actions;
+using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Panes;
 
 namespace DevOpsDeck.App.Features.PullRequests;
@@ -23,6 +25,17 @@ public sealed class PullRequestPaneTop : ObservableObject
     }
 
     private PullRequestSnapshot? Pr => _pane.Selected?.Snapshot;
+
+    /// <summary>What "New tag…" opens its dialog with; null: a pane built alone, which opens none.</summary>
+    public TagContext? Tagging { get; set; }
+
+    /// <summary>New tag…: a completed one, on its merge commit.</summary>
+    public BoundAction? NewTag { get; private set; }
+
+    /// <summary>Adds "New tag…" to the pane's actions.</summary>
+    internal void AddNewTag(BoundActions<PullRequestSnapshot> actions, Func<ActiveConnection> connection) =>
+        NewTag = actions.Add(PullRequestActions.NewTag, TagMergeCommit.Check, async pr =>
+            Tagging is { } tagging ? await NewGitTag.CreateAsync(tagging, connection(), TagMergeCommit.StartOf(pr)) : null);
 
     private bool IsOpen => Pr is { State: PullRequestState.Active };
 
@@ -120,7 +133,7 @@ public sealed class PullRequestPaneTop : ObservableObject
 
     /// <summary>
     /// The pane's own lines of More: the Merge queue page's first, then what is done seldom. A closed pull request takes no
-    /// write, so none is listed.
+    /// write, so none is listed; a completed one's commit can be tagged.
     /// </summary>
     public IReadOnlyList<MenuEntry> More => Pr is null ? [] :
     [
@@ -130,6 +143,7 @@ public sealed class PullRequestPaneTop : ObservableObject
         .. IsOpen && _pane.ShowMarkAsDraft ? [MenuEntry.For(_pane.MarkAsDraftAction)] : Array.Empty<MenuEntry>(),
         .. IsOpen ? [MenuEntry.For(_pane.IsFlaggedByMe ? _pane.RemoveFlagAction : _pane.FlagAction)] : Array.Empty<MenuEntry>(),
         .. _pane.HasClaude ? [new MenuEntry("Send to Claude…", _pane.SendToClaudeCommand) { Name = PullRequestActions.SendToClaude }] : Array.Empty<MenuEntry>(),
+        .. Pr.State == PullRequestState.Completed ? [MenuEntry.For(NewTag!)] : Array.Empty<MenuEntry>(),
         MenuEntry.For(_pane.CopyIdAction),
         MenuEntry.For(_pane.CopyLinkAction),
         MenuEntry.For(_pane.OpenAction),

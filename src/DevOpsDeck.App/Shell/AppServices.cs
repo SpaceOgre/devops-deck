@@ -126,9 +126,17 @@ public sealed class AppServices
         Diagram.Close();
     }
 
-    /// <summary>Completes once the open one has read what it shows (screenshots wait for it).</summary>
+    /// <summary>A dialog that is on its way: done once it is open. <c>--action</c> fills it only then.</summary>
+    public Task DialogOpening { get; set; } = Task.CompletedTask;
+
+    /// <summary>
+    /// Completes once the one on its way is open, and the open one has read what it shows, an action's form its dry run too
+    /// (screenshots wait for it).
+    /// </summary>
     public async Task WhenDialogsIdleAsync()
     {
+        await DialogOpening;
+        await Actions.WhenFormIdleAsync();
         await (Checkouts.Prompt.Current?.WhenIdleAsync() ?? Task.CompletedTask);
         await (Claude.Current?.Ready ?? Task.CompletedTask);
         await (ReplaceToken.Current?.WhenIdleAsync() ?? Task.CompletedTask);

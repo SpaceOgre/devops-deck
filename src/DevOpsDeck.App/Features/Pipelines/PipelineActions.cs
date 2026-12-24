@@ -1,3 +1,4 @@
+using DevOpsDeck.App.Features.GitTags;
 using DevOpsDeck.App.Shared.Actions;
 
 namespace DevOpsDeck.App.Features.Pipelines;
@@ -46,6 +47,9 @@ public static class PipelineActions
     public static ActionDescriptor RunNew { get; } =
         new("run-new", "Pipeline run: run new…", "Run new…", string.Empty) { ToolTipLabel = "Run the pipeline again at a branch: opens the dialog, sends nothing yet", Icon = "Icon.Play", Main = 2 };
 
+    /// <summary>New tag…: the dialog on the run's commit and branch (<see cref="TagPipelineRun"/>). No key: it may start a deployment.</summary>
+    public static ActionDescriptor NewTag { get; } = NewGitTag.On("Pipeline run", "the commit it built");
+
     public static ActionDescriptor Open { get; } =
         new("open", "Pipeline run: open in browser", "Open in browser", "O") { ToolTipLabel = "Open in the browser", Icon = "Icon.External" };
 
@@ -54,5 +58,5 @@ public static class PipelineActions
     public static ActionDescriptor CopyLink { get; } = CopyActions.Link("Pipeline run", "the run's results");
 
     /// <summary>Every action, in the palette's order.</summary>
-    public static IReadOnlyList<ActionDescriptor> All { get; } = [RerunFailedJobs, Cancel, RunNew, Open, CopyId, CopyLink];
+    public static IReadOnlyList<ActionDescriptor> All { get; } = [RerunFailedJobs, Cancel, RunNew, NewTag, Open, CopyId, CopyLink];
 }

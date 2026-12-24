@@ -54,6 +54,7 @@
     "ErrorBannerTests",
     "FocusedRefreshTests",
     "FullPageDiffTests",
+    "GitTagWindowTests",
     "HelpBesideLayoutTests",
     "JobLogWindowTests",
     "MainAreaWindowTests",

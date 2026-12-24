@@ -25,6 +25,13 @@ public interface IDeployTargetSource
     /// </summary>
     Task RequireSameAsync(ActiveConnection connection, ApprovalSnapshot approval, CancellationToken cancellationToken);
 
+    /// <summary>What new tags deploy, for a dialog that keeps and disposes it. Nothing is read before it is asked.</summary>
+    ITagDeploys TagDeploysOf(ActiveConnection connection);
+}
+
+/// <summary>What a new tag deploys. The targets' lists are held from the first question to the end, so they are read once for all of them.</summary>
+public interface ITagDeploys : IDisposable
+{
     /// <summary>
     /// What a new tag deploys, when it starts what <paramref name="started"/> did, and what is there now. When that is not
     /// all and the profile deploys tags to production, also every target it deploys tags
@@ -35,8 +42,8 @@ public interface IDeployTargetSource
     /// <param name="tag">The new tag's name.</param>
     /// <param name="commit">The commit it is put on.</param>
     /// <param name="readNow">Reads the targets now, however lately they were read: right before the tag is created.</param>
-    Task<IReadOnlyList<RunDeploy>> DeploysOfTagAsync(
-        ActiveConnection connection, IReadOnlyList<Build> started, bool isAll, string tag, string commit, bool readNow, CancellationToken cancellationToken);
+    Task<IReadOnlyList<RunDeploy>> ReadAsync(
+        IReadOnlyList<Build> started, bool isAll, string tag, string commit, bool readNow, CancellationToken cancellationToken);
 }
 
 /// <summary>What a rerun of a run deploys.</summary>

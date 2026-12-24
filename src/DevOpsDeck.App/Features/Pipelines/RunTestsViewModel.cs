@@ -191,19 +191,13 @@ public sealed partial class RunTestsViewModel : ObservableObject, IDisposable
     public bool ShowsTestRunsHeading => HasTestRuns && HasFailedTests;
 
     /// <summary>"Showing the first 50 of 63 failed tests." when more failed than are listed; else null.</summary>
-    public string? FailedCutText => Tests is { } t && t.Failed.Count > 0 && t.FailedTotal is { } total && total > t.Failed.Count
-        ? $"Showing the first {RunTestRules.Count(t.Failed.Count)} of {RunTestRules.Count(total)} failed tests."
-        : null;
+    public string? FailedCutText => Tests?.FailedCutText;
 
     /// <summary>"2 earlier attempts are not counted." when a rerun published its test runs again; else null.</summary>
-    public string? EarlierAttemptsText => Tests is { EarlierAttempts: > 0 and var n }
-        ? n == 1 ? "1 test run of an earlier attempt is not counted." : $"{RunTestRules.Count(n)} test runs of earlier attempts are not counted."
-        : null;
+    public string? EarlierAttemptsText => Tests?.EarlierAttemptsText;
 
     /// <summary>More test runs than were read.</summary>
-    public string? RunsCutText => Tests is { RunsCut: true }
-        ? $"Showing the first {AzureDevOps.TestClient.MaxTestRuns} test runs of this run."
-        : null;
+    public string? RunsCutText => Tests?.RunsCutText;
 
     /// <summary>The coverage totals.</summary>
     public IReadOnlyList<CoverageNumber> CoverageTotals => Coverage?.Totals ?? [];

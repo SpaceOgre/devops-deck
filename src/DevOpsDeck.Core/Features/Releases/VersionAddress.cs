@@ -1,3 +1,4 @@
+using DevOpsDeck.App.Features.GitTags;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.AzureDevOps;
 
@@ -24,6 +25,6 @@ public static class VersionAddress
     {
         var repository = connection.Profile.Versioning?.Repository
             ?? throw new InvalidOperationException("The connection's profile has no versioning section.");
-        return new Uri($"{connection.ProjectUrl}_git/{AdoPath.Segment(repository)}{(version is null ? null : $"?version={Uri.EscapeDataString(version)}")}");
+        return TagAddress.Page(connection, repository, version);
     }
 }
