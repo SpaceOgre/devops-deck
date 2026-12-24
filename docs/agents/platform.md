@@ -125,8 +125,8 @@ The root [AGENTS.md](../../AGENTS.md) rules apply: read it first.
   (`mergeQueue`, `pullRequests`, `release`, `environments`, `deployments`, `versioning`; the last three absent in older
   files, which read with none); `SavedConnection.Profile` and `SavedConnection.Create` map them. `ConnectionProfileText`
   (in `Shared/Profiles/`) puts them in words for Settings and for the notice after an import: the merge queue's status
-  context or "none", the default merge strategy or "not set (Squash commit)", the releasing days or "not set (3 days)"
-  (`ConnectionProfile.DefaultReleasingDays`), the deployments ("7 targets on 3 environments": distinct environments of
+  context or "none", the default merge strategy or "not set (Squash commit)", the releasing days, "not set (3 days)"
+  (`ConnectionProfile.DefaultReleasingDays`) or "not set", the deployments ("7 targets on 3 environments": distinct environments of
   the targets) or "not set", the versioning ("v{major}.{minor}.{patch} on orders-api") or "not set". Its accessors only
   look up, with no rules: `HasDeployments` (at least one target: the Deployments page), `HasVersioning` (the Releases
   page), `Targets`, `Target(key)` (`DeployTarget.Key`, `{app}/{environment}`, ignoring case), `EnvironmentList`,
@@ -150,7 +150,7 @@ The root [AGENTS.md](../../AGENTS.md) rules apply: read it first.
     stage without a pipeline, or a pipeline without a stage, is an error. `release.productionEnvironment` marks that
     environment production when no environment says either way. `workItemFields` and `deployParameters` are no longer
     read (unknown properties); `release.sprintWeeks` and `testWeeks` are read and unused.
-  - `release`: `releasingDays` (the sprint phases), `freezeFallback` (`{weekday}-of-last-week`) and `prodDay` (a weekday)
+  - `release`: that sprints have [phases](work-items-sprints.md#sprints), `releasingDays`, `freezeFallback` (`{weekday}-of-last-week`) and `prodDay` (a weekday)
     for the Releases page's freeze and expected-Prod dates.
   - `deployments` (the Deployments page exists only with at least one target): `targets[]`, each `app`,
     `environment` (one of `environments`), `pipelines` (ids, at least one), `stage` (the YAML stage identifier),

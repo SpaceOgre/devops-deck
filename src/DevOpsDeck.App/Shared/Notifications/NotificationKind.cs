@@ -80,7 +80,7 @@ public static class NotificationKinds
         NotificationKind.MyPullRequestActivity => "At most one per pull request each time the app checks",
         NotificationKind.MyRunFailed => "Not when it was cancelled, or already fixed by a later run",
         NotificationKind.ApprovalWaiting => "When it starts to wait for you",
-        NotificationKind.WorkItemAssigned => "By someone else, in the releasing, test or development sprint",
+        NotificationKind.WorkItemAssigned => "By someone else, in a sprint that home shows",
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
     };
 
@@ -96,7 +96,7 @@ public static class NotificationKinds
         NotificationKind.ApprovalWaiting =>
             "When a deploy approval starts waiting for me (home's Waiting for my approval).",
         NotificationKind.WorkItemAssigned =>
-            "When a work item in the releasing, test or development sprint is newly assigned to me by someone else.",
+            "When a work item in a sprint that home shows (one that is running, or still releasing by the release rhythm in the team profile) is newly assigned to me by someone else.",
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
     };
 

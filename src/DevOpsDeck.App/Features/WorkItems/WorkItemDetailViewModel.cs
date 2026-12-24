@@ -340,11 +340,11 @@ public sealed partial class WorkItemDetailViewModel : ObservableObject, IPaneRef
     /// (what the picker lists).
     /// </summary>
     public IReadOnlyList<MoveTarget> MoveTargets =>
-        MoveWorkItemToSprint.Targets(Backlog, _lists.TeamSprints, SprintPhaseToday, Selected?.Snapshot);
+        MoveWorkItemToSprint.Targets(Backlog, _lists.TeamSprints, SprintPhaseToday, Rhythm, Selected?.Snapshot);
 
     /// <summary>The palette's "Move to &lt;next sprint&gt;" target, or null.</summary>
     public MoveTarget? NextSprintTarget => Selected?.Snapshot is { } item && MoveToSprintAction.CanRun
-        ? MoveWorkItemToSprint.NextSprint(MoveTargets, item, _lists.TeamSprints)
+        ? MoveWorkItemToSprint.NextSprint(MoveTargets, item, _lists.TeamSprints, SprintPhaseToday, Rhythm)
         : null;
 
     /// <summary>The palette's "Move to the backlog" target, or null (already there, or Move to sprint does not apply).</summary>
@@ -352,6 +352,8 @@ public sealed partial class WorkItemDetailViewModel : ObservableObject, IPaneRef
 
     /// <summary>The choices the picker showed last (tests read them; the window's palette shows them).</summary>
     public IReadOnlyList<ItemChoice> PickerChoices { get; private set; } = [];
+
+    private Sprints.SprintRhythm Rhythm => Sprints.SprintRhythm.Of(_lists.Connection.Profile);
 
     private DateOnly SprintPhaseToday => Sprints.SprintPhaseRules.Today(Services?.Time ?? TimeProvider.System);
 
@@ -576,7 +578,7 @@ public sealed partial class WorkItemDetailViewModel : ObservableObject, IPaneRef
         var chosen = Selected?.Snapshot;
         await _lists.BeforeMoveAsync();
         if (chosen is not { } item || Backlog is not { } backlog
-            || !MoveWorkItemToSprint.Check(item, backlog, MoveWorkItemToSprint.Targets(backlog, _lists.TeamSprints, SprintPhaseToday, item)).CanRun)
+            || !MoveWorkItemToSprint.Check(item, backlog, MoveWorkItemToSprint.Targets(backlog, _lists.TeamSprints, SprintPhaseToday, Rhythm, item)).CanRun)
         {
             return;
         }

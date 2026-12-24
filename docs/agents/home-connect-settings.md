@@ -61,7 +61,7 @@ The root [AGENTS.md](../../AGENTS.md) rules apply: read it first. Every `--actio
   review" and "Created by me", composed from the Pull requests slice's `PullRequestPanel`), "My pipeline runs"
   ("Running" and "Failed", composed from the Pipelines slice's `PipelineRunPanel`) and "My work items",
   composed from the Work items slice's `WorkItemPanel`: one group per relevant sprint (releasing, test, development),
-  headed `Sprint 23 · test · 5 days left`. One selection across the page: the four panels run with
+  headed `Sprint 23 · test · 5 days left`; without a `release` section in the profile `Sprint 23, 5 days left`. One selection across the page: the four panels run with
   `AutoSelect = false` and `MyWorkViewModel` keeps it (the first row of the page until the user picks one; selecting
   a row of one kind clears the other kinds' selections). A picked row that leaves its block stays
   (`RowSelection.Kept`). Requests per refresh, until it is final: a pull request none while my lists have it, else

@@ -115,9 +115,9 @@ public class FixtureModeTests
         var connection = new ConnectionService(settings, secrets, new SyncEngine(snapshots, fixtures.Time, new AppVisibility()), http);
         connection.LoadSaved();
         var sprints = await LoadSprints.RunAsync(connection.Current!, CancellationToken.None);
-        var phases = SprintPhaseRules.Relevant(sprints, SprintPhaseRules.Today(fixtures.Time), LoadSprints.ReleasingDays(connection.Current!));
+        var phases = SprintPhaseRules.Relevant(sprints, SprintPhaseRules.Today(fixtures.Time), SprintRhythm.Of(connection.Current!.Profile));
 
-        await Assert.That(phases.Select(p => p.Phase)).IsEquivalentTo(
+        await Assert.That(phases.Select(p => p.Phase!.Value)).IsEquivalentTo(
             [SprintPhase.Releasing, SprintPhase.Test, SprintPhase.Development], TUnit.Assertions.Enums.CollectionOrdering.Matching);
     }
 

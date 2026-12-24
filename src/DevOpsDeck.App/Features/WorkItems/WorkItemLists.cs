@@ -99,7 +99,7 @@ public sealed partial class WorkItemLists : ConnectionList<WorkItemList>, IWorkI
     protected override void Apply(WorkItemList value)
     {
         ArgumentNullException.ThrowIfNull(value);
-        var phases = SprintPhaseRules.Relevant(value.Sprints, SprintPhaseRules.Today(Time), LoadSprints.ReleasingDays(Connection));
+        var phases = SprintPhaseRules.Relevant(value.Sprints, SprintPhaseRules.Today(Time), SprintRhythm.Of(Connection.Profile));
         Value = value;
         AppliedAt = Time.GetUtcNow();
         Sections = WorkItemRules.Group(value, phases, null, TeamBacklog.Known(Connection)?.BacklogIterationPath, type => TeamBacklog.IsStory(Connection, type));

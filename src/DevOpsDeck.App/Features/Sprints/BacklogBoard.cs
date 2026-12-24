@@ -404,7 +404,8 @@ public sealed partial class BacklogBoard : ObservableObject, IWorkItemDetailHost
             ? item => SprintFilterRules.Matches(filter, scope, item)
             : null;
         var now = lists.AppliedAt;
-        var sections = BacklogRules.Group(list, SprintPhaseRules.Today(_time), include);
+        var rhythm = SprintRhythm.Of(lists.Connection.Profile);
+        var sections = BacklogRules.Group(list, SprintPhaseRules.Today(_time), rhythm, include);
         var items = list.AsWorkItems;
         Detail.Selection.Arrange(sections.SelectMany(s => s.Entries).Select(e => (object)e.Item.Id), keep);
         KeyedListDiffer.ApplyRows(
@@ -424,7 +425,7 @@ public sealed partial class BacklogBoard : ObservableObject, IWorkItemDetailHost
         SelectCreated();
 
         void UpdateGroup(BacklogGroup group, BacklogSection section) =>
-            group.Update(section, list.Backlog, items, now, scope, IsExpanded(section), filtered, _openStories, lists.Source.LastUpdated);
+            group.Update(section, list.Backlog, items, rhythm, now, scope, IsExpanded(section), filtered, _openStories, lists.Source.LastUpdated);
     }
 
     private void FinishRowsChange(bool bulkFold = false)

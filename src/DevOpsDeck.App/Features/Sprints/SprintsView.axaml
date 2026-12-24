@@ -262,7 +262,7 @@
                                            Text="{Binding Board.NoMatchText}"
                                            IsVisible="{Binding Board.NoMatchText, Converter={x:Static ObjectConverters.IsNotNull}}" />
                                 <TextBlock Classes="small muted" Margin="{StaticResource Inset.RowLine}" IsVisible="{Binding Board.ShowNoSprints}"
-                                           Text="No sprint of the team is running or releasing today." />
+                                           Text="{Binding Board.NoSprintText}" />
                             </StackPanel>
                             <c:VirtualizedListBox x:Name="SprintsList" SelectableItemType="{x:Type wi:WorkItemRowViewModel}"
                                                   ItemsSource="{Binding Board.Entries}"
