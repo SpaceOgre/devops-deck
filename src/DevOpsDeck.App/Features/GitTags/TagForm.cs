@@ -509,22 +509,28 @@ public abstract partial class TagForm : ActionForm, IDisposable
 
         RequireSameConnection();
         var outcome = await CreateGitTag.SendAsync(Reads, tag, cancellationToken);
-        switch (outcome)
+        if (outcome is TagOutcome.MessageRefused message)
         {
-            case TagOutcome.Created:
-                Created = tag.Name;
-                SuccessMessage = outcome.Text;
-                FollowUp = new ActionFollowUp("Open", () => _context.Open(repository, tag.Name));
-                return;
-            case TagOutcome.MessageRefused refused:
-                _messageRefusal = refused.Text;
-                AskAgain();
-                throw Failed(refused.Text, refused.Error, readAgain: false);
-            case TagOutcome.Refused refused:
-                throw Failed(refused.Text, refused.Error, readAgain: refused.Error is null);
-            case TagOutcome.Unsure unsure:
-                throw Failed(unsure.Text, unsure.Error, readAgain: true);
+            _messageRefusal = message.Text;
+            AskAgain();
         }
+
+        // An expression, so that the compiler asks what another outcome is.
+        var failure = outcome switch
+        {
+            TagOutcome.Created => null,
+            TagOutcome.MessageRefused refused => Failed(refused.Text, refused.Error, readAgain: false),
+            TagOutcome.Refused refused => Failed(refused.Text, refused.Error, readAgain: refused.Error is null),
+            TagOutcome.Unsure unsure => Failed(unsure.Text, unsure.Error, readAgain: true),
+        };
+        if (failure is not null)
+        {
+            throw failure;
+        }
+
+        Created = tag.Name;
+        SuccessMessage = outcome.Text;
+        FollowUp = new ActionFollowUp("Open", () => _context.Open(repository, tag.Name));
     }
 
     private static ActionFailedException Failed(string text, AdoApiException? error, bool readAgain) =>

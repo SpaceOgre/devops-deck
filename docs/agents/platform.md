@@ -447,11 +447,10 @@ The reads go one after the other over `AdoHttp.WithoutRetries()` (the same clien
 throttled one is not sent again. After a 429 (or a 503 with `Retry-After`) or no answer the rest is "Could not check"
 without being sent. Before each read the check stops when the connection or its generation changed, or when Settings was
 left (`TokenTabViewModel.StopChecking`, only for a check the button started); then it has no result. A check asked for while
-one runs is that one. The most requests for one check are nine: `connectionData` and one per scope but Pipeline Resources.
+one runs is that one.
 
-What goes with the token or the stored lists is forgotten around the deletion (`TokenAccess.ForgetAsync`): before it, so
-that nothing being stored comes back, and again after it, because an open Settings page reads the stored check as soon as
-it hears that the one in memory is gone (`KeptTokenCheckTests`).
+What goes with the token or the stored lists is forgotten around the deletion, before and after it
+(`TokenAccess.ForgetAsync` says why; `KeptTokenCheckTests`).
 
 The result is kept with the connection's local data (`TokenAccess.CheckKey`, `token-check`): the scopes, each one's result,
 the project it was made in and the time; never the token. Settings reads it when the page opens, so nothing is sent after a
@@ -468,8 +467,8 @@ restart. Another project or team keeps it; a new token, Clear stored lists and D
 - any success ends a kept refusal of its scope, also one that proves nothing (below).
 - a success is kept unless the entry has `ProvesOnSuccess: false` (comments, likes and thread status, which another
   scope also allows; answering an approval, for which the documentation names two scopes).
-- only a 403 on the write itself is kept as refused; not a 403 on a read before it, not a 401 (about the token; but for a tag's message, `Reads401AsRefused`), and
-  not when part of the write was accepted (`ActionFailedException.PartWay`).
+- only a 403 on the write itself is kept as refused; not a 403 on a read before it, not a 401 (about the token; but for a
+  tag's message, `Reads401AsRefused`), and not when part of the write was accepted (`ActionFailedException.PartWay`).
 - dropped when the token or connection changed while the write ran; deleted on Disconnect, a changed token and Clear
   cached data.
 
