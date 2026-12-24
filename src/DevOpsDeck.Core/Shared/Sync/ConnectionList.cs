@@ -39,7 +39,8 @@ public abstract class ConnectionList<TValue> : ObservableObject, ISharedSources
             type,
             LoadAsync,
             () => connection.Http.LastRateLimit,
-            readsWhileHidden ? LoadWhileHiddenAsync : null);
+            readsWhileHidden ? LoadWhileHiddenAsync : null,
+            connection.Pace);
         Source.ValueChanged += (_, value) => Apply(value);
         Source.PropertyChanged += (_, e) => OnSourceChanged(e);
         Source.RefreshAsked += (_, _) => OnRefreshAsked();

@@ -3,6 +3,7 @@ using DevOpsDeck.App.Features.PullRequests;
 using DevOpsDeck.App.Features.WorkItems;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Items;
+using DevOpsDeck.App.Shared.Sync;
 using DevOpsDeck.App.Tests.Support;
 using TUnit.Core.Executors;
 
@@ -56,6 +57,73 @@ public class SideTabsFreshnessTests
         tab.Reload();
         await tab.WhenIdleAsync();
         await Assert.That(Reads()).IsEqualTo(4);
+    }
+
+    [Test]
+    [Arguments("pullrequest", false)]
+    [Arguments("pullrequest", true)]
+    [Arguments("workitem", false)]
+    [Arguments("workitem", true)]
+    [Arguments("pipelinerun", false)]
+    [Arguments("pipelinerun", true)]
+    [Arguments("approval", false)]
+    [Arguments("approval", true)]
+    public async Task An_open_item_is_read_every_minute_beside_a_list_that_is_read_less_often(string kind, bool rowIsOld)
+    {
+        using var fixtures = new DefaultFixtures();
+        using var test = fixtures.Services();
+        var sync = test.Services.Sync;
+        var from = fixtures.Connection;
+        var connection = new ActiveConnection(from.Http, from.Project, from.ProjectId, from.Team, from.TeamId, from.UserId) { Follow = ProjectFollow.WhatNeedsMe };
+        switch (kind)
+        {
+            case "pullrequest":
+                await CheckAsync(PullRequestLists.Acquire(connection, sync), new PullRequestItemTab(4821, connection, test.Services), "/_apis/git/pullrequests/4821?");
+                break;
+            case "workitem":
+                await CheckAsync(WorkItemLists.Acquire(connection, sync), new WorkItemItemTab(4102, connection, test.Services), "/_apis/wit/workitemsbatch");
+                break;
+            case "pipelinerun":
+                await CheckAsync(PipelineRunLists.Acquire(connection, sync, test.Services.Settings), new PipelineRunItemTab(9120, connection, test.Services), "buildIds=9120");
+                break;
+            default:
+                await CheckAsync(ApprovalLists.Acquire(connection, sync), new ApprovalItemTab(Guid.Parse("5a3c1e00-0000-4000-8000-00000000a130"), connection, test.Services), "/_apis/pipelines/approvals/");
+                break;
+        }
+
+        async Task CheckAsync<TLists, TData>(ConnectionShared<TLists>.Lease lists, ItemTab<TData> opened, string byId)
+            where TLists : class, ISharedSources
+        {
+            using var lease = lists;
+            using var tab = opened;
+            lease.IsBeside = true;
+            lease.IsPageVisible = true;
+            await sync.WhenSettledAsync();
+
+            // Opened with the row when it was just read, and by id from then on: the list is read every second minute.
+            int Reads() => fixtures.Capture.Sent.Count(r => r.Uri.Contains(byId, StringComparison.OrdinalIgnoreCase));
+            var opening = Reads();
+            if (rowIsOld)
+            {
+                test.Time.Advance(TimeSpan.FromSeconds(90));
+                await sync.WhenSettledAsync();
+                await Assert.That(Reads()).IsEqualTo(opening);
+            }
+
+            await ShowAsync(tab);
+            if (rowIsOld)
+            {
+                await Assert.That(Reads()).IsGreaterThan(opening);
+                return;
+            }
+
+            for (var minute = 1; minute <= 3; minute++)
+            {
+                var before = Reads();
+                await BeatAsync(test, tab);
+                await Assert.That(Reads()).IsGreaterThan(before).Because($"minute {minute}");
+            }
+        }
     }
 
     [Test]

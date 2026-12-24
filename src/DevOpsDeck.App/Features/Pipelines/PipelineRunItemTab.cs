@@ -220,16 +220,16 @@ public sealed class PipelineRunItemTab : ItemTab<Snapshot<PipelineRunSnapshot>>,
     protected override async Task<Snapshot<PipelineRunSnapshot>> ReadAsync(CancellationToken cancellationToken)
     {
         var lists = PipelineRunLists.Peek(Connection);
-        return Listed(lists) is { } listed && lists?.Source.LastUpdated is { } fetchedAt && IsCurrent(fetchedAt)
+        return Listed(lists) is { } listed && lists?.Source.LastUpdated is { } fetchedAt && IsCurrent(fetchedAt) && MayTakeFrom(lists.Source, fetchedAt)
             ? new Snapshot<PipelineRunSnapshot>(listed, fetchedAt)
             : await ReadByIdAsync(cancellationToken);
     }
 
     protected override DateTimeOffset? ShownListReadAt =>
-        PipelineRunLists.Peek(Connection) is { Source.IsPageVisible: true } lists && Listed(lists) is not null ? lists.Source.LastUpdated : null;
+        PipelineRunLists.Peek(Connection) is { Source.IsInFront: true } lists && Listed(lists) is not null ? lists.Source.LastUpdated : null;
 
     protected override IEnumerable<Shared.Sync.ISyncSource> ShownListsHolding() =>
-        PipelineRunLists.Peek(Connection) is { Source.IsPageVisible: true } lists && Listed(lists) is not null ? [lists.Source] : [];
+        PipelineRunLists.Peek(Connection) is { Source.IsInFront: true } lists && Listed(lists) is not null ? [lists.Source] : [];
 
     protected override async Task<Snapshot<PipelineRunSnapshot>> ReadByIdAsync(CancellationToken cancellationToken)
     {

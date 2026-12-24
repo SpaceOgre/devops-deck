@@ -20,6 +20,14 @@ public interface IPanePage
     IPaneSubject? Subject => null;
 
     /// <summary>
+    /// The user opened the selected item (a notification's click, a link, the palette): it is theirs from now on, so a list
+    /// that answers later does not select its first row instead. A page with a list does it (<c>RowSelection.Claim</c>).
+    /// </summary>
+    void ClaimSelection()
+    {
+    }
+
+    /// <summary>
     /// The selection's detail view model (the slice's: the type a side pane tab's content is, such as
     /// <c>PullRequestDetailViewModel</c>), whose commands the palette lists, named by <see cref="SubjectName"/> beside the
     /// side pane tab's; null when nothing is selected.

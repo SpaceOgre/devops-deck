@@ -189,6 +189,8 @@ public sealed class PipelinesViewModel : ObservableObject, IPageLifecycle, IRefr
     /// <summary>The selected run, for the side pane's selection tab in a narrow window (a pipeline is not an item: none).</summary>
     public IPaneSubject? Subject => IsPipelinesView ? null : Panel.Detail.Selected;
 
+    public void ClaimSelection() => Panel.Detail.Selection.Claim();
+
     /// <summary>The selection's detail pane, whose commands the palette lists.</summary>
     public object? SubjectContent => IsPipelinesView
         ? (PipelineList.Detail.HasSelection ? PipelineList.Detail : null)

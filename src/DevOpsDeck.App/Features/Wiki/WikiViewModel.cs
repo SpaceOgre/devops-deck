@@ -45,6 +45,8 @@ public sealed class WikiViewModel : ObservableObject, IPageLifecycle, IRefreshab
 
     public IPaneSubject? Subject => Board.Selection.Selected;
 
+    public void ClaimSelection() => Board.Selection.Claim();
+
     public object? SubjectContent => Board.Detail.HasPage ? Board.Detail : null;
 
     public IPaneLinks? Links => null;

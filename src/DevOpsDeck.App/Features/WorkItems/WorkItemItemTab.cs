@@ -103,7 +103,7 @@ public sealed class WorkItemItemTab : ItemTab<WorkItemItemTab.Read>, IWorkItemDe
 
     // As a row of the list, not as a row's parent (as Held also takes it).
     protected override IEnumerable<Shared.Sync.ISyncSource> ShownListsHolding() =>
-        RunningWorkItems.Of(Connection).Where(r => r.Source.IsPageVisible && r.List.Items.Any(i => i.Id == Id)).Select(r => r.Source);
+        RunningWorkItems.Of(Connection).Where(r => r.Source.IsInFront && r.List.Items.Any(i => i.Id == Id)).Select(r => r.Source);
 
     protected override DateTimeOffset? ShownListReadAt => Held().Where(h => h.Shown).Max(h => h.At);
 
@@ -111,8 +111,8 @@ public sealed class WorkItemItemTab : ItemTab<WorkItemItemTab.Read>, IWorkItemDe
     private List<(RunningWorkItems Row, DateTimeOffset? At, bool Shown)> Held() =>
     [
         .. RunningWorkItems.Of(Connection)
-            .Where(r => r.List.Items.Concat(r.List.Parents).Any(i => i.Id == Id))
-            .Select(r => (r, r.FetchedAt, r.Source.IsPageVisible)),
+            .Where(r => r.List.Items.Concat(r.List.Parents).Any(i => i.Id == Id) && MayTakeFrom(r.Source, r.FetchedAt))
+            .Select(r => (r, r.FetchedAt, r.Source.IsInFront)),
     ];
 
     // fromLists: a running list's row when one holds the item (no request); false (F5) reads the item by id, the lists

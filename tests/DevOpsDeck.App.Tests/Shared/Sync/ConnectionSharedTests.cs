@@ -59,6 +59,27 @@ public class ConnectionSharedTests
     }
 
     [Test]
+    public async Task A_source_is_beside_only_while_every_page_shown_shows_it_so()
+    {
+        using var http = new HttpClient();
+        var shared = new ConnectionShared<Lists>();
+        var connection = Connection(http);
+        using var home = shared.Acquire(connection, () => new Lists());
+        using var page = shared.Acquire(connection, () => new Lists());
+        var source = home.Value.Source;
+
+        home.IsBeside = true;
+        await Assert.That(source.IsBeside).IsFalse();
+        home.IsPageVisible = true;
+        await Assert.That(source.IsBeside).IsTrue();
+
+        page.IsPageVisible = true;
+        await Assert.That(source.IsBeside).IsFalse();
+        page.IsPageVisible = false;
+        await Assert.That(source.IsBeside).IsTrue();
+    }
+
+    [Test]
     public async Task The_last_lease_stops_the_sources_and_the_next_one_starts_afresh()
     {
         using var http = new HttpClient();
@@ -95,6 +116,8 @@ public class ConnectionSharedTests
         public bool IsPageVisible { get; set; }
 
         public bool PollsWhileHidden { get; set; }
+
+        public bool IsBeside { get; set; }
 
         public void Start() => Started = true;
 
