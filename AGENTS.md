@@ -142,7 +142,7 @@ fixtures/stress/                three invented pull requests with many threads a
 profiles/                       example.profile.json (invented)
 docs/design/                    the eighteen committed pictures and app-icon-sizes.png (see "Screenshots")
 docs/releases/                  one file per version, <major.minor>.md: what it can do, for its users (see "Releasing")
-docs/roadmap.md                 what is planned, for everyone; no dates and no private remarks
+docs/roadmap.md                 where the plan is: one issue per feature, in three milestones; no dates, no private remarks
 CONTRIBUTING.md                 how to build, test and send a change, for people outside
 .github/workflows/              pull-request.yml (a public repository's checks), ci.yml (by hand) and release.yml (by hand or a
                                 tag); see "CI" and "Releasing"
