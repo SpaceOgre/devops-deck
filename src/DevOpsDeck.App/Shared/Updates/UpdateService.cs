@@ -21,6 +21,9 @@ internal sealed class UpdateService : IDisposable
     // How often it is asked whether a day has passed: a computer that slept is not a day late.
     private static readonly TimeSpan _checkEvery = TimeSpan.FromHours(1);
 
+    // How often what is kept is tried before the next look has to do: a minute is long for a scanner.
+    private const int MaxRestores = 6;
+
     private readonly SettingsStore _settings;
     private readonly UpdateFolder _folder;
     private readonly UpdateClient _client;
@@ -36,6 +39,7 @@ internal sealed class UpdateService : IDisposable
     private UpdateState? _state;
     private UpdateSettings? _unsaved;
     private bool _restored;
+    private int _failedRestores;
     private bool _busy;
 
     /// <param name="settings">The user's choices.</param>
@@ -98,17 +102,20 @@ internal sealed class UpdateService : IDisposable
             {
                 if (context is null)
                 {
-                    LastCheck = CheckAsync();
+                    Check();
                 }
                 else
                 {
-                    context.Post(_ => LastCheck = CheckAsync(), null);
+                    context.Post(_ => Check(), null);
                 }
             },
             null,
             After,
             _checkEvery);
     }
+
+    // One that is still at it stays the last one: whoever waits for it waits for its end.
+    private void Check() => LastCheck = LastCheck.IsCompleted ? CheckAsync() : LastCheck;
 
     /// <summary>The user asks: it looks now, also for a version skipped before.</summary>
     public async Task LookNowAsync()
@@ -221,7 +228,8 @@ internal sealed class UpdateService : IDisposable
     }
 
     // Once per run: what an earlier run found or downloaded, checked again from the signature on. No request, except for a
-    // download that the person has turned on and that did not get to its end.
+    // download that the person has turned on and that did not get to its end. A file that another program holds (a scanner)
+    // is tried again soon: the version would be missing until the next look otherwise.
     private async Task RestoreAsync(bool byUser)
     {
         if (_restored)
@@ -234,11 +242,17 @@ internal sealed class UpdateService : IDisposable
         Set(State with { IsRestoring = true });
         try
         {
-            _folder.DeleteUnfinished();
+            CleanUp();
             if (await _folder.ReadOfferAsync() is { } file)
             {
                 if (Read(file) is (UpdateResult.Newer, { } offer) && offer.Version.ToString() != Options.Skipped)
                 {
+                    if (State.Offer is { } found && found.File != offer.File)
+                    {
+                        // A look found another one since the last try.
+                        return;
+                    }
+
                     var ready = State.Ability == UpdateAbility.Downloads && await HasAsync(offer);
                     Set(State with { IsRestoring = false, Phase = ready ? UpdatePhase.Ready : UpdatePhase.Out, Offer = offer });
                     await DownloadByItselfAsync();
@@ -254,11 +268,29 @@ internal sealed class UpdateService : IDisposable
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or OperationCanceledException)
         {
             _log.Warning("updates", $"What was kept could not be read: {ex.GetType().Name}.");
+            if (ex is not OperationCanceledException && ++_failedRestores < MaxRestores)
+            {
+                _restored = false;
+                _timer?.Change(After, _checkEvery);
+            }
         }
         finally
         {
             Set(State with { IsRestoring = false });
             _busy = false;
+        }
+    }
+
+    // What cannot be deleted now is no reason to miss what can be read.
+    private void CleanUp()
+    {
+        try
+        {
+            _folder.DeleteUnfinished();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _log.Warning("updates", $"What a run left could not be deleted: {ex.GetType().Name}.");
         }
     }
 
