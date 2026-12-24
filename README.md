@@ -31,8 +31,8 @@ Most actions ask first and say what will happen. A few small ones are sent at on
 ## On Android
 
 The Android app shows what waits for you, pull requests with their changes, pipeline runs and their logs, sprints and work
-items, and the code of your repositories. It can comment on a work item or a pull request, when its token may; it changes
-nothing else in Azure DevOps. It is tried mostly on an emulator so far, commenting only with invented data. It needs Android
+items, and the code of your repositories. It can comment on a work item or a pull request and change a work item's
+status, when its token may; it changes nothing else in Azure DevOps. It is tried mostly on an emulator so far, writing only with invented data. It needs Android
 15 or later, and you build it yourself:
 [how to build the Android app](docs/agents/android.md#building-it).
 

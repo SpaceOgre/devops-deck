@@ -1,13 +1,15 @@
 using System.Text.Json;
 using DevOpsDeck.AzureDevOps;
+using DevOpsDeck.AzureDevOps.Dtos;
 
 namespace DevOpsDeck.Phone.Requests;
 
 /// <summary>One write the phone app can send.</summary>
-/// <param name="Request">The client method that sends it, its method and its path, whose first name is the connected project.</param>
+/// <param name="Request">The client method that sends it, its method and its path. Where that begins with a name, it is the connected project's.</param>
 /// <param name="Query">The whole query, without its question mark: nothing in it is variable.</param>
+/// <param name="MediaType">What its body says it is.</param>
 /// <param name="IsBody">Whether a body says this and nothing more.</param>
-public sealed record PhoneWrite(PhoneRequest Request, string Query, Func<JsonElement, bool> IsBody);
+public sealed record PhoneWrite(PhoneRequest Request, string Query, string MediaType, Func<JsonElement, bool> IsBody);
 
 /// <summary>
 /// Every write the phone app can send, apart from the reads (<see cref="PhoneRequests"/>). A line here lets nothing out by
@@ -19,9 +21,13 @@ public static class PhoneWrites
     public static IReadOnlyList<PhoneWrite> All { get; } =
     [
         new(new("WorkItemsClient.AddCommentAsync", "POST", "{name}/_apis/wit/workItems/{n}/comments", "a comment on a work item"),
-            "format=markdown&api-version=7.2-preview.4", IsWorkItemComment),
+            "format=markdown&api-version=7.2-preview.4", "application/json", IsWorkItemComment),
         new(new("GitClient.CreateThreadAsync", "POST", "{name}/_apis/git/repositories/{id}/pullRequests/{n}/threads", "a comment on a pull request itself"),
-            "api-version=7.1", IsPullRequestComment),
+            "api-version=7.1", "application/json", IsPullRequestComment),
+
+        // No project is in its address: the client reads which one the work item is in, and sends nothing to another's.
+        new(new("WorkItemsClient.UpdateAsync", "PATCH", "_apis/wit/workitems/{n}", "a work item's state, and nothing else of it"),
+            "api-version=7.1", AdoHttp.JsonPatchMediaType, IsStateChange),
     ];
 
     /// <summary>The write in <see cref="All"/> that this is, or null.</summary>
@@ -42,7 +48,8 @@ public static class PhoneWrites
         var path = uri.AbsolutePath[organisation.BaseUri.AbsolutePath.Length..];
         var query = uri.Query.TrimStart('?');
         if (All.FirstOrDefault(w => w.Request.Matches(method, path) && string.Equals(w.Query, query, StringComparison.Ordinal)) is not { } write
-            || !string.Equals(Uri.UnescapeDataString(path.Split('/')[0]), project, StringComparison.OrdinalIgnoreCase))
+            || write.Request.Path.StartsWith("{name}/", StringComparison.Ordinal)
+                && !string.Equals(Uri.UnescapeDataString(path.Split('/')[0]), project, StringComparison.OrdinalIgnoreCase))
         {
             return null;
         }
@@ -71,6 +78,20 @@ public static class PhoneWrites
         && IsNumber(comments[0].GetProperty("parentCommentId"), 0)
         && IsNumber(comments[0].GetProperty("commentType"), 1)
         && IsText(comments[0].GetProperty("content"));
+
+    // Two operations: the revision that was shown is still the one there is, and the state. Another one would be another field.
+    private static bool IsStateChange(JsonElement body) =>
+        body.ValueKind == JsonValueKind.Array
+        && body.GetArrayLength() == 2
+        && IsOperation(body[0], "test", "/rev")
+        && body[0].GetProperty("value") is { ValueKind: JsonValueKind.Number } revision
+        && revision.TryGetInt32(out var number)
+        && number > 0
+        && IsOperation(body[1], "add", $"/fields/{WorkItem.StateField}")
+        && IsText(body[1].GetProperty("value"));
+
+    private static bool IsOperation(JsonElement operation, string op, string path) =>
+        Has(operation, "op", "path", "value") && operation.GetProperty("op").ValueEquals(op) && operation.GetProperty("path").ValueEquals(path);
 
     // These properties, each once, and no other.
     private static bool Has(JsonElement value, params string[] names) =>
