@@ -1,3 +1,4 @@
+using System.Net;
 using DevOpsDeck.App.Features.PullRequests;
 using DevOpsDeck.App.Shared.Design;
 using DevOpsDeck.App.Tests.Support;
@@ -128,6 +129,56 @@ public class OtherRowDetailsTests
         // Another row clears the error.
         panel.Detail.Selected = panel.NeedsMyReview[0];
         await Assert.That(panel.Detail.DetailsError).IsNull();
+    }
+
+    [Test]
+    public async Task Auto_complete_reads_the_policies_of_a_row_whose_details_were_not_read()
+    {
+        using var fixtures = new DefaultFixtures();
+        using var test = fixtures.Services();
+        using var panel = new PullRequestPanel(fixtures.Connection, test.Services, showOther: true) { IsPageVisible = true };
+        await panel.WhenLoadedAsync();
+        var actions = test.Services.Actions;
+        int Evaluations(int id) => fixtures.Requests.Count(r => r.Contains($"%2F{id}&", StringComparison.Ordinal));
+        fixtures.Capture.Status = (_, uri) => uri.Contains("/pullRequests/4819/threads", StringComparison.Ordinal) ? HttpStatusCode.InternalServerError : null;
+        fixtures.Capture.MapBody = (uri, body) => uri.Contains("%2F4819&", StringComparison.Ordinal)
+            ? body.Replace("\"value\": [", """
+                "value": [ { "evaluationId": "5a3c1e00-0000-4000-8000-000048190009", "status": "rejected", "configuration": { "id": 9, "isBlocking": true, "isEnabled": true,
+                "type": { "id": "fa4e907d-c16b-4a4c-9dfa-4916e5d171ab" }, "settings": { "allowRebase": true } } },
+                """, StringComparison.Ordinal)
+            : body;
+        panel.Detail.Selected = panel.Other.Single(r => r.Id == 4819);
+        await panel.Detail.AllLoaded;
+        await Assert.That(panel.Detail.Selected.Snapshot!.DetailsLoaded).IsFalse();
+
+        // Only rebase is allowed, and the profile says squash.
+        var before = Evaluations(4819);
+        await Assert.That(panel.Detail.StartAction(PullRequestActions.SetAutoComplete.Name)).IsTrue();
+        await actions.WhenConfirmingAsync();
+        await Assert.That(Evaluations(4819) - before).IsEqualTo(1);
+        await Assert.That(actions.PendingDetails).Contains("\"mergeStrategy\":\"rebase\"");
+        actions.Cancel();
+        await actions.LastRun;
+
+        // Not to be read: it says so, asks nothing and sends nothing.
+        fixtures.Capture.Status = (_, uri) => uri.Contains("%2F4819&", StringComparison.Ordinal) ? HttpStatusCode.InternalServerError : null;
+        await Assert.That(panel.Detail.StartAction(PullRequestActions.SetAutoComplete.Name)).IsTrue();
+        await Wait.UntilAsync(() => actions.LastResult is not null, "auto-complete says why it was not asked for");
+        await Assert.That(actions.LastResult!.Message).StartsWith("Could not read which merge strategies the target branch allows, so nothing was sent.");
+        await Assert.That(actions.IsConfirming).IsFalse();
+        fixtures.Capture.Status = null;
+
+        // A row that has its details asks for nothing more.
+        panel.Detail.Selected = panel.CreatedByMe.Single(r => r.Id == 4809);
+        await panel.Detail.AllLoaded;
+        await Assert.That(panel.Detail.Selected.Snapshot!.DetailsLoaded).IsTrue();
+        var sent = Evaluations(4809);
+        await Assert.That(panel.Detail.StartAction(PullRequestActions.SetAutoComplete.Name)).IsTrue();
+        await actions.WhenConfirmingAsync();
+        await Assert.That(Evaluations(4809)).IsEqualTo(sent);
+        actions.Cancel();
+        await actions.LastRun;
+        await Assert.That(fixtures.Bodies).IsEmpty();
     }
 
     [Test]

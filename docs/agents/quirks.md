@@ -252,9 +252,10 @@ what a team's own pipelines or extensions may do, which Azure DevOps does not pr
   Update page's list of what can be updated does not name it; voting being off on a draft and Mark as draft removing
   every vote are from Microsoft Learn's "Create pull requests" (draft pull requests). Whether auto-complete set on a
   pull request survives Mark as draft is not documented; the dialog says so.
-- The merge strategy policy (what it evaluates as is under the first group): its settings names follow the documented
+- The merge strategy policy: its settings names follow the documented
   `az repos policy merge-strategy` options (`--allow-squash`, `--allow-no-fast-forward`, `--allow-rebase`,
   `--allow-rebase-merge`, and the deprecated `--use-squash-merge`), and its display name is "Require a merge strategy".
+  How an optional one counts beside a required one is **not verified**.
   Microsoft Learn does not print the type id `fa4e907d-c16b-4a4c-9dfa-4916e5d171ab`.
 - The minimum-reviewer policy's `creatorVoteCounts` is from the `az repos policy approver-count` option
   `--creator-vote-counts` ("Allow requestors to approve their own changes"). Without it, the author can still vote

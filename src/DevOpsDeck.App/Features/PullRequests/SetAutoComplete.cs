@@ -41,7 +41,7 @@ public static class SetAutoComplete
     public static MergeStrategyChoice? Strategy(PullRequestSnapshot pr, PullRequestMergeStrategy? profileDefault)
     {
         ArgumentNullException.ThrowIfNull(pr);
-        return MergeStrategyRules.Decided(pr.Completion?.MergeStrategy, pr.MergePolicy, profileDefault);
+        return MergeStrategyRules.Decided(MergeStrategyRules.Own(pr.Completion, pr.MergePolicy), pr.MergePolicy, profileDefault);
     }
 
     /// <summary>

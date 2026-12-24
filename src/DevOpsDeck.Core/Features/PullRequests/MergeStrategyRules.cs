@@ -78,7 +78,7 @@ public static class MergeStrategyRules
             return $"Neither the pull request, a policy on {targetBranch} nor a team profile says how to merge it.";
         }
 
-        if (!_all.Any(s => Allows(policy, s)))
+        if (!AllowsAny(policy))
         {
             return $"The merge strategy policies on {targetBranch} allow no strategy in common, so it may not complete with any of these.";
         }
@@ -90,39 +90,50 @@ public static class MergeStrategyRules
     }
 
     /// <summary>
-    /// The enabled, applicable "Require a merge strategy" policy among a pull request's evaluations, or null when it
-    /// has none. A policy written before the <c>allow*</c> settings with only <c>useSquashMerge</c> allows squash.
-    /// With several (a repository and a cross-repository policy), a strategy must be allowed by all of them.
+    /// The pull request's own strategy, or null when it names none. The older <c>squashMerge</c> counts as squash only where
+    /// Azure DevOps uses it: without a <c>mergeStrategy</c> and without a merge strategy policy.
+    /// </summary>
+    public static PullRequestMergeStrategy? Own(CompletionSettings? completion, MergeStrategyPolicy? policy) =>
+        completion is { MergeStrategy: null, SquashMerge: true } && policy is null ? PullRequestMergeStrategy.Squash : completion?.MergeStrategy;
+
+    /// <summary>
+    /// What the enabled, applicable "Require a merge strategy" policies among a pull request's evaluations allow, or null
+    /// when there is none. A policy written before the <c>allow*</c> settings with only <c>useSquashMerge</c> allows squash.
+    /// A strategy must be allowed by every required one (a repository and a cross-repository policy, say). Optional ones only
+    /// narrow that while something is left: one with nothing in common with the required ones is left out, and so are all
+    /// of them when they have nothing in common with each other. One that does not say whether it blocks is required.
     /// </summary>
     public static MergeStrategyPolicy? FindPolicy(IReadOnlyList<PolicyEvaluationRecord> evaluations)
     {
         ArgumentNullException.ThrowIfNull(evaluations);
-        MergeStrategyPolicy? found = null;
-        foreach (var evaluation in evaluations)
-        {
-            if (evaluation.Configuration is not { IsEnabled: true, Type.Id: var type } configuration
-                || type != PolicyTypes.MergeStrategy
-                || evaluation.Status == PolicyEvaluationStatus.NotApplicable)
-            {
-                continue;
-            }
-
-            var settings = configuration.Settings;
-            var anyAllow = settings is { AllowSquash: not null } or { AllowNoFastForward: not null } or { AllowRebase: not null } or { AllowRebaseMerge: not null };
-            var policy = anyAllow
-                ? new MergeStrategyPolicy(settings!.AllowSquash == true, settings.AllowNoFastForward == true, settings.AllowRebase == true, settings.AllowRebaseMerge == true)
-                : new MergeStrategyPolicy(settings?.UseSquashMerge == true, settings?.UseSquashMerge != true, false, false);
-            found = found is null
-                ? policy
-                : new MergeStrategyPolicy(
-                    found.AllowSquash && policy.AllowSquash,
-                    found.AllowNoFastForward && policy.AllowNoFastForward,
-                    found.AllowRebase && policy.AllowRebase,
-                    found.AllowRebaseMerge && policy.AllowRebaseMerge);
-        }
-
-        return found;
+        var policies = evaluations
+            .Where(e => e.Configuration is { IsEnabled: true, Type.Id: var type } && type == PolicyTypes.MergeStrategy
+                && e.Status != PolicyEvaluationStatus.NotApplicable)
+            .Select(e => (IsRequired: e.Configuration!.IsBlocking != false, Allowed: PolicyOf(e.Configuration.Settings)))
+            .ToList();
+        var required = policies.Where(p => p.IsRequired).Select(p => p.Allowed).Aggregate((MergeStrategyPolicy?)null, Both);
+        var narrowed = policies
+            .Where(p => !p.IsRequired && AllowsAny(Both(required, p.Allowed)))
+            .Select(p => p.Allowed)
+            .Aggregate(required, Both);
+        return narrowed is not null && AllowsAny(narrowed) ? narrowed : required;
     }
+
+    private static MergeStrategyPolicy PolicyOf(PolicySettings? settings) =>
+        settings is { AllowSquash: not null } or { AllowNoFastForward: not null } or { AllowRebase: not null } or { AllowRebaseMerge: not null }
+            ? new MergeStrategyPolicy(settings.AllowSquash == true, settings.AllowNoFastForward == true, settings.AllowRebase == true, settings.AllowRebaseMerge == true)
+            : new MergeStrategyPolicy(settings?.UseSquashMerge == true, settings?.UseSquashMerge != true, false, false);
+
+    private static MergeStrategyPolicy Both(MergeStrategyPolicy? one, MergeStrategyPolicy other) =>
+        one is null
+            ? other
+            : new MergeStrategyPolicy(
+                one.AllowSquash && other.AllowSquash,
+                one.AllowNoFastForward && other.AllowNoFastForward,
+                one.AllowRebase && other.AllowRebase,
+                one.AllowRebaseMerge && other.AllowRebaseMerge);
+
+    private static bool AllowsAny(MergeStrategyPolicy policy) => _all.Any(s => Allows(policy, s));
 
     /// <summary>Whether <paramref name="policy"/> allows <paramref name="strategy"/>.</summary>
     public static bool Allows(MergeStrategyPolicy policy, PullRequestMergeStrategy strategy)

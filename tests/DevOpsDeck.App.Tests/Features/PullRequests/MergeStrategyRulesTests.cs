@@ -134,6 +134,42 @@ public class MergeStrategyRulesTests
     }
 
     [Test]
+    public async Task An_optional_policy_narrows_the_required_ones_and_never_empties_them()
+    {
+        var required = Dto.MergePolicy(Dto.Allow(squash: true, rebase: true));
+        PolicyEvaluationRecord Optional(PolicySettings settings) => Dto.MergePolicy(settings, blocking: false);
+        var onlyNoFastForward = Optional(Dto.Allow(noFastForward: true));
+        var onlySquash = Optional(Dto.Allow(squash: true));
+        var onlyRebase = Optional(Dto.Allow(rebase: true));
+        var both = new MergeStrategyPolicy(true, false, true, false);
+
+        await Assert.That(MergeStrategyRules.FindPolicy([required, onlyNoFastForward])).IsEqualTo(both);
+        await Assert.That(MergeStrategyRules.FindPolicy([onlyNoFastForward, required])).IsEqualTo(both);
+        await Assert.That(MergeStrategyRules.FindPolicy([onlyNoFastForward, required, onlySquash])).IsEqualTo(_squashOnly);
+        // Two that cannot both be met: the order they come in does not choose one.
+        await Assert.That(MergeStrategyRules.FindPolicy([onlySquash, required, onlyRebase])).IsEqualTo(both);
+        await Assert.That(MergeStrategyRules.FindPolicy([onlySquash, onlyRebase])).IsNull();
+        await Assert.That(MergeStrategyRules.FindPolicy([onlySquash])).IsEqualTo(_squashOnly);
+        // One that does not say whether it blocks counts as required.
+        await Assert.That(MergeStrategyRules.FindPolicy([required, Dto.MergePolicy(Dto.Allow(noFastForward: true), blocking: null)])).IsEqualTo(_nothing);
+    }
+
+    [Test]
+    public async Task The_older_squash_field_is_the_pull_requests_own_only_without_a_strategy_and_a_policy()
+    {
+        var older = new CompletionSettings(null, null, null) { SquashMerge = true };
+        var squashOrRebase = new MergeStrategyPolicy(true, false, true, false);
+
+        await Assert.That(MergeStrategyRules.Own(older, null)).IsEqualTo(PullRequestMergeStrategy.Squash);
+        await Assert.That(MergeStrategyRules.Own(older, squashOrRebase)).IsNull();
+        await Assert.That(MergeStrategyRules.Own(older with { MergeStrategy = PullRequestMergeStrategy.Rebase }, null)).IsEqualTo(PullRequestMergeStrategy.Rebase);
+        await Assert.That(MergeStrategyRules.Own(older with { SquashMerge = false }, null)).IsNull();
+        await Assert.That(MergeStrategyRules.Own(null, null)).IsNull();
+        await Assert.That(SetAutoComplete.Strategy(Snapshot.Sample(mine: true) with { Completion = older }, PullRequestMergeStrategy.Rebase))
+            .IsEqualTo(new MergeStrategyChoice(PullRequestMergeStrategy.Squash, MergeStrategySource.PullRequest));
+    }
+
+    [Test]
     public async Task The_merge_strategy_policy_is_not_a_check()
     {
         var checks = PullRequestRules.Checks([Dto.MergePolicy(Dto.Allow(squash: true), status: PolicyEvaluationStatus.Rejected)], [], null);

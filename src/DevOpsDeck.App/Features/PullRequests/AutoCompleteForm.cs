@@ -36,7 +36,7 @@ public sealed partial class AutoCompleteForm : ActionForm
         _me = me;
         _defaults = defaults;
         Ways = [.. MergeStrategyRules.Allowed(pr.MergePolicy).Select(s => new MergeWay(s, MergeStrategyRules.Describe(s), MergeStrategyRules.Meaning(s, pr.TargetBranch)))];
-        Why = MergeStrategyRules.WhyAsked(pr.Completion?.MergeStrategy, pr.MergePolicy, connection.Profile.PullRequests?.DefaultMergeStrategy, pr.TargetBranch);
+        Why = MergeStrategyRules.WhyAsked(MergeStrategyRules.Own(pr.Completion, pr.MergePolicy), pr.MergePolicy, connection.Profile.PullRequests?.DefaultMergeStrategy, pr.TargetBranch);
     }
 
     /// <summary>What the target branch allows.</summary>
