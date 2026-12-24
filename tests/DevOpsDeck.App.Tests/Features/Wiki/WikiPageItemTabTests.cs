@@ -174,6 +174,25 @@ public sealed class WikiPageItemTabTests
     [Arguments("a//b/c")]
     public async Task Any_other_text_is_no_page(string id) => await Assert.That(WikiLink.OfItemId(id)).IsNull();
 
+    // Both projects have a page 42: the link's own project decides, and nothing of it is asked of the first.
+    [Test]
+    public async Task A_page_of_a_second_project_is_read_there()
+    {
+        using var two = new TwoProjects();
+        using var test = two.Services();
+        var shell = Shell(test);
+        var link = new Uri("https://dev.azure.com/fabrikam-sample/Billing%20Engine/_wiki/wikis/Billing-Engine.wiki/42/Rounding");
+
+        await Assert.That(WorkItemTextLinks.ItemOf(test.Services.Connection.Primary!, link)!.Value.Project).IsEqualTo(two.Second.ProjectId);
+        var tab = await OpenAsync(shell, link.AbsoluteUri);
+
+        await Assert.That(tab.ErrorText).IsNull();
+        await Assert.That(tab.Title).IsEqualTo("Rounding");
+        await Assert.That(tab.Connection!.ProjectId).IsEqualTo(two.Second.ProjectId);
+        await Assert.That(tab.Ref.Project).IsEqualTo(two.Second.ProjectId);
+        await Assert.That(Wiki(two.Fixtures)).IsEqualTo(0);
+    }
+
     private static MainWindowViewModel Shell(TestServices test)
     {
         test.Services.Connection.LoadSaved();
