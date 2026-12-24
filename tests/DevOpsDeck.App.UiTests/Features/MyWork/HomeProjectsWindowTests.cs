@@ -62,6 +62,34 @@ public class HomeProjectsWindowTests
 
                 Choose(Key.D1, RawInputModifiers.Alt, 1);
 
+                // A pane shows each row where it was left, also after one of another project.
+                window.Height = 500;
+                foreach (var (scroller, here, there) in new[]
+                {
+                    ("OverviewScroll", "select-pull-request:4821", "select-pull-request:6101"),
+                    ("StagesScroll", "only-project:1,select-failed-run", "only-project:2,select-failed-run"),
+                })
+                {
+                    async Task<ScrollViewer> Select(string action)
+                    {
+                        action.Split(',').ToList().ForEach(a => home.StartAction(a));
+                        await shell.WhenIdleAsync();
+                        await Layouts.SettleAsync(window);
+                        return view.GetVisualDescendants().OfType<ScrollViewer>().Single(s => s.Name == scroller && s.IsEffectivelyVisible);
+                    }
+
+                    var scroll = await Select(here);
+                    scroll.Offset = new(0, 60);
+                    await Layouts.SettleAsync(window);
+                    var other = (await Select(there)).Offset.Y;
+                    var back = (await Select(here)).Offset.Y;
+                    if ((other, back) != (0, 60))
+                    {
+                        found.Add($"{here}: left at 60, {there} shows {other:0}, back at {back:0}");
+                    }
+                }
+
+                window.Height = 900;
                 foreach (var width in LayoutWidths.NamedOnly(900, 1440))
                 {
                     window.Width = width;

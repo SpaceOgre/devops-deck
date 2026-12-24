@@ -85,8 +85,8 @@ now, null once the app no longer works with it.
   that project. A work item is written by its number alone, which is the organisation's: its address names no project.
 - **Notifications** are checked, remembered and forgotten per project (`NotificationService`). A toast carries its project, so
   one whose project is gone since opens nothing and the footer says why. An older version opens nothing for a newer toast.
-  With several projects its title ends with the project's name, and a click on a summary of one beside the first opens My work
-  with that project alone. Work items are not checked in a project that shows only what needs me. What it costs is in the
+  With several projects its title ends with the project's name, and a click on a summary opens its own project:
+  of the first its page as before, of another, or when that page is My work, My work with that project alone. Work items are not checked in a project that shows only what needs me. What it costs is in the
   "Hidden" column of [their load](#the-load-of-several-projects).
 - **The dialog of an action names its project** while the app works with several (`ActionRequest.ShownProject`, a line of its own
   under the subject), whatever the settings: a new write needs only its connection. A direct action has no dialog.

@@ -164,6 +164,10 @@ public class ProjectNotificationTests
         await Assert.That(clicks.Click($"kind=review-requested&project={first.ProjectId:N}")).IsNull();
         await Assert.That(clicks.Page).IsEqualTo("pullrequests");
 
+        // A kind whose page is My work: also there only its own project.
+        await Assert.That(clicks.Click($"kind=my-run-failed&project={first.ProjectId:N}")).IsNull();
+        await Assert.That((clicks.Page, clicks.Chosen)).IsEqualTo(("home", "Sample Project"));
+
         // One of a version before names none: the first project's.
         clicks.GoTo("home");
         await Assert.That(clicks.Click("kind=review-requested")).IsNull();

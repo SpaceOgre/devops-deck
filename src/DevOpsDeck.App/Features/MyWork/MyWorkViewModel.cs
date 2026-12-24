@@ -436,6 +436,11 @@ public sealed partial class MyWorkViewModel : ObservableObject, IPageLifecycle, 
             return shown.Any(p => p.Approvals?.StartAction(name) == true);
         }
 
+        if (name.StartsWith(PullRequestPanel.SelectPullRequestAction, StringComparison.Ordinal))
+        {
+            return shown.Any(p => p.PullRequests?.StartAction(name) == true);
+        }
+
         if (PipelineRunPanel.IsHideAction(name))
         {
             return Showing?.PipelineRuns?.StartAction(name) ?? false;
