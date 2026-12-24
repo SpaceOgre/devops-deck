@@ -141,7 +141,8 @@ public class ProjectPaceTests
             await settled;
         });
 
-        await stopped.WaitAsync(TimeSpan.FromSeconds(10));
+        await Wait.UntilAsync(() => stopped.IsCompleted, "the wait for all to settle to end");
+        await stopped;
     }
 
     [Test]
@@ -185,9 +186,87 @@ public class ProjectPaceTests
         var asked = org.Source(org.Others[2], _ => { });
         asked.Start();
 
-        await asked.FirstLoad.WaitAsync(TimeSpan.FromSeconds(10));
+        await Wait.UntilAsync(() => asked.FirstLoad.IsCompleted, "the list that no page shows");
         await Assert.That(asked.HasRefreshed).IsTrue();
         held.SetResult();
+    }
+
+    [Test]
+    public async Task Lists_that_wait_for_their_first_turn_still_wait_for_it_when_the_page_is_left()
+    {
+        using var org = new Organisation("EEE");
+        var reading = new List<string>();
+        var held = new TaskCompletionSource();
+        var all = Enumerable.Range(0, 6).Select(at => org.Source(org.Others[at % 3], _ => reading.Add($"list {at + 1}"), held.Task)).ToList();
+        foreach (var source in all)
+        {
+            source.IsBeside = true;
+            source.IsPageVisible = true;
+            source.Start();
+        }
+
+        await Wait.UntilAsync(() => reading.Count == 2, "both turns to be taken");
+        foreach (var source in all)
+        {
+            source.IsBeside = false;
+            source.IsPageVisible = false;
+        }
+
+        // Somebody asks for one of them: once it is read, the others have gone round too.
+        all[5].RefreshNow();
+        await Wait.UntilAsync(() => reading.Contains("list 6"), "the list that was asked for");
+        await Wait.UntilAsync(() => org.First.Session.Turns.CurrentCount == 0, "the turns to be taken still");
+        await Assert.That(reading).IsEquivalentTo(["list 1", "list 2", "list 6"]);
+
+        held.SetResult();
+        await org.Sync.WhenSettledAsync();
+        await Assert.That(reading.Distinct()).Count().IsEqualTo(6);
+        await Assert.That(org.First.Session.Turns.CurrentCount).IsEqualTo(ProjectPace.ListsAtOnce);
+    }
+
+    [Test]
+    public async Task A_list_put_in_front_while_it_waits_for_a_turn_is_read_at_once()
+    {
+        using var org = new Organisation("EEE");
+        var reading = new List<string>();
+        var held = new TaskCompletionSource();
+        var all = org.Others.Select((p, at) => org.Source(p, _ => reading.Add($"other {at + 1}"), held.Task)).ToList();
+        foreach (var source in all)
+        {
+            source.IsBeside = true;
+            source.IsPageVisible = true;
+            source.Start();
+        }
+
+        await Wait.UntilAsync(() => reading.Count == 2, "both turns to be taken");
+        all[2].IsBeside = false;
+        await Wait.UntilAsync(() => reading.Contains("other 3"), "the list put in front");
+
+        held.SetResult();
+        await org.Sync.WhenSettledAsync();
+        await Assert.That(reading).Count().IsEqualTo(3);
+        await Assert.That(org.First.Session.Turns.CurrentCount).IsEqualTo(ProjectPace.ListsAtOnce);
+    }
+
+    [Test]
+    public async Task A_read_that_fails_gives_its_turn_back()
+    {
+        using var org = new Organisation("EEE");
+        var reading = new List<string>();
+        var failed = Task.FromException(new AdoApiException(AdoErrorKind.Server, "It failed."));
+        var all = org.Others.Select((p, at) => org.Source(p, _ => reading.Add($"other {at + 1}"), failed)).ToList();
+        foreach (var source in all)
+        {
+            source.IsBeside = true;
+            source.IsPageVisible = true;
+            source.Start();
+        }
+
+        await org.Sync.WhenSettledAsync();
+
+        await Assert.That(reading).IsEquivalentTo(["other 1", "other 2", "other 3"]);
+        await Assert.That(all.All(s => s.LastError is not null)).IsTrue();
+        await Assert.That(org.First.Session.Turns.CurrentCount).IsEqualTo(ProjectPace.ListsAtOnce);
     }
 
     /// <summary>A first project and others ("E" followed whole, "N" only what needs me) on one session, without a network.</summary>

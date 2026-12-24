@@ -41,6 +41,7 @@ public sealed partial class SyncSource<T> : ObservableObject, ISyncSource, ISync
     private Task? _loop;
     // The fetch loop owns this. Manual requests and their waiters are handed over under _waitGate.
     private bool _lastFetchWasHidden;
+    private bool _wasBeside;
     private bool _fullRefreshRequested;
     private SyncPark? _park;
     private long _parkCount;
@@ -140,10 +141,14 @@ public sealed partial class SyncSource<T> : ObservableObject, ISyncSource, ISync
             if (field != value)
             {
                 field = value;
+                _wasBeside |= value;
                 Wake();
             }
         }
     }
+
+    /// <inheritdoc/>
+    public bool IsInFront => IsPageVisible && !IsBeside;
 
     /// <summary>
     /// Whether a notification kind leases the source, so it keeps polling every <see cref="SyncSchedule.HiddenInterval"/>
@@ -391,9 +396,11 @@ public sealed partial class SyncSource<T> : ObservableObject, ISyncSource, ISync
     }
 
     // A poll of a project that is not in front. What someone asked for (F5, after a write) goes at once, and so does the first
-    // read of a list that no page shows: a dialog may be waiting for it.
+    // read of a list that no page has shown beside: a dialog may be waiting for it. One that waits for its first turn when
+    // its page is left keeps its place in the queue, or all of them would be read at that moment.
     private bool TakesTurn(ProjectPace pace) =>
-        !FullRefreshRequested() && (IsBeside || (!pace.IsFirst && !IsPageVisible && _firstLoad.Task.IsCompleted));
+        !FullRefreshRequested() &&
+        (IsBeside || (!IsPageVisible && (_firstLoad.Task.IsCompleted ? !pace.IsFirst : _wasBeside)));
 
     // Woken while it waits, it goes round without having read: it may have been asked for, shown for itself or hidden.
     private async Task RefreshInTurnAsync(SemaphoreSlim turns, Task woken, CancellationToken cancellationToken)

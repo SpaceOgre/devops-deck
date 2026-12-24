@@ -43,8 +43,9 @@ public class ProjectLoadTests
         }
 
         await Assert.That(await PerMinuteAsync(many, shown: false, window: false)).IsLessThanOrEqualTo(10);
-        // The first project's lists at once, and two of the others' with the detail reads each may have on their way.
-        await Assert.That(many.MostAtOnce).IsLessThanOrEqualTo(46);
+        // 30 to 34 are measured, by how the answers fall: the first project's lists all at once (20), and two of the others'
+        // with six detail reads each and the few that a list asks for beside them.
+        await Assert.That(many.MostAtOnce).IsLessThanOrEqualTo(20 + (ProjectPace.ListsAtOnce * (RequestGate.PerRefresh + 3)));
     }
 
     [Test]

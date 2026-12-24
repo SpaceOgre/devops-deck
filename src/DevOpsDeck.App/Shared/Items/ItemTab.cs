@@ -152,7 +152,17 @@ public abstract partial class ItemTab<TData> : ObservableObject, IItemTab
             : null;
     }
 
-    /// <summary>When the newest shown list that holds the item was read; null when none holds it.</summary>
+    /// <summary>
+    /// Whether the tab may take a row of this list, read then. One beside another project's is read less often than an open
+    /// item is: an older row of it is left, and the item is read by id.
+    /// </summary>
+    protected bool MayTakeFrom(ISyncSource source, DateTimeOffset? readAt)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        return !source.IsBeside || Now - readAt < Beat;
+    }
+
+    /// <summary>When the newest list in front that holds the item was read; null when none holds it.</summary>
     protected virtual DateTimeOffset? ShownListReadAt => null;
 
     // A shown list that is still being read brings a newer row soon: the item is not read beside it only because the tab's
@@ -452,7 +462,7 @@ public abstract partial class ItemTab<TData> : ObservableObject, IItemTab
     protected virtual Task<TData> ReadByIdAsync(CancellationToken cancellationToken) => ReadAsync(cancellationToken);
 
     /// <summary>
-    /// The list sources a shown page polls (<see cref="ISyncSource.IsPageVisible"/>) whose rows hold the item now: F5 waits
+    /// The list sources a shown page polls for themselves (<see cref="ISyncSource.IsInFront"/>) whose rows hold the item now: F5 waits
     /// for their refresh instead of reading the item by id. None by default.
     /// </summary>
     protected virtual IEnumerable<ISyncSource> ShownListsHolding() => [];

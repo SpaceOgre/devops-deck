@@ -22,6 +22,12 @@ public interface ISyncSource : IDisposable
         set { }
     }
 
+    /// <summary>
+    /// Whether a page shows the source for itself, so that it is read on its own interval: an open item may count on its rows
+    /// (<c>ItemTab</c>), as it may not on those of a list beside.
+    /// </summary>
+    bool IsInFront => IsPageVisible && !IsBeside;
+
     /// <summary>Whether a notification kind needs the source: it keeps polling while the window is hidden or minimised.</summary>
     bool PollsWhileHidden { get; set; }
 

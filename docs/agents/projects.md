@@ -84,7 +84,8 @@ now, null once the app no longer works with it.
 - **Notifications** are checked, remembered and forgotten per project (`NotificationService`). A toast carries its project, so
   one whose project is gone since opens nothing and the footer says why. An older version opens nothing for a newer toast.
   **In the app only the first project is checked** (`NotificationService.ChecksOtherProjects` is off), however another was added: a
-  summary toast still opens the first project's page, a toast does not name its project, and the cost is not measured.
+  summary toast still opens the first project's page, a toast does not name its project. What it costs is in the "Hidden" column of
+  [their load](#the-load-of-several-projects).
 - **The dialog of an action names its project** while the app works with several (`ActionRequest.ShownProject`, a line of its own
   under the subject), whatever the settings: a new write needs only its connection. A direct action has no dialog.
 - **A deploy offers its own project's targets only**: every list, form and guard of the Deployments slice takes them from the
@@ -143,13 +144,18 @@ several. `ProjectPace` (`ActiveConnection.Pace`) is the rule, `SyncSchedule` and
 - **Beside, only what needs me**: every 2 minutes, with everything a row shows. Its work items are not leased at all.
 - **Turns**: at most two lists of the projects beside are read at once in the whole organisation (`ListsAtOnce`), so also for
   background and hidden polls of every project but the first. What is asked for (F5, after a write) and the first read of a
-  list no page shows (a dialog may wait for it) take no turn.
+  list no page has shown beside (a dialog may wait for it) take no turn. One that still waits for its first turn when the page
+  is left waits on.
 - **Little left of the rate limit**: a list beside waits for the reset (at most four times its background interval), the one in front only slows down.
-  A first read, and the one after a hidden window is shown again, wait for a `Retry-After` only.
-  After a `Retry-After` those beside wait 10 seconds more.
+  A first read waits for a `Retry-After` only, and so does the one after a hidden window is shown again of a list with a
+  lighter hidden read. After a `Retry-After` those beside wait 10 seconds more.
+- **An open item** in a tab is as fresh as with one project: it counts only on a list in front (`ISyncSource.IsInFront`), so
+  beside a list it is read by id each minute, and opened by id when the row is a minute old (`ItemTab.MayTakeFrom`).
 
 Requests a minute, every project as busy as `fixtures/default` (the first with it whole; W: followed whole, N: only what needs
-me), all notifications on, over 20 minutes on a fake clock. "Before" is each project read as if alone:
+me), all notifications on, over 20 minutes on a fake clock. "Before" is each project read as if alone, and "At once" moves by two or so from run to run.
+"Hidden" has the notifications of every project checked (`ChecksOtherProjects`), which the app has off: there it is 2.3
+whatever the projects.
 
 | Beside the first | My work, before | My work | Another page (without its own) | Hidden | At once, before | At once |
 |---|---|---|---|---|---|---|
@@ -163,6 +169,14 @@ me), all notifications on, over 20 minutes on a fake clock. "Before" is each pro
 
 With notifications off the hidden window asks for nothing, and the rest is the same to within 2 a minute. `ProjectLoadTests`
 holds My work to 140 a minute for four projects; measure again with `ManyProjects` after a change to a list of My work.
+
+What a page that sets `IsBeside` has to do itself:
+
+- **Say that a list waits**: one that has nothing stored and waits for its turn shows neither "Loading…" nor a reason
+  (`IsRefreshing` is false until it is read), so its project's block would look empty.
+- **Expect to wait**: `WhenLoadedAsync` on a list beside completes after its turn in the queue. Whoever needs it at once asks
+  with `RefreshNowAsync`.
+- **Its detail pane** shows the selected row as its list has it, up to 2 minutes old. Only an open tab reads by id.
 
 ## Stored keys
 
