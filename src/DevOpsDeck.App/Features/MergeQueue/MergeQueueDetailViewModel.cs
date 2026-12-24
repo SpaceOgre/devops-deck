@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using DevOpsDeck.App.Features.GitTags;
 using DevOpsDeck.App.Features.PullRequests;
 using DevOpsDeck.App.Features.WorkItems;
 using DevOpsDeck.App.Shared.Actions;
@@ -36,6 +37,7 @@ public sealed partial class MergeQueueDetailViewModel : ObservableObject, IDispo
         {
             Local = services.Checkouts,
             Claude = services.Claude,
+            Top = { Tagging = TagContext.For(services, connection) },
             DescriptionImages = new DescriptionImages(connection.Http, services.AnonymousHttp, services.Time),
             WorkItemLinks = new LinkedWorkItems(connection, services.Sync.Store, services.Time),
             ViewedFiles = services.ViewedFiles,

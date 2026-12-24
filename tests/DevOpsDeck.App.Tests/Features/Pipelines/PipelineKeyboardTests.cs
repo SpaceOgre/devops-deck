@@ -33,8 +33,8 @@ public class PipelineKeyboardTests
                 continue;
             }
 
-            // Run new starts a build: it has no key, as Deploy has none, and no key starts it.
-            if (action.Name == PipelineActions.RunNew.Name)
+            // Run new starts a build and a new tag may: they have no key, as Deploy has none, and no key starts them.
+            if (action == PipelineActions.RunNew || action == PipelineActions.NewTag)
             {
                 await Assert.That(action.Shortcut).IsEmpty();
                 foreach (var any in Enum.GetValues<Key>())

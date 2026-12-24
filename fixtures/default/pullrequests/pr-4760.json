@@ -14,6 +14,7 @@
   "sourceRefName": "refs/heads/docs/operations-guide",
   "targetRefName": "refs/heads/main",
   "mergeStatus": "succeeded",
+  "lastMergeCommit": { "commitId": "bf0b37f0ab5e7ac98eab6d8e0a0f44541c9e4f7d" },
   "repository": {
     "id": "5a3c1e00-0000-4000-8000-000000000504",
     "name": "docs-site",

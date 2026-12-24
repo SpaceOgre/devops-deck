@@ -1,0 +1,20 @@
+<!-- The dialog that creates any tag: a new tag's fields (TagFormView) with the repository above them and a name that is typed. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:t="using:DevOpsDeck.App.Features.GitTags"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             x:Class="DevOpsDeck.App.Features.GitTags.GitTagFormView"
+             x:DataType="t:GitTagForm">
+    <t:TagFormView>
+        <t:TagFormView.RepositoryField>
+            <c:ComboField IsMonospace="True" Text="{Binding Repository.Text}" SearchText="{Binding Repository.Query}"
+                          ItemsSource="{Binding Repository.Matches}" IsDropDownOpen="{Binding Repository.IsDropDownOpen}"
+                          Warning="{Binding Repository.Warning}" EmptyText="No repository matches"
+                          PlaceholderText="Type or pick the repository" AutomationProperties.Name="Repository" />
+        </t:TagFormView.RepositoryField>
+        <t:TagFormView.NameField>
+            <TextBox Classes="mono" Classes.first="{Binding StartsAtName}" Text="{Binding Name, Mode=TwoWay}" AcceptsReturn="False"
+                     PlaceholderText="Type the tag's name" AutomationProperties.Name="The tag's name" />
+        </t:TagFormView.NameField>
+    </t:TagFormView>
+</UserControl>

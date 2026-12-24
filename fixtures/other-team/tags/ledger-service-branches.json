@@ -1,0 +1,13 @@
+{
+  "count": 2,
+  "value": [
+    {
+      "name": "refs/heads/main",
+      "objectId": "df85ef0fb2d334b013cca06c9ef591a1224843a8"
+    },
+    {
+      "name": "refs/heads/payments/reference",
+      "objectId": "4971c2d8242b515f3d02cb7bf1c65e4391c58953"
+    }
+  ]
+}

@@ -100,10 +100,13 @@ public sealed class TokenAccess(Func<ActiveConnection?> current, ISnapshotStore 
     /// <summary>Completes once what was seen so far is stored, or could not be; never faults.</summary>
     public Task Saved => _saving;
 
-    /// <summary>The writes kept for the current connection's project; none when they cannot be read.</summary>
-    public async Task<IReadOnlyList<TokenWrite>> ReadWritesAsync(CancellationToken cancellationToken = default)
+    /// <summary>
+    /// The writes kept for <paramref name="of"/>'s project, without one for the current connection's first; none when they
+    /// cannot be read.
+    /// </summary>
+    public async Task<IReadOnlyList<TokenWrite>> ReadWritesAsync(ActiveConnection? of = null, CancellationToken cancellationToken = default)
     {
-        if (current() is not { } connection)
+        if ((of ?? current()) is not { } connection)
         {
             return [];
         }
@@ -176,8 +179,10 @@ public sealed class TokenAccess(Func<ActiveConnection?> current, ISnapshotStore 
                 return;
             }
 
-            // Only a 403 on the write itself says anything: a read the action makes first is not the write.
-            var refused = error is { Kind: AdoErrorKind.Forbidden } && !IsRead(error.RequestPath);
+            // Only a 403 on the write itself says anything: a read the action makes first is not the write. A 401 is about the
+            // token, but where reads with it worked right before.
+            var refused = error is not null && !IsRead(error.RequestPath)
+                && (error.Kind == AdoErrorKind.Forbidden || (error.Kind == AdoErrorKind.Unauthorized && write.Reads401AsRefused));
             if (refused || error is null)
             {
                 // A success another scope may have allowed proves nothing, but ends what was refused before it.

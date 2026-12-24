@@ -156,7 +156,8 @@ The pieces are the design system's ([Detail pane pieces](design-system.md#detail
   is last. A vote Azure DevOps reset is no vote, so it is Approve again.
 - **Auto-complete is on** opens who set it, with which merge strategy, and Cancel.
 - **More**: Mark as draft (my own), Flag or Remove flag, Send to Claude, Copy id, Copy link, Open in browser, and what did
-  not fit in the row. Nothing that writes on a closed one. The Merge queue page's own actions stand first.
+  not fit in the row. A completed one has **New tag…** first ([its merge commit](tags.md#the-parts)); nothing else writes on a
+  closed one. The Merge queue page's own actions stand first.
 - **The note** at the right, on my own only (`PullRequestPresenter.OwnNote`): the place in the merge queue, else that my own
   vote does not count, when the branch's policy says so.
 - **"Read 10:30"** stands out, with "press F5", when the pane is more than two minutes older than the list or tab that holds

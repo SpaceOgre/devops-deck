@@ -47,8 +47,8 @@ public sealed partial class TagBranchField : ObservableObject, IDisposable
 
     public ObservableCollection<PickOption> Matches { get; } = [];
 
-    /// <summary>The branch named, when it exists.</summary>
-    public string? Branch => _tips.ContainsKey(Text.Trim()) ? Text.Trim() : null;
+    /// <summary>The branch named, when it exists. A name that another one begins with counts once typing pauses.</summary>
+    public string? Branch { get; private set; }
 
     /// <summary>Its newest commit when it was read.</summary>
     public string? Tip => Branch is { } branch ? _tips[branch] : null;
@@ -65,7 +65,8 @@ public sealed partial class TagBranchField : ObservableObject, IDisposable
     public bool IsMissing(string name) => _names.Count > 0 && !_tips.ContainsKey(name) && (_isAll || _notThere == name);
 
     /// <summary>Why no branch is chosen, or null when one is.</summary>
-    public string? Problem => Branch is not null ? null : IsLoading ? "Reading the branches…" : Text.Trim().Length == 0 ? "Choose a branch." : Warning ?? "Choose a branch that exists.";
+    public string? Problem => Branch is not null ? null : IsLoading ? "Reading the branches…" : _isAll && _names.Count == 0 ? "The repository has no branch yet: there is nothing to tag."
+        : Text.Trim().Length == 0 ? "Choose a branch." : Warning ?? "Choose a branch that exists.";
 
     /// <summary>Reads the branches: one request.</summary>
     public void Load() => _list.Start(
@@ -80,9 +81,16 @@ public sealed partial class TagBranchField : ObservableObject, IDisposable
             _names = _order(read.Tips.Keys);
             _isAll = read.IsAll;
             Refilter();
-            OnTextChanged(Text);
+            Take(TimeSpan.Zero);
         },
         "Could not read the branches");
+
+    /// <summary>Names a branch as a whole: nothing more is waited for.</summary>
+    public void Choose(string name)
+    {
+        Text = name;
+        Take(TimeSpan.Zero);
+    }
 
     /// <summary>Keeps where the branch is now: it moved since it was read.</summary>
     public void Moved(string branch, string tip) => _tips[branch] = tip;
@@ -99,17 +107,23 @@ public sealed partial class TagBranchField : ObservableObject, IDisposable
         _one.Dispose();
     }
 
-    partial void OnTextChanged(string value)
+    partial void OnTextChanged(string value) => Take(TagCommitPicker.Pause);
+
+    private void Take(TimeSpan pause)
     {
-        var name = value.Trim();
-        _one?.Stop();
-        if (_one is not null && _names.Count > 0 && !_isAll && name.Length > 0 && !_tips.ContainsKey(name))
+        var name = Text.Trim();
+        var isThere = _tips.ContainsKey(name);
+        var mayGoOn = isThere && pause > TimeSpan.Zero && name != Branch
+            && _names.Any(n => n.Length > name.Length && n.StartsWith(name, StringComparison.Ordinal));
+        Branch = isThere && !mayGoOn ? name : null;
+        _one.Stop();
+        if (mayGoOn || (!isThere && _names.Count > 0 && !_isAll && name.Length > 0))
         {
             _one.Start(
                 async ct =>
                 {
-                    await Task.Delay(TagCommitPicker.Pause, _time, ct);
-                    return await _reads.TipAsync(name, ct);
+                    await Task.Delay(pause, _time, ct);
+                    return _tips.GetValueOrDefault(name) ?? await _reads.TipAsync(name, ct);
                 },
                 tip =>
                 {
@@ -119,7 +133,7 @@ public sealed partial class TagBranchField : ObservableObject, IDisposable
                     }
                     else
                     {
-                        _tips[name] = tip;
+                        (_tips[name], Branch) = (tip, name);
                     }
 
                     Changed();

@@ -76,10 +76,10 @@ public sealed partial class CodeHealthTests
     {
         ["Deployments"] = ["Pipelines", "Releases"],
         ["GitTags"] = ["Pipelines"],
-        ["MergeQueue"] = ["PullRequests", "WorkItems"],
+        ["MergeQueue"] = ["GitTags", "PullRequests", "WorkItems"],
         ["MyWork"] = ["Deployments", "Pipelines", "PullRequests", "WorkItems"],
-        ["Pipelines"] = ["Deployments", "MyWork", "PullRequests"],
-        ["PullRequests"] = ["MyWork", "Pipelines", "WorkItems"],
+        ["Pipelines"] = ["Deployments", "GitTags", "MyWork", "PullRequests"],
+        ["PullRequests"] = ["GitTags", "MyWork", "Pipelines", "WorkItems"],
         ["Releases"] = ["Deployments", "GitTags", "Pipelines", "Sprints", "WorkItems"],
         ["Search"] = ["Wiki"],
         ["Settings"] = ["Deployments", "Help", "MyWork", "Pipelines", "PullRequests"],

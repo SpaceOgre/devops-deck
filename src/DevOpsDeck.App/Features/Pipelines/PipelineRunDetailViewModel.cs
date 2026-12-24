@@ -75,6 +75,7 @@ public sealed partial class PipelineRunDetailViewModel : ObservableObject, IPane
             PipelineActions.RunNew,
             run => RunPipeline.Check(run, _lists.Connection.Profile),
             run => PrepareRunNew(run.PipelineId, run.Pipeline, run.SourceBranch, RefreshAfterRunNew));
+        Top.AddNewTag(_bound, () => _lists.Connection);
         OpenAction = _bound.Add(PipelineActions.Open, null, run => OpenPipelineRunInBrowser.Create(_lists.Connection, run, _launcher));
         CopyIdAction = _bound.Add(PipelineActions.CopyId, null, run => CopyPipelineRun.Id(run, _clipboard));
         CopyLinkAction = _bound.Add(PipelineActions.CopyLink, null, run => CopyPipelineRun.Link(_lists.Connection, run, _clipboard));

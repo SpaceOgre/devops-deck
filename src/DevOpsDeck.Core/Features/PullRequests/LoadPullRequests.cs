@@ -521,6 +521,7 @@ public static class LoadPullRequests
         {
             ClosedAt = pr.ClosedDate,
             SourceCommit = pr.LastMergeSourceCommit?.CommitId,
+            MergeCommit = pr.Status == PullRequestStatus.Completed ? pr.LastMergeCommit?.CommitId : null,
             IsFromFork = pr.ForkSource is not null,
             IsConfirmedActive = pr.Status == PullRequestStatus.Active,
             AutoCompleteOnlyChecks = [.. evaluatedChecks.Where(c => c.OnlyWhenAutoCompleteWaits)],
