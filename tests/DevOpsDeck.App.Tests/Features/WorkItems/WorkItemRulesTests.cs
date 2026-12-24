@@ -149,9 +149,9 @@ public class WorkItemRulesTests
         task.Update(section.Entries[1], section.Sprint, list, default);
 
         await Assert.That(story.Sprint).IsEqualTo("Backlog (no sprint)");
-        await Assert.That(story.SprintNote).IsEqualTo("Story in the backlog");
-        await Assert.That(story.ToolTip).EndsWith("The story is in the backlog; it heads its tasks and bugs in this sprint too.");
-        await Assert.That(story.SprintListedNote).IsEqualTo("Listed here for its tasks and bugs in Sprint 24.");
+        await Assert.That(story.SprintNote).IsEqualTo("User Story in the backlog");
+        await Assert.That(story.ToolTip).EndsWith("It is in the backlog, and heads the items under it in this sprint too.");
+        await Assert.That(story.SprintListedNote).IsEqualTo("Listed here for the items under it in Sprint 24.");
         await Assert.That(task.Sprint).IsEqualTo("Sprint 24 · development · 13 days left");
         await Assert.That(task.HasSprintListedNote).IsFalse();
     }

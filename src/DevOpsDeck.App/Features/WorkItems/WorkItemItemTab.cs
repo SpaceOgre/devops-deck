@@ -85,7 +85,7 @@ public sealed class WorkItemItemTab : ItemTab<WorkItemItemTab.Read>, IWorkItemDe
         ReloadItem();
         WorkItemLists.Peek(Connection)?.RefreshNow();
         TeamWorkItemLists.Peek(Connection)?.RefreshNow();
-        Sprints.BacklogLists.Peek(Connection)?.RefreshNow();
+        Sprints.BacklogLists.RefreshShown(Connection);
     }
 
     protected override Task<Read> ReadAsync(CancellationToken cancellationToken) => ReadAsync(fromLists: true, cancellationToken);

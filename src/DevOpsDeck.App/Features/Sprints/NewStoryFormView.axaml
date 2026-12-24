@@ -1,7 +1,8 @@
 <!--
   The New user story dialog's content, drawn inside the confirm dialog (ConfirmDialog.Form). First the fields, in the
   approved order: title (focused), where, place, parent, assignee, description (Write and Preview) and acceptance
-  criteria (only for a type that has them). Then, in the review step, what the story will be; the dialog itself draws
+  criteria. What does not apply is left out: where without sprints to choose, parent without a level above, a text the type
+  has no field for. Then, in the review step, what the story will be; the dialog itself draws
   the request, the check and the buttons.
 -->
 <UserControl xmlns="https://github.com/avaloniaui"
@@ -18,8 +19,8 @@
                 <TextBox x:Name="TitleBox" Text="{Binding TitleText, Mode=TwoWay}" AutomationProperties.Name="Title" />
             </StackPanel>
 
-            <Grid ColumnDefinitions="*,*" ColumnSpacing="{StaticResource Space.2}">
-                <StackPanel Spacing="{StaticResource Space.1}">
+            <UniformGrid Rows="1" ColumnSpacing="{StaticResource Space.2}">
+                <StackPanel Spacing="{StaticResource Space.1}" IsVisible="{Binding HasWheres}">
                     <TextBlock Classes="small secondary" Text="Where" />
                     <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding Wheres}" SelectedItem="{Binding Where}"
                               AutomationProperties.Name="Where">
@@ -37,31 +38,31 @@
                         </ComboBox.ItemTemplate>
                     </ComboBox>
                 </StackPanel>
-                <StackPanel Grid.Column="1" Spacing="{StaticResource Space.1}">
+                <StackPanel Spacing="{StaticResource Space.1}">
                     <TextBlock Classes="small secondary" Text="Place" />
                     <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding Places}" SelectedItem="{Binding PlaceChoice}"
                               IsEnabled="{Binding CanPlace}" AutomationProperties.Name="Place" />
                 </StackPanel>
-            </Grid>
+            </UniformGrid>
             <TextBlock Classes="small muted" Text="{Binding PlaceNote}" TextWrapping="Wrap"
                        IsVisible="{Binding PlaceNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
 
-            <Grid ColumnDefinitions="*,*" ColumnSpacing="{StaticResource Space.2}">
-                <StackPanel Spacing="{StaticResource Space.1}">
+            <UniformGrid Rows="1" ColumnSpacing="{StaticResource Space.2}">
+                <StackPanel Spacing="{StaticResource Space.1}" IsVisible="{Binding HasParents}">
                     <TextBlock Classes="small secondary" Text="Parent (optional)" />
                     <c:SearchPicker ItemsSource="{Binding Parents.Matches}" SearchText="{Binding Parents.Query}"
                                     SelectedItem="{Binding Parent}" PlaceholderText="None" AutomationProperties.Name="Parent" />
                 </StackPanel>
-                <StackPanel Grid.Column="1" Spacing="{StaticResource Space.1}">
+                <StackPanel Spacing="{StaticResource Space.1}">
                     <TextBlock Classes="small secondary" Text="Assigned to" />
                     <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding People}" SelectedItem="{Binding Assignee}"
                               AutomationProperties.Name="Assigned to" />
                 </StackPanel>
-            </Grid>
+            </UniformGrid>
             <TextBlock Classes="small muted" Text="{Binding ParentNote}" TextWrapping="Wrap"
                        IsVisible="{Binding ParentNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
 
-            <StackPanel Spacing="{StaticResource Space.1}">
+            <StackPanel Spacing="{StaticResource Space.1}" IsVisible="{Binding HasDescription}">
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.2}">
                     <TextBlock Classes="small secondary" Text="Description (optional)" VerticalAlignment="Bottom" />
                     <c:TabBar Grid.Column="1">

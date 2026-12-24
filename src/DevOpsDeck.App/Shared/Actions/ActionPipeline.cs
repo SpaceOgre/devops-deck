@@ -431,8 +431,7 @@ public sealed partial class ActionPipeline : ObservableObject
     }
 
     /// <summary>
-    /// The last action started (completed before the first), so a caller that started one without awaiting it (a key,
-    /// the palette, <c>--action</c>) or a test can wait until it has ended.
+    /// The last action started (completed before the first), so a caller that did not await it, or a test, can wait until it has ended.
     /// </summary>
     public Task<ActionOutcome> LastRun { get; private set; } = Task.FromResult(ActionOutcome.Cancelled);
 
@@ -886,10 +885,12 @@ public sealed partial class ActionPipeline : ObservableObject
         LastResult = new ActionResult(false, message);
     }
 
+    /// <summary>Puts <paramref name="earlier"/>, when it is a failure, first in the notice of what a caller ran right after it.</summary>
+    public void KeepFailure(ActionResult? earlier) => LastResult = ActionResult.WithFailure(earlier, LastResult);
+
     /// <summary>
-    /// Reports something done on this computer only (a run hidden), with Undo in the notice and the palette
-    /// (<see cref="PendingUndo"/>): <paramref name="undo"/> is refused after the connection or profile changed, as a
-    /// direct write's is. Nothing was sent.
+    /// Reports something done on this computer only (a run hidden), with Undo in the notice and the palette (<see cref="PendingUndo"/>):
+    /// <paramref name="undo"/> is refused after the connection or profile changed, as a direct write's is. Nothing was sent.
     /// </summary>
     public void ReportLocal(string message, Action undo)
     {

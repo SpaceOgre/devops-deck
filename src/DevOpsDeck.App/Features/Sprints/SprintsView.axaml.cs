@@ -11,11 +11,12 @@ namespace DevOpsDeck.App.Features.Sprints;
 /// <summary>
 /// The Sprints page. Keys beyond the list's (the pane key router through <see cref="ListKeyboard"/>): <c>/</c> (typed, so
 /// it works on any keyboard layout) or Ctrl+F focuses the filter box, and Esc there gives the keyboard back to the
-/// selected row. C in the Backlog view starts a new user story.
+/// selected row. C in the Backlog view starts a new item of the level shown.
 /// </summary>
 public partial class SprintsView : UserControl, IRowDragHandler
 {
     private SprintsViewModel? _page;
+    private BacklogBoard? _board;
 
     public SprintsView()
     {
@@ -33,6 +34,7 @@ public partial class SprintsView : UserControl, IRowDragHandler
         AddHandler(TextInputEvent, OnTextInput, RoutingStrategies.Tunnel);
         RowDrag.Attach(this, [BacklogList], this);
         BacklogList.LayoutUpdated += (_, _) => PlaceDropLine();
+        ListFrame.SizeChanged += (_, _) => FitFilterRow();
     }
 
     private int? _dragged;
@@ -121,12 +123,41 @@ public partial class SprintsView : UserControl, IRowDragHandler
     {
         base.OnDataContextChanged(e);
         _page?.FilterFocusRequested -= OnFilterFocusRequested;
-        _page?.Backlog.PropertyChanged -= OnBacklogChanged;
+        _page?.PropertyChanged -= OnPageChanged;
+        _board?.PropertyChanged -= OnBacklogChanged;
         _page?.Panes.FocusMoved -= OnFocusMoved;
         _page = Page;
         _page?.Panes.FocusMoved += OnFocusMoved;
         _page?.FilterFocusRequested += OnFilterFocusRequested;
-        _page?.Backlog.PropertyChanged += OnBacklogChanged;
+        _page?.PropertyChanged += OnPageChanged;
+        WatchBoard();
+        FitFilterRow();
+    }
+
+    // Each level has a board of its own.
+    private void OnPageChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(SprintsViewModel.Backlog))
+        {
+            WatchBoard();
+        }
+    }
+
+    private void WatchBoard()
+    {
+        _board?.PropertyChanged -= OnBacklogChanged;
+        _board = _page?.Backlog;
+        _board?.PropertyChanged += OnBacklogChanged;
+        PlaceDropLine();
+    }
+
+    // At the list's default width the New button stands beside the filter; narrower, the filter needs the room.
+    private void FitFilterRow()
+    {
+        if (ListFrame.Bounds.Width > 0 && this.FindResource("Size.ListPane") is double wide)
+        {
+            Page?.Levels.IsWide = ListFrame.Bounds.Width >= wide;
+        }
     }
 
     // The Plan view's "detail pane" is its two sides: the keys go to the selected row.
@@ -153,7 +184,7 @@ public partial class SprintsView : UserControl, IRowDragHandler
             }
         }
 
-        // C: a new story, in the Backlog view only, never while something is typed (the filter box, a picker).
+        // C: a new item, in the Backlog view only, never while something is typed (the filter box, a picker).
         if (e.Key == Key.C && e.KeyModifiers == KeyModifiers.None && e.Source is not TextBox && Page is { IsBacklogView: true } page)
         {
             page.StartAction(NewStory.ActionName);

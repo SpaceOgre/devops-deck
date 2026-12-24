@@ -19,6 +19,12 @@ namespace DevOpsDeck.App.Features.Sprints;
 /// <param name="MayHaveMore">The stories stopped at <see cref="LoadBacklog.MaxStories"/>: more may exist.</param>
 /// <param name="Parents">The parents of the stories and children that are not themselves listed (null in a cache older than this field).</param>
 /// <param name="ChildrenMayHaveMore">The children stopped at <see cref="LoadBacklog.MaxChildren"/>: a story's may be missing.</param>
+/// <param name="Level">
+/// The portfolio level listed instead of the requirement level (<see cref="LoadBacklog.RunLevelAsync"/>): the stories are then
+/// its items, without children, and <paramref name="Backlog"/> is the settings as it sees them (<see cref="TeamBacklog.At"/>).
+/// </param>
+/// <param name="Finished">Its completed and removed items, those changed last first; null when they were not asked for.</param>
+/// <param name="FinishedMayHaveMore">The finished items stopped at <see cref="LoadBacklog.MaxFinished"/>.</param>
 public sealed record BacklogList(
     IReadOnlyList<Sprint> Sprints,
     TeamBacklog Backlog,
@@ -27,7 +33,10 @@ public sealed record BacklogList(
     IReadOnlyList<WorkItemTypeStates> States,
     bool MayHaveMore = false,
     bool ChildrenMayHaveMore = false,
-    IReadOnlyList<WorkItemSnapshot>? Parents = null)
+    IReadOnlyList<WorkItemSnapshot>? Parents = null,
+    BacklogLevel? Level = null,
+    IReadOnlyList<WorkItemSnapshot>? Finished = null,
+    bool FinishedMayHaveMore = false)
 {
     /// <summary>The parents of the stories (and children) that the backlog does not list, read for their names, types and colours.</summary>
     [JsonIgnore]
@@ -35,7 +44,7 @@ public sealed record BacklogList(
 
     /// <summary>As a <see cref="WorkItemList"/> (stories and children as items), for the rows' states, colours and parents.</summary>
     [JsonIgnore]
-    public WorkItemList AsWorkItems => new(Sprints, [.. Stories, .. Children], ParentItems, States);
+    public WorkItemList AsWorkItems => new(Sprints, [.. Stories, .. Finished ?? [], .. Children], ParentItems, States);
 }
 
 /// <summary>
@@ -52,11 +61,15 @@ public static class LoadBacklog
     /// <summary>The most children one refresh reads (5 batch calls); the WIQL asks for one more.</summary>
     public const int MaxChildren = 1000;
 
-    /// <summary>The snapshot key of the Backlog view's list.</summary>
-    public static string SourceKey(ActiveConnection connection)
+    /// <summary>The most finished items of a portfolio level one refresh reads (1 batch call); the WIQL asks for one more.</summary>
+    public const int MaxFinished = 200;
+
+    /// <summary>The snapshot key of the Backlog view's list, of portfolio level <paramref name="levelId"/> or the requirement level.</summary>
+    public static string SourceKey(ActiveConnection connection, string? levelId = null)
     {
         ArgumentNullException.ThrowIfNull(connection);
-        return $"work/backlog/{connection.ProjectId:N}/{connection.TeamId:N}";
+        var key = $"work/backlog/{connection.ProjectId:N}/{connection.TeamId:N}";
+        return levelId is null ? key : $"{key}/{levelId}";
     }
 
     /// <summary>
@@ -70,13 +83,7 @@ public static class LoadBacklog
         ArgumentNullException.ThrowIfNull(backlog);
         ArgumentNullException.ThrowIfNull(pastPaths);
         ArgumentNullException.ThrowIfNull(areaClause);
-        var types = string.Join(", ", backlog.RequirementTypes.Select(WorkItemsClient.WiqlLiteral));
-        var text = new System.Text.StringBuilder();
-        text.Append(CultureInfo.InvariantCulture, $"SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project AND [System.WorkItemType] IN ({types})");
-        var iteration = onlyPath is null
-            ? $"UNDER {WorkItemsClient.WiqlLiteral(backlog.BacklogIterationPath)}"
-            : $"= {WorkItemsClient.WiqlLiteral(onlyPath)}";
-        text.Append(CultureInfo.InvariantCulture, $" AND [System.IterationPath] {iteration}");
+        var text = new System.Text.StringBuilder(OnLevel(backlog, onlyPath));
         if (pastPaths.Count > 0)
         {
             text.Append(CultureInfo.InvariantCulture, $" AND [System.IterationPath] NOT IN ({string.Join(", ", pastPaths.Select(WorkItemsClient.WiqlLiteral))})");
@@ -92,6 +99,86 @@ public static class LoadBacklog
         var order = LoadWorkItems.IsPlainReferenceName(backlog.OrderField) ? $"[{backlog.OrderField}] ASC, " : string.Empty;
         text.Append(CultureInfo.InvariantCulture, $" ORDER BY {order}[System.Id] ASC");
         return text.ToString();
+    }
+
+    /// <summary>
+    /// The WIQL for a level's completed and removed items (<paramref name="backlog"/> as that level sees it), those changed
+    /// last first; null when none of its states is either.
+    /// </summary>
+    public static string? FinishedWiql(TeamBacklog backlog, string areaClause, IReadOnlyList<WorkItemTypeStates>? typeStates = null)
+    {
+        ArgumentNullException.ThrowIfNull(backlog);
+        return backlog.ClosedStates(backlog.RequirementTypes, typeStates) is { Count: > 0 } closed
+            ? $"{OnLevel(backlog, null)} AND [System.State] IN ({string.Join(", ", closed.Select(WorkItemsClient.WiqlLiteral))}){areaClause} ORDER BY [System.ChangedDate] DESC"
+            : null;
+    }
+
+    // The items of the level's types, under the backlog iteration or in exactly one.
+    private static string OnLevel(TeamBacklog backlog, string? onlyPath)
+    {
+        var types = string.Join(", ", backlog.RequirementTypes.Select(WorkItemsClient.WiqlLiteral));
+        var iteration = onlyPath is null
+            ? $"UNDER {WorkItemsClient.WiqlLiteral(backlog.BacklogIterationPath)}"
+            : $"= {WorkItemsClient.WiqlLiteral(onlyPath)}";
+        return $"SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project AND [System.WorkItemType] IN ({types}) AND [System.IterationPath] {iteration}";
+    }
+
+    /// <summary>
+    /// The items of portfolio level <paramref name="levelId"/> that are not finished, in backlog order, whatever iteration
+    /// under the backlog's they are in, with their parents (on whichever level those are) but no children; with
+    /// <paramref name="withFinished"/> the completed and removed ones too, by a WIQL of their own, so they never take the
+    /// place of an open one. A level the team no longer has or shows gives a list without a level.
+    /// </summary>
+    public static async Task<BacklogList> RunLevelAsync(
+        ActiveConnection connection,
+        WorkItemStatesCache states,
+        string levelId,
+        bool withFinished,
+        TeamReads team,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+        ArgumentNullException.ThrowIfNull(states);
+        ArgumentNullException.ThrowIfNull(team);
+        var sprints = await team.SprintsAsync(cancellationToken);
+        var settings = await team.BacklogAsync(cancellationToken);
+        if (settings.At(levelId) is not { } backlog)
+        {
+            return new BacklogList(sprints, settings, [], [], []);
+        }
+
+        var level = settings.Levels!.First(l => string.Equals(l.Id, levelId, StringComparison.OrdinalIgnoreCase));
+        var areas = LoadWorkItems.AreaClause(await team.AreasAsync(cancellationToken));
+        var me = await connection.GetUserIdAsync(cancellationToken);
+        var own = await states.ForAsync(backlog.RequirementTypes, cancellationToken);
+        var noChildren = new HashSet<int>();
+        var open = await ReadAsync(connection, states, sprints, backlog, StoriesWiql(backlog, [], areas, own), me, noChildren, cancellationToken);
+        open = open with { Level = level, States = Together(open.States, own) };
+        if (!withFinished)
+        {
+            return open;
+        }
+
+        if (FinishedWiql(backlog, areas, own) is not { } wiql)
+        {
+            return open with { Finished = [] };
+        }
+
+        var finished = await ReadAsync(connection, states, sprints, backlog, wiql, me, noChildren, cancellationToken, MaxFinished);
+
+        // Read last, so it wins: an item finished between the two reads is in both.
+        var done = finished.Stories.Select(s => s.Id).ToHashSet();
+        return open with
+        {
+            Stories = [.. open.Stories.Where(s => !done.Contains(s.Id))],
+            Finished = finished.Stories,
+            FinishedMayHaveMore = finished.MayHaveMore,
+            Parents = [.. open.ParentItems.Concat(finished.ParentItems).DistinctBy(p => p.Id)],
+            States = Together(open.States, finished.States),
+        };
+
+        static IReadOnlyList<WorkItemTypeStates> Together(IReadOnlyList<WorkItemTypeStates> one, IReadOnlyList<WorkItemTypeStates> other) =>
+            [.. one.Concat(other).DistinctBy(t => t.Type, StringComparer.OrdinalIgnoreCase)];
     }
 
     /// <param name="connection">The connection.</param>
@@ -129,9 +216,9 @@ public static class LoadBacklog
             .ToList();
         var me = await connection.GetUserIdAsync(cancellationToken);
 
-        // A requirement type the configuration maps no state of: its closed states come from the type itself (the states
-        // cache: one request per type a day), so completed stories are still left out.
-        var requirementStates = await states.ForAsync(backlog.UnmappedTypes(backlog.RequirementTypes), cancellationToken);
+        // The configuration may leave a state out (a type's Removed), so the types' own states are read too: through the
+        // states cache, two requests per type a day.
+        var requirementStates = await states.ForAsync(backlog.RequirementTypes, cancellationToken);
         var wiql = StoriesWiql(backlog, past, LoadWorkItems.AreaClause(areas), requirementStates);
         return await ReadAsync(connection, states, sprints, backlog, wiql, me, childrenOf, cancellationToken);
     }
@@ -161,7 +248,7 @@ public static class LoadBacklog
 
         var areas = await (team?.AreasAsync(cancellationToken) ?? connection.Work.GetTeamFieldValuesAsync(connection.Project, connection.Team, cancellationToken));
         var me = await connection.GetUserIdAsync(cancellationToken);
-        var requirementStates = await states.ForAsync(read.Backlog.UnmappedTypes(read.Backlog.RequirementTypes), cancellationToken);
+        var requirementStates = await states.ForAsync(read.Backlog.RequirementTypes, cancellationToken);
         var wiql = StoriesWiql(read.Backlog, [], LoadWorkItems.AreaClause(areas), requirementStates, sprintPath);
         return await ReadAsync(connection, states, read.Sprints, read.Backlog, wiql, me, childrenOf, cancellationToken);
     }
@@ -184,15 +271,16 @@ public static class LoadBacklog
         string wiql,
         Guid me,
         IReadOnlySet<int>? childrenOf,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        int max = MaxStories)
     {
         // The order field too: the Plan view puts the finished sprint's stories among the open ones by it.
         var orderField = LoadWorkItems.IsPlainReferenceName(backlog.OrderField) ? backlog.OrderField : null;
         var fields = LoadWorkItems.WithOrder(WorkItemEnvironmentFields.BatchFields(connection.Profile), orderField);
         var environments = WorkItemEnvironmentFields.Of(connection.Profile);
-        var storyIds = await connection.WorkItems.QueryIdsAsync(connection.Project, wiql, MaxStories + 1, cancellationToken);
-        var mayHaveMore = storyIds.Count > MaxStories;
-        storyIds = [.. storyIds.Take(MaxStories)];
+        var storyIds = await connection.WorkItems.QueryIdsAsync(connection.Project, wiql, max + 1, cancellationToken);
+        var mayHaveMore = storyIds.Count > max;
+        storyIds = [.. storyIds.Take(max)];
         var read = storyIds.Count == 0 ? [] : await connection.WorkItems.GetBatchAsync(storyIds, fields, cancellationToken);
 
         // In the WIQL's order (the batch answers in its own).

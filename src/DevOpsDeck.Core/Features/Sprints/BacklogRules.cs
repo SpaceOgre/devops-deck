@@ -1,5 +1,6 @@
 using System.Globalization;
 using DevOpsDeck.App.Features.WorkItems;
+using DevOpsDeck.App.Shared.Lists;
 
 namespace DevOpsDeck.App.Features.Sprints;
 
@@ -13,6 +14,7 @@ namespace DevOpsDeck.App.Features.Sprints;
 /// <param name="Count">The stories it holds that match (a story shown only for its matching children is not counted).</param>
 /// <param name="Name">The group's name alone: <c>Backlog</c>, <c>Sprint 25</c>.</param>
 /// <param name="IsUndated">Whether it is one of the team's iterations with no dates (listed after the dated ones).</param>
+/// <param name="CountNote">What its count is of, on a portfolio level's group (<c>5 open</c>); null: the count says enough.</param>
 public sealed record BacklogSection(
     string Key,
     string Title,
@@ -22,7 +24,12 @@ public sealed record BacklogSection(
     IReadOnlyList<WorkItemEntry> Entries,
     int Count,
     string Name,
-    bool IsUndated = false);
+    bool IsUndated = false,
+    string? CountNote = null)
+{
+    /// <summary>Whether it is a group of a portfolio level, which has no sprints (<see cref="IsBacklog"/> is then true too).</summary>
+    public bool IsLevel => CountNote is not null;
+}
 
 /// <summary>One row the Backlog view shows: a story with whether it folds and is open, or a task or bug of an open story.</summary>
 /// <param name="Entry">The story or child.</param>
@@ -44,6 +51,12 @@ public static class BacklogRules
     /// <summary>The backlog group's key.</summary>
     public const string BacklogKey = "backlog";
 
+    /// <summary>The key of a portfolio level's items without a value of the order field.</summary>
+    public const string UnplacedKey = "unplaced";
+
+    /// <summary>The key of a portfolio level's completed and removed items.</summary>
+    public const string FinishedKey = "finished";
+
     /// <summary>
     /// The groups, with only the items <paramref name="include"/> keeps (all when null): a story that is left out but has
     /// children that are kept stays as their header, marked <see cref="WorkItemEntry.IsContext"/>.
@@ -51,6 +64,11 @@ public static class BacklogRules
     public static IReadOnlyList<BacklogSection> Group(BacklogList list, DateOnly today, Func<WorkItemSnapshot, bool>? include)
     {
         ArgumentNullException.ThrowIfNull(list);
+        if (list.Level is { } level)
+        {
+            return GroupLevel(list, level, include);
+        }
+
         var childrenOf = list.Children
             .Where(c => c.ParentId is not null)
             .GroupBy(c => c.ParentId!.Value)
@@ -84,6 +102,55 @@ public static class BacklogRules
         }
 
         return sections;
+    }
+
+    // A portfolio level: one list in backlog order, whatever iteration its items are in; then those without a place by id;
+    // then, when they were read, the finished ones.
+    private static List<BacklogSection> GroupLevel(BacklogList list, BacklogLevel level, Func<WorkItemSnapshot, bool>? include)
+    {
+        BacklogSection Of(string key, string title, string note, IEnumerable<WorkItemSnapshot> items) =>
+            Section(key, title, title, true, true, null, items, [], include) with { CountNote = note };
+        var sections = new List<BacklogSection> { Of(BacklogKey, level.Name, "open", list.Stories.Where(s => IsPlaced(s, list.Backlog))) };
+        var unplaced = Of(UnplacedKey, "Not placed yet", ", newest last", list.Stories.Where(s => !IsPlaced(s, list.Backlog)).OrderBy(s => s.Id));
+        if (unplaced.Entries.Count > 0)
+        {
+            sections.Add(unplaced);
+        }
+
+        if (list.Finished is { } finished && FinishedWords(list) is { Length: > 0 } words)
+        {
+            sections.Add(Of(FinishedKey, WordText.Capital(words), list.FinishedMayHaveMore ? ", those changed last" : string.Empty, finished));
+        }
+
+        return sections;
+    }
+
+    /// <summary>Whether <paramref name="item"/> has a place in the backlog's order; every item has when the team orders by no field.</summary>
+    public static bool IsPlaced(WorkItemSnapshot item, TeamBacklog backlog)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        ArgumentNullException.ThrowIfNull(backlog);
+        return item.Order is not null || !LoadWorkItems.IsPlainReferenceName(backlog.OrderField);
+    }
+
+    /// <summary>The completed and removed states of the listed level's own types, in words: <c>approved and rejected</c>; empty without any.</summary>
+    public static string FinishedWords(BacklogList list)
+    {
+        ArgumentNullException.ThrowIfNull(list);
+        return WordText.Join([.. list.Backlog.ClosedStates(list.Backlog.RequirementTypes, list.States).Select(s => s.ToLowerInvariant())]);
+    }
+
+    /// <summary>
+    /// The note on a portfolio level's row: its parent, on whichever level that is (<c>in Billing revamp</c>, or its id when
+    /// it could not be read); null without one.
+    /// </summary>
+    public static string? ParentNote(WorkItemSnapshot item, WorkItemList list)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        ArgumentNullException.ThrowIfNull(list);
+        return item.ParentId is not { } id ? null
+            : list.Items.Concat(list.Parents).FirstOrDefault(p => p.Id == id) is { Title.Length: > 0 } parent ? $"in {parent.Title}"
+            : $"in {id.ToString(CultureInfo.InvariantCulture)}";
     }
 
     /// <summary>A sprint's group key.</summary>
@@ -123,17 +190,21 @@ public static class BacklogRules
             .ThenBy(s => s.Name, StringComparer.Ordinal)];
     }
 
-    /// <summary>The count line: <c>9 stories: 5 on the backlog, 4 in sprints.</c></summary>
-    public static string CountText(IReadOnlyList<BacklogSection> sections)
+    /// <summary>The count line: <c>11 items: 5 on the backlog, 6 in current and coming sprints. …</c>; null on a portfolio level, whose headers count.</summary>
+    public static string? CountText(IReadOnlyList<BacklogSection> sections)
     {
         ArgumentNullException.ThrowIfNull(sections);
+        if (sections.Any(s => s.IsLevel))
+        {
+            return null;
+        }
+
         var backlog = sections.Where(s => s.IsBacklog).Sum(s => s.Count);
         var sprints = sections.Where(s => !s.IsBacklog && !s.IsUndated).Sum(s => s.Count);
         var undated = sections.Where(s => s.IsUndated).Sum(s => s.Count);
         var total = backlog + sprints + undated;
-        var stories = total == 1 ? "1 story" : $"{total.ToString(CultureInfo.InvariantCulture)} stories";
         var noDates = undated == 0 ? string.Empty : $", {undated.ToString(CultureInfo.InvariantCulture)} in sprints with no dates";
-        return $"{stories}: {backlog.ToString(CultureInfo.InvariantCulture)} on the backlog, {sprints.ToString(CultureInfo.InvariantCulture)} in current and coming sprints{noDates}. Completed and removed ones are not listed.";
+        return $"{WordText.Count(total, "item")}: {backlog.ToString(CultureInfo.InvariantCulture)} on the backlog, {sprints.ToString(CultureInfo.InvariantCulture)} in current and coming sprints{noDates}. Completed and removed ones are not listed.";
     }
 
     /// <summary>

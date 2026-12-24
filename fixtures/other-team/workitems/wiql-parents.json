@@ -6,6 +6,10 @@
     {
       "id": 6002,
       "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/6002"
+    },
+    {
+      "id": 6003,
+      "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/6003"
     }
   ]
 }

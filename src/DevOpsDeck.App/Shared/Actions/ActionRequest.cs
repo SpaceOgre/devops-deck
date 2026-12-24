@@ -565,6 +565,16 @@ public sealed record ActionResult(bool Succeeded, string Message)
     /// <summary>It only offers the Undos that stay (<see cref="KeptUndos.Notice"/>): a notice that waited takes its place.</summary>
     internal bool IsOnlyKept { get; init; }
 
+    /// <summary>
+    /// <paramref name="last"/> with <paramref name="earlier"/>, when that is a failure, first in its message. One that only
+    /// offers the Undos that stay gives way: the pipeline puts those under any notice.
+    /// </summary>
+    internal static ActionResult? WithFailure(ActionResult? earlier, ActionResult? last) =>
+        earlier is not { Succeeded: false } || earlier.Message == ActionPipeline.FinishTheOpenActionFirst
+            || last?.Message.StartsWith(earlier.Message, StringComparison.Ordinal) == true ? last
+        : last is { IsOnlyKept: false } ? last with { Succeeded = false, Message = $"{earlier.Message}\n{last.Message}" }
+        : earlier;
+
     internal static bool IsAboutTheConnection(AdoApiException? ex) =>
         ex?.Kind is AdoErrorKind.Network or AdoErrorKind.Unauthorized or AdoErrorKind.SignInRequired;
 }

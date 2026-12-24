@@ -19,7 +19,8 @@ namespace DevOpsDeck.App.Features.Sprints;
 /// applied in memory, and the selected row in the Work items slice's detail pane (<see cref="Detail"/>), where Move to
 /// sprint acts. Its list is leased only while the view is shown (<see cref="IsPageVisible"/>). After a move the groups
 /// show it at once (<see cref="IWorkItemDetailHost.Moved"/>) and the refresh that follows confirms it; the selection
-/// stays on the story, in its new group. No Avalonia types.
+/// stays on the story, in its new group. A board shows one level: the requirement level, or with <see cref="LevelId"/> a
+/// portfolio level's items in one list; <see cref="BacklogLevels"/> chooses which. No Avalonia types.
 /// </summary>
 public sealed partial class BacklogBoard : ObservableObject, IWorkItemDetailHost, IDisposable
 {
@@ -41,9 +42,10 @@ public sealed partial class BacklogBoard : ObservableObject, IWorkItemDetailHost
 
     private void OnPlanned(BacklogGroup group) => PlanRequested?.Invoke(this, group.Key);
 
-    public BacklogBoard(ActiveConnection connection, AppServices services, IItemOpener? opener = null)
+    public BacklogBoard(ActiveConnection connection, AppServices services, IItemOpener? opener = null, string? levelId = null)
     {
         ArgumentNullException.ThrowIfNull(services);
+        LevelId = levelId;
         Connection = connection ?? throw new ArgumentNullException(nameof(connection));
         Opener = opener;
         _sync = services.Sync;
@@ -64,6 +66,9 @@ public sealed partial class BacklogBoard : ObservableObject, IWorkItemDetailHost
 
     /// <summary>Raised after the groups' rows changed and the selection was kept.</summary>
     public event EventHandler? RowsChanged;
+
+    /// <summary>The portfolio level shown, or null: the requirement level.</summary>
+    public string? LevelId { get; }
 
     public ActiveConnection Connection { get; }
 
@@ -88,15 +93,22 @@ public sealed partial class BacklogBoard : ObservableObject, IWorkItemDetailHost
     [ObservableProperty]
     public partial string? Text { get; set; }
 
-    /// <summary>The count line, once loaded.</summary>
+    /// <summary>Whether a portfolio level's completed and removed items are listed too, in a group of their own; off at start.</summary>
+    [ObservableProperty]
+    public partial bool ShowsFinished { get; set; }
+
+    /// <summary>The tick's text, by the level's own states (<c>Show approved and rejected</c>); null on the requirement level, or without such states.</summary>
+    public string? FinishedText => Lists?.Value is { Level: not null } list && BacklogRules.FinishedWords(list) is { Length: > 0 } words ? $"Show {words}" : null;
+
+    /// <summary>The count line of the requirement level, once loaded.</summary>
     [ObservableProperty]
     public partial string? CountText { get; private set; }
 
     /// <summary>The line when the stories or their children stopped at their cap, else null.</summary>
     public string? CutText => Lists?.Value switch
     {
-        { MayHaveMore: true } => $"Showing the first {LoadBacklog.MaxStories.ToString(CultureInfo.InvariantCulture)} stories in backlog order. The filter applies to these.",
-        { ChildrenMayHaveMore: true } => $"Showing the first {LoadBacklog.MaxChildren.ToString(CultureInfo.InvariantCulture)} tasks and bugs under these stories: a move reads a story's children first.",
+        { MayHaveMore: true } => $"Showing the first {LoadBacklog.MaxStories.ToString(CultureInfo.InvariantCulture)} items in backlog order. The filter applies to these.",
+        { ChildrenMayHaveMore: true } => $"Showing the first {LoadBacklog.MaxChildren.ToString(CultureInfo.InvariantCulture)} items under these: a move reads an item's children first.",
         _ => null,
     };
 
@@ -117,12 +129,13 @@ public sealed partial class BacklogBoard : ObservableObject, IWorkItemDetailHost
         {
             if (value && _lease is null)
             {
-                _lease = BacklogLists.Acquire(Connection, _sync);
+                _lease = BacklogLists.Acquire(Connection, _sync, LevelId);
+                _lease.Value.WithFinished = ShowsFinished;
                 _lease.IsPageVisible = true;
                 _lease.Value.Changed += OnListsChanged;
                 _lease.Value.PropertyChanged += OnListsPropertyChanged;
                 _moved.Restart(_lease.Value.Marks);
-                RestartShownMoves();
+                _orders.Restart();
                 Apply();
             }
             else if (!value && _lease is { } lease)
@@ -184,6 +197,7 @@ public sealed partial class BacklogBoard : ObservableObject, IWorkItemDetailHost
     public async Task WhenLoadedAsync()
     {
         await (Lists?.WhenLoadedAsync() ?? Task.CompletedTask);
+        await _readingFinished;
         await Detail.Selection.KeptRead.Loaded;
         await Detail.WhenIdleAsync();
     }
@@ -355,6 +369,21 @@ public sealed partial class BacklogBoard : ObservableObject, IWorkItemDetailHost
 
     partial void OnTextChanged(string? value) => Apply(keep: false);
 
+    // The read the tick asked for.
+    private Task _readingFinished = Task.CompletedTask;
+
+    // Turned on, they are read now; turned off, they go at once and the next read leaves them out.
+    partial void OnShowsFinishedChanged(bool value)
+    {
+        if (Lists is { } lists)
+        {
+            lists.WithFinished = value;
+            _readingFinished = value ? lists.Source.RefreshNowAsync() : Task.CompletedTask;
+        }
+
+        Apply(keep: false);
+    }
+
     // The groups follow the list (with the moves not yet confirmed), the scope and the filter, updated in place by key. A
     // scope or filter the user changed (keep false) may replace the selected row; a read or a move does not.
     private void Apply(bool keep = true)
@@ -365,7 +394,7 @@ public sealed partial class BacklogBoard : ObservableObject, IWorkItemDetailHost
         }
 
         _lastRead = read;
-        var list = WithMoves(read);
+        var list = WithMoves(ShowsFinished ? read : read with { Finished = null });
         var scope = Scope;
         var filter = SprintFilter.None with { Text = string.IsNullOrWhiteSpace(Text) ? null : Text };
         var filtered = !filter.IsEmpty;
@@ -386,6 +415,7 @@ public sealed partial class BacklogBoard : ObservableObject, IWorkItemDetailHost
         CountText = BacklogRules.CountText(sections);
         OnPropertyChanged(nameof(CutText));
         OnPropertyChanged(nameof(NoLevelText));
+        OnPropertyChanged(nameof(FinishedText));
         OnNewStoryChanged();
         _openStory?.UpdateEnds(NewStoryRules.Ends(list));
         FinishRowsChange();
@@ -468,7 +498,7 @@ public sealed partial class BacklogBoard : ObservableObject, IWorkItemDetailHost
     }
 
     // The moves sent since the last read, shown before the refresh confirms them.
-    private BacklogList WithMoves(BacklogList list) => _moved.IsEmpty && _orders.Count == 0
+    private BacklogList WithMoves(BacklogList list) => _moved.IsEmpty && _orders.IsEmpty
         ? list
         : list with
         {

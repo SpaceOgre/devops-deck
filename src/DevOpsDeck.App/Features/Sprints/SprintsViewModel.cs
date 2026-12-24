@@ -60,6 +60,15 @@ public sealed class SprintsViewModel : ObservableObject, IPageLifecycle, IRefres
     /// <summary><c>--action drop-line:4140</c>: the Backlog view's drop line for the selected story, above that row.</summary>
     public const string DropLineAction = "drop-line:";
 
+    /// <summary><c>--action level:Epics</c>: the Backlog view on that level.</summary>
+    public const string LevelAction = "level:";
+
+    /// <summary><c>--action levels</c>: the Backlog view's level chooser, open.</summary>
+    public const string LevelsAction = "levels";
+
+    /// <summary><c>--action show-finished</c>: ticks or unticks the level's completed and removed items.</summary>
+    public const string ShowFinishedAction = "show-finished";
+
     private readonly SettingsStore _settings;
     private readonly ActiveConnection _connection;
     private readonly TimeProvider _time;
@@ -77,20 +86,21 @@ public sealed class SprintsViewModel : ObservableObject, IPageLifecycle, IRefres
         _time = services.Time;
         Panes = panes ?? new PaneFocus();
         Board = new SprintBoard(connection, services, Panes.Opener);
-        Backlog = new BacklogBoard(connection, services, Panes.Opener);
+        Levels = new BacklogLevels(connection, services, Panes.Opener);
         Plan = new PlanBoard(connection, services, Panes.Opener);
         Filters = new SprintFilterBar(Board, services.Settings);
         ListPane = new ListPaneWidth(services.Settings);
         Board.Detail.Selection.SelectionChanged += OnSelectionChanged;
-        Backlog.Detail.Selection.SelectionChanged += OnSelectionChanged;
+        Levels.SelectionChanged += OnSelectionChanged;
+        Levels.PropertyChanged += OnLevelsChanged;
         Board.PropertyChanged += OnBoardChanged;
-        Backlog.Scope = Plan.Scope = Board.Scope;
-        Backlog.Text = Plan.Text = Board.Filter.Text;
+        Levels.Scope = Plan.Scope = Board.Scope;
+        Levels.Text = Plan.Text = Board.Filter.Text;
         Plan.SelectionChanged += OnSelectionChanged;
         Plan.Draft.Changed += OnDraftChanged;
         Plan.Moved += OnPlanMoved;
         Plan.PropertyChanged += OnPlanChanged;
-        Backlog.PlanRequested += OnPlanRequested;
+        Levels.Requirement.PlanRequested += OnPlanRequested;
 
         Views = new PageViews(Panes, index => SelectedView = ViewOptions[index], [.. ViewOptions.Select(o => o.Name)]);
 
@@ -100,8 +110,11 @@ public sealed class SprintsViewModel : ObservableObject, IPageLifecycle, IRefres
         SelectedView = ViewOptions.FirstOrDefault(o => o.View == _settings.Current.SprintsOptions.View) ?? ViewOptions[0];
     }
 
-    /// <summary>The Backlog view's list and its pane.</summary>
-    public BacklogBoard Backlog { get; }
+    /// <summary>The Backlog view's levels and which is shown.</summary>
+    public BacklogLevels Levels { get; }
+
+    /// <summary>The Backlog view's list on the level shown, and its pane.</summary>
+    public BacklogBoard Backlog => Levels.Board;
 
     /// <summary>The views as tabs in the toolbar's title place (Ctrl+1, Ctrl+2).</summary>
     public PageViews Views { get; }
@@ -224,10 +237,10 @@ public sealed class SprintsViewModel : ObservableObject, IPageLifecycle, IRefres
     }
 
     /// <inheritdoc />
-    public bool HasUnsent => Backlog.HasUnsentMove || Plan.IsSending;
+    public bool HasUnsent => Levels.HasUnsentMove || Plan.IsSending;
 
     /// <inheritdoc />
-    public string Unsent => Plan.IsSending ? "the plan that is being sent" : Backlog.UnsentMoves;
+    public string Unsent => Plan.IsSending ? "the plan that is being sent" : Levels.UnsentMoves;
 
     /// <inheritdoc />
     public string? Progress => Plan.IsSending ? Plan.SendProgress : null;
@@ -260,7 +273,7 @@ public sealed class SprintsViewModel : ObservableObject, IPageLifecycle, IRefres
             planned = false;
         }
 
-        return await Backlog.FlushMovesAsync() && planned;
+        return await Levels.FlushMovesAsync() && planned;
     }
 
     /// <summary>Raised when the filter box should take the keyboard (the palette's "filter by title or id").</summary>
@@ -298,10 +311,8 @@ public sealed class SprintsViewModel : ObservableObject, IPageLifecycle, IRefres
 
     public async Task WhenLoadedAsync()
     {
-        await (IsPlanView ? Plan.WhenLoadedAsync() : IsBacklogView ? Backlog.WhenLoadedAsync() : Board.WhenLoadedAsync());
+        await (IsPlanView ? Plan.WhenLoadedAsync() : IsBacklogView ? Levels.WhenLoadedAsync() : Board.WhenLoadedAsync());
         await (_readingBacklog ?? Task.CompletedTask);
-        await Backlog.WhenMovesSettledAsync();
-        await Backlog.StoryPrepared;
     }
 
     public bool StartAction(string name)
@@ -329,6 +340,17 @@ public sealed class SprintsViewModel : ObservableObject, IPageLifecycle, IRefres
         if (IsPlanView && StartPlanAction(name) is { } planned)
         {
             return planned;
+        }
+
+        if (name.StartsWith(LevelAction, StringComparison.OrdinalIgnoreCase))
+        {
+            if (!Levels.Show(name[LevelAction.Length..].Trim()))
+            {
+                return false;
+            }
+
+            SelectedView = ViewOptions.First(o => o.View == SprintsPageView.Backlog);
+            return true;
         }
 
         if (name.StartsWith(GroupAction, StringComparison.OrdinalIgnoreCase))
@@ -394,6 +416,12 @@ public sealed class SprintsViewModel : ObservableObject, IPageLifecycle, IRefres
             case NewStory.ActionName when IsBacklogView:
                 _ = Backlog.CreateStory();
                 return true;
+            case LevelsAction when IsBacklogView && Levels.HasChoice:
+                Levels.IsOpen = true;
+                return true;
+            case ShowFinishedAction when IsBacklogView && Backlog.FinishedText is not null:
+                Backlog.ShowsFinished = !Backlog.ShowsFinished;
+                return true;
             case ExpandAllAction when IsBacklogView:
                 Backlog.ExpandAll();
                 return true;
@@ -420,17 +448,18 @@ public sealed class SprintsViewModel : ObservableObject, IPageLifecycle, IRefres
     public void Dispose()
     {
         Board.Detail.Selection.SelectionChanged -= OnSelectionChanged;
-        Backlog.Detail.Selection.SelectionChanged -= OnSelectionChanged;
+        Levels.SelectionChanged -= OnSelectionChanged;
+        Levels.PropertyChanged -= OnLevelsChanged;
         Board.PropertyChanged -= OnBoardChanged;
         Plan.SelectionChanged -= OnSelectionChanged;
         Plan.Draft.Changed -= OnDraftChanged;
         Plan.Moved -= OnPlanMoved;
         Plan.PropertyChanged -= OnPlanChanged;
-        Backlog.PlanRequested -= OnPlanRequested;
+        Levels.Requirement.PlanRequested -= OnPlanRequested;
         Plan.Dispose();
         Filters.Dispose();
         Board.Dispose();
-        Backlog.Dispose();
+        Levels.Dispose();
     }
 
     // The --action names of the Plan view; null for a name that is not one.
@@ -529,13 +558,13 @@ public sealed class SprintsViewModel : ObservableObject, IPageLifecycle, IRefres
     // sprint (the Backlog view's list reads them with every refresh).
     private void ShowView()
     {
-        if (Backlog is null)
+        if (Levels is null)
         {
             return;
         }
 
         Board.IsPageVisible = _isShown && IsSprintsView;
-        Backlog.IsPageVisible = _isShown && IsBacklogView;
+        Levels.IsPageVisible = _isShown && IsBacklogView;
         Plan.IsPageVisible = _isShown && IsPlanView;
         if (_isShown && IsSprintsView && TeamBacklog.Known(_connection) is null && _readingBacklog is null)
         {
@@ -565,11 +594,11 @@ public sealed class SprintsViewModel : ObservableObject, IPageLifecycle, IRefres
     {
         if (e.PropertyName == nameof(SprintBoard.Scope))
         {
-            Backlog.Scope = Plan.Scope = Board.Scope;
+            Levels.Scope = Plan.Scope = Board.Scope;
         }
         else if (e.PropertyName == nameof(SprintBoard.Filter))
         {
-            Backlog.Text = Plan.Text = Board.Filter.Text;
+            Levels.Text = Plan.Text = Board.Filter.Text;
         }
     }
 
@@ -580,7 +609,17 @@ public sealed class SprintsViewModel : ObservableObject, IPageLifecycle, IRefres
     private void OnPlanRequested(object? sender, string key) => StartAction(PlanSprintAction + key);
 
     // The other views show the moves at once and read their lists again.
-    private void OnPlanMoved(object? sender, IReadOnlyList<MovedItem> items) => Backlog.Moved(items);
+    private void OnPlanMoved(object? sender, IReadOnlyList<MovedItem> items) => Levels.Requirement.Moved(items);
+
+    // Another level: the view, the keys and the palette are about its board now.
+    private void OnLevelsChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(BacklogLevels.Board))
+        {
+            OnPropertyChanged(nameof(Backlog));
+            OnPropertyChanged(nameof(Detail));
+        }
+    }
 
     private void OnSelectionChanged(object? sender, EventArgs e)
     {

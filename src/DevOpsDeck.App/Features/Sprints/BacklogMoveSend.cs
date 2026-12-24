@@ -1,6 +1,8 @@
+using System.ComponentModel;
 using DevOpsDeck.App.Features.WorkItems;
 using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Connection;
+using DevOpsDeck.App.Shared.Sync;
 using DevOpsDeck.AzureDevOps;
 using DevOpsDeck.AzureDevOps.Dtos;
 
@@ -41,6 +43,12 @@ internal static class BacklogMoveSend
             throw NotMoved(change, "Its parent changed since it was moved.");
         }
 
+        // The dialog showed the request with the parent as last read.
+        if (change.WasUnplaced && parent != change.ParentId)
+        {
+            throw NotMoved(change, "Its parent changed meanwhile: move it again.");
+        }
+
         change.ParentId = parent;
         try
         {
@@ -53,16 +61,92 @@ internal static class BacklogMoveSend
     }
 
     /// <summary>
-    /// Whether the story can still go where <paramref name="change"/> says, in the list as last read with
-    /// <paramref name="moves"/> made: those before this one, and itself. A later one may stand between its neighbours; a
-    /// failed one before it leaves them apart.
+    /// Reads the level's list now and fails, with nothing sent, when <paramref name="change"/> no longer fits it: for a move
+    /// whose list is not shown, or was read longer ago than a poll, so that a colleague's later order is not overwritten.
+    /// Children are not read. Moves sent before are in what is read.
     /// </summary>
-    public static bool StillFits(BacklogList read, DateOnly today, IEnumerable<OrderChange> moves, OrderChange change)
+    public static async Task CheckNowAsync(
+        ActiveConnection connection, SyncEngine sync, TimeProvider time, string? levelId, OrderChange change, CancellationToken cancellationToken)
     {
-        var list = read with { Stories = WithOrder(read.Stories, moves) };
-        return BacklogOrder.GroupOf(list, today, change.Id) is var (key, ids)
-            && key == change.GroupKey
-            && BacklogOrder.CanGoBetween(ids, change.Id, change.To);
+        BacklogList now;
+        try
+        {
+            var states = WorkItemStatesCache.For(connection, sync.Store, time);
+            var team = TeamReads.For(connection, time);
+            now = levelId is null
+                ? await LoadBacklog.RunAsync(connection, states, time, cancellationToken, childrenOf: new HashSet<int>(), team: team)
+                : await LoadBacklog.RunLevelAsync(connection, states, levelId, withFinished: false, team, cancellationToken);
+        }
+        catch (AdoApiException ex)
+        {
+            throw NotSent(change, $"the list could not be read. {ex.Message}");
+        }
+
+        if (now.MayHaveMore)
+        {
+            throw NotSent(change, "the list stopped at its cap, so not every item is known.");
+        }
+
+        if (WhyNot(now, SprintPhaseRules.Today(time), [], change) is { } why)
+        {
+            throw NotSent(change, why);
+        }
+    }
+
+    /// <summary>Why an Undo is not sent.</summary>
+    public const string NeighboursGone = "the items it was between are gone or have moved.";
+
+    /// <summary>Why a move is not sent.</summary>
+    public const string ListChanged = "the list has changed since.";
+
+    /// <summary>What a move that is not sent says.</summary>
+    public static ActionNotSentException NotSent(OrderChange change, string why) =>
+        new(change.IsUndo ? $"Undo is not sent: {why}" : $"The move of {change.Name} was not sent: {why}");
+
+    /// <summary>Completes when <paramref name="actions"/> next changes (an action ends, a dialog closes).</summary>
+    public static Task ChangeOfAsync(ActionPipeline actions)
+    {
+        ArgumentNullException.ThrowIfNull(actions);
+        var changed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        void OnChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            actions.PropertyChanged -= OnChanged;
+            changed.TrySetResult();
+        }
+
+        actions.PropertyChanged += OnChanged;
+        return changed.Task;
+    }
+
+    /// <summary>
+    /// Why <paramref name="change"/> is not sent, or null: in the list as last read, with our own <paramref name="accepted"/>
+    /// moves made, the neighbours it goes between must still follow each other, and the item must stand where the change
+    /// starts from, so that a colleague's later move of the same item is not overwritten. An item that stands where it is
+    /// sent to is no reason (nothing changes; the fixtures, which never change, read so after a move). A first place needs an
+    /// item that still has none, and any other move one that has.
+    /// </summary>
+    public static string? WhyNot(BacklogList read, DateOnly today, IEnumerable<OrderChange> accepted, OrderChange change)
+    {
+        var list = read with { Stories = WithOrder(read.Stories, accepted) };
+        if (BacklogOrder.GroupOf(list, today, change.Id) is not { } order || order.Key != change.GroupKey)
+        {
+            return change.IsUndo ? NeighboursGone : ListChanged;
+        }
+
+        if (order.IsUnplaced != change.WasUnplaced)
+        {
+            return change.WasUnplaced ? $"{change.Name} has been given a place since." : $"{change.Name} has no place in the order now.";
+        }
+
+        if (!BacklogOrder.CanGoBetween(order.Ids, change.Id, change.To))
+        {
+            return change.IsUndo ? NeighboursGone : ListChanged;
+        }
+
+        var stands = BacklogOrder.NeighboursOf(order.Ids, change.Id);
+        return change.WasUnplaced || stands == change.From || stands == change.To
+            ? null
+            : $"{change.Name} has been moved since, or an item beside it has.";
     }
 
     /// <summary>The stories with <paramref name="moves"/> made, one after the other.</summary>

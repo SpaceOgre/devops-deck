@@ -70,7 +70,7 @@ public class BacklogDragWindowTests
 
             window.MouseMove(at + new Point(0, row.Bounds.Height), RawInputModifiers.LeftMouseButton);
             await Layouts.SettleAsync(window);
-            if (page.Panes.Notice != BacklogBoard.ChildReason)
+            if (page.Panes.Notice != OrderReasons.ChildReason)
             {
                 found.Add($"off the row: {page.Panes.Notice ?? "no notice"}");
             }

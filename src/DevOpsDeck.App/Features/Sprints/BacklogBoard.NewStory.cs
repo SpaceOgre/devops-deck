@@ -33,7 +33,7 @@ public sealed partial class BacklogBoard
     /// <summary>The button's text, by the team's own type: <c>New user story</c>.</summary>
     public string NewStoryText => Lists?.Value is { } list && NewStoryRules.TypeOf(list.Backlog) is { } type
         ? $"New {type.ToLowerInvariant()}"
-        : "New user story";
+        : "New item";
 
     /// <summary>Why the button is off, else what it does.</summary>
     public string NewStoryTip => StoryAvailability.Reason ?? $"{NewStoryText} (C)";
@@ -43,7 +43,7 @@ public sealed partial class BacklogBoard
     /// and types may be days old.
     /// </summary>
     public ActionAvailability StoryAvailability =>
-        NewStory.Check(Lists is { Marks.Applied: > 0 } lists ? lists.Value : null);
+        NewStory.Check(Lists is { Marks.Applied: > 0, Value: { } list } && list.Level?.Id == LevelId ? list : null);
 
     /// <summary>What was typed in a form closed without creating, or null.</summary>
     public StoryDraft? KeptDraft => _draft;
@@ -106,7 +106,7 @@ public sealed partial class BacklogBoard
 
         if (_draft is not null && outcome == ActionOutcome.Cancelled)
         {
-            actions.ReportSuccess("What you typed for the new story is kept until the app closes.", new ActionFollowUp("Discard", Discard));
+            actions.ReportSuccess("What you typed for the new item is kept until the app closes.", new ActionFollowUp("Discard", Discard));
         }
     }
 
@@ -230,7 +230,7 @@ public sealed partial class BacklogBoard
 
     private string Notice(NewStoryContext context, NewStoryForm form, WorkItem item)
     {
-        var where = form.Where is { IsBacklog: false } sprint ? $"in {sprint.Display}" : "on the backlog";
+        var where = form.Where is { IsBacklog: false } sprint ? $"in {sprint.Display}" : context.Level is { } level ? $"in {level.Name}" : "on the backlog";
         var snapshot = LoadWorkItems.Map(item, Connection.UserId ?? Guid.Empty);
         var filter = SprintFilter.None with { Text = string.IsNullOrWhiteSpace(Text) ? null : Text };
         var hidden = !SprintFilterRules.Matches(filter, SprintsScope.Everyone, snapshot) ? " The filter hides it."

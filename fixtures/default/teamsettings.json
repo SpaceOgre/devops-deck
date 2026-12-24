@@ -13,7 +13,8 @@
     "friday"
   ],
   "backlogVisibilities": {
-    "Microsoft.EpicCategory": false,
+    "Custom.IdeaCategory": true,
+    "Microsoft.EpicCategory": true,
     "Microsoft.FeatureCategory": true,
     "Microsoft.RequirementCategory": true
   },

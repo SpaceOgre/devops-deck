@@ -276,7 +276,7 @@ public static class MoveWorkItemToSprint
 
             what = $"the child items of {item.Name}";
             var states = store is null ? null : WorkItemStatesCache.For(connection, store, time);
-            var children = await LoadStoryChildren.RunAsync(connection, item.Id, Guid.Empty, states, backlog.UnmappedTypes, CancellationToken.None);
+            var children = await LoadStoryChildren.RunAsync(connection, item.Id, Guid.Empty, states, backlog, CancellationToken.None);
             return (backlog, sprints, Split(children, backlog, target));
         }
         catch (Exception ex) when (ex is AdoApiException or HttpRequestException)
@@ -603,15 +603,15 @@ public static class LoadStoryChildren
     /// <param name="connection">The active connection.</param>
     /// <param name="storyId">The story.</param>
     /// <param name="me">The signed-in user's id (for the rows' "mine").</param>
-    /// <param name="states">The states cache, for a type the backlog configuration does not map; null: none read.</param>
-    /// <param name="unmapped">Which of the children's types to read the states of (<see cref="TeamBacklog.UnmappedTypes"/>).</param>
+    /// <param name="states">The states cache, for a state the backlog configuration does not map; null: none read.</param>
+    /// <param name="backlog">The team's settings: only the types of children in a state it does not map are read; null: none.</param>
     /// <param name="cancellationToken">Cancels the reads.</param>
     public static async Task<StoryChildren> RunAsync(
         ActiveConnection connection,
         int storyId,
         Guid me,
         WorkItemStatesCache? states,
-        Func<IEnumerable<string>, IReadOnlyList<string>>? unmapped,
+        TeamBacklog? backlog,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(connection);
@@ -629,7 +629,8 @@ public static class LoadStoryChildren
 
         var items = await connection.WorkItems.GetBatchAsync(ids, LoadWorkItems.Fields, cancellationToken);
         var children = items.Where(i => i.Parent == storyId).Select(i => LoadWorkItems.Map(i, me)).ToList();
-        var typeStates = states is null || unmapped is null ? [] : await states.ForAsync(unmapped(children.Select(c => c.Type)), cancellationToken);
+        var typeStates = states is null || backlog is null ? [] : await states.ForAsync(
+            children.Where(c => backlog.CategoryOf(c.Type, c.State) == WorkItemStateCategory.Unknown).Select(c => c.Type), cancellationToken);
         return new StoryChildren(children, typeStates);
     }
 }

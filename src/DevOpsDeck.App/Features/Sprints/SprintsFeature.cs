@@ -61,6 +61,16 @@ public static class SprintsFeature
             IconKey = "Icon.Story",
         };
 
+        page.Levels.Update();
+        foreach (var level in page.Levels.Options.Where(o => page.Levels.HasChoice && !(page.IsBacklogView && o == page.Levels.Selected)))
+        {
+            yield return new PaletteCommand($"Backlog: show {level.Name}", () => page.StartAction(SprintsViewModel.LevelAction + level.Name))
+            {
+                Detail = "level",
+                IconKey = level.IconKey,
+            };
+        }
+
         foreach (var (scope, name) in new[] { (SprintsScope.Everyone, "everyone"), (SprintsScope.Mine, "mine") })
         {
             yield return new PaletteCommand($"Sprints: show {name}", () => page.StartAction(SprintsViewModel.ScopeActionPrefix + scope))
@@ -75,9 +85,19 @@ public static class SprintsFeature
                 $"Backlog: {page.Backlog.NewStoryText.ToLowerInvariant()}", () => page.StartAction(NewStory.ActionName))
             {
                 Shortcut = "C",
-                Detail = NewStory.Check(page.Backlog.Lists?.Value).Reason ?? "create",
-                Keywords = "add story create",
+                Detail = page.Backlog.StoryAvailability.Reason ?? "create",
+                Keywords = "add story item create",
                 IconKey = "Icon.Story",
+            };
+        }
+
+        if (page.IsBacklogView && page.Backlog.FinishedText is { } finished)
+        {
+            yield return new PaletteCommand(
+                $"Backlog: {(page.Backlog.ShowsFinished ? finished.Replace("Show ", "hide ", StringComparison.Ordinal) : finished.ToLowerInvariant())}",
+                () => page.StartAction(SprintsViewModel.ShowFinishedAction))
+            {
+                Detail = "filter",
             };
         }
 
@@ -113,6 +133,12 @@ public static class SprintsFeature
         }
 
         var list = page.IsBacklogView ? "Backlog" : "Sprints";
+        if (page.IsBacklogView && !page.Levels.IsRequirement)
+        {
+            yield return new PaletteCommand("Sprints: filter by title or id", page.RequestFilterFocus) { Shortcut = "/", Detail = "filter", IconKey = "Icon.Filter" };
+            yield break;
+        }
+
         yield return new PaletteCommand($"{list}: expand all", () => page.StartAction(SprintsViewModel.ExpandAllAction))
         {
             Detail = "work item list",

@@ -1,0 +1,11 @@
+{
+  "name": "Idea",
+  "referenceName": "Sample.Idea",
+  "description": "Invented for fixture mode.",
+  "color": "FBBC3D",
+  "icon": {
+    "id": "icon_chat_bubble",
+    "url": "https://dev.azure.com/fabrikam-sample/_apis/wit/workItemIcons/icon_chat_bubble?color=FBBC3D&v=2"
+  },
+  "isDisabled": false
+}

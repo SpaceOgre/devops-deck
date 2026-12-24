@@ -3,12 +3,12 @@
   lines, as the pull request row. Line 1: the type's icon in its colour, the title (semibold on a story), the id and the
   age. Line 2, starting under the title: the assignee (avatar and name, on every row of both pages, mine too;
   "Unassigned" without an avatar), on a story that heads its tasks and bugs in a sprint other than
-  its own "Story in Sprint 23" (and its title greyed, muted, as Azure DevOps greys a parent from another sprint), then at the right the environment badges ("Test v2.8.0", in
+  its own "User Story in Sprint 23" (and its title greyed, muted, as Azure DevOps greys a parent from another sprint), then at the right the environment badges ("Test v2.8.0", in
   promotion order), a story's progress ("3/5 done", Sprints page only) and the state label. A task or bug under its story
   is indented on both lines, so the hierarchy reads without colour. Narrow, line 1 only trims the title (icon, id and age
-  stay whole); line 2 gives way the "Story in" note first (gone; the tooltip keeps it), then the environment badges
+  stay whole); line 2 gives way the "in another sprint" note first (gone; the tooltip keeps it), then the environment badges
   (their compact form, the last environment by name, then gone), then the assignee (the name trims down to the avatar, then both go), then the progress (its compact form, "3/5"); the
-  state label never gives way, nor does the reason of a kept row (RowSelection.Kept), whose title is greyed. The type, id, full title, environments and the "Story in" note are the row's tooltip.
+  state label never gives way, nor does the reason of a kept row (RowSelection.Kept), whose title is greyed. The type, id, full title, environments and the "in another sprint" note are the row's tooltip.
   On the Sprints page (HasFoldColumn), a fold column comes first: a story's chevron shows or hides its tasks and bugs,
   and under it a task or bug keeps the column empty, so it stays indented under its story.
 -->

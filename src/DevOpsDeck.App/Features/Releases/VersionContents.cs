@@ -78,13 +78,13 @@ public static class VersionContentsRules
     /// </summary>
     /// <param name="linked">The items linked to the commits.</param>
     /// <param name="parents">Parents that are not among them.</param>
-    /// <param name="isStory">Whether a type is on the level that heads a group; null: <see cref="WorkItemRules.IsStory"/>.</param>
+    /// <param name="isStory">Whether a type is on the level that heads a group.</param>
     public static IReadOnlyList<ContentsGroup> Fold(
-        IReadOnlyList<LinkedWorkItem> linked, IReadOnlyDictionary<int, LinkedWorkItem> parents, Func<string, bool>? isStory = null)
+        IReadOnlyList<LinkedWorkItem> linked, IReadOnlyDictionary<int, LinkedWorkItem> parents, Func<string, bool> isStory)
     {
-        isStory ??= WorkItemRules.IsStory;
         ArgumentNullException.ThrowIfNull(linked);
         ArgumentNullException.ThrowIfNull(parents);
+        ArgumentNullException.ThrowIfNull(isStory);
         var byId = linked.GroupBy(i => i.Id).ToDictionary(g => g.Key, g => g.First());
         var heads = new SortedDictionary<int, (LinkedWorkItem Head, bool IsLinked, List<LinkedWorkItem> Children)>();
         foreach (var item in byId.Values)

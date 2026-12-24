@@ -191,6 +191,9 @@ BACKLOG = None
 ITEMS = [
     (6001, "Initiative", "Close the books in two days", "Funded", BACKLOG, ROBIN, None, None, None, "The month is closed two days after its end, not ten."),
     (6002, "Theme", "Payments match themselves", "Funded", BACKLOG, ROBIN, 6001, None, None, "Most payments find their invoice without anyone looking."),
+    (6003, "Theme", "Auditors find their papers themselves", "Idea", BACKLOG, NOOR, 6005, 2000, None, "An auditor opens a folder instead of asking three people."),
+    (6004, "Theme", "One ledger for all countries", "Reached", BACKLOG, IVO, None, None, None, "Done since the summer."),
+    (6005, "Initiative", "Fewer questions from the auditors", "Idea", BACKLOG, None, 6020, 1000, None, "The yearly audit takes a week, not a month."),
     (4190, "Requirement", "Send paid invoices to the archive", "In analysis", "Sprint 23", ROBIN, 6002, 1000, 5, "The archive takes every paid invoice as a PDF, within a day of the payment."),
     (6010, "Requirement", "Match payments by reference number", "Building", "Sprint 23", ALEX, 6002, 2000, 8, "A payment that carries an invoice's reference number is booked on that invoice at once."),
     (6011, "Chore", "Read the reference from the bank file", "Doing", "Sprint 23", ALEX, 6010, None, None, "The bank file has the reference in its own column since November."),
@@ -254,7 +257,14 @@ def work_items() -> None:
     answer(wiql, query("backlog", by_order(r for r in stories if r[4] != "Sprint 22")), method="POST", query="$top=401")
     answer(wiql, query("finished", by_order(r for r in stories if r[4] == "Sprint 22")), method="POST", query="$top=401", body=["[System.IterationPath] = "])
     answer(wiql, query("children", [r for r in ITEMS if r[1] == "Chore"]), method="POST", query="$top=1001")
-    answer(wiql, query("parents", [r for r in ITEMS if r[1] == "Theme"]), method="POST", query="$top=201", body=["ORDER BY [System.ChangedDate] DESC"])
+    # The levels above: the open items, and the finished ones when the tick asks for them. An Initiative's parent is a
+    # Compliance check, on a lower level. A request's body is JSON, in which the app writes a ' as \u0027.
+    for kind in ("Initiative", "Theme"):
+        of = [r for r in ITEMS if r[1] == kind]
+        answer(wiql, query(f"level-{kind.lower()}", by_order(r for r in of if r[3] not in closed)), method="POST", query="$top=401", body=[f"IN (\\u0027{kind}\\u0027)"])
+        answer(wiql, query(f"level-{kind.lower()}-finished", [r for r in of if r[3] in closed]), method="POST", query="$top=201",
+               body=[f"IN (\\u0027{kind}\\u0027)", "[System.State] IN (", "ORDER BY [System.ChangedDate] DESC"])
+    answer(wiql, query("parents", [r for r in ITEMS if r[1] == "Theme" and r[3] not in closed]), method="POST", query="$top=201", body=["ORDER BY [System.ChangedDate] DESC"])
     for r in stories:
         answer(wiql, query(f"children-{r[0]}", [c for c in ITEMS if c[6] == r[0]]), method="POST", query="$top=201", body=[f"[System.Parent] = {r[0]}"])
     # One file answers every batch: the app keeps only the ids it asked for.

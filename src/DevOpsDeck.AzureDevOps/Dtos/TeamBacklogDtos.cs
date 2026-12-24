@@ -31,13 +31,15 @@ public sealed record TeamSetting(
 /// <param name="TaskBacklog">The task level.</param>
 /// <param name="PortfolioBacklogs">The portfolio levels (features, epics).</param>
 /// <param name="WorkItemTypeMappedStates">Each type's states and the category each maps to.</param>
+/// <param name="HiddenBacklogs">The ids of the levels the team hides.</param>
 public sealed record BacklogConfiguration(
     BacklogFields? BacklogFields,
     string? BugsBehavior,
     BacklogLevelConfiguration? RequirementBacklog,
     BacklogLevelConfiguration? TaskBacklog,
     IReadOnlyList<BacklogLevelConfiguration>? PortfolioBacklogs,
-    IReadOnlyList<WorkItemTypeStateInfo>? WorkItemTypeMappedStates);
+    IReadOnlyList<WorkItemTypeStateInfo>? WorkItemTypeMappedStates,
+    IReadOnlyList<string>? HiddenBacklogs = null);
 
 /// <summary>The backlog's fields by role.</summary>
 /// <param name="TypeFields">Role (<c>Order</c>, <c>Effort</c>, <c>RemainingWork</c>, <c>Activity</c>) to field reference name.</param>
@@ -53,12 +55,14 @@ public sealed record BacklogFields(IReadOnlyDictionary<string, string>? TypeFiel
 /// <param name="WorkItemTypes">The types on it.</param>
 /// <param name="Rank">The level's rank: higher sits above (the task level is lowest).</param>
 /// <param name="DefaultWorkItemType">The type a new item on this level gets.</param>
+/// <param name="IsHidden">Whether the team hides the level.</param>
 public sealed record BacklogLevelConfiguration(
     string? Id,
     string? Name,
     IReadOnlyList<WorkItemTypeReference>? WorkItemTypes,
     int? Rank = null,
-    WorkItemTypeReference? DefaultWorkItemType = null);
+    WorkItemTypeReference? DefaultWorkItemType = null,
+    bool? IsHidden = null);
 
 /// <summary>A work item type by name.</summary>
 /// <param name="Name">The type's name (<c>User Story</c>).</param>

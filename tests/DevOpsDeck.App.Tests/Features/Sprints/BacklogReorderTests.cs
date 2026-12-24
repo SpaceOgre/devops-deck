@@ -134,7 +134,7 @@ public class BacklogReorderTests
         var child = after.First(r => r.IsChild);
         page.Page.Backlog.Detail.Selection.SelectRow(child);
         page.Page.MoveRow(BacklogOrder.Up);
-        await Assert.That(page.Page.Panes.Notice).IsEqualTo(BacklogBoard.ChildReason);
+        await Assert.That(page.Page.Panes.Notice).IsEqualTo(OrderReasons.ChildReason);
     }
 
     [Test]
@@ -256,13 +256,13 @@ public class BacklogReorderTests
         page.Page.StartAction("filter:text=4165");
         page.Select(4165);
         page.Page.MoveRow(BacklogOrder.Up);
-        await Assert.That(page.Page.Panes.Notice).IsEqualTo(BacklogBoard.FilterReason);
+        await Assert.That(page.Page.Panes.Notice).IsEqualTo(OrderReasons.FilterReason);
         page.Page.StartAction("filter:text=");
 
         page.Page.StartAction("scope:mine");
         var mine = page.Page.Backlog.VisibleRows().First(r => !r.IsChild);
-        await Assert.That(page.Page.Backlog.ReorderOffReason(mine)).IsEqualTo(BacklogBoard.MineReason);
-        await Assert.That(page.Page.Backlog.ReorderOffReason(null)).IsEqualTo(BacklogBoard.SelectStoryReason);
+        await Assert.That(page.Page.Backlog.ReorderOffReason(mine)).IsEqualTo(OrderReasons.MineReason);
+        await Assert.That(page.Page.Backlog.ReorderOffReason(null)).IsEqualTo(OrderReasons.SelectStoryReason);
         page.Page.StartAction("scope:everyone");
         await page.PauseAsync();
 
@@ -280,7 +280,7 @@ public class BacklogReorderTests
         using var page = await BacklogViewTests.OpenBacklogAsync(test);
         var row = page.Backlog.Groups[0].Rows.First(r => !r.IsChild);
 
-        await Assert.That(page.Backlog.ReorderOffReason(row)).IsEqualTo(BacklogBoard.OrderNotReadReason);
+        await Assert.That(page.Backlog.ReorderOffReason(row)).IsEqualTo(OrderReasons.OrderNotReadReason);
     }
 
     [Test]
@@ -294,7 +294,7 @@ public class BacklogReorderTests
         using var page = await BacklogViewTests.OpenBacklogAsync(test);
         var row = page.Backlog.Groups[0].Rows.First(r => !r.IsChild);
 
-        await Assert.That(page.Backlog.ReorderOffReason(row)).IsEqualTo(BacklogBoard.NoOrderFieldReason);
+        await Assert.That(page.Backlog.ReorderOffReason(row)).IsEqualTo(OrderReasons.NoOrderFieldReason);
     }
 
     [Test]
@@ -309,7 +309,7 @@ public class BacklogReorderTests
         using var page = await BacklogViewTests.OpenBacklogAsync(test);
         var row = page.Backlog.VisibleRows().First(r => !r.IsChild);
 
-        await Assert.That(page.Backlog.ReorderOffReason(row)).IsEqualTo(BacklogBoard.CutReason);
+        await Assert.That(page.Backlog.ReorderOffReason(row)).IsEqualTo(OrderReasons.CutReason);
     }
 
     [Test]
@@ -478,7 +478,7 @@ public class BacklogReorderTests
 
         var why = page.Page.Backlog.DropStory(new StoryDrop(4165, 999_999, false, 999_999));
 
-        await Assert.That(why).IsEqualTo(BacklogBoard.DroppedByGoneReason);
+        await Assert.That(why).IsEqualTo(OrderReasons.DroppedByGoneReason);
         await Assert.That(page.Sent).IsEmpty();
         await Assert.That(page.Order()).IsEquivalentTo(_asRead, CollectionOrdering.Matching);
     }
@@ -492,8 +492,8 @@ public class BacklogReorderTests
 
         page.Page.MoveRow(BacklogOrder.Up);
 
-        await Assert.That(page.Page.Panes.Notice).IsEqualTo(BacklogBoard.FormReason);
-        await Assert.That(page.Page.Backlog.DropStory(new StoryDrop(4165, 4160, false, 4160))).IsEqualTo(BacklogBoard.FormReason);
+        await Assert.That(page.Page.Panes.Notice).IsEqualTo(OrderReasons.FormReason);
+        await Assert.That(page.Page.Backlog.DropStory(new StoryDrop(4165, 4160, false, 4160))).IsEqualTo(OrderReasons.FormReason);
         await Assert.That(page.Page.HasUnsent).IsFalse();
         page.Actions.CancelCommand.Execute(null);
         await create;
@@ -650,13 +650,15 @@ public class BacklogReorderTests
     }
 
     [Test]
-    public async Task A_second_move_is_not_sent_when_the_first_failed_and_left_its_neighbours_apart()
+    public async Task A_second_move_is_sent_without_the_first_one_that_was_refused_and_the_refusal_stays_readable()
     {
         await using var page = await Backlog.OpenAsync(4166);
         var release = page.HoldWrites();
-        page.Fixtures.Capture.Status = (method, _) => method == "PATCH" ? HttpStatusCode.Forbidden : null;
+        var patches = 0;
+        page.Fixtures.Capture.Status = (method, _) => method == "PATCH" && Interlocked.Increment(ref patches) == 1 ? HttpStatusCode.Forbidden : null;
+        var parent = page.ParentOf(4165);
 
-        // 4166 to the top, then 4165 between it and 4160: without the first move, 4160 comes before 4166.
+        // 4166 to the top, then 4165 between it and 4160: without the first move that is before 4160.
         page.Page.MoveRow(BacklogOrder.Up);
         page.Select(4165);
         page.Page.MoveRow(BacklogOrder.Up);
@@ -664,8 +666,10 @@ public class BacklogReorderTests
         release.SetResult();
         await page.Page.Backlog.WhenMovesSettledAsync();
 
-        await Assert.That(page.Sent.Count).IsEqualTo(1);
-        await Assert.That(page.Actions.LastResult!.Message).IsEqualTo("The move of User Story 4165 was not sent: the list has changed since.");
+        await Assert.That(page.Actions.LastResult!.Message).StartsWith("User Story 4166 was not moved. ").And.EndsWith("\nMoved User Story 4165 up 2 places, now 1 of 5.");
+        await Assert.That(page.Actions.LastResult!.Succeeded).IsFalse();
+        await Assert.That(page.Sent[^1].Body).IsEqualTo(Body(4165, parent, 0, 4160));
+        await Assert.That(page.Actions.PendingUndo).IsNotNull();
     }
 
     private static string WithParent(string text, int id, int parent)
@@ -710,8 +714,30 @@ public class BacklogReorderTests
             var test = fixtures.Services();
             var page = await BacklogViewTests.OpenBacklogAsync(test);
             var backlog = new Backlog { Fixtures = fixtures, Services = test, Page = page };
+            fixtures.Capture.MapBody = backlog.Live;
             backlog.Select(select);
             return backlog;
+        }
+
+        private readonly List<(int Id, StoryNeighbours To)> _accepted = [];
+
+        // A move Azure DevOps accepted is in every read after it, as the fixtures, which never change, would not say.
+        // Otherwise a test's result hangs on whether a read comes between two moves.
+        private string Live(string uri, string text)
+        {
+            if (uri.Contains("/workitemsorder", StringComparison.Ordinal))
+            {
+                var sent = System.Text.Json.Nodes.JsonNode.Parse(Sent[^1].Body)!;
+                _accepted.Add(((int)sent["ids"]![0]!, new((int)sent["previousId"]!, (int)sent["nextId"]!)));
+            }
+            else if (uri.Contains("top=401", StringComparison.Ordinal))
+            {
+                IReadOnlyList<int> ids = [.. System.Text.Json.Nodes.JsonNode.Parse(text)!["workItems"]!.AsArray().Select(i => (int)i!["id"]!)];
+                ids = _accepted.Where(m => ids.Contains(m.Id)).Aggregate(ids, (order, move) => BacklogOrder.Put(order, move.Id, move.To));
+                return $$"""{"queryType":"flat","workItems":[{{string.Join(',', ids.Select(i => $$"""{"id":{{i}}}"""))}}]}""";
+            }
+
+            return text;
         }
 
         // The backlog group's rows.

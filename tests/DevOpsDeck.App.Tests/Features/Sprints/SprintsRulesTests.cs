@@ -84,7 +84,7 @@ public class SprintsRulesTests
         // Story 10: 11 Done, 12 New, 13 Cut (removed): 1 of 2, in any relevant sprint and whatever a filter shows.
         await Assert.That(WorkItemRules.Progress(team, 10)).IsEqualTo(new StoryProgress(1, 2));
         await Assert.That(WorkItemRules.Progress(team, 10)!.Text).IsEqualTo("1/2 done");
-        await Assert.That(WorkItemRules.Progress(team, 10)!.Description).IsEqualTo("1 of 2 tasks and bugs done");
+        await Assert.That(WorkItemRules.Progress(team, 10)!.Description).IsEqualTo("1 of 2 items under it done");
         await Assert.That(WorkItemRules.Progress(team, 20)).IsEqualTo(new StoryProgress(0, 1));
         await Assert.That(WorkItemRules.Progress(team, 30)).IsNull();
 

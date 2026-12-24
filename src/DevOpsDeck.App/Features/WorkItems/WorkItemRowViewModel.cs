@@ -228,9 +228,9 @@ public sealed partial class WorkItemRowViewModel(int id) : FetchedRow, IPaneSubj
         IsOpen = isOpen;
         IsFoldForced = isForced;
         FoldText = !canFold ? string.Empty
-            : isForced ? $"The tasks and bugs of {Name} stay shown while the filter or Mine lists one of them."
-            : isOpen ? $"Hide the tasks and bugs of {Name}"
-            : $"Show the tasks and bugs of {Name}";
+            : isForced ? $"The items under {Name} stay shown while the filter or Mine lists one of them."
+            : isOpen ? $"Hide the items under {Name}"
+            : $"Show the items under {Name}";
     }
 
     /// <summary>Opens or closes the story (the chevron).</summary>
@@ -269,7 +269,7 @@ public sealed partial class WorkItemRowViewModel(int id) : FetchedRow, IPaneSubj
         ArgumentNullException.ThrowIfNull(sprint);
         ArgumentNullException.ThrowIfNull(list);
         Show(entry, entry.SprintLine ?? WorkItemRules.SprintLine(entry.Item.IterationPath, [sprint], list.Sprints), list, now, style);
-        SprintListedNote = entry.StorySprint is null ? string.Empty : $"Listed here for its tasks and bugs in {sprint.Sprint.Name}.";
+        SprintListedNote = entry.StorySprint is null ? string.Empty : $"Listed here for the items under it in {sprint.Sprint.Name}.";
     }
 
     /// <summary>
@@ -346,10 +346,10 @@ public sealed partial class WorkItemRowViewModel(int id) : FetchedRow, IPaneSubj
         ProgressToolTip = progress?.Description ?? string.Empty;
         Age = TimeText.Age(item.ChangedAt, now);
         Environments = WorkItemEnvironmentFields.Badges(item);
-        SprintNote = entry.StorySprint is { } own ? $"Story in {own}" : string.Empty;
+        SprintNote = entry.StorySprint is { } own ? $"{entry.Item.Type} in {own}" : string.Empty;
         var tip = Environments.Any ? $"{item.Name}: {item.Title}{System.Environment.NewLine}{Environments.ToolTip}" : $"{item.Name}: {item.Title}";
         ToolTip = entry.StorySprint is { } storySprint
-            ? $"{tip}{System.Environment.NewLine}The story is in {storySprint}; it heads its tasks and bugs in this sprint too."
+            ? $"{tip}{System.Environment.NewLine}It is in {storySprint}, and heads the items under it in this sprint too."
             : tip;
         Sprint = sprint;
         var parent = item.ParentId is { } parentId

@@ -288,6 +288,25 @@ public partial class DirectActionsTests
     private static string Labels(ActionPipeline pipeline) => string.Join("|", pipeline.PendingUndos.Select(u => u.Label));
 
     [Test]
+    public async Task A_failure_kept_over_a_cancelled_action_stands_alone_with_the_undo_that_stays()
+    {
+        var pipeline = new ActionPipeline();
+        Discard(pipeline, "A");
+        pipeline.ReportFailure("The first move was refused.");
+        var earlier = pipeline.LastResult;
+        var asked = pipeline.RunAsync(ActionRequest.ForWrite("Place it?", "It gets a place.", new WriteRequest("POST", _uri, string.Empty), "subject", "Place", _ => Task.CompletedTask));
+        pipeline.Cancel();
+        await asked;
+        await Assert.That(pipeline.LastResult!.Message).IsEqualTo("Draft discarded.");
+
+        pipeline.KeepFailure(earlier);
+
+        await Assert.That(pipeline.LastResult!.Message).IsEqualTo("The first move was refused.");
+        await Assert.That(pipeline.LastResult!.Succeeded).IsFalse();
+        await Assert.That(Labels(pipeline)).IsEqualTo("Undo discard “A”");
+    }
+
+    [Test]
     public async Task Undo_of_a_discard_leaves_a_direct_writes_undo_under_its_own_words()
     {
         var pipeline = new ActionPipeline();

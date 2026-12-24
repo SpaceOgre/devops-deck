@@ -60,7 +60,7 @@ public class BacklogStoryFoldTests
 
         await Assert.That(backlog.SetStoryOpen(4166, true)).IsTrue();
         await Assert.That(Ids(backlog)).IsEquivalentTo([4160, 4166, 4167, 4165, 4169, 4168], CollectionOrdering.Matching);
-        await Assert.That(backlog.Groups[0].Rows.Single(r => r.Id == 4166).FoldText).IsEqualTo("Hide the tasks and bugs of User Story 4166");
+        await Assert.That(backlog.Groups[0].Rows.Single(r => r.Id == 4166).FoldText).IsEqualTo("Hide the items under User Story 4166");
 
         await BacklogViewTests.RefreshAsync(backlog.Lists!.Source);
         await Assert.That(Ids(backlog)).IsEquivalentTo([4160, 4166, 4167, 4165, 4169, 4168], CollectionOrdering.Matching);
@@ -152,7 +152,8 @@ public class BacklogStoryFoldTests
         await Assert.That(Ids(page.Backlog)).IsEquivalentTo([4160, 4166, 4165, 4169, 4168], CollectionOrdering.Matching);
 
         await Assert.That(page.StartAction("view:sprints")).IsTrue();
-        await Assert.That(SprintsFeature.Commands(context).Any(c => c.Title.StartsWith("Backlog:", StringComparison.Ordinal))).IsFalse();
+        await Assert.That(SprintsFeature.Commands(context).Any(c =>
+            c.Title.StartsWith("Backlog:", StringComparison.Ordinal) && !c.Title.StartsWith("Backlog: show ", StringComparison.Ordinal))).IsFalse();
         await page.WhenLoadedAsync();
         commands = SprintsFeature.Commands(context).ToList();
         var story = page.Board.VisibleRows().Single(r => r.Id == 4140);

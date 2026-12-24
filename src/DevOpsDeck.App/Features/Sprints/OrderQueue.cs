@@ -1,0 +1,136 @@
+namespace DevOpsDeck.App.Features.Sprints;
+
+/// <summary>
+/// The moves of a <see cref="BacklogBoard"/>, in the order they were made and are sent, each until a read shows it. Every move
+/// was made on top of the ones before it, an Undo too: it starts only when none waits. When a move is taken back, the later
+/// ones not sent yet are reworked: from the orders the moves themselves kept, never from a list read since, so that what
+/// someone else changed is still found when a move is checked.
+/// </summary>
+internal sealed class OrderQueue
+{
+    private readonly List<OrderChange> _changes = [];
+
+    public bool IsEmpty => _changes.Count == 0;
+
+    /// <summary>All of them: what the list shows on top of what was read.</summary>
+    public IReadOnlyList<OrderChange> All => _changes;
+
+    /// <summary>Those Azure DevOps accepted that no read shows yet.</summary>
+    public IEnumerable<OrderChange> Accepted => _changes.Where(o => o.SentAfter is not null);
+
+    /// <summary>What is not yet accepted, in words: <c>the move of User Story 4165</c>; null for nothing. A move whose question is not answered is none.</summary>
+    public string? Unsent => InWords(_changes.Where(o => o is { SentAfter: null, IsUnanswered: false }));
+
+    /// <summary>As <see cref="Unsent"/>, with a move whose question is not answered: no Undo goes ahead of one.</summary>
+    public string? Waiting => InWords(_changes.Where(o => o.SentAfter is null));
+
+    /// <summary>The move further presses still change.</summary>
+    public OrderChange? Open => _changes.Find(o => !o.IsSealed);
+
+    /// <summary>The next to send.</summary>
+    public OrderChange? Next => _changes.Find(o => o.IsSealed && o.SentAfter is null);
+
+    /// <summary>The first place of item <paramref name="id"/> that waits for its question.</summary>
+    public OrderChange? Placement(int id) => _changes.Find(o => o.Id == id && o.IsUnanswered);
+
+    public bool Contains(OrderChange change) => _changes.Contains(change);
+
+    /// <summary>
+    /// A press or a drop puts item <paramref name="id"/> at <paramref name="target"/> of the order <paramref name="shown"/>
+    /// gives. It changes the open move of the item, or is a new one made with <paramref name="make"/>. Returns that move, or
+    /// null when it came to nothing and is gone.
+    /// </summary>
+    public OrderChange? Press(int id, int target, Func<StoryOrder> shown, Func<StoryOrder, IReadOnlyList<int>, OrderChange> make)
+    {
+        var order = shown();
+        if (Placement(id) is { } placement)
+        {
+            // Not asked about yet: it is made anew where the item is put now, after the moves made since, which go without it.
+            var previous = BacklogOrder.NeighboursOf(BacklogOrder.Moved(order.Ids, id, target), id).PreviousId;
+            TakeBack(placement);
+            order = shown();
+            target = BacklogOrder.PlaceBeside(order.Ids, id, previous, below: true);
+        }
+
+        var after = BacklogOrder.Moved(order.Ids, id, target);
+        if (Open is not { } open)
+        {
+            open = make(order, after);
+            _changes.Add(open);
+        }
+
+        open.After = after;
+        if (!open.WasUnplaced && open.To == open.From)
+        {
+            // Back where this one started; an earlier move of the item stays.
+            _changes.Remove(open);
+            return null;
+        }
+
+        return open;
+    }
+
+    /// <summary>Adds an Undo that is being sent; none waits (<see cref="Waiting"/>).</summary>
+    public void AddSending(OrderChange undo) => _changes.Add(undo);
+
+    public void Seal() => _changes.ForEach(o => o.IsSealed = true);
+
+    /// <summary>
+    /// Takes a move back that was not made, with the moves of the same item made after it: they start from where it would have
+    /// put it. The later moves of other items are reworked without it. False when it was gone.
+    /// </summary>
+    public bool TakeBack(OrderChange change)
+    {
+        var at = _changes.IndexOf(change);
+        if (at < 0)
+        {
+            return false;
+        }
+
+        _changes.RemoveAll(o => o.Id == change.Id && o.SentAfter is null && _changes.IndexOf(o) > at);
+        var later = _changes.Skip(at + 1).Where(o => o.SentAfter is null && o.GroupKey == change.GroupKey).ToList();
+        _changes.RemoveAt(at);
+        if (change.WasUnplaced)
+        {
+            // It had no place: it is only left out of what each later move saw.
+            later.ForEach(o => Rework([o], [.. o.Before.Where(i => i != change.Id)], change.Id));
+            return true;
+        }
+
+        if (later.Count > 0)
+        {
+            Rework(later, BacklogOrder.Put(later[0].Before, change.Id, change.From), change.Id);
+        }
+
+        return true;
+    }
+
+    private static string? InWords(IEnumerable<OrderChange> changes) => changes.Select(o => o.Name).Distinct().ToList() is { Count: > 0 } names
+        ? $"the move of {string.Join(" and ", names)}"
+        : null;
+
+    // Makes the moves again one after the other, the first on `before`; one that then changes nothing goes.
+    private void Rework(List<OrderChange> moves, IReadOnlyList<int> before, int moved)
+    {
+        foreach (var move in moves)
+        {
+            move.Rework(BacklogOrder.WithItemsOf(before, move.Before, moved), moved);
+            before = move.After;
+            if (!move.WasUnplaced && move.After.SequenceEqual(move.Before))
+            {
+                _changes.Remove(move);
+            }
+        }
+    }
+
+    /// <summary>Removes and returns the accepted moves that a read numbered <paramref name="applied"/> shows.</summary>
+    public IReadOnlyList<OrderChange> TakeShown(long applied)
+    {
+        var shown = _changes.Where(o => o.SentAfter is { } after && applied > after).ToList();
+        _changes.RemoveAll(shown.Contains);
+        return shown;
+    }
+
+    /// <summary>The lists were leased anew, so their reads are numbered from the start again.</summary>
+    public void Restart() => _changes.ForEach(o => o.SentAfter = o.SentAfter is null ? null : 0);
+}
