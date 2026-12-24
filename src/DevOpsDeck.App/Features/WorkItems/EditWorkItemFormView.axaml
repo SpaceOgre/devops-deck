@@ -140,6 +140,10 @@
                                                   Command="{Binding ShowPreviewCommand}" />
                                 </c:TabBar>
                             </Grid>
+                            <c:AttentionBox Status="Waiting" Title="{Binding Warning}">
+                                <Button Content="Keep the older formatting" Command="{Binding KeepHtmlCommand}" />
+                            </c:AttentionBox>
+                            <c:AttentionBox Status="Failed" Title="{Binding Refusal}" />
                             <TextBox Classes="multiline" Text="{Binding Text, Mode=TwoWay}" IsVisible="{Binding IsWriting}"
                                      AutomationProperties.Name="{Binding Name}" PlaceholderText="Markdown, with Write and Preview" />
                             <Border Classes="box limited" IsVisible="{Binding PreviewText, Converter={x:Static ObjectConverters.IsNotNull}}">
@@ -165,10 +169,12 @@
                                     </Panel>
                                 </ScrollViewer>
                             </Border>
-                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.2}">
+                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{StaticResource Space.2}">
                                 <TextBlock Classes="small muted" Text="{Binding Note}" TextWrapping="Wrap" VerticalAlignment="Center"
                                            IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                                <Button Grid.Column="1" Content="Open in browser" IsVisible="{Binding !CanType}" VerticalAlignment="Top"
+                                <Button Grid.Column="1" Content="Edit as Markdown…" IsVisible="{Binding CanConvert}" VerticalAlignment="Top"
+                                        Command="{Binding ConvertCommand}" />
+                                <Button Grid.Column="2" Content="Open in browser" IsVisible="{Binding !CanType}" VerticalAlignment="Top"
                                         Command="{Binding $parent[UserControl].((wi:EditWorkItemForm)DataContext).OpenInBrowserCommand}" />
                             </Grid>
                             <TextBlock Classes="small error" Text="{Binding Error}" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />

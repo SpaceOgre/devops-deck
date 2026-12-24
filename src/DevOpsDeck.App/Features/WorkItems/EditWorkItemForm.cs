@@ -35,6 +35,8 @@ public sealed partial class EditWorkItemForm : ActionForm
     private string? _parentReason;
     private readonly HashSet<string> _taken = new(StringComparer.OrdinalIgnoreCase);
     private bool _showing;
+    // The item itself was not found when a refusal made the form read it again: a 404 may also be about its new parent.
+    private bool _isGone;
 
     /// <param name="context">What was read for it.</param>
     /// <param name="tags">A tag editor of its own, for the form's chips and picker.</param>
@@ -153,6 +155,7 @@ public sealed partial class EditWorkItemForm : ActionForm
         RemovedTags = [.. _item.Tags.Where(t => !TagNames.Contains(_tags, t))],
         NewTags = [.. _tags.Where(t => _created.Contains(t) && !TagNames.Contains(_item.Tags, t))],
         Texts = Texts.Where(t => t.Mine is not null).ToImmutableSortedDictionary(t => t.Field, t => t.Mine!),
+        ConvertedFrom = Texts.Where(t => t.ConvertedFrom is not null).ToImmutableSortedDictionary(t => t.Field, t => t.ConvertedFrom!),
     }.Against(_item);
 
     /// <summary>What to keep when the form closes without saving.</summary>
@@ -225,7 +228,7 @@ public sealed partial class EditWorkItemForm : ActionForm
             return;
         }
 
-        Adopt(theirs, Changes);
+        Adopt(theirs, Changes.Against(theirs));
     }
 
     private void Adopt(EditedItem newest, EditedChanges mine)
@@ -309,11 +312,14 @@ public sealed partial class EditWorkItemForm : ActionForm
         foreach (var row in TheirChanges)
         {
             var isBoth = mine.Contains(row.Field);
+            row.WasMine |= isBoth;
             row.UseTheirs = isBoth ? row.UseTheirs ?? new RelayCommand(() => UseTheirs(row.Field)) : null;
             row.Note = isBoth
                 ? string.Equals(row.Field, WorkItem.TagsField, StringComparison.OrdinalIgnoreCase) ? "You changed it too: your tags are added to and removed from theirs."
-                    : "You changed it too: saving yours replaces theirs."
-                : _taken.Contains(row.Field) ? "The form has theirs now." : null;
+                    : Changes.CanReplace(_theirs!, row.Field) ? "You changed it too: saving yours replaces theirs."
+                    : "You changed it too, but theirs uses the older formatting: yours stays here to copy and cannot replace it."
+                : _taken.Contains(row.Field) ? "The form has theirs now."
+                : row.WasMine ? "You put it back as it was: theirs will be used." : null;
         }
     }
 
@@ -447,7 +453,7 @@ public sealed partial class EditWorkItemForm : ActionForm
                 throw new ActionNotSentException($"Nothing was saved: someone changed {Name} meanwhile. Your text is kept.", ex);
             }
 
-            if (ex.Kind == AdoErrorKind.NotFound)
+            if (_isGone || ex is { Kind: AdoErrorKind.NotFound, StatusCode: null })
             {
                 throw new ActionFailedException(
                     $"Nothing was saved: {Name} was deleted, or the token cannot read it. What you typed is kept until the app closes, and Edit opens it again if the item is back.", ex);
@@ -477,6 +483,7 @@ public sealed partial class EditWorkItemForm : ActionForm
     // Whether the refusal is because someone changed the item: asked of the item, not of the error's words or status.
     private async Task<bool> FindConflictAsync(AdoApiException refusal, CancellationToken cancellationToken)
     {
+        _isGone = false;
         if (refusal.StatusCode is null)
         {
             return false;
@@ -501,6 +508,8 @@ public sealed partial class EditWorkItemForm : ActionForm
         }
         catch (Exception ex) when (ex is AdoApiException or ActionFailedException)
         {
+            _isGone = ex is AdoApiException { Kind: AdoErrorKind.NotFound, StatusCode: null };
+
             // It cannot be read now: the refusal is said as it came, and nothing was saved.
             return false;
         }
@@ -571,7 +580,7 @@ public sealed partial class EditWorkItemForm : ActionForm
             ShowTags();
             foreach (var text in Texts)
             {
-                text.Show(_item, mine.Texts.GetValueOrDefault(text.Field));
+                text.Show(_item, mine.Texts.GetValueOrDefault(text.Field), mine.ConvertedFrom.GetValueOrDefault(text.Field));
             }
 
             WasKept = false;
@@ -668,7 +677,8 @@ public sealed partial class EditWorkItemForm : ActionForm
     /// Sets a field by name for <c>--action</c>: <c>title:</c>, <c>assignee:</c> (a name as listed), <c>state:</c>, <c>parent:</c>
     /// (an id, 0 for none), <c>add-tag:</c>, <c>remove-tag:</c>, <c>description:</c>, <c>acceptance:</c> (<c>\n</c> starts a new
     /// line), and <c>preview</c>, <c>review</c>, <c>show</c> (the first long text's lines), <c>back</c>, <c>show-theirs</c>,
-    /// <c>use-theirs</c> (the first field both changed), <c>keep-mine</c>.
+    /// <c>use-theirs</c> (the first field both changed), <c>keep-mine</c>,
+    /// <c>convert</c> (the first HTML text that can be asked for).
     /// </summary>
     public override bool Fill(string name)
     {
@@ -683,6 +693,9 @@ public sealed partial class EditWorkItemForm : ActionForm
                 return true;
             case "preview" when Texts.FirstOrDefault(t => t.CanType) is { } first:
                 first.IsPreviewing = true;
+                return true;
+            case "convert" when Texts.FirstOrDefault(t => t.CanConvert) is { } html:
+                html.Convert();
                 return true;
             case "show" when ReviewRows.FirstOrDefault(r => r.HasLines) is { } row:
                 row.IsOpen = true;

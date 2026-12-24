@@ -115,6 +115,187 @@ public class EditWorkItemTests
         await Assert.That(edit.Patches.All(p => !p.Body.Contains(Description, StringComparison.Ordinal) && !p.Body.Contains("multiline", StringComparison.Ordinal))).IsTrue();
     }
 
+    // A text only its older formatting keeps from being edited, in the way Azure DevOps writes it.
+    private const string OldText = "<div>Finds an order by its <b>reference</b>.</div><ul><li>exact match first</li><li>then <i>a prefix</i></li></ul>";
+
+    private const string OldAsMarkdown = "Finds an order by its **reference**.\n\n- exact match first\n- then _a prefix_";
+
+    private static async Task<Edit> OpenOldAsync(string html = OldText) =>
+        await Edit.OpenAsync(4110, f => Edit.Change(f, 4110, item =>
+        {
+            item["rev"] = 9;
+            item["fields"]![Description] = html;
+        }));
+
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task An_HTML_text_becomes_Markdown_only_when_asked_and_the_review_says_it(bool typesOn)
+    {
+        await using var edit = await OpenOldAsync();
+        var text = edit.Form.Texts[0];
+        await Assert.That(edit.Form.Changes.Count).IsEqualTo(0);
+        await Assert.That(text.CanConvert).IsTrue();
+        await Assert.That(text.Warning).IsNull();
+
+        edit.Fill("convert");
+        await Assert.That(text.Text).IsEqualTo(OldAsMarkdown);
+        await Assert.That(text.Warning).IsEqualTo("This description uses the older formatting. Saving turns it into Markdown for good. Check the preview first.");
+        await Assert.That(edit.Form.Changes.Count).IsEqualTo(1);
+        text.KeepHtmlCommand.Execute(null);
+        await Assert.That(edit.Form.Changes.Count).IsEqualTo(0);
+        await Assert.That(text.ReadOnly!.Format).IsEqualTo(WorkItemTextFormat.Html);
+        await Assert.That(text.CanType).IsFalse();
+
+        edit.Fill("convert");
+        if (typesOn)
+        {
+            text.Text += "\n- no match says so";
+        }
+
+        await edit.ReviewAsync();
+        var row = edit.Form.ReviewRows.Single();
+        await Assert.That(row.Change).IsEqualTo(typesOn ? "1 line added" : "Only its format changes");
+        await Assert.That(row.Note).IsEqualTo("It uses the older formatting (HTML). Saving turns it into Markdown for good.");
+        await edit.SaveAsync();
+        var sent = OldAsMarkdown.Replace("\n", "\\n", StringComparison.Ordinal) + (typesOn ? "\\n- no match says so" : string.Empty);
+        await Assert.That(edit.Patches[^1].Body).IsEqualTo(
+            $$"""[{"op":"test","path":"/rev","value":9},{"op":"add","path":"/fields/System.Description","value":"{{sent}}"},{"op":"add","path":"/multilineFieldsFormat/System.Description","value":"Markdown"}]""");
+    }
+
+    [Test]
+    public async Task An_HTML_text_that_would_lose_something_says_what_and_the_other_fields_can_be_saved()
+    {
+        await using var edit = await OpenOldAsync("<div><span style=\"color:red\">Now</span></div><table><tbody><tr><td colspan=\"2\">a</td></tr></tbody></table>");
+        edit.Fill("convert");
+        var text = edit.Form.Texts[0];
+
+        await Assert.That(text.Refusal).IsEqualTo(
+            "This description cannot become Markdown here without a loss. What stands in the way: coloured text, a table without a heading row and a table with merged cells. "
+            + "Change it in the browser. Saving your other changes leaves it as it is.");
+        await Assert.That(text.CanType).IsFalse();
+        await Assert.That(text.CanConvert).IsFalse();
+        await Assert.That(edit.Form.Changes.Count).IsEqualTo(0);
+        edit.Fill("title:Another title");
+        await edit.ReviewAsync();
+        await edit.SaveAsync();
+        await Assert.That(edit.Patches[^1].Body).DoesNotContain("Description");
+    }
+
+    [Test]
+    public async Task Another_field_goes_by_its_own_name_in_the_warning()
+    {
+        await using var edit = await Edit.OpenAsync(4110);
+        edit.Fill("convert", "convert");
+
+        await Assert.That(edit.Form.Texts[0].Refusal).Contains("HTML with mistakes in it");
+        await Assert.That(edit.Form.Texts[1].Warning).StartsWith("Acceptance Criteria uses the older formatting.");
+    }
+
+    [Test]
+    public async Task A_kept_text_remembers_that_it_was_converted()
+    {
+        await using var edit = await OpenOldAsync();
+        edit.Fill("convert", "description:Typed on");
+        edit.Actions.CancelCommand.Execute(null);
+        await edit.Run;
+        await edit.ReopenAsync();
+
+        await Assert.That(edit.Form.Texts[0].Text).IsEqualTo("Typed on");
+        await Assert.That(edit.Form.Texts[0].Warning).IsNotNull();
+        await edit.ReviewAsync();
+        await Assert.That(edit.Form.ReviewRows.Single().Note).Contains("for good");
+        await Assert.That(edit.Patches[^1].Body).Contains("Markdown");
+    }
+
+    [Test]
+    [Arguments("title", false, "typed")]
+    [Arguments("html", false, "gone")]
+    [Arguments("html", true, "stranded")]
+    [Arguments("markdown", false, "gone")]
+    [Arguments("markdown", true, "typed")]
+    public async Task A_converted_text_only_takes_the_place_of_the_HTML_it_was_made_from(string theirs, bool typed, string mine)
+    {
+        await using var edit = await OpenOldAsync();
+        edit.Fill("convert");
+        if (typed || theirs == "title")
+        {
+            edit.Fill("description:Typed on");
+        }
+
+        edit.TheyChange(item =>
+        {
+            item["rev"] = 10;
+            item["fields"]![Description] = theirs switch { "title" => OldText, "html" => "<div>Their text</div>", _ => "Their text" };
+            item["fields"]!["System.Title"] = "Their title";
+            if (theirs == "markdown")
+            {
+                item["multilineFieldsFormat"]![Description] = "markdown";
+            }
+        });
+        await edit.ReviewAsync();
+        edit.Form.ToggleTheirsCommand.Execute(null);
+        var note = edit.Form.TheirChanges.SingleOrDefault(r => r.Field == Description)?.Note;
+        await Assert.That(note).IsEqualTo(theirs switch
+        {
+            "title" => null,
+            "html" => "You changed it too, but theirs uses the older formatting: yours stays here to copy and cannot replace it.",
+            _ => "You changed it too: saving yours replaces theirs.",
+        });
+        edit.Fill("keep-mine");
+        var text = edit.Form.Texts[0];
+
+        await Assert.That(text.IsStranded).IsEqualTo(mine == "stranded");
+        await Assert.That(text.ConvertedFrom is not null).IsEqualTo(theirs == "title");
+        await Assert.That(edit.Form.Changes.Count).IsEqualTo(mine == "gone" ? 0 : 1);
+        if (mine != "gone")
+        {
+            await Assert.That(text.Text).IsEqualTo("Typed on");
+        }
+    }
+
+    [Test]
+    public async Task Theirs_brings_a_converted_text_back_as_HTML_to_read()
+    {
+        await using var edit = await OpenOldAsync();
+        edit.Fill("convert", "description:Typed on");
+        edit.TheyChange(item =>
+        {
+            item["rev"] = 10;
+            item["fields"]![Description] = "<div>Their text</div>";
+        });
+        await edit.ReviewAsync();
+        edit.Fill("show-theirs", "use-theirs");
+        var text = edit.Form.Texts[0];
+
+        await Assert.That(text.CanType).IsFalse();
+        await Assert.That(text.IsStranded).IsFalse();
+        await Assert.That(text.ReadOnly!.PlainText).IsEqualTo("Their text");
+        await Assert.That(edit.Form.Changes.Count).IsEqualTo(0);
+        await Assert.That(text.CanConvert).IsTrue();
+    }
+
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task A_404_on_the_save_names_the_item_only_when_the_item_itself_is_gone(bool isGone)
+    {
+        await using var edit = await Edit.OpenAsync(4101);
+        edit.Fill("title:My title");
+        await edit.ReviewAsync();
+        edit.Fixtures.Capture.Status = (method, _) => method == "PATCH" ? HttpStatusCode.NotFound : null;
+        if (isGone)
+        {
+            // The check of its project still finds it; the read after the refusal does not.
+            edit.Fixtures.Capture.MapBody = (uri, body) => uri.Contains("workitemsbatch", StringComparison.Ordinal) && edit.Patches.Count > 1 ? """{"count":0,"value":[]}""" : body;
+        }
+
+        await edit.SaveAsync();
+        var said = edit.Actions.LastResult!.Message;
+        await Assert.That(said.Contains("User Story 4101 was deleted", StringComparison.Ordinal)).IsEqualTo(isGone);
+        await Assert.That(said).StartsWith("Nothing was saved");
+    }
+
     [Test]
     public async Task An_empty_text_takes_Markdown_and_a_type_without_one_does_not_show_it()
     {
@@ -315,7 +496,8 @@ public class EditWorkItemTests
         await Assert.That(text.IsOpen).IsTrue();
         edit.Fill("title:Export invoices as CSV");
         await Assert.That(title.IsBoth).IsFalse();
-        await Assert.That(title.Note).IsNull();
+        await Assert.That(title.Note).IsEqualTo("You put it back as it was: theirs will be used.");
+        await Assert.That(text.Note).IsNull();
     }
 
     [Test]

@@ -326,8 +326,11 @@ public abstract partial class ActionForm : ObservableObject
         catch (AdoApiException ex)
         {
             state = DryRunState.Refused;
-            message = ex.NothingWasSent ? ex.Message : $"{(ex.Kind == AdoErrorKind.Network ? UnansweredMessage : RefusedMessage)} {ex.Message}";
-            notAnswered = ex.NothingWasSent || ex.Kind == AdoErrorKind.Network;
+
+            // A server error or a timeout says nothing about the choices.
+            var noAnswer = ex.Kind == AdoErrorKind.Network || ex.StatusCode is System.Net.HttpStatusCode.RequestTimeout or >= System.Net.HttpStatusCode.InternalServerError;
+            message = ex.NothingWasSent ? ex.Message : $"{(noAnswer ? UnansweredMessage : RefusedMessage)} {ex.Message}";
+            notAnswered = ex.NothingWasSent || noAnswer;
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {

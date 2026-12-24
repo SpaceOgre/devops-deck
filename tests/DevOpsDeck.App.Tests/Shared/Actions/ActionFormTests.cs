@@ -138,9 +138,30 @@ public class ActionFormTests
         await form.WhenCheckedAsync();
     }
 
+    [Test]
+    [Arguments(HttpStatusCode.BadRequest, false)]
+    [Arguments(HttpStatusCode.RequestTimeout, true)]
+    [Arguments(HttpStatusCode.InternalServerError, true)]
+    [Arguments(HttpStatusCode.ServiceUnavailable, true)]
+    public async Task A_server_error_or_a_timeout_on_the_check_is_no_refusal(HttpStatusCode status, bool isNoAnswer)
+    {
+        var pipeline = new ActionPipeline();
+        var form = new SampleForm { Refuse = true, RefusedWith = status };
+        var running = pipeline.RunAsync(ActionRequest.ForForm("Send it?", "Sends it.", form, "Send"));
+        await CheckAsync(form);
+
+        await Assert.That(form.CheckMessage!.Contains("did not answer", StringComparison.Ordinal)).IsEqualTo(isNoAnswer);
+        await Assert.That(form.CheckMessage).Contains($"HTTP {(int)status}");
+        await Assert.That(pipeline.CanConfirm).IsFalse();
+        pipeline.CancelCommand.Execute(null);
+        await running;
+    }
+
     internal sealed class SampleForm : ActionForm
     {
         public bool Refuse { get; init; }
+
+        public HttpStatusCode RefusedWith { get; init; } = HttpStatusCode.BadRequest;
 
         public bool DryRun { get; init; } = true;
 
@@ -177,7 +198,7 @@ public class ActionFormTests
         {
             DryRuns.Add(Body);
             return Refuse
-                ? throw new AdoApiException(AdoErrorKind.Unexpected, "Azure DevOps answered with HTTP 400.", HttpStatusCode.BadRequest)
+                ? throw new AdoApiException(AdoErrorKind.Unexpected, $"Azure DevOps answered with HTTP {(int)RefusedWith}.", RefusedWith)
                 : Task.CompletedTask;
         }
 
