@@ -39,9 +39,10 @@ guide and [quirks.md](docs/agents/quirks.md), which says what is and is not veri
 | [ways-to-deploy.md](docs/agents/ways-to-deploy.md) | Deploy from a branch, what is known to run now, and the guards every way to production shares | `DeployToTarget`, `DeploySourceField`, `DeployGuards`; **a new write that can start or approve a run** |
 | [people-notifications.md](docs/agents/people-notifications.md) | Avatars (the Graph picture exception, caches, learned descriptors), the person card, notifications (kinds, rules, memory, service), Windows toasts, the tray, polling while hidden, the single instance | `Shared/People/`, `Shared/Notifications/`, `Shell/NotificationService`, the tray and single instance in `Shell/`, `tools/notifications/`, `tools/fixtures/make_avatars.py`; anything that shows a person |
 | [markdown.md](docs/agents/markdown.md) | `MarkdownView`: what renders, the HTML rule, work item HTML, details, inline tags, mentions, emoji, images and links (the host rule), code colours | `Shared/Design/Markdown/`, `MarkdownView`, `MentionChip`, `PersonMention`; a description, comment or work item text; a MarkView or TextMate upgrade |
-| [local-checkouts.md](docs/agents/local-checkouts.md) | Linking a repository to a local clone and opening a pull request's files in an editor: reading `.git`, remote matching, worktrees, safe paths, blob ids, the `vscode://` link and other programs, the "Link a folder" dialog, Settings › Folders and editor, what is never read, logged or sent | `Shared/Checkouts/`, `Features/Settings/LocalFolders*`, `PullRequestDetailViewModel.Checkouts.cs`, `fixtures/default/checkouts.json`; anything that reads a local folder or starts a program |
+| [local-checkouts.md](docs/agents/local-checkouts.md) | Linking a repository to a local clone and opening a pull request's files in an editor: reading `.git`, safe paths, the `vscode://` link, the "Link a folder" dialog, what is never read, logged or sent | `Shared/Checkouts/`, `Features/Settings/LocalFolders*`, `PullRequestDetailViewModel.Checkouts.cs`, `fixtures/default/checkouts.json`; anything that reads a local folder or starts a program |
 | [send-to-claude.md](docs/agents/send-to-claude.md) | "Send to Claude": the rules (nothing submitted, everything from others is data, what never goes into the text), the dialog, the prompt texts and cuts, the three links, the handoff files | `Shared/Claude/`, the `*.Claude.cs` parts of the panes; a prompt text; anything that hands text to another program |
-| [help.md](docs/agents/help.md) | The in-app help: topics as embedded Markdown, the `help` item kind (local: no connection needed), its palette commands and the "?" of Settings › Team profile, links between topics and to places, pictures and how to add a topic or a picture | `Features/Help/`, `tools/help/`; a help topic or picture; a "?" beside a setting |
+| [help.md](docs/agents/help.md) | The in-app help: topics, the `help` item kind, its palette commands and the "?" of Settings › Team profile, links, how to add a topic or a picture | `Features/Help/`, `tools/help/`; a help topic or picture; a "?" beside a setting |
+| [updates.md](docs/agents/updates.md) | In-app updates: the signed update file, its checks, the signing in the release, the key | `Shared/Updates/`, `tools/release/`, `release.yml` |
 | [code-health.md](docs/agents/code-health.md) | Ten rules that keep the code from growing the same thing twice, each with what checks it | **every change to code or to a guide** (one page) |
 | [design-system.md](docs/agents/design-system.md) | Tokens, themes, icons, the rules for views, readable width, the log view, contrast, adding a token or control, the gallery, the pull request rows section, the app icon | `Shared/Design/` (tokens, `Controls/`, `Gallery/`), any `.axaml` view; **a new token or control**; **a row's layout**; colours, sizes, fonts; `tools/app-icon/`; `docs/design/` |
 
@@ -116,6 +117,7 @@ src/
       Mentions/                 suggesting people while @ is typed in a comment: the text model and the list's state
       Tags/                     the tag editor and picker of a pull request and a work item, the tags' names and colours
       Access/                   what the signed-in person may not see: the areas and the rule (Core), what is kept, asking again
+      Updates/                  the signed update file: its key, reading and checking it, checking a download (see updates.md)
       Actions/                  the confirm-then-send pipeline for every write to Azure DevOps (see "Actions")
     Shell/                      main window, rail, navigation, command palette, arguments, Fixtures/ (fixture mode),
                                 SidePane/ (its view), the notification service, tray and single instance, the probes
@@ -169,6 +171,7 @@ tools/
   licences/                     make_notices.py: writes THIRD-PARTY-NOTICES.md from the packages that ship; texts/: the
                                 licence texts the packages do not carry themselves
   publish/                      check_words.py: that what is about to be pushed holds no word of a private list
+  release/                      make-update-file.ps1: writes and signs the update file of a release
   startup/                      measure.ps1: --startup-probe and --startup-stages, 20 runs, interleaved across builds
   tests/                        run-tests.ps1: the full suite, its window tests as several processes side by side
 ```
@@ -484,11 +487,12 @@ git -C <repo> push origin v0.2.0
   `Directory.Build.props`'s version.
 - The Windows job restores, builds, tests, publishes win-x64 with Native AOT, runs both `--startup-probe` smoke tests,
   checks the exe's version and zips the published files (no symbols) with `LICENSE` and `THIRD-PARTY-NOTICES.md` as `DevOpsDeck-<version>-win-x64.zip` with a
-  `.sha256` file. A last job creates a **draft** release for the tag with those files attached. Its
+  `.sha256` file. The files are then signed for the app's own updates, after the owner's approval in GitHub
+  ([In the release](docs/agents/updates.md#in-the-release)). A last job creates a **draft** release for the tag with those files attached. Its
   text is the version's file in `docs/releases/`, when there is one, then how to install, then GitHub's generated list.
-  Find it under the repository's Releases, read it, and publish it yourself. A second run for the same tag fails while that draft exists;
-  delete the draft first.
-- Dry run, no release: `gh workflow run release.yml --ref <branch> -f version=0.0.0-test`; the zip is the run's
+  Find it under the repository's Releases, read it, and publish it yourself. A version number that was signed
+  is never used again: a rejected one gets the next number ([why](docs/agents/updates.md#in-the-release)).
+- Dry run, no release and no signing key: `gh workflow run release.yml --ref <branch> -f version=0.0.0-test`; the zip is the run's
   `win-x64` artifact (GitHub dispatches only workflows that are on `main`). Add `-f macos=true` for an osx-arm64 zip. On a tag push macOS runs only when the
   repository variable `RELEASE_MACOS` is `true`; its zip is unsigned and the release notes say how Gatekeeper reacts.
 - What a version can do, for the person who uses it, is in `docs/releases/<major.minor>.md` (now [1.0](docs/releases/1.0.md)).
