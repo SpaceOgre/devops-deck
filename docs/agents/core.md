@@ -3,7 +3,7 @@
 What `src/DevOpsDeck.Core` holds, what stays out of it, and how to move more into it. The root [AGENTS.md](../../AGENTS.md)
 rules apply: read it first.
 
-`DevOpsDeck.Core` is what the desktop app shares with a second, read-only phone app: it reads Azure DevOps, keeps what it
+`DevOpsDeck.Core` is what the desktop app shares with the phone app: it reads Azure DevOps, keeps what it
 read and works out what it means. It references `DevOpsDeck.AzureDevOps` and has no Avalonia reference, also not through a
 package.
 
@@ -25,7 +25,7 @@ package.
 - Anything with an Avalonia type, every view and every view model.
 - **Every write**: `ActionRequest`, `ActionPipeline` and the action files. Core cannot see them, so it cannot build one.
   Never move `ActionRequest` to Core. The clients in `DevOpsDeck.AzureDevOps` do have write methods; what
-  keeps the phone app from them is in [android.md](android.md#it-only-reads).
+  keeps the phone app from all but two of them is in [Writing on the phone](android-writing.md#what-leaves-the-phone).
 - The shell, the panes, settings, notifications, local checkouts and Send to Claude.
 - Code for one operating system: `WindowsCredentialStore`, `MacKeychainStore` and `SecretStores` (which picks one),
   `PowerStatus`, the notifications' interop.

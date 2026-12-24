@@ -47,6 +47,7 @@ public sealed class WorkItemPage
     private readonly Load<IReadOnlyList<LinkedWorkItem>> _mentioned;
     private IReadOnlyList<LinkedWorkItem> _near = [];
     private Task? _reading;
+    private int _waiting;
     private bool _isClosed;
 
     internal WorkItemPage(int id, ActiveConnection connection, PhoneLists lists, SprintsPage sprints, TimeProvider time)
@@ -117,6 +118,34 @@ public sealed class WorkItemPage
 
     /// <summary>Reads it again (pulled down).</summary>
     public Task RefreshAsync() => ReadAsync(pulled: true);
+
+    /// <summary>Reads the discussion again, and nothing else that is not new in it: after a comment, and before one is sent again.</summary>
+    public async Task ReadCommentsAsync()
+    {
+        _waiting++;
+        Changed?.Invoke();
+        while (_reading is { IsCompleted: false } running)
+        {
+            await running;
+        }
+
+        _waiting--;
+        if (Read.Value is not { } read)
+        {
+            await OpenAsync();
+        }
+        else if (!_isClosed)
+        {
+            // Not the page's one read: whoever asks for all of it meanwhile gets that, and it takes the place of this.
+            if (await Discussion.RunAsync(ct => ReadDiscussionAsync(read, ct)) && !_isClosed)
+            {
+                await ReadMentionsAsync(read);
+            }
+        }
+    }
+
+    /// <summary>The discussion is being read, or will be when what is read before it is there.</summary>
+    public bool IsReadingComments => _waiting > 0 || Read.IsReading || Discussion.IsReading;
 
     /// <summary>It is on no screen any more: nothing more is read for it.</summary>
     internal void Close()
@@ -227,9 +256,12 @@ public sealed class WorkItemPage
 
     private async Task RunDiscussionAsync(WorkItemRead read)
     {
-        await Discussion.RunAsync(ct => LoadWorkItemDiscussion.RunAsync(_connection, Id, ct, WorkItemRules.OtherProjectOf(read.Item, _connection.Project)));
+        await Discussion.RunAsync(ct => ReadDiscussionAsync(read, ct));
         Discussion.TokenWorks();
     }
+
+    private Task<WorkItemDiscussion> ReadDiscussionAsync(WorkItemRead read, CancellationToken cancellationToken) =>
+        LoadWorkItemDiscussion.RunAsync(_connection, Id, cancellationToken, WorkItemRules.OtherProjectOf(read.Item, _connection.Project));
 
     private async Task ReadMentionsAsync(WorkItemRead read)
     {

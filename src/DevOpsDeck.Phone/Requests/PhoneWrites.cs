@@ -1,0 +1,82 @@
+using System.Text.Json;
+using DevOpsDeck.AzureDevOps;
+
+namespace DevOpsDeck.Phone.Requests;
+
+/// <summary>One write the phone app can send.</summary>
+/// <param name="Request">The client method that sends it, its method and its path, whose first name is the connected project.</param>
+/// <param name="Query">The whole query, without its question mark: nothing in it is variable.</param>
+/// <param name="IsBody">Whether a body says this and nothing more.</param>
+public sealed record PhoneWrite(PhoneRequest Request, string Query, Func<JsonElement, bool> IsBody);
+
+/// <summary>
+/// Every write the phone app can send, apart from the reads (<see cref="PhoneRequests"/>). A line here lets nothing out by
+/// itself: <see cref="RequestGuard"/> sends a write only when it is one of these and <see cref="Writing.SendStep"/> has just
+/// allowed exactly that request (<see cref="WritePermit"/>).
+/// </summary>
+public static class PhoneWrites
+{
+    public static IReadOnlyList<PhoneWrite> All { get; } =
+    [
+        new(new("WorkItemsClient.AddCommentAsync", "POST", "{name}/_apis/wit/workItems/{n}/comments", "a comment on a work item"),
+            "format=markdown&api-version=7.2-preview.4", IsWorkItemComment),
+        new(new("GitClient.CreateThreadAsync", "POST", "{name}/_apis/git/repositories/{id}/pullRequests/{n}/threads", "a comment on a pull request itself"),
+            "api-version=7.1", IsPullRequestComment),
+    ];
+
+    /// <summary>The write in <see cref="All"/> that this is, or null.</summary>
+    /// <param name="organisation">The connected organisation.</param>
+    /// <param name="project">The connected project, the only one that is written to; null while none is chosen: no write.</param>
+    /// <param name="method">The request's method.</param>
+    /// <param name="uri">Where it goes.</param>
+    /// <param name="body">What it says.</param>
+    public static PhoneWrite? Find(AdoOrganization organisation, string? project, string method, Uri uri, ReadOnlySpan<byte> body)
+    {
+        ArgumentNullException.ThrowIfNull(organisation);
+        ArgumentNullException.ThrowIfNull(uri);
+        if (project is null || !organisation.Owns(uri))
+        {
+            return null;
+        }
+
+        var path = uri.AbsolutePath[organisation.BaseUri.AbsolutePath.Length..];
+        var query = uri.Query.TrimStart('?');
+        if (All.FirstOrDefault(w => w.Request.Matches(method, path) && string.Equals(w.Query, query, StringComparison.Ordinal)) is not { } write
+            || !string.Equals(Uri.UnescapeDataString(path.Split('/')[0]), project, StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        try
+        {
+            var reader = new Utf8JsonReader(body);
+            using var json = JsonDocument.ParseValue(ref reader);
+            return reader.BytesConsumed == body.Length && write.IsBody(json.RootElement) ? write : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    private static bool IsWorkItemComment(JsonElement body) => Has(body, "text") && IsText(body.GetProperty("text"));
+
+    // One comment, of text, as a new thread that is open. Another property would be a file, a line or an answer to somebody.
+    private static bool IsPullRequestComment(JsonElement body) =>
+        Has(body, "comments", "status")
+        && IsNumber(body.GetProperty("status"), 1)
+        && body.GetProperty("comments") is { ValueKind: JsonValueKind.Array } comments
+        && comments.GetArrayLength() == 1
+        && Has(comments[0], "parentCommentId", "content", "commentType")
+        && IsNumber(comments[0].GetProperty("parentCommentId"), 0)
+        && IsNumber(comments[0].GetProperty("commentType"), 1)
+        && IsText(comments[0].GetProperty("content"));
+
+    // These properties, each once, and no other.
+    private static bool Has(JsonElement value, params string[] names) =>
+        value.ValueKind == JsonValueKind.Object && value.EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal).SequenceEqual(names.Order(StringComparer.Ordinal));
+
+    private static bool IsText(JsonElement value) => value.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(value.GetString());
+
+    private static bool IsNumber(JsonElement value, int wanted) => value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var number) && number == wanted;
+}

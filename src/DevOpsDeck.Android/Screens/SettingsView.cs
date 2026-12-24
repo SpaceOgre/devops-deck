@@ -5,6 +5,7 @@ using DevOpsDeck.Phone.Connection;
 using DevOpsDeck.Phone.Links;
 using DevOpsDeck.Phone.Storage;
 using DevOpsDeck.Phone.Team;
+using DevOpsDeck.Phone.Writing;
 using DevOpsDeck.PhoneUi.Controls;
 #if FIXTURES
 using DevOpsDeck.Phone.Fixtures;
@@ -58,6 +59,8 @@ internal sealed class SettingsView : ScreenView
             Part("connection heading", [], () => Ui.Section("Connection")),
             Part("connection", [], Connection),
             Part("token", [], () => Ui.Setting("New token", "the old one stops being used", Ui.Icon("Icon.ChevronRight", Sizes.SmallIcon, "Text.Muted"), "New token", _app.PasteNewToken)),
+            Part("writing", [], () => Ui.Setting(
+                "To comment", $"optional: {WriteScopes.WorkItems} and, for pull requests, {WriteScopes.Threads} on the token. {WriteScopes.NotSeen}", null, "To comment", null)),
             Part("profile heading", [], () => Ui.Section("Team profile")),
             Part("profile", [_app.Profile, _app.ProfileRefusal], Profile),
             Part("app heading", [], () => Ui.Section("This app")),
@@ -67,14 +70,14 @@ internal sealed class SettingsView : ScreenView
                 "Hide the content in recent apps", LockWords.Hide, settings.HideContent, () => _app.Set(s => s with { HideContent = !s.HideContent }))),
             Part("theme", [settings.Theme], () => ThemeRow(settings.Theme)),
             Part("lists", [settings.RememberLists], () => Ui.Switch(
-                "Remember the lists", "titles and states, to start fast", settings.RememberLists, () => _app.Set(s => s with { RememberLists = !s.RememberLists }))),
+                "Remember the lists", "titles and states, to start fast, and comments that are not sent", settings.RememberLists, () => _app.Set(s => s with { RememberLists = !s.RememberLists }))),
             Part("disconnect", [], () => new DisconnectBlock(_app)),
         ];
 #if FIXTURES
         rows.Add(Part("pretend", [Host.Invented.Pretends], Pretending));
         rows.Add(Part("stored", [], Stored));
 #endif
-        rows.Add(Part("version", [], () => Line($"DevOpsDeck {_app.Environment.Version}, for reading only")));
+        rows.Add(Part("version", [], () => Line($"DevOpsDeck {_app.Environment.Version}")));
         Fill(_rows, rows);
     }
 

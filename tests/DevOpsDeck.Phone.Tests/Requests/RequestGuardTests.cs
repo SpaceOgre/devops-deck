@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.AzureDevOps;
 using DevOpsDeck.AzureDevOps.Auth;
@@ -10,12 +11,17 @@ using DevOpsDeck.Phone.Tests.Support;
 
 namespace DevOpsDeck.Phone.Tests.Requests;
 
-/// <summary>What is not a listed read does not leave the phone, whatever asks for it.</summary>
-public sealed class ReadOnlyHandlerTests
+/// <summary>What is neither a listed read nor a write that was just allowed does not leave the phone, whatever asks for it.</summary>
+public sealed class RequestGuardTests
 {
     private const string Repository = "5a3c1e00-0000-4000-8000-000000000201";
     private const string Base = "https://dev.azure.com/fabrikam-sample/";
     private const string Search = "https://almsearch.dev.azure.com/fabrikam-sample/";
+
+    private const string Comments = Base + "Sample%20Project/_apis/wit/workItems/4101/comments?format=markdown&api-version=7.2-preview.4";
+    private const string Threads = Base + "Sample%20Project/_apis/git/repositories/" + Repository + "/pullRequests/4821/threads?api-version=7.1";
+    private const string Comment = """{"text":"Hello"}""";
+    private const string Thread = """{"comments":[{"parentCommentId":0,"content":"Hello","commentType":1}],"status":1}""";
 
     private static readonly string[] _methods = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"];
 
@@ -134,6 +140,120 @@ public sealed class ReadOnlyHandlerTests
         await Assert.That(network.Sent).IsEqualTo(0);
     }
 
+    /// <summary>Each of the two writes, allowed as it is: it goes once. The same again, or one more, does not.</summary>
+    [Test]
+    [Arguments(Comments, Comment)]
+    [Arguments(Threads, Thread)]
+    public async Task A_write_that_was_allowed_goes_once(string address, string body)
+    {
+        var permit = new WritePermit();
+        using var network = new StubNetwork(_ => new HttpResponseMessage(HttpStatusCode.OK));
+        using var client = PhoneSession.ClientFor(Organisation(), "Sample Project", network, permit);
+        using (permit.Allow("POST", new Uri(address), Encoding.UTF8.GetBytes(body)))
+        {
+            using var sent = await SendAsync(client, "POST", address, body);
+            await Assert.That(network.Sent).IsEqualTo(1);
+            await Assert.That(async () => await SendAsync(client, "POST", address, body)).Throws<RequestRefusedException>();
+        }
+
+        await Assert.That(network.Sent).IsEqualTo(1);
+    }
+
+    /// <summary>One was allowed, and another is tried: it is refused, and what was allowed is used up.</summary>
+    [Test]
+    [Arguments("PATCH", Comments, Comment)]
+    [Arguments("POST", Base + "Sample%20Project/_apis/wit/workItems/4102/comments?format=markdown&api-version=7.2-preview.4", Comment)]
+    [Arguments("POST", Base + "Another%20Project/_apis/wit/workItems/4101/comments?format=markdown&api-version=7.2-preview.4", Comment)]
+    [Arguments("POST", Threads, Thread)]
+    [Arguments("POST", Comments, """{"text":"Another"}""")]
+    [Arguments("POST", Comments, """{"text":"Hello"} """)]
+    [Arguments("POST", Comments, "")]
+    public async Task Another_write_than_the_allowed_one_is_refused(string method, string address, string body)
+    {
+        var permit = new WritePermit();
+        using var network = new StubNetwork(_ => new HttpResponseMessage(HttpStatusCode.OK));
+        using var client = PhoneSession.ClientFor(Organisation(), "Sample Project", network, permit);
+        using var allowed = permit.Allow("POST", new Uri(Comments), Encoding.UTF8.GetBytes(Comment));
+        await Assert.That(async () => await SendAsync(client, method, address, body)).Throws<RequestRefusedException>();
+        await Assert.That(async () => await SendAsync(client, "POST", Comments, Comment)).Throws<RequestRefusedException>();
+        await Assert.That(network.Sent).IsEqualTo(0);
+    }
+
+    /// <summary>A read that is not listed, at the same moment as a comment: it is refused, and the comment still goes.</summary>
+    [Test]
+    public async Task A_read_that_is_refused_does_not_use_up_the_permit()
+    {
+        var permit = new WritePermit();
+        using var network = new StubNetwork(_ => new HttpResponseMessage(HttpStatusCode.OK));
+        using var client = PhoneSession.ClientFor(Organisation(), "Sample Project", network, permit);
+        using var allowed = permit.Allow("POST", new Uri(Comments), Encoding.UTF8.GetBytes(Comment));
+        await Assert.That(async () => await client.GetAsync(new Uri("https://dev.azure.com/fabrikam-sample/_apis/not/listed"))).Throws<RequestRefusedException>();
+        using var body = new StringContent(Comment, Encoding.UTF8, "application/json");
+        using var answer = await client.PostAsync(new Uri(Comments), body);
+        await Assert.That(answer.IsSuccessStatusCode).IsTrue();
+    }
+
+    /// <summary>Allowed, and not one of the writes in the list all the same: the permit alone opens nothing.</summary>
+    [Test]
+    [Arguments("PATCH", Base + "_apis/wit/workitems/4101?api-version=7.1", """[{"op":"add","path":"/fields/System.State","value":"Closed"}]""")]
+    [Arguments("PUT", Comments, Comment)]
+    [Arguments("DELETE", Comments, "")]
+    [Arguments("POST", Base + "Sample%20Project/_apis/wit/workItems/4101/comments", Comment)]
+    [Arguments("POST", Comments + "&x=1", Comment)]
+    [Arguments("POST", Base + "Another%20Project/_apis/wit/workItems/4101/comments?format=markdown&api-version=7.2-preview.4", Comment)]
+    [Arguments("POST", "https://dev.azure.com/another/Sample%20Project/_apis/wit/workItems/4101/comments?format=markdown&api-version=7.2-preview.4", Comment)]
+    [Arguments("POST", "https://images.example.com/fabrikam-sample/Sample%20Project/_apis/wit/workItems/4101/comments?format=markdown&api-version=7.2-preview.4", Comment)]
+    [Arguments("POST", Comments, """{"text":"Hello","more":1}""")]
+    [Arguments("POST", Comments, """{"text":"Hello","text":"Hello"}""")]
+    [Arguments("POST", Comments, """{"text":" "}""")]
+    [Arguments("POST", Comments, """{"text":7}""")]
+    [Arguments("POST", Comments, "[]")]
+    [Arguments("POST", Comments, Comment + Comment)]
+    [Arguments("POST", Threads, """{"comments":[{"parentCommentId":0,"content":"Hello","commentType":1}],"status":1,"threadContext":{"filePath":"/a"}}""")]
+    [Arguments("POST", Threads, """{"comments":[{"parentCommentId":3,"content":"Hello","commentType":1}],"status":1}""")]
+    [Arguments("POST", Threads, """{"comments":[{"parentCommentId":0,"content":"Hello","commentType":1}],"status":2}""")]
+    [Arguments("POST", Threads, """{"comments":[],"status":1}""")]
+    [Arguments("POST", Base + "Sample%20Project/_apis/git/repositories/" + Repository + "/pullRequests/4821/threads/1/comments?api-version=7.1", """{"content":"Hello"}""")]
+    [Arguments("PUT", Base + "Sample%20Project/_apis/git/repositories/" + Repository + "/pullRequests/4821/reviewers/me?api-version=7.1", """{"vote":10}""")]
+    public async Task What_is_no_listed_write_is_refused_even_when_it_was_allowed(string method, string address, string body)
+    {
+        var permit = new WritePermit();
+        using var network = new StubNetwork(_ => new HttpResponseMessage(HttpStatusCode.OK));
+        using var client = PhoneSession.ClientFor(Organisation(), "Sample Project", network, permit);
+        using var allowed = permit.Allow(method, new Uri(address), Encoding.UTF8.GetBytes(body));
+        await Assert.That(async () => await SendAsync(client, method, address, body)).Throws<RequestRefusedException>();
+        await Assert.That(network.Sent).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task A_permit_that_was_taken_back_or_names_another_method_or_form_opens_nothing()
+    {
+        var permit = new WritePermit();
+        using var network = new StubNetwork(_ => new HttpResponseMessage(HttpStatusCode.OK));
+        using var client = PhoneSession.ClientFor(Organisation(), "Sample Project", network, permit);
+        var body = Encoding.UTF8.GetBytes(Comment);
+        permit.Allow("POST", new Uri(Comments), body).Dispose();
+        await Assert.That(async () => await SendAsync(client, "POST", Comments, Comment)).Throws<RequestRefusedException>();
+        using (permit.Allow("POST", new Uri(Comments), body))
+        {
+            await Assert.That(async () => await SendAsync(client, "POST", Comments, Comment, header: "X-HTTP-Method-Override")).Throws<RequestRefusedException>();
+        }
+
+        using (permit.Allow("POST", new Uri(Comments), body))
+        {
+            await Assert.That(async () => await SendAsync(client, "POST", Comments, Comment, type: "text/plain")).Throws<RequestRefusedException>();
+        }
+
+        // Not without a project, and not in a client that only checks a token.
+        using var without = PhoneSession.ClientFor(Organisation(), null, network, permit);
+        using (permit.Allow("POST", new Uri(Comments), body))
+        {
+            await Assert.That(async () => await SendAsync(without, "POST", Comments, Comment)).Throws<RequestRefusedException>();
+        }
+
+        await Assert.That(network.Sent).IsEqualTo(0);
+    }
+
     [Test]
     public async Task What_it_says_holds_no_address()
     {
@@ -141,6 +261,17 @@ public sealed class ReadOnlyHandlerTests
         using var client = PhoneSession.ClientFor(Organisation(), "Sample Project", network);
         var refused = await Assert.That(async () => await client.GetAsync(new Uri(Base + "secret-project/_apis/x?text=secret-words"))).Throws<RequestRefusedException>();
         await Assert.That(refused!.Message).DoesNotContain("secret");
+    }
+
+    private static async Task<HttpResponseMessage> SendAsync(HttpClient client, string method, string address, string body, string type = "application/json", string? header = null)
+    {
+        using var request = new HttpRequestMessage(new HttpMethod(method), address) { Content = new StringContent(body, Encoding.UTF8, type) };
+        if (header is not null)
+        {
+            request.Headers.Add(header, "PATCH");
+        }
+
+        return await client.SendAsync(request);
     }
 
     private static AdoOrganization Organisation() =>
