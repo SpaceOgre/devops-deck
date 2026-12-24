@@ -44,8 +44,11 @@ public interface INotificationMemory
     /// </summary>
     Task UseFirstProjectAsync(ProjectKey first, DateTimeOffset now, CancellationToken cancellationToken = default);
 
-    /// <summary>Forgets <paramref name="kind"/> on every connection (it was turned off: turning it on sets a new baseline).</summary>
-    Task ForgetNotificationKindAsync(string kind, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// Forgets <paramref name="kind"/> (it was turned off: turning it on sets a new baseline) under
+    /// <paramref name="connection"/>'s key, or everywhere without one.
+    /// </summary>
+    Task ForgetNotificationKindAsync(string kind, string? connection = null, CancellationToken cancellationToken = default);
 }
 
 /// <summary>An <see cref="INotificationMemory"/> in memory (tests); the same rules as <see cref="SqliteSnapshotStore"/>'s.</summary>
@@ -99,11 +102,11 @@ public sealed class InMemoryNotificationMemory : INotificationMemory
         return Task.CompletedTask;
     }
 
-    public Task ForgetNotificationKindAsync(string kind, CancellationToken cancellationToken = default)
+    public Task ForgetNotificationKindAsync(string kind, string? connection = null, CancellationToken cancellationToken = default)
     {
         lock (_gate)
         {
-            foreach (var entry in _keys.Keys.Where(k => k.Kind == kind).ToList())
+            foreach (var entry in _keys.Keys.Where(k => k.Kind == kind && (connection is null || k.Connection == connection)).ToList())
             {
                 _keys.Remove(entry);
                 _checked.Remove(entry);

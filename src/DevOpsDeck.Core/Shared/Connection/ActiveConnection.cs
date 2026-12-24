@@ -1,3 +1,4 @@
+using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Shared.People;
 using DevOpsDeck.App.Shared.Profiles;
 using DevOpsDeck.AzureDevOps;
@@ -80,6 +81,35 @@ public sealed class ActiveConnection
     /// several, is that one's.
     /// </summary>
     public bool IsFirst { get; init; } = true;
+
+    /// <summary>What an item of this project says of it (<see cref="ItemRef.Project"/>): nothing for the first project.</summary>
+    public Guid? ItemProject => IsFirst ? null : ProjectId;
+
+    /// <summary>An item of this project.</summary>
+    public ItemRef Item(string kind, string id) => new(kind, id) { Project = ItemProject };
+
+    /// <summary>
+    /// The project <paramref name="projectId"/> when the app works with it: this one, or another of the session; else null, and
+    /// what is in it opens in the browser.
+    /// </summary>
+    public ActiveConnection? Beside(Guid projectId) =>
+        projectId == ProjectId ? this : Session.Projects.FirstOrDefault(p => p.ProjectId == projectId);
+
+    /// <inheritdoc cref="Beside(Guid)"/>
+    /// <param name="project">Its name or its id, as an address or a work item writes it.</param>
+    public ActiveConnection? Beside(string project) =>
+        IsNamed(project) ? this : Session.Projects.FirstOrDefault(p => p.IsNamed(project));
+
+    /// <summary>Whether <paramref name="project"/> is this project's name or id.</summary>
+    public bool IsNamed(string project) =>
+        string.Equals(project, Project, StringComparison.OrdinalIgnoreCase) || (Guid.TryParse(project, out var id) && id == ProjectId);
+
+    /// <summary>
+    /// Whether the app stopped working with this project while it goes on with the organisation's others. A connection that
+    /// was replaced before learns of it too, unless Clear stored lists came between: that ends what the project's connections
+    /// share. Being replaced alone does not make it so: what was started on it is still its own.
+    /// </summary>
+    public bool IsRemoved => Stored.IsRemoved;
 
     /// <summary>
     /// What the notification memory keeps its rows under. The first project's stay under the organisation, where every

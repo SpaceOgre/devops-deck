@@ -504,7 +504,7 @@ public sealed partial class PlanBoard : ObservableObject, IDisposable
 
         if (!inBrowser && _opener is not null)
         {
-            _opener.OpenBeside(WorkItemItemTab.RefOf(item.Id));
+            _opener.OpenBeside(WorkItemItemTab.RefOf(item.Id, _connection.ItemProject));
         }
         else
         {
@@ -630,7 +630,7 @@ public sealed partial class PlanBoard : ObservableObject, IDisposable
                 _connection,
                 review,
                 Draft,
-                () => ReferenceEquals(_connection, _services.Connection.Primary),
+                () => ReferenceEquals(_connection, _services.Connection.Now(_connection)),
                 ReadFreshAsync,
                 items =>
                 {

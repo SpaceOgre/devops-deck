@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DevOpsDeck.App.Features.Sprints;
 using DevOpsDeck.App.Shared.Actions;
+using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Design;
 using DevOpsDeck.App.Shared.Lists;
 using DevOpsDeck.App.Shared.Panes;
@@ -172,6 +173,9 @@ public sealed partial class WorkItemPaneTop : ObservableObject, IDisposable
     public bool IsReadingFacts => Facts is null && _pane.Details.IsLoading;
 
     // ---- The Overview ----
+
+    /// <summary>The project the work item was read in.</summary>
+    public ActiveConnection Connection => _lists.Connection;
 
     /// <summary>What the children are called (<see cref="WorkItemChild.Heading"/>).</summary>
     public string ChildrenHeading => WorkItemChild.Heading(_pane.Selected?.PaneData?.Children);

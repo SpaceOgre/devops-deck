@@ -121,7 +121,7 @@ public sealed record CheckEntry(CheckRow Row, CursorItem? Link)
 /// <summary>
 /// A check's link, decided from what the checks already carry (no request): a build policy's run id opens that run
 /// beside; a status's target URL is parsed with the one link parser (<see cref="ItemAddresses"/>): a run of the connected
-/// project opens beside, any other page of the organisation in the browser, and an address on another host only in the
+/// project, or of another one the app works with, opens beside, any other page of the organisation in the browser, and an address on another host only in the
 /// browser, by the rule Markdown links follow (<see cref="MarkdownLinks.IsWeb"/>: an absolute http(s) address, opened only
 /// on a click, never read). Nothing here sends the token anywhere new.
 /// </summary>
@@ -143,17 +143,17 @@ public static class CheckLinks
         ArgumentNullException.ThrowIfNull(connection);
         if (row.RunId is { } runId)
         {
-            return RunLink(row, runId, PipelineRunAddress.Url(connection, runId));
+            return RunLink(row, runId, PipelineRunAddress.Url(connection, runId), connection);
         }
 
-        if (ItemAddresses.Parse(connection.Organization, connection.Project, connection.ProjectId, row.TargetUrl) is not { } address)
+        if (ItemAddresses.Parse(connection, row.TargetUrl) is not var (address, of))
         {
             return null;
         }
 
         if (address is { IsOpenableItem: true, Kind: ItemAddressKind.PipelineRun, Number: { } id })
         {
-            return RunLink(row, id, address.Uri);
+            return RunLink(row, id, address.Uri, of);
         }
 
         if (address.Scope != ItemAddressScope.OtherOrganisation)
@@ -166,11 +166,11 @@ public static class CheckLinks
             : null;
     }
 
-    private static CheckLink RunLink(CheckRow row, int runId, Uri browser)
+    private static CheckLink RunLink(CheckRow row, int runId, Uri browser, ActiveConnection of)
     {
         var id = runId.ToString(CultureInfo.InvariantCulture);
         var what = row.IsFailed ? $"Opens run {id} beside, at its failed job when a job failed" : $"Opens run {id} beside";
         var older = row.RunIsNotCurrent ? ": an older run, on older source than the pull request has now" : string.Empty;
-        return new CheckLink(row, new ItemRef(PipelinesFeature.RunItemKind, id), browser, $"{what}{older} (Shift+Enter: in the browser)");
+        return new CheckLink(row, of.Item(PipelinesFeature.RunItemKind, id), browser, $"{what}{older} (Shift+Enter: in the browser)");
     }
 }

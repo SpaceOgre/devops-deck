@@ -11,7 +11,7 @@ namespace DevOpsDeck.App.Features.Pipelines;
 /// One pending deploy approval: part of the slice's public contract, shown by the home page. Updated in place by
 /// the list differ (<see cref="Update"/>), so selection survives a refresh.
 /// </summary>
-public sealed partial class ApprovalRowViewModel(Guid id) : FetchedRow, IPaneSubject
+public sealed partial class ApprovalRowViewModel(Guid id, Guid? project = null) : FetchedRow, IPaneSubject
 {
     public Guid Id { get; } = id;
 
@@ -136,7 +136,7 @@ public sealed partial class ApprovalRowViewModel(Guid id) : FetchedRow, IPaneSub
     /// <summary>The approval as the app names it: <c>Deploy to Prod of web Deploy release-20261214.2</c>.</summary>
     public string Name => Snapshot is { } a ? WordText.Capital(a.StageOf) : Id.ToString("D");
 
-    Shared.Items.ItemRef IPaneSubject.Ref => ApprovalItemTab.RefOf(Id);
+    Shared.Items.ItemRef IPaneSubject.Ref => ApprovalItemTab.RefOf(Id, project);
 
     string IPaneSubject.SubjectName => Name;
 
@@ -177,7 +177,7 @@ public sealed partial class ApprovalRowViewModel(Guid id) : FetchedRow, IPaneSub
         Timeout = ApprovalRules.TimeoutText(approval) ?? string.Empty;
         NewerWarning = ApprovalRules.NewerWarning(approval) ?? string.Empty;
         Approvers = PipelineRunRules.ApproverRows(approval.Approvers);
-        Stages = [.. (run?.Stages ?? []).Select(StageRow.From)];
+        Stages = [.. (run?.Stages ?? []).Select(s => StageRow.From(s, project))];
         var newer = approval.Newer is { } n ? $"\n{(n.IsByVersion ? "A newer run" : "A run queued later")} waits or ran there: {n.Name}" : string.Empty;
         var requester = run is null ? string.Empty : $" · requested by {run.RequestedFor}";
         ToolTip = $"{approval.Pipeline} · {approval.RunName}\n{approval.Waiting}{requester}{newer}";

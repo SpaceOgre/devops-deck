@@ -62,7 +62,7 @@ public sealed partial class WorkItemDetailViewModel : ObservableObject, IPaneRef
         Selection.SelectedRowChanged += OnSelectedRowChanged;
 
         // StartAction (palette, keys, --action) reads them; a state: action goes to StateOptions instead.
-        _bound = new BoundActions<WorkItemSnapshot>(actions, () => Selected?.Snapshot, Selection.Claim);
+        _bound = new BoundActions<WorkItemSnapshot>(actions, () => Selected?.Snapshot, Selection.Claim, () => _lists.Connection);
         NextStateAction = _bound.Add(
             WorkItemActions.NextState,
             item => OwnProject(item, () => ChangeWorkItemState.Check(item, Selected!.States, NextState?.Name)),
@@ -634,14 +634,14 @@ public sealed partial class WorkItemDetailViewModel : ObservableObject, IPaneRef
                         planned.Remove(item.Id);
                     }
                 }
-            }));
+            }).On(connection));
     }
 
     private async Task ChangeStateAsync(WorkItemState target)
     {
         if (Selected?.Snapshot is { } item && ChangeWorkItemState.Check(item, Selected.States, target.Name).CanRun)
         {
-            await _actions.RunAsync(ChangeWorkItemState.Create(_lists.Connection, item, Selected.States, target, _lists.RefreshNow, WorkItemActions.MoveToState));
+            await _actions.RunAsync(ChangeWorkItemState.Create(_lists.Connection, item, Selected.States, target, _lists.RefreshNow, WorkItemActions.MoveToState).On(_lists.Connection));
         }
     }
 
@@ -716,7 +716,7 @@ public sealed partial class WorkItemDetailViewModel : ObservableObject, IPaneRef
         if (Selected is { Snapshot.ParentId: { } parentId } row)
         {
             links.Add(new ItemLink(
-                WorkItemItemTab.RefOf(parentId),
+                WorkItemItemTab.RefOf(parentId, LinkedWorkItem.ProjectOf(row.ParentSnapshot, _lists.Connection).ItemProject),
                 row.ParentIconKey ?? KindIcons.WorkItem,
                 row.ParentTypeColour,
                 row.ParentLabel,
@@ -732,7 +732,7 @@ public sealed partial class WorkItemDetailViewModel : ObservableObject, IPaneRef
         {
             var connection = _lists.Connection;
             var shows = WorkItemPullRequestsRule.ShowsRepository(pullRequests, connection.Profile.Versioning?.Repository);
-            links.AddRange(pullRequests.Select(p => new WorkItemPullRequestRow(p, shows(p), connection.ProjectId, () => OpenPullRequestInBrowserAsync(p))));
+            links.AddRange(pullRequests.Select(p => new WorkItemPullRequestRow(p, shows(p), connection, () => OpenPullRequestInBrowserAsync(p))));
         }
 
         Links.Reset(links, keep, (a, b) => RefOfLink(a) is { } x && x == RefOfLink(b));
@@ -745,10 +745,10 @@ public sealed partial class WorkItemDetailViewModel : ObservableObject, IPaneRef
         Top.Refresh();
     }
 
-    private static ItemRef? RefOfLink(object link) => link switch
+    private ItemRef? RefOfLink(object link) => link switch
     {
         ItemLink item => item.Ref,
-        WorkItemChild child => child.Ref,
+        WorkItemChild child => child.RefIn(_lists.Connection),
         // One in another project has no tab: its key names the project, so two with the same id stay apart.
         WorkItemPullRequestRow pullRequest => pullRequest.Ref
             ?? new ItemRef("pullrequest-elsewhere", $"{pullRequest.PullRequest.Artifact.ProjectId:D}/{pullRequest.PullRequest.Id.ToString(System.Globalization.CultureInfo.InvariantCulture)}"),
@@ -795,7 +795,7 @@ public sealed partial class WorkItemDetailViewModel : ObservableObject, IPaneRef
     private Task OpenLinkAsync(object value) => value switch
     {
         ItemLink link => ItemLinks.OpenAsync(_lists.Opener, link.Ref, link.OpenInBrowser),
-        WorkItemChild child => ItemLinks.OpenAsync(_lists.Opener, child.Ref, () => OpenLinkInBrowserAsync(child)),
+        WorkItemChild child => ItemLinks.OpenAsync(_lists.Opener, child.RefIn(_lists.Connection), () => OpenLinkInBrowserAsync(child)),
         WorkItemPullRequestRow { Ref: { } pullRequest } row => ItemLinks.OpenAsync(_lists.Opener, pullRequest, row.OpenInBrowserAsync),
         WorkItemPullRequestRow row => row.OpenInBrowserAsync(),
         _ => Task.CompletedTask,
@@ -823,11 +823,11 @@ public sealed partial class WorkItemDetailViewModel : ObservableObject, IPaneRef
             _launcher.OpenAsync));
 
     // A click on a link in the texts (MarkdownView passes the Uri): a page of a work item or pull request of the connected
-    // organisation and project opens that item beside (WorkItemTextLinks); any other http(s) address the browser.
+    // organisation and a project the app works with opens that item beside (WorkItemTextLinks); any other http(s) address the browser.
     private Task OpenTextLinkAsync(Uri? uri)
     {
         var connection = _lists.Connection;
-        return WorkItemTextLinks.ItemOf(connection.Organization, connection.Project, connection.ProjectId, uri) is { } item
+        return WorkItemTextLinks.ItemOf(connection, uri) is { } item
             ? ItemLinks.OpenAsync(_lists.Opener, item, () => OpenTextLinkInBrowserAsync(uri))
             : OpenTextLinkInBrowserAsync(uri);
     }
@@ -837,7 +837,7 @@ public sealed partial class WorkItemDetailViewModel : ObservableObject, IPaneRef
 
     private Task OpenMentionAsync(MarkdownMention? mention) =>
         mention is { Kind: MentionKind.WorkItem } && _mentions.WorkItem(mention.Id) is { } item
-            ? ItemLinks.OpenAsync(_lists.Opener, item.Ref, () => OpenMentionInBrowserAsync(mention))
+            ? ItemLinks.OpenAsync(_lists.Opener, item.RefIn(_lists.Connection), () => OpenMentionInBrowserAsync(mention))
             : Task.CompletedTask;
 
     private Task OpenMentionInBrowserAsync(MarkdownMention? mention) =>

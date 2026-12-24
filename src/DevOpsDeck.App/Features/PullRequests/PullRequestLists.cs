@@ -53,15 +53,15 @@ public sealed partial class PullRequestLists : ObservableObject, ISharedSources,
         CreatedSource.ValueChanged += (_, list) =>
         {
             var items = _createdWritten.Over(list.Items);
-            PullRequestRows.Apply(CreatedByMe, items, _time.GetUtcNow(), CreatedSource.LastUpdated, keepOutdated: true);
+            PullRequestRows.Apply(CreatedByMe, items, _time.GetUtcNow(), CreatedSource.LastUpdated, connection.ItemProject, keepOutdated: true);
             PullRequestSightings.Report(connection, items, CreatedSource.LastUpdated);
             RowsChanged?.Invoke(this, EventArgs.Empty);
         };
         ReviewingSource.ValueChanged += (_, list) =>
         {
             var items = _reviewingWritten.Over(list.Items);
-            PullRequestRows.Apply(NeedsMyReview, [.. items.Where(p => p.Group == PullRequestGroup.NeedsMyReview)], _time.GetUtcNow(), ReviewingSource.LastUpdated, keepOutdated: true);
-            PullRequestRows.Apply(Other, [.. items.Where(p => p.Group != PullRequestGroup.NeedsMyReview)], _time.GetUtcNow(), ReviewingSource.LastUpdated, keepOutdated: true);
+            PullRequestRows.Apply(NeedsMyReview, [.. items.Where(p => p.Group == PullRequestGroup.NeedsMyReview)], _time.GetUtcNow(), ReviewingSource.LastUpdated, connection.ItemProject, keepOutdated: true);
+            PullRequestRows.Apply(Other, [.. items.Where(p => p.Group != PullRequestGroup.NeedsMyReview)], _time.GetUtcNow(), ReviewingSource.LastUpdated, connection.ItemProject, keepOutdated: true);
             PullRequestSightings.Report(connection, items, ReviewingSource.LastUpdated);
             RowsChanged?.Invoke(this, EventArgs.Empty);
         };
@@ -153,7 +153,7 @@ public sealed partial class PullRequestLists : ObservableObject, ISharedSources,
             // A list not read yet has no rows to stand among: its first read brings the pull request.
             if (source.LastUpdated is not null && (row?.Group == own || rows.Any(r => r.Id == id)))
             {
-                PullRequestRows.Put(rows, id, row?.Group == own ? row : null, Now);
+                PullRequestRows.Put(rows, id, row?.Group == own ? row : null, Now, Connection.ItemProject);
                 changes = true;
             }
         }

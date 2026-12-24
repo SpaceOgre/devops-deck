@@ -93,7 +93,7 @@ public static class RunPipeline
                 context.Refresh?.Invoke();
                 if (form.StartedRun is { } id)
                 {
-                    context.Opener()?.OpenBeside(PipelineRunItemTab.RefOf(id));
+                    context.Opener()?.OpenBeside(PipelineRunItemTab.RefOf(id, connection.ItemProject));
                 }
             },
         };

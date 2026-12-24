@@ -70,7 +70,7 @@ public sealed partial class WorkItemEditing(WorkItemDetailViewModel pane, IWorkI
             ActionOutcome outcome;
             do
             {
-                var running = actions.RunAsync(EditWorkItem.Request(form, lists.RefreshNow));
+                var running = actions.RunAsync(EditWorkItem.Request(form, lists.RefreshNow).On(connection));
                 prepared.TrySetResult();
                 outcome = await running;
 

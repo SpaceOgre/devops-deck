@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using DevOpsDeck.App.Shared.Connection;
 
 namespace DevOpsDeck.App.Shared.Actions;
 
@@ -17,13 +18,16 @@ public sealed class BoundActions<TSubject>
     private readonly ActionPipeline _pipeline;
     private readonly Func<TSubject?> _subject;
     private readonly Action? _starting;
+    private readonly Func<ActiveConnection>? _connection;
     private readonly List<BoundAction> _all = [];
 
     /// <param name="pipeline">Runs each request (the confirm dialog, the send, the toast).</param>
     /// <param name="subject">The current subject; null while nothing is selected (every action is then off, without a reason).</param>
     /// <param name="starting">Told when an action starts: the selected row is the user's from then on (<c>RowSelection.Claim</c>).</param>
-    public BoundActions(ActionPipeline pipeline, Func<TSubject?> subject, Action? starting = null)
+    /// <param name="connection">The project the subject is in, which each request then names (<see cref="ActionRequest.Connection"/>).</param>
+    public BoundActions(ActionPipeline pipeline, Func<TSubject?> subject, Action? starting = null, Func<ActiveConnection>? connection = null)
     {
+        _connection = connection;
         _starting = starting;
         _pipeline = pipeline ?? throw new ArgumentNullException(nameof(pipeline));
         _subject = subject ?? throw new ArgumentNullException(nameof(subject));
@@ -101,6 +105,7 @@ public sealed class BoundActions<TSubject>
         }
 
         _starting?.Invoke();
+        var connection = _connection?.Invoke();
         if (await create(subject) is { } request)
         {
             // A descriptor says whether its action may be direct: a confirmed one never builds a direct request (it may build
@@ -111,7 +116,7 @@ public sealed class BoundActions<TSubject>
                 throw new InvalidOperationException($"{action.Name} is {action.Kind}, but its request is {request.Kind}.");
             }
 
-            await _pipeline.RunAsync(request.Name is null ? request with { Name = action.Name } : request);
+            await _pipeline.RunAsync((request.Name is null ? request with { Name = action.Name } : request).OrOn(connection));
         }
     }
 }

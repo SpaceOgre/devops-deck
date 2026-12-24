@@ -495,7 +495,7 @@ public sealed partial class ProjectPipelineRunPanel : ObservableObject, IPipelin
         {
             if (await request is { } made)
             {
-                await _actions.RunAsync(made with { Name = PipelineActions.RunNew.Name });
+                await _actions.RunAsync(made with { Name = PipelineActions.RunNew.Name, Connection = Connection });
             }
         }
     }
@@ -659,7 +659,7 @@ public sealed partial class ProjectPipelineRunPanel : ObservableObject, IPipelin
         var all = new List<PipelineRunRowViewModel>(list.Runs.Count);
         foreach (var run in list.Runs)
         {
-            var row = _rows.Get(run.Id, id => new PipelineRunRowViewModel(id));
+            var row = _rows.Get(run.Id, id => new PipelineRunRowViewModel(id, Connection.ItemProject));
             row.Update(run, now);
             row.RecordFetch(Lists?.Source.LastUpdated);
             all.Add(row);

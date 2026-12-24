@@ -40,7 +40,7 @@ public sealed partial class AbandonedPullRequestLists : ConnectionList<PullReque
         // The 30-day cut again here, not only when read: a cached list shown after days away holds older ones.
         var now = Now;
         var from = now - LoadPullRequests.AbandonedWindow;
-        PullRequestRows.Apply(Rows, [.. value.Items.Where(pr => pr.ClosedAt is not { } closed || closed >= from)], now, Source.LastUpdated, keepOutdated: true);
+        PullRequestRows.Apply(Rows, [.. value.Items.Where(pr => pr.ClosedAt is not { } closed || closed >= from)], now, Source.LastUpdated, Connection.ItemProject, keepOutdated: true);
         MayHaveMore = value.MayHaveMore;
         IsApplied = true;
         RowsChanged?.Invoke(this, EventArgs.Empty);

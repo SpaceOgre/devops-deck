@@ -76,7 +76,7 @@ public static class PullRequestsFeature
     // "4821" or "!4821", while connected.
     private static PullRequestItemTab? OpenItem(FeatureContext context, string id) =>
         int.TryParse(id.TrimStart('!'), NumberStyles.None, CultureInfo.InvariantCulture, out var number) && number > 0
-            && context.Services.Connection.Primary is { } connection
+            && context.Connection is { } connection
             ? new PullRequestItemTab(number, connection, context.Services, context.Navigator)
             : null;
 
@@ -392,7 +392,7 @@ public static class PullRequestsFeature
         // The linked work items the Overview lists (its links), each opened beside as a click on it would.
         foreach (var item in detail.OverviewCursor.Items.Select(i => i.Value).OfType<LinkedWorkItem>())
         {
-            var link = item.Ref;
+            var link = item.RefIn(detail.Comments.Connection);
             yield return new PaletteCommand($"Pull request: open {item.Snapshot.Name} beside", () => context.Navigator.OpenBeside(link))
             {
                 Detail = item.Title,

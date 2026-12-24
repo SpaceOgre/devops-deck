@@ -126,7 +126,8 @@ public class WorkItemPullRequestsTests
     [Test]
     public async Task Past_the_cap_a_link_is_listed_by_id_and_not_read()
     {
-        var project = Guid.Parse("5a3c1e00-0000-4000-8000-000000000101");
+        using var fixtures = new DefaultFixtures();
+        var project = fixtures.Connection.ProjectId;
         var links = Enumerable.Range(1, LoadWorkItemPullRequests.MaxReads + 2)
             .Select(i => new GitArtifact(GitArtifactKind.PullRequest, project, Guid.Empty, null, 5000 + i))
             .Append(new GitArtifact(GitArtifactKind.PullRequest, Guid.NewGuid(), Guid.Empty, null, 77))
@@ -137,7 +138,7 @@ public class WorkItemPullRequestsTests
         await Assert.That(before.Count(p => p.State == LinkedPullRequestState.Reading)).IsEqualTo(LoadWorkItemPullRequests.MaxReads);
         await Assert.That(before.Skip(LoadWorkItemPullRequests.MaxReads).Select(p => p.State)).IsEquivalentTo(
             [LinkedPullRequestState.NotRead, LinkedPullRequestState.NotRead, LinkedPullRequestState.OtherProject], CollectionOrdering.Matching);
-        var row = new WorkItemPullRequestRow(before[^2], false, project, () => Task.CompletedTask);
+        var row = new WorkItemPullRequestRow(before[^2], false, fixtures.Connection, () => Task.CompletedTask);
         await Assert.That(row.Title).IsEqualTo("Not read: only the first 20 linked pull requests are read");
         await Assert.That(row.Ref).IsEqualTo(new ItemRef("pullrequest", "5022"));
     }

@@ -1,4 +1,5 @@
 using System.Globalization;
+using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Design;
 using DevOpsDeck.App.Shared.Items;
 
@@ -13,7 +14,7 @@ public sealed class WorkItemPullRequestRow
 {
     private readonly Func<Task> _openInBrowser;
 
-    public WorkItemPullRequestRow(LinkedPullRequest pullRequest, bool showRepository, Guid projectId, Func<Task> openInBrowser)
+    public WorkItemPullRequestRow(LinkedPullRequest pullRequest, bool showRepository, ActiveConnection connection, Func<Task> openInBrowser)
     {
         ArgumentNullException.ThrowIfNull(pullRequest);
         _openInBrowser = openInBrowser ?? throw new ArgumentNullException(nameof(openInBrowser));
@@ -29,9 +30,8 @@ public sealed class WorkItemPullRequestRow
             LinkedPullRequestState.Abandoned => ("Abandoned", BadgeTone.Neutral),
             _ => (string.Empty, BadgeTone.Neutral),
         };
-        Ref = pullRequest.Artifact.ProjectId == projectId
-            ? new ItemRef(PullRequests.PullRequestsFeature.ItemKind, pullRequest.Id.ToString(CultureInfo.InvariantCulture))
-            : null;
+        ArgumentNullException.ThrowIfNull(connection);
+        Ref = connection.Beside(pullRequest.Artifact.ProjectId)?.Item(PullRequests.PullRequestsFeature.ItemKind, pullRequest.Id.ToString(CultureInfo.InvariantCulture));
         var where = Repository.Length > 0 ? $" in {Repository}" : string.Empty;
         var state = StateText.Length > 0 ? $" ({StateText.ToLowerInvariant()})" : string.Empty;
         var why = pullRequest.Error is { Length: > 0 } error ? $" {error}" : string.Empty;
