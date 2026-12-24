@@ -214,7 +214,7 @@ public static class ListKeyboard
         var route = PaneKeys.Route(target.Panes.Focused, e.Key, e.KeyModifiers, map);
         if (root.GetValue(PaneStage.ExpansionActiveProperty) && e.Key != Key.Escape
             && route.Kind is KeyRouteKind.FocusPane or KeyRouteKind.MoveTab or KeyRouteKind.CloseTab or KeyRouteKind.ToggleList or KeyRouteKind.ToggleSide
-                or KeyRouteKind.ChooseView or KeyRouteKind.ToggleMain)
+                or KeyRouteKind.ChooseView or KeyRouteKind.ChooseProject or KeyRouteKind.ToggleMain)
         {
             e.Handled = true;
             return;
@@ -226,7 +226,7 @@ public static class ListKeyboard
             return;
         }
 
-        if (route.Kind is KeyRouteKind.Action or KeyRouteKind.ChooseView or KeyRouteKind.ToggleMain or KeyRouteKind.BackFromMain && KeyRepeat.IsRepeat(root, e))
+        if (route.Kind is KeyRouteKind.Action or KeyRouteKind.ChooseView or KeyRouteKind.ChooseProject or KeyRouteKind.ToggleMain or KeyRouteKind.BackFromMain && KeyRepeat.IsRepeat(root, e))
         {
             // A held action or view key acts once: its repeats are swallowed (moving keys, j/k and the arrows, still repeat).
             e.Handled = true;

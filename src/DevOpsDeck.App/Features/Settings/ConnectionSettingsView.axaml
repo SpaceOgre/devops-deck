@@ -61,7 +61,7 @@
                                                                 Command="{Binding ShowCommand}" CommandParameter="{x:Static connection:ProjectFollow.Everything}" />
                                                 <c:ChoiceButton Title="{x:Static connection:FollowText.WhatNeedsMe}" IsSelected="{Binding ShowsWhatNeedsMe}"
                                                                 Command="{Binding ShowCommand}" CommandParameter="{x:Static connection:ProjectFollow.WhatNeedsMe}"
-                                                                ToolTip.Tip="{Binding WhatNeedsMeTip}" ToolTip.ShowOnDisabled="True" />
+                                                                IsEnabled="{Binding IsRemovable}" ToolTip.Tip="{Binding WhatNeedsMeTip}" ToolTip.ShowOnDisabled="True" />
                                             </c:ChoiceButtons>
                                             <Button Classes="ghost icon" ToolTip.Tip="Change or remove" AutomationProperties.Name="{Binding Name, StringFormat='Change or remove {0}'}">
                                                 <c:GlyphIcon Data="{StaticResource Icon.More}" />

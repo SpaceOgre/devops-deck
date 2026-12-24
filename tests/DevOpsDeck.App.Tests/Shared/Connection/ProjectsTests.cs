@@ -467,10 +467,19 @@ public class ProjectsTests
         await Assert.That(second.Value.Error).IsNotNull();
         await Assert.That(access.Current.Areas).IsEmpty();
 
+        // It is kept for the project that refuses, and goes with it.
+        await Assert.That(test.Sync.IsRefused(other.Key, AccessArea.PullRequests)).IsTrue();
+        await Assert.That(test.Sync.IsRefused(one.Key, AccessArea.PullRequests)).IsFalse();
+        await Assert.That(test.Services.Settings.Current.MoreAccess!.Single().ProjectId).IsEqualTo(other.ProjectId);
+
         // And what the first refuses says nothing of the other.
         test.Services.Settings.Update(s => s with { Access = AccessSettings.Of(s).WithRefused([AccessArea.Approvals], test.Time.GetUtcNow()) });
         await Assert.That(test.Sync.IsRefused(one.Key, AccessArea.Approvals)).IsTrue();
         await Assert.That(test.Sync.IsRefused(other.Key, AccessArea.Approvals)).IsFalse();
+
+        await test.Services.Connection.RemoveProjectAsync(other.Key);
+        await Assert.That(test.Services.Settings.Current.MoreAccess).IsNull();
+        await Assert.That(test.Sync.IsRefused(one.Key, AccessArea.Approvals)).IsTrue();
     }
 
     [Test]

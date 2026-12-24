@@ -1,8 +1,8 @@
 # One organisation and its projects
 
 How a connection is built so that it can hold more than one project of an organisation, and what every change must do to
-keep two projects apart. The root [AGENTS.md](../../AGENTS.md) rules apply: read it first. The app can hold up to four, but its
-pages show the first one only. Another is added from the notice of a [link to one of its items](#a-link-to-a-project-that-is-not-chosen), or comes from a fixture set, `fixtures/two-projects`.
+keep two projects apart. The root [AGENTS.md](../../AGENTS.md) rules apply: read it first. The app holds up to four: [My work](home-connect-settings.md#my-work-with-several-projects) and the notifications
+cover all of them, the other pages show the first one only. Another is added in [Settings › Connection](home-connect-settings.md#the-list-of-projects) or from the notice of a [link to one of its items](#a-link-to-a-project-that-is-not-chosen); `fixtures/two-projects` has two.
 
 ## The two objects
 
@@ -51,8 +51,10 @@ now, null once the app no longer works with it.
 - **Connecting to one of the others** (Change project, a profile file, Connect) changes places: it becomes the first with its
   own profile, unless one was given (also one without sections), and the one before is listed in its place with its own. Undo
   puts both back. Open: Connect without a saved token says of a listed project too that the first one's profile is removed.
-- **Refused access** is known for the first project only: `AccessKeeper` passes over the reads of another, and
-  `AccessSettings.Of` with a project's key answers nothing for one it is not of.
+- **How much of one is shown** (`Follow`: everything, or only what needs me) is changed by `SetFollow`: the connection stays the
+  same object, `ProjectsChanged` is raised without a removed project, and who reads `ActiveConnection.Follow` reads it again.
+- **Refused access** is known per project (`AccessKeeper`): the first one's in `AppSettings.Access`, the others' in
+  `MoreAccess`. `AccessSettings.Of` with a project's key gives that project's, and a removal takes it along.
 
 ## Whose connection
 
@@ -83,9 +85,9 @@ now, null once the app no longer works with it.
   that project. A work item is written by its number alone, which is the organisation's: its address names no project.
 - **Notifications** are checked, remembered and forgotten per project (`NotificationService`). A toast carries its project, so
   one whose project is gone since opens nothing and the footer says why. An older version opens nothing for a newer toast.
-  **In the app only the first project is checked** (`NotificationService.ChecksOtherProjects` is off), however another was added: a
-  summary toast still opens the first project's page, a toast does not name its project. What it costs is in the "Hidden" column of
-  [their load](#the-load-of-several-projects).
+  With several projects its title ends with the project's name, and a click on a summary of one beside the first opens My work
+  with that project alone. Work items are not checked in a project that shows only what needs me. What it costs is in the
+  "Hidden" column of [their load](#the-load-of-several-projects).
 - **The dialog of an action names its project** while the app works with several (`ActionRequest.ShownProject`, a line of its own
   under the subject), whatever the settings: a new write needs only its connection. A direct action has no dialog.
 - **A deploy offers its own project's targets only**: every list, form and guard of the Deployments slice takes them from the
@@ -109,8 +111,9 @@ project's rules. The notice then says where it is and offers **Add this project*
   what hides or turns text (`AddLinkedProject.Quoted`).
 - **Renamed in Azure DevOps**: the app knows a project by the name it had when it was added, so a link with the new name opens in
   the browser. Add this project then finds its id among the app's own and says so, and how to go on.
-- **Removing it later**: the palette's "Remove Billing Engine from this app", one for each project but the first, asks and then does
-  what Undo does (`ConnectionService.RemoveProjectAsync`). Settings has no list of the projects yet.
+- **Removing it later**: the palette's "Remove Billing Engine from this app", one for each project but the first, or the project's
+  menu in Settings: it asks and then does what Undo does (`ConnectionService.RemoveProjectAsync`). The question names what was
+  typed and not sent for the project and goes with it (`IUnsentDraft.UnsentIn`), and that comment drafts stay. Undo of adding asks too when something was typed.
 - **A project that was the app's first one earlier** may have stored lists and hidden runs from then: Undo and Remove delete them too.
 
 ## What showing several projects starts from
@@ -121,22 +124,18 @@ project's rules. The notice then says where it is and offers **Add this project*
 - **A row says its project**: `IPaneSubject.Ref` has it in `ItemRef.Project`, and its lists' `Connection` has the name. Row
   view models take it when they are made (`project`); keys of rows of several projects need it too, as a run and an approval
   of two projects may be sorted side by side.
-- **Ready to use, shown nowhere yet**: `NotificationToast.OtherProject`
-  (the toast can), `SavedProject.Follow`, and `ActionPipeline`'s refusal for a removed project.
-- **Removing a project from the palette** goes through the pipeline, so no form with text of it (Run new, Edit of a work item) is
-  open meanwhile. A removal from anywhere else asks first when one is.
+- **Removing a project** goes through the pipeline, so no form with text of it (Run new, Edit of a work item) is open meanwhile.
 - **A send of several requests** (`PublishDrafts`) is checked for a removed project before the first one only: the rest are
   still sent when the project is removed meanwhile.
-- **What an action opens afterwards** (the run it started) is asked for by a reference made before. One started in the first
-  project names none, so after another project became the first it is asked for there.
-- **Still for the first project only**: the pages and the rail, home's blocks, a number typed and the search in the palette,
-  a summary toast's click, refused access (`AccessKeeper`), Settings (its profile editor), and the choices kept per page.
+- **What an action opens afterwards** (the run it started) names its project by `ActiveConnection.ProjectId`, never by
+  `ItemProject`: another project may have become the first since. Opening accepts the first project's id too.
+- **Still for the first project only**: the pages but My work, and the rail; a number typed and the search in the palette;
+  the profile editor in Settings; and the choices kept per page.
 
 ## The load of several projects
 
 A page that shows several projects at once sets `Lease.IsBeside` on its leases for all but the one in front (the first, or the
-one the user chose). A page that shows one project sets nothing. No page of the app sets it yet: My work does once it shows
-several. `ProjectPace` (`ActiveConnection.Pace`) is the rule, `SyncSchedule` and `SyncSource` apply it:
+one the user chose). A page that shows one project sets nothing. My work is the page that sets it. `ProjectPace` (`ActiveConnection.Pace`) is the rule, `SyncSchedule` and `SyncSource` apply it:
 
 - **In front, or alone**: every list on its own interval, as with one project. One project costs no request more.
 - **Beside, followed whole**: each interval times the number of projects followed whole (at least 2), at most 2 minutes
@@ -154,8 +153,7 @@ several. `ProjectPace` (`ActiveConnection.Pace`) is the rule, `SyncSchedule` and
 
 Requests a minute, every project as busy as `fixtures/default` (the first with it whole; W: followed whole, N: only what needs
 me), all notifications on, over 20 minutes on a fake clock. "Before" is each project read as if alone, and "At once" moves by two or so from run to run.
-"Hidden" has the notifications of every project checked (`ChecksOtherProjects`), which the app has off: there it is 2.3
-whatever the projects.
+"Hidden" has the notifications of every project checked, as the app does.
 
 | Beside the first | My work, before | My work | Another page (without its own) | Hidden | At once, before | At once |
 |---|---|---|---|---|---|---|
@@ -173,7 +171,7 @@ holds My work to 140 a minute for four projects; measure again with `ManyProject
 What a page that sets `IsBeside` has to do itself:
 
 - **Say that a list waits**: one that has nothing stored and waits for its turn shows neither "Loading…" nor a reason
-  (`IsRefreshing` is false until it is read), so its project's block would look empty.
+  (`IsRefreshing` is false until it is read), so its project's block would look empty (`HomeNote` is My work's line).
 - **Expect to wait**: `WhenLoadedAsync` on a list beside completes after its turn in the queue. Whoever needs it at once asks
   with `RefreshNowAsync`.
 - **Its detail pane** shows the selected row as its list has it, up to 2 minutes old. Only an open tab reads by id.

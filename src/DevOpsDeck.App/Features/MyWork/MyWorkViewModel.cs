@@ -34,7 +34,7 @@ namespace DevOpsDeck.App.Features.MyWork;
 public sealed partial class MyWorkViewModel : ObservableObject, IPageLifecycle, IRefreshable, ILoadingPage, IActionPage, IApprovalPage, IPullRequestPage, IPipelineRunPage, IWorkItemPage, IPanePage, IDisposable
 {
     /// <summary><c>--action only-project:&lt;all, 1 to 4 or the project's id&gt;</c> shows only that project (<see cref="Choices"/>).</summary>
-    public const string OnlyProjectPrefix = "only-project:";
+    public const string OnlyProjectPrefix = MainWindowViewModel.HomeProjectAction;
 
     private readonly ConnectionService _connection;
     private readonly AppServices _services;
@@ -182,7 +182,17 @@ public sealed partial class MyWorkViewModel : ObservableObject, IPageLifecycle, 
 
     int IPanePage.ProjectChoices => Choices.Count;
 
-    bool IPanePage.ChooseProject(int number) => Choose(number);
+    // As a view's key: the row that had the keyboard may be gone, and the page's keys with it.
+    bool IPanePage.ChooseProject(int number)
+    {
+        if (!Choose(number))
+        {
+            return false;
+        }
+
+        Panes.FocusRows();
+        return true;
+    }
 
     /// <summary>The rows over several projects; empty with one.</summary>
     public HomeGroups Groups { get; } = new();
