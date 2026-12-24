@@ -5,11 +5,14 @@ What is planned, in rough order. It is a direction and not a promise, and it has
 
 ## Now
 
-- **Works for any project**: the last places where the app takes one way of working for granted.
+- **Several projects at once**, with My work over all of them. One organisation at a time.
+- **The wiki**: Mermaid diagrams, then editing a page. Reading it is done.
+- **Updates from inside the app**: it finds, downloads and checks a new version already; next it installs it when you ask.
+- **The phone app writes a little**: a comment on a work item or a pull request, and a work item's state.
 
 ## Next
 
-- **Several projects at once**, with My work over all of them. One organisation at a time.
+- **The phone app**: the test results of a run, the wiki to read, and approving or rejecting a deployment with your fingerprint.
 
 ## After that
 
@@ -17,7 +20,7 @@ What is planned, in rough order. It is a direction and not a promise, and it has
 
 ## Later
 
-- Updates from inside the app, and signed downloads.
+- Downloads that Windows and macOS know as signed.
 - macOS: notifications, a download, and trying the rest on a Mac: so far the app has only been started there, with the sample data.
 - A team profile kept in one of your own repositories, that everyone on the team follows.
 - Sign-in with Microsoft Entra ID instead of a token.
