@@ -8,11 +8,14 @@ What is planned, in rough order. It is a direction and not a promise, and it has
 - **Several projects at once** on the other pages too: My work and the notifications cover them already. One organisation at a time.
 - **The wiki**: Mermaid diagrams, then editing a page. Reading it is done.
 - **Updates from inside the app**: it finds, downloads and checks a new version already; next it installs it when you ask.
-- **The phone app writes a little**: a comment on a work item or a pull request, and a work item's state.
+- **Creating tags**: a new version from the Releases page, and any other tag on any branch.
+- **The phone app writes a little**: it comments on work items and pull requests already; next it changes a work item's state.
 
 ## Next
 
 - **The phone app**: the test results of a run, the wiki to read, and approving or rejecting a deployment with your fingerprint.
+- **Images in comments, descriptions and wiki pages**: paste one, drop it or choose a file, on the desktop first and then on the phone.
+- **The library of variable groups**: showing them, then editing them.
 
 ## After that
 
