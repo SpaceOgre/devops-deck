@@ -1,10 +1,12 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using DevOpsDeck.App.Features.Sprints;
 using DevOpsDeck.App.Features.WorkItems;
+using DevOpsDeck.App.Shared.Design.Controls;
 using DevOpsDeck.App.Shell;
 using DevOpsDeck.App.UiTests.Support;
 
@@ -176,6 +178,34 @@ public class PlanWindowTests
             if (board.Draft.Find(4165)?.Target.Name == "Sprint 24")
             {
                 found.Add("dropped into a name that is cut out of sight");
+            }
+        });
+
+        await Assert.That(problems).IsEmpty();
+    }
+
+    [Test]
+    public async Task A_stories_done_badge_says_what_it_counts_on_hover_and_to_a_screen_reader()
+    {
+        var problems = await OnPlan(async (window, page, found) =>
+        {
+            await Layouts.SettleAsync(window);
+            var badges = window.GetVisualDescendants().OfType<Badge>()
+                .Where(b => b.IsEffectivelyVisible && b.DataContext is PlanRow row && b.Text == row.Badge && row.Badge.EndsWith(" done", StringComparison.Ordinal))
+                .ToList();
+            foreach (var badge in badges)
+            {
+                var row = (PlanRow)badge.DataContext!;
+                var tip = ToolTip.GetTip(badge) as string;
+                if (tip != row.Item.ProgressToolTip || AutomationProperties.GetName(badge) != tip)
+                {
+                    found.Add($"#{row.Id}: tooltip {tip}, name {AutomationProperties.GetName(badge)}");
+                }
+            }
+
+            if (badges.Count == 0)
+            {
+                found.Add("no done badge is shown");
             }
         });
 

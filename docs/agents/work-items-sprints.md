@@ -64,8 +64,7 @@ What it shows:
   from the next read (at most a minute later). A read that fails leaves the lists by id and is tried again by the next
   caller.
 - Rows are `WorkItemRow` in `WorkItemRowStyle.Team`: the assignee (avatar and name, or "Unassigned") on every row, and on
-  a story its children's progress as a neutral badge before the state, "1/3 done" (tooltip "1 of 3 items under it
-  done"): `WorkItemRules.Progress` counts the story's children in all the relevant sprints loaded, done meaning the
+  a story its children's progress as a neutral badge before the state, "1/3 done" (tooltip and name, Plan view too: `StoryProgress.Description`): `WorkItemRules.Progress` counts the story's children in all the relevant sprints loaded, done meaning the
   state's category is Completed and Removed children left out, so no state name is assumed. Home's rows
   (`WorkItemRowStyle.Mine`) show no progress; the assignee shows on every row of both pages, mine too (home's rows hid
   it when it was me, which left line 2 empty and harder to read). The row is two lines (see
