@@ -350,6 +350,12 @@ public sealed partial class BacklogBoard
         // An Undo's move shows as its request starts, as a move by key showed at the press.
         if (!_orders.Contains(change))
         {
+            if (UndoWaits is { } waits)
+            {
+                // Made between the press on Undo and here.
+                throw BacklogMoveSend.NotSent(change, waits);
+            }
+
             _orders.AddSending(change);
             Apply();
         }
@@ -377,7 +383,7 @@ public sealed partial class BacklogBoard
             throw;
         }
 
-        _orders.Accept(change, Lists?.Marks.Started ?? 0);
+        change.SentAfter = Lists?.Marks.Started ?? 0;
         Apply();
     }
 
@@ -416,13 +422,11 @@ public sealed partial class BacklogBoard
             return "the connection or profile changed since.";
         }
 
-        if (_orders.HasUnsent(change.Id))
-        {
-            return $"{change.Name} has been moved again since.";
-        }
-
-        return NotSendable(change.Reverse());
+        return UndoWaits ?? NotSendable(change.Reverse());
     }
+
+    // An Undo goes back to an order that a waiting move was not made on, so none starts before that is done.
+    private string? UndoWaits => _orders.Waiting is { } waiting ? $"{waiting} is not done yet." : null;
 
     private IReadOnlyList<WorkItemSnapshot> WithOrder(IReadOnlyList<WorkItemSnapshot> stories) => BacklogMoveSend.WithOrder(stories, _orders.All);
 

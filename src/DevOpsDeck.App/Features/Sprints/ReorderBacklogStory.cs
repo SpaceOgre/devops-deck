@@ -42,9 +42,6 @@ internal sealed class OrderChange
 
     public int Count => After.Count;
 
-    /// <summary>For an Undo: the moves it went ahead of, which were made without it.</summary>
-    public IReadOnlyList<OrderChange> Ahead { get; set; } = [];
-
     /// <summary>How many moves had failed when it was made: the reason of a later failure is still to be read when it goes.</summary>
     public int FailedBefore { get; set; }
 

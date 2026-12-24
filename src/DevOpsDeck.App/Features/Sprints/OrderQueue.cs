@@ -1,10 +1,10 @@
 namespace DevOpsDeck.App.Features.Sprints;
 
 /// <summary>
-/// The moves of a <see cref="BacklogBoard"/>, in the order they are sent, each until a read shows it. Every move was made on
-/// top of the ones before it; only an Undo goes ahead of moves made before it. When a move is taken back, or an Undo is
-/// accepted, the later ones not sent yet are reworked: from the orders the moves themselves kept, never from a list read
-/// since, so that what someone else changed is still found when a move is checked.
+/// The moves of a <see cref="BacklogBoard"/>, in the order they were made and are sent, each until a read shows it. Every move
+/// was made on top of the ones before it, an Undo too: it starts only when none waits. When a move is taken back, the later
+/// ones not sent yet are reworked: from the orders the moves themselves kept, never from a list read since, so that what
+/// someone else changed is still found when a move is checked.
 /// </summary>
 internal sealed class OrderQueue
 {
@@ -19,9 +19,10 @@ internal sealed class OrderQueue
     public IEnumerable<OrderChange> Accepted => _changes.Where(o => o.SentAfter is not null);
 
     /// <summary>What is not yet accepted, in words: <c>the move of User Story 4165</c>; null for nothing. A move whose question is not answered is none.</summary>
-    public string? Unsent => _changes.Where(o => o is { SentAfter: null, IsUnanswered: false }).Select(o => o.Name).Distinct().ToList() is { Count: > 0 } names
-        ? $"the move of {string.Join(" and ", names)}"
-        : null;
+    public string? Unsent => InWords(_changes.Where(o => o is { SentAfter: null, IsUnanswered: false }));
+
+    /// <summary>As <see cref="Unsent"/>, with a move whose question is not answered: no Undo goes ahead of one.</summary>
+    public string? Waiting => InWords(_changes.Where(o => o.SentAfter is null));
 
     /// <summary>The move further presses still change.</summary>
     public OrderChange? Open => _changes.Find(o => !o.IsSealed);
@@ -31,8 +32,6 @@ internal sealed class OrderQueue
 
     /// <summary>The first place of item <paramref name="id"/> that waits for its question.</summary>
     public OrderChange? Placement(int id) => _changes.Find(o => o.Id == id && o.IsUnanswered);
-
-    public bool HasUnsent(int id) => _changes.Any(o => o.Id == id && o.SentAfter is null);
 
     public bool Contains(OrderChange change) => _changes.Contains(change);
 
@@ -71,36 +70,14 @@ internal sealed class OrderQueue
         return open;
     }
 
-    /// <summary>
-    /// Adds an Undo that is being sent, ahead of the moves that wait. They were made without it, and a press on one of their
-    /// items is from now on a move of its own, made on top of it.
-    /// </summary>
-    public void AddSending(OrderChange undo)
-    {
-        Seal();
-        undo.Ahead = [.. _changes.Where(o => o.SentAfter is null)];
-        _changes.Insert(_changes.Count - undo.Ahead.Count, undo);
-    }
+    /// <summary>Adds an Undo that is being sent; none waits (<see cref="Waiting"/>).</summary>
+    public void AddSending(OrderChange undo) => _changes.Add(undo);
 
     public void Seal() => _changes.ForEach(o => o.IsSealed = true);
 
     /// <summary>
-    /// Azure DevOps accepted it: a read numbered above <paramref name="after"/> shows it. The moves an Undo went ahead of are
-    /// made again on the order it leaves.
-    /// </summary>
-    public void Accept(OrderChange change, long after)
-    {
-        change.SentAfter = after;
-        if (change.Ahead.Count > 0 && Later(change) is [var first, ..] later)
-        {
-            Rework(later, BacklogOrder.Put(first.Before, change.Id, change.To), change.Id);
-        }
-    }
-
-    /// <summary>
     /// Takes a move back that was not made, with the moves of the same item made after it: they start from where it would have
-    /// put it. The later moves of other items are reworked without it, but for those an Undo only went ahead of. False when it
-    /// was gone.
+    /// put it. The later moves of other items are reworked without it. False when it was gone.
     /// </summary>
     public bool TakeBack(OrderChange change)
     {
@@ -111,8 +88,8 @@ internal sealed class OrderQueue
         }
 
         _changes.RemoveAll(o => o.Id == change.Id && o.SentAfter is null && _changes.IndexOf(o) > at);
-        var later = Later(change);
-        _changes.Remove(change);
+        var later = _changes.Skip(at + 1).Where(o => o.SentAfter is null && o.GroupKey == change.GroupKey).ToList();
+        _changes.RemoveAt(at);
         if (change.WasUnplaced)
         {
             // It had no place: it is only left out of what each later move saw.
@@ -120,19 +97,17 @@ internal sealed class OrderQueue
             return true;
         }
 
-        var ahead = later.Where(change.Ahead.Contains).ToList();
-        var built = later.Except(ahead).ToList();
-        if (built.Count > 0)
+        if (later.Count > 0)
         {
-            Rework(built, ahead.Count > 0 ? ahead[^1].After : BacklogOrder.Put(built[0].Before, change.Id, change.From), change.Id);
+            Rework(later, BacklogOrder.Put(later[0].Before, change.Id, change.From), change.Id);
         }
 
         return true;
     }
 
-    // The moves of the same group sent after this one.
-    private List<OrderChange> Later(OrderChange change) =>
-        [.. _changes.Skip(_changes.IndexOf(change) + 1).Where(o => o.SentAfter is null && o.GroupKey == change.GroupKey)];
+    private static string? InWords(IEnumerable<OrderChange> changes) => changes.Select(o => o.Name).Distinct().ToList() is { Count: > 0 } names
+        ? $"the move of {string.Join(" and ", names)}"
+        : null;
 
     // Makes the moves again one after the other, the first on `before`; one that then changes nothing goes.
     private void Rework(List<OrderChange> moves, IReadOnlyList<int> before, int moved)

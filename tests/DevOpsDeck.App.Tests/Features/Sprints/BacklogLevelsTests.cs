@@ -354,34 +354,86 @@ public class BacklogLevelsTests
     }
 
     [Test]
-    // The Undo is refused: 4321, moved up over the undone item only, goes as it was made.
-    [Arguments(false, 4321, 4320, 4322, "Moved Idea 4321 up 1 place, now 2 of 5.")]
-    // It is accepted: 4323, moved up over 4321, still goes before it.
-    [Arguments(true, 4323, 4320, 4321, "Moved Idea 4323 up 2 places, now 2 of 5.")]
-    public async Task A_move_waiting_while_another_is_undone_is_sent(bool undone, int id, int previous, int next, string notice)
+    // The same item, and another.
+    [Arguments(4322)]
+    [Arguments(4324)]
+    public async Task Undo_is_not_sent_while_a_move_waits_which_goes_as_it_was_made(int waiting)
     {
         await using var page = await Level.OpenAsync("Ideas", 4322);
-        page.Reorder(4320, 4322, 4321, 4323, 4324, 4325, 4326);
         page.Page.MoveRow(BacklogOrder.Up);
         await page.PauseAsync();
-        await BacklogViewTests.RefreshAsync(page.Board.Lists!.Source);
         var undo = page.Actions.PendingUndo!;
-        page.Select(id);
+        page.Select(waiting);
         page.Page.MoveRow(BacklogOrder.Up);
-        var patches = 0;
-        page.Fixtures.Capture.Status = (method, _) => method == "PATCH" && Interlocked.Increment(ref patches) == 1 && !undone ? HttpStatusCode.Forbidden : null;
-        if (undone)
-        {
-            page.Reorder(4320, 4321, 4322, 4323, 4324, 4325, 4326);
-        }
+        var shown = page.Placed();
 
         page.Actions.RunUndo(undo);
         await page.Actions.LastRun;
+
+        await Assert.That(page.Actions.LastResult!.Message).IsEqualTo($"Undo is not sent: the move of Idea {waiting} is not done yet.");
+        await Assert.That(page.Placed()).IsEquivalentTo(shown, CollectionOrdering.Matching);
+        await page.PauseAsync();
+        await Assert.That(page.Sent.Count).IsEqualTo(2);
+        await Assert.That(page.Sent[1].Body).StartsWith($$"""{"ids":[{{waiting}}]""");
+        await Assert.That(page.Placed()).IsEquivalentTo(shown, CollectionOrdering.Matching);
+        await Assert.That(page.Actions.LastResult!.Message).StartsWith($"Moved Idea {waiting} up 1 place");
+    }
+
+    [Test]
+    public async Task Undo_is_not_sent_over_a_move_made_between_its_press_and_its_send()
+    {
+        await using var page = await Level.OpenAsync("Ideas", 4322);
+        page.Page.MoveRow(BacklogOrder.Up);
+        await page.PauseAsync();
+        page.Select(4324);
+        var pressed = false;
+        page.Actions.PropertyChanged += (_, e) =>
+        {
+            // The pipeline has taken the Undo and not yet sent it.
+            if (e.PropertyName == nameof(ActionPipeline.IsSending) && page.Actions.IsSending && !pressed)
+            {
+                pressed = true;
+                page.Page.MoveRow(BacklogOrder.Up);
+            }
+        };
+
+        page.Actions.RunUndo(page.Actions.PendingUndo!);
+        await page.Actions.LastRun;
+
+        await Assert.That(pressed).IsTrue();
+        await Assert.That(page.Sent.Count).IsEqualTo(1);
+        await Assert.That(page.Actions.LastResult!.Message).IsEqualTo("Undo is not sent: the move of Idea 4324 is not done yet.");
+        await page.PauseAsync();
+        await Assert.That(page.Sent.Count).IsEqualTo(2);
+        await Assert.That(page.Placed()).IsEquivalentTo([4320, 4322, 4321, 4324, 4323], CollectionOrdering.Matching);
+    }
+
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task A_move_made_while_an_undo_is_sent_is_built_on_it(bool accepted)
+    {
+        await using var page = await Level.OpenAsync("Ideas", 4322);
+        page.Page.MoveRow(BacklogOrder.Top);
+        await page.PauseAsync();
+        var release = new TaskCompletionSource();
+        var patches = 0;
+        page.Fixtures.Capture.Hold = uri => uri.Contains("workitemsorder", StringComparison.Ordinal) ? release.Task : Task.CompletedTask;
+        page.Fixtures.Capture.Status = (method, _) => method == "PATCH" && Interlocked.Increment(ref patches) == 1 && !accepted ? HttpStatusCode.Forbidden : null;
+        page.Actions.RunUndo(page.Actions.PendingUndo!);
+        var undo = page.Actions.LastRun;
+        page.Select(4320);
+        page.Page.MoveRow(BacklogOrder.Down);
+        await Assert.That(page.Placed()).IsEquivalentTo([4321, 4320, 4322, 4323, 4324], CollectionOrdering.Matching);
+
+        release.SetResult();
+        await undo;
         await page.PauseAsync();
 
-        await Assert.That(page.Sent[^1].Body).IsEqualTo(Body(id, page.ParentOf(id), previous, next));
-        await Assert.That(page.Actions.LastResult!.Message).EndsWith(notice);
-        await Assert.That(page.Actions.LastResult!.Message.StartsWith("Idea 4322 was not moved. ", StringComparison.Ordinal)).IsEqualTo(!undone);
+        await Assert.That(page.Sent.Count).IsEqualTo(3);
+        await Assert.That(page.Sent[2].Body).IsEqualTo(Body(4320, page.ParentOf(4320), 4321, accepted ? 4322 : 4323));
+        int[] order = accepted ? [4321, 4320, 4322, 4323, 4324] : [4322, 4321, 4320, 4323, 4324];
+        await Assert.That(page.Placed()).IsEquivalentTo(order, CollectionOrdering.Matching);
     }
 
     [Test]
@@ -997,6 +1049,8 @@ public class BacklogLevelsTests
 
         public async ValueTask DisposeAsync()
         {
+            // A test that failed within a pause would wait for it for ever.
+            Services.Time.Advance(BacklogBoard.ReorderPause);
             Services.Services.Actions.CancelCommand.Execute(null);
             await Board.WhenMovesSettledAsync();
             Page.Dispose();

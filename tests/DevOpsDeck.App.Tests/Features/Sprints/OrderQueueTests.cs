@@ -84,10 +84,10 @@ public class OrderQueueTests
     }
 
     /// <summary>
-    /// Every sequence of up to three moves (an Undo among them) of three items with a place and one without, each accepted or
-    /// not, before or after the next is made. A list of numbers is Azure DevOps. Each move sent must start from where the item
-    /// stands there and go between two that follow each other; and in the end every two items that no refused move and no Undo
-    /// is about stand as the user last saw them, so no other move was lost.
+    /// Every sequence of up to three moves, and one more after an Undo, of three items with a place and one without, each
+    /// accepted or not, before or after the next is made. A list of numbers is Azure DevOps. Each move sent must start from
+    /// where the item stands there and go between two that follow each other. In the end every two items stand as the last of
+    /// their moves that was not refused left them (<see cref="Wishes"/>), so no other move was lost.
     /// </summary>
     [Test]
     public async Task No_sequence_of_moves_loses_one_or_sends_one_that_does_not_fit()
@@ -132,7 +132,8 @@ public class OrderQueueTests
                 return;
             }
 
-            if (moves == Moves && !state.Waits)
+            var most = steps.Exists(s => s.Kind == 'U') ? Moves + 1 : Moves;
+            if (moves == most && !state.Waits)
             {
                 Ends++;
                 if (state.AtEnd() is { } lost)
@@ -149,7 +150,7 @@ public class OrderQueueTests
                 next.AddRange([new('A'), new('R')]);
             }
 
-            if (moves < Moves)
+            if (moves < most)
             {
                 // The pause matters only to a further press on the same item: any other step ends it anyway.
                 var paused = steps is [.., { Kind: 'S' }];
@@ -183,13 +184,9 @@ public class OrderQueueTests
     private sealed class State
     {
         private readonly OrderQueue _queue = new();
-        private readonly HashSet<int> _about = [];
+        private readonly Wishes _wishes = new();
         private List<int> _server = [1, 2, 3];
-        private List<int> _seen = [1, 2, 3];
-        private List<int>? _seenBeforeUndo;
         private OrderChange? _undoable;
-        private OrderChange? _undo;
-        private bool _otherRefused;
 
         public string? Wrong { get; private set; }
 
@@ -216,10 +213,9 @@ public class OrderQueueTests
             }
         }
 
-        public bool CanUndo =>
-            // Offered after the last accepted move, and refused by the board when the item waits to be moved again.
-            _undo is null && _undoable is { } done && !_queue.HasUnsent(done.Id)
-                && BacklogOrder.NeighboursOf(_server, done.Id) == done.To && BacklogOrder.CanGoBetween(_server, done.Id, done.From);
+        // Offered after the last accepted move, and refused by the board while any waits.
+        public bool CanUndo => _undoable is { } done && _queue.Waiting is null
+            && BacklogOrder.NeighboursOf(_server, done.Id) == done.To && BacklogOrder.CanGoBetween(_server, done.Id, done.From);
 
         public IEnumerable<int> Targets(int id)
         {
@@ -227,17 +223,7 @@ public class OrderQueueTests
             return Enumerable.Range(0, order.Ids.Count).Where(t => t != order.Index);
         }
 
-        public string? AtEnd()
-        {
-            var left = _seen.Where(i => !_about.Contains(i)).ToList();
-            if (!left.SequenceEqual(_server.Where(i => !_about.Contains(i))))
-            {
-                return $"seen {Text(_seen)}, but it became {Text(_server)}";
-            }
-
-            // An Undo that is refused changes nothing at all.
-            return _seenBeforeUndo is { } before && !_otherRefused && !before.SequenceEqual(_server) ? $"seen {Text(before)}, but it became {Text(_server)}" : null;
-        }
+        public string? AtEnd() => _wishes.Broken(_server) is { } pair ? $"{pair} is not as wished: it became {Text(_server)}" : null;
 
         private void Press(int id, int target)
         {
@@ -247,6 +233,7 @@ public class OrderQueueTests
             }
 
             var order = Shown(id);
+            OrderChange?[] replaced = [_queue.Open, _queue.Placement(id)];
             var made = _queue.Press(id, target, () => Shown(id), (at, after) => Change(at.IsUnplaced ? [.. at.Ids.Where(i => i != id)] : at.Ids, id, after));
             if (made?.WasUnplaced == true)
             {
@@ -254,20 +241,25 @@ public class OrderQueueTests
             }
 
             var wanted = BacklogOrder.Moved(order.Ids, id, target);
-            _seen = Overlay();
-            _seenBeforeUndo = null;
-            if (!_seen.SequenceEqual(wanted))
+            var seen = Overlay();
+            if (!seen.SequenceEqual(wanted))
             {
-                Wrong = $"put {id} at {target}: shows {Text(_seen)}, not {Text(wanted)}";
+                Wrong = $"put {id} at {target}: shows {Text(seen)}, not {Text(wanted)}";
+            }
+
+            _wishes.Forget(replaced.OfType<OrderChange>());
+            if (made is not null)
+            {
+                _wishes.Add(made, seen);
             }
         }
 
         private void Undo()
         {
-            _seenBeforeUndo = Overlay();
-            _undo = _undoable!.Reverse();
+            var undo = _undoable!.Reverse();
             _undoable = null;
-            _queue.AddSending(_undo);
+            _queue.AddSending(undo);
+            _wishes.Add(undo, Overlay());
         }
 
         private void Answer(bool accepted)
@@ -282,29 +274,18 @@ public class OrderQueueTests
                 return;
             }
 
-            var isUndo = ReferenceEquals(change, _undo);
-            if (isUndo)
-            {
-                _undo = null;
-            }
-
             if (!accepted)
             {
-                _about.Add(change.Id);
-                _otherRefused |= !isUndo;
+                // The later moves of the item go with it.
+                _wishes.Refuse([.. _queue.All.Where(o => o.Id == change.Id)]);
                 _queue.TakeBack(change);
                 return;
             }
 
             _server = [.. BacklogOrder.Put(_server.Contains(change.Id) ? _server : [.. _server, change.Id], change.Id, change.To)];
-            _queue.Accept(change, 0);
+            change.SentAfter = 0;
             _queue.TakeShown(1);
-            _undoable = change.WasUnplaced || isUndo ? null : change;
-            if (isUndo)
-            {
-                _about.Add(change.Id);
-                _seenBeforeUndo = null;
-            }
+            _undoable = change.WasUnplaced ? null : change;
         }
 
         private StoryOrder Shown(int id)
@@ -318,6 +299,77 @@ public class OrderQueueTests
             _server, (ids, change) => [.. BacklogOrder.Put(ids.Contains(change.Id) ? ids : [.. ids, change.Id], change.Id, change.To)]);
 
         private static string Text(IEnumerable<int> ids) => string.Join('-', ids);
+    }
+
+    // How the user wants every two items to stand: by the moves of either, the last one first. A move of one that was made
+    // beside another whose move was then refused may stand on either side of it, and only that pair is excused.
+    private sealed class Wishes
+    {
+        private readonly Dictionary<(int Low, int High), List<(OrderChange? By, bool? LowFirst)>> _pairs = new()
+        {
+            [(1, 2)] = [(null, true)],
+            [(1, 3)] = [(null, true)],
+            [(2, 3)] = [(null, true)],
+        };
+
+        // The moves in the order they were made; one that is made anew comes last.
+        private readonly List<OrderChange> _made = [];
+
+        public void Add(OrderChange change, List<int> seen)
+        {
+            _made.Add(change);
+            foreach (var other in seen.Where(i => i != change.Id))
+            {
+                var pair = (Math.Min(change.Id, other), Math.Max(change.Id, other));
+                if (!_pairs.TryGetValue(pair, out var wishes))
+                {
+                    _pairs[pair] = wishes = [];
+                }
+
+                wishes.Add((change, seen.IndexOf(pair.Item1) < seen.IndexOf(pair.Item2)));
+            }
+        }
+
+        public void Forget(IEnumerable<OrderChange> changes)
+        {
+            _made.RemoveAll(changes.Contains);
+            foreach (var wishes in _pairs.Values)
+            {
+                wishes.RemoveAll(w => changes.Contains(w.By));
+            }
+        }
+
+        public void Refuse(IReadOnlyList<OrderChange> changes)
+        {
+            var id = changes[0].Id;
+            var later = _made.Skip(_made.IndexOf(changes[0]) + 1).ToList();
+            foreach (var wishes in _pairs.Where(p => p.Key.Low == id || p.Key.High == id).Select(p => p.Value))
+            {
+                for (var i = 0; i < wishes.Count; i++)
+                {
+                    if (wishes[i].By is { } by && later.Contains(by))
+                    {
+                        wishes[i] = (by, null);
+                    }
+                }
+            }
+
+            Forget(changes);
+        }
+
+        public (int Low, int High)? Broken(List<int> order)
+        {
+            foreach (var (pair, wishes) in _pairs)
+            {
+                if (wishes is [.., { LowFirst: { } lowFirst }] && order.Contains(pair.Low) && order.Contains(pair.High)
+                    && order.IndexOf(pair.Low) < order.IndexOf(pair.High) != lowFirst)
+                {
+                    return pair;
+                }
+            }
+
+            return null;
+        }
     }
 
     // Through the queue's own way in: a press on the order as given.
