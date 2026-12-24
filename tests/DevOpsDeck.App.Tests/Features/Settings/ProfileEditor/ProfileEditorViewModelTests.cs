@@ -164,7 +164,7 @@ public class ProfileEditorViewModelTests
         }
 
         await Assert.That(TextOf(editor, ProfileSection.Release)).Contains("no phase");
-        await Assert.That(TextOf(editor, ProfileSection.PullRequests)).Contains("Squash");
+        await Assert.That(TextOf(editor, ProfileSection.PullRequests)).Contains("asks how to merge");
 
         // A text that does not read says nothing about what is set or not.
         editor.JsonText = "{";

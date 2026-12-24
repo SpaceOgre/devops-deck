@@ -153,8 +153,8 @@ Every write to Azure DevOps goes through `Shared/Actions/ActionPipeline` (`AppSe
 - An action that does not apply is disabled with its reason (`ActionAvailability`), never hidden or refused
   after the click. One file per action (`VotePullRequest.cs`), with a `Check` and a `Create`.
 - **Two-phase actions** (`ActionForm`, `ActionRequest.ForForm(title, consequence, form, confirm)`; Deploy and Redeploy,
-  Run new on a pipeline ([Run new](pipelines.md#run-new)), and Roll back without the dry run): a form of choices, an optional validation call (`DryRunAsync`, the dialog's check
-  button `CheckCommand`), then the send. The slice's form derives from `ActionForm` (no Avalonia type) and its view is
+  Run new ([Run new](pipelines.md#run-new)), Set auto-complete when it asks, and Roll back without the dry run): choices, an optional check (`DryRunAsync`, the dialog's
+  button `CheckCommand`), then the send. The slice's form derives from `ActionForm` and its view is
   registered with `AddView`; `ConfirmDialog` draws the rest (`Form`, the check
   row, `NoCheckNote`, the typed name, `ReadyText`). The rules live in `ActionForm`, so every form has them: the request
   shown (`Details`) is the one the current choices send; with a dry run, `IsReady` only after it accepted exactly that

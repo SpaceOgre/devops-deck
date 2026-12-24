@@ -1,6 +1,7 @@
 [
   [
     "ActionPreviewTests",
+    "AutoCompleteFormKeyTests",
     "CheckClickTests",
     "CodeColoursViewTests",
     "ComboFieldTests",

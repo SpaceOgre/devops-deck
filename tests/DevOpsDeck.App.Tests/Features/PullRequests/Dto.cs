@@ -16,8 +16,8 @@ internal static class Dto
         new(Guid.NewGuid(), status, new PolicyConfiguration(1, blocking, enabled, new PolicyTypeRef(type, "Type " + type.ToString()[..4]),
             new PolicySettings(name, statusGenre, statusName)), null, null);
 
-    public static PolicyEvaluationRecord MergePolicy(PolicySettings? settings, bool enabled = true, PolicyEvaluationStatus status = PolicyEvaluationStatus.Approved) =>
-        new(Guid.NewGuid(), status, new PolicyConfiguration(9, true, enabled, new PolicyTypeRef(PolicyTypes.MergeStrategy, "Require a merge strategy"), settings), null, null);
+    public static PolicyEvaluationRecord MergePolicy(PolicySettings? settings, bool enabled = true, PolicyEvaluationStatus status = PolicyEvaluationStatus.Approved, bool? blocking = true) =>
+        new(Guid.NewGuid(), status, new PolicyConfiguration(9, blocking, enabled, new PolicyTypeRef(PolicyTypes.MergeStrategy, "Require a merge strategy"), settings), null, null);
 
     public static PolicyEvaluationRecord MinimumReviewers(bool? creatorVoteCounts, bool enabled = true, PolicyEvaluationStatus status = PolicyEvaluationStatus.Rejected) =>
         new(Guid.NewGuid(), status, new PolicyConfiguration(3, true, enabled, new PolicyTypeRef(PolicyTypes.MinimumReviewers, "Minimum number of reviewers"),

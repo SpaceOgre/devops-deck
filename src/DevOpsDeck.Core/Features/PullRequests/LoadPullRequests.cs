@@ -116,11 +116,13 @@ public static class LoadPullRequests
 
     /// <summary>
     /// <paramref name="row"/> with what its branch policies say for a write (the merge strategies, whether its author's vote
-    /// counts) read now, when the list kept them from an earlier read; else as it is, with no request.
+    /// counts) read now, in one request, when the list kept them from an earlier read; else as it is. A row whose details
+    /// were never read, or failed, looks as one without policies: <paramref name="whenNotRead"/> reads those too.
     /// </summary>
-    internal static async Task<PullRequestSnapshot> WithPoliciesReadAsync(ActiveConnection connection, PullRequestSnapshot row, CancellationToken cancellationToken)
+    internal static async Task<PullRequestSnapshot> WithPoliciesReadAsync(
+        ActiveConnection connection, PullRequestSnapshot row, bool whenNotRead, CancellationToken cancellationToken)
     {
-        if (row.DetailsReadAt is null)
+        if (row.DetailsReadAt is null && (row.DetailsLoaded || !whenNotRead))
         {
             return row;
         }
