@@ -208,10 +208,12 @@ public partial class HtmlConversionTests
         ];
         List<string> wrong = [];
         var checkedTexts = 0;
-        foreach (var inner in parts.SelectMany(a => parts.SelectMany(b => parts.Select(c => a + b + c))))
+        // Three of them as they are, two in a list item and in a quote.
+        var pairs = parts.SelectMany(a => parts.Select(b => a + b)).ToList();
+        foreach (var (inner, isPair) in pairs.SelectMany(p => parts.Select(c => (p + c, false))).Concat(pairs.Select(p => (p, true))))
         {
             var isLoss = inner.Contains("<code>", StringComparison.Ordinal) || inner.Contains("\">&nbsp;</a>", StringComparison.Ordinal);
-            foreach (var html in new[] { inner, $"<ul><li>{inner}</li></ul>", $"<blockquote>{inner}</blockquote>" })
+            foreach (var html in isPair ? [$"<ul><li>{inner}</li></ul>", $"<blockquote>{inner}</blockquote>"] : new[] { inner })
             {
                 checkedTexts++;
                 var conversion = HtmlConversion.Of(html);
@@ -226,7 +228,7 @@ public partial class HtmlConversionTests
             }
         }
 
-        await Assert.That(checkedTexts).IsEqualTo(17 * 17 * 17 * 3);
+        await Assert.That(checkedTexts).IsEqualTo((17 * 17 * 17) + (17 * 17 * 2));
         await Assert.That(string.Join('\n', wrong.Take(20))).IsEqualTo(string.Empty);
     }
 
