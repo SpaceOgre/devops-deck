@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using DevOpsDeck.App.Shared.Actions;
+using DevOpsDeck.App.Shared.Lists;
 using DevOpsDeck.App.Shared.Tags;
 using DevOpsDeck.App.Shell;
 using DevOpsDeck.AzureDevOps;
@@ -85,14 +86,19 @@ public sealed partial class WorkItemEditing(WorkItemDetailViewModel pane, IWorkI
                 return null;
             }
 
-            edits.Keep(connection, form.Id, form.Kept);
+            var lost = edits.Keep(connection, form.Id, form.Kept) is { Count: > 0 } names
+                ? $" The images added to {WordText.Join(names)} before are not kept any more, to save memory; the text is." : string.Empty;
             if (outcome == ActionOutcome.Cancelled)
             {
-                actions.ReportSuccess($"Your changes to {form.Name} are not saved. They are kept until the app closes: Edit opens them again.", new ActionFollowUp("Discard", () =>
+                actions.ReportSuccess($"Your changes to {form.Name} are not saved. They are kept until the app closes: Edit opens them again.{lost}", new ActionFollowUp("Discard", () =>
                 {
                     edits.Drop(connection, form.Id);
                     actions.ReportSuccess("Discarded.");
                 }));
+            }
+            else if (lost.Length > 0)
+            {
+                actions.ReportFailure($"{actions.LastResult?.Message}{lost}");
             }
 
             return null;
@@ -141,6 +147,7 @@ public sealed partial class WorkItemEditing(WorkItemDetailViewModel pane, IWorkI
             {
                 Mentions = (pane.Mentions as WorkItemMentions)?.PeopleOnly,
                 Saved = saved => ShowSaved(row, saved),
+                Images = { Pick = actions.Imaging.Pick, GoesOn = () => ReferenceEquals(lists.Connection, connection) },
             };
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested)

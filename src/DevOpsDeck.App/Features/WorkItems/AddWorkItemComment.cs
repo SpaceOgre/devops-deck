@@ -1,6 +1,7 @@
 using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Design.Markdown;
+using DevOpsDeck.App.Shared.Images;
 using DevOpsDeck.AzureDevOps;
 using DevOpsDeck.AzureDevOps.Json;
 
@@ -45,6 +46,6 @@ public static class AddWorkItemComment
             Name = "work-item-comment",
             SuccessMessage = $"Commented on {item.Name}.",
             Refresh = refresh,
-        }).WithPreviewMentions(people);
+        }).WithPreviewMentions(people).WithImages(ImageTarget.ForWorkItem(connection, item.Id, item.Name));
     }
 }

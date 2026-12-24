@@ -2090,6 +2090,8 @@
                                                  AutomationProperties.Name="{TemplateBinding CommentLabel}" />
                                         <!-- The mentions chosen while typing @, tinted where they stand. -->
                                         <c:TextHighlights Name="PART_Highlights" Fill="{DynamicResource Mention.Highlight}" />
+                                        <!-- The places of the images added to it, tinted the same. -->
+                                        <c:TextHighlights Name="PART_ImageHighlights" Fill="{DynamicResource Mention.Highlight}" />
                                     </Panel>
                                     <Border Name="PART_PreviewBox"
                                             Background="{DynamicResource Surface.App}"
@@ -2102,6 +2104,7 @@
                                             <ContentPresenter Content="{TemplateBinding Preview}" />
                                         </ScrollViewer>
                                     </Border>
+                                    <ContentPresenter Name="PART_UnderMessage" Content="{TemplateBinding UnderMessage}" />
                                     <TextBlock Name="PART_CommentNote" Classes="small secondary" Text="{TemplateBinding CommentNote}" TextWrapping="Wrap"
                                                IsVisible="{TemplateBinding CommentNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                                 </StackPanel>
@@ -2134,6 +2137,8 @@
                                        IsVisible="{TemplateBinding ReadyText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                             <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{StaticResource Space.2}">
                                 <Panel VerticalAlignment="Center">
+                                    <TextBlock Name="PART_FootNote" Classes="muted small" Text="{TemplateBinding FootNote}" TextWrapping="Wrap"
+                                               IsVisible="{TemplateBinding FootNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                                     <StackPanel Name="PART_EscHint" Orientation="Horizontal" Spacing="{StaticResource Space.1}">
                                         <c:KeyHint Keys="Esc" />
                                         <TextBlock Classes="muted small" Text="to cancel" VerticalAlignment="Center" />
@@ -2186,6 +2191,14 @@
             <Setter Property="IsVisible" Value="False" />
         </Style>
 
+        <!-- What confirming does besides takes that place while there is something to say. -->
+        <Style Selector="^:foot-note /template/ StackPanel#PART_EscHint">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="^:foot-note /template/ TextBlock#PART_DraftNote">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+
         <!-- One line, as before; a message (a reply) takes paragraphs: the dialog widens, the box grows with the text up
              to its maximum and then scrolls, and the request shown under it scrolls past its own maximum. -->
         <Style Selector="^ /template/ TextBox#PART_Comment">
@@ -2208,6 +2221,9 @@
         </Style>
         <!-- Preview: the rendered message in the box's place, within the box's own size limits, scrolling past them. -->
         <Style Selector="^:previewing /template/ TextBox#PART_Comment">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="^:previewing /template/ ContentPresenter#PART_UnderMessage">
             <Setter Property="IsVisible" Value="False" />
         </Style>
         <Style Selector="^:previewing /template/ Border#PART_PreviewBox">

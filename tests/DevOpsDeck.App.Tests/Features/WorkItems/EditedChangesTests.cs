@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.Text.Json;
 using DevOpsDeck.App.Features.Sprints;
 using DevOpsDeck.App.Features.WorkItems;
+using DevOpsDeck.App.Shared.Images;
 using DevOpsDeck.App.Tests.Support;
 using DevOpsDeck.AzureDevOps.Dtos;
 using DevOpsDeck.AzureDevOps.Json;
@@ -38,7 +39,8 @@ public class EditedChangesTests
         // Everything else goes by the Markdown kept with the HTML: here one that converting again would not give.
         var item = Item("<div>a</div>", "html");
         var changes = Text("kept") with { ConvertedFrom = ImmutableSortedDictionary<string, ConvertedText>.Empty.Add(Description, new("<div>a</div>", "kept")) };
-        var text = new EditedText(Description, "Description", isOnType: true, () => { });
+        using var fixtures = new DefaultFixtures();
+        var text = new EditedText(Description, "Description", isOnType: true, ImageTarget.ForWorkItem(fixtures.Connection, 1, "Bug 1"), () => { });
         var row = EditReview.Of(item, changes, _ => WorkItemStateCategory.InProgress, StoryParent.None, [text]).Single();
         await Assert.That(row.Change).IsEqualTo("Only its format changes");
         await Assert.That(changes.NoteOver(Item("<div>b</div>", "html"), Description)).StartsWith("You only turned it into Markdown");

@@ -73,8 +73,9 @@ Every desktop write to Azure DevOps goes through `Shared/Actions/ActionPipeline`
   message through `MarkdownView` in the box's place, within the box's size limits, and scrolls past them; with nothing
   typed it says "Nothing to preview." (muted). Ctrl+Shift+P switches (free everywhere: no page, the palette or a text
   box uses it, and it is the Markdown preview key of common editors); Ctrl+Enter sends and Esc cancels in both; the
-  keyboard stays in the dialog (the Preview tab takes the focus, the box takes it back in Write). The preview loads no
-  image (each shows its placeholder: typing an address must not fetch it from any host while the message is written)
+  keyboard stays in the dialog (the Preview tab takes the focus, the box takes it back in Write). The preview shows
+  [added images](images.md) from this computer, no other
+  (a placeholder: typing an address must not fetch it from any host)
   and opens no link; `#123` and `!123` stay text, and a person mention (`@<GUID>`) shows the person when the page already
   knows them (`ActionComment.PreviewMentions`, `ActionPipeline.PreviewMentions`; never read while typing), else
   `@unknown user`. The state is the pipeline's, with no Avalonia type: `ActionPipeline.CanPreview`
@@ -84,7 +85,7 @@ Every desktop write to Azure DevOps goes through `Shared/Actions/ActionPipeline`
 - **Mentions while typing @**: a message takes them when its request has a `MentionLookup`
   (`ActionRequest.WithMentions`: who is signed in, and the groups of people as `IMentionSource`s, in the order shown).
   Who a pull request offers: [Suggesting people](pull-request-threads.md#suggesting-people-while-typing). The model is in
-  `Shared/Mentions/` with no Avalonia types: `MentionSyntax` (where `@` opens the list: at the start of the text or after
+  `Shared/Mentions/` of Core: `MentionSyntax` (where `@` opens the list: at the start of the text or after
   white space or `([{<`, never inside a word, and only where the preview's parser would show a mention, so never in
   code), `MentionSuggestions` (rows, selection, open and closed),
   `MentionFilter` (order) and `MentionDraft`, which keeps the chosen people as ranges of the typed text. The box shows

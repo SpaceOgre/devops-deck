@@ -62,6 +62,9 @@ internal static class Sizes
     /// <summary>The least height of a text being written: a few lines.</summary>
     internal const double Writing = 130;
 
+    /// <summary>A screen lower than this, as one that lies on its side over a keyboard, has no room for a list beside all else.</summary>
+    internal const double Short = 380;
+
     /// <summary>A description this high or higher starts folded.</summary>
     internal const double Folded = 300;
 

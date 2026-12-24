@@ -19,12 +19,14 @@ public partial class ActionOverlay : UserControl
     private ActionPipeline? _pipeline;
     private IInputElement? _focusBefore;
     private readonly MentionInput _mentions;
+    private readonly DialogImageInput _images;
     private bool _reviewing;
 
     public ActionOverlay()
     {
         InitializeComponent();
         _mentions = new MentionInput(this, Dialog, MentionLayer, Mentions);
+        _images = new DialogImageInput(Dialog);
     }
 
     // A form's review step starts on Back, never on Confirm (a key repeating from the choices creates nothing); back on the
@@ -74,6 +76,7 @@ public partial class ActionOverlay : UserControl
         _pipeline?.PropertyChanged += OnPipelineChanged;
         _pipeline?.ViewTakesEscape = () => _mentions.IsComposing() || CloseOpenList();
         _mentions.SetPipeline(_pipeline);
+        _images.SetPipeline(_pipeline);
     }
 
     // Esc is the window's key binding, which runs before the field with the list has the key.

@@ -298,8 +298,8 @@ what a team's own pipelines or extensions may do, which Azure DevOps does not pr
     and it comes back in alphabetical order. So the order of tags is not the order they were added in.
   - Still assumed: that writing it with "; " is taken as read, and that removing the last tag is a JSON Patch `remove`
     of the field.
-- Mentions: `#123` and `!123` are Azure DevOps's own conventions in pull request text (its web view links them); the
-  exact rule it uses (which characters may come before, how many digits) is not documented. Ours is in [Markdown](markdown.md#markdown). A
+- Mentions: `#123` and `!123` are documented for the comments of a pull request and of a work item (2026-12-24);
+  which characters may come before and how many digits are not. Ours is in [Markdown](markdown.md#markdown). A
   mentioned pull request is read with the project's Get Pull Request By Id, which finds one in any repository of the
   project; one in another project stays text.
 - Threads, comments, commits and work item links (Pull Request Threads, Pull Request Thread Comments, Pull Request
@@ -318,7 +318,7 @@ what a team's own pipelines or extensions may do, which Azure DevOps does not pr
   (searched December 2026: the Pull Requests, Pull Request Iterations and Iteration Changes references have no such
   field or call). So the app keeps its own marks on this machine (see [File tree](diff-viewer.md#file-tree)); they are not shared with the web's,
   and a file marked in the browser is not marked here.
-- Attachments: the address form `{org}/{projectId}/_apis/git/repositories/{repoId}/pullRequests/{id}/attachments/{name}`
+- Attachments ([uploading](images.md#documented-and-assumed)): the address form `{org}/{projectId}/_apis/git/repositories/{repoId}/pullRequests/{id}/attachments/{name}`
   is from the REST reference; an organisation on `*.visualstudio.com` whose attachments use dev.azure.com addresses
   would load them without the token and fail (see [Markdown](markdown.md#markdown), **Images**).
 

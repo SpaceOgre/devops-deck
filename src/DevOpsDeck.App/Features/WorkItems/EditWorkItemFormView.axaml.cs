@@ -7,7 +7,7 @@ namespace DevOpsDeck.App.Features.WorkItems;
 
 /// <summary>
 /// The content of the Edit dialog (<see cref="EditWorkItemForm"/>). Ctrl+Shift+P switches the text with the focus (else the
-/// first) between Write and Preview, as in the message dialogs; the preview shows no images and opens no links.
+/// first) between Write and Preview, as in the message dialogs; the preview shows only images added here, and opens no links.
 /// </summary>
 public partial class EditWorkItemFormView : UserControl
 {

@@ -3,6 +3,7 @@ using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Design.Diff;
 using DevOpsDeck.App.Shared.Design.Markdown;
+using DevOpsDeck.App.Shared.Images;
 using DevOpsDeck.App.Shared.Mentions;
 using DevOpsDeck.AzureDevOps;
 using DevOpsDeck.AzureDevOps.Json;
@@ -123,6 +124,7 @@ public static class AddPullRequestLineComment
             SubjectCode = line.Length == 0 ? null : line,
             SuccessMessage = $"Commented on {subject.Where}.",
             Refresh = refresh,
-        }).WithPreviewMentions(people).WithMentions(mentions);
+        }).WithPreviewMentions(people).WithMentions(mentions)
+            .WithImages(ImageTarget.ForPullRequest(connection, pr.RepositoryId, pr.Id));
     }
 }
