@@ -1,0 +1,49 @@
+<!--
+  One deploy target's card on the Deployments page (its list item draws the edge and the selection; see DeploymentsView):
+  the environment's badge as in its row, the state's icon, what runs there (the largest text) and since when. Under a rule,
+  only when there is something, what is on its way and what went wrong. Of a line the deployment's name trims, never what
+  it does, which goes to a line of its own when both do not fit.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:design="using:DevOpsDeck.App.Shared.Design"
+             xmlns:d="using:DevOpsDeck.App.Features.Deployments"
+             x:Class="DevOpsDeck.App.Features.Deployments.DeploymentCardView"
+             x:DataType="d:DeploymentTargetRowViewModel">
+    <StackPanel Spacing="{StaticResource Space.1}" Background="Transparent">
+        <c:PriorityRowPanel Spacing="{StaticResource Space.2}">
+            <c:ColourDot Status="Neutral" IsVisible="{Binding HasEnvironmentColour}" VerticalAlignment="Center"
+                         Colour="{Binding EnvironmentColour, Converter={x:Static design:HexColourBrushConverter.Instance}}" />
+            <c:Badge c:PriorityRowPanel.GiveWay="1" c:PriorityRowPanel.Minimum="0" c:PriorityRowPanel.Drops="False"
+                     Text="{Binding Environment}" TextTrimming="CharacterEllipsis" Tone="{Binding EnvironmentTone}" VerticalAlignment="Center" />
+            <c:StatusDot c:PriorityRowPanel.DockRight="True" Status="{Binding Status}" ShowGlyph="True" VerticalAlignment="Center" />
+        </c:PriorityRowPanel>
+        <StackPanel>
+            <TextBlock x:Name="Version" Classes.muted="{Binding !HasCurrent}" FontSize="{StaticResource FontSize.Large}" FontWeight="SemiBold"
+                       Text="{Binding Card.Version}" TextTrimming="CharacterEllipsis" />
+            <TextBlock x:Name="Since" Classes="small muted" Text="{Binding Card.Since}" TextWrapping="Wrap" />
+        </StackPanel>
+        <Border BorderBrush="{DynamicResource Border.Default}" BorderThickness="{StaticResource Edge.Top}" IsVisible="{Binding Card.HasLines}" />
+        <ItemsControl x:Name="Lines" ItemsSource="{Binding Card.Lines}" IsVisible="{Binding Card.HasLines}">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="d:DeploymentCardLine">
+                    <Panel>
+                        <TextBlock Classes="small" Classes.muted="{Binding IsNeutral}" Classes.line="{Binding IsWaiting}" Classes.waiting="{Binding IsWaiting}"
+                                   Text="{Binding Text}" TextWrapping="Wrap" IsVisible="{Binding IsNote}" />
+                        <WrapPanel ItemSpacing="{StaticResource Space.1}" IsVisible="{Binding IsAbout}">
+                            <TextBlock Classes="small line" Classes.failed="{Binding IsFailed}" Classes.running="{Binding IsRunning}" Classes.waiting="{Binding IsWaiting}"
+                                       Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Classes="small line" Classes.failed="{Binding IsFailed}" Classes.running="{Binding IsRunning}" Classes.waiting="{Binding IsWaiting}"
+                                       Text="{Binding Text}" TextWrapping="Wrap" />
+                        </WrapPanel>
+                    </Panel>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <ProgressBar x:Name="Share" IsVisible="{Binding Card.HasShare}" Maximum="1" Value="{Binding Card.Share, FallbackValue=0, TargetNullValue=0}"
+                     MinWidth="0" MinHeight="{StaticResource Space.1}" Height="{StaticResource Space.1}" CornerRadius="{StaticResource Radius.Small}"
+                     Foreground="{DynamicResource Status.Running.Foreground}" Background="{DynamicResource Border.Default}"
+                     ToolTip.Tip="{Binding Card.ShareText}" AutomationProperties.Name="{Binding Card.ShareText}" />
+    </StackPanel>
+</UserControl>

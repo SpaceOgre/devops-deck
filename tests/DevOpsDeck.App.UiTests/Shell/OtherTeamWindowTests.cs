@@ -30,14 +30,17 @@ public partial class OtherTeamWindowTests
     ];
 
     [Test]
-    public async Task No_page_shows_an_error_an_empty_box_or_the_first_teams_words()
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task No_page_shows_an_error_an_empty_box_or_the_first_teams_words(bool fiveEnvironments)
     {
+        var stops = fiveEnvironments ? OtherTeamTour.EnvironmentStops : OtherTeamTour.Stops;
         var visited = 0;
         var seen = new HashSet<string>();
         var found = await HeadlessApp.RunAsync(async () =>
         {
             var found = new List<string>();
-            using var fixtures = new DefaultFixtures(otherTeam: true);
+            using var fixtures = new DefaultFixtures(otherTeam: true, fiveEnvironments: fiveEnvironments);
             using var test = fixtures.Services();
             var (shell, window) = ShellWindow.Create(test, 1680, avatars: true);
             shell.Start(MainWindowViewModel.HomePage);
@@ -46,7 +49,7 @@ public partial class OtherTeamWindowTests
             await check.WaitAsync("the start");
             try
             {
-                foreach (var stop in OtherTeamTour.Stops)
+                foreach (var stop in stops)
                 {
                     shell.NavigateTo(stop.Page);
                     await check.WaitAsync(stop.Name);
@@ -71,7 +74,12 @@ public partial class OtherTeamWindowTests
         });
 
         await Assert.That(found).IsEmpty();
-        await Assert.That(visited).IsEqualTo(OtherTeamTour.Stops.Count);
+        await Assert.That(visited).IsEqualTo(stops.Count);
+        if (fiveEnvironments)
+        {
+            return;
+        }
+
         await Assert.That(_known.Select(k => k.Name).Where(k => !seen.Contains(k))).IsEmpty()
             .Because("a word that is no longer shown is taken off the known list");
     }

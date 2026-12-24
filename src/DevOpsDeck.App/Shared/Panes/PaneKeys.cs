@@ -199,6 +199,9 @@ public static class PaneKeys
     /// <summary>The name Shift+Enter's route carries: the link opens in the browser (<see cref="IPaneLinks.OpenCurrentInBrowser"/>).</summary>
     public const string BrowserName = "browser";
 
+    /// <summary>A <see cref="KeyRouteKind.MoveSelection"/> of the arrows, which goes by lines (<see cref="IPanePage.MoveLine"/>).</summary>
+    public const string LineName = "line";
+
     /// <summary>What <paramref name="key"/> does with <paramref name="focused"/> focused.</summary>
     public static KeyRoute Route(Pane focused, Key key, KeyModifiers modifiers, PaneKeyMap map)
     {
@@ -295,7 +298,9 @@ public static class PaneKeys
 
         if (MoveFor(key, modifiers) is var delta and not 0)
         {
-            return new KeyRoute(focused == Pane.List ? KeyRouteKind.MoveSelection : KeyRouteKind.MoveLink, Delta: delta);
+            return focused == Pane.List
+                ? new KeyRoute(KeyRouteKind.MoveSelection, Delta: delta, Name: key is Key.Up or Key.Down ? LineName : null)
+                : new KeyRoute(KeyRouteKind.MoveLink, Delta: delta);
         }
 
         if (FoldFor(key, modifiers) is var fold and not 0)
@@ -430,7 +435,7 @@ public static class PaneKeys
         switch (route.Kind)
         {
             case KeyRouteKind.MoveSelection:
-                movedTo = page.MoveSelection(route.Delta);
+                movedTo = route.Name == LineName ? page.MoveLine(route.Delta) : page.MoveSelection(route.Delta);
                 break;
             case KeyRouteKind.MoveLink:
                 if (page.Links is not { Count: > 0 } links || !links.Move(route.Delta))

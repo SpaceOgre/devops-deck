@@ -14,7 +14,6 @@ What is planned, in rough order. It is a direction and not a promise, and it has
 
 ## After that
 
-- **A friendlier Deployments page**: each app as a row of environments, in the order a version travels.
 - **Help pages** for everything new.
 
 ## Later

@@ -6,7 +6,7 @@ You edit everything below in [Settings › Team profile › Deployments](place:s
 
 - An **environment** is a place you deploy to: Test, Prod, Demo. The profile lists them in promotion order, and marks the ones that are production. The order and colours show on the Deployments and Releases pages, an environment with a work item field shows as a badge on work items, and the deploy dialogs check more strictly before production. Set them in [Settings › Team profile › Environments](place:settings-profile-environments).
 - An **app** is something you deploy, such as `orders-api`. An app is just a name; the profile has no list of apps.
-- A **deploy target** is one app on one environment: which pipelines deploy it, and which stage of them does the deploying. One target per line of the page.
+- A **deploy target** is one app on one environment: which pipelines deploy it, and which stage of them does the deploying. Each target is one card on the page.
 
 ```json
 "environments": [
@@ -25,16 +25,21 @@ In Settings › Team profile › Deployments, the **Targets** tab lists the apps
 
 ## What the Deployments page shows
 
-One group per app, and one row per target. A row shows:
+One line of cards per app, and one card per target. Each environment has its own column, in the profile's order, so you can compare apps straight down. An app that is not deployed to an environment leaves the place empty. A card shows:
 
-- **What runs there now**: the newest successful deployment, with its version (`v2.7.1`), or its branch and commit for a branch target (`main @ 4b5c6d7`).
-- **What is on its way**: a deployment that is running, queued or waiting for an approval (`↑ v2.8.0 waiting`). For a run started elsewhere the app cannot always tell where it goes: then it says `may go to Prod`.
+- **What runs there now**: the newest successful deployment, with its version (`v2.7.1`), or its branch and the day it was built for a branch target (`main, 14 Dec`). Point at the card, or select it, to see the commit.
+- **What is on its way**: a deployment that is running, queued or waiting for an approval (`v2.8.0 waits for you`). For a run started elsewhere the app cannot always tell where it goes: then it says `may go to Prod`. While something is deploying, a bar shows how many of the run's stages are done.
 - **What did not deploy**: the last attempt, if it failed, was cancelled, or was rejected at its approval.
-- **Superseded**: a waiting deployment that something newer has already replaced, so approving it would be pointless.
 
-Above the targets, **Waiting for my approval** lists the approvals waiting for you, as on home.
+A waiting deployment can be **superseded**: something newer has already replaced it, so approving it would be pointless. The card says so, and the pane on the right says by what.
 
-![The Deployments page with orders-api's three targets](deployments-page.png)
+Left and Right move between an app's environments, Up and Down between apps, and J and K through all of them.
+
+When the list is too narrow for a column per environment, each target is a row with the same facts. Drag the divider to make the list wider.
+
+Above the targets, **Waiting for you** lists the approvals waiting for you, as on home.
+
+![The Deployments page's cards for orders-api, orders-api docs and web](deployments-page.png)
 
 ## Which runs count for a target
 
