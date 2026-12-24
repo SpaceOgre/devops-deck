@@ -11,9 +11,7 @@ Roll back) and **Releases** (rail, after Sprints; each relevant sprint's version
 only when the connection's profile has their sections, and are otherwise absent from the rail, the palette and `--view`,
 not empty.
 
-What reads and decides without a view is in `DevOpsDeck.Core` ([Core](core.md)), in the same folders.
-
-What they are made of, each with its own section:
+What they are made of, each in its own section (without a view: in [Core](core.md)):
 
 - **The profile**: the `environments`, `deployments` and `versioning` sections and the `release` fields, read and
   checked, kept with the connection and shown in Settings (see [Secrets, connection and profiles](platform.md#secrets-connection-and-profiles)), and
