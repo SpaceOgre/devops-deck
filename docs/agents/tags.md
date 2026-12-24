@@ -52,7 +52,7 @@ with a "v" in the code.
 - **Branch**: main and the release branches first (`VersionTagChoices.Order`), then the others. On main the next version
   and the next major one are offered, on a release branch its next patch, by the tags as they are when the dialog opens.
   Any other branch offers none, and a name is typed (**Other…**).
-- **Another branch keeps what the person chose**: a typed name always, a picked version when it is offered there too, a
+- **Another branch keeps what the person chose**: a typed name always (also one typed where the dialog itself chose Other), a picked version when it is offered there too, a
   picked commit when it is on that branch. What does not fit is replaced, and the dialog says what by what. When the branch
   the dialog was opened for is gone, its version stays as a typed name and the field says that there is no such branch.
 - **A name that is odd is allowed**, and said: another form than the profile's (the Releases page will not show it), another
@@ -70,9 +70,12 @@ with a "v" in the code.
   older run may have failed; there is no request for one commit's runs. A run of a pipeline the profile deploys with is no
   build, unless a push starts that pipeline. A failed or unfinished build is said at the top of the dialog, and never stops anything.
 - **What the tag starts** (`TagReads.StartedByAsync`): the pipelines that the newest version's tag started, by the push or
-  through another pipeline. A tag without a run of a pipeline the profile deploys tags with (too new, or its runs are
-  deleted) gives way to the one before, three at most. When none tells, or the runs cannot be read, every target the profile
-  deploys tags to is listed, if production is among them, and the dialog says that it is not known. Each target is listed with what runs there now, by the guards of
+  through another pipeline. A tag that started no pipeline the profile deploys tags with (too new, or its runs are
+  deleted) gives way to the one before, three at most; a run started by hand does not count, as the tag did not start it.
+  When none tells, or the runs cannot be read, every target the profile
+  deploys tags to is listed, if production is among them, with those of what was seen to start, and the dialog says that it is not known.
+  A target whose `when` names a parameter that the run did not give, and that has no default in the profile, is listed: it may
+  have any value (`DeployGuards.TagTargets`). Each target is listed with what runs there now, by the guards of
   [Ways to deploy](ways-to-deploy.md): production makes the button red, and an older version, or one that cannot be compared,
   needs the environment's name typed.
 
@@ -94,7 +97,7 @@ What is not said here is as in the version's: the commit, its build, the message
   listed. When one builds this repository or cannot be read, or this is the repository the versions are of, it is as for a
   version: not known is guarded as production.
 - **Not covered**: a pipeline that builds another repository but is started by this one's tags (a repository resource with a
-  tag trigger). It is not seen until a tag like it has started it. "Pipelines that start on a new tag will start" is always said.
+  tag trigger). It is not seen until one of the last three tags like it has started it; then it is guarded. "Pipelines that start on a new tag will start" is always said.
 - The Releases page is not told of a tag made here: it shows it at its next read.
 
 ## The message
@@ -126,6 +129,8 @@ blocks for good:
 5. The branch's newest commit is the one that was shown, when the newest was chosen. If it moved, the dialog opens again:
    its button still means the commit that was chosen, and **Take the newest** is a button beside; the list is read again and the commit is not called the newest. It never moves along.
 
+What the dialog says after it opened again goes when another commit is chosen, or, for the deploys, another version too.
+
 Then the request, then the tag is read: its commit must be the chosen one. The page reads its tags again and selects the
 new version; the dialog of any tag offers **Open** (`TagAddress`), which is the tag in the browser.
 
@@ -148,7 +153,7 @@ The dialog of any tag, where it differs:
 |---|---|
 | It opens from the palette | the project's repositories, unless they were read lately |
 | A repository is chosen, or known from a run or a pull request | branches, commits, the branch's runs, tags (4); whether the commit it was opened for is on the branch, and the commit, when it is not the newest or among those read |
-| A name of another kind is typed | the definition of each pipeline that deploys tags, once for the repository, then the runs of the last tag like it (three tags at most) |
+| A name of another kind is typed | the definition of each pipeline that deploys tags, once for the repository, then the runs of the last tags like it (three, or up to the one that started a pipeline that deploys tags) |
 
 ## Documented and assumed
 

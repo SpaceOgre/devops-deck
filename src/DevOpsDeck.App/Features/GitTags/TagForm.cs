@@ -47,6 +47,7 @@ public abstract partial class TagForm : ActionForm, IDisposable
     private IReadOnlyList<RunDeploy> _deploysNow = [];
     private string? _deploysOf;
     private string? _movedTo;
+    private string? _movedFrom;
     private string? _movedText;
     private string? _deploysText;
     private string? _messageRefusal;
@@ -114,12 +115,11 @@ public abstract partial class TagForm : ActionForm, IDisposable
             var pipelines = WordText.Join([.. started.Runs.Select(r => r.Definition!.Name ?? "a pipeline").Distinct(StringComparer.Ordinal)]);
             var text = started.Problem is not null ? $"What {started.Tag} started could not be read."
                 : pipelines.Length > 0 ? $"{started.Tag} started {pipelines}"
-                : started.SawDeploy ? $"{started.Tag} started none by itself."
                 : _earlier.Count == 0 ? "There is no earlier tag to tell which."
                 : $"{WordText.Join([.. _earlier.Take(TagReads.EarlierTags)])} started none that Azure DevOps still has.";
             var isOpen = pipelines.Length > 0;
             return $"{General} {text}" + (_deploysNow.Count == 0 ? isOpen ? "." : string.Empty
-                : started.SawDeploy ? ", which may deploy it to:"
+                : started.IsAll ? ", which may deploy it to:"
                 : $"{(isOpen ? "." : string.Empty)} It is not known what it deploys. By the profile it may be:");
         }
     }
@@ -524,7 +524,7 @@ public abstract partial class TagForm : ActionForm, IDisposable
             _startedRuns = started = read;
         }
 
-        var now = await _context.Targets.DeploysOfTagAsync(Reads.Connection, started.Known, tag.Name, tag.CommitId, _deploysNow.Any(d => d.IsProduction), cancellationToken);
+        var now = await _context.Targets.DeploysOfTagAsync(Reads.Connection, started.Runs, started.IsAll, tag.Name, tag.CommitId, _deploysNow.Any(d => d.IsProduction), cancellationToken);
         if (!now.SequenceEqual(_deploysNow))
         {
             // Shown as it is now, and asked again: what was agreed to is not what would happen.
@@ -555,7 +555,7 @@ public abstract partial class TagForm : ActionForm, IDisposable
 
         if (Commit.FollowsTip)
         {
-            _movedTo = tip;
+            (_movedTo, _movedFrom) = (tip, tag.CommitId);
             _movedText = $"{branch} has moved: its newest commit is {TagCommit.Shorten(tip)} now, not {TagCommit.Shorten(tag.CommitId)}. "
                 + $"Nothing was created yet. The button below still puts the tag on {TagCommit.Shorten(tag.CommitId)}.";
             Branch.Moved(branch, tip);
@@ -612,7 +612,8 @@ public abstract partial class TagForm : ActionForm, IDisposable
     {
         if (_isBuilt)
         {
-            if (_movedTo is not null && Commit.Chosen?.Id == _movedTo)
+            // Another commit than the one it was said of, the newest or a third: chosen by the person, so nothing is left to ask.
+            if (_movedTo is not null && Commit.Chosen is { } chosen && chosen.Id != _movedFrom)
             {
                 (_movedTo, _movedText) = (null, null);
             }
@@ -646,6 +647,8 @@ public abstract partial class TagForm : ActionForm, IDisposable
             return;
         }
 
+        // It was said of another name or commit.
+        _deploysText = null;
         _deploysNow = [];
         _deploysOf = null;
         _deploys.Stop();
@@ -654,9 +657,9 @@ public abstract partial class TagForm : ActionForm, IDisposable
             return;
         }
 
-        var tag = NewTag!;
+        var (tag, started) = (NewTag!, _startedRuns!);
         _deploys.Start(
-            ct => _context.Targets.DeploysOfTagAsync(Reads.Connection, _startedRuns?.Known, tag.Name, tag.CommitId, readNow: false, ct),
+            ct => _context.Targets.DeploysOfTagAsync(Reads.Connection, started.Runs, started.IsAll, tag.Name, tag.CommitId, readNow: false, ct),
             deploys =>
             {
                 (_deploysNow, _deploysOf) = (deploys, key);

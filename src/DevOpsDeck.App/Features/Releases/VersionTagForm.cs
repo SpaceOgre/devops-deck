@@ -144,6 +144,8 @@ public sealed partial class VersionTagForm : TagForm
 
     partial void OnOtherNameChanged(string value)
     {
+        // What is typed is the person's choice, also where the dialog itself chose "Other…".
+        _isPicked |= value.Trim().Length > 0;
         _replaced = null;
         NameChanged();
     }

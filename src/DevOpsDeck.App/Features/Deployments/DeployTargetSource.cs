@@ -59,11 +59,11 @@ public sealed class DeployTargetSource(SyncEngine sync, SettingsStore settings) 
     }
 
     public async Task<IReadOnlyList<RunDeploy>> DeploysOfTagAsync(
-        ActiveConnection connection, IReadOnlyList<Build>? started, string tag, string commit, bool readNow, CancellationToken cancellationToken)
+        ActiveConnection connection, IReadOnlyList<Build> started, bool isAll, string tag, string commit, bool readNow, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(connection);
         var profile = connection.Profile;
-        var targets = DeployGuards.TagTargets(started is null ? null : [.. started.Select(LoadDeployments.Map)], profile);
+        var targets = DeployGuards.TagTargets([.. started.Select(LoadDeployments.Map)], isAll, profile);
         if (targets.Count == 0)
         {
             return [];

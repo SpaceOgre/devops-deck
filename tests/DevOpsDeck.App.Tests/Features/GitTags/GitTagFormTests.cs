@@ -116,6 +116,20 @@ public class GitTagFormTests
     }
 
     [Test]
+    public async Task A_pipeline_of_another_repository_that_a_tag_here_started_is_guarded()
+    {
+        // The newest tag like it has started only its build yet; the one before it a deploy pipeline too, through that build.
+        using var open = await Opened.EmptyAsync(f => f.Capture.MapBody = (uri, body) =>
+            uri.Contains("refs%2Ftags%2Fdocs-2026.10", StringComparison.Ordinal)
+                ? """{"count":1,"value":[{"id":9001,"definition":{"id":51,"name":"orders-api Deploy"},"reason":"resourceTrigger","status":"completed","result":"succeeded","sourceBranch":"refs/tags/docs-2026.10"}]}"""
+                : body);
+        await open.FillAsync("repository:docs-site");
+        await open.FillAsync("name:docs-2026.12");
+        await Assert.That(open.Form.StartsText).Contains("docs-2026.10 started orders-api Deploy, which may deploy it to:");
+        await Assert.That(open.Actions.PendingIsDestructive).IsTrue();
+    }
+
+    [Test]
     public async Task What_the_tags_like_it_started_is_read_once_when_typing_pauses()
     {
         using var open = await Opened.EmptyAsync();
@@ -128,9 +142,9 @@ public class GitTagFormTests
 
         await Assert.That((open.Form.Problem, open.TagRunReads)).IsEqualTo(("Reading what the tag may start…", before));
         await open.SettleAsync();
-        await Assert.That((open.Form.Problem, open.TagRunReads)).IsEqualTo((null, before + 1));
+        await Assert.That((open.Form.Problem, open.TagRunReads)).IsEqualTo((null, before + TagReads.EarlierTags));
         await open.FillAsync("name:docs-2026.13");
-        await Assert.That((open.Form.Problem, open.TagRunReads)).IsEqualTo((null, before + 1));
+        await Assert.That((open.Form.Problem, open.TagRunReads)).IsEqualTo((null, before + TagReads.EarlierTags));
     }
 
     [Test]
