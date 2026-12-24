@@ -307,7 +307,7 @@ public class SideTabsKeepUpTests
         var row = new PipelineRunRowViewModel(1);
 
         row.Update(run, answered.AddMinutes(2));
-        await Assert.That(row.TimesLine).EndsWith("waited 17h 0m for approval, deploying for 2m 0s");
+        await Assert.That(row.TimesLine).EndsWith("waited 17h 0m for approval, running for 2m 0s");
 
         row.Update(run with { Stages = [deploy with { AwaitingApproval = true, ApprovalAnsweredAt = null, State = StageState.Pending }] }, asked.AddHours(17));
         await Assert.That(row.TimesLine).EndsWith("waiting for approval for 17h 0m");

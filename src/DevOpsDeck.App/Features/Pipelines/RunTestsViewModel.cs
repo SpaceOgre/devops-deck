@@ -61,15 +61,23 @@ public sealed partial class FailedTestRow(FailedTest test) : ObservableObject, I
 /// <summary>
 /// The run pane's Tests and Coverage tabs: a build's test results and coverage, each read on demand for the selected
 /// run (a <see cref="SelectionLoad"/> each; nothing in a list refresh or a poll reads them), read again by F5 (each once
-/// per press, the content shown kept until the new answer arrives) and once more when a run that was read while running
-/// has finished. Holds no Avalonia types.
+/// per press, the content shown kept until the new answer arrives) and once more when an attempt ends after they were read
+/// (a run read while running, or rerun since). Holds no Avalonia types.
 /// </summary>
 public sealed partial class RunTestsViewModel : ObservableObject, IDisposable
 {
     private readonly Func<ActiveConnection> _connection;
     private readonly Action<int>? _fetched;
     private int? _runId;
-    private bool _readWhileActive;
+    private DateTimeOffset? _finishedAt;
+
+    // The run is read once more when it ends: it was going when its results were read, or it was rerun since.
+    private bool _readAtTheEnd;
+
+    // Counted while the run is shown: a rerun is the next one. What was read belongs to the one it was asked for in.
+    private int _attempt;
+    private int _testsAttempt;
+    private int _coverageAttempt;
 
     /// <summary>The most runs whose open coverage folders are kept for the session.</summary>
     public const int CoverageOpenRuns = 50;
@@ -111,6 +119,11 @@ public sealed partial class RunTestsViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     public partial RunCoverage? Coverage { get; private set; }
 
+    /// <summary>The test results when they are of the run's latest attempt; null when unread or from before a rerun.</summary>
+    public RunTests? CurrentTests => _testsAttempt == _attempt ? Tests : null;
+
+    private bool IsCoverageEarlier => Coverage is not null && _coverageAttempt != _attempt;
+
     /// <summary>The failed tests read, as rows.</summary>
     public ObservableCollection<FailedTestRow> FailedTests { get; } = [];
 
@@ -141,10 +154,10 @@ public sealed partial class RunTestsViewModel : ObservableObject, IDisposable
     /// The Tests tab's count (<see cref="RunPaneTabs.TestsLabel"/>): <c>6 failed</c>, <c>1,102</c>, or empty while
     /// unread, running or with nothing published.
     /// </summary>
-    public TabLabel TestsTab => RunPaneTabs.TestsLabel(Tests, IsRunActive);
+    public TabLabel TestsTab => RunPaneTabs.TestsLabel(CurrentTests, IsRunActive);
 
     /// <summary>The Coverage tab's count (<see cref="RunPaneTabs.CoverageLabel"/>): <c>77.3 %</c>, or empty.</summary>
-    public TabLabel CoverageTab => RunPaneTabs.CoverageLabel(Coverage, IsRunActive);
+    public TabLabel CoverageTab => RunPaneTabs.CoverageLabel(IsCoverageEarlier ? null : Coverage, IsRunActive);
 
     /// <summary>The totals' line, when some test run was read.</summary>
     public string? TotalsLine => Tests is { IsEmpty: false } t && t.TotalsLine.Length > 0 ? t.TotalsLine : null;
@@ -159,10 +172,14 @@ public sealed partial class RunTestsViewModel : ObservableObject, IDisposable
         ? IsRunActive ? "No test results yet: the run is still running." : "No test results were published for this run."
         : null;
 
-    /// <summary>A run still running: its results may be partial.</summary>
-    public string? PartialText => Tests is { IsEmpty: false } t && (IsRunActive || t.AnyInProgress)
-        ? "The run is still running: these results may be partial."
+    /// <summary>What to know of the results shown: from before a rerun, or of a run still going; else null.</summary>
+    public string? PartialText => Tests is not { IsEmpty: false } t ? null
+        : CurrentTests is null ? "These results are from before the rerun."
+        : IsRunActive || t.AnyInProgress ? "The run is still running: these results may be partial."
         : null;
+
+    /// <summary>That the coverage shown is from before a rerun; else null.</summary>
+    public string? CoverageEarlierText => IsCoverageEarlier && Coverage is { IsEmpty: false } ? "This coverage is from before the rerun." : null;
 
     /// <summary>"Failed tests", shown when some were read.</summary>
     public bool HasFailedTests => FailedTests.Count > 0;
@@ -211,25 +228,46 @@ public sealed partial class RunTestsViewModel : ObservableObject, IDisposable
 
     /// <summary>
     /// Shows <paramref name="runId"/>'s results: another run clears what was shown and reads both; the same run reads
-    /// nothing (a refresh of the list), except once when it was read while running and has finished since. That one read
-    /// is the only one a poll starts (the row's update calls this): it happens once per run, never again.
+    /// nothing (a refresh of the list), except once for each attempt that ends after the results were read: the one that
+    /// was going then, or a rerun's. Those are the only reads a poll starts (the row's update calls this).
     /// </summary>
-    public void Show(int? runId, bool isActive)
+    /// <param name="runId">The run shown; null: none.</param>
+    /// <param name="isActive">It is going.</param>
+    /// <param name="finishedAt">When it ended: a later end is another attempt's, also when no poll saw it going.</param>
+    public void Show(int? runId, bool isActive, DateTimeOffset? finishedAt)
     {
-        if (runId == _runId)
+        if (runId is not null && runId == _runId)
         {
-            if (runId is not null && _readWhileActive && !isActive)
+            if (!IsRunActive && (isActive || finishedAt > _finishedAt))
             {
-                IsRunActive = false;
-                StartBoth();
+                _attempt++;
+                _readAtTheEnd = true;
+                RaiseTests();
+                RaiseCoverage();
             }
 
+            IsRunActive = isActive;
+            if (!isActive)
+            {
+                _finishedAt = finishedAt < _finishedAt ? _finishedAt : finishedAt;
+                if (_readAtTheEnd)
+                {
+                    StartBoth();
+                }
+            }
+
+            return;
+        }
+
+        if (runId == _runId)
+        {
             return;
         }
 
         TestsLoad.Stop();
         CoverageLoad.Stop();
         _runId = runId;
+        _finishedAt = finishedAt;
         CoverageTree.ResetFilter();
         Tests = null;
         Coverage = null;
@@ -287,7 +325,8 @@ public sealed partial class RunTestsViewModel : ObservableObject, IDisposable
     private void StartTests()
     {
         var run = _runId!.Value;
-        _readWhileActive = IsRunActive;
+        var attempt = _attempt;
+        _readAtTheEnd = IsRunActive;
         var connection = _connection();
         TestsLoad.Start(
             ct => RunTestRules.ReadTestsAsync(connection, run, RunTestRules.MaxFailedShown, ct, nameRuns: true),
@@ -295,7 +334,9 @@ public sealed partial class RunTestsViewModel : ObservableObject, IDisposable
             {
                 if (_runId == run)
                 {
+                    _testsAttempt = attempt;
                     Tests = tests;
+                    RaiseTests();
                     SetFailed(tests.Failed);
                     _fetched?.Invoke(run);
                 }
@@ -306,6 +347,7 @@ public sealed partial class RunTestsViewModel : ObservableObject, IDisposable
     private void StartCoverage()
     {
         var run = _runId!.Value;
+        var attempt = _attempt;
         var connection = _connection();
         CoverageLoad.Start(
             ct => RunTestRules.ReadCoverageAsync(connection, run, modules: true, ct),
@@ -313,7 +355,9 @@ public sealed partial class RunTestsViewModel : ObservableObject, IDisposable
             {
                 if (_runId == run)
                 {
+                    _coverageAttempt = attempt;
                     Coverage = coverage;
+                    RaiseCoverage();
                     _fetched?.Invoke(run);
                 }
             },
@@ -342,6 +386,7 @@ public sealed partial class RunTestsViewModel : ObservableObject, IDisposable
 
     private void RaiseTests()
     {
+        OnPropertyChanged(nameof(CurrentTests));
         OnPropertyChanged(nameof(TestsTab));
         OnPropertyChanged(nameof(TotalsLine));
         OnPropertyChanged(nameof(TestRuns));
@@ -358,6 +403,7 @@ public sealed partial class RunTestsViewModel : ObservableObject, IDisposable
     private void RaiseCoverage()
     {
         OnPropertyChanged(nameof(CoverageTab));
+        OnPropertyChanged(nameof(CoverageEarlierText));
         OnPropertyChanged(nameof(CoverageTotals));
         OnPropertyChanged(nameof(HasCoverageTotals));
         OnPropertyChanged(nameof(HasCoverageModules));

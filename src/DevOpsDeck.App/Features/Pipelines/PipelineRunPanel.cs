@@ -384,5 +384,6 @@ public sealed partial class PipelineRunPanel : ObservableObject, IDisposable
     {
         OnPropertyChanged(nameof(Error));
         OnPropertyChanged(nameof(Status));
+        Detail.Top.RefreshRead();
     }
 }

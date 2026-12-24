@@ -3,6 +3,7 @@ using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Connection;
+using DevOpsDeck.App.Shared.Design;
 using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Shared.Lists;
 using DevOpsDeck.App.Shared.Panes;
@@ -90,11 +91,16 @@ public sealed partial class PipelineDetailViewModel : ObservableObject, IPaneRef
     /// <summary>While Run new reads the pipeline: "Reading … for Run new…".</summary>
     public string? RunNewPreparing => _runNew.Preparing;
 
-    /// <summary>Under Run new for a paused pipeline: the run will wait; else null (a disabled one's button says why it is off).</summary>
-    public string? RunNewWarning => Selected?.Summary is { QueueState: PipelineQueueState.Paused } ? PipelineListRules.PausedRunNewWarning : null;
+    /// <summary>What needs attention first: that it is paused or disabled; else null.</summary>
+    public PaneAttention? Attention => Selected?.Summary is { } pipeline
+        ? PaneAttention.Of(pipeline.QueueState == PipelineQueueState.Paused ? StatusKind.Waiting : StatusKind.Neutral, [PipelineListRules.QueueStateText(pipeline.QueueState)])
+        : null;
 
-    /// <summary>What the pane says of a paused or disabled pipeline, else null.</summary>
-    public string? QueueStateText => Selected?.Summary is { } pipeline ? PipelineListRules.QueueStateText(pipeline.QueueState) : null;
+    /// <summary>The latest read of the list or of the recent runs failed: the time in the header stands out.</summary>
+    public bool IsReadOld => HasSelection && (_panel.LastReadFailed || Recent.Failed);
+
+    /// <summary>The pane's own line of More.</summary>
+    public IReadOnlyList<MenuEntry> More => HasSelection ? [MenuEntry.For(OpenAction)] : [];
 
     /// <summary>The selected pipeline's folder, as its group is titled.</summary>
     public string FolderText => Selected is { } row ? PipelineListRules.FolderTitle(row.Folder) : string.Empty;
@@ -189,9 +195,10 @@ public sealed partial class PipelineDetailViewModel : ObservableObject, IPaneRef
     // The pane's facts and actions follow the selected row (a refresh updates it in place).
     private void Shown()
     {
-        OnPropertyChanged(nameof(QueueStateText));
+        OnPropertyChanged(nameof(Attention));
+        OnPropertyChanged(nameof(More));
+        RefreshRead();
         OnPropertyChanged(nameof(FolderText));
-        OnPropertyChanged(nameof(RunNewWarning));
         _bound.Refresh();
     }
 
@@ -253,9 +260,13 @@ public sealed partial class PipelineDetailViewModel : ObservableObject, IPaneRef
             _ => RecentChanged());
     }
 
+    /// <summary>The list was read again, or could not be.</summary>
+    internal void RefreshRead() => OnPropertyChanged(nameof(IsReadOld));
+
     private void RecentChanged()
     {
         OnPropertyChanged(nameof(NoRecentRunsText));
+        RefreshRead();
     }
 
     private Task OpenRunAsync(object value)

@@ -99,6 +99,9 @@ public sealed partial class PipelineListPanel : ObservableObject, IDisposable
 
     public string? Error => _lease?.Value.Error;
 
+    /// <summary>The latest read of the list failed.</summary>
+    internal bool LastReadFailed => Lists?.Source.LastError is not null;
+
     public IRelayCommand RefreshCommand { get; }
 
     /// <summary>The time rows are aged against.</summary>
@@ -311,6 +314,7 @@ public sealed partial class PipelineListPanel : ObservableObject, IDisposable
     {
         OnPropertyChanged(nameof(Status));
         OnPropertyChanged(nameof(Error));
+        Detail.RefreshRead();
     }
 
     // A folder's rows, kept by id and updated in place (a new folder's too: the differ only creates it).

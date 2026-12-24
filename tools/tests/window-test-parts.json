@@ -68,6 +68,7 @@
     "ActionFormDialogTests",
     "ActionRowKeysTests",
     "ApprovalPaneViewTests",
+    "PipelineRunPaneTopViewTests",
     "BacklogGroupHeaderLayoutTests",
     "DetailPiecesLayoutTests",
     "DiffFindKeysTests",

@@ -69,6 +69,9 @@ public sealed partial class PipelineRunLists : ConnectionList<PipelineRunList>, 
         return _shared.Acquire(connection, () => new PipelineRunLists(connection, sync, settings));
     }
 
+    /// <inheritdoc />
+    public (DateTimeOffset? At, bool Failed) LastRead => (Source.LastUpdated, Source.LastError is not null);
+
     /// <summary>How many days of failures a read asks for: the chosen ones.</summary>
     public int Days => _settings.Current.PipelineRunOptions.FailedDays;
 

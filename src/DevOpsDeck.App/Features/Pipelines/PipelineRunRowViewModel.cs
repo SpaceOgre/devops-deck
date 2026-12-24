@@ -308,9 +308,6 @@ public sealed partial class PipelineRunRowViewModel(int id) : FetchedRow, IPaneS
         }
 
         var answered = approvals.Max(s => s.ApprovalAnsweredAt);
-        var working = approvals.Any(s => s.State == StageState.Running && s.Name.StartsWith("Deploy", StringComparison.OrdinalIgnoreCase))
-            ? "deploying"
-            : "running";
-        return $"waited {wait} for approval, {working} for {PipelineRunRules.Duration(answered, null, now)}";
+        return $"waited {wait} for approval, running for {PipelineRunRules.Duration(answered, null, now)}";
     }
 }

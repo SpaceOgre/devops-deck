@@ -58,8 +58,17 @@ change of organisation forget them. Not offered on a running run or on the Pipel
 
 ## The run pane
 
-- A header with the state, the facts, the pull request it validates and the actions, then three tabs
-  (`RunPaneTab.cs`): **Stages**, [Tests and Coverage](run-logs-and-tests.md#tests).
+- At the top (`PipelineRunPaneTop`): the header, the box, one row of actions, the facts (the pull request it validates,
+  the commit, the build id); then three tabs (`RunPaneTab.cs`): **Stages** (with how many),
+  [Tests and Coverage](run-logs-and-tests.md#tests).
+- **The box** (`RunAttention`) says at most three lines, the first giving colour and button: failed tests (**Show the
+  tests**), failed jobs (**Show the job**), a rejected approval, another check, a failure the app cannot explain. A run
+  still going has one only while it waits for an approval; a succeeded or cancelled run has none. It is made of what
+  the pane reads anyway: no request of its own. Test results read before the run was rerun are not said.
+- **The row**: Rerun failed jobs (Retry stage, Retry jobs) first, or Cancel run while it goes; Run new; the rest in
+  More. Why one is off stands under the row.
+- The time in the header stands out when the list, the stages or a kept run could not be read, or when a run still
+  going is much older than its list. A finished run does not get old.
 - **The result is shown as Azure DevOps gives it** ("Failed" also for a rejected run); a stage that a check stopped
   says that.
 - The tab and each tab's scroll place are kept per run (`RunPaneMemory`). A refresh, a poll and F5 never change the
@@ -67,7 +76,8 @@ change of organisation forget them. Not offered on a running run or on the Pipel
 - **Tests and Coverage are read when a run is selected, not when their tab is first shown**: the labels need the
   numbers. Switching tabs reads nothing.
 - j/k walk the shown tab's links after the pull request's.
-- The times line keeps waiting for approval apart from working. Stages that wait side by side count once.
+- The times line keeps waiting for approval apart from working, which is always "running", whatever the stage's name:
+  a team may call it anything. Stages that wait side by side count once.
 - Expand and collapse all work on the shown tab's groups ("more jobs", the coverage tree), and a hidden cursor goes to
   the nearest visible row.
 
@@ -165,7 +175,9 @@ never one per pipeline.
 
 - **Running and queued counts have no request of their own**: the runs the app already holds, plus the
   latest run. The tooltip says "at least".
-- The queue state decides before any read: a disabled pipeline's Run new is off, a paused one's has a warning.
+- The queue state decides before any read: a disabled pipeline's Run new is off. The pane's box says that a pipeline is
+  paused or disabled and what that means for a new run.
+- The pane's top is the run pane's: header (the latest run's state, id, folder), box, Run new and More.
 - **Typing in the filter sends no request**: the first match is selected at once, but its runs are read only when the
   box has been still (`PipelineListPanel.FilterQuiet`). A row the user picks is read at once.
 - The pane's recent runs are read when a pipeline is selected, on Refresh, after Run new, and when a refresh shows
@@ -205,7 +217,9 @@ with a dry run first.
   `PipelineRunRules.Stages` (then the stage version), `PipelineRunRowViewModel.Update`, the views, the fixtures.
 - **The selection rule**: `PipelineRunRules.IsReplaced` and `Select`, the `minTime` the finished call sends,
   `PipelineRunRulesTests`, `RequestCountTests`.
-- **A new action**: [the list](actions.md#a-new-action), in `PipelineRunDetailViewModel` and `PipelineKeyboard`.
+- **A new action**: [the list](actions.md#a-new-action), in `PipelineRunDetailViewModel` and `PipelineKeyboard`, as a
+  button of the row or in `PipelineRunPaneTop.More`; `PipelineRunPaneTopTests` fails while it is in neither.
+- **What the box says**: `RunAttention`, `PipelineRunPaneTopTests`, `PipelineRunPaneTopViewTests`.
 - **A stopped or unexplained stage's words**: `StageCheckSnapshot`, `StageUnexplained`, `StoppedStageRulesTests`,
   `StageCacheAndShapeTests`.
 - **The project call, window or hide-list**: `ProjectPipelineRunRules`, `PipelineRunQuery`, `PipelineRunSettings`,
