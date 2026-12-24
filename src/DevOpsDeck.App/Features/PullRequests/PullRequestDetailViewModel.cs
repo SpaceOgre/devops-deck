@@ -1366,6 +1366,7 @@ public sealed partial class PullRequestDetailViewModel : ObservableObject, IPane
         FileDiff.Dispose();
         CommitDiff.Dispose();
 
+        _lists.Shows(this, null);
         if (_keptRow is not null)
         {
             _keptRow.KeepDetailsOnRefresh = false;
@@ -1395,6 +1396,7 @@ public sealed partial class PullRequestDetailViewModel : ObservableObject, IPane
         }
 
         _keptRow = value;
+        _lists.Shows(this, value?.Id);
         if (value is not null)
         {
             value.KeepDetailsOnRefresh = true;

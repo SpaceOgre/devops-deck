@@ -41,6 +41,19 @@ public sealed partial class AllPullRequestLists : ConnectionList<PullRequestList
         RowsChanged?.Invoke(this, EventArgs.Empty);
     }
 
+    /// <summary>Shows a pull request just read by id in its row, when the list has one; one that is closed leaves it.</summary>
+    internal void Show(PullRequestById read, IReadOnlyList<string>? tags)
+    {
+        var id = read.PullRequest.PullRequestId;
+        if (Rows.FirstOrDefault(r => r.Id == id) is not { } held)
+        {
+            return;
+        }
+
+        PullRequestRows.Put(Rows, id, read.Details.Snapshot.State == PullRequestState.Active ? read.RowIn(PullRequestGroup.AllActive, held.Snapshot, tags) : null, Now);
+        RowsChanged?.Invoke(this, EventArgs.Empty);
+    }
+
     /// <summary>Raised once a refresh is applied to <see cref="Rows"/>: the moment to keep a selection.</summary>
     public event EventHandler? RowsChanged;
 

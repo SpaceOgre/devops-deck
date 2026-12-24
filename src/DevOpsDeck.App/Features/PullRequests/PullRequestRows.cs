@@ -7,9 +7,35 @@ namespace DevOpsDeck.App.Features.PullRequests;
 internal static class PullRequestRows
 {
     /// <summary>
+    /// Shows <paramref name="pr"/>, read at <paramref name="now"/>, as the row of <paramref name="id"/>, newest first; null takes
+    /// that row away. The other rows are left as they are.
+    /// </summary>
+    public static void Put(ObservableCollection<PullRequestRowViewModel> rows, int id, PullRequestSnapshot? pr, DateTimeOffset now)
+    {
+        var others = rows.Where(r => r.Id != id).Select(r => r.Snapshot!);
+        IReadOnlyList<PullRequestSnapshot> shown = pr is null
+            ? [.. others]
+            : [.. others.Append(pr).OrderByDescending(p => p.CreatedAt ?? DateTimeOffset.MinValue).ThenByDescending(p => p.Id)];
+        KeyedListDiffer.ApplyRows(
+            rows,
+            shown,
+            row => row.Id,
+            item => item.Id,
+            key => new PullRequestRowViewModel(key),
+            (row, item) =>
+            {
+                if (row.Id == id)
+                {
+                    row.Update(item, now);
+                    row.RecordFetch(now);
+                }
+            });
+    }
+
+    /// <summary>
     /// Updates <paramref name="rows"/> in place from <paramref name="items"/>, each stamped with
     /// <paramref name="fetchedAt"/>; with <paramref name="keepOutdated"/>, not a row whose details are kept from an earlier
-    /// read (its checks are as old as that read).
+    /// read (its checks are as old as that read, which is what a row whose details the list kept is stamped with).
     /// </summary>
     public static void Apply(
         ObservableCollection<PullRequestRowViewModel> rows,
@@ -26,7 +52,11 @@ internal static class PullRequestRows
             (row, pr) =>
             {
                 row.Update(pr, now);
-                if (!keepOutdated || !row.DetailsOutdated)
+                if (pr.DetailsReadAt is { } readAt)
+                {
+                    row.RecordFetch(readAt);
+                }
+                else if (!keepOutdated || !row.DetailsOutdated)
                 {
                     row.RecordFetch(fetchedAt);
                 }

@@ -3,6 +3,7 @@ using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using DevOpsDeck.App.Shared.Access;
 using DevOpsDeck.App.Shared.Connection;
+using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Shared.Lists;
 using DevOpsDeck.App.Shared.Sync;
 
@@ -14,7 +15,7 @@ namespace DevOpsDeck.App.Features.PullRequests;
 /// instance per connection through <see cref="Acquire"/> (a <see cref="ConnectionShared{T}"/> lease), so the Pull
 /// requests page and the home page never poll the same data twice.
 /// </summary>
-public sealed partial class PullRequestLists : ObservableObject, ISharedSources, IPullRequestDetailHost
+public sealed partial class PullRequestLists : ObservableObject, ISharedSources, IPullRequestDetailHost, IDisposable
 {
     public static readonly TimeSpan VisibleInterval = TimeSpan.FromSeconds(45);
     public static readonly TimeSpan BackgroundInterval = TimeSpan.FromMinutes(5);
@@ -22,17 +23,22 @@ public sealed partial class PullRequestLists : ObservableObject, ISharedSources,
     private static readonly ConnectionShared<PullRequestLists> _shared = new();
 
     private readonly TimeProvider _time;
+    private readonly PullRequestDetailReads _details;
+    private readonly ListSightings _sightings;
 
     private PullRequestLists(ActiveConnection connection, SyncEngine sync)
     {
         Connection = connection;
         _time = sync.Time;
+        _details = PullRequestDetailReads.For(connection, sync.Time);
+        _sightings = ListSightings.For(connection);
+        _sightings.RunsChanged += OnRunsChanged;
         var defaults = RepositoryDefaultBranches.For(connection, sync);
         CreatedSource = sync.Create(
             new SyncSourceOptions(LoadPullRequests.CreatedByMeKey(connection), VisibleInterval, BackgroundInterval) { Area = AccessArea.PullRequests },
             connection.CacheKey,
             PullRequestsJsonContext.Default.PullRequestList,
-            ct => LoadPullRequests.CreatedByMeAsync(connection, defaults, ct),
+            ct => LoadPullRequests.CreatedByMeAsync(connection, defaults, notificationOnly: false, ct, _details),
             () => connection.Http.LastRateLimit,
             ct => LoadPullRequests.CreatedByMeAsync(connection, null, notificationOnly: true, ct));
         ReviewingSource = sync.Create(
@@ -110,6 +116,62 @@ public sealed partial class PullRequestLists : ObservableObject, ISharedSources,
         return _shared.Acquire(connection, () => new PullRequestLists(connection, sync));
     }
 
+    /// <summary>Refreshes both lists with everything they show, also what is kept of my own pull requests: F5 and Refresh.</summary>
+    public void RefreshAll()
+    {
+        _details.OutdateAll();
+        RefreshNow();
+    }
+
+    public void Shows(object pane, int? id) => _details.Shows(pane, id);
+
+    /// <summary>
+    /// Shows a pull request just read by id in the group it belongs in now (<see cref="PullRequestById.Group"/>), and in no
+    /// other. The other rows wait for the next refresh, except when one is on its way: it may have read the pull request
+    /// from before, so the lists are read again after it.
+    /// </summary>
+    internal void Show(PullRequestById read, IReadOnlyList<string>? tags)
+    {
+        var id = read.PullRequest.PullRequestId;
+        _details.Outdate(id);
+        var held = Find(id);
+        // One in the reviewing list without me as a reviewer by name (a team is) stays there.
+        var group = read.Group ?? (held is { Group: not PullRequestGroup.CreatedByMe } ? read.ReviewGroup : null);
+        var row = group is { } mine ? read.RowIn(mine, held, tags) : null;
+        var changes = false;
+        foreach (var (source, rows, own) in new[]
+        {
+            (CreatedSource, CreatedByMe, PullRequestGroup.CreatedByMe),
+            (ReviewingSource, NeedsMyReview, PullRequestGroup.NeedsMyReview),
+            (ReviewingSource, Other, PullRequestGroup.Other),
+        })
+        {
+            // A list not read yet has no rows to stand among: its first read brings the pull request.
+            if (source.LastUpdated is not null && (row?.Group == own || rows.Any(r => r.Id == id)))
+            {
+                PullRequestRows.Put(rows, id, row?.Group == own ? row : null, Now);
+                changes = true;
+            }
+        }
+
+        if (changes)
+        {
+            RowsChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    /// <summary>Called when the last lease lets go (<see cref="ConnectionShared{T}"/>).</summary>
+    public void Dispose() => _sightings.RunsChanged -= OnRunsChanged;
+
+    // A run of a pull request started or finished in a run list: its checks are read again with the next refresh.
+    private void OnRunsChanged(object? sender, IReadOnlyList<RunSighting> runs)
+    {
+        foreach (var run in runs.Where(r => r.Known || !r.Run.Finished))
+        {
+            _details.Outdate(run.Run.PullRequestId);
+        }
+    }
+
     /// <summary>Refreshes both lists now.</summary>
     public void RefreshNow()
     {
@@ -124,6 +186,7 @@ public sealed partial class PullRequestLists : ObservableObject, ISharedSources,
     public void RefreshFor(PullRequestRowViewModel row)
     {
         ArgumentNullException.ThrowIfNull(row);
+        _details.Outdate(row.Id);
         // A row read by id (a tab beside) is in the group Other whichever list holds it, so every list is asked.
         if (row.Group is PullRequestGroup.AllActive or PullRequestGroup.Other)
         {

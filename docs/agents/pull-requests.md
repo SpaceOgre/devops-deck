@@ -176,7 +176,7 @@ change of those numbers is a decision.
   Abandoned are leased only while shown, so they do not poll otherwise.
 - **Details for the rows shown** in Needs my review and Created by me, at most 50, six at a time, after the lists:
   threads, statuses, policy evaluations. A failed one fails that refresh: the old list stays and the error shows above
-  it.
+  it. Created by me reads less at a poll: [Details kept between refreshes](#details-kept-between-refreshes).
 - **On selection**: the linked work items (with those mentioned, in one batch), the threads when the list had none,
   the description when the list's was cut (Azure DevOps cuts it at 400 characters), mentioned pull requests no list
   holds.
@@ -186,6 +186,42 @@ change of those numbers is a decision.
   list's row does not bring, the opened tabs' reads, and an open file or commit only when that read failed, since what
   was read is fixed by its commit ids. The list's refresh reloads the selected row first, and the pane leaves what was
   started since F5's mark (`SelectionLoad.StartedSince`).
+
+### Details kept between refreshes
+
+`PullRequestDetailReads` (one per connection, in memory) keeps the threads, statuses and evaluations last read of each of
+**my own** pull requests. A poll reads them again only when
+
+- the list's row differs: title, votes and reviewers, a push, draft, auto-complete, merge result, tags (`RowOf`);
+- they would get older than five minutes before the next poll (`MaxAge`);
+- a pane or a shown tab has the pull request (`IPullRequestDetailHost.Shows`);
+- something outdated them: F5 and Refresh (`PullRequestLists.RefreshAll`), a write to it, a run of it that a run list
+  saw start or finish (`ListSightings`).
+
+What moves by itself is read at every poll all the same (`Moving`): statuses and evaluations while a check runs, or waits
+with a run or for a posted status, and the statuses of one in the merge queue. The list says nothing about **comments and
+finished checks**, so:
+
+- **Needs my review is always read whole.** It waits for me, and nothing in it may be a minute late.
+- On my own, a new comment (the count on the row and the "Activity" notification) can show up to five minutes late while
+  the window is seen, as it always could while it is hidden. A hidden window's notification read uses nothing kept.
+- A failed read is not kept. Actions on a check are off while a row's details are kept ones (`DetailsOutdated`), until the
+  pane's own read is in; votes, draft and auto-complete are checked on the list's row, read at every poll.
+- A row with kept details has `PullRequestSnapshot.DetailsReadAt`: it is stamped with that time, not the list's, and a
+  pane that selects it reads its own (`NeedsDetails`), as does a tab beside.
+
+The phone passes no `PullRequestDetailReads` and reads everything, as before.
+
+### After a write
+
+- **From the page**: the list the row came from is read again (`PullRequestLists.RefreshFor`).
+- **From a pull request beside**: it is read by id once (`WrittenPullRequests`), for the tab and for its row in every
+  running list, in the group it now belongs in, or out of them when it is closed. The other rows wait for their next
+  refresh, and the list's "Updated" does not move. A list whose refresh was on its way is read once more after it, as that
+  answer may be from before the write. When the read by id fails, the lists are read instead.
+- **Writes that change other rows at once** still read a whole list: any write to a pull request that is in the merge
+  queue, was in it or joined it (auto-complete, priority, a vote) reads the queue while its page shows
+  (`WrittenPullRequests.Read`), and Reactivate reads the active and abandoned lists.
 
 ### Details of one selected row
 

@@ -167,6 +167,12 @@ public sealed record PullRequestSnapshot(
     [JsonIgnore]
     internal Lazy<IReadOnlyList<PullRequestThread>>? ListedThreads { get; init; }
 
+    /// <summary>
+    /// Set when the list kept the details of an earlier read (<see cref="PullRequestDetailReads"/>): when their oldest part was
+    /// read. Null when they were all read with the list, or none were. A pane never shows kept ones as its own: it reads them.
+    /// </summary>
+    public DateTimeOffset? DetailsReadAt { get; init; }
+
     // Eligibility is established by a live read, never by a restored disk snapshot.
     internal bool IsConfirmedActive { get; init; }
 
