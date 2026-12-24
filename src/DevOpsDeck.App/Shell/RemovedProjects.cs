@@ -4,7 +4,7 @@ using DevOpsDeck.App.Shared.Items;
 namespace DevOpsDeck.App.Shell;
 
 /// <summary>
-/// What the window does when a project is added or removed (<c>ConnectionService.ProjectsChanged</c>). The first project, its
+/// What the window does when a project is removed (<c>ConnectionService.ProjectsChanged</c>); one added closes nothing. The first project, its
 /// pages and its tabs stay. What is open of a project that is gone closes: it would go on reading, and store again what was
 /// deleted with the project.
 /// </summary>

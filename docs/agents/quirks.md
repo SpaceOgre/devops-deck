@@ -796,7 +796,7 @@ only when `AdoOrganization.Owns` says so. Each form, and whether Microsoft docum
 | any other page of the organisation (releases, settings, the project's home) | the browser | |
 | another organisation, another or a look-alike host (`dev.azure.com.evil.test`, `evil-dev.azure.com`), `http`, another port, user info (`user@dev.azure.com`, `dev.azure.com@evil.test`) | the browser; never read with the token | the token rule (`AdoOrganization.Owns`, unchanged) |
 | the organisation's own host with an escaped slash or backslash (`%2F`, `%5C`) in the path | the browser (it would turn one segment into two) | |
-| another project of the organisation (by name or id) | the browser, the result naming the project | [A work item of another project](work-items-sprints.md#a-work-item-of-another-project) |
+| another project of the organisation (by name or id) | the browser, the result naming the project, unless the app [works with it too](projects.md#a-link-to-a-project-that-is-not-chosen) | [A work item of another project](work-items-sprints.md#a-work-item-of-another-project) |
 
 Not checked against Azure DevOps: any of the assumed forms above, the `visualstudio.com` forms with an organisation
 whose primary URL is the other one, and what a work item `workitemsbatch` answers for an id the token cannot read

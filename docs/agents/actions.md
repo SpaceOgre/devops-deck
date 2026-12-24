@@ -13,7 +13,8 @@ review checks the plain words with the setting off.
 
 - **Under the title**, whatever the setting: `ActionRequest.Subject` (a form's `ActionForm.ShownSubject`, null when its
   title already says it), and `SubjectCode` in monospace above it (a line comment's line). Then the warning, the
-  consequence, a form's facts and choices, and the message box.
+  consequence, a form's facts and choices, and the message box. While the app works with several projects, a line under the
+  subject [names the action's](projects.md#items-links-and-writes).
 - **The technical block** is the requests only (method, address, content type, body; a local action's names of what it
   deletes, such as the token's key name). `ConfirmDialog` builds it only while it shows (`Details` is
   `ActionPipeline.PendingRequestText`, null otherwise, drawn through `DetailsTemplate`), so with the setting off nothing

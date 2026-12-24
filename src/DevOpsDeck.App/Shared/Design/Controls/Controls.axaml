@@ -1950,6 +1950,8 @@
                                                  IsVisible="{TemplateBinding SubjectCode, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                             <TextBlock Name="PART_Subject" Text="{TemplateBinding Subject}" TextWrapping="Wrap"
                                        IsVisible="{TemplateBinding Subject, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                            <TextBlock Name="PART_Project" Classes="secondary" Text="{TemplateBinding Project}" TextWrapping="Wrap"
+                                       IsVisible="{TemplateBinding Project, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                             <Border Background="{DynamicResource Surface.App}"
                                     BorderBrush="{DynamicResource Status.Waiting.Foreground}"
                                     BorderThickness="1"

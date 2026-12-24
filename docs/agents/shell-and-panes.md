@@ -757,8 +757,8 @@ see [Work items](work-items-sprints.md#work-items)). What it shows, above the co
   address with `view=logs&j=…` opens the run, not the job (the job's id is a GUID and the run pane opens jobs by name).
   A commit, a pipeline (`definitionId`) or any other page of the organisation: one result that opens the address in the
   browser and says why. A link to **another project** of the organisation: the browser, the result naming the project
-  ("In project Other Project, not Sample Project"), because every kind reads by id within the connected project (pull
-  requests and runs under `{project}`, a work item's type states under `{project}`). A link to **another organisation or
+  ("In project Other Project, not Sample Project") and the notice [offering to add it](projects.md#a-link-to-a-project-that-is-not-chosen), because every kind reads by id within
+  the connected project (`{project}`, also a work item's type states). A link to **another organisation or
   any other host** (a look-alike, `http`, another port, user info): "Not this connection's organisation: Enter opens it
   in the browser", decided by `AdoOrganization.Owns` (not widened); nothing is ever requested for it.
 - **An id**: `#123` a work item, `!123` a pull request, `123` both (two results, the work item first), `run 123`

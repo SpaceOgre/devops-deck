@@ -86,6 +86,7 @@ public class SecondProjectItemsTests
         await Assert.That(tab!.Connection).IsSameReferenceAs(other);
         await Assert.That(tab.StartAction(write)).IsTrue();
         await Assert.That((await actions.WhenConfirmingAsync()).Connection).IsSameReferenceAs(other);
+        await Assert.That(actions.Pending!.ShownProject).IsEqualTo("Project: Sample Project");
         actions.Comment = write == "new-comment" ? "Looks good to me" : string.Empty;
         await Assert.That(setup.Writes).IsEmpty();
         switch (change)
