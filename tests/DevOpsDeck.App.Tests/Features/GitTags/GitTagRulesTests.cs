@@ -55,6 +55,27 @@ public class GitTagRulesTests
     }
 
     [Test]
+    public async Task Passed_is_said_only_when_every_run_since_the_commit_was_read()
+    {
+        // A failed run of it may be older than the oldest that was read.
+        await Assert.That(CommitBuild.Of(Commit, _at, new BranchRuns([Run(5, 41, BuildResult.Succeeded)], IsAll: false)).State).IsEqualTo(CommitBuildState.NotRead);
+        await Assert.That(CommitBuild.Of(Commit, _at, new BranchRuns([Run(5, 41, BuildResult.Succeeded), Run(-5, 41, BuildResult.Failed) with { SourceVersion = "b" }], IsAll: false)).State)
+            .IsEqualTo(CommitBuildState.Passed);
+        // One that failed is said all the same.
+        await Assert.That(CommitBuild.Of(Commit, _at, new BranchRuns([Run(5, 41, BuildResult.Failed)], IsAll: false)).State).IsEqualTo(CommitBuildState.Failed);
+    }
+
+    [Test]
+    public async Task A_deploy_run_is_no_build_unless_a_push_starts_its_pipeline()
+    {
+        var deploy = Run(2, 51, BuildResult.Failed) with { Reason = BuildReason.Manual };
+        var deploys = new HashSet<int> { 51 };
+        await Assert.That(CommitBuild.Of(Commit, _at, new BranchRuns([deploy, Run(1, 41, BuildResult.Succeeded)], true, deploys)).State).IsEqualTo(CommitBuildState.Passed);
+        await Assert.That(CommitBuild.Of(Commit, _at, new BranchRuns([deploy], true, deploys)).State).IsEqualTo(CommitBuildState.None);
+        await Assert.That(CommitBuild.Of(Commit, _at, new BranchRuns([deploy, Run(1, 51, BuildResult.Succeeded)], true, deploys)).State).IsEqualTo(CommitBuildState.Failed);
+    }
+
+    [Test]
     public async Task The_words_name_the_pipeline_only_of_a_build_to_doubt()
     {
         var time = new FakeTimeProvider(_at.AddHours(2));

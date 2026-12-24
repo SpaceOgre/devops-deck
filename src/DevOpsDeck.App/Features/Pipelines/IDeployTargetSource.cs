@@ -26,16 +26,16 @@ public interface IDeployTargetSource
     Task RequireSameAsync(ActiveConnection connection, ApprovalSnapshot approval, CancellationToken cancellationToken);
 
     /// <summary>
-    /// What a new tag deploys, when it starts the pipelines that <paramref name="started"/> are runs of, and what is there
-    /// now. Empty when they deploy none of the profile's targets. Never throws for a failed read: what runs there is then
-    /// said to be not known.
+    /// What a new tag deploys, when it starts what <paramref name="started"/> did, and what is there now. When that is not
+    /// known and the profile deploys tags to production, every target it deploys tags
+    /// to: not known is never taken for harmless. Never throws for a failed read: what runs there is then said to be not known.
     /// </summary>
-    /// <param name="started">The runs an earlier tag started by itself.</param>
+    /// <param name="started">The runs an earlier tag started by itself; null when they do not say what a tag deploys.</param>
     /// <param name="tag">The new tag's name.</param>
     /// <param name="commit">The commit it is put on.</param>
     /// <param name="readNow">Reads the targets now, however lately they were read: right before the tag is created.</param>
     Task<IReadOnlyList<RunDeploy>> DeploysOfTagAsync(
-        ActiveConnection connection, IReadOnlyList<Build> started, string tag, string commit, bool readNow, CancellationToken cancellationToken);
+        ActiveConnection connection, IReadOnlyList<Build>? started, string tag, string commit, bool readNow, CancellationToken cancellationToken);
 }
 
 /// <summary>What a rerun of a run deploys.</summary>

@@ -87,6 +87,18 @@ public static class VersionTagChoices
         return notes;
     }
 
+    /// <summary>
+    /// The release branch that is there already for <paramref name="name"/>'s line while main is chosen: its version is then
+    /// usually tagged on that one. Null when there is none.
+    /// </summary>
+    public static string? CutBranch(string? branch, string name, IEnumerable<string> branches, VersioningSettings versioning)
+    {
+        ArgumentNullException.ThrowIfNull(branches);
+        return IsMain(branch, versioning) && VersionNames.TryParseTag(versioning.Tag, name) is { } version
+            ? branches.FirstOrDefault(b => LineOf(b, versioning) == version.Line)
+            : null;
+    }
+
     /// <summary>The branches a version is usually tagged on, first: main, then the release branches with the newest line first, then the rest by name.</summary>
     public static IReadOnlyList<string> Order(IEnumerable<string> branches, VersioningSettings versioning)
     {

@@ -307,13 +307,15 @@ public class ConfirmDialog : TemplatedControl
     }
 
     /// <summary>
-    /// Focuses the form's first control that takes the focus (a two-phase action starts on its choice, never on Confirm);
+    /// Focuses the form's first control that takes the focus (a two-phase action starts on its choice, never on Confirm), or
+    /// the one the form's view gives the class <c>first</c> (one that opens again with a new button above its fields);
     /// false when there is no form or nothing in it takes the focus.
     /// </summary>
     public bool FocusFirstChoice()
     {
-        var first = _form?.GetVisualDescendants().OfType<InputElement>()
-            .FirstOrDefault(e => e.Focusable && e.IsEffectivelyEnabled && e.IsEffectivelyVisible);
+        var all = _form?.GetVisualDescendants().OfType<InputElement>()
+            .Where(e => e.Focusable && e.IsEffectivelyEnabled && e.IsEffectivelyVisible).ToList() ?? [];
+        var first = all.FirstOrDefault(e => e.Classes.Contains("first")) ?? all.FirstOrDefault();
         return first?.Focus(NavigationMethod.Tab) == true;
     }
 
@@ -359,7 +361,10 @@ public class ConfirmDialog : TemplatedControl
         FormProperty.Changed.AddClassHandler<ConfirmDialog>((dialog, e) =>
             dialog.PseudoClasses.Set(":form", e.NewValue is not null));
         PrimaryTakesEnterProperty.Changed.AddClassHandler<ConfirmDialog>((dialog, e) =>
-            dialog.PseudoClasses.Set(":no-enter", !e.GetNewValue<bool>()));
+        {
+            dialog.PseudoClasses.Set(":no-enter", !e.GetNewValue<bool>());
+            dialog.UpdateCare();
+        });
         IsCommentMultilineProperty.Changed.AddClassHandler<ConfirmDialog>((dialog, e) =>
             dialog.PseudoClasses.Set(":multiline", e.GetNewValue<bool>()));
         OfferHeadingProperty.Changed.AddClassHandler<ConfirmDialog>((dialog, e) =>
@@ -592,6 +597,16 @@ public class ConfirmDialog : TemplatedControl
         _back = e.NameScope.Find<Button>(BackPart);
         _cancel = e.NameScope.Find<Button>(CancelPart);
         UpdatePreviewState();
+        UpdateCare();
+    }
+
+    // Where Enter does not confirm, half a double click does not either.
+    private void UpdateCare()
+    {
+        foreach (var button in new[] { _primary, _danger }.OfType<Button>())
+        {
+            CarefulPress.SetIsOn(button, !PrimaryTakesEnter);
+        }
     }
 
     private void UpdatePreviewState() => PseudoClasses.Set(":previewing", CanPreview && IsPreviewing);

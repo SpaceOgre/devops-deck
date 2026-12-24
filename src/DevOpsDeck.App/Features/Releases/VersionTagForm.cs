@@ -23,6 +23,7 @@ public sealed partial class VersionTagForm : TagForm
     private readonly ReleaseData _data;
     private readonly LoadVersionContents _contents;
     private readonly string? _wanted;
+    private readonly string _startBranch;
     private readonly SelectionLoad _tagsLoad = new();
     private readonly SelectionLoad _contentsLoad = new();
     private IReadOnlyList<RepositoryTag> _tags = [];
@@ -30,6 +31,10 @@ public sealed partial class VersionTagForm : TagForm
     private string? _chosen;
     private bool _isOther;
     private string? _contentsText;
+    private string? _nothingNew;
+    private string? _replaced;
+    private bool _isPicked;
+    private bool _hasAllTags = true;
 
     /// <param name="context">What it reads and sends with.</param>
     /// <param name="versioning">The profile's versioning.</param>
@@ -44,9 +49,10 @@ public sealed partial class VersionTagForm : TagForm
         _data = data ?? throw new ArgumentNullException(nameof(data));
         _contents = contents ?? throw new ArgumentNullException(nameof(contents));
         _wanted = wanted;
+        _startBranch = branch;
         _tagsLoad.PropertyChanged += (_, _) => Shown();
         _contentsLoad.PropertyChanged += (_, _) => Shown();
-        _tagsLoad.Start(ct => Reads.TagsAsync(VersionNames.LiteralPrefix(versioning.Tag), ct), ApplyTags, "Could not read the versions");
+        _tagsLoad.Start(ct => Reads.AllTagsAsync(VersionNames.LiteralPrefix(versioning.Tag), ct), ApplyTags, "Could not read the versions");
         Begin();
     }
 
@@ -74,8 +80,15 @@ public sealed partial class VersionTagForm : TagForm
             ? $"{taken.Name} exists already, on {TagCommit.Shorten(taken.CommitId)}: choose another name."
             : null;
 
+    protected override IReadOnlyList<string> CommitNotes => _nothingNew is null ? base.CommitNotes : [.. base.CommitNotes, _nothingNew];
+
     protected override IReadOnlyList<string> NameNotes =>
     [
+        .. _replaced is { } replaced ? [replaced] : Array.Empty<string>(),
+        .. _hasAllTags ? Array.Empty<string>()
+            : [$"Only {_tags.Count} tags were read, and there may be more: check that {TagName} is the version that comes next."],
+        .. VersionTagChoices.CutBranch(Branch.Branch, TagName, Branch.Names, _versioning) is { } cut
+            ? [$"{cut} is there already: {TagName} is usually tagged on it."] : Array.Empty<string>(),
         // It was offered as the next one by tags that were read earlier.
         .. _wanted is not null && TagName != _wanted && _tags.FirstOrDefault(t => t.Name == _wanted) is { } made
             ? [$"{made.Name} was created meanwhile, on {TagCommit.Shorten(made.CommitId)}."] : Array.Empty<string>(),
@@ -94,11 +107,11 @@ public sealed partial class VersionTagForm : TagForm
         var version = name["version:".Length..].Trim();
         if (Versions.Any(v => v.Name == version))
         {
-            Pick(version);
+            Choose(version);
         }
         else
         {
-            Pick(null);
+            Choose(null);
             OtherName = version;
         }
 
@@ -123,15 +136,20 @@ public sealed partial class VersionTagForm : TagForm
         base.Dispose(disposing);
     }
 
-    protected override void OnBranchChosen() => Offer(keep: false);
+    protected override void OnBranchChosen() => Offer();
 
     protected override void OnCommitChosen() => Count();
 
-    partial void OnOtherNameChanged(string value) => NameChanged();
-
-    private void ApplyTags(IReadOnlyList<RepositoryTag> tags)
+    partial void OnOtherNameChanged(string value)
     {
-        _tags = tags;
+        _replaced = null;
+        NameChanged();
+    }
+
+    private void ApplyTags((IReadOnlyList<RepositoryTag> Tags, bool IsAll) read)
+    {
+        var tags = read.Tags;
+        (_tags, _hasAllTags) = read;
         var dates = _data.Tags.GroupBy(t => t.ObjectId, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First().Date, StringComparer.Ordinal);
         _versions = VersionRules.NewestFirst(tags
             .Select(t => VersionNames.TryParseTag(_versioning.Tag, t.Name) is { } version
@@ -139,38 +157,54 @@ public sealed partial class VersionTagForm : TagForm
                 : null)
             .OfType<VersionTag>());
         Commit.ShowTags(tags);
-        Offer(keep: true);
-        if (_versions is [var newest, ..])
-        {
-            ReadStartedBy(newest.Name);
-        }
-
+        Offer();
+        ReadStartedBy([.. _versions.Select(v => v.Name)]);
         Count();
     }
 
-    // The branch's versions: the one the dialog was opened for when it is among them, else the first.
-    private void Offer(bool keep)
+    // The branch's versions: the one the dialog was opened for when it is among them, else the first. What the person typed
+    // stays; one they picked stays when this branch offers it, and is said when it does not.
+    private void Offer()
     {
-        if (_versions is not { } versions || Branch.Branch is not { } branch)
+        if (_versions is not { } versions)
         {
             Show([]);
             return;
         }
 
-        var offered = VersionTagChoices.For(branch, versions, _versioning);
-        if (!_isOther || !keep)
+        if (Branch.Branch is not { } branch)
         {
+            // The branch of the row it was opened on is gone: its version is kept, for the branch that is chosen instead.
+            if (_wanted is not null && !_isPicked && Branch.IsMissing(_startBranch))
+            {
+                (_isPicked, _isOther) = (true, true);
+                OtherName = _wanted;
+            }
+
+            Show([]);
+            NameChanged();
+            return;
+        }
+
+        var offered = VersionTagChoices.For(branch, versions, _versioning);
+        _replaced = null;
+        if (!(_isPicked && (_isOther || offered.Any(o => o.Name == _chosen))))
+        {
+            var before = _isPicked ? _chosen : null;
             _chosen = offered.FirstOrDefault(o => o.Name == _wanted)?.Name ?? (offered.Count > 0 ? offered[0].Name : null);
             _isOther = _chosen is null;
+            _isPicked = false;
+            _replaced = before is null ? null
+                : $"{before} is not a version that comes next on {branch}{(_chosen is null ? "." : $": {_chosen} is chosen instead.")}";
         }
 
         Show(offered);
         NameChanged();
     }
 
-    private void Pick(string? name)
+    private void Choose(string? name)
     {
-        (_isOther, _chosen) = (name is null, name ?? _chosen);
+        (_isPicked, _isOther, _chosen, _replaced) = (true, name is null, name ?? _chosen, null);
         Show(Branch.Branch is { } branch && _versions is { } versions ? VersionTagChoices.For(branch, versions, _versioning) : []);
         NameChanged();
     }
@@ -180,15 +214,15 @@ public sealed partial class VersionTagForm : TagForm
         Versions.Clear();
         foreach (var choice in offered)
         {
-            Versions.Add(new VersionButton(choice.Name, choice.IsNext, !_isOther && choice.Name == _chosen, new RelayCommand(() => Pick(choice.Name))));
+            Versions.Add(new VersionButton(choice.Name, choice.IsNext, !_isOther && choice.Name == _chosen, new RelayCommand(() => Choose(choice.Name))));
         }
 
-        Versions.Add(new VersionButton(null, false, _isOther, new RelayCommand(() => Pick(null))));
+        Versions.Add(new VersionButton(null, false, _isOther, new RelayCommand(() => Choose(null))));
     }
 
     private void Count()
     {
-        _contentsText = null;
+        (_contentsText, _nothingNew) = (null, null);
         _contentsLoad.Stop();
         if (_versions is not { } versions || Commit.Chosen is not { } commit)
         {
@@ -201,11 +235,20 @@ public sealed partial class VersionTagForm : TagForm
             return;
         }
 
+        if (Commit.ChosenTags.Contains(range.From.Name))
+        {
+            // It is that version itself: nothing to ask.
+            _contentsText = $"nothing new since {range.From.Name}";
+            return;
+        }
+
         _contentsLoad.Start(
             ct => _contents.RunAsync(_data with { Tags = versions }, range, ct),
             contents =>
             {
                 _contentsText = $"{VersionContentsWords.Of(contents).Summary} since {range.From.Name}";
+                _nothingNew = contents is { CommitCount: 0, MayHaveMoreCommits: false }
+                    ? $"There is nothing new since {range.From.Name}: {commit.ShortId} is in it already." : null;
                 Shown();
             },
             "Could not count what is in it");

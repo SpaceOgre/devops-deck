@@ -22,6 +22,11 @@
                 IsVisible="{Binding Rows.Count}">
             <ListBox Name="CommitList" ItemsSource="{Binding Rows}" SelectedItem="{Binding Highlighted, Mode=TwoWay}" MaxHeight="{StaticResource Size.MessageBox.Max}"
                      DoubleTapped="OnRowDoubleTapped" AutomationProperties.Name="{Binding Title}">
+                <ListBox.Styles>
+                    <Style Selector="ListBoxItem" x:DataType="t:TagCommitRow">
+                        <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+                    </Style>
+                </ListBox.Styles>
                 <ListBox.ItemTemplate>
                     <DataTemplate x:DataType="t:TagCommitRow">
                         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space.3}" ToolTip.Tip="{Binding Byline}">

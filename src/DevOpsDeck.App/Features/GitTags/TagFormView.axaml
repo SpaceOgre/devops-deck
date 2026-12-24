@@ -13,9 +13,10 @@
     <Panel>
         <t:TagCommitView Name="Chooser" DataContext="{Binding Commit}" IsVisible="{Binding IsOpen}" />
         <StackPanel Spacing="{StaticResource Space.3}" IsVisible="{Binding !Commit.IsOpen}">
-            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" IsVisible="{Binding OffersWithoutMessage}">
-                <Button Content="Create without the message" Command="{Binding CreateWithoutMessageCommand}" />
-            </StackPanel>
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.2}" IsVisible="{Binding OffersWithoutMessage}">
+                <Button Name="WithoutMessageButton" c:CarefulPress.IsOn="True" Content="Create without the message" Command="{Binding CreateWithoutMessageCommand}" />
+                <TextBlock Grid.Column="1" Classes="small secondary" Text="{Binding WithoutMessageNote}" TextWrapping="Wrap" VerticalAlignment="Center" />
+            </Grid>
             <Button Content="{Binding NewestText}" Command="{Binding TakeNewestCommand}" IsVisible="{Binding OffersNewest}" HorizontalAlignment="Left" />
 
             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.4}" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="{StaticResource Space.3}">
@@ -31,7 +32,7 @@
                 <TextBlock Grid.Row="2" Classes="small secondary" Text="Commit" Margin="{StaticResource Inset.FieldLabel}" />
                 <StackPanel Grid.Row="2" Grid.Column="1" Spacing="{StaticResource Space.1}">
                     <Button Name="CommitButton" Command="{Binding Commit.OpenCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                            ToolTip.Tip="Choose another commit" AutomationProperties.Name="{Binding Commit.Text}">
+                            ToolTip.Tip="Choose another commit" AutomationProperties.Name="{Binding Commit.FieldName}">
                         <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{StaticResource Space.2}">
                             <TextBlock Classes="mono" FontWeight="Normal" Text="{Binding Commit.Text}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                             <TextBlock Grid.Column="1" Classes="small muted" Text="newest" IsVisible="{Binding Commit.IsNewest}" VerticalAlignment="Center" />
@@ -54,8 +55,8 @@
                     <TextBlock Classes="small muted" Text="optional" />
                 </StackPanel>
                 <StackPanel Grid.Row="3" Grid.Column="1" Spacing="{StaticResource Space.1}">
-                    <TextBox Text="{Binding Message, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap" MaxLength="4000"
-                             MaxHeight="{StaticResource Size.MessageBox.Min}" AutomationProperties.Name="Message, optional" />
+                    <TextBox Text="{Binding Message, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap"
+                             MaxHeight="{StaticResource Size.MessageBox.Min}" Classes.first="{Binding IsAskedAgain}" AutomationProperties.Name="Message, optional" />
                     <TextBlock Classes="small muted" Text="{Binding MessageNote}" TextWrapping="Wrap" />
                 </StackPanel>
             </Grid>

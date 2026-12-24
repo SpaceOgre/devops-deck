@@ -34,21 +34,32 @@ public enum CommitBuildState
 /// <summary>The runs of a branch, as read for the commits' builds.</summary>
 /// <param name="Runs">Newest queued first.</param>
 /// <param name="IsAll">Whether the branch has no more runs than these.</param>
-public sealed record BranchRuns(IReadOnlyList<Build> Runs, bool IsAll)
+/// <param name="DeployPipelines">The pipelines the profile deploys with, by id.</param>
+public sealed record BranchRuns(IReadOnlyList<Build> Runs, bool IsAll, IReadOnlySet<int>? DeployPipelines = null)
 {
     /// <summary>How many runs are asked for: one request.</summary>
     public const int Top = 200;
 
     /// <summary>What a list of at most <see cref="Top"/> runs says.</summary>
-    public static BranchRuns Of(IReadOnlyList<Build> runs) => new(runs ?? throw new ArgumentNullException(nameof(runs)), runs.Count < Top);
+    public static BranchRuns Of(IReadOnlyList<Build> runs, IReadOnlySet<int>? deployPipelines = null) =>
+        new(runs ?? throw new ArgumentNullException(nameof(runs)), runs.Count < Top, deployPipelines);
 
     // Since when every run is among them: one queued later than the oldest cannot be missing.
     internal DateTimeOffset? Since => Runs.Count == 0 ? null : Runs.Min(r => r.QueueTime);
+
+    /// <summary>
+    /// The runs that build a commit. A deploy pipeline's do not, unless a push starts it: then it builds what it deploys.
+    /// </summary>
+    internal IEnumerable<Build> Builds => Runs.Where(r => r.Definition?.Id is not { } id || DeployPipelines?.Contains(id) != true
+        || Runs.Any(o => o.Definition?.Id == id && o.Reason is BuildReason.IndividualCI or BuildReason.BatchedCI));
+
+    /// <summary>Whether every run there is of a commit made at <paramref name="committed"/> is among them.</summary>
+    internal bool ReachesBackTo(DateTimeOffset? committed) => IsAll || (committed is { } at && Since is { } since && since < at);
 }
 
 /// <summary>
 /// One commit's build: the worst of the last finished runs of the pipelines that built it, so one that passed never hides
-/// one that failed.
+/// one that failed. It is called passed only when every run since the commit was read: an older one may have failed.
 /// </summary>
 /// <param name="State">What became of it.</param>
 /// <param name="Pipeline">The pipeline that says so.</param>
@@ -92,10 +103,10 @@ public sealed record CommitBuild(CommitBuildState State, string? Pipeline = null
             return NotRead;
         }
 
-        var own = runs.Runs.Where(r => string.Equals(r.SourceVersion, commitId, StringComparison.OrdinalIgnoreCase)).ToList();
+        var own = runs.Builds.Where(r => string.Equals(r.SourceVersion, commitId, StringComparison.OrdinalIgnoreCase)).ToList();
         if (own.Count == 0)
         {
-            return runs.IsAll || (committed is { } at && runs.Since is { } since && since < at) ? new(CommitBuildState.None) : NotRead;
+            return runs.ReachesBackTo(committed) ? new(CommitBuildState.None) : NotRead;
         }
 
         var last = own
@@ -123,7 +134,7 @@ public sealed record CommitBuild(CommitBuildState State, string? Pipeline = null
             }
         }
 
-        return From(last.MaxBy(r => r.Run.FinishTime).Run, CommitBuildState.Passed);
+        return !runs.ReachesBackTo(committed) ? NotRead : From(last.MaxBy(r => r.Run.FinishTime).Run, CommitBuildState.Passed);
     }
 
     private static CommitBuild From(Build run, CommitBuildState state) => new(state, run.Definition?.Name, run.FinishTime);

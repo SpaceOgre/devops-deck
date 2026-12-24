@@ -54,7 +54,7 @@ public static class TagVersion
                     ? null
                     : "The connection or its profile changed since this dialog opened. Close it and start again.",
                 context.Targets,
-                context.Actions.Confirm,
+                context.Actions.ConfirmCommand,
                 name => _ = context.Launcher.OpenAsync(VersionAddress.Url(connection, name)),
                 context.Time,
                 writes.Any(w => w.Refused && w.Scope == TokenScopes.TagMessages.Scope)),

@@ -1,4 +1,5 @@
 using DevOpsDeck.App.Shared.Connection;
+using DevOpsDeck.App.Shared.Profiles;
 using DevOpsDeck.AzureDevOps;
 using DevOpsDeck.AzureDevOps.Dtos;
 
@@ -12,6 +13,13 @@ namespace DevOpsDeck.App.Features.GitTags;
 /// <param name="RunsProblem">Why they were not (a safe message), or null.</param>
 public sealed record BranchCommits(string Tip, IReadOnlyList<TagCommit> Commits, bool HasMore, BranchRuns? Runs, string? RunsProblem);
 
+/// <summary>What earlier tags started by themselves: what a new one like them starts, as far as is known.</summary>
+/// <param name="Tag">The tag they are of, or null when none of those looked at has a run.</param>
+/// <param name="Runs">The newest run of each pipeline that the push, or another pipeline, started.</param>
+/// <param name="SawDeploy">Whether a pipeline that the profile deploys tags with ran on it, by itself or by hand: only then is it known what is deployed.</param>
+/// <param name="Problem">Why the runs could not be read (a safe message), or null.</param>
+public sealed record TagStarts(string? Tag, IReadOnlyList<Build> Runs, bool SawDeploy, string? Problem = null);
+
 /// <summary>A commit looked up by its id: the commit, or why it cannot be tagged on the branch.</summary>
 public sealed record FoundCommit(TagCommit? Commit, string? Problem);
 
@@ -21,6 +29,12 @@ public sealed record FoundCommit(TagCommit? Commit, string? Problem);
 /// <param name="repositoryId">Its id, which the runs are asked for by; null when it is not known.</param>
 public sealed class TagReads(ActiveConnection connection, string repository, Guid? repositoryId)
 {
+    /// <summary>How many earlier tags are looked at for what a tag starts: one request each.</summary>
+    public const int EarlierTags = 3;
+
+    private readonly HashSet<int> _deployPipelines = [.. connection.Profile.Targets.SelectMany(t => t.Pipelines)];
+    private readonly HashSet<int> _tagPipelines = [.. connection.Profile.Targets.Where(t => t.Source == DeploySource.Tag).SelectMany(t => t.Pipelines)];
+
     /// <summary>How many commits one page has.</summary>
     public const int PageSize = 50;
 
@@ -55,7 +69,7 @@ public sealed class TagReads(ActiveConnection connection, string repository, Gui
         var runs = RunsAsync(GitRefs.HeadsPrefix + branch, cancellationToken);
         var commits = await PageAsync(tip, 0, cancellationToken);
         var (read, problem) = await runs;
-        return new(tip, commits, commits.Count >= PageSize, read is null ? null : BranchRuns.Of(read), problem);
+        return new(tip, commits, commits.Count >= PageSize, read is null ? null : BranchRuns.Of(read, _deployPipelines), problem);
     }
 
     /// <summary>One more page of commits.</summary>
@@ -76,9 +90,16 @@ public sealed class TagReads(ActiveConnection connection, string repository, Gui
         string.Equals(commit, tip, StringComparison.OrdinalIgnoreCase)
         || string.Equals(await Connection.Git.GetCommonCommitAsync(Connection.Project, Repository, commit, tip, cancellationToken), commit, StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>The tags whose name starts with <paramref name="prefix"/>, and whether there may be more than were read.</summary>
+    public async Task<(IReadOnlyList<RepositoryTag> Tags, bool IsAll)> AllTagsAsync(string? prefix, CancellationToken cancellationToken)
+    {
+        var refs = await Connection.Git.ListTagsAsync(Connection.Project, Repository, prefix, cancellationToken: cancellationToken);
+        return ([.. refs.Select(RepositoryTag.Of).OfType<RepositoryTag>()], refs.Count < GitClient.MaxTags);
+    }
+
     /// <summary>The tags whose name starts with <paramref name="prefix"/>.</summary>
     public async Task<IReadOnlyList<RepositoryTag>> TagsAsync(string? prefix, CancellationToken cancellationToken) =>
-        [.. (await Connection.Git.ListTagsAsync(Connection.Project, Repository, prefix, cancellationToken: cancellationToken)).Select(RepositoryTag.Of).OfType<RepositoryTag>()];
+        (await AllTagsAsync(prefix, cancellationToken)).Tags;
 
     /// <summary>
     /// The tag that has <paramref name="name"/>, whatever its capitals. All tags are read (one request for 1000); in a
@@ -109,14 +130,37 @@ public sealed class TagReads(ActiveConnection connection, string repository, Gui
         (await TagsAsync(name, cancellationToken)).FirstOrDefault(t => string.Equals(t.Name, name, StringComparison.Ordinal));
 
     /// <summary>
-    /// The runs that <paramref name="tag"/> started by itself when it was created: what a new one like it starts, as far as
-    /// is known. Empty when there are none; null when they cannot be read.
+    /// What the first of <paramref name="tags"/> that shows it started, directly or through another pipeline. A tag without a
+    /// run of a pipeline that deploys tags (too new, or its runs are deleted) gives way to the next, at most
+    /// <see cref="EarlierTags"/> of them. Never throws for a failed read.
     /// </summary>
-    public async Task<IReadOnlyList<Build>?> StartedByAsync(string tag, CancellationToken cancellationToken) =>
-        (await RunsAsync(GitRefs.TagsPrefix + tag, cancellationToken)).Runs is { } runs
-            ? [.. runs.Where(r => r.Reason is BuildReason.IndividualCI or BuildReason.BatchedCI && r.Definition is not null)
-                .GroupBy(r => r.Definition!.Id).Select(g => g.MaxBy(r => r.Id)!)]
-            : null;
+    public async Task<TagStarts> StartedByAsync(IReadOnlyList<string> tags, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(tags);
+        TagStarts? first = null;
+        foreach (var tag in tags.Take(EarlierTags))
+        {
+            var (runs, problem) = await RunsAsync(GitRefs.TagsPrefix + tag, cancellationToken);
+            if (runs is null)
+            {
+                return new(tag, [], false, problem);
+            }
+
+            var started = runs
+                .Where(r => r.Definition is not null
+                    && r.Reason is BuildReason.IndividualCI or BuildReason.BatchedCI or BuildReason.BuildCompletion or BuildReason.ResourceTrigger)
+                .GroupBy(r => r.Definition!.Id).Select(g => g.MaxBy(r => r.Id)!).ToList();
+            var sawDeploy = runs.Any(r => r.Definition?.Id is { } id && _tagPipelines.Contains(id));
+            if (sawDeploy || (started.Count > 0 && _tagPipelines.Count == 0))
+            {
+                return new(tag, started, sawDeploy);
+            }
+
+            first ??= started.Count > 0 ? new(tag, started, false) : null;
+        }
+
+        return first ?? new(null, [], false);
+    }
 
     private async Task<(IReadOnlyList<Build>? Runs, string? Problem)> RunsAsync(string refName, CancellationToken cancellationToken)
     {

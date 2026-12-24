@@ -184,10 +184,10 @@ public class VersionTagFormTests
         await Assert.That(open.Actions.PendingForm).IsSameReferenceAs(open.Form);
         await Assert.That((open.Form.TagName, open.Form.Message)).IsEqualTo(("v2.9.0", "The second half of the year"));
         await Assert.That(open.Actions.PendingWarning).IsEqualTo(
-            "v2.9.0 was not created. Azure DevOps refused a tag with a message: that needs the token scope Code (Read, write & manage). Without the message Code (Read & write) is enough.");
+            "v2.9.0 was not created. Azure DevOps refused a tag with a message and did not say why: most likely the token lacks the scope Code (Read, write & manage). Without the message Code (Read & write) is enough.");
         await Assert.That(open.Writes.Count).IsEqualTo(1);
 
-        // Its own button, and then the plain tag.
+        // Its own button, and then the plain tag. The message is still in its box when that is refused too.
         open.Fixtures.Capture.AtOnce = null;
         open.Fixtures.Capture.MapBody = Plain;
         await Assert.That(open.Form.OffersWithoutMessage).IsTrue();
@@ -296,9 +296,7 @@ public class VersionTagFormTests
         {
             form.Fill("commits");
             picker.Search = id;
-            open.Test.Time.Advance(TagCommitPicker.Pause);
-            open.Fixtures.Time.Advance(TagCommitPicker.Pause);
-            await picker.WhenLoadedAsync();
+            await open.LookUpAsync();
             await Assert.That(picker.Rows.Count).IsEqualTo(isOn ? 1 : 0);
             await Assert.That(isOn || picker.Note == "b28c3d4e is not on main.").IsTrue();
         }
@@ -315,10 +313,12 @@ public class VersionTagFormTests
     {
         using var open = await Opened.OnAsync("v2.9.0", f => f.Capture.EmptyList = uri => uri.Contains(Refs + "filter=tags%2F", StringComparison.Ordinal));
         await Assert.That((open.Form.IsOther, open.Form.CommitNote)).IsEqualTo((true, "There is no version yet to count from."));
-        await Assert.That(open.Form.StartsText).IsEqualTo("Pipelines that start on a new tag will start.");
         open.Form.Fill("version:v0.1.0");
         await open.SettleAsync();
-        await Assert.That((open.Form.Message, open.Actions.CanConfirm)).IsEqualTo(("Version 0.1.0", true));
+        // No earlier tag tells what one starts, and the profile deploys tags to production: guarded as production.
+        await Assert.That(open.Form.StartsText).IsEqualTo(
+            "Pipelines that start on a new tag will start. There is no earlier tag to tell which. It is not known what it deploys. By the profile it may be:");
+        await Assert.That((open.Form.Message, open.Form.Problem, open.Actions.PendingRequiredName)).IsEqualTo(("Version 0.1.0", null, "Prod"));
     }
 
     [Test]
@@ -328,7 +328,7 @@ public class VersionTagFormTests
             ? body.Replace("\"value\": [", $"\"value\": [{{\"name\":\"refs/tags/v2.9.0\",\"objectId\":\"{MainTip}\"}},", StringComparison.Ordinal)
             : body);
         await Assert.That(open.Form.TagName).IsEqualTo("v2.10.0");
-        await Assert.That(open.Actions.PendingWarning).IsEqualTo("v2.9.0 was created meanwhile, on 5d1e7a20.");
+        await Assert.That(open.Actions.PendingWarning).IsEqualTo("5d1e7a20 has the tag v2.9.0 already.\nv2.9.0 was created meanwhile, on 5d1e7a20.");
     }
 
     [Test]
@@ -344,6 +344,319 @@ public class VersionTagFormTests
             await Assert.That(open.Test.ReadLog()).DoesNotContain(secret);
         }
     }
+
+    [Test]
+    public async Task Without_the_message_waits_for_productions_name_and_keeps_the_message_until_it_is_sent()
+    {
+        using var open = await Opened.OnAsync("v2.9.0", f => f.Capture.Status = Refuse(System.Net.HttpStatusCode.Forbidden));
+        open.Form.Fill("version:v2.5.9");
+        await open.SettleAsync();
+        open.Actions.TypedName = "Prod";
+        open.Fixtures.Capture.AtOnce = uri => uri.Contains("filter=tags%2Fv2.5.9&", StringComparison.Ordinal) ? Nothing : null;
+        await open.ConfirmAsync();
+
+        // Open again: the name is not typed any more, so neither button sends, and the message is as it was.
+        var button = open.Form.CreateWithoutMessageCommand;
+        await Assert.That((open.Form.OffersWithoutMessage, button.CanExecute(null), open.Form.WithoutMessageNote)).IsEqualTo((true, false, "Type Prod below first."));
+        button.Execute(null);
+        await Assert.That((open.Form.Message, open.Writes.Count)).IsEqualTo(("Version 2.5.9", 1));
+
+        open.Actions.TypedName = "Prod";
+        await Assert.That((button.CanExecute(null), open.Form.WithoutMessageNote)).IsEqualTo((true, null));
+
+        // The branch moves right then: asked again, with the message still there and nothing left out yet.
+        open.Fixtures.Capture.AtOnce = Moved;
+        await open.RunAsync(() => button.Execute(null));
+        await Assert.That((open.Form.Message, open.Form.NewTag!.Message, open.Writes.Count)).IsEqualTo(("Version 2.5.9", "Version 2.5.9", 1));
+    }
+
+    [Test]
+    public async Task A_token_that_is_not_accepted_is_said_and_nothing_is_remembered_of_its_scope()
+    {
+        using var open = await Opened.OnAsync("v2.9.0", f => f.Capture.Status = Refuse(System.Net.HttpStatusCode.Unauthorized));
+        open.Fixtures.Capture.AtOnce = uri => uri.Contains("filter=tags%2Fv2.9.0&", StringComparison.Ordinal) ? Nothing : null;
+        await open.ConfirmAsync();
+        await Assert.That(open.Actions.LastResult!.Message).Contains("did not accept your credentials (HTTP 401)");
+        await Assert.That(open.Actions.LastResult.Message).DoesNotContain("scope");
+        await Assert.That(open.Form.OffersWithoutMessage).IsFalse();
+        await Assert.That((await open.Test.Services.Connection.TokenAccess.ReadWritesAsync()).Any(w => w.Refused)).IsFalse();
+    }
+
+    [Test]
+    public async Task A_message_is_never_cut_and_its_lines_end_the_same_way()
+    {
+        using var open = await Opened.OnAsync("v2.9.0");
+        open.Form.Message = new string('a', NewTag.MaxMessage + 1);
+        await Assert.That(open.Form.Problem).IsEqualTo("The message has 4,001 characters, and it may have 4,000: shorten it.");
+        await Assert.That((open.Actions.CanConfirm, open.Form.Message.Length)).IsEqualTo((false, NewTag.MaxMessage + 1));
+
+        open.Form.Message = "One\r\ntwo\rthree\n";
+        await open.ConfirmAsync();
+        await Assert.That(open.Writes.Single().Body).Contains("\"message\":\"One\\ntwo\\nthree\"");
+    }
+
+    [Test]
+    public async Task What_a_tag_deploys_is_found_through_another_pipeline_and_on_an_earlier_tag()
+    {
+        // Started by the CI pipeline, not by the push.
+        using (var open = await Opened.OnAsync("v2.9.0", f => f.Capture.MapBody = (uri, body) =>
+            uri.Contains(TagRuns + "v2.8.0", StringComparison.Ordinal) ? body.Replace("individualCI", "resourceTrigger", StringComparison.Ordinal) : body))
+        {
+            await Assert.That(open.Form.StartsText).Contains("v2.8.0 started orders-api Deploy and orders-api CI, which may deploy it to:");
+            await Assert.That(open.Actions.PendingIsDestructive).IsTrue();
+        }
+
+        // The newest tag has no run yet: the one before it tells.
+        using (var open = await Opened.OnAsync("v2.9.0", f =>
+        {
+            f.Capture.EmptyList = uri => uri.Contains(TagRuns + "v2.8.0", StringComparison.Ordinal);
+            f.Capture.MapUri = uri => uri.Replace(TagRuns + "v2.7.1", TagRuns + "v2.8.0", StringComparison.Ordinal);
+        }))
+        {
+            await Assert.That(open.Form.StartsText).Contains("v2.7.1 started orders-api Deploy and orders-api CI, which may deploy it to:");
+            await Assert.That(open.TagRunReads).IsEqualTo(2);
+        }
+    }
+
+    [Test]
+    public async Task What_is_not_known_to_deploy_is_guarded_as_production_and_never_blocks()
+    {
+        // No run of the last three tags: what the profile deploys tags to is named, and compared.
+        using (var open = await Opened.OnAsync("v2.9.0", f => f.Capture.EmptyList = uri => uri.Contains(TagRuns, StringComparison.Ordinal)))
+        {
+            await Assert.That(open.TagRunReads).IsEqualTo(TagReads.EarlierTags);
+            await Assert.That(open.Form.StartsText).EndsWith("started none that Azure DevOps still has. It is not known what it deploys. By the profile it may be:");
+            await Assert.That(open.Form.DeployLines.Select(l => l.Split(':')[0])).IsEquivalentTo(["orders-api · Test", "orders-api · Prod", "orders-api · Demo"]);
+            await Assert.That((open.Actions.PendingIsDestructive, open.Actions.PendingRequiredName, open.Actions.CanConfirm)).IsEqualTo((true, null, true));
+        }
+
+        // The runs cannot be read, not right before sending either: still production, read again, and it can be created.
+        using (var open = await Opened.OnAsync("v2.9.0", f => f.Capture.Status = (_, uri) => uri.Contains(TagRuns, StringComparison.Ordinal) ? System.Net.HttpStatusCode.InternalServerError : null))
+        {
+            await Assert.That(open.Form.StartsText).Contains("What v2.8.0 started could not be read. It is not known what it deploys. By the profile it may be:");
+            await Assert.That(open.Actions.PendingIsDestructive).IsTrue();
+            var before = open.TagRunReads;
+            await open.ConfirmAsync();
+            await Assert.That(open.TagRunReads).IsGreaterThan(before);
+            await Assert.That(open.Asked.Any(r => r.Contains("tagFilters=Prod", StringComparison.Ordinal))).IsTrue();
+            await Assert.That((open.Writes.Count, open.Actions.LastResult!.Succeeded)).IsEqualTo((1, true));
+        }
+    }
+
+    [Test]
+    public async Task Deploys_that_changed_are_shown_and_asked_again()
+    {
+        using var open = await Opened.OnAsync("v2.9.0");
+        // Only the CI pipeline is known at first; right before sending, production's list says another version.
+        open.Fixtures.Capture.MapBody = (uri, body) => uri.Contains("/build/builds", StringComparison.Ordinal) ? body.Replace("v2.7.1", "v2.7.0", StringComparison.Ordinal) : body;
+        await open.ConfirmAsync();
+        await Assert.That(open.Writes).IsEmpty();
+        await Assert.That(open.Actions.PendingForm).IsSameReferenceAs(open.Form);
+        await Assert.That(open.Actions.PendingWarning).StartsWith("Nothing was created yet: what v2.9.0 deploys, or what runs there, is not what this dialog said before.");
+        await Assert.That(open.Form.DeployLines[1]).StartsWith("orders-api · Prod: runs v2.7.0 ");
+        await open.ConfirmAsync();
+        await Assert.That(open.Writes.Count).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task A_connection_that_changed_sends_nothing()
+    {
+        using var open = await Opened.OnAsync("v2.9.0");
+        // Between the last look and the press: while the names are read again.
+        open.Fixtures.Capture.AtOnce = uri =>
+        {
+            if (uri.Contains("filter=heads%2Fmain&", StringComparison.Ordinal))
+            {
+                open.Test.Services.Connection.LoadSaved();
+            }
+
+            return null;
+        };
+        await open.ConfirmAsync();
+        await Assert.That(open.Writes).IsEmpty();
+        await Assert.That(open.Actions.LastResult!.Succeeded).IsFalse();
+        await Assert.That(open.Actions.LastResult.Message).Contains("The connection or its profile changed since this dialog opened.");
+    }
+
+    [Test]
+    public async Task A_plain_tag_that_is_refused_or_lost_is_said_and_never_sent_twice()
+    {
+        foreach (var (lost, said) in new[] { (false, "v2.9.0 was not created. A rule of the repository or the organisation refused it."), (true, "v2.9.0 is not there.") })
+        {
+            using var open = await Opened.OnAsync("v2.9.0");
+            open.Form.Fill("message:");
+            open.Fixtures.Capture.NoAnswer = (method, uri) => lost && method == "POST" && uri.Contains("/refs?", StringComparison.Ordinal);
+            open.Fixtures.Capture.MapBody = (uri, body) => uri.EndsWith("/refs?api-version=7.1", StringComparison.Ordinal)
+                ? """{"value":[{"name":"refs/tags/v2.9.0","success":false,"updateStatus":"rejectedByPolicy"}]}""" : body;
+            open.Fixtures.Capture.AtOnce = uri => uri.Contains("filter=tags%2Fv2.9.0&", StringComparison.Ordinal) ? Nothing : null;
+            await open.ConfirmAsync();
+            await Assert.That((open.Writes.Count, open.Actions.LastResult!.Succeeded)).IsEqualTo((1, false));
+            await Assert.That(open.Actions.LastResult.Message).Contains(said);
+            foreach (var secret in new[] { "v2.9.0", "Round order totals", "5d1e7a20", "refs/tags" })
+            {
+                await Assert.That(open.Test.ReadLog()).DoesNotContain(secret);
+            }
+        }
+    }
+
+    [Test]
+    public async Task A_pasted_id_is_that_commit_and_never_one_whose_title_names_it()
+    {
+        using var open = await Opened.OnAsync("v2.9.0", f => f.Capture.MapBody = (uri, body) => uri.Contains("/commits?", StringComparison.Ordinal)
+            ? body.Replace("Try another cache for the price list", $"Revert the change of {Old[..8]}", StringComparison.Ordinal) : body);
+        open.Form.Fill("branch:release/2.8");
+        await open.SettleAsync();
+        open.Form.Fill("branch:main");
+        await open.SettleAsync();
+        var picker = open.Form.Commit;
+        open.Form.Fill("commits");
+        picker.Search = Old[..8];
+
+        // Shown, but not taken for it while the commit is looked up.
+        await Assert.That((picker.Rows.Count, picker.Highlighted, picker.UseCommand.CanExecute(null), picker.Note)).IsEqualTo((1, null, false, "Looking the commit up…"));
+        await open.LookUpAsync();
+        await Assert.That((picker.Rows.Count, picker.Rows[0].Commit.Id, picker.Highlighted!.Commit.Id)).IsEqualTo((2, Old, Old));
+
+        // One that is read already comes first without a request, and is named whole for a screen reader.
+        picker.Search = "10a94bb0";
+        await Assert.That(picker.Highlighted!.Name).StartsWith("10a94bb0, Bump the version to 2.8.0, tag v2.8.0, Robin Sample · ");
+        await Assert.That(picker.Highlighted.Name).EndsWith(", build passed");
+    }
+
+    [Test]
+    public async Task After_the_branch_moved_the_list_has_the_new_commits_and_the_old_one_is_not_the_newest()
+    {
+        using var open = await Opened.OnAsync("v2.9.0");
+        await Assert.That(open.Form.Commit.FieldName).IsEqualTo("5d1e7a20  Round order totals per line, newest");
+        open.Fixtures.Capture.AtOnce = uri => Moved(uri)
+            ?? (uri.Contains($"itemVersion.version={NewTip}", StringComparison.Ordinal)
+                ? $$"""{"value":[{"commitId":"{{NewTip}}","comment":"One more"},{"commitId":"{{MainTip}}","comment":"Round order totals per line"}]}""" : null);
+        await open.ConfirmAsync();
+        await open.SettleAsync();
+        var picker = open.Form.Commit;
+        await Assert.That((picker.Chosen!.Id, picker.IsNewest, picker.FieldName)).IsEqualTo((MainTip, false, "5d1e7a20  Round order totals per line"));
+        await Assert.That(picker.Rows.Select(r => r.Title)).IsEquivalentTo(["One more", "Round order totals per line"], CollectionOrdering.Matching);
+
+        open.Form.TakeNewestCommand.Execute(null);
+        await open.SettleAsync();
+        await Assert.That((picker.Chosen!.Id, picker.IsNewest, open.Form.OffersNewest)).IsEqualTo((NewTip, true, false));
+    }
+
+    [Test]
+    public async Task A_commit_that_is_tagged_already_or_has_nothing_new_is_said()
+    {
+        using var open = await Opened.OnAsync("v2.9.0");
+        open.Form.Fill("commit:10a94bb0");
+        await open.SettleAsync();
+        await Assert.That(open.Actions.PendingWarning).IsEqualTo("10a94bb0 has the tag v2.8.0 already.");
+        await Assert.That(open.Actions.CanConfirm).IsTrue();
+
+        open.Fixtures.Capture.AtOnce = uri => uri.Contains("/commitsbatch", StringComparison.Ordinal) ? Nothing : null;
+        open.Form.Fill($"commit:{open.Form.Commit.Rows[11].Id}");
+        await open.SettleAsync();
+        await Assert.That(open.Actions.PendingWarning).IsEqualTo($"There is nothing new since v2.8.0: {open.Form.Commit.Rows[11].Id} is in it already.");
+        await Assert.That(open.Actions.CanConfirm).IsTrue();
+    }
+
+    [Test]
+    public async Task Another_branch_keeps_what_was_chosen_when_it_fits_and_says_what_it_replaced()
+    {
+        using var open = await Opened.OnAsync("v2.9.0");
+        var form = open.Form;
+
+        // Typed: it stays. The commit is on both branches: it stays too, and the branch may be retyped letter by letter.
+        form.Fill("version:v2.8.9");
+        form.Fill("commit:10a94bb0");
+        form.Branch.Text = "release/";
+        form.Branch.Text = "release/2.8";
+        await open.SettleAsync();
+        await Assert.That((form.TagName, form.Commit.Chosen!.ShortId, form.Commit.Notice)).IsEqualTo(("v2.8.9", "10a94bb0", null));
+
+        // A picked version and commit that do not fit: replaced, and said.
+        form.Fill("branch:main");
+        await open.SettleAsync();
+        form.Fill("version:v3.0.0");
+        form.Fill("commit:5d1e7a20");
+        form.Fill($"commit:{form.Commit.Rows[1].Id}");
+        var tried = form.Commit.Chosen!.ShortId;
+        open.Fixtures.Capture.AtOnce = uri => uri.Contains("/diffs/commits", StringComparison.Ordinal) ? $$"""{"commonCommit":"{{V280}}","changes":[]}""" : null;
+        form.Fill("branch:release/2.8");
+        await open.SettleAsync();
+        await Assert.That((form.TagName, form.Commit.Chosen!.Id, form.Commit.FollowsTip)).IsEqualTo(("v2.8.1", ReleaseTip, true));
+        await Assert.That(open.Actions.PendingWarning).Contains($"{tried} is not on release/2.8: its newest commit is chosen instead.");
+        await Assert.That(open.Actions.PendingWarning).Contains("v3.0.0 is not a version that comes next on release/2.8: v2.8.1 is chosen instead.");
+    }
+
+    [Test]
+    public async Task A_late_answer_of_the_branch_before_is_not_shown()
+    {
+        using var open = await Opened.OnAsync("v2.9.0");
+        var late = new TaskCompletionSource();
+        open.Fixtures.Capture.Hold = uri => uri.Contains($"itemVersion.version={ReleaseTip}", StringComparison.Ordinal) ? late.Task : Task.CompletedTask;
+        open.Form.Fill("branch:release/2.8");
+        var first = open.Form.Commit.WhenLoadedAsync();
+        open.Form.Fill("branch:main");
+        await open.SettleAsync();
+        late.SetResult();
+        await first;
+        await open.SettleAsync();
+        await Assert.That((open.Form.Commit.Branch, open.Form.Commit.Chosen!.Id, open.Form.TagName)).IsEqualTo(("main", MainTip, "v2.9.0"));
+    }
+
+    [Test]
+    public async Task More_commits_are_read_from_where_the_list_ends()
+    {
+        string Page(int from) => $$"""{"value":[{{string.Join(',', Enumerable.Range(from, TagReads.PageSize).Select(i => $$"""{"commitId":"{{(i == 0 ? MainTip : $"{i:x40}")}}","comment":"Commit {{i}}"}"""))}}]}""";
+        using var open = await Opened.OnAsync("v2.9.0", f => f.Capture.AtOnce = uri => !uri.Contains("/commits?", StringComparison.Ordinal) ? null
+            : uri.Contains("skip=50", StringComparison.OrdinalIgnoreCase) ? Page(50) : Page(0));
+        var picker = open.Form.Commit;
+        open.Form.Fill("commits");
+        await Assert.That((picker.Rows.Count, picker.CanShowMore)).IsEqualTo((50, true));
+        picker.ShowMoreCommand.Execute(null);
+        await picker.WhenLoadedAsync();
+        await Assert.That((picker.Rows.Count, picker.Rows[50].Title, picker.Highlighted!.Commit.Id)).IsEqualTo((100, "Commit 50", MainTip));
+    }
+
+    [Test]
+    public async Task A_version_whose_branch_is_gone_keeps_its_name_for_the_branch_that_is_chosen()
+    {
+        using var open = await Opened.OnAsync("v2.8.1", f => f.Capture.MapBody = (uri, body) =>
+            uri.Contains("filter=heads%2F&", StringComparison.Ordinal) ? body.Replace("refs/heads/release/2.8", "refs/heads/release/gone", StringComparison.Ordinal) : body);
+        await Assert.That((open.Form.TagName, open.Form.Problem)).IsEqualTo(("v2.8.1", "There is no branch release/2.8. A branch's name is matched exactly, capitals too."));
+        open.Form.Fill("branch:main");
+        await open.SettleAsync();
+        await Assert.That((open.Form.TagName, open.Form.Message, open.Form.Commit.Chosen!.Id)).IsEqualTo(("v2.8.1", "Version 2.8.1", MainTip));
+    }
+
+    [Test]
+    public async Task A_line_with_a_branch_of_its_own_and_a_list_that_was_cut_are_said()
+    {
+        using (var open = await Opened.OnAsync("v2.9.0", f => f.Capture.MapBody = (uri, body) =>
+            uri.Contains("filter=heads%2F&", StringComparison.Ordinal) ? body.Replace("refs/heads/feature/order-notes", "refs/heads/release/2.9", StringComparison.Ordinal) : body))
+        {
+            await Assert.That((open.Form.TagName, open.Actions.PendingWarning)).IsEqualTo(("v2.9.0", "release/2.9 is there already: v2.9.0 is usually tagged on it."));
+        }
+
+        var many = $$"""{"value":[{{string.Join(',', Enumerable.Range(0, DevOpsDeck.AzureDevOps.GitClient.MaxTags).Select(i => $$"""{"name":"refs/tags/v1.{{i}}.0","objectId":"{{i + 1:x40}}"}"""))}}]}""";
+        using (var open = await Opened.OnAsync("v2.9.0", f => f.Capture.AtOnce = uri => uri.Contains("filter=tags%2Fv&", StringComparison.Ordinal) ? many : null))
+        {
+            await Assert.That(open.Actions.PendingWarning).Contains("Only 2000 tags were read, and there may be more: check that v1.2000.0 is the version that comes next.");
+        }
+    }
+
+    private const string TagRuns = "branchName=refs%2Ftags%2F";
+    private const string Nothing = """{"count":0,"value":[]}""";
+    private const string V280 = "10a94bb0429eaa3c54b3c4f9e15a7d5f8e761cab";
+    private const string NewTip = "ffee0000b3c4d5e6f708192a3b4c5d6e7f809fff";
+
+    // main has a newer commit than was read.
+    private static string? Moved(string uri) =>
+        uri.Contains("filter=heads%2Fmain&", StringComparison.Ordinal) ? $$"""{"value":[{"name":"refs/heads/main","objectId":"{{NewTip}}"}]}"""
+        : uri.Contains("/diffs/commits", StringComparison.Ordinal) ? $$"""{"commonCommit":"{{MainTip}}","changes":[]}"""
+        : null;
+
+    private static Func<string, string, System.Net.HttpStatusCode?> Refuse(System.Net.HttpStatusCode status) =>
+        (method, uri) => method == "POST" && uri.Contains("/annotatedtags", StringComparison.Ordinal) ? status : null;
 
     // An older commit of main, not among those read (tools/fixtures/make_tags.py).
     private const string Old = "8b68d32acfd13dd0e351ae05583f7d74caf21193";
@@ -405,8 +718,19 @@ public class VersionTagFormTests
             }
         }
 
+        /// <summary>Lets the pause after typing an id pass, and the commit be looked up.</summary>
+        public async Task LookUpAsync()
+        {
+            Test.Time.Advance(TagCommitPicker.Pause);
+            Fixtures.Time.Advance(TagCommitPicker.Pause);
+            await Form.Commit.WhenLoadedAsync();
+        }
+
         /// <summary>What was asked for since the dialog opened.</summary>
         public IReadOnlyList<string> Asked => [.. Fixtures.Requests.Skip(Before)];
+
+        /// <summary>How often the runs of a tag were asked for since the dialog opened.</summary>
+        public int TagRunReads => Fixtures.Capture.Sent.Skip(Before).Count(r => r.Uri.Contains(TagRuns, StringComparison.Ordinal));
 
         /// <summary>What was sent to create a tag: the last part of its address, and the body.</summary>
         public IReadOnlyList<(string What, string Body)> Writes =>

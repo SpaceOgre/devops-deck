@@ -387,7 +387,7 @@ the profile's, and a template parameter the profile does not name is never sent.
 - **Production** (`ConnectionProfile.IsProduction`): a dialog is production when an environment it deploys
   to is: Deploy when any of its mode's environments is (so a Release deploy from Test is production: it goes on to Prod),
   Redeploy when the target's environment is, Roll back when the target's or a later stage's is. Then **Enter never confirms** (the confirm button takes
-  Space or a click; `ConfirmDialog.PrimaryTakesEnter`), the dialog names app, environment, version or run, requester
+  Space or a click, not half a double click; `ConfirmDialog.PrimaryTakesEnter`, `CarefulPress`), the dialog names app, environment, version or run, requester
   and what happens next (approvals). **A name to type** (`ActionForm.RequiredName`): Roll back on production, and what
   [Every way to production](ways-to-deploy.md#every-way-to-production) says of Deploy and Redeploy, need the environment's name typed exactly: ordinal
   (case counts), white space at either end ignored (`ActionPipeline.IsTypedName`). Elsewhere the dialog confirms as

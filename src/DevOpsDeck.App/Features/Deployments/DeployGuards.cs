@@ -100,23 +100,39 @@ public static class DeployGuards
         profile.Targets.Where(t => MayDeploy(t, run, profile));
 
     /// <summary>
-    /// What a new <paramref name="tag"/> deploys when it starts the pipelines of <paramref name="started"/>, each target once,
-    /// against what it runs now. A target that is not among <paramref name="targets"/> (they were not read) cannot be compared.
+    /// The targets a new tag is deployed to: those of the pipelines an earlier tag started (<paramref name="started"/>). Null
+    /// (it is not known what a tag starts): every target the profile deploys tags to, when production is among them.
+    /// </summary>
+    public static IReadOnlyList<DeployTarget> TagTargets(IReadOnlyList<DeployRunSnapshot>? started, ConnectionProfile profile)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        if (started is not null)
+        {
+            return [.. started.SelectMany(r => TargetsOf(r, profile)).DistinctBy(t => t.Key, StringComparer.OrdinalIgnoreCase)];
+        }
+
+        var all = profile.Targets
+            .Where(t => t.Source == DeploySource.Tag
+                && t.Pipelines.Any(p => DeploymentRules.MeetsWhen(t.When, new Dictionary<string, string>(), profile.Deployments?.DefaultsFor(p))))
+            .ToList();
+        return all.Any(t => profile.IsProduction(t.Environment)) ? all : [];
+    }
+
+    /// <summary>
+    /// What a new <paramref name="tag"/> deploys to <paramref name="deployed"/>, against what runs there now. A target that is
+    /// not among <paramref name="targets"/> (they were not read) cannot be compared.
     /// </summary>
     public static IReadOnlyList<RunDeploy> TagDeploys(
-        IReadOnlyList<DeployRunSnapshot> started, string tag, string commit, IReadOnlyList<TargetDeployments> targets, ConnectionProfile profile)
+        IReadOnlyList<DeployTarget> deployed, string tag, string commit, IReadOnlyList<TargetDeployments> targets, ConnectionProfile profile)
     {
-        ArgumentNullException.ThrowIfNull(started);
+        ArgumentNullException.ThrowIfNull(deployed);
         ArgumentNullException.ThrowIfNull(targets);
         ArgumentNullException.ThrowIfNull(profile);
         var refName = GitRefs.TagsPrefix + tag;
         var source = new RunSource(tag, VersionNames.FromRef(refName, profile.Versioning), null, refName, commit);
         return
         [
-            .. from run in started
-               from target in TargetsOf(run, profile)
-               group (run, target) by target.Key into same
-               let target = same.First().target
+            .. from target in deployed
                let now = targets.FirstOrDefault(t => t.Key == target.Key)
                select new RunDeploy(
                    DeploymentPresenter.KeyText(target.Key),

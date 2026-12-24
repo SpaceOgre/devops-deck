@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DevOpsDeck.App.Features.Pipelines;
@@ -15,7 +17,7 @@ namespace DevOpsDeck.App.Features.GitTags;
 /// <param name="RepositoryName">The repository as it is shown.</param>
 /// <param name="ConnectionProblem">Why nothing may be sent any more (the connection or the profile changed), or null.</param>
 /// <param name="Targets">What a deploy pipeline that the tag starts would replace.</param>
-/// <param name="Confirm">Presses the dialog's own button, for "Create without the message".</param>
+/// <param name="Confirm">What the dialog's own button does, for "Create without the message".</param>
 /// <param name="Open">Opens a tag in the browser.</param>
 /// <param name="Time">The clock.</param>
 /// <param name="MessageWasRefused">Whether Azure DevOps refused a tag with a message with this token before.</param>
@@ -24,7 +26,7 @@ public sealed record TagFormContext(
     string RepositoryName,
     Func<string?> ConnectionProblem,
     IDeployTargetSource Targets,
-    Action Confirm,
+    ICommand Confirm,
     Action<string> Open,
     TimeProvider Time,
     bool MessageWasRefused);
@@ -40,13 +42,16 @@ public abstract partial class TagForm : ActionForm, IDisposable
     private readonly TagFormContext _context;
     private readonly SelectionLoad _started = new();
     private readonly SelectionLoad _deploys = new();
-    private IReadOnlyList<Build>? _startedRuns = [];
-    private string? _startedBy;
+    private IReadOnlyList<string> _earlier = [];
+    private TagStarts? _startedRuns;
     private IReadOnlyList<RunDeploy> _deploysNow = [];
     private string? _deploysOf;
     private string? _movedTo;
     private string? _movedText;
+    private string? _deploysText;
     private string? _messageRefusal;
+    private bool _withoutMessage;
+    private bool _couldConfirm;
     private bool _isMessageTyped;
     private bool _isSettingMessage;
     private bool _isBuilt;
@@ -58,6 +63,7 @@ public abstract partial class TagForm : ActionForm, IDisposable
         Commit = new TagCommitPicker(context.Reads, context.Time, OnCommitChanged);
         _started.PropertyChanged += (_, _) => Shown();
         _deploys.PropertyChanged += (_, _) => Shown();
+        context.Confirm.CanExecuteChanged += OnCanConfirmChanged;
     }
 
     public string RepositoryName => _context.RepositoryName;
@@ -78,7 +84,7 @@ public abstract partial class TagForm : ActionForm, IDisposable
 
     /// <summary>Under the message: what it needs.</summary>
     public string MessageNote => _context.MessageWasRefused
-        ? $"Left empty: Azure DevOps refused a message with this token before. It needs {TokenScopes.TagMessages.Label}."
+        ? $"Left empty: Azure DevOps refused a message with this token before. It most likely needs {TokenScopes.TagMessages.Label}."
         : $"Only a message needs the token scope {TokenScopes.TagMessages.Label}.";
 
     /// <summary>What the commit is, under its field: its build, and what a kind of tag adds.</summary>
@@ -100,15 +106,21 @@ public abstract partial class TagForm : ActionForm, IDisposable
         get
         {
             const string General = "Pipelines that start on a new tag will start.";
-            if (_startedBy is null || _started.IsLoading)
+            if (_startedRuns is not { } started || _started.IsLoading)
             {
                 return General;
             }
 
-            var pipelines = WordText.Join([.. (_startedRuns ?? []).Select(r => r.Definition!.Name ?? "a pipeline").Distinct(StringComparer.Ordinal)]);
-            return _startedRuns is null ? $"{General} What {_startedBy} started could not be read."
-                : pipelines.Length == 0 ? $"{General} {_startedBy} started none that Azure DevOps still has."
-                : $"{General} {_startedBy} started {pipelines}{(_deploysNow.Count == 0 ? string.Empty : ", which may deploy it to")}{(_deploysNow.Count == 0 ? "." : ":")}";
+            var pipelines = WordText.Join([.. started.Runs.Select(r => r.Definition!.Name ?? "a pipeline").Distinct(StringComparer.Ordinal)]);
+            var text = started.Problem is not null ? $"What {started.Tag} started could not be read."
+                : pipelines.Length > 0 ? $"{started.Tag} started {pipelines}"
+                : started.SawDeploy ? $"{started.Tag} started none by itself."
+                : _earlier.Count == 0 ? "There is no earlier tag to tell which."
+                : $"{WordText.Join([.. _earlier.Take(TagReads.EarlierTags)])} started none that Azure DevOps still has.";
+            var isOpen = pipelines.Length > 0;
+            return $"{General} {text}" + (_deploysNow.Count == 0 ? isOpen ? "." : string.Empty
+                : started.SawDeploy ? ", which may deploy it to:"
+                : $"{(isOpen ? "." : string.Empty)} It is not known what it deploys. By the profile it may be:");
         }
     }
 
@@ -126,13 +138,22 @@ public abstract partial class TagForm : ActionForm, IDisposable
 
     /// <summary>The tag as chosen, or null while something is missing.</summary>
     public NewTag? NewTag => Commit.Chosen is { } commit && Branch.Branch is not null && GitTagNames.Problem(TagName) is null
-        ? new(TagName, commit.Id, Message.Trim())
+        ? new(TagName, commit.Id, SentMessage)
         : null;
+
+    private string SentMessage => _withoutMessage ? string.Empty : NewTag.Clean(Message);
+
+    /// <summary>Whether the dialog is open again, with a button that was not there before: the message box takes the keyboard then.</summary>
+    public bool IsAskedAgain => OffersWithoutMessage || OffersNewest || _deploysText is not null;
+
+    /// <summary>Why "Create without the message" cannot be pressed yet, or null.</summary>
+    public string? WithoutMessageNote => !OffersWithoutMessage || _context.Confirm.CanExecute(null) ? null
+        : Problem ?? (RequiredName is { } name ? $"Type {name} below first." : null);
 
     /// <summary>The name of the tag that was created, or null.</summary>
     public string? Created { get; private set; }
 
-    public override string? ScopeKey => Message.Trim().Length > 0 ? CreateGitTag.MessageScopeKey : CreateGitTag.ScopeKey;
+    public override string? ScopeKey => SentMessage.Length > 0 ? CreateGitTag.MessageScopeKey : CreateGitTag.ScopeKey;
 
     public override IReadOnlyList<WriteRequest> Requests => NewTag is { } tag ? [CreateGitTag.Request(Reads.Connection, Reads.Repository, tag)] : [];
 
@@ -174,7 +195,7 @@ public abstract partial class TagForm : ActionForm, IDisposable
                 return null;
             }
 
-            List<string?> lines = [_messageRefusal, _movedText];
+            List<string?> lines = [_messageRefusal, _movedText, _deploysText, Commit.Notice, .. CommitNotes];
             if (Commit.Chosen is not null && Commit.Build.IsDoubtful)
             {
                 lines.Add($"{Commit.Build.Text(Time)}: the tag is created all the same.");
@@ -197,6 +218,10 @@ public abstract partial class TagForm : ActionForm, IDisposable
         }
     }
 
+    /// <summary>What to know of the chosen commit beside its build.</summary>
+    protected virtual IReadOnlyList<string> CommitNotes =>
+        Commit.ChosenTags is { Count: > 0 } tags ? [$"{Commit.Chosen!.ShortId} has the tag {WordText.Join(tags)} already."] : [];
+
     /// <summary>What is odd about the name, though it is allowed.</summary>
     protected virtual IReadOnlyList<string> NameNotes => [];
 
@@ -217,8 +242,13 @@ public abstract partial class TagForm : ActionForm, IDisposable
         ?? ReadingProblem
         ?? GitTagNames.Problem(TagName)
         ?? NameProblem
+        ?? MessageProblem
         ?? _deploys.Error
-        ?? (_started.IsLoading || _deploysOf != DeploysKey ? "Reading what the tag may start…" : null);
+        ?? (_startedRuns is null || _started.IsLoading || _deploysOf != DeploysKey ? "Reading what the tag may start…" : null);
+
+    private string? MessageProblem => SentMessage.Length is var length && length > NewTag.MaxMessage
+        ? string.Create(CultureInfo.InvariantCulture, $"The message has {length:N0} characters, and it may have {NewTag.MaxMessage:N0}: shorten it.")
+        : null;
 
     /// <summary>Starts the first reads: nothing was requested before the dialog.</summary>
     protected void Begin()
@@ -242,15 +272,15 @@ public abstract partial class TagForm : ActionForm, IDisposable
         }
     }
 
-    /// <summary>Reads what <paramref name="tag"/>, the last one of its kind, started: what the new one starts most likely.</summary>
-    protected void ReadStartedBy(string tag)
+    /// <summary>Reads what <paramref name="earlier"/>, the last tags of its kind, the newest first, started: most likely what the new one starts.</summary>
+    protected void ReadStartedBy(IReadOnlyList<string> earlier)
     {
-        _startedBy = tag;
+        _earlier = earlier;
         _started.Start(
-            ct => Reads.StartedByAsync(tag, ct),
-            runs =>
+            ct => Reads.StartedByAsync(earlier, ct),
+            started =>
             {
-                _startedRuns = runs;
+                _startedRuns = started;
                 ReadDeploys();
                 Shown();
             },
@@ -328,6 +358,7 @@ public abstract partial class TagForm : ActionForm, IDisposable
     {
         if (disposing)
         {
+            _context.Confirm.CanExecuteChanged -= OnCanConfirmChanged;
             Branch.Dispose();
             Commit.Dispose();
             _started.Dispose();
@@ -344,11 +375,36 @@ public abstract partial class TagForm : ActionForm, IDisposable
         TakeNewestCommand.NotifyCanExecuteChanged();
     }
 
-    [RelayCommand(CanExecute = nameof(OffersWithoutMessage))]
+    private bool CanCreateWithoutMessage() => OffersWithoutMessage && _context.Confirm.CanExecute(null);
+
+    // The message stays in its box: it is left out of this one request only.
+    [RelayCommand(CanExecute = nameof(CanCreateWithoutMessage))]
     private void CreateWithoutMessage()
     {
-        Message = string.Empty;
-        _context.Confirm();
+        _withoutMessage = true;
+        _context.Confirm.Execute(null);
+    }
+
+    private void OnCanConfirmChanged(object? sender, EventArgs e)
+    {
+        // The button follows the form too: told once for each change, or the two would never stop.
+        var can = _context.Confirm.CanExecute(null);
+        if (can == _couldConfirm)
+        {
+            return;
+        }
+
+        _couldConfirm = can;
+        CreateWithoutMessageCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(WithoutMessageNote));
+    }
+
+    // The dialog opens again, as it was left: nothing is left out until it is asked for again.
+    private void AskAgain()
+    {
+        _withoutMessage = false;
+        AsksAgain = true;
+        Shown();
     }
 
     [RelayCommand(CanExecute = nameof(OffersNewest))]
@@ -356,7 +412,7 @@ public abstract partial class TagForm : ActionForm, IDisposable
     {
         var tip = _movedTo!;
         (_movedTo, _movedText) = (null, null);
-        Commit.Show(Branch.Branch, tip);
+        Commit.TakeNewest(tip);
     }
 
     partial void OnMessageChanged(string value)
@@ -375,6 +431,7 @@ public abstract partial class TagForm : ActionForm, IDisposable
         var tag = NewTag!;
         var branch = Branch.Branch!;
         RequireSameConnection();
+        _deploysText = null;
         await RequireSameDeploysAsync(tag, cancellationToken);
         try
         {
@@ -401,8 +458,7 @@ public abstract partial class TagForm : ActionForm, IDisposable
                 return;
             case TagEnd.MessageRefused:
                 _messageRefusal = outcome.Text;
-                AsksAgain = true;
-                Shown();
+                AskAgain();
                 break;
         }
 
@@ -422,17 +478,20 @@ public abstract partial class TagForm : ActionForm, IDisposable
     // Production is read right then; elsewhere only when it was read more than a minute ago.
     private async Task RequireSameDeploysAsync(NewTag tag, CancellationToken cancellationToken)
     {
-        if (_deploysNow.Count == 0)
+        var started = _startedRuns!;
+        if (started.Problem is not null && await Reads.StartedByAsync(_earlier, cancellationToken) is { Problem: null } read)
         {
-            return;
+            _startedRuns = started = read;
         }
 
-        var now = await _context.Targets.DeploysOfTagAsync(Reads.Connection, _startedRuns ?? [], tag.Name, tag.CommitId, _deploysNow.Any(d => d.IsProduction), cancellationToken);
+        var now = await _context.Targets.DeploysOfTagAsync(Reads.Connection, started.SawDeploy ? started.Runs : null, tag.Name, tag.CommitId, _deploysNow.Any(d => d.IsProduction), cancellationToken);
         if (!now.SequenceEqual(_deploysNow))
         {
-            throw new ActionNotSentException(
-                $"Nothing was created: what runs where {tag.Name} is deployed changed since the dialog opened. Start again to see it: "
-                + $"{WordText.Join([.. now.Select(d => $"{d.Target} runs {d.Now}")])}.");
+            // Shown as it is now, and asked again: what was agreed to is not what would happen.
+            _deploysNow = now;
+            _deploysText = $"Nothing was created yet: what {tag.Name} deploys, or what runs there, is not what this dialog said before. Look at it below, and create the tag if it is still right.";
+            AskAgain();
+            throw new ActionNotSentException(_deploysText);
         }
     }
 
@@ -460,9 +519,8 @@ public abstract partial class TagForm : ActionForm, IDisposable
             _movedText = $"{branch} has moved: its newest commit is {TagCommit.Shorten(tip)} now, not {TagCommit.Shorten(tag.CommitId)}. "
                 + $"Nothing was created yet. The button below still puts the tag on {TagCommit.Shorten(tag.CommitId)}.";
             Branch.Moved(branch, tip);
-            Commit.Pin();
-            AsksAgain = true;
-            Shown();
+            Commit.Moved(tip);
+            AskAgain();
             throw new ActionNotSentException(_movedText);
         }
     }
@@ -496,10 +554,15 @@ public abstract partial class TagForm : ActionForm, IDisposable
 
         if (Branch.Branch != Commit.Branch)
         {
-            (_movedTo, _movedText) = (null, null);
+            (_movedTo, _movedText, _deploysText) = (null, null, null);
             Commit.Show(Branch.Branch, Branch.Tip);
             OnBranchChosen();
             NameChanged();
+        }
+        else if (Branch.Branch is null)
+        {
+            // Only now it may be known that there is no such branch.
+            OnBranchChosen();
         }
 
         Shown();
@@ -533,7 +596,7 @@ public abstract partial class TagForm : ActionForm, IDisposable
     }
 
     // What was compared last is of this name and commit; nothing to compare without them, or without a pipeline.
-    private string? DeploysKey => _startedRuns is { Count: > 0 } && NewTag is { } tag ? $"{tag.Name} {tag.CommitId}" : null;
+    private string? DeploysKey => _startedRuns is not null && NewTag is { } tag ? $"{tag.Name} {tag.CommitId}" : null;
 
     private void ReadDeploys()
     {
@@ -553,7 +616,7 @@ public abstract partial class TagForm : ActionForm, IDisposable
 
         var tag = NewTag!;
         _deploys.Start(
-            ct => _context.Targets.DeploysOfTagAsync(Reads.Connection, _startedRuns ?? [], tag.Name, tag.CommitId, readNow: false, ct),
+            ct => _context.Targets.DeploysOfTagAsync(Reads.Connection, _startedRuns is { SawDeploy: true } started ? started.Runs : null, tag.Name, tag.CommitId, readNow: false, ct),
             deploys =>
             {
                 (_deploysNow, _deploysOf) = (deploys, key);

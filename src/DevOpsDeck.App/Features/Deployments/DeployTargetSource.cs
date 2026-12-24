@@ -59,20 +59,19 @@ public sealed class DeployTargetSource(SyncEngine sync, SettingsStore settings) 
     }
 
     public async Task<IReadOnlyList<RunDeploy>> DeploysOfTagAsync(
-        ActiveConnection connection, IReadOnlyList<Build> started, string tag, string commit, bool readNow, CancellationToken cancellationToken)
+        ActiveConnection connection, IReadOnlyList<Build>? started, string tag, string commit, bool readNow, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(connection);
-        ArgumentNullException.ThrowIfNull(started);
         var profile = connection.Profile;
-        var runs = started.Select(LoadDeployments.Map).ToList();
-        if (!runs.Any(r => DeployGuards.TargetsOf(r, profile).Any()))
+        var targets = DeployGuards.TagTargets(started is null ? null : [.. started.Select(LoadDeployments.Map)], profile);
+        if (targets.Count == 0)
         {
             return [];
         }
 
         using var lease = DeploymentLists.Acquire(connection, sync);
         var problem = await lease.Value.ReadLatelyAsync(readNow, cancellationToken);
-        return DeployGuards.TagDeploys(runs, tag, commit, problem is null ? lease.Value.Targets : [], profile);
+        return DeployGuards.TagDeploys(targets, tag, commit, problem is null ? lease.Value.Targets : [], profile);
     }
 
     public async Task RequireSameAsync(ActiveConnection connection, ApprovalSnapshot approval, CancellationToken cancellationToken)

@@ -12,6 +12,13 @@ namespace DevOpsDeck.App.Features.GitTags;
 /// <param name="Message">Its message; empty for a tag without one.</param>
 public sealed record NewTag(string Name, string CommitId, string Message)
 {
+    /// <summary>The most characters a message may have here: the app's own limit, Azure DevOps names none.</summary>
+    public const int MaxMessage = 4000;
+
+    /// <summary>A message as it is sent: lines end with \n, whatever the box or a paste used.</summary>
+    public static string Clean(string message) =>
+        (message ?? throw new ArgumentNullException(nameof(message))).Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n').Trim();
+
     public bool HasMessage => Message.Length > 0;
 }
 
@@ -118,14 +125,13 @@ public static class CreateGitTag
             return new(TagEnd.Refused, $"{tag.Name} was not created. {PermissionText}");
         }
 
-        if (tag.HasMessage && error.Kind is (AdoErrorKind.Forbidden or AdoErrorKind.Unauthorized))
+        // A 401 is a token that is not accepted at all: nothing about a scope.
+        if (tag.HasMessage && error.Kind == AdoErrorKind.Forbidden)
         {
-            // Kept as a refusal of the scope, also when Azure DevOps answers 401 to it.
-            var forbidden = new AdoApiException(AdoErrorKind.Forbidden, error.Message, error.StatusCode, error.RequestPath, error.ServerMessage, error.TypeKey, error.RetryAfter, error);
             return new(
                 TagEnd.MessageRefused,
-                $"{tag.Name} was not created. Azure DevOps refused a tag with a message: that needs the token scope {TokenScopes.TagMessages.Label}. Without the message {TokenScopes.Code.Label} is enough.",
-                forbidden);
+                $"{tag.Name} was not created. Azure DevOps refused a tag with a message and did not say why: most likely the token lacks the scope {TokenScopes.TagMessages.Label}. Without the message {TokenScopes.Code.Label} is enough.",
+                error);
         }
 
         return new(TagEnd.Refused, $"{tag.Name} was not created. {error.Message}", error);

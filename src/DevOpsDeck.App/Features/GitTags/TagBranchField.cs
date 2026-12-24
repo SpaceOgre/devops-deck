@@ -23,6 +23,7 @@ public sealed partial class TagBranchField : ObservableObject, IDisposable
     private readonly Dictionary<string, string> _tips = new(StringComparer.Ordinal);
     private IReadOnlyList<string> _names = [];
     private bool _isAll;
+    private string? _notThere;
 
     public TagBranchField(TagReads reads, string start, Func<IEnumerable<string>, IReadOnlyList<string>> order, TimeProvider time, Action changed)
     {
@@ -56,6 +57,12 @@ public sealed partial class TagBranchField : ObservableObject, IDisposable
 
     public string? Warning => IsDropDownOpen || IsLoading || Branch is not null || Text.Trim().Length == 0 ? null
         : _list.Error ?? _one.Error ?? (_names.Count > 0 ? $"There is no branch {Text.Trim()}. A branch's name is matched exactly, capitals too." : null);
+
+    /// <summary>The branches read, in the dialog's order.</summary>
+    public IReadOnlyList<string> Names => _names;
+
+    /// <summary>Whether it is known that there is no branch <paramref name="name"/>.</summary>
+    public bool IsMissing(string name) => _names.Count > 0 && !_tips.ContainsKey(name) && (_isAll || _notThere == name);
 
     /// <summary>Why no branch is chosen, or null when one is.</summary>
     public string? Problem => Branch is not null ? null : IsLoading ? "Reading the branches…" : Text.Trim().Length == 0 ? "Choose a branch." : Warning ?? "Choose a branch that exists.";
@@ -106,11 +113,16 @@ public sealed partial class TagBranchField : ObservableObject, IDisposable
                 },
                 tip =>
                 {
-                    if (tip is not null)
+                    if (tip is null)
+                    {
+                        _notThere = name;
+                    }
+                    else
                     {
                         _tips[name] = tip;
-                        Changed();
                     }
+
+                    Changed();
                 },
                 $"Could not read {name}");
         }
