@@ -55,6 +55,8 @@ public class UpdateMessageTests
             var run = shell.Services.Actions.RunAsync(new ActionRequest("Another action?", "It has a dialog.", "Nothing is sent.", "Do it", _ => sent.Task));
             await Layouts.SettleAsync(window);
             Check(shell.Services.Actions.IsConfirming, "no dialog");
+            // A hit test reads the last drawn frame: the dialog has to be drawn first.
+            Layouts.SettleWithRenderTick();
             var at = Shown()!.TranslatePoint(new Point(40, 40), window)!.Value;
             Check(window.InputHitTest(at) is Visual hit && !Shown()!.IsVisualAncestorOf(hit), "the message is over the dialog's dimming");
             shell.Services.Actions.ConfirmCommand.Execute(null);
