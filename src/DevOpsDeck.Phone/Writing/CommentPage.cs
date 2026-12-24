@@ -153,7 +153,7 @@ public sealed class CommentPage
         try
         {
             result = await Task.Run(_texts.Flush)
-                ? await SendOnceAsync(repository, text) ?? new SendResult(SendOutcome.NotSent, "Another comment is on its way. Try again when it is sent.")
+                ? await SendOnceAsync(repository, text) ?? new SendResult(SendOutcome.NotSent, "Another comment, or a change, is on its way. Try again when it is sent.")
                 : new SendResult(SendOutcome.NotSent, _texts.IsUnreadable ? CannotRead : "The phone could not store the comment, and it does that before it sends one. Try again.");
         }
 #pragma warning disable CA1031 // The send step tells whatever happens once it has begun: what comes here left before that.

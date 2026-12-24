@@ -220,7 +220,7 @@ public sealed class MyRuns
     }
 
     private bool Reads<T>(Load<T> list, bool pulled)
-        where T : class => !_isStopped && _refusals.GetValueOrDefault(list) < RefusalsToLeaveOut && (pulled || list.IsDueOnMyWork);
+        where T : class => !_isStopped && _refusals.GetValueOrDefault(list) < RefusalsToLeaveOut && (pulled || list.IsDueOrStored);
 
     private string KeyOf(string list) => $"phone/{list}/{_connection.ProjectId:N}";
 }

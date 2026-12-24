@@ -93,6 +93,21 @@ public sealed record WriteRefusedSheet : Screen
     public override bool IsSheet => true;
 }
 
+/// <summary>The choice of another state for a work item. Never saved: a tap opens it.</summary>
+public sealed record StateSheet(int Id) : Screen
+{
+    public override bool IsSheet => true;
+}
+
+/// <summary>
+/// The question before a state is changed (<see cref="Writing.StateChanges.Asking"/>, which has what is asked). Never saved: after a
+/// restart nobody has just tapped anything.
+/// </summary>
+public sealed record StateAskSheet(int Id) : Screen
+{
+    public override bool IsSheet => true;
+}
+
 /// <summary>
 /// Search. What was searched for is not part of it: that is never written anywhere.
 /// </summary>
@@ -347,8 +362,8 @@ public sealed class Navigation
         return true;
     }
 
-    /// <summary>The stack as text for Android's saved state. A repository's name is not in it, so a link that waits for its id is not.</summary>
-    public string Save() => JsonSerializer.Serialize([.. _stack.Where(s => s is not CodeLinkScreen)], NavigationJsonContext.Default.ListScreen);
+    /// <summary>The stack as text for Android's saved state. A repository's name is not in it, so a link that waits for its id is not, nor is a change of a state that was begun.</summary>
+    public string Save() => JsonSerializer.Serialize([.. _stack.Where(s => s is not (CodeLinkScreen or StateSheet or StateAskSheet))], NavigationJsonContext.Default.ListScreen);
 
     /// <summary>Shows a saved stack again; a text it cannot read leaves things as they are.</summary>
     public void Restore(string? saved)

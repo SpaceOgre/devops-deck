@@ -35,12 +35,16 @@ internal sealed class Shell : Grid
     private readonly Border _placesBar;
     private readonly TextBlock _notice = Ui.Text(string.Empty);
     private readonly Border _noticeBox;
+    private readonly Button _noticeUndo;
     private readonly DispatcherTimer _noticeTimer = new();
     private readonly List<ScreenView?> _views = [];
 
     // Over the screens, which wait under it: the lock, or connecting.
     private ScreenView? _front;
     private Phone.Connection.PhoneSession? _shown;
+
+    // The change that the line at the bottom offers to undo.
+    private Phone.Writing.StateMove? _undo;
 
     internal Shell(Phone.PhoneApp app)
     {
@@ -57,10 +61,14 @@ internal sealed class Shell : Grid
 
         _placesBar = new Border { Child = _places, BorderThickness = new Thickness(0, 1, 0, 0) }
             .Token(Border.BorderBrushProperty, "Border.Subtle").Token(Border.BackgroundProperty, "Surface.Raised");
+        _notice.VerticalAlignment = VerticalAlignment.Center;
+        _notice.Margin = new Thickness(0, Sizes.IconGap);
+        _noticeUndo = Ui.Flat(Ui.Text("Undo", colour: "Text.Accent", bold: true), Undo, "Undo");
+        var line = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { _notice, _noticeUndo.At(column: 1) } };
         _noticeBox = new Border
         {
-            Child = _notice,
-            Padding = new Thickness(Sizes.Edge, Sizes.IconGap),
+            Child = line,
+            Padding = new Thickness(Sizes.Edge, 0),
             Margin = new Thickness(Sizes.Edge),
             CornerRadius = new CornerRadius(Sizes.Radius),
             VerticalAlignment = VerticalAlignment.Bottom,
@@ -75,8 +83,8 @@ internal sealed class Shell : Grid
         Children.Add(_noticeBox.At(row: 1));
         _noticeTimer.Tick += (_, _) =>
         {
-            _noticeTimer.Stop();
-            _noticeBox.IsVisible = false;
+            HideNotice();
+            _app.Session?.States.DropUndo();
         };
     }
 
@@ -92,11 +100,47 @@ internal sealed class Shell : Grid
     /// <summary>One line at the bottom for a few seconds, longer for more words.</summary>
     internal void Notice(string text)
     {
-        _noticeTimer.Interval = TimeSpan.FromSeconds(text.Length > 40 ? 6 : 3);
+        // What it said before is gone, and the way back with it.
+        _app.Session?.States.DropUndo();
+        Notice(text, null);
+    }
+
+    // One with a way back stays longer: it is there to be tapped.
+    private void Notice(string text, Phone.Writing.StateMove? undo)
+    {
+        _undo = undo;
+        _noticeUndo.IsVisible = undo is not null;
+        _noticeTimer.Interval = TimeSpan.FromSeconds(undo is not null ? 10 : text.Length > 40 ? 6 : 3);
         _notice.Text = text;
         _noticeBox.IsVisible = true;
         _noticeTimer.Stop();
         _noticeTimer.Start();
+    }
+
+    private void HideNotice()
+    {
+        _noticeTimer.Stop();
+        _noticeBox.IsVisible = false;
+        _undo = null;
+    }
+
+    private void Undo()
+    {
+        var undo = _undo;
+        HideNotice();
+        if (undo is not null && _app.Session?.States is { } states && states.Undo == undo)
+        {
+            _ = states.TapAsync(undo);
+        }
+    }
+
+    // Another change was begun, or the connection is another: there is nothing to go back from.
+    private void FollowUndo()
+    {
+        if (_undo is not null && _app.Session?.States.Undo != _undo)
+        {
+            HideNotice();
+        }
     }
 
     internal void OpenInBrowser(Uri address)
@@ -166,6 +210,7 @@ internal sealed class Shell : Grid
         Navigation.Changed -= ShowTop;
         _app.Changed -= Follow;
         CloseFrom(0);
+        _shown?.States.Changed -= FollowUndo;
         _shown = null;
         Front(null);
         if (ReferenceEquals(Current, this))
@@ -182,7 +227,9 @@ internal sealed class Shell : Grid
         {
             // Every view is of another connection.
             CloseFrom(0);
+            _shown?.States.Changed -= FollowUndo;
             _shown = _app.Session;
+            _shown?.States.Changed += FollowUndo;
         }
 
         var wasBehind = _front is not null;
@@ -197,9 +244,17 @@ internal sealed class Shell : Grid
             ShowTop();
         }
 
-        if ((_app.Links.TakeWords() ?? _app.TakeWords()) is { } words)
+        FollowUndo();
+        if (_app.Links.TakeWords() is { } linked)
         {
-            Notice(words);
+            Notice(linked);
+        }
+        else if (_app.TakeWords() is { } words)
+        {
+            Notice(words, _app.Session?.States.Undo);
+
+            // What is in sight may show what was changed.
+            _views.LastOrDefault()?.Opened();
         }
 
         MainActivity.Current?.FollowCover();
@@ -266,6 +321,8 @@ internal sealed class Shell : Grid
             Shown(i);
         }
 
+        // Not over a sheet's choices and buttons: it would take the taps on them.
+        _noticeBox.VerticalAlignment = stack[^1].IsSheet ? VerticalAlignment.Top : VerticalAlignment.Bottom;
         var view = _views[^1]!;
         session.Keep(stack);
         _placesBar.IsVisible = _views[under]!.ShowsPlaces;
@@ -318,6 +375,8 @@ internal sealed class Shell : Grid
         PullRequestScreen pr => new PullRequestView(this, session, pr.Id),
         CommentScreen comment => new CommentView(this, session, comment),
         WriteRefusedSheet => new WriteRefusedView(this),
+        StateSheet change => new StateSheetView(this, session, change.Id),
+        StateAskSheet ask => new StateAskView(this, session.States, ask.Id),
         SettingsScreen => new SettingsView(this, _app, session),
         FileScreen changed => new FileView(this, session, changed),
         _ => throw new InvalidOperationException("A screen without a view."),

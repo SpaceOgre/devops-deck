@@ -1,6 +1,6 @@
 # The phone app
 
-The Android companion of DevOpsDeck: it reads, and [comments](android-writing.md). What it has now: connecting, My work, the
+The Android companion of DevOpsDeck: it reads, [comments and changes the state of a work item](android-writing.md). What it has now: connecting, My work, the
 sprints and the backlog, the pipeline runs with one run and a step's log, what runs where and the versions with a [team profile](android-team.md), the pull request lists, one pull request (Overview, Comments and Files), one work item (Overview
 and Discussion), the code (repositories, folders and files on a branch), the search in work items and in code, Settings, and links from other apps. The root [AGENTS.md](../../AGENTS.md) rules apply: read it
 first, then [core.md](core.md).
@@ -52,7 +52,7 @@ dotnet build src/DevOpsDeck.Android -c Release -p:PhoneFixtures=true -p:PhoneAbi
   everything seems slow.
 - Settings has two rows in a fixture build only. **Pretend** gives a wrong state on every request from then on
   (`InventedAzureDevOps.Pretends`: no network, an expired token, a missing Code scope, no pictures, a search that is refused, a token without the scope for pipelines or for tests, a person without access to pipelines, no runs, asked to wait, slow, an empty day, a long day with
-  more pull requests than My work shows, a token that only reads, a connection that breaks while a comment is sent).
+  more pull requests than My work shows, a token that only reads, a connection that breaks while something is sent).
   **What is stored of the token** shows the encrypted bytes and searches the app's private files for the plain token. The
   first start is connected already; Disconnect leads to connecting, which takes any text as a token.
 - To look at the app's own files, or to take its Keystore key away, build a fixture build with `-c Debug
@@ -62,7 +62,7 @@ dotnet build src/DevOpsDeck.Android -c Release -p:PhoneFixtures=true -p:PhoneAbi
 
 ## What it may send
 
-Reads that are in a list, and two writes: a comment on a work item and one on a pull request itself. The three locks that keep it
+Reads that are in a list, and three writes: a comment on a work item, one on a pull request itself, and the state of a work item. The three locks that keep it
 so, the step that sends, and the kept texts: [Writing on the phone](android-writing.md). Read it before you add a request.
 
 ## What a screen reads
@@ -96,14 +96,15 @@ Measured on the fixtures. Only what is on the screen is read; nothing is read in
 | Code from another app's link | 1: the repositories, when they were not read yet or are due; then as a folder | Opened |
 | A file on a branch | 1 (at most 1 MB is read), and the repositories as for a folder. A link to a path is asked for as a folder first, because it does not say which it is: 1 more | As Code |
 | Writing a comment | What its item needs, when that is not there or due. The preview: none. [Sending](android-writing.md#the-send-step): the write (and before one on a work item 1 read of its project), then the comments: 1 for a work item and the names in its texts, 4 for a pull request | The button |
+| Changing a state | [The change](android-writing.md#the-state-of-a-work-item) and 1 read of its project before it, then the item: 2. What else shows it is read when it is shown next | A state, its question or Undo is tapped |
 | Pictures of people | 1 for each person, once in a run; at most 3 at a time | When their row is drawn |
 | Pictures in a text | 1 each, only from the organisation's own host; others show a placeholder | When drawn |
 
 **When something is read again** is one rule, `Load.IsDue`, for the lists, a sprint, a pull request, a work item, the code and a file. Every tap on a tab and
 every return to the app asks it (`ScreenView.Opened`), so what it lets through is sent at every tap:
 
-- What is younger than 2 minutes is not read again, except a stored list of My work and Pull requests, which is read after
-  a restart however new it is ([why](android-my-work.md#the-page)). The screens say "Updated 09:41", and ages move on by themselves
+- What is younger than 2 minutes is not read again, except a stored list or sprint, which is read after
+  a restart however new it is ([why](android-my-work.md#the-page)), and what shows an item whose state [was changed](android-writing.md#the-state-of-a-work-item). The screens say "Updated 09:41", and ages move on by themselves
   (`AgeText`); nothing is read by a timer.
 - A refused token is not tried again, and Azure DevOps is left alone until the time it named, or for a minute. In a pull
   request that holds for all its parts, whichever was told so (`PullRequestPage.Stops`), and in the code for all of it (`CodeStops`).
@@ -320,8 +321,8 @@ person whose network needs such an authority sees "No network" and has to use an
   shows the app itself until Android pauses it: the cover is over it then, with either of the two.
 - **The words** about all this are in `LockWords`, the same while connecting and in Settings. A change to when it asks
   changes them too.
-- **Remember the lists** (on at first): off removes them, and the kept comments, from the phone at once.
-- **Disconnect** asks once more, then removes the token and its key first, and then the settings, the lists and the kept comments. What cannot
+- **Remember the lists** (on at first): off removes them, the kept comments and the changes without an answer from the phone at once.
+- **Disconnect** asks once more, then removes the token and its key first, and then the settings, the lists, the kept comments and the changes without an answer. What cannot
   be removed does not keep the rest, and the screen says so. A read still under way writes nothing back: only what a read
   brought is stored, and `ListStore` takes back a write that began before. The token itself works until it is revoked in Azure DevOps, and the question says so.
 - **A link from another app waits** until the lock is open, and while it is not decided whether it asks: nothing of it is shown,
@@ -389,6 +390,7 @@ need no button (pull down).
 - **Of a link from another app** only the screen it opened, as above. A link that waits, or one to code whose repository is not
   known yet (`CodeLinkScreen`), is in memory only.
 - **The comments you began and did not send**, encrypted ([Kept texts](android-writing.md#kept-texts)). Never where the lists are off.
+- **A change of a state without an answer** (the item's number and the state), encrypted, until it is known. Never where the lists are off.
 - **Nothing else**: descriptions, read comments, changes, folders, READMEs, files, logs and test results are in memory only and go when their pull request,
   work item, folder, file or run closes; search text goes with the search.
 - Nothing is backed up or moved to a new phone: `allowBackup` is off and `data_extraction_rules.xml` excludes everything.

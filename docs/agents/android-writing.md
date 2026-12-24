@@ -1,7 +1,7 @@
 # Writing on the phone
 
-What may leave the phone app, and how it sends the two things it writes: a comment on a work item, and a comment on a pull
-request itself. Read [android.md](android.md) first. The desktop's way is [actions.md](actions.md): its pipeline is not on the phone, and
+What may leave the phone app, and how it sends the three things it writes: a comment on a work item, a comment on a pull
+request itself, and the state of a work item. Read [android.md](android.md) first. The desktop's way is [actions.md](actions.md): its pipeline is not on the phone, and
 this step takes its place there.
 
 ## What leaves the phone
@@ -17,23 +17,25 @@ Three locks, each enough alone:
    `DevOpsDeck.Core` name, of every type in it, and compares: a new call without a line fails, and so does any line that is
    not a GET, or not a POST in `PhoneRequests.PostsThatRead` (WIQL, the two batch reads, the searches for work items and for code, and a version's
    commits and the work items linked to them: their question does not fit in an address). Its `_notRequests` are the methods that send nothing.
-   **`PhoneWrites.All` is the list of writes**, apart: two lines, each with its method, path, whole query and what its body may
-   say. The same tests fail for a third line, for a write that is called and has no line, and for a write or its permit
+   **`PhoneWrites.All` is the list of writes**, apart: three lines, each with its method, path, whole query, form and what its body may
+   say. The same tests fail for a fourth line, for a write that is called and has no line, and for a write or its permit
    named anywhere but in `SendStep`.
 3. **Nothing else leaves the phone.** `RequestGuard` is the outermost part of the only `HttpClient`. A request that is
    not in the list of reads, by host, method and path, or that has a header naming another method, is refused before it is sent. On
    the search host only the listed searches of the connected project pass, with the desktop's own check (`IsSearch`).
    **A write passes only when both hold**: it is one of `PhoneWrites.All`, in the connected project, with exactly that query and
-   a body that says that and nothing more (a file, a line or an answer to a comment is another property, so refused); and
+   a body that says that and nothing more (a file, a line or an answer to a comment is another property, so refused; a change of an item is the test of `/rev`
+   and `/fields/System.State`, those two and in that order, so no other field and none without the test); and
    `SendStep` has just allowed exactly this method, address and body (`WritePermit`). A permit is for one try: any write that is
    tried uses it up, also a refused one; a GET is none, and takes nothing from it. A client that only checks a token has no permit at all.
+   The address of a change of an item has no project, as Azure DevOps wants it: the client reads which one the item is in first (`WorkItemsClient.UpdateAsync`), and sends nothing to another's.
 
 **No redirect is followed** (`PhoneSession.Network`; the desktop app follows those of the
 organisation's own host): what is sent goes only where lock 3 checked it. A redirect to a sign-in page is a token that is not
 accepted; any other is an error in words (`Trouble`).
 
 **A link from another app adds no request** and no address: what is read for it is a number or a name in the connected project,
-through [the reads](android.md#what-a-screen-reads) ([Links](android.md#links)). None opens the screen to write on, and none brings a text.
+through [the reads](android.md#what-a-screen-reads) ([Links](android.md#links)). None opens the screen to write on or the choice of a state, and none brings a text.
 
 **A new read**: call the client from `DevOpsDeck.Phone`, add its line, and add it to [the table](android.md#what-a-screen-reads). A host that is not
 there yet needs a decision in review ([Safety rules](../../AGENTS.md#safety-rules)).
@@ -45,11 +47,11 @@ there yet needs a decision in review ([Safety rules](../../AGENTS.md#safety-rule
 
 `SendStep` (`DevOpsDeck.Phone/Writing`) is the one place that sends a write.
 
-- **Only a tap sends.** `CommentPage.SendAsync` is called by the button of its screen and by nothing in `DevOpsDeck.Phone`: not by
-  opening, coming back, a link, a timer or a start (`PhoneRequestsTests`).
+- **Only a tap sends.** `CommentPage.SendAsync`, `StateChanges.TapAsync` and `StateChanges.ConfirmAsync` are called by the screens and by nothing in `DevOpsDeck.Phone`
+  (`AndroidProjectTests` names the four lines that do): not by opening, coming back, a link, a timer or a start (`PhoneRequestsTests`).
 - **One at a time**, in the whole app. A second tap does nothing.
 - **Never twice by itself.** Its transport has no retries, not even the client's own after a 429, and nothing is queued.
-- **What an answer means** is `AdoApiException.WriteMayHaveArrived`, the desktop's one place for it:
+- **What an answer means** is `AdoApiException.WriteMayHaveArrived`, the desktop's one place for it. For a comment ([for a state](#the-state-of-a-work-item)):
 
 | Answer | Said | Then |
 |---|---|---|
@@ -66,9 +68,36 @@ there yet needs a decision in review ([Safety rules](../../AGENTS.md#safety-rule
 - **401** has two meanings, so who the token belongs to is asked once more: that needs no permission.
 - **Closing the screen does not stop it.** The item's page stays in memory until it has ended. The person's screen is then left as it is
   and one line says how it ended (`PhoneApp.TakeWords`), never over the lock or the cover.
-- Nothing is logged: the phone has no log. No message has the text, a title, an address or a server's own words.
+- Nothing is logged: the phone has no log. No message has the text, a title or an address, and only a refused state has a server's own words.
 - **Too careful, on purpose**: a connection that is neither made nor refused within 60 seconds counts as "may have been sent", though nothing left.
 - `RequestGuard` tells "no connection was made" from "the connection broke": the first four kinds of `HttpRequestError` mean that nothing was sent.
+
+## The state of a work item
+
+`StateChanges` (one for each connection) has what can be chosen, what is on its way and what became of it; `StateChanges.TapAsync` is every way in, Undo too.
+
+- **What can be chosen** are the states of the item's own type, in Azure DevOps' order and colours, never a list of the app's. Nothing on an item of another
+  project, one that is not read, and one that may have been changed until it is read again.
+- **Which ask first** is the desktop's rule, shared (`WorkItemStateRules`): a completed or removed state, one whose category is not known, and any move from
+  a state that the type does not list. The others go at the tap, with **Undo** for 10 seconds: the same change back, from the revision that Azure DevOps answered with.
+  It asks when the state it goes back to does. There is none without a new revision, and none once anything else is changed or said, or the app is locked: its line lies over the lock too.
+- **It is of what was shown**: a `StateMove` holds the revision the person saw, and Azure DevOps takes the change only when that is still the one.
+- **Stored before it is sent** (`UnsureChanges`): the item and the state, in the file `changes`, encrypted, with the same life as [the kept texts](#kept-texts). When
+  that cannot be written, nothing is sent. The answer takes it away, or else the next read of the item. The next start says once what may have been changed, and never sends it.
+
+| Answer | Said | Then |
+|---|---|---|
+| A success | "4101 is now Active.", with the state it answered | The item is read again |
+| 409, 412 | Nothing was changed: it is not as it was shown | The item is read again |
+| 400 | "Azure DevOps did not change it", and its own words: a rule of the process | The item is read again |
+| 403; 401 or a sign-in page while the token still reads | The sheet that names both permissions | |
+| 404, 429, no connection, the read of its project failed, a refused token | Why, on the item | |
+| The connection broke, a time-out, a 5xx, another redirect | It may have been changed, until the item is read again; then that it is not in that state, when it is not | The item is read again |
+
+- **No page shows an old state as new.** `PhoneSession` tells every page that has the item (`Load.Outdate`): each puts the new state in what it read, and reads
+  again when it is shown, however new that is. The answer to a read that was on its way is changed too and counts as old. A search is
+  not asked again, as Azure DevOps' index follows only later. What is stored is read after a restart in any case (`Load.IsDueOrStored`).
+- The choice and the question are sheets (`StateSheet`, `StateAskSheet`) that are never saved: after a restart nobody has just tapped anything.
 
 ## The screen
 
@@ -98,9 +127,9 @@ there yet needs a decision in review ([Safety rules](../../AGENTS.md#safety-rule
 
 ## The permissions
 
-**Work Items: Read & write** and **Pull Request Threads: Read & write** (`WriteScopes`), both optional: without them everything else works. Never
+**Work Items: Read & write** (for a comment and for a state) and **Pull Request Threads: Read & write** (`WriteScopes`), both optional: without them everything else works. Never
 Code: Read & write, which would let the token push. The token step and Settings name them. The app cannot see whether a
 token has them and never says so; it learns it when a write is refused, and forgets it again.
 
-**What it rests on.** Documented (REST 7.1 and 7.2, read 2026-12-24): `vso.work_write` for a comment on a work item, `vso.threads_full` for a new
-thread. **Never tried on a real Azure DevOps**, nor with a token that has only these.
+**What it rests on.** Documented (REST 7.1 and 7.2, read 2026-12-24): `vso.work_write` for a comment on a work item and for its state, `vso.threads_full` for a new
+thread. **Never tried on a real Azure DevOps**, nor with a token that has only these. That includes what Azure DevOps answers when the test of `/rev` fails ([quirks.md](quirks.md)).

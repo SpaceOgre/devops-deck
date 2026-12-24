@@ -39,6 +39,7 @@ public sealed class PhoneSession : IDisposable
     private readonly Dictionary<LogScreen, LogPage> _logs = [];
     private readonly Dictionary<CommentScreen, CommentPage> _comments = [];
     private readonly KeptTexts _texts;
+    private readonly UnsureChanges _unsure;
     private readonly SendStep _send;
     private readonly ListStore _store;
     private readonly Dictionary<SearchScreen, SearchPage> _searches = [];
@@ -46,12 +47,12 @@ public sealed class PhoneSession : IDisposable
     // The search that was last in sight: a file opened from a hit looks for its words.
     private SearchPage? _searching;
 
-    private PhoneSession(PhoneConnection saved, AdoOrganization organisation, string token, HttpMessageHandler network, ListStore store, KeptTexts texts, TimeProvider time)
+    private PhoneSession(PhoneConnection saved, AdoOrganization organisation, string token, HttpMessageHandler network, ListStore store, KeptTexts texts, UnsureChanges unsure, TimeProvider time)
     {
         Saved = saved;
         Time = time;
         _store = store;
-        _texts = texts;
+        (_texts, _unsure) = (texts, unsure);
         var permit = new WritePermit();
         _client = ClientFor(organisation, saved.Project, network, permit);
         var http = new AdoHttp(_client, organisation, new PatCredential(token), Options(time));
@@ -64,6 +65,7 @@ public sealed class PhoneSession : IDisposable
         MyRuns = new MyRuns(_connection, Lists, Pipelines, store, time);
         Images = new OrganisationImages(http);
         Pictures = new PersonPictures(_connection);
+        States = new StateChanges(_send, unsure, id => new ChangeFor(saved.Organisation, saved.UserId, saved.ProjectId, id), Outdate, ReadItemAgainAsync);
     }
 
     /// <summary>A comment that was on its way has ended, whether its screen is still there or not.</summary>
@@ -92,6 +94,9 @@ public sealed class PhoneSession : IDisposable
     /// <summary>What a team profile adds; null while none is used.</summary>
     public TeamPages? Team { get; private set; }
 
+    /// <summary>Changing the state of a work item.</summary>
+    public StateChanges States { get; }
+
     /// <summary>The pictures of descriptions and comments.</summary>
     public IMarkdownImages Images { get; }
 
@@ -104,11 +109,12 @@ public sealed class PhoneSession : IDisposable
     /// <param name="store">What the phone keeps.</param>
     /// <param name="time">The clock.</param>
     /// <param name="texts">The comments that are not sent; null: in memory only.</param>
-    public static PhoneSession Open(PhoneConnection saved, string token, HttpMessageHandler network, ListStore store, TimeProvider time, KeptTexts? texts = null)
+    /// <param name="unsure">The changes without an answer; null: in memory only.</param>
+    public static PhoneSession Open(PhoneConnection saved, string token, HttpMessageHandler network, ListStore store, TimeProvider time, KeptTexts? texts = null, UnsureChanges? unsure = null)
     {
         ArgumentNullException.ThrowIfNull(saved);
         return AdoOrganization.TryParse(saved.Organisation, out var organisation, out var error)
-            ? new PhoneSession(saved, organisation, token, network, store, texts ?? new KeptTexts(null, null, time, isOn: false), time)
+            ? new PhoneSession(saved, organisation, token, network, store, texts ?? new KeptTexts(null, null, time, isOn: false), unsure ?? new UnsureChanges(null, null, isOn: false), time)
             : throw new ArgumentException(error, nameof(saved));
     }
 
@@ -155,9 +161,44 @@ public sealed class PhoneSession : IDisposable
         if (!_workItems.TryGetValue(id, out var page))
         {
             _workItems[id] = page = new WorkItemPage(id, _connection, Lists, Sprints, Time);
+            page.WasRead += state => States.Seen(id, state);
         }
 
         return page;
+    }
+
+    /// <summary>Reads what the phone stored of changes whose answer it did not hear, and says it; null for none.</summary>
+    internal async Task<string?> ReadUnsureAsync()
+    {
+        await _unsure.LoadAsync();
+        return States.TakeStored(_unsure.Of(Saved.Organisation, Saved.UserId, Saved.ProjectId));
+    }
+
+    private Task ReadItemAgainAsync(int id) => _workItems.TryGetValue(id, out var page) ? page.ReadItemAgainAsync() : Task.CompletedTask;
+
+    // Whatever shows the work item: with the new state at once when it is known, and read again when it is shown next.
+    private void Outdate(int id, ChangedState? now)
+    {
+        Lists.Outdate(now);
+        Sprints.Outdate(now);
+        Team?.Outdate(now);
+        foreach (var page in _workItems.Values)
+        {
+            page.Outdate(id, now);
+        }
+
+        foreach (var page in _pullRequests.Values)
+        {
+            page.Outdate(now);
+        }
+
+        if (now is not null)
+        {
+            foreach (var page in _searches.Values)
+            {
+                page.Follow(now);
+            }
+        }
     }
 
     /// <summary>The comment being written on an item: the same one while its screen is open or it is on its way.</summary>
@@ -373,6 +414,7 @@ public sealed class PhoneSession : IDisposable
         {
             page.Close();
             _workItems.Remove(id);
+            States.Forget(id);
         }
 
         var open = screens.Select(s => s switch

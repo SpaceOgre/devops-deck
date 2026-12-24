@@ -63,13 +63,23 @@ public sealed class WorkItemPage
         Family = new(ReadSubject.LinkedWorkItems, time);
         PullRequests = new(ReadSubject.LinkedPullRequests, time);
         Discussion = new(ReadSubject.Discussion, time);
-        Read.Changed += () => Changed?.Invoke();
+        Read.Changed += () =>
+        {
+            Changed?.Invoke();
+            if (Read is { IsReading: false, IsOutdated: false, Trouble: null, IsStored: false, Value.Item.State: { } state })
+            {
+                WasRead?.Invoke(state);
+            }
+        };
         Family.Changed += () => Changed?.Invoke();
         PullRequests.Changed += () => Changed?.Invoke();
         Discussion.Changed += () => Changed?.Invoke();
     }
 
     public event Action? Changed;
+
+    /// <summary>The work item was read, after every change that is known: the state it is in.</summary>
+    internal event Action<string>? WasRead;
 
     public int Id { get; }
 
@@ -142,6 +152,46 @@ public sealed class WorkItemPage
                 await ReadMentionsAsync(read);
             }
         }
+    }
+
+    /// <summary>
+    /// Reads the work item itself again, and nothing around it: after its state was changed, or may have been. It is the page's one
+    /// read meanwhile. Nothing while the token is refused or Azure DevOps asks to wait.
+    /// </summary>
+    internal Task ReadItemAgainAsync()
+    {
+        return _reading = RunAsync(_reading);
+
+        async Task RunAsync(Task? before)
+        {
+            if (before is { IsCompleted: false })
+            {
+                await before;
+            }
+
+            if (!_isClosed && Stops is null && await Read.RunAsync(ReadItemAsync) && !_isClosed)
+            {
+                ShowMentions();
+            }
+        }
+    }
+
+    /// <summary>The state of a work item was changed, of this one or one around it: to what, or null when that is not known.</summary>
+    internal void Outdate(int id, ChangedState? now)
+    {
+        if (id == Id)
+        {
+            Read.Outdate(now is null ? null : r => r with { Item = now.In(r.Item) });
+        }
+        else
+        {
+            Family.Outdate(now is null ? null : now.In);
+        }
+
+        // One that is only mentioned is not known any more, and so it is read again.
+        _near = now is null ? [.. _near.Where(i => i.Id != id)] : [.. _near.Select(now.In)];
+        _mentioned.Outdate(items => now is null ? [.. items.Where(i => i.Id != id)] : [.. items.Select(now.In)]);
+        ShowMentions();
     }
 
     /// <summary>The discussion is being read, or will be when what is read before it is there.</summary>

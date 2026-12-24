@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using DevOpsDeck.AzureDevOps;
+using DevOpsDeck.AzureDevOps.Dtos;
 using DevOpsDeck.AzureDevOps.Json;
 using DevOpsDeck.Phone.Requests;
 
@@ -14,6 +15,12 @@ public enum SendOutcome
     /// <summary>Azure DevOps does not have it: there was no connection, or it said no.</summary>
     NotSent,
 
+    /// <summary>What it is about is not as it was shown any more: nothing was changed.</summary>
+    ChangedMeanwhile,
+
+    /// <summary>Azure DevOps said why it does not take it, in words of its own.</summary>
+    Rejected,
+
     /// <summary>The token works and may not do this, or the person may not.</summary>
     Refused,
 
@@ -25,8 +32,17 @@ public enum SendOutcome
 }
 
 /// <param name="Outcome">How it ended.</param>
-/// <param name="Text">Why it was not sent, in words; empty when it was, or may have been. Never an address, a server's text or what was written.</param>
+/// <param name="Text">
+/// Why it was not sent, in words; empty when it was, or may have been. Never an address or what was written; a server's text only
+/// in <see cref="SendOutcome.Rejected"/>.
+/// </param>
 public sealed record SendResult(SendOutcome Outcome, string Text = "");
+
+/// <summary>What became of a change of a state.</summary>
+/// <param name="Result">How it ended.</param>
+/// <param name="Rev">The item's new revision; 0 when Azure DevOps did not say it, or did not change it.</param>
+/// <param name="State">The state it answered with, or null.</param>
+internal sealed record StateAnswer(SendResult Result, int Rev = 0, string? State = null);
 
 /// <summary>
 /// The one place that sends a write, for a tap and for nothing else. It allows exactly the request it is about to send
@@ -59,19 +75,43 @@ internal sealed class SendStep
 
     /// <summary>A comment on a work item, as Markdown; null when another write is on its way.</summary>
     internal Task<SendResult?> CommentOnWorkItemAsync(int id, string text) => SendAsync(
+        "POST",
         _http.BuildUri(WorkItemsClient.CommentsPath(_project, id), WorkItemsClient.AddCommentQuery, WorkItemsClient.CommentsApiVersion),
         Json(WorkItemsClient.CommentBody(text), AdoJsonContext.Default.WorkItemCommentCreate),
-        () => _workItems.AddCommentAsync(_project, id, text));
+        () => _workItems.AddCommentAsync(_project, id, text),
+        KeptWords,
+        ResultOf);
 
     /// <summary>A comment on a pull request itself, as a new thread; null when another write is on its way.</summary>
     internal Task<SendResult?> CommentOnPullRequestAsync(Guid repository, int id, string text) => SendAsync(
+        "POST",
         _http.BuildUri(GitClient.ThreadsPath(_project, repository, id)),
         Json(GitClient.NewThreadBody(text), AdoJsonContext.Default.ThreadCreate),
-        () => _git.CreateThreadAsync(_project, repository, id, text));
+        () => _git.CreateThreadAsync(_project, repository, id, text),
+        KeptWords,
+        ResultOf);
+
+    /// <summary>
+    /// A work item's state, when its revision is still <paramref name="rev"/>; null when another write is on its way. The client asks
+    /// first which project the item is in, and sends nothing to one of another project.
+    /// </summary>
+    internal async Task<StateAnswer?> ChangeStateAsync(int id, int rev, string state)
+    {
+        var patch = WorkItemsClient.StatePatch(rev, state);
+        WorkItem? answer = null;
+        var result = await SendAsync(
+            "PATCH",
+            _http.BuildUri(WorkItemsClient.WorkItemPath(id)),
+            Json(patch, AdoJsonContext.Default.IReadOnlyListJsonPatchOperation),
+            async () => answer = await _workItems.UpdateAsync(id, patch),
+            "Nothing was changed.",
+            StateResultOf);
+        return result is null ? null : new StateAnswer(result, answer?.Rev ?? 0, answer?.State);
+    }
 
     private static byte[] Json<T>(T body, JsonTypeInfo<T> type) => JsonSerializer.SerializeToUtf8Bytes(body, type);
 
-    private async Task<SendResult?> SendAsync(Uri to, byte[] body, Func<Task> write)
+    private async Task<SendResult?> SendAsync(string method, Uri to, byte[] body, Func<Task> write, string unsentWords, Func<AdoApiException, SendResult> resultOf)
     {
         if (IsBusy)
         {
@@ -81,7 +121,7 @@ internal sealed class SendStep
         IsBusy = true;
         try
         {
-            using (_permit.Allow("POST", to, body))
+            using (_permit.Allow(method, to, body))
             {
                 await write();
             }
@@ -91,12 +131,12 @@ internal sealed class SendStep
         catch (AdoApiException ex) when (ex.Kind is AdoErrorKind.Unauthorized or AdoErrorKind.SignInRequired)
         {
             return await IsTokenRefusedAsync()
-                ? new SendResult(SendOutcome.TokenRefused, "Azure DevOps no longer accepts the token. It has expired or was revoked. Your text is kept: only a new token is needed.")
+                ? new SendResult(SendOutcome.TokenRefused, $"Azure DevOps no longer accepts the token. It has expired or was revoked. {unsentWords}")
                 : new SendResult(SendOutcome.Refused, RefusedWords);
         }
         catch (AdoApiException ex)
         {
-            return ResultOf(ex);
+            return resultOf(ex);
         }
         catch (RequestRefusedException)
         {
@@ -115,6 +155,17 @@ internal sealed class SendStep
     }
 
     private const string RefusedWords = "Azure DevOps refused it.";
+    private const string KeptWords = "Your text is kept: only a new token is needed.";
+
+    // An answer that says no leaves the item as it was: the test of the revision and the state are one request, taken whole or not.
+    private SendResult StateResultOf(AdoApiException ex) => ex switch
+    {
+        { WriteMayHaveArrived: false, StatusCode: System.Net.HttpStatusCode.Conflict or System.Net.HttpStatusCode.PreconditionFailed } =>
+            new(SendOutcome.ChangedMeanwhile, "Nothing was changed: it is not as it was shown any more, so somebody else may have changed it. It is read again."),
+        { WriteMayHaveArrived: false, NothingWasSent: false, StatusCode: System.Net.HttpStatusCode.BadRequest, ServerMessage: { Length: > 0 } words } =>
+            new(SendOutcome.Rejected, $"Azure DevOps did not change it: {words}"),
+        _ => ResultOf(ex),
+    };
 
     private SendResult ResultOf(AdoApiException ex) => ex switch
     {
@@ -129,7 +180,7 @@ internal sealed class SendStep
         { StatusCode: System.Net.HttpStatusCode.Conflict or System.Net.HttpStatusCode.PreconditionFailed } =>
             new(SendOutcome.NotSent, "It was changed at the same moment. Try again."),
 
-        // The read before it failed: the comment itself was never offered.
+        // The read before it failed: the write itself was never offered.
         { NothingWasSent: true } => new(SendOutcome.NotSent, "Azure DevOps could not say which project it is in, and the app asks that first. Try again."),
         _ => new(SendOutcome.NotSent, "Azure DevOps did not take it."),
     };

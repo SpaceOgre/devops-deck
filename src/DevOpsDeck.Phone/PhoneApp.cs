@@ -53,7 +53,7 @@ public sealed class PhoneApp : IDisposable
     private bool _isStarted;
     private string? _goOnWith;
 
-    // About a comment that has ended, until a screen shows it.
+    // About a comment or a change that has ended, until a screen shows it.
     private string? _words;
 
     // Asking for a token because the stored one could not be read just then: it is tried again.
@@ -73,6 +73,7 @@ public sealed class PhoneApp : IDisposable
         Follow();
         Lists = new ListStore(Path.Combine(environment.Folder, "lists"), Settings.RememberLists);
         Texts = new KeptTexts(Path.Combine(environment.Folder, "comments"), environment.Keys, environment.Time, Settings.RememberLists);
+        Unsure = new UnsureChanges(Path.Combine(environment.Folder, "changes"), environment.Keys, Settings.RememberLists);
         IsLocked = Settings.AskFingerprint;
         Links = new PhoneLinks(this);
     }
@@ -94,6 +95,9 @@ public sealed class PhoneApp : IDisposable
 
     /// <summary>The comments that were begun and not sent.</summary>
     public KeptTexts Texts { get; }
+
+    /// <summary>The changes of a state whose answer is not known.</summary>
+    public UnsureChanges Unsure { get; }
 
     /// <summary>The connection, or null while there is none.</summary>
     public PhoneSession? Session { get; private set; }
@@ -167,6 +171,7 @@ public sealed class PhoneApp : IDisposable
             (Settings, _state) = _file.Read();
             Lists.Turn(Settings.RememberLists);
             _ = Try(() => Texts.Turn(Settings.RememberLists));
+            _ = Try(() => Unsure.Turn(Settings.RememberLists));
             Follow();
         }
 
@@ -181,7 +186,7 @@ public sealed class PhoneApp : IDisposable
                 var flow = ConnectFlow.New(this, _state switch
                 {
                     // It says that there is no connection: what is left of one has no other way to be removed.
-                    SettingsState.Read => LeftWords(Try(() => Environment.Secrets.Delete(KeyOf(null))), Try(Lists.DeleteAll) & Try(Texts.DeleteAll) & ForgetProfile()),
+                    SettingsState.Read => LeftWords(Try(() => Environment.Secrets.Delete(KeyOf(null))), Try(Lists.DeleteAll) & Try(Texts.DeleteAll) & Try(Unsure.DeleteAll) & ForgetProfile()),
                     SettingsState.Unreadable => "The app could not read its settings, so it does not know what it was connected to. "
                         + "Close it and open it again. If that does not help, connect again, or remove everything from this phone.",
                     _ => null,
@@ -260,7 +265,7 @@ public sealed class PhoneApp : IDisposable
     {
         if (_isAway)
         {
-            IsLocked |= Settings.AskFingerprint && LockRule.Asks(_left, Environment.Moment());
+            LockWhen(LockRule.Asks(_left, Environment.Moment()));
             (_isAway, _left) = (false, null);
             RaiseChanged();
 
@@ -272,8 +277,18 @@ public sealed class PhoneApp : IDisposable
     /// <summary>The app is opened anew, though its process was still there.</summary>
     public void OpenedAnew()
     {
-        IsLocked |= Settings.AskFingerprint;
+        LockWhen(true);
         RaiseChanged();
+    }
+
+    // The line that offers Undo lies over every screen, so over the lock as well: nobody goes back on a change from there.
+    private void LockWhen(bool asks)
+    {
+        IsLocked |= Settings.AskFingerprint && asks;
+        if (IsLocked)
+        {
+            Session?.States.DropUndo();
+        }
     }
 
     public void Back()
@@ -348,6 +363,7 @@ public sealed class PhoneApp : IDisposable
         }
 
         _ = Try(() => Texts.Turn(Settings.RememberLists));
+        _ = Try(() => Unsure.Turn(Settings.RememberLists));
         RaiseChanged();
     }
 
@@ -385,9 +401,10 @@ public sealed class PhoneApp : IDisposable
         Session = null;
         Links.Forget();
         Settings = new PhoneSettings();
-        var isRestGone = Try(() => Write(Settings)) & Try(Lists.DeleteAll) & Try(Texts.DeleteAll) & ForgetProfile();
+        var isRestGone = Try(() => Write(Settings)) & Try(Lists.DeleteAll) & Try(Texts.DeleteAll) & Try(Unsure.DeleteAll) & ForgetProfile();
         Lists.Turn(Settings.RememberLists);
         _ = Try(() => Texts.Turn(Settings.RememberLists));
+        _ = Try(() => Unsure.Turn(Settings.RememberLists));
         _words = null;
         Navigation.Go(Place.MyWork);
 
@@ -429,6 +446,7 @@ public sealed class PhoneApp : IDisposable
 
         // What was begun stays with a new token and in another project, but only for the person who wrote it.
         Texts.KeepOnlyOf(connection.Organisation, connection.UserId);
+        Unsure.KeepOnlyOf(connection.Organisation, connection.UserId);
 
         var settings = Settings with { Connection = connection };
         Write(settings);
@@ -500,8 +518,10 @@ public sealed class PhoneApp : IDisposable
     private async Task OpenAsync(PhoneConnection connection, string token)
     {
         Session?.Dispose();
-        var session = Session = PhoneSession.Open(connection, token, Environment.Network(), Lists, Environment.Time, Texts);
+        var session = Session = PhoneSession.Open(connection, token, Environment.Network(), Lists, Environment.Time, Texts, Unsure);
         session.CommentEnded += (page, result) => Ended(session, page, result);
+        session.States.Asks += move => Ask(session, move);
+        session.States.Ended += (move, result, now) => Ended(session, move, result, now);
         session.Use(Profile?.Used, Profile?.Added ?? default);
         await session.Lists.ShowStoredAsync();
         await session.Sprints.ShowStoredAsync();
@@ -510,10 +530,12 @@ public sealed class PhoneApp : IDisposable
         await session.MyRuns.ShowStoredAsync();
         await session.ShowStoredTeamAsync();
         await Texts.LoadAsync();
+        var unsure = await session.ReadUnsureAsync();
 
         // Disconnected meanwhile: connecting is on screen, and stays.
         if (ReferenceEquals(Session, session))
         {
+            _words = unsure ?? _words;
             Begin(null);
         }
     }
@@ -540,7 +562,7 @@ public sealed class PhoneApp : IDisposable
         return reading;
     }
 
-    /// <summary>One line about a comment that has ended, for a few seconds on the screen, once; null when there is none, or nothing may be seen.</summary>
+    /// <summary>One line about a comment or a change that has ended, for a few seconds on the screen, once; null when there is none, or nothing may be seen.</summary>
     public string? TakeWords()
     {
         if (Front != PhoneFront.Screens || IsAway)
@@ -562,6 +584,8 @@ public sealed class PhoneApp : IDisposable
             return;
         }
 
+        // The next result takes the place of the one that could be undone.
+        session.States.DropUndo();
         var isOnTop = Navigation.Top == page.Screen;
         _words = result.Outcome switch
         {
@@ -578,6 +602,40 @@ public sealed class PhoneApp : IDisposable
             Navigation.Back();
         }
         else if (isOnTop && result.Outcome == SendOutcome.Refused)
+        {
+            Navigation.Push(new WriteRefusedSheet());
+        }
+
+        RaiseChanged();
+    }
+
+    private void Ask(PhoneSession session, StateMove move)
+    {
+        if (Session == session && Front == PhoneFront.Screens)
+        {
+            Navigation.Push(new StateAskSheet(move.Id));
+        }
+    }
+
+    // On the work item's own screen it says itself why it was not changed.
+    private void Ended(PhoneSession session, StateMove move, SendResult result, string? now)
+    {
+        if (Session != session)
+        {
+            return;
+        }
+
+        var isOnTop = Navigation.Top is WorkItemScreen shown && shown.Id == move.Id;
+        _words = result.Outcome switch
+        {
+            SendOutcome.Sent when now is null => $"{move.Id} was changed. Azure DevOps did not say its new revision, so there is no Undo.",
+            SendOutcome.Sent => $"{move.Id} is now {now}.",
+            _ when isOnTop => null,
+            SendOutcome.MayHaveBeenSent => $"{move.Id} may have been changed to {move.Target.Name}: the app did not hear from Azure DevOps. Open it to see its state.",
+            SendOutcome.Refused => $"Azure DevOps refused to change {move.Id}: the token may only read, or you may not change it.",
+            _ => $"{move.Id} is not changed to {move.Target.Name}. {result.Text}",
+        };
+        if (isOnTop && result.Outcome == SendOutcome.Refused)
         {
             Navigation.Push(new WriteRefusedSheet());
         }
