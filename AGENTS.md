@@ -44,7 +44,7 @@ guide and [quirks.md](docs/agents/quirks.md), which says what is and is not veri
 | [ways-to-deploy.md](docs/agents/ways-to-deploy.md) | Deploy from a branch, what is known to run now, and the guards every way to production shares | `DeployToTarget`, `DeploySourceField`, `DeployGuards`; **a new write that can start or approve a run** |
 | [people-notifications.md](docs/agents/people-notifications.md) | Avatars (the Graph picture exception, caches, learned descriptors), the person card, notifications, Windows toasts, the tray, polling while hidden, the single instance | `Shared/People/`, `Shared/Notifications/`, `Shell/NotificationService`, the tray and single instance in `Shell/`, `tools/notifications/`, `tools/fixtures/make_avatars.py`; anything that shows a person |
 | [markdown.md](docs/agents/markdown.md) | `MarkdownView`: what renders, the HTML rule, work item HTML, details, inline tags, mentions, emoji, images and links (the host rule), code colours | `Shared/Design/Markdown/`, `MarkdownView`, `MentionChip`, `PersonMention`; a description, comment or work item text; a MarkView or TextMate upgrade |
-| [diagrams.md](docs/agents/diagrams.md) | Mermaid diagrams: what is drawn, what shows as text, limits, the large view | `Shared/Design/Diagrams/`, `DiagramBlocks`, `tools/fixtures/diagrams.py`; **an upgrade of Mermaider** |
+| [diagrams.md](docs/agents/diagrams.md) | Mermaid diagrams: drawn or shown as text, limits | `Shared/Design/Diagrams/`, `DiagramBlocks`, `tools/fixtures/diagrams.py`; **an upgrade of Mermaider** |
 | [local-checkouts.md](docs/agents/local-checkouts.md) | Linking a repository to a local clone and opening a pull request's files in an editor: safe paths, what is never read, logged or sent | `Shared/Checkouts/`, `Features/Settings/LocalFolders*`, `PullRequestDetailViewModel.Checkouts.cs`, `fixtures/default/checkouts.json`; anything that reads a local folder or starts a program |
 | [send-to-claude.md](docs/agents/send-to-claude.md) | "Send to Claude": the rules (nothing submitted, everything from others is data, what never goes into the text), the prompt texts, the links, the handoff files | `Shared/Claude/`, the `*.Claude.cs` parts of the panes; a prompt text; anything that hands text to another program |
 | [help.md](docs/agents/help.md) | The in-app help: topics, the `help` item kind, its palette commands and the "?" of Settings › Team profile, links, how to add a topic or a picture | `Features/Help/`, `tools/help/`; a help topic or picture; a "?" beside a setting |
@@ -143,7 +143,6 @@ fixtures/stress/                three invented pull requests with many threads a
 profiles/                       example.profile.json (invented)
 docs/design/                    the eighteen committed pictures and app-icon-sizes.png (see "Screenshots")
 docs/releases/                  one file per version, <major.minor>.md: what it can do, for its users (see "Releasing")
-docs/roadmap.md                 what is planned, for everyone; no dates and no private remarks
 CONTRIBUTING.md                 how to build, test and send a change, for people outside
 .github/workflows/              pull-request.yml (a public repository's checks), ci.yml (by hand) and release.yml (by hand or a
                                 tag); see "CI" and "Releasing"
@@ -513,6 +512,8 @@ git -C <repo> push origin v0.2.0
   `win-x64` artifact (GitHub dispatches only workflows that are on `main`). Add `-f macos=true` for an osx-arm64 zip. On a tag push macOS runs only when the
   repository variable `RELEASE_MACOS` is `true`; its zip is unsigned and the release notes say how Gatekeeper reacts.
 - What a version can do, for the person who uses it, is in `docs/releases/<major.minor>.md` (now [1.0](docs/releases/1.0.md)).
+- What is planned is in GitHub's issues, one per feature, in the milestones 1.0, Phone app and After 1.0, with no dates and no
+  private remarks. A pull request that finishes one says "Closes #N" on the first line of its description.
 - A change a user notices adds **one line** to the file of the coming version, in the same pull request.
 - Not covered: code signing (Windows SmartScreen warns; macOS needs a paid Apple Developer ID and notarisation), a
   download of the macOS `.app` (`tools/macos/make-app.sh` makes one on the Mac it runs on, see "Publishing"), and installing
