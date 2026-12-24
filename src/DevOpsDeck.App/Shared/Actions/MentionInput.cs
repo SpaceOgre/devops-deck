@@ -363,7 +363,7 @@ internal sealed class MentionInput
 
         var text = _box.Text ?? string.Empty;
         var end = Math.Min(choice.At + choice.Length, text.Length);
-        var shown = "@" + choice.Person.Name;
+        var shown = choice.Shown;
         var space = end < text.Length && char.IsWhiteSpace(text[end]) ? string.Empty : " ";
         _inserting = true;
         try
@@ -371,7 +371,11 @@ internal sealed class MentionInput
             _session.Draft.Expect(choice.At, end, TextEditKind.Insert);
             Replace(choice.At, end, shown + space);
             _session.Draft.Update(_box.Text);
-            _session.Draft.Mark(choice.At, choice.Person.Id, choice.Person.Name);
+            if (choice.Person is { } person)
+            {
+                _session.Draft.Mark(choice.At, person.Id, person.Name);
+            }
+
             // Past the space after it, never over a line break.
             var after = choice.At + shown.Length;
             var caret = after < _box.Text?.Length && _box.Text[after] is ' ' or '\t' ? after + 1 : after;

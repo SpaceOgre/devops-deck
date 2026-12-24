@@ -56,6 +56,11 @@ public sealed class PullRequestPage
     /// <summary>The work items linked to it.</summary>
     public Load<IReadOnlyList<WorkItemRow>> WorkItems { get; }
 
+    /// <summary>The work items of this project that are linked to it or that its texts mention, and the open pull requests they do.</summary>
+    internal (IEnumerable<LinkedWorkItem> Items, IEnumerable<PullRequestSnapshot> PullRequests) Near =>
+        (_mentioned.Items.Where(i => WorkItemRules.OtherProjectOf(i.Snapshot, _connection.Project) is null),
+         _mentioned.PullRequests.Select(p => p.Snapshot).Where(p => p.State == PullRequestState.Active));
+
     /// <summary>What keeps the app from asking Azure DevOps anything more for this pull request by itself, or null.</summary>
     public Trouble? Stops => new[] { Details.Trouble, Files.Trouble, WorkItems.Trouble }.FirstOrDefault(t => t?.StopsReading(_time) == true);
 

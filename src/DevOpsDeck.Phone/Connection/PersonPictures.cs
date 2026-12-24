@@ -40,6 +40,9 @@ public sealed class PersonPictures : IDisposable
         return _refused || !known.HasPicture ? Task.FromResult<byte[]?>(null) : _pictures.GetOrAdd(known.Descriptor!, ReadAsync);
     }
 
+    /// <summary>The same pictures, each asked for once: also one that could not be read is not asked for again.</summary>
+    public PicturesOnce Once() => new(this, person => _connection.Descriptors.Fill(person).Descriptor);
+
     public void Dispose() => _gate.Dispose();
 
     private async Task<byte[]?> ReadAsync(string descriptor)
@@ -71,4 +74,31 @@ public sealed class PersonPictures : IDisposable
 
     private async Task<byte[]?> ReadOneAsync(string descriptor, CancellationToken cancellationToken) =>
         await _connection.Avatars.GetAvatarAsync(descriptor, cancellationToken);
+}
+
+/// <summary>
+/// The pictures of a list that is drawn again with every letter. Without a network each drawing would ask for all of them again;
+/// this asks for each once, for as long as the list is there.
+/// </summary>
+public sealed class PicturesOnce
+{
+    private readonly PersonPictures _pictures;
+    private readonly Func<PersonKey, string?> _descriptorOf;
+    private readonly Dictionary<string, Task<byte[]?>> _asked = new(StringComparer.Ordinal);
+
+    internal PicturesOnce(PersonPictures pictures, Func<PersonKey, string?> descriptorOf) => (_pictures, _descriptorOf) = (pictures, descriptorOf);
+
+    /// <summary>The picture's bytes, or null: the initials are shown.</summary>
+    public Task<byte[]?> GetAsync(PersonKey person)
+    {
+        ArgumentNullException.ThrowIfNull(person);
+
+        // Nothing is asked for while it is not known where the picture is.
+        if (_descriptorOf(person) is not { } descriptor)
+        {
+            return Task.FromResult<byte[]?>(null);
+        }
+
+        return _asked.TryGetValue(descriptor, out var asked) ? asked : _asked[descriptor] = _pictures.GetAsync(person);
+    }
 }

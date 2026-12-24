@@ -23,7 +23,7 @@ public class MentionWindowTests
 
     private sealed class People : IMentionSource
     {
-        public Task<MentionSourceResult> LoadAsync() => Task.FromResult(new MentionSourceResult(
+        public Task<MentionSourceResult> LoadAsync() => Task.FromResult<MentionSourceResult>(new MentionPeopleRead(
             [new MentionPerson(Guid.Parse("5a3c1e00-0000-4000-8000-000000000002"), new PersonKey("2", "Robin Sample"), "Reviewer")]));
     }
 

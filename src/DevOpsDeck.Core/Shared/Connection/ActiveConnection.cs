@@ -46,7 +46,8 @@ public sealed class ActiveConnection
         TeamMembers = new TeamMembers(
             session.Core,
             projectId == Guid.Empty ? project : projectId.ToString("D"),
-            teamId == Guid.Empty ? team : teamId.ToString("D"));
+            teamId == Guid.Empty ? team : teamId.ToString("D"),
+            session.Http.Time);
     }
 
     /// <summary>What this project shares with the organisation's others: the transport, who is signed in, the people learned.</summary>
