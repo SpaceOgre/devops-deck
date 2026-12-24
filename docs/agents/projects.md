@@ -1,8 +1,8 @@
 # One organisation and its projects
 
 How a connection is built so that it can hold more than one project of an organisation, and what every change must do to
-keep two projects apart. The root [AGENTS.md](../../AGENTS.md) rules apply: read it first. The app can hold up to four, but shows
-the first one only and nothing in it adds another: a second project comes from a fixture set, `fixtures/two-projects`.
+keep two projects apart. The root [AGENTS.md](../../AGENTS.md) rules apply: read it first. The app can hold up to four, but its
+pages show the first one only. Another is added from the notice of a [link to one of its items](#a-link-to-a-project-that-is-not-chosen), or comes from a fixture set, `fixtures/two-projects`.
 
 ## The two objects
 
@@ -78,10 +78,39 @@ now, null once the app no longer works with it.
   the other project by name or id.
 - **A write names its project** (`ActionRequest.Connection`, from `BoundActions` or `ActionRequest.On`) and is made with that
   connection's clients. The pipeline refuses it, and its Undo, once the project is removed; another first project meanwhile
-  changes nothing. `TokenAccess` keeps what was seen for that project. A work item is written by its number alone, which is
-  the organisation's: its address names no project.
+  changes nothing. It does not compare the request's address with the project: that they agree comes from the connection both
+  are made with (`SecondProjectItemsTests`, `SecondProjectTests`). `TokenAccess` keeps what was seen for
+  that project. A work item is written by its number alone, which is the organisation's: its address names no project.
 - **Notifications** are checked, remembered and forgotten per project (`NotificationService`). A toast carries its project, so
   one whose project is gone since opens nothing and the footer says why. An older version opens nothing for a newer toast.
+  **In the app only the first project is checked** (`NotificationService.ChecksOtherProjects` is off), however another was added: a
+  summary toast still opens the first project's page, a toast does not name its project, and the cost is not measured.
+- **The dialog of an action names its project** while the app works with several (`ActionRequest.ShownProject`, a line of its own
+  under the subject), whatever the settings: a new write needs only its connection. A direct action has no dialog.
+- **A deploy offers its own project's targets only**: every list, form and guard of the Deployments slice takes them from the
+  profile of the connection it was made with (`SecondProjectTests` has both projects with a target of the same name).
+
+## A link to a project that is not chosen
+
+An item of the organisation in a project the app does not work with opens in the browser and is never read here with another
+project's rules. The notice then says where it is and offers **Add this project** (`AddLinkedProject`, `PageOffers`):
+
+- **Offered for** a work item, pull request or run whose address names such a project, by name or id, decided from the address
+  alone: from a pasted link, a work item's text, a check, a linked pull request, or Open in browser. Not for a page the app
+  could not show anyway (a commit, a pipeline), and not with four projects: then the notice only says where the item is. A link in a
+  pull request's description or comment opens in the browser whatever its project, so it offers nothing.
+- **Pressed**, it reads the projects and that project's teams (2 requests, or more pages of them) and adds it with its own team
+  (`ConnectionSwitcher.DefaultTeam`), without a profile, followed as "What needs me". The notice names the team and has Undo,
+  which removes the project again. Pressed after the app was connected to another organisation it adds nothing. An Undo still
+  offered is never lost to either notice. While it reads, "Adding …" stands where a send says so (`PageOffers.Doing`), and
+  other actions go on.
+- **The name in the address** can be anyone's words: the notice has it on one line, in quotes, cut at 64 characters and without
+  what hides or turns text (`AddLinkedProject.Quoted`).
+- **Renamed in Azure DevOps**: the app knows a project by the name it had when it was added, so a link with the new name opens in
+  the browser. Add this project then finds its id among the app's own and says so, and how to go on.
+- **Removing it later**: the palette's "Remove Billing Engine from this app", one for each project but the first, asks and then does
+  what Undo does (`ConnectionService.RemoveProjectAsync`). Settings has no list of the projects yet.
+- **A project that was the app's first one earlier** may have stored lists and hidden runs from then: Undo and Remove delete them too.
 
 ## What showing several projects starts from
 
@@ -91,16 +120,16 @@ now, null once the app no longer works with it.
 - **A row says its project**: `IPaneSubject.Ref` has it in `ItemRef.Project`, and its lists' `Connection` has the name. Row
   view models take it when they are made (`project`); keys of rows of several projects need it too, as a run and an approval
   of two projects may be sorted side by side.
-- **Ready to use, shown nowhere yet**: `ActionRequest.Connection` (the dialog can name the project), `NotificationToast.OtherProject`
+- **Ready to use, shown nowhere yet**: `NotificationToast.OtherProject`
   (the toast can), `SavedProject.Follow`, and `ActionPipeline`'s refusal for a removed project.
-- **The step that lets a person remove a project** asks first when one of those two forms is open for it: Run new, or Edit of
-  a work item.
+- **Removing a project from the palette** goes through the pipeline, so no form with text of it (Run new, Edit of a work item) is
+  open meanwhile. A removal from anywhere else asks first when one is.
 - **A send of several requests** (`PublishDrafts`) is checked for a removed project before the first one only: the rest are
   still sent when the project is removed meanwhile.
 - **What an action opens afterwards** (the run it started) is asked for by a reference made before. One started in the first
   project names none, so after another project became the first it is asked for there.
 - **Still for the first project only**: the pages and the rail, home's blocks, a number typed and the search in the palette,
-  a summary toast's click, refused access (`AccessKeeper`), Settings (its profile editor), and the choices kept per page. An address of a project not worked with opens in the browser with no offer to add it.
+  a summary toast's click, refused access (`AccessKeeper`), Settings (its profile editor), and the choices kept per page.
 
 ## Stored keys
 

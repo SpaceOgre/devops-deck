@@ -40,14 +40,14 @@ public sealed class KeptUndos
     public ActionResult? Notice() => Needed() is [var last, ..] needed ? new ActionResult(true, last.Kept!.Done) { MoreUndos = needed, IsOnlyKept = true } : null;
 
     /// <summary>
-    /// The notice after <paramref name="undo"/> brought its own back, which says nothing itself: the direct writes' Undos
-    /// that were beside it, under what those did. Null when there are none, or for any other Undo.
+    /// The notice after <paramref name="undo"/> brought its own back, when that says nothing itself (a draft, a run shown
+    /// again): the Undos that do not stay by themselves and were beside it, under what those did. Null when there are none.
     /// </summary>
     public static ActionResult? After(ActionFollowUp undo, IReadOnlyList<ActionFollowUp> others)
     {
         ArgumentNullException.ThrowIfNull(undo);
         List<ActionFollowUp> writes = [.. others.Where(u => u.Kept is null)];
-        return undo.Kept is null || writes.Count == 0
+        return writes.Count == 0
             ? null
             : new ActionResult(true, string.Join("\n", writes.Select(u => u.Done).OfType<string>())) { FollowUp = writes[0], MoreUndos = [.. writes.Skip(1)] };
     }

@@ -1,3 +1,4 @@
+using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Shared.Lists;
 using DevOpsDeck.App.Shared.Panes;
@@ -155,6 +156,8 @@ public sealed class ShellCommands(
     private IEnumerable<PaletteCommand> AppGroup()
     {
         var commands = registry.CommandSources.SelectMany(source => source(context)).ToList();
+        commands.AddRange(shell.Services.LinkedProjects.Removable.Select(added =>
+            new PaletteCommand(AddLinkedProject.RemoveTitle(added), () => _ = shell.Services.LinkedProjects.RemoveAfterAskingAsync(added)) { Keywords = "project", IconKey = "Icon.Close" }));
         if (exit is { } close)
         {
             commands.Add(new PaletteCommand(ExitCommandTitle, close.Close) { Keywords = "quit close", IconKey = "Icon.Close" });

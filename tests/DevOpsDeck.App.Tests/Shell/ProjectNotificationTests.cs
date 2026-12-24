@@ -27,14 +27,15 @@ public class ProjectNotificationTests
 
     private sealed class Setup : IDisposable
     {
-        public Setup()
+        public Setup(bool checksOthers = true)
         {
             Test = Two.Services();
             Test.Services.Settings.Update(s => s with { Notifications = new NotificationSettings(true, NotificationKindSettings.Default, NotificationTextMode.Titles) });
             Service = new NotificationService(
                 [new NotificationFeed(NotificationKind.ReviewRequested, "pullrequests", (of, _, _) => Track(of)) { Area = AccessArea.PullRequests }],
                 Test.Services,
-                Navigator);
+                Navigator)
+            { ChecksOtherProjects = checksOthers };
             Service.Start();
         }
 
@@ -95,6 +96,18 @@ public class ProjectNotificationTests
         var summaries = setup.Shown.TakeLast(2).ToList();
         await Assert.That(summaries.All(t => t.Item is null)).IsTrue();
         await Assert.That(ToastContent.Tag(summaries[0])).IsNotEqualTo(ToastContent.Tag(summaries[1]));
+    }
+
+    [Test]
+    public async Task In_the_app_only_the_first_project_is_checked_also_after_another_is_added()
+    {
+        using var setup = new Setup(checksOthers: false);
+        await setup.Connections.RemoveProjectAsync(setup.Connections.Projects[1].Key);
+        setup.Connections.AddProject(TwoProjects.Saved(setup.Two.Second, ProjectFollow.WhatNeedsMe));
+        await setup.Service.WhenIdleAsync();
+
+        await Assert.That(setup.Connections.Projects.Count).IsEqualTo(2);
+        await Assert.That(setup.Feeds.Single().Of).IsSameReferenceAs(setup.Connections.Primary);
     }
 
     [Test]

@@ -270,6 +270,58 @@ public partial class ConfirmDialogPlainWordsTests
     }
 
     [Test]
+    public async Task With_several_projects_the_dialog_says_which_one_and_with_one_it_says_none()
+    {
+        var said = await HeadlessApp.RunAsync(async () =>
+        {
+            using var two = new TwoProjects();
+            var texts = new List<string[]>();
+            foreach (var isBoth in _offAndOn)
+            {
+                two.First.Session.Projects = isBoth ? [two.First, two.Second] : [two.Second];
+                var pipeline = new ActionPipeline();
+                var window = new Window { Width = 1000, Height = 900, Content = new ActionOverlay { DataContext = pipeline } };
+                window.Show();
+                var running = pipeline.RunAsync(ActionRequest.ForQuestion("Approve !6101?", "Your approval is sent.", "ledger", "Approve").On(two.Second));
+                await NavigationKeysTests.Settle(window);
+                texts.Add([.. Texts(window.GetVisualDescendants().OfType<ConfirmDialog>().Single()).Where(t => t.StartsWith("Project:", StringComparison.Ordinal))]);
+                pipeline.Cancel();
+                await running;
+                window.Close();
+            }
+
+            return texts;
+        });
+
+        await Assert.That(said[0]).IsEmpty();
+        await Assert.That(said[1]).IsEquivalentTo(["Project: Billing Engine"]);
+    }
+
+    [Test]
+    public async Task An_offer_at_work_is_said_until_a_result_is_there()
+    {
+        var shown = await HeadlessApp.RunAsync(async () =>
+        {
+            var pipeline = new ActionPipeline();
+            var overlay = new ActionOverlay { DataContext = pipeline };
+            var window = new Window { Width = 1000, Height = 900, Content = overlay };
+            window.Show();
+            var doing = overlay.FindControl<Border>("Doing")!;
+            List<bool> seen = [doing.IsVisible];
+            pipeline.Pages.Doing = "Adding “Billing Engine”…";
+            await NavigationKeysTests.Settle(window);
+            seen.Add(doing.IsVisible && doing.Bounds.Width > 0 && doing.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == pipeline.Pages.Doing));
+            pipeline.ReportSuccess("Copied 4821");
+            await NavigationKeysTests.Settle(window);
+            seen.Add(doing.IsVisible);
+            window.Close();
+            return seen;
+        });
+
+        await Assert.That(string.Join(", ", shown)).IsEqualTo("False, True, False");
+    }
+
+    [Test]
     public async Task Focus_tab_order_and_names_are_the_same_apart_from_the_request_block()
     {
         var problems = await HeadlessApp.RunAsync(async () =>
