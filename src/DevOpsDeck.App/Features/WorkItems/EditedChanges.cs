@@ -28,6 +28,12 @@ public sealed record EditedChanges(string? Title = null, string? State = null, S
     /// <summary>The changed long texts by field; an empty one is emptied.</summary>
     public ImmutableSortedDictionary<string, string> Texts { get; init; } = ImmutableSortedDictionary<string, string>.Empty;
 
+    /// <summary>
+    /// The HTML each converted text was made from, by field: that text may take the place of this HTML and of no other, and
+    /// it is a change also when not a word of it was typed.
+    /// </summary>
+    public ImmutableSortedDictionary<string, ConvertedText> ConvertedFrom { get; init; } = ImmutableSortedDictionary<string, ConvertedText>.Empty;
+
     public bool HasTags => AddedTags.Length + RemovedTags.Length > 0;
 
     /// <summary>How many fields are changed.</summary>
@@ -48,6 +54,8 @@ public sealed record EditedChanges(string? Title = null, string? State = null, S
     public EditedChanges Against(EditedItem item)
     {
         ArgumentNullException.ThrowIfNull(item);
+        var texts = Texts.Where(t => IsConverted(item, t.Key) || (!IsOnlyConverted(t.Key, t.Value) && !SameText(t.Value, item.TypedTextOf(t.Key))
+            && !(IsBlank(t.Value) && IsBlank(item.TypedTextOf(t.Key))))).ToImmutableSortedDictionary();
         return this with
         {
             Title = Title is { } title && title.Trim() != item.Title.Trim() ? title : null,
@@ -56,10 +64,32 @@ public sealed record EditedChanges(string? Title = null, string? State = null, S
             Parent = Parent is { } parent && parent.Id != (item.ParentId ?? 0) ? parent : null,
             AddedTags = [.. AddedTags.Where(t => !TagNames.Contains(item.Tags, t))],
             RemovedTags = [.. RemovedTags.Where(t => TagNames.Contains(item.Tags, t))],
-            Texts = Texts.Where(t => !SameText(t.Value, item.TypedTextOf(t.Key)) && !(IsBlank(t.Value) && IsBlank(item.TypedTextOf(t.Key))))
-                .ToImmutableSortedDictionary(),
+            Texts = texts,
+            ConvertedFrom = ConvertedFrom.Where(c => texts.ContainsKey(c.Key) && IsConverted(item, c.Key)).ToImmutableSortedDictionary(),
         };
     }
+
+    /// <summary>Whether the text of <paramref name="field"/> was made from the very HTML <paramref name="item"/> has.</summary>
+    public bool IsConverted(EditedItem item, string field)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        return ConvertedFrom.TryGetValue(field, out var converted) && item.KindOf(field) == EditTextKind.Html && converted.Html == item.TextOf(field);
+    }
+
+    /// <summary>What becomes of the change of <paramref name="field"/> when it is put on <paramref name="theirs"/>, who changed it too.</summary>
+    public string NoteOver(EditedItem theirs, string field)
+    {
+        ArgumentNullException.ThrowIfNull(theirs);
+        return string.Equals(field, WorkItem.TagsField, StringComparison.OrdinalIgnoreCase) ? "You changed it too: your tags are added to and removed from theirs."
+            : !Texts.TryGetValue(field, out var text) || IsConverted(theirs, field) ? "You changed it too: saving yours replaces theirs."
+            : IsOnlyConverted(field, text) ? "You only turned it into Markdown: that is dropped, and theirs will be used."
+            : theirs.TakesText(field) ? "You changed it too: saving yours replaces theirs."
+            : "You changed it too, but theirs uses the older formatting: yours stays here to copy and cannot replace it.";
+    }
+
+    /// <summary>Whether a text is a conversion's result with not a word typed in it.</summary>
+    public bool IsOnlyConverted(string field, string text) =>
+        ConvertedFrom.TryGetValue(field, out var converted) && SameText(text, converted.Markdown);
 
     /// <summary>Whether <paramref name="person"/> is who has <paramref name="item"/> now.</summary>
     public static bool IsAssignee(EditedItem item, StoryPerson person)
@@ -113,7 +143,7 @@ public sealed record EditedChanges(string? Title = null, string? State = null, S
                 : WorkItemsClient.RemoveFieldOperation(WorkItem.TagsField));
         }
 
-        foreach (var (field, text) in changes.Texts.Where(t => item.TakesText(t.Key)))
+        foreach (var (field, text) in changes.Texts.Where(t => item.TakesText(t.Key) || changes.IsConverted(item, t.Key)))
         {
             if (string.IsNullOrWhiteSpace(text))
             {
@@ -121,7 +151,7 @@ public sealed record EditedChanges(string? Title = null, string? State = null, S
                 continue;
             }
 
-            operations.Add(WorkItemsClient.FieldOperation(field, TextChanges.WithEndingsOf(text, item.TextOf(field))));
+            operations.Add(WorkItemsClient.FieldOperation(field, changes.IsConverted(item, field) ? Lines(text) : TextChanges.WithEndingsOf(text, item.TextOf(field))));
             operations.Add(WorkItemsClient.MarkdownOperation(field));
         }
 

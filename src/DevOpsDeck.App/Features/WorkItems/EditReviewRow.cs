@@ -47,6 +47,9 @@ public sealed partial class EditReviewRow(string name, string before, string aft
     [NotifyPropertyChangedFor(nameof(IsBoth))]
     public partial IRelayCommand? UseTheirs { get; set; }
 
+    /// <summary>The user had changed it too, at some time in this conflict.</summary>
+    public bool WasMine { get; set; }
+
     public bool IsBoth => UseTheirs is not null;
 
     public string UseTheirsName => $"Use their {Name} and drop mine";

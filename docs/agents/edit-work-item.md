@@ -14,7 +14,8 @@ sends or what it keeps. See also [Actions](actions.md) (the review step) and [qu
   alone differ is not changed (a text box writes its own), and in a changed one each line left alone keeps its own ending (`TextChanges.WithEndingsOf`). Nothing else is
   normalised: a tab or a no-break space someone typed is a character.
 - **A long text can be typed in only when Azure DevOps marks it as Markdown, or it is empty** (`EditTextKind`). HTML, and text
-  without a mark, is shown with Open in browser and never sent: Markdown is for good. A changed text goes with its format.
+  without a mark, is shown with Open in browser and never sent: Markdown is for good. A changed text goes with its format. HTML can be
+  [made Markdown](#html-made-markdown), only when asked.
 - **The form holds its own item.** Its id, connection and read are fixed when it opens, so a selection that moves changes
   nothing; a choice made while it is still read opens nothing.
 - **Someone else's change is never written over unseen.** After any refusal with an answer the item is read again; another
@@ -24,6 +25,7 @@ sends or what it keeps. See also [Actions](actions.md) (the review step) and [qu
   their value in the form **and makes it what that field is compared with** (`EditedItem.With`), so it is no change of the
   person's, and typing on is an edit of theirs. Which rows say "You changed it too" is worked out on every edit (`MarkBoth`).
   A conflict at Save opens the same form again. A text that became HTML meanwhile leaves the person's own to copy.
+  A field put back as it was during a conflict says that theirs will be used.
 - **Always reviewed, no Undo.** The review (`EditReview`) names each field, old to new, and a text's lines behind Show; a
   completed or removed state, and a new tag, say what they mean. `validateOnly=true` checks it before Save. A rule's
   refusal shows at the field its words name, else in the dialog.
@@ -40,6 +42,45 @@ sends or what it keeps. See also [Actions](actions.md) (the review step) and [qu
 **Parents** are the open items of the backlog level above (`EditWorkItem.LevelOf`), read as for
 [New user story](work-items-sprints.md#new-user-story). The parent is off, with why, when the type is on no level, the links do
 not name one parent plainly, or it is in another project. People are Nobody, Me and those on the loaded items.
+
+## HTML made Markdown
+
+**Edit as Markdown…** on an HTML text converts it in the form (`HtmlConversion`); opening the form never does, and nothing is sent
+before Save. Saving is for good, so the box has a warning and **Keep the older formatting** (which drops what was typed there),
+and the review says it again. A text only converted can be saved: "Only its format changes".
+
+- **One loss is enough to refuse.** The text stays as it is, the losses are named in plain words, and only Open in browser is left
+  for it; the other fields can be saved. `HtmlMarkdown`, which shows HTML, drops things quietly: never decide by it.
+- **An allowlist decides.** Every element, attribute, class and style that `HtmlConversion.Reader` does not name is a loss, and so is
+  HTML a browser would have to guess about (a tag not closed, an unknown entity: `HtmlTree`), and a text over 100,000 characters.
+- **Nothing leaves unseen.** The words, links and images of the HTML are compared with those of the blocks read from it (`HtmlContents`).
+- **The result is read back** with the view's parser and compared with the HTML: words, look, links, images, structure
+  (`MarkdownBlocks.Shape`; a no-break space counts as a character). A difference is "a layout Markdown cannot repeat", as in `<b>Note:</b>text`, where bold cannot end.
+- **It belongs to the HTML it was made from** (`EditedChanges.ConvertedFrom`, with the Markdown it gave: a text is converted once, when asked), also when kept and opened again. Over someone's newer HTML
+  a typed text is left to copy; a mere conversion goes, and their row says so; Use theirs brings their HTML back, to read.
+
+Carried over: paragraphs, line breaks, headings, bold, italic, struck text, code, lists in lists and their first number, quotes, rules,
+tables with one heading row and one line per cell, links and images with their exact http(s) address. Text that looks like Markdown,
+a mention, `#1`, an emoji name or an address is escaped, so it stays text.
+
+Losses: mentions of people and items; underline, colour, background, another font, size or weight; raised or lowered text; indents and
+alignment; merged cells, a table without a heading row, a caption, several lines in a cell; an image with a size, or in the text itself;
+a link that is no web page, or has no text; other list marks; formatting in code, and code of spaces alone; hidden comments; anything unknown.
+
+Noise, left out without a word (`HtmlConversion.Look.cs`):
+
+| What | Why nothing is lost |
+|---|---|
+| Black, `rgba(0,0,0,.9)`, `windowtext` and `--text-primary-color` or `--palette-black` by their whole names (a faint shade such as `--palette-black-alpha-4` is a colour); a white or transparent background | the default, which a dark theme has to replace |
+| Azure DevOps's own fonts, 14 px outside a heading, 100%, 1em | what its editor writes for plain text |
+| `box-sizing`, line height, space above and below, margins and paddings of 0, word breaking, `orphans`, `widows` | spacing, which Markdown leaves to the page |
+| Values that switch something off (`normal`, `none`, `inherit`), the element's own `display`, a list's or its item's own mark | they change nothing |
+| Borders, padding and width of a table, `max-width:100%` of an image, a span of 1 | a Markdown table and image have their own |
+| Several empty lines after each other become one, and so does a line of no-break spaces alone; empty lines at an end, and an empty heading, quote or list, go | Markdown has one gap between paragraphs, and none of them holds a word |
+| How many ordinary spaces part two words, and the look of a space | HTML shows one; a no-break space in a line with words is kept |
+| No-break spaces at the edges of a table's cell, only there | editors fill a cell with them, a Markdown cell has none at its edges; one between two words is kept |
+| A `<pre>` of nothing but spaces, and empty lines at the end of any | there is no code in it |
+| `id`, `lang`, `dir=ltr`, a link's `target` and `rel`, the classes `x-hidden-focus` and `MsoNormal`, spans that say nothing | they hold no words and no look |
 
 ## Requests
 
@@ -63,6 +104,9 @@ not name one parent plainly, or it is in another project. People are Nobody, Me 
   the format and the links in the answer (without them the pane waits for its next read). Every type has the title,
   state, assignee and tags. How a failed `/rev` test is answered is not documented: the app reads the item again instead.
   A rule's refusal names its field as "Rule Error for field X".
+- Documented for comments only: `@<user id>` as a mention in Markdown (Use @mentions). Nothing says it for a field, so a mention is a loss.
+- Assumed: Azure DevOps reads the escapes and tables of a Markdown field as our parser does (CommonMark; its Markdown guidance says a
+  backslash escapes a character), and an image in HTML keeps working by the same address in Markdown.
 - Not yet tried against Azure DevOps.
 
 ## Fixtures and `--action`
@@ -71,8 +115,9 @@ not name one parent plainly, or it is in another project. People are Nobody, Me 
 Markdown texts, 4110 HTML ones, 4120 an unmarked one. After `edit`: `title:<text>`, `state:<name>`, `assignee:<name>`,
 `parent:<id>` (0 for none), `add-tag:<tag>`, `remove-tag:<tag>`, `description:<text>`, `acceptance:<text>` (`\n` for a line
 break), `preview`, `review`, `show` (a text's lines), `back`, `check`, `show-theirs`,
-`use-theirs` (the first field both changed), `keep-mine`. None of them saves.
+`use-theirs` (the first field both changed), `keep-mine`, `convert` (the first HTML text not refused yet: on 4110 the description is
+refused, then the acceptance criteria are converted). None of them saves.
 
 What must change together: `EditWorkItem*.cs`, `Edited*.cs`, `EditReview*.cs`, `OtherChange`, `TextChanges`, `WorkItemEditing`,
-`WorkItemEditStore`, `WorkItemsClient.EditAsync` / `ValidateEditAsync`, and `EditWorkItemTests`, `EditedChangesTests`,
+`WorkItemEditStore`, `WorkItemsClient.EditAsync` / `ValidateEditAsync`, and `EditWorkItemTests`, `EditedChangesTests`, `HtmlConversion*`, `HtmlContents`, `HtmlTree`, `MarkdownBlocks` and `HtmlConversionTests`,
 `EditWorkItemWindowTests`.

@@ -93,7 +93,7 @@ public static class EditWorkItem
     {
         ArgumentNullException.ThrowIfNull(connection);
         var read = await connection.WorkItems.GetDetailsAsync(id, cancellationToken)
-            ?? throw new ActionFailedException("Azure DevOps returned no such work item: it was deleted, or the token cannot read it.");
+            ?? throw new AdoApiException(AdoErrorKind.NotFound, "Azure DevOps returned no such work item: it was deleted, or the token cannot read it.");
         return await connection.WorkItems.IsOwnProjectAsync(read.TeamProject, cancellationToken)
             ? new EditedItem(read)
             : throw new ActionFailedException("It is in another project, so it can only be changed in the browser.");

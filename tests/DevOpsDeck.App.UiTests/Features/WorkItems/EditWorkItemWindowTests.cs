@@ -117,6 +117,33 @@ public class EditWorkItemWindowTests
     }
 
     [Test]
+    public async Task A_refused_and_a_converted_text_stay_in_the_window_and_say_what_they_do()
+    {
+        var problems = await ShellWindow.RunAsync(async (window, shell, _, found) =>
+        {
+            // 4110's description has much that Markdown cannot carry, its acceptance criteria nothing.
+            await StartAsync(window, shell, ["view:sprints", "scope:everyone", "select-work-item:4110", "focus:list", "edit"]);
+            await SweepAsync(window, 0, "two HTML texts", found);
+            await StartAsync(window, shell, ["convert", "convert"]);
+            var shown = window.GetVisualDescendants().OfType<EditWorkItemFormView>().Single().GetVisualDescendants().OfType<AttentionBox>()
+                .Where(b => b.IsEffectivelyVisible).Select(b => b.Title ?? string.Empty).ToList();
+            if (shown.Count(t => t.Contains("cannot become Markdown here", StringComparison.Ordinal)) != 1
+                || shown.Count(t => t.Contains("Saving turns it into Markdown for good", StringComparison.Ordinal)) != 1)
+            {
+                found.Add($"expected one refusal and one warning, got {string.Join(" / ", shown)}");
+            }
+
+            await SweepAsync(window, 0, "a refused and a converted text", found);
+            await StartAsync(window, shell, ["preview"]);
+            await SweepAsync(window, 0, "the preview", found);
+            await StartAsync(window, shell, ["review"]);
+            await SweepAsync(window, 0, "the review", found);
+        });
+
+        await Assert.That(problems).IsEmpty();
+    }
+
+    [Test]
     public async Task Esc_closes_an_open_list_alone_and_the_scroll_bar_covers_no_field()
     {
         var problems = await ShellWindow.RunAsync(async (window, shell, _, found) =>

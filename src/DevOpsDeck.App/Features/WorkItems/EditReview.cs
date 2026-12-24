@@ -58,10 +58,13 @@ internal static class EditReview
         {
             if (changes.Texts.TryGetValue(text.Field, out var after))
             {
-                var lines = TextChanges.Between(item.TypedTextOf(text.Field), string.IsNullOrWhiteSpace(after) ? string.Empty : after);
-                rows.Add(new(text.Name, string.Empty, lines.Summary, lines.Lines)
+                var isConverted = changes.IsConverted(item, text.Field);
+                var before = isConverted ? changes.ConvertedFrom[text.Field].Markdown : item.TypedTextOf(text.Field);
+                var lines = TextChanges.Between(before, string.IsNullOrWhiteSpace(after) ? string.Empty : after);
+                rows.Add(new(text.Name, string.Empty, isConverted && lines.Lines.Count == 0 ? "Only its format changes" : lines.Summary, lines.Lines)
                 {
                     Note = string.IsNullOrWhiteSpace(after) ? "The text is emptied."
+                        : isConverted ? "It uses the older formatting (HTML). Saving turns it into Markdown for good."
                         : item.KindOf(text.Field) == EditTextKind.Empty ? "It is saved as Markdown."
                         : null,
                 });

@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.Text.Json;
 using DevOpsDeck.App.Features.Sprints;
 using DevOpsDeck.App.Features.WorkItems;
+using DevOpsDeck.App.Tests.Support;
 using DevOpsDeck.AzureDevOps.Dtos;
 using DevOpsDeck.AzureDevOps.Json;
 
@@ -23,6 +24,26 @@ public class EditedChangesTests
         var item = Item(before, "markdown");
 
         await Assert.That(Text(after).Against(item).Count).IsEqualTo(changed ? 1 : 0);
+    }
+
+    [Test]
+    public async Task A_text_is_converted_once_and_what_that_gave_is_used_from_then_on()
+    {
+        // One place converts, when asked.
+        var calls = Directory.EnumerateFiles(Path.Combine(AppSources.Root(), "src"), "*.cs", SearchOption.AllDirectories)
+            .Where(f => !f.Split(Path.DirectorySeparatorChar).Contains("obj"))
+            .SelectMany(f => File.ReadLines(f).Where(l => l.Contains("HtmlConversion.Of(", StringComparison.Ordinal)).Select(_ => Path.GetFileName(f)));
+        await Assert.That(string.Join(", ", calls)).IsEqualTo("EditedText.cs");
+
+        // Everything else goes by the Markdown kept with the HTML: here one that converting again would not give.
+        var item = Item("<div>a</div>", "html");
+        var changes = Text("kept") with { ConvertedFrom = ImmutableSortedDictionary<string, ConvertedText>.Empty.Add(Description, new("<div>a</div>", "kept")) };
+        var text = new EditedText(Description, "Description", isOnType: true, () => { });
+        var row = EditReview.Of(item, changes, _ => WorkItemStateCategory.InProgress, StoryParent.None, [text]).Single();
+        await Assert.That(row.Change).IsEqualTo("Only its format changes");
+        await Assert.That(changes.NoteOver(Item("<div>b</div>", "html"), Description)).StartsWith("You only turned it into Markdown");
+        await Assert.That(changes.Against(Item("<div>b</div>", "html")).Count).IsEqualTo(0);
+        await Assert.That(changes.Against(item).ConvertedFrom[Description]).IsSameReferenceAs(changes.ConvertedFrom[Description]);
     }
 
     [Test]
