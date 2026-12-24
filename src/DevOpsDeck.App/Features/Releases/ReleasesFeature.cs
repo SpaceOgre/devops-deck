@@ -32,10 +32,20 @@ public static class ReleasesFeature
         });
         shell.AddView<ReleasesViewModel>(() => new ReleasesView());
         shell.AddSubjectCommands(SubjectCommands);
+        shell.AddView<VersionTagForm>(() => new VersionTagFormView());
+        shell.AddPageCommands(PageKey, PageCommands);
     }
 
     /// <summary>Whether the page exists for <paramref name="connection"/>: its profile has <c>versioning</c>.</summary>
     public static bool IsAvailable(Shared.Connection.ActiveConnection? connection) => connection?.Profile.HasVersioning == true;
+
+    private static IEnumerable<PaletteCommand> PageCommands(FeatureContext context)
+    {
+        if (context.Navigator.CurrentPage is ReleasesViewModel page)
+        {
+            yield return new PaletteCommand("Releases: new tag…", () => page.StartAction(ReleasesViewModel.NewTagAction)) { IconKey = "Icon.Release" };
+        }
+    }
 
     // The selected version's commands, while the version pane is the subject: its actions, then its work items beside.
     internal static IEnumerable<PaletteCommand> SubjectCommands(FeatureContext context, object content)
@@ -45,7 +55,8 @@ public static class ReleasesFeature
             yield break;
         }
 
-        foreach (var action in ReleaseActions.All)
+        // Tagging only for a version that can be: most are tagged already.
+        foreach (var action in ReleaseActions.All.Where(a => a != ReleaseActions.Tag || detail.TagAction.CanRun))
         {
             yield return new PaletteCommand(action.Title, () => detail.StartAction(action.Name)) { Detail = row.Name, Shortcut = action.Shortcut }.For(action, detail.CanStart(action.Name));
         }

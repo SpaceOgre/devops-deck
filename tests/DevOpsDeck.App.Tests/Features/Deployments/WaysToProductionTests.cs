@@ -18,6 +18,7 @@ public partial class WaysToProductionTests
     {
         ["Features/Deployments/QueuedRunForm.cs"] = ["deploy", "redeploy"],
         ["Features/Deployments/RollBackTarget.cs"] = ["roll-back"],
+        ["Features/GitTags/CreateGitTag.cs"] = ["create-git-tag", "create-git-tag-message"],
         ["Features/Pipelines/RerunFailedJobs.cs"] = ["rerun-failed"],
         ["Features/Pipelines/RunPipelineForm.cs"] = ["run-new", "pipeline-run-new"],
         ["Features/Pipelines/AnswerApproval.cs"] = ["approve-deployment", "reject-deployment"],
@@ -73,7 +74,7 @@ public partial class WaysToProductionTests
         await Assert.That(writes.Where(w => w.File is "BuildClient" or "PipelinesClient" or "ApprovalsClient").Select(w => $"{w.File}.{w.Call}")).IsEquivalentTo(
             ["ApprovalsClient.PatchOnceAsync", "BuildClient.PatchAsync", "BuildClient.PatchOnceAsync", "PipelinesClient.PostOnceAsync", "PipelinesClient.PostAsync"]);
         await Assert.That(writes.Select(w => w.File).Distinct().Order(StringComparer.Ordinal)).IsEquivalentTo(
-            ["ApprovalsClient", "BuildClient", "GitClient", "GitClient.Versions", "PipelinesClient", "SearchClient", "WorkClient", "WorkItemsClient"]);
+            ["ApprovalsClient", "BuildClient", "GitClient", "GitClient.Tags", "GitClient.Versions", "PipelinesClient", "SearchClient", "WorkClient", "WorkItemsClient"]);
 
         // And no write is sent past the clients.
         var app = Path.Combine(RepositoryRoot(), "src", "DevOpsDeck.App");
@@ -109,7 +110,7 @@ public partial class WaysToProductionTests
         throw new InvalidOperationException("The repository root was not found above the test's folder.");
     }
 
-    [GeneratedRegex(@"\b(Pipelines\s*\.\s*RunAsync|RetryStageAsync|Builds\s*\.\s*CancelAsync|Approvals\s*\.\s*UpdateAsync|RequeuePolicyEvaluationAsync)\b")]
+    [GeneratedRegex(@"\b(Pipelines\s*\.\s*RunAsync|RetryStageAsync|Builds\s*\.\s*CancelAsync|Approvals\s*\.\s*UpdateAsync|RequeuePolicyEvaluationAsync|Git\s*\.\s*Create(?:Annotated)?TagAsync)\b")]
     private static partial Regex SendsRun();
 
     [GeneratedRegex(@"_http\s*\.\s*((?:Post|Patch|Put|Delete)\w*)")]

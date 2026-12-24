@@ -4,6 +4,7 @@ using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Settings;
 using DevOpsDeck.App.Shared.Sync;
 using DevOpsDeck.AzureDevOps;
+using DevOpsDeck.AzureDevOps.Dtos;
 
 namespace DevOpsDeck.App.Features.Deployments;
 
@@ -55,6 +56,23 @@ public sealed class DeployTargetSource(SyncEngine sync, SettingsStore settings) 
         {
             return new RunDeploys([], ex.Message);
         }
+    }
+
+    public async Task<IReadOnlyList<RunDeploy>> DeploysOfTagAsync(
+        ActiveConnection connection, IReadOnlyList<Build> started, string tag, string commit, bool readNow, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+        ArgumentNullException.ThrowIfNull(started);
+        var profile = connection.Profile;
+        var runs = started.Select(LoadDeployments.Map).ToList();
+        if (!runs.Any(r => DeployGuards.TargetsOf(r, profile).Any()))
+        {
+            return [];
+        }
+
+        using var lease = DeploymentLists.Acquire(connection, sync);
+        var problem = await lease.Value.ReadLatelyAsync(readNow, cancellationToken);
+        return DeployGuards.TagDeploys(runs, tag, commit, problem is null ? lease.Value.Targets : [], profile);
     }
 
     public async Task RequireSameAsync(ActiveConnection connection, ApprovalSnapshot approval, CancellationToken cancellationToken)

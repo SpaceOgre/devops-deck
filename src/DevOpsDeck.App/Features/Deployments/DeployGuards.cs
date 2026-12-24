@@ -95,6 +95,40 @@ public static class DeployGuards
         ];
     }
 
+    /// <summary>The profile's targets that a run of <paramref name="run"/>'s pipeline, queued as it was, deploys.</summary>
+    internal static IEnumerable<DeployTarget> TargetsOf(DeployRunSnapshot run, ConnectionProfile profile) =>
+        profile.Targets.Where(t => MayDeploy(t, run, profile));
+
+    /// <summary>
+    /// What a new <paramref name="tag"/> deploys when it starts the pipelines of <paramref name="started"/>, each target once,
+    /// against what it runs now. A target that is not among <paramref name="targets"/> (they were not read) cannot be compared.
+    /// </summary>
+    public static IReadOnlyList<RunDeploy> TagDeploys(
+        IReadOnlyList<DeployRunSnapshot> started, string tag, string commit, IReadOnlyList<TargetDeployments> targets, ConnectionProfile profile)
+    {
+        ArgumentNullException.ThrowIfNull(started);
+        ArgumentNullException.ThrowIfNull(targets);
+        ArgumentNullException.ThrowIfNull(profile);
+        var refName = GitRefs.TagsPrefix + tag;
+        var source = new RunSource(tag, VersionNames.FromRef(refName, profile.Versioning), null, refName, commit);
+        return
+        [
+            .. from run in started
+               from target in TargetsOf(run, profile)
+               group (run, target) by target.Key into same
+               let target = same.First().target
+               let now = targets.FirstOrDefault(t => t.Key == target.Key)
+               select new RunDeploy(
+                   DeploymentPresenter.KeyText(target.Key),
+                   target.Environment,
+                   profile.IsProduction(target.Environment),
+                   DeploymentForm.Now(now),
+                   tag,
+                   AgeOf(source, now),
+                   now?.Incoming.FirstOrDefault(d => d.MayGoTo is null) is { } other ? DeploymentForm.InFlight(other) : null),
+        ];
+    }
+
     private static bool MayDeploy(DeployTarget target, DeployRunSnapshot run, ConnectionProfile profile) =>
         target.Pipelines.Contains(run.DefinitionId) && DeploymentRules.MeetsWhen(target.When, run.Parameters, profile.Deployments?.DefaultsFor(run.DefinitionId));
 

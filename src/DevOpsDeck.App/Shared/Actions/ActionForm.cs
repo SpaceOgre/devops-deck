@@ -224,6 +224,31 @@ public abstract partial class ActionForm : ObservableObject
     /// <summary>Sends exactly <see cref="Requests"/>.</summary>
     protected abstract Task SendCoreAsync(CancellationToken cancellationToken);
 
+    /// <summary>
+    /// The write's name for the token's scopes when it follows the choices, else null (<see cref="ActionRequest.ScopeKey"/> then).
+    /// </summary>
+    public virtual string? ScopeKey => null;
+
+    /// <summary>
+    /// Set by a send that did not go through and that the person can put right in the same dialog: it opens again, as it was
+    /// left, and the form says why. Never sends anything by itself.
+    /// </summary>
+    protected bool AsksAgain { get; set; }
+
+    /// <summary>Asks with <paramref name="ask"/>, and again for as long as the send says so (<see cref="AsksAgain"/>).</summary>
+    internal async Task<ActionOutcome> AskedAsync(Func<Task<ActionOutcome>> ask)
+    {
+        ActionOutcome outcome;
+        do
+        {
+            AsksAgain = false;
+            outcome = await ask();
+        }
+        while (AsksAgain);
+
+        return outcome;
+    }
+
     /// <summary>The dry run of the request shown; only called when <see cref="HasDryRun"/>. Throws <see cref="AdoApiException"/> when refused.</summary>
     protected virtual Task DryRunAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 

@@ -1,0 +1,84 @@
+<!--
+  The fields every new tag has, drawn inside the confirm dialog: the branch, the name (Name: the kind of tag's own, given by
+  its view), the commit with its build, the message, then what will happen, whole. While a commit is chosen, the list stands in
+  their place.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:t="using:DevOpsDeck.App.Features.GitTags"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             x:Name="View"
+             x:Class="DevOpsDeck.App.Features.GitTags.TagFormView"
+             x:DataType="t:TagForm">
+    <Panel>
+        <t:TagCommitView DataContext="{Binding Commit}" IsVisible="{Binding IsOpen}" />
+        <StackPanel Spacing="{StaticResource Space.3}" IsVisible="{Binding !Commit.IsOpen}">
+            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" IsVisible="{Binding OffersWithoutMessage}">
+                <Button Content="Create without the message" Command="{Binding CreateWithoutMessageCommand}" />
+            </StackPanel>
+            <Button Content="{Binding NewestText}" Command="{Binding TakeNewestCommand}" IsVisible="{Binding OffersNewest}" HorizontalAlignment="Left" />
+
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.4}" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="{StaticResource Space.3}">
+                <TextBlock Classes="small secondary" Text="Branch" Margin="{StaticResource Inset.FieldLabel}" />
+                <c:ComboField Grid.Column="1" IsMonospace="True" Text="{Binding Branch.Text}" SearchText="{Binding Branch.Query}"
+                              ItemsSource="{Binding Branch.Matches}" IsDropDownOpen="{Binding Branch.IsDropDownOpen}"
+                              Warning="{Binding Branch.Warning}" EmptyText="No branch matches"
+                              PlaceholderText="Type or pick the branch" AutomationProperties.Name="Branch" />
+
+                <TextBlock Grid.Row="1" Classes="small secondary" Text="{Binding NameLabel, ElementName=View}" Margin="{StaticResource Inset.FieldLabel}" />
+                <ContentPresenter Grid.Row="1" Grid.Column="1" Content="{Binding NameField, ElementName=View}" />
+
+                <TextBlock Grid.Row="2" Classes="small secondary" Text="Commit" Margin="{StaticResource Inset.FieldLabel}" />
+                <StackPanel Grid.Row="2" Grid.Column="1" Spacing="{StaticResource Space.1}">
+                    <Button Command="{Binding Commit.OpenCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                            ToolTip.Tip="Choose another commit" AutomationProperties.Name="{Binding Commit.Text}">
+                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{StaticResource Space.2}">
+                            <TextBlock Classes="mono" Text="{Binding Commit.Text}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" Classes="small muted" Text="newest" IsVisible="{Binding Commit.IsNewest}" VerticalAlignment="Center" />
+                            <c:GlyphIcon Grid.Column="2" Data="{StaticResource Icon.ChevronDown}" />
+                        </Grid>
+                    </Button>
+                    <WrapPanel ItemSpacing="{StaticResource Space.2}">
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}" IsVisible="{Binding BuildText, Converter={x:Static ObjectConverters.IsNotNull}}">
+                            <c:StatusDot Status="{Binding BuildStatus}" ShowGlyph="True" />
+                            <TextBlock Classes="small" Text="{Binding BuildText}" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <TextBlock Classes="small secondary" Text="{Binding CommitNote}" TextWrapping="Wrap" />
+                    </WrapPanel>
+                    <TextBlock Classes="small muted" Text="{Binding Commit.BuildsProblem}" TextWrapping="Wrap"
+                               IsVisible="{Binding Commit.BuildsProblem, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                </StackPanel>
+
+                <TextBlock Grid.Row="3" Classes="small secondary" Text="Message" Margin="{StaticResource Inset.FieldLabel}" />
+                <StackPanel Grid.Row="3" Grid.Column="1" Spacing="{StaticResource Space.1}">
+                    <TextBox Text="{Binding Message, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap" MaxLength="4000"
+                             MaxHeight="{StaticResource Size.MessageBox.Min}" AutomationProperties.Name="Message, optional" />
+                    <TextBlock Classes="small muted" Text="{Binding MessageNote}" TextWrapping="Wrap" />
+                </StackPanel>
+            </Grid>
+
+            <Border Background="{DynamicResource Surface.App}"
+                    BorderBrush="{DynamicResource Border.Subtle}"
+                    BorderThickness="{StaticResource Edge.All}"
+                    CornerRadius="{StaticResource Radius.Medium}"
+                    Padding="{StaticResource Inset.3}">
+                <StackPanel Spacing="{StaticResource Space.2}">
+                    <SelectableTextBlock Text="{Binding SummaryText}" TextWrapping="Wrap" />
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.2}">
+                        <c:StatusDot Status="Waiting" ShowGlyph="True" VerticalAlignment="Top" />
+                        <StackPanel Grid.Column="1" Spacing="{StaticResource Space.1}">
+                            <SelectableTextBlock Text="{Binding StartsText}" TextWrapping="Wrap" />
+                            <ItemsControl ItemsSource="{Binding DeployLines}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="x:String">
+                                        <TextBlock Classes="small secondary" Text="{Binding}" TextWrapping="Wrap" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </Panel>
+</UserControl>

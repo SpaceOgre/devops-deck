@@ -669,7 +669,7 @@ What it shows:
 - **Actions** (`ReleaseActions`, `OpenVersion`): **Open in browser** (O): the tag in the repository's files,
   `{organisation}/{project}/_git/{repository}?version=GT{tag}` (a next row: its branch, `GB{branch}`; the web's own address
   form, not a documented API); **Copy id**: the tag's name (`v2.8.0`; off on a next row: "v2.8.1 is not tagged yet, so it
-  has no tag to copy."); **Copy link**: the address Open opens. No write: the Releases page sends nothing.
+  has no tag to copy."); **Copy link**: the address Open opens. The page's one write is [a new tag](tags.md).
 - **Keys** (`ReleasesKeyboard.Kind`, the kind `version`): O only; j/k, Enter, Esc, h/l, F6, Ctrl+C and the side pane's keys
   are the router's.
 - **Palette** (`AddSubjectCommands`, only while the version pane is a subject and the page exists): "Version: open in

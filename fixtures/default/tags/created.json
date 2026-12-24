@@ -1,0 +1,12 @@
+{
+  "count": 1,
+  "value": [
+    {
+      "name": "refs/tags/new",
+      "oldObjectId": "0000000000000000000000000000000000000000",
+      "newObjectId": "5d1e7a20b3c4d5e6f708192a3b4c5d6e7f8091a2",
+      "success": true,
+      "updateStatus": "succeeded"
+    }
+  ]
+}

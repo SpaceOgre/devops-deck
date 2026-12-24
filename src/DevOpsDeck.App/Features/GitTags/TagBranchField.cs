@@ -1,0 +1,139 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using DevOpsDeck.App.Shared.Design.Controls;
+using DevOpsDeck.App.Shared.Lists;
+
+namespace DevOpsDeck.App.Features.GitTags;
+
+/// <summary>
+/// The branch a tag's commit is on: typed or picked from the repository's branches, in the order the dialog gives. A name the
+/// list does not hold is read alone when the list was cut, once typing pauses.
+/// </summary>
+public sealed partial class TagBranchField : ObservableObject, IDisposable
+{
+    /// <summary>The most branches listed at once; typing narrows them.</summary>
+    public const int MaxListed = 100;
+
+    private readonly TagReads _reads;
+    private readonly TimeProvider _time;
+    private readonly Func<IEnumerable<string>, IReadOnlyList<string>> _order;
+    private readonly Action _changed;
+    private readonly SelectionLoad _list = new();
+    private readonly SelectionLoad _one = new();
+    private readonly Dictionary<string, string> _tips = new(StringComparer.Ordinal);
+    private IReadOnlyList<string> _names = [];
+    private bool _isAll;
+
+    public TagBranchField(TagReads reads, string start, Func<IEnumerable<string>, IReadOnlyList<string>> order, TimeProvider time, Action changed)
+    {
+        _reads = reads ?? throw new ArgumentNullException(nameof(reads));
+        _order = order ?? throw new ArgumentNullException(nameof(order));
+        _time = time ?? throw new ArgumentNullException(nameof(time));
+        _changed = changed ?? throw new ArgumentNullException(nameof(changed));
+        Text = start ?? string.Empty;
+        _list.PropertyChanged += (_, _) => OnPropertyChanged(string.Empty);
+        _one.PropertyChanged += (_, _) => OnPropertyChanged(string.Empty);
+    }
+
+    [ObservableProperty]
+    public partial string Text { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string Query { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial bool IsDropDownOpen { get; set; }
+
+    public ObservableCollection<PickOption> Matches { get; } = [];
+
+    /// <summary>The branch named, when it exists.</summary>
+    public string? Branch => _tips.ContainsKey(Text.Trim()) ? Text.Trim() : null;
+
+    /// <summary>Its newest commit when it was read.</summary>
+    public string? Tip => Branch is { } branch ? _tips[branch] : null;
+
+    public bool IsLoading => _list.IsLoading || _one.IsLoading;
+
+    public string? Warning => IsDropDownOpen || IsLoading || Branch is not null || Text.Trim().Length == 0 ? null
+        : _list.Error ?? _one.Error ?? (_names.Count > 0 ? $"There is no branch {Text.Trim()}. A branch's name is matched exactly, capitals too." : null);
+
+    /// <summary>Why no branch is chosen, or null when one is.</summary>
+    public string? Problem => Branch is not null ? null : IsLoading ? "Reading the branches…" : Text.Trim().Length == 0 ? "Choose a branch." : Warning ?? "Choose a branch that exists.";
+
+    /// <summary>Reads the branches: one request.</summary>
+    public void Load() => _list.Start(
+        _reads.BranchesAsync,
+        read =>
+        {
+            foreach (var (name, tip) in read.Tips)
+            {
+                _tips[name] = tip;
+            }
+
+            _names = _order(read.Tips.Keys);
+            _isAll = read.IsAll;
+            Refilter();
+            OnTextChanged(Text);
+        },
+        "Could not read the branches");
+
+    /// <summary>Keeps where the branch is now: it moved since it was read.</summary>
+    public void Moved(string branch, string tip) => _tips[branch] = tip;
+
+    public async Task WhenLoadedAsync()
+    {
+        await _list.Loaded;
+        await _one.Loaded;
+    }
+
+    public void Dispose()
+    {
+        _list.Dispose();
+        _one.Dispose();
+    }
+
+    partial void OnTextChanged(string value)
+    {
+        var name = value.Trim();
+        _one?.Stop();
+        if (_one is not null && _names.Count > 0 && !_isAll && name.Length > 0 && !_tips.ContainsKey(name))
+        {
+            _one.Start(
+                async ct =>
+                {
+                    await Task.Delay(TagCommitPicker.Pause, _time, ct);
+                    return await _reads.TipAsync(name, ct);
+                },
+                tip =>
+                {
+                    if (tip is not null)
+                    {
+                        _tips[name] = tip;
+                        Changed();
+                    }
+                },
+                $"Could not read {name}");
+        }
+
+        Changed();
+    }
+
+    partial void OnQueryChanged(string value) => Refilter();
+
+    partial void OnIsDropDownOpenChanged(bool value) => OnPropertyChanged(nameof(Warning));
+
+    private void Refilter()
+    {
+        Matches.Clear();
+        foreach (var name in _names.Where(n => Query.Trim().Length == 0 || n.Contains(Query.Trim(), StringComparison.OrdinalIgnoreCase)).Take(MaxListed))
+        {
+            Matches.Add(new PickOption(name, name));
+        }
+    }
+
+    private void Changed()
+    {
+        OnPropertyChanged(string.Empty);
+        _changed?.Invoke();
+    }
+}

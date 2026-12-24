@@ -36,6 +36,8 @@ public sealed partial class ReleaseBoard : ObservableObject, IReleaseDetailHost,
     private ConnectionShared<ReleaseLists>.Lease? _lease;
     private ConnectionShared<DeploymentLists>.Lease? _deployments;
     private readonly SettingsStore _settings;
+    private readonly TagVersionContext _tagging;
+    private string? _tagged;
 
     /// <param name="connection">The active connection (its profile has <c>versioning</c>).</param>
     /// <param name="services">The app's services.</param>
@@ -49,7 +51,9 @@ public sealed partial class ReleaseBoard : ObservableObject, IReleaseDetailHost,
         _settings = services.Settings;
         Environments = ReleaseAttempts.Environments(connection.Profile);
         Headers = [.. Environments.Select(e => new EnvironmentHeader(e, EnvironmentTone.Of(connection.Profile, e), EnvironmentTone.ColourOf(connection.Profile, e)))];
-        Detail = new ReleaseDetailViewModel(this, services.Actions, services.Launcher, services.Clipboard, VisibleRows);
+        _tagging = new TagVersionContext(
+            services.Actions, services.Launcher, services.DeployTargets, () => services.Connection.Primary, services.Connection.TokenAccess, services.Sync.Time);
+        Detail = new ReleaseDetailViewModel(this, services.Actions, services.Launcher, services.Clipboard, VisibleRows, _tagging);
     }
 
     /// <summary>Raised after the groups' rows changed and the selection was kept.</summary>
@@ -318,6 +322,46 @@ public sealed partial class ReleaseBoard : ObservableObject, IReleaseDetailHost,
         Detail.Dispose();
     }
 
+    /// <summary>"New tag…": the dialog on the main branch, with the version that comes next there.</summary>
+    [RelayCommand]
+    private async Task NewTagAsync()
+    {
+        if (await TagVersion.CreateAsync(_tagging, Connection, Lists, null, ShowTagged) is { } request)
+        {
+            await _tagging.Actions.RunAsync(request.OrOn(Connection));
+        }
+    }
+
+    /// <inheritdoc />
+    public void ShowTagged(string? name)
+    {
+        _tagged = name;
+        Refresh();
+    }
+
+    /// <summary>Selects a version's row, also one behind its group's "Show N older"; false when the page does not have it.</summary>
+    public bool Select(string name)
+    {
+        ReleaseRowViewModel? Row() => VisibleRows().FirstOrDefault(r => string.Equals(r.Name, name, StringComparison.OrdinalIgnoreCase));
+        if ((Row() ?? (Reveal(name) ? Row() : null)) is not { } row)
+        {
+            return false;
+        }
+
+        Detail.Selection.SelectRow(row);
+        return true;
+    }
+
+    // The version that was just tagged, once the tags that were read have it.
+    private void SelectTagged(ReleaseData data)
+    {
+        if (_tagged is { } name && data.Tags.Any(t => t.Name == name))
+        {
+            _tagged = null;
+            Select(name);
+        }
+    }
+
     // The groups follow the release data and the deployments, updated in place by key.
     private void Apply(bool contents)
     {
@@ -389,6 +433,7 @@ public sealed partial class ReleaseBoard : ObservableObject, IReleaseDetailHost,
             Detail.RefreshEnvironments();
         }
 
+        SelectTagged(data);
         RowsChanged?.Invoke(this, EventArgs.Empty);
     }
 

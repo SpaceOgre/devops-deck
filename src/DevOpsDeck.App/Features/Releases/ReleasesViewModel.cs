@@ -23,6 +23,9 @@ public sealed class ReleasesViewModel : ObservableObject, IPageLifecycle, IRefre
     /// <summary><c>--action show-later-sprint</c> opens the sprint after the last one shown, as its button does.</summary>
     public const string ShowLaterAction = "show-later-sprint";
 
+    /// <summary>Opens the dialog of a new tag (<c>--action</c> and the palette).</summary>
+    public const string NewTagAction = "new-tag";
+
     private bool _isShown;
 
     /// <param name="connection">The connection (its profile has <c>versioning</c>).</param>
@@ -98,6 +101,11 @@ public sealed class ReleasesViewModel : ObservableObject, IPageLifecycle, IRefre
             return Board.CanShowLater && Run(Board.ShowLater);
         }
 
+        if (string.Equals(name, NewTagAction, StringComparison.OrdinalIgnoreCase))
+        {
+            return Run(() => Board.NewTagCommand.Execute(null));
+        }
+
         return Board.Detail.StartAction(name);
     }
 
@@ -124,13 +132,7 @@ public sealed class ReleasesViewModel : ObservableObject, IPageLifecycle, IRefre
         }
         else if (rest[0] == ':')
         {
-            var name = rest[1..].Trim();
-            row = rows.FirstOrDefault(r => string.Equals(r.Name, name, StringComparison.OrdinalIgnoreCase));
-            if (row is null && Board.Reveal(name))
-            {
-                // Behind its group's "Show N older": shown now.
-                row = Board.VisibleRows().FirstOrDefault(r => string.Equals(r.Name, name, StringComparison.OrdinalIgnoreCase));
-            }
+            return Board.Select(rest[1..].Trim());
         }
         else
         {

@@ -216,7 +216,7 @@ seldom touch the same line.
   `clear-filters`, and the pull request pane's own actions.
 - **The Sprints page**: `scope:everyone|mine`, `filter:<field>=<value>` (`sprint`, `assignee` (`Unassigned` for none),
   `type`, `state`, `text`; an empty value removes it), `clear-filters`, `show-filters` and `select-work-item[:id]`.
-- **The Releases page**: `select-version[:<name>]` (the first row, or that version: `select-version:v2.8.0`, a next one
+- **The Releases page** ([a new tag](tags.md#fixtures)): `select-version[:<name>]` (the first row, or that version: `select-version:v2.8.0`, a next one
   by its name too, `select-version:v2.9.0`), `show-earlier-sprint` and `show-later-sprint` (one sprint more, as the page's
   buttons; false when there is none), then `open`, `copy-id` and `copy-link`.
 - **The Pipelines page**: `select-run:<id>`, `select-failed-run`, `scope:mine` or `scope:everyone`, `window:7|30|90`,

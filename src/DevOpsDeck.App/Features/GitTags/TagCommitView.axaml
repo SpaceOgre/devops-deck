@@ -1,0 +1,45 @@
+<!--
+  Choosing the commit of a new tag, in the place of the dialog's fields: a search box that also takes a commit's id, the
+  branch's commits newest first (id, title, the tags on it, who and when, its build), one more page, and Back / Use. The
+  dialog's own button is off meanwhile.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:t="using:DevOpsDeck.App.Features.GitTags"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             x:Class="DevOpsDeck.App.Features.GitTags.TagCommitView"
+             x:DataType="t:TagCommitPicker">
+    <StackPanel Spacing="{StaticResource Space.3}">
+        <TextBlock Classes="strong" Text="{Binding Title}" TextWrapping="Wrap" />
+        <TextBox Name="SearchBox" Text="{Binding Search, Mode=TwoWay}" PlaceholderText="Search, or paste a commit id" AcceptsReturn="False"
+                 AutomationProperties.Name="Search the commits, or paste a commit id" />
+        <Border BorderBrush="{DynamicResource Border.Subtle}" BorderThickness="{StaticResource Edge.All}" CornerRadius="{StaticResource Radius.Medium}"
+                IsVisible="{Binding Rows.Count}">
+            <ListBox Name="CommitList" ItemsSource="{Binding Rows}" SelectedItem="{Binding Highlighted, Mode=TwoWay}" MaxHeight="{StaticResource Size.MessageBox.Max}"
+                     DoubleTapped="OnRowDoubleTapped" AutomationProperties.Name="{Binding Title}">
+                <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="t:TagCommitRow">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space.3}" ToolTip.Tip="{Binding Byline}">
+                            <TextBlock Classes="mono small secondary" Text="{Binding Id}" VerticalAlignment="Center" />
+                            <DockPanel Grid.Column="1" HorizontalSpacing="{StaticResource Space.2}">
+                                <c:Badge DockPanel.Dock="Right" Text="{Binding TagsText}" IsVisible="{Binding HasTags}" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                            </DockPanel>
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="{StaticResource Space.1}" VerticalAlignment="Center">
+                                <c:StatusDot Status="{Binding Status}" ShowGlyph="True" />
+                                <TextBlock Classes="small secondary" Text="{Binding BuildText}" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Grid>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </Border>
+        <Button Classes="ghost" Content="Show more commits" Command="{Binding ShowMoreCommand}" IsVisible="{Binding CanShowMore}" HorizontalAlignment="Left" />
+        <TextBlock Classes="small secondary" Text="{Binding Note}" TextWrapping="Wrap"
+                   IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" HorizontalAlignment="Right">
+            <Button Content="Back" Command="{Binding CloseCommand}" />
+            <Button Classes="primary" Content="{Binding UseText}" Command="{Binding UseCommand}" />
+        </StackPanel>
+    </StackPanel>
+</UserControl>

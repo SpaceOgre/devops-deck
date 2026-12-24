@@ -164,6 +164,7 @@ Prod-US"); the line under the box says to type it exactly as written.
 | Reject | `reject-deployment` | the same | starts nothing | starts nothing | as Approve | never |
 | Run new, from a run or a pipeline | `run-new`, `pipeline-run-new` | does not apply | refused for a pipeline the profile deploys with (`DeployPipelines`); any other is not known to deploy | does not apply | does not apply | never |
 | Queue a pull request's check again | `Re-queue a check` | names the targets its pipeline's stages deploy, and says that what runs there was not compared; nothing for a pipeline with none | Enter never confirms | not known: the next column | the environment's name typed when one of those targets is production | never |
+| Create a tag | `create-git-tag`, `create-git-tag-message` | each target of a deploy pipeline that the newest version's tag started; otherwise only that pipelines may start | Enter never confirms | the environment's name typed | the environment's name typed | never |
 | Cancel a run | `cancel-run` | does not apply | starts nothing | does not apply | does not apply | may be: the same result |
 
 **A run the profile does not allow** (`DeployGuards.NotAllowed`), started in the web for example: a rerun and an approval

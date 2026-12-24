@@ -325,7 +325,7 @@ public sealed partial class ActionPipeline : ObservableObject
             return Task.FromResult(ActionOutcome.Busy);
         }
 
-        var run = RunCoreAsync(action, cancellationToken);
+        var run = action.Form?.AskedAsync(() => RunCoreAsync(action, cancellationToken)) ?? RunCoreAsync(action, cancellationToken);
         LastRun = run;
         return run;
     }
@@ -501,7 +501,7 @@ public sealed partial class ActionPipeline : ObservableObject
         }
 
         SendingMessage = action.SendingMessage ?? DefaultSendingMessage;
-        var wrote = action.Kind == ActionKind.Local ? null : TrackWrite?.Invoke(action.ScopeKey ?? NameOf(action), action.Connection);
+        var wrote = action.Kind == ActionKind.Local ? null : TrackWrite?.Invoke(action.Form?.ScopeKey ?? action.ScopeKey ?? NameOf(action), action.Connection);
         IsSending = true;
         try
         {
