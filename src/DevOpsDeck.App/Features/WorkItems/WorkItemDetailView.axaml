@@ -177,8 +177,8 @@
                 <c:AttentionBox Status="{Binding Top.Attention.Status, FallbackValue=Neutral}" Title="{Binding Top.Attention.Title, FallbackValue={x:Null}}"
                                 Detail="{Binding Top.Attention.Detail, FallbackValue={x:Null}}" Subject="{Binding Selected.IdText, FallbackValue={x:Null}}" />
 
-                <!-- One row, then More. The state first: its menu has every state of the type. Comment leaves first, then Move to
-                     sprint, then Assign to me; the next state stays longest. -->
+                <!-- One row, then More. The state first: its menu has every state of the type. Comment leaves first, then Edit, then
+                     Move to sprint, then Assign to me; the next state stays longest. -->
                 <c:ActionRow Subject="{Binding Selected.IdText, FallbackValue={x:Null}}" More="{Binding Top.More}" Reason="{Binding Top.Reason}">
                     <c:ActionMenuButton Text="{Binding Selected.State, FallbackValue={x:Null}}" Entries="{Binding Top.States}" MenuName="Move to"
                                         c:ActionRow.IsOffered="{Binding Top.OffersState}">
@@ -188,9 +188,10 @@
                         </c:ActionMenuButton.Leading>
                     </c:ActionMenuButton>
                     <c:ActionButton Classes="primary" For="{Binding NextStateAction}" Text="{Binding Top.NextText}" ShortText="Next"
-                                    c:ActionRow.Shortens="4" c:ActionRow.Leaves="6" c:ActionRow.IsOffered="{Binding Top.OffersNext}" />
-                    <c:ActionButton For="{Binding AssignToMeAction}" c:ActionRow.Leaves="5" c:ActionRow.IsOffered="{Binding Top.OffersAssign}" />
-                    <c:ActionButton For="{Binding MoveToSprintAction}" c:ActionRow.Leaves="3" c:ActionRow.IsOffered="{Binding Top.OffersMove}" />
+                                    c:ActionRow.Shortens="5" c:ActionRow.Leaves="7" c:ActionRow.IsOffered="{Binding Top.OffersNext}" />
+                    <c:ActionButton For="{Binding AssignToMeAction}" c:ActionRow.Leaves="6" c:ActionRow.IsOffered="{Binding Top.OffersAssign}" />
+                    <c:ActionButton For="{Binding MoveToSprintAction}" c:ActionRow.Leaves="4" c:ActionRow.IsOffered="{Binding Top.OffersMove}" />
+                    <c:ActionButton For="{Binding EditAction}" c:ActionRow.Leaves="3" c:ActionRow.IsOffered="{Binding Top.OffersChanges}" />
                     <c:ActionButton For="{Binding NewCommentAction}" c:ActionRow.Leaves="2" c:ActionRow.IsOffered="{Binding Top.OffersChanges}" />
                 </c:ActionRow>
 

@@ -162,6 +162,10 @@ public partial class ConfirmDialogPlainWordsTests
                 return Task.CompletedTask;
             },
         },
+        // Last: what it leaves typed is asked about by the exit above.
+        new("edit a work item", [typeof(EditWorkItem)], "sprints",
+            ["view:sprints", "scope:everyone", "select-work-item:4121", "edit", "title:Export to Excel", "state:Closed", "description:Invented description text", "review", "show"],
+            ["Card vault client → Export to Excel", "Active → Closed", "Invented description text", "cannot be undone"]),
     ];
 
     [Test]

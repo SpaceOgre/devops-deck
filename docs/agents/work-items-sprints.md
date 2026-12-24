@@ -520,7 +520,7 @@ What it shows:
   read (`TeamBacklog`), so the line is worked out again when
   they arrive, and a side pane tab reads them itself when it would show a path)), and any other path's last part.
 - Keys: j/k or the arrows move across the groups (on home, across pull requests too), T moves to the next state, M
-  assigns to me, N writes a comment (on the Discussion tab, which it shows), 1 and 2 switch tabs (also on the number
+  assigns to me, Shift+E edits it, N writes a comment (on the Discussion tab, which it shows), 1 and 2 switch tabs (also on the number
   pad), O opens in the browser (Enter focuses the detail pane). The same actions are palette commands ("Work item: move
   to Active" for each allowed state, "assign to me", "comment", "show overview" / "show discussion", "open Task 4150
   beside" for the parent and each child, "open in browser") and `--action` names (`next-state`, `state:<name>`,
@@ -539,8 +539,8 @@ What it shows:
     the last read, in the waiting colour when a read failed or the list is two minutes newer (`IWorkItemDetailHost.LastRead`).
   - **Needs attention**: only an environment field that disagrees with what runs (**Disagreement**, below).
   - **Buttons**: the **state** (its menu has every state of the type, each in its colour, in workflow order), **Next: Closed**
-    (only with a next state), **Assign to me** (while nobody has it; else in More), **Move to sprint…** (else in More, with why not), **Comment**, More (Send
-    to Claude…, Copy id, Copy link, Open in browser). In a narrow pane Comment goes to More first, then Move to sprint, then
+    (only with a next state), **Assign to me** (while nobody has it; else in More), **Move to sprint…** (else in More, with why not), **Edit…** ([its own guide](edit-work-item.md)), **Comment**, More (Send
+    to Claude…, Copy id, Copy link, Open in browser). In a narrow pane Comment goes to More first, then Edit, then Move to sprint, then
     Assign to me. Without known states, and for another project's item, the header says the state.
   - **Facts**: assigned to, sprint (its days left only while it runs, by its own dates, without the phase; a story listed outside
     its own sprint adds "Listed here for the items under it in Sprint 24."), parent; then, from the item's own read, priority,

@@ -65,6 +65,35 @@ public sealed class WorkItemPaneData(int Rev)
     /// <summary>Another revision of the item: what the previous one read shows until this one's read replaces it.</summary>
     public void CarryPullRequestsFrom(WorkItemPaneData? previous) => _forgotten = previous?.LastPullRequests;
 
+    /// <summary>
+    /// The same item after an edit was saved: its new texts and links, with what an edit does not change (the discussion, the
+    /// children, the pull requests) as it was read. Whom and what the new texts mention is looked up again.
+    /// </summary>
+    public WorkItemPaneData After(int rev, WorkItemDetails details)
+    {
+        ArgumentNullException.ThrowIfNull(details);
+        var after = new WorkItemPaneData(rev)
+        {
+            Details = details,
+            Tags = details.Tags,
+            Children = Children,
+            AreChildrenRead = AreChildrenRead,
+            Discussion = Discussion,
+        };
+        after.CarryPullRequestsFrom(this);
+        if (PullRequests is { } read && PullRequestsReadAt is { } at)
+        {
+            after.SetPullRequests(read, at);
+        }
+
+        foreach (var (pair, isAncestor) in Ancestry)
+        {
+            after.Ancestry[pair] = isAncestor;
+        }
+
+        return after;
+    }
+
     /// <summary>The tags a tag was added to or removed from, else read with the details; null before either.</summary>
     public IReadOnlyList<string>? Tags { get; set; }
 
@@ -104,6 +133,7 @@ public sealed class WorkItemPaneData(int Rev)
 /// is not shown (a pane built without it, as some tests do).
 /// </param>
 /// <param name="Claude">"Send to Claude"; null: the pane does not offer it.</param>
+/// <param name="Edits">What was typed in Edit and not saved; null: the pane does not offer Edit.</param>
 /// <param name="Settings">What may not be seen, for the Environments section; null: nothing is known of that.</param>
 public sealed record WorkItemPaneServices(
     Shared.Design.Markdown.IMarkdownImages? Images,
@@ -112,7 +142,8 @@ public sealed record WorkItemPaneServices(
     Shared.Sync.SyncEngine? Sync = null,
     IReadOnlyList<Shared.Actions.IUnsentDraft>? Drafts = null,
     Shared.Claude.ClaudeHandoff? Claude = null,
-    Shared.Settings.SettingsStore? Settings = null)
+    Shared.Settings.SettingsStore? Settings = null,
+    WorkItemEditStore? Edits = null)
 {
     /// <summary>The services of the app, for <paramref name="connection"/>.</summary>
     public static WorkItemPaneServices For(Shared.Connection.ActiveConnection connection, Shell.AppServices services)
@@ -126,6 +157,7 @@ public sealed record WorkItemPaneServices(
             services.Sync,
             services.Drafts,
             services.Claude,
-            services.Settings);
+            services.Settings,
+            WorkItemEditStore.For(services));
     }
 }

@@ -75,6 +75,8 @@ public sealed partial class WorkItemDetailViewModel : ObservableObject, IPaneRef
             WorkItemActions.MoveToSprint,
             item => OwnProject(item, () => MoveWorkItemToSprint.Check(item, Backlog, MoveTargets)),
             item => Task.FromResult<ActionRequest?>(OpenMovePicker(item)));
+        Editing = new WorkItemEditing(this, lists, actions, launcher);
+        EditAction = _bound.Add(WorkItemActions.Edit, item => OwnProject(item, Editing.Check), _ => Editing.RunAsync(Selected!));
         _rows = rows;
         TagEditing = new TagEditor(actions, () => _lists.Connection);
         _bound.Add(WorkItemActions.Tags, item => OwnProject(item, () => ActionAvailability.Available), _ =>
@@ -231,6 +233,12 @@ public sealed partial class WorkItemDetailViewModel : ObservableObject, IPaneRef
 
     public bool IsDiscussionTab => SelectedTab == WorkItemTab.Discussion;
 
+    /// <summary>Shift+E: the title, state, assignee, parent, tags and texts in one form.</summary>
+    public BoundAction EditAction { get; }
+
+    /// <summary>Opening the Edit form, and what is said while it is read.</summary>
+    public WorkItemEditing Editing { get; }
+
     /// <summary>N: a new comment (shows the Discussion tab, then the dialog).</summary>
     public BoundAction NewCommentAction { get; }
 
@@ -267,7 +275,7 @@ public sealed partial class WorkItemDetailViewModel : ObservableObject, IPaneRef
     {
         for (var i = 0; i < 4; i++)
         {
-            await Task.WhenAll(AllLoads.Select(l => l.Loaded).Append(Environments.WhenIdleAsync()).Append(Task.WhenAny(Moving, _moveAsked.Task)));
+            await Task.WhenAll(AllLoads.Select(l => l.Loaded).Append(Environments.WhenIdleAsync()).Append(Task.WhenAny(Moving, _moveAsked.Task)).Append(Editing.Prepared));
         }
     }
 
@@ -450,6 +458,9 @@ public sealed partial class WorkItemDetailViewModel : ObservableObject, IPaneRef
     private ActionAvailability OwnProject(WorkItemSnapshot item, Func<ActionAvailability> check) =>
         WorkItemOtherProject.Check(item, _lists.Connection, check);
 
+    /// <summary>The tags of every item read for the pane so far.</summary>
+    internal IEnumerable<string> SeenTags() => _rows().SelectMany(r => r.PaneData?.Tags ?? r.PaneData?.Details?.Tags ?? []);
+
     private void ShowTags()
     {
         if (Selected is not { Snapshot: { } item } row)
@@ -460,8 +471,7 @@ public sealed partial class WorkItemDetailViewModel : ObservableObject, IPaneRef
 
         var connection = _lists.Connection;
         var read = row.PaneData?.Tags ?? row.PaneData?.Details?.Tags;
-        var tags = read ?? [];
-        Action<IReadOnlyList<string>> shown = now =>
+        var target = ChangeWorkItemTags.Target(connection, item, read, SeenTags, _lists.RefreshNow, now =>
         {
             if (row.PaneData is { } data)
             {
@@ -472,25 +482,14 @@ public sealed partial class WorkItemDetailViewModel : ObservableObject, IPaneRef
             {
                 ShowTags();
             }
-        };
-        var target = new TagTarget
-        {
-            Key = $"wi:{item.Id.ToString(System.Globalization.CultureInfo.InvariantCulture)}",
-            Words = item.Name,
-            Noun = "work item",
-            Tags = tags,
-            Seen = () => _rows().SelectMany(r => r.PaneData?.Tags ?? r.PaneData?.Details?.Tags ?? []),
-            Add = tag => ChangeWorkItemTags.Add(connection, item, tags, tag, shown, _lists.RefreshNow),
-            Remove = tag => ChangeWorkItemTags.Remove(connection, item, tags, tag, shown, _lists.RefreshNow),
-            Create = tag => ChangeWorkItemTags.Create(connection, item, tags, tag, shown, _lists.RefreshNow),
-            TagsUnknown = read is null,
-        };
+        });
         TagEditing.Show(target, OtherProjectNote ?? (read is null ? "The work item's tags are not read yet." : null));
     }
 
     public void Dispose()
     {
         TagEditing.Detach();
+        Editing.Stop();
         Selection.SelectionChanged -= OnSelectionChanged;
         Selection.SelectedRowChanged -= OnSelectedRowChanged;
         Top.Dispose();
@@ -508,6 +507,7 @@ public sealed partial class WorkItemDetailViewModel : ObservableObject, IPaneRef
 
     private void OnSelectionChanged(object? sender, EventArgs e)
     {
+        Editing.Stop();
         Refresh();
 
         // The team's settings are not the item's: their read goes on.
@@ -1020,7 +1020,7 @@ public sealed partial class WorkItemDetailViewModel : ObservableObject, IPaneRef
 
     // Once the texts and the discussion are in: the work items they mention that nothing holds (one batch) and the
     // people nothing names (one identities read). Each at most once per row and revision.
-    private void StartMentions(WorkItemRowViewModel row, WorkItemPaneData data)
+    internal void StartMentions(WorkItemRowViewModel row, WorkItemPaneData data)
     {
         ShowMentions(row);
         if (Services is not { } services || data.Details is not { } details || data.Discussion is not { } discussion || !ReferenceEquals(row, Selected))
@@ -1104,7 +1104,7 @@ public sealed partial class WorkItemDetailViewModel : ObservableObject, IPaneRef
     }
 
     // Shows what the row's pane data holds (or the row's plain description before it is read).
-    private void ShowPaneData(WorkItemRowViewModel? row, bool keepCursor)
+    internal void ShowPaneData(WorkItemRowViewModel? row, bool keepCursor)
     {
         if (!ReferenceEquals(row, Selected))
         {

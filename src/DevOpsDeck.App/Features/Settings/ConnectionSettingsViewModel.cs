@@ -99,7 +99,7 @@ public sealed partial class ConnectionSettingsViewModel : ObservableObject, IDis
             return;
         }
 
-        var unsent = _services.Drafts.Select(d => d.Unsent).FirstOrDefault(u => u is not null);
+        var unsent = UnsentDrafts.Of(_services.Drafts);
         var outcome = await _services.Actions.RunAsync(Disconnect.Create(_services.Connection, current, unsent, _services.Claude.Files, _services.KeptProfile, _services.CommentDrafts.For(current.CacheKey)));
 
         // Also when something could not be deleted (the notice says what): the connection is gone all the same.

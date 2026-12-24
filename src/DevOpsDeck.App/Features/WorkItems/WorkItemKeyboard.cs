@@ -5,7 +5,7 @@ namespace DevOpsDeck.App.Features.WorkItems;
 
 /// <summary>
 /// The work item keys, for a page that shows a <see cref="WorkItemPanel"/>: T moves to the next state, M assigns to
-/// me, Shift+T opens the tag picker, O opens in the browser, N writes a comment, S moves a story to another sprint (the picker), 1 and 2 switch the pane's tabs (Overview, Discussion). j/k and the arrows move the selection through the page's <c>ListKeyboard</c>,
+/// me, Shift+T opens the tag picker, Shift+E edits it, O opens in the browser, N writes a comment, S moves a story to another sprint (the picker), 1 and 2 switch the pane's tabs (Overview, Discussion). j/k and the arrows move the selection through the page's <c>ListKeyboard</c>,
 /// since the page may mix work items with other rows.
 /// </summary>
 public static class WorkItemKeyboard
@@ -18,6 +18,7 @@ public static class WorkItemKeyboard
     {
         (Key.T, KeyModifiers.None) => WorkItemActions.NextState.Name,
         (Key.T, KeyModifiers.Shift) => WorkItemActions.Tags.Name,
+        (Key.E, KeyModifiers.Shift) => WorkItemActions.Edit.Name,
         (Key.M, KeyModifiers.None) => WorkItemActions.AssignToMe.Name,
         (Key.O, KeyModifiers.None) => WorkItemActions.Open.Name,
         (Key.N, KeyModifiers.None) => WorkItemActions.NewComment.Name,

@@ -102,9 +102,9 @@ Every write to Azure DevOps goes through `Shared/Actions/ActionPipeline` (`AppSe
   it stays closed for that `@`, Ctrl+Enter still sends, Backspace (or Ctrl+Backspace) right after a mention removes it
   whole. Choosing with the caret inside the word replaces the whole word. The list closes when the focus or a click
   leaves the box. `Shared/Actions/MentionInput` takes these in the tunnel phase, above the box and the dialog. Esc is the
-  exception: the window binds it, and a key binding runs before the key reaches any control, so the window binds
+  exception: a window's key binding runs before the key reaches any control, so it binds
   `ActionPipeline.EscapeCommand` (closes the list, else cancels), not `CancelCommand`. While an input method composes
-  (`PreeditText`), the list is left alone and Esc cancels nothing (`ActionPipeline.IsComposing`, set by the view).
+  (`PreeditText`), the list is left alone and Esc cancels nothing (`ActionPipeline.ViewTakesEscape`, also for an open list).
 - **Drawing**: `MentionList` sits on a `Canvas` over the dialog in `ActionOverlay` (in the window, so screenshots show
   it), under the `@` or above it (`MentionPlacement`), at most `Size.MentionList.Rows` high, then it scrolls (eight
   rows). `TextHighlights` tints the chosen mentions over the box from its text layout; the box itself is a plain
@@ -174,10 +174,11 @@ Every write to Azure DevOps goes through `Shared/Actions/ActionPipeline` (`AppSe
   fields, with `ReviewText` as the confirm button (`Review()`, which runs the dry run); the second shows `ReviewTitle`,
   `ReviewConsequence`, what the form draws while `IsReviewing`, the check, the requests, **Back** (`Back()`, nothing
   typed is lost; it has the focus, so Enter never sends) and `ConfirmWord`. In the first step Enter in a one-line field
-  and Ctrl+Enter anywhere review; in the second step Ctrl+Enter does nothing unless the confirm button has the focus. Esc and Cancel close the dialog in both (the slice keeps what was typed).
+  and Ctrl+Enter anywhere review; in the second step Ctrl+Enter does nothing unless the confirm button has the focus. Esc and Cancel close the dialog in both (the slice keeps what was typed), unless a list is open or `TakesEscape`.
 
 - **An unsent draft** (`Shared/Actions/IUnsentDraft`, listed in `AppServices.Drafts`): changes a view collects and sends
-  later with one confirmed action (the Sprints page's [Plan view](work-items-sprints.md#plan-view)). It is never sent by a
+  later with one confirmed action (the Sprints page's [Plan view](work-items-sprints.md#plan-view),
+  [Edit](edit-work-item.md)). It is never sent by a
   close; closing the app, Disconnect and a project switch ask first, and an action on an item it holds asks which counts.
   A request may name its cancel button (`ActionRequest.CancelText`, `ActionForm.CancelText`).
 

@@ -472,7 +472,7 @@ what a team's own pipelines or extensions may do, which Azure DevOps does not pr
     (its sample reorders a task). The same placement sent twice leaves the same order. The
     order field's new values are Azure DevOps's; the app reads them and never sets them.
   - Not yet tried against Azure DevOps.
-- New user story (see [New user story](work-items-sprints.md#new-user-story)):
+- New user story (see [its section](work-items-sprints.md#new-user-story); [Edit](edit-work-item.md#documented-and-assumed)):
   - Documented (REST 7.1): Work Items - Create, `POST {project}/_apis/wit/workitems/${type}` with
     `application/json-patch+json` and `validateOnly` ("only want to validate the changes without saving the work item");
     Work Item Types Field - List; Backlog Configuration's `defaultWorkItemType` and level `rank`; Workitemsorder -

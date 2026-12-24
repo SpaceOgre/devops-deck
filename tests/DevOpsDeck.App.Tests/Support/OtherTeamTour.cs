@@ -54,6 +54,8 @@ internal static class OtherTeamTour
         new("the dialog for a new requirement", "sprints", "hide-side", "focus:list", "level:Requirements", "new-story") { OverThePage = true },
         new("the dialog for a new initiative", "sprints", "level:Initiatives", "new-story") { OverThePage = true },
         new("the dialog that moves a requirement", "sprints", "view:sprints", "select-work-item:6010", "move-to-sprint:Sprint 24") { OverThePage = true },
+        new("the dialog that edits a requirement", "sprints", "view:sprints", "select-work-item:6010", "edit") { OverThePage = true },
+        new("the dialog that edits a check of a type of its own", "sprints", "view:sprints", "select-work-item:6020", "edit") { OverThePage = true },
         new("the dialog of an approval", "home", "select-approval", "approve-deployment") { OverThePage = true },
         new("the dialog that votes", "pullrequests", "select-pull-request:6102", "approve") { OverThePage = true },
         new("the dialog of a new run", "pipelines", "view:pipelines", "run-pipeline:61") { OverThePage = true },

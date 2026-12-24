@@ -122,13 +122,20 @@ public static class NewStory
         };
     }
 
-    private static async Task<(IReadOnlyList<StoryParent> Parents, string? Note)> ReadParentsAsync(
+    /// <summary>
+    /// None, then the open items of the types <paramref name="backlog"/> names as parents, in this project only; the note says
+    /// what is not offered.
+    /// </summary>
+    public static async Task<(IReadOnlyList<StoryParent> Parents, string? Note)> ReadParentsAsync(
         ActiveConnection connection,
         TeamBacklog backlog,
         AzureDevOps.Dtos.TeamFieldValues areas,
         WorkItemStatesCache states,
         CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(connection);
+        ArgumentNullException.ThrowIfNull(backlog);
+        ArgumentNullException.ThrowIfNull(states);
         if (backlog.ParentTypes is not { Count: > 0 } types)
         {
             return ([StoryParent.None], null);

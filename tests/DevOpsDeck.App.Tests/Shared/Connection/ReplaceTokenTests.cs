@@ -1,4 +1,5 @@
 using System.Net;
+using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Tests.Shared.Sync;
 using DevOpsDeck.App.Tests.Support;
@@ -140,6 +141,54 @@ public class ReplaceTokenTests
         await Assert.That(await HasStoredListsAsync(test)).IsFalse();
         await Assert.That(test.Services.Connection.SignedInAs).IsEqualTo("Test User");
         await Assert.That(test.Services.Actions.LastResult!.Message).IsEqualTo("The token is replaced. You are signed in as Test User.");
+    }
+
+    [Test]
+    [Arguments("Someone Else", true)]
+    [Arguments("Test User", false)]
+    public async Task What_a_person_typed_and_did_not_send_goes_only_with_another_persons_token(string signedInAs, bool goes)
+    {
+        using var test = await ConnectedAsync(signedInAs: signedInAs);
+        var (typed, plan) = (new Draft(true), new Draft(false));
+        test.Services.Drafts.Add(typed);
+        test.Services.Drafts.Add(plan);
+        var asked = test.Services.ReplaceToken.AskAsync();
+        var dialog = test.Services.ReplaceToken.Current!;
+        dialog.Token = NewToken;
+        await dialog.CheckCommand.ExecuteAsync(null);
+        if (goes)
+        {
+            await Assert.That(dialog.OtherPerson!).Contains("Your edits are dropped (Changes to a story, not saved); Cancel keeps them.");
+            await Assert.That(typed.Unsent).IsNotNull();
+            await dialog.CheckCommand.ExecuteAsync(null);
+        }
+
+        await Assert.That(await asked).IsTrue();
+        await Assert.That(typed.Unsent is null).IsEqualTo(goes);
+        await Assert.That(plan.Unsent).IsNotNull();
+    }
+
+    private sealed class Draft(bool isPersonal) : IUnsentDraft
+    {
+        public string? Unsent { get; private set; } = "Changes to a story, not saved";
+
+        public string Noun => "edits";
+
+        public string? PageKey => null;
+
+        public string? ShowAction => null;
+
+        public bool IsPersonal => isPersonal;
+
+        public bool BelongsTo(Uri organization, Guid projectId, Guid teamId) => true;
+
+        public void Discard() => Unsent = null;
+
+        public string? PlannedFor(int workItemId) => null;
+
+        public void Remove(int workItemId)
+        {
+        }
     }
 
     [Test]

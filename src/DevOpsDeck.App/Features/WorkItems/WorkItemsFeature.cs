@@ -45,6 +45,9 @@ public static class WorkItemsFeature
 
         // The detail pane a work item tab beside the selection shows (its Content).
         shell.AddView<WorkItemDetailViewModel>(() => new WorkItemDetailView());
+
+        // The Edit dialog's content.
+        shell.AddView<EditWorkItemForm>(() => new EditWorkItemFormView());
     }
 
     // "4102" or "#4102", while connected.
@@ -84,6 +87,17 @@ public static class WorkItemsFeature
                 Detail = name,
                 IconKey = "Icon.Code",
                 Keywords = "claude ai prompt ask help",
+            };
+        }
+
+        if (detail.EditAction.CanRun)
+        {
+            yield return new PaletteCommand(WorkItemActions.Edit.Title, () => detail.StartAction(WorkItemActions.Edit.Name))
+            {
+                Detail = name,
+                Shortcut = WorkItemActions.Edit.Shortcut,
+                IconKey = WorkItemActions.Edit.Icon,
+                Keywords = "change title description acceptance criteria parent assignee",
             };
         }
 

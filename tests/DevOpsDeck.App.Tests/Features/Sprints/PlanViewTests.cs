@@ -433,7 +433,7 @@ public class PlanViewTests
         using var other = await BacklogViewTests.OpenAsync(page.Services);
         await Assert.That(other.IsPlanView).IsTrue();
         await Assert.That(other.Plan.Draft.Count).IsEqualTo(1);
-        await Assert.That(page.Services.Services.Drafts.Count).IsEqualTo(1);
+        await Assert.That(page.Services.Services.Drafts.OfType<PlanStore>().Count()).IsEqualTo(1);
     }
 
     [Test]
@@ -441,7 +441,7 @@ public class PlanViewTests
     {
         await using var page = await Plan.OpenAsync();
         page.Move(4165);
-        var store = page.Services.Services.Drafts.Single();
+        var store = page.Services.Services.Drafts.OfType<PlanStore>().Single();
         var current = page.Services.Services.Connection.Current!;
 
         await Assert.That(store.BelongsTo(current.Organization.BaseUri, current.ProjectId, current.TeamId)).IsTrue();

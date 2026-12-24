@@ -86,6 +86,7 @@ public static class WriteScopes
         yield return ("restore-assignee", new(work, "you assigned a work item"));
         yield return ("work-item-comment", new(work, "you commented on a work item"));
         yield return ("create-story", new(work, "you created a work item"));
+        yield return ("edit-work-item", new(work, "you edited a work item"));
         yield return ("move-to-sprint", new(work, "you moved a work item"));
         yield return ("work-item-tag", new(work, "you changed a work item's tags"));
         yield return ("send-plan", new(work, "you sent a sprint plan"));
