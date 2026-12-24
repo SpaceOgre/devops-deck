@@ -51,7 +51,8 @@ dotnet build src/DevOpsDeck.Android -c Release -p:PhoneFixtures=true -p:PhoneAbi
   the emulator with a data image of its own (`-data`), and take it offline, or a new image is busy with updates and
   everything seems slow.
 - Settings has two rows in a fixture build only. **Pretend** gives a wrong state on every request from then on
-  (`InventedAzureDevOps.Pretends`: no network, an expired token, a missing Code scope, no pictures, a search that is refused, a token without the scope for pipelines or for tests, a person without access to pipelines, no runs, asked to wait, slow).
+  (`InventedAzureDevOps.Pretends`: no network, an expired token, a missing Code scope, no pictures, a search that is refused, a token without the scope for pipelines or for tests, a person without access to pipelines, no runs, asked to wait, slow, an empty day, a long day with
+  more pull requests than My work shows).
   **What is stored of the token** shows the encrypted bytes and searches the app's private files for the plain token. The
   first start is connected already; Disconnect leads to connecting, which takes any text as a token.
 - To look at the app's own files, or to take its Keystore key away, build a fixture build with `-c Debug
@@ -96,6 +97,7 @@ Measured on the fixtures. Only what is on the screen is read; nothing is read in
 | Connecting: another project | 2: its teams, and the ones you are in | Chosen |
 | Settings | None | |
 | My work | 2 lists, 3 for each pull request in them, 1 for the sprints, 1 query and 1 or 2 batches of work items, 2 for each work item type not seen before; 1 for who is signed in while that is not known. The fixtures' 7 pull requests and 9 work items: 36. And [what waits and what failed](#what-my-work-has-of-them): 15, then 2 at each refresh | Opened or come back to when what is shown is older than 2 minutes; pulled down |
+| A whole list from My work | None of its own: it shows what My work holds | As My work |
 | Pipelines | 1 list (at most 200 runs of the last 7 days), and the stages of the runs that are not known yet. The fixtures' 24 runs: 18. Mine, Everyone and a pipeline: none | As My work |
 | A run | 1 for itself and 1 for its stages, 1 for each stage an approval stopped, 1 for its test runs when a job of it failed or it partly succeeded and 1 for each of those with failures (at most 5). 1 more for its stages when it ended between the two answers. A finished one after that: 1, while it did not finish again. **While a stage waits**, 1 for the approvals at every return, and the run again when the approval is gone | As a pull request |
 | A step's log | 1; 3 when it is over 2 MB, and at most 6 when its last lines are much longer than its first. None again for a step that is finished | Opened, or pulled down |
@@ -129,6 +131,10 @@ every return to the app asks it (`ScreenView.Opened`), so what it lets through i
   failed is read again.
 - Pulling down always asks.
 
+## My work
+
+What the page shows, in what order and when it may say that nothing needs you: [My work on the phone](android-my-work.md#the-page).
+
 ## Pipelines
 
 Every rule and word is the desktop's, from Core ([Pipelines](pipelines.md), [Logs and tests](run-logs-and-tests.md),
@@ -153,7 +159,7 @@ Every rule and word is the desktop's, from Core ([Pipelines](pipelines.md), [Log
 
 ### What My work has of them
 
-`MyRuns`: "Waiting for my approval" and "My runs that failed" (at most 10), above the rest and only when there are any. The first read costs
+`MyRuns`: "Waiting for my approval" and "My runs that failed" (at most 10), shown in [Needs you](android-my-work.md#the-page) and in their whole lists. The first read costs
 2 lists, and then for what is new in them: the runs, the stages and the checks of the approvals, and the stages of the failed runs. The
 fixtures' 2 approvals and 5 failures: 13. What is known is kept, so a refresh is the 2 lists alone, as it is when nothing waits or failed.
 Rows whose last read failed say from when they are, and a list of approvals that was cut (100 of the project) says so.
@@ -389,7 +395,8 @@ need no button (pull down).
   name, and the switches.
 - **The lists** (`ListStore`, one file per list): ids, titles, states, names and dates, so the app starts with something to
   see. Of the sprints only the current ones, without their items' descriptions and people's sign-in names
-  (`SprintItems.ToStore`). In `NoBackupFilesDir`.
+  (`SprintItems.ToStore`). A pull request's row also has what stops it, and a work item's whether it is started; a list
+  stored before had neither, reads all the same, and My work says nothing of it until it is read again. In `NoBackupFilesDir`.
 - **Of the runs** the same as of the lists: pipeline, number, branch, who, state and times, and which stage failed. Never a log, an error's text or a test.
 - **The repositories opened last** (at most 5, in the same place): id, name and the branch they were left on. No path, folder, file or README.
 - **Where you were** (`Navigation.Save`, in Android's saved state): the stack of screens as kinds, ids, a file's or folder's path
@@ -456,4 +463,5 @@ need no button (pull down).
   dimmed can still be reached by a screen reader.
 - Links from a real mail app, a real Safe Links address, and what a real browser does with the address it is given.
 - A proxy of a Wi-Fi network: .NET sends the requests itself and may not follow it.
+- The addresses of the web's "assigned to me" and runs pages that the whole lists of My work share and open.
 - A pull request with thousands of changed files, or a file with hundreds of comments.

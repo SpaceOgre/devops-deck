@@ -9,9 +9,9 @@ internal sealed class InventedPhone : IDisposable
 {
     private readonly InventedAzureDevOps _invented;
 
-    public InventedPhone(bool keepsLists = true, Func<HttpMessageHandler, HttpMessageHandler>? network = null, TimeProvider? time = null)
+    public InventedPhone(bool keepsLists = true, Func<HttpMessageHandler, HttpMessageHandler>? network = null, TimeProvider? time = null, string? folder = null)
     {
-        Folder = Path.Combine(Path.GetTempPath(), $"devopsdeck-phone-{Guid.NewGuid():N}");
+        Folder = folder ?? Path.Combine(Path.GetTempPath(), $"devopsdeck-phone-{Guid.NewGuid():N}");
         _invented = InventedAzureDevOps.Open(Path.Combine(AppContext.BaseDirectory, "fixtures", "default"));
         Store = new ListStore(Folder, keepsLists);
         Session = PhoneSession.Open(_invented.Connection, InventedAzureDevOps.Token, network?.Invoke(_invented.Network) ?? _invented.Network, Store, time ?? _invented.Time);
@@ -24,6 +24,14 @@ internal sealed class InventedPhone : IDisposable
     public PhoneSession Session { get; }
 
     public TimeProvider Time => _invented.Time;
+
+    public Pretend Pretends
+    {
+        set => _invented.Pretends = value;
+    }
+
+    /// <summary>The app started anew on what this one stored.</summary>
+    public InventedPhone Restarted() => new(folder: Folder);
 
     public IReadOnlyList<string> Requests => _invented.Requests;
 

@@ -166,6 +166,14 @@ public sealed class PhoneSession : IDisposable
     /// <summary>The screen would only say that the token does not read it, as far as is known: the browser shows it.</summary>
     internal bool IsRefused(Screen screen) => screen is RunScreen && (Pipelines.IsRefused || MyRuns.IsRefused);
 
+    /// <summary>The page in the browser with what a list of My work shows, or null when there is no page that does.</summary>
+    public Uri? MyListAddress(MyList list) => list switch
+    {
+        MyList.WorkItems => new Uri($"{_connection.ProjectUrl}_workitems/assignedtome/"),
+        MyList.FailedRuns => new Uri($"{_connection.ProjectUrl}_build"),
+        _ => null,
+    };
+
     /// <summary>A run's page in the browser.</summary>
     public Uri RunAddress(int id) => PipelineRunAddress.Url(_connection, id);
 

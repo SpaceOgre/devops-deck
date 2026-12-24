@@ -6,6 +6,15 @@ using DevOpsDeck.App.Shared.People;
 
 namespace DevOpsDeck.Phone.Lists;
 
+/// <summary>What keeps a pull request of mine from being completed and waits for me, the worst first.</summary>
+public enum PullRequestStop
+{
+    Conflicts,
+    ChecksFailed,
+    Rejected,
+    WaitsForAuthor,
+}
+
 /// <summary>A pull request in a list. All of it is what may be stored: ids, titles, states, names and dates.</summary>
 /// <param name="Id">The number.</param>
 /// <param name="Title">The title.</param>
@@ -27,6 +36,20 @@ public sealed record PullRequestRow(
         init;
     }
 
+    /// <summary>What it waits for me with; null when nothing is known to, also in a row stored by an older version.</summary>
+    public PullRequestStop? Stop { get; init; }
+
+    /// <summary>
+    /// Approved and nothing left to stop it (<see cref="ReadyToComplete"/>). Never stored: only a row read in this run of
+    /// the app says so.
+    /// </summary>
+    [JsonIgnore]
+    public bool IsReady { get; init; }
+
+    /// <summary>Its checks and comments were read, so whether it is stuck or ready is known. Never stored.</summary>
+    [JsonIgnore]
+    public bool IsDetailed { get; init; }
+
     public static PullRequestRow Of(PullRequestSnapshot pr)
     {
         ArgumentNullException.ThrowIfNull(pr);
@@ -34,8 +57,43 @@ public sealed record PullRequestRow(
         return new(pr.Id, pr.Title, pr.Author, pr.AuthorId, pr.Repository, PullRequestRules.RowStatus(pr), badge, tone, pr.CreatedAt)
         {
             Person = PullRequestPresenter.Author(pr),
+            Stop = StopOf(pr),
+            IsReady = ReadyToComplete(pr),
+            IsDetailed = pr.DetailsLoaded,
         };
     }
+
+    // A draft waits for nobody, and what only others can end (checks that run, votes that are missing) is not said.
+    private static PullRequestStop? StopOf(PullRequestSnapshot pr) =>
+        !pr.CreatedByMe || pr.IsDraft || pr.State != PullRequestState.Active ? null
+        : pr.HasConflicts ? PullRequestStop.Conflicts
+        : pr.ChecksSummary == CheckState.Failed ? PullRequestStop.ChecksFailed
+        : pr.ReviewState != ReviewState.ChangesRequested ? null
+        : pr.Reviewers.Any(r => !r.HasDeclined && r.Vote <= PullRequestRules.Rejected) ? PullRequestStop.Rejected
+        : PullRequestStop.WaitsForAuthor;
+
+    /// <summary>
+    /// Whether <paramref name="pr"/>, one of mine, can be completed now. Said only when all it rests on was read: its
+    /// threads, statuses and policy evaluations in this read; a merge that was tried and is clean; approved, so that every
+    /// reviewer policy that blocks has passed; every other blocking check succeeded; no comment open, which a policy may
+    /// demand; and nobody set auto-complete, which would finish it (a merge queue is joined so as well).
+    /// </summary>
+    internal static bool ReadyToComplete(PullRequestSnapshot pr) =>
+        pr is
+        {
+            CreatedByMe: true,
+            IsDraft: false,
+            State: PullRequestState.Active,
+            DetailsLoaded: true,
+            DetailsReadAt: null,
+            AutoCompleteSetBy: null,
+            MergeQueue: null,
+            MergesCleanly: true,
+            HasConflicts: false,
+            ReviewState: ReviewState.Approved,
+            UnresolvedComments: 0,
+        }
+        && pr.Checks.Where(c => c.IsBlocking).All(c => c is { State: CheckState.Succeeded, IsExpired: false });
 
     // One badge has room: what stops it first, then what waits, then what is good, then what was said.
     private static (string? Text, StatusKind Status) BadgeOf(PullRequestSnapshot pr) =>
@@ -68,6 +126,12 @@ public sealed record WorkItemRow(int Id, string Type, string Title, string State
     [JsonIgnore]
     public string Icon => WorkItemRules.IconKey(Type);
 
+    /// <summary>
+    /// Its state is in progress or resolved, as the process has it; null when not known: a row stored by an older version,
+    /// or one that is not of the lists.
+    /// </summary>
+    public bool? IsStarted { get; init; }
+
     /// <summary>My work items that are not done, those worked on first.</summary>
     public static IReadOnlyList<WorkItemRow> Mine(WorkItemList list)
     {
@@ -79,7 +143,10 @@ public sealed record WorkItemRow(int Id, string Type, string Title, string State
             .OrderByDescending(i => i.Category is WorkItemStateCategory.InProgress or WorkItemStateCategory.Resolved)
             .ThenByDescending(i => i.Item.ChangedAt)
             .Select(i => new WorkItemRow(i.Item.Id, i.Item.Type, i.Item.Title, i.Item.State, WorkItemRules.Status(i.Category),
-                WorkItemRules.ColourOf(i.States, i.Item.State)?.ToString(), WorkItemRules.TypeColourOf(list, i.Item.Type)?.ToString()))];
+                WorkItemRules.ColourOf(i.States, i.Item.State)?.ToString(), WorkItemRules.TypeColourOf(list, i.Item.Type)?.ToString())
+            {
+                IsStarted = i.Category is WorkItemStateCategory.InProgress or WorkItemStateCategory.Resolved,
+            })];
     }
 
     public static WorkItemRow Of(LinkedWorkItem item)
