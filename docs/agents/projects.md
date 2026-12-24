@@ -24,6 +24,9 @@ organisation: states, areas, iterations and repositories differ per project.
 - **A row, a list, a pane or a tab** uses the connection it was made with (`Lists.Connection`, the one its constructor got).
 - **`ConnectionService.Primary`** is for the app itself and for what is about to be made: the start page, the rail, Settings,
   a new page or tab. Code that has a row and asks `Primary` would act on another project once there are two.
+- **Left, to be changed before there is a second project**: these still take `Primary` for a row or a tab, as "the connection
+  as it is now" or for its address: `PipelineRunItemTab`, `PipelineRunPanel`, `ProjectPipelineRunPanel`, `PipelineListPanel`,
+  `DeploymentTargetDetailViewModel` and `ItemRefusals`. Do not add another.
 - A project's profile and its id stay on one object and are not passed apart, so a deploy cannot offer another project's
   targets.
 

@@ -40,6 +40,17 @@ public sealed partial class ProjectKeyTests
         ["src/DevOpsDeck.App/Shell/NotificationService.cs"] = 6, // what was notified, toasts
     };
 
+    // Keys that no function makes from a connection where they are used: a constant is the same for every project, and a
+    // variable hides where it came from. The list only shrinks.
+    private static readonly string[] _otherKeys =
+    [
+        "src/DevOpsDeck.App/Shared/Connection/TokenAccess.cs: CheckKey", // the token is the organisation's
+        "src/DevOpsDeck.App/Shared/Connection/TokenAccess.cs: SourceKey", // the same; each write names its project
+        "src/DevOpsDeck.Core/Features/WorkItems/WorkItemStatesCache.cs: key", // its own SourceKey(connection, type)
+        "src/DevOpsDeck.Core/Shared/Sync/DailyList.cs: sourceKey", // given by the lists, from their SourceKey(connection)
+        "src/DevOpsDeck.Core/Shared/Sync/SyncSource.cs: _options.Key", // the options' key, checked where they are made
+    ];
+
     // Files that write a project's or team's id for something that is not a key.
     private static readonly string[] _idsElsewhere =
     [
@@ -153,14 +164,16 @@ public sealed partial class ProjectKeyTests
 
     /// <summary>A sync source or a stored value whose key is written on the spot would be missed by the tests above.</summary>
     [Test]
-    public async Task Every_list_and_stored_value_takes_its_key_from_a_function()
+    public async Task Every_list_and_stored_value_takes_its_key_from_a_function_of_the_connection()
     {
-        var wrong = Sources()
+        var found = Sources()
             .SelectMany(f => KeyUse().Matches(f.Text).Select(m => (f.Path, Key: m.Groups["key"].Value)))
-            .Where(u => !NamedKey().IsMatch(u.Key))
-            .Select(u => $"{u.Path}: {u.Key}");
+            .Where(u => !KeyOfConnection().IsMatch(u.Key))
+            .Select(u => $"{u.Path}: {u.Key}")
+            .Distinct()
+            .Order(StringComparer.Ordinal);
 
-        await Assert.That(string.Join('\n', wrong)).IsEqualTo(string.Empty);
+        await Assert.That(string.Join('\n', found)).IsEqualTo(string.Join('\n', _otherKeys));
     }
 
     [Test]
@@ -199,8 +212,8 @@ public sealed partial class ProjectKeyTests
     [GeneratedRegex(@"(?<!new SyncSchedule\()new SyncSourceOptions\(\s*(?<key>[^,()]+(\([^()]*\))?)|tore\.[GS]etAsync\(\s*[^,()]+,\s*(?<key>[^,()]+(\([^()]*\))?)")]
     private static partial Regex KeyUse();
 
-    [GeneratedRegex(@"^(\w+\.)?\w*[kK]ey(\(.*\))?$")]
-    private static partial Regex NamedKey();
+    [GeneratedRegex(@"^(\w+\.)?\w*Key\(_?connection\b.*\)$")]
+    private static partial Regex KeyOfConnection();
 
     [GeneratedRegex(@"tore\.[GS]etAsync\([\w.]*CacheKey, \w")]
     private static partial Regex StoreCall();
