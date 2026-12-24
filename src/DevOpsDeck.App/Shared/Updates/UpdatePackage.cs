@@ -21,7 +21,8 @@ internal static class UpdatePackage
 {
     /// <summary>
     /// Reads <paramref name="package"/> from where it stands, never further than one byte past the size it should have. The
-    /// caller keeps the same stream open for what comes next, so that nobody can change the file between the check and its use.
+    /// answer is about the bytes read now. That the same bytes are unpacked is for the caller to ensure: open the file denying
+    /// others to write or delete it, unpack from this same stream and never by its path, in a folder only this person can write to.
     /// </summary>
     public static async Task<UpdatePackageResult> CheckAsync(Stream package, UpdateManifestFile file, CancellationToken cancellationToken)
     {

@@ -235,7 +235,7 @@ jobs:
     name: Try the signing
     needs: [version, windows, macos]
     if: >-
-      always() && github.event_name == 'workflow_dispatch'
+      !cancelled() && github.event_name == 'workflow_dispatch'
       && needs.windows.result == 'success'
       && (needs.macos.result == 'success' || needs.macos.result == 'skipped')
     runs-on: ubuntu-latest
@@ -270,11 +270,13 @@ jobs:
 
   # Signs the files for the app's updates. Only for a tag. It starts when the owner approves it in GitHub, runs nothing
   # but the script, installs nothing, and only reads: the draft is made by the next job, which has no key.
+  # `!cancelled()`, here and in the next job, lets it run beside a skipped macOS job; with `always()` a cancelled run would
+  # still ask for the approval.
   sign:
     name: Sign the update
     needs: [version, windows, macos]
     if: >-
-      always() && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+      !cancelled() && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
       && needs.windows.result == 'success'
       && (needs.macos.result == 'success' || needs.macos.result == 'skipped')
     runs-on: ubuntu-latest
@@ -310,7 +312,7 @@ jobs:
     needs: [version, windows, macos, sign]
     # Only for a tag push, never for a dry run. Waits for macOS when it ran; a skipped macOS job is fine.
     if: >-
-      always() && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+      !cancelled() && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
       && needs.windows.result == 'success' && needs.sign.result == 'success'
       && (needs.macos.result == 'success' || needs.macos.result == 'skipped')
     runs-on: ubuntu-latest

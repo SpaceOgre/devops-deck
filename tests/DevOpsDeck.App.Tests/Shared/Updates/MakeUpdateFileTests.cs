@@ -1,13 +1,14 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Security.Cryptography;
+using System.Text.RegularExpressions;
 using DevOpsDeck.App.Shared.Updates;
 using DevOpsDeck.App.Tests.Support;
 
 namespace DevOpsDeck.App.Tests.Shared.Updates;
 
 /// <summary>What the release makes against what the app reads: tools/release/make-update-file.ps1, run as release.yml runs it.</summary>
-public sealed class MakeUpdateFileTests
+public sealed partial class MakeUpdateFileTests
 {
     [Test]
     public async Task The_app_accepts_the_file_the_release_makes()
@@ -57,7 +58,7 @@ public sealed class MakeUpdateFileTests
     }
 
     [Test]
-    public async Task Nothing_is_written_for_another_key_a_changed_zip_or_another_version()
+    public async Task Nothing_is_written_for_another_key_a_changed_zip_another_version_or_a_control_character()
     {
         using var folder = new TempFolder();
         using var signed = new SignedUpdate();
@@ -67,6 +68,9 @@ public sealed class MakeUpdateFileTests
         await FailsAsync("not the other half", signed, other.PublicPem, "1.2.0");
         await FailsAsync("holds no public key", signed, "PLACEHOLDER", "1.2.0");
         await FailsAsync("not a download of version", signed, signed.PublicPem, "1.3.0");
+        await File.WriteAllTextAsync(folder.File("1.2.md"), "## New in 1.2.0\n\n- The wiki\tto read\n");
+        await FailsAsync("has a control character", signed, signed.PublicPem, "1.2.0");
+        File.Delete(folder.File("1.2.md"));
         await File.AppendAllTextAsync(zip, "changed");
         await FailsAsync("not the file its", signed, signed.PublicPem, "1.2.0");
 
@@ -83,14 +87,24 @@ public sealed class MakeUpdateFileTests
     [Test]
     public async Task Only_the_signing_job_of_a_tag_gets_the_key()
     {
-        var workflows = AppSources.Files(".github/workflows", ".yml").ToList();
-        var release = workflows.Single(f => f.Path.EndsWith("/release.yml", StringComparison.Ordinal)).Text;
+        // Any use counts, whatever its form or case: secrets.NAME, secrets['NAME'], toJSON(secrets), secrets: inherit.
+        List<string> uses =
+        [
+            .. AppSources.Files(".github", ".yml", ".yaml").SelectMany(f => f.Text.Split('\n')
+                .Where(line => SecretsContext().IsMatch(line)).Select(line => $"{f.Path}: {line.Trim()}")),
+        ];
+        var release = await File.ReadAllTextAsync(Path.Combine(AppSources.Root(), ".github/workflows/release.yml"));
+        release = release.ReplaceLineEndings("\n");
         var job = release[release.IndexOf("\n  sign:\n", StringComparison.Ordinal)..release.IndexOf("\n  release:\n", StringComparison.Ordinal)];
 
-        await Assert.That(workflows.Sum(f => f.Text.Split("secrets.").Length - 1)).IsEqualTo(1);
-        await Assert.That(job).Contains("${{ secrets.UPDATE_SIGNING_KEY }}").And.Contains("\n    environment: release\n").And.Contains("startsWith(github.ref, 'refs/tags/v')");
+        await Assert.That(uses).IsEquivalentTo([".github/workflows/release.yml: UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}"]);
+        await Assert.That(job).Contains("UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}").And.Contains("\n    environment: release\n");
+        await Assert.That(job).Contains("\n    if: >-\n      !cancelled() && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')\n      && needs.windows.result == 'success'\n");
         await Assert.That(job).DoesNotContain("write").And.DoesNotContain("dotnet");
     }
+
+    [GeneratedRegex(@"\bsecrets\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex SecretsContext();
 
     private static async Task<string> AddZipAsync(TempFolder folder, string name)
     {

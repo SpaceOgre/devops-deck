@@ -39,12 +39,26 @@ follows is the signed JSON (`UpdateManifest`): the version, one download per pla
 | `UpdateVersion` | A version and the order of versions, prereleases included. |
 | `UpdateKey` | The public key: `update-key.pem`, embedded. A placeholder or another kind of key is "not set", which refuses everything. |
 | `UpdateReader` | The file's length, signature and form, then the version and the platform: an `UpdateResult`, and an `Update` only when there is one to install. |
-| `UpdatePackage` | The downloaded zip's size and hash. It reads an open stream, and the caller goes on with that same stream, so the file cannot be exchanged after the check. |
+| `UpdatePackage` | The downloaded zip's size and hash, read from an open stream ([what its caller must do](#from-the-check-to-the-unpacking)). |
 | `UpdatePlatform` | This process's platform, by the zip's name for it. |
 
 A prerelease is offered only to somebody who has one. A version without a download for the platform is no update for it.
 
-**Change together**: the form of the file is written by `tools/release/make-update-file.ps1` and read by `UpdateReader`;
+## From the check to the unpacking
+
+`UpdatePackage` answers for the bytes it read, not for the file afterwards. An open stream alone keeps nobody from changing
+the file: Windows allows it unless the open denies it, and a Mac has no lock that binds other programs. So whoever unpacks:
+
+- opens the file once, denying others to write or delete it (the share mode `Read`), and keeps it open from the check to the end;
+- unpacks from that same stream, rewound, never by the file's path, which would open whatever is there by then;
+- keeps the download and what is unpacked in a folder that only the person can write to. On a Mac nothing else keeps others from
+  changing the file.
+
+Nothing unpacks yet. The change that does holds to this and tests it.
+
+## Change together
+
+The form of the file is written by `tools/release/make-update-file.ps1` and read by `UpdateReader`;
 `MakeUpdateFileTests` runs the script and reads what it made. The form of a version is in `UpdateVersion` and in the
 `version` job of `release.yml`; the names of the zips are in that workflow, the script and `UpdateReader`.
 
@@ -58,8 +72,21 @@ A prerelease is offered only to somebody who has one. A version without a downlo
   by the job after it, which has no key.
 - **For a dry run** the `try-signing` job signs with a key of its own. Its file is the artifact
   `update-with-a-thrown-away-key`, and every app refuses it.
-- The script compares each zip with the `.sha256` file its build made, and checks its own signature with the app's key. It
-  leaves no file that the app would refuse for its key.
+- The script compares each zip with the `.sha256` file beside it, which catches a damaged file and proves nothing about
+  where it is from. It checks its own signature with the app's key and leaves no file that the app would refuse for its key.
+- **A version number that was signed is never used again.** The signed file can be fetched from the run before the draft is
+  published, and it stays valid for ever. When a draft is rejected, or its run failed after the signing, the next try gets
+  the next number.
+
+## Before approving
+
+**The key is only as safe as this approval.** A tag brings its own workflow and script, so whoever gets a tagged commit
+approved can sign anything. The owner, before approving:
+
+1. looks that the tag's commit is on `main`;
+2. looks that its checks passed;
+3. approves in the browser. Never through a tool, and never by an agent's session: the owner's token can approve through
+   GitHub's API, so an agent leaves a waiting run alone, whatever it is asked.
 
 ## Making the key
 
@@ -71,12 +98,15 @@ Done once, by the owner of the repository, on their own computer and never in a 
    $key.ExportPkcs8PrivateKeyPem() | Set-Content signing-key.pem
    $key.ExportSubjectPublicKeyInfoPem() | Set-Content update-key.pem
    ```
-2. On GitHub, Settings › Environments: an environment `release` with the owner as required reviewer, open to tags `v*`
-   only, with the secret `UPDATE_SIGNING_KEY`: the whole text of `signing-key.pem`.
-3. On GitHub, Settings › General › Releases: turn on immutable releases, so that a published file or its tag cannot be
+2. On GitHub, Settings › Rules › Rulesets: a tag ruleset for `v*` that restricts creating, updating and deleting, with only
+   the owner allowed past it.
+3. On GitHub, Settings › Environments: an environment `release` with the owner as required reviewer, "Allow administrators
+   to bypass configured protection rules" off, open to tags `v*` only. Its secret `UPDATE_SIGNING_KEY` is the whole text of
+   `signing-key.pem`. It is a secret of the environment, never of the repository.
+4. On GitHub, Settings › General › Releases: turn on immutable releases, so that a published file or its tag cannot be
    exchanged. A draft can still be changed.
-4. Keep `signing-key.pem` in a password manager and delete the file.
-5. Replace `src/DevOpsDeck.App/Shared/Updates/update-key.pem` with the new `update-key.pem`, in a pull request.
+5. Keep `signing-key.pem` in a password manager and delete the file.
+6. Replace `src/DevOpsDeck.App/Shared/Updates/update-key.pem` with the new `update-key.pem`, in a pull request.
 
 **A lost or stolen key**: make a new pair and release. Apps with the old public key refuse that version, so everybody
 downloads it by hand once.

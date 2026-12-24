@@ -490,8 +490,8 @@ git -C <repo> push origin v0.2.0
   `.sha256` file. The files are then signed for the app's own updates, after the owner's approval in GitHub
   ([In the release](docs/agents/updates.md#in-the-release)). A last job creates a **draft** release for the tag with those files attached. Its
   text is the version's file in `docs/releases/`, when there is one, then how to install, then GitHub's generated list.
-  Find it under the repository's Releases, read it, and publish it yourself. A second run for the same tag fails while that draft exists;
-  delete the draft first.
+  Find it under the repository's Releases, read it, and publish it yourself. A version number that was signed
+  is never used again: a rejected one gets the next number ([why](docs/agents/updates.md#in-the-release)).
 - Dry run, no release and no signing key: `gh workflow run release.yml --ref <branch> -f version=0.0.0-test`; the zip is the run's
   `win-x64` artifact (GitHub dispatches only workflows that are on `main`). Add `-f macos=true` for an osx-arm64 zip. On a tag push macOS runs only when the
   repository variable `RELEASE_MACOS` is `true`; its zip is unsigned and the release notes say how Gatekeeper reacts.
