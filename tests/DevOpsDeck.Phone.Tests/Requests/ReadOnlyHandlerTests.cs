@@ -92,6 +92,7 @@ public sealed class ReadOnlyHandlerTests
                 "IdentitiesClient.ReadAsync" => Organisation().IdentitiesUri([Guid.Parse(Repository)]),
                 "AvatarClient.GetAvatarAsync" => Organisation().GraphAvatarUri("aad.x"),
                 "SearchClient.SearchWorkItemsAsync" => Organisation().SearchUri("x", AdoSearchKind.WorkItems),
+                "SearchClient.SearchCodeAsync" => Organisation().SearchUri("x", AdoSearchKind.Code),
                 _ => new Uri(Base + path),
             };
             await Assert.That(PhoneRequests.Find(Organisation(), "x", listed.Method, uri)).IsNotNull().Because(listed.Path);

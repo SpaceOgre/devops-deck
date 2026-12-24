@@ -1,0 +1,16 @@
+{
+  "count": 2,
+  "value": [
+    {
+      "objectId": "67e14bcdf973f0b43c53b78e19fda70e07ee5bdf",
+      "gitObjectType": "tree",
+      "path": "/src/app/invoices",
+      "isFolder": true
+    },
+    {
+      "objectId": "18c88b3e29d98b082a3bbf0de555ea750ebaca22",
+      "gitObjectType": "blob",
+      "path": "/src/app/invoices/invoice-table.ts"
+    }
+  ]
+}

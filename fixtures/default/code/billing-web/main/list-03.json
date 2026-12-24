@@ -1,0 +1,17 @@
+{
+  "count": 2,
+  "value": [
+    {
+      "objectId": "51afcc28bfec0c1d4b98f78b31ef52e2f6f3ec75",
+      "gitObjectType": "tree",
+      "path": "/src/app",
+      "isFolder": true
+    },
+    {
+      "objectId": "67e14bcdf973f0b43c53b78e19fda70e07ee5bdf",
+      "gitObjectType": "tree",
+      "path": "/src/app/invoices",
+      "isFolder": true
+    }
+  ]
+}

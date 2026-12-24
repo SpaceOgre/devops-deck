@@ -5,13 +5,19 @@ namespace DevOpsDeck.AzureDevOps.Dtos;
 
 /// <summary>
 /// The body of the three Search calls (Fetch Work Item, Code and Wiki Search Results, 7.1): the text, the page, and the
-/// filters that keep it to the connected project. Nothing else is sent (no facets, no snippets, no order).
+/// filters that keep it to the connected project. No facets and no order are asked for.
 /// </summary>
+/// <param name="SearchText">The text.</param>
+/// <param name="Skip">How many results to leave out first.</param>
+/// <param name="Top">How many to give.</param>
+/// <param name="Filters">What to search in.</param>
+/// <param name="IncludeSnippet">Code only: also the code around each hit. Left out of the body when null.</param>
 public sealed record SearchRequest(
     string SearchText,
     [property: JsonPropertyName("$skip")] int Skip,
     [property: JsonPropertyName("$top")] int Top,
-    IReadOnlyDictionary<string, IReadOnlyList<string>> Filters);
+    IReadOnlyDictionary<string, IReadOnlyList<string>> Filters,
+    bool? IncludeSnippet = null);
 
 /// <summary>A work item search answer. <see cref="Count"/> is every match, not the ones in <see cref="Results"/>.</summary>
 public sealed record WorkItemSearchResponse(int? Count, IReadOnlyList<WorkItemSearchResult>? Results, int? InfoCode);
@@ -23,10 +29,18 @@ public sealed record WorkItemSearchResult(IReadOnlyDictionary<string, JsonElemen
 public sealed record CodeSearchResponse(int? Count, IReadOnlyList<CodeSearchResult>? Results, int? InfoCode);
 
 /// <summary>One file found.</summary>
-public sealed record CodeSearchResult(string? FileName, string? Path, SearchRepository? Repository, IReadOnlyList<SearchVersion>? Versions);
+/// <param name="FileName">Its name.</param>
+/// <param name="Path">Its path.</param>
+/// <param name="Repository">The repository it is in.</param>
+/// <param name="Versions">The branches it was found on.</param>
+/// <param name="Matches">
+/// Where in it, by area (<c>content</c>, <c>fileName</c>): as it came, since only a part of a hit is documented and a
+/// result without places is still a result.
+/// </param>
+public sealed record CodeSearchResult(string? FileName, string? Path, SearchRepository? Repository, IReadOnlyList<SearchVersion>? Versions, JsonElement? Matches = null);
 
 /// <summary>A found file's repository; <see cref="Type"/> is <c>git</c> or <c>tfvc</c>.</summary>
-public sealed record SearchRepository(string? Name, string? Type);
+public sealed record SearchRepository(string? Name, string? Type, string? Id = null);
 
 /// <summary>A branch the file was found in.</summary>
 public sealed record SearchVersion(string? BranchName);

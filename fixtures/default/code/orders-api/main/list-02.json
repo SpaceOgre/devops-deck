@@ -1,0 +1,26 @@
+{
+  "count": 4,
+  "value": [
+    {
+      "objectId": "180225569dfbe0b2c6023dfde1e31310e6873d02",
+      "gitObjectType": "tree",
+      "path": "/data",
+      "isFolder": true
+    },
+    {
+      "objectId": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "gitObjectType": "blob",
+      "path": "/data/empty.txt"
+    },
+    {
+      "objectId": "49b31f7ef4448e041a2a1ee2923114e626bb51af",
+      "gitObjectType": "blob",
+      "path": "/data/orders-2026.json"
+    },
+    {
+      "objectId": "dca66994316765ca239d35b1f92dbe882ef5262a",
+      "gitObjectType": "blob",
+      "path": "/data/site.min.js"
+    }
+  ]
+}

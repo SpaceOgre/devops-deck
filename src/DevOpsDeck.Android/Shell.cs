@@ -105,7 +105,7 @@ internal sealed class Shell : Grid
         }
     }
 
-    /// <summary>A link in a text: a pull request or work item of this project here, anything else in the browser.</summary>
+    /// <summary>A link in a text: a pull request, a work item or code of this project here, anything else in the browser.</summary>
     internal void OpenLink(Uri link)
     {
         if (_app.Session?.ScreenFor(link) is { } screen)
@@ -272,14 +272,17 @@ internal sealed class Shell : Grid
     {
         PlaceScreen { Place: Place.MyWork or Place.PullRequests } place => new ListsView(this, session, place.Place),
         PlaceScreen { Place: Place.Sprints } => new SprintsView(this, session),
-        PlaceScreen place => new LaterView(this, place.Place),
+        PlaceScreen => new CodeView(this, session),
+        CodeFolderScreen folder => new FolderView(this, session, folder),
+        CodeFileScreen file => new CodeFileView(this, session, file),
+        BranchSheet branches => new BranchSheetView(this, session, branches),
         WorkItemScreen item => new WorkItemView(this, session, item.Id),
         SearchScreen => new SearchView(this, session),
         SprintSheet => new SprintSheetView(this, session),
         SprintFilterSheet => new SprintFilterView(this, session),
         PullRequestScreen pr => new PullRequestView(this, session, pr.Id),
         SettingsScreen => new SettingsView(this, _app, session),
-        FileScreen file => new FileView(this, session, file),
+        FileScreen changed => new FileView(this, session, changed),
         _ => throw new InvalidOperationException("A screen without a view."),
     };
 

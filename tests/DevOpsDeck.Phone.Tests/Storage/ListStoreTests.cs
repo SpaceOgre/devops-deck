@@ -60,6 +60,19 @@ public sealed class ListStoreTests
         await Assert.That(Directory.Exists(phone.Folder)).IsFalse();
     }
 
+    /// <summary>Not awaited, as the app's own writes are not: the thread that began them can wait for them.</summary>
+    [Test]
+    public async Task What_is_being_written_can_be_waited_for_on_the_same_thread()
+    {
+        using var phone = new InventedPhone();
+        var written = Enumerable.Range(0, 20).Select(n => phone.Store.SetAsync("c", $"k{n}", "text", phone.Time.GetUtcNow(), ListStoreTestsJson.Default.String)).ToList();
+        phone.Store.InUse.Wait();
+        await Assert.That(written.TrueForAll(w => w.IsCompletedSuccessfully)).IsTrue();
+        await Assert.That(Directory.GetFiles(phone.Folder).Length).IsEqualTo(20);
+        phone.Store.DeleteAll();
+        await Assert.That(Directory.Exists(phone.Folder)).IsFalse();
+    }
+
     [Test]
     public async Task A_file_it_cannot_read_is_as_none()
     {
@@ -79,3 +92,6 @@ public sealed class ListStoreTests
     private static DevOpsDeck.Phone.Connection.PhoneSession Again(InventedPhone phone) => DevOpsDeck.Phone.Connection.PhoneSession.Open(
         phone.Session.Saved, "x", new StubNetwork(_ => throw new HttpRequestException()), new ListStore(phone.Folder, isOn: true), phone.Time);
 }
+
+[System.Text.Json.Serialization.JsonSerializable(typeof(string))]
+internal sealed partial class ListStoreTestsJson : System.Text.Json.Serialization.JsonSerializerContext;

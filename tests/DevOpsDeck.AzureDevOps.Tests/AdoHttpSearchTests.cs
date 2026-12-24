@@ -140,6 +140,23 @@ public class AdoHttpSearchTests
         await Assert.That(ado.Handler.Requests.All(r => r.Body!.Contains("\"filters\":{\"Project\":[\"Sample Project\"]}", StringComparison.Ordinal))).IsTrue();
     }
 
+    /// <summary>The desktop's body stays as it was; the code around a hit is one word more in it.</summary>
+    [Test]
+    public async Task The_code_around_a_hit_comes_only_when_it_is_asked_for()
+    {
+        var ado = new TestAdo();
+        ado.Handler.RespondJson("""{"count":0,"results":[]}""").RespondJson("""{"count":1,"results":[{"fileName":"a.cs","repository":{"id":"7","name":"r"},"matches":{"content":[{"charOffset":3}]}}]}""");
+        var client = new SearchClient(ado.Http);
+
+        await client.SearchCodeAsync(Project, "a", 10, CancellationToken.None);
+        var answer = await client.SearchCodeAsync(Project, "a", 10, CancellationToken.None, withSnippets: true);
+
+        await Assert.That(ado.Handler.Requests[0].Body).DoesNotContain("includeSnippet");
+        await Assert.That(ado.Handler.Requests[1].Body).EndsWith(",\"includeSnippet\":true}");
+        await Assert.That(answer.Results![0].Repository!.Id).IsEqualTo("7");
+        await Assert.That(answer.Results[0].Matches!.Value.GetProperty("content")[0].GetProperty("charOffset").GetInt32()).IsEqualTo(3);
+    }
+
     [Test]
     public async Task A_refusal_says_its_status_and_keeps_no_organisation_project_or_text_in_the_path()
     {

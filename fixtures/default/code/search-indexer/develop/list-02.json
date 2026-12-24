@@ -1,0 +1,17 @@
+{
+  "count": 2,
+  "value": [
+    {
+      "objectId": "4207b4ac08dacdfaa771edf06affa4e0d7bf185a",
+      "gitObjectType": "tree",
+      "path": "/src",
+      "isFolder": true
+    },
+    {
+      "objectId": "0dace2dc1618e9f888ae25bf35aeb968f64fd75f",
+      "gitObjectType": "tree",
+      "path": "/src/Jobs",
+      "isFolder": true
+    }
+  ]
+}

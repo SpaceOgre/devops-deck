@@ -1,0 +1,55 @@
+{
+  "count": 9,
+  "value": [
+    {
+      "objectId": "9a0509fae2752b14c3314342ed9596799e006e99",
+      "gitObjectType": "tree",
+      "path": "/",
+      "isFolder": true
+    },
+    {
+      "objectId": "2a611d770897ac546c53aae6460507aee4cb7700",
+      "gitObjectType": "blob",
+      "path": "/.editorconfig"
+    },
+    {
+      "objectId": "86c3134a15704299f70aa2e98e70d7287e1dd38c",
+      "gitObjectType": "blob",
+      "path": "/CONTRIBUTING.md"
+    },
+    {
+      "objectId": "218d465065f7f816e04650668f16ae8d40d8c700",
+      "gitObjectType": "blob",
+      "path": "/README.md"
+    },
+    {
+      "objectId": "180225569dfbe0b2c6023dfde1e31310e6873d02",
+      "gitObjectType": "tree",
+      "path": "/data",
+      "isFolder": true
+    },
+    {
+      "objectId": "aa3ff28855be23ac8cced615d47377b56e32e633",
+      "gitObjectType": "tree",
+      "path": "/docs",
+      "isFolder": true
+    },
+    {
+      "objectId": "5d9b6231da984a5e75f47594af72721d869add32",
+      "gitObjectType": "tree",
+      "path": "/external",
+      "isFolder": true
+    },
+    {
+      "objectId": "eca11327d32f71992d3040a7e93a4fde95cf8af5",
+      "gitObjectType": "blob",
+      "path": "/orders-api.slnx"
+    },
+    {
+      "objectId": "4207b4ac08dacdfaa771edf06affa4e0d7bf185a",
+      "gitObjectType": "tree",
+      "path": "/src",
+      "isFolder": true
+    }
+  ]
+}

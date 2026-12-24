@@ -56,6 +56,28 @@ public sealed class NavigationTests
     }
 
     [Test]
+    public async Task Another_branch_is_of_the_folders_above_too()
+    {
+        var (one, two) = (Guid.NewGuid(), Guid.NewGuid());
+        var navigation = new Navigation();
+        navigation.Go(Place.Code);
+        navigation.Push(new CodeFolderScreen(two, "main", "/"));
+        navigation.Push(new CodeFolderScreen(one, "main", "/"));
+        navigation.Push(new CodeFolderScreen(one, "main", "/src"));
+        navigation.Push(new BranchSheet(one, "main"));
+        navigation.Switch("release/2.8");
+        await Assert.That(navigation.Stack.SequenceEqual(
+        [
+            new PlaceScreen(Place.Code),
+            new CodeFolderScreen(two, "main", "/"),
+            new CodeFolderScreen(one, "release/2.8", "/"),
+            new CodeFolderScreen(one, "release/2.8", "/src"),
+        ])).IsTrue();
+        navigation.Switch("other");
+        await Assert.That(navigation.Top).IsEqualTo(new CodeFolderScreen(one, "release/2.8", "/src"));
+    }
+
+    [Test]
     public async Task A_saved_stack_comes_back()
     {
         var navigation = new Navigation();
@@ -67,6 +89,9 @@ public sealed class NavigationTests
         navigation.Push(new SearchScreen());
         navigation.Push(new SprintSheet());
         navigation.Push(new SprintFilterSheet());
+        navigation.Push(new CodeFolderScreen(Guid.NewGuid(), "release/2.8", "/docs/C# och 100 %"));
+        navigation.Push(new BranchSheet(Guid.NewGuid(), "main"));
+        navigation.Push(new CodeFileScreen(Guid.NewGuid(), "main", "/a.cs", Line: 8, Offset: 200));
 
         var other = new Navigation();
         other.Restore(navigation.Save());
@@ -84,6 +109,7 @@ public sealed class NavigationTests
     [Arguments("""[{"$type":"other"}]""")]
     [Arguments("""[{"$type":"place","Place":0},{"$type":"place","Place":1}]""")]
     [Arguments("""[{"$type":"place","Place":0},{"$type":"file","PullRequestId":1}]""")]
+    [Arguments("""[{"$type":"place","Place":3},{"$type":"codeFolder","Branch":"main","Path":"/"}]""")]
     public async Task A_text_it_cannot_read_starts_at_my_work(string? saved)
     {
         var navigation = new Navigation();

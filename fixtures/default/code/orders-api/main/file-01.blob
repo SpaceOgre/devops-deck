@@ -1,0 +1,23 @@
+# orders-api
+
+Takes orders, checks them and hands them on to billing.
+
+## Start here
+
+- The service is in [src/Orders.Api](src/Orders.Api), its rules in [OrderValidator.cs](src/Orders.Api/Validation/OrderValidator.cs).
+- How we work is in [the guide](<docs/Så här gör vi.md>), and what [100 % coverage](docs/C%23%20och%20100%20%25/T%C3%A4ckning.md) means to us.
+- [Billing](https://dev.azure.com/fabrikam-sample/Sample%20Project/_git/billing-web) is another repository.
+- The [ledger's format](https://ledger.example.com/format) is not ours.
+
+| Folder | What is in it |
+|---|---|
+| `src` | The service |
+| `docs` | Guides |
+
+![The flow of an order](docs/flow.png)
+
+```csharp
+var problems = validator.Problems(order);
+```
+
+<b>HTML</b> is shown as it is written: <script>alert(1)</script>

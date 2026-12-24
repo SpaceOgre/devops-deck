@@ -1,0 +1,16 @@
+{
+  "count": 2,
+  "value": [
+    {
+      "objectId": "0dace2dc1618e9f888ae25bf35aeb968f64fd75f",
+      "gitObjectType": "tree",
+      "path": "/src/Jobs",
+      "isFolder": true
+    },
+    {
+      "objectId": "fccfae6da2dd2b3190a39e2f60951429a9785ecb",
+      "gitObjectType": "blob",
+      "path": "/src/Jobs/InvoiceIndexJob.cs"
+    }
+  ]
+}
