@@ -10,25 +10,31 @@
              xmlns:items="using:DevOpsDeck.App.Shared.Items"
              x:Class="DevOpsDeck.App.Shared.Items.ItemLinkList"
              x:DataType="panes:LinkCursor">
-    <ItemsControl ItemsSource="{Binding Items}">
-        <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="panes:CursorItem">
-                <c:LinkButton Classes="ghost" Classes.link-cursor="{Binding IsCursor}" Click="OnLinkClick"
-                              AutomationProperties.Name="{Binding ((items:ItemLink)Value).ToolTip}"
-                              ToolTip.Tip="{Binding ((items:ItemLink)Value).ToolTip}"
-                              HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                              Padding="0" BorderThickness="0" Height="{StaticResource Size.Row}">
-                    <c:TitleFirstRowPanel DataContext="{Binding Value}" x:DataType="items:ItemLink"
-                                          Spacing="{StaticResource Space.2}" MinimumMetadataWidth="{StaticResource Size.Row.Compact}" Background="Transparent">
-                        <c:ColourIcon c:TitleFirstRowPanel.Role="Leading" Data="{Binding IconKey, Converter={x:Static design:ResourceGeometryConverter.Instance}}"
-                                      Colour="{Binding IconColour}" />
-                        <TextBlock c:TitleFirstRowPanel.Role="Title" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                        <TextBlock c:TitleFirstRowPanel.Role="Id" Classes="small mono muted" Text="{Binding Label}" VerticalAlignment="Center" />
-                        <TextBlock c:TitleFirstRowPanel.Role="Metadata" Classes="small muted" Text="{Binding Note}"
-                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                    </c:TitleFirstRowPanel>
-                </c:LinkButton>
-            </DataTemplate>
-        </ItemsControl.ItemTemplate>
-    </ItemsControl>
+    <UserControl.Resources>
+        <DataTemplate x:Key="Row" x:DataType="panes:CursorItem">
+            <c:LinkButton Classes="ghost" Classes.link-cursor="{Binding IsCursor}" Click="OnLinkClick"
+                          AutomationProperties.Name="{Binding ((items:ItemLink)Value).ToolTip}"
+                          ToolTip.Tip="{Binding ((items:ItemLink)Value).ToolTip}"
+                          HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                          Padding="0" BorderThickness="0" Height="{StaticResource Size.Row}">
+                <c:TitleFirstRowPanel DataContext="{Binding Value}" x:DataType="items:ItemLink"
+                                      Spacing="{StaticResource Space.2}" MinimumMetadataWidth="{StaticResource Size.Row.Compact}" Background="Transparent">
+                    <c:ColourIcon c:TitleFirstRowPanel.Role="Leading" Data="{Binding IconKey, Converter={x:Static design:ResourceGeometryConverter.Instance}}"
+                                  Colour="{Binding IconColour}" />
+                    <TextBlock c:TitleFirstRowPanel.Role="Title" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    <TextBlock c:TitleFirstRowPanel.Role="Id" Classes="small mono muted" Text="{Binding Label}" VerticalAlignment="Center" />
+                    <TextBlock c:TitleFirstRowPanel.Role="Metadata" Classes="small muted" Text="{Binding Note}"
+                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                </c:TitleFirstRowPanel>
+            </c:LinkButton>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <!-- Only one of them shows, and a list that is hidden makes no rows. -->
+    <Panel>
+        <ItemsControl ItemsSource="{Binding Items}" ItemTemplate="{StaticResource Row}"
+                      IsVisible="{Binding $parent[items:ItemLinkList].Only, Converter={x:Static ObjectConverters.IsNull}}" />
+        <ItemsControl ItemsSource="{Binding $parent[items:ItemLinkList].Only}" ItemTemplate="{StaticResource Row}"
+                      IsVisible="{Binding $parent[items:ItemLinkList].Only, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    </Panel>
 </UserControl>

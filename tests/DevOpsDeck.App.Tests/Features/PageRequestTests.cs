@@ -28,6 +28,10 @@ public class PageRequestTests
         using var page = new DeploymentsViewModel(test.Services.Connection.Current!, test.Services);
         page.OnShown();
         await page.WhenLoadedAsync();
+
+        // What is new in the approval selected is read once: neither a poll nor the page's own refresh reads it again.
+        await page.Approvals!.Detail.WhenReadAsync();
+        await Assert.That(page.Approvals!.Detail.News.HasBlocks).IsTrue();
         await AssertSentAsync(await PollAndF5Async(fixtures, test, page.Refresh, page.WhenLoadedAsync, Sources()), 17, 17);
 
         // With "Waiting for others" open, both read the others' runs and stages too. The targets ask for one of those runs

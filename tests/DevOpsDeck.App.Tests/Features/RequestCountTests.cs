@@ -3,10 +3,12 @@ using DevOpsDeck.App.Features.Pipelines;
 using DevOpsDeck.App.Features.PullRequests;
 using DevOpsDeck.App.Features.Releases;
 using DevOpsDeck.App.Features.WorkItems;
+using DevOpsDeck.App.Shared.Access;
 using DevOpsDeck.App.Shared.Lists;
 using DevOpsDeck.App.Shared.Panes;
 using DevOpsDeck.App.Shared.People;
 using DevOpsDeck.App.Shared.Profiles;
+using DevOpsDeck.App.Shared.Settings;
 using DevOpsDeck.App.Shared.Sync;
 using DevOpsDeck.App.Tests.Features.Pipelines;
 using DevOpsDeck.App.Tests.Support;
@@ -1302,6 +1304,44 @@ public class RequestCountTests
         var main = VersionRanges.NextOnMain(data.Tags, fixtures.Connection.Profile.Versioning!)!;
         await loader.RunAsync(data, main, CancellationToken.None);
         await Assert.That(fixtures.Requests.Count - afterFirst).IsEqualTo(4);
+    }
+
+    [Test]
+    [TestExecutor<DedicatedThreadExecutor>]
+    public async Task What_is_new_in_an_approval_takes_5_requests_after_the_tags_and_none_when_refused()
+    {
+        using var fixtures = new DefaultFixtures();
+        using var test = fixtures.Services();
+        var contents = test.Services.ApprovalContents;
+
+        // The work item types' states as the work item lists leave them in the store.
+        await new LinkedWorkItems(fixtures.Connection, test.Services.Sync.Store, fixtures.Time).LoadAsync([4101, 4102, 4103, 4090], CancellationToken.None);
+        using (var releases = ReleaseLists.Acquire(fixtures.Connection, test.Services.Sync))
+        {
+            await releases.Value.WhenLoadedAsync();
+            var before = fixtures.Requests.Count;
+            var read = await contents.ReadAsync(fixtures.Connection, "v2.7.1", "v2.8.0", again: false, CancellationToken.None);
+            var first = fixtures.Requests.Count - before;
+            await contents.ReadAsync(fixtures.Connection, "v2.7.1", "v2.8.0", again: false, CancellationToken.None);
+
+            // Both ranges, the artifact query and the work items; the stories above them are the fifth, once their level is known.
+            await Assert.That(read.Read).IsTrue();
+            await Assert.That(first).IsLessThanOrEqualTo(5);
+            await Assert.That(first).IsEqualTo(4);
+            await Assert.That(fixtures.Requests.Count - before).IsEqualTo(first);
+
+            // F5: the work items again, whose states may have moved.
+            await contents.ReadAsync(fixtures.Connection, "v2.7.1", "v2.8.0", again: true, CancellationToken.None);
+            await Assert.That(fixtures.Requests.Count - before).IsEqualTo(first + 1);
+        }
+
+        // The repositories are refused: nothing is sent, and it says so.
+        test.Services.Settings.Update(s => s with { Access = AccessSettings.Of(s).WithRefused([AccessArea.Releases], fixtures.Time.GetUtcNow()) });
+        var sent = fixtures.Requests.Count;
+        var refused = await contents.ReadAsync(fixtures.Connection, "v2.7.0", "v2.8.0", again: true, CancellationToken.None);
+        await Assert.That((contents.IsLeftOut, refused.Read)).IsEqualTo((true, false));
+        await Assert.That(refused.Problem!).Contains("refused");
+        await Assert.That(fixtures.Requests.Count).IsEqualTo(sent);
     }
 
     [Test]

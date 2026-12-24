@@ -244,12 +244,12 @@ with the right-click menu and Copy id / Copy link, `PaneFooter`, the side pane: 
   target shown, and one that hides every target says "No deploy target matches the filter.". The approvals are not
   filtered. No pickers: seven targets do not need them.
 - **Detail pane** (`DeploymentTargetDetailViewModel`, `DeploymentTargetDetailView`): the app and environment, the current
-  deployment ("deployed 11 Dec 16:02 · who · redeploy of 9071 · API only"), where it comes from (`SourceLine`: the stage, pipelines
-  and run tag), the shared-stage note, whether a rollback is offered, the
-  runs whose timeline could not be read, a box in the waiting tone with one line per waiting deployment that a newer one
-  supersedes (`SupersededLines`, the approval's warning words: "Approve that one instead"), then its links in reading order (one `LinkCursor`): Current, Incoming (each run,
+  deployment ("deployed 11 Dec 16:02 · who · redeploy of 9071 · API only"); the box (`Attention`): one line per waiting
+  deployment that a newer one supersedes (`SupersededLines`, the approval's warning words: "Approve that one instead"), then
+  the last attempt when it did not deploy, with its run as a button when it comes first; the buttons; the facts: where it comes from
+  (`SourceLine`: the stage, pipelines and run tag), whether a rollback is offered, the shared-stage note; then its links in reading order (one `LinkCursor`): Current, Incoming (each run,
   then the approval it waits for), Last attempt that did not deploy, Superseded (those a newer success supersedes; the
-  waiting ones show among the incoming, "superseded by v2.8.0, waiting"), History. A run is `pipelinerun:<id>` and an approval `approval:<guid>`: a click
+  waiting ones show among the incoming, "superseded by v2.8.0, waiting"), History; last the runs whose timeline could not be read. A run is `pipelinerun:<id>` and an approval `approval:<guid>`: a click
   or Enter opens it beside, Ctrl+click or Shift+Enter the run's results page in the browser.
 - **A target whose pipeline has no stages** (its `stage` is Azure DevOps's implicit `__default`; see
   [the implicit stage](pipelines.md#stages)): the app never prints that name and says "the
@@ -259,7 +259,7 @@ with the right-click menu and Copy id / Copy link, `PaneFooter`, the side pane: 
   shows the request as it is sent, to `stages/__default`. `ImplicitStageTargetTests`.
 - **Actions** (`DeploymentActions`, `OpenDeployTarget`): O opens the current deployment's run in the browser; Copy id
   copies the current label (what people say is deployed: `v2.7.1`), Copy link the current run's address; each is off
-  with a reason when nothing is deployed. Deploy…, Redeploy… and Roll back… (see [Deploy, Redeploy and Roll back](#deploy-redeploy-and-roll-back)) sit above them, with a line
+  with a reason when nothing is deployed. All three are in More. Deploy…, Redeploy… and Roll back… (see [Deploy, Redeploy and Roll back](#deploy-redeploy-and-roll-back)) are the buttons, with a line
   per action that is off saying why. The kind is `DeploymentsKeyboard.Kind` ("deploy target", O only: the three have no
   key, see below); A and X on a target are refused with the router's notice.
 - **Palette**: on this page only (`AddPageCommands`) "Deployments: filter by app, environment or version" and, while

@@ -92,7 +92,8 @@ public static class DeploymentOverlay
 
     /// <summary>
     /// A stage that still reads as waiting for an approval I answered: failed as rejected, or running once the approval is
-    /// granted. One that waits for more approvers stays waiting.
+    /// granted. One that waits for more approvers stays waiting, and so does
+    /// one that ended another way (timed out, cancelled), until the run is read again.
     /// </summary>
     public static DeploymentList WithAnswers(DeploymentList list, AnsweredApprovals answered)
     {
@@ -110,7 +111,7 @@ public static class DeploymentOverlay
                 }
 
                 List<Guid> asked = [first, .. stage.OtherApprovals ?? []];
-                var answers = asked.Select(answered.Answer).OfType<ApprovalAnswer>().Where(a => a.Overall != ApproverStatus.Pending).ToList();
+                var answers = asked.Select(answered.Answer).OfType<ApprovalAnswer>().Where(a => a.Overall is ApproverStatus.Approved or ApproverStatus.Rejected).ToList();
                 if (answers.Count == 0)
                 {
                     return stage;
@@ -118,7 +119,7 @@ public static class DeploymentOverlay
 
                 changed = true;
                 var answer = answers.FirstOrDefault(a => a.Overall == ApproverStatus.Rejected) ?? answers[0];
-                var left = asked.Where(id => answered.Answer(id) is not { } a || a.Overall == ApproverStatus.Pending).ToList();
+                var left = asked.Where(id => answered.Answer(id) is not { Overall: ApproverStatus.Approved }).ToList();
                 if (answer.Overall != ApproverStatus.Rejected && left.Count > 0)
                 {
                     return stage with { ApprovalId = left[0], OtherApprovals = left.Count > 1 ? left[1..] : null };

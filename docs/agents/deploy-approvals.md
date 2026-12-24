@@ -119,11 +119,50 @@ then the newest.
 - A and X are Approve and Reject as on a pull request: keys may clash across kinds, never within one.
 - An approval on [the implicit stage](pipelines.md#stages) speaks of the run's jobs, not of a stage.
 
+**The pane** (`ApprovalPaneTop`, `ApprovalDetailView`), from the top:
+
+- **The box above the buttons** (`ApprovalAttention.Of`), the most important first: it is answered or over; the newer run,
+  with its button; why it cannot be answered; whom it waits for; what the targets warn of. Nothing is cut or left out. After
+  my answer the warnings and the button stay while anyone can still approve it (`CanStillDeploy`), as they were when I
+  answered if the targets are read no more (`ApprovalAnswer.IsJudged`, also when they judged that nothing supersedes it: no
+  request), and a run that came after it is said by the approval's own rule; once it is over they go. How it ended wins over my answer: "It was rejected by …", never a success colour, on
+  the row too. How many more are needed comes from the latest read that has my answer.
+- **The buttons**: Approve, Reject (red words only: the filled red button is the dialog's), Open the run (beside). Approve is
+  coloured only while it waits for me; for others they read "Approve for them…", at every width, and "Reject…". More: the copies and Open in
+  browser (O).
+- **What runs now and what comes** (`ApprovalTargetRow`), a row per target, once the approval is read in full; the verdict
+  is the guard's own (`DeployGuards.ChangeOf`). Not known is said, never shown as newer. No known target: no card.
+- **What is new** (below), the instructions, the facts (branch and commit always), the approvers, the run with its stages.
+
+## What is new
+
+`ApprovalNews` shows what the version coming has that the one running lacks. **It is information only**: no guard, check or
+button reads it, and what could not be read says so.
+
+- Only for a target whose app is the profile's `versioning.repository`, when both versions are tags of its pattern and the
+  one coming is newer. Read once for each different version running.
+- Read by `IApprovalContents`, which the Releases slice implements (`ApprovalContentsSource`), handed over by `AppServices`:
+  Pipelines may not use Releases.
+- Read after the selection has **rested a second** (`ApprovalNews.Rest`) with the pane and the window shown; leaving or hiding
+  within it sends nothing, and it starts anew. Kept for each pair of tags. `IPaneRefresh.WhenReadAsync` ends the rest at once, for a screenshot or a test.
+- Requests: the version tags, when no page holds them (6), the range, the same range the other way round, one artifact query
+  and the work items; the stories above them once their level is known (`TeamBacklog.Known`; until then the items are flat,
+  and no request asks for it). Then none; F5 in the pane reads the work items again
+  (`What_is_new_in_an_approval_takes_5_requests_after_the_tags_and_none_when_refused`).
+- The other way round finds what the running version got on its own line, such as a hotfix: named ("Already in v2.7.1: 4103"),
+  not counted.
+- [Refused](limited-access.md): with the repositories refused nothing is sent; with the work items refused only the commits
+  are counted. Both say so.
+- A work item Azure DevOps leaves out of its answer (deleted, or not shown to me) is counted and said; "linked to no work
+  item" only when the artifact query gave none.
+- The work items are links of the pane while they are listed and their card shows (Show them, `show-new-items`), so j/k walks them.
+
 ## What must change together
 
 - **A field**: `ApprovalSnapshot` (cached, `ApprovalsJsonContext`), `LoadApprovals.Map`, `ApprovalRowViewModel`,
   `ApprovalRow` and `ApprovalTwoLineRow`, the pane, the fixtures.
 - **Whose it is, or newer run**: `ApprovalRules`, `ApprovalRulesTests`.
 - **An answer**: `AnswerApproval`, its action's file, `ApprovalTests`, `AnsweredApprovalsTests`.
+- **What the pane says first**: `ApprovalAttention`, `ApprovalPaneTopTests`; its layout: `ApprovalPaneViewTests`.
 - **Fixtures**: a131 is mine; a130 mine through a group, with a newer run; a132, a115 (I may answer it) and a129 are
   others'. Each is also answered by id where a test or a side tab needs it.

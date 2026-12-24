@@ -116,6 +116,7 @@
     { "host": "vssps.dev.azure.com", "path": "_apis/graph/Subjects/aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDIx/avatars", "file": "avatars/not-found.json", "status": 404 },
     { "host": "vssps.dev.azure.com", "path": "_apis/graph/Subjects/aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDIy/avatars", "file": "avatars/not-found.json", "status": 404 },
     { "host": "vssps.dev.azure.com", "path": "_apis/graph/Subjects/aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDIz/avatars", "file": "avatars/not-found.json", "status": 404 },
+    { "host": "vssps.dev.azure.com", "path": "_apis/graph/Subjects/aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDI0/avatars", "file": "avatars/not-found.json", "status": 404 },
     { "path": "_apis/projects", "file": "projects.json" },
     { "path": "Sample Project/_apis/git/repositories", "file": "repositories.json" },
     { "path": "Åland Ferries/_apis/git/repositories", "file": "repositories.json" },

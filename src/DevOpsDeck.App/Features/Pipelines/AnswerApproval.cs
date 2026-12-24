@@ -28,7 +28,8 @@ internal static class AnswerApproval
 
         if (approval.MyAnswer is { } answer)
         {
-            return ActionAvailability.Unavailable($"You already answered it: {PipelineRunRules.StatusText(answer)}.");
+            var ended = answer == ApproverStatus.Rejected ? null : ApprovalRules.EndedText(approval.Status, approval.Approvers);
+            return ActionAvailability.Unavailable($"You already answered it: {PipelineRunRules.StatusText(answer)}.{(ended is null ? string.Empty : " " + ended)}");
         }
 
         if (approval.Status != ApproverStatus.Pending)
@@ -126,8 +127,7 @@ internal static class AnswerApproval
             catch (AdoApiException ex) when (ex.WriteWasAccepted)
             {
                 // It went through, though the answer could not be read. A sign-in page (203) is no such answer.
-                answered.Accepted(approval.Id, AnsweredApprovals.From(null, status, answered.Time.GetUtcNow()));
-                accepted = true;
+                Accept(null);
                 throw;
             }
             catch (AdoApiException ex) when (ex.WriteMayHaveArrived)
@@ -138,8 +138,7 @@ internal static class AnswerApproval
                 { ReadAgain = true };
             }
 
-            answered.Accepted(approval.Id, AnsweredApprovals.From(updated.FirstOrDefault(a => a.Id == approval.Id), status, answered.Time.GetUtcNow()));
-            accepted = true;
+            Accept(updated.FirstOrDefault(a => a.Id == approval.Id));
         }
         finally
         {
@@ -147,6 +146,18 @@ internal static class AnswerApproval
             {
                 answered.Failed(approval.Id);
             }
+        }
+
+        void Accept(Approval? updated)
+        {
+            answered.Accepted(approval.Id, AnsweredApprovals.From(updated, status, answered.Time.GetUtcNow()) with
+            {
+                IsJudged = approval.IsJudged,
+                OwnNewer = approval.OwnNewer,
+                Newer = approval.Newer,
+                Guard = approval.Guard,
+            });
+            accepted = true;
         }
     }
 

@@ -60,8 +60,13 @@ public sealed partial class ApprovalPanel : ObservableObject, IDisposable
         _showsOthers = showsOthers;
         _lease = ApprovalLists.Acquire(connection, services.Sync);
         Lists = _lease.Value;
-        Detail = new ApprovalDetailViewModel(new PipelineDetailHostWithOpener(Lists, opener), services.Actions, services.Launcher, services.Clipboard, VisibleRows, afterAnswer) { DeployTargets = services.DeployTargets };
+        Detail = new ApprovalDetailViewModel(new PipelineDetailHostWithOpener(Lists, opener), services.Actions, services.Launcher, services.Clipboard, VisibleRows, afterAnswer)
+        {
+            DeployTargets = services.DeployTargets,
+            News = new ApprovalNews(connection, services.ApprovalContents, services.Time, services.Sync.Visibility) { IsShown = false },
+        };
         Lists.PropertyChanged += OnListsChanged;
+        Detail.Selection.KeptRead.PropertyChanged += (_, _) => Detail.Top.RefreshRead();
         Lists.RowsChanged += OnListRowsChanged;
         Detail.Selection.ReadKeptWith(services.Sync.Visibility, () => Lists.Source.Value, ReadKeptAsync, row => row.Snapshot is { Status: not (ApproverStatus.Pending or ApproverStatus.NotYet) });
         Rows.CollectionChanged += OnRowsChanged;
@@ -156,6 +161,7 @@ public sealed partial class ApprovalPanel : ObservableObject, IDisposable
             _lease.IsPageVisible = value;
             WantOthers();
             Detail.Selection.IsShown = value;
+            Detail.News.IsShown = value;
         }
     }
 
@@ -320,9 +326,11 @@ public sealed partial class ApprovalPanel : ObservableObject, IDisposable
     private static string? KeptReason(ApprovalRowViewModel row) => row.Snapshot switch
     {
         { Answer.Mine: ApproverStatus.Rejected } or { MyAnswer: ApproverStatus.Rejected } => "Rejected by you",
-        { Answer: not null } or { MyAnswer: ApproverStatus.Approved } => "Approved by you",
+        // How it ended matters more than that I approved it.
+        { Status: ApproverStatus.Skipped or ApproverStatus.Canceled or ApproverStatus.TimedOut } approval => WordText.Capital(PipelineRunRules.StatusText(approval.Status)),
+        { MyAnswer: ApproverStatus.Approved, Status: ApproverStatus.Rejected } => "Rejected",
+        { MyAnswer: ApproverStatus.Approved } => "Approved by you",
         { Status: ApproverStatus.Approved or ApproverStatus.Rejected } => "Answered",
-        { Status: ApproverStatus.Skipped or ApproverStatus.Canceled or ApproverStatus.TimedOut } approval => PipelineRunRules.StatusText(approval.Status),
         _ => null,
     };
 
@@ -330,5 +338,6 @@ public sealed partial class ApprovalPanel : ObservableObject, IDisposable
     {
         OnPropertyChanged(nameof(Error));
         OnPropertyChanged(nameof(IsShown));
+        Detail.Top.RefreshRead();
     }
 }
