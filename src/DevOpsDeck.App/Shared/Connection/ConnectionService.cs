@@ -424,6 +424,7 @@ public sealed partial class ConnectionService : ObservableObject
         }
 
         UseOthers([.. _others.Where(p => p.Key != project)]);
+        removed.Stored.IsRemoved = true;
         End(project);
         ProjectsChanged?.Invoke(this, EventArgs.Empty);
         try

@@ -105,10 +105,10 @@ public sealed class ActiveConnection
         string.Equals(project, Project, StringComparison.OrdinalIgnoreCase) || (Guid.TryParse(project, out var id) && id == ProjectId);
 
     /// <summary>
-    /// Whether the app stopped working with this project while it goes on with the session's others. Not so for a connection
-    /// that was replaced: what was started on it is still its own.
+    /// Whether the app stopped working with this project while it goes on with the organisation's others, also for a connection
+    /// that was replaced before. Being replaced alone does not make it so: what was started on it is still its own.
     /// </summary>
-    public bool IsRemoved => Session.Projects.Count > 0 && Session.Projects.All(p => p.Key != Key);
+    public bool IsRemoved => Stored.IsRemoved;
 
     /// <summary>
     /// What the notification memory keeps its rows under. The first project's stay under the organisation, where every

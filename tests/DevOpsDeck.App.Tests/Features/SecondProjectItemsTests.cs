@@ -23,7 +23,7 @@ public class SecondProjectItemsTests
     private const string SecondId = "/5a3c1e00-0000-4000-8000-000000000101/";
 
     private static readonly string[] _writes = ["new-comment", "approve", "state:Closed"];
-    private static readonly string[] _changes = ["nothing", "another first", "removed"];
+    private static readonly string[] _changes = ["nothing", "another first", "removed", "removed after another first"];
 
     private sealed class Setup : IDisposable
     {
@@ -90,10 +90,15 @@ public class SecondProjectItemsTests
         await Assert.That(setup.Writes).IsEmpty();
         switch (change)
         {
-            case "another first":
+            case "another first" or "removed after another first":
                 var now = setup.Service.Primary!;
                 await setup.Service.SaveAsync(now.Organization, "another-token", "A third project", Guid.Parse("5a3c1e00-0000-4000-8000-000000000903"), "Team", now.TeamId, "Alex Example", DefaultFixtures.Me);
                 await Assert.That(setup.Service.Primary!.Project).IsEqualTo("A third project");
+                if (change != "another first")
+                {
+                    await Assert.That(await setup.Service.RemoveProjectAsync(other.Key)).IsNull();
+                }
+
                 break;
             case "removed":
                 await Assert.That(await setup.Service.RemoveProjectAsync(other.Key)).IsNull();
@@ -102,8 +107,9 @@ public class SecondProjectItemsTests
                 break;
         }
 
-        if (change == "removed")
+        if (change.StartsWith("removed", StringComparison.Ordinal))
         {
+            await Assert.That(actions.IsConfirming).IsFalse();
             await Assert.That(await actions.LastRun).IsEqualTo(ActionOutcome.Cancelled);
             await Assert.That(actions.LastResult).IsNotNull();
             await Assert.That(setup.Writes).IsEmpty();
@@ -174,6 +180,7 @@ public class SecondProjectItemsTests
         setup.Test.Services.Actions.Comment = "Half a thought";
 
         await setup.Service.RemoveProjectAsync(setup.Other.Key);
+        await Assert.That(setup.Test.Services.Actions.IsConfirming).IsFalse();
         await setup.Test.Services.Actions.LastRun;
 
         await Assert.That(setup.Test.Services.CommentDrafts.For(setup.Service.Primary!.CacheKey).All.Single().Text).IsEqualTo("Half a thought");
