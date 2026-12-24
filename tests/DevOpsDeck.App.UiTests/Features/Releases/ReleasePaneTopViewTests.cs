@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.VisualTree;
 using DevOpsDeck.App.Features.Releases;
 using DevOpsDeck.App.Shared.Design.Controls;
+using DevOpsDeck.App.Shared.Profiles;
 using DevOpsDeck.App.Tests.Support;
 using DevOpsDeck.App.UiTests.Support;
 
@@ -24,13 +25,21 @@ public class ReleasePaneTopViewTests
     {
         var (wrong, looked) = await HeadlessApp.RunAsync(async () =>
         {
-            using var fixtures = new DefaultFixtures(withApprovals: false);
+            // Demo has two targets: the second one's stage failed on the same run.
+            using var fixtures = new DefaultFixtures(withApprovals: false, profile: p => p with
+            {
+                Deployments = p.Deployments! with
+                {
+                    Targets = [.. p.Targets.Where(t => t.App == "orders-api").Select(t => t with { App = "api" }), new DeployTarget("site", "Demo", [51, 53], "deploy_site", RunTag: "Demo", Runs: 10)],
+                },
+            });
             using var test = fixtures.Services();
 
             // Another run of v2.7.1 failed on Prod after the one that succeeded: a second line in that fact.
-            fixtures.Capture.MapBody = (uri, body) => uri.Contains("/9115/timeline", StringComparison.Ordinal) ? FailedOnProd(body) : body;
-            test.Services.Connection.LoadSaved();
-            using var page = new ReleasesViewModel(test.Services.Connection.Current!, test.Services);
+            fixtures.Capture.MapBody = (uri, body) => uri.Contains("/9115/timeline", StringComparison.Ordinal) ? Failed(body, "deploy_prod", "2026-12-12T10:00:00Z")
+                : uri.Contains("/9119/timeline", StringComparison.Ordinal) ? Failed(body, "deploy_site", "2026-12-11T16:10:00Z")
+                : body;
+            using var page = new ReleasesViewModel(fixtures.Connection, test.Services);
             page.OnShown();
             await page.WhenLoadedAsync();
             var view = new ReleaseDetailView { DataContext = page.Board.Detail };
@@ -74,10 +83,11 @@ public class ReleasePaneTopViewTests
                             found.Add($"{where}: the box's run is {(hasRun ? "missing" : "there")}");
                         }
 
-                        var later = view.GetVisualDescendants().OfType<TextBlock>().Count(t => t.IsEffectivelyVisible && t.Text == "Later attempt: failed, Sat 12 Dec 10:00 UTC");
-                        if (later != (version == "v2.7.1" ? 1 : 0))
+                        var lines = view.GetVisualDescendants().OfType<TextBlock>().Count(t => t.IsEffectivelyVisible
+                            && t.Text is "Later attempt: failed, Sat 12 Dec 10:00 UTC" or "api: failed, Fri 11 Dec 16:20 UTC" or "site: failed, Fri 11 Dec 16:10 UTC");
+                        if (lines != (version == "v2.7.1" ? 3 : 0))
                         {
-                            found.Add($"{where}: {later} later attempts");
+                            found.Add($"{where}: {lines} lines of several");
                         }
 
                         var shown = view.GetVisualDescendants().OfType<Fact>().Count(f => f.IsEffectivelyVisible && f.Bounds is { Width: > 0, Height: > 0 });
@@ -97,11 +107,19 @@ public class ReleasePaneTopViewTests
         await Assert.That(looked).IsEqualTo(70);
     }
 
-    private static string FailedOnProd(string timeline)
+    // The timeline with that stage failed then, added when it has none.
+    private static string Failed(string timeline, string name, string at)
     {
         var root = JsonNode.Parse(timeline)!;
-        var stage = root["records"]!.AsArray().Single(r => (string?)r!["identifier"] == "deploy_prod")!;
-        (stage["state"], stage["result"], stage["startTime"], stage["finishTime"]) = ("completed", "failed", "2026-12-12T09:50:00Z", "2026-12-12T10:00:00Z");
+        var records = root["records"]!.AsArray();
+        if (records.FirstOrDefault(r => (string?)r!["identifier"] == name) is not { } stage)
+        {
+            stage = records.First(r => (string?)r!["type"] == "Stage")!.DeepClone();
+            (stage["id"], stage["name"], stage["identifier"], stage["order"]) = (Guid.NewGuid().ToString(), name, name, 9);
+            records.Add(stage);
+        }
+
+        (stage["state"], stage["result"], stage["startTime"], stage["finishTime"]) = ("completed", "failed", at, at);
         return root.ToJsonString();
     }
 }

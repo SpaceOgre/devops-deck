@@ -12,7 +12,9 @@ public partial class ReleaseDetailView : UserControl
 
     private void OnRunClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is ReleaseDetailViewModel detail && sender is LinkButton { DataContext: CursorItem item } button)
+        // The box's button has the run itself, a fact's line what it tells of.
+        if (DataContext is ReleaseDetailViewModel detail && sender is LinkButton button
+            && (button.DataContext as CursorItem ?? (button.DataContext as EnvironmentRunText)?.Run.Link) is { } item)
         {
             _ = detail.RunLinks.ClickAsync(item, button.IsBrowserGesture);
         }

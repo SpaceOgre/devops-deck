@@ -38,6 +38,27 @@ internal static class Wait
             eachRound?.Invoke();
         }
     }
+
+    /// <summary>
+    /// Waits for a signal, and fails the test after <see cref="Limit"/> saying what it waited for: a loop that never waits
+    /// on its timer would hold the whole run otherwise.
+    /// </summary>
+    /// <param name="signal">What completes.</param>
+    /// <param name="what">What the failure says it waited for; the signal's own text when left out.</param>
+    /// <param name="limit">Another limit, for a test of this class.</param>
+    public static async Task<T> ForAsync<T>(Task<T> signal, [CallerArgumentExpression(nameof(signal))] string what = "", TimeSpan? limit = null)
+    {
+        ArgumentNullException.ThrowIfNull(signal);
+        try
+        {
+            return await signal.WaitAsync(limit ?? Limit);
+        }
+        catch (TimeoutException) when (!signal.IsCompleted)
+        {
+            throw new TimeoutException($"Waited {(limit ?? Limit).TotalSeconds:0.#} s for: {what}");
+        }
+    }
+
     /// <summary>
     /// Runs <paramref name="round"/> until <paramref name="settled"/> holds after one (what a round waited for may have started
     /// more), and fails the test after <see cref="Limit"/>, also when a round itself never ends.

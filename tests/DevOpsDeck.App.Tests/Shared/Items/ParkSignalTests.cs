@@ -1,4 +1,5 @@
 using DevOpsDeck.App.Shared.Items;
+using DevOpsDeck.App.Tests.Support;
 
 namespace DevOpsDeck.App.Tests.Shared.Items;
 
@@ -20,6 +21,16 @@ public class ParkSignalTests
 
         await Assert.That(await next).IsEqualTo(0);
         await Assert.That(await signal.ParkedAsync(parked)).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task A_loop_that_never_starts_fails_the_test_that_waits_for_it_and_says_so()
+    {
+        var signal = new ParkSignal();
+
+        var failure = await Assert.ThrowsAsync<TimeoutException>(() => Wait.ForAsync(signal.ParkedAsync(0), limit: TimeSpan.FromMilliseconds(20)));
+
+        await Assert.That(failure!.Message).IsEqualTo("Waited 0 s for: signal.ParkedAsync(0)");
     }
 
     [Test]

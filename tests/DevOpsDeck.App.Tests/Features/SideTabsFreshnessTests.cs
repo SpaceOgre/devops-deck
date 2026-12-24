@@ -77,12 +77,12 @@ public class SideTabsFreshnessTests
             ? body.Replace(Before, After, StringComparison.Ordinal)
             : body;
 
-        var parked = await tab.BeatParkedAsync();
+        var parked = await Wait.ForAsync(tab.BeatParkedAsync());
         test.Time.Advance(TimeSpan.FromSeconds(30));
         await lease.Value.CreatedSource.RefreshNowAsync();
         var requests = fixtures.Requests.Count;
         test.Time.Advance(TimeSpan.FromSeconds(30));
-        await tab.BeatParkedAsync(parked);
+        await Wait.ForAsync(tab.BeatParkedAsync(parked));
         await tab.WhenIdleAsync();
 
         await Assert.That(Shown(tab, After)).IsTrue();
@@ -263,9 +263,9 @@ public class SideTabsFreshnessTests
 
     private static async Task BeatAsync<T>(TestServices test, ItemTab<T> tab)
     {
-        var parked = await tab.BeatParkedAsync();
+        var parked = await Wait.ForAsync(tab.BeatParkedAsync());
         test.Time.Advance(_beat);
-        await tab.BeatParkedAsync(parked);
+        await Wait.ForAsync(tab.BeatParkedAsync(parked));
         await tab.WhenIdleAsync();
     }
 }

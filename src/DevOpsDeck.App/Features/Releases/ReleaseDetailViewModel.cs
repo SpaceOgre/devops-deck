@@ -251,24 +251,22 @@ public sealed partial class ReleaseDetailViewModel : ObservableObject, IPaneRefr
 
     private void ShowEnvironments(ReleaseRowViewModel row)
     {
+        var targets = ReleaseAttempts.Counted(_host.Connection.Profile);
         var lines = row.IsNext ? [] : _host.Environments.Select(environment => EnvironmentLine.Of(
             row.Version,
             environment,
             row.Cells.FirstOrDefault(c => string.Equals(c.Environment, environment, StringComparison.OrdinalIgnoreCase))?.State ?? ReleaseCellState.NotRun,
+            targets,
             _host.Deployments,
             _host.RunningNow)).ToList();
-        RunLinks.Reset([.. lines.SelectMany(l => new[] { l.Deployment, l.Later }).OfType<VersionDeployment>().Select(RunLink)]);
+        RunLinks.Reset([.. lines.SelectMany(l => l.Runs).Select(RunLink)]);
         var links = new Queue<CursorItem>(RunLinks.Items);
-        EnvironmentLines = [.. lines.Select(l => l with
-        {
-            Run = l.Deployment is null ? null : links.Dequeue(),
-            LaterRun = l.Later is null ? null : links.Dequeue(),
-        })];
+        EnvironmentLines = [.. lines.Select(l => l with { Runs = [.. l.Runs.Select(r => r with { Link = links.Dequeue() })] })];
     }
 
-    private ItemLink RunLink(VersionDeployment deployment)
+    private ItemLink RunLink(RunLine line)
     {
-        var run = deployment.Deployment;
+        var run = line.Deployment.Deployment;
         var id = run.RunId.ToString(CultureInfo.InvariantCulture);
         var url = OpenDeployTarget.Url(_host.Connection, run);
         return new ItemLink(
@@ -277,7 +275,7 @@ public sealed partial class ReleaseDetailViewModel : ObservableObject, IPaneRefr
             null,
             $"#{id}",
             $"{run.PipelineName} {run.RunName}",
-            $"{deployment.Environment} · {EnvironmentLine.WordOf(deployment)}",
+            $"{line.Place} · {line.Word}",
             () => _actions.RunAsync(ActionRequest.OpenInBrowser($"run {id}", "the run's results", url, _launcher.OpenAsync)));
     }
 

@@ -52,7 +52,7 @@ public static class ReleaseAttempts
             .Where(t => counted.Contains(t.Key))
             .SelectMany(t => t.Deployments
                 .Where(d => d.Version is not null && StateOf(d.State) is not null)
-                .Select(d => new VersionDeployment(t.Target.Environment, d.Version!.Value, d.MayGoTo is null ? StateOf(d.State)!.Value : DeployAttemptState.MayCome, d)))];
+                .Select(d => new VersionDeployment(t.Target, d.Version!.Value, d.MayGoTo is null ? StateOf(d.State)!.Value : DeployAttemptState.MayCome, d)))];
     }
 
     /// <summary>
@@ -115,8 +115,9 @@ public static class ReleaseAttempts
 
     /// <summary>
     /// The version each environment runs now, by its targets' newest successful deployment (<see cref="TargetDeployments.Current"/>):
-    /// only where every counted target of it runs the same one. An environment that runs something else, or where it is
-    /// not known (no success read, or runs missed since), is not in it.
+    /// only where every counted target of it runs the whole of the same one. Not in it: an environment that runs something
+    /// else or only some parts, or where it is not known (no success read, runs missed since, or a run whose stages could
+    /// not be read: whatever its number, it may have deployed last, as <see cref="DeployGuards"/> has it).
     /// </summary>
     public static IReadOnlyDictionary<string, VersionNumber> RunningNow(IEnumerable<TargetDeployments> targets, ConnectionProfile profile)
     {
@@ -125,7 +126,7 @@ public static class ReleaseAttempts
         var running = new Dictionary<string, VersionNumber>(StringComparer.OrdinalIgnoreCase);
         foreach (var environment in targets.Where(t => counted.Contains(t.Key)).GroupBy(t => t.Target.Environment, StringComparer.OrdinalIgnoreCase))
         {
-            if (environment.Select(t => t.Current?.Version).Distinct().ToList() is [{ } version])
+            if (environment.Select(t => t.UnknownRuns.Count == 0 && t.Current is { PartsNote: null } current ? current.Version : null).Distinct().ToList() is [{ } version])
             {
                 running[environment.Key] = version;
             }
@@ -151,9 +152,16 @@ public static class ReleaseAttempts
         (connection ?? throw new ArgumentNullException(nameof(connection))).Profile.HasDeployments && Counted(connection.Profile).Count > 0;
 }
 
-/// <summary>One deployment of a version to an environment.</summary>
-/// <param name="Environment">The target's environment.</param>
+/// <summary>One deployment of a version to a target.</summary>
+/// <param name="Target">The target: an environment may have several.</param>
 /// <param name="Version">The version it deployed.</param>
 /// <param name="State">What its stage did.</param>
 /// <param name="Deployment">The deployment (its run, time and stage).</param>
-public sealed record VersionDeployment(string Environment, VersionNumber Version, DeployAttemptState State, Deployment Deployment);
+public sealed record VersionDeployment(DeployTarget Target, VersionNumber Version, DeployAttemptState State, Deployment Deployment)
+{
+    /// <summary>The target's environment.</summary>
+    public string Environment => Target.Environment;
+
+    /// <summary>Whether it went to the target with <paramref name="key"/>.</summary>
+    public bool IsTo(string key) => string.Equals(Target.Key, key, StringComparison.OrdinalIgnoreCase);
+}

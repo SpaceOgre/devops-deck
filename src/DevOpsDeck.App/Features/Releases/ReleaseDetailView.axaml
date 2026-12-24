@@ -50,33 +50,28 @@
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="rel:EnvironmentLine">
-                                <c:Fact Label="{Binding Environment}" Text="{Binding Line}" Note="{Binding Note}" Content="{Binding}">
+                                <c:Fact Label="{Binding Environment}" Text="{Binding Text}" Note="{Binding Note}" Content="{Binding}">
                                     <c:Fact.ContentTemplate>
                                         <DataTemplate x:DataType="rel:EnvironmentLine">
-                                            <StackPanel>
-                                                <Panel MinHeight="{StaticResource Size.Row.Compact}">
-                                                    <TextBlock Classes="muted" Text="{Binding Text}" TextWrapping="Wrap" VerticalAlignment="Center" IsVisible="{Binding !Ran}" />
-                                                    <c:LinkButton DataContext="{Binding Run}" x:DataType="panes:CursorItem" Classes="ghost" Click="OnRunClick"
-                                                                  IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}"
-                                                                  AutomationProperties.Name="{Binding ((items:ItemLink)Value).ToolTip}" ToolTip.Tip="{Binding ((items:ItemLink)Value).ToolTip}"
-                                                                  HorizontalAlignment="Left" Padding="0" BorderThickness="0">
-                                                        <DockPanel DataContext="{Binding $parent[c:Fact].DataContext}" x:DataType="rel:EnvironmentLine" HorizontalSpacing="{StaticResource Space.1}">
-                                                            <c:StatusDot DockPanel.Dock="Left" Status="{Binding Status}" ShowGlyph="True" VerticalAlignment="Top" />
-                                                            <TextBlock Text="{Binding Line}" TextWrapping="Wrap" />
-                                                        </DockPanel>
-                                                    </c:LinkButton>
-                                                </Panel>
-                                                <!-- An attempt after the success the fact tells of. -->
-                                                <c:LinkButton DataContext="{Binding LaterRun}" x:DataType="panes:CursorItem" Classes="ghost" Click="OnRunClick"
-                                                              IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}"
-                                                              AutomationProperties.Name="{Binding ((items:ItemLink)Value).ToolTip}" ToolTip.Tip="{Binding ((items:ItemLink)Value).ToolTip}"
-                                                              HorizontalAlignment="Left" Padding="0" BorderThickness="0">
-                                                    <DockPanel DataContext="{Binding $parent[c:Fact].DataContext}" x:DataType="rel:EnvironmentLine" HorizontalSpacing="{StaticResource Space.1}">
-                                                        <c:StatusDot DockPanel.Dock="Left" Status="{Binding LaterStatus}" ShowGlyph="True" VerticalAlignment="Top" />
-                                                        <TextBlock Classes="small" Text="{Binding LaterText}" TextWrapping="Wrap" />
-                                                    </DockPanel>
-                                                </c:LinkButton>
-                                            </StackPanel>
+                                            <Panel MinHeight="{StaticResource Size.Row.Compact}">
+                                                <TextBlock Classes="muted" Text="{Binding Text}" TextWrapping="Wrap" VerticalAlignment="Center" IsVisible="{Binding !Ran}" />
+                                                <!-- A line per target, and one for a later attempt on it. -->
+                                                <ItemsControl ItemsSource="{Binding Lines}" IsVisible="{Binding Ran}" VerticalAlignment="Center">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate x:DataType="rel:EnvironmentRunText">
+                                                            <c:LinkButton Classes="ghost" Click="OnRunClick"
+                                                                          AutomationProperties.Name="{Binding ToolTip}"
+                                                                          ToolTip.Tip="{Binding ToolTip}"
+                                                                          HorizontalAlignment="Left" Padding="0" BorderThickness="0">
+                                                                <DockPanel HorizontalSpacing="{StaticResource Space.1}">
+                                                                    <c:StatusDot DockPanel.Dock="Left" Status="{Binding Run.Status}" ShowGlyph="True" VerticalAlignment="Top" />
+                                                                    <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+                                                                </DockPanel>
+                                                            </c:LinkButton>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </Panel>
                                         </DataTemplate>
                                     </c:Fact.ContentTemplate>
                                 </c:Fact>

@@ -654,8 +654,8 @@ What it shows:
   name, "Tagged Mon 14 Dec 06:10 UTC" (tooltip: annotated or lightweight), the commit. **The box** (`ReleaseAttention`), the first that
   applies: "In Prod, but failed on Demo", when, "Open the run"; "Waits for approval on Test"; "Not tagged yet", when it is expected and what is counted; that no deploy run went out, or none among those read. **More** alone in its row. **A fact per environment** (`EnvironmentLine`; none for a next version, or without
   deploy targets): the state, when, and a click opens the run beside (not on the link cursor). "In X" only where
-  X is known to run it now (`ReleaseAttempts.RunningNow`; the cells keep "deployed"); no box for a failure a higher
-  version passed since; the words are `DeploymentPresenter.FailedWord`'s; a success keeps its own time and run, "Later attempt: failed, …"
+  X is known to run all of it now (`ReleaseAttempts.RunningNow`; the cells keep "deployed"); a line per target (`RunLine`, with its app where X has several); no box for a failure a higher
+  version passed since on the same target; the words are `DeploymentPresenter.FailedWord`'s; a success keeps its own time and run, "Later attempt: failed, …"
   under it; a wait says "Run queued …", as its start is not read. The time stands out when the versions, the deployments or the contents could
   not be read.
   **What is in it**, read on demand (`ContentsLoad`, a `SelectionLoad`): the counts at the heading ("7 work items · 10 commits"), the
@@ -664,7 +664,7 @@ What it shows:
   items not shown to me, "Released earlier in v2.7.1: 4103", and for an `x.y.0` with older lines' patches in its window
   the ports it carries and what was not checked and why (`ReleaseDetailViewModel.EarlierText`). What is a story:
   [`TeamBacklog.IsStory`](backlog-levels.md#where-the-levels-come-from); contents grouped before the team's levels were known are grouped again
-  once they are, and only a head not read yet is read. A failed read is the pane's error line and leaves the rest.
+  once they are, and only a head not read yet is read.
 - **Actions** (`ReleaseActions`, `OpenVersion`): **Open in browser** (O): the tag in the repository's files,
   `{organisation}/{project}/_git/{repository}?version=GT{tag}` (a next row: its branch, `GB{branch}`; the web's own address
   form, not a documented API); **Copy id**: the tag's name (`v2.8.0`; off on a next row: "v2.8.1 is not tagged yet, so it

@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using DevOpsDeck.App.Features.Deployments;
 using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Design;
+using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Shared.Lists;
 using DevOpsDeck.App.Shared.Panes;
 using DevOpsDeck.App.Shared.Profiles;
@@ -40,7 +41,7 @@ public sealed class ReleasePaneTop : ObservableObject
     public PaneAttention? Attention => _pane.Selected is { } row ? ReleaseAttention.Of(row, _pane.EnvironmentLines, _host.RunsReadSince) : null;
 
     /// <summary>The run the box tells of first, as its button; null when it tells of no failure.</summary>
-    public CursorItem? FailedRun => ReleaseAttention.Failures(_pane.EnvironmentLines) is [var first, ..] ? first.Run : null;
+    public CursorItem? FailedRun => ReleaseAttention.Failures(_pane.EnvironmentLines) is [var first, ..] ? first.Link : null;
 
     /// <summary>The row's only content.</summary>
     public IReadOnlyList<MenuEntry> More => _pane.Selected is null ? [] :
@@ -77,40 +78,44 @@ public static class ReleaseAttention
         }
 
         var failed = Failures(environments);
-        var waiting = environments.Where(e => e.State == ReleaseCellState.Waiting).ToList();
+        var waiting = environments.SelectMany(e => e.Runs).Where(r => r is { IsLater: false, State: ReleaseCellState.Waiting }).ToList();
         if (failed.Count == 0 && waiting.Count == 0)
         {
             return PaneAttention.Of(StatusKind.Neutral, [RunNewsText(row.RunNews, runsReadSince)]);
         }
 
-        // A date alone says enough of one environment.
-        var waits = waiting.Count == 0 ? null : $"Waits for approval on {WordText.Join([.. waiting.Select(e => e.Environment)])}";
+        var waits = waiting.Count == 0 ? null : $"Waits for approval on {Places(waiting)}";
         if (failed.Count == 0)
         {
-            return new PaneAttention(StatusKind.Waiting, waits!, waiting is [{ When: { } queued }] ? queued : null);
+            return new PaneAttention(StatusKind.Waiting, waits!, waiting.Select(r => r.When).Distinct().ToList() is [var queued] ? WordText.Capital(queued) : null);
         }
 
-        // "failed on A and B, rejected on C"
-        var what = string.Join(", ", failed.GroupBy(e => e.Text).Select(g => $"{g.Key} on {WordText.Join([.. g.Select(e => e.Environment)])}"));
-        var times = failed.Where(e => e.When is not null).Select(e => failed.Count == 1 ? e.When! : $"{e.Environment}: {e.When}");
+        // "failed on A and B, rejected on C"; a date alone says enough of one.
+        var what = string.Join(", ", failed.GroupBy(r => r.Word).Select(g => $"{g.Key} on {Places([.. g])}"));
+        var times = failed.Select(r => failed.Count == 1 ? r.When : $"{r.Place}: {r.When}");
         return new PaneAttention(
             failed[0].Status == StatusKind.Neutral && waits is not null ? StatusKind.Waiting : failed[0].Status,
             environments.LastOrDefault(e => e.RunsNow && e.State == ReleaseCellState.Succeeded) is { } reached
                 ? $"In {reached.Environment}, but {what}"
                 : WordText.Capital(what),
-            string.Join('\n', waits is null ? times : times.Append(waits)) is { Length: > 0 } under ? under : null);
+            string.Join('\n', waits is null ? times : times.Append(waits)));
     }
 
     /// <summary>
-    /// Where it failed or was stopped and that still matters (no higher version was deployed there since), what is broken
+    /// Where it failed or was stopped and that still matters (its target has had no higher version since), what is broken
     /// first, then what a timeout or a check stopped, then what someone rejected.
     /// </summary>
-    public static IReadOnlyList<EnvironmentLine> Failures(IReadOnlyList<EnvironmentLine> environments) =>
+    public static IReadOnlyList<RunLine> Failures(IReadOnlyList<EnvironmentLine> environments) =>
     [
         .. environments
-            .Where(e => e.State == ReleaseCellState.Failed && !e.IsPassed)
-            .OrderBy(e => e.Status switch { StatusKind.Failed => 0, StatusKind.Waiting => 1, _ => 2 }),
+            .SelectMany(e => e.Runs)
+            .Where(r => r is { IsLater: false, State: ReleaseCellState.Failed, IsPassed: false })
+            .OrderBy(r => r.Status switch { StatusKind.Failed => 0, StatusKind.Waiting => 1, _ => 2 }),
     ];
+
+    // "Test and Demo", "Demo (api and web)".
+    private static string Places(IReadOnlyList<RunLine> runs) => WordText.Join(
+        [.. runs.GroupBy(r => r.Environment).Select(g => g.Any(r => r.App is null) ? g.Key : $"{g.Key} ({WordText.Join([.. g.Select(r => r.App!)])})")]);
 
     // What the runs read say when none of them deployed the tag.
     private static string? RunNewsText(RunNews news, DateTimeOffset? since) => news switch
@@ -135,117 +140,167 @@ public static class ReleaseAttention
     }
 }
 
-/// <summary>One environment's fact in the version pane: its state, and the deployment that state tells of.</summary>
+/// <summary>One environment's fact in the version pane: what became of the version on each of its targets.</summary>
 /// <param name="Environment">The environment's name.</param>
-/// <param name="State">The version's state there, as its cell in the list has it.</param>
+/// <param name="State">The version's state there, as its cell in the list has it (of all its targets together).</param>
 public sealed record EnvironmentLine(string Environment, ReleaseCellState State)
 {
-    /// <summary>The deployment <see cref="State"/> tells of: the newest success of a deployed one, else the newest; null without one.</summary>
-    public VersionDeployment? Deployment { get; init; }
+    /// <summary>
+    /// Per target that had the version: the deployment its state tells of, then a later attempt that did not succeed. Empty
+    /// when none had it.
+    /// </summary>
+    public IReadOnlyList<RunLine> Runs { get; init; } = [];
 
-    /// <summary>The newest attempt, when it came after the success the fact tells of and did not succeed; else null.</summary>
-    public VersionDeployment? Later { get; init; }
-
-    /// <summary>Whether the environment is known to run this version now.</summary>
+    /// <summary>Whether the environment is known to run the whole of this version now.</summary>
     public bool RunsNow { get; init; }
-
-    /// <summary>Whether a higher version was deployed there after this one failed.</summary>
-    public bool IsPassed { get; init; }
-
-    /// <summary><see cref="Deployment"/>'s run, which a click opens beside.</summary>
-    public CursorItem? Run { get; init; }
-
-    /// <summary><see cref="Later"/>'s run.</summary>
-    public CursorItem? LaterRun { get; init; }
 
     /// <summary>The fact of <paramref name="version"/> on <paramref name="environment"/>.</summary>
     /// <param name="version">The version.</param>
     /// <param name="environment">The environment.</param>
     /// <param name="state">Its state there (<see cref="LineReleases.Cell"/>).</param>
+    /// <param name="targets">The targets counted (<see cref="ReleaseAttempts.Counted"/>): an environment with several names each.</param>
     /// <param name="deployments">Every deployment of a version read.</param>
     /// <param name="runningNow">The version each environment runs now, where known.</param>
     public static EnvironmentLine Of(
         VersionNumber version,
         string environment,
         ReleaseCellState state,
+        IReadOnlyList<DeployTarget> targets,
         IReadOnlyList<VersionDeployment> deployments,
         IReadOnlyDictionary<string, VersionNumber> runningNow)
     {
+        ArgumentNullException.ThrowIfNull(targets);
         ArgumentNullException.ThrowIfNull(deployments);
         ArgumentNullException.ThrowIfNull(runningNow);
-        var latest = ReleaseAttempts.Latest(deployments, version, environment);
-        var told = state == ReleaseCellState.Succeeded
-            ? ReleaseAttempts.Latest(deployments.Where(d => d.State == DeployAttemptState.Succeeded), version, environment)
-            : latest;
+        var here = targets.Where(t => string.Equals(t.Environment, environment, StringComparison.OrdinalIgnoreCase)).ToList();
         return new EnvironmentLine(environment, state)
         {
-            Deployment = told,
-            Later = ReferenceEquals(latest, told) ? null : latest,
+            Runs = [.. here.SelectMany(t => OfTarget(version, t, here.Count > 1, [.. deployments.Where(d => d.IsTo(t.Key))]))],
             RunsNow = runningNow.TryGetValue(environment, out var now) && now == version,
-            IsPassed = state == ReleaseCellState.Failed && deployments.Any(d =>
-                d.State == DeployAttemptState.Succeeded && d.Version > version && d.Deployment.Time > told?.Deployment.Time
-                && string.Equals(d.Environment, environment, StringComparison.OrdinalIgnoreCase)),
         };
     }
 
-    /// <summary>What a deployment did, in words: a failure says what stopped it (<see cref="DeploymentPresenter.FailedWord"/>).</summary>
-    public static string WordOf(VersionDeployment deployment)
+    // The list's rule for a cell, on one target alone.
+    private static IEnumerable<RunLine> OfTarget(VersionNumber version, DeployTarget target, bool isNamed, IReadOnlyList<VersionDeployment> deployments)
     {
-        ArgumentNullException.ThrowIfNull(deployment);
-        return deployment.State switch
+        if (ReleaseAttempts.Latest(deployments, version, target.Environment) is not { } latest)
         {
-            DeployAttemptState.Succeeded => ReleaseCellViewModel.TextOf(ReleaseCellState.Succeeded),
-            DeployAttemptState.Failed or DeployAttemptState.Canceled => DeploymentPresenter.FailedWord(deployment.Deployment),
-            DeployAttemptState.Running => ReleaseCellViewModel.TextOf(ReleaseCellState.Running),
-            DeployAttemptState.Queued => ReleaseCellViewModel.TextOf(ReleaseCellState.Queued),
-            DeployAttemptState.MayCome => ReleaseCellViewModel.TextOf(ReleaseCellState.MayCome),
-            _ => ReleaseCellViewModel.TextOf(ReleaseCellState.Waiting),
+            yield break;
+        }
+
+        var state = LineReleases.Cell(version, target.Environment, ReleaseAttempts.Attempts(deployments));
+        var told = state == ReleaseCellState.Succeeded
+            ? ReleaseAttempts.Latest(deployments.Where(d => d.State == DeployAttemptState.Succeeded), version, target.Environment)!
+            : latest;
+        var app = isNamed ? target.App : null;
+        yield return new RunLine(app, state, told)
+        {
+            IsPassed = state == ReleaseCellState.Failed && deployments.Any(d =>
+                d.State == DeployAttemptState.Succeeded && d.Version > version && d.Deployment.Time > told.Deployment.Time && Covers(d.Deployment, told.Deployment)),
         };
+        if (!ReferenceEquals(latest, told))
+        {
+            yield return new RunLine(app, ReleaseCellState.Failed, latest) { IsLater = true };
+        }
     }
 
-    /// <summary>The state as a colour: a rejected approval is a decision, not a fault.</summary>
-    public StatusKind Status => State == ReleaseCellState.Failed && Deployment is { } failed
-        ? DeploymentPresenter.FailedStatus(failed.Deployment)
-        : ReleaseCellViewModel.StatusOf(State);
+    // Whether a deployment took every part that another one meant to: "API only" leaves the rest as it was.
+    private static bool Covers(Deployment deployment, Deployment other) =>
+        deployment.OnlyParts is not { Count: > 0 } parts || (other.OnlyParts is { Count: > 0 } meant && meant.All(parts.Contains));
 
     /// <summary>Whether a deployment of it was read there.</summary>
-    public bool Ran => Deployment is not null;
+    public bool Ran => Runs.Count > 0;
 
-    /// <summary>The state in words.</summary>
-    public string Text => State switch
+    /// <summary>The one line a fact's value and note tell of; null when it has several, each with its own time.</summary>
+    private RunLine? Only => Runs is [{ App: null } only] ? only : null;
+
+    /// <summary>The state in words; for several lines, all of them.</summary>
+    public string Text => Ran ? string.Join("; ", Lines.Select(l => l.Text)) : State switch
     {
-        ReleaseCellState.Superseded => "superseded",
         ReleaseCellState.Skipped => "skipped",
         ReleaseCellState.NotInRunsRead => "not in the runs read",
-        ReleaseCellState.Failed when Deployment is { } failed => WordOf(failed),
         _ => ReleaseCellViewModel.TextOf(State),
     };
 
-    /// <summary>
-    /// When: the deployment's finish or start. One that has not started has only its run's queue time, which says nothing of
-    /// how long it has waited, so it is named as that.
-    /// </summary>
-    public string? When => Deployment is not { } told ? null
-        : told.State is DeployAttemptState.Waiting or DeployAttemptState.Queued or DeployAttemptState.MayCome
-            ? $"Run queued {ReleaseDetailViewModel.TimeOf(told.Deployment.QueuedAt)}"
-            : ReleaseDetailViewModel.TimeOf(told.Deployment.Time);
-
-    /// <summary>The state, with its time when another attempt's line follows it.</summary>
-    public string Line => Later is null ? Text : $"{Text}, {When}";
-
-    /// <summary><c>Later attempt: failed, Fri 11 Dec 16:20 UTC</c>, or null.</summary>
-    public string? LaterText => Later is null ? null : $"Later attempt: {WordOf(Later)}, {ReleaseDetailViewModel.TimeOf(Later.Deployment.Time)}";
-
-    /// <summary><see cref="Later"/> as a colour.</summary>
-    public StatusKind LaterStatus => Later is null ? StatusKind.Neutral : DeploymentPresenter.FailedStatus(Later.Deployment);
+    /// <summary>The lines to show, each opening its run.</summary>
+    public IReadOnlyList<EnvironmentRunText> Lines => Only is { } only ? [new(only.Value, only)] : [.. Runs.Select(r => new EnvironmentRunText(r.Line, r))];
 
     /// <summary>When, or why where the state alone does not say it; null for neither.</summary>
-    public string? Note => State switch
+    public string? Note => Only is { } only ? WordText.Capital(string.Join('\n', only.Details))
+        : State == ReleaseCellState.Skipped ? "it went straight to a higher patch"
+        : null;
+}
+
+/// <summary>One line of an environment's fact, as it is shown.</summary>
+/// <param name="Text">Its words.</param>
+/// <param name="Run">What it tells of.</param>
+public sealed record EnvironmentRunText(string Text, RunLine Run)
+{
+    /// <summary>What a click opens.</summary>
+    public string? ToolTip => (Run.Link?.Value as ItemLink)?.ToolTip;
+}
+
+/// <summary>One deployment of the version to one target, as the version pane tells of it.</summary>
+/// <param name="App">The target's app, where its environment has several targets; else null.</param>
+/// <param name="State">The version's state on that target.</param>
+/// <param name="Deployment">The deployment the state tells of: the newest success of a deployed one, else the newest.</param>
+public sealed record RunLine(string? App, ReleaseCellState State, VersionDeployment Deployment)
+{
+    /// <summary>An attempt on the same target after the success the line before it tells of.</summary>
+    public bool IsLater { get; init; }
+
+    /// <summary>Whether a higher version was deployed to the same target after this one failed.</summary>
+    public bool IsPassed { get; init; }
+
+    /// <summary>Its run, which a click opens beside.</summary>
+    public CursorItem? Link { get; init; }
+
+    public string Environment => Deployment.Environment;
+
+    /// <summary><c>Demo</c>, or <c>Demo (web)</c> where the environment has several targets.</summary>
+    public string Place => App is null ? Environment : $"{Environment} ({App})";
+
+    /// <summary>What it did, in words: a failure says what stopped it (<see cref="DeploymentPresenter.FailedWord"/>).</summary>
+    public string Word => State switch
     {
-        ReleaseCellState.Superseded => $"{(When is null ? string.Empty : When + "\n")}a higher version is already deployed",
-        ReleaseCellState.Skipped => "it went straight to a higher patch",
-        _ when IsPassed => $"{When}\na higher version was deployed since",
-        _ when Later is not null => null,
-        _ => When,
+        ReleaseCellState.Failed => DeploymentPresenter.FailedWord(Deployment.Deployment),
+        ReleaseCellState.Superseded => "superseded",
+        _ => ReleaseCellViewModel.TextOf(State),
     };
+
+    /// <summary>The word, and the parts when it left some out: <c>deployed · API only</c>.</summary>
+    public string Value => Deployment.Deployment.PartsNote is { } parts ? $"{Word} · {parts}" : Word;
+
+    /// <summary>The state as a colour: a rejected approval is a decision, not a fault.</summary>
+    public StatusKind Status => State == ReleaseCellState.Failed ? DeploymentPresenter.FailedStatus(Deployment.Deployment) : ReleaseCellViewModel.StatusOf(State);
+
+    /// <summary>
+    /// The deployment's finish or start. One that has not started has only its run's queue time, which says nothing of how
+    /// long it has waited, so it is named as that.
+    /// </summary>
+    public string When => Deployment.State is DeployAttemptState.Waiting or DeployAttemptState.Queued or DeployAttemptState.MayCome
+        ? $"run queued {ReleaseDetailViewModel.TimeOf(Deployment.Deployment.QueuedAt)}"
+        : ReleaseDetailViewModel.TimeOf(Deployment.Deployment.Time);
+
+    /// <summary>When, and why where the word alone does not say it.</summary>
+    public IReadOnlyList<string> Details =>
+        State == ReleaseCellState.Superseded ? [When, "a higher version is already deployed"]
+        : IsPassed ? [When, "a higher version was deployed since"]
+        : [When];
+
+    /// <summary>All of it in one line: <c>web: failed, Fri 11 Dec 16:20 UTC</c>, <c>Later attempt: failed, …</c>.</summary>
+    public string Line
+    {
+        get
+        {
+            var said = $"{Value}, {string.Join(", ", Details)}";
+            return (App, IsLater) switch
+            {
+                (null, false) => said,
+                (null, true) => $"Later attempt: {said}",
+                (_, false) => $"{App}: {said}",
+                _ => $"{App}, later attempt: {said}",
+            };
+        }
+    }
 }
