@@ -21,7 +21,7 @@ dotnet run --project src/DevOpsDeck.App -- --fixtures fixtures/default --view se
 | Argument | Effect |
 |---|---|
 | `--fixtures <folder>` | Answers from `<folder>/manifest.json`; starts connected to its connection. |
-| `--view <page>` | Opens `home`, `pullrequests`, `sprints`, `releases`, `pipelines`, `deployments`, `connect`, `settings`, or `palette` (home with the command palette open). `releases` and `deployments` exist only with the profile sections `fixtures/default` has. |
+| `--view <page>` | Opens `home`, `pullrequests`, `sprints`, `releases`, `pipelines`, `deployments`, `wiki`, `connect`, `settings`, or `palette` (home with the command palette open). `releases` and `deployments` exist only with the profile sections `fixtures/default` has. |
 | `--action <name>[,<name>...]` | Once the page has loaded, starts those actions in order on the selected row (`approve`, `reject`, `autocomplete`, `select-work-item`, `next-state`, `assign-to-me`, `select-pull-request:4809` for the Markdown description, `tab:comments` or `tab:files` for a pull request tab, `reply,comment:Text,preview` for a reply's preview, `open-details` to open the Markdown `<details>` sections shown, `open-beside:workitem:4150` for the side pane, `select-target:orders-api/Test,deploy,check` for the Deploy dialog after its dry run, `person-card` for a person's card, …; the arguments table in `docs/agents/running-and-screenshots.md` lists them all), so a confirm dialog can be screenshot. |
 | `--theme dark\|light\|system` | Overrides the saved theme for this run. |
 | `--screenshot <file.png>` | Renders the window at 1440 x 900 once the page has loaded its data, writes the PNG, exits. |

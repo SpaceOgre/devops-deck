@@ -701,7 +701,7 @@ one environment is confirmed: Redeploy and Roll back have only been answered by 
 - The freeze rule ("the next sprint starts inside this one") and the windows (`freezeWindowDays`, an `x.y.0`'s window
   for earlier patches) are conventions of a release rhythm, not Azure DevOps behaviour.
 
-**Settings › Team profile pick lists** (reads only; see [Settings › Team profile](home-connect-settings.md#settings--team-profile)):
+**Settings › Team profile pick lists** (reads; see [Settings › Team profile](home-connect-settings.md#settings--team-profile)):
 
 - Fields - List (`GET {project}/_apis/wit/fields`): documented, with the project optional and a `{count, value}`
   envelope of `WorkItemField2` (`referenceName`, `name`, `type`, `readOnly`, …); scope `vso.work`. No paging is
