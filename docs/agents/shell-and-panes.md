@@ -352,7 +352,7 @@ the page's map), and `PaneFocusTests`. A new link list in a detail pane: a `Link
 
 The items a pane refers to (a linked work item, a mention, a run) open beside the page instead of in the browser.
 
-The page detail and remote item tabs share the same detail views and show **Updated HH:mm** for the most recent
+The page detail and remote item tabs share the same detail views and show **Read HH:mm** for the most recent
 successful fetch applied to the item. The tooltip includes the local date and explains that independently loaded
 sections can have different fetch times. List-backed items inherit the source's fetch time. Selecting an item, opening
 a local Help topic, and retrying a failed read do not create a new fetch time.

@@ -106,13 +106,10 @@ public static class PipelineListRules
         _ => null,
     };
 
-    /// <summary>Under Run new on a paused pipeline.</summary>
-    public const string PausedRunNewWarning = "Paused: a new run is queued but does not start until the pipeline is resumed in Azure DevOps.";
-
     /// <summary>
     /// Whether Run new applies to <paramref name="pipeline"/>, before anything is read: not for a deploy pipeline
     /// (<see cref="RunPipelineRules.Check"/>), nor for a disabled one (Azure DevOps queues no run of it); a paused one may run,
-    /// with <see cref="PausedRunNewWarning"/>.
+    /// and the pane says that the run will wait (<see cref="QueueStateText"/>).
     /// </summary>
     public static ActionAvailability CheckRunNew(PipelineSummary pipeline, ConnectionProfile profile)
     {

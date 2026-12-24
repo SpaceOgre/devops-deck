@@ -180,7 +180,7 @@ public sealed partial class JobLogViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(UpdatedToolTip))]
     public partial DateTimeOffset? FetchedAt { get; private set; }
 
-    public string UpdatedText => TimeText.Status(FetchedAt, isRefreshing: false, TimeProvider.System);
+    public string UpdatedText => FetchedAt is { } at ? $"Read {at.ToLocalTime().ToString("HH:mm", CultureInfo.InvariantCulture)}" : string.Empty;
 
     public string? UpdatedToolTip => FetchedAt?.ToLocalTime().ToString("g", CultureInfo.CurrentCulture);
 

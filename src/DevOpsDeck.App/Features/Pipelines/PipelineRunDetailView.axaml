@@ -1,7 +1,6 @@
 <!--
-  The detail pane for the selected pipeline run (part of the slice's public contract; the home page shows it): pipeline,
-  run name and id, state and result, branch and commit, who requested it and why, its times, the actions with their
-  shortcuts, then three tabs: Stages (the stages in order with each failed job's first error as plain, selectable text,
+  The detail pane for the selected pipeline run (part of the slice's public contract; the home page shows it): what it is
+  with who, why, where and when, what needs attention first, one row of actions, the facts, then three tabs: Stages (the stages in order with each failed job's first error as plain, selectable text,
   never rendered), Tests and Coverage.
   A run whose only stage is the implicit one (a pipeline whose YAML has no stages) shows "Jobs" instead: the stage's
   line is hidden and what sits under a stage (the nested class) is not indented.
@@ -22,7 +21,7 @@
         </Style>
     </UserControl.Styles>
     <Panel>
-    <!-- The run: its header (state, title, facts, the pull request it validates, the actions) on top, then the tabs
+    <!-- The run: its top (header, what needs attention, actions, facts), then the tabs
          Stages, Tests and Coverage (keys 1–3), each tab scrolling on its own (each run keeps its tab and each tab's place). -->
     <DockPanel Background="{DynamicResource Surface.App}" IsVisible="{Binding !IsLogOpen}">
         <TextBlock DockPanel.Dock="Top" Classes="muted"
@@ -31,82 +30,63 @@
                    IsVisible="{Binding !HasSelection}"
                    Text="Select a pipeline run to see its stages." />
         <c:ReadableWidth DockPanel.Dock="Top" IsVisible="{Binding HasSelection}">
-            <StackPanel Margin="{StaticResource Inset.PaneHeader}" Spacing="{StaticResource Space.6}">
-                <TextBlock Classes="small muted" Text="{Binding Selected.UpdatedText}"
-                           ToolTip.Tip="{Binding Selected.UpdatedToolTip}"
-                           IsVisible="{Binding Selected.UpdatedText, Converter={x:Static StringConverters.IsNotNullOrEmpty}, FallbackValue=False}" />
-                <!-- Header -->
-                <StackPanel Spacing="{StaticResource Space.2}">
-                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+            <StackPanel Margin="{StaticResource Inset.PaneHeader}" Spacing="{StaticResource Space.3}">
+                <c:PaneHeader Kind="{Binding Selected.StateText, FallbackValue={x:Null}}" Id="{Binding Selected.RunName, FallbackValue={x:Null}}"
+                              Title="{Binding Selected.Title, FallbackValue={x:Null}}"
+                              ReadAt="{Binding Selected.ReadAt, FallbackValue={x:Null}}" IsReadOld="{Binding Top.IsReadOld}">
+                    <c:PaneHeader.Leading>
                         <c:StatusDot Status="{Binding Selected.Status, FallbackValue=Neutral}" ShowGlyph="True" />
-                        <TextBlock Classes="secondary" Text="{Binding Selected.StateText}" VerticalAlignment="Center" />
-                        <SelectableTextBlock Classes="mono muted" Text="{Binding Selected.RunName}" VerticalAlignment="Center" />
-                        <SelectableTextBlock Classes="mono muted" Text="{Binding Selected.IdText, StringFormat='#{0}'}" VerticalAlignment="Center" />
+                    </c:PaneHeader.Leading>
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}">
+                        <c:Avatar Person="{Binding Selected.RequestedForPerson, FallbackValue={x:Null}}" />
+                        <SelectableTextBlock Classes="secondary" Text="{Binding Selected.RequestedLine, FallbackValue={x:Null}}" VerticalAlignment="Center" />
                     </StackPanel>
-                    <SelectableTextBlock Classes="heading" Text="{Binding Selected.Title}" TextWrapping="Wrap" />
-                </StackPanel>
+                    <SelectableTextBlock Classes="mono secondary" Text="{Binding Selected.Branch, FallbackValue={x:Null}}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                    <SelectableTextBlock Classes="muted" Text="{Binding Selected.TimesLine, FallbackValue={x:Null}}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                </c:PaneHeader>
 
-                <!-- Facts -->
-                <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="{StaticResource Space.4}" RowSpacing="{StaticResource Space.2}">
-                    <TextBlock Classes="muted" Text="Branch" />
-                    <SelectableTextBlock Grid.Column="1" Classes="mono secondary" Text="{Binding Selected.Branch}" TextWrapping="Wrap" />
-                    <TextBlock Grid.Row="1" Classes="muted" Text="Commit" />
-                    <SelectableTextBlock Grid.Row="1" Grid.Column="1" Classes="secondary" Text="{Binding Selected.CommitLine}" TextWrapping="Wrap"
-                                         IsVisible="{Binding Selected.HasCommit}" />
-                    <TextBlock Grid.Row="1" Grid.Column="1" Classes="muted" Text="Not given" IsVisible="{Binding !Selected.HasCommit}" />
-                    <TextBlock Grid.Row="2" Classes="muted" Text="Requested for" />
-                    <DockPanel Grid.Row="2" Grid.Column="1" HorizontalSpacing="{StaticResource Space.2}">
-                        <c:Avatar DockPanel.Dock="Left" Person="{Binding Selected.RequestedForPerson, FallbackValue={x:Null}}" />
-                        <SelectableTextBlock Classes="secondary" Text="{Binding Selected.RequestedLine}" TextWrapping="Wrap" VerticalAlignment="Center" />
-                    </DockPanel>
-                    <TextBlock Grid.Row="3" Classes="muted" Text="Times" />
-                    <SelectableTextBlock Grid.Row="3" Grid.Column="1" Classes="secondary" Text="{Binding Selected.TimesLine}" TextWrapping="Wrap" />
-                </Grid>
+                <c:AttentionBox Status="{Binding Top.Attention.Box.Status, FallbackValue=Neutral}" Title="{Binding Top.Attention.Box.Title, FallbackValue={x:Null}}"
+                                Detail="{Binding Top.Attention.Box.Detail, FallbackValue={x:Null}}" Subject="{Binding Selected.IdText, FallbackValue={x:Null}}">
+                    <Button Content="{Binding Top.Attention.ButtonText, FallbackValue={x:Null}}" Command="{Binding Top.ShowCauseCommand}"
+                            IsVisible="{Binding Top.Attention.ButtonText, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}" />
+                </c:AttentionBox>
 
-                <!-- The pull request a pull request run validates: a link (j/k and Enter, a click: beside; Shift+Enter, Ctrl+click: the run in the browser). -->
-                <StackPanel IsVisible="{Binding Selected.PullRequestLink, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}">
-                    <c:SectionHeader Title="Pull request" />
-                    <Separator />
-                    <c:LinkButton DataContext="{Binding Selected.PullRequestLink, FallbackValue={x:Null}}" x:DataType="pl:ItemLinkRow" Classes="ghost" Classes.link-cursor="{Binding IsCursor}" Click="OnLinkClick"
-                                      AutomationProperties.Name="{Binding ToolTip}" ToolTip.Tip="{Binding ToolTip}"
-                                      HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                                      Padding="0" BorderThickness="0" Height="{StaticResource Size.Row}">
-                            <c:TitleFirstRowPanel Spacing="{StaticResource Space.2}" MinimumMetadataWidth="{StaticResource Size.Row.Compact}" Background="Transparent">
-                                <c:GlyphIcon c:TitleFirstRowPanel.Role="Leading" Data="{Binding IconKey, Converter={x:Static design:ResourceGeometryConverter.Instance}}" />
-                                <TextBlock c:TitleFirstRowPanel.Role="Title" Classes="small secondary" Text="{Binding Note}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                                <TextBlock c:TitleFirstRowPanel.Role="Id" Classes="small mono" Text="{Binding Label}" VerticalAlignment="Center" />
-                            </c:TitleFirstRowPanel>
-                        </c:LinkButton>
-                </StackPanel>
+                <!-- One row, then More. The first button's wording follows the run ("Retry stage" on a run a check stopped), so it
+                     binds the command and the descriptor apart; while the run goes, Cancel is first. Each asks before it sends. -->
+                <c:ActionRow Subject="{Binding Selected.IdText, FallbackValue={x:Null}}" More="{Binding Top.More}" Note="{Binding Top.Note}" Reason="{Binding Top.Reason}">
+                    <c:ActionButton Classes="primary" Command="{Binding RerunFailedJobsAction.Command}" Action="{Binding RerunAction}"
+                                    c:ActionRow.IsOffered="{Binding !IsActive}" />
+                    <c:ActionButton Classes="danger-text" For="{Binding CancelAction}" c:ActionRow.IsOffered="{Binding IsActive}" />
+                    <c:ActionButton For="{Binding RunNewAction}" c:ActionRow.Leaves="1" />
+                </c:ActionRow>
 
-                <!-- Actions: each goes through the confirm dialog, except Open. -->
-                <StackPanel Spacing="{StaticResource Space.2}">
-                    <WrapPanel ItemSpacing="{StaticResource Space.2}" LineSpacing="{StaticResource Space.2}">
-                        <!-- Its wording follows the run ("Retry stage" on a run a check stopped), so it binds the command and the descriptor apart. -->
-                        <c:ActionButton Classes="primary" Command="{Binding RerunFailedJobsAction.Command}" IsVisible="{Binding !IsActive}"
-                                        Action="{Binding RerunAction}" />
-                        <c:ActionButton Classes="danger" For="{Binding CancelAction}" IsVisible="{Binding IsActive}" />
-                        <c:ActionButton Classes="ghost" For="{Binding RunNewAction}" />
-                        <c:ActionButton Classes="ghost" For="{Binding OpenAction}" />
-                        <Button Classes="ghost" Content="Send to Claude..." Command="{Binding SendToClaudeCommand}" IsVisible="{Binding CanSendToClaude}" />
-                    </WrapPanel>
-                    <TextBlock Classes="small muted" Text="{Binding UnavailableReason}" TextWrapping="Wrap"
-                               IsVisible="{Binding UnavailableReason, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                    <!-- Run new on a deploy pipeline: "Use Deploy on the Deployments page". -->
-                    <TextBlock Classes="small muted" Text="{Binding RunNewAction.UnavailableReason}" TextWrapping="Wrap"
-                               IsVisible="{Binding RunNewAction.UnavailableReason, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                    <TextBlock Classes="small muted" Text="{Binding RerunPreparing}" TextWrapping="Wrap"
-                               IsVisible="{Binding RerunPreparing, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                    <TextBlock Classes="small muted" Text="{Binding RunNewPreparing}" TextWrapping="Wrap"
-                               IsVisible="{Binding RunNewPreparing, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                </StackPanel>
+                <c:FactsGrid>
+                    <!-- The pull request the run validates: j/k and Enter, a click: beside; Shift+Enter, Ctrl+click: the run in the browser. -->
+                    <c:Fact Label="Pull request" Content="{Binding Selected.PullRequestLink, FallbackValue={x:Null}}">
+                        <c:Fact.ContentTemplate>
+                            <DataTemplate x:DataType="pl:ItemLinkRow">
+                                <c:LinkButton Classes="ghost" Classes.link-cursor="{Binding IsCursor}" Click="OnLinkClick"
+                                              AutomationProperties.Name="{Binding ToolTip}" ToolTip.Tip="{Binding ToolTip}"
+                                              HorizontalAlignment="Left" Padding="0" BorderThickness="0">
+                                    <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="{StaticResource Space.1}">
+                                        <c:GlyphIcon Data="{Binding IconKey, Converter={x:Static design:ResourceGeometryConverter.Instance}}" />
+                                        <TextBlock Grid.Column="1" Classes="mono" Text="{Binding Label}" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="2" Classes="secondary" Text="{Binding Note}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                    </Grid>
+                                </c:LinkButton>
+                            </DataTemplate>
+                        </c:Fact.ContentTemplate>
+                    </c:Fact>
+                    <c:Fact Label="Commit" Text="{Binding Top.Commit}" />
+                    <c:Fact Label="Build id" Text="{Binding Selected.IdText, FallbackValue={x:Null}}" />
+                </c:FactsGrid>
             </StackPanel>
         </c:ReadableWidth>
 
-        <!-- The tabs, as the pull request pane's: "Tests 6 failed" (the count in the failed tone) or "Tests 1,102", "Coverage 77.3 %";
+        <!-- The tabs, as the pull request pane's: "Stages 3" ("Jobs 2" for a run without stages), "Tests 6 failed" (the count in the failed tone) or "Tests 1,102", "Coverage 77.3 %";
              plain while unread, while the run is running or when nothing was published. -->
         <c:TabBar x:Name="Tabs" DockPanel.Dock="Top" Margin="{StaticResource Inset.PaneTabs}" IsVisible="{Binding HasSelection}">
-            <c:TabBarItem Title="Stages" Shortcut="1" IsSelected="{Binding IsStagesTab}"
+            <c:TabBarItem Title="{Binding Selected.SectionTitle, FallbackValue=Stages}" Shortcut="1" Count="{Binding Top.StagesCount}" IsSelected="{Binding IsStagesTab}"
                           Command="{Binding SelectTabCommand}" CommandParameter="stages" />
             <c:TabBarItem Title="Tests" Shortcut="2" Count="{Binding Tests.TestsTab.Count}" IsCountFailed="{Binding Tests.TestsTab.IsFailed}"
                           CountDescription="{Binding Tests.TestsTab.Description}" IsSelected="{Binding IsTestsTab}"
@@ -118,16 +98,11 @@
 
         <Panel IsVisible="{Binding HasSelection}">
             <DockPanel IsVisible="{Binding IsStagesTab}">
-                <c:ReadableWidth DockPanel.Dock="Top" Margin="{StaticResource Inset.PaneBody}">
-                    <c:SectionHeader Title="{Binding Selected.SectionTitle, FallbackValue=Stages}"
-                                     Count="{Binding Selected.SectionCount, StringFormat={}{0}, FallbackValue=''}">
-                        <c:SectionHeader.Trailing>
-                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}" IsVisible="{Binding HasFoldableJobs}">
-                                <Button Classes="ghost" Content="Expand all" Command="{Binding ExpandAllJobsCommand}" />
-                                <Button Classes="ghost" Content="Collapse all" Command="{Binding CollapseAllJobsCommand}" />
-                            </StackPanel>
-                        </c:SectionHeader.Trailing>
-                    </c:SectionHeader>
+                <c:ReadableWidth DockPanel.Dock="Top" Margin="{StaticResource Inset.PaneTabs}" IsVisible="{Binding HasFoldableJobs}">
+                    <DockPanel HorizontalSpacing="{StaticResource Space.1}">
+                        <Button DockPanel.Dock="Right" Classes="ghost" Content="Collapse all" Command="{Binding CollapseAllJobsCommand}" />
+                        <Button Classes="ghost" Content="Expand all" Command="{Binding ExpandAllJobsCommand}" HorizontalAlignment="Right" />
+                    </DockPanel>
                 </c:ReadableWidth>
             <ScrollViewer x:Name="StagesScroll">
                 <c:ReadableWidth>

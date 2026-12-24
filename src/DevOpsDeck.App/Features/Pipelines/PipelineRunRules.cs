@@ -203,13 +203,9 @@ public static partial class PipelineRunRules
                 : (shown ?? RunningJob(stage)?.Name) is { } running ? (running, BadgeTone.Running) : (string.Empty, BadgeTone.Neutral);
         }
 
-        return stage.StoppedBy switch
-        {
-            null => (shown ?? FirstFailedJob(stage)) is { } failed ? (failed, BadgeTone.Failed) : (string.Empty, BadgeTone.Neutral),
-            { Outcome: StageCheckOutcome.ApprovalRejected } => (shown is null ? "Rejected" : $"{shown} rejected", BadgeTone.Neutral),
-            { Outcome: StageCheckOutcome.ApprovalTimedOut } => (shown is null ? "Approval timed out" : $"{shown}: approval timed out", BadgeTone.Waiting),
-            _ => (shown is null ? "Check failed" : $"{shown}: check failed", BadgeTone.Waiting),
-        };
+        return stage.StoppedBy is { } check ? (RunAttention.StoppedText(shown, check), stage.IsRejected ? BadgeTone.Neutral : BadgeTone.Waiting)
+            : (shown ?? FirstFailedJob(stage)) is { } failed ? (failed, BadgeTone.Failed)
+            : (string.Empty, BadgeTone.Neutral);
     }
 
     /// <summary>

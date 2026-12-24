@@ -257,7 +257,7 @@ public class PipelinesViewTests
         await page.WhenLoadedAsync();
         before = fixtures.Requests.Count;
         await Assert.That(detail.RunNewAction.UnavailableReason).IsEqualTo("Disabled in Azure DevOps: it queues no run until the pipeline is enabled again there.");
-        await Assert.That(detail.RunNewWarning).IsNull();
+        await Assert.That(detail.Attention!.Status).IsEqualTo(StatusKind.Neutral);
         await Assert.That(page.StartAction(PipelineListActions.RunNew.Name)).IsFalse();
         await Assert.That(page.StartAction(ProjectPipelineRunPanel.RunPipelineAction + "45")).IsFalse();
         await Assert.That(test.Services.Actions.Pending).IsNull();
@@ -266,8 +266,7 @@ public class PipelinesViewTests
         // web Nightly (52), paused: the pane says what that means and Run new warns; it reads it and opens at its default branch.
         await Assert.That(page.StartAction(PipelineListPanel.SelectAction + "52")).IsTrue();
         await page.WhenLoadedAsync();
-        await Assert.That(detail.QueueStateText).IsEqualTo("Paused: new runs are queued but do not start until the pipeline is resumed.");
-        await Assert.That(detail.RunNewWarning).IsEqualTo(PipelineListRules.PausedRunNewWarning);
+        await Assert.That(detail.Attention).IsEqualTo(new PaneAttention(StatusKind.Waiting, "Paused: new runs are queued but do not start until the pipeline is resumed."));
         await Assert.That(detail.RunNewAction.CanRun).IsTrue();
         await Assert.That(page.StartAction(PipelineListActions.RunNew.Name)).IsTrue();
         await page.WhenLoadedAsync();

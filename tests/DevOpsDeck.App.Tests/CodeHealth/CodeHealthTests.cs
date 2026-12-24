@@ -35,7 +35,7 @@ public sealed partial class CodeHealthTests
         ["BacklogBoard"] = 1250,
         ["WorkItemDetailViewModel"] = 1300,
         ["DeploymentsForm"] = 1175,
-        ["PipelineRunDetailViewModel"] = 1125,
+        ["PipelineRunDetailViewModel"] = 1100,
         ["PlanBoard"] = 1100,
         ["PipelineRunRules"] = 1075,
         ["FileDiffViewModel"] = 1050,
