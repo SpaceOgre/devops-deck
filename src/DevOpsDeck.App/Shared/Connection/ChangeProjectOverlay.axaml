@@ -26,7 +26,7 @@
                     <DataTemplate x:DataType="connection:ChangeProjectViewModel">
                         <Grid RowDefinitions="Auto,*,Auto" RowSpacing="{StaticResource Space.4}">
                             <StackPanel Spacing="{StaticResource Space.2}">
-                                <TextBlock Classes="large title" Text="Change the project or team" />
+                                <TextBlock Classes="large title" Text="{Binding Title}" />
                                 <TextBlock Classes="secondary" Text="Only what this app shows. Nothing is changed in Azure DevOps." TextWrapping="Wrap" />
                             </StackPanel>
                             <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
@@ -51,6 +51,16 @@
                                         <TextBlock Classes="small secondary" Text="Reading the teams…" VerticalAlignment="Center" />
                                     </StackPanel>
                                     <c:ErrorBanner Text="{Binding Error}" />
+                                    <StackPanel Spacing="{StaticResource Space.1}" IsVisible="{Binding Adds}">
+                                        <TextBlock Classes="small secondary" Text="Show" />
+                                        <c:ChoiceButtons HorizontalAlignment="Left">
+                                            <c:ChoiceButton Title="{x:Static connection:FollowText.Everything}" IsSelected="{Binding ShowsEverything}"
+                                                            Command="{Binding ShowCommand}" CommandParameter="{x:Static connection:ProjectFollow.Everything}" />
+                                            <c:ChoiceButton Title="{x:Static connection:FollowText.WhatNeedsMe}" IsSelected="{Binding ShowsWhatNeedsMe}"
+                                                            Command="{Binding ShowCommand}" CommandParameter="{x:Static connection:ProjectFollow.WhatNeedsMe}" />
+                                        </c:ChoiceButtons>
+                                        <TextBlock Classes="small muted" Text="{Binding FollowNote}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                                    </StackPanel>
                                     <StackPanel Spacing="{StaticResource Space.2}" IsVisible="{Binding AsksAboutProfile}">
                                         <TextBlock Text="{Binding ProfileQuestion}" TextWrapping="Wrap" />
                                         <c:ChoiceButtons HorizontalAlignment="Left">
@@ -66,7 +76,7 @@
                             </ScrollViewer>
                             <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{StaticResource Space.2}">
                                 <Button Content="Cancel" Command="{Binding CancelCommand}" />
-                                <Button Classes="primary" Content="Change" Command="{Binding ApplyCommand}" />
+                                <Button Classes="primary" Content="{Binding ApplyText}" Command="{Binding ApplyCommand}" />
                             </StackPanel>
                         </Grid>
                     </DataTemplate>

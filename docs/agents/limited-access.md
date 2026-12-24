@@ -26,9 +26,10 @@ pages and blocks, not one with errors. The root [AGENTS.md](../../AGENTS.md) rul
 
 ## What is kept, and asked again
 
-`AccessSettings` (`access` in `settings.json`) holds, for one organisation, project and person: the refused areas and when,
+`AccessSettings` (`access` in `settings.json`, and `moreAccess` for the projects beside the first) holds, for one organisation, project and person: the refused areas and when,
 what is shown anyway, and for which areas home's line was closed. It is a state beside the user's own `pages`, which it
-never changes. A refusal that could not be saved waits for the next read that ends. Another connection does not read it, nor does [another project](projects.md#adding-and-removing-a-project) of the same one, and Disconnect removes it. The log names the area only.
+never changes. A refusal that could not be saved waits for the next read that ends. Another connection does not read it. Each [project](projects.md#adding-and-removing-a-project) has its own, and one that refuses
+leaves nothing of another out. Disconnect removes all. The log names the area only.
 
 With nothing refused `AccessKeeper` sends nothing. Otherwise it sends **one request per refused area** at each start after
 the first frame, when the token or connection changes, and on "Check again". An area that answers is back at once; no
@@ -56,6 +57,7 @@ follows the settings while it is held:
   is being read stays. One line (`LeftOutLine`) names what is left out, not what the user turned off; Why? opens
   Settings › Pages, and the × hides it until the set changes. With every block left out and the line closed, one muted
   text says why home is empty (`MyWorkViewModel.AllLeftOut`).
+- **With several projects** the pages follow the first one, home's blocks each its own project, and the line names the project.
 - **Settings › Pages**: a row left out says why and when, with Show anyway in place of its switch. The page then shows with
   its normal error, and "Leave out" undoes it. Check again shows only while something is refused, and
   its row names every refused area, also one that no row shows (the approvals with their block turned off).

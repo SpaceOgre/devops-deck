@@ -2,6 +2,7 @@ using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DevOpsDeck.App.Shared.Actions;
+using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Panes;
 using DevOpsDeck.App.Shared.Settings;
 using DevOpsDeck.App.Shell;
@@ -82,6 +83,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IActionPage, I
         About = new AboutSettingsViewModel(services, navigator);
         Profile.PropertyChanged += OnProfileChanged;
         services.Settings.Changed += OnSettingsChanged;
+        services.Connection.ProjectsChanged += OnProjectsChanged;
         services.Connection.PropertyChanged += OnConnectionChanged;
     }
 
@@ -381,8 +383,12 @@ public sealed partial class SettingsViewModel : ObservableObject, IActionPage, I
         Notifications.Dispose();
         About.Dispose();
         _services.Settings.Changed -= OnSettingsChanged;
+        _services.Connection.ProjectsChanged -= OnProjectsChanged;
         _services.Connection.PropertyChanged -= OnConnectionChanged;
     }
+
+    // What another project refuses is named with it.
+    private void OnProjectsChanged(object? sender, ActiveConnection? removed) => Pages?.Read();
 
     private bool StartConnectionAction(string name)
     {
@@ -409,6 +415,18 @@ public sealed partial class SettingsViewModel : ObservableObject, IActionPage, I
         {
             Tab = SettingsTab.Connection;
             Started = Connection.ChangeProjectAsync();
+            return true;
+        }
+
+        if (Is(name, ConnectionSettingsViewModel.AddProjectActionName))
+        {
+            Tab = SettingsTab.Connection;
+            if (!Connection.Projects.CanAdd)
+            {
+                return false;
+            }
+
+            Started = Connection.Projects.AddAsync();
             return true;
         }
 

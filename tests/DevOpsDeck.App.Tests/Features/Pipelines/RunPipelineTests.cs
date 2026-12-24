@@ -70,7 +70,7 @@ public class RunPipelineTests
         await Assert.That(pipeline.LastResult!.Message).IsEqualTo("Started orders-api CI run 20261214.9 (run 9170) at feature/retry-policy.");
 
         // The new run opens beside at once.
-        await Assert.That(opener.Opened).IsEquivalentTo([PipelineRunItemTab.RefOf(9170)]);
+        await Assert.That(opener.Opened).IsEquivalentTo([PipelineRunItemTab.RefOf(9170, fixtures.Connection.ProjectId)]);
     }
 
     [Test]

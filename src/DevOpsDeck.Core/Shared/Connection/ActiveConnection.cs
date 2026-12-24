@@ -76,7 +76,7 @@ public sealed class ActiveConnection
     public Guid TeamId { get; }
 
     /// <summary>How much of the project the app shows; everything for the project connected first.</summary>
-    public ProjectFollow Follow { get; init; }
+    public ProjectFollow Follow { get; internal set; }
 
     /// <summary>
     /// Whether it is the project connected first. What was stored without a project, by a version from before there could be

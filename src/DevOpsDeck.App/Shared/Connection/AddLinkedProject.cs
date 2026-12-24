@@ -9,17 +9,19 @@ using DevOpsDeck.AzureDevOps;
 namespace DevOpsDeck.App.Shared.Connection;
 
 /// <summary>
-/// "Add this project": what the notice offers after a link to an item of another project of the organisation, which the app
+/// Adding a project beside the first and removing it, for Settings › Connection, the palette, and "Add this project": what the notice offers after a link to an item of another project of the organisation, which the app
 /// does not work with, opened in the browser. Such an item is never read here with another project's rules; once its project
 /// is added it opens beside. Local settings only: the projects and the project's teams are read, nothing is changed in Azure DevOps.
 /// </summary>
-public sealed class AddLinkedProject(ConnectionService connection, ActionPipeline actions)
+public sealed class AddLinkedProject(ConnectionService connection, ActionPipeline actions, IReadOnlyList<IUnsentDraft>? drafts = null)
 {
     /// <summary>The button's text.</summary>
     public const string Label = "Add this project";
 
     private readonly ConnectionService _connection = connection ?? throw new ArgumentNullException(nameof(connection));
     private readonly ActionPipeline _actions = actions ?? throw new ArgumentNullException(nameof(actions));
+
+    private readonly IReadOnlyList<IUnsentDraft> _drafts = drafts ?? [];
 
     /// <summary>The last adding or its Undo, for tests to wait on.</summary>
     public Task Running { get; private set; } = Task.CompletedTask;
@@ -99,7 +101,7 @@ public sealed class AddLinkedProject(ConnectionService connection, ActionPipelin
                 if (!string.Equals(there.Project, project.Name, StringComparison.OrdinalIgnoreCase))
                 {
                     Fail($"{project.Name} is your project {there.Project}, renamed in Azure DevOps since. To use its new name here, "
-                        + (there.IsFirst ? "connect to it again in Settings." : "remove it in the palette, then add it from a link again."));
+                        + (there.IsFirst ? "connect to it again in Settings." : "remove it in Settings › Connection, then add it again."));
                 }
                 else if (_actions.LastResult is null)
                 {
@@ -124,32 +126,59 @@ public sealed class AddLinkedProject(ConnectionService connection, ActionPipelin
         }
 
         // The lighter way to follow it: a link to one item says nothing of wanting its sprints and deployments.
+        if (ReferenceEquals(current, _connection.Primary))
+        {
+            Add(project, team, ProjectFollow.WhatNeedsMe);
+        }
+        else
+        {
+            Fail($"{project.Name} was not added: your projects changed meanwhile.");
+        }
+    }
+
+    /// <summary>Works with <paramref name="project"/> too, and says so with Undo; or says why it was not added. Whether it was.</summary>
+    public bool Add(ConnectOption project, ConnectOption team, ProjectFollow follow)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        ArgumentNullException.ThrowIfNull(team);
         ActiveConnection? added;
         try
         {
-            added = ReferenceEquals(current, _connection.Primary)
-                ? _connection.AddProject(SavedProject.Create(project.Name, project.Id, team.Name, team.Id, ProjectFollow.WhatNeedsMe, null))
-                : null;
+            added = _connection.AddProject(SavedProject.Create(project.Name, project.Id, team.Name, team.Id, follow, null));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Fail($"{project.Name} was not added: the settings could not be saved.");
-            return;
+            return false;
         }
 
         if (added is null)
         {
             Fail($"{project.Name} was not added: your projects changed meanwhile.");
-            return;
+            return false;
         }
 
         Report(added.Project, () => _actions.ReportLocal(
-            $"Added {added.Project}, with the team {added.Team}. A link to one of its items, pasted in the palette, opens here now. The palette can also remove the project later.",
+            $"Added {added.Project}, with the team {added.Team}. My work shows it, and a link to one of its items opens here. Change or remove it in Settings › Connection.",
             () => Running = RemoveAsync(added)));
+        return true;
     }
 
     private async Task RemoveAsync(ActiveConnection added)
     {
+        if (FirstNow(added) is { } first)
+        {
+            Fail(first);
+            return;
+        }
+
+        if (UnsentIn(added).Count > 0)
+        {
+            // Something was typed in it since: it asks, as any other way to remove it does.
+            await RemoveAfterAskingAsync(added);
+            return;
+        }
+
         if (await ProblemOfRemovingAsync(added) is { } problem)
         {
             Fail(problem);
@@ -162,15 +191,34 @@ public sealed class AddLinkedProject(ConnectionService connection, ActionPipelin
     // What could not be done, in a sentence, or null.
     private async Task<string?> ProblemOfRemovingAsync(ActiveConnection added)
     {
+        if (FirstNow(added) is { } first)
+        {
+            return first;
+        }
+
         try
         {
-            return await _connection.RemoveProjectAsync(added.Key);
+            var unsent = UnsentIn(added);
+            var problem = await _connection.RemoveProjectAsync(added.Key);
+            foreach (var draft in unsent)
+            {
+                draft.DiscardIn(added.Organization.BaseUri, added.ProjectId);
+            }
+
+            return problem;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             return $"{added.Project} was not removed: the settings could not be saved.";
         }
     }
+
+    // It changed places with the first project since: that one is not removed this way.
+    private string? FirstNow(ActiveConnection added) => _connection.Primary?.Key == added.Key
+        ? $"{added.Project} was not removed: it is your first project now. Settings › Connection changes which one is." : null;
+
+    private List<IUnsentDraft> UnsentIn(ActiveConnection project) =>
+        [.. _drafts.Where(d => d.UnsentIn(project.Organization.BaseUri, project.ProjectId) is not null)];
 
     /// <summary>The projects that can be removed: all but the first, which Disconnect or another connection ends.</summary>
     public IEnumerable<ActiveConnection> Removable => _connection.Projects.Where(p => !p.IsFirst);
@@ -186,10 +234,11 @@ public sealed class AddLinkedProject(ConnectionService connection, ActionPipelin
     {
         ArgumentNullException.ThrowIfNull(added);
         var profile = added.Profile == ConnectionProfile.None ? string.Empty : ", its team profile";
+        var typed = string.Concat(UnsentIn(added).Select(d => $"What you typed goes too: {d.UnsentIn(added.Organization.BaseUri, added.ProjectId)}. "));
         return _actions.RunAsync(ActionRequest.ForLocalChoice(
             $"Remove {added.Project} from this app?",
             $"Its open tabs close, and what the app keeps of it is deleted from this computer: its stored lists{profile} and which of its runs you hid. "
-                + "Your draft comments stay. Nothing changes in Azure DevOps, and a link to one of its items lets you add it again.",
+                + typed + "Your draft comments stay. Nothing changes in Azure DevOps, and a link to one of its items lets you add it again.",
             $"{added.Organization.Name} · {added.Project} · {added.Team}",
             "Remove",
             async _ =>

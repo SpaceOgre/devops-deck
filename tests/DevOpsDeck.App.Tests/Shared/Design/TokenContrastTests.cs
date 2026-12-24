@@ -116,6 +116,12 @@ public class TokenContrastTests
         yield return ("Text.Primary", "Surface.Hover");
         yield return ("Text.Primary", "Surface.Selected");
 
+        // A CountPill's number: on the panel, hovered and chosen.
+        foreach (var fill in new[] { "Surface.App", "Surface.Panel", "Surface.Hover", "Surface.Selected" })
+        {
+            yield return ("Status.Waiting.Foreground", fill);
+        }
+
         // An avatar's initials on its neutral circle.
         yield return ("Avatar.Foreground", "Avatar.Background");
 

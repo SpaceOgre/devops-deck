@@ -913,6 +913,55 @@
         </Style>
     </ControlTheme>
 
+    <!-- CountPill: a choice with how much waits in it; the chosen one has a fill and an outline of its own. -->
+    <ControlTheme x:Key="{x:Type c:CountPill}" TargetType="c:CountPill">
+        <Setter Property="Foreground" Value="{DynamicResource Text.Secondary}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Border.Default}" />
+        <Setter Property="Height" Value="{StaticResource Size.Row.Compact}" />
+        <Setter Property="Padding" Value="{StaticResource Inset.Control}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="ClipToBounds" Value="False" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Panel>
+                    <Border Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{StaticResource Edge.All}"
+                            CornerRadius="{StaticResource Radius.Pill}">
+                        <c:PriorityRowPanel Spacing="{StaticResource Space.2}" Margin="{TemplateBinding Padding}" VerticalAlignment="Center">
+                            <TextBlock c:PriorityRowPanel.GiveWay="1" c:PriorityRowPanel.Minimum="0" c:PriorityRowPanel.Drops="False"
+                                       Text="{TemplateBinding Text}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                            <TextBlock Text="{TemplateBinding Count}" Classes="small" FontWeight="SemiBold" Foreground="{DynamicResource Status.Waiting.Foreground}"
+                                       IsVisible="{TemplateBinding Count, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" VerticalAlignment="Center" />
+                            <c:GlyphIcon Name="PART_Incomplete" Data="{StaticResource Icon.Info}" Foreground="{DynamicResource Status.Waiting.Foreground}"
+                                         IsVisible="{TemplateBinding IsIncomplete}" VerticalAlignment="Center" />
+                        </c:PriorityRowPanel>
+                    </Border>
+                    <Border Name="PART_FocusRing"
+                            Margin="{StaticResource Inset.FocusRing}"
+                            BorderThickness="{StaticResource Size.FocusRing}"
+                            BorderBrush="{DynamicResource FocusRing}"
+                            CornerRadius="{StaticResource Radius.Pill}"
+                            IsHitTestVisible="False"
+                            IsVisible="False" />
+                </Panel>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:pointerover, ^.preview-hover">
+            <Setter Property="Foreground" Value="{DynamicResource Text.Primary}" />
+            <Setter Property="Background" Value="{DynamicResource Surface.Hover}" />
+        </Style>
+        <Style Selector="^:selected">
+            <Setter Property="Foreground" Value="{DynamicResource Text.Primary}" />
+            <Setter Property="Background" Value="{DynamicResource Surface.Selected}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Accent.Hover}" />
+        </Style>
+        <Style Selector="^:focus-visible /template/ Border#PART_FocusRing, ^.preview-focus /template/ Border#PART_FocusRing">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+    </ControlTheme>
+
     <!-- SideMenu: a page's menu at its left, items under muted headings; one Tab stop. -->
     <ControlTheme x:Key="{x:Type c:SideMenu}" TargetType="c:SideMenu">
         <Setter Property="Focusable" Value="False" />

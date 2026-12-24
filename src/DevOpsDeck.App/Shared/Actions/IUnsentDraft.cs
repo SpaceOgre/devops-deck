@@ -24,6 +24,14 @@ public interface IUnsentDraft
     /// <summary>Whether it is what one person typed, so it goes when another person signs in to the same project.</summary>
     bool IsPersonal => false;
 
+    /// <summary>What of it is of the project, in words, or null: it is lost when the app stops working with that project.</summary>
+    string? UnsentIn(Uri organization, Guid projectId) => null;
+
+    /// <summary>Drops what is of one project, without sending anything.</summary>
+    void DiscardIn(Uri organization, Guid projectId)
+    {
+    }
+
     /// <summary>Drops it, without sending anything.</summary>
     void Discard();
 

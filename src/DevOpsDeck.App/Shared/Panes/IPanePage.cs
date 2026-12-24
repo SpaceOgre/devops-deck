@@ -75,6 +75,15 @@ public interface IPanePage
     /// any pane; null (the default) for a page with one view.
     /// </summary>
     PageViews? Views => null;
+
+    /// <summary>
+    /// How many choices the page has of which projects it shows (all of them, and each alone): Alt+1 and up choose one from
+    /// any pane, but not from a text box (Option with a digit types on a Mac). 0 (the default) for a page of one project.
+    /// </summary>
+    int ProjectChoices => 0;
+
+    /// <summary>Makes choice <paramref name="number"/> (from 1) of <see cref="ProjectChoices"/>; false when there is none.</summary>
+    bool ChooseProject(int number) => false;
 }
 
 /// <summary>The openable links of a detail pane, walked by a cursor (j/k) and opened with Enter.</summary>

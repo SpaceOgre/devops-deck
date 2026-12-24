@@ -30,31 +30,45 @@ public sealed record AccessSettings(
 {
     private static readonly AccessSettings _none = new(string.Empty, Guid.Empty, null);
 
-    /// <summary>What is known for the connection <paramref name="settings"/> hold: nothing without one, or when it is of another.</summary>
+    /// <summary>What is known for the first project of the connection <paramref name="settings"/> hold: nothing without one.</summary>
     public static AccessSettings Of(AppSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
-        if (settings.Connection is not { } connection)
-        {
-            return _none;
-        }
-
-        return settings.Access is { } access
-            && access.ProjectId == connection.ProjectId
-            && string.Equals(access.OrganizationUrl, connection.OrganizationUrl, StringComparison.OrdinalIgnoreCase)
-            && (access.UserId is null || connection.UserId is null || access.UserId == connection.UserId)
-                ? access
-                : _none with { OrganizationUrl = connection.OrganizationUrl, ProjectId = connection.ProjectId, UserId = connection.UserId };
+        return settings.Connection is { } connection ? Of(settings, connection, connection.ProjectId) : _none;
     }
 
-    /// <summary>
-    /// <see cref="Of(AppSettings)"/> for <paramref name="project"/>: nothing when that is another project than the one it is
-    /// known of. What one project refuses says nothing of the next.
-    /// </summary>
+    /// <summary>What is known for <paramref name="project"/>, the first or one beside it: what one project refuses says nothing of the next.</summary>
     public static AccessSettings Of(AppSettings settings, ProjectKey project)
     {
+        ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(project);
-        return Of(settings) is { } known && known.ProjectId == project.ProjectId ? known : _none;
+        return settings.Connection is { } connection ? Of(settings, connection, project.ProjectId) : _none;
+    }
+
+    private static AccessSettings Of(AppSettings settings, SavedConnection connection, Guid project) =>
+        All(settings).FirstOrDefault(access =>
+            access.ProjectId == project
+            && string.Equals(access.OrganizationUrl, connection.OrganizationUrl, StringComparison.OrdinalIgnoreCase)
+            && (access.UserId is null || connection.UserId is null || access.UserId == connection.UserId))
+        ?? _none with { OrganizationUrl = connection.OrganizationUrl, ProjectId = project, UserId = connection.UserId };
+
+    private static IEnumerable<AccessSettings> All(AppSettings settings) =>
+        [.. new[] { settings.Access }.Concat(settings.MoreAccess ?? []).OfType<AccessSettings>()];
+
+    /// <summary><paramref name="settings"/> with <paramref name="access"/> in place of what was known for its project; what is known of a project not worked with goes.</summary>
+    public static AppSettings Keep(AppSettings settings, AccessSettings access)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        ArgumentNullException.ThrowIfNull(access);
+        if (settings.Connection is not { } connection)
+        {
+            return settings;
+        }
+
+        var listed = (connection.MoreProjects ?? []).OfType<SavedProject>().Select(p => p.ProjectId).Append(connection.ProjectId).ToHashSet();
+        List<AccessSettings> kept = [.. All(settings).Where(a => a.ProjectId != access.ProjectId).Append(access).Where(a => listed.Contains(a.ProjectId)).DistinctBy(a => a.ProjectId)];
+        List<AccessSettings> others = [.. kept.Where(a => a.ProjectId != connection.ProjectId)];
+        return settings with { Access = kept.Find(a => a.ProjectId == connection.ProjectId), MoreAccess = others.Count == 0 ? null : others };
     }
 
     public static string PageKey(string page) => "page/" + page;

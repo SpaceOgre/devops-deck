@@ -52,14 +52,14 @@ public class ApprovalNewsTests
         await news.WhenReadAsync();
         await Assert.That(contents.Read).IsEmpty();
 
-        contents.IsLeftOut = true;
+        contents.Refused = true;
         visibility.IsWindowVisible = true;
         await news.WhenReadAsync();
         await Assert.That(contents.Read).IsEmpty();
         await Assert.That(news.ReadAgain(0)).IsFalse();
         await Assert.That(news.Line!).Contains("refused to show the repositories");
 
-        contents.IsLeftOut = false;
+        contents.Refused = false;
         news.IsShown = true;
         await news.WhenReadAsync();
         await Assert.That(contents.Read.Count).IsEqualTo(1);
@@ -159,7 +159,9 @@ public class ApprovalNewsTests
     {
         public List<string> Read { get; } = [];
 
-        public bool IsLeftOut { get; set; }
+        public bool Refused { get; set; }
+
+        public bool IsLeftOut(ActiveConnection connection) => Refused;
 
         public Func<string, string, ApprovalContents> Answer { get; set; } = (r, c) => new ApprovalContents(r, c, null, 3, false, [], []);
 
