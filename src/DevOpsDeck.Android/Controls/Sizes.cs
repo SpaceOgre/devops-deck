@@ -47,6 +47,9 @@ internal static class Sizes
 
     /// <summary>The sign on the one button of a screen.</summary>
     internal const double ButtonIcon = 24;
+
+    /// <summary>The dot of an environment's own colour.</summary>
+    internal const double Dot = 8;
     internal const double Radius = 8;
     internal const double SmallRadius = 5;
 

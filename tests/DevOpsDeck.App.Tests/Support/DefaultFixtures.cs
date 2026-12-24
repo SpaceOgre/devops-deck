@@ -25,6 +25,8 @@ internal sealed class DefaultFixtures : IDisposable
     private static readonly Lazy<FixtureMode> _otherTeam = Shared("other-team");
     private static readonly Lazy<FixtureMode> _fiveEnvironments = Shared("five-environments");
 
+    private static readonly Lazy<FixtureMode> _runsOnTheirWay = Shared("runs-on-their-way");
+
     private static Lazy<FixtureMode> Shared(string name) => new(() =>
     {
         var folder = Path.Combine(AppContext.BaseDirectory, "fixtures", name);
@@ -52,6 +54,7 @@ internal sealed class DefaultFixtures : IDisposable
     /// page must show as well as the first.
     /// </param>
     /// <param name="fiveEnvironments">That team with a profile of five environments with long names (fixtures/five-environments).</param>
+    /// <param name="runsOnTheirWay">The first team with unfinished runs that the app did not start (fixtures/runs-on-their-way).</param>
     /// <param name="profile">Changes the connection's profile last (a test's own environment names, say), when given.</param>
     public DefaultFixtures(
         bool knowsUserId = true,
@@ -60,9 +63,10 @@ internal sealed class DefaultFixtures : IDisposable
         bool withDeployments = true,
         bool otherTeam = false,
         bool fiveEnvironments = false,
+        bool runsOnTheirWay = false,
         Func<ConnectionProfile, ConnectionProfile>? profile = null)
     {
-        var fixtures = (fiveEnvironments ? _fiveEnvironments : otherTeam ? _otherTeam : _default).Value;
+        var fixtures = (runsOnTheirWay ? _runsOnTheirWay : fiveEnvironments ? _fiveEnvironments : otherTeam ? _otherTeam : _default).Value;
         _fixtures = fixtures;
         // The manifest's delays are for screenshots of a loading state (!4874: 30 s): no test waits for them.
         Handler = new FixtureHandler(fixtures.Folder, fixtures.Organization.BaseUri, fixtures.Manifest.Responses!, fixtures.Organization.Name) { HonoursDelays = false };

@@ -43,6 +43,7 @@ public enum WorkItemTab
 [JsonDerivedType(typeof(SettingsScreen), "settings")]
 [JsonDerivedType(typeof(RunScreen), "run")]
 [JsonDerivedType(typeof(LogScreen), "log")]
+[JsonDerivedType(typeof(ReleaseScreen), "release")]
 [JsonDerivedType(typeof(RunScopeSheet), "runScope")]
 [JsonDerivedType(typeof(RunPipelineSheet), "runPipeline")]
 public abstract record Screen
@@ -131,6 +132,9 @@ public sealed record RunScreen(int Id) : Screen;
 /// <param name="RunId">The run's id.</param>
 /// <param name="LogId">The log's number in the run.</param>
 public sealed record LogScreen(int RunId, int LogId) : Screen;
+
+/// <param name="Version">A version of the team profile's repository: its tag (<c>v2.8.0</c>), or <c>next:2.8.1</c> before it is tagged.</param>
+public sealed record ReleaseScreen(string Version) : Screen;
 
 /// <summary>The choice between my runs and everyone's.</summary>
 public sealed record RunScopeSheet : Screen

@@ -54,6 +54,9 @@ public sealed record DeploymentCard(string Version, string Since, IReadOnlyList<
 
     public bool HasLines => Lines.Count > 0;
 
+    /// <summary>The run its first line is about, else the one that runs there; null when it names none, or Azure DevOps no longer has it.</summary>
+    public int? RunId { get; init; }
+
     public bool HasShare => Share is not null;
 
     /// <summary>What it shows as text, which the page's filter searches.</summary>
@@ -98,13 +101,15 @@ public sealed record DeploymentCard(string Version, string Since, IReadOnlyList<
             }
         }
 
+        var isFailedFirst = false;
         if (target.Failed is { } failed)
         {
             var line = new DeploymentCardLine(Label(failed, shown, now), DeploymentPresenter.CardWords(failed, default), DeploymentPresenter.FailedTone(failed));
 
             // What only stands in line comes after what went wrong, but before a decision already taken (rejected, cancelled);
             // what runs or waits comes before both.
-            about.Insert(lead?.State == DeployStageState.Queued && line.Tone != BadgeTone.Neutral ? 0 : about.Count, line);
+            isFailedFirst = lead?.State == DeployStageState.Queued && line.Tone != BadgeTone.Neutral;
+            about.Insert(isFailedFirst ? 0 : about.Count, line);
         }
 
         var more = target.Incoming.Concat(gone)
@@ -143,7 +148,10 @@ public sealed record DeploymentCard(string Version, string Since, IReadOnlyList<
             about,
             Waits(target),
             running is null ? null : (double)running.RunStagesDone / running.RunStages,
-            running is null ? null : $"{Number(running.RunStagesDone)} of the run's {WordText.Count(running.RunStages, "stage")} done");
+            running is null ? null : $"{Number(running.RunStagesDone)} of the run's {WordText.Count(running.RunStages, "stage")} done")
+        {
+            RunId = (isFailedFirst ? target.Failed : lead ?? target.Failed ?? target.Current ?? target.LastKnown) is { IsRunDeleted: false } first ? first.RunId : null,
+        };
     }
 
     /// <summary>
