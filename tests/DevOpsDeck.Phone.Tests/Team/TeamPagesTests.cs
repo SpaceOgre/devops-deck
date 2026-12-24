@@ -1,7 +1,10 @@
 using System.Net;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using DevOpsDeck.App.Features.Deployments;
 using DevOpsDeck.App.Features.Releases;
+using DevOpsDeck.App.Features.WorkItems;
+using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Design;
 using DevOpsDeck.App.Shared.Lists;
 using DevOpsDeck.App.Shared.Profiles;
@@ -414,6 +417,147 @@ public sealed class TeamPagesTests
         await Assert.That(page.Address.AbsoluteUri).EndsWith("?version=GTv9.9.9");
     }
 
+    /// <summary>The tags are not read again within two minutes; a link to one that is younger asks for them, once.</summary>
+    [Test]
+    public async Task A_link_to_a_version_that_was_just_tagged_reads_the_tags_once_more()
+    {
+        var isTagged = false;
+        using var phone = _watched.Open(path => !isTagged && path.EndsWith("/orders-api/refs", StringComparison.Ordinal) ? Json(TagsWithout("v2.8.0")) : null);
+        var team = Use(phone);
+        await team.Releases!.OpenAsync();
+        await Assert.That(team.Releases.Versions.Value!.Tags.Select(t => t.Name)).DoesNotContain("v2.8.0");
+        isTagged = true;
+        _watched.Time.Advance(TimeSpan.FromSeconds(30));
+        _watched.Clear();
+        var page = team.Release("v2.8.0")!;
+        var said = new List<string?>();
+        page.Changed += () => said.Add(page.NotFound);
+        await page.OpenAsync();
+        await Assert.That((page.IsFound, page.Words!.Summary)).IsEqualTo((true, "7 work items · 10 commits"));
+        await Assert.That(said.All(s => s is null)).IsTrue();
+        await Assert.That(Refs()).IsEqualTo(1);
+
+        // One that is not there: read once, however often the link is opened.
+        _watched.Clear();
+        var none = team.Release("v9.9.9")!;
+        await none.OpenAsync();
+        await Assert.That((none.NotFound, Refs())).IsEqualTo(("orders-api has no version tag v9.9.9.", 1));
+        await none.OpenAsync();
+        team.Keep([]);
+        await Assert.That(ReferenceEquals(team.Release("v9.9.9"), none)).IsFalse();
+        await team.Release("v9.9.9")!.OpenAsync();
+        await Assert.That((team.Release("v9.9.9")!.NotFound, Refs())).IsEqualTo(("orders-api has no version tag v9.9.9.", 1));
+
+        int Refs() => _watched.Asked.Count(a => a.EndsWith("/orders-api/refs", StringComparison.Ordinal));
+
+        static string TagsWithout(string name)
+        {
+            var tags = JsonNode.Parse(File.ReadAllText(Path.Combine(InventedPhone.Fixtures("default"), "releases", "tags.json")))!;
+            var list = tags["value"]!.AsArray();
+            list.Remove(list.Single(t => (string?)t!["name"] == $"refs/tags/{name}"));
+            return tags.ToJsonString();
+        }
+    }
+
+    /// <summary>
+    /// The team of <c>fixtures/other-team</c> has compliance checks and defects beside its requirements: what is under them is
+    /// shown under them, as the desktop does with the same answers, also when the levels could first not be read.
+    /// </summary>
+    [Test]
+    [Arguments(false, false)]
+    [Arguments(true, false)]
+    [Arguments(false, true)]
+    public async Task The_work_items_are_under_the_types_of_the_teams_own_level(bool failsFirst, bool sprintsFirst)
+    {
+        var fails = failsFirst;
+        var backlogs = 0;
+        var commits = 0;
+        using var phone = new InventedPhone(time: _watched.Time, fixtures: "other-team", network: inner => new FailingNetwork(inner) { Answer = AnswerOf });
+        phone.Session.Use(ProfileOf("other-team") with { Versioning = new("ledger-service", "v{major}.{minor}.{patch}") });
+        if (sprintsFirst)
+        {
+            await phone.Session.Sprints.OpenAsync();
+            await Assert.That(backlogs).IsEqualTo(1);
+        }
+
+        var team = phone.Session.Team!;
+        var page = team.Release("v1.1.0")!;
+        await page.OpenAsync();
+        await Assert.That(page.Contents.Trouble).IsNull();
+        await Assert.That(ItemsOf(page).Contains("  6012")).IsEqualTo(!failsFirst);
+        if (failsFirst)
+        {
+            fails = false;
+            var before = commits;
+            await page.OpenAsync();
+            await Assert.That(commits).IsEqualTo(before);
+        }
+        else
+        {
+            // Read once, for every screen.
+            await Assert.That(backlogs).IsEqualTo(1);
+        }
+
+        // The desktop has one connection, whose lists read the levels.
+        var of = team.Connection;
+        var desktop = new ActiveConnection(of.Session, of.Project, of.ProjectId, of.Team, of.TeamId, of.Profile);
+        await TeamBacklog.GetAsync(desktop, _watched.Time, CancellationToken.None);
+        var contents = await new LoadVersionContents(desktop, phone.Store, _watched.Time)
+            .RunAsync(team.Releases!.Versions.Value!, page.Contents.Value!.Range, CancellationToken.None);
+        await Assert.That(ItemsOf(page)).IsEquivalentTo(
+            contents.Groups.SelectMany(g => g.Children.Select(c => $"  {c.Id}").Prepend($"{g.Head.Id}")), CollectionOrdering.Matching);
+        await Assert.That(ItemsOf(page)).IsEquivalentTo(["6010", "  6011", "6020", "6021", "  6012"], CollectionOrdering.Matching);
+
+        static IEnumerable<string> ItemsOf(ReleasePage page) => page.Items.Select(i => (i.IsUnder ? "  " : "") + i.Item.Id);
+
+        HttpResponseMessage? AnswerOf(HttpRequestMessage request)
+        {
+            var body = request.Content?.ReadAsStringAsync().Result ?? "";
+            switch (request.RequestUri!.AbsolutePath.Split('/')[^1])
+            {
+                case "backlogconfiguration":
+                    backlogs++;
+                    return fails ? new(HttpStatusCode.InternalServerError) : null;
+                case "refs":
+                    return Json($$"""{"value":[{"name":"refs/tags/v1.0.0","objectId":"{{new string('a', 40)}}"},{"name":"refs/tags/v1.1.0","objectId":"{{new string('b', 40)}}"}]}""");
+                case "commitsbatch":
+                    commits++;
+                    return Json($$"""{"value":[{"commitId":"{{new string('b', 40)}}","committer":{"date":"2026-12-10T08:00:00Z"} }]}""");
+                case "artifacturiquery":
+                    var links = new JsonObject();
+                    foreach (var uri in JsonNode.Parse(body)!["artifactUris"]!.AsArray())
+                    {
+                        links[(string)uri!] = JsonNode.Parse("""[{"id":6011},{"id":6012},{"id":6020}]""");
+                    }
+
+                    return Json(new JsonObject { ["artifactUrisQueryResult"] = links }.ToJsonString());
+                case "workitemsbatch" when !body.Contains("[\"System.TeamProject\"]", StringComparison.Ordinal):
+                    // Its chore 6012, moved from a requirement to a defect.
+                    var items = JsonNode.Parse(File.ReadAllText(Path.Combine(InventedPhone.Fixtures("other-team"), "workitems", "batch.json")))!;
+                    items["value"]!.AsArray().Single(i => (int)i!["id"]! == 6012)!["fields"]!["System.Parent"] = 6021;
+                    return Json(items.ToJsonString());
+                default:
+                    return null;
+            }
+        }
+    }
+
+    /// <summary>No screen says who started a run, so nothing about that person is kept.</summary>
+    [Test]
+    public async Task Who_started_a_run_is_not_stored()
+    {
+        using var phone = new InventedPhone();
+        var team = Use(phone);
+        await team.Deployments!.OpenAsync();
+        await phone.Store.InUse;
+        var read = team.Deployments.Runs.Value!.List.Runs;
+        await Assert.That(read[0].RequestedFor).IsNotEmpty();
+        var stored = await phone.Store.GetAsync(team.Connection.CacheKey, LoadDeployments.SourceKey(team.Connection), TeamJsonContext.Default.DeploymentList);
+        await Assert.That(stored!.Value.Runs.Count).IsEqualTo(read.Count);
+        await Assert.That(stored.Value.Runs.All(r => r is { RequestedFor: "", RequestedForId: null, RequestedForDescriptor: null })).IsTrue();
+        await Assert.That(WatchedPhone.TextIn(phone.Folder)).DoesNotContain(read[0].RequestedFor);
+    }
+
     [Test]
     public async Task One_that_was_tagged_since_is_found_by_its_tag()
     {
@@ -550,12 +694,12 @@ public sealed class TeamPagesTests
         var page = team.Release("v2.8.0")!;
         await CountAsync(phone, page.OpenAsync());
         await CountAsync(phone, page.RefreshAsync());
-        await Assert.That(string.Join(", ", counts)).IsEqualTo("38, 16, 18, 20");
+        await Assert.That(string.Join(", ", counts)).IsEqualTo("38, 16, 20, 20");
 
         using var other = new InventedPhone();
         counts.Clear();
         await CountAsync(other, Use(other).Release("v2.8.0")!.OpenAsync());
-        await Assert.That(string.Join(", ", counts)).IsEqualTo("55");
+        await Assert.That(string.Join(", ", counts)).IsEqualTo("57");
 
         async Task CountAsync(InventedPhone of, Task read)
         {

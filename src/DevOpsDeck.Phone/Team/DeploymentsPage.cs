@@ -212,7 +212,9 @@ public sealed class DeploymentsPage
         });
         if (isRead && !_isStopped && Runs is { Value: { } read, ReadAt: { } at })
         {
-            await _store.SetAsync(_connection.CacheKey, StoreKey, read.List, at, TeamJsonContext.Default.DeploymentList);
+            // No screen here says who started a run, so nobody is kept.
+            var list = read.List with { Runs = [.. read.List.Runs.Select(r => r with { RequestedFor = "", RequestedForId = null, RequestedForDescriptor = null })] };
+            await _store.SetAsync(_connection.CacheKey, StoreKey, list, at, TeamJsonContext.Default.DeploymentList);
         }
     }
 }

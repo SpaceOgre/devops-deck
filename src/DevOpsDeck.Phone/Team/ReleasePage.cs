@@ -66,8 +66,8 @@ public sealed class ReleasePage
     /// <summary>The version is known: it is among the tags that were read, or the next one.</summary>
     public bool IsFound => Entry is not null;
 
-    /// <summary>That there is no such version, once the tags were read; else null.</summary>
-    public string? NotFound => Entry is not null || _releases.Versions is not { Value: { } data, IsReading: false, Trouble: null } ? null
+    /// <summary>That there is no such version, once the tags were read for it; else null.</summary>
+    public string? NotFound => Entry is not null || _releases.Versions is not { Value: { } data, IsReading: false, Trouble: null } || !_releases.IsLookedFor(Version) ? null
         : data.MayHaveMoreTags ? $"{Name} is not among the version tags that were read. The repository has more; the oldest were not read."
         : $"{_releases.Connection.Profile.Versioning!.Repository} has no version tag {Name}.";
 
@@ -181,7 +181,12 @@ public sealed class ReleasePage
 
         async Task RunAsync()
         {
+            var before = _releases.Versions.Value;
             await (pulled ? _releases.RefreshAsync() : _releases.OpenAsync());
+            if (!_isClosed)
+            {
+                await _releases.LookForAsync(Version, before);
+            }
 
             // Which version comes before it rests on the tags of now, not on a list of before.
             if (_isClosed || _releases.Versions is not { Trouble: null, Value: { } data } || Entry is not { } entry || RangeOf(entry) is not { } range)
@@ -194,11 +199,20 @@ public sealed class ReleasePage
                 Contents.Clear();
             }
 
+            if (Contents.Value is { KnewLevels: false, Groups.Count: > 0 })
+            {
+                await _releases.KnowLevelsAsync(CancellationToken.None);
+            }
+
             if (pulled || Contents.IsDue && (Contents.Value is null || Contents.Trouble is not null || !range.IsFixed)
                 || Contents.Value is { } shown && _releases.Contents.IsOutdated(shown))
             {
                 _contentsOf = range.Key;
-                await Contents.RunAsync(ct => _releases.Contents.RunAsync(data, range, ct, again: pulled));
+                await Contents.RunAsync(async ct =>
+                {
+                    await _releases.KnowLevelsAsync(ct);
+                    return await _releases.Contents.RunAsync(data, range, ct, again: pulled);
+                });
             }
         }
     }

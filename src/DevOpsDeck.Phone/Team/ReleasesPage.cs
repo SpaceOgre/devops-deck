@@ -1,5 +1,6 @@
 using DevOpsDeck.App.Features.Releases;
 using DevOpsDeck.App.Features.Sprints;
+using DevOpsDeck.App.Features.WorkItems;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Design;
 using DevOpsDeck.App.Shared.Lists;
@@ -64,10 +65,12 @@ public sealed record ReleaseGroup(
 /// </summary>
 public sealed class ReleasesPage
 {
+    private readonly ActiveConnection _others;
     private readonly ISnapshotStore _store;
     private readonly TimeProvider _time;
     private readonly HashSet<Guid> _opened = [];
     private readonly HashSet<Guid> _expanded = [];
+    private readonly HashSet<string> _looked = new(StringComparer.OrdinalIgnoreCase);
     private readonly IReadOnlyList<string> _environments;
     private IReadOnlyList<ReleaseSection> _sections = [];
     private Guid? _nextEarlier;
@@ -75,9 +78,10 @@ public sealed class ReleasesPage
     private readonly ReadTurn _turn;
     private bool _isStopped;
 
-    internal ReleasesPage(ActiveConnection connection, DeploymentsPage? deployments, ISnapshotStore store, TimeProvider time)
+    internal ReleasesPage(ActiveConnection connection, ActiveConnection others, DeploymentsPage? deployments, ISnapshotStore store, TimeProvider time)
     {
         Connection = connection;
+        _others = others;
         _store = store;
         _time = time;
         _environments = ReleaseAttempts.Environments(connection.Profile);
@@ -198,6 +202,42 @@ public sealed class ReleasesPage
         };
     }
 
+    /// <summary>
+    /// Makes the team's own level of stories known to <see cref="Contents"/>, which would else go by the names of the standard
+    /// processes. It is read on the other screens' connection, so it costs nothing when one of them has it.
+    /// </summary>
+    internal async Task KnowLevelsAsync(CancellationToken cancellationToken)
+    {
+        if (await TeamBacklog.TryEnsureAsync(_others, _time, cancellationToken) is { } levels)
+        {
+            TeamBacklog.Remember(Connection, levels);
+        }
+    }
+
+    /// <summary>Whether the tags were read for <paramref name="version"/>, so that it can be said that none has it.</summary>
+    internal bool IsLookedFor(string version) => _looked.Contains(version);
+
+    /// <summary>
+    /// Reads the tags for a version that none of them has, once: it may be younger than they are. Not when they were read
+    /// since <paramref name="before"/>.
+    /// </summary>
+    internal async Task LookForAsync(string version, ReleaseData? before)
+    {
+        if (Versions is not { Trouble: null, Value: { } tags } || Find(version) is not null || !_looked.Add(version))
+        {
+            return;
+        }
+
+        if (ReferenceEquals(tags, before))
+        {
+            await ReadVersionsAsync();
+        }
+        else
+        {
+            Changed?.Invoke();
+        }
+    }
+
     internal void Stop()
     {
         _isStopped = true;
@@ -217,15 +257,16 @@ public sealed class ReleasesPage
 
     private Task ReadAsync(bool pulled)
     {
-        return _isStopped ? Task.CompletedTask : Task.WhenAll(VersionsAsync(), (pulled ? Deployments?.RefreshAsync() : Deployments?.OpenAsync()) ?? Task.CompletedTask);
+        return _isStopped ? Task.CompletedTask : Task.WhenAll(
+            pulled || Versions.IsDue ? ReadVersionsAsync() : Task.CompletedTask,
+            (pulled ? Deployments?.RefreshAsync() : Deployments?.OpenAsync()) ?? Task.CompletedTask);
+    }
 
-        async Task VersionsAsync()
+    private async Task ReadVersionsAsync()
+    {
+        if (!_isStopped && await Versions.RunAsync(ct => LoadVersionTags.RunAsync(Connection, Versions.Value, ct)) && !_isStopped && Versions is { Value: { } read, ReadAt: { } at })
         {
-            if ((pulled || Versions.IsDue)
-                && await Versions.RunAsync(ct => LoadVersionTags.RunAsync(Connection, Versions.Value, ct)) && !_isStopped && Versions is { Value: { } read, ReadAt: { } at })
-            {
-                await _store.SetAsync(Connection.CacheKey, StoreKey, read, at, TeamJsonContext.Default.ReleaseData);
-            }
+            await _store.SetAsync(Connection.CacheKey, StoreKey, read, at, TeamJsonContext.Default.ReleaseData);
         }
     }
 

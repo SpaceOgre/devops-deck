@@ -35,15 +35,16 @@ public sealed class TeamPages
     private readonly DateTimeOffset _since;
 
     /// <param name="connection">The connection, with the profile.</param>
+    /// <param name="others">The connection of every other screen, which reads the team's backlog levels.</param>
     /// <param name="store">What the phone keeps.</param>
     /// <param name="time">The clock.</param>
     /// <param name="since">When the profile was chosen: what was read before that was read for another one.</param>
-    internal TeamPages(ActiveConnection connection, ISnapshotStore store, TimeProvider time, DateTimeOffset since = default)
+    internal TeamPages(ActiveConnection connection, ActiveConnection others, ISnapshotStore store, TimeProvider time, DateTimeOffset since = default)
     {
         _since = since;
         Connection = connection;
         Deployments = connection.Profile.HasDeployments ? new DeploymentsPage(connection, store, time) : null;
-        Releases = connection.Profile.HasVersioning ? new ReleasesPage(connection, Deployments, store, time) : null;
+        Releases = connection.Profile.HasVersioning ? new ReleasesPage(connection, others, Deployments, store, time) : null;
         Tabs = [PipelinesTab.Runs, .. Deployments is null ? Array.Empty<PipelinesTab>() : [PipelinesTab.Deployments], .. Releases is null ? Array.Empty<PipelinesTab>() : [PipelinesTab.Releases]];
     }
 

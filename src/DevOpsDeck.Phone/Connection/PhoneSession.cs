@@ -120,7 +120,7 @@ public sealed class PhoneSession : IDisposable
     {
         Team?.Stop();
         Team = profile is { HasDeployments: true } or { HasVersioning: true }
-            ? new TeamPages(new ActiveConnection(_connection.Session, Saved.Project, Saved.ProjectId, Saved.Team, Saved.TeamId, profile), _store, Time, since)
+            ? new TeamPages(new ActiveConnection(_connection.Session, Saved.Project, Saved.ProjectId, Saved.Team, Saved.TeamId, profile), _connection, _store, Time, since)
             : null;
     }
 

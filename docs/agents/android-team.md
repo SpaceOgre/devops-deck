@@ -39,10 +39,13 @@ request build has every deploy stage pending, and would be "queued" for producti
   run that was deleted opens nothing.
 - **Releases** (`ReleasesPage`) has the sprints that matter now with their versions, and a column for each environment. Where
   the columns would take more than about half of the width (many or long names, the largest text), each environment is
-  named under its version instead: no name is cut. An environment that went past a version says "skipped", never a dash.
+  named under its version instead: no name is cut. An environment that went past a version says "skipped".
+  A dash means that it is not deployed there or that it is not known; the version's page says which.
   "Updated" is the older time of the versions and the deployments.
 - **When the deployments could never be read** the versions are there without columns, and a line says that it is not known
   where they are. Nothing then says "not deployed".
+- **A roll-back** made by an old run while the app was closed can be missed, as on a desktop that starts without its lists:
+  the lists hold the newest runs.
 - **What is old says so.** After any read that failed, what was read or stored before stays, columns too, under a line with its
   time ("These are from yesterday 16:40.", "Where they are deployed is from 10:31."): `Old` of each page. A version's page
   says it also of what the phone kept, until the first read is in.
@@ -51,6 +54,11 @@ request build has every deploy stage pending, and would be "queued" for producti
 - **A version** (`ReleasePage`): what needs attention, each environment, and its work items. "Open in browser to approve"
   opens the run, one button for each run that waits for me. "Waiting for 2h" counts from the approval, and is left out
   when that is not known. No button starts or answers anything.
+- **Its work items** stand under those of the team's own backlog level, as on the desktop. The levels are kept for each
+  connection, so `KnowLevelsAsync` takes them from the other screens' one, which reads them when none has. When that fails they
+  are grouped by the standard types, and again at the next return.
+- **A link to a version that no tag has** reads the tags once more before the page says so (`LookForAsync`), unless they were
+  just read, and never again for that version.
 - **Whose approval it is** comes only from the approvals read with the page or after it, by the approval's id. From storage,
   after a failed read, or without the right to read approvals, the pages say only that it waits.
 - **A link** is a version only with a profile: the repository's page at a tag (`?version=GTv2.8.0`, without a path) when the repository
@@ -61,8 +69,8 @@ request build has every deploy stage pending, and would be "queued" for producti
 - **No scope beside those the phone has**: Build (Read) for the deployments, Code (Read) and Work Items (Read) for the versions. A token
   without Build keeps the versions, and one without Code the deployments.
 - **Stored**, with the switch and in the place of [the lists](android.md#what-is-stored): of the deployments the runs of the profile's
-  pipelines (number, branch, tags, stages, times, and the values a run was started with, which the profile's `when`
-  compares); of the versions the tags, their dates and the sprints. What is in a version is kept in memory only, and whose
+  pipelines (number, pipeline name, branch, commit id, tags, stages with their approvals' ids, times, web link, and the values
+  a run was started with, which the profile's `when` compares), without who started them, as no screen says it; of the versions the tags, their dates and the sprints. What is in a version is kept in memory only, and whose
   approval waits is never stored.
 
 ## Trying it
