@@ -69,7 +69,7 @@ public sealed partial class ReleaseDetailViewModel : ObservableObject, IPaneRefr
             LoadContents(reload: true);
         };
         Selection.SelectedRowChanged += (_, _) => ShowRow();
-        _bound = new BoundActions<ReleaseRowViewModel>(actions, () => Selected);
+        _bound = new BoundActions<ReleaseRowViewModel>(actions, () => Selected, connection: () => _host.Connection);
         OpenAction = _bound.Add(ReleaseActions.Open, null, row => OpenVersion.Open(_host.Connection, row, _launcher));
         CopyIdAction = _bound.Add(ReleaseActions.CopyId, OpenVersion.CheckCopyId, row => OpenVersion.CopyId(row, clipboard));
         CopyLinkAction = _bound.Add(ReleaseActions.CopyLink, null, row => OpenVersion.CopyLink(_host.Connection, row, clipboard));
@@ -262,7 +262,7 @@ public sealed partial class ReleaseDetailViewModel : ObservableObject, IPaneRefr
         var id = run.RunId.ToString(CultureInfo.InvariantCulture);
         var url = OpenDeployTarget.Url(_host.Connection, run);
         return new ItemLink(
-            new ItemRef(PipelinesFeature.RunItemKind, id),
+            _host.Connection.Item(PipelinesFeature.RunItemKind, id),
             KindIcons.PipelineRun,
             null,
             $"#{id}",
@@ -313,7 +313,7 @@ public sealed partial class ReleaseDetailViewModel : ObservableObject, IPaneRefr
     }
 
     private ItemLink WorkItemLink(LinkedWorkItem item, string note, string? under) => new(
-        item.Ref,
+        item.RefIn(_host.Connection),
         item.IconKey,
         item.TypeColour,
         item.Snapshot.Name,

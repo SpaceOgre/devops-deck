@@ -2,6 +2,7 @@ using System.Globalization;
 using DevOpsDeck.App.Features.MyWork;
 using DevOpsDeck.App.Shared.Access;
 using DevOpsDeck.App.Shared.Items;
+using DevOpsDeck.App.Shared.Panes;
 using DevOpsDeck.App.Shared.Settings;
 using DevOpsDeck.App.Shell;
 
@@ -91,14 +92,14 @@ public static class PipelinesFeature
     // The build id ("9117"), while connected.
     private static PipelineRunItemTab? OpenRun(FeatureContext context, string id) =>
         int.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var number) && number > 0
-            && context.Services.Connection.Primary is { } connection
+            && context.Connection is { } connection
             ? new PipelineRunItemTab(number, connection, context.Services, context.Navigator, context.Panes)
             : null;
 
     // The approval's GUID, while connected.
     private static ApprovalItemTab? OpenApproval(FeatureContext context, string id) =>
         Guid.TryParse(id, CultureInfo.InvariantCulture, out var approval) && approval != Guid.Empty
-            && context.Services.Connection.Primary is { } connection
+            && context.Connection is { } connection
             ? new ApprovalItemTab(approval, connection, context.Services, context.Navigator)
             : null;
 
@@ -228,7 +229,7 @@ public static class PipelinesFeature
             // Its recent runs, beside.
             foreach (var run in pipelineDetail.RecentRuns)
             {
-                var item = PipelineRunItemTab.RefOf(run.Id);
+                var item = ((IPaneSubject)run).Ref;
                 yield return new PaletteCommand($"Pipeline: open run {run.RunName} beside", () => context.Navigator.OpenBeside(item)) { Detail = $"{pipeline.SubjectName} · {run.StateText}", IconKey = KindIcons.PipelineRun };
             }
 

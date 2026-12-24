@@ -171,7 +171,7 @@ public class PaneRefreshTests
     // What a link under the cursor opens: the same link after a read again, though rebuilt.
     private static string? LinkRef(object? link) => link switch
     {
-        WorkItemChild child => child.Ref.ToString(),
+        WorkItemChild child => child.Item.Snapshot.Id.ToString(System.Globalization.CultureInfo.InvariantCulture),
         DevOpsDeck.App.Shared.Items.ItemLink item => item.Ref.ToString(),
         _ => link?.ToString(),
     };

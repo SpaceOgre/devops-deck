@@ -359,7 +359,7 @@ a local Help topic, and retrying a failed read do not create a new fetch time.
 
 **Items by id** (`Shared/Items/`, no Avalonia types):
 
-- `ItemRef(Kind, Id)`: one item, written `kind:id` (`ToString`, `TryParse`). Kinds and ids, each registered by its
+- `ItemRef(Kind, Id)`: one item, `kind:id`, with [its project](projects.md#items-links-and-writes). Kinds and ids, each registered by its
   slice: `pullrequest` (`PullRequestsFeature.ItemKind`: the pull request id, unique in the project; `4821` or `!4821`),
   `workitem` (`WorkItemsFeature.ItemKind`: the work item id, unique in the organisation; `4102` or `#4102`),
   `pipelinerun` (`PipelinesFeature.RunItemKind`: the build id, `9117`, not the run name), `approval`

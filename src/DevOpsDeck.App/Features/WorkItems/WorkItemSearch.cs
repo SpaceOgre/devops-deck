@@ -45,7 +45,7 @@ public static class WorkItemSearch
                 state,
                 WorkItemRules.IconKey(type),
                 colour,
-                WorkItemItemTab.RefOf(id),
+                WorkItemItemTab.RefOf(id, connection.ItemProject),
                 OpenWorkItemInBrowser.Url(connection, id)));
         }
 

@@ -24,6 +24,12 @@ public sealed record NotificationToast(
     int Count,
     DateTimeOffset ExpiresAt)
 {
+    /// <summary>The id of the project it was found in: a click opens the item there, whichever project is the first by then.</summary>
+    public Guid? Project { get; init; }
+
+    /// <summary>The same for another project than the first, else null: its summary then does not replace the first one's.</summary>
+    public Guid? OtherProject { get; init; }
+
     /// <summary>The test notification of Settings: shown like any other, opens nothing.</summary>
     public bool IsTest { get; init; }
 }

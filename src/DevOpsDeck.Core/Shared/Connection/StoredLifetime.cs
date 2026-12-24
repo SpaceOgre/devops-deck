@@ -19,6 +19,9 @@ public sealed class StoredLifetime
     /// <summary>Cancelled once what is stored is being deleted.</summary>
     public CancellationToken Ended { get; }
 
+    /// <summary>It ended because the app stopped working with the project, while it goes on with the organisation's others.</summary>
+    public bool IsRemoved { get; internal set; }
+
     /// <summary>Nothing more is stored through these connections. Call it before deleting.</summary>
     public void End() => _end();
 }

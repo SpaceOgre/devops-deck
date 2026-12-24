@@ -3,6 +3,7 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DevOpsDeck.App.Shared.Actions;
+using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Lists;
 using DevOpsDeck.App.Shared.People;
 using DevOpsDeck.App.Shared.Settings;
@@ -25,6 +26,9 @@ public sealed partial class PullRequestComments : ObservableObject
     private readonly BoundActions<ThreadSubject> _bound;
     private readonly Dictionary<int, ThreadRow> _threadRows = [];
 
+    /// <summary>The project the pull request was read in.</summary>
+    public ActiveConnection Connection => _lists.Connection;
+
     internal PullRequestComments(PullRequestDetailViewModel pane, IPullRequestDetailHost lists, ActionPipeline actions, SettingsStore settings, PullRequestMentions mentions)
     {
         _pane = pane;
@@ -38,7 +42,7 @@ public sealed partial class PullRequestComments : ObservableObject
         // The second subject: the selected thread of the selected pull request. After a write the list refreshes, and
         // the refresh loads the threads again (ReloadOutdated), so the thread and the row's comment count agree.
         _bound = new BoundActions<ThreadSubject>(actions, () =>
-            _pane.Selected?.Snapshot is { } pr && SelectedThread is { } thread ? new ThreadSubject(pr, thread.Thread) : null, pane.Selection.Claim);
+            _pane.Selected?.Snapshot is { } pr && SelectedThread is { } thread ? new ThreadSubject(pr, thread.Thread) : null, pane.Selection.Claim, () => _lists.Connection);
         ReplyAction = _bound.Add(PullRequestActions.Reply, ReplyToThread.Check, t => ReplyToThread.Create(_lists.Connection, t, _pane.RefreshOf(_pane.Selected!), _mentions.PeopleOnly, _pane.MentionLookup()).WithDraft(Drafts.ForReply(t)));
         ResolveThreadAction = _bound.Add(PullRequestActions.ResolveThread, ResolveThread.Check, t => ResolveThread.Create(_lists.Connection, t, _pane.RefreshOf(_pane.Selected!), ThreadStatusOf(_pane.Selected!)) with { UndoBlocked = _pane.UndoBlockedOf(_pane.Selected!) });
         ReactivateThreadAction = _bound.Add(PullRequestActions.ReactivateThread, ReactivateThread.Check, t => ReactivateThread.Create(_lists.Connection, t, _pane.RefreshOf(_pane.Selected!), ThreadStatusOf(_pane.Selected!)) with { UndoBlocked = _pane.UndoBlockedOf(_pane.Selected!) });
@@ -188,7 +192,7 @@ public sealed partial class PullRequestComments : ObservableObject
         var request = (like
             ? LikeComment.Create(_lists.Connection, subject, Applied, _pane.RefreshOf(row))
             : RemoveCommentLike.Create(_lists.Connection, subject, Applied, _pane.RefreshOf(row))) with
-        { UndoBlocked = _pane.UndoBlockedOf(row) };
+        { UndoBlocked = _pane.UndoBlockedOf(row), Connection = _lists.Connection };
         _ = _actions.RunAsync(request);
         return true;
     }

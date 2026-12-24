@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
+using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Design.Markdown;
 using DevOpsDeck.App.Shared.Drafts;
 using DevOpsDeck.App.Shared.Mentions;
@@ -32,6 +33,19 @@ public sealed record ActionRequest(
     /// sets it. The log names an action by it (by its title when null), never by its details or body.
     /// </summary>
     public string? Name { get; init; }
+
+    /// <summary>
+    /// The project it writes to: that of the item it was started on, whichever is first by the time it is sent. The pipeline
+    /// sends nothing to one the app has stopped working with. <see cref="BoundActions{TSubject}"/> sets it, and
+    /// <see cref="On"/> for a write started without them. Null: of no project (a setting, a profile).
+    /// </summary>
+    public ActiveConnection? Connection { get; init; }
+
+    /// <summary>This request, for an item of <paramref name="connection"/>'s project.</summary>
+    public ActionRequest On(ActiveConnection connection) => this with { Connection = connection };
+
+    /// <summary>This request; of <paramref name="connection"/>'s project when it names none itself.</summary>
+    internal ActionRequest OrOn(ActiveConnection? connection) => Connection is null ? this with { Connection = connection } : this;
 
     /// <summary>
     /// The write's entry in <c>WriteScopes</c> when <see cref="Name"/> does not tell it: one name used on a pull request and
@@ -149,7 +163,8 @@ public sealed record ActionRequest(
 
     /// <summary>Sends it, with <paramref name="comment"/> when it takes one, or the form's current choices.</summary>
     public Task SendAsync(string? comment, CancellationToken cancellationToken) =>
-        Form is { } form ? form.SendAsync(cancellationToken)
+        Kind != ActionKind.Local && RemovedProject.Of(this) is { } why ? throw new ActionNotSentException(why + " Nothing was sent.")
+        : Form is { } form ? form.SendAsync(cancellationToken)
         : Comment is { } field ? field.Send(comment ?? string.Empty, cancellationToken) : Send(cancellationToken);
 
     /// <summary>

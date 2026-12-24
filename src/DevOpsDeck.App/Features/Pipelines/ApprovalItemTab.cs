@@ -24,7 +24,7 @@ public sealed class ApprovalItemTab : ItemTab<Snapshot<ApprovalSnapshot>>, IPipe
     private readonly IApprovalTargetsLease? _targets;
 
     public ApprovalItemTab(Guid id, ActiveConnection connection, AppServices services, IItemOpener? opener = null)
-        : base(RefOf(id), services?.Time!, "Approval", "Approval", KindIcons.Approval)
+        : base(RefOf(id, connection?.ItemProject), services?.Time!, "Approval", "Approval", KindIcons.Approval)
     {
         ArgumentNullException.ThrowIfNull(services);
         Opener = opener;
@@ -73,7 +73,7 @@ public sealed class ApprovalItemTab : ItemTab<Snapshot<ApprovalSnapshot>>, IPipe
     public (DateTimeOffset? At, bool Failed) LastRead => (ShownListReadAt, ErrorText is not null);
 
     /// <summary>The item reference of approval <paramref name="id"/>.</summary>
-    public static ItemRef RefOf(Guid id) => new(PipelinesFeature.ApprovalItemKind, id.ToString("D"));
+    public static ItemRef RefOf(Guid id, Guid? project = null) => new(PipelinesFeature.ApprovalItemKind, id.ToString("D")) { Project = project };
 
     /// <summary>After an answer: this tab reads it again, and the approvals waiting for me (if shown) refresh too.</summary>
     public void RefreshNow()
@@ -164,7 +164,7 @@ public sealed class ApprovalItemTab : ItemTab<Snapshot<ApprovalSnapshot>>, IPipe
         _targets?.IsNeeded = _shown is { Status: ApproverStatus.Pending, Answer: null };
         var data = Judged(_shown);
         var first = _row is null;
-        var row = _row ??= new ApprovalRowViewModel(Id);
+        var row = _row ??= new ApprovalRowViewModel(Id, Connection.ItemProject);
         row.Update(data, Now);
         row.RecordFetch(read.FetchedAt);
         if (first)

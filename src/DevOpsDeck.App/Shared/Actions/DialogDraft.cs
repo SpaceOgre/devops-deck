@@ -41,11 +41,14 @@ public sealed partial class DialogDraft : ObservableObject
 
     /// <summary>Keeps the message on this computer and closes the dialog (Ctrl+S).</summary>
     [RelayCommand(CanExecute = nameof(CanSave))]
-    public void Save()
+    public void Save() => TrySave();
+
+    /// <summary><see cref="Save"/>; false when there is nothing to save, no draft to save it as, or the disk did not take it.</summary>
+    internal bool TrySave()
     {
         if (!CanSave)
         {
-            return;
+            return false;
         }
 
         try
@@ -54,11 +57,13 @@ public sealed partial class DialogDraft : ObservableObject
             Ending = _pipeline.LastRun;
             _pipeline.Cancel();
             _pipeline.ReportSuccess(notice);
+            return true;
         }
         catch (DraftsNotSavedException ex)
         {
             Problem = ex.Message;
             _pipeline.WarningChanged();
+            return false;
         }
     }
 

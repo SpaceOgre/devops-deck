@@ -128,7 +128,7 @@ public sealed record PageDefinition(
 /// <param name="Kind">The kind's name, lower case, the slice's own constant (<c>workitem</c>); see <see cref="ItemRef"/>.</param>
 /// <param name="Title">The kind in words, for messages (<c>work item</c>).</param>
 /// <param name="Create">
-/// Builds the tab for an id, without reading anything yet (the tab reads when shown); null when the id is not one of this
+/// Builds the tab for an id in the context's project (<see cref="FeatureContext.Connection"/>), without reading anything yet (the tab reads when shown); null when the id is not one of this
 /// kind's (<c>abc</c> for a pull request) or there is no connection.
 /// </param>
 public sealed record ItemKindDefinition(string Kind, string Title, Func<FeatureContext, string, IItemTab?> Create)
@@ -269,9 +269,24 @@ public sealed record FeatureContext(AppServices Services, INavigator Navigator)
     /// <summary>The window's notification service (Settings' Notifications page); null in tests that build pages alone.</summary>
     public NotificationService? Notifications { get; init; }
 
+    private ActiveConnection? _of;
+
+    /// <summary>
+    /// The connection of what is made or read: the item's project's for an item kind (<see cref="For"/>), else the first
+    /// project's. Null while not connected.
+    /// </summary>
+    public ActiveConnection? Connection => _of ?? Services.Connection.Primary;
+
+    /// <summary>
+    /// This context for <paramref name="item"/>'s project; null when the app does not work with that project (any more), or is
+    /// not connected.
+    /// </summary>
+    public FeatureContext? For(Shared.Items.ItemRef item) =>
+        Services.Connection.Of(item) is { } connection ? this with { _of = connection } : null;
+
     /// <summary>The connection, for a read that cannot do without one (an item's peek, a search): its failure is shown as any other read's.</summary>
     public ActiveConnection RequireConnection() =>
-        Services.Connection.Primary ?? throw new AdoApiException(AdoErrorKind.Unexpected, "Not connected to Azure DevOps.");
+        Connection ?? throw new AdoApiException(AdoErrorKind.Unexpected, "Not connected to Azure DevOps.");
 }
 
 /// <summary>A page view model that wants to know when it is shown or hidden (to sync faster while visible).</summary>

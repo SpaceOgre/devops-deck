@@ -20,7 +20,7 @@ public static class PipelineRunPeek
             ?? ((await connection.Builds.ListRunsByIdAsync(connection.Project, [id], cancellationToken)).FirstOrDefault(r => r.Id == id) is { } run
                 ? LoadPipelineRuns.Map(run)
                 : throw new AdoApiException(AdoErrorKind.NotFound, $"Azure DevOps returned no run {id}."));
-        var row = new PipelineRunRowViewModel(id);
+        var row = new PipelineRunRowViewModel(id, connection.ItemProject);
         row.Update(snapshot, context.Services.Time.GetUtcNow());
         return new ItemPeek(
             "Run " + id.ToString(CultureInfo.InvariantCulture),

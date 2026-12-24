@@ -45,7 +45,7 @@ public sealed partial class MergeQueueDetailViewModel : ObservableObject, IDispo
 
         // The pull request pane follows this selection; it never chooses a row itself.
         PullRequest.Selection.AutoSelect = false;
-        _bound = new BoundActions<MergeQueueEntry>(services.Actions, () => Selected?.Entry, panel.Picked);
+        _bound = new BoundActions<MergeQueueEntry>(services.Actions, () => Selected?.Entry, panel.Picked, () => connection);
         var label = connection.Profile.MergeQueue?.PriorityLabel;
         MakePriorityAction = _bound.Add(
             MergeQueueActions.MakePriority,

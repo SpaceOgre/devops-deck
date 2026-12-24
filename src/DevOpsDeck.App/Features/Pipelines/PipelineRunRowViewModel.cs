@@ -13,7 +13,7 @@ namespace DevOpsDeck.App.Features.Pipelines;
 /// differ (<see cref="Update"/>), so selection survives a refresh. A run whose timeline the list did not read gets it
 /// when selected (<see cref="ApplyStages"/>), kept until the run changes.
 /// </summary>
-public sealed partial class PipelineRunRowViewModel(int id) : FetchedRow, IPaneSubject
+public sealed partial class PipelineRunRowViewModel(int id, Guid? project = null) : FetchedRow, IPaneSubject
 {
     private IReadOnlyList<StageSnapshot>? _loadedStages;
 
@@ -148,7 +148,7 @@ public sealed partial class PipelineRunRowViewModel(int id) : FetchedRow, IPaneS
     /// <summary>The run as the app names it: <c>orders-api CI 20261214.3</c>.</summary>
     public string Name => Snapshot?.Name ?? IdText;
 
-    Shared.Items.ItemRef IPaneSubject.Ref => PipelineRunItemTab.RefOf(Id);
+    Shared.Items.ItemRef IPaneSubject.Ref => PipelineRunItemTab.RefOf(Id, project);
 
     string IPaneSubject.SubjectName => Name;
 
@@ -213,7 +213,7 @@ public sealed partial class PipelineRunRowViewModel(int id) : FetchedRow, IPaneS
         {
             PullRequestLink = run.PullRequestId is { } pullRequest
                 ? new ItemLinkRow(
-                    new Shared.Items.ItemRef(PullRequests.PullRequestsFeature.ItemKind, pullRequest.ToString(CultureInfo.InvariantCulture)),
+                    new Shared.Items.ItemRef(PullRequests.PullRequestsFeature.ItemKind, pullRequest.ToString(CultureInfo.InvariantCulture)) { Project = project },
                     KindIcons.PullRequest,
                     $"!{pullRequest.ToString(CultureInfo.InvariantCulture)}",
                     "the pull request this run validates")
@@ -231,7 +231,7 @@ public sealed partial class PipelineRunRowViewModel(int id) : FetchedRow, IPaneS
         Duration = run.IsActive || PipelineRunRules.Duration(run, now) is not { Length: > 0 } took ? string.Empty : $"took {took}";
         RequestedForPerson = new PersonKey(run.RequestedForId, run.RequestedFor, Descriptor: run.RequestedForDescriptor);
         TimesLine = Times(run, _readAt is { } read && now - read > _countsFor ? read : now);
-        Stages = [.. (run.Stages ?? []).Select(s => StageRow.From(s, now))];
+        Stages = [.. (run.Stages ?? []).Select(s => StageRow.From(s, now, project))];
         OnPropertyChanged(nameof(HasBadge));
         OnPropertyChanged(nameof(HasCommit));
         OnPropertyChanged(nameof(HasDuration));

@@ -413,7 +413,7 @@ public sealed partial class BacklogBoard : ObservableObject, IWorkItemDetailHost
             sections,
             group => group.Key,
             section => section.Key,
-            key => new BacklogGroup(key, Detail.Selection, OnToggled, OnStoryToggled, OnPlanned),
+            key => new BacklogGroup(key, Detail.Selection, OnToggled, OnStoryToggled, OnPlanned, Connection.ItemProject),
             UpdateGroup);
         CountText = BacklogRules.CountText(sections);
         OnPropertyChanged(nameof(CutText));
