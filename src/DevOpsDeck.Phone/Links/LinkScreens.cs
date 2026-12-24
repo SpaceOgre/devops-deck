@@ -49,6 +49,7 @@ public static class LinkScreens
         { Kind: ItemAddressKind.PullRequest, Number: { } id } => new PullRequestScreen(id, address.FilesSection ? PullRequestTab.Files : PullRequestTab.Overview),
         { Kind: ItemAddressKind.PipelineRun, Number: { } id } => new RunScreen(id),
         { Code: { } code } => (Screen?)VersionOf(code, versioning) ?? For(code),
+        { Wiki: { } wiki } => WikiLinkScreen.Of(wiki),
         _ => null,
     };
 

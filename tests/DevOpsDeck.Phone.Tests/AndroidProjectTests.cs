@@ -176,6 +176,7 @@ public sealed partial class AndroidProjectTests
                     "/_git/[^/]+/pullrequest/.*", "/[^/]+/_git/[^/]+/pullrequest/.*", "/[^/]+/[^/]+/_git/[^/]+/pullrequest/.*",
                     "/_git/[^/]+", "/[^/]+/_git/[^/]+", "/[^/]+/[^/]+/_git/[^/]+",
                     "/_build/results", "/[^/]+/_build/results", "/[^/]+/[^/]+/_build/results",
+                    "/_wiki/wikis/.*", "/[^/]+/_wiki/wikis/.*", "/[^/]+/[^/]+/_wiki/wikis/.*",
                 ])]
             """));
 

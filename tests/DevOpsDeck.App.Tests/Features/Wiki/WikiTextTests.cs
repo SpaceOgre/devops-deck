@@ -23,6 +23,20 @@ public sealed class WikiTextTests
     }
 
     [Test]
+    public async Task On_this_page_has_every_heading_from_two_on_and_a_link_finds_its_own()
+    {
+        var headings = Read("## One\n\n###### Deep\n\n## One\n\n# Is it, *really*?").Headings;
+
+        await Assert.That(WikiHeadings.Outline(headings)).IsEquivalentTo(
+            [new WikiOutlineLine("One", 1, 0), new("Deep", 3, 1), new("One", 1, 2), new("Is it, really?", 0, 3)]);
+        await Assert.That(WikiHeadings.Outline(Read("# Alone").Headings)).IsEmpty();
+        await Assert.That(WikiHeadings.IndexOf(headings, "one-1")).IsEqualTo(2);
+        await Assert.That(WikiHeadings.IndexOf(headings, "is-it,-really?")).IsEqualTo(3);
+        await Assert.That(WikiHeadings.IndexOf(headings, "gone")).IsNull();
+        await Assert.That(WikiHeadings.IndexOf(headings, null)).IsNull();
+    }
+
+    [Test]
     public async Task The_contents_in_code_are_text()
     {
         const string Text = "```\n[[_TOC_]]\n# No heading\n```\n\n# One";

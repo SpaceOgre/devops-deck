@@ -36,14 +36,10 @@ public sealed class PhoneRequestsTests
         "GitClient.GetBranchAsync",
         "GitClient.GetCommonCommitAsync",
         "GitClient.GetIterationChangesSinceAsync",
-        "GitClient.GetLastCommitAsync",
         "GitClient.ListAbandonedPullRequestsAsync",
         "GitClient.ListCommitsAsync",
         "GitClient.ListLabelsAsync",
         "TestClient.GetCoverageModulesAsync",
-        "WikiClient.GetPageAsync",
-        "WikiClient.GetPageByIdAsync",
-        "WikiClient.ListAsync",
     ];
 
     /// <summary>Members of the client library, of whatever type, that send nothing.</summary>
@@ -180,7 +176,7 @@ public sealed class PhoneRequestsTests
         await Assert.That(PhoneRequests.All.Where(r => r.Method is not ("GET" or "POST"))).IsEmpty();
         await Assert.That(PhoneRequests.All.Where(r => r.Method == "POST").Select(r => r.Path))
             .IsEquivalentTo(["{name}/_apis/wit/wiql", "_apis/wit/workitemsbatch", "_apis/wit/workitemsbatch", "{name}/_apis/search/workitemsearchresults",
-                "{name}/_apis/search/codesearchresults", "{name}/_apis/git/repositories/{name}/commitsbatch", "{name}/_apis/git/repositories/{name}/commitsbatch",
+                "{name}/_apis/search/codesearchresults", "{name}/_apis/search/wikisearchresults", "{name}/_apis/git/repositories/{name}/commitsbatch", "{name}/_apis/git/repositories/{name}/commitsbatch",
                 "{name}/_apis/wit/artifacturiquery"]);
     }
 

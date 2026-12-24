@@ -33,6 +33,15 @@ public enum Pretend
     /// <summary>Only the test results are refused.</summary>
     NoTestScope,
 
+    /// <summary>A project without a wiki.</summary>
+    NoWiki,
+
+    /// <summary>A token without Wiki: refused with a 401, as a token made before the app had the wiki is.</summary>
+    NoWikiScope,
+
+    /// <summary>A person who may not see the wiki: refused with a 403.</summary>
+    NoWikiAccess,
+
     /// <summary>A token that only reads: a write is refused with a 401, and everything else works.</summary>
     OnlyReads,
 
@@ -165,6 +174,12 @@ public sealed class InventedAzureDevOps : IDisposable
                 case Pretend.NoPipelineAccess when IsBuild(request.RequestUri) || IsTest(request.RequestUri):
                 case Pretend.NoTestScope when IsTest(request.RequestUri):
                     return new HttpResponseMessage(HttpStatusCode.Forbidden) { RequestMessage = request };
+                case Pretend.NoWiki when request.RequestUri.AbsolutePath.EndsWith("/_apis/wiki/wikis", StringComparison.Ordinal):
+                    return Json(request, NoValues);
+                case Pretend.NoWikiScope when IsWiki(request.RequestUri):
+                    return new HttpResponseMessage(HttpStatusCode.Unauthorized) { RequestMessage = request };
+                case Pretend.NoWikiAccess when IsWiki(request.RequestUri):
+                    return new HttpResponseMessage(HttpStatusCode.Forbidden) { RequestMessage = request };
                 case Pretend.OnlyReads when IsWrite(request):
                     return new HttpResponseMessage(HttpStatusCode.Unauthorized) { RequestMessage = request };
                 case Pretend.BreaksWhileSending when IsWrite(request):
@@ -248,6 +263,9 @@ public sealed class InventedAzureDevOps : IDisposable
 
         private static bool IsBuild(Uri address) =>
             address.AbsolutePath.Contains("/_apis/build/", StringComparison.Ordinal) || address.AbsolutePath.Contains("/_apis/pipelines/", StringComparison.Ordinal);
+
+        private static bool IsWiki(Uri address) =>
+            address.AbsolutePath.Contains("/_apis/wiki/", StringComparison.Ordinal) || address.AbsolutePath.EndsWith("/wikisearchresults", StringComparison.Ordinal);
 
         private static bool IsTest(Uri address) => address.AbsolutePath.Contains("/_apis/test/", StringComparison.Ordinal);
     }
