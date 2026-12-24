@@ -99,7 +99,7 @@ public sealed class SequenceLayoutTests
         var thing = drawing.Descendants().First(e => e.Attribute("class")?.Value == kind);
         thing.ReplaceWith(new XElement(drawing.Name.Namespace + "g", new XAttribute("transform", $"translate({right},{down})"), new XElement(thing)));
 
-        await Assert.That(DiagramDrawing.Read(DiagramSource.Read(Text), drawing, Diagrams.Colours).Picture).IsNull().Because(what);
+        await Assert.That(DiagramDrawing.Read(Diagrams.Read(Text), drawing, Diagrams.Colours).Picture).IsNull().Because(what);
         await Assert.That(new Drawing(drawing).Faults()).IsNotEmpty().Because(what);
     }
 
@@ -169,7 +169,7 @@ public sealed class SequenceLayoutTests
         await Assert.That((await Diagrams.DrawAsync("sequenceDiagram\n" + string.Concat(Enumerable.Repeat("A->>B:x;A->>B:x;A->>B:x\n", 300)))).WhyNot).IsEqualTo("It is too large to draw.");
     }
 
-    private static Task<XElement> PlaceAsync(string text) => DiagramDrawing.PlaceAsync(DiagramSource.Read(text), Diagrams.Colours, TimeSpan.FromSeconds(30), CancellationToken.None);
+    private static Task<XElement> PlaceAsync(string text) => DiagramDrawing.PlaceAsync(Diagrams.Read(text), Diagrams.Colours, TimeSpan.FromSeconds(30), CancellationToken.None);
 
     private readonly record struct Area(double Left, double Top, double Right, double Bottom)
     {

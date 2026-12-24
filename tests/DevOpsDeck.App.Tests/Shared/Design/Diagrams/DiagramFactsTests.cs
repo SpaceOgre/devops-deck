@@ -236,7 +236,7 @@ public sealed partial class DiagramFactsTests
         var failures = new List<string>();
         foreach (var (diagram, _) in Kinds)
         {
-            var source = DiagramSource.Read(diagram);
+            var source = Diagrams.Read(diagram);
             var drawing = await DiagramDrawing.PlaceAsync(source, Diagrams.Colours, TimeSpan.FromSeconds(30), CancellationToken.None);
             var pieces = drawing.Descendants().Count();
             var tried = 0;

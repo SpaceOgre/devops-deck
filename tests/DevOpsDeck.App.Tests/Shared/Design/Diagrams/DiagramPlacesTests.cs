@@ -68,7 +68,7 @@ public sealed class DiagramPlacesTests
         var failures = new List<string>();
         foreach (var (diagram, _) in DiagramFactsTests.Kinds)
         {
-            var source = DiagramSource.Read(diagram);
+            var source = Diagrams.Read(diagram);
             var drawing = await DiagramDrawing.PlaceAsync(source, Diagrams.Colours, TimeSpan.FromSeconds(30), CancellationToken.None);
             if (DiagramDrawing.Read(source, drawing, Diagrams.Colours).WhyNot is { } reason)
             {
@@ -112,7 +112,7 @@ public sealed class DiagramPlacesTests
     [Arguments("gitGraph\ncommit\nbranch b\ncommit", "0", 300)]
     public async Task A_thing_moved_out_of_its_group_or_order_is_noticed(string text, string thing, int by)
     {
-        var source = DiagramSource.Read(text);
+        var source = Diagrams.Read(text);
         var drawing = await DiagramDrawing.PlaceAsync(source, Diagrams.Colours, TimeSpan.FromSeconds(30), CancellationToken.None);
         var (index, _, x, _) = Things(drawing).First(t => drawing.Descendants().ElementAt(t.Index).Attributes().Any(a => a.Name.LocalName is "data-id" or "data-label" && a.Value == thing));
         var group = Things(drawing, "subgraph").FirstOrDefault();
@@ -129,7 +129,7 @@ public sealed class DiagramPlacesTests
         var failures = new List<string>();
         foreach (var (diagram, _) in DiagramFactsTests.Kinds)
         {
-            var drawing = await DiagramDrawing.PlaceAsync(DiagramSource.Read(diagram), Diagrams.Colours, TimeSpan.FromSeconds(30), CancellationToken.None);
+            var drawing = await DiagramDrawing.PlaceAsync(Diagrams.Read(diagram), Diagrams.Colours, TimeSpan.FromSeconds(30), CancellationToken.None);
             var words = DiagramSvg.Read(drawing, Diagrams.Colours).Shapes.Select(s => s.Shape).OfType<DiagramWords>().ToList();
             var isRead = DiagramLegible.IsAll(DiagramSvg.Read(drawing, Diagrams.Colours).Shapes);
             if (!isRead || words.Count == 0)
@@ -166,7 +166,7 @@ public sealed class DiagramPlacesTests
     [Test]
     public async Task A_line_behind_a_thing_with_words_does_no_harm()
     {
-        var drawing = await DiagramDrawing.PlaceAsync(DiagramSource.Read("flowchart TD\nA[words]"), Diagrams.Colours, TimeSpan.FromSeconds(30), CancellationToken.None);
+        var drawing = await DiagramDrawing.PlaceAsync(Diagrams.Read("flowchart TD\nA[words]"), Diagrams.Colours, TimeSpan.FromSeconds(30), CancellationToken.None);
         var line = new XElement(drawing.Name.Namespace + "line", new XAttribute("x1", 0), new XAttribute("y1", 0), new XAttribute("x2", 200), new XAttribute("y2", 100), new XAttribute("stroke", "#000000"));
         var before = new XElement(drawing);
         before.AddFirst(line);
@@ -194,7 +194,7 @@ public sealed class DiagramPlacesTests
     [Arguments("gantt\nsection One\nd :done, 2026-01-05, 5d\nsection Two\nb :2026-01-05, 5d", 1)]
     public async Task What_a_colour_means_is_said_with_the_colours_of_the_bars(string text, int planned)
     {
-        var drawing = await DiagramDrawing.PlaceAsync(DiagramSource.Read(text), Diagrams.Colours, TimeSpan.FromSeconds(30), CancellationToken.None);
+        var drawing = await DiagramDrawing.PlaceAsync(Diagrams.Read(text), Diagrams.Colours, TimeSpan.FromSeconds(30), CancellationToken.None);
         var bars = Of("gantt-task").Where(t => t.Attribute("data-state")?.Value == "planned").Select(t => t.Elements().First(e => e.Name.LocalName == "rect")).Select(b => b.Attribute("fill")!.Value).Distinct().ToList();
         var legend = Of("legend").Elements().ToList();
         var word = legend.FindIndex(e => e.Value == "Planned");
@@ -210,7 +210,7 @@ public sealed class DiagramPlacesTests
     [Test]
     public async Task People_have_colours_that_can_be_told_apart()
     {
-        var drawing = await DiagramDrawing.PlaceAsync(DiagramSource.Read("journey\nsection S\nOne: 3: A, B, C, D\nTwo: 3: E, F, G, H"), Diagrams.Colours, TimeSpan.FromSeconds(30), CancellationToken.None);
+        var drawing = await DiagramDrawing.PlaceAsync(Diagrams.Read("journey\nsection S\nOne: 3: A, B, C, D\nTwo: 3: E, F, G, H"), Diagrams.Colours, TimeSpan.FromSeconds(30), CancellationToken.None);
         var colours = drawing.Descendants().Where(e => e.Attribute("class")?.Value == "actor-dot").Select(e => Convert.ToInt32(e.Attribute("fill")!.Value[1..], 16)).ToList();
 
         await Assert.That(colours.Count).IsEqualTo(8);
@@ -220,7 +220,7 @@ public sealed class DiagramPlacesTests
     [Test]
     public async Task Two_messages_that_change_places_are_noticed()
     {
-        var source = DiagramSource.Read("sequenceDiagram\nautonumber\nA->>B: m1\nA->>B: m2");
+        var source = Diagrams.Read("sequenceDiagram\nautonumber\nA->>B: m1\nA->>B: m2");
         var drawing = await DiagramDrawing.PlaceAsync(source, Diagrams.Colours, TimeSpan.FromSeconds(30), CancellationToken.None);
         var (first, second) = Things(drawing).Where(t => t.Kind == "message").ToList() is [var a, var b] ? (a, b) : default;
         await Assert.That(DiagramDrawing.Read(source, drawing, Diagrams.Colours).WhyNot).IsNull();
@@ -283,7 +283,7 @@ public sealed class DiagramPlacesTests
         {
             var (first, length, gap) = (new DateTime(2026, 1, 1).AddDays(random.Next(700)), random.Next(1, i % 3 == 0 ? 20 : 700), random.Next(-20, 200));
             var text = $"gantt\n{new string('w', random.Next(1, 40))} :{first:yyyy-MM-dd}, {length}d\nTwo :{first.AddDays(Math.Max(0, length + gap)):yyyy-MM-dd}, {random.Next(1, 60)}d";
-            var drawing = await DiagramDrawing.PlaceAsync(DiagramSource.Read(text), Diagrams.Colours, TimeSpan.FromSeconds(30), CancellationToken.None);
+            var drawing = await DiagramDrawing.PlaceAsync(Diagrams.Read(text), Diagrams.Colours, TimeSpan.FromSeconds(30), CancellationToken.None);
             var bars = drawing.Descendants().Where(e => e.Attribute("class")?.Value == "gantt-task").Select(t => (From: Day(t, "start"), Days: (Day(t, "end") - Day(t, "start")).TotalDays, Bar: t.Elements().First(e => e.Name.LocalName == "rect"))).ToList();
             var (from, days, bar) = bars.MaxBy(b => b.Days);
             foreach (var mark in drawing.Descendants().Where(e => e.Name.LocalName == "text" && e.Parent!.Attribute("class")?.Value == "gantt-axis" && e.Value.Length > 0))
@@ -335,7 +335,7 @@ public sealed class DiagramPlacesTests
     [Arguments("gantt\nA :2027-01-15, 5d\nB :2027-01-20, 9d")]
     public async Task A_wrong_date_and_a_moved_milestone_are_noticed(string diagram)
     {
-        var source = DiagramSource.Read(diagram);
+        var source = Diagrams.Read(diagram);
         var drawing = await DiagramDrawing.PlaceAsync(source, Diagrams.Colours, TimeSpan.FromSeconds(30), CancellationToken.None);
         await Assert.That(IsRight(drawing)).IsTrue();
 
