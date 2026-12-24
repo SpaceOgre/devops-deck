@@ -18,9 +18,11 @@ public static class LoadJobLog
     public static readonly TextTailLimits Limits = new(MaxLines: 100_000, MaxKeptBytes: 16L * 1024 * 1024, MaxLineChars: 4_000, MaxDownloadBytes: 32L * 1024 * 1024);
 
     /// <summary>Reads a log's tail and parses it on the thread pool.</summary>
-    public static async Task<LogRead> ReadAsync(BuildClient builds, string project, int runId, int logId, string key, CancellationToken cancellationToken)
+    public static async Task<LogRead> ReadAsync(
+        BuildClient builds, string project, int runId, int logId, string key, CancellationToken cancellationToken, TextTailLimits? limits = null)
     {
-        var tail = await builds.GetLogTailAsync(project, runId, logId, Limits, cancellationToken);
+        ArgumentNullException.ThrowIfNull(builds);
+        var tail = await builds.GetLogTailAsync(project, runId, logId, limits ?? Limits, cancellationToken);
         var document = await Task.Run(() => LogParser.Parse(key, tail.Lines, tail.FirstLine), cancellationToken);
         return new LogRead(tail, document);
     }
@@ -28,24 +30,27 @@ public static class LoadJobLog
     /// <summary>
     /// What a read left out, in words: <c>The first 12,345 lines are not shown: …</c>; null when it kept the whole log.
     /// </summary>
-    public static string? NoteFor(TextTail tail)
+    /// <param name="tail">What was read.</param>
+    /// <param name="limits">The limits it was read with; null: <see cref="Limits"/>.</param>
+    public static string? NoteFor(TextTail tail, TextTailLimits? limits = null)
     {
         ArgumentNullException.ThrowIfNull(tail);
+        limits ??= Limits;
         var parts = new List<string>();
         if (tail.ReachedDownloadCap)
         {
-            parts.Add($"The log is longer than the {Limits.MaxDownloadBytes / (1024 * 1024)} MB the app reads, so only part of it is shown.");
+            parts.Add($"The log is longer than the {limits.MaxDownloadBytes / (1024 * 1024)} MB the app reads, so only part of it is shown.");
         }
         else if (tail.LeftOut > 0)
         {
             parts.Add($"The first {tail.LeftOut.ToString("N0", CultureInfo.InvariantCulture)} lines are not shown: the app keeps the last "
-                + $"{Limits.MaxLines.ToString("N0", CultureInfo.InvariantCulture)} lines ({Limits.MaxKeptBytes / (1024 * 1024)} MB) of a log.");
+                + $"{limits.MaxLines.ToString("N0", CultureInfo.InvariantCulture)} lines ({limits.MaxKeptBytes / (1024 * 1024)} MB) of a log.");
         }
 
         if (tail.CutLines > 0)
         {
             parts.Add($"{tail.CutLines.ToString("N0", CultureInfo.InvariantCulture)} lines longer than "
-                + $"{Limits.MaxLineChars.ToString("N0", CultureInfo.InvariantCulture)} characters are cut.");
+                + $"{limits.MaxLineChars.ToString("N0", CultureInfo.InvariantCulture)} characters are cut.");
         }
 
         return parts.Count == 0 ? null : string.Join(" ", parts) + " Open in browser shows the whole log.";

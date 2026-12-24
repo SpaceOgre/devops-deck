@@ -21,20 +21,12 @@ public sealed class PhoneRequestsTests
     /// </summary>
     private static readonly string[] _coreOnlyReads =
     [
-        "ApprovalsClient.GetAsync",
         "ApprovalsClient.GetCheckConfigurationAsync",
-        "ApprovalsClient.GetCheckSuiteAsync",
         "ApprovalsClient.GetWithPermissionsAsync",
-        "ApprovalsClient.ListPendingAsync",
-        "BuildClient.GetLogTailAsync",
         "BuildClient.GetRunAsync",
-        "BuildClient.GetTimelineAsync",
         "BuildClient.ListDefinitionRunsAsync",
         "BuildClient.ListDefinitionsAsync",
         "BuildClient.ListPipelineRunsAsync",
-        "BuildClient.ListProjectRunsAsync",
-        "BuildClient.ListRunsAsync",
-        "BuildClient.ListRunsByIdAsync",
         "BuildClient.ListUnfinishedRunsAsync",
         "CoreClient.ListTeamMembersAsync",
         "GitClient.GetAnnotatedTagAsync",
@@ -48,9 +40,7 @@ public sealed class PhoneRequestsTests
         "GitClient.ListTagsAsync",
         "TestClient.GetCoverageModulesAsync",
         "TestClient.GetCoverageSummaryAsync",
-        "TestClient.ListFailedResultsAsync",
         "TestClient.ListResultsAsync",
-        "TestClient.ListRunsForBuildAsync",
         "WorkItemsClient.QueryArtifactUrisAsync",
     ];
 

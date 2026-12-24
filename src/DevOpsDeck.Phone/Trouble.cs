@@ -34,6 +34,9 @@ public sealed record ReadSubject(string What, string Scope)
     /// <summary>What a 404 says, when more is known than that it is gone or may not be seen.</summary>
     public string? NotFound { get; init; }
 
+    private static string Refused(string what, string scope) =>
+        $"Azure DevOps refused to show {what}. The token may not read them (it needs {scope}), or it has expired. Tick it on the token in Azure DevOps, or paste a new token.";
+
     public static ReadSubject PullRequests { get; } = new("pull requests", "Code: Read");
 
     public static ReadSubject PullRequest { get; } = new("this pull request", "Code: Read");
@@ -81,6 +84,25 @@ public sealed record ReadSubject(string What, string Scope)
     {
         NotFound = "This file is not on this branch, or the branch is gone.",
     };
+
+    private const string BuildScope = "Build: Read";
+
+    /// <summary>A 401 of these is told as a scope at once: a token made before the app had pipelines has none of them.</summary>
+    public static ReadSubject Runs { get; } = new("the pipeline runs", BuildScope) { Unauthorized = Refused("the pipeline runs", BuildScope) };
+
+    public static ReadSubject Run { get; } = new("this run", BuildScope) { Unauthorized = Refused("this run", BuildScope) };
+
+    public static ReadSubject Stages { get; } = new("the run's stages", BuildScope) { Unauthorized = Refused("the run's stages", BuildScope) };
+
+    public static ReadSubject Approvals { get; } = new("the approvals", BuildScope) { Unauthorized = Refused("the approvals", BuildScope) };
+
+    public static ReadSubject Log { get; } = new("this log", BuildScope)
+    {
+        Unauthorized = Refused("this log", BuildScope),
+        NotFound = "Azure DevOps has no log here: it was removed with its run, or nothing was written.",
+    };
+
+    public static ReadSubject Tests { get; } = new("the test results", "Test Management: Read") { Unauthorized = Refused("the test results", "Test Management: Read") };
 
     public static ReadSubject Readme { get; } = new("the README", "Code: Read");
 }

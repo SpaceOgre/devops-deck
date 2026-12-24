@@ -49,6 +49,8 @@ internal sealed class TokenCheck : IDisposable
     private readonly CoreClient _core;
     private readonly GitClient _git;
     private readonly WorkClient _work;
+    private readonly BuildClient _builds;
+    private readonly TestClient _tests;
     private readonly IdentitiesClient _identities;
     private readonly AvatarClient _avatars;
 
@@ -60,6 +62,8 @@ internal sealed class TokenCheck : IDisposable
         _core = new CoreClient(http);
         _git = new GitClient(http);
         _work = new WorkClient(http);
+        _builds = new BuildClient(http);
+        _tests = new TestClient(http);
         _identities = new IdentitiesClient(http);
         _avatars = new AvatarClient(http);
     }
@@ -115,12 +119,19 @@ internal sealed class TokenCheck : IDisposable
         if (chosen is not null)
         {
             var code = AskAsync(() => _git.ListRepositoriesAsync(chosen.Name, cancellationToken));
+            var runs = AskAsync(() => _builds.ListProjectRunsAsync(chosen.Name, time.GetUtcNow().AddDays(-1), 1, cancellationToken: cancellationToken));
+
+            // Any run will do: a token with the scope gets an answer for one that does not exist, too.
+            var tests = AskAsync(() => _tests.ListRunsForBuildAsync(chosen.Name, 1, 1, cancellationToken));
             var work = start is null ? null : AskAsync(() => _work.ListTeamIterationsAsync(chosen.Name, start.Name, cancellationToken));
             parts.Insert(0, Part("Pull requests and code", (await code).Refusal, "Code: Read"));
             if (work is not null)
             {
                 parts.Insert(1, Part("Work items and sprints", (await work).Refusal, "Work Items: Read"));
             }
+
+            parts.Add(Optional("Pipelines and approvals", (await runs).Refusal, "they are not shown", "Build: Read"));
+            parts.Add(Optional("Failed tests of a run", (await tests).Refusal, "they are not shown", "Test Management: Read"));
         }
 
         var pictures = picture is null ? null : AskAsync(() => _avatars.GetAvatarAsync(picture, cancellationToken));

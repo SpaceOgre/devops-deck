@@ -139,6 +139,51 @@ public static class LoadPipelineRuns
         return read with { Runs = [.. read.Runs.Where(r => r.HasCompleteStages)], PullRequests = looks.Kept };
     }
 
+    /// <summary>
+    /// My runs that failed and still matter, newest first (the phone app's My work): one list call, my completed runs of
+    /// the last <see cref="PipelineRunRules.RecentDays"/> days, so a run that is going does not take a failure away yet. Then
+    /// the pull requests <paramref name="held"/> does not have, and the timeline of each run shown that neither
+    /// <paramref name="previous"/> nor <paramref name="known"/> has.
+    /// </summary>
+    /// <param name="connection">The active connection.</param>
+    /// <param name="previous">The last list read this way; null for none.</param>
+    /// <param name="known">Runs another list read with their stages.</param>
+    /// <param name="held">A pull request as a list the caller holds has it, and when that list was read.</param>
+    /// <param name="top">The most runs shown, and so the most timelines read.</param>
+    /// <param name="time">The clock (for the last days).</param>
+    /// <param name="cancellationToken">Cancels the refresh.</param>
+    public static async Task<PipelineRunList> FailedAsync(
+        ActiveConnection connection,
+        PipelineRunList? previous,
+        IReadOnlyList<PipelineRunSnapshot> known,
+        Func<int, (PullRequestSnapshot Pull, DateTimeOffset ReadAt)?> held,
+        int top,
+        TimeProvider time,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+        ArgumentNullException.ThrowIfNull(time);
+        var me = await connection.GetUserIdAsync(cancellationToken);
+        var now = time.GetUtcNow();
+        var (completed, _) = await CompletedAsync(connection, me, now, PipelineRunRules.RecentDays, cancellationToken);
+        var deploy = DeployPipelines.Of(connection.Profile.Deployments);
+        using var gate = new RequestGate(RequestGate.PerRefresh);
+        var looks = new PullRequestLooks(connection, [previous], now, gate, held);
+        var (read, _) = await SelectWithStagesAsync(
+            connection,
+            async rejected =>
+            {
+                var failures = PipelineRunRules.Failures([], completed, now, deployPipelines: deploy, rejected: rejected).Where(r => r.Result == RunResult.Failed).ToList();
+                await looks.ReadAsync(failures, cancellationToken);
+                return [.. failures.Where(r => r.PullRequestId is not { } pr || !looks.IsClosed(pr)).Take(top)];
+            },
+            previous,
+            new PipelineRunList(known, PipelineRunList.CurrentStageVersion),
+            gate,
+            cancellationToken);
+        return read with { PullRequests = looks.Kept };
+    }
+
     // Whether a run is rejected is only known from its stages, and a rejected run replaces no failure: so the runs are
     // chosen, their stages read, and chosen again while that shows another rejected one. Each run is read once.
     private static async Task<(PipelineRunList List, IReadOnlySet<int> Rejected)> SelectWithStagesAsync(

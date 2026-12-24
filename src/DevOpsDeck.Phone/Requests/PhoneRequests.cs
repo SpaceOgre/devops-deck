@@ -58,6 +58,8 @@ public static class PhoneRequests
 {
     private const string PullRequest = "{name}/_apis/git/repositories/{id}/pullRequests/{n}";
 
+    private const string Runs = "{name}/_apis/build/builds";
+
     /// <summary>The reads. A POST here is a question that does not fit in an address (<see cref="PostsThatRead"/>).</summary>
     public static IReadOnlyList<PhoneRequest> All { get; } =
     [
@@ -92,6 +94,19 @@ public static class PhoneRequests
         new("WorkItemsClient.GetTypeAsync", "GET", "{name}/_apis/wit/workitemtypes/{name}", "a type's colour"),
 
         new("WorkItemsClient.IsOwnProjectAsync", "GET", "_apis/projects/{id}", "a renamed project's current name"),
+
+        // Build: Read, all of them; the test results need Test Management: Read.
+        new("BuildClient.ListProjectRunsAsync", "GET", Runs, "the project's runs of the last week"),
+        new("BuildClient.ListRunsAsync", "GET", Runs, "my runs that failed"),
+        new("BuildClient.ListRunsByIdAsync", "GET", Runs, "one run, and the runs that wait for an approval"),
+        new("BuildClient.GetTimelineAsync", "GET", Runs + "/{n}/timeline", "a run's stages, jobs and steps"),
+        new("BuildClient.GetLogTailAsync", "GET", Runs + "/{n}/logs/{n}", "the end of a step's log"),
+        new("BuildClient.GetLogTailAsync", "GET", Runs + "/{n}/logs", "how many lines a long log has"),
+        new("ApprovalsClient.ListPendingAsync", "GET", "{name}/_apis/pipelines/approvals", "the approvals that wait"),
+        new("ApprovalsClient.GetAsync", "GET", "{name}/_apis/pipelines/approvals/{id}", "whether a stage was rejected or timed out"),
+        new("ApprovalsClient.GetCheckSuiteAsync", "GET", "{name}/_apis/pipelines/checks/runs/{id}", "what an approval is for"),
+        new("TestClient.ListRunsForBuildAsync", "GET", "{name}/_apis/test/runs", "how many tests failed"),
+        new("TestClient.ListFailedResultsAsync", "GET", "{name}/_apis/test/runs/{n}/results", "the failed tests"),
 
         new("IdentitiesClient.ReadAsync", "GET", "_apis/identities", "names of mentioned people") { Host = RequestHost.IdentityService },
         new("AvatarClient.GetAvatarAsync", "GET", "_apis/graph/Subjects/{name}/avatars", "a person's picture") { Host = RequestHost.IdentityService },

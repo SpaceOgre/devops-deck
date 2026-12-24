@@ -23,6 +23,8 @@ internal sealed class ConnectView : ScreenView
         ("Code", "pull requests, changes and files", true),
         ("Work Items", "sprints, stories and tasks", true),
         ("Project and Team", "projects and teams", true),
+        ("Build", "optional: pipelines, logs and approvals", false),
+        ("Test Management", "optional: the failed tests of a run", false),
         ("Graph and Identity", "optional: pictures and mentioned people", false),
     ];
 

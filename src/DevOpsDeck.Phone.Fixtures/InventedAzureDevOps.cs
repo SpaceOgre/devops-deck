@@ -22,6 +22,18 @@ public enum Pretend
 
     /// <summary>The search is refused, as for a token without the scope: with a 401.</summary>
     NoSearch,
+
+    /// <summary>A token without Build and Test Management: refused with a 401, as an old token of this app is.</summary>
+    NoPipelineScope,
+
+    /// <summary>A person who may not see the pipelines: refused with a 403.</summary>
+    NoPipelineAccess,
+
+    /// <summary>Only the test results are refused.</summary>
+    NoTestScope,
+
+    /// <summary>Nothing ran, and nothing waits.</summary>
+    NoRuns,
     AskedToWait,
 
     /// <summary>Each answer takes twelve seconds.</summary>
@@ -100,6 +112,16 @@ public sealed class InventedAzureDevOps : IDisposable
                     return new HttpResponseMessage(HttpStatusCode.Forbidden) { RequestMessage = request };
                 case Pretend.NoSearch when request.RequestUri.Host.StartsWith("almsearch.", StringComparison.Ordinal):
                     return new HttpResponseMessage(HttpStatusCode.Unauthorized) { RequestMessage = request };
+                case Pretend.NoPipelineScope when IsBuild(request.RequestUri) || IsTest(request.RequestUri):
+                    return new HttpResponseMessage(HttpStatusCode.Unauthorized) { RequestMessage = request };
+                case Pretend.NoPipelineAccess when IsBuild(request.RequestUri) || IsTest(request.RequestUri):
+                case Pretend.NoTestScope when IsTest(request.RequestUri):
+                    return new HttpResponseMessage(HttpStatusCode.Forbidden) { RequestMessage = request };
+                case Pretend.NoRuns when IsBuild(request.RequestUri):
+                    return new HttpResponseMessage(HttpStatusCode.OK)
+                    {
+                        RequestMessage = request, Content = new StringContent("""{"count":0,"value":[]}""", System.Text.Encoding.UTF8, "application/json"),
+                    };
                 case Pretend.AskedToWait:
                     var wait = new HttpResponseMessage(HttpStatusCode.TooManyRequests) { RequestMessage = request };
                     wait.Headers.RetryAfter = new(TimeSpan.FromMinutes(5));
@@ -111,5 +133,10 @@ public sealed class InventedAzureDevOps : IDisposable
 
             return await base.SendAsync(request, cancellationToken);
         }
+
+        private static bool IsBuild(Uri address) =>
+            address.AbsolutePath.Contains("/_apis/build/", StringComparison.Ordinal) || address.AbsolutePath.Contains("/_apis/pipelines/", StringComparison.Ordinal);
+
+        private static bool IsTest(Uri address) => address.AbsolutePath.Contains("/_apis/test/", StringComparison.Ordinal);
     }
 }

@@ -3,13 +3,14 @@ using System.Text.Json.Serialization;
 
 namespace DevOpsDeck.Phone;
 
-/// <summary>The places at the bottom, in their order.</summary>
+/// <summary>The places at the bottom (<see cref="Navigation.Places"/> has their order). A saved stack holds the number, so none changes.</summary>
 public enum Place
 {
-    MyWork,
-    Sprints,
-    PullRequests,
-    Code,
+    MyWork = 0,
+    Sprints = 1,
+    PullRequests = 2,
+    Code = 3,
+    Pipelines = 4,
 }
 
 public enum PullRequestTab
@@ -40,6 +41,10 @@ public enum WorkItemTab
 [JsonDerivedType(typeof(CodeFileScreen), "codeFile")]
 [JsonDerivedType(typeof(BranchSheet), "branches")]
 [JsonDerivedType(typeof(SettingsScreen), "settings")]
+[JsonDerivedType(typeof(RunScreen), "run")]
+[JsonDerivedType(typeof(LogScreen), "log")]
+[JsonDerivedType(typeof(RunScopeSheet), "runScope")]
+[JsonDerivedType(typeof(RunPipelineSheet), "runPipeline")]
 public abstract record Screen
 {
     /// <summary>It comes up from the bottom over the screen under it, which stays in sight.</summary>
@@ -106,6 +111,26 @@ public sealed record BranchSheet(Guid Repository, string Branch) : Screen
 
 public sealed record SettingsScreen : Screen;
 
+/// <param name="Id">The pipeline run's id (not its number, which is a name).</param>
+public sealed record RunScreen(int Id) : Screen;
+
+/// <summary>The log of one step, or of a job without steps.</summary>
+/// <param name="RunId">The run's id.</param>
+/// <param name="LogId">The log's number in the run.</param>
+public sealed record LogScreen(int RunId, int LogId) : Screen;
+
+/// <summary>The choice between my runs and everyone's.</summary>
+public sealed record RunScopeSheet : Screen
+{
+    public override bool IsSheet => true;
+}
+
+/// <summary>The choice of one pipeline, or all.</summary>
+public sealed record RunPipelineSheet : Screen
+{
+    public override bool IsSheet => true;
+}
+
 /// <summary>
 /// The one back stack: a place at its bottom, what was opened from it above. Another place starts a new stack; back from
 /// a place goes to My work, and from My work out of the app.
@@ -119,6 +144,9 @@ public sealed class Navigation
 
     /// <summary>Raised when the screen on top is another one, or changed.</summary>
     public event Action? Changed;
+
+    /// <summary>The places in the order of the bar.</summary>
+    public static IReadOnlyList<Place> Places { get; } = [Place.MyWork, Place.Sprints, Place.PullRequests, Place.Pipelines, Place.Code];
 
     public IReadOnlyList<Screen> Stack => _stack;
 
@@ -136,6 +164,7 @@ public sealed class Navigation
         Place.MyWork => "My work",
         Place.Sprints => "Sprints",
         Place.PullRequests => "Pull requests",
+        Place.Pipelines => "Pipelines",
         Place.Code => "Code",
         _ => throw new ArgumentOutOfRangeException(nameof(place)),
     };
