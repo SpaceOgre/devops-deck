@@ -15,6 +15,9 @@ public static class AppVersion
     /// </summary>
     public static bool IsRelease { get; } = IsReleaseBuild(typeof(AppVersion).Assembly);
 
+    /// <summary>What the log's first line says after the version of such a copy; release.yml looks for it in the exe it made.</summary>
+    internal const string ReleaseMark = " (release build)";
+
     internal static bool IsReleaseBuild(Assembly assembly) =>
         assembly.GetCustomAttributes<AssemblyMetadataAttribute>().Any(a => a is { Key: "ReleaseBuild", Value: "true" });
 

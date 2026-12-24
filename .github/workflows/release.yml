@@ -143,6 +143,14 @@ jobs:
           "File version $($info.FileVersion), product version $($info.ProductVersion)"
           if (-not $info.ProductVersion.StartsWith($env:VERSION)) { throw "The exe's product version is not $env:VERSION." }
 
+      # Without the mark the released version would never look for an update, and say nothing of it. The plain smoke test
+      # above has written the log; this runner has no connection, so nothing was asked of anybody.
+      - name: Check that the exe is marked as a release
+        shell: pwsh
+        run: |
+          $log = Join-Path $env:APPDATA 'DevOpsDeck/logs/devopsdeck.log'
+          if (-not (Select-String -LiteralPath $log -SimpleMatch "DevOpsDeck $env:VERSION (release build) started" -Quiet)) { throw 'The exe has lost its ReleaseBuild mark.' }
+
       # The csproj already keeps debug symbols out of the publish folder; *.pdb and *.dbg are dropped again here
       # so a change there can never put 100+ MB of symbols in the download.
       - name: Zip
@@ -209,6 +217,7 @@ jobs:
           if kill -0 $pid 2>/dev/null; then kill $pid; echo "::warning::The app did not open its window within 60 seconds."; exit 1; fi
           if [ ! -f "$out" ]; then echo "::warning::The app exited before its window opened."; exit 1; fi
           echo "Started in $(cat "$out") ms"
+          grep -qF "DevOpsDeck $VERSION (release build) started" "$HOME/Library/Application Support/DevOpsDeck/logs/devopsdeck.log" || { echo "::warning::The app has lost its ReleaseBuild mark."; exit 1; }
 
       # ditto keeps the executable bit, which a plain zip from some tools drops.
       - name: Zip

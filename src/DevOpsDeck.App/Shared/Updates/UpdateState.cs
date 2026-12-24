@@ -39,8 +39,11 @@ internal enum UpdateProblem
     /// <summary>GitHub could not be asked.</summary>
     NoAnswer,
 
-    /// <summary>The update file is not signed by the key, or not one this version understands.</summary>
+    /// <summary>The update file is not signed by the key.</summary>
     NotTrusted,
+
+    /// <summary>The update file is in a form this version does not know, as a later one may be.</summary>
+    NotReadable,
 
     /// <summary>The download broke off.</summary>
     BrokeOff,
@@ -50,6 +53,24 @@ internal enum UpdateProblem
 
     /// <summary>The download could not be written.</summary>
     NotSaved,
+
+    /// <summary>The download was there and checked, and was deleted or changed since.</summary>
+    Gone,
+}
+
+/// <summary>What the last look of this run found when it found no version to offer.</summary>
+internal enum UpdateAnswer
+{
+    None,
+
+    /// <summary>The latest release is not newer, or it is a prerelease.</summary>
+    NothingNewer,
+
+    /// <summary>GitHub has no release, or one without an update file.</summary>
+    NoRelease,
+
+    /// <summary>A newer version without a download for this platform.</summary>
+    OtherPlatform,
 }
 
 /// <summary>Everything the window shows of the updates, replaced as a whole.</summary>
@@ -58,7 +79,8 @@ internal enum UpdateProblem
 /// <param name="Offer">The newer version; null in <see cref="UpdatePhase.None"/>.</param>
 /// <param name="Problem">What went wrong last.</param>
 /// <param name="IsLooking">Whether GitHub is being asked.</param>
-/// <param name="IsNewest">Whether the last look of this run found that no newer version is published.</param>
+/// <param name="IsRestoring">Whether what an earlier run kept is being checked.</param>
+/// <param name="Answer">What the last look found without a version to offer.</param>
 /// <param name="Percent">How much of the download is there.</param>
 internal sealed record UpdateState(
     UpdateAbility Ability,
@@ -66,8 +88,12 @@ internal sealed record UpdateState(
     Update? Offer = null,
     UpdateProblem Problem = UpdateProblem.None,
     bool IsLooking = false,
-    bool IsNewest = false,
+    bool IsRestoring = false,
+    UpdateAnswer Answer = UpdateAnswer.None,
     int Percent = 0)
 {
     public bool CanLook => Ability is UpdateAbility.Tells or UpdateAbility.Downloads;
+
+    /// <summary>Whether a button may start something.</summary>
+    public bool IsIdle => !IsLooking && !IsRestoring && Phase != UpdatePhase.Downloading;
 }

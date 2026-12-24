@@ -22,9 +22,13 @@ internal static class UpdateExamples
         return name.ToLowerInvariant() switch
         {
             "none" => none,
-            "newest" => none with { IsNewest = true },
+            "newest" => none with { Answer = UpdateAnswer.NothingNewer },
             "looking" => none with { IsLooking = true },
             "no-answer" => none with { Problem = UpdateProblem.NoAnswer },
+            "no-release" => none with { Answer = UpdateAnswer.NoRelease },
+            "other-platform" => none with { Answer = UpdateAnswer.OtherPlatform },
+            "not-readable" => none with { Problem = UpdateProblem.NotReadable },
+            "gone" => found with { Problem = UpdateProblem.Gone },
             "not-trusted" => none with { Problem = UpdateProblem.NotTrusted },
             "out" or Message => found,
             "downloading" => found with { Phase = UpdatePhase.Downloading, Percent = 42 },

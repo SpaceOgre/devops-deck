@@ -30,7 +30,8 @@ public sealed class UpdatesViewModelTests
         foreach (var (state, buttons) in new[]
         {
             ("none", ""), ("newest", ""), ("no-answer", ""), ("no-key", ""),
-            ("out", "skip download"), ("downloading", "stop"), ("ready", "skip folder"), ("refused", "skip download page"), ("mac", "skip fetch"),
+            ("out", "skip download"), ("downloading", "stop"), ("ready", "skip folder"), ("refused", "skip download page"), ("gone", "skip download"),
+            ("not-trusted", "page"), ("not-readable", "page"), ("mac", "skip fetch"),
         })
         {
             test.Services.Updates.Show(UpdateExamples.Find(state)!, isFound: false);
@@ -64,6 +65,21 @@ public sealed class UpdatesViewModelTests
 
         await Assert.That(settings.StartAction("update:ready")).IsFalse();
         await Assert.That(test.Services.Updates.HasOffer).IsFalse();
+    }
+
+    [Test]
+    public async Task What_could_not_be_checked_leads_to_the_versions_not_to_an_older_offer()
+    {
+        using var test = new TestServices();
+        using var updates = new UpdatesViewModel(test.Services);
+        var offered = UpdateExamples.Find("out")!;
+
+        test.Services.Updates.Show(offered with { Problem = UpdateProblem.NotTrusted }, isFound: false);
+        await updates.OpenProblemPageCommand.ExecuteAsync(null);
+        test.Services.Updates.Show(offered with { Problem = UpdateProblem.NotAsPublished }, isFound: false);
+        await updates.OpenProblemPageCommand.ExecuteAsync(null);
+
+        await Assert.That(test.Launcher.Opened).IsEquivalentTo([UpdateAddresses.Releases, UpdateAddresses.Page(offered.Offer!.Version)]);
     }
 
     [Test]

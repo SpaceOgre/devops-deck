@@ -114,7 +114,7 @@ public partial class App : Application
 
         var paths = fixtures?.Paths ?? AppPaths.ForCurrentUser();
         var log = new FileAppLog(paths.LogDirectory);
-        log.Info("app", $"{AppVersion.AppName} {AppVersion.Current} started{(fixtures is null ? string.Empty : " in fixture mode")} on {System.Runtime.InteropServices.RuntimeInformation.OSDescription}.");
+        log.Info("app", $"{AppVersion.AppName} {AppVersion.Current}{(AppVersion.IsRelease ? AppVersion.ReleaseMark : string.Empty)} started{(fixtures is null ? string.Empty : " in fixture mode")} on {System.Runtime.InteropServices.RuntimeInformation.OSDescription}.");
         LogUnhandledExceptions(log, () => tray?.Dispose());
         var settings = new SettingsStore(paths.SettingsFile);
         ISecretStore secrets = fixtures is null ? SecretStores.ForCurrentOs() : new InMemorySecretStore();
@@ -230,7 +230,7 @@ public partial class App : Application
         if (fixtures is null && runsInBackground)
         {
             // Looks for a new version some seconds later, and only in a copy release.yml built.
-            window.Opened += (_, _) => services.Updates.Start();
+            window.Opened += (_, _) => Dispatcher.UIThread.Post(services.Updates.Start, DispatcherPriority.Background);
         }
 
         window.Closing += (_, e) =>

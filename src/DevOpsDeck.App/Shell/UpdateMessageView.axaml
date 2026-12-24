@@ -12,9 +12,7 @@
             BorderBrush="{DynamicResource Border.Default}"
             BorderThickness="{StaticResource Edge.All}"
             CornerRadius="{StaticResource Radius.Large}"
-            BoxShadow="{StaticResource Shadow.Overlay}"
-            AutomationProperties.LiveSetting="Polite"
-            AutomationProperties.Name="{Binding Message.Title, FallbackValue={x:Null}}">
+            BoxShadow="{StaticResource Shadow.Overlay}">
         <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="{StaticResource Space.3}">
             <c:GlyphIcon Data="{StaticResource Icon.Download}" Foreground="{DynamicResource Accent}" VerticalAlignment="Center" />
             <StackPanel Grid.Column="1" VerticalAlignment="Center">

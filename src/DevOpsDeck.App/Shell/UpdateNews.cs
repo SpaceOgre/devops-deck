@@ -52,7 +52,7 @@ public sealed partial class UpdateNews : ObservableObject
     private UpdateMessage? Read() =>
         _updates.State is { Offer: { } offer } state
             ? state.Phase == UpdatePhase.Ready
-                ? new UpdateMessage($"Version {offer.Version} is downloaded", "Checked, and ready when you are")
+                ? new UpdateMessage($"Version {offer.Version} is downloaded", "Checked. Settings has the file")
                 : new UpdateMessage($"Version {offer.Version} is out", $"You have {AppVersion.Current}")
             : null;
 }

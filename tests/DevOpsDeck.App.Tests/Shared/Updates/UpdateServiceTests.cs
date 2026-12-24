@@ -61,13 +61,13 @@ public sealed class UpdateServiceTests : IDisposable
     });
 
     [Test]
-    public Task A_look_that_failed_counts_and_only_one_asked_for_says_so() => OneThread.RunAsync(async () =>
+    public Task A_look_that_was_refused_counts_and_only_one_asked_for_says_so() => OneThread.RunAsync(async () =>
     {
         _gitHub.Answer(UpdateAddresses.Latest.AbsoluteUri, () => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
         using var service = Service();
         service.Start();
         await PassAsync(service, UpdateService.After);
-        await PassAsync(service, TimeSpan.FromHours(3));
+        await PassAsync(service, TimeSpan.FromHours(20));
 
         await Assert.That(_gitHub.Requests).Count().IsEqualTo(1);
         await Assert.That(service.State.Problem).IsEqualTo(UpdateProblem.None);
@@ -215,7 +215,7 @@ public sealed class UpdateServiceTests : IDisposable
         await Assert.That(service.State.Phase).IsEqualTo(UpdatePhase.Downloading);
 
         service.StopDownload();
-        await download;
+        await download.WaitAsync(Wait.Limit);
 
         await Assert.That(service.State).IsEqualTo(service.State with { Phase = UpdatePhase.Out, Problem = UpdateProblem.None });
         await Assert.That(Directory.GetFiles(Updates)).Count().IsEqualTo(1);
@@ -237,7 +237,7 @@ public sealed class UpdateServiceTests : IDisposable
 
         await Assert.That(service.HasOffer).IsFalse();
         await Assert.That(service.State.Problem.ToString()).IsEqualTo(problem ?? nameof(UpdateProblem.None));
-        await Assert.That(service.State.IsNewest).IsEqualTo(problem is null);
+        await Assert.That(service.State.Answer).IsEqualTo(problem is null ? UpdateAnswer.NothingNewer : UpdateAnswer.None);
         await Assert.That(_gitHub.Requests).Count().IsEqualTo(2);
     });
 
@@ -317,6 +317,177 @@ public sealed class UpdateServiceTests : IDisposable
     });
 
     [Test]
+    [Arguments("damaged")]
+    [Arguments("locked")]
+    public Task Settings_that_could_not_be_read_are_left_as_they_are(string kind) => OneThread.RunAsync(async () =>
+    {
+        _gitHub.Publish(_key, "1.2.0");
+        var path = _folder.File("settings.json");
+        const string Text = """{ "theme": "Dark", "updates": { "look": false } """;
+        await File.WriteAllTextAsync(path, kind == "damaged" ? Text : Text + "}");
+        using var service = Service();
+        using (kind == "locked" ? new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None) : null)
+        {
+            // Read now, while it is locked.
+            await Assert.That(service.Options.Look).IsTrue();
+        }
+
+        service.Start();
+        await PassAsync(service, UpdateService.After);
+        await PassAsync(service, TimeSpan.FromDays(3));
+        await Assert.That(_gitHub.Requests).IsEmpty();
+
+        // Asked for, it looks and still keeps to itself what it learned; only a choice is saved.
+        await service.LookNowAsync();
+        await Assert.That(service.HasOffer).IsTrue();
+        await Assert.That(await File.ReadAllTextAsync(path)).StartsWith(Text);
+        service.Skip();
+        await Assert.That(new SettingsStore(path).Current.Updates!.Skipped).IsEqualTo("1.2.0");
+    });
+
+    [Test]
+    public Task Settings_that_cannot_be_saved_stop_nothing() => OneThread.RunAsync(async () =>
+    {
+        _gitHub.Publish(_key, "1.2.0");
+        using var service = Service();
+        Directory.CreateDirectory(_folder.File("settings.json.tmp"));
+
+        await service.LookNowAsync();
+        await service.LookNowAsync();
+        await Assert.That(service.State.Phase).IsEqualTo(UpdatePhase.Out);
+        await service.DownloadAsync();
+        await Assert.That(service.State.Phase).IsEqualTo(UpdatePhase.Ready);
+        service.Skip();
+        await Assert.That(service.HasOffer).IsFalse();
+        await Assert.That(service.Options.Skipped).IsEqualTo("1.2.0");
+        await Assert.That(_log.Lines).Contains("Warning updates: The settings could not be saved: UnauthorizedAccessException.");
+    });
+
+    [Test]
+    public Task Without_an_answer_it_looks_again_after_four_hours() => OneThread.RunAsync(async () =>
+    {
+        _gitHub.Answer(UpdateAddresses.Latest.AbsoluteUri, () => throw new HttpRequestException("no network"));
+        using var service = Service();
+        service.Start();
+        await PassAsync(service, UpdateService.After);
+        await PassAsync(service, TimeSpan.FromHours(3));
+        await Assert.That(_gitHub.Requests).Count().IsEqualTo(1);
+
+        _gitHub.Publish(_key, "1.2.0");
+        await PassAsync(service, TimeSpan.FromHours(1));
+        await Assert.That(service.HasOffer).IsTrue();
+        await PassAsync(service, TimeSpan.FromHours(20));
+        await Assert.That(_gitHub.Requests).Count().IsEqualTo(3);
+    });
+
+    [Test]
+    [Arguments("later form", nameof(UpdateProblem.NotReadable))]
+    [Arguments("too large", nameof(UpdateProblem.NotReadable))]
+    [Arguments("no network", nameof(UpdateProblem.NoAnswer))]
+    [Arguments("other key", nameof(UpdateProblem.NotTrusted))]
+    [Arguments("no release", nameof(UpdateProblem.None))]
+    [Arguments("other platform", nameof(UpdateProblem.None))]
+    public Task A_look_that_finds_nothing_to_offer_keeps_a_checked_download(string kind, string problem) => OneThread.RunAsync(async () =>
+    {
+        using var other = new SignedUpdate();
+        var latest = UpdateAddresses.Latest.AbsoluteUri;
+        _gitHub.Publish(_key, "1.2.0");
+        using var service = Service();
+        await service.LookNowAsync();
+        await service.DownloadAsync();
+        _ = kind switch
+        {
+            "later form" => _gitHub.Serve(latest, "update", _key.Sign(SignedUpdate.Json("1.3.0", format: 2))),
+            "too large" => _gitHub.Serve(latest, "update", new byte[UpdateReader.MaxBytes + 1]),
+            "no network" => _gitHub.Answer(latest, () => throw new HttpRequestException("no network")),
+            "other key" => _gitHub.Publish(other, "1.3.0"),
+            "no release" => _gitHub.Answer(latest, () => new HttpResponseMessage(HttpStatusCode.NotFound)),
+            _ => _gitHub.Serve(latest, "update", _key.Sign(SignedUpdate.Json("1.3.0", SignedUpdate.Download("1.3.0", "osx-arm64")))),
+        };
+
+        await service.LookNowAsync();
+
+        await Assert.That(service.State.Phase).IsEqualTo(UpdatePhase.Ready);
+        await Assert.That(File.Exists(Zip)).IsTrue();
+        await Assert.That(service.State.Problem.ToString()).IsEqualTo(problem);
+        await Assert.That(service.State.Answer).IsEqualTo(kind switch
+        {
+            "no release" => UpdateAnswer.NoRelease,
+            "other platform" => UpdateAnswer.OtherPlatform,
+            _ => UpdateAnswer.None,
+        });
+    });
+
+    [Test]
+    [Arguments("look")]
+    [Arguments("open")]
+    public Task A_download_deleted_since_is_not_ready_any_more(string by) => OneThread.RunAsync(async () =>
+    {
+        _gitHub.Publish(_key, "1.2.0");
+        using var service = Service();
+        await service.LookNowAsync();
+        await service.DownloadAsync();
+        await Assert.That(await service.IsStillReadyAsync()).IsTrue();
+        File.Delete(Zip);
+
+        if (by == "look")
+        {
+            await service.LookNowAsync();
+        }
+        else
+        {
+            await Assert.That(await service.IsStillReadyAsync()).IsFalse();
+        }
+
+        await Assert.That(service.State.Phase).IsEqualTo(UpdatePhase.Out);
+        await Assert.That(service.State.Problem).IsEqualTo(UpdateProblem.Gone);
+    });
+
+    [Test]
+    public Task Look_now_right_after_the_start_finds_the_download_of_before() => OneThread.RunAsync(async () =>
+    {
+        _gitHub.Publish(_key, "1.2.0");
+        using (var first = Service())
+        {
+            await first.LookNowAsync();
+            await first.DownloadAsync();
+        }
+
+        using var second = Service();
+        await second.LookNowAsync();
+
+        await Assert.That(second.State.Phase).IsEqualTo(UpdatePhase.Ready);
+    });
+
+    [Test]
+    public Task What_an_interrupted_run_left_is_deleted_and_its_download_starts_again() => OneThread.RunAsync(async () =>
+    {
+        _gitHub.Publish(_key, "1.2.0");
+        using (var first = Service())
+        {
+            await first.LookNowAsync();
+        }
+
+        await File.WriteAllTextAsync(Zip + ".part", "half");
+        await File.WriteAllTextAsync(Path.Combine(Updates, UpdateAddresses.FileName + ".part"), "half");
+        using (var second = Service())
+        {
+            second.Start();
+            await PassAsync(second, UpdateService.After);
+            await Assert.That(second.State.Phase).IsEqualTo(UpdatePhase.Out);
+            await Assert.That(Directory.GetFiles(Updates)).Count().IsEqualTo(1);
+            _gitHub.Until = Task.Delay(Timeout.InfiniteTimeSpan);
+            _ = second.SetDownloadAsync(true);
+        }
+
+        _gitHub.Until = Task.CompletedTask;
+        using var third = Service();
+        third.Start();
+        await PassAsync(third, UpdateService.After);
+        await Assert.That(third.State.Phase).IsEqualTo(UpdatePhase.Ready);
+    });
+
+    [Test]
     public Task A_mac_is_told_and_downloads_nothing() => OneThread.RunAsync(async () =>
     {
         _gitHub.Serve(UpdateAddresses.Latest.AbsoluteUri, "update", _key.Sign(SignedUpdate.Json("1.2.0", SignedUpdate.Download("1.2.0", "osx-arm64"))));
@@ -343,7 +514,7 @@ public sealed class UpdateServiceTests : IDisposable
         await Assert.That(_log.Lines).IsEquivalentTo([
             "Info updates: Looked: Newer 1.2.0.",
             "Info updates: Downloaded 1.2.0: AsPublished.",
-            "Warning updates: Looked: no answer (Unknown).",
+            "Warning updates: Looked: no file (Found).",
         ]);
     });
 }

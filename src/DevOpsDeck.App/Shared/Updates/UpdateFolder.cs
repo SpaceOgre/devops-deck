@@ -22,8 +22,15 @@ internal sealed class UpdateFolder(string path)
     {
         Directory.CreateDirectory(path);
         var file = File(UpdateAddresses.FileName);
-        await System.IO.File.WriteAllBytesAsync(file + Unfinished, offer);
-        System.IO.File.Move(file + Unfinished, file, overwrite: true);
+        try
+        {
+            await System.IO.File.WriteAllBytesAsync(file + Unfinished, offer);
+            System.IO.File.Move(file + Unfinished, file, overwrite: true);
+        }
+        finally
+        {
+            System.IO.File.Delete(file + Unfinished);
+        }
     }
 
     /// <summary>Whether the download is there and is the published one; one that is not is deleted.</summary>
@@ -88,20 +95,30 @@ internal sealed class UpdateFolder(string path)
     public void Clear()
     {
         DeleteDownloads();
+        DeleteUnfinished();
         if (Directory.Exists(path))
         {
             System.IO.File.Delete(File(UpdateAddresses.FileName));
         }
     }
 
-    private void DeleteDownloads()
+    /// <summary>Deletes what a run that ended in the middle left behind.</summary>
+    public void DeleteUnfinished()
+    {
+        Delete($"{UpdateReader.App}-*", ".zip" + Unfinished);
+        Delete(UpdateAddresses.FileName + "*", UpdateAddresses.FileName + Unfinished);
+    }
+
+    private void DeleteDownloads() => Delete($"{UpdateReader.App}-*", ".zip");
+
+    private void Delete(string pattern, string ending)
     {
         if (!Directory.Exists(path))
         {
             return;
         }
 
-        foreach (var file in Directory.EnumerateFiles(path, $"{UpdateReader.App}-*").Where(f => f.EndsWith(".zip", StringComparison.Ordinal) || f.EndsWith(".zip" + Unfinished, StringComparison.Ordinal)).ToList())
+        foreach (var file in Directory.EnumerateFiles(path, pattern).Where(f => f.EndsWith(ending, StringComparison.Ordinal)).ToList())
         {
             System.IO.File.Delete(file);
         }

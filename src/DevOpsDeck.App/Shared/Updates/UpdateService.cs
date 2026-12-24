@@ -12,6 +12,9 @@ internal sealed class UpdateService : IDisposable
     /// <summary>From one look by itself to the next.</summary>
     internal static readonly TimeSpan Every = TimeSpan.FromDays(1);
 
+    /// <summary>From a look by itself that got no answer to the next: a computer may wake without a network each morning.</summary>
+    internal static readonly TimeSpan AfterNoAnswer = TimeSpan.FromHours(4);
+
     /// <summary>From the window to the first look: the first frame and the first page come before it.</summary>
     internal static readonly TimeSpan After = TimeSpan.FromSeconds(10);
 
@@ -31,6 +34,7 @@ internal sealed class UpdateService : IDisposable
     private CancellationTokenSource? _download;
     private ITimer? _timer;
     private UpdateState? _state;
+    private UpdateSettings? _unsaved;
     private bool _restored;
     private bool _busy;
 
@@ -74,7 +78,8 @@ internal sealed class UpdateService : IDisposable
     /// <summary>The folder the download is in.</summary>
     public string Folder => _folder.Path;
 
-    public UpdateSettings Options => _settings.Current.Updates ?? UpdateSettings.Default;
+    /// <summary>The choices, also when they could not be saved.</summary>
+    public UpdateSettings Options => _unsaved ?? _settings.Current.Updates ?? UpdateSettings.Default;
 
     /// <summary>What was started last by the clock; tests wait for it.</summary>
     internal Task LastCheck { get; private set; } = Task.CompletedTask;
@@ -106,12 +111,40 @@ internal sealed class UpdateService : IDisposable
     }
 
     /// <summary>The user asks: it looks now, also for a version skipped before.</summary>
-    public Task LookNowAsync() => LookAsync(byUser: true);
+    public async Task LookNowAsync()
+    {
+        if (_busy || !State.CanLook)
+        {
+            return;
+        }
+
+        await RestoreAsync(byUser: true);
+        await LookAsync(byUser: true);
+    }
+
+    /// <summary>Whether the download is still there as it was checked; if not, it is offered again.</summary>
+    public async Task<bool> IsStillReadyAsync()
+    {
+        if (_busy || State is not { Phase: UpdatePhase.Ready, Offer: { } offer })
+        {
+            return false;
+        }
+
+        _busy = true;
+        try
+        {
+            return await CheckReadyAsync(offer);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
 
     /// <summary>Downloads the version on offer and checks it.</summary>
     public async Task DownloadAsync()
     {
-        if (_busy || State is not { Ability: UpdateAbility.Downloads, Phase: UpdatePhase.Out })
+        if (_busy || State is not { Ability: UpdateAbility.Downloads, Phase: UpdatePhase.Out, IsIdle: true })
         {
             return;
         }
@@ -138,16 +171,16 @@ internal sealed class UpdateService : IDisposable
             return;
         }
 
-        Save(o => o with { Skipped = offer.Version.ToString() });
+        Save(o => o with { Skipped = offer.Version.ToString() }, isChoice: true);
         Withdraw();
     }
 
-    public void SetLook(bool on) => Save(o => o with { Look = on });
+    public void SetLook(bool on) => Save(o => o with { Look = on }, isChoice: true);
 
     /// <summary>Turning it on also downloads the version on offer.</summary>
     public Task SetDownloadAsync(bool on)
     {
-        Save(o => o with { Download = on });
+        Save(o => o with { Download = on }, isChoice: true);
         return on ? DownloadAsync() : Task.CompletedTask;
     }
 
@@ -170,57 +203,62 @@ internal sealed class UpdateService : IDisposable
 
     private async Task CheckAsync()
     {
-        if (_closing.IsCancellationRequested || _busy)
+        // Settings that could not be read: neither whether it may look nor what was skipped is known, and nothing the app
+        // does by itself may write over them.
+        if (_closing.IsCancellationRequested || _busy || _settings.CouldNotRead)
         {
             return;
         }
 
-        if (!_restored)
-        {
-            _restored = true;
-            _busy = true;
-            try
-            {
-                await RestoreAsync();
-            }
-            finally
-            {
-                _busy = false;
-            }
-        }
+        await RestoreAsync(byUser: false);
 
         // A clock that was set back counts as a day passed.
         var since = _time.GetUtcNow() - Options.LastLooked;
-        if (Options.Look && (since is null || since < TimeSpan.Zero || since >= Every))
+        if (Options.Look && (since is null || since < TimeSpan.Zero || since >= (Options.Unanswered ? AfterNoAnswer : Every)))
         {
             await LookAsync(byUser: false);
         }
     }
 
-    // What an earlier run found or downloaded, checked again from the signature on: no request.
-    private async Task RestoreAsync()
+    // Once per run: what an earlier run found or downloaded, checked again from the signature on. No request, except for a
+    // download that the person has turned on and that did not get to its end.
+    private async Task RestoreAsync(bool byUser)
     {
+        if (_restored)
+        {
+            return;
+        }
+
+        _restored = true;
+        _busy = true;
+        Set(State with { IsRestoring = true });
         try
         {
-            if (await _folder.ReadOfferAsync() is not { } file)
+            _folder.DeleteUnfinished();
+            if (await _folder.ReadOfferAsync() is { } file)
             {
-                return;
+                if (Read(file) is (UpdateResult.Newer, { } offer) && offer.Version.ToString() != Options.Skipped)
+                {
+                    var ready = State.Ability == UpdateAbility.Downloads && await HasAsync(offer);
+                    Set(State with { IsRestoring = false, Phase = ready ? UpdatePhase.Ready : UpdatePhase.Out, Offer = offer });
+                    await DownloadByItselfAsync();
+                    Tell(offer, byUser);
+                }
+                else
+                {
+                    // Installed since, or not to be trusted.
+                    _folder.Clear();
+                }
             }
-
-            if (Read(file) is not (UpdateResult.Newer, { } offer) || offer.Version.ToString() == Options.Skipped)
-            {
-                // Installed since, or not to be trusted.
-                _folder.Clear();
-                return;
-            }
-
-            var ready = State.Ability == UpdateAbility.Downloads && await Task.Run(() => _folder.HasAsync(offer.File, _closing.Token));
-            Set(State with { Phase = ready ? UpdatePhase.Ready : UpdatePhase.Out, Offer = offer });
-            Tell(offer, byUser: false);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or OperationCanceledException)
         {
             _log.Warning("updates", $"What was kept could not be read: {ex.GetType().Name}.");
+        }
+        finally
+        {
+            Set(State with { IsRestoring = false });
+            _busy = false;
         }
     }
 
@@ -232,30 +270,44 @@ internal sealed class UpdateService : IDisposable
         }
 
         _busy = true;
-        Save(o => o with { LastLooked = _time.GetUtcNow() });
-        Set(State with { IsLooking = true, IsNewest = false, Problem = UpdateProblem.None });
         try
         {
+            Save(o => o with { LastLooked = _time.GetUtcNow(), Unanswered = true });
+            Set(State with { IsLooking = true, Answer = UpdateAnswer.None, Problem = UpdateProblem.None });
             var file = await _client.ReadLatestAsync(_closing.Token);
+            Save(o => o with { Unanswered = false });
             var (result, update) = file is null ? (UpdateResult.NotNewer, null) : Read(file);
             _log.Info("updates", $"Looked: {(file is null ? "no release" : result)}{(update is null ? string.Empty : $" {update.Version}")}.");
             if (update is not null)
             {
                 await OfferAsync(update, file!, byUser);
             }
-            else if (result is UpdateResult.NotNewer or UpdateResult.Prerelease or UpdateResult.OtherPlatform)
+            else if (file is not null && result is UpdateResult.NotNewer or UpdateResult.Prerelease)
             {
-                // A version that was taken back is not kept either.
-                Withdraw(isNewest: true);
+                // The version on offer was taken back.
+                Withdraw(UpdateAnswer.NothingNewer);
             }
             else
             {
-                Set(State with { IsLooking = false, Problem = UpdateProblem.NotTrusted });
+                // It says nothing about the version on offer, which stays.
+                Set(State with
+                {
+                    IsLooking = false,
+                    Answer = file is null ? UpdateAnswer.NoRelease : result == UpdateResult.OtherPlatform ? UpdateAnswer.OtherPlatform : UpdateAnswer.None,
+                    Problem = file is null || result == UpdateResult.OtherPlatform ? UpdateProblem.None
+                        : result is UpdateResult.NotReadable or UpdateResult.TooLarge ? UpdateProblem.NotReadable
+                        : UpdateProblem.NotTrusted,
+                });
             }
         }
         catch (HttpRequestException ex)
         {
-            _log.Warning("updates", $"Looked: no answer ({ex.StatusCode?.ToString() ?? ex.HttpRequestError.ToString()}).");
+            if (ex.StatusCode is not null)
+            {
+                Save(o => o with { Unanswered = false });
+            }
+
+            _log.Warning("updates", $"Looked: no file ({ex.StatusCode?.ToString() ?? ex.HttpRequestError.ToString()}).");
             Set(State with { IsLooking = false, Problem = byUser ? UpdateProblem.NoAnswer : UpdateProblem.None });
         }
         catch (OperationCanceledException)
@@ -294,13 +346,50 @@ internal sealed class UpdateService : IDisposable
             _log.Warning("updates", $"The offer could not be kept: {ex.GetType().Name}.");
         }
 
+        if (State.Phase == UpdatePhase.Ready)
+        {
+            await CheckReadyAsync(update);
+        }
+
+        await DownloadByItselfAsync();
+        Tell(update, byUser);
+    }
+
+    private async Task DownloadByItselfAsync()
+    {
         if (Options.Download && State is { Ability: UpdateAbility.Downloads, Phase: UpdatePhase.Out })
         {
             await DownloadCoreAsync();
         }
-
-        Tell(update, byUser);
     }
+
+    private async Task<bool> CheckReadyAsync(Update offer)
+    {
+        try
+        {
+            if (await HasAsync(offer))
+            {
+                return true;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Held by another program, a scanner for one: that says nothing about the file.
+            _log.Warning("updates", $"The download could not be read: {ex.GetType().Name}.");
+            return true;
+        }
+        catch (OperationCanceledException)
+        {
+            // The app is closing.
+            return false;
+        }
+
+        Set(State with { Phase = UpdatePhase.Out, Problem = UpdateProblem.Gone });
+        return false;
+    }
+
+    // Off the UI thread: the hash of the whole file is worked out here.
+    private Task<bool> HasAsync(Update offer) => Task.Run(() => _folder.HasAsync(offer.File, _closing.Token));
 
     private async Task DownloadCoreAsync()
     {
@@ -371,7 +460,7 @@ internal sealed class UpdateService : IDisposable
         }
     }
 
-    private void Withdraw(bool isNewest = false)
+    private void Withdraw(UpdateAnswer answer = UpdateAnswer.None)
     {
         try
         {
@@ -382,12 +471,31 @@ internal sealed class UpdateService : IDisposable
             _log.Warning("updates", $"The download could not be deleted: {ex.GetType().Name}.");
         }
 
-        Set(new UpdateState(State.Ability, IsNewest: isNewest));
+        Set(new UpdateState(State.Ability, Answer: answer));
     }
 
-    private void Save(Func<UpdateSettings, UpdateSettings> change)
+    // The one place that saves. What the app notes for itself never replaces a settings file that could not be read.
+    private void Save(Func<UpdateSettings, UpdateSettings> change, bool isChoice = false)
     {
-        _ = _settings.Update(s => s with { Updates = change(s.Updates ?? UpdateSettings.Default) });
+        var wanted = change(Options);
+        try
+        {
+            if (!isChoice && _settings.CouldNotRead)
+            {
+                _unsaved = wanted;
+                return;
+            }
+
+            _ = _settings.Update(s => s with { Updates = wanted });
+            _unsaved = null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // It holds for this run, and is saved with the next change.
+            _unsaved = wanted;
+            _log.Warning("updates", $"The settings could not be saved: {ex.GetType().Name}.");
+        }
+
         Changed?.Invoke(this, EventArgs.Empty);
     }
 

@@ -14,8 +14,9 @@ public sealed partial class RailItemViewModel(
     [ObservableProperty]
     public partial bool IsActive { get; set; }
 
-    /// <summary>What there is to see on the page, for a screen reader: with it the button has a dot. Null for nothing.</summary>
+    /// <summary>What there is to see on the page, for the tooltip and a screen reader: with it the button has a dot. Null for nothing.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ToolTip))]
     public partial string? Note { get; set; }
 
     public string Key { get; } = key;
@@ -24,8 +25,8 @@ public sealed partial class RailItemViewModel(
 
     public string IconKey { get; } = iconKey;
 
-    /// <summary>The tooltip: the title and its shortcut, if any.</summary>
-    public string ToolTip { get; } = shortcut is null ? title : $"{title} ({shortcut})";
+    /// <summary>The tooltip: the title, what there is to see and the shortcut, if any.</summary>
+    public string ToolTip => (Note is null ? Title : $"{Title}: {Note}") + (shortcut is null ? string.Empty : $" ({shortcut})");
 
     public IRelayCommand<string> Navigate { get; } = navigate;
 }

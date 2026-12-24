@@ -40,6 +40,9 @@ internal sealed class UpdateClient : IDisposable
     public static UpdateClient Offline(TimeProvider time) => new(new OfflineHandler(), time);
 
     /// <summary>The latest release's update file, cut one byte past the longest that is read; null when there is none.</summary>
+    /// <remarks>
+    /// An <see cref="HttpRequestException"/> with a status is an answer of GitHub's; without one there was no answer.
+    /// </remarks>
     public async Task<byte[]?> ReadLatestAsync(CancellationToken cancellationToken)
     {
         using var silence = new Silence(_time, cancellationToken);
@@ -71,11 +74,12 @@ internal sealed class UpdateClient : IDisposable
 
     private async Task<HttpResponseMessage> GetAsync(Uri address, Silence silence)
     {
+        HttpStatusCode? last = null;
         for (var redirects = 0; redirects <= MaxRedirects; redirects++)
         {
             if (!UpdateAddresses.Allows(address))
             {
-                throw new HttpRequestException("GitHub sent the request on to an address that is not on the list.");
+                throw new HttpRequestException("GitHub sent the request on to an address that is not on the list.", null, last);
             }
 
             using var request = new HttpRequestMessage(HttpMethod.Get, address);
@@ -83,6 +87,7 @@ internal sealed class UpdateClient : IDisposable
             var response = await silence.WithinAsync(token => _http.SendAsync(request, token));
             if (IsRedirect(response.StatusCode) && response.Headers.Location is { } location)
             {
+                last = response.StatusCode;
                 response.Dispose();
                 address = new Uri(address, location);
                 continue;
@@ -98,7 +103,7 @@ internal sealed class UpdateClient : IDisposable
             throw new HttpRequestException("GitHub refused the request.", null, status);
         }
 
-        throw new HttpRequestException("GitHub sent the request on too many times.");
+        throw new HttpRequestException("GitHub sent the request on too many times.", null, last);
     }
 
     private static bool IsRedirect(HttpStatusCode status) =>

@@ -1,6 +1,11 @@
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.VisualTree;
 using DevOpsDeck.App.Features.Settings;
+using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Design.Controls;
 using DevOpsDeck.App.Shell;
 using DevOpsDeck.App.UiTests.Support;
@@ -34,7 +39,9 @@ public class UpdateMessageTests
             await Layouts.SettleAsync(window);
             Check(Shown() is not null, "no message");
             Check(ReferenceEquals(focused, window.FocusManager?.GetFocusedElement()), "the message took the focus");
-            Check(shell.RailBottom.Single(i => i.Key == MainWindowViewModel.SettingsPage).Note is not null, "no dot on Settings");
+            Check(shell.RailBottom.Single(i => i.Key == MainWindowViewModel.SettingsPage).ToolTip.Contains("A new version is out", StringComparison.Ordinal), "the dot has no words");
+            var peer = ControlAutomationPeer.CreatePeerForElement(Shown()!);
+            Check(peer.GetName().Contains("9.2.0", StringComparison.Ordinal) && peer.GetLiveSetting() == AutomationLiveSetting.Polite, $"a screen reader gets '{peer.GetName()}'");
 
             shell.Services.Actions.ReportSuccess("Done.");
             await Layouts.SettleAsync(window);
@@ -42,6 +49,21 @@ public class UpdateMessageTests
             shell.Services.Actions.DismissResultCommand.Execute(null);
             await Layouts.SettleAsync(window);
             Check(Shown() is not null, "the message did not come back after the result");
+
+            // A dialog lies over it, and while something is sent it gives way.
+            var sent = new TaskCompletionSource();
+            var run = shell.Services.Actions.RunAsync(new ActionRequest("Another action?", "It has a dialog.", "Nothing is sent.", "Do it", _ => sent.Task));
+            await Layouts.SettleAsync(window);
+            Check(shell.Services.Actions.IsConfirming, "no dialog");
+            var at = Shown()!.TranslatePoint(new Point(40, 40), window)!.Value;
+            Check(window.InputHitTest(at) is Visual hit && !Shown()!.IsVisualAncestorOf(hit), "the message is over the dialog's dimming");
+            shell.Services.Actions.ConfirmCommand.Execute(null);
+            await Layouts.SettleAsync(window);
+            Check(shell.Services.Actions.IsSending && Shown() is null, "the message is over what is being sent");
+            sent.SetResult();
+            await run;
+            shell.Services.Actions.DismissResultCommand.Execute(null);
+            await Layouts.SettleAsync(window);
 
             shell.News.ShowNewCommand.Execute(null);
             await Layouts.SettleAsync(window);

@@ -19,6 +19,7 @@ unpacks the file.
 - **The log** holds version numbers, `UpdateResult` or `UpdatePackageResult`, and the status or kind of a failure: no
   address, and nothing else of the file.
 - **Only a copy that `release.yml` built looks.** It passes `-p:ReleaseBuild=true`, which `AppVersion.IsRelease` reads.
+  The mark is also in the log's first line, where a step of the release looks for it in the published exe.
   A build from the source, fixture mode, a screenshot and a probe never look, download or are replaced.
 - **Without the Azure DevOps token.** The requests are not part of [its rule](platform.md#azure-devops-client) and never
   touch it: see [Asking GitHub](#asking-github).
@@ -72,7 +73,8 @@ A prerelease is offered only to somebody who has one. A version without a downlo
   web address does not count towards it is assumed.
 - `UpdateClient` makes its own HTTP client and takes no credential, header or address from outside, so the token cannot
   reach it. An answer is read to one byte past its limit; 30 s of silence end it.
-- The attempt counts as the day's look, also when it failed. A failure is said only when the person pressed Look now.
+- When it was looked is saved before the request, so a crash cannot make it ask in a loop. A failure is said only when the person pressed Look now.
+- Without an answer (offline) the next look by itself is 4 hours later instead of a day. Any answer counts for the day.
 - "Latest" is GitHub's: a draft or a prerelease is never offered. Somebody on a prerelease gets the next release.
 
 ## What is kept
@@ -80,15 +82,24 @@ A prerelease is offered only to somebody who has one. A version without a downlo
 `AppPaths.UpdatesDirectory`: `%LOCALAPPDATA%/DevOpsDeck/updates` on Windows, `updates` in the data folder elsewhere. It holds
 the signed update file and at most one zip, and only files with those names are ever deleted. A zip is written as `.part`
 and gets its name once its size and hash are right. At the next start both are checked again from the signature on, without
-a request; what is installed since, or no longer passes, is deleted. Skip deletes them too.
+a request; what is installed since, or no longer passes, and what an interrupted run left, is deleted. Skip deletes them
+too. With "Download them by itself" on, a download that did not get to its end starts again then.
+
+- The zip is checked again when a look finds the same version and before Open the folder: a scanner or the person may
+  have taken it.
+- A look that finds nothing to offer keeps a checked download, unless the latest release is not newer than the app: then
+  the version was taken back.
+- **Settings that could not be read** (`SettingsStore.CouldNotRead`) are never written over by what the app does by itself:
+  it does not look by itself, and what Look now learns stays in memory. Only a choice of the person is saved. One method
+  of `UpdateService` saves, and a failed save stops nothing.
 
 ## What the person sees
 
 - **Settings › About**: the version on offer with what is new as plain text, one card for what went wrong, the two switches,
   the version with Look now. A copy that cannot look says why and opens the list of versions instead.
-- **A Mac** is only told: Open in browser, and the person replaces the app.
-- **Once per version** a message at the bottom right (`UpdateNews`), when the app found it by itself. It takes no focus and
-  gives way to an action's result. After that a dot, on Settings in the rail and on About in its menu.
+- **A Mac** is only told: Open in browser. The release has a folder of files for it, not an `.app`.
+- **Once per version** a message at the bottom right (`UpdateNews`), when the app found it by itself. It takes no focus,
+  lies under every dialog and gives way to an action being sent and its result. After that a dot, on Settings in the rail and on About in its menu.
 - `--action update:<state>` shows each with invented data in fixture mode; `UpdateExamples` has the states.
 
 ## From the check to the unpacking

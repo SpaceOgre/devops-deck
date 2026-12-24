@@ -73,7 +73,7 @@ public class SideMenuItem : TabBarItem
         set => SetValue(IconProperty, value);
     }
 
-    /// <summary>Whether the dot shows; say what it means in <c>AutomationProperties.HelpText</c>.</summary>
+    /// <summary>Whether the dot shows; say what it means in <see cref="TabBarItem.CountDescription"/>, which the tooltip and a screen reader get.</summary>
     public bool HasNews
     {
         get => GetValue(HasNewsProperty);

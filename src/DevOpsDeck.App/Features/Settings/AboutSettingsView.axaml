@@ -44,7 +44,7 @@
                         <c:SettingRow.Leading>
                             <c:StatusDot Status="Waiting" ShowGlyph="True" />
                         </c:SettingRow.Leading>
-                        <Button Content="Open in browser" Command="{Binding Updates.OpenPageCommand}" IsVisible="{Binding Updates.ProblemHasPage}" />
+                        <Button Content="Open in browser" Command="{Binding Updates.OpenProblemPageCommand}" IsVisible="{Binding Updates.ProblemHasPage}" />
                     </c:SettingRow>
                 </c:SettingCard>
 
