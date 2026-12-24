@@ -47,6 +47,7 @@ The root [AGENTS.md](../../AGENTS.md) rules apply: read it first.
   that shows it: `Acquire(connection, create)` gives a `Lease` (`Value`, `IsPageVisible`); the first lease starts
   the sources, the last one disposed stops them (and disposes the `T` when it is `IDisposable`), and a source polls on
   its visible interval while any lease's page is shown.
+  Several projects shown at once: [their load](projects.md#the-load-of-several-projects).
 - `ConnectionList<T>` is the base of a list a page polls: one source, `IsRefreshing`, `Error`, `Status` ("Updated 09:41"),
   `RefreshNow`. A list writes how it is read (`LoadAsync`, and `LoadWhileHiddenAsync` for one a notification kind reads
   while hidden) and what a value becomes (`Apply`). `PullRequestLists` alone has two sources, and so no such base.

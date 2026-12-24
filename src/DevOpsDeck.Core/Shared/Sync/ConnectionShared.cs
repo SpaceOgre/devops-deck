@@ -12,6 +12,22 @@ public interface ISyncSource : IDisposable
     /// <summary>Whether a page showing the source is visible: it polls on its visible interval while it is.</summary>
     bool IsPageVisible { get; set; }
 
+    /// <summary>
+    /// Whether every page that shows the source now shows it beside another project's: it is then read less often
+    /// (<see cref="ProjectPace"/>).
+    /// </summary>
+    bool IsBeside
+    {
+        get => false;
+        set { }
+    }
+
+    /// <summary>
+    /// Whether a page shows the source for itself, so that it is read on its own interval: an open item may count on its rows
+    /// (<c>ItemTab</c>), as it may not on those of a list beside.
+    /// </summary>
+    bool IsInFront => IsPageVisible && !IsBeside;
+
     /// <summary>Whether a notification kind needs the source: it keeps polling while the window is hidden or minimised.</summary>
     bool PollsWhileHidden { get; set; }
 
@@ -141,6 +157,20 @@ public sealed class ConnectionShared<T>
         }
 
         /// <summary>
+        /// Whether the page shows this project beside another that comes first on it: a page that shows several projects at
+        /// once sets it for all but one. A page that shows only this project keeps the sources at their full pace.
+        /// </summary>
+        public bool IsBeside
+        {
+            get;
+            set
+            {
+                field = value;
+                _entry.UpdateVisibility();
+            }
+        }
+
+        /// <summary>
         /// Whether this holder (a notification kind's feed) needs the sources polled while the window is hidden or
         /// minimised; they do while any lease does.
         /// </summary>
@@ -186,8 +216,10 @@ public sealed class ConnectionShared<T>
         public void UpdateVisibility()
         {
             var visible = Leases.Any(l => l.IsPageVisible);
+            var beside = visible && Leases.All(l => l.IsBeside || !l.IsPageVisible);
             foreach (var source in Value.Sources)
             {
+                source.IsBeside = beside;
                 source.IsPageVisible = visible;
                 source.PollsWhileHidden = Leases.Any(l => l.PollsWhileHidden && (l.HiddenSource is null || l.HiddenSource == source));
             }

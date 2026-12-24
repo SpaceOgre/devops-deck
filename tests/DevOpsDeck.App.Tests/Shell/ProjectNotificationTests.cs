@@ -2,13 +2,16 @@ using DevOpsDeck.App.Shared.Access;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Shared.Notifications;
+using DevOpsDeck.App.Shared.Panes;
 using DevOpsDeck.App.Shared.Settings;
 using DevOpsDeck.App.Shell;
 using DevOpsDeck.App.Tests.Support;
+using TUnit.Core.Executors;
 
 namespace DevOpsDeck.App.Tests.Shell;
 
 /// <summary>Notifications of several projects: each checked and remembered apart, and a click that opens the right project's item.</summary>
+[TestExecutor<DedicatedThreadExecutor>]
 public class ProjectNotificationTests
 {
     private sealed class FakeFeed : INotificationFeed
@@ -155,7 +158,7 @@ public class ProjectNotificationTests
     public async Task A_click_opens_the_item_of_its_project_and_an_old_toasts_that_of_the_first()
     {
         using var setup = new Setup();
-        using var clicks = new Clicks(setup);
+        using var clicks = await Clicks.ReadyAsync(setup);
 
         await Assert.That(clicks.Click("kind=review-requested&item=pullrequest:4821")).IsNull();
         await Assert.That(clicks.Opened.Connection).IsSameReferenceAs(setup.Connections.Primary);
@@ -165,10 +168,33 @@ public class ProjectNotificationTests
     }
 
     [Test]
+    [Arguments("pullrequests", "searchCriteria.reviewerId")]
+    [Arguments("home", "/_apis/pipelines/approvals?")]
+    public async Task What_a_click_opened_stays_when_a_list_above_it_answers_later(string page, string late)
+    {
+        using var setup = new Setup();
+        var answer = new TaskCompletionSource();
+        setup.Two.Fixtures.Capture.Hold = uri => uri.Contains(late, StringComparison.Ordinal) ? answer.Task : Task.CompletedTask;
+        using var clicks = new Clicks(setup, page);
+        await Wait.UntilAsync(() => clicks.Selected is not null, "the first list to answer");
+        var opened = clicks.Selected!.Value;
+
+        // The row chosen by itself is what the click asks for: the detail pane shows it, without a tab.
+        await Assert.That(clicks.Click($"kind=review-requested&item={opened.Kind}:{opened.Id}")).IsNull();
+        await Assert.That(clicks.Count).IsEqualTo(0);
+
+        answer.SetResult();
+        await clicks.WhenIdleAsync();
+        await Assert.That(clicks.Selected).IsEqualTo(opened);
+        // Another row is first now: it would have been chosen instead.
+        await Assert.That(clicks.First).IsNotEqualTo(opened);
+    }
+
+    [Test]
     public async Task A_click_of_a_project_that_is_gone_says_so_and_opens_no_other_item_of_that_number()
     {
         using var setup = new Setup();
-        using var clicks = new Clicks(setup);
+        using var clicks = await Clicks.ReadyAsync(setup);
         var second = setup.Connections.Projects[1];
         await setup.Connections.RemoveProjectAsync(second.Key);
 
@@ -190,15 +216,50 @@ public class ProjectNotificationTests
         private readonly NotificationService _service;
         private readonly NotificationClicks _clicks;
 
-        public Clicks(Setup setup)
+        public Clicks(Setup setup, string page = "pullrequests")
         {
             var builder = new ShellBuilder();
             DevOpsDeck.App.Shell.Features.RegisterAll(builder);
             _shell = new MainWindowViewModel(builder.Registry, setup.Test.Services);
-            _shell.Start("pullrequests");
+            _shell.Start(page);
             _service = new NotificationService([], setup.Test.Services, _shell);
             _clicks = new NotificationClicks(_service, setup.Test.Log);
             _clicks.Ready();
+        }
+
+        /// <summary>Once the page has loaded, as the app opens a click: its automatic choice may be the clicked item before.</summary>
+        public static async Task<Clicks> ReadyAsync(Setup setup)
+        {
+            var clicks = new Clicks(setup);
+            await clicks.WhenIdleAsync();
+            return clicks;
+        }
+
+        public Task WhenIdleAsync() => _shell.WhenIdleAsync();
+
+        /// <summary>The item the page's detail pane shows.</summary>
+        public ItemRef? Selected => (_shell.CurrentPage as IPanePage)?.Subject?.Ref;
+
+        /// <summary>The first item of the page's list; it is the one selected then.</summary>
+        public ItemRef? First
+        {
+            get
+            {
+                var page = (IPanePage)_shell.CurrentPage!;
+                var now = Selected;
+                while (page.MoveSelection(-1) is { } row)
+                {
+                    var above = Selected;
+                    if (above == now)
+                    {
+                        break;
+                    }
+
+                    now = above;
+                }
+
+                return now;
+            }
         }
 
         public int Count => _shell.SidePane.Tabs.Count;

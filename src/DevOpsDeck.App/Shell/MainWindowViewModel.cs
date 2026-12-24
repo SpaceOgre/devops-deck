@@ -587,9 +587,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
         Panes.EndExpansion();
 
         // The kind spells the id its own way (!4821 and 4821 are one pull request): compare the tab's.
-        if (CurrentPage is IPanePage { Subject: { } subject } && subject.Ref == tab.Ref)
+        if (CurrentPage is IPanePage { Subject: { } subject } page && subject.Ref == tab.Ref)
         {
             tab.Dispose();
+            page.ClaimSelection();
 
             // The detail pane, or the selection's tab beside an item in the main area.
             Panes.SetSideHidden(Panes.IsSideHidden && !Panes.IsItemInMain, Panes.Focused);

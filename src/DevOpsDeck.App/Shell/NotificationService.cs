@@ -487,7 +487,7 @@ public sealed class NotificationService : IDisposable
 
     /// <summary>
     /// Whether the projects beside the first are checked too. Off in the app until a summary toast opens its own project's
-    /// page, a toast names its project, and what the checks of several projects cost is measured.
+    /// page and a toast names its project. What it costs is in docs/agents/projects.md, "The load of several projects".
     /// </summary>
     public bool ChecksOtherProjects { get; init; }
 
