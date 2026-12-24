@@ -216,7 +216,7 @@ public class ReleaseSprintsTests
         var reached = new ProductionAttempts(["Prod"], [Attempt("Prod", "v2.9.0", DeployAttemptState.Succeeded)], []);
         ShownSprints At(ProductionAttempts production, params Guid[] opened) =>
             ReleaseSprints.Shown(dates, SprintPhaseRules.Relevant(_sprints, today, SprintRhythm.None), versions, _tags, production, today, 0, opened);
-        List<ReleaseSection> Sections(ShownSprints shown) => [.. ReleaseGroups.Build(shown.Sprints, versions, _tags, [], [], versioning, production: null)];
+        List<ReleaseSection> Sections(ShownSprints shown) => [.. ReleaseGroups.Build(shown.Sprints, versions, _tags, [], VersionDeployments.None, versioning)];
 
         var sections = Sections(At(reached, _sprints[1].Id, _sprints[4].Id));
         await Assert.That(sections.Select(s => ReleaseGroups.Title(s, versioning))).IsEquivalentTo(
