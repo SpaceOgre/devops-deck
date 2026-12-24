@@ -49,6 +49,8 @@
          work. A picture is named by its file name alone in a topic; docs/agents/help.md says how to add both. -->
     <EmbeddedResource Include="Features\Help\Topics\*.md" LogicalName="help/%(Filename)%(Extension)" />
     <EmbeddedResource Include="Features\Help\Pictures\*.png" LogicalName="help/pictures/%(Filename)%(Extension)" />
+    <!-- The public half of the key that signs the updates; a placeholder until it is made. See docs/agents/updates.md. -->
+    <EmbeddedResource Include="Shared\Updates\update-key.pem" LogicalName="updates/update-key.pem" />
   </ItemGroup>
   <ItemGroup>
     <!-- Native AOT: drop the TextMate grammars and themes the app never loads (about 5 MB; see the file). -->
