@@ -11,7 +11,7 @@ sends or what it keeps. See also [Actions](actions.md) (the review step) and [qu
   Without the item or its type's fields the form does not open; the others only narrow it, with the reason.
 - **Only what the person changed is sent.** `EditedChanges` holds the changed fields against the item as read, and
   `Operations` is the one place that turns them into a PATCH: `test /rev` first, then only those. A text whose line endings
-  alone differ is not changed (a text box writes its own), and a changed one keeps the endings it had. Nothing else is
+  alone differ is not changed (a text box writes its own), and in a changed one each line left alone keeps its own ending (`TextChanges.WithEndingsOf`). Nothing else is
   normalised: a tab or a no-break space someone typed is a character.
 - **A long text can be typed in only when Azure DevOps marks it as Markdown, or it is empty** (`EditTextKind`). HTML, and text
   without a mark, is shown with Open in browser and never sent: Markdown is for good. A changed text goes with its format.
@@ -20,17 +20,22 @@ sends or what it keeps. See also [Actions](actions.md) (the review step) and [qu
 - **Someone else's change is never written over unseen.** After any refusal with an answer the item is read again; another
   revision is a conflict, whatever the refusal's words. Nothing is saved, the text stays, and **Show their change** lists every
   field that differs (`OtherChange`), also those the form lacks. Only then does **Put my changes on the new version**
-  work; tags are added to and removed from theirs. A field both changed has **Use theirs**. A conflict at Save opens the same
-  form again. A text that became HTML meanwhile leaves the person's own to copy.
+  work; tags are added to and removed from theirs. A field both changed has **Use theirs**: it puts
+  their value in the form **and makes it what that field is compared with** (`EditedItem.With`), so it is no change of the
+  person's, and typing on is an edit of theirs. Which rows say "You changed it too" is worked out on every edit (`MarkBoth`).
+  A conflict at Save opens the same form again. A text that became HTML meanwhile leaves the person's own to copy.
 - **Always reviewed, no Undo.** The review (`EditReview`) names each field, old to new, and a text's lines behind Show; a
   completed or removed state, and a new tag, say what they mean. `validateOnly=true` checks it before Save. A rule's
   refusal shows at the field its words name, else in the dialog.
 - **Sent once.** The PATCH is not repeated after a 503 (`PatchJsonPatchOnceAsync`). Without an answer the notice says it is not
   known; Edit reads the item again and shows what is not saved.
-- **Typed text is kept** when the form closes, until the app closes: in memory, by organisation, project and item
-  (`WorkItemEditStore`, an [unsent draft](actions.md#actions)). Edit brings it back on the revision it was typed on, so a change
+- **Typed text is kept** when the form closes, until the app closes: in memory, by organisation, project, item and person
+  (`WorkItemEditStore`, an [unsent draft](actions.md#actions) that `IsPersonal`: Connect and Replace the token say that it goes
+  when another person signs in, and drop it once the new token is saved). Edit brings it back on the revision it was typed on, so a change
   since then is a conflict to look at. The notice has Discard, the form Start over; closing the app, Disconnect and a switch ask.
 - **After a save** the pane shows the answer (`WorkItemEditing.ShowSaved`), so the list's one refresh reads nothing more for it.
+  The same item in another pane or tab keeps its old values until its own next read (its list's refresh, a shown tab's beat,
+  F5). Nothing is saved on them: Edit there reads the item first, and every other write tests the revision it shows.
 
 **Parents** are the open items of the backlog level above (`EditWorkItem.LevelOf`), read as for
 [New user story](work-items-sprints.md#new-user-story). The parent is off, with why, when the type is on no level, the links do
@@ -53,7 +58,7 @@ not name one parent plainly, or it is in another project. People are Nobody, Me 
 - Documented (the blog "Markdown support arrives for work items", July 2025): the format operation works for any large text
   field; a field once saved as Markdown cannot go back to HTML; the HTML to Markdown conversion is only in the web page.
 - Assumed: what an update without the format operation does to a field's format is not said, so every changed text names it,
-  also one that is Markdown already. `remove` empties a text, the tags and the assignee. A new parent is a `remove` and an
+  also one that is Markdown already. `remove` empties a text and the tags. A new parent is a `remove` and an
   `add` of relations in one PATCH, and the index is the link's place in the batch read's `relations`. `$expand=all` brings
   the format and the links in the answer (without them the pane waits for its next read). Every type has the title,
   state, assignee and tags. How a failed `/rev` test is answered is not documented: the app reads the item again instead.
@@ -65,7 +70,8 @@ not name one parent plainly, or it is in another project. People are Nobody, Me 
 `make_backlog.py` writes the types' fields and the answers. A title with "Refused" on 4101 shows a rule's refusal; 4101 has
 Markdown texts, 4110 HTML ones, 4120 an unmarked one. After `edit`: `title:<text>`, `state:<name>`, `assignee:<name>`,
 `parent:<id>` (0 for none), `add-tag:<tag>`, `remove-tag:<tag>`, `description:<text>`, `acceptance:<text>` (`\n` for a line
-break), `preview`, `review`, `show` (a text's lines), `back`, `check`, `show-theirs`, `keep-mine`. None of them saves.
+break), `preview`, `review`, `show` (a text's lines), `back`, `check`, `show-theirs`,
+`use-theirs` (the first field both changed), `keep-mine`. None of them saves.
 
 What must change together: `EditWorkItem*.cs`, `Edited*.cs`, `EditReview*.cs`, `OtherChange`, `TextChanges`, `WorkItemEditing`,
 `WorkItemEditStore`, `WorkItemsClient.EditAsync` / `ValidateEditAsync`, and `EditWorkItemTests`, `EditedChangesTests`,

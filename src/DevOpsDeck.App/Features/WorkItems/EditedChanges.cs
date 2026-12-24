@@ -97,9 +97,8 @@ public sealed record EditedChanges(string? Title = null, string? State = null, S
 
         if (changes.Assignee is { } person)
         {
-            operations.Add(person.UniqueName is { } name
-                ? WorkItemsClient.FieldOperation(WorkItem.AssignedToField, name)
-                : WorkItemsClient.RemoveFieldOperation(WorkItem.AssignedToField));
+            // An empty value is the documented way to clear an identity field.
+            operations.Add(WorkItemsClient.FieldOperation(WorkItem.AssignedToField, person.UniqueName ?? string.Empty));
         }
 
         if (changes.State is { } state)
@@ -122,7 +121,7 @@ public sealed record EditedChanges(string? Title = null, string? State = null, S
                 continue;
             }
 
-            operations.Add(WorkItemsClient.FieldOperation(field, WithEndingsOf(text, item.TextOf(field))));
+            operations.Add(WorkItemsClient.FieldOperation(field, TextChanges.WithEndingsOf(text, item.TextOf(field))));
             operations.Add(WorkItemsClient.MarkdownOperation(field));
         }
 
@@ -153,7 +152,4 @@ public sealed record EditedChanges(string? Title = null, string? State = null, S
         ArgumentNullException.ThrowIfNull(text);
         return text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
     }
-
-    private static string WithEndingsOf(string text, string before) =>
-        before.Contains("\r\n", StringComparison.Ordinal) ? Lines(text).Replace("\n", "\r\n", StringComparison.Ordinal) : Lines(text);
 }

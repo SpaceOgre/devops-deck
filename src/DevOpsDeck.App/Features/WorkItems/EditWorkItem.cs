@@ -153,6 +153,30 @@ public static class EditWorkItem
         return index < 0 ? null : backlog with { ParentTypes = index == 0 ? [] : levels[index - 1].Types };
     }
 
+    private static readonly Dictionary<string, string> _defaultNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        [WorkItem.TitleField] = "Title",
+        [WorkItem.AssignedToField] = "Assigned To",
+        [WorkItem.StateField] = "State",
+        [WorkItem.TagsField] = "Tags",
+        [WorkItem.ParentField] = "Parent",
+    };
+
+    /// <summary>The field a rule's refusal names ("Rule Error for field Assigned To. …"), by reference name; null when it names none.</summary>
+    /// <param name="message">What Azure DevOps answered.</param>
+    /// <param name="names">What the type calls its fields.</param>
+    public static string? RefusedField(string? message, IReadOnlyDictionary<string, string> names)
+    {
+        ArgumentNullException.ThrowIfNull(names);
+        return message is not { Length: > 0 } ? null
+            : names.Concat(_defaultNames.Where(d => !names.ContainsKey(d.Key)))
+                .Where(f => message.Contains(f.Key, StringComparison.OrdinalIgnoreCase) || message.Contains($"field {f.Value}", StringComparison.OrdinalIgnoreCase)
+                    || message.Contains($"field '{f.Value}'", StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(f => f.Value.Length)
+                .Select(f => f.Key)
+                .FirstOrDefault();
+    }
+
     private static async Task<(IReadOnlyList<WorkItemState> States, string? Note)> StatesAsync(
         WorkItemStatesCache states, string type, CancellationToken cancellationToken)
     {

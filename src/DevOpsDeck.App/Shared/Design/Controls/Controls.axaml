@@ -1963,8 +1963,8 @@
                             </Border>
                         </StackPanel>
                         <ScrollViewer Name="PART_Body" Grid.Row="1" HorizontalScrollBarVisibility="Disabled"
-                                      VerticalScrollBarVisibility="Auto">
-                            <StackPanel Spacing="{StaticResource Space.4}">
+                                      VerticalScrollBarVisibility="Auto" Margin="{StaticResource Inset.DialogScroll}">
+                            <StackPanel Spacing="{StaticResource Space.4}" Margin="{StaticResource Inset.DialogScroll.Content}">
                                 <TextBlock Name="PART_Description" Classes="secondary"
                                            Text="{TemplateBinding Description}"
                                            TextWrapping="Wrap"

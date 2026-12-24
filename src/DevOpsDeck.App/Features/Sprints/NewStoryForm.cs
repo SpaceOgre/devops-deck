@@ -203,6 +203,8 @@ public sealed partial class NewStoryForm : ActionForm
 
     protected override string RefusedMessage => "Azure DevOps refused the check; nothing was created.";
 
+    protected override string UnansweredMessage => "Azure DevOps did not answer the check; nothing was created.";
+
     public override string? Problem =>
         string.IsNullOrWhiteSpace(TitleText) ? "Type a title."
         : TitleText.Trim().Length > NewStoryRules.MaxTitle

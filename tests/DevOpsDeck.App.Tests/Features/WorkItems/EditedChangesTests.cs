@@ -35,6 +35,29 @@ public class EditedChangesTests
     }
 
     [Test]
+    [Arguments("a\r\nb\nc\r\nd", "a\nB\nc\nd", "a\r\nB\nc\r\nd")]
+    [Arguments("a\r\nb\nc\r\nd", "a\nb\nnew\nc\nd", "a\r\nb\nnew\r\nc\r\nd")]
+    [Arguments("a\r\nb\nc\r\nd", "b\nc\nD", "b\nc\r\nD")]
+    [Arguments("a\rb\nc\nd", "a\nb\nc\nd\ne", "a\rb\nc\nd\ne")]
+    public async Task Only_a_changed_line_of_a_text_with_mixed_endings_is_touched(string before, string typed, string sent)
+    {
+        var operations = Text(typed).Operations(Item(before, "markdown"), _ => new Uri("https://dev.azure.com/x"));
+
+        await Assert.That(operations[1].Value!.ToString()).IsEqualTo(sent);
+    }
+
+    [Test]
+    [Arguments("<p>See <a href=\"https://a.example.test\">notes</a></p>", "<p>See <a href=\"https://b.example.test\">notes</a></p>", "The words are the same; its formatting, a link or an image changed")]
+    [Arguments("<p>Some words</p>", "<p>Some <b>words</b></p>", "The words are the same; its formatting, a link or an image changed")]
+    [Arguments("<p>Some\nwords</p>", "<p>Some\r\nwords</p>", "Only its line endings changed")]
+    public async Task A_change_of_HTML_that_keeps_its_words_says_what_it_can_be(string before, string after, string said)
+    {
+        var changes = OtherChange.Between(Item(before, "html"), Item(after, "html"), new Dictionary<string, string>());
+
+        await Assert.That(changes.Single().After).IsEqualTo(said);
+    }
+
+    [Test]
     [Arguments("", null, EditTextKind.Empty)]
     [Arguments("<div><br></div>", "html", EditTextKind.Empty)]
     [Arguments("<div>&nbsp;</div>", null, EditTextKind.Empty)]

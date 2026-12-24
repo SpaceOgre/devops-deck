@@ -444,8 +444,8 @@ public sealed partial class ConnectViewModel : ObservableObject, IActionPage, IL
             return;
         }
 
-        var lost = _switcher.LostDrafts(organization.BaseUri, project.Id, team.Id);
-        if (!await _switcher.MayDropAsync(lost, losesProfile: LosesProfile && Kept.IsAtStake))
+        var lost = _switcher.LostDrafts(organization.BaseUri, project.Id, team.Id, IsOtherPerson);
+        if (!await _switcher.MayDropAsync(lost, losesProfile: LosesProfile && Kept.IsAtStake, IsOtherPerson))
         {
             return;
         }

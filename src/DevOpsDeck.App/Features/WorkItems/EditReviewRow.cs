@@ -10,6 +10,9 @@ namespace DevOpsDeck.App.Features.WorkItems;
 /// <param name="lines">A long text's lines added and removed.</param>
 public sealed partial class EditReviewRow(string name, string before, string after, IReadOnlyList<ChangedLine>? lines = null) : ObservableObject
 {
+    /// <summary>The field's reference name, for a change of the other person's.</summary>
+    public string Field { get; init; } = string.Empty;
+
     public string Name { get; } = name;
 
     public string Before { get; } = before;
@@ -19,7 +22,8 @@ public sealed partial class EditReviewRow(string name, string before, string aft
     public IReadOnlyList<ChangedLine> Lines { get; } = lines ?? [];
 
     /// <summary>What the values do not say (<c>Closed is a completed state.</c>), or null.</summary>
-    public string? Note { get; init; }
+    [ObservableProperty]
+    public partial string? Note { get; set; }
 
     /// <summary>The row as one text, which wraps: <c>New → Under review</c>.</summary>
     public string Change => Before.Length == 0 ? After : $"{Before} → {After}";
@@ -39,7 +43,9 @@ public sealed partial class EditReviewRow(string name, string before, string aft
     public string ToggleName => $"{ToggleText} the lines changed in {Name}";
 
     /// <summary>For a field both changed: takes the other person's value; null when only they changed it.</summary>
-    public IRelayCommand? UseTheirs { get; init; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsBoth))]
+    public partial IRelayCommand? UseTheirs { get; set; }
 
     public bool IsBoth => UseTheirs is not null;
 

@@ -51,7 +51,9 @@ public sealed record OtherChange(string Field, string Name, string Before, strin
             if (IsLong(before, field, old) || IsLong(now, field, value))
             {
                 var text = TextChanges.Between(PlainOf(before, field, old), PlainOf(now, field, value));
-                var after = text.Lines.Count == 0 || reformatted ? $"{(text.Lines.Count == 0 ? "The words are the same" : text.Summary)}; its formatting changed" : text.Summary;
+                var after = reformatted ? $"{(text.Lines.Count == 0 ? "The words are the same" : text.Summary)}; its formatting changed"
+                    : text.Lines.Count == 0 && !EditedChanges.SameText(old, value) ? "The words are the same; its formatting, a link or an image changed"
+                    : text.Summary;
                 changes.Add(new OtherChange(field, name, string.Empty, after, text.Lines));
             }
             else
@@ -60,7 +62,12 @@ public sealed record OtherChange(string Field, string Name, string Before, strin
             }
         }
 
-        // The parent is a field already; every other link is said by its count.
+        // The parent is a field already, unless only the links say it; every other link is said by its count.
+        if (before.ParentId != now.ParentId && changes.All(c => !string.Equals(c.Field, WorkItem.ParentField, StringComparison.OrdinalIgnoreCase)))
+        {
+            changes.Add(new OtherChange(WorkItem.ParentField, names.GetValueOrDefault(WorkItem.ParentField) ?? "Parent", IdOf(before), IdOf(now), []));
+        }
+
         var (links, linksNow) = (LinksOf(before), LinksOf(now));
         var (added, removed) = (linksNow.Except(links).Count(), links.Except(linksNow).Count());
         if (added + removed > 0)
@@ -71,6 +78,8 @@ public sealed record OtherChange(string Field, string Name, string Before, strin
 
         return [.. changes.OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase)];
     }
+
+    private static string IdOf(EditedItem item) => item.ParentId?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "(empty)";
 
     private static HashSet<string> LinksOf(EditedItem item) =>
         [.. (item.Read.Relations ?? [])

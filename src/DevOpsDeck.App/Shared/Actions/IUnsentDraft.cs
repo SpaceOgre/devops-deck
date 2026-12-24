@@ -21,6 +21,9 @@ public interface IUnsentDraft
     /// <summary>Whether it belongs to this organisation, project and team.</summary>
     bool BelongsTo(Uri organization, Guid projectId, Guid teamId);
 
+    /// <summary>Whether it is what one person typed, so it goes when another person signs in to the same project.</summary>
+    bool IsPersonal => false;
+
     /// <summary>Drops it, without sending anything.</summary>
     void Discard();
 

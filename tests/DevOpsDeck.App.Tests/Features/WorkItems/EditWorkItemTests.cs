@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using DevOpsDeck.App.Features.WorkItems;
 using DevOpsDeck.App.Shared.Actions;
+using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shell;
 using DevOpsDeck.App.Tests.Support;
 using TUnit.Assertions.Enums;
@@ -46,7 +47,7 @@ public class EditWorkItemTests
     [Test]
     [Arguments("title: Export to Excel ", """{"op":"add","path":"/fields/System.Title","value":"Export to Excel"}""")]
     [Arguments("state:Closed", """{"op":"add","path":"/fields/System.State","value":"Closed"}""")]
-    [Arguments("assignee:Nobody", """{"op":"remove","path":"/fields/System.AssignedTo"}""")]
+    [Arguments("assignee:Nobody", """{"op":"add","path":"/fields/System.AssignedTo","value":""}""")]
     [Arguments("add-tag:Urgent", """{"op":"add","path":"/fields/System.Tags","value":"Billing; Export; Urgent"}""")]
     [Arguments("remove-tag:billing", """{"op":"add","path":"/fields/System.Tags","value":"Export"}""")]
     [Arguments("remove-tag:Billing,remove-tag:Export", """{"op":"remove","path":"/fields/System.Tags"}""")]
@@ -226,6 +227,181 @@ public class EditWorkItemTests
         form.KeepMineCommand.Execute(null);
         await Assert.That(form.Texts[0].Text).IsEqualTo("Their text");
         await Assert.That(form.Changes.Count).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task Theirs_shows_their_value_and_what_is_typed_after_is_an_edit_of_theirs()
+    {
+        await using var edit = await Edit.OpenAsync(4101);
+        edit.Fill("title:My title", "description:My text", "parent:4090", "add-tag:Urgent", "state:Closed", "assignee:Nobody");
+        edit.TheyChange(item =>
+        {
+            var fields = item["fields"]!;
+            fields["System.Title"] = "Their title";
+            fields[Description] = "Their one\nTheir two";
+            fields["System.Tags"] = "Billing; Finance";
+            fields["System.State"] = "Active";
+            fields["System.Parent"] = 4310;
+            fields["System.AssignedTo"] = JsonNode.Parse("""{"displayName":"Robin Sample","uniqueName":"robin@example.test"}""");
+            item["relations"] = JsonNode.Parse("""[{"rel":"System.LinkTypes.Hierarchy-Reverse","url":"https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4310"}]""");
+        });
+        await edit.ReviewAsync();
+        var form = edit.Form;
+        form.ToggleTheirsCommand.Execute(null);
+        await Assert.That(form.TheirChanges.Count(r => r.IsBoth)).IsEqualTo(6);
+        while (form.TheirChanges.FirstOrDefault(r => r.IsBoth) is { } row)
+        {
+            row.UseTheirs!.Execute(null);
+            await Assert.That(row.Note).IsEqualTo("The form has theirs now.");
+        }
+
+        // Each field shows theirs, and none counts as mine.
+        await Assert.That(form.TitleText).IsEqualTo("Their title");
+        await Assert.That(form.Texts[0].Text).IsEqualTo("Their one\nTheir two");
+        await Assert.That(form.Parent!.Id).IsEqualTo(4310);
+        await Assert.That(form.ItemState!.Name).IsEqualTo("Active");
+        await Assert.That(form.Assignee!.Name).IsEqualTo("Robin Sample");
+        await Assert.That(form.Tags.Chips.Select(c => c.Name)).IsEquivalentTo(["Billing", "Finance"], CollectionOrdering.Matching);
+        await Assert.That(form.Changes.Count).IsEqualTo(0);
+
+        // Typed on from theirs: mine again, with its button back.
+        form.TitleText += ", edited";
+        form.Texts[0].Text += "\nMine";
+        edit.Fill("parent:4090", "add-tag:Urgent");
+        await Assert.That(form.TheirChanges.Where(r => r.IsBoth).Select(r => r.Field))
+            .IsEquivalentTo(["System.Title", Description, "System.Parent", "System.Tags"]);
+        form.KeepMineCommand.Execute(null);
+        edit.TheyAccept();
+        await edit.ReviewAsync();
+
+        await Assert.That(form.ReviewRows.Select(r => $"{r.Name}: {r.Change}").Where(r => !r.StartsWith("Parent", StringComparison.Ordinal))).IsEquivalentTo(
+        [
+            "Title: Their title → Their title, edited",
+            "Tags: Billing, Finance → Billing, Finance, Urgent",
+            "Description: 1 line added",
+        ], CollectionOrdering.Matching);
+        var parent = form.ReviewRows.Single(r => r.Name == "Parent");
+        await Assert.That(parent.Before).Contains("4310");
+        await Assert.That(parent.After).Contains("4090");
+        await edit.SaveAsync();
+        await Assert.That(edit.Patches[^1].Body).IsEqualTo(
+            """[{"op":"test","path":"/rev","value":10},{"op":"add","path":"/fields/System.Title","value":"Their title, edited"},"""
+            + """{"op":"add","path":"/fields/System.Tags","value":"Billing; Finance; Urgent"},"""
+            + """{"op":"add","path":"/fields/System.Description","value":"Their one\nTheir two\nMine"},{"op":"add","path":"/multilineFieldsFormat/System.Description","value":"Markdown"},"""
+            + """{"op":"remove","path":"/relations/0"},{"op":"add","path":"/relations/-","value":{"rel":"System.LinkTypes.Hierarchy-Reverse","url":"https://dev.azure.com/fabrikam-sample/_apis/wit/workItems/4090"}}]""");
+    }
+
+    [Test]
+    public async Task A_field_first_touched_during_the_conflict_is_marked_and_put_back_is_not()
+    {
+        await using var edit = await Edit.OpenAsync(4101);
+        edit.Fill("state:Closed");
+        edit.TheyChange(item =>
+        {
+            item["fields"]!["System.Title"] = "Their title";
+            item["fields"]![Description] = "Their text";
+        });
+        await edit.ReviewAsync();
+        var form = edit.Form;
+        form.ToggleTheirsCommand.Execute(null);
+        var title = form.TheirChanges.Single(r => r.Name == "Title");
+        var text = form.TheirChanges.Single(r => r.Name == "Description");
+        text.ToggleCommand.Execute(null);
+        await Assert.That(form.TheirChanges.Any(r => r.IsBoth || r.Note is not null)).IsFalse();
+
+        edit.Fill("title:Typed now");
+        await Assert.That(title.IsBoth).IsTrue();
+        await Assert.That(title.Note).StartsWith("You changed it too");
+        await Assert.That(text.IsOpen).IsTrue();
+        edit.Fill("title:Export invoices as CSV");
+        await Assert.That(title.IsBoth).IsFalse();
+        await Assert.That(title.Note).IsNull();
+    }
+
+    [Test]
+    public async Task Theirs_taken_stays_taken_when_the_form_is_closed_and_opened_again()
+    {
+        await using var edit = await Edit.OpenAsync(4101);
+        edit.Fill("title:My title");
+        edit.TheyChange(item => item["fields"]!["System.Title"] = "Their title");
+        await edit.ReviewAsync();
+        edit.Form.ToggleTheirsCommand.Execute(null);
+        edit.Fill("use-theirs");
+        edit.Fill("title:Their title, edited");
+        edit.Actions.CancelCommand.Execute(null);
+        await edit.Run;
+        await edit.ReopenAsync();
+
+        await Assert.That(edit.Form.TitleText).IsEqualTo("Their title, edited");
+        edit.Fill("keep-mine");
+        edit.TheyAccept();
+        await edit.ReviewAsync();
+        await Assert.That(edit.Form.ReviewRows.Single().Change).IsEqualTo("Their title → Their title, edited");
+    }
+
+    [Test]
+    public async Task A_check_without_an_answer_and_an_item_deleted_meanwhile_are_not_called_a_refusal()
+    {
+        await using var edit = await Edit.OpenAsync(4101);
+        edit.Fill("title:My title");
+        edit.Fixtures.Capture.NoAnswer = (method, _) => method == "PATCH";
+        await edit.ReviewAsync();
+        await Assert.That(edit.Form.CheckMessage).StartsWith("Azure DevOps did not answer the check; nothing was saved.");
+        await Assert.That(edit.Form.ReadyText).DoesNotContain("refused");
+
+        // The check passes, then the item is deleted before Save.
+        edit.Fixtures.Capture.NoAnswer = null;
+        await edit.Form.CheckCommand.ExecuteAsync(null);
+        await Assert.That(edit.Form.CheckPassed).IsTrue();
+        edit.Fixtures.Capture.MapBody = (uri, body) => uri.Contains("workitemsbatch", StringComparison.Ordinal) ? """{"count":0,"value":[]}""" : body;
+        await edit.SaveAsync();
+        await Assert.That(edit.Actions.LastResult!.Message).StartsWith("Nothing was saved: User Story 4101 was deleted, or the token cannot read it.");
+        await Assert.That(WorkItemEditStore.For(edit.Services.Services).Unsent).IsNotNull();
+    }
+
+    [Test]
+    public async Task The_same_item_open_in_another_pane_is_never_saved_on_its_old_revision()
+    {
+        await using var edit = await Edit.OpenAsync(4101);
+        using var other = new WorkItemItemTab(4101, edit.Fixtures.Connection, edit.Services.Services);
+        other.OnShown();
+        await other.WhenIdleAsync();
+        edit.Fill("title:My title");
+        await edit.ReviewAsync();
+        edit.Answers(item => item["fields"]!["System.Title"] = "My title");
+        await edit.SaveAsync();
+        await Assert.That(other.Detail.Selected!.Snapshot!.Rev).IsEqualTo(9);
+
+        var run = other.Detail.Editing.RunAsync(other.Detail.Selected!);
+        await other.Detail.Editing.Prepared;
+        await Assert.That(edit.Form.TitleText).IsEqualTo("My title");
+        await Assert.That(edit.Form.HasConflict).IsFalse();
+        await Assert.That(edit.Form.Requests.Single().Body).Contains("\"value\":10");
+        edit.Actions.CancelCommand.Execute(null);
+        await run;
+
+        // Its own next read brings the save.
+        other.ReloadItem();
+        await other.WhenIdleAsync();
+        await Assert.That(other.Detail.Selected!.Snapshot!.Rev).IsEqualTo(10);
+    }
+
+    [Test]
+    public async Task What_one_person_typed_is_not_shown_to_the_next()
+    {
+        await using var edit = await Edit.OpenAsync(4101);
+        edit.Fill("title:My title");
+        var kept = edit.Form.Kept;
+        edit.Actions.CancelCommand.Execute(null);
+        await edit.Run;
+        var mine = edit.Fixtures.Connection;
+        var store = WorkItemEditStore.For(edit.Services.Services);
+        var next = new ActiveConnection(mine.Http, mine.Project, mine.ProjectId, mine.Team, mine.TeamId, Guid.NewGuid());
+
+        store.Keep(mine, 4101, kept);
+        await Assert.That(store.Find(mine, 4101)).IsNotNull();
+        await Assert.That(store.Find(next, 4101)).IsNull();
+        await Assert.That(((IUnsentDraft)store).IsPersonal).IsTrue();
     }
 
     [Test]

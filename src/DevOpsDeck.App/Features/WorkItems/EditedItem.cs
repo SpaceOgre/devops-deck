@@ -111,6 +111,27 @@ public sealed partial class EditedItem
     /// <summary>What the box starts with: a blank HTML text (empty tags) starts empty.</summary>
     public string TypedTextOf(string field) => KindOf(field) == EditTextKind.Empty ? string.Empty : TextOf(field);
 
+    /// <summary>This item with <paramref name="field"/> as <paramref name="other"/> has it: what an edit of that field is then an edit of.</summary>
+    public EditedItem With(string field, EditedItem other)
+    {
+        ArgumentNullException.ThrowIfNull(field);
+        ArgumentNullException.ThrowIfNull(other);
+        static bool IsParent(WorkItemRelation relation) => string.Equals(relation.Rel, WorkItem.ParentRelation, StringComparison.OrdinalIgnoreCase);
+        return new EditedItem(Read with
+        {
+            Fields = Taking(Read.Fields, other.Read.Fields, field),
+            MultilineFieldsFormat = Taking(Read.MultilineFieldsFormat, other.Read.MultilineFieldsFormat, field),
+            Relations = !string.Equals(field, WorkItem.ParentField, StringComparison.OrdinalIgnoreCase) ? Read.Relations
+                : [.. (Read.Relations ?? []).Where(r => !IsParent(r)), .. (other.Read.Relations ?? []).Where(IsParent)],
+        });
+    }
+
+    private static Dictionary<string, T> Taking<T>(IReadOnlyDictionary<string, T>? own, IReadOnlyDictionary<string, T>? other, string field)
+    {
+        bool Is(KeyValuePair<string, T> value) => string.Equals(value.Key, field, StringComparison.OrdinalIgnoreCase);
+        return new Dictionary<string, T>([.. (own ?? new Dictionary<string, T>()).Where(v => !Is(v)), .. (other ?? new Dictionary<string, T>()).Where(Is)]);
+    }
+
     // Azure DevOps leaves "<div><br></div>" in a field someone emptied.
     private static bool IsBlank(string text) => string.IsNullOrWhiteSpace(BlankTag().Replace(text, " "));
 

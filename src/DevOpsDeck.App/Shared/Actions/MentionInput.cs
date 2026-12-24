@@ -55,13 +55,11 @@ internal sealed class MentionInput
             _pipeline.PropertyChanged -= OnPipelineChanged;
             _pipeline.MentionSuggestRequested -= OnSuggestRequested;
             _pipeline.MentionPickRequested -= OnPickRequested;
-            _pipeline.IsComposing = null;
         }
 
         _pipeline = pipeline;
         if (_pipeline is not null)
         {
-            _pipeline.IsComposing = IsComposing;
             _pipeline.PropertyChanged += OnPipelineChanged;
             _pipeline.MentionSuggestRequested += OnSuggestRequested;
             _pipeline.MentionPickRequested += OnPickRequested;
@@ -212,7 +210,8 @@ internal sealed class MentionInput
     }
 
     // An input method holds text it has not given the box yet: Esc is its own, to drop it.
-    private bool IsComposing() => !string.IsNullOrEmpty(Presenter()?.PreeditText);
+    /// <summary>Whether an input method is composing in the box.</summary>
+    public bool IsComposing() => !string.IsNullOrEmpty(Presenter()?.PreeditText);
 
     private void OnPointerPressed(object? sender, PointerPressedEventArgs e)
     {

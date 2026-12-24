@@ -69,16 +69,16 @@ public sealed class ConnectionSwitcher(ConnectionService connection, ActionPipel
     public static ConnectOption? DefaultTeam(IReadOnlyList<ConnectOption> teams, string project, string? wanted = null) =>
         Find(teams, wanted) ?? Find(teams, $"{project} Team") ?? (teams.Count > 0 ? teams[0] : null);
 
-    /// <summary>The unsent work (a plan, work item edits) that does not belong to this project and team.</summary>
-    public UnsentDrafts LostDrafts(Uri organization, Guid projectId, Guid teamId) =>
-        UnsentDrafts.Of(_drafts.Where(d => !d.BelongsTo(organization, projectId, teamId)));
+    /// <summary>The unsent work (a plan, work item edits) that does not belong to this project and team, or that the person before typed.</summary>
+    public UnsentDrafts LostDrafts(Uri organization, Guid projectId, Guid teamId, bool isOtherPerson = false) =>
+        UnsentDrafts.Of(_drafts.Where(d => (isOtherPerson && d.IsPersonal) || !d.BelongsTo(organization, projectId, teamId)));
 
     /// <summary>
     /// Asks before <paramref name="lost"/> are dropped (by the caller, once the switch is saved); true without any. A plan
     /// made for another project or team cannot be kept. When a team profile goes too (<paramref name="losesProfile"/>), the
     /// keyboard starts on "Keep the plan".
     /// </summary>
-    public async Task<bool> MayDropAsync(UnsentDrafts lost, bool losesProfile)
+    public async Task<bool> MayDropAsync(UnsentDrafts lost, bool losesProfile, bool isOtherPerson = false)
     {
         ArgumentNullException.ThrowIfNull(lost);
         if (!lost.Any)
@@ -86,9 +86,10 @@ public sealed class ConnectionSwitcher(ConnectionService connection, ActionPipel
             return true;
         }
 
+        var owner = isOtherPerson && lost.All.All(d => d.IsPersonal) ? "the person signed in before" : "the current project and team";
         return await _actions.RunAsync(ActionRequest.ForLocalChoice(
             $"Discard your {lost.Noun} and switch?",
-            $"Your {lost.Noun} belong{lost.S} to the current project and team: switching drops {lost.It}. Cancel keeps {lost.It} and switches nothing. Nothing is sent to Azure DevOps.",
+            $"Your {lost.Noun} belong{lost.S} to {owner}: switching drops {lost.It}. Cancel keeps {lost.It} and switches nothing. Nothing is sent to Azure DevOps.",
             $"{lost.Unsent}.",
             "Discard and switch",
             _ => Task.CompletedTask,

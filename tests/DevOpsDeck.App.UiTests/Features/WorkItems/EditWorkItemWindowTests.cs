@@ -116,6 +116,67 @@ public class EditWorkItemWindowTests
         await Assert.That(problems).IsEmpty();
     }
 
+    [Test]
+    public async Task Esc_closes_an_open_list_alone_and_the_scroll_bar_covers_no_field()
+    {
+        var problems = await ShellWindow.RunAsync(async (window, shell, _, found) =>
+        {
+            await StartAsync(window, shell, [.. _open, "edit"]);
+            var form = shell.Services.Actions.PendingForm;
+            var view = window.GetVisualDescendants().OfType<EditWorkItemFormView>().Single();
+            var lists = view.GetVisualDescendants().OfType<Control>()
+                .Where(c => c.IsEffectivelyVisible && c.IsEffectivelyEnabled && c.TemplatedParent is null && c is ComboBox or SearchPicker).ToList();
+            if (lists.OfType<ComboBox>().Count() != 2 || lists.OfType<SearchPicker>().Count() != 1)
+            {
+                found.Add($"expected Assigned to, State and Parent, got {string.Join(", ", lists.Select(Keys.Describe))}");
+            }
+
+            foreach (var list in lists)
+            {
+                static bool IsOpen(Control control) => control is ComboBox { IsDropDownOpen: true } or SearchPicker { IsDropDownOpen: true };
+                (list is SearchPicker ? list.GetVisualDescendants().OfType<TextBox>().First() : list).Focus(NavigationMethod.Tab);
+                list.SetCurrentValue(list is ComboBox ? ComboBox.IsDropDownOpenProperty : SearchPicker.IsDropDownOpenProperty, true);
+                await SettleAsync(window, shell);
+                if (!IsOpen(list))
+                {
+                    found.Add($"{Keys.Describe(list)} did not open");
+                }
+
+                Keys.Press(window, Key.Escape, RawInputModifiers.None);
+                await SettleAsync(window, shell);
+                if (IsOpen(list) || form is null || shell.Services.Actions.PendingForm != form)
+                {
+                    found.Add($"Esc on the open {Keys.Describe(list)} did not close it alone");
+                    return;
+                }
+            }
+
+            foreach (var width in new[] { LayoutWidths.Token("Size.Window.MinWidth"), 1000, 1440 })
+            {
+                window.Width = width;
+                window.Height = LayoutWidths.Token("Size.Window.MinHeight");
+                await Layouts.SettleAsync(window);
+                var bar = view.GetVisualAncestors().OfType<ScrollViewer>().First().GetVisualDescendants()
+                    .OfType<Avalonia.Controls.Primitives.ScrollBar>().First(b => b.Orientation == Avalonia.Layout.Orientation.Vertical && !b.GetVisualAncestors().Contains(view));
+                var left = bar.TranslatePoint(default, window)?.X ?? 0;
+                var right = view.TranslatePoint(new Point(view.Bounds.Width, 0), window)?.X ?? 0;
+                if (!bar.IsEffectivelyVisible || right > left + 0.5)
+                {
+                    found.Add($"at {width}: the fields end at {right}, the scroll bar (shown: {bar.IsEffectivelyVisible}) starts at {left}");
+                }
+            }
+
+            Keys.Press(window, Key.Escape, RawInputModifiers.None);
+            await SettleAsync(window, shell);
+            if (shell.Services.Actions.Pending is not null)
+            {
+                found.Add("Esc without an open list did not close the form");
+            }
+        });
+
+        await Assert.That(problems).IsEmpty();
+    }
+
     private static async Task SweepAsync(MainWindow window, double height, string what, List<string> found)
     {
         var at = height > 0 ? height : LayoutWidths.Token("Size.Window.MinHeight");

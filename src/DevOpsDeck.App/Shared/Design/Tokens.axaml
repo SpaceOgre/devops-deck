@@ -437,6 +437,11 @@
          taller than the window less these, and scrolls its middle instead. -->
     <Thickness x:Key="Inset.Dialog">0,96,0,24</Thickness>
 
+    <!-- The dialog's middle scrolls with its bar in the dialog's own right inset, never over the fields: the scroller reaches
+         into it and its content stays where it was. -->
+    <Thickness x:Key="Inset.DialogScroll">0,0,-12,0</Thickness>
+    <Thickness x:Key="Inset.DialogScroll.Content">0,0,12,0</Thickness>
+
     <!-- Border edges: a 1 px line on one side, or all round. -->
     <Thickness x:Key="Edge.All">1</Thickness>
     <Thickness x:Key="Edge.Left">1,0,0,0</Thickness>

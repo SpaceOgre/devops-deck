@@ -332,10 +332,12 @@ public sealed class WorkItemsClient(AdoHttp http, string? ownProject = null, Gui
         var number = id.ToString(CultureInfo.InvariantCulture);
         string? project;
         bool own;
+        bool found;
         try
         {
             var read = await GetBatchAsync([id], [WorkItem.TeamProjectField], cancellationToken).ConfigureAwait(false);
-            project = read.Count == 1 ? read[0].TeamProject : null;
+            found = read.Count == 1;
+            project = found ? read[0].TeamProject : null;
             own = await IsOwnProjectAsync(project, cancellationToken).ConfigureAwait(false);
         }
         catch (AdoApiException ex)
@@ -350,6 +352,11 @@ public sealed class WorkItemsClient(AdoHttp http, string? ownProject = null, Gui
                 ex.RetryAfter,
                 ex)
             { NothingWasSent = true };
+        }
+
+        if (!found)
+        {
+            throw new AdoApiException(AdoErrorKind.NotFound, $"Nothing was sent: work item {number} was deleted, or the token cannot read it.") { NothingWasSent = true };
         }
 
         if (!own)

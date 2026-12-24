@@ -33,6 +33,7 @@ public sealed partial class EditWorkItemForm : ActionForm
     private EditedItem? _theirs;
     private IReadOnlyList<string> _tags = [];
     private string? _parentReason;
+    private readonly HashSet<string> _taken = new(StringComparer.OrdinalIgnoreCase);
     private bool _showing;
 
     /// <param name="context">What was read for it.</param>
@@ -244,63 +245,76 @@ public sealed partial class EditWorkItemForm : ActionForm
         RequireDryRunAgain();
     }
 
-    // The other person's value for one field both changed: the user's own goes back to what the form read.
+    // The other person's value for one field both changed. It becomes what the field is compared with, so it is no change of
+    // the user's, and typing on from it is an edit of theirs.
     private void UseTheirs(string field)
-    {
-        switch (field)
-        {
-            case WorkItem.TitleField:
-                TitleText = _item.Title;
-                break;
-            case WorkItem.StateField:
-                ItemState = StateOf(_item.State);
-                break;
-            case WorkItem.AssignedToField:
-                Assignee = PersonOf(_item);
-                break;
-            case WorkItem.ParentField:
-                Parent = ParentOf(_item);
-                break;
-            case WorkItem.TagsField:
-                ChooseTags(_item.Tags, null);
-                break;
-            default:
-                Texts.FirstOrDefault(t => string.Equals(t.Field, field, StringComparison.OrdinalIgnoreCase))?.Drop();
-                break;
-        }
-
-        ShowTheirChanges();
-    }
-
-    private void SetTheirs(EditedItem theirs)
-    {
-        _theirs = theirs;
-        _sawTheirs = false;
-        IsShowingTheirs = false;
-        ShowTheirChanges();
-        ConflictChanged();
-        ChoicesChanged();
-    }
-
-    private void ShowTheirChanges()
     {
         if (_theirs is not { } theirs)
         {
             return;
         }
 
-        var mine = Changes.Fields.ToHashSet(StringComparer.OrdinalIgnoreCase);
-        TheirChanges =
-        [
-            .. OtherChange.Between(_item, theirs, _context.FieldNames).Select(c => new EditReviewRow(c.Name, c.Before, c.After, c.Lines)
+        _item = _item.With(field, theirs);
+        _taken.Add(field);
+        _showing = true;
+        try
+        {
+            switch (field)
             {
-                UseTheirs = mine.Contains(c.Field) ? new RelayCommand(() => UseTheirs(c.Field)) : null,
-                Note = !mine.Contains(c.Field) ? null
-                    : string.Equals(c.Field, WorkItem.TagsField, StringComparison.OrdinalIgnoreCase) ? "You changed it too: your tags are added to and removed from theirs."
-                    : "You changed it too: saving yours replaces theirs.",
-            }),
-        ];
+                case WorkItem.TitleField:
+                    TitleText = _item.Title;
+                    break;
+                case WorkItem.StateField:
+                    ItemState = StateOf(_item.State);
+                    break;
+                case WorkItem.AssignedToField:
+                    Assignee = PersonOf(_item);
+                    break;
+                case WorkItem.ParentField:
+                    Parent = ParentOf(_item);
+                    break;
+                case WorkItem.TagsField:
+                    _tags = _item.Tags;
+                    ShowTags();
+                    break;
+                default:
+                    Texts.FirstOrDefault(t => string.Equals(t.Field, field, StringComparison.OrdinalIgnoreCase))?.Show(_item, null);
+                    break;
+            }
+        }
+        finally
+        {
+            _showing = false;
+        }
+
+        FieldChanged();
+    }
+
+    private void SetTheirs(EditedItem theirs)
+    {
+        _theirs = theirs;
+        _sawTheirs = false;
+        _taken.Clear();
+        IsShowingTheirs = false;
+        TheirChanges = [.. OtherChange.Between(_item, theirs, _context.FieldNames).Select(c => new EditReviewRow(c.Name, c.Before, c.After, c.Lines) { Field = c.Field })];
+        MarkBoth();
         ConflictChanged();
+        ChoicesChanged();
+    }
+
+    // Which of their changes the user changed too, on every change of a field; the rows stay, and so do the lines open in them.
+    private void MarkBoth()
+    {
+        var mine = _theirs is null ? [] : Changes.Fields.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var row in TheirChanges)
+        {
+            var isBoth = mine.Contains(row.Field);
+            row.UseTheirs = isBoth ? row.UseTheirs ?? new RelayCommand(() => UseTheirs(row.Field)) : null;
+            row.Note = isBoth
+                ? string.Equals(row.Field, WorkItem.TagsField, StringComparison.OrdinalIgnoreCase) ? "You changed it too: your tags are added to and removed from theirs."
+                    : "You changed it too: saving yours replaces theirs."
+                : _taken.Contains(row.Field) ? "The form has theirs now." : null;
+        }
     }
 
     private void ConflictChanged()
@@ -327,6 +341,8 @@ public sealed partial class EditWorkItemForm : ActionForm
     protected override string PassedMessage => "Azure DevOps accepted it. Nothing is saved yet.";
 
     protected override string RefusedMessage => "Azure DevOps refused the check; nothing was saved.";
+
+    protected override string UnansweredMessage => "Azure DevOps did not answer the check; nothing was saved.";
 
     protected override string? ChoicesText => $"{WordText.Count(Changes.Count, "field")} changed";
 
@@ -431,6 +447,12 @@ public sealed partial class EditWorkItemForm : ActionForm
                 throw new ActionNotSentException($"Nothing was saved: someone changed {Name} meanwhile. Your text is kept.", ex);
             }
 
+            if (ex.Kind == AdoErrorKind.NotFound)
+            {
+                throw new ActionFailedException(
+                    $"Nothing was saved: {Name} was deleted, or the token cannot read it. What you typed is kept until the app closes, and Edit opens it again if the item is back.", ex);
+            }
+
             ShowErrors(ex);
             throw new ActionFailedException($"Nothing was saved, and what you typed is kept: Edit opens it again. {ex.Message}", ex);
         }
@@ -487,18 +509,7 @@ public sealed partial class EditWorkItemForm : ActionForm
     // A rule's refusal at the field it names ("Rule Error for field Assigned To. …"); false when it names none shown here.
     private bool ShowErrors(AdoApiException refusal)
     {
-        if (refusal.ServerMessage is not { Length: > 0 } message)
-        {
-            return false;
-        }
-
-        var field = _context.FieldNames
-            .Concat(_defaultNames.Where(d => !_context.FieldNames.ContainsKey(d.Key)))
-            .Where(f => message.Contains(f.Key, StringComparison.OrdinalIgnoreCase) || message.Contains($"field {f.Value}", StringComparison.OrdinalIgnoreCase)
-                || message.Contains($"field '{f.Value}'", StringComparison.OrdinalIgnoreCase))
-            .OrderByDescending(f => f.Value.Length)
-            .Select(f => f.Key)
-            .FirstOrDefault();
+        var field = EditWorkItem.RefusedField(refusal.ServerMessage, _context.FieldNames);
         switch (field)
         {
             case WorkItem.TitleField:
@@ -523,15 +534,6 @@ public sealed partial class EditWorkItemForm : ActionForm
                 return false;
         }
     }
-
-    private static readonly Dictionary<string, string> _defaultNames = new(StringComparer.OrdinalIgnoreCase)
-    {
-        [WorkItem.TitleField] = "Title",
-        [WorkItem.AssignedToField] = "Assigned To",
-        [WorkItem.StateField] = "State",
-        [WorkItem.TagsField] = "Tags",
-        [WorkItem.ParentField] = "Parent",
-    };
 
     // ---- Filling the fields ----
 
@@ -666,7 +668,7 @@ public sealed partial class EditWorkItemForm : ActionForm
     /// Sets a field by name for <c>--action</c>: <c>title:</c>, <c>assignee:</c> (a name as listed), <c>state:</c>, <c>parent:</c>
     /// (an id, 0 for none), <c>add-tag:</c>, <c>remove-tag:</c>, <c>description:</c>, <c>acceptance:</c> (<c>\n</c> starts a new
     /// line), and <c>preview</c>, <c>review</c>, <c>show</c> (the first long text's lines), <c>back</c>, <c>show-theirs</c>,
-    /// <c>keep-mine</c>.
+    /// <c>use-theirs</c> (the first field both changed), <c>keep-mine</c>.
     /// </summary>
     public override bool Fill(string name)
     {
@@ -687,6 +689,9 @@ public sealed partial class EditWorkItemForm : ActionForm
                 return true;
             case "show-theirs" when HasConflict:
                 ToggleTheirs();
+                return true;
+            case "use-theirs" when TheirChanges.FirstOrDefault(r => r.IsBoth) is { } both:
+                both.UseTheirs!.Execute(null);
                 return true;
             case "keep-mine" when CanKeepMine:
                 KeepMine();
@@ -763,6 +768,7 @@ public sealed partial class EditWorkItemForm : ActionForm
             text.Error = null;
         }
 
+        MarkBoth();
         OnPropertyChanged(nameof(CanChooseParent));
         OnPropertyChanged(nameof(ParentNote));
         ChoicesChanged();

@@ -598,6 +598,31 @@ public class ConnectViewModelTests
         await Assert.That(test.Services.Connection.Current!.Organization.Name).IsEqualTo(discard ? "other-org" : "sample-org");
     }
 
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task What_another_person_typed_in_the_same_project_is_asked_about_and_dropped(bool isOtherPerson)
+    {
+        using var test = TokenGone(isOtherPerson ? Guid.NewGuid() : null, isOtherPerson ? "Former Name" : "Test User");
+        var typed = new OtherPlan(test, isPersonal: true);
+        using var connect = new ConnectViewModel(
+            test.Services, new RecordingNavigator(), new ConnectionSwitcher(test.Services.Connection, test.Services.Actions, [typed], test.Services.KeptProfile));
+        connect.Token = SampleJson.Token;
+        await connect.CheckTokenAsync();
+        await connect.WhenLoadedAsync();
+
+        var save = connect.SaveAsync();
+        await Assert.That(test.Services.Actions.Pending is not null).IsEqualTo(isOtherPerson);
+        if (isOtherPerson)
+        {
+            await Assert.That(test.Services.Actions.Pending!.Consequence).Contains("the person signed in before");
+            test.Services.Actions.ConfirmCommand.Execute(null);
+        }
+
+        await save;
+        await Assert.That(typed.DiscardedAfterTheSave).IsEqualTo(isOtherPerson ? true : null);
+    }
+
     // --- A connection whose token is gone
 
     [Test]
@@ -773,7 +798,7 @@ public class ConnectViewModelTests
     }
 
     // A plan made for some other project; it notes whether the new connection was in place when it was dropped.
-    private sealed class OtherPlan(TestServices test) : IUnsentDraft
+    private sealed class OtherPlan(TestServices test, bool isPersonal = false) : IUnsentDraft
     {
         private readonly object? _before = test.Services.Connection.Current;
 
@@ -787,7 +812,9 @@ public class ConnectViewModelTests
 
         public string? ShowAction => "view:plan";
 
-        public bool BelongsTo(Uri organization, Guid projectId, Guid teamId) => false;
+        public bool IsPersonal => isPersonal;
+
+        public bool BelongsTo(Uri organization, Guid projectId, Guid teamId) => isPersonal;
 
         public void Discard() => DiscardedAfterTheSave = !ReferenceEquals(test.Services.Connection.Current, _before);
 

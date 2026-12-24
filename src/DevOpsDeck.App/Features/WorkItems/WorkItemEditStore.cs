@@ -17,7 +17,7 @@ public sealed class WorkItemEditStore : IUnsentDraft
 {
     private static readonly ConditionalWeakTable<AppServices, WorkItemEditStore> _stores = [];
 
-    private readonly Dictionary<Key, KeptEdit> _kept = [];
+    private readonly Dictionary<Key, (KeptEdit Edit, Guid? Person)> _kept = [];
     private (Key Key, EditWorkItemForm Form)? _open;
 
     private WorkItemEditStore()
@@ -35,6 +35,8 @@ public sealed class WorkItemEditStore : IUnsentDraft
         });
     }
 
+    public bool IsPersonal => true;
+
     public string Noun => "work item edits";
 
     // On no page of its own: each opens again with Edit on its item.
@@ -46,7 +48,7 @@ public sealed class WorkItemEditStore : IUnsentDraft
     {
         get
         {
-            List<string> names = [.. _kept.Where(k => k.Key != _open?.Key).Select(k => k.Value.Base.Name)];
+            List<string> names = [.. _kept.Where(k => k.Key != _open?.Key).Select(k => k.Value.Edit.Base.Name)];
             if (_open is { Form: { HasChanges: true } form })
             {
                 names.Add(form.Name);
@@ -61,9 +63,11 @@ public sealed class WorkItemEditStore : IUnsentDraft
         }
     }
 
-    public KeptEdit? Find(ActiveConnection connection, int id) => _kept.GetValueOrDefault(KeyOf(connection, id));
+    /// <summary>What was typed for the item, unless another person did: a change of person asks and drops it, and this is the last guard.</summary>
+    public KeptEdit? Find(ActiveConnection connection, int id) =>
+        _kept.TryGetValue(KeyOf(connection, id), out var kept) && (kept.Person is null || connection.UserId is null || kept.Person == connection.UserId) ? kept.Edit : null;
 
-    public void Keep(ActiveConnection connection, int id, KeptEdit edit) => _kept[KeyOf(connection, id)] = edit;
+    public void Keep(ActiveConnection connection, int id, KeptEdit edit) => _kept[KeyOf(connection, id)] = (edit, connection.UserId);
 
     public void Drop(ActiveConnection connection, int id) => _kept.Remove(KeyOf(connection, id));
 

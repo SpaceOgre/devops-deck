@@ -146,6 +146,12 @@ public abstract partial class ActionForm : ObservableObject
     /// <summary>What a refused check says before Azure DevOps's own message.</summary>
     protected virtual string RefusedMessage => "Azure DevOps refused the dry run; nothing else was sent.";
 
+    /// <summary>What a check without an answer (no network, a timeout) says before the reason.</summary>
+    protected virtual string UnansweredMessage => "Azure DevOps did not answer the dry run; nothing else was sent.";
+
+    // The last check ended without Azure DevOps refusing anything: no answer, or the app stopped it itself.
+    private bool _wasNotAnswered;
+
     /// <summary>The check button's text (<c>Check (dry run)</c>), or null for a form without a dry run.</summary>
     public virtual string? DryRunText => null;
 
@@ -185,6 +191,7 @@ public abstract partial class ActionForm : ObservableObject
             : State switch
             {
                 DryRunState.Checking => $"The dry run is running; {ConfirmWord} enables once Azure DevOps accepts it.",
+                DryRunState.Refused when _wasNotAnswered => "The check did not go through, so nothing can be sent. Check again.",
                 DryRunState.Refused => "Azure DevOps refused the dry run, so nothing can be sent. Change the choices and check again.",
                 DryRunState.Changed => $"The choices changed since the dry run: check again before {ConfirmWord} enables.",
                 _ => $"{DryRunText} first: {ConfirmWord} enables once Azure DevOps accepts exactly these choices.",
@@ -309,6 +316,7 @@ public abstract partial class ActionForm : ObservableObject
         var details = Fingerprint;
         DryRunState state;
         string message;
+        var notAnswered = false;
         try
         {
             await DryRunAsync(CancellationToken.None);
@@ -318,7 +326,8 @@ public abstract partial class ActionForm : ObservableObject
         catch (AdoApiException ex)
         {
             state = DryRunState.Refused;
-            message = $"{RefusedMessage} {ex.Message}";
+            message = ex.NothingWasSent ? ex.Message : $"{(ex.Kind == AdoErrorKind.Network ? UnansweredMessage : RefusedMessage)} {ex.Message}";
+            notAnswered = ex.NothingWasSent || ex.Kind == AdoErrorKind.Network;
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
@@ -332,6 +341,7 @@ public abstract partial class ActionForm : ObservableObject
         }
 
         _checkedDetails = details;
+        _wasNotAnswered = notAnswered;
         CheckMessage = message;
 
         // A choice changed while it ran: the answer was for another request.
