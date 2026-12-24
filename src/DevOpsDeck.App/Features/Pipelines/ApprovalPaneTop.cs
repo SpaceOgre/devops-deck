@@ -43,7 +43,7 @@ public sealed class ApprovalPaneTop : ObservableObject
             var (at, failed) = _pane.LastRead;
             var kept = _pane.Selection.KeptRead;
             return failed || kept.Failed || approval is { Details: ApprovalReadState.Failed, TargetsNotRead: false }
-                || (at - _pane.Selected!.FetchedAt > PaneAttention.OldAfter && !kept.IsLoading);
+                || (PaneAttention.IsMuchOlder(_pane.Selected!.FetchedAt, at) && !kept.IsLoading);
         }
     }
 
@@ -69,7 +69,7 @@ public sealed class ApprovalPaneTop : ObservableObject
     [
         MenuEntry.For(_pane.CopyIdAction),
         MenuEntry.For(_pane.CopyLinkAction),
-        MenuEntry.For(_pane.OpenAction) with { Text = "Open in browser" },
+        MenuEntry.For(_pane.OpenAction),
     ];
 
     /// <summary>How many of those needed have approved: <c>0 of 2</c>.</summary>

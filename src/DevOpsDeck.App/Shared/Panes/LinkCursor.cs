@@ -131,6 +131,9 @@ public sealed partial class LinkCursor(Func<object, Task> open, Func<object, Tas
         return _openInBrowser(item.Value);
     }
 
+    /// <summary>What a click on <paramref name="item"/> does: opens it beside, or in the browser with Ctrl.</summary>
+    public Task ClickAsync(CursorItem item, bool inBrowser) => inBrowser ? OpenInBrowserAsync(item) : OpenAsync(item);
+
     private int IndexOf(CursorItem item)
     {
         for (var i = 0; i < Items.Count; i++)

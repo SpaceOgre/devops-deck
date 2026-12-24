@@ -12,7 +12,7 @@ public partial class ApprovalDetailView : UserControl
     {
         if (DataContext is ApprovalDetailViewModel { NewerLink: { } newer } pane && sender is LinkButton button)
         {
-            _ = button.IsBrowserGesture ? pane.Links.OpenInBrowserAsync(newer) : pane.Links.OpenAsync(newer);
+            _ = pane.Links.ClickAsync(newer, button.IsBrowserGesture);
         }
     }
 }

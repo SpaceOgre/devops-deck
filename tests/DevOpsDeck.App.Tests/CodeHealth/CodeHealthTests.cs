@@ -54,7 +54,6 @@ public sealed partial class CodeHealthTests
         ["PipelineRunDetailView.axaml"] = 5,
         ["ProfileTabView.axaml"] = 2,
         ["PullRequestDetailView.axaml"] = 9,
-        ["ReleaseDetailView.axaml"] = 1,
     };
 
     // Rule 7. The lines of a test file that wait by time or look at the clock. Wait.cs is the one place that polls, with a limit

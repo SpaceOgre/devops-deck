@@ -87,9 +87,9 @@ public class SideTabsKeepUpTests
         await Assert.That(test.Services.Actions.IsBusy).IsTrue();
         var before = fixtures.Requests.Count;
 
-        var parked = await tab.BeatParkedAsync();
+        var parked = await Wait.ForAsync(tab.BeatParkedAsync());
         test.Time.Advance(_beat);
-        await tab.BeatParkedAsync(parked);
+        await Wait.ForAsync(tab.BeatParkedAsync(parked));
         await tab.WhenIdleAsync();
 
         await Assert.That(fixtures.Requests.Count).IsEqualTo(before);
@@ -357,9 +357,9 @@ public class SideTabsKeepUpTests
 
     private static async Task BeatAsync<T>(TestServices test, ItemTab<T> tab)
     {
-        var parked = await tab.BeatParkedAsync();
+        var parked = await Wait.ForAsync(tab.BeatParkedAsync());
         test.Time.Advance(_beat);
-        await tab.BeatParkedAsync(parked);
+        await Wait.ForAsync(tab.BeatParkedAsync(parked));
         await tab.WhenIdleAsync();
     }
 }

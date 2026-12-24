@@ -6,12 +6,12 @@
       "author": {
         "name": "Robin Sample",
         "email": "robin@example.test",
-        "date": "2026-12-14T07:50:00Z"
+        "date": "2026-12-14T06:00:00Z"
       },
       "committer": {
         "name": "Robin Sample",
         "email": "robin@example.test",
-        "date": "2026-12-14T07:50:00Z"
+        "date": "2026-12-14T06:00:00Z"
       },
       "comment": "Bump the version to 2.8.0",
       "commentTruncated": false

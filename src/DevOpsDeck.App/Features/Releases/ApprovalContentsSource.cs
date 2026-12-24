@@ -65,12 +65,7 @@ public sealed class ApprovalContentsSource(SyncEngine sync, SettingsStore settin
             IReadOnlyDictionary<int, LinkedWorkItem>? heads = null;
             if (TeamBacklog.Known(connection) is { } backlog)
             {
-                int[] above = [.. items
-                    .Where(i => !backlog.IsRequirement(i.Snapshot.Type) && i.Snapshot.ParentId is not null)
-                    .Select(i => i.Snapshot.ParentId!.Value)
-                    .Where(id => items.All(i => i.Id != id))
-                    .Distinct()];
-                heads = (await workItems.LoadAsync(above, cancellationToken)).ToDictionary(h => h.Id);
+                heads = (await workItems.LoadAsync(VersionContentsRules.HeadsToRead(items, backlog.IsRequirement), cancellationToken)).ToDictionary(h => h.Id);
             }
 
             pair = pair with { Items = items, Heads = heads };
@@ -169,10 +164,7 @@ public sealed class ApprovalContentsSource(SyncEngine sync, SettingsStore settin
         NewWorkItem Row(LinkedWorkItem item, bool isNew, string? under) => new(
             item.Id, item.Snapshot.Type, item.Title, item.IconKey, item.TypeColour, OpenWorkItemInBrowser.Url(connection, item.Snapshot), isNew, under);
 
-        // Deleted, or not for this person to see: Azure DevOps leaves them out of its answer without a word.
-        var unread = pair.Items is { } items ? pair.Ids.Except(items.Select(i => i.Id)).Count() : 0;
-        var notShown = unread == 0 ? null
-            : $"{(unread == pair.Ids.Count ? WordText.Count(unread, "work item") : WordText.Count(unread, "more work item"))} of these commits could not be read: deleted, or not shown to you.";
+        var notShown = pair.Items is { } items ? VersionContentsRules.NotShown(pair.Ids, items) : null;
         var problems = string.Join(' ', new[] { pair.Problem, notShown, pair.MoreThere }.OfType<string>());
         return new ApprovalContents(
             running,

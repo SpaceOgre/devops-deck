@@ -6,12 +6,12 @@
       "author": {
         "name": "Alex Example",
         "email": "alex@example.test",
-        "date": "2026-12-09T15:00:00Z"
+        "date": "2026-12-09T06:30:00Z"
       },
       "committer": {
         "name": "Alex Example",
         "email": "alex@example.test",
-        "date": "2026-12-09T15:00:00Z"
+        "date": "2026-12-09T06:30:00Z"
       },
       "comment": "Bump the version to 2.7.1",
       "commentTruncated": false
@@ -21,12 +21,12 @@
       "author": {
         "name": "Noor Sample",
         "email": "noor@example.test",
-        "date": "2026-12-09T10:00:00Z"
+        "date": "2026-12-08T16:00:00Z"
       },
       "committer": {
         "name": "Noor Sample",
         "email": "noor@example.test",
-        "date": "2026-12-09T10:00:00Z"
+        "date": "2026-12-08T16:00:00Z"
       },
       "comment": "Hotfix: dates in the export use the customer's time zone",
       "commentTruncated": false

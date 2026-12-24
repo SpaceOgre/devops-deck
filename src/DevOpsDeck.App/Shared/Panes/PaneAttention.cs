@@ -11,6 +11,9 @@ public sealed record PaneAttention(StatusKind Status, string Title, string? Deta
     /// <summary>How much older than its list what a pane shows may be before its time stands out.</summary>
     public static readonly TimeSpan OldAfter = TimeSpan.FromMinutes(2);
 
+    /// <summary>Whether what was read at <paramref name="read"/> is much older than its list, read at <paramref name="list"/>; never when either is not known.</summary>
+    public static bool IsMuchOlder(DateTimeOffset? read, DateTimeOffset? list) => list - read > OldAfter;
+
     /// <summary>
     /// The box for <paramref name="lines"/>, the most important first; null without any. A long first line keeps its first
     /// sentence as the title. Nothing is left out.

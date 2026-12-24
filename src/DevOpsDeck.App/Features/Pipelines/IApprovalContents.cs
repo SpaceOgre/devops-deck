@@ -52,6 +52,6 @@ public sealed record ApprovalContents(
 /// <param name="IconKey">Its type's icon.</param>
 /// <param name="Colour">Its type's colour, or null.</param>
 /// <param name="Web">Its page.</param>
-/// <param name="IsNew">Whether a new commit is linked to it; false for one that only heads those under it.</param>
+/// <param name="IsNew">Whether a new commit is linked to it; false for one listed only for those under it.</param>
 /// <param name="Under">The one it is listed under (<c>User Story 4110</c>), or null.</param>
 public sealed record NewWorkItem(int Id, string Type, string Title, string IconKey, HexColour? Colour, Uri Web, bool IsNew, string? Under = null);

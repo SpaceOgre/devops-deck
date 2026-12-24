@@ -10,7 +10,7 @@ public static class ReleaseActions
 {
     /// <summary>O: opens the tag (or the next version's branch) in the repository's files in the browser.</summary>
     public static ActionDescriptor Open { get; } =
-        new("open", "Version: open in browser", "Open", "O") { ToolTipLabel = "Open the tag in the repository in the browser", Icon = "Icon.External", Main = 1 };
+        new("open", "Version: open in browser", "Open in browser", "O") { ToolTipLabel = "Open the tag in the repository in the browser", Icon = "Icon.External", Main = 1 };
 
     /// <summary>Copies the version's tag name (<c>v2.8.0</c>).</summary>
     public static ActionDescriptor CopyId { get; } = CopyActions.Id("Version", "the version's tag") with { Main = 2 };
