@@ -1,3 +1,5 @@
+using DevOpsDeck.Phone.Connection;
+using DevOpsDeck.Phone.Fixtures;
 using DevOpsDeck.Phone.Search;
 using DevOpsDeck.Phone.Tests.Support;
 
@@ -126,6 +128,98 @@ public sealed class RepositorySearchTests
         await Assert.That(restored.Top).IsEqualTo(new CodeFolderScreen(_orders, "release/2.8", "/"));
     }
 
+    /// <summary>
+    /// After a restart the phone still has the name it kept, which may be old: the repositories are read all the same, and
+    /// their name is the one that is shown and sent.
+    /// </summary>
+    [Test]
+    [Arguments("orders-api")]
+    [Arguments("orders-before-it-was-renamed")]
+    public async Task A_stored_name_is_read_again_before_it_is_searched(string stored)
+    {
+        using var phone = Open();
+        using var invented = InventedAzureDevOps.Open(Path.Combine(AppContext.BaseDirectory, "fixtures", "default"));
+        using var again = await RestartedAsync(phone, invented, _orders, stored);
+        var page = again.Search(new SearchScreen(_orders, "main"));
+        await Assert.That(page.RepositoryName).IsEqualTo(stored);
+        await Assert.That(page.DefaultBranch).IsNull();
+
+        await page.OpenAsync();
+        await Assert.That(page.RepositoryName).IsEqualTo("orders-api");
+        await Assert.That(page.DefaultBranch).IsEqualTo("main");
+        page.Type("IsValid");
+        await page.AskAsync();
+        await Assert.That(_bodies.Single()).Contains("\"Repository\":[\"orders-api\"]");
+        await Assert.That(page.FoundCode.Value!.Total).IsEqualTo(2);
+    }
+
+    [Test]
+    public async Task A_stored_repository_that_is_gone_is_said_and_not_searched()
+    {
+        var removed = Guid.Parse("5a3c1e00-0000-4000-8000-000000000599");
+        using var phone = Open();
+        using var invented = InventedAzureDevOps.Open(Path.Combine(AppContext.BaseDirectory, "fixtures", "default"));
+        using var again = await RestartedAsync(phone, invented, removed, "removed-one");
+        var page = again.Search(new SearchScreen(removed, "main"));
+        page.Type("IsValid");
+        await page.AskAsync();
+        await Assert.That(page.IsGone).IsTrue();
+        await Assert.That(page.RepositoryName).IsNull();
+        await Assert.That(_bodies).IsEmpty();
+    }
+
+    [Test]
+    public async Task Asking_while_the_repositories_are_read_says_that_it_is_searching()
+    {
+        var answer = new TaskCompletionSource();
+        using var phone = _watched.OpenWaiting(answer.Task);
+        var page = phone.Session.Search(new SearchScreen(_orders, "main"));
+        var opening = page.OpenAsync();
+        page.Type("IsValid");
+        var asking = page.AskAsync();
+        await Assert.That(page.IsNaming).IsTrue();
+
+        answer.SetResult();
+        await opening;
+        await asking;
+        await Assert.That(page.IsNaming).IsFalse();
+        await Assert.That(page.FoundCode.Value!.Total).IsEqualTo(2);
+        await Assert.That(_watched.Asked).IsEquivalentTo([Repositories, Code]);
+    }
+
+    [Test]
+    public async Task A_widened_search_comes_back_from_a_restart_on_the_code()
+    {
+        using var phone = Open();
+        var page = phone.Session.Search(new SearchScreen(_orders, "main", Everywhere: true));
+        await Assert.That(page.Tab).IsEqualTo(SearchTab.Code);
+        await Assert.That(page.Repository).IsNull();
+    }
+
+    [Test]
+    public async Task A_new_search_from_a_repository_is_narrow_and_empty_above_one_that_was_widened()
+    {
+        using var phone = Open();
+        var navigation = new Navigation();
+        var first = SearchScreen.Above(navigation.Stack, _orders, "main");
+        navigation.Push(first);
+        var widened = phone.Session.Search(first);
+        widened.Type("IsValid");
+        widened.Widen();
+        navigation.Replace(first with { Everywhere = true });
+        navigation.Push(new CodeFolderScreen(_orders, "main", "/"));
+
+        var second = SearchScreen.Above(navigation.Stack, _orders, "main");
+        navigation.Push(second);
+        phone.Session.Keep(navigation.Stack);
+        var page = phone.Session.Search(second);
+
+        await Assert.That(page).IsNotSameReferenceAs(widened);
+        await Assert.That(page.Repository).IsEqualTo(_orders);
+        await Assert.That(page.Text).IsEmpty();
+        await Assert.That(widened.Text).IsEqualTo("IsValid");
+    }
+
     /// <summary>A search of everything below a repository's keeps its own text.</summary>
     [Test]
     public async Task Each_search_on_the_stack_has_its_own_text()
@@ -140,6 +234,17 @@ public sealed class RepositorySearchTests
         phone.Session.Keep([new PlaceScreen(Place.MyWork), new SearchScreen()]);
         await Assert.That(phone.Session.Search(narrow).Text).IsEmpty();
         await Assert.That(phone.Session.Search().Text).IsEqualTo("invoice");
+    }
+
+    // The app started again on a phone that kept a repository as opened recently: nothing of the code is read yet.
+    private async Task<PhoneSession> RestartedAsync(InventedPhone phone, InventedAzureDevOps invented, Guid id, string name)
+    {
+        phone.Session.Code.Found(id, name);
+        phone.Session.Code.Opened(id, "main");
+        await phone.Session.Code.Saving;
+        var again = PhoneSession.Open(invented.Connection, InventedAzureDevOps.Token, new Bodies(invented.Network, _bodies), phone.Store, invented.Time);
+        await again.Code.ShowStoredAsync();
+        return again;
     }
 
     private InventedPhone Open() => _watched.Open(around: inner => new Bodies(inner, _bodies));

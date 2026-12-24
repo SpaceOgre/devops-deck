@@ -117,7 +117,7 @@ internal sealed class FolderView : ScreenView
 
     // Looks in this repository's code; an empty one has none.
     private Button? Search(string name) => _page.IsEmpty ? null : Ui.Flat(Ui.Icon("Icon.Search", Sizes.BarIcon),
-        () => _shell.Navigation.Push(new SearchScreen(_page.Repository, _page.Branch)), $"Search in {name}");
+        () => _shell.Navigation.Push(SearchScreen.Above(_shell.Navigation.Stack, _page.Repository, _page.Branch)), $"Search in {name}");
 
     // The button with the branch, and the path beside it, or under it when both do not fit.
     private Control Where()

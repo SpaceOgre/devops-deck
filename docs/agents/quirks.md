@@ -711,9 +711,9 @@ one environment is confirmed: Redeploy and Roll back have only been answered by 
 - **Stages**: no documented read gives a YAML pipeline's stages without running anything. Definitions - Get and
   Pipelines - Get give the YAML file's path only; Runs - Run Pipeline with `previewRun` expands the YAML without queueing
   a run, but it is a POST that the confirm-then-send rule covers and it needs the template parameters, so it is not
-  used. The list offers instead the stage identifiers seen in the deploy targets' runs the Deployments core already
-  stored (their timelines' `Stage` records, `identifier`), with no request: a stage no stored run had is typed. That
-  a pipeline's stages stay as its last runs had them is assumed.
+  used. The list offers instead the stages seen in stored deploy runs
+  ([`DeploymentStagesSeen`](deployments-releases.md#shown-before-a-read-says-it)); that a pipeline's stages stay as its
+  last runs had them is assumed.
 
 **People and identities** (pictures: see [Avatars](people-notifications.md#avatars), whose "Not yet checked" list holds the rest):
 
@@ -763,8 +763,11 @@ one environment is confirmed: Redeploy and Roll back have only been answered by 
 - Not documented: any limit on `$top` or the text's length (the app sends 10 and what was typed), and what an
   organisation without code search answers.
 - Assumed: that answer is 404 (the app then says code search is not available); a token without the scope gets 401 or
-  403; a `{org}.visualstudio.com` connection searches on `almsearch.dev.azure.com/{org}` too; and the web addresses
-  `SearchAddresses` builds from a result's names (never a URL from the answer).
+  403; a `{org}.visualstudio.com` connection searches on `almsearch.dev.azure.com/{org}` too; the web addresses the app
+  builds from a result's names (never a URL from the answer): `{project}/_git/{repository}?path=…&version=GB{branch}`,
+  `{project}/_wiki/wikis/{wiki}?pagePath=…&wikiVersion=GB{branch}` (the page's path is the file's path below
+  `mappedPath`, without `.md`, hyphens as spaces, escapes read back) and `{project}/_search?text=…&type=workitem|code|wiki`
+  for all of them. A repository that is not Git has no file address: its row opens the search page.
 - [The phone's code](android.md#code).
 - An `infoCode` that explains an empty answer (still indexing, a prefix wildcard, items not accessible) replaces the
   group's "No results".
@@ -792,7 +795,7 @@ only when `AdoOrganization.Owns` says so. Each form, and whether Microsoft docum
 | any other page of the organisation (wiki, releases, settings, the project's home) | the browser | |
 | another organisation, another or a look-alike host (`dev.azure.com.evil.test`, `evil-dev.azure.com`), `http`, another port, user info (`user@dev.azure.com`, `dev.azure.com@evil.test`) | the browser; never read with the token | the token rule (`AdoOrganization.Owns`, unchanged) |
 | the organisation's own host with an escaped slash or backslash (`%2F`, `%5C`) in the path | the browser (it would turn one segment into two) | |
-| another project of the organisation (by name or id) | the browser, the result naming the project | the item loaders read within the connected project, so another project's item is not opened beside; a read by id is compared too ([A work item of another project](work-items-sprints.md#a-work-item-of-another-project)) |
+| another project of the organisation (by name or id) | the browser, the result naming the project | [A work item of another project](work-items-sprints.md#a-work-item-of-another-project) |
 
 Not checked against Azure DevOps: any of the assumed forms above, the `visualstudio.com` forms with an organisation
 whose primary URL is the other one, and what a work item `workitemsbatch` answers for an id the token cannot read

@@ -69,7 +69,15 @@ public sealed record WorkItemScreen(int Id, WorkItemTab Tab = WorkItemTab.Overvi
 /// <param name="Repository">The one repository whose code is searched, by its id; null for the search of everything.</param>
 /// <param name="Branch">The branch the person was looking at there, or null.</param>
 /// <param name="Everywhere">It was widened to all repositories; the other two only say which search it is.</param>
-public sealed record SearchScreen(Guid? Repository = null, string? Branch = null, bool Everywhere = false) : Screen;
+public sealed record SearchScreen(Guid? Repository = null, string? Branch = null, bool Everywhere = false, int Number = 0) : Screen
+{
+    /// <summary>
+    /// A repository's search to open on top of <paramref name="stack"/>: its number is how many searches are under it, so
+    /// it is never one of them, with their text.
+    /// </summary>
+    public static SearchScreen Above(IEnumerable<Screen> stack, Guid repository, string branch) =>
+        new(repository, branch, Number: stack.OfType<SearchScreen>().Count());
+}
 
 /// <summary>The choice of a sprint, or the backlog.</summary>
 public sealed record SprintSheet : Screen

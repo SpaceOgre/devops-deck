@@ -186,13 +186,14 @@ internal sealed class SearchView : ScreenView
         where T : class
     {
         var tab = _page.Tab;
+        var isReading = found.IsReading || tab == SearchTab.Code && _page.IsNaming;
         yield return Part("asked", [], () => Ui.Section("In Azure DevOps"));
-        if (found.Trouble is { } trouble && !found.IsReading)
+        if (found.Trouble is { } trouble && !isReading)
         {
             yield return Part("trouble", [trouble], () => TroubleBanner(trouble, trouble.Kind is TroubleKind.MissingScope or TroubleKind.CannotBeRead ? still : null));
         }
 
-        if (found.IsReading)
+        if (isReading)
         {
             yield return Part("reading", [found.IsSlow], () => Line(found.IsSlow ? "Azure DevOps is slow to answer, still searching" : "Searching"));
         }
@@ -202,7 +203,7 @@ internal sealed class SearchView : ScreenView
             yield return row;
         }
 
-        if (found.IsReading)
+        if (isReading)
         {
             yield break;
         }

@@ -79,11 +79,19 @@ public sealed class SearchPage
     private IReadOnlyList<Straight> _straight = [];
     private bool _isClosed;
 
+    // The text of a search that waits for the repositories to be read.
+    private string? _namingFor;
+
     internal SearchPage(SearchScreen screen, ActiveConnection connection, PhoneLists lists, SprintsPage sprints, RepositoriesPage repositories, Func<Uri, Screen?> screenFor, TimeProvider time)
     {
         if (screen is { Repository: { } repository, Everywhere: false })
         {
             (Repository, Branch, Tab) = (repository, screen.Branch, SearchTab.Code);
+        }
+        else if (screen.Repository is not null)
+        {
+            // Widened from a repository: it was on the code, and comes back there after a restart.
+            Tab = SearchTab.Code;
         }
 
         _connection = connection;
@@ -114,8 +122,13 @@ public sealed class SearchPage
     /// <summary>The one repository whose code is searched; null for the search of everything.</summary>
     public Guid? Repository { get; private set; }
 
-    /// <summary>Its name, as far as it is known.</summary>
-    public string? RepositoryName => Repository is { } id ? _repositories.NameOf(id) : null;
+    /// <summary>
+    /// Its name: the one of the repositories as read, and until then the one the phone kept; null when it is not known,
+    /// or the repository is not among those read.
+    /// </summary>
+    public string? RepositoryName => Repository is not { } id ? null
+        : _repositories.All.Value is { } all ? all.FirstOrDefault(r => r.Id == id)?.Name
+        : _repositories.NameOf(id);
 
     /// <summary>The branch the person was looking at.</summary>
     public string? Branch { get; private set; }
@@ -123,8 +136,11 @@ public sealed class SearchPage
     /// <summary>Its default branch, the one that is searched; null or empty while that is not known.</summary>
     public string? DefaultBranch => Repository is { } id ? _repositories.DefaultBranchOf(id) : null;
 
-    /// <summary>Why the repository's name, which the search needs, could not be read; else null.</summary>
-    public Trouble? NameTrouble => Repository is null || RepositoryName is not null ? null : _repositories.Trouble;
+    /// <summary>Why the repositories, which the search needs, could not be read; else null.</summary>
+    public Trouble? NameTrouble => Repository is null || _repositories.All is not { Value: null, IsReading: false } ? null : _repositories.Trouble;
+
+    /// <summary>The person asked, and the repositories are read before the code is searched.</summary>
+    public bool IsNaming => Repository is not null && _namingFor == SearchText.Searched(Text);
 
     /// <summary>The repositories were read and this one is not among them.</summary>
     public bool IsGone => Repository is not null && RepositoryName is null && _repositories.All is { Value: not null, IsReading: false };
@@ -154,8 +170,11 @@ public sealed class SearchPage
         }
     }
 
-    /// <summary>Reads the repositories when the name of the one searched is not known yet: after a restart.</summary>
-    public Task OpenAsync() => Repository is null || RepositoryName is not null || _isClosed ? Task.CompletedTask : _repositories.OpenAsync();
+    /// <summary>
+    /// Reads the repositories when they are not read yet (after a restart, say): the one searched may have been renamed or
+    /// removed since the phone kept its name, and only they say which branch is its default one.
+    /// </summary>
+    public Task OpenAsync() => Repository is null || _repositories.All.Value is not null || _isClosed ? Task.CompletedTask : _repositories.OpenAsync();
 
     /// <summary>All repositories from here on: the text stays, and nothing is asked until the person asks.</summary>
     public void Widen()
@@ -253,17 +272,32 @@ public sealed class SearchPage
         }
 
         var text = SearchText.Searched(Text);
-        var (only, name) = (Repository, RepositoryName);
-        if (only is not null && name is null)
+        var only = Repository;
+        if (only is not null && _repositories.All.Value is null)
         {
-            await OpenAsync();
-            name = RepositoryName;
+            _namingFor = text;
+            Changed?.Invoke();
+            try
+            {
+                await OpenAsync();
+            }
+            finally
+            {
+                _namingFor = null;
+                Changed?.Invoke();
+            }
 
-            // Typed or widened while the name was read: that is not what was asked for.
-            if (name is null || _isClosed || Repository != only || text != SearchText.Searched(Text) || FoundCode.IsReading)
+            // Not read, or typed or widened meanwhile: that is not what was asked for.
+            if (_repositories.All.Value is null || _isClosed || Repository != only || text != SearchText.Searched(Text) || FoundCode.IsReading)
             {
                 return;
             }
+        }
+
+        var name = RepositoryName;
+        if (only is not null && name is null)
+        {
+            return;
         }
 
         await FoundCode.RunAsync(async ct =>

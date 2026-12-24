@@ -89,5 +89,7 @@ public static class CodeLanguages
         name.Equals("Dockerfile", StringComparison.OrdinalIgnoreCase)
         || name.Equals("Containerfile", StringComparison.OrdinalIgnoreCase)
         || name.Length > "Dockerfile.".Length && name.StartsWith("Dockerfile.", StringComparison.OrdinalIgnoreCase)
-            && FileType.Of(name).Kind == FileKind.Other;
+            && FileType.Of(name).Kind == FileKind.Other
+            // Beside a Dockerfile: what it leaves out, and a change to it.
+            && !name.EndsWith(".dockerignore", StringComparison.OrdinalIgnoreCase) && !name.EndsWith(".patch", StringComparison.OrdinalIgnoreCase);
 }

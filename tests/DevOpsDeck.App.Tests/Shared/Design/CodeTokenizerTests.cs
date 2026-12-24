@@ -75,6 +75,8 @@ public class CodeTokenizerTests
     [Arguments("MyDockerfile", null)]
     [Arguments("compose.docker", null)]
     [Arguments("Makefile", null)]
+    [Arguments("Dockerfile.dockerignore", null)]
+    [Arguments("docker/Dockerfile.patch", null)]
     public async Task A_file_s_language_goes_by_its_extension_and_a_Dockerfile_by_its_name(string path, string? id)
     {
         await Assert.That(CodeLanguages.IdOfPath(path)).IsEqualTo(id);
