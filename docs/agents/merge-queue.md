@@ -18,7 +18,7 @@ there or what Azure DevOps shows (auto-complete, labels, a status's state). Its 
   place of 1 or more whose `suffix`, when named, is the number's own. A status none fits is in the queue as far as it
   goes, without a place (`IsAsWritten`).
 - **An expression comes from a file and runs on the UI thread** (`MergeQueueExpression`): no backtracking, a time limit,
-  and running out is no match. `ProfileValidation` refuses, with its line, what cannot be read or names an unknown part.
+  and running out is no match. One made is kept (at most 200), as the form checks all of them on every key. `ProfileValidation` refuses, with its line, what cannot be read or names an unknown part.
 - **A failed status is a removal only when an entry says so.** Another failure keeps its failed tone, and stays visible
   on a pull request without auto-complete (`MergeQueueStanding.Failed`, "Queue failed"), because the queue's own check is
   left out of the checks.
@@ -243,7 +243,8 @@ the nine in or near the queue. `--view mergequeue`, `--action select-pull-reques
 
 What must change together:
 
-- A field of the section: `MergeQueueSettings`, `ProfileValidation`, `ProfileDocument.FromConnection`,
+- A field of the section: `MergeQueueSettings`, `ProfileValidation`, `ProfileDocument.FromConnection`, its
+  [form](home-connect-settings.md#settings--team-profile) (`MergeQueueForm`),
   `ProfileAddressRuleTests`, the help topic, and the example profile with its two copies in the fixtures.
 - How a status is read: `MergeQueueReader`, `MergeQueueStatus` (the pull request slice) and `MergeQueueStatusTests`, `MergeQueueState` (who is
   in the queue, standing, tone) and `MergeQueueStateTests`, then `MergeQueueRules` (`Entries`, `Order`, `Activity`,

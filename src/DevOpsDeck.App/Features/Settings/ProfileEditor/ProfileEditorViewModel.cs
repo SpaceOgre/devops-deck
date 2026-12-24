@@ -82,7 +82,7 @@ public sealed partial class ProfileEditorViewModel : ObservableObject, IDisposab
                 Environments = new EnvironmentsForm(value, lookups);
                 Versioning = new VersioningForm(value, lookups);
                 Deployments = new DeploymentsForm(value, lookups);
-                MergeQueue = new MergeQueueForm(value);
+                MergeQueue = new MergeQueueForm(value, lookups);
                 PullRequests = new PullRequestsForm(value);
             }
 
@@ -288,8 +288,8 @@ public sealed partial class ProfileEditorViewModel : ObservableObject, IDisposab
     /// <summary>Not while there are unsaved changes: they would hide what was imported.</summary>
     public bool CanImport => IsConnected && !IsDirty;
 
-    /// <summary>Whether the page needs the window's width: Edit as JSON and the Deployments form.</summary>
-    public bool IsWide => IsJson || IsDeploymentsForm;
+    /// <summary>Whether the page needs the window's width: Edit as JSON, the Deployments and the Merge queue form.</summary>
+    public bool IsWide => IsJson || IsDeploymentsForm || IsMergeQueueForm;
 
     /// <summary>The "?" of a section: opens its help topic (<see cref="ProfileSections.HelpTopicOf"/>) beside Settings. Nothing changes in the draft.</summary>
     [RelayCommand]
@@ -615,7 +615,7 @@ public sealed partial class ProfileEditorViewModel : ObservableObject, IDisposab
 
     /// <summary>
     /// <c>profile:pick:&lt;field&gt;</c>: opens a pick list's drop-down for a screenshot, on the form that shows it (opened
-    /// when another is shown): <c>repository</c> (Versioning), <c>field</c> (the first environment's work item field),
+    /// when another is shown): <c>repository</c> (Versioning), <c>check</c> (Merge queue), <c>field</c> (the first environment's work item field),
     /// <c>pipeline</c> (the chosen app's first target's first pipeline), <c>stage</c> (its stage), <c>deploy-pipeline</c>
     /// and <c>redeploy-pipeline</c>.
     /// </summary>
@@ -632,6 +632,10 @@ public sealed partial class ProfileEditorViewModel : ObservableObject, IDisposab
             case "REPOSITORY":
                 Edit(ProfileSection.Versioning);
                 picker = Versioning?.RepositoryField;
+                break;
+            case "CHECK":
+                Edit(ProfileSection.MergeQueue);
+                picker = MergeQueue?.StatusContextField;
                 break;
             case "FIELD":
                 Edit(ProfileSection.Environments);

@@ -16,6 +16,7 @@
     "JobLogPaneLayoutTests",
     "LinkClickTests",
     "MarkdownViewTests",
+    "MergeQueueFormWindowTests",
     "OtherApprovalsViewTests",
     "PaletteViewTests",
     "PaneContentWidthTests",

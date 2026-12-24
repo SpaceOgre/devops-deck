@@ -40,10 +40,15 @@ public static class LoadPullRequests
         var me = await connection.GetUserIdAsync(cancellationToken);
         var pr = connection.Git.GetPullRequestAsync(connection.Project, row.Id, cancellationToken);
         var threads = connection.Git.ListThreadsAsync(connection.Project, row.RepositoryId, row.Id, cancellationToken);
-        var statuses = connection.Git.ListStatusesAsync(connection.Project, row.RepositoryId, row.Id, cancellationToken);
+        var statuses = PostedStatuses.ReadAsync(connection, row.RepositoryId, row.Id, cancellationToken);
         var evaluations = connection.Git.ListPolicyEvaluationsAsync(connection.Project, connection.ProjectId, row.Id, cancellationToken);
         await Task.WhenAll(pr, threads, statuses, evaluations);
         var snapshot = Map(await pr, row.Group, me, new(await threads, await statuses, await evaluations), connection.Profile.MergeQueue);
+        if (snapshot.State != PullRequestState.Active)
+        {
+            PostedStatuses.For(connection).Forget(row.Id);
+        }
+
         if (snapshot.RepositoryDefaultBranch is null)
         {
             snapshot = snapshot with { RepositoryDefaultBranch = row.RepositoryDefaultBranch };
@@ -84,7 +89,7 @@ public static class LoadPullRequests
         var repository = pr.Repository?.Id ?? Guid.Empty;
         var evaluations = connection.Git.ListPolicyEvaluationsAsync(connection.Project, connection.ProjectId, pullRequestId, cancellationToken);
         var threads = connection.Git.ListThreadsAsync(connection.Project, repository, pullRequestId, cancellationToken);
-        var statuses = connection.Git.ListStatusesAsync(connection.Project, repository, pullRequestId, cancellationToken);
+        var statuses = PostedStatuses.ReadAsync(connection, repository, pullRequestId, cancellationToken);
 
         // A pull request read by id carries no labels: with a priority label in the profile they are read here (the pane
         // would read them for its tags anyway), so the queue's priority is known.
@@ -93,6 +98,11 @@ public static class LoadPullRequests
             : ReadLabelsAsync(connection, repository, pullRequestId, cancellationToken);
         await Task.WhenAll(evaluations, threads, statuses, labels);
         pr = pr with { Labels = await labels };
+        if (pr.Status is PullRequestStatus.Completed or PullRequestStatus.Abandoned)
+        {
+            PostedStatuses.For(connection).Forget(pullRequestId);
+        }
+
         return new PullRequestById(pr, new(await threads, await statuses, await evaluations), me, connection.Profile.MergeQueue);
     }
 
@@ -326,7 +336,7 @@ public static class LoadPullRequests
         IReadOnlyList<GitPullRequestStatus> statuses;
         try
         {
-            statuses = await gate.RunAsync(ct => connection.Git.ListStatusesAsync(connection.Project, repository, pr.PullRequestId, ct), cancellationToken);
+            statuses = await gate.RunAsync(ct => PostedStatuses.ReadAsync(connection, repository, pr.PullRequestId, ct), cancellationToken);
         }
         catch (AdoApiException ex)
         {
@@ -553,7 +563,7 @@ public static class LoadPullRequests
             }
 
             var statuses = !parts.HasFlag(PullRequestReadParts.Statuses) ? Task.FromResult(known!.Reads.Statuses!)
-                : gate.RunAsync(ct => connection.Git.ListStatusesAsync(connection.Project, repository, pr.PullRequestId, ct), cancellationToken);
+                : gate.RunAsync(ct => PostedStatuses.ReadAsync(connection, repository, pr.PullRequestId, ct), cancellationToken);
             var evaluations = !parts.HasFlag(PullRequestReadParts.Evaluations) ? Task.FromResult(known!.Reads.Evaluations!)
                 : gate.RunAsync(ct => connection.Git.ListPolicyEvaluationsAsync(connection.Project, connection.ProjectId, pr.PullRequestId, ct), cancellationToken);
             await Task.WhenAll(threads, statuses, evaluations);

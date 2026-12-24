@@ -15,20 +15,25 @@ internal sealed class MergeQueueReader
 {
     private static readonly ConditionalWeakTable<MergeQueueSettings, MergeQueueReader> _readers = [];
 
-    private readonly List<(string Means, Regex? Text, string? State)> _entries = [];
+    private readonly List<(int Index, string Means, Regex? Text, string? State)> _entries = [];
     private readonly Regex? _waitingActivity;
 
     private MergeQueueReader(MergeQueueSettings settings)
     {
-        foreach (var entry in settings.Statuses?.OfType<MergeQueueStatusEntry>() ?? [])
+        for (var i = 0; i < (settings.Statuses?.Count ?? 0); i++)
         {
+            if (settings.Statuses![i] is not { } entry)
+            {
+                continue;
+            }
+
             var means = MergeQueueExpression.Meanings.FirstOrDefault(m => string.Equals(m, entry.Means?.Trim(), StringComparison.OrdinalIgnoreCase));
             var text = string.IsNullOrWhiteSpace(entry.Text) ? null : MergeQueueExpression.Read(entry.Text, out _);
             var isUnreadable = text is null && !string.IsNullOrWhiteSpace(entry.Text);
             var isEmpty = text is null && string.IsNullOrWhiteSpace(entry.State);
             if (means is not null && !isUnreadable && !isEmpty)
             {
-                _entries.Add((means, text, string.IsNullOrWhiteSpace(entry.State) ? null : entry.State.Trim()));
+                _entries.Add((i, means, text, string.IsNullOrWhiteSpace(entry.State) ? null : entry.State.Trim()));
             }
         }
 
@@ -37,12 +42,15 @@ internal sealed class MergeQueueReader
 
     public static MergeQueueReader For(MergeQueueSettings settings) => _readers.GetValue(settings, s => new MergeQueueReader(s));
 
-    /// <summary>What the status says, with its text (or its state in words when it has none) as the sentence shown.</summary>
-    public MergeQueuePlace Read(GitStatusState state, string? description)
+    /// <summary>
+    /// What the status says, with its text (or its state in words when it has none) as the sentence shown, and the place in
+    /// <c>statuses</c> of the entry that says so (null: none fits).
+    /// </summary>
+    public (MergeQueuePlace Place, int? Entry) Read(GitStatusState state, string? description)
     {
         var text = description?.Trim() ?? string.Empty;
         var sentence = text.Length == 0 ? MergeQueueStatus.DescribeState(state) : text;
-        foreach (var (means, expression, wanted) in _entries)
+        foreach (var (index, means, expression, wanted) in _entries)
         {
             if (wanted is not null && !HasState(state, wanted))
             {
@@ -61,10 +69,10 @@ internal sealed class MergeQueueReader
                 continue;
             }
 
-            return Of(means, place, match, sentence);
+            return (Of(means, place, match, sentence), index);
         }
 
-        return new MergeQueuePlace(null, sentence, false, IsAsWritten: true) { Sentence = sentence };
+        return (new MergeQueuePlace(null, sentence, false, IsAsWritten: true) { Sentence = sentence }, null);
     }
 
     private MergeQueuePlace Of(string means, int? place, Match? match, string sentence)

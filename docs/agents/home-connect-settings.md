@@ -237,11 +237,29 @@ connection keeps (the same model an import produces: `ConnectionProfile` and the
   `ColourChoice` of the design system's environment colours, or the profile's own colour kept as an extra swatch, and
   production; Add, Move up, Move down, Remove, Alt+Up and Alt+Down on a row; older-form `pipelineId`, `stageIdentifier`
   and `runTag` are kept and named under the row), Versioning (on or off, which is the Releases page; repository, tag
-  pattern, main branch, release branch pattern, one minor version per sprint), Merge queue (on or off, context, label;
-  the rest is kept) and Pull request defaults (the default merge strategy). Each field writes the draft as it is typed and
+  pattern, main branch, release branch pattern, one minor version per sprint), Merge queue (below) and Pull
+  request defaults (the default merge strategy). Each field writes the draft as it is typed and
   shows the draft's problem for its own property under it (`ProfileDraft.ErrorFor("environments[1].name")`); a problem
   of the section shows in an `ErrorBanner` above the rows. A form over a text that does not read says so and waits for
-  the JSON to be fixed. The environment's work item field and Versioning's repository are pick fields (see Pick lists).
+  the JSON to be fixed. The environment's work item field, Versioning's repository and the merge queue's check are pick
+  fields (see Pick lists).
+- **Merge queue form** (`MergeQueueForm.cs`, `MergeQueueFormView`): every field of `MergeQueueSettings`, and `statuses` as
+  rows (`MergeQueueStatusRow`) in the order they are tried. The file's format is as before.
+  - **A text is written without a regular expression** (`MergeQueueText` in Core, `MergeQueueTextField`): as the queue posts
+    it, with a word in braces where it changes: `{place}`, `{suffix}`, `{priority: express}` (its spaces count),
+    `{activity}` and `{anything}`. `{{` is a brace. It is a plain text box, so the keyboard and a screen reader have it
+    as any other; the parts are tinted over it (`TextHighlights`), and the Part menu puts one in at the caret. Another
+    word in braces counts as text, with a line that says so, so the draft is always what the box shows.
+  - **An expression the form cannot show exactly is never rewritten**: `MergeQueueText.FromExpression` gives a text only when
+    writing it back gives the same expression, character for character; any other stays in a monospace box, marked as an
+    expression. It becomes a text only with "Show as text with parts", offered once it can. `MergeQueueTextTests` tries both
+    ways, also with generated texts. A new part is added to `MergeQueuePieceKind`, both ways there, the menu and the help.
+  - **On your pull requests now** (`MergeQueueReadings`) and "Fits 4 now" on each row: what the form as it stands makes of the
+    texts the app has already read (`PostedStatuses`: every read of a pull request's statuses goes through it and keeps the
+    latest per check, in memory, at most 300 pull requests). It sends nothing, and reads with `MergeQueueStatus.Find`, the
+    page's own code. The texts are other people's: plain text, never logged. At most 50 are listed, all are counted.
+  - Every key checks and tries all of them, so `MergeQueueExpression.Read` keeps the expressions it made (25 ms a key with 50
+    rows and 300 pull requests in a Debug build, 130 ms without).
 - **Deployments form** (`DeploymentsForm.cs`, `DeployForms.cs`, `ParameterList.cs`): on or off (the Deployments page;
   off keeps what it removed until the form is left, so on again brings it back), then three tabs. **Targets**: the apps
   (`deployments.targets` grouped by `app`, in file order) in a list on the left (`Size.AppList`; a dot on an app with a
@@ -361,6 +379,7 @@ connection keeps (the same model an import produces: `ConnectionProfile` and the
   | Pipelines (name shown, id stored) | the Pipelines slice's `PipelineDefinitions` (`GET {project}/_apis/build/definitions`) | the Deployments form opens | its snapshot, a day (see [Pipelines page](pipelines.md#pipelines-page)) | 1, or 0 while its stored list is fresh |
   | Repositories (by name) | `GET {project}/_apis/git/repositories` | the Versioning form opens | [shared](platform.md#sync), 10 minutes | 1 or 0 |
   | Work item fields (reference name; read-only ones left out, `Custom.` first) | `GET {project}/_apis/wit/fields` | the Environments form opens | the session | 1 |
+  | Checks on pull requests (`genre/name`, the one on the most first) | none: `PostedStatuses` | the Merge queue form opens, and when more is read while it is open | the session | 0 |
   | Stages (per pipeline) | none: the Deployments core's stored runs (`DeploymentStagesSeen`) | the Deployments form opens | the session | 0 |
 
   A target's Stage offers only the stages seen in its own pipelines' runs; with none seen it says "No stages seen in
@@ -391,7 +410,7 @@ connection keeps (the same model an import produces: `ConnectionProfile` and the
   `repositories`, opens the JSON view on its line), `profile:deployments:targets|deploy|redeploy` (the Deployments form
   at that tab), `profile:deployments:app:<name>` (its Targets with that app chosen), `profile:pick:<field>` (opens a pick
   list on its form: `repository`, `field` (the first environment's), `pipeline` and `stage` (the chosen app's first
-  target's), `deploy-pipeline`, `redeploy-pipeline`), `profile:json`, `profile:back`, `profile:start-empty`,
+  target's), `deploy-pipeline`, `redeploy-pipeline`, `check` (the merge queue's)), `profile:json`, `profile:back`, `profile:start-empty`,
   `profile:apply`, `profile:discard`, `profile:export`, `profile:leave`, and for screenshots and tests
   `profile:set:<path>=<text>` and `profile:remove:<path>` (`profile:set:environments[0].name=` empties a name; a literal
   change, as in the JSON view) and `profile:rename-environment:<from>=<to>` (as typed in the Environments form, so what

@@ -150,7 +150,7 @@ that add names to different pages do not touch the same line.
   `remove-notification-registration` (its dialog), and Settings › Team profile's `profile:edit:<section>` (`environments`,
   `versioning`, `merge-queue`, `pull-requests`, `deployments`; another section, such as `repositories`, opens the JSON
   view on its line), `profile:deployments:targets|deploy|redeploy`, `profile:deployments:app:<name>` and
-  `profile:deployments:mode:<name>` (the Deployments form at that tab, app or deploy mode), `profile:pick:repository|field|pipeline|stage|deploy-pipeline|redeploy-pipeline` (opens that
+  `profile:deployments:mode:<name>` (the Deployments form at that tab, app or deploy mode), `profile:pick:repository|field|pipeline|stage|deploy-pipeline|redeploy-pipeline|check` (opens that
   pick list on its form), `profile:json`, `profile:back`, `profile:start-empty`, `profile:apply`, `profile:discard`, `import-profile` (its file dialog),
   `profile:export` (in fixture mode to `exports/` in the temporary data folder), `profile:leave`,
   `profile:set:<path>=<text>` and `profile:remove:<path>` (change the draft literally:

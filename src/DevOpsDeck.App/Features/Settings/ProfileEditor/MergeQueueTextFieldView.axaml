@@ -1,0 +1,30 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:s="using:DevOpsDeck.App.Features.Settings"
+             x:Class="DevOpsDeck.App.Features.Settings.MergeQueueTextFieldView"
+             x:DataType="s:MergeQueueTextField">
+    <StackPanel Spacing="{StaticResource Space.1}">
+        <!-- The text as the queue posts it: a plain box, its parts in braces and tinted. -->
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.1}" IsVisible="{Binding !IsExpression}">
+            <Panel>
+                <TextBox Name="EntryBox" Text="{Binding Text}" CaretIndex="{Binding Caret, Mode=TwoWay}"
+                         PlaceholderText="{Binding Placeholder}" AutomationProperties.Name="{Binding Label}" />
+                <c:TextHighlights Target="{Binding #EntryBox}" Ranges="{Binding PartRanges}" Fill="{DynamicResource Mention.Highlight}" />
+            </Panel>
+            <c:ActionMenuButton Grid.Column="1" Text="Part" Entries="{Binding PartEntries}"
+                                AutomationProperties.Name="{Binding Label, StringFormat='Put a part in: {0}'}" />
+        </Grid>
+        <TextBlock Classes="small secondary" TextWrapping="Wrap" Text="{Binding Warning}"
+                   IsVisible="{Binding Warning, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+        <!-- An expression that cannot be said that way: word for word, and marked as one. -->
+        <StackPanel Spacing="{StaticResource Space.1}" IsVisible="{Binding IsExpression}">
+            <TextBox Classes="mono" Text="{Binding Expression}" AutomationProperties.Name="{Binding Label, StringFormat='{}{0}, an expression'}" />
+            <TextBlock Classes="small muted" TextWrapping="Wrap"
+                       Text="An expression that cannot be written as a text with parts: kept as it is." IsVisible="{Binding !CanShowAsText}" />
+            <Button Classes="ghost" Content="Show as text with parts" HorizontalAlignment="Left" Command="{Binding ShowAsTextCommand}"
+                    IsVisible="{Binding CanShowAsText}" />
+        </StackPanel>
+    </StackPanel>
+</UserControl>
