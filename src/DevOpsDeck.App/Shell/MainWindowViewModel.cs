@@ -17,6 +17,9 @@ namespace DevOpsDeck.App.Shell;
 public sealed partial class MainWindowViewModel : ObservableObject, INavigator
 {
     public const string HomePage = "home";
+
+    /// <summary>Home's action that shows one project, named by its id.</summary>
+    public const string HomeProjectAction = "only-project:";
     public const string ConnectPage = "connect";
     public const string SettingsPage = "settings";
 
@@ -343,14 +346,23 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
     }
 
     /// <inheritdoc />
-    public void ShowSummary(NotificationFeed feed)
+    public bool ShowSummary(NotificationFeed feed, Guid? project = null)
     {
         ArgumentNullException.ThrowIfNull(feed);
         var settings = Services.Settings.Current;
         var connection = Services.Connection.Primary;
+        var of = project is null ? connection : Services.Connection.Projects.FirstOrDefault(p => p.ProjectId == project);
+        if (of is null && connection is not null)
+        {
+            Panes.Notice = "Cannot open the summary: its project is no longer one the app works with.";
+            return false;
+        }
+
+        // The other pages are the first project's: a summary of another one is on home, with that project chosen.
+        IEnumerable<string> pages = of is { IsFirst: false } ? [HomePage] : feed.OtherPages.Prepend(feed.SummaryPage);
         string? off = null;
         string? leftOut = null;
-        foreach (var key in feed.OtherPages.Prepend(feed.SummaryPage))
+        foreach (var key in pages)
         {
             if (_registry.FindPage(key) is not { } page || !page.AvailableFor(connection))
             {
@@ -361,7 +373,12 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
             if (_registry.IsAvailable(page, connection) && block is null)
             {
                 NavigateTo(key);
-                return;
+                if (key == HomePage && project is not null && Services.Connection.Projects.Count > 1)
+                {
+                    (CurrentPage as IPanePage)?.StartAction(HomeProjectAction + project.Value.ToString("N"));
+                }
+
+                return true;
             }
 
             leftOut ??= off is null && page.SwitchedOnIn(settings) && page.LeftOutIn(settings) ? page.LeftOutNotice : null;
@@ -371,6 +388,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
         }
 
         Panes.Notice = leftOut ?? $"{off ?? "The page"} is turned off. Settings › Pages turns it on.";
+        return true;
     }
 
     [RelayCommand]

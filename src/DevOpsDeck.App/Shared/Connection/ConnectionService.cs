@@ -63,9 +63,10 @@ public sealed partial class ConnectionService : ObservableObject
     public event EventHandler? Changed;
 
     /// <summary>
-    /// Raised when a project was added or removed (<see cref="AddProject"/>, <see cref="RemoveProjectAsync"/>). The other
+    /// Raised when a project was added or removed (<see cref="AddProject"/>, <see cref="RemoveProjectAsync"/>) or shows more or less
+    /// than before (<see cref="SetFollow"/>). The other
     /// projects' connections are the same objects as before, so their pages and tabs stay; <see cref="Changed"/> is not raised.
-    /// Its argument is the project removed, or null when one was added.
+    /// Its argument is the project removed, or null.
     /// </summary>
     public event EventHandler<ActiveConnection?>? ProjectsChanged;
 
@@ -81,7 +82,7 @@ public sealed partial class ConnectionService : ObservableObject
 
     /// <summary>
     /// Every project the app works with, all on <see cref="Session"/>: <see cref="Primary"/> first; empty without a
-    /// connection. Another is added from a link's notice (<see cref="AddLinkedProject"/>) so far.
+    /// connection. Others are added in Settings › Connection or from a link's notice (<see cref="AddLinkedProject"/>).
     /// </summary>
     public IReadOnlyList<ActiveConnection> Projects => Primary is { } first ? [first, .. _others] : [];
 
@@ -395,6 +396,26 @@ public sealed partial class ConnectionService : ObservableObject
         return added;
     }
 
+    /// <summary>
+    /// How much of <paramref name="project"/> the app shows, saved. Its connection stays the same object, so what is open of it
+    /// stays open. False when nothing changed: the first project always shows everything.
+    /// </summary>
+    public bool SetFollow(ProjectKey project, ProjectFollow follow)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        if (_others.FirstOrDefault(p => p.Key == project) is not { } changed || changed.Follow == follow)
+        {
+            return false;
+        }
+
+        _settings.Update(s => s.Connection is { MoreProjects: not null } saved
+            ? s with { Connection = saved with { MoreProjects = [.. (Entries(saved) ?? []).Select(p => p.ProjectId == project.ProjectId ? p with { Follow = follow } : p)] } }
+            : s);
+        changed.Follow = follow;
+        ProjectsChanged?.Invoke(this, null);
+        return true;
+    }
+
     /// <summary>The saved entry of a project the app works with beside the first, or null.</summary>
     public SavedProject? Listed(Guid projectId) =>
         _others.Any(p => p.ProjectId == projectId) ? Entries(_settings.Current.Connection)?.FirstOrDefault(p => p.ProjectId == projectId) : null;
@@ -429,6 +450,11 @@ public sealed partial class ConnectionService : ObservableObject
         if (_settings.Current.Wiki is not null)
         {
             _settings.Update(s => s with { Wiki = s.Wiki?.Without(project) });
+        }
+
+        if (_settings.Current.MoreAccess is not null)
+        {
+            _settings.Update(s => s with { MoreAccess = s.MoreAccess?.Where(a => a?.ProjectId != project.ProjectId).ToList() is { Count: > 0 } left ? left : null });
         }
 
         UseOthers([.. _others.Where(p => p.Key != project)]);

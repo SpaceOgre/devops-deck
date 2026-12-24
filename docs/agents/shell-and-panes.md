@@ -205,6 +205,7 @@ kind in any pane, with and without a side pane; `SideTabKeysTests` sends the tab
 | Ctrl+Alt+B | hide or show the side pane (refused with a notice when nothing is open beside) | the same | hide it (the focus goes back where it came from, never into a hidden list) or show it |
 | Shift+Z | the side pane's shown tab to the [main area](main-area.md#an-item-in-the-main-area), whose own keys are there (refused without one, or hidden) | the same | the same |
 | Ctrl+1, Ctrl+2, Ctrl+3 (number row or keypad) | choose the page's [view](#page-views), the one whose tab has that place, and put the focus on the list's selected row (the detail pane while the list is hidden); a page without views, or with fewer, leaves the key alone | the same | the same: the page's views |
+| Alt+1–5 (never AltGr) | My work: [all projects or one](home-connect-settings.md#my-work-with-several-projects) | the same | the same |
 | Space, S, H / L, Delete, Ctrl+Enter | in the Sprints page's [Plan view](work-items-sprints.md#plan-view): tick, move to the other side, switch side, take a change back, review and send (the view handles them before the router: `SprintsKeyboard` gives it `NoList`) | — | the tab's own keys |
 | Left / Right | on the Sprints page: close / open the selected story, or go to its story / first task or bug (see [Sprints page](work-items-sprints.md#sprints-page)); among the [Deployments page's cards](deployment-cards.md), as Up / Down; elsewhere left to the focused control | on the Files tab and in the file tree beside a diff (F): collapse / expand the folder under the cursor, or go to its folder / first row (see [File tree](diff-viewer.md#file-tree)); elsewhere left to the focused control | the same, in the tab |
 | Alt+Up / Alt+Down, Alt+Home / Alt+End | on the Sprints page's Backlog view: the selected story one place up or down, or to the top or bottom of its group (see [Rearranging the backlog](work-items-sprints.md#rearranging-the-backlog); `IPanePage.MoveRow`); a page without an order leaves them alone. In the Plan view they change the draft only | the same (the selection moves; the focus stays) | left to the focused control |
@@ -219,7 +220,7 @@ kind in any pane, with and without a side pane; `SideTabKeysTests` sends the tab
 Ctrl+Tab: Avalonia's keyboard navigation moves the focus on Tab whatever the modifiers, but the page's router tunnels
 and takes Ctrl+Tab first while the side pane has a tab (`SideTabKeysTests`); without one Ctrl+Tab stays Avalonia's. In
 a text box Ctrl+Tab and Ctrl+W are the text box's (it keeps its keys). Ctrl+W was free (no page, the palette or a dialog
-uses it). Ctrl+B and Ctrl+Alt+B were free (no page, the palette, a dialog or a text box uses them). Ctrl+B also works
+uses it). Ctrl+B also works
 from a text box (it would only make text bold in a rich editor, and the filter boxes are plain); Ctrl+Alt+B stays the
 text box's, because on some layouts (Hungarian, Polish) Ctrl+Alt is AltGr and AltGr+B types a character. Not checked: a
 real keyboard on macOS, where Ctrl+Tab is the same and Cmd+W, Cmd+B would be the usual keys.

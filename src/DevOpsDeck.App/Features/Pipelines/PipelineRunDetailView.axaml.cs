@@ -146,6 +146,9 @@ public partial class PipelineRunDetailView : UserControl
 
         _cursorKey = KeyOf(model.JobLog.Steps.Current?.Value);
         LayOutSteps();
+
+        // Another project's pane, whose selection was made before this view had it.
+        RestoreScroll();
     }
 
     private double Token(string key, double fallback) =>

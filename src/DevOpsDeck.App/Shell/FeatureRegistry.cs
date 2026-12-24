@@ -244,9 +244,14 @@ public interface INavigator : IItemOpener
 
     /// <summary>
     /// A click on a summary notification of <paramref name="feed"/>'s kind: its page, or while that is turned off the
-    /// best page that shows the data, or a notice that says what is off.
+    /// best page that shows the data, or a notice that says what is off. One of a project beside the first is home, with that
+    /// <paramref name="project"/> chosen. False when the project is no longer one the app works with; the notice says so.
     /// </summary>
-    void ShowSummary(NotificationFeed feed) => NavigateTo(feed.SummaryPage);
+    bool ShowSummary(NotificationFeed feed, Guid? project = null)
+    {
+        NavigateTo(feed.SummaryPage);
+        return true;
+    }
 
     /// <summary>Returns from Settings to the previous page when available.</summary>
     void Back() { }

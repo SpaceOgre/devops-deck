@@ -94,8 +94,8 @@ public sealed class AppServices
     /// <summary>Switching project or team, and applying a profile file: one place for Settings and Connect.</summary>
     public ConnectionSwitcher Switcher => field ??= new ConnectionSwitcher(Connection, Actions, Drafts, KeptProfile);
 
-    /// <summary>"Add this project" in the notice of a link that opened in the browser.</summary>
-    public AddLinkedProject LinkedProjects => field ??= new AddLinkedProject(Connection, Actions);
+    /// <summary>Adding a project beside the first (Settings, or the notice of a link that opened in the browser) and removing it.</summary>
+    public AddLinkedProject LinkedProjects => field ??= new AddLinkedProject(Connection, Actions, Drafts);
 
     /// <summary>The "Replace the token" dialog.</summary>
     public ReplaceTokenPrompt ReplaceToken => field ??= new ReplaceTokenPrompt(Connection, Actions, Launcher.OpenAsync, Avatars.ClearAsync, Drafts);
@@ -103,8 +103,8 @@ public sealed class AppServices
     /// <summary>The team profile kept with the connection, and its export.</summary>
     public KeptProfile KeptProfile => field ??= new KeptProfile(Connection, Dialogs.SaveFileAsync, Actions, Log);
 
-    /// <summary>The "Change the project or team" dialog.</summary>
-    public ChangeProjectPrompt ChangeProject => field ??= new ChangeProjectPrompt(Connection, Switcher, KeptProfile);
+    /// <summary>The "Change the project or team" dialog, which also adds one.</summary>
+    public ChangeProjectPrompt ChangeProject => field ??= new ChangeProjectPrompt(Connection, Switcher, KeptProfile, LinkedProjects);
 
     /// <summary>What the signed-in person may not see, which the app leaves out.</summary>
     public AccessKeeper Access => field ??= new AccessKeeper(Settings, Connection, Sync, Time, Log);

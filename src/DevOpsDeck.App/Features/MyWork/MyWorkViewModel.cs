@@ -1,4 +1,6 @@
+using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DevOpsDeck.App.Features.Deployments;
@@ -26,16 +28,24 @@ namespace DevOpsDeck.App.Features.MyWork;
 /// nothing of it is read for home. The page is built again when the user changes the blocks. A block Azure DevOps refuses to
 /// show has no panel either (<see cref="AccessSettings"/>); it goes and comes back in place, so the rest stays as it is,
 /// and one line says what is left out (<see cref="LeftOut"/>).
+/// With several projects (<see cref="ConnectionService.Projects"/>) each has its own panels (<see cref="HomeProject"/>), and
+/// the page shows their rows together (<see cref="Groups"/>) or one project's (<see cref="Choose"/>).
 /// </summary>
 public sealed partial class MyWorkViewModel : ObservableObject, IPageLifecycle, IRefreshable, ILoadingPage, IActionPage, IApprovalPage, IPullRequestPage, IPipelineRunPage, IWorkItemPage, IPanePage, IDisposable
 {
+    /// <summary><c>--action only-project:&lt;all, 1 to 4 or the project's id&gt;</c> shows only that project (<see cref="Choices"/>).</summary>
+    public const string OnlyProjectPrefix = MainWindowViewModel.HomeProjectAction;
+
     private readonly ConnectionService _connection;
-
-    // The selections in page order: approvals, pull requests, pipeline runs, then work items. j/k move across all of them.
-    private IRowSelection[] _selections = [];
-
     private readonly AppServices _services;
     private readonly ActiveConnection? _current;
+    private readonly List<HomeProject> _projects = [];
+
+    // The selections in page order: project by project, each approvals, pull requests, pipeline runs, then work items.
+    private IRowSelection[] _selections = [];
+
+    // The project shown alone; null: all of them.
+    private HomeProject? _chosen;
     private bool _isShown;
     private bool _isDisposed;
 
@@ -49,6 +59,7 @@ public sealed partial class MyWorkViewModel : ObservableObject, IPageLifecycle, 
         var connection = services.Connection;
         _connection = connection;
         _connection.PropertyChanged += OnConnectionChanged;
+        _connection.ProjectsChanged += OnProjectsChanged;
         ListPane = new ListPaneWidth(services.Settings);
 
         LeftOut = leftOut;
@@ -56,140 +67,219 @@ public sealed partial class MyWorkViewModel : ObservableObject, IPageLifecycle, 
         _services = services;
         _current = connection.Primary;
         Blocks = [];
-        ShowBlocks(services.Settings.Current);
-        KeepSelection();
+        ShowProjects();
         services.Settings.Changed += OnSettingsChanged;
     }
 
-    // Gives each block that shows its panel and takes the panel of one that no longer does; the others are not touched.
-    private void ShowBlocks(AppSettings settings)
+    // A part of the page for each project worked with, and in it a panel for each block it shows; what stays is not touched.
+    private void ShowProjects()
     {
-        var shown = HomeBlocks.Shown(settings);
-        if (shown.SequenceEqual(Blocks))
+        IReadOnlyList<ActiveConnection> wanted = _current is null ? [] : _connection.Projects;
+        foreach (var gone in _projects.Where(p => !wanted.Contains(p.Connection)).ToList())
         {
-            return;
+            _projects.Remove(gone);
+            _chosen = ReferenceEquals(_chosen, gone) ? null : _chosen;
+            Drop(gone);
         }
 
-        foreach (var selection in _selections)
+        var known = _projects.Count;
+        foreach (var connection in wanted.Where(c => _projects.All(p => !ReferenceEquals(p.Connection, c))))
         {
-            selection.SelectionChanged -= OnSelectionChanged;
+            var project = new HomeProject(connection, _services, Panes) { IsVisible = _isShown };
+            project.RowsChanged += OnRowsChanged;
+            project.SelectionChanged += OnSelectionChanged;
+            project.StateChanged += OnStateChanged;
+            project.RunDetailChanged += OnRunDetailChanged;
+            project.PropertyChanged += OnPanelsChanged;
+            _projects.Add(project);
         }
 
-        foreach (var key in Blocks.Except(shown))
+        // With one project there is no choice to undo, and one just added is shown, as its notice says.
+        if (_projects.Count < 2 || _projects.Count > known)
         {
-            Remove(key);
+            _chosen = null;
         }
 
-        if (_current is { } connection)
+        // A new project's place among the others, before its first read asks for a turn.
+        SetFront();
+        var settings = _services.Settings.Current;
+        foreach (var project in _projects)
         {
-            // The runs before the approvals' own block or after it: an answered approval refreshes whichever is there.
-            foreach (var key in shown.Except(Blocks))
+            project.Show(HomeBlocks.Shown(settings, project.Connection));
+        }
+
+        _selections = [.. _projects.SelectMany(p => p.Selections)];
+        ShowChoices();
+        ShowRows();
+        KeepSelection();
+        RaiseSelection();
+        OnPropertyChanged(nameof(Status));
+    }
+
+    private void Drop(HomeProject project)
+    {
+        project.RowsChanged -= OnRowsChanged;
+        project.SelectionChanged -= OnSelectionChanged;
+        project.StateChanged -= OnStateChanged;
+        project.RunDetailChanged -= OnRunDetailChanged;
+        project.PropertyChanged -= OnPanelsChanged;
+        project.Dispose();
+    }
+
+    // The project the person looks at is read as with one project; the others in turn (ProjectPace).
+    private void SetFront()
+    {
+        var front = _chosen ?? _projects.FirstOrDefault();
+        foreach (var project in _projects)
+        {
+            project.IsBeside = !ReferenceEquals(project, front);
+        }
+    }
+
+    private void ShowChoices()
+    {
+        var names = HasSeveralProjects ? _projects.Select(p => p.Name).Prepend("All").ToList() : [];
+        if (!names.SequenceEqual(Choices.Select(c => c.Name)))
+        {
+            Choices.Clear();
+            foreach (var (i, name) in names.Index())
             {
-                Add(key, connection);
+                Choices.Add(new HomeProjectChoice(name, i + 1, new RelayCommand(() => Choose(i + 1))));
             }
         }
 
-        Blocks = shown;
-        _selections = [.. shown.Select(SelectionOf).OfType<IRowSelection>()];
-        foreach (var selection in _selections)
+        OnPropertyChanged(nameof(HasSeveralProjects));
+        OnPropertyChanged(nameof(OneProject));
+    }
+
+    // The blocks, the groups over several projects and what each project needs, as the panels are now.
+    private void ShowRows()
+    {
+        var shown = _chosen is null ? _projects : [_chosen];
+        IReadOnlyList<string> blocks = _current is null
+            ? HomeBlocks.Shown(_services.Settings.Current)
+            : [.. HomeBlocks.SwitchedOn(_services.Settings.Current.PageOptions).Where(b => shown.Any(p => p.Blocks.Contains(b)))];
+        if (!blocks.SequenceEqual(Blocks))
         {
-            // After the panel's own detail view model has seen the change (it subscribed first).
-            selection.SelectionChanged += OnSelectionChanged;
+            Blocks = blocks;
+        }
+
+        // Another project may have none of them for another reason.
+        OnPropertyChanged(nameof(AllLeftOut));
+        OnPropertyChanged(nameof(OnlyWhatNeedsMeText));
+        if (!HasSeveralProjects)
+        {
+            Groups.All.Clear();
+            return;
+        }
+
+        Groups.Show(blocks, shown);
+        foreach (var (i, choice) in Choices.Index())
+        {
+            choice.Update(i == 0 ? _projects : [_projects[i - 1]]);
+            choice.IsSelected = i == 0 ? _chosen is null : ReferenceEquals(_chosen, _projects[i - 1]);
         }
     }
 
-    private void Add(string key, ActiveConnection connection)
+    /// <summary>Whether the page shows more than one project: then with the row of <see cref="Choices"/>, and each row says its project.</summary>
+    public bool HasSeveralProjects => _projects.Count > 1;
+
+    /// <summary>The page while it shows one project, for the blocks that are its alone; null with several.</summary>
+    public MyWorkViewModel? OneProject => HasSeveralProjects ? null : this;
+
+    /// <summary>All of the projects and each one, with how much needs me there; empty with one project.</summary>
+    public ObservableCollection<HomeProjectChoice> Choices { get; } = [];
+
+    int IPanePage.ProjectChoices => Choices.Count;
+
+    // As a view's key: the row that had the keyboard may be gone, and the page's keys with it.
+    bool IPanePage.ChooseProject(int number)
     {
-        switch (key)
+        if (!Choose(number))
         {
-            case HomeBlocks.PullRequests:
-                PullRequests = new PullRequestPanel(connection, _services, showOther: false, Panes.Opener) { AutoSelect = false, IsPageVisible = _isShown };
-                PullRequests.RowsChanged += OnRowsChanged;
-                PullRequests.Lists.PropertyChanged += OnStatusChanged;
-                break;
-            case HomeBlocks.Runs:
-                PipelineRuns = new PipelineRunPanel(connection, _services, Panes.Opener) { AutoSelect = false, IsPageVisible = _isShown };
-                PipelineRuns.Detail.IsPaneFocused = () => Panes.IsDetailFocused;
-                PipelineRuns.RowsChanged += OnRowsChanged;
-                PipelineRuns.Detail.PropertyChanged += OnRunDetailChanged;
-                PipelineRuns.PropertyChanged += OnStatusChanged;
-                break;
-            case HomeBlocks.Approvals:
-                // Decision 10: with deploy targets in the profile, the targets judge the approvals' newer run (read only
-                // while an approval waits for me).
-                ApprovalTargets = DeploymentApprovalTargets.For(connection, _services.Sync, _services.Settings);
-                ApprovalTargets?.IsPageVisible = _isShown;
-                Approvals = new ApprovalPanel(connection, _services, () => PipelineRuns?.Refresh(), Panes.Opener, ApprovalTargets) { AutoSelect = false, IsPageVisible = _isShown };
-                Approvals.RowsChanged += OnRowsChanged;
-                break;
-            case HomeBlocks.WorkItems:
-                WorkItems = new WorkItemPanel(connection, _services, Panes.Opener) { AutoSelect = false, IsPageVisible = _isShown };
-                WorkItems.RowsChanged += OnRowsChanged;
-                WorkItems.PropertyChanged += OnStatusChanged;
-                break;
+            return false;
         }
+
+        Panes.FocusRows();
+        return true;
     }
 
-    private void Remove(string key)
+    /// <summary>The rows over several projects; empty with one.</summary>
+    public HomeGroups Groups { get; } = new();
+
+    /// <summary>
+    /// Shows all projects (1) or only one of them (2 and up, as <see cref="Choices"/>), as Alt with that digit does; false
+    /// when there is no such choice. What is selected stays when it is still shown.
+    /// </summary>
+    public bool Choose(int number)
     {
-        switch (key)
+        if (number < 1 || number > Choices.Count)
         {
-            case HomeBlocks.PullRequests when PullRequests is { } panel:
-                PullRequests = null;
-                panel.RowsChanged -= OnRowsChanged;
-                panel.Lists.PropertyChanged -= OnStatusChanged;
-                panel.Dispose();
-                break;
-            case HomeBlocks.Runs when PipelineRuns is { } panel:
-                PipelineRuns = null;
-                panel.RowsChanged -= OnRowsChanged;
-                panel.Detail.PropertyChanged -= OnRunDetailChanged;
-                panel.PropertyChanged -= OnStatusChanged;
-                panel.Dispose();
-                break;
-            case HomeBlocks.Approvals when Approvals is { } panel:
-                var targets = ApprovalTargets;
-                (Approvals, ApprovalTargets) = (null, null);
-                panel.RowsChanged -= OnRowsChanged;
-                panel.Dispose();
-                targets?.Dispose();
-                break;
-            case HomeBlocks.WorkItems when WorkItems is { } panel:
-                WorkItems = null;
-                panel.RowsChanged -= OnRowsChanged;
-                panel.PropertyChanged -= OnStatusChanged;
-                panel.Dispose();
-                break;
+            return false;
         }
+
+        _chosen = number == 1 ? null : _projects[number - 2];
+        SetFront();
+        if (_chosen is not null)
+        {
+            foreach (var selection in _projects.Where(p => !ReferenceEquals(p, _chosen)).SelectMany(p => p.Selections))
+            {
+                selection.Clear();
+            }
+        }
+
+        ShowRows();
+        KeepSelection();
+        RaiseSelection();
+        OnPropertyChanged(nameof(Status));
+        return true;
     }
 
     // What Azure DevOps refuses changed. The user's own change of the blocks builds the page again instead.
     private void OnSettingsChanged(object? sender, AppSettings settings)
     {
-        if (_isDisposed || !ReferenceEquals(_current, _connection.Primary))
+        if (!_isDisposed && ReferenceEquals(_current, _connection.Primary))
         {
-            return;
+            ShowProjects();
         }
-
-        ShowBlocks(settings);
-        KeepSelection();
-        RaiseSelection();
-        OnPropertyChanged(nameof(Status));
     }
+
+    // A project was added or removed, or shows more or less than before (another first project builds the page again).
+    private void OnProjectsChanged(object? sender, ActiveConnection? removed) => OnSettingsChanged(sender, _services.Settings.Current);
 
     /// <summary>The line on what is left out of the app; null in tests that build the page alone.</summary>
     public LeftOutLine? LeftOut { get; }
 
     /// <summary>The keys of the blocks shown, in order (<see cref="HomeBlocks.Shown"/>).</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasNoBlocks), nameof(AllLeftOut), nameof(SelectHint), nameof(ShowsWorkItemKeys))]
+    [NotifyPropertyChangedFor(nameof(HasNoBlocks), nameof(AllLeftOut), nameof(OnlyWhatNeedsMeText), nameof(SelectHint), nameof(ShowsWorkItemKeys))]
     public partial IReadOnlyList<string> Blocks { get; private set; }
 
     /// <summary>Whether the user turned every block off, so the list says where to turn one on.</summary>
     public bool HasNoBlocks => HomeBlocks.SwitchedOn(_services.Settings.Current.PageOptions).Count == 0;
 
-    /// <summary>Whether every block the user has on is left out for lack of access, and the line that says so was closed.</summary>
-    public bool AllLeftOut => _current is not null && Blocks.Count == 0 && !HasNoBlocks && LeftOut?.Text is null;
+    /// <summary>Whether nothing shows, something of it for lack of access, and the line that says so was closed.</summary>
+    public bool AllLeftOut => _current is not null && Blocks.Count == 0 && LeftOut?.Text is null
+        && (_chosen is null ? _projects : [_chosen]).Any(p => HomeBlocks.LeftOut(_services.Settings.Current, p.Connection.Key).Any());
+
+    /// <summary>
+    /// Why nothing shows of the chosen project when only its work items would: it shows what needs me. Null otherwise.
+    /// <see cref="ShowEverythingCommand"/> changes it.
+    /// </summary>
+    public string? OnlyWhatNeedsMeText =>
+        Blocks.Count == 0 && _chosen is { Connection: { IsFirst: false, Follow: ProjectFollow.WhatNeedsMe } } chosen
+            && HomeBlocks.SwitchedOn(_services.Settings.Current.PageOptions).Contains(HomeBlocks.WorkItems)
+            ? $"{chosen.Name} shows only what needs you, so your work items there are not shown." : null;
+
+    /// <summary>Shows the chosen project's work items too, as Settings › Connection does.</summary>
+    [RelayCommand]
+    private void ShowEverything()
+    {
+        if (_chosen is { } chosen)
+        {
+            _connection.SetFollow(chosen.Connection.Key, ProjectFollow.Everything);
+        }
+    }
 
     /// <summary>What the detail pane says with nothing selected: the kinds whose blocks are on; empty with none.</summary>
     public string SelectHint
@@ -206,15 +296,6 @@ public sealed partial class MyWorkViewModel : ObservableObject, IPageLifecycle, 
             return kinds.Count == 0 ? string.Empty : $"Select {WordText.Join(kinds, "or")} to see its details.";
         }
     }
-
-    private IRowSelection? SelectionOf(string block) => block switch
-    {
-        HomeBlocks.Approvals => Approvals?.Detail.Selection,
-        HomeBlocks.PullRequests => PullRequests?.Detail.Selection,
-        HomeBlocks.Runs => PipelineRuns?.Detail.Selection,
-        HomeBlocks.WorkItems => WorkItems?.Detail.Selection,
-        _ => null,
-    };
 
     /// <summary>The list pane's saved width, shared with the other pages that have one.</summary>
     public ListPaneWidth ListPane { get; }
@@ -240,44 +321,43 @@ public sealed partial class MyWorkViewModel : ObservableObject, IPageLifecycle, 
 
     public void ClaimSelection() => _selections.FirstOrDefault(s => s.HasSelection)?.Claim();
 
+    /// <summary>The project of the selected row, whose panels the detail pane shows; without a selection the first shown. Null without a connection.</summary>
+    public HomeProject? Showing => _projects.Find(p => p.Selected is not null) ?? _chosen ?? _projects.FirstOrDefault();
+
     /// <summary>The selected kind's detail pane, whose commands the palette lists.</summary>
-    public object? SubjectContent => ShowsApproval ? Approvals!.Detail
-        : ShowsPullRequest ? PullRequests!.Detail
-        : ShowsPipelineRun ? PipelineRuns!.Detail
-        : ShowsWorkItem ? WorkItems!.Detail
+    public object? SubjectContent => ShowsApproval ? Showing!.Approvals!.Detail
+        : ShowsPullRequest ? Showing!.PullRequests!.Detail
+        : ShowsPipelineRun ? Showing!.PipelineRuns!.Detail
+        : ShowsWorkItem ? Showing!.WorkItems!.Detail
         : null;
 
     /// <summary>The detail pane's links: the selected kind's (a pull request's tab, a run's, an approval's, a work item's).</summary>
-    public IPaneLinks? Links => ShowsPullRequest ? PullRequests!.Detail.PaneLinks
-        : ShowsPipelineRun ? PipelineRuns!.Detail.Links
-        : ShowsApproval ? Approvals!.Detail.Links
-        : ShowsWorkItem ? WorkItems!.Detail.Links
+    public IPaneLinks? Links => ShowsPullRequest ? Showing!.PullRequests!.Detail.PaneLinks
+        : ShowsPipelineRun ? Showing!.PipelineRuns!.Detail.Links
+        : ShowsApproval ? Showing!.Approvals!.Detail.Links
+        : ShowsWorkItem ? Showing!.WorkItems!.Detail.Links
         : null;
 
-    /// <summary>The deploy approvals waiting for me and the selected one; null without a connection, and for a block that is not shown.</summary>
-    [ObservableProperty]
-    public partial ApprovalPanel? Approvals { get; private set; }
+    private HomeProject? First => _projects.FirstOrDefault();
 
-    /// <summary>
-    /// The deploy targets that judge the approvals' newer run, when the profile has some; they are read only
-    /// while an approval waits for me. Null without a connection or deploy targets.
-    /// </summary>
-    [ObservableProperty]
-    public partial DeploymentApprovalTargets? ApprovalTargets { get; private set; }
+    /// <summary>The first project's deploy approvals waiting for me; null without a connection, and for a block that is not shown.</summary>
+    public ApprovalPanel? Approvals => First?.Approvals;
 
-    /// <summary>My pull requests and the selected one; null without a connection.</summary>
-    [ObservableProperty]
-    public partial PullRequestPanel? PullRequests { get; private set; }
+    /// <summary>The deploy targets that judge the first project's approvals (<see cref="HomeProject.ApprovalTargets"/>).</summary>
+    public DeploymentApprovalTargets? ApprovalTargets => First?.ApprovalTargets;
 
-    /// <summary>My running and recently failed pipeline runs and the selected one; null without a connection.</summary>
-    [ObservableProperty]
-    public partial PipelineRunPanel? PipelineRuns { get; private set; }
+    /// <summary>The first project's pull requests of mine; null as <see cref="Approvals"/>.</summary>
+    public PullRequestPanel? PullRequests => First?.PullRequests;
 
-    /// <summary>My work items by sprint and the selected one; null without a connection.</summary>
-    [ObservableProperty]
-    public partial WorkItemPanel? WorkItems { get; private set; }
+    /// <summary>The first project's pipeline runs of mine; null as <see cref="Approvals"/>.</summary>
+    public PipelineRunPanel? PipelineRuns => First?.PipelineRuns;
 
-    WorkItemDetailViewModel? IWorkItemPage.WorkItemDetail => WorkItems?.Detail;
+    /// <summary>The first project's work items of mine; null as <see cref="Approvals"/>.</summary>
+    public WorkItemPanel? WorkItems => First?.WorkItems;
+
+    PipelineRunPanel? IPipelineRunPage.PipelineRuns => Showing?.PipelineRuns;
+
+    WorkItemDetailViewModel? IWorkItemPage.WorkItemDetail => Showing?.WorkItems?.Detail;
 
     public string SignedInAs => _connection.SignedInAs ?? "…";
 
@@ -301,27 +381,34 @@ public sealed partial class MyWorkViewModel : ObservableObject, IPageLifecycle, 
 
     /// <summary>
     /// "Updated 09:41" for the work items (the pull request groups show their own errors), or "Loading…"; with that block
-    /// off, for the runs, else the pull requests.
+    /// off, for the runs, else the pull requests. Over several projects the oldest of them.
     /// </summary>
-    public string Status => WorkItems?.Status ?? PipelineRuns?.Status ?? PullRequests?.Lists.Status ?? string.Empty;
+    public string Status
+    {
+        get
+        {
+            var updated = (_chosen is null ? _projects : [_chosen]).Select(p => p.Updated).ToList();
+            return TimeText.Status(updated.Select(u => u.At).Where(at => at is not null).Min(), updated.Any(u => u.IsRefreshing), _services.Time);
+        }
+    }
 
     /// <summary>Whether the detail pane shows a pull request.</summary>
-    public bool ShowsPullRequest => PullRequests?.Detail.HasSelection == true;
+    public bool ShowsPullRequest => Showing?.PullRequests?.Detail.HasSelection == true;
 
     /// <summary>Whether the detail pane shows a work item.</summary>
-    public bool ShowsWorkItem => WorkItems?.Detail.HasSelection == true;
+    public bool ShowsWorkItem => Showing?.WorkItems?.Detail.HasSelection == true;
 
     /// <summary>Whether the detail pane shows a pipeline run.</summary>
-    public bool ShowsPipelineRun => PipelineRuns?.Detail.HasSelection == true;
+    public bool ShowsPipelineRun => Showing?.PipelineRuns?.Detail.HasSelection == true;
 
     /// <summary>Whether the detail pane shows a deploy approval.</summary>
-    public bool ShowsApproval => Approvals?.Detail.HasSelection == true;
+    public bool ShowsApproval => Showing?.Approvals?.Detail.HasSelection == true;
 
     /// <summary>What Esc does first in the detail pane, for the footer: <c>stages</c> while a selected run's job log is open.</summary>
-    public string? DetailEsc => ShowsPipelineRun ? PipelineRuns!.Detail.EscHint : null;
+    public string? DetailEsc => ShowsPipelineRun ? Showing!.PipelineRuns!.Detail.EscHint : null;
 
     /// <summary>Whether the footer names the work item's key (T): neither a run nor an approval is selected.</summary>
-    public bool ShowsWorkItemKeys => WorkItems is not null && !ShowsPipelineRun && !ShowsApproval;
+    public bool ShowsWorkItemKeys => _current is not null && Blocks.Contains(HomeBlocks.WorkItems) && !ShowsPipelineRun && !ShowsApproval;
 
     /// <summary>Whether nothing is selected (nothing to show yet).</summary>
     public bool ShowsNothing => !ShowsPullRequest && !ShowsWorkItem && !ShowsPipelineRun && !ShowsApproval;
@@ -336,7 +423,11 @@ public sealed partial class MyWorkViewModel : ObservableObject, IPageLifecycle, 
     public void OnHidden()
     {
         _isShown = false;
-        PipelineRuns?.ShowHidden = false;
+        foreach (var project in _projects)
+        {
+            project.PipelineRuns?.ShowHidden = false;
+        }
+
         SetVisible(false);
     }
 
@@ -350,60 +441,68 @@ public sealed partial class MyWorkViewModel : ObservableObject, IPageLifecycle, 
     public bool StartAction(string name)
     {
         ArgumentNullException.ThrowIfNull(name);
-        if (WorkItemPanel.IsSelectAction(name))
+        if (name.StartsWith(OnlyProjectPrefix, StringComparison.OrdinalIgnoreCase))
         {
-            return WorkItems?.StartAction(name) ?? false;
+            var which = name[OnlyProjectPrefix.Length..];
+            return Choose(string.Equals(which, "all", StringComparison.OrdinalIgnoreCase) ? 1
+                : Guid.TryParse(which, out var id) ? _projects.FindIndex(p => p.Connection.ProjectId == id) is >= 0 and var at ? at + 2 : 0
+                : int.TryParse(which, NumberStyles.None, CultureInfo.InvariantCulture, out var number) && number > 0 ? number + 1 : 0);
         }
 
-        if (PipelineRunPanel.IsSelectAction(name) || PipelineRunPanel.IsHideAction(name))
+        // The first project shown that has such a row.
+        IEnumerable<HomeProject> shown = _chosen is null ? _projects : [_chosen];
+        if (WorkItemPanel.IsSelectAction(name))
         {
-            return PipelineRuns?.StartAction(name) ?? false;
+            return shown.Any(p => p.WorkItems?.StartAction(name) == true);
+        }
+
+        if (PipelineRunPanel.IsSelectAction(name))
+        {
+            return shown.Any(p => p.PipelineRuns?.StartAction(name) == true);
         }
 
         if (ApprovalPanel.IsSelectAction(name))
         {
-            return Approvals?.StartAction(name) ?? false;
+            return shown.Any(p => p.Approvals?.StartAction(name) == true);
         }
 
-        return ShowsWorkItem ? WorkItems!.StartAction(name)
-            : ShowsPipelineRun ? PipelineRuns!.StartAction(name)
-            : ShowsApproval ? Approvals!.StartAction(name)
-            : PullRequests?.StartAction(name) ?? false;
+        if (name.StartsWith(PullRequestPanel.SelectPullRequestAction, StringComparison.Ordinal))
+        {
+            return shown.Any(p => p.PullRequests?.StartAction(name) == true);
+        }
+
+        if (PipelineRunPanel.IsHideAction(name))
+        {
+            return Showing?.PipelineRuns?.StartAction(name) ?? false;
+        }
+
+        return ShowsWorkItem ? Showing!.WorkItems!.StartAction(name)
+            : ShowsPipelineRun ? Showing!.PipelineRuns!.StartAction(name)
+            : ShowsApproval ? Showing!.Approvals!.StartAction(name)
+            : Showing?.PullRequests?.StartAction(name) ?? false;
     }
 
     /// <summary>The selected row: an approval, a pull request, a pipeline run or a work item, or null.</summary>
     public object? Selected => _selections.FirstOrDefault(s => s.HasSelection)?.SelectedItem;
 
-    /// <summary>Moves the selection by <paramref name="delta"/> rows across approvals, pull requests, runs and work items; returns the new row.</summary>
-    public object? MoveSelection(int delta) => RowSelection.Move(_selections, delta);
+    /// <summary>Moves the selection by <paramref name="delta"/> rows as the page shows them, across kinds and projects; returns the new row.</summary>
+    public object? MoveSelection(int delta) => HasSeveralProjects ? Groups.Move(delta) : RowSelection.Move(_selections, delta);
 
     [RelayCommand]
     public void Refresh()
     {
-        WorkItems?.Refresh();
-        Approvals?.Refresh();
-        PipelineRuns?.Refresh();
-        PullRequests?.Refresh();
+        foreach (var project in _projects)
+        {
+            project.Refresh();
+        }
+
         if (_connection.State == ConnectionState.Failed)
         {
             _ = _connection.VerifyAsync();
         }
     }
 
-    public async Task WhenLoadedAsync()
-    {
-        await ListsLoadedAsync();
-
-        // Read once an approval waits: until then it cannot be answered.
-        await (ApprovalTargets?.WhenReadAsync() ?? Task.CompletedTask);
-    }
-
-    private Task ListsLoadedAsync() => Task.WhenAll(
-        WorkItems?.WhenLoadedAsync() ?? Task.CompletedTask,
-        PullRequests?.WhenLoadedAsync() ?? Task.CompletedTask,
-        PipelineRuns?.WhenLoadedAsync() ?? Task.CompletedTask,
-        Approvals?.WhenLoadedAsync() ?? Task.CompletedTask,
-        _connection.Verification);
+    public Task WhenLoadedAsync() => Task.WhenAll(_projects.Select(p => p.WhenLoadedAsync()).Append(_connection.Verification));
 
     public void Dispose()
     {
@@ -412,24 +511,19 @@ public sealed partial class MyWorkViewModel : ObservableObject, IPageLifecycle, 
         LeftOut?.PropertyChanged -= OnLeftOutChanged;
         LeftOut?.Dispose();
         _connection.PropertyChanged -= OnConnectionChanged;
-        foreach (var selection in _selections)
+        _connection.ProjectsChanged -= OnProjectsChanged;
+        foreach (var project in _projects)
         {
-            selection.SelectionChanged -= OnSelectionChanged;
-        }
-
-        foreach (var key in Blocks)
-        {
-            Remove(key);
+            Drop(project);
         }
     }
 
     private void SetVisible(bool visible)
     {
-        ApprovalTargets?.IsPageVisible = visible;
-        Approvals?.IsPageVisible = visible;
-        PullRequests?.IsPageVisible = visible;
-        PipelineRuns?.IsPageVisible = visible;
-        WorkItems?.IsPageVisible = visible;
+        foreach (var project in _projects)
+        {
+            project.IsVisible = visible;
+        }
     }
 
     // The first row is selected until the user picks one or acts on it; from then on it is theirs, and stays when it
@@ -438,16 +532,30 @@ public sealed partial class MyWorkViewModel : ObservableObject, IPageLifecycle, 
     {
         if (!_selections.Any(s => s.IsPicked))
         {
-            _selections.FirstOrDefault(s => s.Count > 0)?.SelectFirst();
+            (HasSeveralProjects ? Groups.First : _selections.FirstOrDefault(s => s.Count > 0))?.SelectFirst();
         }
     }
 
-    // After a whole refresh is applied and the panel kept its selection, never in the middle of a collection change. The
-    // deploy targets are read while an approval waits (they judge its newer run), and let go when none does.
+    // After a whole refresh is applied and the panel kept its selection, never in the middle of a collection change.
     private void OnRowsChanged(object? sender, EventArgs e)
     {
-        ApprovalTargets?.IsNeeded = Approvals?.Rows.Listed > 0;
+        ShowRows();
         KeepSelection();
+    }
+
+    private void OnStateChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        ShowRows();
+        OnPropertyChanged(nameof(Status));
+    }
+
+    // The first project's panels are the page's own by the same names.
+    private void OnPanelsChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (ReferenceEquals(sender, First))
+        {
+            OnPropertyChanged(e);
+        }
     }
 
     private void OnLeftOutChanged(object? sender, PropertyChangedEventArgs e) => OnPropertyChanged(nameof(AllLeftOut));
@@ -472,6 +580,11 @@ public sealed partial class MyWorkViewModel : ObservableObject, IPageLifecycle, 
         }
 
         RaiseSelection();
+        if (HasSeveralProjects)
+        {
+            // A row kept in its place has gone with the selection, and with it perhaps its project's last in the group.
+            ShowRows();
+        }
 
         // Nothing left to show: the keys go back to the list.
         if (_isShown && Selected is null && Panes.IsDetailFocused)
@@ -482,6 +595,7 @@ public sealed partial class MyWorkViewModel : ObservableObject, IPageLifecycle, 
 
     private void RaiseSelection()
     {
+        OnPropertyChanged(nameof(Showing));
         OnPropertyChanged(nameof(Selected));
         OnPropertyChanged(nameof(ShowsPullRequest));
         OnPropertyChanged(nameof(ShowsWorkItem));
@@ -500,13 +614,5 @@ public sealed partial class MyWorkViewModel : ObservableObject, IPageLifecycle, 
         OnPropertyChanged(nameof(Me));
         OnPropertyChanged(nameof(IsChecking));
         OnPropertyChanged(nameof(ConnectionError));
-    }
-
-    private void OnStatusChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName == nameof(WorkItemPanel.Status))
-        {
-            OnPropertyChanged(nameof(Status));
-        }
     }
 }

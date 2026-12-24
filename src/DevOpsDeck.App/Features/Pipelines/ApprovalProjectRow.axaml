@@ -1,0 +1,33 @@
+<!--
+  One deploy approval waiting for me, where home shows several projects: on two lines, as the pull request row. Line 1:
+  the waiting dot, the app, environment and version, and how long it has waited. Line 2: the project, who requested it, and
+  at the right what waits and "Newer run". Narrow, line 1 trims; line 2 gives way what waits first, then the requester, and
+  the project only trims. A kept row (RowSelection.Kept) says why it left in place of its age. The full texts are the tooltip.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:pl="using:DevOpsDeck.App.Features.Pipelines"
+             x:Class="DevOpsDeck.App.Features.Pipelines.ApprovalProjectRow"
+             x:DataType="pl:ApprovalRowViewModel"
+             Height="{StaticResource Size.Row.Double}"
+             ToolTip.Tip="{Binding ToolTip}">
+    <StackPanel Spacing="{StaticResource Space.1}" VerticalAlignment="Center" Background="Transparent">
+        <c:PriorityRowPanel Spacing="{StaticResource Space.2}">
+            <c:StatusDot Status="{Binding Status}" ShowGlyph="True" VerticalAlignment="Center" />
+            <TextBlock c:PriorityRowPanel.GiveWay="9" c:PriorityRowPanel.Minimum="0" c:PriorityRowPanel.Drops="False"
+                       Text="{Binding TargetLine}" Classes.muted="{Binding IsMuted}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+            <TextBlock c:PriorityRowPanel.DockRight="True" Classes="small muted" Text="{Binding Age}" IsVisible="{Binding !IsKept}" VerticalAlignment="Center" />
+            <c:Badge c:PriorityRowPanel.DockRight="True" Text="{Binding KeptReason}" IsVisible="{Binding IsKept}" VerticalAlignment="Center" />
+        </c:PriorityRowPanel>
+        <c:PriorityRowPanel Spacing="{StaticResource Space.2}" Margin="{StaticResource Inset.UnderTitle}" MinHeight="{StaticResource Size.Chip}">
+            <c:ProjectChip c:PriorityRowPanel.GiveWay="7" c:PriorityRowPanel.Minimum="{StaticResource Size.Row.Compact}" c:PriorityRowPanel.Drops="False" />
+            <TextBlock c:PriorityRowPanel.GiveWay="3" c:PriorityRowPanel.Minimum="{StaticResource Size.Row.Compact}"
+                       Classes="small muted" Text="{Binding RequestedFor}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+            <c:Badge c:PriorityRowPanel.GiveWay="1" c:PriorityRowPanel.DockRight="True" Text="{Binding Waiting}" Tone="Neutral" VerticalAlignment="Center"
+                     ToolTip.Tip="{Binding Waiting, StringFormat='Waiting: {0}'}" />
+            <c:Badge c:PriorityRowPanel.GiveWay="4" c:PriorityRowPanel.DockRight="True" Text="{Binding NewerText}" Tone="Waiting" IsVisible="{Binding HasNewer}"
+                     VerticalAlignment="Center" ToolTip.Tip="{Binding NewerWarning}" />
+        </c:PriorityRowPanel>
+    </StackPanel>
+</UserControl>

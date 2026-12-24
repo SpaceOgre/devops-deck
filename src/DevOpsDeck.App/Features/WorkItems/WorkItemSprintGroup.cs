@@ -28,6 +28,10 @@ public sealed partial class WorkItemSprintGroup(Guid sprintId, WorkItemDetailVie
     [ObservableProperty]
     public partial string Title { get; private set; } = string.Empty;
 
+    /// <summary>What the header says after the sprint's name: <c>test · 5 days left</c>, without phases <c>5 days left</c>.</summary>
+    [ObservableProperty]
+    public partial string AfterName { get; private set; } = string.Empty;
+
     [ObservableProperty]
     public partial SprintPhase? Phase { get; private set; }
 
@@ -44,6 +48,7 @@ public sealed partial class WorkItemSprintGroup(Guid sprintId, WorkItemDetailVie
         Name = sprint.Sprint.Name;
         Phase = sprint.Phase;
         Title = sprint.Title;
+        AfterName = sprint.Beside;
         var known = Rows.ToDictionary(row => row.Id);
         var rows = new List<WorkItemRowViewModel>(section.Entries.Count);
         foreach (var entry in section.Entries)

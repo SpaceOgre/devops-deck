@@ -112,7 +112,7 @@ public sealed class NotificationService : IDisposable
                 return "Every kind is off: nothing is checked.";
             }
 
-            if (Checked.All(p => KindsOn(_settings.Current, p).Count == 0))
+            if (_connections.Projects.All(p => KindsOn(_settings.Current, p).Count == 0))
             {
                 return "Nothing is checked: Azure DevOps refuses to show what the kinds that are on are about.";
             }
@@ -289,8 +289,7 @@ public sealed class NotificationService : IDisposable
 
         if (_feeds.FirstOrDefault(f => f.Kind == kind) is { } feed)
         {
-            _navigator.ShowSummary(feed);
-            return true;
+            return _navigator.ShowSummary(feed, activation.Project);
         }
 
         return false;
@@ -351,13 +350,10 @@ public sealed class NotificationService : IDisposable
         {
             if (_feeds.FirstOrDefault(f => f.Kind == toast.Kind && f.SummaryPage == page) is { } summary)
             {
-                _navigator.ShowSummary(summary);
-            }
-            else
-            {
-                _navigator.NavigateTo(page);
+                return _navigator.ShowSummary(summary, toast.Project);
             }
 
+            _navigator.NavigateTo(page);
             return true;
         }
 
@@ -469,7 +465,7 @@ public sealed class NotificationService : IDisposable
         StatusChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    // A project was added: its first check of each kind is silent. Or removed: its feeds stop.
+    // A project was added, or shows more: its first check of each kind is silent. Or removed, or shows less: its feeds stop.
     private void OnProjectsChanged(object? sender, ActiveConnection? removed)
     {
         Reconcile();
@@ -477,21 +473,15 @@ public sealed class NotificationService : IDisposable
     }
 
     // The kinds to check in a project (without a connection: the saved one): on, and not found in a part of Azure DevOps
-    // that is refused there.
+    // that is refused there, or that is not read of it (work items of one that shows only what needs me).
     private HashSet<NotificationKind> KindsOn(AppSettings settings, ActiveConnection? project)
     {
         var access = project is null ? AccessSettings.Of(settings) : AccessSettings.Of(settings, project.Key);
+        var readsWorkItems = project is not { Follow: ProjectFollow.WhatNeedsMe };
         return [.. NotificationKinds.All.Where(settings.NotificationOptions.IsOn)
-            .Where(k => _feeds.FirstOrDefault(f => f.Kind == k)?.Area is not { } area || !access.IsRefused(area))];
+            .Where(k => _feeds.FirstOrDefault(f => f.Kind == k)?.Area is not { } area
+                || (!access.IsRefused(area) && (readsWorkItems || area != AccessArea.WorkItems)))];
     }
-
-    /// <summary>
-    /// Whether the projects beside the first are checked too. Off in the app until a summary toast opens its own project's
-    /// page and a toast names its project. What it costs is in docs/agents/projects.md, "The load of several projects".
-    /// </summary>
-    public bool ChecksOtherProjects { get; init; }
-
-    private IEnumerable<ActiveConnection> Checked => ChecksOtherProjects ? _connections.Projects : _connections.Projects.Take(1);
 
     // Holds a feed for each kind that is on in each project checked; drops the others (a connection change drops them all: the new
     // connection gets new feeds).
@@ -502,7 +492,7 @@ public sealed class NotificationService : IDisposable
             return;
         }
 
-        var projects = Checked.Select(p => (Connection: p, Kinds: p.IsFirst ? _on : KindsOn(_settings.Current, p))).ToList();
+        var projects = _connections.Projects.Select(p => (Connection: p, Kinds: p.IsFirst ? _on : KindsOn(_settings.Current, p))).ToList();
         foreach (var (key, subscription) in _subscriptions.ToList())
         {
             var (now, kinds) = projects.FirstOrDefault(p => ReferenceEquals(p.Connection, subscription.Connection));
@@ -515,7 +505,7 @@ public sealed class NotificationService : IDisposable
             _subscriptions.Remove(key);
             if (now is { IsFirst: false })
             {
-                // Refused there now: as for the first project, what it remembered goes.
+                // Refused there now, or not read any more: as for the first project, what it remembered goes.
                 Forget(key.Kind, now.NotificationsKey);
             }
         }
@@ -649,10 +639,11 @@ public sealed class NotificationService : IDisposable
             }
 
             var idsOnly = _settings.Current.NotificationOptions.Text == NotificationTextMode.IdsOnly;
+            var named = _connections.Projects.Count > 1 ? $" · {of.Project}" : string.Empty;
             foreach (var shown in Coalesce(result.Events, subscription.SummaryPage))
             {
                 var text = idsOnly ? shown.IdsOnly : shown.WithTitles;
-                _notifier.Show(new NotificationToast(kind, shown.Key, text.Title, text.Body, shown.Item is { } item ? item with { Project = of.ItemProject } : null, shown.PageKey, of.CacheKey, shown.Count, now + Expiry)
+                _notifier.Show(new NotificationToast(kind, shown.Key, text.Title + named, text.Body, shown.Item is { } item ? item with { Project = of.ItemProject } : null, shown.PageKey, of.CacheKey, shown.Count, now + Expiry)
                 {
                     Project = of.ProjectId,
                     OtherProject = of.ItemProject,

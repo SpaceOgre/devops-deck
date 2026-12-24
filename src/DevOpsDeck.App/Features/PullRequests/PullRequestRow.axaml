@@ -1,7 +1,7 @@
 <!--
   One pull request row (part of the slice's public contract): the Pull requests page and the home page show the same row.
   48 px on two lines. Line 1: the status dot, the title, the id and the age (what people scan and say: "!4821, 2h").
-  Line 2, starting under the title: the author's avatar and name (not on mine), the repository, the target branch when
+  Line 2, starting under the title: the project where home shows several (ProjectChip, which only trims), the author's avatar and name (not on mine), the repository, the target branch when
   it is not the repository's default, the tags (at most three before "+N"), and at the right a pencil with the number of
   your drafts, a flag when you flagged it
   and the badges. Narrow, line 1 only trims the title (the id and age stay); line 2 gives way the flag first, then the
@@ -32,6 +32,7 @@
             <TextBlock c:PriorityRowPanel.DockRight="True" Classes="small muted" Text="{Binding Age}" VerticalAlignment="Center" />
         </c:PriorityRowPanel>
         <c:PriorityRowPanel Spacing="{StaticResource Space.2}" Margin="{StaticResource Inset.UnderTitle}" MinHeight="{StaticResource Size.Chip}">
+            <c:ProjectChip c:PriorityRowPanel.GiveWay="7" c:PriorityRowPanel.Minimum="{StaticResource Size.Row.Compact}" c:PriorityRowPanel.Drops="False" />
             <DockPanel c:PriorityRowPanel.GiveWay="6" c:PriorityRowPanel.Minimum="{StaticResource Size.Avatar.Row}"
                        HorizontalSpacing="{StaticResource Space.1}" IsVisible="{Binding ShowsAuthor}" VerticalAlignment="Center">
                 <c:Avatar DockPanel.Dock="Left" Classes="row" Person="{Binding AuthorPerson}" />

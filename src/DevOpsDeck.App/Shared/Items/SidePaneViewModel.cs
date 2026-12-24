@@ -209,10 +209,17 @@ public sealed partial class SidePaneViewModel : ObservableObject, ISidePane, IPa
             SideHidden = Panes.IsSideHidden,
             NoList = _page() is { HasList: false },
             ViewCount = _page()?.Views?.Tabs.Count ?? 0,
+            ProjectChoices = ProjectChoices,
         };
 
     /// <summary>The shown page's views: Ctrl+1 to Ctrl+3 choose them from the side pane too.</summary>
     public PageViews? Views => _page()?.Views;
+
+    /// <summary>The shown page's choices of projects: Alt+1 and up make them from the side pane too.</summary>
+    public int ProjectChoices => _page()?.ProjectChoices ?? 0;
+
+    /// <inheritdoc />
+    public bool ChooseProject(int number) => _page()?.ChooseProject(number) == true;
 
     /// <summary>
     /// Shows <paramref name="tab"/> in a tab of its own, or the tab already open for the same item (then
