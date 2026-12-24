@@ -97,8 +97,8 @@ Measured on the fixtures. Only what is on the screen is read; nothing is read in
 | Settings | None | |
 | My work | 2 lists, 3 for each pull request in them, 1 for the sprints, 1 query and 1 or 2 batches of work items, 2 for each work item type not seen before; 1 for who is signed in while that is not known. The fixtures' 7 pull requests and 9 work items: 36. And [what waits and what failed](#what-my-work-has-of-them): 15, then 2 at each refresh | Opened or come back to when what is shown is older than 2 minutes; pulled down |
 | Pipelines | 1 list (at most 200 runs of the last 7 days), and the stages of the runs that are not known yet. The fixtures' 24 runs: 18. Mine, Everyone and a pipeline: none | As My work |
-| A run | 1 for itself and 1 for its stages, 1 for each stage an approval stopped or that waits, 1 for its test runs when it failed and 1 for each of those with failures (at most 5). A finished one after that: 1, while it did not finish again | As a pull request |
-| A step's log | 1; 3 when it is over 2 MB. None again for a step that is finished | Opened, or pulled down |
+| A run | 1 for itself and 1 for its stages, 1 for each stage an approval stopped, 1 for its test runs when a job of it failed or it partly succeeded and 1 for each of those with failures (at most 5). 1 more for its stages when it ended between the two answers. A finished one after that: 1, while it did not finish again. **While a stage waits**, 1 for the approvals at every return, and the run again when the approval is gone | As a pull request |
+| A step's log | 1; 3 when it is over 2 MB, and at most 6 when its last lines are much longer than its first. None again for a step that is finished | Opened, or pulled down |
 | Pull requests | The same lists without the work items: nothing after My work | As My work |
 | A pull request | 4 for itself, 2 for its files, 1 or 2 for its work items, 2 for each new type, 1 for the mentioned people and 1 for each mentioned pull request, all at once: the tabs need no more. !4821: 17 | Opened or come back to when what is shown is older than 2 minutes; pulled down |
 | A file | At most 2 (before and after). None for one of the last 5 files read of an open pull request, while it is the same version | Opened, when it was not read yet; and what its pull request needs, as above |
@@ -135,11 +135,17 @@ Every rule and word is the desktop's, from Core ([Pipelines](pipelines.md), [Log
 
 - **`PipelinesPage`** has the runs of the last 7 days, Running and Finished, yours at first or everyone's. Whose and which pipeline
   are chosen from what was read, without a request. When Azure DevOps cut the list the page says so.
-- **`RunPage`** says on top what failed first and why, or what the run waits for. The stage that failed is open from the start,
-  the others open on a tap. A stage that a rejection or a time-out stopped says by whom and when. The run is found by its id in the answer,
-  never as the first of it.
+- **`RunPage`** says on top what failed first and why, or what the run waits for. What runs is open from the start, everything
+  else is closed until it is tapped; under a closed stage that failed stand its failed steps, which open their logs. A stage that has not started
+  has a neutral mark (the desktop's is the clock), so that it does not look like one that waits for somebody. "With issues" keeps the desktop's
+  mark, the same clock: the design system has one mark in that colour. A stage that a rejection or a time-out stopped says by whom and when. The run is found by its id in the answer,
+  never as the first of it. A run that partly succeeded shows failed tests when there are any, as on the desktop.
+- **Whose approval it is** (`RunPage.Waits`) comes only from the approvals read for this page, by `StageSnapshot.WaitingApprovalId`: at every
+  return, because the answer is given in the browser a moment before, and a second approver may still be waited for. Mine comes first, the other
+  stages that wait after it. Not read, or from an older list, the page says only that it waits. My work drops what this read no longer has.
 - **`LogPage`** begins at the first error, or at the end of a log without one. It keeps the last 5,000 lines and 2 MB, a line stops at 2,000
-  characters, and it says what was cut.
+  characters, and it says what was cut. What it shows is the log's end; only of a last line over 2 MB, or a log without a line count, it is a beginning,
+  and then the note names the lines.
 - **An approval is only shown.** There is no button that answers one: "Open in browser to approve" opens the run in the web. What runs
   there now is not said, because the phone has no profile to know it by.
 - **A check of a pull request** that is a run opens that run.
@@ -149,6 +155,7 @@ Every rule and word is the desktop's, from Core ([Pipelines](pipelines.md), [Log
 `MyRuns`: "Waiting for my approval" and "My runs that failed" (at most 10), above the rest and only when there are any. The first read costs
 2 lists, and then for what is new in them: the runs, the stages and the checks of the approvals, and the stages of the failed runs. The
 fixtures' 2 approvals and 5 failures: 13. What is known is kept, so a refresh is the 2 lists alone, as it is when nothing waits or failed.
+Rows whose last read failed say from when they are, and a list of approvals that was cut (100 of the project) says so.
 
 ### A token without the scopes, and a person without access
 

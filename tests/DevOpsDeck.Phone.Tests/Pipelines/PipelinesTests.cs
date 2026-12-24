@@ -17,7 +17,7 @@ public sealed class PipelinesTests
     private const string Approvals = "/_apis/pipelines/";
     private const string Tests = "/_apis/test/";
 
-    private const string _none = """{"count":0,"value":[]}""";
+    private const string None = """{"count":0,"value":[]}""";
 
     private readonly WatchedPhone _watched = new();
 
@@ -339,7 +339,7 @@ public sealed class PipelinesTests
     {
         var approved = false;
         using var phone = _watched.Open(p => !approved ? null
-            : p.EndsWith("/pipelines/approvals", StringComparison.Ordinal) ? Json(_none)
+            : p.EndsWith("/pipelines/approvals", StringComparison.Ordinal) ? Json(None)
             : p.EndsWith("/builds/9131/timeline", StringComparison.Ordinal) ? Json(Fixture("pipelines/timeline-9120.json")) : null);
         var page = phone.Session.Run(9131);
         await page.OpenAsync();

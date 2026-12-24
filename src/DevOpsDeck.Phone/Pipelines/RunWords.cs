@@ -65,8 +65,8 @@ public static class RunWords
     }
 
     /// <summary>
-    /// A stage's icon: the desktop's, but for one that has not started. A clock here is what waits for somebody, and a run
-    /// can have both.
+    /// A stage's icon: the desktop's, but for one that has not started. The clock would make it look like one that
+    /// waits for somebody, and a run can have both.
     /// </summary>
     public static StatusKind Status(StageSnapshot stage)
     {
