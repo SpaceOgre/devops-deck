@@ -23,7 +23,7 @@ public sealed record ConnectionProfile(
     /// <summary>No profile imported.</summary>
     public static ConnectionProfile None { get; } = new();
 
-    /// <summary>How many days a sprint shows as releasing when the profile does not say (<c>release.releasingDays</c>).</summary>
+    /// <summary>How many days a sprint shows as releasing when the profile's <c>release</c> section leaves <c>releasingDays</c> out; without the section it never does.</summary>
     public const int DefaultReleasingDays = 3;
 
     /// <summary>Whether the profile has deploy targets: the Deployments page exists only then.</summary>

@@ -91,8 +91,10 @@ public sealed partial class SprintBoard : ObservableObject, IWorkItemDetailHost,
         ? $"Showing the team's first {LoadWorkItems.MaxTeamItems.ToString(CultureInfo.InvariantCulture)} work items by id. Filters apply to these."
         : null;
 
-    /// <summary>Whether the list has loaded and no sprint of the team is running or releasing.</summary>
+    /// <summary>Whether the list has loaded and no sprint is shown.</summary>
     public bool ShowNoSprints => Lists?.Value is not null && Lists.Sprints.Count == 0;
+
+    public string? NoSprintText => Lists is { } lists ? SprintRhythm.Of(lists.Connection.Profile).NoSprintText : null;
 
     public string? Error => Lists?.Error;
 
@@ -291,6 +293,7 @@ public sealed partial class SprintBoard : ObservableObject, IWorkItemDetailHost,
         OnPropertyChanged(nameof(NoMatchText));
         OnPropertyChanged(nameof(CutText));
         OnPropertyChanged(nameof(ShowNoSprints));
+        OnPropertyChanged(nameof(NoSprintText));
         Detail.Selection.Keep();
         RowsChanged?.Invoke(this, EventArgs.Empty);
     }

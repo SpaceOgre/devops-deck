@@ -37,7 +37,7 @@ public sealed class SprintsPageTests
         var page = phone.Session.Sprints;
         await page.OpenAsync();
         var list = page.Shown.Value!.List;
-        var sections = WorkItemRules.Group(list, SprintPhaseRules.Relevant(list.Sprints, page.Today, 0));
+        var sections = WorkItemRules.Group(list, SprintPhaseRules.Relevant(list.Sprints, page.Today, SprintRhythm.None));
         await Assert.That(sections.Count).IsGreaterThan(1);
         foreach (var section in sections)
         {

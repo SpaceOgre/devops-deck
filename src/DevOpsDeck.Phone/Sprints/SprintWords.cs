@@ -12,10 +12,7 @@ public static class SprintWords
 {
     /// <summary>The sprints that hold <paramref name="today"/>, by their start.</summary>
     public static IReadOnlyList<SprintInPhase> Current(IReadOnlyList<Sprint> sprints, DateOnly today) =>
-        [.. SprintPhaseRules.Relevant(sprints, today, releasingDays: 0)
-            .Select(s => s with { PhaseEnds = s.Finish, DaysLeft = s.Finish.DayNumber - today.DayNumber + 1 })
-            .OrderBy(s => s.Start)
-            .ThenBy(s => s.Sprint.Name, StringComparer.Ordinal)];
+        SprintPhaseRules.Relevant(sprints, today, SprintRhythm.None);
 
     /// <summary>The sprints that have not begun, the next one first; those without dates are last.</summary>
     public static IReadOnlyList<Sprint> Coming(IReadOnlyList<Sprint> sprints, DateOnly today) =>

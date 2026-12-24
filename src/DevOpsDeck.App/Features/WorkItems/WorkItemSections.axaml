@@ -38,6 +38,6 @@
             </ItemsControl.ItemTemplate>
         </ItemsControl>
         <TextBlock Classes="small muted" Margin="{StaticResource Inset.Row}" IsVisible="{Binding ShowNoSprints}"
-                   Text="No sprint of the team is running or releasing today." />
+                   Text="{Binding NoSprintText}" />
     </StackPanel>
 </UserControl>

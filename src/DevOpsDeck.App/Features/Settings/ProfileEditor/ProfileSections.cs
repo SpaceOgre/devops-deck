@@ -163,12 +163,12 @@ public static class ProfileSections
 
     private static string Release(ReleaseRhythm? release)
     {
-        var releasing = $"a sprint counts as releasing for {WordText.Count(release?.ReleasingDays ?? ConnectionProfile.DefaultReleasingDays, "day")} after it ends";
         if (release is null)
         {
-            return $"Not set: {releasing}";
+            return "Not set: a sprint shows its days left but no phase, and the Releases page no freeze or production day";
         }
 
+        var releasing = $"a sprint counts as releasing for {WordText.Count(release.ReleasingDays ?? ConnectionProfile.DefaultReleasingDays, "day")} after it ends";
         var days = new List<string>();
         if (release.FreezeFallback is { } freeze)
         {

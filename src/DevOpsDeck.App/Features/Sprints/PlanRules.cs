@@ -82,21 +82,22 @@ public static class PlanRules
     }
 
     /// <summary>
-    /// The sentence about a sprint under its chooser: <c>14 days left</c> for one running, its dates for one coming or
+    /// The sentence about a sprint under its chooser: <c>14 days left</c> for one running (its phase first, when the team has phases), its dates for one coming or
     /// over; empty for the backlog.
     /// </summary>
-    public static string Dates(BacklogList list, PlanPlace place, DateOnly today)
+    public static string Dates(BacklogList list, PlanPlace place, DateOnly today, SprintRhythm rhythm)
     {
         ArgumentNullException.ThrowIfNull(list);
         ArgumentNullException.ThrowIfNull(place);
+        ArgumentNullException.ThrowIfNull(rhythm);
         if (list.Sprints.FirstOrDefault(s => BacklogRules.KeyOf(s) == place.Key) is not { Start: { } start, Finish: { } finish })
         {
             return string.Empty;
         }
 
-        if (SprintPhaseRules.Relevant(list.Sprints, today, 0).FirstOrDefault(p => p.Sprint.Id == place.SprintId) is { } phase)
+        if (SprintPhaseRules.Relevant(list.Sprints, today, rhythm.WithoutReleasing).FirstOrDefault(p => p.Sprint.Id == place.SprintId) is { } running)
         {
-            return $"{phase.PhaseName} · {phase.DaysLeftText}";
+            return running.Beside;
         }
 
         var from = SprintPhaseRules.Day(start).ToString("d MMM", CultureInfo.InvariantCulture);

@@ -24,12 +24,12 @@ public sealed partial class WorkItemSprintGroup(Guid sprintId, WorkItemDetailVie
     [ObservableProperty]
     public partial string Name { get; private set; } = string.Empty;
 
-    /// <summary>The whole header: <c>Sprint 23 · test · 5 days left</c>.</summary>
+    /// <summary>The whole header: <c>Sprint 23 · test · 5 days left</c>, without phases <c>Sprint 23, 5 days left</c>.</summary>
     [ObservableProperty]
     public partial string Title { get; private set; } = string.Empty;
 
     [ObservableProperty]
-    public partial SprintPhase Phase { get; private set; }
+    public partial SprintPhase? Phase { get; private set; }
 
     public bool IsEmpty => Rows.Count == 0;
 

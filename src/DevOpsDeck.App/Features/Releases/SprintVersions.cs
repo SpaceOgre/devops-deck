@@ -82,13 +82,14 @@ public static class SprintVersions
     /// <summary>
     /// The sprint whose version a change merged into main on <paramref name="mergedOn"/> goes out with, when no
     /// <c>x.y.0</c> tag carries it yet: the first sprint (in freeze order) whose freeze is after that day and whose line is
-    /// still expected (not tagged); null when none is (no sprint ahead, or no line could be worked out).
+    /// still expected (not tagged); null when none is (no sprint ahead, no line could be
+    /// worked out, or the profile has no release rhythm, so that no freeze is known).
     /// </summary>
     public static SprintVersion? NextFreezeAfter(IReadOnlyList<SprintVersion> versions, DateOnly mergedOn)
     {
         ArgumentNullException.ThrowIfNull(versions);
         return versions
-            .Where(v => v.IsExpected && v.Line is not null && v.Dates.Freeze > mergedOn)
+            .Where(v => v.IsExpected && v.Line is not null && v.Dates.KnownFreeze > mergedOn)
             .OrderBy(v => v.Dates.Freeze)
             .FirstOrDefault();
     }

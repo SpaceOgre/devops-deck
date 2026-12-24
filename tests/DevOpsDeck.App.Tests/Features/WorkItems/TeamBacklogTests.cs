@@ -299,7 +299,7 @@ public class TeamBacklogTests
             [Item(1, "User Story", "Orchard"), Item(2, "User Story", @"Orchard\Ideas"), Item(3, "User Story", @"Orchard\Sprint 24")],
             [],
             []);
-        var sections = BacklogRules.Group(list, _today, null);
+        var sections = BacklogRules.Group(list, _today, SprintRhythm.WithPhases(3), null);
 
         await Assert.That(sections.Select(s => s.Title)).IsEquivalentTo(
             ["Backlog", "Sprint 23 · test · 5 days left · 30 Nov – 18 Dec", "Sprint 24 · development · 14 days left · 14 Dec – 1 Jan", "Sprint 25 · coming · 28 Dec – 15 Jan", "Ideas · no dates"],
@@ -311,7 +311,7 @@ public class TeamBacklogTests
             "3 items: 1 on the backlog, 1 in current and coming sprints, 1 in sprints with no dates. Completed and removed ones are not listed.");
 
         // With no story in it, it is not listed.
-        var none = BacklogRules.Group(list with { Stories = [.. list.Stories.Where(s => s.Id != 2)] }, _today, null);
+        var none = BacklogRules.Group(list with { Stories = [.. list.Stories.Where(s => s.Id != 2)] }, _today, SprintRhythm.WithPhases(3), null);
         await Assert.That(none.Any(s => s.IsUndated)).IsFalse();
     }
 
@@ -319,7 +319,7 @@ public class TeamBacklogTests
     public async Task Two_sprints_with_one_name_are_titled_with_their_parent_and_the_argument_refuses_the_bare_name()
     {
         var mobile = new Sprint(Guid.NewGuid(), "Sprint 24", @"Orchard\Mobile\Sprint 24", new(2026, 12, 14, 0, 0, 0, TimeSpan.Zero), new(2027, 1, 1, 0, 0, 0, TimeSpan.Zero));
-        var targets = MoveWorkItemToSprint.Targets(Agile(), [.. _sprints, mobile], _today, Item(1, "User Story", "Orchard"));
+        var targets = MoveWorkItemToSprint.Targets(Agile(), [.. _sprints, mobile], _today, SprintRhythm.WithPhases(3), Item(1, "User Story", "Orchard"));
 
         await Assert.That(targets.Select(t => t.Display)).IsEquivalentTo(
             ["Sprint 23", "Sprint 24 (Mobile)", "Sprint 24 (Orchard)", "Sprint 25"], CollectionOrdering.Any);
@@ -339,39 +339,59 @@ public class TeamBacklogTests
         var onBacklog = Item(1, "User Story", "Orchard");
         var inSprint23 = Item(2, "User Story", @"Orchard\Sprint 23");
 
-        var fromBacklog = MoveWorkItemToSprint.Targets(backlog, _sprints, _today, onBacklog);
+        var fromBacklog = MoveWorkItemToSprint.Targets(backlog, _sprints, _today, SprintRhythm.WithPhases(3), onBacklog);
         await Assert.That(fromBacklog.Select(t => t.Name)).IsEquivalentTo(["Sprint 23", "Sprint 24", "Sprint 25"], CollectionOrdering.Matching);
         await Assert.That(fromBacklog.Select(t => t.Detail)).IsEquivalentTo(
             ["test · 5 days left", "development · 14 days left", "starts Mon 28 Dec"], CollectionOrdering.Matching);
 
-        var fromSprint = MoveWorkItemToSprint.Targets(backlog, _sprints, _today, inSprint23);
+        var fromSprint = MoveWorkItemToSprint.Targets(backlog, _sprints, _today, SprintRhythm.WithPhases(3), inSprint23);
         await Assert.That(fromSprint.Select(t => t.Name)).IsEquivalentTo(["Sprint 24", "Sprint 25", "Backlog"], CollectionOrdering.Matching);
         await Assert.That(fromSprint[^1].Path).IsEqualTo("Orchard");
         await Assert.That(fromSprint[^1].Words).IsEqualTo("the backlog");
 
         // The next sprint: after the item's own; from the backlog, the first not in test.
-        await Assert.That(MoveWorkItemToSprint.NextSprint(fromSprint, inSprint23, _sprints)?.Name).IsEqualTo("Sprint 24");
-        await Assert.That(MoveWorkItemToSprint.NextSprint(fromBacklog, onBacklog, _sprints)?.Name).IsEqualTo("Sprint 24");
+        await Assert.That(MoveWorkItemToSprint.NextSprint(fromSprint, inSprint23, _sprints, _today, SprintRhythm.WithPhases(3))?.Name).IsEqualTo("Sprint 24");
+        await Assert.That(MoveWorkItemToSprint.NextSprint(fromBacklog, onBacklog, _sprints, _today, SprintRhythm.WithPhases(3))?.Name).IsEqualTo("Sprint 24");
         var inSprint25 = Item(3, "User Story", @"Orchard\Sprint 25");
-        await Assert.That(MoveWorkItemToSprint.NextSprint(MoveWorkItemToSprint.Targets(backlog, _sprints, _today, inSprint25), inSprint25, _sprints)).IsNull();
+        await Assert.That(MoveWorkItemToSprint.NextSprint(MoveWorkItemToSprint.Targets(backlog, _sprints, _today, SprintRhythm.WithPhases(3), inSprint25), inSprint25, _sprints, _today, SprintRhythm.WithPhases(3))).IsNull();
 
         // A story in another team's sprint under the backlog iteration counts as backlog, but it is not in the backlog
         // iteration itself: Backlog is offered, and the place is said as it is.
         var elsewhere = Item(4, "User Story", @"Orchard\Mobile team\Sprint 7");
-        var fromElsewhere = MoveWorkItemToSprint.Targets(backlog, _sprints, _today, elsewhere);
+        var fromElsewhere = MoveWorkItemToSprint.Targets(backlog, _sprints, _today, SprintRhythm.WithPhases(3), elsewhere);
         await Assert.That(fromElsewhere.Select(t => t.Name)).IsEquivalentTo(["Sprint 23", "Sprint 24", "Sprint 25", "Backlog"], CollectionOrdering.Matching);
         await Assert.That(MoveWorkItemToSprint.PlaceOf(elsewhere.IterationPath, backlog, _sprints)).IsEqualTo(@"Mobile team\Sprint 7");
 
+        // Without phases: the days left.
+        var noPhases = MoveWorkItemToSprint.Targets(backlog, _sprints, _today, SprintRhythm.None, onBacklog);
+        await Assert.That(noPhases.Select(t => t.Detail)).IsEquivalentTo(["5 days left", "19 days left", "starts Mon 28 Dec"], CollectionOrdering.Matching);
+
         // Past and undated iterations are never targets; no backlog read, no targets.
         await Assert.That(fromBacklog.Any(t => t.Name is "Sprint 21" or "Ideas")).IsFalse();
-        await Assert.That(MoveWorkItemToSprint.Targets(null, _sprints, _today, onBacklog)).IsEmpty();
+        await Assert.That(MoveWorkItemToSprint.Targets(null, _sprints, _today, SprintRhythm.WithPhases(3), onBacklog)).IsEmpty();
+    }
+
+    [Test]
+    [Arguments("Orchard", "2026-12-14", "Sprint 24")]
+    [Arguments("Orchard", "2026-12-18", "Sprint 24")]
+    [Arguments("Orchard", "2026-12-13", "Sprint 23")]
+    [Arguments("Orchard", "2026-11-01", "Sprint 21")]
+    [Arguments(@"Orchard\Mobile team\Sprint 7", "2026-12-18", "Sprint 24")]
+    [Arguments(@"Orchard\Sprint 23", "2026-12-18", "Sprint 24")]
+    [Arguments(@"Orchard\Sprint 24", "2026-12-18", "Sprint 25")]
+    public async Task Without_phases_the_next_sprint_is_the_running_one_that_started_last_or_the_first_coming_one(string iteration, string day, string expected)
+    {
+        var today = DateOnly.ParseExact(day, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        var item = Item(1, "User Story", iteration);
+        var targets = MoveWorkItemToSprint.Targets(Agile(), _sprints, today, SprintRhythm.None, item);
+        await Assert.That(MoveWorkItemToSprint.NextSprint(targets, item, _sprints, today, SprintRhythm.None)?.Name).IsEqualTo(expected);
     }
 
     [Test]
     public async Task Move_applies_only_to_requirement_level_items_and_says_why_not()
     {
         var backlog = Agile();
-        var targets = MoveWorkItemToSprint.Targets(backlog, _sprints, _today, null);
+        var targets = MoveWorkItemToSprint.Targets(backlog, _sprints, _today, SprintRhythm.WithPhases(3), null);
 
         await Assert.That(MoveWorkItemToSprint.Check(Item(1, "User Story", "Orchard"), backlog, targets).CanRun).IsTrue();
         await Assert.That(MoveWorkItemToSprint.Check(Item(2, "Bug", "Orchard"), backlog, targets).Reason).IsEqualTo(

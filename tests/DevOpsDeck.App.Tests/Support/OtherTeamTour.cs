@@ -53,6 +53,7 @@ internal static class OtherTeamTour
         new("a help topic beside", "sprints", "open-beside:help:team-profile"),
         new("the dialog for a new requirement", "sprints", "hide-side", "focus:list", "level:Requirements", "new-story") { OverThePage = true },
         new("the dialog for a new initiative", "sprints", "level:Initiatives", "new-story") { OverThePage = true },
+        new("the choice of a sprint to move to", "sprints", "view:sprints", "select-work-item:6010", "move-to-sprint") { OverThePage = true },
         new("the dialog that moves a requirement", "sprints", "view:sprints", "select-work-item:6010", "move-to-sprint:Sprint 24") { OverThePage = true },
         new("the dialog that edits a requirement", "sprints", "view:sprints", "select-work-item:6010", "edit") { OverThePage = true },
         new("the dialog that edits a check of a type of its own", "sprints", "view:sprints", "select-work-item:6020", "edit") { OverThePage = true },

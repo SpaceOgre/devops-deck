@@ -27,9 +27,6 @@ public partial class OtherTeamWindowTests
         ("story", StoryWords()),
         // "Hide its tasks and bugs", "1 closed task or bug": the Plan view and MoveWorkItemToSprint.
         ("tasks and bugs", TaskWords()),
-        // "Sprint 23 · development", "in the releasing, test or development sprint", without a release rhythm: Sprint.PhaseText,
-        // NotificationKind, ProfileEditorViewModel.
-        ("sprint phase", PhaseWords()),
     ];
 
     [Test]
@@ -119,6 +116,12 @@ public partial class OtherTeamWindowTests
                     yield return $"'{word.Value}' in '{text}'";
                 }
 
+                // Without a release rhythm no sprint has a phase; the notification switch's tip explains the word.
+                if (PhaseWords().Match(text) is { Success: true } phase && !text.Contains("by the release rhythm in the team profile", StringComparison.Ordinal))
+                {
+                    yield return $"the phase '{phase.Value}' in '{text}'";
+                }
+
                 foreach (var (name, _) in _known.Where(k => k.Words.IsMatch(text)))
                 {
                     seen.Add(name);
@@ -158,6 +161,6 @@ public partial class OtherTeamWindowTests
     [GeneratedRegex(@"\btasks? (and|or) bugs?\b", RegexOptions.IgnoreCase)]
     private static partial Regex TaskWords();
 
-    [GeneratedRegex(@"· (development|in test|releasing)\b|\breleasing\b", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"· (development|test|releasing)\b|\breleasing\b", RegexOptions.IgnoreCase)]
     private static partial Regex PhaseWords();
 }

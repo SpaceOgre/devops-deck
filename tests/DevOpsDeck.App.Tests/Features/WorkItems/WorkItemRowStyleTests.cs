@@ -21,7 +21,7 @@ public class WorkItemRowStyleTests
             new WorkItemStatesCache(fixtures.Connection, fixtures.Snapshots, fixtures.Time),
             fixtures.Time,
             CancellationToken.None);
-        var sprints = SprintPhaseRules.Relevant(list.Sprints, SprintPhaseRules.Today(fixtures.Time), LoadSprints.ReleasingDays(fixtures.Connection));
+        var sprints = SprintPhaseRules.Relevant(list.Sprints, SprintPhaseRules.Today(fixtures.Time), SprintRhythm.Of(fixtures.Connection.Profile));
         var section = WorkItemRules.Group(list, sprints).Single(s => s.Entries.Any(e => e.Item.Id == 4140));
         var story = section.Entries.Single(e => e.Item.Id == 4140);
         var child = section.Entries.Single(e => e.Item.Id == 4141);

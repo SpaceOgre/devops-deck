@@ -552,7 +552,7 @@ public static class WorkItemEnvironmentsRule
         var day = MergeDay(merged, zone);
         if (SprintVersions.NextFreezeAfter(sprintVersions, day) is { Line: { } line } sprint)
         {
-            return new ExpectedRelease(VersionNames.TagName(versioning.Tag, line.Start), sprint.Dates.Freeze, IsPatch: false);
+            return new ExpectedRelease(VersionNames.TagName(versioning.Tag, line.Start), sprint.Dates.KnownFreeze, IsPatch: false);
         }
 
         return VersionRules.NextMinor(tags) is { } next
