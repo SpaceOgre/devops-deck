@@ -1,0 +1,75 @@
+{
+  "version": 1,
+  "drafts": [
+    {
+      "id": "5a3c1e00-0000-4000-8000-00000000d001",
+      "authorId": "5a3c1e00-0000-4000-8000-000000000001",
+      "project": "Sample Project",
+      "repositoryId": "5a3c1e00-0000-4000-8000-000000000501",
+      "pullRequestId": 4821,
+      "kind": "New",
+      "text": "Should the budget be per tenant?",
+      "mentions": [],
+      "savedAt": "2026-12-14T09:00:00+00:00",
+      "state": "Kept",
+      "sends": []
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-00000000d002",
+      "authorId": "5a3c1e00-0000-4000-8000-000000000001",
+      "project": "Sample Project",
+      "repositoryId": "5a3c1e00-0000-4000-8000-000000000501",
+      "pullRequestId": 4821,
+      "kind": "Reply",
+      "threadId": 2,
+      "threadName": "Noor Sample\u0027s thread",
+      "text": "@Noor Sample yes, I will change it.",
+      "mentions": [
+        {
+          "start": 0,
+          "id": "5a3c1e00-0000-4000-8000-000000000011",
+          "name": "Noor Sample"
+        }
+      ],
+      "savedAt": "2026-12-14T09:00:00+00:00",
+      "state": "Kept",
+      "sends": []
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-00000000d003",
+      "authorId": "5a3c1e00-0000-4000-8000-000000000001",
+      "project": "Sample Project",
+      "repositoryId": "5a3c1e00-0000-4000-8000-000000000501",
+      "pullRequestId": 4821,
+      "kind": "Line",
+      "lines": {
+        "filePath": "/src/Export/RetryBudget.cs",
+        "isLeft": false,
+        "startLine": 12,
+        "startOffset": 1,
+        "endLine": 12,
+        "endOffset": 10,
+        "changeTrackingId": 1,
+        "firstIteration": 1,
+        "secondIteration": 1,
+        "text": "    int left;",
+        "isUnique": true
+      },
+      "text": "This can overflow.",
+      "mentions": [],
+      "savedAt": "2026-12-14T09:00:00+00:00",
+      "state": "Sending",
+      "sends": [
+        {
+          "text": "This can overflow.",
+          "at": "2026-12-14T09:00:00+00:00",
+          "kind": "Line",
+          "line": 12,
+          "onFile": false,
+          "notThis": [],
+          "knowsOthers": false
+        }
+      ]
+    }
+  ]
+}

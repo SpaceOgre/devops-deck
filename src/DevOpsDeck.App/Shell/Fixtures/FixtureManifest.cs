@@ -33,9 +33,13 @@ public sealed record FixtureManifest(
     public const string FileName = "manifest.json";
 }
 
-/// <summary>Another project of the same organisation: the connection and the answers of another fixture folder, which come after the set's own.</summary>
+/// <summary>Another project of the same organisation: the connection and the answers of another fixture folder, of which only the project's own are taken, before the set's.</summary>
 /// <param name="From">That folder, relative to this one; it may not be based on another.</param>
-public sealed record FixtureProject(string From);
+/// <param name="WorkItems">
+/// How the numbers of its work items start (<c>["60"]</c>): a batch read of work items is sent to the organisation, so only the
+/// numbers asked for say whose it is.
+/// </param>
+public sealed record FixtureProject(string From, IReadOnlyList<string>? WorkItems = null);
 
 /// <summary>The connection fixture mode starts with; the token is a dummy kept in memory.</summary>
 /// <param name="MergeQueue">The merge queue section, as an imported profile would give it.</param>

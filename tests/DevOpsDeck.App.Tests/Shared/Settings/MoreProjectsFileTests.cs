@@ -83,6 +83,52 @@ public class MoreProjectsFileTests
         await Assert.That(await File.ReadAllTextAsync(path)).Contains("\"follow\": \"WhatNeedsMe\"");
     }
 
+    [Test]
+    [Arguments("\"SomethingNewer\"")]
+    [Arguments("7")]
+    [Arguments("null")]
+    [Arguments("{ \"a\": [1] }")]
+    public async Task A_way_to_follow_this_version_does_not_know_shows_everything(string follow)
+    {
+        using var folder = new TempFolder();
+        var path = folder.File("settings.json");
+        new SettingsStore(path).Save(new AppSettings(ThemePreference.Light, Two(), ListPaneWidth: 410));
+        await File.WriteAllTextAsync(path, (await File.ReadAllTextAsync(path)).Replace("\"WhatNeedsMe\"", follow, StringComparison.Ordinal));
+
+        var store = new SettingsStore(path);
+
+        await Assert.That(store.LoadError).IsNull();
+        await Assert.That(store.Current.ListPaneWidth).IsEqualTo(410);
+        await Assert.That(store.Current.Connection!.MoreProjects!.Single()).IsEqualTo(Two().MoreProjects!.Single() with { Follow = ProjectFollow.Everything });
+    }
+
+    /// <summary>A settings file that cannot be read is replaced by the defaults, so the connection would be gone.</summary>
+    [Test]
+    [Arguments("[ 5, null, \"text\", [], { \"project\": 5 }, { \"projectId\": \"no id\" }, { \"deployments\": { \"targets\": 3 } }, GOOD, /* by hand */ ]", 1)]
+    [Arguments("[ { \"project\": \"P\", \"projectId\": [] } ]", 0)]
+    [Arguments("[]", 0)]
+    [Arguments("{ \"a\": 1 }", 0)]
+    [Arguments("\"text\"", 0)]
+    [Arguments("null", 0)]
+    public async Task A_broken_entry_costs_that_entry_and_never_the_file(string moreProjects, int kept)
+    {
+        using var folder = new TempFolder();
+        var path = folder.File("settings.json");
+        var two = Two();
+        var good = JsonSerializer.Serialize(two.MoreProjects!.Single(), _old);
+        new SettingsStore(path).Save(new AppSettings(ThemePreference.Light, two with { MoreProjects = null }, ListPaneWidth: 410));
+        var text = await File.ReadAllTextAsync(path);
+        await File.WriteAllTextAsync(path, text.Replace(
+            "\"connection\": {", "\"connection\": { \"moreProjects\": " + moreProjects.Replace("GOOD", good, StringComparison.Ordinal) + ",", StringComparison.Ordinal));
+
+        var store = new SettingsStore(path);
+
+        await Assert.That(store.LoadError).IsNull();
+        await Assert.That(store.Current.ListPaneWidth).IsEqualTo(410);
+        await Assert.That(store.Current.Connection!.Project).IsEqualTo("Sample Project");
+        await Assert.That(store.Current.Connection.MoreProjects?.OfType<SavedProject>().Count(p => p.Project == "Billing Engine") ?? 0).IsEqualTo(kept);
+    }
+
     private static SavedConnection Two() =>
         SavedConnection.Create(
             "https://dev.azure.com/sample-org/",

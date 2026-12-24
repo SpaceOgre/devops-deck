@@ -342,6 +342,9 @@ public class TokenWritesTests
 
         public Task DeleteConnectionAsync(string connection, CancellationToken cancellationToken = default) =>
             Fails ? Task.FromException(new IOException("disk")) : _inner.DeleteConnectionAsync(connection, cancellationToken);
+
+        public Task DeleteProjectAsync(ProjectKey project, CancellationToken cancellationToken = default) =>
+            Fails ? Task.FromException(new IOException("disk")) : _inner.DeleteProjectAsync(project, cancellationToken);
     }
 
     private static readonly JsonTypeInfo<TokenWrites> _keptType =

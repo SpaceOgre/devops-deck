@@ -89,7 +89,15 @@ public sealed class WorkItemStatesCache
             var states = await _connection.WorkItems.ListStatesAsync(_connection.Project, type, CancellationToken.None);
             var info = await _connection.WorkItems.GetTypeAsync(_connection.Project, type, CancellationToken.None);
             var result = new WorkItemTypeStates(type, [.. states.Select(Map)], info.Color, WorkItemTypeStates.CurrentVersion);
-            await _store.SetAsync(_connection.CacheKey, key, result, now, WorkItemsJsonContext.Default.WorkItemTypeStates);
+            try
+            {
+                await _store.SetAsync(_connection.CacheKey, key, result, now, WorkItemsJsonContext.Default.WorkItemTypeStates, _connection.Ended);
+            }
+            catch (OperationCanceledException) when (_connection.Ended.IsCancellationRequested)
+            {
+                // What is stored for the project was deleted meanwhile: who asked still gets the answer.
+            }
+
             return Keep(result, now);
         }
         finally

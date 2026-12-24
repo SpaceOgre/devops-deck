@@ -95,7 +95,7 @@ public sealed partial class PipelineRunLists : ConnectionList<PipelineRunList>, 
     public bool IsHidden(PipelineRunSnapshot run)
     {
         ArgumentNullException.ThrowIfNull(run);
-        return !run.IsActive && _settings.Current.PipelineRunOptions.IsRunHidden(Connection.CacheKey, run.Id, run.FinishedAt);
+        return !run.IsActive && _settings.Current.PipelineRunOptions.IsRunHidden(Connection, run.Id, run.FinishedAt);
     }
 
     protected override void Apply(PipelineRunList value)

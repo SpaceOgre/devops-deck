@@ -1,6 +1,7 @@
 using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Profiles;
 using DevOpsDeck.App.Shared.Secrets;
+using DevOpsDeck.App.Shared.Settings;
 using DevOpsDeck.AzureDevOps;
 using DevOpsDeck.AzureDevOps.Dtos;
 
@@ -105,12 +106,16 @@ public sealed class ConnectionSwitcher(ConnectionService connection, ActionPipel
     /// <summary>
     /// Uses another project and team of the current organisation, with the token and the stored lists as they are, and says
     /// so in a notice with Undo. With an unsent plan it asks first. When the plan or the team profile is lost, the notice
-    /// says so and there is no Undo: neither would come back. False when nothing was changed.
+    /// says so and there is no Undo: neither would come back. A project the app works with already changes places with the
+    /// current one, each with its own profile. False when nothing was changed.
     /// </summary>
     /// <param name="project">The project.</param>
     /// <param name="team">Its team.</param>
     /// <param name="keepProfile">Whether the team profile comes along: it is made for a project.</param>
-    public async Task<bool> SwitchAsync(ConnectOption project, ConnectOption team, bool keepProfile)
+    public Task<bool> SwitchAsync(ConnectOption project, ConnectOption team, bool keepProfile) => SwitchAsync(project, team, keepProfile, null);
+
+    // before: how the project left stands among the others, when it goes back there (Undo).
+    private async Task<bool> SwitchAsync(ConnectOption project, ConnectOption team, bool keepProfile, SavedProject? before)
     {
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(team);
@@ -121,13 +126,15 @@ public sealed class ConnectionSwitcher(ConnectionService connection, ActionPipel
 
         var lost = LostDrafts(current.Organization.BaseUri, project.Id, team.Id);
         var document = _connection.ProfileDocument;
-        var losesProfile = !keepProfile && (document is not null || current.Profile != ConnectionProfile.None);
+        var listed = _connection.Listed(project.Id);
+        var losesProfile = listed is null && !keepProfile && (document is not null || current.Profile != ConnectionProfile.None);
         if (!await MayDropAsync(lost, losesProfile) || !ReferenceEquals(current, _connection.Primary))
         {
             return false;
         }
 
-        if (!await SaveAsync(current, project, team, keepProfile ? current.Profile : ConnectionProfile.None, keepProfile ? document : null))
+        var comesAlong = keepProfile && listed is null;
+        if (!await SaveAsync(current, project, team, comesAlong ? current.Profile : null, comesAlong ? document : null, before))
         {
             return false;
         }
@@ -148,7 +155,7 @@ public sealed class ConnectionSwitcher(ConnectionService connection, ActionPipel
         {
             // After the save: a changed connection forgets the notice before it.
             var (oldProject, oldTeam) = (new ConnectOption(current.ProjectId, current.Project), new ConnectOption(current.TeamId, current.Team));
-            _actions.ReportLocal(text, () => _ = SwitchAsync(oldProject, oldTeam, keepProfile: true));
+            _actions.ReportLocal(text, () => _ = SwitchAsync(oldProject, oldTeam, keepProfile: true, listed));
         }
 
         return true;
@@ -185,13 +192,15 @@ public sealed class ConnectionSwitcher(ConnectionService connection, ActionPipel
             return false;
         }
 
-        if (!ReferenceEquals(current, _connection.Primary) || !await MayReplaceAsync(name, project, team))
+        // One of the others brings its own profile, which is then the one replaced; the current one stays with its project.
+        var listed = _connection.Listed(project.Id);
+        if (!ReferenceEquals(current, _connection.Primary) || !await MayReplaceAsync(name, project, team, listed))
         {
             return false;
         }
 
         var lost = LostDrafts(current.Organization.BaseUri, project.Id, team.Id);
-        if (!await MayDropAsync(lost, losesProfile: _kept.Exists) || !ReferenceEquals(current, _connection.Primary)
+        if (!await MayDropAsync(lost, losesProfile: listed is null ? _kept.Exists : HasProfile(listed)) || !ReferenceEquals(current, _connection.Primary)
             || !await SaveAsync(current, project, team, profile.ConnectionProfile, text))
         {
             return false;
@@ -204,8 +213,8 @@ public sealed class ConnectionSwitcher(ConnectionService connection, ActionPipel
     }
 
     // The profile there is goes for good: asked first, with its export. True without one.
-    private async Task<bool> MayReplaceAsync(string name, ConnectOption project, ConnectOption team) =>
-        _kept.InWords is not { } there || await _actions.RunAsync(ActionRequest.ForLocalChoice(
+    private async Task<bool> MayReplaceAsync(string name, ConnectOption project, ConnectOption team, SavedProject? listed) =>
+        (listed is null ? _kept.InWords : HasProfile(listed) ? $"the team profile of {listed.Project}" : null) is not { } there || await _actions.RunAsync(ActionRequest.ForLocalChoice(
             $"Replace {there}?",
             $"It is removed from this computer, and {name} takes its place. There is no Undo. Nothing is changed in Azure DevOps.",
             $"{project.Name} · {team.Name}",
@@ -218,14 +227,16 @@ public sealed class ConnectionSwitcher(ConnectionService connection, ActionPipel
             IsQuestion = true,
             IsDestructive = true,
             StartsOnCancel = true,
-            Offer = new ActionOffer(KeptProfile.OfferText, _kept.ExportAsync),
+            Offer = new ActionOffer(KeptProfile.OfferText, () => _kept.ExportAsync(listed)),
         }) == ActionOutcome.Sent;
+
+    private static bool HasProfile(SavedProject project) => project.ProfileDocument is not null || project.Profile != ConnectionProfile.None;
 
     private static bool IsOther(string? wanted, string current) =>
         wanted is not null && !string.Equals(wanted, current, StringComparison.OrdinalIgnoreCase);
 
     // The saved organisation and token: the same organisation keeps its stored lists.
-    private async Task<bool> SaveAsync(ActiveConnection current, ConnectOption project, ConnectOption team, ConnectionProfile profile, string? document)
+    private async Task<bool> SaveAsync(ActiveConnection current, ConnectOption project, ConnectOption team, ConnectionProfile? profile, string? document, SavedProject? before = null)
     {
         // Read before the save, which ends it.
         var wasChecking = _connection.State == ConnectionState.Checking && _connection.Verification is { IsCompleted: false };
@@ -233,7 +244,7 @@ public sealed class ConnectionSwitcher(ConnectionService connection, ActionPipel
         {
             await _connection.SaveAsync(
                 current.Organization, null, project.Name, project.Id, team.Name, team.Id,
-                _connection.SignedInAs ?? current.UserName, current.UserId, profile, document);
+                _connection.SignedInAs ?? current.UserName, current.UserId, profile, document, before);
         }
         catch (SecretStoreException ex)
         {

@@ -1,3 +1,5 @@
+using DevOpsDeck.App.Shared.Connection;
+
 namespace DevOpsDeck.App.Shared.Settings;
 
 /// <summary>Whose runs the Pipelines page lists.</summary>
@@ -58,33 +60,50 @@ public sealed record PipelineRunSettings(
     [System.Text.Json.Serialization.JsonIgnore]
     public int FailedDays => FailedRunChoices.Contains(FailedRunDays) ? FailedRunDays : DefaultFailedRunDays;
 
-    /// <summary>Whether this run of <paramref name="organisation"/>, as it finished at <paramref name="finished"/>, is hidden.</summary>
-    public bool IsRunHidden(string organisation, int runId, DateTimeOffset? finished) =>
-        HiddenRuns?.Any(h => h.RunId == runId && h.FinishedAt == finished && string.Equals(h.Organization, organisation, StringComparison.OrdinalIgnoreCase)) == true;
+    /// <summary>Whether this run of <paramref name="project"/>, as it finished at <paramref name="finished"/>, is hidden.</summary>
+    public bool IsRunHidden(ActiveConnection project, int runId, DateTimeOffset? finished)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        return HiddenRuns?.Any(h => h.FinishedAt == finished && h.Is(project, runId)) == true;
+    }
 
     /// <summary>
-    /// These settings with <paramref name="run"/> hidden. Every change drops the runs finished more than
+    /// These settings with <paramref name="runId"/> hidden. Every change drops the runs finished more than
     /// <see cref="MaxFailedRunDays"/> days before <paramref name="now"/> and keeps at most <see cref="MaxHiddenRuns"/>.
     /// </summary>
-    public PipelineRunSettings WithRunHidden(HiddenRun run, DateTimeOffset now)
+    public PipelineRunSettings WithRunHidden(ActiveConnection project, int runId, DateTimeOffset finished, DateTimeOffset now)
     {
-        ArgumentNullException.ThrowIfNull(run);
-        return WithRuns([.. Others(run.Organization, run.RunId), run], now);
+        ArgumentNullException.ThrowIfNull(project);
+        return WithRuns([.. Others(project, runId), new HiddenRun(project.CacheKey, runId, finished, project.ProjectId)], now);
     }
 
     /// <summary>These settings with <paramref name="runId"/> shown again.</summary>
-    public PipelineRunSettings WithRunShown(string organisation, int runId, DateTimeOffset now) =>
-        WithRuns([.. Others(organisation, runId)], now);
+    public PipelineRunSettings WithRunShown(ActiveConnection project, int runId, DateTimeOffset now) =>
+        WithRuns([.. Others(project, runId)], now);
 
     /// <summary>These settings with nothing hidden for <paramref name="organisation"/> (Clear stored lists, Disconnect).</summary>
     public PipelineRunSettings WithoutHiddenRuns(string organisation)
     {
-        var kept = (HiddenRuns ?? []).Where(h => !string.Equals(h.Organization, organisation, StringComparison.OrdinalIgnoreCase)).ToList();
+        var kept = (HiddenRuns ?? []).Where(h => !h.IsOf(organisation)).ToList();
         return this with { HiddenRuns = kept.Count == 0 ? null : kept };
     }
 
-    private IEnumerable<HiddenRun> Others(string organisation, int runId) =>
-        (HiddenRuns ?? []).Where(h => h.RunId != runId || !string.Equals(h.Organization, organisation, StringComparison.OrdinalIgnoreCase));
+    /// <summary>These settings with nothing hidden for <paramref name="project"/> by name (it is removed).</summary>
+    public PipelineRunSettings WithoutHiddenRuns(ProjectKey project)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        var kept = (HiddenRuns ?? []).Where(h => h.Project != project.ProjectId || !h.IsOf(project.Organisation)).ToList();
+        return this with { HiddenRuns = kept.Count == 0 ? null : kept };
+    }
+
+    /// <summary>These settings with <paramref name="project"/> beside the runs that name none: it stops being the first.</summary>
+    public PipelineRunSettings WithHiddenRunsOf(ProjectKey project)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        return this with { HiddenRuns = HiddenRuns is null ? null : [.. HiddenRuns.Select(h => h.Project is null && h.IsOf(project.Organisation) ? h with { Project = project.ProjectId } : h)] };
+    }
+
+    private IEnumerable<HiddenRun> Others(ActiveConnection project, int runId) => (HiddenRuns ?? []).Where(h => !h.Is(project, runId));
 
     private PipelineRunSettings WithRuns(List<HiddenRun> runs, DateTimeOffset now)
     {
@@ -131,4 +150,15 @@ public sealed record HiddenPipelines(string Project, IReadOnlyList<int> Ids);
 /// <param name="Organization">The organisation's base address.</param>
 /// <param name="RunId">The build id.</param>
 /// <param name="FinishedAt">When it had finished: a run retried finishes again and comes back.</param>
-public sealed record HiddenRun(string Organization, int RunId, DateTimeOffset FinishedAt);
+/// <param name="Project">Its project's id. Null: written by a version from before there could be several, and the first project's.</param>
+public sealed record HiddenRun(string Organization, int RunId, DateTimeOffset FinishedAt, Guid? Project = null)
+{
+    /// <summary>Whether it is run <paramref name="runId"/> of <paramref name="project"/>.</summary>
+    public bool Is(ActiveConnection project, int runId)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        return RunId == runId && IsOf(project.CacheKey) && (Project is { } id ? id == project.ProjectId : project.IsFirst);
+    }
+
+    internal bool IsOf(string organisation) => string.Equals(Organization, organisation, StringComparison.OrdinalIgnoreCase);
+}

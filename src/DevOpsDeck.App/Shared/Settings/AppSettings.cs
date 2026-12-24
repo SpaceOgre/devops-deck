@@ -148,7 +148,7 @@ public sealed record SavedConnection(
     DeploymentSettings? Deployments = null,
     VersioningSettings? Versioning = null,
     string? ProfileDocument = null,
-    IReadOnlyList<SavedProject>? MoreProjects = null)
+    [property: JsonConverter(typeof(MoreProjectsConverter))] IReadOnlyList<SavedProject>? MoreProjects = null)
 {
     /// <summary>The imported profile's sections as one record.</summary>
     [JsonIgnore]
@@ -205,7 +205,7 @@ public sealed record SavedProject(
     Guid ProjectId,
     string Team,
     Guid TeamId,
-    ProjectFollow Follow = ProjectFollow.Everything,
+    [property: JsonConverter(typeof(ProjectFollowConverter))] ProjectFollow Follow = ProjectFollow.Everything,
     MergeQueueSettings? MergeQueue = null,
     PullRequestSettings? PullRequests = null,
     ReleaseRhythm? Release = null,

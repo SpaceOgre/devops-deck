@@ -23,14 +23,24 @@ internal sealed class TestServices : IDisposable
     {
     }
 
-    private TestServices(RouteHandler routes, HttpMessageHandler? transport, INotificationMemory? memory = null, Func<ISnapshotStore, ISnapshotStore>? store = null)
+    private TestServices(RouteHandler routes, HttpMessageHandler? transport, INotificationMemory? memory = null, Func<ISnapshotStore, ISnapshotStore>? store = null, string? files = null)
     {
         Handler = routes;
         _http = new HttpClient(transport ?? routes, disposeHandler: transport is null) { Timeout = Timeout.InfiniteTimeSpan };
         var paths = new AppPaths(_folder.Path);
         Theme = new FakeThemeController();
         Secrets = new InMemorySecretStore();
-        Snapshots = SqliteSnapshotStore.InMemory();
+        if (files is { Length: > 0 })
+        {
+            foreach (var file in Directory.EnumerateFiles(files, "*", SearchOption.AllDirectories))
+            {
+                var to = Path.Combine(_folder.Path, Path.GetRelativePath(files, file));
+                Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+                File.Copy(file, to);
+            }
+        }
+
+        Snapshots = files is null ? SqliteSnapshotStore.InMemory() : SqliteSnapshotStore.Open(paths.SnapshotDatabase);
         Time = new FakeTimeProvider(new DateTimeOffset(2026, 12, 14, 9, 0, 0, TimeSpan.Zero));
         var settings = new SettingsStore(paths.SettingsFile);
         Log = new FileAppLog(paths.LogDirectory);
@@ -72,6 +82,12 @@ internal sealed class TestServices : IDisposable
 
     /// <summary>Services whose Azure DevOps requests go to <paramref name="transport"/> (a fixture handler), not to routes.</summary>
     public static TestServices Over(HttpMessageHandler transport) => new(new RouteHandler(), transport);
+
+    /// <summary>
+    /// <see cref="Over"/> with the database on disk as the app has it, over a copy of the data folder <paramref name="files"/>
+    /// (empty: a new one). The secret store is not a file: seed the token.
+    /// </summary>
+    public static TestServices OnFiles(HttpMessageHandler transport, string files = "") => new(new RouteHandler(), transport, files: files);
 
     /// <summary>Services whose notification memory is <paramref name="memory"/> (a store reopened, as after a restart).</summary>
     public static TestServices WithMemory(INotificationMemory memory) => new(new RouteHandler(), null, memory);
