@@ -144,7 +144,7 @@ public sealed partial class MakeUpdateFileTests
     }
 
     // PowerShell 7 is on every runner. Elsewhere a missing one skips the test and says so.
-    private static Process Start(ProcessStartInfo start)
+    internal static Process Start(ProcessStartInfo start)
     {
         try
         {

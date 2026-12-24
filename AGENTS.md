@@ -47,7 +47,7 @@ guide and [quirks.md](docs/agents/quirks.md), which says what is and is not veri
 | [local-checkouts.md](docs/agents/local-checkouts.md) | Linking a repository to a local clone and opening a pull request's files in an editor: safe paths, what is never read, logged or sent | `Shared/Checkouts/`, `Features/Settings/LocalFolders*`, `PullRequestDetailViewModel.Checkouts.cs`, `fixtures/default/checkouts.json`; anything that reads a local folder or starts a program |
 | [send-to-claude.md](docs/agents/send-to-claude.md) | "Send to Claude": the rules (nothing submitted, everything from others is data, what never goes into the text), the prompt texts, the links, the handoff files | `Shared/Claude/`, the `*.Claude.cs` parts of the panes; a prompt text; anything that hands text to another program |
 | [help.md](docs/agents/help.md) | The in-app help: topics, the `help` item kind, its palette commands and the "?" of Settings › Team profile, links, how to add a topic or a picture | `Features/Help/`, `tools/help/`; a help topic or picture; a "?" beside a setting |
-| [updates.md](docs/agents/updates.md) | In-app updates: looking, downloading, the signed file and its checks, the signing, the key | `Shared/Updates/`, `tools/release/`, `release.yml` |
+| [updates.md](docs/agents/updates.md) | In-app updates: looking, downloading, the signed file and its checks, installing, putting back, the signing, the key | `Shared/Updates/`, `UpdateInstaller`, `UpdateStart`, `tools/release/`, `release.yml` |
 | [code-health.md](docs/agents/code-health.md) | Ten rules that keep the code from growing the same thing twice, each with what checks it | **every change to code or to a guide** (one page) |
 | [design-system.md](docs/agents/design-system.md) | Tokens, themes, icons, the rules for views, readable width, the log view, contrast, adding a token or control, the gallery, the pull request rows section, the app icon | `Shared/Design/` (tokens, `Controls/`, `Gallery/`), any `.axaml` view; **a new token or control**; **a row's layout**; colours, sizes, fonts; `tools/app-icon/`; `docs/design/` |
 
@@ -124,7 +124,7 @@ src/
       Mentions/                 suggesting people while @ is typed in a comment: the text model and the list's state
       Tags/                     the tag editor and picker of a pull request and a work item, the tags' names and colours
       Access/                   what the signed-in person may not see: the areas and the rule (Core), what is kept, asking again
-      Updates/                  the signed update file: its key, reading and checking it, looking once a day, the download (see updates.md)
+      Updates/                  the signed update file: its key, reading and checking it, looking once a day, the download, the exchange of the app's exe (see updates.md)
       Actions/                  the confirm-then-send pipeline for every write to Azure DevOps (see "Actions")
     Shell/                      main window, rail, navigation, command palette, arguments, Fixtures/ (fixture mode),
                                 SidePane/ (its view), the notification service, tray and single instance, the probes
@@ -142,7 +142,6 @@ fixtures/stress/                three invented pull requests with many threads a
 profiles/                       example.profile.json (invented)
 docs/design/                    the eighteen committed pictures and app-icon-sizes.png (see "Screenshots")
 docs/releases/                  one file per version, <major.minor>.md: what it can do, for its users (see "Releasing")
-docs/roadmap.md                 what is planned, for everyone; no dates and no private remarks
 CONTRIBUTING.md                 how to build, test and send a change, for people outside
 .github/workflows/              pull-request.yml (a public repository's checks), ci.yml (by hand) and release.yml (by hand or a
                                 tag); see "CI" and "Releasing"
@@ -155,6 +154,7 @@ tests/
                                 mirrors the app's folders; the only project with Avalonia.Headless; Support/HeadlessApp
                                 (the one headless session) and LayoutWidths (the widths a sweep checks)
   DevOpsDeck.Phone.Tests/       TUnit tests for DevOpsDeck.Phone and the text of DevOpsDeck.Android (in the fast set)
+  DevOpsDeck.SwapApp/           an invented app of one exe, which UpdateInstallTests start and kill (see updates.md)
 tools/
   app-icon/                     the app icon: AppIcon.svg (reference), make_icon.py (draws it), AppIcon.png (1024)
   fixtures/                     make_attachment.py: draws the invented pull request attachment in fixtures/default;
@@ -182,7 +182,7 @@ tools/
   licences/                     make_notices.py: writes THIRD-PARTY-NOTICES.md from the packages that ship; texts/: the
                                 licence texts the packages do not carry themselves
   publish/                      check_words.py: that what is about to be pushed holds no word of a private list
-  release/                      make-update-file.ps1: writes and signs the update file of a release
+  release/                      make-zip.ps1: zips a published Windows version; make-update-file.ps1: writes and signs its update file
   startup/                      measure.ps1: --startup-probe and --startup-stages, 20 runs, interleaved across builds
   tests/                        run-tests.ps1: the full suite, its window tests as several processes side by side
 ```
@@ -371,7 +371,9 @@ longer to build).
 ## Publishing
 
 The app ships as **Native AOT**: one native executable plus native libraries (Skia, HarfBuzz, ANGLE, SQLite), no .NET
-runtime to install. On win-x64 that is 5 files, about 69 MB (the exe 51 MB), measured on 2026-12-17. The first frame
+runtime to install. On win-x64 that is `DevOpsDeck.exe` and beside it `DevOpsDeck-<version>/` with the four libraries and the
+licence texts, about 92 MB (the exe 71 MB), measured on 2026-12-24. The exe takes its libraries from that folder only
+(`Shell/NativeLibraries`), so an update replaces one file ([The exchange](docs/agents/updates.md#the-exchange)). The first frame
 is drawn about 0.35 s after process start in fixture mode and about 0.5 s plain (`--startup-probe`, median of 20 runs on
 a laptop on mains power with other apps open; with those apps busy, 0.1 to 0.15 s more, and
 single runs from 0.3 to 1 s). An empty window takes about 0.2 s, a self-contained ReadyToRun build about 1 s and 127 MB. Where the time goes, what must not
@@ -499,7 +501,7 @@ git -C <repo> push origin v0.2.0
   the assembly, file and informational version and what the title bar and Settings show. Builds without it keep
   `Directory.Build.props`'s version. The publish also passes `-p:ReleaseBuild=true`: only such a copy looks for updates.
 - The Windows job restores, builds, tests, publishes win-x64 with Native AOT, runs both `--startup-probe` smoke tests,
-  checks the exe's version and zips the published files (no symbols) with `LICENSE` and `THIRD-PARTY-NOTICES.md` as `DevOpsDeck-<version>-win-x64.zip` with a
+  checks the exe's version and zips what was published, as it is, as `DevOpsDeck-<version>-win-x64.zip` with a
   `.sha256` file. The files are then signed for the app's own updates, after the owner's approval in GitHub
   ([In the release](docs/agents/updates.md#in-the-release)). A last job creates a **draft** release for the tag with those files attached. Its
   text is the version's file in `docs/releases/`, when there is one, then how to install, then GitHub's generated list.
@@ -509,10 +511,12 @@ git -C <repo> push origin v0.2.0
   `win-x64` artifact (GitHub dispatches only workflows that are on `main`). Add `-f macos=true` for an osx-arm64 zip. On a tag push macOS runs only when the
   repository variable `RELEASE_MACOS` is `true`; its zip is unsigned and the release notes say how Gatekeeper reacts.
 - What a version can do, for the person who uses it, is in `docs/releases/<major.minor>.md` (now [1.0](docs/releases/1.0.md)).
+- What is planned is in GitHub's issues, one per feature, in the milestones 1.0, Phone app and After 1.0, with no dates and no
+  private remarks. A pull request that finishes one says "Closes #N" on the first line of its description.
 - A change a user notices adds **one line** to the file of the coming version, in the same pull request.
 - Not covered: code signing (Windows SmartScreen warns; macOS needs a paid Apple Developer ID and notarisation), a
   download of the macOS `.app` (`tools/macos/make-app.sh` makes one on the Mac it runs on, see "Publishing"), and installing
-  an update (the app only downloads and checks it).
+  an update on a Mac.
 
 ## Conventions
 

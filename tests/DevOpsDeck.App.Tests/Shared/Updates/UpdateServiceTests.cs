@@ -3,6 +3,7 @@ using DevOpsDeck.App.Shared.Settings;
 using DevOpsDeck.App.Shared.Updates;
 using DevOpsDeck.App.Tests.Support;
 using Microsoft.Extensions.Time.Testing;
+using TUnit.Core.Enums;
 
 namespace DevOpsDeck.App.Tests.Shared.Updates;
 
@@ -26,8 +27,19 @@ public sealed class UpdateServiceTests : IDisposable
         _folder.Dispose();
     }
 
+    private string Exe => _folder.File("program/DevOpsDeck.exe");
+
     private UpdateService Service(string version = "1.1.0", bool isRelease = true, UpdateKey? key = null, string platform = "win-x64") =>
-        new(new SettingsStore(_folder.File("settings.json")), new UpdateFolder(Updates), new UpdateClient(_gitHub, _time), () => key ?? _key.Key, version, isRelease, platform, _time, _log);
+        new(new SettingsStore(_folder.File("settings.json")), new UpdateFolder(Updates), new UpdateClient(_gitHub, _time), () => key ?? _key.Key, version, isRelease, platform, _time, _log)
+        {
+            Swap = Swap(Exe),
+        };
+
+    private UpdateSwap Swap(string exe, bool isOnly = true, bool hasInstaller = true) => new(Updates, exe, "1.1.0")
+    {
+        IsOnly = isOnly,
+        Launch = (_, _, _) => Task.FromResult(hasInstaller ? new InstallerProcess(TextWriter.Null) : null),
+    };
 
     // The timer's callback comes back to this thread first.
     private async Task PassAsync(UpdateService service, TimeSpan time)
@@ -466,15 +478,17 @@ public sealed class UpdateServiceTests : IDisposable
     });
 
     [Test]
+    [RunOn(OS.Windows)]
     [Arguments("look")]
-    [Arguments("open")]
+    [Arguments("install")]
     public Task A_download_deleted_since_is_not_ready_any_more(string by) => OneThread.RunAsync(async () =>
     {
         _gitHub.Publish(_key, "1.2.0");
         using var service = Service();
         await service.LookNowAsync();
         await service.DownloadAsync();
-        await Assert.That(await service.IsStillReadyAsync()).IsTrue();
+        await Assert.That(service.State.Phase).IsEqualTo(UpdatePhase.Ready);
+        Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(Exe)!, "DevOpsDeck-1.1.0"));
         File.Delete(Zip);
 
         if (by == "look")
@@ -483,7 +497,7 @@ public sealed class UpdateServiceTests : IDisposable
         }
         else
         {
-            await Assert.That(await service.IsStillReadyAsync()).IsFalse();
+            await service.InstallAsync(() => Task.CompletedTask);
         }
 
         await Assert.That(service.State.Phase).IsEqualTo(UpdatePhase.Out);
@@ -564,4 +578,151 @@ public sealed class UpdateServiceTests : IDisposable
             "Warning updates: Looked: no file (Found).",
         ]);
     });
+
+    [Test]
+    [RunOn(OS.Windows)]
+    public Task Restart_unpacks_waits_for_what_is_being_sent_and_then_closes() => OneThread.RunAsync(async () =>
+    {
+        using var service = await ReadyAsync(UpdateUnpackerTests.Zip(("DevOpsDeck-1.2.0-win-x64/DevOpsDeck.exe", "new")));
+        var closes = 0;
+        service.Installing += (_, _) => closes++;
+        var sending = new TaskCompletionSource();
+        var asked = new TaskCompletionSource<bool>();
+
+        var install = service.InstallAsync(() =>
+        {
+            asked.SetResult(true);
+            return sending.Task;
+        });
+        await Wait.ForAsync(asked.Task, "the wait for what is being sent");
+        await Assert.That((closes, service.State.IsInstalling, service.State.IsIdle)).IsEqualTo((0, true, false));
+        await Assert.That(new SwapFile(Path.GetDirectoryName(Exe)!).Read()!.Step).IsEqualTo(SwapStep.Prepared);
+
+        sending.SetResult();
+        await install;
+        await Assert.That(closes).IsEqualTo(1);
+        await Assert.That(await File.ReadAllTextAsync(Exe)).IsEqualTo("old");
+    });
+
+    [Test]
+    [RunOn(OS.Windows)]
+    public Task A_second_window_offers_and_installs_nothing() => OneThread.RunAsync(async () =>
+    {
+        using var service = await ReadyAsync(UpdateUnpackerTests.Zip(("DevOpsDeck-1.2.0-win-x64/DevOpsDeck.exe", "new")), isOnly: false);
+        var closes = 0;
+        service.Installing += (_, _) => closes++;
+        await service.InstallAsync(() => Task.CompletedTask);
+
+        await Assert.That((service.CanInstall, closes, Directory.Exists(Path.Combine(Path.GetDirectoryName(Exe)!, "DevOpsDeck-1.2.0")))).IsEqualTo((false, 0, false));
+    });
+
+    [Test]
+    [RunOn(OS.Windows)]
+    [Arguments("not a zip", nameof(UpdateProblem.NotInstallable))]
+    [Arguments("changed", nameof(UpdateProblem.Gone))]
+    [Arguments("other name", nameof(UpdateProblem.NotHere))]
+    [Arguments("no folder", nameof(UpdateProblem.NotHere))]
+    [Arguments("not writable", nameof(UpdateProblem.NotSaved))]
+    [Arguments("folder taken", nameof(UpdateProblem.FolderTaken))]
+    [Arguments("another offer", nameof(UpdateProblem.Gone))]
+    [Arguments("offer not signed", nameof(UpdateProblem.Gone))]
+    [Arguments("no installer", nameof(UpdateProblem.NotInstalled))]
+    public Task What_cannot_be_installed_says_so_and_closes_nothing(string kind, string problem) => OneThread.RunAsync(async () =>
+    {
+        using var service = await ReadyAsync(
+            kind == "not a zip" ? null : UpdateUnpackerTests.Zip(("DevOpsDeck-1.2.0-win-x64/DevOpsDeck.exe", "new")),
+            kind == "other name" ? _folder.File("program/Deck.exe") : kind == "no folder" ? _folder.File("nowhere/DevOpsDeck.exe") : Exe,
+            hasInstaller: kind != "no installer");
+        var closes = 0;
+        service.Installing += (_, _) => closes++;
+        var program = Path.GetDirectoryName(Exe)!;
+        var offer = Path.Combine(Updates, UpdateAddresses.FileName);
+        switch (kind)
+        {
+            case "changed":
+                await File.AppendAllTextAsync(Zip, "x");
+                break;
+            case "not writable":
+                Directory.CreateDirectory(Path.Combine(program, SwapFile.Name + ".part"));
+                break;
+            case "folder taken":
+                Directory.CreateDirectory(Path.Combine(program, "DevOpsDeck-1.2.0"));
+                break;
+            case "another offer":
+                // Signed too, and yet not the one that the person said yes to.
+                await File.WriteAllBytesAsync(offer, _key.Sign(SignedUpdate.Json("1.3.0", SignedUpdate.Download("1.3.0", "win-x64"))));
+                break;
+            case "offer not signed":
+                await File.AppendAllTextAsync(offer, " ");
+                break;
+        }
+
+        await service.InstallAsync(() => Task.CompletedTask);
+
+        await Assert.That(service.State.Problem.ToString()).IsEqualTo(problem);
+        await Assert.That((closes, service.State.IsIdle, IsPrepared())).IsEqualTo((0, true, false));
+
+        bool IsPrepared() => new SwapFile(program).Read()?.Step is SwapStep.Prepared or SwapStep.Unpacking;
+    });
+
+    [Test]
+    [Arguments(nameof(SwapOutcome.DidNotStart), nameof(UpdateProblem.PutBack), "1.2.0")]
+    [Arguments(nameof(SwapOutcome.InUse), nameof(UpdateProblem.InUse), null)]
+    [Arguments(nameof(SwapOutcome.NotWritten), nameof(UpdateProblem.NotInstalled), null)]
+    [Arguments(nameof(SwapOutcome.SettingsNotCopied), nameof(UpdateProblem.SettingsNotCopied), null)]
+    [Arguments(nameof(SwapOutcome.None), nameof(UpdateProblem.NotInstalled), null)]
+    public Task An_exchange_that_ended_with_the_old_version_is_told_once_and_a_look_leaves_it(string outcome, string problem, string? skipped) => OneThread.RunAsync(async () =>
+    {
+        _gitHub.Publish(_key, "1.2.0");
+        Directory.CreateDirectory(Path.GetDirectoryName(Exe)!);
+        new SwapFile(Path.GetDirectoryName(Exe)!).Write(new SwapState(SwapStep.Ended, "1.1.0", "1.2.0", [], [], Outcome: Enum.Parse<SwapOutcome>(outcome), HasNewSettings: skipped is not null));
+        using (var service = Service())
+        {
+            service.Start();
+            await Assert.That(service.State.HasNewSettings).IsEqualTo(skipped is not null);
+            await Assert.That(service.State.Problem.ToString()).IsEqualTo(problem);
+            await service.LastCheck;
+            await PassAsync(service, TimeSpan.FromMinutes(1));
+            await Assert.That(_gitHub.Requests).IsNotEmpty();
+            await Assert.That(service.State.Problem.ToString()).IsEqualTo(problem);
+            await Assert.That(service.State.Failed).IsEqualTo(skipped);
+            await Assert.That(service.HasOffer).IsEqualTo(skipped is null);
+            await Assert.That(service.IsUntold).IsTrue();
+        }
+
+        // Nobody had the card before them: it is said again, and once more by the window when it still is not seen.
+        using (var again = Service())
+        {
+            var said = 0;
+            again.Found += (_, _) => said++;
+            again.Start();
+            await again.LastCheck;
+            await Assert.That((again.State.Problem.ToString(), said)).IsEqualTo((problem, 0));
+            await PassAsync(again, UpdateService.After);
+            await Assert.That(said).IsEqualTo(1);
+            again.ProblemShown();
+            await again.LastTold;
+            await Assert.That((again.State.Problem.ToString(), again.IsUntold)).IsEqualTo((problem, false));
+        }
+
+        using var next = Service();
+        next.Start();
+        await Assert.That(next.State.Problem).IsEqualTo(UpdateProblem.None);
+    });
+
+    private async Task<UpdateService> ReadyAsync(byte[]? zip, string? exe = null, bool isOnly = true, bool hasInstaller = true)
+    {
+        Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(Exe)!, "DevOpsDeck-1.1.0"));
+        await File.WriteAllTextAsync(Exe, "old");
+        _gitHub.Publish(_key, "1.2.0", signed: zip);
+        var service = new UpdateService(
+            new SettingsStore(_folder.File("settings.json")), new UpdateFolder(Updates), new UpdateClient(_gitHub, _time), () => _key.Key, "1.1.0", isRelease: true, "win-x64", _time, _log)
+        {
+            Swap = Swap(exe ?? Exe, isOnly, hasInstaller),
+        };
+        await service.LookNowAsync();
+        await service.DownloadAsync();
+        await Assert.That(service.State.Phase).IsEqualTo(UpdatePhase.Ready);
+        return service;
+    }
 }

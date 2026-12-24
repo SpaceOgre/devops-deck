@@ -151,23 +151,10 @@ jobs:
           $log = Join-Path $env:APPDATA 'DevOpsDeck/logs/devopsdeck.log'
           if (-not (Select-String -LiteralPath $log -SimpleMatch "DevOpsDeck $env:VERSION (release build) started" -Quiet)) { throw 'The exe has lost its ReleaseBuild mark.' }
 
-      # The csproj already keeps debug symbols out of the publish folder; *.pdb and *.dbg are dropped again here
-      # so a change there can never put 100+ MB of symbols in the download.
+      # What was published and started above, as it is.
       - name: Zip
         shell: pwsh
-        run: |
-          $name = "DevOpsDeck-$env:VERSION-win-x64"
-          $stage = Join-Path 'dist' $name
-          New-Item -ItemType Directory -Force $stage | Out-Null
-          Get-ChildItem publish/win-x64 -File | Where-Object { $_.Extension -notin '.pdb', '.dbg' } | Copy-Item -Destination $stage
-          Copy-Item LICENSE, THIRD-PARTY-NOTICES.md -Destination $stage
-          Get-ChildItem publish/win-x64 | Format-Table Name, Length
-          Compress-Archive -Path $stage -DestinationPath "dist/$name.zip" -CompressionLevel Optimal
-          $hash = (Get-FileHash "dist/$name.zip" -Algorithm SHA256).Hash.ToLowerInvariant()
-          # sha256sum format, so `sha256sum -c` checks it; on Windows compare with Get-FileHash.
-          Set-Content -Path "dist/$name.zip.sha256" -Value "$hash  $name.zip" -NoNewline -Encoding ascii
-          Remove-Item -Recurse $stage
-          Get-ChildItem dist | Format-Table Name, Length
+        run: tools/release/make-zip.ps1 -Version $env:VERSION -Published publish/win-x64 -Out dist
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -362,7 +349,7 @@ jobs:
             else
               echo "::notice::No $about: the draft gets the install text only." >&2
             fi
-            echo "Windows: download \`DevOpsDeck-$VERSION-win-x64.zip\`, extract it and run \`DevOpsDeck.exe\`; no .NET install is needed."
+            echo "Windows: download \`DevOpsDeck-$VERSION-win-x64.zip\`, extract all of it into a folder of your own and run \`DevOpsDeck.exe\`; no .NET install is needed."
             echo "The exe is not code-signed, so SmartScreen may say \"Windows protected your PC\": choose More info, then Run anyway."
             if [ -f "dist/DevOpsDeck-$VERSION-osx-arm64.zip" ]; then
               echo

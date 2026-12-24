@@ -29,6 +29,17 @@
       <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Extension)' == '.pdb'" />
     </ItemGroup>
   </Target>
+  <!-- On Windows all but the exe goes into a folder named after the version (Shared/Updates/AppFiles), so that an update
+       replaces one file. Shell/NativeLibraries loads the libraries from there. -->
+  <Target Name="PublishIntoVersionFolder" AfterTargets="RemoveNativeSymbolsFromPublish" Condition="$(RuntimeIdentifier.StartsWith('win-'))">
+    <ItemGroup>
+      <ResolvedFileToPublish Condition="'%(Extension)' == '.dll'">
+        <RelativePath>DevOpsDeck-$(Version)/%(Filename)%(Extension)</RelativePath>
+      </ResolvedFileToPublish>
+      <ResolvedFileToPublish Include="$(MSBuildThisFileDirectory)../../LICENSE" RelativePath="DevOpsDeck-$(Version)/LICENSE" CopyToPublishDirectory="PreserveNewest" />
+      <ResolvedFileToPublish Include="$(MSBuildThisFileDirectory)../../THIRD-PARTY-NOTICES.md" RelativePath="DevOpsDeck-$(Version)/THIRD-PARTY-NOTICES.md" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
   <ItemGroup>
     <PackageReference Include="Avalonia" />
     <PackageReference Include="Avalonia.Desktop" />
@@ -56,6 +67,10 @@
     <!-- The public half of the key that signs the updates; a placeholder until it is made. See docs/agents/updates.md. -->
     <EmbeddedResource Include="Shared\Updates\update-key.pem" LogicalName="updates/update-key.pem" />
   </ItemGroup>
+  <ItemGroup Condition="$(RuntimeIdentifier.StartsWith('win-'))">
+    <!-- What the exe itself is linked against comes from Windows' folder, never from beside it (Shell/NativeLibraries). -->
+    <LinkerArg Include="/DEPENDENTLOADFLAG:0x800" />
+  </ItemGroup>
   <ItemGroup>
     <!-- Native AOT: drop the TextMate grammars and themes the app never loads (about 5 MB; see the file). -->
     <IlcArg Include="--substitution:$(MSBuildThisFileDirectory)TextMateGrammars.Substitutions.xml" />
@@ -63,6 +78,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="DevOpsDeck.App.Tests" />
     <InternalsVisibleTo Include="DevOpsDeck.App.UiTests" />
+    <InternalsVisibleTo Include="DevOpsDeck.SwapApp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\DevOpsDeck.AzureDevOps\DevOpsDeck.AzureDevOps.csproj" />

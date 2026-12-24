@@ -29,7 +29,12 @@ public sealed partial class AboutSettingsViewModel(AppServices services, INaviga
             return false;
         }
 
-        services.Updates.Show(state, isFound: string.Equals(example, UpdateExamples.Message, StringComparison.OrdinalIgnoreCase));
+        services.Updates.Show(state, isFound: UpdateExamples.IsElsewhere(example) || string.Equals(example, UpdateExamples.Message, StringComparison.OrdinalIgnoreCase));
+        if (string.Equals(example, UpdateExamples.Restart, StringComparison.OrdinalIgnoreCase))
+        {
+            Updates.RestartCommand.Execute(null);
+        }
+
         return true;
     }
 
@@ -37,7 +42,9 @@ public sealed partial class AboutSettingsViewModel(AppServices services, INaviga
 
     /// <summary>Opens the log folder in the file manager (fixture mode prints which folder it would open).</summary>
     [RelayCommand]
-    private async Task OpenLogFolderAsync()
+    private Task OpenLogFolderAsync() => OpenLogAsync(services);
+
+    internal static async Task OpenLogAsync(AppServices services)
     {
         if (!await services.Folders.OpenFolderAsync(services.Paths.LogDirectory))
         {

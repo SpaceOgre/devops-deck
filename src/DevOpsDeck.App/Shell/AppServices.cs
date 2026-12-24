@@ -200,13 +200,19 @@ public sealed class AppServices
     /// <summary>New versions of the app. Without one given (tests) it is a copy built from the source, which never looks.</summary>
     internal UpdateService Updates
     {
-        get => field ??= CreateUpdates(Settings, Paths, UpdateClient.Offline(Time), isRelease: false, Time, Log);
+        get => field ??= CreateUpdates(Settings, Paths, UpdateClient.Offline(Time), isRelease: false, start: null, Time, Log);
         init;
     }
 
-    /// <summary>The updates of this copy of the app.</summary>
-    internal static UpdateService CreateUpdates(SettingsStore settings, AppPaths paths, UpdateClient client, bool isRelease, TimeProvider time, IAppLog log) =>
-        new(settings, new UpdateFolder(paths.UpdatesDirectory), client, UpdateKey.OfApp, AppVersion.Current, isRelease, UpdatePlatform.Current, time, log);
+    /// <summary>
+    /// The updates of this copy of the app. <paramref name="start"/>: this process's start; one that takes no part in updates (fixture
+    /// mode, a probe, a build from the source) never touches the program's folder.
+    /// </summary>
+    internal static UpdateService CreateUpdates(SettingsStore settings, AppPaths paths, UpdateClient client, bool isRelease, AppStart? start, TimeProvider time, IAppLog log) =>
+        new(settings, new UpdateFolder(paths.UpdatesDirectory), client, UpdateKey.OfApp, AppVersion.Current, isRelease, UpdatePlatform.Current, time, log)
+        {
+            Swap = start?.Update is null ? null : new UpdateSwap(paths.UpdatesDirectory, start.Exe, AppVersion.Current) { IsOnly = start.Instance is not null },
+        };
 
     /// <summary>
     /// Fixture mode (<c>--fixtures</c>): answers come from files, the token lives in memory and the data folder
