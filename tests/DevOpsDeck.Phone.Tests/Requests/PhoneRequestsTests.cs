@@ -117,6 +117,14 @@ public sealed class PhoneRequestsTests
         await Assert.That(callers.Select(c => c.Caller).Distinct()).IsEquivalentTo(["SendStep"]);
     }
 
+    /// <summary>What the two tests around this one rest on: a jump table in the code does not make the reader lose its place.</summary>
+    [Test]
+    public async Task A_call_after_a_switch_is_found()
+    {
+        await Assert.That(AfterASwitch.Run(3)).IsEqualTo(14);
+        await Assert.That(CallersIn(typeof(AfterASwitch).Assembly.Location, ["AfterASwitch.Called"])).IsEquivalentTo([("PhoneRequestsTests", "AfterASwitch.Called")]);
+    }
+
     /// <summary>The way to a write is a tap: only the page's own method, and nothing in the app without screens, starts one.</summary>
     [Test]
     public async Task Nothing_sends_a_comment_by_itself()
@@ -185,6 +193,28 @@ public sealed class PhoneRequestsTests
         using var network = PhoneSession.Network();
         await Assert.That(network).IsTypeOf<SocketsHttpHandler>();
         await Assert.That(((SocketsHttpHandler)network).AllowAutoRedirect).IsFalse();
+    }
+
+    private static class AfterASwitch
+    {
+        internal static int Run(int which)
+        {
+            var number = 0;
+            switch (which)
+            {
+                case 0: number = 11; break;
+                case 1: number = 7; break;
+                case 2: number = 5; break;
+                case 3: number = 13; break;
+                case 4: number = 2; break;
+                case 5: number = 17; break;
+                default: break;
+            }
+
+            return Called(number);
+        }
+
+        private static int Called(int number) => number + 1;
     }
 
     private static HashSet<string> Writes() => [.. PhoneWrites.All.Select(w => w.Request.Client)];
