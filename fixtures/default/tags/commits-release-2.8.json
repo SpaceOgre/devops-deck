@@ -1,0 +1,47 @@
+{
+  "count": 3,
+  "value": [
+    {
+      "commitId": "8a0b1c2d3e4f5061728394a5b6c7d8e9f0a1b2c3",
+      "comment": "Hotfix: do not round a paid order again",
+      "author": {
+        "name": "Robin Sample",
+        "email": "robin@example.test",
+        "date": "2026-12-14T09:02:00Z"
+      },
+      "committer": {
+        "name": "Robin Sample",
+        "email": "robin@example.test",
+        "date": "2026-12-14T09:02:00Z"
+      }
+    },
+    {
+      "commitId": "2d2fef98a3dda8ae0f827f1f83a1e5b1e07a097f",
+      "comment": "Hotfix: keep the discount of a copied order",
+      "author": {
+        "name": "Noor Sample",
+        "email": "noor@example.test",
+        "date": "2026-12-14T08:20:00Z"
+      },
+      "committer": {
+        "name": "Noor Sample",
+        "email": "noor@example.test",
+        "date": "2026-12-14T08:20:00Z"
+      }
+    },
+    {
+      "commitId": "10a94bb0429eaa3c54b3c4f9e15a7d5f8e761cab",
+      "comment": "Bump the version to 2.8.0",
+      "author": {
+        "name": "Robin Sample",
+        "email": "robin@example.test",
+        "date": "2026-12-14T06:00:00Z"
+      },
+      "committer": {
+        "name": "Robin Sample",
+        "email": "robin@example.test",
+        "date": "2026-12-14T06:00:00Z"
+      }
+    }
+  ]
+}
