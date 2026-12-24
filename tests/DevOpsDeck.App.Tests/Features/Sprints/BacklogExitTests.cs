@@ -48,6 +48,24 @@ public class BacklogExitTests
     }
 
     [Test]
+    public async Task Restart_and_update_waits_again_for_a_send_that_a_close_gave_up()
+    {
+        using var app = await App.OpenAsync();
+        var release = app.HoldWrites();
+        var exits = 0;
+        app.Shell.SendBeforeExit(() => exits++);
+        app.Test.Time.Advance(ExitGuard.ExitSendLimit);
+        await app.Shell.Exiting;
+
+        app.Shell.Exits.WaitAgain();
+        await Assert.That(app.Shell.SendBeforeExit(() => exits++)).IsTrue();
+        release.SetResult();
+        await app.Shell.Exiting;
+
+        await Assert.That((exits, app.Sent)).IsEqualTo((1, 1));
+    }
+
+    [Test]
     public async Task A_refused_send_keeps_the_app_open_with_the_failure()
     {
         using var app = await App.OpenAsync();

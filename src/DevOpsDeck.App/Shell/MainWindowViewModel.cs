@@ -29,7 +29,6 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
     private readonly ShellActions _actions;
     private readonly ItemRefusals _refusals;
     private readonly ShellCommands _commands;
-    private readonly ExitGuard _exitGuard;
     private readonly PaletteRecent _recent;
     private readonly List<string> _visited = [];
     private string? _settingsReturnPage;
@@ -91,10 +90,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
         _refusals = new ItemRefusals(registry, services);
         _actions = new ShellActions(this, registry);
         _commands = new ShellCommands(this, registry, _context, _recent, _visited, exit);
-        _exitGuard = new ExitGuard(this, () => _pageViewModels.Values, services);
+        Exits = new ExitGuard(this, () => _pageViewModels.Values, services);
         services.Access.IsHeld = () => services.Actions.IsBusy || services.Drafts.Any(d => d.Unsent is not null)
             || _pageViewModels.Values.OfType<IHoldsSend>().Any(p => p.HasUnsent);
-        _exitGuard.PropertyChanged += (_, e) => OnPropertyChanged(e);
+        Exits.PropertyChanged += (_, e) => OnPropertyChanged(e);
 
         // Pages hand it to their panels, so a link in a detail pane opens beside.
         Panes.Opener = this;
@@ -661,16 +660,18 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
     public IReadOnlyList<PaletteCommand> BuildCommands() => _commands.Build();
 
     /// <summary>What a close that has to wait says, above everything in the window (a dialog too); null otherwise.</summary>
-    public string? ExitNotice => _exitGuard.ExitNotice;
+    public string? ExitNotice => Exits.ExitNotice;
 
     /// <summary>The sending a close started (<see cref="SendBeforeExit"/>), for tests.</summary>
-    public Task Exiting => _exitGuard.Exiting;
+    public Task Exiting => Exits.Exiting;
 
     /// <inheritdoc cref="ExitGuard.AskBeforeExit"/>
-    public bool AskBeforeExit(Action exit) => _exitGuard.AskBeforeExit(exit);
+    public bool AskBeforeExit(Action exit) => Exits.AskBeforeExit(exit);
+
+    internal ExitGuard Exits { get; }
 
     /// <inheritdoc cref="ExitGuard.SendBeforeExit"/>
-    public bool SendBeforeExit(Action exit) => _exitGuard.SendBeforeExit(exit);
+    public bool SendBeforeExit(Action exit) => Exits.SendBeforeExit(exit);
 
     /// <summary>Drops the cached view models of pages tied to the connection (after connecting or disconnecting).</summary>
     public void ResetConnectionPages()

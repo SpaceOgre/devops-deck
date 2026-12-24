@@ -1,5 +1,6 @@
 using System.Net;
 using DevOpsDeck.App.Shared.Actions;
+using DevOpsDeck.App.Tests.Support;
 using DevOpsDeck.AzureDevOps;
 
 namespace DevOpsDeck.App.Tests.Shared.Actions;
@@ -45,6 +46,24 @@ public class ActionPipelineTests
         pipeline.Cancel();
         await Assert.That(await pipeline.LastRun).IsEqualTo(ActionOutcome.Cancelled);
         await Assert.That(pipeline.WhenConfirmingAsync().IsCompleted).IsFalse();
+    }
+
+    [Test]
+    public async Task What_must_not_cut_an_action_short_waits_for_the_dialog_and_the_sending()
+    {
+        var pipeline = new ActionPipeline();
+        await Assert.That(pipeline.WhenFreeAsync().IsCompleted).IsTrue();
+        var sending = new TaskCompletionSource();
+        var running = pipeline.RunAsync(Action(() => { }) with { Send = _ => sending.Task });
+        var free = pipeline.WhenFreeAsync();
+
+        pipeline.Confirm();
+        await Assert.That(free.IsCompleted).IsFalse();
+        sending.SetResult();
+        await running;
+
+        await Wait.UntilAsync(() => free.IsCompleted, "the end of the wait");
+        await Assert.That(pipeline.IsBusy).IsFalse();
     }
 
     [Test]
