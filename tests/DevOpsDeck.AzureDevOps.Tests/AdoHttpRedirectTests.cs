@@ -61,6 +61,22 @@ public class AdoHttpRedirectTests
 
         await Assert.That(error!.StatusCode).IsEqualTo(status);
         await Assert.That(server.Requests).IsEquivalentTo(["POST"]);
+        await Assert.That(error.WriteMayHaveArrived).IsFalse();
+        await Assert.That(error.Kind).IsEqualTo(AdoErrorKind.Unexpected);
+    }
+
+    [Test]
+    [Arguments("https://sign-in.example.com/_signin?realm=dev.azure.com")]
+    [Arguments("/_signin?realm=dev.azure.com")]
+    public async Task An_upload_sent_to_the_sign_in_page_asks_for_a_new_token(string location)
+    {
+        using var server = new RedirectingServer(HttpStatusCode.Redirect, location);
+        var error = await Assert.That(() => new WorkItemsClient(Http(server)).UploadAttachmentAsync("Sample Project", 4101, "a.png", "bytes"u8.ToArray()))
+            .Throws<AdoApiException>();
+
+        await Assert.That(error!.Kind).IsEqualTo(AdoErrorKind.SignInRequired);
+        await Assert.That(error.WriteMayHaveArrived).IsFalse();
+        await Assert.That(server.Requests).IsEquivalentTo(["POST"]);
     }
 
     [Test]
@@ -96,9 +112,11 @@ public class AdoHttpRedirectTests
         private readonly List<string> _requests = [];
         private readonly HttpStatusCode _status;
 
-        public RedirectingServer(HttpStatusCode status)
+        private readonly string? _location;
+
+        public RedirectingServer(HttpStatusCode status, string? location = null)
         {
-            _status = status;
+            (_status, _location) = (status, location);
             _listener.Start();
             Address = new Uri($"http://127.0.0.1:{((IPEndPoint)_listener.LocalEndpoint).Port}/");
             _ = ServeAsync();
@@ -149,7 +167,7 @@ public class AdoHttpRedirectTests
                     const string Body = """{"count":0,"value":[]}""";
                     var answer = text.Contains(" /elsewhere ", StringComparison.Ordinal)
                         ? $"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {Body.Length}\r\nConnection: close\r\n\r\n{Body}"
-                        : $"HTTP/1.1 {(int)_status} Moved\r\nLocation: {Address}elsewhere\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+                        : $"HTTP/1.1 {(int)_status} Moved\r\nLocation: {_location ?? $"{Address}elsewhere"}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
                     await stream.WriteAsync(Encoding.ASCII.GetBytes(answer));
                 }
             }

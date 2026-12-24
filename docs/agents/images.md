@@ -18,7 +18,7 @@ are shown is in [Markdown](markdown.md#markdown).
 - **The answered address is data from outside.** `AttachmentAddress` takes it only when `AdoOrganization.Owns` it (not
   widened) and it is exactly the uploaded file's, however the answer escapes it; it is written as .NET writes it. Anything
   else is not used, not asked for again, and the person is told to remove the image.
-- **A file goes to the organisation alone**: an upload follows no redirect.
+- **A file goes to the organisation alone**: an upload follows no redirect. One answered with a redirect did not arrive; one to the sign-in page is `SignInRequired`.
 - **What was typed outlives a failed upload and a refusal**: the dialog comes back, or a comment that can be a draft becomes
   one ([below](#sending)).
 - **The app stays on its connection.** Before each upload, and before the text, it checks that the connection is the one that
@@ -31,7 +31,7 @@ are shown is in [Markdown](markdown.md#markdown).
 
 | Part | What it does |
 |---|---|
-| `PrepareImage`, `ImageFormats`, `ImageHeader`, `ImageMetadata`, `ImagePlaces`, `TextImage` (Core, shared with the phone) | A file checked by its content (PNG, JPEG, GIF, WebP; never SVG), at most 20 MB and 70 million pixels (read from its header, nothing is decoded), an ASCII name no other of the text has (`image-1.png` for a screenshot), what is in it taken out; where a text shows an image |
+| `PrepareImage`, `ImageFormats`, `ImageHeader`, `ImageMetadata`, `ImagePlaces`, `TextImage` (Core, shared with the phone) | A file checked by its content (PNG, JPEG, GIF, WebP; never SVG), at most 20 MB and 70 million pixels (read from its header, nothing is decoded), an ASCII name the text does not use yet, not even in a line without its image (`image-1.png` for a screenshot), what is in it taken out; where a text shows an image |
 | `ImageTarget` | Where a text's images go: the request the dialog shows and the upload that sends it. A new place (the wiki) is a new builder here |
 | `TextImages` | One text's list, at most ten: add, remove, count, what a dialog says, the uploads and what failed. No Avalonia type |
 | `LocalImages` | The preview's images, from memory. Every other image stays a placeholder and nothing is requested |
@@ -55,7 +55,7 @@ item, and on a pull request a comment, a reply and a comment on a line.
 - The text gets `![name](name.png)` on a line of its own at the caret (at the end, when the box was never clicked into).
   × takes the image and its lines out. The change goes through the box's own editing, after `MentionDraft.Expect`, so Undo
   brings the line back, and the image with it (`TextImages` keeps the last ten removed).
-- From the paste until the file is read, Confirm and Save as draft are off.
+- From the paste until the file is read, Confirm and Save as draft are off. A clipboard that does not answer in 2 s adds nothing.
 - A line the box has no room for is refused, never cut. One over 10 MB says that the app will not show it.
 - A line that names an image file nobody added is said (`Missing`), not refused: an older text can hold one.
 

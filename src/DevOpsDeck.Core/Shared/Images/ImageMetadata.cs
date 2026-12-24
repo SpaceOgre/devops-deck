@@ -201,47 +201,37 @@ public static class ImageMetadata
     private static byte[]? Gif(ReadOnlySpan<byte> content)
     {
         var kept = new MemoryStream(content.Length);
-        var at = 13 + ColourTable(content.Slice(10, 1)[0]);
+        var at = AfterGifHeader(content);
         kept.Write(content[..at]);
         var hasPicture = false;
-        var controlAt = kept.Length; // where a frame's control starts while its frame is still to come, else the end
+        var control = 0..0; // how the next frame is drawn: written with it
         while (true)
         {
             var start = at;
-            switch (content.Slice(at, 1)[0])
+            at = content.Slice(at, 1)[0] is 0x21 or 0x2C ? AfterGifPart(content, at) : at;
+            switch (content[start])
             {
                 case 0x3B:
                     kept.WriteByte(0x3B);
                     return hasPicture ? kept.ToArray() : null;
                 case 0x2C:
-                    at += 10;
-                    at += ColourTable(content.Slice(at - 1, 1)[0]) + 1;
-                    at = AfterSubBlocks(content, at);
+                    kept.Write(content[control]);
                     kept.Write(content[start..at]);
-                    hasPicture = true;
-                    controlAt = kept.Length;
+                    (control, hasPicture) = (0..0, true);
                     break;
                 case 0x21:
-                    var label = content.Slice(at + 1, 1)[0];
-                    var data = content[(at + 2)..];
-                    at = AfterSubBlocks(content, at + 2);
+                    var label = content[start + 1];
+                    var data = content[(start + 2)..at];
 
                     // How a frame is drawn and how often the animation runs; not comments, nor other programs' data (XMP),
                     // nor a text to draw, which no viewer shows: the control before that goes with it.
-                    if (label == 0x01)
+                    if (label is 0xF9 or 0x01)
                     {
-                        kept.SetLength(controlAt);
+                        control = label == 0xF9 ? start..at : 0..0;
                     }
-
-                    if (label == 0xF9 || (label == 0xFF && (data.StartsWith("\u000BNETSCAPE2.0"u8) || data.StartsWith("\u000BANIMEXTS1.0"u8))))
+                    else if (label == 0xFF && (data.StartsWith("\u000BNETSCAPE2.0"u8) || data.StartsWith("\u000BANIMEXTS1.0"u8)))
                     {
-                        controlAt = label == 0xF9 ? kept.Length : controlAt;
                         kept.Write(content[start..at]);
-                    }
-
-                    if (label != 0xF9)
-                    {
-                        controlAt = kept.Length;
                     }
 
                     break;
@@ -249,19 +239,24 @@ public static class ImageMetadata
                     return null;
             }
         }
-
-        static int ColourTable(byte flags) => (flags & 0x80) == 0 ? 0 : 3 << ((flags & 7) + 1);
-
-        static int AfterSubBlocks(ReadOnlySpan<byte> content, int at)
-        {
-            while (content.Slice(at, 1)[0] is not 0 and var length)
-            {
-                at += length + 1;
-            }
-
-            return at + 1;
-        }
     }
+
+    /// <summary>Where a GIF's first part starts: after its screen and the screen's colours.</summary>
+    internal static int AfterGifHeader(ReadOnlySpan<byte> content) => 13 + ColourTable(content.Slice(10, 1)[0]);
+
+    /// <summary>Where the part after the one at <paramref name="at"/> starts, an extension (0x21) or a picture (0x2C).</summary>
+    internal static int AfterGifPart(ReadOnlySpan<byte> content, int at)
+    {
+        at += content[at] == 0x2C ? 11 + ColourTable(content.Slice(at + 9, 1)[0]) : 2;
+        while (content.Slice(at, 1)[0] is not 0 and var length)
+        {
+            at += length + 1;
+        }
+
+        return at + 1;
+    }
+
+    private static int ColourTable(byte flags) => (flags & 0x80) == 0 ? 0 : 3 << ((flags & 7) + 1);
 
     // RIFF: "RIFF", length, "WEBP", then chunks: name, length, data, a zero when the length is odd.
     private static byte[]? WebP(ReadOnlySpan<byte> content)

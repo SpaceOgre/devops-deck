@@ -85,6 +85,30 @@ public class EditImagesTests
     }
 
     [Test]
+    public async Task A_new_save_forgets_the_failure_of_a_text_that_is_not_in_it()
+    {
+        await using var edit = await OpenAsync();
+        var (first, second) = (edit.Form.Texts[0], edit.Form.Texts[1]);
+        var before = first.Text;
+        await first.Images.AddAsync([File("not-allowed.png")]);
+        await SaveAsync("The image could not be uploaded");
+
+        first.Text = before;
+        await second.Images.AddAsync([File("second.png")]);
+        edit.Fixtures.Capture.NoAnswer = (method, uri) => method == "POST" && uri.Contains("/wit/attachments?", StringComparison.Ordinal);
+        await SaveAsync("There was no clear answer to the upload of second.png");
+        edit.Fixtures.Capture.NoAnswer = null;
+
+        async Task SaveAsync(string failure)
+        {
+            await edit.ReviewAsync();
+            edit.Confirm();
+            await Wait.UntilAsync(
+                () => edit.Actions.Pending is not null && edit.Form.Images.Failure?.Detail.StartsWith(failure, StringComparison.Ordinal) == true, $"the form says: {failure}");
+        }
+    }
+
+    [Test]
     [Arguments(true)]
     [Arguments(false)]
     public async Task A_save_that_lost_to_another_change_or_a_deletion_says_that_the_image_is_there(bool isDeleted)

@@ -22,6 +22,9 @@ public sealed class ImageInput : ITextImageBox
     private static readonly AttachedProperty<ImageInput?> _inputProperty =
         AvaloniaProperty.RegisterAttached<ImageInput, TextBox, ImageInput?>("Input");
 
+    private static readonly TimeSpan _clipboardAnswers = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan _clipboardGives = TimeSpan.FromSeconds(10);
+
     private readonly TextBox _box;
 
     // Whether the caret stands where the person put it: not in a text shown by the app that was never clicked into.
@@ -135,24 +138,37 @@ public sealed class ImageInput : ITextImageBox
     {
         try
         {
-            return await OnClipboardAsync(clipboard) is { Count: > 0 } files && ReferenceEquals(images, _images) ? files : [];
+            return await OnClipboardAsync(clipboard.TryGetDataAsync, _clipboardAnswers) is { Count: > 0 } files && ReferenceEquals(images, _images) ? files : [];
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            // Another program holds the clipboard: as with text, nothing is pasted.
+            // Another program holds the clipboard, or does not answer: as with text, nothing is pasted.
             return [];
         }
     }
 
-    // Text always wins: a cell or a paragraph copied elsewhere comes as text and as a picture of it.
-    private static async Task<IReadOnlyList<ImageFile>> OnClipboardAsync(IClipboard clipboard)
+    /// <summary>
+    /// The images on the clipboard, none when there is text on it. Sending waits for this, so a clipboard that does not say
+    /// within <paramref name="answers"/> what it holds, or then does not give it, ends in a <see cref="TimeoutException"/>.
+    /// </summary>
+    internal static async Task<IReadOnlyList<ImageFile>> OnClipboardAsync(Func<Task<IAsyncDataTransfer?>> clipboard, TimeSpan answers)
     {
-        using var data = await clipboard.TryGetDataAsync();
+        var holdsNoText = new TaskCompletionSource();
+        var reading = ReadAsync(clipboard, holdsNoText);
+        await Task.WhenAny(reading, holdsNoText.Task).WaitAsync(answers);
+        return await reading.WaitAsync(_clipboardGives);
+    }
+
+    // Text always wins: a cell or a paragraph copied elsewhere comes as text and as a picture of it.
+    private static async Task<IReadOnlyList<ImageFile>> ReadAsync(Func<Task<IAsyncDataTransfer?>> clipboard, TaskCompletionSource holdsNoText)
+    {
+        using var data = await clipboard();
         if (data is null || !string.IsNullOrEmpty(await data.TryGetTextAsync()))
         {
             return [];
         }
 
+        holdsNoText.TrySetResult();
         if (await data.TryGetFilesAsync() is { Length: > 0 } files)
         {
             return Files(files);

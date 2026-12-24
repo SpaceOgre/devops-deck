@@ -81,8 +81,25 @@ public readonly record struct ImageHeader(int Width, int Height, int Orientation
         return header;
     }
 
-    private static ImageHeader Gif(ReadOnlySpan<byte> content) =>
-        new(BinaryPrimitives.ReadUInt16LittleEndian(content.Slice(6, 2)), BinaryPrimitives.ReadUInt16LittleEndian(content.Slice(8, 2)), 1);
+    // The screen, and every picture on it: a decoder makes room for one that is larger than the screen.
+    private static ImageHeader Gif(ReadOnlySpan<byte> content)
+    {
+        var (width, height) = (Number(content, 6), Number(content, 8));
+        for (var at = ImageMetadata.AfterGifHeader(content); content.Slice(at, 1)[0] is not 0x3B and var part;)
+        {
+            if (part == 0x2C)
+            {
+                width = Math.Max(width, Number(content, at + 1) + Number(content, at + 5));
+                height = Math.Max(height, Number(content, at + 3) + Number(content, at + 7));
+            }
+
+            at = ImageMetadata.AfterGifPart(content, at);
+        }
+
+        return new(width, height, 1);
+
+        static int Number(ReadOnlySpan<byte> content, int at) => BinaryPrimitives.ReadUInt16LittleEndian(content.Slice(at, 2));
+    }
 
     private static ImageHeader WebP(ReadOnlySpan<byte> content)
     {

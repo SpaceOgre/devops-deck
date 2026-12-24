@@ -215,7 +215,8 @@ public sealed partial class TextImages : ObservableObject
 
     private async Task<PreparedImage> PrepareAsync(ImageFile file)
     {
-        IReadOnlyList<string> taken = [.. Rows.Concat(_removed).Select(r => r.Name)];
+        // Also the names the text uses for images it does not have: a line of an older text must not get this one's address.
+        IReadOnlyList<string> taken = [.. Rows.Concat(_removed).Select(r => r.Name), .. ImagePlaces.Others(_text(), [])];
         try
         {
             return await file.ReadAsync() is { } content
@@ -449,6 +450,9 @@ public sealed partial class TextImages : ObservableObject
         ThrowIfOver(goOn);
         return WithAddresses(text);
     }
+
+    /// <summary>A new try starts: what the last one said is over.</summary>
+    public void ClearFailure() => Failure = null;
 
     /// <summary>The text itself was refused after its images were uploaded: said, and they are used by the next try.</summary>
     public void TextRefused(string text, string reason)

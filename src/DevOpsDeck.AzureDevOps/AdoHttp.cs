@@ -1121,6 +1121,11 @@ public sealed class AdoHttp
                     continue;
                 }
 
+                if (!followRedirects && (int)response.StatusCode is >= 300 and < 400)
+                {
+                    throw Redirected(response, requestPath);
+                }
+
                 try
                 {
                     return await read(response, requestPath, cancellationToken).ConfigureAwait(false);
@@ -1342,6 +1347,20 @@ public sealed class AdoHttp
         {
             return null;
         }
+    }
+
+    // A request that follows no redirect: one to the sign-in page says what following it would have shown.
+    private static AdoApiException Redirected(HttpResponseMessage response, string requestPath)
+    {
+        var to = response.Headers.Location is { } location ? location.IsAbsoluteUri ? location.AbsolutePath : location.OriginalString.Split('?', '#')[0] : string.Empty;
+        return to.Split('/').Contains("_signin", StringComparer.OrdinalIgnoreCase)
+            ? SignInRequired(response.StatusCode, requestPath)
+            : new AdoApiException(
+                AdoErrorKind.Unexpected,
+                $"Azure DevOps answered with a redirect (HTTP {(int)response.StatusCode}), which is not followed here.",
+                response.StatusCode,
+                requestPath)
+            { IsRedirectNotFollowed = true };
     }
 
     private static AdoApiException SignInRequired(HttpStatusCode status, string requestPath) =>

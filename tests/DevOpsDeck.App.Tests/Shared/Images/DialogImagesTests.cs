@@ -401,6 +401,17 @@ public class DialogImagesTests
     }
 
     [Test]
+    public async Task An_image_never_takes_a_name_the_text_already_uses()
+    {
+        await using var open = await Dialog.OnWorkItemAsync();
+        open.Actions.Comment = "![old](image-1.png)";
+        await open.AddAsync(File("image-1.png"));
+        await Assert.That(open.Images.Rows.Single().Name).IsEqualTo("image-1-2.png");
+        await Assert.That(await open.ConfirmAsync()).IsEqualTo(ActionOutcome.Sent);
+        await Assert.That(open.LastBody).Contains("![old](image-1.png)");
+    }
+
+    [Test]
     public async Task A_draft_waits_for_an_image_being_read_and_a_paste_counts_from_its_start()
     {
         await using var open = await Dialog.OnPullRequestAsync();

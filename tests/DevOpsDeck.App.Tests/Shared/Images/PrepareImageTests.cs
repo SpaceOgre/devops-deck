@@ -59,6 +59,8 @@ public class PrepareImageTests
             Sized(60_000, 60_000),
             SampleImages.Jpeg(SampleImages.Segment(0xC0, 8, 0xEA, 0x60, 0xEA, 0x60, 3)),
             [.. "GIF89a"u8, 0x60, 0xEA, 0x60, 0xEA, .. SampleImages.Gif()[10..]],
+            WithFrame(0, 0, 0xFFFF, 0xFFFF),
+            WithFrame(0xFFFF, 0xFFFF, 1, 1),
             SampleImages.WebP(SampleImages.WebPChunk("VP8X", 0, 0, 0, 0, 0x5F, 0xEA, 0, 0x5F, 0xEA, 0), SampleImages.WebPChunk("VP8L", 0x2F, 0, 0, 0, 0)),
             SampleImages.WebP(SampleImages.WebPChunk("VP8L", 0x2F, 0xFF, 0xFF, 0xFF, 0x0F)),
         ];
@@ -67,8 +69,19 @@ public class PrepareImageTests
             await Assert.That(Reason(PrepareImage.Run("big", image, []))).Contains("more than 70 million, the most an image can have.");
         }
 
+        // The largest counts, and a frame inside the screen changes nothing.
+        await Assert.That(ImageHeader.Read(WithFrame(0, 0, 4000, 3000), ImageFormat.Gif)).IsEqualTo(new ImageHeader(4000, 3000, 1));
+        await Assert.That(ImageHeader.Read(SampleImages.Gif(), ImageFormat.Gif)).IsEqualTo(new ImageHeader(1, 1, 1));
+
         await Assert.That(Reason(PrepareImage.Run("phone.png", Sized(9248, 6936), []))).IsEqualTo("taken");
         await Assert.That(Reason(PrepareImage.Run("none.png", Sized(0, 5), []))).Contains("damaged");
+    }
+
+    // A screen of 1 x 1 whose second frame stands and is as large as told.
+    private static byte[] WithFrame(int left, int top, int width, int height)
+    {
+        byte[] frame = [0x2C, .. new[] { left, top, width, height }.SelectMany(n => (byte[])[(byte)n, (byte)(n >> 8)]), 0, 2, 2, 0x44, 1, 0];
+        return [.. SampleImages.Gif()[..^1], .. frame, 0x3B];
     }
 
     // A small PNG that only says it is this large.

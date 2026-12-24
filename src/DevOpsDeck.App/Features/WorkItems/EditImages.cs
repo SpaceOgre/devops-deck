@@ -119,6 +119,12 @@ public sealed partial class EditImages : ObservableObject
     public async Task<EditedChanges> UploadAsync(EditedChanges changes, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(changes);
+        foreach (var text in _texts)
+        {
+            // Also of a text that is not part of this save any more.
+            text.Images.ClearFailure();
+        }
+
         var sent = changes.Texts;
         List<EditedText> changed = [.. Typed.Where(t => changes.Texts.ContainsKey(t.Field))];
         foreach (var text in changed)

@@ -102,6 +102,16 @@ public class ImageMetadataTests
     }
 
     [Test]
+    public async Task A_gif_s_control_goes_with_its_text_also_past_a_comment_and_stays_with_its_picture()
+    {
+        var control = GifExtension(0xF9, [0, 10, 0, 0]);
+        var other = GifExtension(0xF9, [4, 90, 0, 0]);
+        var comment = GifExtension(0xFE, _private);
+        await Assert.That(ImageMetadata.Remove(Gif(other, comment, GifExtension(0x01, new byte[12], _private), control), ImageFormat.Gif)).IsEquivalentTo(Gif(control));
+        await Assert.That(ImageMetadata.Remove(Gif(control, comment), ImageFormat.Gif)).IsEquivalentTo(Gif(control));
+    }
+
+    [Test]
     public async Task A_length_as_large_as_a_number_gets_is_a_damaged_image_and_no_error()
     {
         var png = Png();
