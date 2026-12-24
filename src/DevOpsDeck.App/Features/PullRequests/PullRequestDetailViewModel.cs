@@ -142,7 +142,7 @@ public sealed partial class PullRequestDetailViewModel : ObservableObject, IPane
         UpdateTreeColumn();
 
         // The palette's order (PullRequestActions.All); StartAction (palette, keys, --action) reads them.
-        _bound = new BoundActions<PullRequestSnapshot>(actions, () => Selected?.Snapshot, Selection.Claim);
+        _bound = new BoundActions<PullRequestSnapshot>(actions, () => Selected?.Snapshot, Selection.Claim, () => _lists.Connection);
         // The row is shown active at once, and the lists read again (also when it was no longer abandoned).
         ReactivateAction = _bound.Add(PullRequestActions.Reactivate, ReactivatePullRequest.Check, pr =>
         {
@@ -198,7 +198,7 @@ public sealed partial class PullRequestDetailViewModel : ObservableObject, IPane
         _lineBound = new BoundActions<LineCommentSubject>(actions, () =>
             IsDiffOpen && Selected?.Snapshot is { } pr && FileDiff.CommentAnchor is { } anchor
                 ? new LineCommentSubject(pr, anchor, FileDiff.LineTextOf(anchor)) { Since = FileDiff.File?.Since }
-                : null, Selection.Claim);
+                : null, Selection.Claim, () => _lists.Connection);
         CommentOnLineAction = _lineBound.Add(PullRequestActions.CommentOnLine, AddPullRequestLineComment.Check, l => AddPullRequestLineComment.Create(_lists.Connection, l, RefreshOf(Selected!), _mentions.PeopleOnly, MentionLookup()).WithDraft(Comments.Drafts.ForLine(l)));
         FileDiff.Threads.Drafts = Comments.Drafts.On;
         FileDiff.CommentAction = CommentOnLineAction;
@@ -1202,7 +1202,7 @@ public sealed partial class PullRequestDetailViewModel : ObservableObject, IPane
     /// <see cref="IPullRequestDetailHost.Opener"/> (in the browser without one).
     /// </summary>
     public Task OpenWorkItemAsync(LinkedWorkItem? item) =>
-        item is null ? Task.CompletedTask : ItemLinks.OpenAsync(_lists.Opener, item.Ref, () => OpenWorkItemInBrowserAsync(item));
+        item is null ? Task.CompletedTask : ItemLinks.OpenAsync(_lists.Opener, item.RefIn(_lists.Connection), () => OpenWorkItemInBrowserAsync(item));
 
     /// <summary>A linked work item Ctrl+clicked (or Shift+Enter on it): opens it in the browser (nothing is sent to Azure DevOps).</summary>
     public Task OpenWorkItemInBrowserAsync(LinkedWorkItem? item) =>
@@ -1216,9 +1216,9 @@ public sealed partial class PullRequestDetailViewModel : ObservableObject, IPane
     public Task OpenMentionAsync(MarkdownMention? mention) => mention switch
     {
         { Kind: MentionKind.WorkItem } when _mentions.WorkItem(mention.Id) is { } item =>
-            ItemLinks.OpenAsync(_lists.Opener, item.Ref, () => OpenMentionInBrowserAsync(mention)),
+            ItemLinks.OpenAsync(_lists.Opener, item.RefIn(_lists.Connection), () => OpenMentionInBrowserAsync(mention)),
         { Kind: MentionKind.PullRequest } when _mentions.PullRequest(mention.Id) is { } pr =>
-            ItemLinks.OpenAsync(_lists.Opener, PullRequestItemTab.RefOf(pr.Snapshot.Id), () => OpenMentionInBrowserAsync(mention)),
+            ItemLinks.OpenAsync(_lists.Opener, PullRequestItemTab.RefOf(pr.Snapshot.Id, _lists.Connection.ItemProject), () => OpenMentionInBrowserAsync(mention)),
         _ => Task.CompletedTask,
     };
 

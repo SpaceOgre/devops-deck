@@ -1,4 +1,5 @@
 using System.Globalization;
+using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.AzureDevOps;
 
@@ -45,8 +46,8 @@ public sealed class PaletteItems
                 return [PaletteItemResult.ForBrowser(uri, uri.Host, "Not connected to Azure DevOps: Enter opens it in the browser")];
             }
 
-            return ItemAddresses.Parse(connection.Organization, connection.Project, connection.ProjectId, uri) is { } address
-                ? [ForAddress(address, connection.Project)]
+            return ItemAddresses.Parse(connection, uri) is var (address, of)
+                ? [ForAddress(address, of)]
                 : [];
         }
 
@@ -104,7 +105,10 @@ public sealed class PaletteItems
     {
         ArgumentNullException.ThrowIfNull(result);
         return result.Kind?.Peek is { } peek
-            ? peek(_context, result.Id, cancellationToken)
+            ? peek(
+                _context.For(result.Ref!.Value) ?? throw new AdoApiException(AdoErrorKind.Unexpected, "Not connected to its project."),
+                result.Id,
+                cancellationToken)
             : throw new InvalidOperationException("This result has nothing to read.");
     }
 
@@ -165,7 +169,7 @@ public sealed class PaletteItems
         }
     }
 
-    private PaletteItemResult ForAddress(ItemAddress address, string project)
+    private PaletteItemResult ForAddress(ItemAddress address, ActiveConnection of)
     {
         if (address.Scope == ItemAddressScope.OtherOrganisation)
         {
@@ -175,7 +179,7 @@ public sealed class PaletteItems
         var label = address.Number is { } number ? Written(address.Kind, number) : "Azure DevOps page";
         if (address.IsOpenableItem && _registry.FindItemKind(address.Kind) is { } kind)
         {
-            return PaletteItemResult.ForItem(kind, address.Number!.Value, label, IconOf(address.Kind), address);
+            return PaletteItemResult.ForItem(kind, address.Number!.Value, label, IconOf(address.Kind), address, of.ItemProject);
         }
 
         return address.Kind switch
@@ -185,7 +189,7 @@ public sealed class PaletteItems
                     address.Uri,
                     label,
                     address.Project is { } other
-                        ? $"In project {other}, not {project}: Enter opens it in the browser"
+                        ? $"In project {other}, not {of.Project}: Enter opens it in the browser"
                         : "No project in the address: Enter opens it in the browser",
                     address),
             ItemAddressKind.Commit => PaletteItemResult.ForBrowser(address.Uri, "Commit " + address.Id![..Math.Min(8, address.Id!.Length)], "A commit has no place in the app: Enter opens it in the browser", address),

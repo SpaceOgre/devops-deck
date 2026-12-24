@@ -133,7 +133,8 @@ Every write to Azure DevOps goes through `Shared/Actions/ActionPipeline` (`AppSe
   `ApprovalActions`): the `--action` and `StartAction` name, the palette title, the button label and the shortcut;
   `ActionButton` shows one with its key hint and tooltip.
 - **On the selection** (`Shared/Actions/BoundActions`): a detail view model owns one
-  `BoundActions<TSubject>(pipeline, () => Selected?.Snapshot)` and adds each action once:
+  `BoundActions<TSubject>(pipeline, () => Selected?.Snapshot, connection: () => _lists.Connection)`
+  ([why](projects.md#items-links-and-writes)), each action added once:
   `Add(descriptor, check, create)`, where `check` is the action's typed `Check` (null: always applies, as Open in
   browser) and `create` builds its `ActionRequest` for the subject, or, async, gives null after reporting why (the
   signed-in user could not be read): nothing is sent then. Extra arguments go in the lambdas (`pr =>

@@ -20,7 +20,7 @@ public sealed class PullRequestItemTab : ItemTab<PullRequestItemTab.Read>, IPull
     private IReadOnlyList<PullRequestRowViewModel> _rows = [];
 
     public PullRequestItemTab(int id, ActiveConnection connection, AppServices services, IItemOpener? opener = null)
-        : base(RefOf(id), services?.Time!, IdText(id), IdText(id), KindIcons.PullRequest)
+        : base(RefOf(id, connection?.ItemProject), services?.Time!, IdText(id), IdText(id), KindIcons.PullRequest)
     {
         ArgumentNullException.ThrowIfNull(services);
         Opener = opener;
@@ -101,7 +101,7 @@ public sealed class PullRequestItemTab : ItemTab<PullRequestItemTab.Read>, IPull
             return;
         }
 
-        var row = new PullRequestRowViewModel(Id);
+        var row = new PullRequestRowViewModel(Id, Connection.ItemProject);
         row.Update(seen, Now);
         Title = row.Title;
 
@@ -153,7 +153,7 @@ public sealed class PullRequestItemTab : ItemTab<PullRequestItemTab.Read>, IPull
     DateTimeOffset IPullRequestDetailHost.Now => Now;
 
     /// <summary>The item reference of pull request <paramref name="id"/>.</summary>
-    public static ItemRef RefOf(int id) => new(PullRequestsFeature.ItemKind, id.ToString(CultureInfo.InvariantCulture));
+    public static ItemRef RefOf(int id, Guid? project = null) => new(PullRequestsFeature.ItemKind, id.ToString(CultureInfo.InvariantCulture)) { Project = project };
 
     /// <summary>The pull request <paramref name="id"/> when one of my lists or All active (while shown) holds it.</summary>
     public PullRequestSnapshot? Find(int id) => FindListed(Connection, id);
@@ -255,7 +255,7 @@ public sealed class PullRequestItemTab : ItemTab<PullRequestItemTab.Read>, IPull
         ItemFetchedAt = data.FetchedAt;
         if (_row is not { } row)
         {
-            row = new PullRequestRowViewModel(Id);
+            row = new PullRequestRowViewModel(Id, Connection.ItemProject);
             row.Update(data.Snapshot, now);
             row.RecordFetch(data.FetchedAt);
             if (data.Threads is not null)

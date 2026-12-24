@@ -37,7 +37,7 @@ public sealed partial class PullRequestChecks : ObservableObject
         // A check of the selected pull request: the one a row's button or the palette names, else the one under the
         // Overview's cursor (Q). After sending, the check shows queued and the list refreshes (the checks are read again).
         _bound = new BoundActions<CheckSubject>(actions, () =>
-            _pane.Selected?.Snapshot is { } pr && (_target ?? CursorCheck) is { } check ? new CheckSubject(pr, check) : null, pane.Selection.Claim);
+            _pane.Selected?.Snapshot is { } pr && (_target ?? CursorCheck) is { } check ? new CheckSubject(pr, check) : null, pane.Selection.Claim, () => _lists.Connection);
         RequeueAction = _bound.Add(PullRequestActions.RequeueCheck, RequeueCheck.Check, c =>
         {
             var row = _pane.Selected!;
@@ -96,7 +96,7 @@ public sealed partial class PullRequestChecks : ObservableObject
             ? new CheckSubject(snapshot, check) : null;
 
         await _actions.RunAsync(MakeCheckOptional.Create(_lists.Connection, new CheckSubject(pr, entry.Row), Current,
-            () => row.MarkCheckOptional(id, _lists.Now), _pane.RefreshOf(row)));
+            () => row.MarkCheckOptional(id, _lists.Now), _pane.RefreshOf(row)).On(_lists.Connection));
     }
 
     /// <summary>
@@ -211,7 +211,7 @@ public sealed partial class PullRequestChecks : ObservableObject
         var newerLinks = checks.Select((c, i) => newer[i] is { } run
             ? new CheckLink(
                 c,
-                new Shared.Items.ItemRef(Pipelines.PipelinesFeature.RunItemKind, run.Id.ToString(CultureInfo.InvariantCulture)),
+                _lists.Connection.Item(Pipelines.PipelinesFeature.RunItemKind, run.Id.ToString(CultureInfo.InvariantCulture)),
                 PipelineRunAddress.Url(_lists.Connection, run.Id),
                 $"Opens run {run.Id.ToString(CultureInfo.InvariantCulture)} beside (Shift+Enter: in the browser)")
             {

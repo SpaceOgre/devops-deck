@@ -85,7 +85,7 @@ public sealed partial class BacklogBoard
         ActionOutcome outcome;
         try
         {
-            outcome = await actions.RunAsync(NewStory.Request(form, ReadAgain));
+            outcome = await actions.RunAsync(NewStory.Request(form, ReadAgain).On(Connection));
         }
         finally
         {

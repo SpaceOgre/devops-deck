@@ -9,7 +9,7 @@ namespace DevOpsDeck.App.Features.WorkItems;
 /// One relevant sprint in the work item list, with its phase and its rows (stories, their tasks and bugs, then items
 /// that stand alone). Part of the slice's public contract. Rows are diffed in place by id.
 /// </summary>
-public sealed partial class WorkItemSprintGroup(Guid sprintId, WorkItemDetailViewModel detail) : ObservableObject
+public sealed partial class WorkItemSprintGroup(Guid sprintId, WorkItemDetailViewModel detail, Guid? project = null) : ObservableObject
 {
     public Guid SprintId { get; } = sprintId;
 
@@ -48,7 +48,7 @@ public sealed partial class WorkItemSprintGroup(Guid sprintId, WorkItemDetailVie
         var rows = new List<WorkItemRowViewModel>(section.Entries.Count);
         foreach (var entry in section.Entries)
         {
-            var row = known.GetValueOrDefault(entry.Item.Id) ?? new WorkItemRowViewModel(entry.Item.Id);
+            var row = known.GetValueOrDefault(entry.Item.Id) ?? new WorkItemRowViewModel(entry.Item.Id, project);
             row.Update(entry, sprint, list, now);
             rows.Add(row);
         }

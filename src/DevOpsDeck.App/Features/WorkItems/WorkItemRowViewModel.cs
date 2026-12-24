@@ -24,7 +24,7 @@ public enum WorkItemRowStyle
 /// One work item row: part of the slice's public contract, shown by the home page and the Sprints page. Updated in place by the list
 /// differ (<see cref="Update"/>), so selection survives a refresh.
 /// </summary>
-public sealed partial class WorkItemRowViewModel(int id) : FetchedRow, IPaneSubject
+public sealed partial class WorkItemRowViewModel(int id, Guid? project = null) : FetchedRow, IPaneSubject
 {
     public int Id { get; } = id;
 
@@ -249,7 +249,7 @@ public sealed partial class WorkItemRowViewModel(int id) : FetchedRow, IPaneSubj
     /// <summary>The type and id: <c>Task 4211</c>.</summary>
     public string Name => $"{Type} {IdText}";
 
-    Shared.Items.ItemRef IPaneSubject.Ref => WorkItemItemTab.RefOf(Id);
+    Shared.Items.ItemRef IPaneSubject.Ref => WorkItemItemTab.RefOf(Id, project);
 
     string IPaneSubject.SubjectName => Name;
 

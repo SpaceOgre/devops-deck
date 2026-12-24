@@ -160,11 +160,12 @@ public sealed class TokenAccess(Func<ActiveConnection?> current, ISnapshotStore 
 
     /// <summary>
     /// Called before the write named <paramref name="name"/> is sent; the returned action is told how it ended (null: it
-    /// was accepted). Null for a name that writes nothing. What ends after the token or the connection changed is dropped.
+    /// was accepted). Kept for <paramref name="of"/>, the project it writes to; without one, for the first. Null for a name
+    /// that writes nothing. What ends after the token or the connection changed is dropped.
     /// </summary>
-    public Action<AdoApiException?>? Track(string? name)
+    public Action<AdoApiException?>? Track(string? name, ActiveConnection? of = null)
     {
-        if (WriteScopes.For(name) is not { } write || current() is not { } connection)
+        if (WriteScopes.For(name) is not { } write || (of ?? current()) is not { } connection)
         {
             return null;
         }

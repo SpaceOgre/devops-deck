@@ -1,0 +1,204 @@
+using DevOpsDeck.App.Shared.Access;
+using DevOpsDeck.App.Shared.Connection;
+using DevOpsDeck.App.Shared.Items;
+using DevOpsDeck.App.Shared.Notifications;
+using DevOpsDeck.App.Shared.Settings;
+using DevOpsDeck.App.Shell;
+using DevOpsDeck.App.Tests.Support;
+
+namespace DevOpsDeck.App.Tests.Shell;
+
+/// <summary>Notifications of several projects: each checked and remembered apart, and a click that opens the right project's item.</summary>
+public class ProjectNotificationTests
+{
+    private sealed class FakeFeed : INotificationFeed
+    {
+        public event EventHandler<NotificationCheck>? Checked;
+
+        public bool Disposed { get; private set; }
+
+        public void Raise(params string[] ids) => Checked?.Invoke(this, new NotificationCheck(context => new NotificationResult(
+            [.. ids.Select(i => "review:" + i)],
+            [.. ids.Where(i => !context.IsSeen("review:" + i)).Select(i => new NotificationEvent(
+                NotificationKind.ReviewRequested, "review:" + i, new ItemRef("pullrequest", i), new NotificationText("Review", i), new NotificationText("Review", i), context.Now))])));
+
+        public void Dispose() => Disposed = true;
+    }
+
+    private sealed class Setup : IDisposable
+    {
+        public Setup()
+        {
+            Test = Two.Services();
+            Test.Services.Settings.Update(s => s with { Notifications = new NotificationSettings(true, NotificationKindSettings.Default, NotificationTextMode.Titles) });
+            Service = new NotificationService(
+                [new NotificationFeed(NotificationKind.ReviewRequested, "pullrequests", (of, _, _) => Track(of)) { Area = AccessArea.PullRequests }],
+                Test.Services,
+                Navigator);
+            Service.Start();
+        }
+
+        public TwoProjects Two { get; } = new();
+
+        public TestServices Test { get; }
+
+        public RecordingNavigator Navigator { get; } = new();
+
+        public NotificationService Service { get; }
+
+        public List<(ActiveConnection Of, FakeFeed Feed)> Feeds { get; } = [];
+
+        public ConnectionService Connections => Test.Services.Connection;
+
+        public List<NotificationToast> Shown => Test.Notifier.Shown;
+
+        public async Task RaiseAsync(ActiveConnection of, params string[] ids)
+        {
+            Feeds.Last(f => f.Of.Key == of.Key).Feed.Raise(ids);
+            await Service.WhenIdleAsync();
+        }
+
+        private FakeFeed Track(ActiveConnection of)
+        {
+            var feed = new FakeFeed();
+            Feeds.Add((of, feed));
+            return feed;
+        }
+
+        public void Dispose()
+        {
+            Service.Dispose();
+            Test.Dispose();
+            Two.Dispose();
+        }
+    }
+
+    [Test]
+    public async Task Each_project_has_its_own_silent_start_and_memory_and_its_toasts_name_it()
+    {
+        using var setup = new Setup();
+        var (first, second) = (setup.Connections.Projects[0], setup.Connections.Projects[1]);
+        await setup.RaiseAsync(first, "1");
+        await setup.RaiseAsync(first, "1", "2");
+        await setup.RaiseAsync(second, "2", "3");
+        await Assert.That(setup.Shown.Single().Item).IsEqualTo(new ItemRef("pullrequest", "2"));
+
+        await setup.RaiseAsync(second, "2", "3", "4");
+        await setup.RaiseAsync(first, "1", "2", "4");
+
+        await Assert.That(setup.Shown.Skip(1).Select(t => t.Item!.Value)).IsEquivalentTo([new ItemRef("pullrequest", "4") { Project = second.ProjectId }, new ItemRef("pullrequest", "4")]);
+        await Assert.That(setup.Shown.Select(t => NotificationActivation.Format(t)).Distinct().Count()).IsEqualTo(3);
+
+        // Many at once: a summary of each project, which do not replace each other in the notification centre.
+        await setup.RaiseAsync(second, [.. Enumerable.Range(10, 9).Select(i => $"{i}")]);
+        await setup.RaiseAsync(first, [.. Enumerable.Range(10, 9).Select(i => $"{i}")]);
+        var summaries = setup.Shown.TakeLast(2).ToList();
+        await Assert.That(summaries.All(t => t.Item is null)).IsTrue();
+        await Assert.That(ToastContent.Tag(summaries[0])).IsNotEqualTo(ToastContent.Tag(summaries[1]));
+    }
+
+    [Test]
+    public async Task An_added_project_is_checked_a_removed_one_stops_and_added_again_it_starts_silent()
+    {
+        using var setup = new Setup();
+        var second = setup.Connections.Projects[1];
+        await setup.RaiseAsync(second, "1");
+
+        await setup.Connections.RemoveProjectAsync(second.Key);
+        var stopped = setup.Feeds.Single(f => f.Of.Key == second.Key).Feed;
+        await Assert.That(stopped.Disposed).IsTrue();
+        stopped.Raise("1", "2");
+        await setup.Service.WhenIdleAsync();
+        await Assert.That(setup.Feeds.Count).IsEqualTo(2);
+
+        var again = setup.Connections.AddProject(TwoProjects.Saved(setup.Two.Second))!;
+        await Assert.That(setup.Feeds.Count).IsEqualTo(3);
+        await setup.RaiseAsync(again, "1", "2", "3");
+        await Assert.That(setup.Shown).IsEmpty();
+        await setup.RaiseAsync(again, "1", "2", "3", "4");
+        await Assert.That(setup.Shown.Single().Item!.Value.Id).IsEqualTo("4");
+    }
+
+    [Test]
+    public async Task Refused_in_one_project_a_kind_stops_there_only()
+    {
+        using var setup = new Setup();
+        var (first, second) = (setup.Connections.Projects[0], setup.Connections.Projects[1]);
+        await setup.RaiseAsync(first, "1");
+        await setup.RaiseAsync(second, "1");
+
+        // What is refused is kept for the first project only.
+        setup.Test.Services.Settings.Update(s => s with { Access = AccessSettings.Of(s).WithRefused([AccessArea.PullRequests], setup.Test.Time.GetUtcNow()) });
+        await setup.Service.WhenIdleAsync();
+
+        await Assert.That(setup.Feeds.Single(f => f.Of == first).Feed.Disposed).IsTrue();
+        await Assert.That(setup.Feeds.Single(f => f.Of == second).Feed.Disposed).IsFalse();
+        await setup.RaiseAsync(second, "1", "2");
+        await Assert.That(setup.Shown.Single().Item!.Value.Project).IsEqualTo(second.ProjectId);
+        await Assert.That((await setup.Test.Services.NotificationMemory.GetNotificationsAsync(first.NotificationsKey, "review-requested")).HasBaseline).IsFalse();
+    }
+
+    [Test]
+    public async Task A_click_opens_the_item_of_its_project_and_an_old_toasts_that_of_the_first()
+    {
+        using var setup = new Setup();
+        using var clicks = new Clicks(setup);
+
+        await Assert.That(clicks.Click("kind=review-requested&item=pullrequest:4821")).IsNull();
+        await Assert.That(clicks.Opened.Connection).IsSameReferenceAs(setup.Connections.Primary);
+
+        await Assert.That(clicks.Click($"kind=review-requested&item=pullrequest:6101&project={setup.Two.Second.ProjectId:N}")).IsNull();
+        await Assert.That(clicks.Opened.Connection).IsSameReferenceAs(setup.Connections.Projects[1]);
+    }
+
+    [Test]
+    public async Task A_click_of_a_project_that_is_gone_says_so_and_opens_no_other_item_of_that_number()
+    {
+        using var setup = new Setup();
+        using var clicks = new Clicks(setup);
+        var second = setup.Connections.Projects[1];
+        await setup.Connections.RemoveProjectAsync(second.Key);
+
+        const string Gone = "Cannot open pullrequest:4821: its project is no longer one the app works with.";
+        await Assert.That(clicks.Click($"kind=review-requested&item=pullrequest:4821&project={second.ProjectId:N}")).IsEqualTo(Gone);
+        await Assert.That(clicks.Count).IsEqualTo(0);
+
+        // The first project was changed since the toast was shown: the same.
+        var first = setup.Connections.Primary!;
+        await setup.Connections.SaveAsync(first.Organization, "invented", second.Project, second.ProjectId, second.Team, second.TeamId, "Alex Example", DefaultFixtures.Me);
+        await Assert.That(clicks.Click($"kind=review-requested&item=pullrequest:4821&project={first.ProjectId:N}")).IsEqualTo(Gone);
+        await Assert.That(clicks.Count).IsEqualTo(0);
+    }
+
+    // The app's window behind the clicks, as at the start.
+    private sealed class Clicks : IDisposable
+    {
+        private readonly MainWindowViewModel _shell;
+        private readonly NotificationService _service;
+        private readonly NotificationClicks _clicks;
+
+        public Clicks(Setup setup)
+        {
+            var builder = new ShellBuilder();
+            DevOpsDeck.App.Shell.Features.RegisterAll(builder);
+            _shell = new MainWindowViewModel(builder.Registry, setup.Test.Services);
+            _shell.Start("pullrequests");
+            _service = new NotificationService([], setup.Test.Services, _shell);
+            _clicks = new NotificationClicks(_service, setup.Test.Log);
+            _clicks.Ready();
+        }
+
+        public int Count => _shell.SidePane.Tabs.Count;
+
+        public IItemTab Opened => _shell.SidePane.Tabs[^1].Tab;
+
+        /// <summary>Clicks a toast with these arguments; what the footer says then.</summary>
+        public string? Click(string arguments)
+        {
+            _clicks.Receive(arguments);
+            return _shell.Panes.Notice;
+        }
+
+        public void Dispose() => _service.Dispose();
+    }
+}

@@ -52,7 +52,7 @@ public sealed partial class PipelineDetailViewModel : ObservableObject, IPaneRef
         Links = new LinkCursor(OpenRunAsync, OpenRunInBrowserAsync);
         _runNew = new RunNewStarter(() => new RunNewContext(_panel.Connection, actions, _launcher, () => _panel.Opener, current, null, ReadRuns));
         _runNew.PropertyChanged += (_, _) => OnPropertyChanged(nameof(RunNewPreparing));
-        _bound = new BoundActions<PipelineSummary>(actions, () => Selected?.Summary);
+        _bound = new BoundActions<PipelineSummary>(actions, () => Selected?.Summary, connection: () => _panel.Connection);
         RunNewAction = _bound.Add(
             PipelineListActions.RunNew,
             pipeline => PipelineListRules.CheckRunNew(pipeline, _panel.Connection.Profile),
@@ -244,7 +244,7 @@ public sealed partial class PipelineDetailViewModel : ObservableObject, IPaneRef
                 RecentRuns.Clear();
                 foreach (var build in builds)
                 {
-                    var run = new PipelineRunRowViewModel(build.Id);
+                    var run = new PipelineRunRowViewModel(build.Id, connection.ItemProject);
                     run.Update(LoadPipelineRuns.Map(build), now);
                     RecentRuns.Add(run);
                 }
@@ -275,7 +275,7 @@ public sealed partial class PipelineDetailViewModel : ObservableObject, IPaneRef
         {
             if (_panel.Opener is { } opener)
             {
-                opener.OpenBeside(PipelineRunItemTab.RefOf(run.Id));
+                opener.OpenBeside(((IPaneSubject)run).Ref);
                 return Task.CompletedTask;
             }
 

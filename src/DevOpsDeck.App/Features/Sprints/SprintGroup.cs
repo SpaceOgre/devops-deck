@@ -12,7 +12,7 @@ namespace DevOpsDeck.App.Features.Sprints;
 /// rows in it: each story and its tasks and bugs, then the items without a story. Rows are diffed in place by id.
 /// </summary>
 public sealed partial class SprintGroup(
-    Guid sprintId, RowSelection<WorkItemRowViewModel> selection, ISet<(Guid SprintId, int StoryId)> collapsed, Action<WorkItemRowViewModel> toggleStory) : ObservableObject
+    Guid sprintId, RowSelection<WorkItemRowViewModel> selection, ISet<(Guid SprintId, int StoryId)> collapsed, Action<WorkItemRowViewModel> toggleStory, Guid? project = null) : ObservableObject
 {
     private Dictionary<int, WorkItemRowViewModel> _rowsById = [];
     private ILookup<int, WorkItemRowViewModel> _children = Array.Empty<WorkItemRowViewModel>().ToLookup(row => row.Id);
@@ -51,7 +51,7 @@ public sealed partial class SprintGroup(
         foreach (var entry in section.Entries)
         {
             var id = entry.Item.Id;
-            var row = previous.GetValueOrDefault(id) ?? Rows.FirstOrDefault(r => r.Id == id) ?? new WorkItemRowViewModel(id);
+            var row = previous.GetValueOrDefault(id) ?? Rows.FirstOrDefault(r => r.Id == id) ?? new WorkItemRowViewModel(id, project);
             row.Update(entry, sprint, list, now, WorkItemRowStyle.Team);
             row.RecordFetch(fetchedAt);
             _rowsById.Add(id, row);

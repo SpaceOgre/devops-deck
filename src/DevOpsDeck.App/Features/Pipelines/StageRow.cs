@@ -87,12 +87,12 @@ public sealed record StageRow(string Name, StatusKind Status, string State, IRea
     public int JobCount { get; init; }
 
     /// <summary>The detail pane's row for a stage, with job durations to <paramref name="now"/> while they run.</summary>
-    public static StageRow From(StageSnapshot stage, DateTimeOffset now) => From(stage, (DateTimeOffset?)now);
+    public static StageRow From(StageSnapshot stage, DateTimeOffset now, Guid? project = null) => Make(stage, now, project);
 
     /// <summary>The detail pane's row for a stage.</summary>
-    public static StageRow From(StageSnapshot stage) => From(stage, null);
+    public static StageRow From(StageSnapshot stage, Guid? project = null) => Make(stage, null, project);
 
-    private static StageRow From(StageSnapshot stage, DateTimeOffset? now)
+    private static StageRow Make(StageSnapshot stage, DateTimeOffset? now, Guid? project)
     {
         ArgumentNullException.ThrowIfNull(stage);
         var check = stage.StoppedBy;
@@ -124,7 +124,7 @@ public sealed record StageRow(string Name, StatusKind Status, string State, IRea
             JobCount = stage.Jobs is null ? stage.FailedJobs.Count : shown.Count + others.Count,
             Approval = stage.WaitingApprovalId is { } approval
                 ? new ItemLinkRow(
-                    ApprovalItemTab.RefOf(approval), KindIcons.Approval, "Approval", stage.IsImplicit ? "waiting before the jobs run" : $"waiting at {stage.Name}")
+                    ApprovalItemTab.RefOf(approval, project), KindIcons.Approval, "Approval", stage.IsImplicit ? "waiting before the jobs run" : $"waiting at {stage.Name}")
                 : null,
         };
     }

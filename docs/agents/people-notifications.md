@@ -300,7 +300,7 @@ comment text, branch names, addresses or email addresses. A notification expires
 seen. Every check records every key present (notified or not). Keys not seen for 14 days (`KeepFor`) go, and at most 2000
 (`MaxKeys`) stay per connection and kind (the least recently seen go first). It survives a restart, goes with the
 connection's data (`DeleteConnectionAsync`: disconnect, another organisation, Clear stored lists), and a kind turned off
-is forgotten on every connection (`ForgetNotificationKindAsync`; also at start for every kind that is off).
+is forgotten in every project (`ForgetNotificationKindAsync`; also at start for every kind that is off).
 
 **Baseline**: the first check of a kind on a connection (first run, a kind just turned on, after Clear stored lists, on
 another organisation or [another project](projects.md#stored-keys)) records everything present and notifies nothing; the log says "Baseline set for …".
@@ -368,9 +368,9 @@ source-generated COM class (`[GeneratedComClass]`, `StrategyBasedComWrappers`); 
   the item (`pullrequest:4821`; hashed when over 64 characters), "summary" for a kind's summary, "test" for the test;
   its **group** the kind's name. Windows replaces a toast with the same tag and group, so a newer event about the same
   item replaces the older toast, and a newer summary replaces its kind's.
-- **The click's arguments** (`NotificationActivation`): `kind=<name>&item=<kind>:<id>` (a summary only the kind, the
+- **The click's arguments** (`NotificationActivation`): `kind=<name>&item=<kind>:<id>&project=<id>` (a summary only the kind, the
   test `kind=test`): no title, text, connection or address, because a toast's arguments are kept by Windows and come
-  back as untrusted text. `TryParse` accepts exactly that shape (a known kind, an item kind of lower-case letters, an id
+  back as untrusted text. `TryParse` accepts exactly that shape (a known kind, an item kind of lower-case letters, a project's id, which a toast of an older version lacks, an id
   of letters, digits and dashes, at most 200 characters, no other or repeated field) and anything else opens nothing
   (logged without the text).
 - **Registration, per user, lazy** (`NotificationRegistration`, `WindowsNotificationRegistrar`): an unpackaged app needs

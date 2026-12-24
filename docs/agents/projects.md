@@ -21,7 +21,7 @@ organisation: states, areas, iterations and repositories differ per project.
 
 ## Adding and removing a project
 
-`ConnectionService` holds them: `Session`, `Projects` (`Primary` first) and `Now(connection)`, a project's connection as it is
+`ConnectionService` holds them: `Session`, `Projects` (`Primary` first; `OrganisationSession.Projects` is the same list for code that has a connection only) and `Now(connection)`, a project's connection as it is
 now, null once the app no longer works with it.
 
 - **`AddProject`** saves the project and puts it on the session there is. It sends nothing. **`RemoveProjectAsync`** takes it
@@ -33,6 +33,10 @@ now, null once the app no longer works with it.
   project had since the last deletion, as they share one `StoredLifetime`. One replaced by a token, a team, a profile or
   another project may still be reading, perhaps for the person before. What is read outside a sync
   source gives `Ended` to the store with what it writes (`DailyList`, `WorkItemStatesCache`): a write is before the deletion or not at all, and who asked still gets the answer.
+- **What is open of a removed project closes** (`RemovedProjects`, on `ProjectsChanged`): its tabs, also in the main area, its rows
+  in the palette's Recent, and an open palette. It would go on reading, and store again what was deleted. A dialog on it
+  closes; text in it is saved as a draft where a draft can hold it, else the dialog stays to copy from and sends nothing
+  (`RemovedProject`). A work item's fields being edited are not asked about: the step that lets a person remove a project does.
 - **What the removal of one project leaves**: its comment drafts and viewed marks, which Disconnect does delete; and what the
   token was seen to do, and the choices kept for the project in the settings, as Disconnect does. Disconnect removes every project.
 - **A new session takes every project along**: a profile applied and Clear stored lists make all connections again on one
@@ -57,11 +61,39 @@ now, null once the app no longer works with it.
 - **A dialog that asks for the connection as it is now** asks `ConnectionService.Now` with its own. It sends only while that
   has the transport (and for a deploy the profile) it was opened with, so a project added meanwhile stops nothing, and a
   new token or a removed project does (`SecondProjectTests`).
-- **Left, to be changed before a second project is shown**: `PlanBoard`, `PlanReviewSend` and `DeploymentsViewModel` compare their
-  connection with `Primary` and would send or show nothing for another project; `TokenAccess` keeps a write under the
-  primary project; notifications follow the primary project only.
 - A project's profile and its id stay on one object and are not passed apart, so a deploy cannot offer another project's
   targets.
+
+## Items, links and writes
+
+- **An item names its project only when that is not the first** (`ItemRef.Project`; null is the first project's, or the app's
+  own, as a help topic). So with one project every reference, tab, toast tag and text is as before, and one without a project
+  from an older version is found. As text it is `workitem:4102@{project id without dashes}`, which `--action open-beside:` takes. Make one with `ActiveConnection.Item`, or the kind's `RefOf` and `ActiveConnection.ItemProject`;
+  `ItemProjectSourceTests` finds one made without.
+- **Opening one**: `FeatureContext.For` gives the item's own connection (`ConnectionService.Of`), or nothing when its project is
+  gone: then the footer says so. Never fall back to the first project, where the same number may be another item.
+- **An address** (`ItemAddresses.Parse` with the connection of where it stands) is an item only on the organisation's own host
+  and of a project the app works with, by name or id. Any other goes to the browser as before. `ActiveConnection.Beside` is
+  the other project by name or id.
+- **A write names its project** (`ActionRequest.Connection`, from `BoundActions` or `ActionRequest.On`) and is made with that
+  connection's clients. The pipeline refuses it, and its Undo, once the project is removed; another first project meanwhile
+  changes nothing. `TokenAccess` keeps what was seen for that project. A work item is written by its number alone, which is
+  the organisation's: its address names no project.
+- **Notifications** are checked, remembered and forgotten per project (`NotificationService`). A toast carries its project, so
+  one whose project is gone since opens nothing and the footer says why. An older version opens nothing for a newer toast.
+
+## What showing several projects starts from
+
+- **All projects' lists**: for each of `ConnectionService.Projects` take the lease the page takes for one
+  (`ConnectionShared<T>`, `XxxLists.Acquire(connection, sync)`), again on `ProjectsChanged`. Every lease is requests of its own:
+  with one project they are as before.
+- **A row says its project**: `IPaneSubject.Ref` has it in `ItemRef.Project`, and its lists' `Connection` has the name. Row
+  view models take it when they are made (`project`); keys of rows of several projects need it too, as a run and an approval
+  of two projects may be sorted side by side.
+- **Ready to use, shown nowhere yet**: `ActionRequest.Connection` (the dialog can name the project), `NotificationToast.OtherProject`
+  (the toast can), `SavedProject.Follow`, and `ActionPipeline`'s refusal for a removed project.
+- **Still for the first project only**: the pages and the rail, home's blocks, a number typed and the search in the palette,
+  a summary toast's click, refused access (`AccessKeeper`), Settings (its profile editor), and the choices kept per page. An address of a project not worked with opens in the browser with no offer to add it.
 
 ## Stored keys
 

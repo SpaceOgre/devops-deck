@@ -1,4 +1,5 @@
 using System.Globalization;
+using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.AzureDevOps;
 
 namespace DevOpsDeck.App.Shared.Items;
@@ -99,17 +100,12 @@ public static class ItemAddresses
     public static ItemAddress? Parse(AdoOrganization organisation, string project, Guid projectId, string? text)
     {
         ArgumentNullException.ThrowIfNull(organisation);
-        var trimmed = text?.Trim() ?? string.Empty;
-        if (trimmed.Length == 0
-            || trimmed.Any(char.IsWhiteSpace)
-            || !Uri.TryCreate(trimmed, UriKind.Absolute, out var uri)
-            || (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp))
-        {
-            return null;
-        }
-
-        return Parse(organisation, project, projectId, uri);
+        return Parse(organisation, project, projectId, AddressOf(text));
     }
+
+    // A text that is one absolute address and nothing else.
+    private static Uri? AddressOf(string? text) =>
+        text?.Trim() is { Length: > 0 } trimmed && !trimmed.Any(char.IsWhiteSpace) && Uri.TryCreate(trimmed, UriKind.Absolute, out var uri) ? uri : null;
 
     /// <summary>Parses an absolute address (a link's <see cref="Uri"/>); null for a relative one or another scheme.</summary>
     public static ItemAddress? Parse(AdoOrganization organisation, string project, Guid projectId, Uri? uri)
@@ -171,6 +167,32 @@ public static class ItemAddresses
             File = kind == ItemAddressKind.PullRequest && query.TryGetValue("path", out var file) && file.Length > 0 ? file : null,
             FilesSection = kind == ItemAddressKind.PullRequest && query.TryGetValue("_a", out var section) && Is(section, "files"),
         };
+    }
+
+    /// <inheritdoc cref="Parse(ActiveConnection, Uri?)"/>
+    public static (ItemAddress Address, ActiveConnection Of)? Parse(ActiveConnection own, string? text) => Parse(own, AddressOf(text));
+
+    /// <summary>
+    /// The address and the connection its item is read with: <paramref name="own"/>'s (where the link was met), or that of
+    /// another project the app works with, named by the address with its name or id. For any other project
+    /// <see cref="ItemAddress.IsOpenableItem"/> is false and the connection is <paramref name="own"/>. Null when it is no address.
+    /// </summary>
+    public static (ItemAddress Address, ActiveConnection Of)? Parse(ActiveConnection own, Uri? uri)
+    {
+        ArgumentNullException.ThrowIfNull(own);
+        if (Parse(own.Organization, own.Project, own.ProjectId, uri) is not { } address)
+        {
+            return null;
+        }
+
+        if (address is { Scope: ItemAddressScope.OtherProject, Project: { } named }
+            && own.Beside(named) is { } other
+            && Parse(other.Organization, other.Project, other.ProjectId, uri) is { } inOther)
+        {
+            return (inOther, other);
+        }
+
+        return (address, own);
     }
 
     /// <summary>An id as Azure DevOps writes it: 1 to <see cref="MaxIdDigits"/> ASCII digits, above 0; else null.</summary>

@@ -96,7 +96,7 @@ public sealed partial class DeploymentsViewModel : ObservableObject, IPageLifecy
     private void OnSettingsChanged(object? sender, AppSettings settings)
     {
         // The settings of another connection say nothing of this one's.
-        if (_services.Connection.Primary is { } current && !ReferenceEquals(current, _connection))
+        if (_services.Connection.Primary is not null && !ReferenceEquals(_services.Connection.Now(_connection), _connection))
         {
             return;
         }

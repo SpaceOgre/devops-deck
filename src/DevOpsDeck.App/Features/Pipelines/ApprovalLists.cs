@@ -157,7 +157,7 @@ public sealed partial class ApprovalLists : ConnectionList<ApprovalList>, IPipel
             approvals,
             row => row.Id,
             approval => approval.Id,
-            id => new ApprovalRowViewModel(id),
+            id => new ApprovalRowViewModel(id, Connection.ItemProject),
             (row, approval) =>
             {
                 row.Update(approval, now);
