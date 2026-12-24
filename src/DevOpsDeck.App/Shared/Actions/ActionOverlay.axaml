@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
              xmlns:a="using:DevOpsDeck.App.Shared.Actions"
+             xmlns:img="using:DevOpsDeck.App.Shared.Images"
              x:Class="DevOpsDeck.App.Shared.Actions.ActionOverlay"
              x:DataType="a:ActionPipeline">
     <Panel>
@@ -21,6 +22,7 @@
                              OffersDraft="{Binding Drafting.IsOffered}"
                              SaveDraftCommand="{Binding Drafting.SaveCommand}"
                              DraftNote="{Binding Drafting.Note}"
+                             FootNote="{Binding Imaging.Images.CountText, FallbackValue={x:Null}}"
                              Subject="{Binding PendingSubject}"
                              SubjectCode="{Binding PendingSubjectCode}"
                              Project="{Binding Pending.ShownProject, FallbackValue={x:Null}}"
@@ -54,13 +56,18 @@
                              HorizontalAlignment="Center"
                              VerticalAlignment="Top"
                              Margin="{StaticResource Inset.Dialog}">
-                <!-- The message as it will read: no images are loaded and no link opens while it is typed. -->
+                <!-- The message as it will read: only its own new images show, from this computer, and no link opens while it is typed. -->
                 <c:ConfirmDialog.Preview>
                     <Panel>
-                        <c:MarkdownView Markdown="{Binding PreviewMarkdown}" Mentions="{Binding PreviewMentions}" IsVisible="{Binding !IsPreviewEmpty}" />
+                        <c:MarkdownView Markdown="{Binding PreviewMarkdown}" Mentions="{Binding PreviewMentions}" IsVisible="{Binding !IsPreviewEmpty}"
+                                        Images="{Binding Imaging.Images.Preview, FallbackValue={x:Null}}" Addresses="{Binding Imaging.Images.Preview, FallbackValue={x:Null}}" />
                         <TextBlock Classes="muted" Text="Nothing to preview." IsVisible="{Binding IsPreviewEmpty}" />
                     </Panel>
                 </c:ConfirmDialog.Preview>
+                <!-- A message that takes images: the button, the list and what went wrong. -->
+                <c:ConfirmDialog.UnderMessage>
+                    <img:TextImagesView DataContext="{Binding Imaging.Images}" IsVisible="{Binding $parent[UserControl].((a:ActionPipeline)DataContext).Imaging.Images, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}" />
+                </c:ConfirmDialog.UnderMessage>
                 <!-- The technical block: built only while it shows, so with it off nothing of the request is in the tree. -->
                 <c:ConfirmDialog.DetailsTemplate>
                     <DataTemplate DataType="x:String">

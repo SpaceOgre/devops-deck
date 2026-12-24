@@ -7,6 +7,7 @@ using DevOpsDeck.App.Features.Sprints;
 using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Design.Controls;
 using DevOpsDeck.App.Shared.Design.Markdown;
+using DevOpsDeck.App.Shared.Images;
 using DevOpsDeck.App.Shared.Lists;
 using DevOpsDeck.App.Shared.Tags;
 using DevOpsDeck.AzureDevOps;
@@ -72,10 +73,12 @@ public sealed partial class EditWorkItemForm : ActionForm
         [
             .. EditedItem.TextFields
                 .Where(f => context.FieldNames.ContainsKey(f.Field) || changes.Texts.ContainsKey(f.Field))
-                .Select(f => new EditedText(f.Field, NameOf(f.Field, f.Name), context.FieldNames.ContainsKey(f.Field), FieldChanged)),
+                .Select(f => new EditedText(f.Field, context.FieldNames.GetValueOrDefault(f.Field) ?? f.Name, context.FieldNames.ContainsKey(f.Field), ImageTarget.ForWorkItem(context.Connection, Id, Name), FieldChanged)),
         ];
+        Images = new EditImages(Name, Texts);
         _item = kept is not null && kept.Base.Rev != context.Item.Rev ? kept.Base : context.Item;
         Show(changes);
+        Images.Take(kept?.Images);
         WasKept = kept is not null;
         if (!ReferenceEquals(_item, context.Item))
         {
@@ -133,6 +136,9 @@ public sealed partial class EditWorkItemForm : ActionForm
     /// <summary>The long texts the item's type has.</summary>
     public IReadOnlyList<EditedText> Texts { get; }
 
+    /// <summary>The images added to them.</summary>
+    public EditImages Images { get; }
+
     [ObservableProperty]
     public partial string? TitleError { get; private set; }
 
@@ -159,7 +165,7 @@ public sealed partial class EditWorkItemForm : ActionForm
     }.Against(_item);
 
     /// <summary>What to keep when the form closes without saving.</summary>
-    public KeptEdit Kept => new(_item, Changes);
+    public KeptEdit Kept => new(_item, Images.WithAddresses(Changes)) { Images = Images.Kept };
 
     public bool HasChanges => Changes.Count > 0;
 
@@ -170,23 +176,7 @@ public sealed partial class EditWorkItemForm : ActionForm
 
     public string? ConflictTitle => _theirs is null ? null : "Someone changed this item while you were writing. Your text is kept.";
 
-    public string? ConflictDetail
-    {
-        get
-        {
-            if (_theirs is not { } theirs)
-            {
-                return null;
-            }
-
-            var by = theirs.Read.GetIdentity(WorkItem.ChangedByField);
-            var mine = by?.UniqueName is { } name && string.Equals(name, _context.Me, StringComparison.OrdinalIgnoreCase);
-            var who = by is null ? string.Empty : mine ? "The last change is your own, made elsewhere. " : $"The last change is by {by.DisplayName ?? by.UniqueName}. ";
-            return who + (IsOtherType ? $"Its type is now {theirs.Type}: cancel and choose Edit again, your text is kept."
-                : TheirChanges.Count == 0 ? "No field differs, so it may be a comment."
-                : "Nothing is saved before you have seen it.");
-        }
-    }
+    public string? ConflictDetail => _theirs is { } theirs ? OtherChange.InWords(theirs, _context.Me, IsOtherType, TheirChanges.Count) : null;
 
     /// <summary>Every field that differs, also those the form does not show.</summary>
     [ObservableProperty]
@@ -331,11 +321,13 @@ public sealed partial class EditWorkItemForm : ActionForm
 
     // ---- The dialog ----
 
+    public override Task WhenCheckedAsync() => Task.WhenAll(base.WhenCheckedAsync(), Images.WhenAddedAsync());
+
     public override string ReviewText => "Review…";
 
     public override string ReviewTitle => $"Save {Name}?";
 
-    public override string ReviewConsequence => "Only what is listed is sent. It cannot be undone from the app. Azure DevOps may notify people.";
+    public override string ReviewConsequence => Images.InReview("Only what is listed is sent. It cannot be undone from the app. Azure DevOps may notify people.");
 
     public override string DryRunText => "Check (dry run)";
 
@@ -347,7 +339,7 @@ public sealed partial class EditWorkItemForm : ActionForm
 
     protected override string UnansweredMessage => "Azure DevOps did not answer the check; nothing was saved.";
 
-    protected override string? ChoicesText => $"{WordText.Count(Changes.Count, "field")} changed";
+    protected override string? ChoicesText => Images.InFoot(Changes.Count);
 
     public override string Subject => $"{Name} · {_context.Connection.Project}";
 
@@ -377,7 +369,7 @@ public sealed partial class EditWorkItemForm : ActionForm
                     ? $"{person.Name} has no sign-in name, so nothing can be assigned to them here."
                 : changes.Parent is not null && _parentReason is not null ? $"The parent cannot be changed here now: choose {ParentOf(_item)} again."
                 : changes.Count == 0 ? "Nothing is changed yet."
-                : null;
+                : Images.Problem;
         }
     }
 
@@ -396,15 +388,16 @@ public sealed partial class EditWorkItemForm : ActionForm
     [ObservableProperty]
     public partial IReadOnlyList<EditReviewRow> ReviewRows { get; private set; } = [];
 
-    private IReadOnlyList<JsonPatchOperation> Operations() => Changes.Operations(_item, _context.Connection.WorkItems.WorkItemUrl);
+    private IReadOnlyList<JsonPatchOperation> Operations(EditedChanges changes) => changes.Operations(_item, _context.Connection.WorkItems.WorkItemUrl);
 
     public override IReadOnlyList<WriteRequest> Requests =>
     [
+        .. Images.Requests,
         WriteRequest.Json(
             _context.Connection.Http,
             "PATCH",
             WorkItemsClient.WorkItemPath(Id),
-            Operations(),
+            Operations(Images.AsShown(Changes)),
             AdoJsonContext.Default.IReadOnlyListJsonPatchOperation,
             WorkItemsClient.EditQuery(validateOnly: false),
             WorkItemsClient.CreateApiVersion,
@@ -415,7 +408,7 @@ public sealed partial class EditWorkItemForm : ActionForm
     {
         try
         {
-            await _context.Connection.WorkItems.ValidateEditAsync(Id, Operations(), cancellationToken);
+            await _context.Connection.WorkItems.ValidateEditAsync(Id, Operations(Images.WithAddresses(Changes)), cancellationToken);
         }
         catch (AdoApiException ex)
         {
@@ -431,8 +424,19 @@ public sealed partial class EditWorkItemForm : ActionForm
 
     protected override async Task SendCoreAsync(CancellationToken cancellationToken)
     {
-        // What was shown and checked.
-        var operations = Operations();
+        // What was shown and checked, with the images' addresses once they are uploaded.
+        IReadOnlyList<JsonPatchOperation> operations;
+        try
+        {
+            operations = Operations(await Images.UploadAsync(Changes, cancellationToken));
+        }
+        catch (ActionFailedException) when (Images.GoesOn())
+        {
+            AsksAgain = true;
+            Back();
+            throw;
+        }
+
         WorkItem? saved = null;
         try
         {
@@ -457,14 +461,14 @@ public sealed partial class EditWorkItemForm : ActionForm
             }
 
             ShowErrors(ex);
-            throw new ActionFailedException($"Nothing was saved, and what you typed is kept: Edit opens it again. {ex.Message}", ex);
+            throw new ActionFailedException($"Nothing was saved, and what you typed is kept: Edit opens it again. {ex.Message}{Images.AfterFailure()}", ex);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             // No answer, a server error, or a cancel: it may be saved. Opening Edit again reads the item, which says.
             RequireDryRunAgain();
             throw new ActionFailedException(
-                $"It is not known whether {Name} was saved. What you typed is kept: Edit reads the item again and shows what is not saved. {(ex is AdoApiException ? ex.Message : "No answer came back.")}", ex)
+                $"It is not known whether {Name} was saved. What you typed is kept: Edit reads the item again and shows what is not saved. {(ex is AdoApiException ? ex.Message : "No answer came back.")}{Images.AfterFailure()}", ex)
             {
                 ReadAgain = true,
             };
@@ -648,8 +652,6 @@ public sealed partial class EditWorkItemForm : ActionForm
         FieldChanged();
     }
 
-    private string NameOf(string field, string name) => _context.FieldNames.GetValueOrDefault(field) ?? name;
-
     /// <summary>The item's page, for what cannot be changed here.</summary>
     [RelayCommand]
     private async Task OpenInBrowser()
@@ -675,7 +677,7 @@ public sealed partial class EditWorkItemForm : ActionForm
     /// (an id, 0 for none), <c>add-tag:</c>, <c>remove-tag:</c>, <c>description:</c>, <c>acceptance:</c> (<c>\n</c> starts a new
     /// line), and <c>preview</c>, <c>review</c>, <c>show</c> (the first long text's lines), <c>back</c>, <c>show-theirs</c>,
     /// <c>use-theirs</c> (the first field both changed), <c>keep-mine</c>,
-    /// <c>convert</c> (the first HTML text that can be asked for).
+    /// <c>convert</c> (the first HTML text that can be asked for), and what <see cref="EditImages.Fill"/> takes.
     /// </summary>
     public override bool Fill(string name)
     {
@@ -741,7 +743,7 @@ public sealed partial class EditWorkItemForm : ActionForm
             case "acceptance":
                 return Type(WorkItem.AcceptanceCriteriaField, value);
             default:
-                return false;
+                return Images.Fill(name[..colon], value);
         }
     }
 

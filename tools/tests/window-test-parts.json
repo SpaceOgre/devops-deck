@@ -54,6 +54,7 @@
     "FocusedRefreshTests",
     "FullPageDiffTests",
     "HelpBesideLayoutTests",
+    "ImageInputWindowTests",
     "JobLogWindowTests",
     "MainAreaWindowTests",
     "MentionWindowTests",

@@ -141,6 +141,7 @@ public sealed partial class WorkItemEditing(WorkItemDetailViewModel pane, IWorkI
             {
                 Mentions = (pane.Mentions as WorkItemMentions)?.PeopleOnly,
                 Saved = saved => ShowSaved(row, saved),
+                Images = { Pick = actions.Imaging.Pick, GoesOn = () => ReferenceEquals(lists.Connection, connection) },
             };
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested)

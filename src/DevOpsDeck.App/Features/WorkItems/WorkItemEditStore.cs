@@ -1,13 +1,18 @@
 using System.Runtime.CompilerServices;
 using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Connection;
+using DevOpsDeck.App.Shared.Images;
 using DevOpsDeck.App.Shared.Lists;
 using DevOpsDeck.App.Shell;
 
 namespace DevOpsDeck.App.Features.WorkItems;
 
 /// <summary>An edit closed without saving: the item as it was read, and what was changed on it.</summary>
-public sealed record KeptEdit(EditedItem Base, EditedChanges Changes);
+public sealed record KeptEdit(EditedItem Base, EditedChanges Changes)
+{
+    /// <summary>The images of its texts that were not uploaded, by field: in memory, as the text is.</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<TextImageRow>>? Images { get; init; }
+}
 
 /// <summary>
 /// What was typed in Edit forms and not saved, until the app closes: in memory only, by organisation, project and item, so

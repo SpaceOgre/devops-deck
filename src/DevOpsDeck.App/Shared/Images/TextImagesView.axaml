@@ -1,0 +1,56 @@
+<!--
+  Under a text that takes images: the button, then the images added (a small picture, the name, what becomes of it, and a
+  button that removes it), then why the last send did not go through.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:img="using:DevOpsDeck.App.Shared.Images"
+             x:Class="DevOpsDeck.App.Shared.Images.TextImagesView"
+             x:DataType="img:TextImages">
+    <StackPanel Spacing="{StaticResource Space.2}">
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.2}">
+            <Button Command="{Binding ChooseCommand}" IsVisible="{Binding CanPick}" AutomationProperties.Name="Add image">
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                    <c:GlyphIcon Data="{StaticResource Icon.FileImage}" VerticalAlignment="Center" />
+                    <TextBlock Text="Add image…" VerticalAlignment="Center" />
+                </StackPanel>
+            </Button>
+            <TextBlock Grid.Column="1" Classes="small muted" Text="or paste or drop it in the text" VerticalAlignment="Center" TextWrapping="Wrap" />
+        </Grid>
+        <TextBlock Name="RefusalText" Classes="small" Foreground="{DynamicResource Status.Failed.Foreground}" Text="{Binding Refusal}" TextWrapping="Wrap"
+                   AutomationProperties.LiveSetting="Polite" IsVisible="{Binding Refusal, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <ItemsControl ItemsSource="{Binding Rows}" IsVisible="{Binding Rows.Count}" AutomationProperties.Name="Images">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <StackPanel Spacing="{StaticResource Space.1}" />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="img:TextImageRow">
+                    <Border BorderBrush="{DynamicResource Border.Default}" BorderThickness="{StaticResource Edge.All}" CornerRadius="{StaticResource Radius.Large}"
+                            Padding="{StaticResource Inset.2}">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space.3}">
+                            <Border Width="{StaticResource Size.ImageThumbnail}" Height="{StaticResource Size.ImageThumbnail.Height}" ClipToBounds="True"
+                                    Background="{DynamicResource Surface.App}" CornerRadius="{StaticResource Radius.Small}" VerticalAlignment="Center">
+                                <img:ImageThumbnail Of="{Binding Image}" Stretch="Uniform" />
+                            </Border>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
+                                <TextBlock Classes="small muted" Text="{Binding Line}" TextWrapping="Wrap" IsVisible="{Binding !HasFailed}" />
+                                <TextBlock Classes="small" Foreground="{DynamicResource Status.Failed.Foreground}" Text="{Binding Line}" TextWrapping="Wrap"
+                                           IsVisible="{Binding HasFailed}" />
+                            </StackPanel>
+                            <Button Grid.Column="2" Classes="ghost icon" VerticalAlignment="Center"
+                                    Command="{Binding $parent[img:TextImagesView].((img:TextImages)DataContext).RemoveCommand}" CommandParameter="{Binding}"
+                                    ToolTip.Tip="Remove the image and its line in the text" AutomationProperties.Name="{Binding RemoveName}">
+                                <c:GlyphIcon Data="{StaticResource Icon.Close}" />
+                            </Button>
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <c:AttentionBox Status="Failed" Title="{Binding Failure.Title, FallbackValue={x:Null}}" Detail="{Binding Failure.Detail, FallbackValue={x:Null}}" />
+    </StackPanel>
+</UserControl>

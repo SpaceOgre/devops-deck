@@ -37,6 +37,9 @@ public sealed partial class DialogDraft : ObservableObject
     /// <summary>The dialog a save closed, until it has ended (a scripted action after it waits for that).</summary>
     internal Task? Ending { get; private set; }
 
+    /// <summary>What was typed when the dialog was last confirmed.</summary>
+    internal DraftText? LastConfirmed { get; private set; }
+
     private bool CanSave => _draft is not null && _pipeline.IsConfirming && !string.IsNullOrWhiteSpace(_pipeline.Comment);
 
     /// <summary>Keeps the message on this computer and closes the dialog (Ctrl+S).</summary>
@@ -51,9 +54,15 @@ public sealed partial class DialogDraft : ObservableObject
             return false;
         }
 
+        if (_pipeline.Imaging.Images is { ToUpload.Count: > 0 })
+        {
+            Say("A draft cannot hold images yet, so it is not saved. Send the comment, or remove the images first.");
+            return false;
+        }
+
         try
         {
-            var notice = _draft!.Save(Typed());
+            var notice = _draft!.Save(_pipeline.Imaging.WithAddresses(Typed()));
             Ending = _pipeline.LastRun;
             _pipeline.Cancel();
             _pipeline.ReportSuccess(notice);
@@ -61,18 +70,27 @@ public sealed partial class DialogDraft : ObservableObject
         }
         catch (DraftsNotSavedException ex)
         {
-            Problem = ex.Message;
-            _pipeline.WarningChanged();
+            Say(ex.Message);
             return false;
         }
     }
 
-    /// <summary>A dialog opens: its draft's text, if it edits one, with the people chosen in it.</summary>
-    internal void Open(MessageDraft? draft)
+    /// <summary>Shows <paramref name="problem"/> as the dialog's warning; null takes it away.</summary>
+    internal void Say(string? problem)
+    {
+        if (Problem != problem)
+        {
+            Problem = problem;
+            _pipeline.WarningChanged();
+        }
+    }
+
+    /// <summary>A dialog opens: <paramref name="again"/>, when it opens again with its text, else its draft's text, if it edits one, with the people chosen in it.</summary>
+    internal void Open(MessageDraft? draft, DraftText? again)
     {
         _draft = draft;
         Problem = null;
-        if (draft?.Initial is { } initial)
+        if ((again ?? draft?.Initial) is { } initial)
         {
             _pipeline.Comment = initial.Text;
             foreach (var mention in initial.Mentions)
@@ -88,7 +106,8 @@ public sealed partial class DialogDraft : ObservableObject
     /// <summary>The main button was pressed: true when it saved (or could not), so nothing is sent.</summary>
     internal bool Confirmed()
     {
-        _draft?.Typed = Typed();
+        LastConfirmed = Typed();
+        _draft?.Typed = LastConfirmed;
         if (_draft is not { IsEdit: true })
         {
             return false;

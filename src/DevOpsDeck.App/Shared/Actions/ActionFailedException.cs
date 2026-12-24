@@ -27,6 +27,12 @@ public sealed class ActionFailedException : Exception
     public bool PartWay { get; init; }
 
     /// <summary>
+    /// Whether what failed came before the action's own write (an image's upload): the refusal says nothing about the scope
+    /// that write needs.
+    /// </summary>
+    public bool IsBeforeWrite { get; init; }
+
+    /// <summary>
     /// Whether <see cref="ActionPipeline"/> runs the action's refresh after this failure too: it is not known whether the
     /// write was carried out, so the lists are read again at once.
     /// </summary>

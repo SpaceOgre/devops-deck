@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using DevOpsDeck.App.Shared.Images;
 using DevOpsDeck.App.Shared.Lists;
 using DevOpsDeck.AzureDevOps.Dtos;
 
@@ -25,14 +26,20 @@ public sealed partial class EditedText : ObservableObject
     /// <param name="field">The field's reference name.</param>
     /// <param name="name">What the type calls it.</param>
     /// <param name="isOnType">Whether the item's type has it.</param>
-    /// <param name="changed">Told when the text changed.</param>
-    public EditedText(string field, string name, bool isOnType, Action changed)
+    /// <param name="images">Where images added to it are uploaded, once the form is saved.</param>
+    /// <param name="changed">Told when the text or its images changed.</param>
+    public EditedText(string field, string name, bool isOnType, ImageTarget images, Action changed)
     {
         Field = field;
         Name = name;
         _isOnType = isOnType;
         _changed = changed;
+        Images = new TextImages(images, ImageWords.Edit, () => Text, text => Text = text);
+        Images.Changed += (_, _) => _changed();
     }
+
+    /// <summary>The images added to it, while it can be typed in.</summary>
+    public TextImages Images { get; }
 
     public string Field { get; }
 
@@ -111,6 +118,11 @@ public sealed partial class EditedText : ObservableObject
                 EditTextKind.Empty => "What you type is saved as Markdown.",
                 _ => null,
             };
+        if (mine is null)
+        {
+            Images.Clear();
+        }
+
         Text = mine ?? _now;
         OnPropertyChanged(string.Empty);
     }
@@ -150,6 +162,7 @@ public sealed partial class EditedText : ObservableObject
         (ConvertedFrom, CanType, IsPreviewing) = (null, false, false);
         ReadOnly = WorkItemText.Of(_html, "html");
         Note = OlderFormatting;
+        Images.Clear();
         Text = string.Empty;
         OnPropertyChanged(string.Empty);
         _changed();
@@ -160,6 +173,7 @@ public sealed partial class EditedText : ObservableObject
     public void Drop()
     {
         IsStranded = false;
+        Images.Clear();
         Text = _now;
         OnPropertyChanged(string.Empty);
         _changed();
@@ -171,5 +185,6 @@ public sealed partial class EditedText : ObservableObject
     [RelayCommand]
     private void ShowPreview() => IsPreviewing = true;
 
-    partial void OnTextChanged(string value) => _changed();
+    // The images follow the text first, then tell what goes for both.
+    partial void OnTextChanged(string value) => Images.TextChanged();
 }

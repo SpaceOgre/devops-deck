@@ -7,6 +7,7 @@ using DevOpsDeck.App.Shared.Checkouts;
 using DevOpsDeck.App.Shared.Claude;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Drafts;
+using DevOpsDeck.App.Shared.Images;
 using DevOpsDeck.App.Shared.Logging;
 using DevOpsDeck.App.Shared.Notifications;
 using DevOpsDeck.App.Shared.People;
@@ -54,7 +55,15 @@ public sealed class AppServices
 
     public required SyncEngine Sync { get; init; }
 
-    public required IFileDialogs Dialogs { get; init; }
+    public required IFileDialogs Dialogs
+    {
+        get;
+        init
+        {
+            field = value;
+            Actions.Imaging.Pick = () => value.PickFileAsync("Add an image", "Images", ImageFile.Patterns);
+        }
+    }
 
     /// <summary>Opens links in the browser (prints them in fixture mode).</summary>
     public required IUrlLauncher Launcher { get; init; }
