@@ -1,7 +1,5 @@
-using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Data.Converters;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -13,9 +11,6 @@ namespace DevOpsDeck.App.Features.PullRequests;
 
 public partial class FileTreeView : UserControl
 {
-    /// <summary>A row's indent: its depth times the token given as the parameter (<c>Size.FileTree.Indent</c>).</summary>
-    public static readonly IValueConverter Indent = new IndentConverter();
-
     /// <summary>The margin round the header (filter box and buttons).</summary>
     public static readonly StyledProperty<Thickness> HeaderMarginProperty =
         AvaloniaProperty.Register<FileTreeView, Thickness>(nameof(HeaderMargin));
@@ -196,14 +191,5 @@ public partial class FileTreeView : UserControl
             FocusFilter();
             e.Handled = true;
         }
-    }
-
-    private sealed class IndentConverter : IValueConverter
-    {
-        public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
-            value is int depth && parameter is double step ? Math.Max(0, depth) * step : 0d;
-
-        public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
-            throw new NotSupportedException();
     }
 }

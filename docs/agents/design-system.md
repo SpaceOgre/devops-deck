@@ -256,6 +256,7 @@ data is copied):
 | Releases | `Icon.Release` | a tag | Tags (unchanged: releases are version tags) |
 | Pipelines | `Icon.Pipelines` | an arrow down into a machine | the Pipelines item, not the rocket, which is Azure DevOps' mark for the whole Pipelines group. A pipeline run, the item, shows the same drawing everywhere: one kind, one icon |
 | Deployments | `Icon.Deployment` | a row of three boxes at the top with an arrow going up to the middle one | the Deployments item (the boxes at the top: at the bottom it is too close to the Pipelines icon) |
+| Wiki | `Icon.Wiki` | a closed book with a line of its title | the Wiki item |
 | Settings | `Icon.Settings` | two sliders | (none; ours) |
 
 Each key is the one icon of its kind wherever the app shows it, and code names it only through `Shared/Items/KindIcons`
@@ -324,7 +325,7 @@ pane may use them as they are.
   setting that takes effect at once.
 - **`Switch`**: the knob's side says which, never colour alone; its outline is `Accent.Hover` (on) or `Text.Muted` (off), which
   reach 3:1 on `Surface.App`, `Surface.Panel` and `Surface.Raised` (`TokenContrastTests`): do not put one in a hovered or selected list row.
-- **`SideMenu`** with `SideMenuItem`s (`Title`, `Icon`, `IsSelected`, `Command`) and plain headings between them: a page's
+- **`SideMenu`** with `SideMenuItem`s (`Title`, `Icon`, `IsSelected`, `Command`, and `HasNews` for a dot, the style `news`) and plain headings between them: a page's
   menu down its left side (`Size.SideMenu`), one Tab stop, Up and Down show the page at once (`ShowsOnMove`; off in a drop-down).
 - A `ghost` button with class `link` reads as a link (`Text.Accent`), also inside a data template.
 

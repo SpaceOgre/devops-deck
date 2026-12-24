@@ -7,6 +7,7 @@ using Avalonia.Styling;
 using DevOpsDeck.App.Features.Help;
 using DevOpsDeck.App.Features.Pipelines;
 using DevOpsDeck.App.Features.PullRequests;
+using DevOpsDeck.App.Features.Wiki;
 using DevOpsDeck.App.Features.WorkItems;
 using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Shell;
@@ -109,6 +110,7 @@ public partial class IconTests
         using var pullRequest = new PullRequestItemTab(4821, fixtures.Connection, test.Services);
         using var approval = new ApprovalItemTab(Guid.Parse("5a3c1e00-0000-4000-8000-00000000a132"), fixtures.Connection, test.Services);
         using var workItem = new WorkItemItemTab(4150, fixtures.Connection, test.Services);
+        using var wiki = new WikiPageItemTab(new WikiLink("Sample-Project.wiki", "/Welcome", null, null, null), fixtures.Connection, test.Services);
         using var help = new HelpTopicTab(HelpTopics.All[0], test.Services, null);
 
         var named = new (string Tab, string Icon, string Expected)[]
@@ -121,6 +123,8 @@ public partial class IconTests
             ("Pipelines page", Page("pipelines"), KindIcons.Pipelines),
             ("Pull requests page", Page(PullRequestsFeature.PageKey), KindIcons.PullRequest),
             ("Deployments page", Page("deployments"), KindIcons.Deployment),
+            ("wiki page", wiki.IconKey, KindIcons.Wiki),
+            ("Wiki page", Page("wiki"), KindIcons.Wiki),
             ("Releases page", Page("releases"), KindIcons.Release),
             ("Settings page", Page(MainWindowViewModel.SettingsPage), KindIcons.Settings),
         };

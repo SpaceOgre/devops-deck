@@ -22,7 +22,7 @@ public class PageLayoutTests
     private const string ApprovalsRead = "/_apis/pipelines/approvals";
     private const string WorkItemsRead = "/_apis/wit/wiql";
 
-    private static readonly string[] _defaultRail = ["home", "pullrequests", "mergequeue", "sprints", "releases", "pipelines", "deployments"];
+    private static readonly string[] _defaultRail = ["home", "pullrequests", "mergequeue", "sprints", "releases", "pipelines", "deployments", "wiki"];
 
     [Test]
     public async Task The_saved_order_wins_and_a_page_it_does_not_name_stands_at_its_default_place()
@@ -80,7 +80,7 @@ public class PageLayoutTests
 
         test.Services.Settings.Update(s => s with { Pages = new PageLayoutSettings(Order: ["sprints", .. _defaultRail.Where(k => k != "sprints")], Off: ["pipelines", "releases", "settings"]) });
 
-        await Assert.That(Rail(shell)).IsEquivalentTo(["sprints", "home", "pullrequests", "mergequeue", "deployments"], CollectionOrdering.Matching);
+        await Assert.That(Rail(shell)).IsEquivalentTo(["sprints", "home", "pullrequests", "mergequeue", "deployments", "wiki"], CollectionOrdering.Matching);
         await Assert.That(shell.RailBottom.Select(r => r.Key)).Contains("settings");
         var goTo = shell.BuildCommands().Select(c => c.Title).Where(t => t.StartsWith("Go to ", StringComparison.Ordinal)).ToList();
         await Assert.That(goTo.Take(3)).IsEquivalentTo(["Go to Sprints", "Go to My work", "Go to Pull requests"], CollectionOrdering.Matching);
@@ -165,10 +165,10 @@ public class PageLayoutTests
         await Assert.That(shell.StartAction("page:nowhere:off")).IsFalse();
 
         await Assert.That(pages.Pages.Select(r => r.Key)).IsEquivalentTo(
-            ["home", "pullrequests", "sprints", "mergequeue", "releases", "pipelines", "deployments"], CollectionOrdering.Matching);
+            ["home", "pullrequests", "sprints", "mergequeue", "releases", "pipelines", "deployments", "wiki"], CollectionOrdering.Matching);
         await Assert.That(pages.Blocks.Select(r => r.Key)).IsEquivalentTo(["approvals", "pullrequests", "workitems", "runs"], CollectionOrdering.Matching);
         await Assert.That(pages.SelectedStart!.Key).IsEqualTo("sprints");
-        await Assert.That(Rail(shell)).IsEquivalentTo(["home", "pullrequests", "sprints", "releases", "pipelines", "deployments"], CollectionOrdering.Matching);
+        await Assert.That(Rail(shell)).IsEquivalentTo(["home", "pullrequests", "sprints", "releases", "pipelines", "deployments", "wiki"], CollectionOrdering.Matching);
 
         await Assert.That(shell.StartAction("reset-pages")).IsTrue();
         await Assert.That(Rail(shell)).IsEquivalentTo(_defaultRail, CollectionOrdering.Matching);
@@ -338,7 +338,7 @@ public class PageLayoutTests
         shell.OpenPalette();
         await Assert.That(GoTo()).IsEquivalentTo(["Sprints", "My work", "Deployments"], CollectionOrdering.Matching);
 
-        string[] inOrder = ["Deployments", "Sprints", "My work", "Pull requests", "Merge queue"];
+        string[] inOrder = ["Deployments", "Wiki", "Sprints", "My work", "Pull requests", "Merge queue"];
         foreach (var level in new[] { "pages", "all" })
         {
             shell.OpenPalette();

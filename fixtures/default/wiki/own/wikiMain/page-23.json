@@ -1,0 +1,8 @@
+{
+  "path": "/Release notes/Invoice export - first release",
+  "order": 0,
+  "gitItemPath": "/Release-notes/Invoice-export-%2D-first-release.md",
+  "subPages": [],
+  "id": 63,
+  "content": "The export writes each invoice as one line of a CSV file.\n"
+}

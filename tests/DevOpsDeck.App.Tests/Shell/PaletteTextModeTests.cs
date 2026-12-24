@@ -184,7 +184,7 @@ public class PaletteTextModeTests
     [Arguments("https://user@dev.azure.com/fabrikam-sample/Sample%20Project/_workitems/edit/4150", "Not this connection's organisation: Enter opens it in the browser")]
     [Arguments("https://dev.azure.com/fabrikam-sample/Other%20Project/_git/orders-api/pullrequest/4821", "In project Other Project, not Sample Project: Enter opens it in the browser")]
     [Arguments("https://dev.azure.com/fabrikam-sample/Sample%20Project/_git/orders-api/commit/3a7b1d22e5f6a7b8c9d0e1f2a3b4c5d6e7f81092", "A commit has no place in the app: Enter opens it in the browser")]
-    [Arguments("https://dev.azure.com/fabrikam-sample/Sample%20Project/_wiki/wikis/Sample.wiki/12/Home", "Not an item the app opens: Enter opens it in the browser")]
+    [Arguments("https://dev.azure.com/fabrikam-sample/Sample%20Project/_wiki/wikis/Sample.wiki", "Not an item the app opens: Enter opens it in the browser")]
     public async Task An_address_the_app_does_not_open_says_why_and_reads_nothing(string link, string note)
     {
         using var fixtures = new DefaultFixtures();

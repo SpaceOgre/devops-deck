@@ -1,0 +1,19 @@
+{
+  "count": 1,
+  "value": [
+    {
+      "commitId": "8aec5878d66b39a11d6691a5c71f56ce405370a3",
+      "author": {
+        "name": "Ivo Sample",
+        "email": "someone@example.test",
+        "date": "2026-12-02T13:40:00Z"
+      },
+      "committer": {
+        "name": "Ivo Sample",
+        "email": "someone@example.test",
+        "date": "2026-12-02T13:40:00Z"
+      },
+      "comment": "Updated After-an-incident.md"
+    }
+  ]
+}

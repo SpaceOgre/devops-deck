@@ -21,7 +21,7 @@ namespace DevOpsDeck.App.UiTests.Shell;
 public class HidePanesWindowTests
 {
     private static readonly string[] _setup = ["select-pull-request:4821", "open-beside:workitem:4150"];
-    private static readonly string[] _pages = [MainWindowViewModel.HomePage, PullRequestsFeature.PageKey, MergeQueueFeature.PageKey, "sprints", "releases", "pipelines", "deployments"];
+    private static readonly string[] _pages = [MainWindowViewModel.HomePage, PullRequestsFeature.PageKey, MergeQueueFeature.PageKey, "sprints", "releases", "pipelines", "deployments", "wiki"];
     private static readonly int[] _widths = [900, 1440];
 
     [Test]

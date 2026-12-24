@@ -1,0 +1,16 @@
+{
+  "path": "/Release notes",
+  "order": 5,
+  "gitItemPath": "/Release-notes.md",
+  "subPages": [
+    {
+      "path": "/Release notes/Invoice export - first release",
+      "order": 0,
+      "gitItemPath": "/Release-notes/Invoice-export-%2D-first-release.md",
+      "subPages": []
+    }
+  ],
+  "isParentPage": true,
+  "id": 62,
+  "content": "What each release brought.\n"
+}

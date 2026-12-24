@@ -1,0 +1,57 @@
+{
+  "count": 4,
+  "value": [
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000701",
+      "name": "Sample-Project.wiki",
+      "type": "projectWiki",
+      "repositoryId": "5a3c1e00-0000-4000-8000-000000000701",
+      "mappedPath": "/",
+      "versions": [
+        {
+          "version": "wikiMain"
+        }
+      ]
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000702",
+      "name": "Orders handbook",
+      "type": "codeWiki",
+      "repositoryId": "5a3c1e00-0000-4000-8000-000000000501",
+      "mappedPath": "/handbook",
+      "versions": [
+        {
+          "version": "main"
+        },
+        {
+          "version": "release/2.8"
+        }
+      ]
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000703",
+      "name": "Team notes",
+      "type": "codeWiki",
+      "repositoryId": "5a3c1e00-0000-4000-8000-000000000501",
+      "mappedPath": "/notes",
+      "versions": [
+        {
+          "version": "main"
+        }
+      ]
+    },
+    {
+      "id": "5a3c1e00-0000-4000-8000-000000000704",
+      "name": "Old wiki",
+      "type": "codeWiki",
+      "repositoryId": "5a3c1e00-0000-4000-8000-000000000501",
+      "mappedPath": "/old",
+      "versions": [
+        {
+          "version": "main"
+        }
+      ],
+      "isDisabled": true
+    }
+  ]
+}

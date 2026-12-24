@@ -1,0 +1,25 @@
+{
+  "count": 2,
+  "value": [
+    {
+      "id": "0f3c1d7a-4f0e-4f5e-9a53-6b2f7f0c1a01",
+      "name": "Sample-Project.wiki",
+      "type": "projectWiki",
+      "projectId": "11111111-1111-1111-1111-111111111111",
+      "repositoryId": "0f3c1d7a-4f0e-4f5e-9a53-6b2f7f0c1a01",
+      "mappedPath": "/",
+      "versions": [ { "version": "wikiMain" } ],
+      "url": "https://dev.azure.com/contoso-test/_apis/wiki/wikis/0f3c1d7a-4f0e-4f5e-9a53-6b2f7f0c1a01"
+    },
+    {
+      "id": "0f3c1d7a-4f0e-4f5e-9a53-6b2f7f0c1a02",
+      "name": "Search handbook",
+      "type": "codeWiki",
+      "projectId": "11111111-1111-1111-1111-111111111111",
+      "repositoryId": "22222222-2222-2222-2222-222222222222",
+      "mappedPath": "/docs",
+      "versions": [ { "version": "main" }, { "version": "release/2.8" } ],
+      "isDisabled": true
+    }
+  ]
+}

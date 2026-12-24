@@ -11,6 +11,7 @@ namespace DevOpsDeck.App.Shared.Items;
 /// <item><c>pullrequest</c>: the pull request id (<c>4821</c>), unique in the project, so no repository is needed.</item>
 /// <item><c>workitem</c>: the work item id (<c>4102</c>), unique in the organisation.</item>
 /// <item><c>pipelinerun</c>: the run's build id (<c>9117</c>, what its address and the API take), not its run name.</item>
+/// <item><c>wikipage</c>: the wiki, the branch and the page's path or number, each escaped (<see cref="WikiLink.ItemId"/>).</item>
 /// <item><c>approval</c>: the approval's id, a GUID written as <c>D</c> (<c>a1300000-…</c>).</item>
 /// </list>
 /// <para>A connection change closes every tab. Make one of Azure DevOps with <c>ActiveConnection.Item</c>, or the kind's

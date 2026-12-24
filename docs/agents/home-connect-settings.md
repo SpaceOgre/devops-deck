@@ -119,7 +119,7 @@ The root [AGENTS.md](../../AGENTS.md) rules apply: read it first. Every `--actio
   technical-details:on|off`; the palette's "Show technical details" or "Hide technical details"; see
   [Plain words and technical details](actions.md#plain-words-and-technical-details)).
 - **Notifications**: see [Notifications](people-notifications.md#notifications).
-- **About**: the version, the data folder and the log folder with **Open** (see [Logging](platform.md#logging)).
+- **About**: the version on offer and the updates ([what the person sees](updates.md#what-the-person-sees)), the data folder and the log folder with **Open** (see [Logging](platform.md#logging)).
 
 - **Pages** (`PagesViewModel`, `PagesTabView`): "Start on" with the pages that are on, a row per page and per
   block of home (a `ReorderRow` without Remove, class `card`: a `Switch`, Move up, Move down, Alt+Up / Alt+Down), and "Reset to default" (everything on, the app's order, start on My work, the merge

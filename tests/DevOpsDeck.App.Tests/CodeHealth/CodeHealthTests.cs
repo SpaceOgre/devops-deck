@@ -80,9 +80,11 @@ public sealed partial class CodeHealthTests
         ["Pipelines"] = ["Deployments", "MyWork", "PullRequests"],
         ["PullRequests"] = ["MyWork", "Pipelines", "WorkItems"],
         ["Releases"] = ["Deployments", "Pipelines", "Sprints", "WorkItems"],
+        ["Search"] = ["Wiki"],
         ["Settings"] = ["Deployments", "Help", "MyWork", "Pipelines", "PullRequests"],
         ["Sprints"] = ["WorkItems"],
         ["WorkItems"] = ["Deployments", "MyWork", "Pipelines", "PullRequests", "Releases", "Sprints"],
+        ["Wiki"] = ["WorkItems"],
     };
 
     // Rule 8. The four files that use the shell's file dialogs and clipboard.

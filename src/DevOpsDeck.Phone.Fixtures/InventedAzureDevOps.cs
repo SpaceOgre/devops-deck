@@ -38,6 +38,12 @@ public enum Pretend
 
     /// <summary>Each answer takes twelve seconds.</summary>
     Slow,
+
+    /// <summary>No pull requests, no work items, nothing ran and nothing waits.</summary>
+    EmptyDay,
+
+    /// <summary>Every pull request of the lists four times over; a copy has no auto-complete, so some are ready to complete.</summary>
+    LongDay,
 }
 
 /// <summary>An invented organisation in a folder: its answers, its clock and what the phone is connected to in it.</summary>
@@ -137,11 +143,7 @@ public sealed class InventedAzureDevOps : IDisposable
                 case Pretend.NoTestScope when IsTest(request.RequestUri):
                     return new HttpResponseMessage(HttpStatusCode.Forbidden) { RequestMessage = request };
                 case Pretend.NoRuns when IsBuild(request.RequestUri):
-                    return new HttpResponseMessage(HttpStatusCode.OK)
-                    {
-                        RequestMessage = request,
-                        Content = new StringContent("""{"count":0,"value":[]}""", System.Text.Encoding.UTF8, "application/json"),
-                    };
+                    return Json(request, NoValues);
                 case Pretend.AskedToWait:
                     var wait = new HttpResponseMessage(HttpStatusCode.TooManyRequests) { RequestMessage = request };
                     wait.Headers.RetryAfter = new(TimeSpan.FromMinutes(5));
@@ -149,9 +151,61 @@ public sealed class InventedAzureDevOps : IDisposable
                 case Pretend.Slow:
                     await Task.Delay(TimeSpan.FromSeconds(12), cancellationToken);
                     break;
+                case Pretend.EmptyDay when EmptyAnswer(request.RequestUri) is { } empty:
+                    return Json(request, empty);
+                case Pretend.LongDay:
+                    return await LongAsync(request, cancellationToken);
             }
 
             return await base.SendAsync(request, cancellationToken);
+        }
+
+        private const string NoValues = """{"count":0,"value":[]}""";
+
+        // A copy of pull request 4817 is 104817, 204817, …: what is read about it is read about the one it copies.
+        private const int Copy = 100_000;
+
+        private static readonly System.Text.RegularExpressions.Regex _copies = new(@"(?<=/|%2F|%2f)[1-3]0(\d{4})(?![0-9A-Za-z-])", System.Text.RegularExpressions.RegexOptions.Compiled);
+
+        private static HttpResponseMessage Json(HttpRequestMessage request, string body) =>
+            new(HttpStatusCode.OK) { RequestMessage = request, Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json") };
+
+        private static string? EmptyAnswer(Uri address) =>
+            IsBuild(address) || address.AbsolutePath.Contains("/_apis/git/pullrequests", StringComparison.OrdinalIgnoreCase) ? NoValues
+            : address.AbsolutePath.EndsWith("/_apis/wit/wiql", StringComparison.OrdinalIgnoreCase) ? """{"queryType":"flat","workItems":[]}"""
+            : null;
+
+        private async Task<HttpResponseMessage> LongAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var isList = request.RequestUri!.AbsolutePath.EndsWith("/_apis/git/pullrequests", StringComparison.OrdinalIgnoreCase);
+            var asked = request.RequestUri.AbsoluteUri;
+            var copied = _copies.Replace(asked, "$1");
+            if (copied != asked)
+            {
+                request.RequestUri = new Uri(copied);
+            }
+
+            var response = await base.SendAsync(request, cancellationToken);
+            if (!isList || !response.IsSuccessStatusCode)
+            {
+                return response;
+            }
+
+            var list = System.Text.Json.Nodes.JsonNode.Parse(await response.Content.ReadAsStringAsync(cancellationToken))!;
+            var all = list["value"]!.AsArray();
+            foreach (var pr in all.ToList())
+            {
+                for (var k = 1; k <= 3; k++)
+                {
+                    var copy = pr!.DeepClone().AsObject();
+                    copy["pullRequestId"] = (int)copy["pullRequestId"]! + (k * Copy);
+                    copy.Remove("autoCompleteSetBy");
+                    all.Add((System.Text.Json.Nodes.JsonNode)copy);
+                }
+            }
+
+            list["count"] = all.Count;
+            return Json(request, list.ToJsonString());
         }
 
         private static bool IsBuild(Uri address) =>

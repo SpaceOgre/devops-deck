@@ -56,6 +56,9 @@ public sealed class MyRuns
     /// <summary>My runs that failed in the last days and that no newer run replaced, the last first.</summary>
     public Load<IReadOnlyList<RunRow>> Failed { get; }
 
+    /// <summary>The failed runs are about to be read: their read starts when the pull requests are.</summary>
+    internal bool WaitsToReadFailed { get; private set; }
+
     /// <summary>What was read, also from before; nothing of what may not be read any more.</summary>
     public IReadOnlyList<ApprovalRow> ShownApprovals => IsRefusal(Approvals) ? [] : Approvals.Value ?? [];
 
@@ -146,7 +149,10 @@ public sealed class MyRuns
 
         async Task FailedAsync()
         {
+            // It waits for the pull requests, and is being read from here on: else nothing is, for a moment.
+            WaitsToReadFailed = Reads(Failed, pulled);
             await lists;
+            WaitsToReadFailed = false;
             await ReadAsync(Failed, "failed-runs", RunRowsJsonContext.Default.IReadOnlyListRunRow, pulled, async ct =>
             {
                 var read = await LoadPipelineRuns.FailedAsync(_connection, _failed, _page.Read, _lists.OpenNow, MaxFailed, _time, ct);
@@ -188,7 +194,7 @@ public sealed class MyRuns
     private async Task ReadAsync<T>(Load<T> list, string key, JsonTypeInfo<T> type, bool pulled, Func<CancellationToken, Task<T>> read)
         where T : class
     {
-        if (_isStopped || _refusals.GetValueOrDefault(list) >= RefusalsToLeaveOut || !pulled && !list.IsDue)
+        if (!Reads(list, pulled))
         {
             return;
         }
@@ -212,6 +218,9 @@ public sealed class MyRuns
             await _store.SetAsync(_connection.CacheKey, KeyOf(key), value, at, type);
         }
     }
+
+    private bool Reads<T>(Load<T> list, bool pulled)
+        where T : class => !_isStopped && _refusals.GetValueOrDefault(list) < RefusalsToLeaveOut && (pulled || list.IsDueOnMyWork);
 
     private string KeyOf(string list) => $"phone/{list}/{_connection.ProjectId:N}";
 }

@@ -9,6 +9,7 @@ using DevOpsDeck.App.Features.Releases;
 using DevOpsDeck.App.Features.Search;
 using DevOpsDeck.App.Features.Settings;
 using DevOpsDeck.App.Features.Sprints;
+using DevOpsDeck.App.Features.Wiki;
 using DevOpsDeck.App.Features.WorkItems;
 
 namespace DevOpsDeck.App.Shell;
@@ -29,6 +30,7 @@ internal static class Features
         WorkItemsFeature.Register(shell);
         PipelinesFeature.Register(shell);
         DeploymentsFeature.Register(shell);
+        WikiFeature.Register(shell);
         ConnectFeature.Register(shell);
         SettingsFeature.Register(shell);
         HelpFeature.Register(shell);

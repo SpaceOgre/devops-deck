@@ -20,6 +20,8 @@ import shutil
 from pathlib import Path
 from urllib.parse import quote
 
+from make_wiki import Writer
+
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "fixtures" / "other-team"
 DEFAULT = ROOT / "fixtures" / "default"
@@ -467,6 +469,17 @@ def pipelines() -> None:
     answer(f"{checks}/configurations/27", write("pipelines/check-configuration.json", {"id": 27, "version": 1, "type": kind, "timeout": 4320, "resource": live}))
 
 
+def wiki() -> None:
+    writer = Writer(OUT / "wiki", "wiki", PROJECT)
+    writer.wikis([{"id": guid(0x711), "name": "Billing-Engine.wiki", "branches": ["wikiMain"], "folder": "own", "pages": {"wikiMain": {
+        "Ledger": ("How the ledger works.\n\n## Closing a month\n\nThe month is closed on its last working day. See [Rounding](/Ledger/Rounding).\n", {
+            "Rounding": ("Half a cent goes to the even one.\n\n[[_TOSP_]]\n", None),
+        }),
+        "Payments": ("A payment is matched to its invoice by the reference.\n", None),
+    }}}])
+    responses.extend(writer.answers)
+
+
 def main() -> None:
     if OUT.exists():
         shutil.rmtree(OUT)
@@ -477,6 +490,7 @@ def main() -> None:
     work_items()
     pull_requests()
     pipelines()
+    wiki()
     write("manifest.json", {
         "now": NOW,
         "connection": {"organizationUrl": ORG, "project": PROJECT, "projectId": PROJECT_ID, "team": TEAM, "teamId": TEAM_ID, "signedInAs": ALEX["displayName"]},

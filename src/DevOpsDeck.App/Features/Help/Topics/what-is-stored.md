@@ -3,13 +3,18 @@ What DevOpsDeck keeps on this computer. [Settings › About](place:settings-abou
 | What | Where |
 |---|---|
 | Your token | the system's secret store |
-| Settings, the connection and the applied team profile | `settings.json` in the data folder |
-| Stored lists, profile pictures, what the last check of the token said, files marked as viewed, what was notified | `snapshots.db` in the data folder |
+| Settings, the connection, the applied team profile and the wiki you chose | `settings.json` in the data folder |
+| Stored lists (of a wiki its name and branches, never its pages), profile pictures, what the last check of the token said, files marked as viewed, what was notified | `snapshots.db` in the data folder |
 | Draft comments on pull requests, until you publish or discard them | `drafts` in the data folder |
 | Files written for "Send to Claude", for 24 hours | `handoff` in the data folder |
+| A new version of the app you downloaded | `%LOCALAPPDATA%\DevOpsDeck\updates` on Windows |
 | The log | the log folder |
 
 The log keeps failed requests, refreshes and actions by name and status: never the token, a request or response body, a query string or comment text.
+
+## New versions
+
+A downloaded app asks GitHub once a day whether there is a new version. The request says nothing about you or your work, and your token is not sent. Turn it off in [Settings › About](place:settings-about). An app you built yourself never asks.
 
 ## Clear stored lists
 
@@ -21,4 +26,4 @@ In [Settings › Connection](place:settings-connection). The stored lists, the p
 
 ## Disconnect
 
-Removes the token, the saved organisation, project and team with the team profile, and everything that was read. Changes to the profile that you have not applied go too, and so do your draft comments: this computer has the only copy, and the dialog says how many there are. The dialog offers to export the profile first. Nothing changes in Azure DevOps: revoke the token there if you no longer need it.
+Removes the token, the saved organisation, project and team with the team profile, which wiki you chose, and everything that was read. Changes to the profile that you have not applied go too, and so do your draft comments: this computer has the only copy, and the dialog says how many there are. The dialog offers to export the profile first. Nothing changes in Azure DevOps: revoke the token there if you no longer need it.

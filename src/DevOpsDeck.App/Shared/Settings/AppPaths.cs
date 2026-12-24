@@ -9,10 +9,13 @@ public sealed class AppPaths
 {
     public const string AppFolderName = "DevOpsDeck";
 
-    public AppPaths(string dataDirectory)
+    /// <param name="dataDirectory">The per-user folder.</param>
+    /// <param name="updatesDirectory">The updates' folder; null: one in the data folder.</param>
+    public AppPaths(string dataDirectory, string? updatesDirectory = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(dataDirectory);
         DataDirectory = dataDirectory;
+        UpdatesDirectory = updatesDirectory ?? Path.Combine(dataDirectory, "updates");
     }
 
     /// <summary>The per-user folder for settings and the snapshot cache. Never holds a secret.</summary>
@@ -30,12 +33,20 @@ public sealed class AppPaths
     /// <summary>The folder of the log files (<c>devopsdeck.log</c> and the two before it).</summary>
     public string LogDirectory => Path.Combine(DataDirectory, "logs");
 
+    /// <summary>
+    /// The download of a new version. On Windows <c>%LOCALAPPDATA%/DevOpsDeck/updates</c>, outside the data folder: a roaming
+    /// profile would carry it from computer to computer.
+    /// </summary>
+    public string UpdatesDirectory { get; }
+
     /// <summary>The folder for the current user on this OS.</summary>
     public static AppPaths ForCurrentUser()
     {
         var root = OperatingSystem.IsMacOS()
             ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Application Support")
             : Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-        return new AppPaths(Path.Combine(root, AppFolderName));
+        return new AppPaths(
+            Path.Combine(root, AppFolderName),
+            OperatingSystem.IsWindows() ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), AppFolderName, "updates") : null);
     }
 }
