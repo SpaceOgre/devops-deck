@@ -127,7 +127,7 @@ public class LineReleasesTests
         await Assert.That(LineReleases.NewsOf(_v271, Tagged(9), environments, [], _coverage, _now)).IsEqualTo(RunNews.Never);
         // Tagged 6 Dec: Demo's runs read start on the 8th, so a run of it may be older than them. Before: "no deploy run".
         await Assert.That(LineReleases.NewsOf(_v271, Tagged(6), environments, [], _coverage, _now)).IsEqualTo(RunNews.OutsideRunsRead);
-        await Assert.That(ReleaseRowViewModel.RunNewsText(RunNews.OutsideRunsRead)).IsEmpty();
+        await Assert.That(ReleaseWords.RunNewsText(RunNews.OutsideRunsRead)).IsEmpty();
         // No date read, or an environment with nothing read: not known either.
         await Assert.That(LineReleases.NewsOf(_v271, null, environments, [], _coverage, _now)).IsEqualTo(RunNews.OutsideRunsRead);
         await Assert.That(LineReleases.NewsOf(_v271, Tagged(9), ["Test", "Load"], [], _coverage, _now)).IsEqualTo(RunNews.OutsideRunsRead);
@@ -142,10 +142,10 @@ public class LineReleasesTests
         string[] environments = ["Test", "Prod", "Demo"];
         // Tagged at 07:00 today, now 09:00: nothing queued yet. Before: "no deploy run".
         await Assert.That(LineReleases.NewsOf(_v280, Tagged(14, 7), environments, [], _coverage, _now)).IsEqualTo(RunNews.NotYet);
-        await Assert.That(ReleaseRowViewModel.RunNewsText(RunNews.NotYet)).IsEqualTo(" · no deploy run yet");
+        await Assert.That(ReleaseWords.RunNewsText(RunNews.NotYet)).IsEqualTo(" · no deploy run yet");
         // A day later it is never.
         await Assert.That(LineReleases.NewsOf(_v280, Tagged(13, 8), environments, [], _coverage, _now)).IsEqualTo(RunNews.Never);
-        await Assert.That(ReleaseRowViewModel.RunNewsText(RunNews.Never)).IsEqualTo(" · no deploy run");
+        await Assert.That(ReleaseWords.RunNewsText(RunNews.Never)).IsEqualTo(" · no deploy run");
     }
 
     [Test]
@@ -160,7 +160,7 @@ public class LineReleasesTests
         await Assert.That(LineReleases.Cell(_v271, "Demo", attempts, _coverage, Tagged(6))).IsEqualTo(ReleaseCellState.NotInRunsRead);
         await Assert.That(LineReleases.Cell(_v271, "Prod", [], _coverage, Tagged(6))).IsEqualTo(ReleaseCellState.NotRun);
         await Assert.That(LineReleases.Cell(_v271, "Load", [], _coverage, Tagged(9))).IsEqualTo(ReleaseCellState.NotInRunsRead);
-        await Assert.That(ReleaseCellViewModel.TextOf(ReleaseCellState.NotInRunsRead)).IsEqualTo("not in the runs read (an older one, or one that could not be read, may have deployed it)");
+        await Assert.That(ReleaseWords.TextOf(ReleaseCellState.NotInRunsRead)).IsEqualTo("not in the runs read (an older one, or one that could not be read, may have deployed it)");
         // An attempt read always counts, whatever the coverage.
         await Assert.That(LineReleases.Cell(_v270, "Demo", attempts, _coverage, Tagged(1))).IsEqualTo(ReleaseCellState.Succeeded);
     }

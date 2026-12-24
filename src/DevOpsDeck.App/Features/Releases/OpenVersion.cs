@@ -1,7 +1,6 @@
 using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shell;
-using DevOpsDeck.AzureDevOps;
 
 namespace DevOpsDeck.App.Features.Releases;
 
@@ -16,12 +15,8 @@ public static class OpenVersion
     /// <summary>The page of <paramref name="row"/>'s tag, or of its branch while it is not tagged.</summary>
     public static Uri Url(ActiveConnection connection, ReleaseRowViewModel row)
     {
-        ArgumentNullException.ThrowIfNull(connection);
         ArgumentNullException.ThrowIfNull(row);
-        var repository = connection.Profile.Versioning?.Repository
-            ?? throw new InvalidOperationException("The connection's profile has no versioning section.");
-        var version = row.Tag is { } tag ? "GT" + tag.Name : "GB" + row.Next!.Branch;
-        return new Uri($"{connection.ProjectUrl}_git/{AdoPath.Segment(repository)}?version={Uri.EscapeDataString(version)}");
+        return VersionAddress.Url(connection, row.Tag, row.Next);
     }
 
     public static ActionRequest Open(ActiveConnection connection, ReleaseRowViewModel row, IUrlLauncher launcher)
