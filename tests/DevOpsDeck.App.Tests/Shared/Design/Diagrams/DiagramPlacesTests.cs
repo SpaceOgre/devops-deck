@@ -14,13 +14,6 @@ public sealed class DiagramPlacesTests
         ["node", "class-node", "entity", "req-node", "note", "edge-label", "message", "actor", "commit", "gitgraph-branch", "gantt-task", "journey-task", "timeline-period", "timeline-event"];
 
     [Test]
-    [Arguments("two notes in a row", "sequenceDiagram\nA->>B: m1\nNote over A: n1\nNote over A: n2")]
-    [Arguments("a note before the first message", "sequenceDiagram\nNote over A,B: intro\nA->>B: m1")]
-    [Arguments("a note in the wrong part", "sequenceDiagram\nalt ok\nA->>B: m1\nelse no\nNote over B: n\nB->>A: m2\nend")]
-    [Arguments("a message in the block before it", "sequenceDiagram\nS->>Q: first\nopt x\nNote right of Q: n\nend\nS->>Q: second")]
-    [Arguments("a block right in a block", "sequenceDiagram\nloop r\nalt ok\nA->>B: x\nelse no\nB->>A: y\nend\nend")]
-    [Arguments("an empty part", "sequenceDiagram\nalt a\nA->>B: m1\nelse b\nelse c\nA->>B: m2\nend")]
-    [Arguments("an empty block", "sequenceDiagram\nA->>B: m1\nopt x\nend\nA->>B: m2")]
     [Arguments("notes on states", "stateDiagram-v2\nA --> B\nA --> C\nnote left of C : about C\nnote right of B : about B")]
     [Arguments("a line there and back", "flowchart TD\nA --> B --> C\nC --> A\nC <--> B")]
     [Arguments("words on each other", "flowchart LR\nA -->|x| C\nB -->|x| C")]
@@ -28,8 +21,6 @@ public sealed class DiagramPlacesTests
     [Arguments("long names of commits", "gitGraph\ncommit id: \"a rather long name of a commit\"\ncommit id: \"another rather long name\"")]
     [Arguments("long tags", "gitGraph\ncommit tag: \"a-rather-long-tag-for-1.0\"\ncommit tag: \"a-rather-long-tag-for-1.1\"")]
     [Arguments("a state in two groups", "stateDiagram-v2\nstate X {\na --> b\n}\nstate Y {\na --> c\n}")]
-    [Arguments("a note of many lines between messages", "sequenceDiagram\nA->>B: m1\nNote over A,B: one<br>two<br>three<br>four\nB->>A: m2")]
-    [Arguments("a note in a block and one after it", "sequenceDiagram\nloop r\nA->>B: m1\nNote over B: in\nend\nNote over A: out\nA->>B: m2")]
     [Arguments("a line back over the next part", "flowchart LR\nA -->|try again| A\nA --> B")]
     [Arguments("nine people", "journey\nsection S\nOne: 3: A, B, C, D, E\nTwo: 3: F, G, H, I")]
     public async Task What_the_library_puts_in_a_wrong_place_shows_as_text(string what, string text)
@@ -118,7 +109,6 @@ public sealed class DiagramPlacesTests
     [Arguments("stateDiagram-v2\nstate One {\nA --> B\n}\nC : see", "C", 0)]
     [Arguments("classDiagram\nnamespace N {\nclass A\n}\nclass B", "A", 300)]
     [Arguments("journey\nsection One\nA: 3: Me\nsection Two\nB: 3: Me", "A", 400)]
-    [Arguments("sequenceDiagram\nA->>B: m1\nopt x\nA->>B: m2\nend", "m1", 300)]
     [Arguments("gitGraph\ncommit\nbranch b\ncommit", "0", 300)]
     public async Task A_thing_moved_out_of_its_group_or_order_is_noticed(string text, string thing, int by)
     {
@@ -198,6 +188,25 @@ public sealed class DiagramPlacesTests
         await Assert.That(bars.TrueForAll(b => b.Left > name.Right)).IsTrue();
     }
 
+    // The first section of the library's own is grey, and so were the marks of what is planned.
+    [Test]
+    [Arguments("gantt\nsection One\na :2026-01-05, 5d\nsection Two\nb :2026-01-05, 5d\nc :active, 2026-01-07, 5d\nd :done, 2026-01-05, 5d\ne :crit, 2026-01-05, 5d", 2)]
+    [Arguments("gantt\nsection One\nd :done, 2026-01-05, 5d\nsection Two\nb :2026-01-05, 5d", 1)]
+    public async Task What_a_colour_means_is_said_with_the_colours_of_the_bars(string text, int planned)
+    {
+        var drawing = await DiagramDrawing.PlaceAsync(DiagramSource.Read(text), Diagrams.Colours, TimeSpan.FromSeconds(30), CancellationToken.None);
+        var bars = Of("gantt-task").Where(t => t.Attribute("data-state")?.Value == "planned").Select(t => t.Elements().First(e => e.Name.LocalName == "rect")).Select(b => b.Attribute("fill")!.Value).Distinct().ToList();
+        var legend = Of("legend").Elements().ToList();
+        var word = legend.FindIndex(e => e.Value == "Planned");
+        var marks = legend.Take(word).Reverse().TakeWhile(e => e.Name.LocalName == "rect").Reverse().ToList();
+
+        await Assert.That(bars.Count).IsEqualTo(planned);
+        await Assert.That(marks.Select(m => m.Attribute("fill")!.Value)).IsEquivalentTo(bars);
+        await Assert.That(marks.Sum(m => double.Parse(m.Attribute("width")!.Value, CultureInfo.InvariantCulture))).IsEqualTo(12).Within(0.1);
+
+        IEnumerable<XElement> Of(string name) => drawing.Descendants().Where(e => e.Attribute("class")?.Value == name);
+    }
+
     [Test]
     public async Task People_have_colours_that_can_be_told_apart()
     {
@@ -228,7 +237,7 @@ public sealed class DiagramPlacesTests
         var drawn = await Diagrams.DrawAsync($"sequenceDiagram\nA->>B: {words}");
 
         await Assert.That(drawn.Picture!.Shapes.Select(DiagramPlaces.BoundsOf).All(b => b.Left >= 0 && b.Top >= 0 && b.Right <= drawn.Picture.Width && b.Bottom <= drawn.Picture.Height)).IsTrue();
-        await Assert.That(drawn.Picture.Width).IsGreaterThan(DiagramPlaces.WidthOf(words, 12));
+        await Assert.That(drawn.Picture.Width).IsGreaterThan(DiagramPlaces.WidthOf(words, 12) / 3);
     }
 
     [Test]

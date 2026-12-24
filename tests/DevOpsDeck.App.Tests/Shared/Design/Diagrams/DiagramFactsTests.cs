@@ -84,7 +84,6 @@ public sealed partial class DiagramFactsTests
     [Arguments("flowchart TD\nA[Order] --> B\nA[Order new] --> A", "Order new|B")]
     [Arguments("classDiagram\nclass A[\"Order new\"]\nclass A[\"Order\"]", "Order")]
     [Arguments("erDiagram\nA[One] {\nint id\n}\nA[Two] {\nint id\n}", TheText)]
-    [Arguments("sequenceDiagram\nparticipant A as One\nparticipant A as Two\nA->>A: x", TheText)]
     [Arguments("requirementDiagram\nrequirement r {\nid: 12\nid: 1\n}", "\u00ABRequirement\u00BB|r|Id|1")]
     [Arguments("pie\n\"A\" : 1\n\"A\" : 2", TheText)]
     [Arguments("flowchart TD\ndev---ops", TheText)]

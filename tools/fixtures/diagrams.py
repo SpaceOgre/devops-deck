@@ -146,10 +146,9 @@ AS_TEXT = {
     Orders
     Billing
 """,
-    "Two notes that would lie on each other": """sequenceDiagram
+    "Work that ends without a start": """sequenceDiagram
     Customer->>Shop: Place the order
-    Note over Shop: Stock is checked
-    Note over Shop: Payment is checked
+    deactivate Shop
 """,
     "A link's end the app lacks": """graph LR
     Cart --x Order

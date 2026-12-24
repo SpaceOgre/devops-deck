@@ -5,9 +5,8 @@ namespace DevOpsDeck.App.Shared.Design.Diagrams;
 
 /// <summary>
 /// What the drawing library gets wrong that is put right in its drawing, as it is only a size, a date or room for a word: the
-/// frame around a line's words is too narrow for the app's typeface, a note is as high as one line, the frames of a sequence are
-/// as wide as its actors and not as what is in them, a Gantt chart's long names run under its bars, a long title runs under what
-/// the colours mean, and a long chart's axis says "Jan, Jan, Mar". What is still wrong after it shows as text
+/// frame around a line's words is too narrow for the app's typeface, a note is as high as one line, a Gantt chart's long names run under its bars, a long title runs under what
+/// the colours mean, which are those of no bar, and a long chart's axis says "Jan, Jan, Mar". What is still wrong after it shows as text
 /// (<see cref="DiagramLegible"/>, <see cref="DiagramPlaces"/>).
 /// </summary>
 internal static class DiagramRepairs
@@ -22,8 +21,8 @@ internal static class DiagramRepairs
     {
         Labels(drawing);
         Notes(drawing);
-        Frames(drawing);
         Legend(drawing);
+        States(drawing);
         People(drawing);
         Slices(drawing);
         Names(drawing);
@@ -33,7 +32,7 @@ internal static class DiagramRepairs
     // The frame around the words of a line, and around a commit's tag, is as wide as they are.
     private static void Labels(XElement drawing)
     {
-        foreach (var label in Of(drawing, "message").Concat(Of(drawing, "edge-label")).Concat(Of(drawing, "commit")))
+        foreach (var label in Of(drawing, "edge-label").Concat(Of(drawing, "commit")))
         {
             foreach (var box in label.Elements().Where(e => e.Name.LocalName == "rect"))
             {
@@ -85,94 +84,6 @@ internal static class DiagramRepairs
         }
     }
 
-    // Each frame holds all that stands beside it and its own headings, and a frame around a frame is wider than that one.
-    private static void Frames(XElement drawing)
-    {
-        var frames = Of(drawing, "block").Select(b => (Block: b, Box: b.Elements().First(e => e.Name.LocalName == "rect"))).OrderBy(f => Number(f.Box, "height")).ToList();
-        if (frames.Count == 0)
-        {
-            return;
-        }
-
-        var notes = Of(drawing, "note").Select(n => n.Elements().First(r => r.Name.LocalName == "rect")).ToList();
-        var bars = Of(drawing, "activation").Where(e => e.Name.LocalName == "rect").ToList();
-        var held = Of(drawing, "note").Concat(Of(drawing, "message")).SelectMany(e => e.Elements().Where(r => r.Name.LocalName == "rect")).ToList();
-        foreach (var (block, box) in frames)
-        {
-            var (left, width, top, bottom) = (Number(box, "x"), Number(box, "width"), Number(box, "y"), Number(box, "y") + Number(box, "height"));
-            var inside = held.Where(h => h != box && Number(h, "y") >= top && Number(h, "y") + Number(h, "height") <= bottom + 2).ToList();
-            held.Add(box);
-            var from = Math.Min(inside.Select(h => Number(h, "x") - Room).Append(left).Min(), left - Hidden(block, top, bars));
-            var to = Math.Max(inside.Select(h => Number(h, "x") + Number(h, "width") + Room).Append(left + width).Max(), Headings(block, from, from - left, bars));
-            Set(box, "x", from);
-            Set(box, "width", to - from);
-
-            // A note after its end begins a little above it and ends below it, where there is nothing but room.
-            var last = Of(drawing, "message").Select(Bottom).Where(y => y <= bottom).DefaultIfEmpty(bottom).Max();
-            if (notes.Where(n => Number(n, "y") + Number(n, "height") > bottom + 2).Select(n => Number(n, "y") - 3).Where(y => y < bottom && y >= last + 4).DefaultIfEmpty(bottom).Min() is var end && end < bottom)
-            {
-                Set(box, "height", end - top);
-            }
-            foreach (var part in block.Elements().Where(e => e.Name.LocalName == "line"))
-            {
-                Set(part, "x1", from);
-                Set(part, "x2", to);
-            }
-
-            // Its type stands in its corner.
-            if (from < left && block.Elements().FirstOrDefault(e => e.Name.LocalName == "path") is { } corner)
-            {
-                var text = block.Elements().First(e => e.Name.LocalName == "text");
-                corner.SetAttributeValue("d", Moved(corner.Attribute("d")!.Value, from - left));
-                Set(text, "x", Number(text, "x") + from - left);
-            }
-        }
-    }
-
-    // How far the bar of who is at work lies on a block's type.
-    private static double Hidden(XElement block, double top, List<XElement> bars)
-    {
-        var type = block.Elements().First(e => e.Name.LocalName == "text");
-        var half = DiagramPlaces.WidthOf(DiagramText.Shown(type.Value), Small, isBold: true) / 2;
-        return bars.Where(b => Number(b, "y") < top + 20 && Number(b, "y") + Number(b, "height") > top && Math.Abs(Number(b, "x") + (Number(b, "width") / 2) - Number(type, "x")) < half + (Number(b, "width") / 2))
-            .Select(b => Number(type, "x") + half + 2 - Number(b, "x")).DefaultIfEmpty(0).Max();
-    }
-
-    // Puts a block's headings beside its type and between the bars of who is at work. Gives how far to the right they reach.
-    private static double Headings(XElement block, double left, double moved, List<XElement> bars)
-    {
-        var tab = block.Elements().FirstOrDefault(e => e.Name.LocalName == "path")?.Attribute("d")?.Value.Split(' ').Select(p => p.IndexOf(',', StringComparison.Ordinal) is > 0 and var comma ? DiagramPaint.Number(p[..comma].TrimStart('M', 'L', 'Q')) : left).Max() + moved ?? left;
-        var right = left;
-        foreach (var (i, text) in block.Elements().Where(e => e.Name.LocalName == "text").Skip(1).Index())
-        {
-            // The heading of the first part stands beside the type, if it has one: the others are below a line.
-            var width = DiagramPlaces.WidthOf(DiagramText.Shown(text.Value), Normal, isBold: true);
-            var isFirst = i == 0 && !text.ElementsBeforeSelf().Any(e => e.Name.LocalName == "line");
-            var from = Math.Max(Number(text, "x") - (width / 2), (isFirst ? tab : left) + Room);
-            foreach (var bar in bars.Where(b => Number(b, "y") < Number(text, "y") + Room && Number(b, "y") + Number(b, "height") > Number(text, "y") - Room).OrderBy(b => Number(b, "x")))
-            {
-                if (Number(bar, "x") < from + width && Number(bar, "x") + Number(bar, "width") > from)
-                {
-                    from = Number(bar, "x") + Number(bar, "width") + 4;
-                }
-            }
-
-            Set(text, "x", from + (width / 2));
-            right = Math.Max(right, from + width + Room);
-        }
-
-        return right;
-    }
-
-    private static double Bottom(XElement message) => message.Elements().Max(e => e.Name.LocalName switch
-    {
-        "line" => Math.Max(Number(e, "y1"), Number(e, "y2")),
-        "rect" => Number(e, "y") + Number(e, "height"),
-        "polyline" => (e.Attribute("points")?.Value ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(p => DiagramPaint.Number(p[(p.IndexOf(',', StringComparison.Ordinal) + 1)..])).DefaultIfEmpty(0).Max(),
-        "path" => DiagramPath.Read(e.Attribute("d")?.Value ?? string.Empty).Select(p => p.Y).DefaultIfEmpty(0).Max(),
-        _ => 0,
-    });
-
     // What the colours mean stands beside a long title.
     private static void Legend(XElement drawing)
     {
@@ -181,6 +92,37 @@ internal static class DiagramRepairs
         if (legend.Count > 0 && ends.Count > 0 && ends.Max() + (2 * Room) - legend.Min(e => Number(e, "x")) is > 0 and var more)
         {
             legend.ForEach(e => Shift(e, more));
+        }
+    }
+
+    // A plan's bars have the colour of their section, and what a colour means says so: with all of them side by side.
+    private static void States(XElement drawing)
+    {
+        const int Most = 4;
+        var bars = Of(drawing, "gantt-task").ToLookup(t => t.Attribute("data-state")?.Value, t => t.Elements().First(e => e.Name.LocalName is "rect" or "polygon"));
+        foreach (var text in Of(drawing, "legend").Elements().Where(e => e.Name.LocalName == "text").ToList())
+        {
+            var colours = bars[text.Value.ToLowerInvariant()].Select(b => b.Attribute("fill")!.Value).Distinct().Take(Most).ToList();
+            if (colours.Count == 0 || text.ElementsBeforeSelf().LastOrDefault(e => e.Name.LocalName == "rect" && e.Attribute("fill")?.Value != "none") is not { } sample)
+            {
+                continue;
+            }
+
+            var width = Number(sample, "width") / colours.Count;
+            sample.ReplaceWith(colours.Index().Select(c =>
+            {
+                var part = new XElement(sample);
+                part.SetAttributeValue("fill", c.Item);
+                Set(part, "x", Number(sample, "x") + (c.Index * width));
+                Set(part, "width", width);
+                if (colours.Count > 1)
+                {
+                    Set(part, "rx", 0);
+                    Set(part, "ry", 0);
+                }
+
+                return part;
+            }));
         }
     }
 
