@@ -315,7 +315,7 @@ public class ReleasesPageTests
         await Assert.That(string.Join(" ", groups[0].Rows.Select(r => r.Name))).IsEqualTo("v2.6.8 v2.6.7 v2.6.6 v2.6.5 v2.6.4 v2.6.9");
         await Assert.That(groups[0].MoreText).IsEqualTo("Show 4 older versions");
         await Assert.That(groups[0].Count).IsEqualTo("9");
-        groups[0].ShowMoreCommand.Execute(null);
+        groups[0].ShowMoreOrFewerCommand.Execute(null);
         await Assert.That(groups[0].Rows.Count).IsEqualTo(10);
         await Assert.That(groups[0].HasMore).IsFalse();
         await Assert.That(page.Board.VisibleRows().Any(r => r.Name == "v2.6.0")).IsTrue();
@@ -327,6 +327,45 @@ public class ReleasesPageTests
         await page.WhenLoadedAsync();
         await Assert.That(page.Board.Detail.ContentsNote).IsEqualTo("Nothing to read yet: v2.10.0 has no commits to count until v2.9.0 is tagged.");
         await Assert.That(page.Board.Detail.Top.Attention!.Detail).IsEqualTo("Expected Mon 11 Jan · w2, at its sprint's freeze.\nIts commits are counted from v2.9.0 once that is tagged.");
+    }
+
+    [Test]
+    public async Task What_was_opened_is_put_away_again_and_the_selection_follows()
+    {
+        using var fixtures = new DefaultFixtures(withApprovals: false);
+        using var test = fixtures.Services();
+        using var page = await OpenAsync(test);
+        var board = page.Board;
+        var usual = board.Groups.Select(g => g.Title).ToList();
+        await Assert.That((board.HideEarlierText, board.HideLaterText)).IsEqualTo((null, null));
+
+        board.ShowEarlierCommand.Execute(null);
+        board.ShowLaterCommand.Execute(null);
+        await Assert.That((board.HideEarlierText, board.HideLaterText)).IsEqualTo(("Hide the earlier sprint", "Hide the later sprint"));
+
+        // Fewer versions again; the selected one stays as it does when a newer one is tagged.
+        var sprint21 = board.Groups[0];
+        sprint21.ShowMoreOrFewerCommand.Execute(null);
+        await Assert.That(sprint21.MoreText).IsEqualTo("Show fewer versions");
+        await Assert.That(page.StartAction("select-version:v2.6.1")).IsTrue();
+        sprint21.ShowMoreOrFewerCommand.Execute(null);
+        await Assert.That(string.Join(" ", sprint21.Rows.Select(r => r.Name))).IsEqualTo("v2.6.8 v2.6.7 v2.6.6 v2.6.5 v2.6.4 v2.6.1 v2.6.9");
+        await Assert.That(sprint21.MoreText).IsEqualTo("Show 3 older versions");
+
+        // Hiding the earlier end leaves the later one. v2.6.1 is a hotfix of Sprint 22 again, still selected.
+        board.HideEarlierCommand.Execute(null);
+        await Assert.That(board.Groups.Select(g => g.Title)).IsEquivalentTo([.. usual, "Sprint 25 · planned · v2.10 expected"], CollectionOrdering.Matching);
+        await Assert.That((board.CanShowEarlier, board.HideEarlierText, board.HideLaterText)).IsEqualTo((true, null, "Hide the later sprint"));
+        await Assert.That(page.SubjectName).IsEqualTo("v2.6.1");
+
+        // A selected version that goes with its sprint: the first row, as when a refresh takes one away.
+        await Assert.That(page.StartAction("select-version:v2.10.0")).IsTrue();
+        board.HideLaterCommand.Execute(null);
+        await Assert.That(board.Groups.Select(g => g.Title)).IsEquivalentTo(usual, CollectionOrdering.Matching);
+        await Assert.That(page.SubjectName).IsEqualTo("v2.7.1");
+
+        board.ShowEarlierCommand.Execute(null);
+        await Assert.That(board.Groups[0].Title).IsEqualTo("Sprint 21 · ended · v2.6");
     }
 
     [Test]

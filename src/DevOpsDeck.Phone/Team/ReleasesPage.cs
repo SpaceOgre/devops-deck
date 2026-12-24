@@ -54,9 +54,9 @@ public sealed record ReleaseRow(string Key, string Name, string Note, bool IsNex
 /// <param name="Empty">Why it has no version, or null.</param>
 /// <param name="Rows">Its versions, the newest first, then the next one.</param>
 /// <param name="Hotfixes">Patches of older versions that were tagged during it.</param>
-/// <param name="Hidden">How many older ones are not shown.</param>
+/// <param name="MoreOrFewer">What shows the older ones, or hides them again; null when there are none.</param>
 public sealed record ReleaseGroup(
-    Guid Sprint, string Title, string? Phase, string Dates, string? Note, string? Empty, IReadOnlyList<ReleaseRow> Rows, IReadOnlyList<ReleaseRow> Hotfixes, int Hidden);
+    Guid Sprint, string Title, string? Phase, string Dates, string? Note, string? Empty, IReadOnlyList<ReleaseRow> Rows, IReadOnlyList<ReleaseRow> Hotfixes, string? MoreOrFewer);
 
 /// <summary>
 /// The Releases tab: the versions of the profile's repository by sprint, as the desktop's rules group them, with what
@@ -73,8 +73,7 @@ public sealed class ReleasesPage
     private readonly HashSet<string> _looked = new(StringComparer.OrdinalIgnoreCase);
     private readonly IReadOnlyList<string> _environments;
     private IReadOnlyList<ReleaseSection> _sections = [];
-    private Guid? _nextEarlier;
-    private Guid? _nextLater;
+    private ShownSprints _shown = new([], 0, 0);
     private readonly ReadTurn _turn;
     private bool _isStopped;
 
@@ -124,9 +123,14 @@ public sealed class ReleasesPage
         : null;
 
     /// <summary>An earlier sprint can be shown, from what was read.</summary>
-    public bool CanShowEarlier => _nextEarlier is not null;
+    public bool CanShowEarlier => _shown.NextEarlier is not null;
 
-    public bool CanShowLater => _nextLater is not null;
+    public bool CanShowLater => _shown.NextLater is not null;
+
+    /// <summary>What puts the opened earlier sprints away, or null when none is open.</summary>
+    public string? HideEarlierText => _shown.HideEarlierText;
+
+    public string? HideLaterText => _shown.HideLaterText;
 
     /// <summary>When all that is shown was read: the older time, of the versions or of where they are.</summary>
     public DateTimeOffset? ReadAt => Versions.ReadAt is { } versions && Deployments?.Runs.ReadAt is { } runs && runs < versions ? runs : Versions.ReadAt;
@@ -167,12 +171,25 @@ public sealed class ReleasesPage
     /// <summary>Reads both again (pulled down).</summary>
     public Task RefreshAsync() => _turn.Start(pulled: true);
 
-    public void ShowEarlier() => Show(_nextEarlier, _opened);
+    public void ShowEarlier() => Show(_shown.NextEarlier);
 
-    public void ShowLater() => Show(_nextLater, _opened);
+    public void ShowLater() => Show(_shown.NextLater);
 
-    /// <summary>Shows every version of a sprint.</summary>
-    public void ShowAll(Guid sprint) => Show(sprint, _expanded);
+    /// <summary>Puts away every sprint that was opened before the usual ones; the next one to open is worked out again.</summary>
+    public void HideEarlier() => Hide(_shown.OpenedEarlier);
+
+    public void HideLater() => Hide(_shown.OpenedLater);
+
+    /// <summary>Shows every version of a sprint, or only the newest again.</summary>
+    public void ShowMoreOrFewer(Guid sprint)
+    {
+        if (!_expanded.Remove(sprint))
+        {
+            _expanded.Add(sprint);
+        }
+
+        Work();
+    }
 
     /// <summary>The version of a screen; null when no tag has it, or nothing was read. One that was tagged since is found by its tag.</summary>
     internal ReleaseEntry? Find(string key)
@@ -247,9 +264,15 @@ public sealed class ReleasesPage
     private static bool Is(VersionTag? tag, string name, string key) =>
         string.Equals(name, key, StringComparison.OrdinalIgnoreCase) || tag is not null && key == $"next:{tag.Version}";
 
-    private void Show(Guid? sprint, HashSet<Guid> set)
+    private void Hide(OpenedSprints opened)
     {
-        if (sprint is { } id && set.Add(id))
+        _opened.ExceptWith(opened.Ids);
+        Work();
+    }
+
+    private void Show(Guid? sprint)
+    {
+        if (sprint is { } id && _opened.Add(id))
         {
             Work();
         }
@@ -305,9 +328,8 @@ public sealed class ReleasesPage
         var rhythm = SprintRhythm.Of(profile);
         var dates = ReleaseDates.Of(data.Sprints, profile.Release);
         var versions = SprintVersions.Assign(dates, tags, versioning);
-        var shown = ReleaseSprints.Shown(
+        var shown = _shown = ReleaseSprints.Shown(
             dates, SprintPhaseRules.Relevant(data.Sprints, today, rhythm), versions, tags, production, today, rhythm.ReleasingDays ?? 0, _opened);
-        (_nextEarlier, _nextLater) = (shown.NextEarlier, shown.NextLater);
         _sections = ReleaseGroups.Build(shown.Sprints, versions, tags, environments, Deployed, versioning, isKnown, production, local.ToUniversalTime());
         Groups = [.. _sections.Select(s => GroupOf(s, profile, versioning))];
         Changed?.Invoke();
@@ -320,6 +342,7 @@ public sealed class ReleasesPage
         var rows = showsAll ? tagged : [.. tagged.Take(ReleaseGroups.ShownTags)];
         var hotfixes = showsAll ? section.Hotfixes : [.. section.Hotfixes.Take(ReleaseGroups.ShownTags)];
         var line = section.Version?.Line is { } version ? $", {ReleaseGroups.LineName(versioning, version)}{(section.Version.IsExpected ? " expected" : string.Empty)}" : null;
+        var hidden = tagged.Count - rows.Count + section.Hotfixes.Count - hotfixes.Count;
         var phase = string.Join(", ", new[] { section.Sprint.PhaseName, section.Sprint.DaysLeftText }.OfType<string>());
         return new(
             section.Sprint.Sprint.Id,
@@ -330,6 +353,6 @@ public sealed class ReleasesPage
             ReleaseGroups.EmptyText(section, versioning),
             [.. rows.Concat(section.Entries.Where(e => e.Tag is null)).Select(e => ReleaseRow.Of(e, profile))],
             [.. hotfixes.Select(e => ReleaseRow.Of(e, profile))],
-            tagged.Count - rows.Count + section.Hotfixes.Count - hotfixes.Count);
+            hidden > 0 ? ReleaseGroups.OlderText(hidden) : showsAll && ReleaseGroups.HasOlder(section) ? ReleaseGroups.FewerText : null);
     }
 }
