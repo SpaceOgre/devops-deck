@@ -33,6 +33,19 @@ public static class ReleaseGroups
     /// <summary>How many tags of a line (and how many hotfixes) a group shows before "Show N older".</summary>
     public const int ShownTags = 5;
 
+    /// <summary>What hides the older versions of a group again.</summary>
+    public const string FewerText = "Show fewer versions";
+
+    /// <summary><c>Show 4 older versions</c>.</summary>
+    public static string OlderText(int hidden) => hidden == 1 ? "Show 1 older version" : $"Show {hidden} older versions";
+
+    /// <summary>Whether a group has more than it shows at first.</summary>
+    public static bool HasOlder(ReleaseSection section)
+    {
+        ArgumentNullException.ThrowIfNull(section);
+        return section.Entries.Count(e => e.Tag is not null) > ShownTags || section.Hotfixes.Count > ShownTags;
+    }
+
     /// <summary>The groups, in the shown sprints' order.</summary>
     /// <param name="shown">The sprints shown (<see cref="ReleaseSprints.Shown"/>).</param>
     /// <param name="versions">Each sprint's line.</param>

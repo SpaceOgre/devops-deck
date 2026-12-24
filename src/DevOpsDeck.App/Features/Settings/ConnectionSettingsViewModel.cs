@@ -10,8 +10,8 @@ using DevOpsDeck.AzureDevOps;
 namespace DevOpsDeck.App.Features.Settings;
 
 /// <summary>
-/// Settings › Connection: the organisation (Switch opens Connect), the project with its team and team profile (changed
-/// together in a dialog), the token (<see cref="TokenTabViewModel"/>, Replace), what is stored, and leaving. Project and
+/// Settings › Connection: the organisation (Switch opens Connect), the projects with their teams and team profiles
+/// (<see cref="ProjectsCard"/>), the token (<see cref="TokenTabViewModel"/>, Replace), what is stored, and leaving. Project and
 /// team are settings of this computer: nothing is changed in Azure DevOps.
 /// </summary>
 public sealed partial class ConnectionSettingsViewModel : ObservableObject, IDisposable
@@ -21,6 +21,9 @@ public sealed partial class ConnectionSettingsViewModel : ObservableObject, IDis
 
     /// <summary>The <c>--action</c> that opens "Change the project or team".</summary>
     public const string ChangeProjectActionName = "project:change";
+
+    /// <summary>The <c>--action</c> that opens "Add a project".</summary>
+    public const string AddProjectActionName = "project:add";
 
     /// <summary>The <c>--action</c> of Switch: Connect, for another organisation.</summary>
     public const string SwitchActionName = "switch-organisation";
@@ -35,19 +38,18 @@ public sealed partial class ConnectionSettingsViewModel : ObservableObject, IDis
         _services = services ?? throw new ArgumentNullException(nameof(services));
         _navigator = navigator ?? throw new ArgumentNullException(nameof(navigator));
         Token = new TokenTabViewModel(services);
-        Project = ReadProject();
+        Projects = new ProjectsCard(services);
         services.Connection.PropertyChanged += OnConnectionChanged;
     }
 
     /// <summary>What the token can do.</summary>
     public TokenTabViewModel Token { get; }
 
-    /// <summary>The project in use with its team and team profile, or null without a connection.</summary>
-    [ObservableProperty]
-    public partial ConnectedProject? Project { get; private set; }
+    /// <summary>The projects the app works with, each with its team and team profile.</summary>
+    public ProjectsCard Projects { get; }
 
     /// <summary>What Disconnect removes, in one line.</summary>
-    public string DisconnectNote => Project?.Profile is null
+    public string DisconnectNote => !_services.KeptProfile.Exists
         ? "Removes the token and all that was read from this computer"
         : "Removes the token, the team profile and all that was read from this computer";
 
@@ -137,11 +139,12 @@ public sealed partial class ConnectionSettingsViewModel : ObservableObject, IDis
     {
         _services.Connection.PropertyChanged -= OnConnectionChanged;
         Token.Dispose();
+        Projects.Dispose();
     }
 
     private void OnConnectionChanged(object? sender, PropertyChangedEventArgs e)
     {
-        Project = ReadProject();
+        Projects.Read();
         OnPropertyChanged(nameof(DisconnectNote));
         OnPropertyChanged(nameof(IsConnected));
         OnPropertyChanged(nameof(Organization));
@@ -153,18 +156,4 @@ public sealed partial class ConnectionSettingsViewModel : ObservableObject, IDis
         DisconnectCommand.NotifyCanExecuteChanged();
         ClearCacheCommand.NotifyCanExecuteChanged();
     }
-
-    private ConnectedProject? ReadProject() => _services.Connection.Primary is { } current
-        ? new ConnectedProject(current.Project, current.Team, _services.KeptProfile.Exists ? _services.KeptProfile.Name ?? "yes" : null)
-        : null;
-}
-
-/// <summary>One project the app works in, with what belongs to it: its team and its team profile.</summary>
-/// <param name="Name">The project.</param>
-/// <param name="Team">The team in it.</param>
-/// <param name="Profile">Its team profile's name (<c>yes</c> for one without a name), or null without one.</param>
-public sealed record ConnectedProject(string Name, string Team, string? Profile)
-{
-    /// <summary>The line under the project: <c>Team: Alpha Team · Team profile: Sample</c>.</summary>
-    public string Description => $"Team: {Team} · {(Profile is null ? "No team profile" : $"Team profile: {Profile}")}";
 }

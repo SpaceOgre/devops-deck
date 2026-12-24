@@ -26,13 +26,13 @@ public class ConnectionSettingsTests
         await Assert.That(test.Handler.Requests).IsEmpty();
         await Assert.That(page.Organization).IsEqualTo("https://dev.azure.com/sample-org");
         await Assert.That(page.SignedInAs).IsEqualTo("Signed in as Test User");
-        await Assert.That(page.Project).IsEqualTo(new ConnectedProject("Sample Project", "Sample Project Team", null));
-        await Assert.That(page.Project!.Description).IsEqualTo("Team: Sample Project Team · No team profile");
+        await Assert.That(page.Projects.Rows.Single().Name).IsEqualTo("Sample Project");
+        await Assert.That(page.Projects.Rows[0].Description).IsEqualTo("Team: Sample Project Team. No profile");
         await Assert.That(page.DisconnectNote).DoesNotContain("profile");
 
         ApplyProfile(test);
 
-        await Assert.That(page.Project!.Description).IsEqualTo("Team: Sample Project Team · Team profile: Sample");
+        await Assert.That(page.Projects.Rows[0].Description).IsEqualTo("Team: Sample Project Team. Profile: Sample");
         await Assert.That(page.DisconnectNote).Contains("the team profile");
     }
 

@@ -1,4 +1,5 @@
 using DevOpsDeck.App.Shared.Access;
+using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Shared.Settings;
 
@@ -36,10 +37,12 @@ public static class HomeBlocks
     }
 
     /// <summary>The blocks the user has on that are left out, because Azure DevOps refused what they show.</summary>
-    public static IEnumerable<HomeBlock> LeftOut(AppSettings settings)
+    /// <param name="settings">The settings.</param>
+    /// <param name="project">The project; the first when left out.</param>
+    public static IEnumerable<HomeBlock> LeftOut(AppSettings settings, ProjectKey? project = null)
     {
         ArgumentNullException.ThrowIfNull(settings);
-        var access = AccessSettings.Of(settings);
+        var access = project is null ? AccessSettings.Of(settings) : AccessSettings.Of(settings, project);
         return All.Where(b => !settings.PageOptions.IsBlockOff(b.Key) && access.LeavesOut(AccessSettings.BlockKey(b.Key), b.Area));
     }
 
@@ -48,6 +51,17 @@ public static class HomeBlocks
     {
         var leftOut = LeftOut(settings).Select(b => b.Key).ToHashSet();
         return [.. SwitchedOn(settings.PageOptions).Where(k => !leftOut.Contains(k))];
+    }
+
+    /// <summary>
+    /// <see cref="Shown(AppSettings)"/> for one of the projects: without what Azure DevOps refuses there, and for a project
+    /// that shows what needs me (<see cref="ProjectFollow.WhatNeedsMe"/>) without its work items.
+    /// </summary>
+    public static IReadOnlyList<string> Shown(AppSettings settings, ActiveConnection project)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        var leftOut = LeftOut(settings, project.Key).Select(b => b.Key).ToHashSet();
+        return [.. SwitchedOn(settings.PageOptions).Where(k => !leftOut.Contains(k) && (k != WorkItems || project.IsFirst || project.Follow == ProjectFollow.Everything))];
     }
 
     /// <summary>The keys of the blocks the user has on, in order.</summary>

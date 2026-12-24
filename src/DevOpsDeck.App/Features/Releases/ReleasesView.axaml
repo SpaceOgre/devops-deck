@@ -1,7 +1,7 @@
 <!--
   The Releases page: each shown sprint's versions on the left (its header with phase, days left and version, its dates
   with ISO weeks and a timeline of its days, the environments' column headers, then one row per version with a cell per
-  environment, then the hotfixes on older lines tagged during it), Show an earlier / a later sprint around them, the
+  environment, then the hotfixes on older lines tagged during it), Show an earlier / a later sprint and what hides them again around them, the
   selected version's pane on the right, with the shared list/detail divider and the one footer.
 -->
 <UserControl xmlns="https://github.com/avaloniaui"
@@ -72,6 +72,9 @@
                                        IsVisible="{Binding Board.ProductionText, Converter={x:Static ObjectConverters.IsNotNull}}" />
                             <Button x:Name="EarlierButton" Classes="ghost more-row" Content="Show an earlier sprint"
                                     Command="{Binding Board.ShowEarlierCommand}" IsVisible="{Binding Board.CanShowEarlier}" />
+                            <Button x:Name="HideEarlierButton" Classes="ghost more-row" Content="{Binding Board.HideEarlierText}"
+                                    Command="{Binding Board.HideEarlierCommand}"
+                                    IsVisible="{Binding Board.HideEarlierText, Converter={x:Static ObjectConverters.IsNotNull}}" />
                             <ItemsControl ItemsSource="{Binding Board.Groups}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="rel:ReleaseGroup">
@@ -136,8 +139,8 @@
                                                      design:ListSelection.Rows="{Binding Detail.Selection}"
                                                      IsVisible="{Binding HasHotfixes}"
                                                      AutomationProperties.Name="Hotfixes on older lines" />
-                                            <Button Classes="ghost more-row" Content="{Binding MoreText}" Command="{Binding ShowMoreCommand}"
-                                                    IsVisible="{Binding HasMore}" />
+                                            <Button Classes="ghost more-row" Content="{Binding MoreText}" Command="{Binding ShowMoreOrFewerCommand}"
+                                                    IsVisible="{Binding HasMoreOrFewer}" />
                                             <TextBlock Classes="small muted" Margin="{StaticResource Inset.RowLine}" TextWrapping="Wrap"
                                                        Text="{Binding EmptyText}"
                                                        IsVisible="{Binding EmptyText, Converter={x:Static ObjectConverters.IsNotNull}}" />
@@ -149,6 +152,9 @@
                                        Text="{Binding Board.NoSprintText}" />
                             <Button x:Name="LaterButton" Classes="ghost more-row" Content="Show a later sprint"
                                     Command="{Binding Board.ShowLaterCommand}" IsVisible="{Binding Board.CanShowLater}" />
+                            <Button x:Name="HideLaterButton" Classes="ghost more-row" Content="{Binding Board.HideLaterText}"
+                                    Command="{Binding Board.HideLaterCommand}"
+                                    IsVisible="{Binding Board.HideLaterText, Converter={x:Static ObjectConverters.IsNotNull}}" />
                         </StackPanel>
                     </ScrollViewer>
                 </DockPanel>

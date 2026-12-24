@@ -66,6 +66,9 @@ public enum KeyRouteKind
     /// <summary>Shows the page's view <see cref="KeyRoute.Delta"/> (from 1; <see cref="IPanePage.Views"/>).</summary>
     ChooseView,
 
+    /// <summary>Shows only one of the page's projects, or all (<see cref="KeyRoute.Delta"/> from 1; <see cref="IPanePage.ChooseProject"/>).</summary>
+    ChooseProject,
+
     /// <summary>Does nothing and says why (<see cref="KeyRoute.Notice"/>).</summary>
     Refused,
 }
@@ -114,6 +117,9 @@ public sealed record PaneKeyMap(string? Subject, KeyKind? Kind, IReadOnlyList<Ke
 
     /// <summary>How many views the page has (<see cref="IPanePage.Views"/>): Ctrl+1 to Ctrl+3 choose one; 0 without.</summary>
     public int ViewCount { get; init; }
+
+    /// <summary>How many choices of projects the page has (<see cref="IPanePage.ProjectChoices"/>): Alt+1 and up choose one; 0 without.</summary>
+    public int ProjectChoices { get; init; }
 
     /// <summary>
     /// A side tab's item has the main area (<see cref="PaneFocus.Main"/>): what going back shows (<c>Sprints</c>). The
@@ -175,6 +181,8 @@ public sealed record SideKeyMap(string Subject, KeyKind? Kind, IReadOnlyList<Key
 /// selection beside it: back (refused with a notice without a tab, or with the side pane hidden)</description></item>
 /// <item><term>Ctrl+1, Ctrl+2, Ctrl+3</term><description>any pane: the page's first, second or third view, where it has that
 /// many (<see cref="PaneKeyMap.ViewCount"/>); elsewhere not the router's</description></item>
+/// <item><term>Alt+1 to Alt+5</term><description>any pane: all projects, or only the first, second … one, where the page shows
+/// several (<see cref="PaneKeyMap.ProjectChoices"/>); elsewhere not the router's</description></item>
 /// <item><term>every other key</term><description>the focused subject's kind (O, A, T, R, 1–4, Shift+J, …); a key of
 /// another kind only is refused with a notice</description></item>
 /// </list>
@@ -217,6 +225,11 @@ public static class PaneKeys
         if (ViewFor(key, modifiers) is var view and not 0)
         {
             return view <= map.ViewCount ? new KeyRoute(KeyRouteKind.ChooseView, Delta: view) : KeyRoute.None;
+        }
+
+        if (ProjectFor(key, modifiers) is var project and not 0)
+        {
+            return project <= map.ProjectChoices ? new KeyRoute(KeyRouteKind.ChooseProject, Delta: project) : KeyRoute.None;
         }
 
         var inSide = focused == Pane.Side;
@@ -485,6 +498,9 @@ public static class PaneKeys
             case KeyRouteKind.ChooseView:
                 page.Views?.Choose(route.Delta);
                 break;
+            case KeyRouteKind.ChooseProject:
+                page.ChooseProject(route.Delta);
+                break;
             case KeyRouteKind.ToggleList:
                 panes.SetListHidden(!panes.IsListHidden, route.Pane);
                 break;
@@ -570,6 +586,14 @@ public static class PaneKeys
         (Key.D3 or Key.NumPad3, KeyModifiers.Control) => 3,
         _ => 0,
     };
+
+    /// <summary>
+    /// The choice of projects a key makes, from 1: Alt with a digit of the row above the letters, and nothing else held.
+    /// AltGr is Ctrl and Alt, and types (@ is AltGr+2 on a Swedish keyboard); Alt with the number pad types a character by
+    /// its number.
+    /// </summary>
+    public static int ProjectFor(Key key, KeyModifiers modifiers) =>
+        modifiers == KeyModifiers.Alt && key is >= Key.D1 and <= Key.D5 ? key - Key.D0 : 0;
 
     /// <summary>The copy action a key starts: Ctrl+C copies the id, Ctrl+Shift+C the link; else null.</summary>
     public static string? CopyFor(Key key, KeyModifiers modifiers) => (key, modifiers) switch

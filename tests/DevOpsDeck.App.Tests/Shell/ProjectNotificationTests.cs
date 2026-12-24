@@ -1,3 +1,4 @@
+using DevOpsDeck.App.Features.MyWork;
 using DevOpsDeck.App.Shared.Access;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Items;
@@ -30,15 +31,14 @@ public class ProjectNotificationTests
 
     private sealed class Setup : IDisposable
     {
-        public Setup(bool checksOthers = true)
+        public Setup()
         {
             Test = Two.Services();
             Test.Services.Settings.Update(s => s with { Notifications = new NotificationSettings(true, NotificationKindSettings.Default, NotificationTextMode.Titles) });
             Service = new NotificationService(
                 [new NotificationFeed(NotificationKind.ReviewRequested, "pullrequests", (of, _, _) => Track(of)) { Area = AccessArea.PullRequests }],
                 Test.Services,
-                Navigator)
-            { ChecksOtherProjects = checksOthers };
+                Navigator);
             Service.Start();
         }
 
@@ -102,15 +102,110 @@ public class ProjectNotificationTests
     }
 
     [Test]
-    public async Task In_the_app_only_the_first_project_is_checked_also_after_another_is_added()
+    public async Task A_toast_says_its_project_only_while_there_are_several()
     {
-        using var setup = new Setup(checksOthers: false);
-        await setup.Connections.RemoveProjectAsync(setup.Connections.Projects[1].Key);
-        setup.Connections.AddProject(TwoProjects.Saved(setup.Two.Second, ProjectFollow.WhatNeedsMe));
-        await setup.Service.WhenIdleAsync();
+        using var setup = new Setup();
+        var (first, second) = (setup.Connections.Projects[0], setup.Connections.Projects[1]);
+        await setup.RaiseAsync(first, "1");
+        await setup.RaiseAsync(second, "1");
+        await setup.RaiseAsync(first, "1", "2");
+        await setup.RaiseAsync(second, "1", "2");
+        await Assert.That(string.Join(", ", setup.Shown.Select(t => t.Title))).IsEqualTo("Review · Sample Project, Review · Billing Engine");
 
-        await Assert.That(setup.Connections.Projects.Count).IsEqualTo(2);
-        await Assert.That(setup.Feeds.Single().Of).IsSameReferenceAs(setup.Connections.Primary);
+        await setup.Connections.RemoveProjectAsync(second.Key);
+        await setup.RaiseAsync(first, "1", "2", "3");
+        await Assert.That(setup.Shown[^1].Title).IsEqualTo("Review");
+    }
+
+    [Test]
+    public async Task A_project_removed_and_added_again_starts_silent_and_tells_no_old_thing_as_new()
+    {
+        using var setup = new Setup();
+        var second = setup.Connections.Projects[1];
+        var saved = setup.Test.Services.Settings.Current.Connection!.MoreProjects!.Single();
+        await setup.RaiseAsync(second, "1");
+        await setup.RaiseAsync(second, "1", "2");
+        await Assert.That(setup.Shown.Count).IsEqualTo(1);
+
+        // A check still on its way when the project goes writes nothing back.
+        setup.Feeds.Last(f => f.Of.Key == second.Key).Feed.Raise("1", "2", "3");
+        await setup.Connections.RemoveProjectAsync(second.Key);
+        await setup.Service.WhenIdleAsync();
+        var left = await setup.Test.Services.NotificationMemory.GetNotificationsAsync(second.NotificationsKey, "review-requested");
+        await Assert.That((left.HasBaseline, left.Seen.Count)).IsEqualTo((false, 0));
+        var shown = setup.Shown.Count;
+
+        setup.Connections.AddProject(saved);
+        await setup.RaiseAsync(second, "1", "2", "3", "4");
+        await Assert.That(setup.Shown.Count).IsEqualTo(shown);
+        await setup.RaiseAsync(second, "1", "2", "3", "4", "5");
+        await Assert.That(setup.Shown[^1].Item!.Value.Id).IsEqualTo("5");
+        await Assert.That(setup.Shown.Count).IsEqualTo(shown + 1);
+    }
+
+    [Test]
+    public async Task Work_items_of_a_project_that_shows_what_needs_me_are_not_checked_and_start_silent_when_they_are()
+    {
+        using var two = new TwoProjects();
+        using var test = two.Services(follow: ProjectFollow.WhatNeedsMe);
+        test.Services.Settings.Update(s => s with { Notifications = new NotificationSettings(true, NotificationKindSettings.Default, NotificationTextMode.Titles) });
+        List<(ActiveConnection Of, FakeFeed Feed)> feeds = [];
+        using var service = new NotificationService(
+            [new NotificationFeed(NotificationKind.ReviewRequested, "home", (of, _, _) =>
+            {
+                var feed = new FakeFeed();
+                feeds.Add((of, feed));
+                return feed;
+            }) { Area = AccessArea.WorkItems }],
+            test.Services,
+            new RecordingNavigator());
+        service.Start();
+        var second = test.Services.Connection.Projects[1];
+        await Assert.That(feeds.Single().Of.IsFirst).IsTrue();
+
+        test.Services.Connection.SetFollow(second.Key, ProjectFollow.Everything);
+        await Assert.That(feeds.Count).IsEqualTo(2);
+        feeds[1].Feed.Raise("1");
+        feeds[1].Feed.Raise("1", "2");
+        await service.WhenIdleAsync();
+        await Assert.That(test.Notifier.Shown.Count).IsEqualTo(1);
+
+        test.Services.Connection.SetFollow(second.Key, ProjectFollow.WhatNeedsMe);
+        await service.WhenIdleAsync();
+        await Assert.That((feeds[1].Feed.Disposed, feeds[0].Feed.Disposed)).IsEqualTo((true, false));
+        await Assert.That((await test.Services.NotificationMemory.GetNotificationsAsync(second.NotificationsKey, "review-requested")).HasBaseline).IsFalse();
+    }
+
+    [Test]
+    public async Task A_click_on_a_summary_opens_its_own_projects_page()
+    {
+        using var setup = new Setup();
+        using var clicks = await Clicks.ReadyAsync(setup);
+        var (first, second) = (setup.Connections.Projects[0], setup.Connections.Projects[1]);
+
+        // Of another project: My work with that project alone. The other pages are the first one's.
+        await Assert.That(clicks.Click($"kind=review-requested&project={second.ProjectId:N}")).IsNull();
+        await Assert.That((clicks.Page, clicks.Chosen)).IsEqualTo(("home", "Billing Engine"));
+
+        await Assert.That(clicks.Click($"kind=review-requested&project={first.ProjectId:N}")).IsNull();
+        await Assert.That(clicks.Page).IsEqualTo("pullrequests");
+
+        // A kind whose page is My work: also there only its own project.
+        await Assert.That(clicks.Click($"kind=my-run-failed&project={first.ProjectId:N}")).IsNull();
+        await Assert.That((clicks.Page, clicks.Chosen)).IsEqualTo(("home", "Sample Project"));
+
+        // One of a version before names none: the first project's.
+        clicks.GoTo("home");
+        await Assert.That(clicks.Click("kind=review-requested")).IsNull();
+        await Assert.That(clicks.Page).IsEqualTo("pullrequests");
+
+        // The block that would show it is off: said, and nothing opens.
+        setup.Test.Services.Settings.Update(s => s with { Pages = s.PageOptions.WithBlock(HomeBlocks.PullRequests, on: false) });
+        await Assert.That(clicks.Click($"kind=review-requested&project={second.ProjectId:N}")).Contains("is turned off");
+        await Assert.That(clicks.Page).IsEqualTo("pullrequests");
+
+        await setup.Connections.RemoveProjectAsync(second.Key);
+        await Assert.That(clicks.Click($"kind=review-requested&project={second.ProjectId:N}")).IsEqualTo("Cannot open the summary: its project is no longer one the app works with.");
     }
 
     [Test]
@@ -180,7 +275,8 @@ public class ProjectNotificationTests
         var opened = clicks.Selected!.Value;
 
         // The row chosen by itself is what the click asks for: the detail pane shows it, without a tab.
-        await Assert.That(clicks.Click($"kind=review-requested&item={opened.Kind}:{opened.Id}")).IsNull();
+        var project = opened.Project is { } id ? $"&project={id:N}" : string.Empty;
+        await Assert.That(clicks.Click($"kind=review-requested&item={opened.Kind}:{opened.Id}{project}")).IsNull();
         await Assert.That(clicks.Count).IsEqualTo(0);
 
         answer.SetResult();
@@ -222,7 +318,7 @@ public class ProjectNotificationTests
             DevOpsDeck.App.Shell.Features.RegisterAll(builder);
             _shell = new MainWindowViewModel(builder.Registry, setup.Test.Services);
             _shell.Start(page);
-            _service = new NotificationService([], setup.Test.Services, _shell);
+            _service = new NotificationService(builder.Registry.NotificationFeeds, setup.Test.Services, _shell);
             _clicks = new NotificationClicks(_service, setup.Test.Log);
             _clicks.Ready();
         }
@@ -236,6 +332,13 @@ public class ProjectNotificationTests
         }
 
         public Task WhenIdleAsync() => _shell.WhenIdleAsync();
+
+        public string Page => _shell.CurrentPageKey!;
+
+        /// <summary>The one project My work shows, or null for all.</summary>
+        public string? Chosen => (_shell.CurrentPage as MyWorkViewModel)?.Choices.Skip(1).FirstOrDefault(c => c.IsSelected)?.Name;
+
+        public void GoTo(string page) => _shell.NavigateTo(page);
 
         /// <summary>The item the page's detail pane shows.</summary>
         public ItemRef? Selected => (_shell.CurrentPage as IPanePage)?.Subject?.Ref;

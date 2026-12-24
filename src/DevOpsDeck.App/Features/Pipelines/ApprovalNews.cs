@@ -61,7 +61,7 @@ public sealed partial class ApprovalNews : ObservableObject, IDisposable
 
     /// <summary>Reading, why it could not be read, or that it is left out; null once it is there or when there is nothing to read.</summary>
     public string? Line => _pairs.Count == 0 || HasBlocks && Load.Error is null ? null
-        : _contents.IsLeftOut ? "What is new is left out: Azure DevOps refused to show the repositories."
+        : _contents.IsLeftOut(_connection) ? "What is new is left out: Azure DevOps refused to show the repositories."
         : Load.Error ?? "Reading what is new…";
 
     /// <summary>Whether there is anything to say.</summary>
@@ -120,7 +120,7 @@ public sealed partial class ApprovalNews : ObservableObject, IDisposable
     /// <summary>F5: the work items again; false when nothing was read for this approval, or a read started since.</summary>
     public bool ReadAgain(long since)
     {
-        if (_pairs.Count == 0 || _waits || _contents.IsLeftOut || Load.StartedSince(since))
+        if (_pairs.Count == 0 || _waits || _contents.IsLeftOut(_connection) || Load.StartedSince(since))
         {
             return false;
         }
@@ -168,7 +168,7 @@ public sealed partial class ApprovalNews : ObservableObject, IDisposable
             Load.Stop();
         }
 
-        if (_waits && isSeen && !_contents.IsLeftOut)
+        if (_waits && isSeen && !_contents.IsLeftOut(_connection))
         {
             _waits = false;
             Start(again: false);

@@ -143,6 +143,9 @@ internal sealed class ReleasesView : ScreenView
     private readonly StackPanel _says = new();
     private readonly StackPanel _body;
 
+    // The headings and versions as drawn, by name: what may stay in its place when a sprint is put away.
+    private readonly List<(string Name, Control Drawn)> _places = [];
+
     internal ReleasesView(Shell shell, PhoneSession session, TeamPages team)
     {
         (_shell, _session, _team, _page) = (shell, session, team, team.Releases!);
@@ -192,6 +195,7 @@ internal sealed class ReleasesView : ScreenView
         double? column = environments.Count > 0 && environments.Count * (badge + Sizes.Gap) <= width * MostForColumns ? badge : null;
 
         List<Control> parts = [];
+        _places.Clear();
         if (_page.Old is { } old)
         {
             parts.Add(Part("old", [old], () => Line(old)));
@@ -207,37 +211,30 @@ internal sealed class ReleasesView : ScreenView
             parts.Add(Part("none", [none], () => Line(none)));
         }
 
-        if (_page.CanShowEarlier)
-        {
-            parts.Add(Part("earlier", [], () => More("Show an earlier sprint", _page.ShowEarlier)));
-        }
+        AddEnd(parts, "earlier", _page.CanShowEarlier ? "Show an earlier sprint" : null, _page.ShowEarlier, _page.HideEarlierText, () => Hide(_page.HideEarlier, g => g[0]));
 
         foreach (var group in groups)
         {
-            parts.Add(Part($"group {group.Sprint}", [group.Title, group.Phase, group.Dates, group.Note, column, .. environments], () => Heading(group, column, environments)));
+            Add(HeadingName(group.Sprint), [group.Title, group.Phase, group.Dates, group.Note, column, .. environments], () => Heading(group, column, environments));
             if (group.Empty is { } empty && group.Rows.Count == 0)
             {
                 parts.Add(Part($"empty {group.Sprint}", [empty], () => Line(empty)));
             }
 
-            parts.AddRange(group.Rows.Select(r => Row(group, r, column)));
+            AddRows(group, group.Rows);
             if (group.Hotfixes.Count > 0)
             {
                 parts.Add(Part($"hotfixes {group.Sprint}", [], () => Ui.Section("Older versions", "Hotfixes")));
-                parts.AddRange(group.Hotfixes.Select(r => Row(group, r, column)));
+                AddRows(group, group.Hotfixes);
             }
 
-            if (group.Hidden > 0)
+            if (group.MoreOrFewer is { } text)
             {
-                parts.Add(Part($"hidden {group.Sprint}", [group.Hidden], () => More(
-                    group.Hidden == 1 ? "Show 1 older version" : $"Show {Ui.Count(group.Hidden)} older versions", () => _page.ShowAll(group.Sprint))));
+                parts.Add(Part($"more {group.Sprint}", [text], () => Alone(More(text, () => Hide(() => _page.ShowMoreOrFewer(group.Sprint), _ => group)))));
             }
         }
 
-        if (_page.CanShowLater)
-        {
-            parts.Add(Part("later", [], () => More("Show a later sprint", _page.ShowLater)));
-        }
+        AddEnd(parts, "later", _page.CanShowLater ? "Show a later sprint" : null, _page.ShowLater, _page.HideLaterText, () => Hide(_page.HideLater, g => g[^1]));
 
         if (_page.Cut is { } cut)
         {
@@ -245,15 +242,73 @@ internal sealed class ReleasesView : ScreenView
         }
 
         Fill(_body, parts);
+
+        void Add(string name, object?[] from, Func<Control> draw)
+        {
+            var part = Part(name, from, draw);
+            _places.Add((name, part));
+            parts.Add(part);
+        }
+
+        void AddRows(ReleaseGroup group, IReadOnlyList<ReleaseRow> rows)
+        {
+            foreach (var row in rows)
+            {
+                Add($"version {group.Sprint} {row.Key}", [row.Spoken, column], () => Row(row, column));
+            }
+        }
     }
 
-    private static Control More(string text, Action show)
+    private static string HeadingName(Guid sprint) => $"group {sprint}";
+
+    // What shows one sprint more at an end, and beside it what puts those opened there away; under it where there is no room.
+    private void AddEnd(List<Control> parts, string name, string? showText, Action show, string? hideText, Action hide)
     {
-        var button = Ui.Flat(Ui.Text(text, colour: "Text.Accent"), show, text);
-        button.Margin = new Thickness(Sizes.SmallGap);
-        button.HorizontalAlignment = HorizontalAlignment.Left;
-        return button;
+        if (showText is null && hideText is null)
+        {
+            return;
+        }
+
+        parts.Add(Part(name, [showText, hideText], () =>
+        {
+            List<Control> buttons = [];
+            if (showText is not null)
+            {
+                buttons.Add(More(showText, show));
+            }
+
+            if (hideText is not null)
+            {
+                buttons.Add(More(hideText, hide, "Text.Secondary"));
+            }
+
+            return Alone([.. buttons]);
+        }));
     }
+
+    // Takes parts away and keeps what is looked at in its place: the page draws at once, and the new places are known once
+    // they are laid out.
+    private void Hide(Action hide, Func<IReadOnlyList<ReleaseGroup>, ReleaseGroup> nearest)
+    {
+        var scroll = (ScrollViewer)_body.Parent!;
+        var (before, offset) = (Places(), scroll.Offset.Y);
+        hide();
+        scroll.UpdateLayout();
+        var name = _page.Groups is { Count: > 0 } groups ? HeadingName(nearest(groups).Sprint) : null;
+        scroll.Offset = new Vector(0, ListPlace.After(before, offset, scroll.Viewport.Height, Places(), name));
+    }
+
+    private IReadOnlyList<PlacedPart> Places() => [.. _places.Select(p => new PlacedPart(p.Name, p.Drawn.Bounds.Top, p.Drawn.Bounds.Height))];
+
+    private static WrapPanel Alone(params Control[] buttons)
+    {
+        var panel = Ui.Wrapped(buttons);
+        panel.Margin = new Thickness(Sizes.SmallGap);
+        panel.ItemSpacing = 0;
+        return panel;
+    }
+
+    private static Button More(string text, Action run, string colour = "Text.Accent") => Ui.Flat(Ui.Text(text, colour: colour), run, text);
 
     private static Border Heading(ReleaseGroup group, double? column, IReadOnlyList<EnvironmentName> environments)
     {
@@ -266,7 +321,7 @@ internal sealed class ReleasesView : ScreenView
             .Token(Border.BorderBrushProperty, "Border.Subtle");
     }
 
-    private Control Row(ReleaseGroup group, ReleaseRow row, double? column) => Part($"version {group.Sprint} {row.Key}", [row.Spoken, column], () =>
+    private Control Row(ReleaseRow row, double? column)
     {
         var words = Ui.Column(2, Ui.Text(row.Name, colour: row.IsNext ? "Text.Secondary" : "Text.Primary", bold: true), Ui.Small(row.Note));
         if (column is null && row.Cells.Count > 0)
@@ -278,7 +333,7 @@ internal sealed class ReleasesView : ScreenView
 
         var content = Ui.Beside(Ui.Icon("Icon.Release", colour: row.IsNext ? "Text.Muted" : "Text.Secondary"), words);
         return Ui.RowOf(Columns(content, column, [.. row.Cells.Select(c => Cards.Sign(c.Status, c.Word))]), row.Spoken, () => _shell.Navigation.Push(row.Opens));
-    });
+    }
 
     private static Control Cell(ReleaseCell cell)
     {

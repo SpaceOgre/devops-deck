@@ -63,6 +63,15 @@ public sealed class KeptProfile(
     /// <summary>It in a sentence: <c>the team profile "Sample"</c>; null without one.</summary>
     public string? InWords => !Exists ? null : Name is { } name ? $"the team profile \"{name}\"" : "the team profile";
 
+    /// <summary>The name of the team profile of <paramref name="project"/>, any of the app's: empty for one without a name, null without a profile.</summary>
+    public string? NameOf(ActiveConnection project)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        var text = project.IsFirst ? Text
+            : connection.Listed(project.ProjectId) is { } listed ? TextOf(project.Organization.BaseUri.AbsoluteUri, listed.Project, listed.Team, listed.Profile, listed.ProfileDocument) : null;
+        return text is null ? null : Read(text)?.Name ?? string.Empty;
+    }
+
     /// <summary>Whether Settings › Team profile holds changes that are not applied; that page sets it while it is there.</summary>
     public Func<bool>? Unapplied { get; set; }
 

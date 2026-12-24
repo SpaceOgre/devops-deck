@@ -86,6 +86,9 @@ public partial class PullRequestDetailView : UserControl
             }
 
             LayOutTree();
+
+            // Another project's pane, whose selection was made before this view had it.
+            Restore();
         }
     }
 

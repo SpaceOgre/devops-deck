@@ -41,7 +41,8 @@ request build has every deploy stage pending, and would be "queued" for producti
   the columns would take more than about half of the width (many or long names, the largest text), each environment is
   named under its version instead: no name is cut. An environment that went past a version says "skipped".
   A dash means that it is not deployed there or that it is not known; the version's page says which.
-  "Updated" is the older time of the versions and the deployments.
+  "Updated" is the older time of the versions and the deployments. Opened sprints and older versions can be hidden again;
+  what is in sight then stays in its place, or the nearest sprint left is at the top (`ListPlace`).
 - **When the deployments could never be read** the versions are there without columns, and a line says that it is not known
   where they are. Nothing then says "not deployed".
 - **A roll-back** made by an old run while the app was closed can be missed, as on a desktop that starts without its lists:

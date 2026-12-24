@@ -269,6 +269,16 @@ public sealed partial class PullRequestPanel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>Whether the page shows this project beside another that comes first on it (<see cref="ProjectPace"/>).</summary>
+    public bool IsBeside
+    {
+        get => _lease.IsBeside;
+        set => _lease.IsBeside = value;
+    }
+
+    /// <summary>Whether nothing is known of the list yet: never read or stored, and no failure says why. Beside another project it may wait for its turn.</summary>
+    public bool IsUnread => (Lists.CreatedSource.LastUpdated is null || Lists.ReviewingSource.LastUpdated is null) && Error is null;
+
     [RelayCommand]
     public void Refresh()
     {

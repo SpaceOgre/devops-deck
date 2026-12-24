@@ -100,12 +100,31 @@ public static class ReleaseSprints
 
         var before = Enumerable.Range(0, Math.Min(first, ordered.Count)).Where(i => !shown.ContainsKey(ordered[i].Sprint.Id)).ToList();
         var after = Enumerable.Range(last + 1, Math.Max(0, ordered.Count - last - 1)).Where(i => !shown.ContainsKey(ordered[i].Sprint.Id)).ToList();
+        var (openedEarlier, openedLater) = OpenedAt();
         return new ShownSprints(
             [.. shown.Values.OrderBy(s => Order(s.Phase)).ThenBy(s => s.Dates.Start).ThenBy(s => s.Dates.Sprint.Name, StringComparer.Ordinal)],
             MoreEarlier: before.Count,
             MoreLater: after.Count,
             NextEarlier: before.Count > 0 ? ordered[before[^1]].Sprint.Id : null,
-            NextLater: after.Count > 0 ? ordered[after[0]].Sprint.Id : null);
+            NextLater: after.Count > 0 ? ordered[after[0]].Sprint.Id : null)
+        {
+            OpenedEarlier = openedEarlier,
+            OpenedLater = openedLater,
+        };
+
+        // What was opened on each side of the relevant sprints. One that is relevant by now is none of them; one that lies
+        // between them (they need not follow each other) is on the side where the page has it: the ended ones first.
+        (OpenedSprints Earlier, OpenedSprints Later) OpenedAt()
+        {
+            var isRelevant = relevant.Select(s => s.Sprint.Id).ToHashSet();
+            var sides = ordered
+                .Select((d, i) => (d.Sprint.Id, IsEarlier: i < first || (i <= last && d.Finish < today)))
+                .Where(d => opened?.Contains(d.Id) == true && !isRelevant.Contains(d.Id))
+                .ToLookup(d => d.IsEarlier, d => d.Id);
+            return (Side(true), Side(false));
+
+            OpenedSprints Side(bool isEarlier) => new([.. sides[isEarlier]], sides[isEarlier].Count(id => shown[id].IsOpened));
+        }
     }
 
     /// <summary>
@@ -204,7 +223,35 @@ public sealed record ReleaseSprint(SprintDates Dates, ReleasePhase Phase, int? D
 /// <param name="MoreLater">How many dated sprints not shown start after the last relevant one.</param>
 /// <param name="NextEarlier">The one "Show an earlier sprint" opens (the nearest of them), or null.</param>
 /// <param name="NextLater">The one "Show a later sprint" opens, or null.</param>
-public sealed record ShownSprints(IReadOnlyList<ReleaseSprint> Sprints, int MoreEarlier, int MoreLater, Guid? NextEarlier = null, Guid? NextLater = null);
+public sealed record ShownSprints(IReadOnlyList<ReleaseSprint> Sprints, int MoreEarlier, int MoreLater, Guid? NextEarlier = null, Guid? NextLater = null)
+{
+    /// <summary>What was opened before the relevant sprints.</summary>
+    public OpenedSprints OpenedEarlier { get; init; } = OpenedSprints.None;
+
+    /// <summary>What was opened after them.</summary>
+    public OpenedSprints OpenedLater { get; init; } = OpenedSprints.None;
+
+    /// <summary><c>Hide the earlier sprint</c>, <c>Hide earlier sprints</c>, or null when hiding would take none away.</summary>
+    public string? HideEarlierText => OpenedEarlier.HideText("earlier");
+
+    /// <summary><c>Hide the later sprint</c>, <c>Hide later sprints</c>, or null.</summary>
+    public string? HideLaterText => OpenedLater.HideText("later");
+}
+
+/// <summary>The sprints opened at one end.</summary>
+/// <param name="Ids">What hiding them forgets: also one that a slipped release shows for now, so it does not come back once that is over.</param>
+/// <param name="Count">How many of them go from the page then.</param>
+public sealed record OpenedSprints(IReadOnlyList<Guid> Ids, int Count)
+{
+    public static OpenedSprints None { get; } = new([], 0);
+
+    internal string? HideText(string side) => Count switch
+    {
+        0 => null,
+        1 => $"Hide the {side} sprint",
+        _ => $"Hide {side} sprints",
+    };
+}
 
 /// <summary>
 /// What the deployments read say about production. A release is on production once its <c>x.y.0</c> or a later version

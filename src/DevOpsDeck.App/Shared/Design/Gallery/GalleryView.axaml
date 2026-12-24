@@ -1118,6 +1118,24 @@
                             <c:FilterChip Text="Text: “a long filter text that trims before it gets too wide for one chip”" />
                         </WrapPanel>
                         <Separator />
+                        <c:SectionHeader Title="CountPill" Count="how much waits in it; … not read yet, a sign when not complete; hover, focus, a long name" />
+                        <WrapPanel ItemSpacing="{StaticResource Space.2}" LineSpacing="{StaticResource Space.2}">
+                            <c:CountPill Text="All" Count="7" IsSelected="True" />
+                            <c:CountPill Text="Orders" Count="4" />
+                            <c:CountPill Text="Logging" />
+                            <c:CountPill Text="Portal" Count="…" />
+                            <c:CountPill Text="Common" Count="3" IsIncomplete="True" />
+                            <c:CountPill Text="Tools" IsIncomplete="True" />
+                            <c:CountPill Text="Hover" Count="2" Classes="preview-hover" />
+                            <c:CountPill Text="Focus" Count="2" Classes="preview-focus" />
+                            <c:CountPill Text="A project whose name is far too long for one pill" Count="12" MaxWidth="{StaticResource Size.Mention.Title}" />
+                        </WrapPanel>
+                        <Separator />
+                        <c:SectionHeader Title="ProjectChip" Count="the project a row is of, where a page shows several" />
+                        <StackPanel c:ProjectChip.Project="Orders" HorizontalAlignment="Left">
+                            <c:ProjectChip />
+                        </StackPanel>
+                        <Separator />
                         <c:SectionHeader Title="ItemTab" Count="an item open in the side pane: active with the pane focused (accent bar), active without, inactive, hover, focus, compact, loading, pinned (the narrow stage's selection tab, shown with the detail pane focused)" />
                         <WrapPanel ItemSpacing="{StaticResource Space.1}" LineSpacing="{StaticResource Space.2}">
                             <c:ItemTab IconData="{StaticResource Icon.Task}" Label="4150" Title="Write the retry budget notes" Status="Running" IsActive="True" IsPaneFocused="True" />
