@@ -58,9 +58,9 @@ internal sealed class MyWorkView : ScreenView
         List<Control> parts =
         [
             Part("numbers", [.. page.Numbers], () => Numbers(page.Numbers)),
-            Part("needs", [page.Count], () => Ui.Section("Needs you", page.Count > 0 ? Ui.Count(page.Count) : null)),
+            Part("needs", [page.Count, page.OrMore], () => Ui.Section("Needs you", page.Count > 0 ? $"{Ui.Count(page.Count)}{(page.OrMore ? "+" : null)}" : null)),
         ];
-        foreach (var (note, name) in new[] { (runs.ApprovalsFrom is { } a ? $"Approvals: {a}" : null, "approvals from"), (runs.FailedFrom is { } f ? $"Failed runs: {f}" : null, "failed from"), (runs.ApprovalsCut, "cut") })
+        foreach (var (note, name) in new[] { (runs.ApprovalsFrom is { } a ? $"Approvals: {a}" : null, "approvals from"), (runs.FailedFrom is { } f ? $"Failed runs: {f}" : null, "failed from"), (runs.ApprovalsCut, "cut"), (runs.Missing, "missing"), (page.NotChecked, "not checked") })
         {
             if (note is not null)
             {
@@ -89,11 +89,6 @@ internal sealed class MyWorkView : ScreenView
         if (page.WorkingCount - page.Working.Count is > 0 and var more)
         {
             parts.Add(Part("more working", [more], () => More($"{Ui.Count(more)} more", new MyListScreen(MyList.WorkItems, WorkFilter.Working))));
-        }
-
-        if (runs.Missing is { } missing)
-        {
-            parts.Add(Part("missing", [missing], () => Line(missing)));
         }
 
         Fill(_rows, parts);

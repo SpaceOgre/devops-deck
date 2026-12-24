@@ -1,4 +1,5 @@
 using System.Text.Json;
+using DevOpsDeck.App.Features.Pipelines;
 using DevOpsDeck.App.Features.PullRequests;
 using DevOpsDeck.App.Shared.Design;
 using DevOpsDeck.Phone.Fixtures;
@@ -72,7 +73,8 @@ public sealed class MyWorkTests
             failed: Read(fifty.Take(MyRuns.MaxFailed).Select(Run).ToArray()));
 
         await Assert.That(page.Lines.OfType<NeedMore>().Select(m => m.Words)).IsEquivalentTo(
-            ["47 more approvals", "7 more failed runs", "22 more of yours are stuck", "22 more ready to complete", "48 more to review"]);
+            ["At least 47 more approvals", "At least 7 more failed runs", "22 more of yours are stuck", "22 more ready to complete", "48 more to review"]);
+        await Assert.That(page.OrMore).IsTrue();
         await Assert.That(page.Lines.Count).IsEqualTo(3 + 3 + 3 + 3 + 2 + 5);
         await Assert.That(page.Count).IsEqualTo(50 + 10 + 25 + 25 + 50);
         await Assert.That(page.Working.Count).IsEqualTo(MyWork.MaxWorking);
@@ -116,6 +118,16 @@ public sealed class MyWorkTests
             await Assert.That(Of(approvals: approvals).Nothing).IsNotEqualTo("Nothing needs you.");
         }
 
+        // The same of each list: not read, being read, failed, and stored.
+        foreach (var approvalsOf in unknown)
+        {
+            var pulls = new Known<PullRequestRow>(approvalsOf.Rows is null ? null : [], false, approvalsOf.IsReading, approvalsOf.IsFailed);
+            var runs = new Known<RunRow>(approvalsOf.Rows is null ? null : [], false, approvalsOf.IsReading, approvalsOf.IsFailed);
+            await Assert.That(Of(toReview: pulls).Nothing).IsNotEqualTo("Nothing needs you.");
+            await Assert.That(Of(mine: pulls).Nothing).IsNotEqualTo("Nothing needs you.");
+            await Assert.That(Of(failed: runs).Nothing).IsNotEqualTo("Nothing needs you.");
+        }
+
         await Assert.That(Of(cut: true).Nothing).IsNotEqualTo("Nothing needs you.");
         await Assert.That(Of(mine: Read(Pull(1, detailed: false))).Nothing).IsNotEqualTo("Nothing needs you.");
     }
@@ -126,6 +138,85 @@ public sealed class MyWorkTests
         var page = Of(toReview: new(null), failed: new(null, IsFailed: true));
         await Assert.That(page.Numbers[0].Count).IsNull();
         await Assert.That(page.Numbers[3].Count).IsNull();
+    }
+
+    [Test]
+    public async Task A_count_that_may_be_short_says_so()
+    {
+        var approvals = Of(approvals: Read(Enumerable.Range(1, ApprovalRules.MaxApprovals).Select(Approval).ToArray()));
+        await Assert.That(approvals.OrMore).IsTrue();
+        await Assert.That(approvals.Lines.OfType<NeedMore>().Single().Words).IsEqualTo("At least 22 more approvals");
+
+        var cut = Of(approvals: Read(Approval(1)), cut: true);
+        await Assert.That(cut.OrMore).IsTrue();
+
+        var runs = Of(failed: Read(Enumerable.Range(1, MyRuns.MaxFailed).Select(Run).ToArray()));
+        await Assert.That(runs.OrMore).IsTrue();
+        await Assert.That(MyWork.OnlySoMany(MyList.FailedRuns, MyRuns.MaxFailed)).IsNotNull();
+        await Assert.That(MyWork.OnlySoMany(MyList.FailedRuns, MyRuns.MaxFailed - 1)).IsNull();
+        await Assert.That(MyWork.OnlySoMany(MyList.Approvals, ApprovalRules.MaxApprovals)).IsNotNull();
+        await Assert.That(MyWork.OnlySoMany(MyList.Approvals, ApprovalRules.MaxApprovals - 1)).IsNull();
+        await Assert.That(Of(approvals: Read(Approval(1))).OrMore).IsFalse();
+    }
+
+    [Test]
+    public async Task Pull_requests_of_mine_that_were_not_checked_are_said_also_beside_other_lines()
+    {
+        var page = Of(toReview: Read(Pull(1)), mine: Read(Pull(2, detailed: false), Pull(3, detailed: false)));
+        await Assert.That(page.NotChecked).IsEqualTo("2 of your pull requests were not checked: they may be stuck or ready.");
+        await Assert.That(page.OrMore).IsTrue();
+        await Assert.That(Of(mine: Read(Pull(2))).NotChecked).IsNull();
+
+        // A stored row has no details, and the banner and the time say what it is.
+        await Assert.That(Of(mine: new([Pull(2, detailed: false)])).NotChecked).IsNull();
+    }
+
+    [Test]
+    public async Task The_whole_list_of_mine_gives_the_reason_that_needs_you_gives()
+    {
+        await Assert.That(MyWork.InMyList(Pull(1, ready: true), isNow: true).Badge).IsEqualTo("Approved, ready to complete");
+        await Assert.That(MyWork.InMyList(Pull(1, ready: true), isNow: false).Badge).IsNull();
+        await Assert.That(MyWork.InMyList(Pull(1, PullRequestStop.Conflicts), isNow: false).Badge).IsEqualTo("Merge conflicts");
+        await Assert.That(MyWork.InMyList(Pull(1, PullRequestStop.ChecksExpired), isNow: true).Badge).IsEqualTo("Required check expired");
+        await Assert.That(MyWork.InMyList(Pull(1), isNow: true).Badge).IsNull();
+    }
+
+    [Test]
+    public async Task A_restart_right_after_a_read_reads_again_and_has_the_ready_ones_back()
+    {
+        using var first = new InventedPhone();
+        first.Pretends = Pretend.LongDay;
+        await first.Session.RefreshAsync(Place.MyWork, pulled: false);
+        await first.Store.InUse;
+
+        using var again = first.Restarted();
+        again.Pretends = Pretend.LongDay;
+        await again.Session.Lists.ShowStoredAsync();
+        await again.Session.MyRuns.ShowStoredAsync();
+        await again.Session.RefreshAsync(Place.MyWork, pulled: false);
+
+        await Assert.That(again.Requests).IsNotEmpty();
+        await Assert.That(again.Session.Lists.Created.IsStored).IsFalse();
+        await Assert.That(MyWork.Of(again.Session).Lines.OfType<NeedMine>().Select(m => m.Reason)).Contains("Approved, ready to complete");
+
+        // What was read now is fresh: coming back reads nothing.
+        var requests = again.Requests.Count;
+        await again.Session.RefreshAsync(Place.MyWork, pulled: false);
+        await Assert.That(again.Requests.Count).IsEqualTo(requests);
+    }
+
+    [Test]
+    public async Task The_first_read_of_an_empty_day_never_says_that_not_all_could_be_read()
+    {
+        using var phone = new InventedPhone();
+        phone.Pretends = Pretend.EmptyDay;
+        var said = new List<string?>();
+        void Note() => said.Add(MyWork.Of(phone.Session).Nothing);
+        phone.Session.Lists.Changed += Note;
+        phone.Session.MyRuns.Changed += Note;
+        await phone.Session.RefreshAsync(Place.MyWork, pulled: false);
+
+        await Assert.That(said.Distinct()).IsEquivalentTo([(string?)"Reading", "Nothing needs you."]);
     }
 
     [Test]

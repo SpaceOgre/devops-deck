@@ -120,7 +120,8 @@ Measured on the fixtures. Only what is on the screen is read; nothing is read in
 **When something is read again** is one rule, `Load.IsDue`, for the lists, a sprint, a pull request, a work item, the code and a file. Every tap on a tab and
 every return to the app asks it (`ScreenView.Opened`), so what it lets through is sent at every tap:
 
-- What is younger than 2 minutes is not read again. The screens say "Updated 09:41", and ages move on by themselves
+- What is younger than 2 minutes is not read again, except a stored list of My work and Pull requests, which is read after
+  a restart however new it is ([why](android-my-work.md#the-page)). The screens say "Updated 09:41", and ages move on by themselves
   (`AgeText`); nothing is read by a timer.
 - A refused token is not tried again, and Azure DevOps is left alone until the time it named, or for a minute. In a pull
   request that holds for all its parts, whichever was told so (`PullRequestPage.Stops`), and in the code for all of it (`CodeStops`).

@@ -11,6 +11,7 @@ public enum PullRequestStop
 {
     Conflicts,
     ChecksFailed,
+    ChecksExpired,
     Rejected,
     WaitsForAuthor,
 }
@@ -46,7 +47,10 @@ public sealed record PullRequestRow(
     [JsonIgnore]
     public bool IsReady { get; init; }
 
-    /// <summary>Its checks and comments were read, so whether it is stuck or ready is known. Never stored.</summary>
+    /// <summary>
+    /// Whether it is stuck or ready is known: its checks and comments were read, or it is a draft, which is neither.
+    /// Never stored.
+    /// </summary>
     [JsonIgnore]
     public bool IsDetailed { get; init; }
 
@@ -59,7 +63,7 @@ public sealed record PullRequestRow(
             Person = PullRequestPresenter.Author(pr),
             Stop = StopOf(pr),
             IsReady = ReadyToComplete(pr),
-            IsDetailed = pr.DetailsLoaded,
+            IsDetailed = pr.DetailsLoaded || pr.IsDraft,
         };
     }
 
@@ -68,6 +72,7 @@ public sealed record PullRequestRow(
         !pr.CreatedByMe || pr.IsDraft || pr.State != PullRequestState.Active ? null
         : pr.HasConflicts ? PullRequestStop.Conflicts
         : pr.ChecksSummary == CheckState.Failed ? PullRequestStop.ChecksFailed
+        : pr.Checks.Any(c => c is { IsBlocking: true, IsExpired: true }) ? PullRequestStop.ChecksExpired
         : pr.ReviewState != ReviewState.ChangesRequested ? null
         : pr.Reviewers.Any(r => !r.HasDeclined && r.Vote <= PullRequestRules.Rejected) ? PullRequestStop.Rejected
         : PullRequestStop.WaitsForAuthor;

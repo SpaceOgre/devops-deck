@@ -84,20 +84,23 @@ internal sealed class MyListView : ScreenView
         {
             MyList.ToReview => Rows(lists.ToReview.Value?.OrderBy(p => p.CreatedAt ?? DateTimeOffset.MaxValue).ThenBy(p => p.Id).ToList(),
                 lists.ToReview.IsReading, lists.ToReview.Trouble, "Nothing waits for your review.", p => Part($"pull {p.Id}", [p], () => ItemRows.PullRequest(_shell, _session, p, withAuthor: true))),
-            MyList.Mine => Rows(lists.Created.Value, lists.Created.IsReading, lists.Created.Trouble, "You have no open pull requests.",
+            MyList.Mine => Rows(lists.Created.Value?.Select(p => MyWork.InMyList(p, MyWork.IsNow(lists.Created))).ToList(),
+                lists.Created.IsReading, lists.Created.Trouble, "You have no open pull requests.",
                 p => Part($"pull {p.Id}", [p], () => ItemRows.PullRequest(_shell, _session, p, withAuthor: false))),
             MyList.WorkItems => WorkItems(),
             MyList.FailedRuns => Runs(Rows(runs.Failed.Value is null || runs.Failed.Trouble?.Kind == TroubleKind.MissingScope ? null : runs.ShownFailed,
-                runs.Failed.IsReading, runs.Failed.Trouble, "None of your runs failed.", r => Part($"run {r.Id}", [r], () => RunRows.Run(_shell, _session, r))), runs.FailedFrom, null),
+                runs.Failed.IsReading, runs.Failed.Trouble, "None of your runs failed.", r => Part($"run {r.Id}", [r], () => RunRows.Run(_shell, _session, r))), runs.FailedFrom, null,
+                MyWork.OnlySoMany(_list, runs.ShownFailed.Count)),
             _ => Runs(Rows(runs.Approvals.Value is null || runs.Approvals.Trouble?.Kind == TroubleKind.MissingScope ? null : runs.ShownApprovals,
-                runs.Approvals.IsReading, runs.Approvals.Trouble, "Nothing waits for your approval.", a => Part($"approval {a.Id}", [a], () => RunRows.Approval(_shell, _session, a))), runs.ApprovalsFrom, runs.ApprovalsCut),
+                runs.Approvals.IsReading, runs.Approvals.Trouble, "Nothing waits for your approval.", a => Part($"approval {a.Id}", [a], () => RunRows.Approval(_shell, _session, a))), runs.ApprovalsFrom, runs.ApprovalsCut,
+                MyWork.OnlySoMany(_list, runs.ShownApprovals.Count)),
         });
     }
 
-    private IReadOnlyList<Control> Runs(IReadOnlyList<Control> rows, string? from, string? cut)
+    private IReadOnlyList<Control> Runs(IReadOnlyList<Control> rows, string? from, string? cut, string? last)
     {
         var notes = new[] { from, cut, _session.MyRuns.Missing }.OfType<string>().Select(n => Part($"note {n}", [n], () => Line(n)));
-        return [.. notes, .. rows];
+        return last is null ? [.. notes, .. rows] : [.. notes, .. rows, Part("only so many", [last], () => Line(last))];
     }
 
     private IReadOnlyList<Control> Rows<T>(IReadOnlyList<T>? rows, bool isReading, Trouble? trouble, string none, Func<T, Control> row)

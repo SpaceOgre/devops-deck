@@ -1,3 +1,4 @@
+using DevOpsDeck.App.Features.Pipelines;
 using DevOpsDeck.App.Shared.Design;
 using DevOpsDeck.Phone.Connection;
 using DevOpsDeck.Phone.Pipelines;
@@ -65,6 +66,8 @@ public sealed record NeedMore(MyList List, string Words) : NeedLine;
 /// <param name="Working">What I work on, at most <see cref="MaxWorking"/>.</param>
 /// <param name="WorkingCount">How many there are in all; null when not known.</param>
 /// <param name="WorkingSays">What to say when there is no row; else null.</param>
+/// <param name="OrMore">Not all is read or judged, so more than <paramref name="Count"/> may need me.</param>
+/// <param name="NotChecked">Said when some of my pull requests were not judged stuck or ready; else null.</param>
 public sealed record MyWork(
     IReadOnlyList<MyNumber> Numbers,
     IReadOnlyList<NeedLine> Lines,
@@ -72,7 +75,9 @@ public sealed record MyWork(
     string? Nothing,
     IReadOnlyList<WorkItemRow> Working,
     int? WorkingCount,
-    string? WorkingSays)
+    string? WorkingSays,
+    bool OrMore = false,
+    string? NotChecked = null)
 {
     public const int MaxOfAKind = 3;
     public const int MaxReviews = 2;
@@ -84,7 +89,8 @@ public sealed record MyWork(
         var (lists, runs) = (session.Lists, session.MyRuns);
         return Of(
             KnownOf(lists.ToReview), KnownOf(lists.Created), KnownOf(lists.WorkItems),
-            KnownOf(runs.Approvals, runs.ShownApprovals), KnownOf(runs.Failed, runs.ShownFailed),
+            KnownOf(runs.Approvals, runs.ShownApprovals),
+            KnownOf(runs.Failed, runs.ShownFailed) is var failed && runs.WaitsToReadFailed ? failed with { IsReading = true } : failed,
             runs.ApprovalsCut is not null);
     }
 
@@ -101,24 +107,28 @@ public sealed record MyWork(
             new(MyList.ToReview, "To review", toReview.Rows?.Count),
             new(MyList.Mine, "My PRs", mine.Rows?.Count),
             new(MyList.WorkItems, "Work items", workItems.Rows?.Count),
-            new(MyList.FailedRuns, "Failed runs", failed.Rows?.Count, failed.Rows?.Count >= MyRuns.MaxFailed),
+            new(MyList.FailedRuns, "Failed runs", failed.Rows?.Count, OnlySoMany(MyList.FailedRuns, failed.Rows?.Count) is not null),
         ];
 
         var lines = new List<NeedLine>();
         var count = 0;
-        Add(approvals.Rows ?? [], MaxOfAKind, a => new NeedApproval(a), MyList.Approvals, n => n == 1 ? "1 more approval" : $"{Text(n)} more approvals");
-        Add(failed.Rows ?? [], MaxOfAKind, r => new NeedRun(r), MyList.FailedRuns, n => n == 1 ? "1 more failed run" : $"{Text(n)} more failed runs");
+        var approvalsOrMore = approvalsCut || OnlySoMany(MyList.Approvals, approvals.Rows?.Count) is not null;
+        var failedOrMore = numbers[3].OrMore;
+        Add(approvals.Rows ?? [], MaxOfAKind, a => new NeedApproval(a), MyList.Approvals,
+            n => AtLeast(approvalsOrMore, n == 1 ? "1 more approval" : $"{Text(n)} more approvals"));
+        Add(failed.Rows ?? [], MaxOfAKind, r => new NeedRun(r), MyList.FailedRuns,
+            n => AtLeast(failedOrMore, n == 1 ? "1 more failed run" : $"{Text(n)} more failed runs"));
 
         var own = mine.Rows ?? [];
         Add(
             [.. own.Where(p => p.Stop is not null).OrderBy(p => p.Stop)],
-            MaxOfAKind, p => new NeedMine(p, ReasonOf(p.Stop!.Value), p.Stop == PullRequestStop.WaitsForAuthor ? StatusKind.Waiting : StatusKind.Failed),
+            MaxOfAKind, p => new NeedMine(p, ReasonOf(p.Stop!.Value), StatusOf(p.Stop.Value)),
             MyList.Mine, n => n == 1 ? "1 more of yours is stuck" : $"{Text(n)} more of yours are stuck");
 
         // Ready is said of a read of now alone: a row kept after a failed refresh may no longer be.
         Add<PullRequestRow>(
             mine.IsNow ? [.. own.Where(p => p is { IsReady: true, Stop: null })] : [],
-            MaxOfAKind, p => new NeedMine(p, "Approved, ready to complete", StatusKind.Succeeded),
+            MaxOfAKind, p => new NeedMine(p, Ready, StatusKind.Succeeded),
             MyList.Mine, n => $"{Text(n)} more ready to complete");
 
         Add(
@@ -139,6 +149,11 @@ public sealed record MyWork(
             : parts.Any(p => p.IsFailed) || approvalsCut || mine.IsNow ? "Not everything could be read, so something may still need you."
             : "Pull down to see whether something needs you.";
 
+        var unchecked_ = mine.IsNow ? own.Count(p => !p.IsDetailed) : 0;
+        var notChecked = unchecked_ == 0 ? null
+            : unchecked_ == 1 ? "1 of your pull requests was not checked: it may be stuck or ready."
+            : $"{Text(unchecked_)} of your pull requests were not checked: they may be stuck or ready.";
+
         var started = workItems.Rows?.Where(w => w.IsStarted == true).ToList() ?? [];
         var unknown = workItems.Rows?.Any(w => w.IsStarted is null) == true;
         var says = started.Count > 0 ? null
@@ -148,7 +163,8 @@ public sealed record MyWork(
             : "You are not working on anything.";
         return new(
             numbers, lines, count, nothing, [.. started.Take(MaxWorking)],
-            workItems.Rows is null || unknown ? null : started.Count, says);
+            workItems.Rows is null || unknown ? null : started.Count, says,
+            approvalsOrMore || failedOrMore || notChecked is not null, notChecked);
 
         void Add<T>(IReadOnlyList<T> all, int max, Func<T, NeedLine> line, MyList list, Func<int, string> more)
         {
@@ -161,10 +177,41 @@ public sealed record MyWork(
         }
     }
 
+    /// <summary>
+    /// What a whole list says of its end when only so many are read, or null. <paramref name="count"/> is how many there
+    /// are of it.
+    /// </summary>
+    public static string? OnlySoMany(MyList list, int? count) => list switch
+    {
+        MyList.FailedRuns when count >= MyRuns.MaxFailed => $"Only the newest {Text(MyRuns.MaxFailed)} failed runs are read here. Pipelines has the others.",
+        MyList.Approvals when count >= ApprovalRules.MaxApprovals => $"Only the {Text(ApprovalRules.MaxApprovals)} approvals that have waited longest are read here.",
+        _ => null,
+    };
+
+    /// <summary>
+    /// A row of my pull requests' whole list: its badge gives the reason "Needs you" gives, so that the ones a "more" line
+    /// stands for can be told from the others. Ready is said of a read of now alone.
+    /// </summary>
+    public static PullRequestRow InMyList(PullRequestRow pr, bool isNow)
+    {
+        ArgumentNullException.ThrowIfNull(pr);
+        return pr.Stop is { } stop ? pr with { Badge = ReasonOf(stop), BadgeStatus = StatusOf(stop) }
+            : pr.IsReady && isNow ? pr with { Badge = Ready, BadgeStatus = StatusKind.Succeeded }
+            : pr;
+    }
+
+    private const string Ready = "Approved, ready to complete";
+
+    private static string AtLeast(bool orMore, string words) => orMore ? $"At least {words}" : words;
+
+    private static StatusKind StatusOf(PullRequestStop stop) =>
+        stop is PullRequestStop.ChecksExpired or PullRequestStop.WaitsForAuthor ? StatusKind.Waiting : StatusKind.Failed;
+
     private static string ReasonOf(PullRequestStop stop) => stop switch
     {
         PullRequestStop.Conflicts => "Merge conflicts",
         PullRequestStop.ChecksFailed => "Checks failed",
+        PullRequestStop.ChecksExpired => "Required check expired",
         PullRequestStop.Rejected => "Rejected",
         _ => "Waiting for you as author",
     };
@@ -176,7 +223,8 @@ public sealed record MyWork(
     private static Known<T> KnownOf<T>(Load<IReadOnlyList<T>> list, IReadOnlyList<T> shown) =>
         new(list.Value is null || list.Trouble?.Kind == TroubleKind.MissingScope ? null : shown, IsNow(list), list.IsReading, list.Trouble is not null);
 
-    private static bool IsNow<T>(Load<T> list)
+    /// <summary>Read in this run of the app, and the last read did not fail.</summary>
+    public static bool IsNow<T>(Load<T> list)
         where T : class => list is { Value: not null, Trouble: null, IsStored: false };
 
     private static string Text(int count) => count.ToString(System.Globalization.CultureInfo.InvariantCulture);

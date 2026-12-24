@@ -83,6 +83,9 @@ public sealed class ReadyToCompleteTests
 
         await Assert.That(PullRequestRow.Of(failed with { HasConflicts = true }).Stop).IsEqualTo(PullRequestStop.Conflicts);
         await Assert.That(PullRequestRow.Of(failed).Stop).IsEqualTo(PullRequestStop.ChecksFailed);
+        var expired = waits with { Checks = [good.Checks[0] with { IsExpired = true }] };
+        await Assert.That(PullRequestRow.Of(expired).Stop).IsEqualTo(PullRequestStop.ChecksExpired);
+        await Assert.That(PullRequestRow.Of(expired with { Checks = [expired.Checks[0] with { IsBlocking = false }] }).Stop).IsEqualTo(PullRequestStop.WaitsForAuthor);
         await Assert.That(PullRequestRow.Of(waits).Stop).IsEqualTo(PullRequestStop.WaitsForAuthor);
         await Assert.That(PullRequestRow.Of(rejected).Stop).IsEqualTo(PullRequestStop.Rejected);
         await Assert.That(PullRequestRow.Of(failed with { IsDraft = true }).Stop).IsNull();
