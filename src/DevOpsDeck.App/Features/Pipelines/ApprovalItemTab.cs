@@ -176,13 +176,7 @@ public sealed class ApprovalItemTab : ItemTab<Snapshot<ApprovalSnapshot>>, IPipe
         Name = row.Name;
         ShortLabel = data.ShortLabel;
         Title = row.Title;
-        Status = data.Status switch
-        {
-            ApproverStatus.Pending or ApproverStatus.NotYet => StatusKind.Waiting,
-            ApproverStatus.Approved => StatusKind.Succeeded,
-            ApproverStatus.TimedOut => StatusKind.Waiting,
-            _ => StatusKind.Neutral,
-        };
+        Status = row.Status;
     }
 
     // My answer (from this tab or any other view) shows at once, also when no read follows or it fails.

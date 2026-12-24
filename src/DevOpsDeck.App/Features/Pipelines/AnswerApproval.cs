@@ -153,6 +153,7 @@ internal static class AnswerApproval
             answered.Accepted(approval.Id, AnsweredApprovals.From(updated, status, answered.Time.GetUtcNow()) with
             {
                 IsJudged = approval.IsJudged,
+                OwnNewer = approval.OwnNewer,
                 Newer = approval.Newer,
                 Guard = approval.Guard,
             });

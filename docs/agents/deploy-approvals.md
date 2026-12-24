@@ -125,7 +125,7 @@ then the newest.
   with its button; why it cannot be answered; whom it waits for; what the targets warn of. Nothing is cut or left out. After
   my answer the warnings and the button stay while anyone can still approve it (`CanStillDeploy`), as they were when I
   answered if the targets are read no more (`ApprovalAnswer.IsJudged`, also when they judged that nothing supersedes it: no
-  request); once it is over they go. How it ended wins over my answer: "It was rejected by …", never a success colour, on
+  request), and a run that came after it is said by the approval's own rule; once it is over they go. How it ended wins over my answer: "It was rejected by …", never a success colour, on
   the row too. How many more are needed comes from the latest read that has my answer.
 - **The buttons**: Approve, Reject (red words only: the filled red button is the dialog's), Open the run (beside). Approve is
   coloured only while it waits for me; for others they read "Approve for them…", at every width, and "Reject…". More: the copies and Open in

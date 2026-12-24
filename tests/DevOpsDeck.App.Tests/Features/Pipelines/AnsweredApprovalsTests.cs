@@ -316,12 +316,62 @@ public class AnsweredApprovalsTests
             answered.Accepted(one.Id, new ApprovalAnswer(ApproverStatus.Approved, ApproverStatus.Pending, 1, DateTimeOffset.UnixEpoch)
             {
                 IsJudged = shown.IsJudged,
+                OwnNewer = shown.OwnNewer,
                 Newer = shown.Newer,
                 Guard = shown.Guard,
             });
             targets?.IsRead = false;
             var again = ApprovalRules.WithTargets(answered.Apply(one with { MyAnswer = ApproverStatus.Approved }), targets);
             await Assert.That((again.Newer, again.Guard)).IsEqualTo((newer, guarded));
+        }
+    }
+
+    [Test]
+    public async Task A_run_that_comes_after_my_answer_is_said_though_the_targets_are_read_no_more()
+    {
+        using var fixtures = new DefaultFixtures();
+        var overruled = new NewerRunSnapshot(9132, "orders-api Deploy 9132", NewerRunProgress.Waiting, null);
+        var later = overruled with { Id = 9140, Name = "orders-api Deploy 9140" };
+        const string laterText = "A run queued later, orders-api Deploy 9140, is also waiting at Deploy to Test. Approving this one may deploy older code: approve the one you mean.";
+        var judged = new NewerRunSnapshot(9135, "orders-api Deploy 9135", NewerRunProgress.Waiting, null, "v2.9.0 supersedes it.", IsByVersion: true);
+
+        // Nothing superseded it when I answered, with and without a run that was overruled.
+        foreach (var before in new[] { overruled, null })
+        {
+            await Is(before, null, before, null, null);
+            await Is(before, null, later, later.Id, laterText);
+        }
+
+        // One was judged newer: it stays, with its button, and the later one is said under it.
+        await Is(overruled, judged, overruled, judged.Id, "v2.9.0 supersedes it.");
+        await Is(overruled, judged, judged with { Warning = null, IsByVersion = false }, judged.Id, "v2.9.0 supersedes it.");
+        await Is(overruled, judged, later, judged.Id, $"v2.9.0 supersedes it. {laterText}");
+
+        async Task Is(NewerRunSnapshot? own, NewerRunSnapshot? verdict, NewerRunSnapshot? ownSince, int? id, string? warning)
+        {
+            var targets = new Targets { IsRead = true, Newer = verdict };
+            var one = SampleApproval.Pending with { Id = Guid.NewGuid(), Newer = own };
+            var shown = ApprovalRules.WithTargets(one, targets);
+            var answered = AnsweredApprovals.For(fixtures.Connection);
+            answered.Accepted(one.Id, new ApprovalAnswer(ApproverStatus.Approved, ApproverStatus.Pending, 1, DateTimeOffset.UnixEpoch)
+            {
+                IsJudged = shown.IsJudged,
+                OwnNewer = shown.OwnNewer,
+                Newer = shown.Newer,
+                Guard = shown.Guard,
+            });
+            targets.IsRead = false;
+
+            // As read, and as a kept row is worked out again from what it shows.
+            var again = ApprovalRules.WithTargets(answered.Apply(one with { MyAnswer = ApproverStatus.Approved, Newer = ownSince }), targets);
+            foreach (var approval in new[] { again, ApprovalRules.WithTargets(answered.Apply(again), targets) })
+            {
+                var row = new ApprovalRowViewModel(one.Id);
+                row.Update(approval, fixtures.Time.GetUtcNow());
+                await Assert.That((approval.Newer?.Id, row.HasNewer)).IsEqualTo((id, id is not null));
+                var box = ApprovalAttention.Of(approval, "You approved this.", isKept: true)!;
+                await Assert.That((box.Detail?.Replace('\n', ' '), box.Status)).IsEqualTo((warning, warning is null ? StatusKind.Succeeded : StatusKind.Waiting));
+            }
         }
     }
 

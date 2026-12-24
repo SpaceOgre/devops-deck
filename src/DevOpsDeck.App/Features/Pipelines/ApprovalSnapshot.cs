@@ -128,6 +128,10 @@ public sealed record ApprovalSnapshot(
     [JsonIgnore]
     public bool IsJudged { get; init; }
 
+    /// <summary>With <see cref="IsJudged"/>: the newer run the approval's own rule names (<see cref="ApprovalRules.Newer"/>), whatever the targets say of it. Never cached.</summary>
+    [JsonIgnore]
+    public NewerRunSnapshot? OwnNewer { get; init; }
+
     /// <summary>
     /// The stage waiting, in words: its name, else "a stage". At the implicit stage it names the run's one job, else
     /// "the run's jobs": that stage is never shown.

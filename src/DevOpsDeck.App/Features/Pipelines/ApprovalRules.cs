@@ -318,15 +318,30 @@ public static class ApprovalRules
         }
 
         // Once answered the targets may be read no more, while others can still approve: what they judged then stands, also
-        // that nothing supersedes it.
+        // that nothing supersedes it. An approval judged before still knows what its own rule said.
+        var own = approval.IsJudged ? approval.OwnNewer : approval.Newer;
         var isRead = targets.StateOf(approval) == ApprovalReadState.Read;
         if (!isRead && approval is { Status: ApproverStatus.Pending, Answer: { IsJudged: true } answer })
         {
-            return approval with { IsJudged = true, Newer = answer.Newer, Guard = answer.Guard };
+            return approval with { IsJudged = true, OwnNewer = own, Newer = NewerSince(approval, answer, own), Guard = answer.Guard };
         }
 
-        approval = approval with { IsJudged = isRead && (approval.Run is not { } its || targets.Covers(its.PipelineId)) };
+        var isJudged = isRead && (approval.Run is not { } its || targets.Covers(its.PipelineId));
+        approval = approval with { IsJudged = isJudged, OwnNewer = isJudged ? own : null, Newer = own };
         return targets.TryNewer(approval.Id, out var newer) ? approval with { Newer = newer } : approval;
+    }
+
+    // A run that came after my answer was not judged: it is said as its own rule does. Beside one that was judged newer, that
+    // one stays (its version is known to be higher) and the later one is said under it.
+    private static NewerRunSnapshot? NewerSince(ApprovalSnapshot approval, ApprovalAnswer answer, NewerRunSnapshot? own)
+    {
+        if (own is null || own.Id == answer.OwnNewer?.Id || own.Id == answer.Newer?.Id)
+        {
+            return answer.Newer;
+        }
+
+        return answer.Newer is not { } judged ? own
+            : judged with { Warning = $"{NewerWarning(approval with { Newer = judged })}\n{NewerWarning(approval with { Newer = own })}" };
     }
 
     /// <summary>

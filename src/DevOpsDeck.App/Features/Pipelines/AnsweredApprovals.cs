@@ -16,9 +16,12 @@ public sealed record ApprovalAnswer(ApproverStatus Mine, ApproverStatus Overall,
 
     /// <summary>
     /// Whether the deploy targets had judged it when I answered: then <see cref="Newer"/> and <see cref="Guard"/> are what
-    /// they said, also when that was nothing, and stay so once the targets are read no more (<see cref="ApprovalRules.WithTargets"/>).
+    /// they said, also when that was nothing, and stay so once the targets are read no more, for the runs there were then (<see cref="ApprovalRules.WithTargets"/>).
     /// </summary>
     public bool IsJudged { get; init; }
+
+    /// <summary>With <see cref="IsJudged"/>: the run the approval's own rule named then. Another one that a later read names was not judged.</summary>
+    public NewerRunSnapshot? OwnNewer { get; init; }
 
     /// <summary>The newer run there was when I answered; null when nothing superseded it.</summary>
     public NewerRunSnapshot? Newer { get; init; }

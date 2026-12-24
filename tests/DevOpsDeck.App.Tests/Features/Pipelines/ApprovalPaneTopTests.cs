@@ -146,6 +146,42 @@ public class ApprovalPaneTopTests
     }
 
     [Test]
+    public async Task A_side_tab_says_a_run_that_came_after_my_answer_and_opens_it()
+    {
+        using var fixtures = new DefaultFixtures();
+        using var test = fixtures.Services();
+        using var tab = new ApprovalItemTab(Guid.Parse("5a3c1e00-0000-4000-8000-00000000a131"), fixtures.Connection, test.Services);
+        tab.OnShown();
+        await tab.WhenIdleAsync();
+        var pane = tab.Detail;
+        await Assert.That(pane.NewerLink).IsNull();
+
+        // The answer goes through with others still to approve, and the tab's next read knows of a run queued since.
+        await ApproveDeployment.Create(fixtures.Connection, pane.Selected!.Snapshot!, null).Send(CancellationToken.None);
+        await Assert.That(pane.Selected.HasNewer).IsFalse();
+        var later = new NewerRunSnapshot(9140, "orders-api Deploy 9140", NewerRunProgress.Waiting, null);
+        var read = AnsweredApprovals.For(fixtures.Connection).Apply(pane.Selected.Snapshot! with { IsJudged = false, OwnNewer = null, Newer = later });
+        pane.Selected.Update(ApprovalRules.WithTargets(read, test.Services.DeployTargets.ApprovalsOf(fixtures.Connection)), fixtures.Time.GetUtcNow());
+
+        await Assert.That(pane.Selected.HasNewer).IsTrue();
+        await Assert.That(Said(pane.Top.Attention)).Contains("A run queued later, orders-api Deploy 9140, is also waiting");
+        await Assert.That(pane.NewerLink).IsNotNull();
+    }
+
+    [Test]
+    public async Task A_side_tab_has_the_icon_of_its_pane_also_when_it_timed_out()
+    {
+        using var fixtures = new DefaultFixtures();
+        using var test = fixtures.Services();
+        using var tab = new ApprovalItemTab(Guid.Parse("5a3c1e00-0000-4000-8000-00000000a124"), fixtures.Connection, test.Services);
+        tab.OnShown();
+        await tab.WhenIdleAsync();
+
+        await Assert.That(tab.Detail.Selected!.Snapshot!.Status).IsEqualTo(ApproverStatus.TimedOut);
+        await Assert.That((tab.Status, tab.Detail.Top.Status)).IsEqualTo((StatusKind.Neutral, StatusKind.Neutral));
+    }
+
+    [Test]
     public async Task The_new_work_items_are_links_only_while_their_card_shows()
     {
         using var fixtures = new DefaultFixtures();
