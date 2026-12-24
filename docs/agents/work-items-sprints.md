@@ -10,11 +10,17 @@ The Sprints and Backlog lists put **Expand all** and **Collapse all** below the 
 ## Sprints
 
 `Features/Sprints/` holds the sprint rules with a small public contract, `Sprint` (id, name, path, dates),
-`SprintPhase`, `SprintInPhase` (phase, dates, the phase's last day, days left, `Title`), `LoadSprints` (reads the
-team's iterations; `ReleasingDays(connection)`) and `SprintPhaseRules`, and the Sprints page (see [Sprints page](#sprints-page)
+`SprintRhythm` (whether the team has phases), `SprintPhase`, `SprintInPhase` (phase or none, dates, the phase's last day,
+days left, `Title`), `LoadSprints` (reads the team's iterations) and `SprintPhaseRules`, and the Sprints page (see [Sprints page](#sprints-page)
 below). The lists [share one read](platform.md#sync) of the iterations (`TeamReads`).
 
-What it works out (`SprintPhaseRules.Relevant(sprints, today, releasingDays)`), from the iterations' dates alone,
+**Whether a sprint has a phase** only a profile with a `release` section says; `SprintRhythm.Of(profile)` is the one place
+that decides. Without it (`SprintRhythm.None`) `SprintInPhase.Phase` and `PhaseName` are null: a running sprint is its name
+and the days left until its **own** last day, two that overlap are both shown by start date, and one that is over is
+neither listed nor its work items read. Lists use the words of `Title` and `Beside`, and `SprintRhythm.NoSprintText`. With
+the section the phases below apply.
+
+What it works out (`SprintPhaseRules.Relevant(sprints, today, rhythm)`), from the iterations' dates alone,
 because `teamsettings/iterations?$timeframe=current` returns only one sprint when two overlap:
 
 - An iteration without both dates is ignored. Days are calendar days: Azure DevOps sends midnight UTC, read as that
@@ -23,17 +29,15 @@ because `teamsettings/iterations?$timeframe=current` returns only one sprint whe
   by start date starts (development ends the day before), and in **test** from then to its own last day. With no later
   iteration started yet, it is in development.
 - **Releasing**: ended, for `releasingDays` days after its last day: the profile's `release.releasingDays`, saved with
-  the connection; 3 when there is none.
+  the connection; 3 when left out. The backlog, Plan and Move to sprint list no sprint that is over
+  (`SprintRhythm.WithoutReleasing`).
 - Output order: releasing, test, development (each by start date). Future and older sprints are left out.
 - Days left count today: 1 on the phase's last day ("last day"), else "N days left".
-- Nothing about sprint length or overlap is assumed: back-to-back sprints (never in test), a long sprint overlapping
-  two later ones (in test from the first of them), gaps (nothing active) and undated iterations are all covered by
-  `SprintPhaseRulesTests`. The profile's `sprintWeeks` and `testWeeks` are not used.
-- The team's rhythm (three-week sprints starting every two weeks) gives releasing and development, or test and
-  development, at once; all three need irregular dates, as the default fixture has (Sprint 22 ends 11 December with
+- Nothing about sprint length or overlap is assumed (`SprintPhaseRulesTests`). The profile's `sprintWeeks` and `testWeeks` are not used.
+- All three phases at once need irregular dates, as the default fixture has (Sprint 22 ends 11 December with
   `releasingDays` 4, Sprint 23 is in test because Sprint 24 started on the 14th).
 
-What must change together: a new phase rule needs `SprintPhaseRules` and its tests, `SprintInPhase` (text), the
+What must change together: a new phase rule needs `SprintRhythm`, `SprintPhaseRules` and its tests, `SprintInPhase` (text), the
 work item group header and `fixtures/default/iterations.json` (keep all three phases at the manifest's `now`).
 
 ## Sprints page
@@ -52,8 +56,8 @@ key router with the right-click menu and Copy id / Copy link, `PaneFrame`s, the 
 
 What it shows:
 
-- One group per relevant sprint (releasing, test, development, from `SprintPhaseRules`), headed as on home
-  (`Sprint 23 · test · 5 days left`) with the number of its items shown. In a group: each story, then its tasks and
+- One group per relevant sprint (releasing, test, development, from `SprintPhaseRules`), headed
+  as on home (`Sprint 23 · test · 5 days left`) with the number of its items shown. In a group: each story, then its tasks and
   bugs, then the items without a story, as `WorkItemRules.Group` orders them on home. A story with children in two
   sprints heads its group in both.
 - **Order** (here and on home): the stories of a sprint in the team's backlog order, the backlog configuration's order
@@ -239,7 +243,7 @@ settings are not read yet: they are read when the Sprints page is shown."). A ta
 when the parent moves.", another type with "…; Feature is not on the team's requirement backlog.".
 
 - **Targets** (`MoveWorkItemToSprint.Targets`): the team's current and coming sprints by start date (detail "test · 5 days
-  left" or "starts Mon 28 Dec"), then Backlog (the team's backlog iteration), the item's own place left out. Backlog is
+  left", or "starts Mon 28 Dec"), then Backlog (the team's backlog iteration), the item's own place left out. Backlog is
   left out only for an item in the backlog iteration itself: a story in another team's sprint under it is listed in the
   backlog group (see [Backlog view](#backlog-view)) and can still be moved back to it; its notice names where it was
   ("Moved User Story 4169 from Mobile team\Sprint 7 to the backlog.", `PlaceOf`). Two of the team's sprints with one
@@ -472,8 +476,8 @@ cache), `LinkedWorkItem` and `LinkedWorkItemRow` (icon, title, id, state).
 
 What it shows:
 
-- One group per relevant sprint (the Sprints slice's order and phase), headed `Sprint 23 · test · 5 days left` with
-  the count of my items. A sprint with nothing of mine says so.
+- One group per relevant sprint (the Sprints slice's order and phase), headed `Sprint 23 · test · 5 days left`
+  with the count of my items. A sprint with nothing of mine says so.
 - In a group: each story (header row, semibold) followed by its tasks and bugs (indented, `Inset.Nested`), by id;
   then the items without a parent, or whose parent is not a story, by id. A story that is not mine but has children of
   mine is still the header and shows its assignee. A story with children in two sprints heads its group in both; in
@@ -882,7 +886,7 @@ work item is on, in two parts with different costs.
   and found not to hold it says nothing: a change on main merged after the release branch was cut goes out with the next
   minor, though that line's `x.y.0` is tagged later): on main "not tagged yet · v2.9.0, expected at the code freeze Mon 28
   Dec" (the first sprint whose freeze is after its merge day and whose version is still expected,
-  `SprintVersions.NextFreezeAfter`; without sprint versions "expected in v2.9.0", `VersionRules.NextMinor`). The **merge
+  `SprintVersions.NextFreezeAfter`; without sprint versions, or without a `release` section in the profile, "expected in v2.9.0", `VersionRules.NextMinor`). The **merge
   day** is the merge's calendar day in the user's time zone (`MergeDay`, as "today" is for the sprints), and the **freeze
   day itself is frozen**: the freeze is the day the next sprint starts and `SprintPhaseRules` puts the sprint in test, so
   a merge on it goes out with the sprint after. On a release branch "expected with the next patch v2.7.2"

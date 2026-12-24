@@ -95,6 +95,8 @@ public sealed partial class ReleaseBoard : ObservableObject, IReleaseDetailHost,
     /// <summary>Whether the data has loaded and no sprint is shown (none running or releasing, none opened).</summary>
     public bool ShowNoSprints => Lists?.Value is not null && !IsWaitingForDeployments && Groups.Count == 0;
 
+    public string NoSprintText => SprintRhythm.Of(Connection.Profile).NoSprintText;
+
     /// <summary>Whether the groups wait for the deploy targets' first value (they are needed, not read, and not failed).</summary>
     public bool IsWaitingForDeployments => _deployments is not null && TargetLists is { Value: null, Error: null };
 
@@ -318,15 +320,15 @@ public sealed partial class ReleaseBoard : ObservableObject, IReleaseDetailHost,
         var local = _sync.Time.GetLocalNow();
         var now = local.ToUniversalTime();
         var today = DateOnly.FromDateTime(local.DateTime);
-        var releasingDays = LoadSprints.ReleasingDays(Connection);
+        var rhythm = SprintRhythm.Of(Connection.Profile);
         var shown = ReleaseSprints.Shown(
             lists.SprintDates,
-            SprintPhaseRules.Relevant(data.Sprints, today, releasingDays),
+            SprintPhaseRules.Relevant(data.Sprints, today, rhythm),
             lists.SprintVersions,
             data.Tags,
             production,
             today,
-            releasingDays,
+            rhythm.ReleasingDays ?? 0,
             _opened);
         MoreEarlier = shown.MoreEarlier;
         MoreLater = shown.MoreLater;

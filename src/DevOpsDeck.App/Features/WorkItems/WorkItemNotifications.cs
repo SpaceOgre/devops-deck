@@ -13,7 +13,7 @@ namespace DevOpsDeck.App.Features.WorkItems;
 /// request of its own), and the feed the shell's notification service subscribes to while it is on.
 /// </summary>
 /// <remarks>
-/// <b>Assigned to me</b>: an item of my list (assigned to me, in the releasing, test or development sprint) whose key
+/// <b>Assigned to me</b>: an item of my list (assigned to me, in a sprint home shows) whose key
 /// <c>workitem:{id}</c> was not seen, last changed by someone else (<c>System.ChangedBy</c>: assigning it to myself, or
 /// changing it last, never notifies me) and not more than <see cref="NotificationContext.MaxAge"/> ago. An item assigned
 /// to me outside those sprints is not in the list, so it is never seen; one that enters them when a new sprint starts

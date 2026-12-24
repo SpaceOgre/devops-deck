@@ -82,6 +82,28 @@ public class TeamReadsTests
     }
 
     [Test]
+    public async Task Without_a_release_rhythm_only_the_finished_sprint_is_no_longer_read()
+    {
+        using var with = new DefaultFixtures();
+        using var without = new DefaultFixtures(profile: p => p with { Release = null });
+        var old = await MineAsync(with);
+        await MineAsync(without);
+
+        // As many requests, to the same addresses; the query names the two running sprints and not the one that is over.
+        await Assert.That(without.Requests.Count).IsEqualTo(with.Requests.Count);
+        static string Query(DefaultFixtures fixtures) => fixtures.Capture.Bodies.Single(b => b.Uri.Contains("/wiql", StringComparison.Ordinal)).Body;
+        await Assert.That(Query(with)).Contains("Sprint 22");
+        await Assert.That(Query(without)).DoesNotContain("Sprint 22");
+        await Assert.That(Query(without)).Contains("Sprint 23");
+        await Assert.That(Query(without)).Contains("Sprint 24");
+
+        // A list kept from before, with the finished sprint's items in it, shows the running sprints alone.
+        var shown = WorkItemRules.Group(old, SprintPhaseRules.Relevant(old.Sprints, SprintPhaseRules.Today(without.Time), SprintRhythm.Of(without.Connection.Profile)));
+        await Assert.That(old.Items.Any(i => i.IterationPath!.EndsWith("Sprint 22", StringComparison.Ordinal))).IsTrue();
+        await Assert.That(shown.Select(s => s.Sprint.Title)).IsEquivalentTo(["Sprint 23, 5 days left", "Sprint 24, 19 days left"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
+    }
+
+    [Test]
     public async Task Another_connection_reads_its_own()
     {
         using var one = new DefaultFixtures();

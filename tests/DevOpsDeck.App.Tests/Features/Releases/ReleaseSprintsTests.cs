@@ -43,7 +43,7 @@ public class ReleaseSprintsTests
         await Assert.That(before.Single().DaysLeft).IsEqualTo(3);
 
         var after = Shown(alone, "2026-12-15");
-        await Assert.That(SprintPhaseRules.Relevant(alone, Sample.Day("2026-12-15")).Single().Phase).IsEqualTo(SprintPhase.Development);
+        await Assert.That(SprintPhaseRules.Relevant(alone, Sample.Day("2026-12-15"), SprintRhythm.WithPhases(3)).Single().Phase).IsEqualTo(SprintPhase.Development);
         await Assert.That(after.Single().Phase).IsEqualTo(ReleasePhase.Test);
         await Assert.That(after.Single().DaysLeft).IsEqualTo(4);
         await Assert.That(after.Single().PhaseName).IsEqualTo("test");
@@ -148,7 +148,7 @@ public class ReleaseSprintsTests
     {
         var dates = ReleaseDates.Of(_sprints, null);
         var today = Sample.Day("2026-12-14");
-        var relevant = SprintPhaseRules.Relevant(_sprints, today, ReleasingDays);
+        var relevant = SprintPhaseRules.Relevant(_sprints, today, SprintRhythm.WithPhases(ReleasingDays));
         var versions = SprintVersions.Assign(dates, _tags, new VersioningSettings("orders-api", Sample.Pattern, PerSprint: true));
 
         var none = ReleaseSprints.Shown(dates, relevant, versions, _tags, null, today, ReleasingDays);
@@ -186,7 +186,7 @@ public class ReleaseSprintsTests
         var dates = ReleaseDates.Of(sprints, null);
         var today = Sample.Day("2026-12-09");
         var versions = SprintVersions.Assign(dates, tags, new VersioningSettings("orders-api", Sample.Pattern, PerSprint: true));
-        var relevant = SprintPhaseRules.Relevant(sprints, today, ReleasingDays);
+        var relevant = SprintPhaseRules.Relevant(sprints, today, SprintRhythm.WithPhases(ReleasingDays));
         var slipped = new ProductionAttempts(["Prod"], [Attempt("Prod", "v2.2.0", DeployAttemptState.Succeeded)], []);
 
         var first = ReleaseSprints.Shown(dates, relevant, versions, tags, slipped, today, ReleasingDays);
@@ -206,12 +206,47 @@ public class ReleaseSprintsTests
         await Assert.That(after.Sprints.Single(s => s.Sprint.Id == nearest).IsOpened).IsTrue();
     }
 
+    [Test]
+    public async Task Without_a_release_rhythm_a_sprint_has_no_phase_freeze_or_production_day()
+    {
+        var dates = ReleaseDates.Of(_sprints, null);
+        var today = Sample.Day("2026-12-14");
+        var versioning = new VersioningSettings("orders-api", Sample.Pattern, PerSprint: true);
+        var versions = SprintVersions.Assign(dates, _tags, versioning);
+        var reached = new ProductionAttempts(["Prod"], [Attempt("Prod", "v2.9.0", DeployAttemptState.Succeeded)], []);
+        ShownSprints At(ProductionAttempts production, params Guid[] opened) =>
+            ReleaseSprints.Shown(dates, SprintPhaseRules.Relevant(_sprints, today, SprintRhythm.None), versions, _tags, production, today, 0, opened);
+        List<ReleaseSection> Sections(ShownSprints shown) => [.. ReleaseGroups.Build(shown.Sprints, versions, _tags, [], [], versioning, production: null)];
+
+        var sections = Sections(At(reached, _sprints[1].Id, _sprints[4].Id));
+        await Assert.That(sections.Select(s => ReleaseGroups.Title(s, versioning))).IsEquivalentTo(
+            ["Sprint 22 · ended · v2.7", "Sprint 23, 5 days left · v2.8", "Sprint 24, 19 days left · v2.9 expected", "Sprint 25 · planned · v2.10 expected"], CollectionOrdering.Matching);
+        await Assert.That(sections.Select(ReleaseGroups.DatesLine)).IsEquivalentTo(
+            ["ended Fri 11 Dec · w50", "last day Fri 18 Dec · w51", "last day Fri 1 Jan · w53", "starts Mon 28 Dec · w53"], CollectionOrdering.Matching);
+        await Assert.That(sections.SelectMany(s => s.Entries).Any(e => e.Next?.ExpectedOn is not null)).IsFalse();
+
+        var days = ReleaseGroups.Timeline(sections[1].Dates, today);
+        await Assert.That(days[^1].Day).IsEqualTo(Sample.Day("2026-12-18"));
+        await Assert.That(days.All(d => d.Part == TimelinePart.None)).IsTrue();
+        await Assert.That(days.Count(d => d.IsMark)).IsEqualTo(2);
+
+        // A change merged now waits for no freeze: only the versions say what comes next.
+        await Assert.That(SprintVersions.NextFreezeAfter(versions, today)).IsNull();
+
+        // Still on its way to production is a fact of the runs, not a phase; when it was expected is not known.
+        var missing = new ProductionAttempts(["Prod"], [Attempt("Prod", "v2.6.0", DeployAttemptState.Succeeded)], []);
+        var slipped = At(missing).Sprints[0];
+        await Assert.That(slipped.Phase).IsEqualTo(ReleasePhase.NotOnProduction);
+        await Assert.That(ReleaseGroups.NoteOf(slipped, versions.Single(v => v.Dates.Sprint.Id == slipped.Sprint.Id), versioning, missing)!)
+            .EndsWith("succeeded there in the runs read. It stays here until one does.");
+    }
+
     private static IReadOnlyList<ReleaseSprint> Shown(Sprint[] sprints, string day, ProductionAttempts? production = null)
     {
         var dates = ReleaseDates.Of(sprints, null);
         var today = Sample.Day(day);
         var versions = SprintVersions.Assign(dates, _tags, new VersioningSettings("orders-api", Sample.Pattern, PerSprint: true));
-        return ReleaseSprints.Shown(dates, SprintPhaseRules.Relevant(sprints, today, ReleasingDays), versions, _tags, production, today, ReleasingDays).Sprints;
+        return ReleaseSprints.Shown(dates, SprintPhaseRules.Relevant(sprints, today, SprintRhythm.WithPhases(ReleasingDays)), versions, _tags, production, today, ReleasingDays).Sprints;
     }
 
     private static EnvironmentAttempt Attempt(string environment, string tag, DeployAttemptState state) =>

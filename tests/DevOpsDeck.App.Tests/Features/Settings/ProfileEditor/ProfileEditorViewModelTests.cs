@@ -163,7 +163,7 @@ public class ProfileEditorViewModelTests
             await Assert.That(section.Text).StartsWith("Not set: ");
         }
 
-        await Assert.That(TextOf(editor, ProfileSection.Release)).Contains("for 3 days");
+        await Assert.That(TextOf(editor, ProfileSection.Release)).Contains("no phase");
         await Assert.That(TextOf(editor, ProfileSection.PullRequests)).Contains("Squash");
 
         // A text that does not read says nothing about what is set or not.

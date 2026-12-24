@@ -68,6 +68,7 @@ public sealed partial class BacklogGroup(
         BacklogSection section,
         TeamBacklog backlog,
         WorkItemList items,
+        SprintRhythm rhythm,
         DateTimeOffset now,
         SprintsScope scope,
         bool isExpanded,
@@ -76,6 +77,7 @@ public sealed partial class BacklogGroup(
         DateTimeOffset? fetchedAt = null)
     {
         ArgumentNullException.ThrowIfNull(section);
+        ArgumentNullException.ThrowIfNull(rhythm);
         Title = section.Title;
         Name = section.IsBacklog && !section.IsLevel ? "the backlog" : section.Name;
         OnPropertyChanged(nameof(ToggleText));
@@ -85,7 +87,7 @@ public sealed partial class BacklogGroup(
         Count = string.Create(CultureInfo.InvariantCulture, $"{section.Count}{note}");
         IsExpanded = isExpanded;
         _content = new(section, backlog, items, now, scope, isFiltered,
-            SprintPhaseRules.Relevant(items.Sprints, DateOnly.FromDateTime(now.UtcDateTime), 0), fetchedAt);
+            SprintPhaseRules.Relevant(items.Sprints, DateOnly.FromDateTime(now.UtcDateTime), rhythm.WithoutReleasing), fetchedAt);
         UpdateRows(open, updateContent: true);
     }
 

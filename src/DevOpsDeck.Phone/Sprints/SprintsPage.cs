@@ -353,7 +353,7 @@ public sealed class SprintsPage
         IsBacklog || Sprint is { } sprint && string.Equals(item.IterationPath, sprint.Path, StringComparison.OrdinalIgnoreCase);
 
     private IReadOnlyList<WorkItemEntry> InBacklog(BacklogList backlog, Func<WorkItemSnapshot, bool>? include) =>
-        BacklogRules.Group(backlog, Today, include).First(s => s.IsBacklog).Entries;
+        BacklogRules.Group(backlog, Today, SprintRhythm.None, include).First(s => s.IsBacklog).Entries;
 
     private List<SprintRow> RowsOf(SprintItems items)
     {
@@ -367,7 +367,7 @@ public sealed class SprintsPage
         else if (Sprint is { } sprint)
         {
             // The rule looks at the sprint itself only, not at its dates.
-            var shown = new SprintInPhase(sprint, SprintPhase.Development, default, default, default, 0);
+            var shown = new SprintInPhase(sprint, null, default, default, default, 0);
             entries = WorkItemRules.Group(items.List, [shown], include, items.BacklogPath, items.IsStory)[0].Entries;
         }
         else

@@ -64,8 +64,10 @@ public sealed partial class WorkItemPanel : ObservableObject, IDisposable
         set => Detail.Selection.AutoSelect = value;
     }
 
-    /// <summary>Whether the list has loaded and no sprint is running or releasing.</summary>
+    /// <summary>Whether the list has loaded and no sprint is shown.</summary>
     public bool ShowNoSprints => Lists.Value is not null && Groups.Count == 0;
+
+    public string NoSprintText => Sprints.SprintRhythm.Of(Lists.Connection.Profile).NoSprintText;
 
     public string? Error => Lists.Error;
 

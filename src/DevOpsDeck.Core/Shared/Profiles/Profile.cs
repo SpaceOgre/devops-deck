@@ -119,10 +119,10 @@ public sealed record ProfileEnvironment(
     public bool IsOlderForm => PipelineId is not null || StageIdentifier is not null;
 }
 
-/// <summary>How sprints turn into releases.</summary>
+/// <summary>How sprints turn into releases. Without this section no sprint has a phase.</summary>
 /// <param name="SprintWeeks">Older: how many weeks a normal sprint lasts. Read, not used (the dates decide).</param>
 /// <param name="TestWeeks">Older: how many of those weeks are for test. Read, not used.</param>
-/// <param name="ReleasingDays">How many days after its end a sprint still shows as releasing.</param>
+/// <param name="ReleasingDays">How many days after its end a sprint still shows as releasing; 3 when left out.</param>
 /// <param name="ProductionEnvironment">
 /// Older: the production environment's name; marks that environment production when none says either way.
 /// </param>

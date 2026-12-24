@@ -53,7 +53,8 @@ public static class BacklogOrder
     /// </summary>
     public static StoryOrder? GroupOf(BacklogList list, DateOnly today, int id)
     {
-        var sections = BacklogRules.Group(list, today, null);
+        // Only the keys and the stories are used: the titles' words do not matter.
+        var sections = BacklogRules.Group(list, today, SprintRhythm.None, null);
         foreach (var section in sections.Where(s => s.Key != BacklogRules.FinishedKey))
         {
             var ids = IdsOf(section);

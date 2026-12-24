@@ -14,7 +14,7 @@ namespace DevOpsDeck.App.Features.WorkItems;
 /// <param name="IsBacklog">Whether it is the backlog.</param>
 /// <param name="Detail">When it runs: <c>test · 5 days left</c>, <c>starts Mon 28 Dec</c>, or <c>no sprint</c>.</param>
 /// <param name="Start">A sprint's first day; null for the backlog.</param>
-/// <param name="InTest">Whether the sprint is in its test phase today (work is no longer planned into it).</param>
+/// <param name="InTest">Whether the sprint is in its test phase today (work is no longer planned into it); never for a team without phases.</param>
 /// <param name="Title">
 /// How the picker names it when two of the team's sprints share a name: the name with its parent iteration
 /// (<c>Sprint 7 (Mobile team)</c>); null when the name is enough.
@@ -110,9 +110,10 @@ public static class MoveWorkItemToSprint
     /// backlog iteration itself: a story in another team's sprint under it can be moved back to it). Past and undated
     /// iterations are not targets. Two sprints with the same name are titled with their parent iteration.
     /// </summary>
-    public static IReadOnlyList<MoveTarget> Targets(TeamBacklog? backlog, IReadOnlyList<Sprint> teamSprints, DateOnly today, WorkItemSnapshot? item)
+    public static IReadOnlyList<MoveTarget> Targets(TeamBacklog? backlog, IReadOnlyList<Sprint> teamSprints, DateOnly today, SprintRhythm rhythm, WorkItemSnapshot? item)
     {
         ArgumentNullException.ThrowIfNull(teamSprints);
+        ArgumentNullException.ThrowIfNull(rhythm);
         if (backlog is null)
         {
             return [];
@@ -128,7 +129,7 @@ public static class MoveWorkItemToSprint
             .ToList();
         var clashing = dated.GroupBy(s => s.Sprint.Name, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1).Select(g => g.Key)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var phases = SprintPhaseRules.Relevant(teamSprints, today, 0);
+        var phases = SprintPhaseRules.Relevant(teamSprints, today, rhythm.WithoutReleasing);
         foreach (var (sprint, start, _) in dated)
         {
             if (item is not null && string.Equals(item.IterationPath, sprint.Path, StringComparison.OrdinalIgnoreCase))
@@ -138,7 +139,7 @@ public static class MoveWorkItemToSprint
 
             var phase = phases.FirstOrDefault(p => p.Sprint.Id == sprint.Id);
             var detail = phase is not null
-                ? $"{phase.PhaseName} · {phase.DaysLeftText}"
+                ? phase.Beside
                 : $"starts {start.ToString("ddd d MMM", CultureInfo.InvariantCulture)}";
             var title = clashing.Contains(sprint.Name) ? $"{sprint.Name} ({ParentOf(sprint.Path)})" : null;
             targets.Add(new MoveTarget(sprint.Name, sprint.Path, false, detail, start, phase?.Phase == SprintPhase.Test, title));
@@ -263,7 +264,7 @@ public static class MoveWorkItemToSprint
             var reading = team.ReadSprintsAsync(CancellationToken.None);
             var backlog = await team.ReadBacklogAsync(CancellationToken.None);
             var sprints = await reading;
-            var targets = Targets(backlog, sprints, SprintPhaseRules.Today(time), item);
+            var targets = Targets(backlog, sprints, SprintPhaseRules.Today(time), SprintRhythm.Of(connection.Profile), item);
             if (Check(item, backlog, targets) is { CanRun: false, Reason: var reason })
             {
                 throw new ActionFailedException($"Nothing was moved. {reason}");

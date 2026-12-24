@@ -103,7 +103,7 @@ public static class NewStory
             parents,
             parentNote,
             NewStoryRules.People(me, list.Stories.Concat(list.Children).Concat(list.ParentItems)),
-            list.Level is null ? NewStoryRules.WhereChoices(backlog, list.Sprints, today) : NewStoryRules.WhereChoices(backlog, [], today),
+            NewStoryRules.WhereChoices(backlog, list.Level is null ? list.Sprints : [], today, SprintRhythm.Of(connection.Profile)),
             NewStoryRules.Ends(list),
             list.Level,
             hasDescription);

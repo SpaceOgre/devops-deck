@@ -181,7 +181,7 @@ public static class LoadWorkItems
         ArgumentNullException.ThrowIfNull(states);
         ArgumentNullException.ThrowIfNull(time);
         var sprints = await (team?.SprintsAsync(cancellationToken) ?? LoadSprints.RunAsync(connection, cancellationToken));
-        var relevant = SprintPhaseRules.Relevant(sprints, SprintPhaseRules.Today(time), LoadSprints.ReleasingDays(connection));
+        var relevant = SprintPhaseRules.Relevant(sprints, SprintPhaseRules.Today(time), SprintRhythm.Of(connection.Profile));
         return await RunInAsync(
             connection, states, sprints, [.. relevant.Select(s => s.Sprint.Path).Distinct(StringComparer.OrdinalIgnoreCase)], query, cap, orderFieldOf, cancellationToken);
     }
