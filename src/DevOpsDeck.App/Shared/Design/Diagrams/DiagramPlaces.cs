@@ -115,9 +115,12 @@ internal sealed class DiagramPlaces
         }
 
         var kind = _owners.First(o => Is(owner, o));
+
         // The ring around the last commit is no thing of its own.
         var boxes = shapes.Where(s => s.From.Name.LocalName is not ("line" or "polyline") && (kind != "commit" || s.Shape is not DiagramOutline { Fill: null })).Select(s => (s.From, Box: Box.Of(s.Shape))).ToList();
-        var words = string.Concat(shapes.Select(s => s.Shape).OfType<DiagramWords>().Select(w => DiagramText.Drawn(w.Text)));
+
+        // A message's number is no word of it.
+        var words = string.Concat(shapes.Where(s => s.From.Parent is not { } parent || !Is(parent, "autonumber")).Select(s => s.Shape).OfType<DiagramWords>().Select(w => DiagramText.Drawn(w.Text)));
         if (kind == "gantt-task")
         {
             _bars.Add((Day(owner, "start"), Day(owner, "end"), Box.Of(shapes.Select(s => s.Shape).First(s => s is DiagramOutline))));
@@ -234,9 +237,12 @@ internal sealed class DiagramPlaces
         }
     }
 
-    private bool Ends(DiagramPoint end, string? name) =>
-        _items.Exists(i => (_parts.Contains(i.Kind) || i.Kind == "commit") && Data(i.Owner, i.Kind == "commit" ? "index" : "id") == name && i.Box.Distance(end) <= 2 * Slack)
-        || _groups.Exists(g => g.Box.IsAtEdge(end));
+    // At the part, or at the edge of the group it stands in; a name that is no part's is a group's.
+    private bool Ends(DiagramPoint end, string? name)
+    {
+        var part = _items.Find(i => (_parts.Contains(i.Kind) || i.Kind == "commit") && Data(i.Owner, i.Kind == "commit" ? "index" : "id") == name)?.Box;
+        return part?.Distance(end) <= 2 * Slack || _groups.Exists(g => g.Box.IsAtEdge(end) && (part is null || g.Box.Holds(part)));
+    }
 
     private static string? LabelOf(Line line) => Data(line.From, line.Kind == "req-relation" ? "type" : "label");
 
@@ -308,7 +314,7 @@ internal sealed class DiagramPlaces
         foreach (var message in _items.Where(i => i.Kind == "message").GroupBy(i => i.Owner))
         {
             var box = message.Select(i => i.Box).Aggregate(Box.With);
-            steps.Add((box.Top, box.Bottom, "message"));
+            steps.Add((box.Top, box.Bottom, "message " + message.First().Words));
         }
 
         if (steps.Count == 0)

@@ -119,6 +119,19 @@ public sealed class DiagramPlacesTests
     }
 
     [Test]
+    public async Task Two_messages_that_change_places_are_noticed()
+    {
+        var source = DiagramSource.Read("sequenceDiagram\nautonumber\nA->>B: m1\nA->>B: m2");
+        var drawing = await DiagramDrawing.PlaceAsync(source, Diagrams.Colours, TimeSpan.FromSeconds(30), CancellationToken.None);
+        var (first, second) = Things(drawing).Where(t => t.Kind == "message").ToList() is [var a, var b] ? (a, b) : default;
+        await Assert.That(DiagramDrawing.Read(source, drawing, Diagrams.Colours).WhyNot).IsNull();
+
+        // The second first: what is moved gets a group around it, and the places after it change.
+        var changed = Moved(Moved(drawing, second.Index, 0, first.Y - second.Y), first.Index, 0, second.Y - first.Y);
+        await Assert.That(DiagramDrawing.Read(source, changed, Diagrams.Colours).Picture).IsNull();
+    }
+
+    [Test]
     public async Task Long_words_make_the_picture_wider()
     {
         var words = string.Join(' ', Enumerable.Repeat("words", 20));

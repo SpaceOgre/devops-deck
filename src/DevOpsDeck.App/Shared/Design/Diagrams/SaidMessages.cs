@@ -131,7 +131,7 @@ internal sealed class SaidMessages : DiagramSaid
 
     private bool Message(Match statement, string from, string to)
     {
-        _order.Add("message");
+        _order.Add($"message {Words(statement, "t")}");
         var arrow = statement.Groups["message"].Value;
         var isDashed = arrow.Contains("--", StringComparison.Ordinal);
         var head = arrow[^1] switch { 'x' => "cross", ')' => "open", _ => "filled" };
