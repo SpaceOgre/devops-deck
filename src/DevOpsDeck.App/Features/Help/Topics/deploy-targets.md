@@ -39,7 +39,7 @@ When the list is too narrow for a column per environment, each target is a row w
 
 Above the targets, **Waiting for you** lists the approvals waiting for you, as on home.
 
-![The Deployments page with orders-api's three targets](deployments-page.png)
+![The Deployments page's cards for orders-api, orders-api docs and web](deployments-page.png)
 
 ## Which runs count for a target
 

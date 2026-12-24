@@ -22,10 +22,10 @@ SCREENSHOTS = ROOT / "artifacts" / "screenshots"
 
 # name: (the app's arguments after --fixtures, the crop box (left, top, right, bottom))
 SHOTS = {
-    # The Deployments page's targets, from orders-api to search-indexer (deploy-targets.md, "What the Deployments page shows").
+    # The Deployments page's cards, from orders-api to web (deploy-targets.md, "What the Deployments page shows").
     "deployments-page.png": (
         ["--view", "deployments", "--action", "select-target:orders-api/Test"],
-        (49, 216, 607, 640),
+        (49, 284, 607, 776),
     ),
     # Deploy on orders-api/Test after its dry run (deploy-targets.md, "What is sent").
     "deploy-dialog.png": (
