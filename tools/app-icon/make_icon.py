@@ -1,4 +1,4 @@
-"""Draws the DevOpsDeck app icon (a "D" in three layers) and writes the PNG and ICO files.
+"""Draws the DevOpsDeck app icon (a "D" in three layers) and writes the PNG, ICO and ICNS files.
 
     python tools/app-icon/make_icon.py
     python tools/app-icon/make_icon.py --preview [--before old.ico]   also writes docs/design/app-icon-sizes.png
@@ -10,6 +10,9 @@ One shape, a "D" cut into three layers, drawn from two tables:
 - 64 px and up: LARGE, the geometry of tools/app-icon/AppIcon.svg on a 16-unit grid.
 - 48 px and below: SMALL, one row per size in that frame's own pixels. Every straight edge, and every gap between two
   layers, sits on whole pixels, so only the curves have in-between pixels.
+
+The ICNS (macOS) has the same drawings. From 128 points up, the square leaves the margin of the macOS icon grid around it,
+so that it is no larger than its neighbours in the Dock; the smaller frames fill their pixels, as on Windows.
 
 Each frame is drawn supersampled and reduced with a box filter.
 """
@@ -43,6 +46,21 @@ SMALL = {
     40: {"radius": 9, "left": 8, "top": 5, "right": 33, "bottom": 35, "bowl": 15, "gaps": ((13, 15), (25, 27))},
     48: {"radius": 10, "left": 9, "top": 6, "right": 39, "bottom": 42, "bowl": 18, "gaps": ((15, 18), (30, 33))},
 }
+# The ICNS entries that hold a PNG: (type, pixels, whether it has the macOS grid's margin). The types named @2x are the
+# Retina form of half their pixels.
+ICNS_ENTRIES = [
+    (b"icp4", 16, False),   # 16
+    (b"ic11", 32, False),   # 16 @2x
+    (b"icp5", 32, False),   # 32
+    (b"ic12", 64, False),   # 32 @2x
+    (b"ic07", 128, True),   # 128
+    (b"ic13", 256, True),   # 128 @2x
+    (b"ic08", 256, True),   # 256
+    (b"ic14", 512, True),   # 256 @2x
+    (b"ic09", 512, True),   # 512
+    (b"ic10", 1024, True),  # 512 @2x
+]
+MAC_GRID = 824 / 1024  # the share of the canvas the square takes in Apple's icon grid
 SS = 16  # drawn at SS times the frame
 
 
@@ -98,6 +116,31 @@ def write_ico(path: Path, images: dict[int, Image.Image]) -> None:
     path.write_bytes(out + b"".join(data for _, data in blobs))
 
 
+def render_mac(size: int, margin: bool) -> Image.Image:
+    if not margin:
+        return render(size)
+    art = round(size * MAC_GRID)
+    canvas = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    offset = (size - art) // 2
+    canvas.paste(render(art), (offset, offset))
+    return canvas
+
+
+def write_icns(path: Path) -> None:
+    """An ICNS: "icns", the file's length, then per entry its type, its length and a PNG. Lengths are big-endian and count
+    their own 8 bytes of header. Written here so that it needs neither a Mac nor its iconutil."""
+    frames: dict[tuple[int, bool], bytes] = {}
+    body = b""
+    for kind, size, margin in ICNS_ENTRIES:
+        if (size, margin) not in frames:
+            buf = io.BytesIO()
+            render_mac(size, margin).save(buf, "PNG")
+            frames[size, margin] = buf.getvalue()
+        data = frames[size, margin]
+        body += kind + struct.pack(">I", len(data) + 8) + data
+    path.write_bytes(b"icns" + struct.pack(">I", len(body) + 8) + body)
+
+
 def ico_frames(path: Path) -> dict[int, Image.Image]:
     ico = Image.open(path)
     return {w: ico.ico.getimage((w, h)).convert("RGBA") for w, h in sorted(ico.info["sizes"])}
@@ -146,9 +189,11 @@ def main() -> None:
 
     ASSETS.mkdir(parents=True, exist_ok=True)
     images = {s: render(s) for s in ICO_SIZES}
-    render(1024).save(HERE / "AppIcon.png")  # for a macOS .icns and store listings later; not shipped
+    render(1024).save(HERE / "AppIcon.png")  # for store listings later; not shipped
     write_ico(ASSETS / "AppIcon.ico", images)
-    print(f"wrote {ASSETS / 'AppIcon.ico'} ({', '.join(map(str, ICO_SIZES))}) and {HERE / 'AppIcon.png'} (1024)")
+    write_icns(ASSETS / "AppIcon.icns")  # the icon of the macOS app bundle (tools/macos/make-app.sh)
+    print(f"wrote {ASSETS / 'AppIcon.ico'} ({', '.join(map(str, ICO_SIZES))}), {ASSETS / 'AppIcon.icns'} "
+          f"and {HERE / 'AppIcon.png'} (1024)")
     if args.preview:
         write_preview(PREVIEW, ico_frames(ASSETS / "AppIcon.ico"), ico_frames(args.before) if args.before else None)
         print(f"wrote {PREVIEW}")
