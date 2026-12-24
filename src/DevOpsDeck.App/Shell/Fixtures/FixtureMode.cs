@@ -70,14 +70,22 @@ public sealed class FixtureMode : IDisposable
 
         if (manifest?.BasedOn is { } other)
         {
-            var own = manifest;
+            var (own, ownFolder) = (manifest, full);
             full = Path.GetFullPath(Path.Combine(full, other));
             if (!TryRead(full, out manifest, out error))
             {
                 return false;
             }
 
-            manifest = manifest is null ? null : manifest with { Refused = own.Refused, LeftOut = own.LeftOut };
+            manifest = manifest is null ? null : manifest with
+            {
+                Refused = own.Refused,
+                LeftOut = own.LeftOut,
+                Connection = own.Connection ?? manifest.Connection,
+
+                // Its own answers first: of two that match a request as well, the first is taken.
+                Responses = [.. (own.Responses ?? []).Select(r => r with { File = Path.Combine(ownFolder, r.File) }), .. manifest.Responses ?? []],
+            };
         }
 
         var manifestPath = Path.Combine(full, ManifestName);

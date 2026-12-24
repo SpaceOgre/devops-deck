@@ -11,10 +11,13 @@ namespace DevOpsDeck.App.Tests.Shell;
 public class OtherTeamTests
 {
     [Test]
+    [Arguments(false)]
+    [Arguments(true)]
     [TestExecutor<DedicatedThreadExecutor>]
-    public async Task Every_page_and_pane_opens_and_asks_only_for_what_the_project_has()
+    public async Task Every_page_and_pane_opens_and_asks_only_for_what_the_project_has(bool fiveEnvironments)
     {
-        using var fixtures = new DefaultFixtures(otherTeam: true);
+        var stops = fiveEnvironments ? OtherTeamTour.EnvironmentStops : OtherTeamTour.Stops;
+        using var fixtures = new DefaultFixtures(otherTeam: true, fiveEnvironments: fiveEnvironments);
         using var test = fixtures.Services();
         test.Services.Connection.LoadSaved();
         var builder = new ShellBuilder();
@@ -27,7 +30,7 @@ public class OtherTeamTests
         var found = new List<string>();
         var visited = 0;
         var unmapped = 0;
-        foreach (var stop in OtherTeamTour.Stops)
+        foreach (var stop in stops)
         {
             shell.NavigateTo(stop.Page);
             await check.WaitAsync(stop.Name);
@@ -59,7 +62,7 @@ public class OtherTeamTests
         }
 
         await Assert.That(found).IsEmpty();
-        await Assert.That(visited).IsEqualTo(OtherTeamTour.Stops.Count);
+        await Assert.That(visited).IsEqualTo(stops.Count);
 
         // The first team's project has sprints, a repository, a pipeline and a branch of the same names: none of it is asked for.
         using var first = new DefaultFixtures();

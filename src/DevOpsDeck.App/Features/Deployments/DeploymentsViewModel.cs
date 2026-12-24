@@ -12,7 +12,7 @@ namespace DevOpsDeck.App.Features.Deployments;
 
 /// <summary>
 /// The Deployments page: the deploy approvals waiting for me first (the Pipelines slice's <see cref="ApprovalPanel"/>,
-/// left out when none wait), then every deploy target of the profile, one group per app, one row per environment
+/// left out when none wait), then every deploy target of the profile, one group per app, one card or row per environment
 /// (<see cref="DeploymentTargetPanel"/>), and the selected approval's or target's detail pane. One selection across both
 /// kinds, as on home. The targets and the approvals are leased only while the page is shown; the approvals' "newer run"
 /// is judged by the targets. While Azure DevOps refuses the approvals they are neither shown nor read here.
@@ -45,6 +45,7 @@ public sealed partial class DeploymentsViewModel : ObservableObject, IPageLifecy
         Targets.PropertyChanged += OnTargetsChanged;
         // After the panel's own detail view model has seen the change (it subscribed first).
         Targets.Detail.Selection.SelectionChanged += OnSelectionChanged;
+        Targets.WaitsFor = WaitsFor;
         ShowApprovals(services.Settings.Current);
         services.Settings.Changed += OnSettingsChanged;
     }
@@ -60,7 +61,7 @@ public sealed partial class DeploymentsViewModel : ObservableObject, IPageLifecy
             _approvalTargets.IsPageVisible = _isShown;
             _approvalTargets.IsNeeded = _isShown;
             var panel = new ApprovalPanel(_connection, _services, Targets.Refresh, Panes.Opener, _approvalTargets, showsOthers: true) { AutoSelect = false, IsPageVisible = _isShown };
-            panel.RowsChanged += OnRowsChanged;
+            panel.RowsChanged += OnApprovalsChanged;
             panel.Detail.Selection.SelectedRowChanged += OnApprovalRowChanged;
             panel.Detail.Selection.SelectionChanged += OnSelectionChanged;
             Approvals = panel;
@@ -81,7 +82,7 @@ public sealed partial class DeploymentsViewModel : ObservableObject, IPageLifecy
         }
 
         Approvals = null;
-        panel.RowsChanged -= OnRowsChanged;
+        panel.RowsChanged -= OnApprovalsChanged;
         panel.Detail.Selection.SelectedRowChanged -= OnApprovalRowChanged;
         panel.Detail.Selection.SelectionChanged -= OnSelectionChanged;
         panel.Dispose();
@@ -101,9 +102,23 @@ public sealed partial class DeploymentsViewModel : ObservableObject, IPageLifecy
         ShowApprovals(settings);
         if (!ReferenceEquals(before, Approvals))
         {
+            Targets.ShowCards();
             KeepSelection();
             Changed();
         }
+    }
+
+    // Whose an approval is, as the two groups above the targets have it.
+    private ApprovalWaitsFor WaitsFor(Guid approval) =>
+        Approvals?.Lists is not { } lists ? ApprovalWaitsFor.NotKnown
+        : lists.Rows.Any(r => r.Id == approval) ? ApprovalWaitsFor.Me
+        : lists.OtherRows.Any(r => r.Id == approval) ? ApprovalWaitsFor.Others
+        : ApprovalWaitsFor.NotKnown;
+
+    private void OnApprovalsChanged(object? sender, EventArgs e)
+    {
+        Targets.ShowCards();
+        KeepSelection();
     }
 
     /// <summary>Which pane has the focus (the window's).</summary>
@@ -159,6 +174,25 @@ public sealed partial class DeploymentsViewModel : ObservableObject, IPageLifecy
 
     public object? MoveSelection(int delta) => RowSelection.Move(_selections, delta);
 
+    /// <summary>
+    /// Up and Down among the cards go to the app above or below, in the same column, and from the first app to the approvals;
+    /// anywhere else one row on.
+    /// </summary>
+    public object? MoveLine(int delta)
+    {
+        if (!ShowsCard)
+        {
+            return MoveSelection(delta);
+        }
+
+        var steps = Targets.StepsToLine(delta);
+        return steps == 0 && delta < 0 && _selections.Length > 1 && _selections[0].Count > 0
+            ? MoveSelection(-1 - ((IRowSelection)Targets.Detail.Selection).SelectedIndex)
+            : MoveSelection(steps);
+    }
+
+    private bool ShowsCard => Targets.ShowsCards && ShowsTarget;
+
     /// <inheritdoc />
     public bool Lists(ItemRef item) => ApprovalRow(item) is not null;
 
@@ -180,9 +214,18 @@ public sealed partial class DeploymentsViewModel : ObservableObject, IPageLifecy
             ? approvals.Rows.Concat(approvals.HasOthers ? approvals.OtherRows : []).FirstOrDefault(r => ((IPaneSubject)r).Ref == item)
             : null;
 
-    /// <summary>Right opens "Waiting for others" and Left closes it, when something waits there.</summary>
+    /// <summary>
+    /// Among the cards, Left and Right go to the app's environment beside it; anywhere else Right opens "Waiting for others"
+    /// and Left closes it, when something waits there.
+    /// </summary>
     public bool FoldSelection(int direction)
     {
+        if (ShowsCard)
+        {
+            MoveSelection(Targets.StepsAside(direction));
+            return true;
+        }
+
         if (Approvals is not { HasOthers: true } approvals || approvals.IsOthersOpen == direction > 0)
         {
             return false;

@@ -225,8 +225,8 @@ with the right-click menu and Copy id / Copy link, `PaneFooter`, the side pane: 
 - **Approvals first**: the Pipelines slice's `ApprovalPanel` and `ApprovalGroups`: "Waiting for you" and the closed
   "Waiting for others" (see [Deploy approvals](deploy-approvals.md)), with A and X and the approval pane. One selection across the page (as home's): the first
   row until the user picks one; j/k go from the approvals into the targets (`RowSelection.Move`).
-- **Targets**: one group per app (`DeploymentAppGroup`, the profile's order), one row per environment target in the
-  profile's order (`DeploymentTargetRow`, `DeploymentTargetRowViewModel`, one line, 32 px): a status dot (failed when the
+- **Targets**: one group per app (`DeploymentAppGroup`, the profile's order), each target a [card](deployment-cards.md) or, in a
+  narrow list, a row in the profile's order (`DeploymentTargetRow`, `DeploymentTargetRowViewModel`, one line, 32 px): a status dot (failed when the
   last finished deployment failed; running or waiting while one is incoming; succeeded with a current one), the
   environment as a `Badge`, the current label (mono; "not known" muted) with the current run's part note when it
   left parts out ("Docs site only", muted small), then at the right the incoming badge ("↑ v2.8.0 waiting", "↑ v2.7.2
@@ -242,7 +242,7 @@ with the right-click menu and Copy id / Copy link, `PaneFooter`, the side pane: 
 - **Filter** (in memory): one text box (`/` or Ctrl+F; Esc goes back to the row) matching every word in the app, the
   environment and the current, incoming and failed labels; a filter that hides the selected target selects the first
   target shown, and one that hides every target says "No deploy target matches the filter.". The approvals are not
-  filtered. No pickers: seven targets do not need them.
+  filtered.
 - **Detail pane** (`DeploymentTargetDetailViewModel`, `DeploymentTargetDetailView`): the app and environment, the current
   deployment ("deployed 11 Dec 16:02 · who · redeploy of 9071 · API only"); the box (`Attention`): one line per waiting
   deployment that a newer one supersedes (`SupersededLines`, the approval's warning words: "Approve that one instead"), then

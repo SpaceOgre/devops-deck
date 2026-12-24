@@ -1,0 +1,126 @@
+{
+  "count": 3,
+  "value": [
+    {
+      "id": 6303,
+      "buildNumber": "2026.50.3",
+      "status": "inProgress",
+      "queueTime": "2026-12-14T08:50:00Z",
+      "startTime": "2026-12-14T08:50:00Z",
+      "sourceBranch": "refs/heads/main",
+      "sourceVersion": "d2468ab27b8c44e5ba1bd58fd1f40c9d33b389a4",
+      "reason": "individualCI",
+      "requestedFor": {
+        "id": "5a3c1e00-0000-4000-8000-000000000012",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+        "displayName": "Ivo Sample",
+        "uniqueName": "ivo.sample@example.test"
+      },
+      "requestedBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000012",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+        "displayName": "Ivo Sample",
+        "uniqueName": "ivo.sample@example.test"
+      },
+      "definition": {
+        "id": 63,
+        "name": "payments-gateway ship",
+        "path": "\\"
+      },
+      "repository": {
+        "id": "5a3c1e00-0000-4000-8000-000000000612",
+        "type": "TfsGit"
+      },
+      "triggerInfo": {
+        "ci.message": "Match by reference first"
+      },
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000112/_build/results?buildId=6303"
+        }
+      }
+    },
+    {
+      "id": 6302,
+      "buildNumber": "2026.50.2",
+      "status": "completed",
+      "result": "failed",
+      "queueTime": "2026-12-13T15:10:00Z",
+      "startTime": "2026-12-13T15:10:00Z",
+      "finishTime": "2026-12-13T15:42:00Z",
+      "sourceBranch": "refs/heads/main",
+      "sourceVersion": "c4abd923c073529cfcdfd4481df1de8b103c0862",
+      "reason": "individualCI",
+      "requestedFor": {
+        "id": "5a3c1e00-0000-4000-8000-000000000011",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+        "displayName": "Noor Sample",
+        "uniqueName": "noor.sample@example.test"
+      },
+      "requestedBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000011",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+        "displayName": "Noor Sample",
+        "uniqueName": "noor.sample@example.test"
+      },
+      "definition": {
+        "id": 63,
+        "name": "payments-gateway ship",
+        "path": "\\"
+      },
+      "repository": {
+        "id": "5a3c1e00-0000-4000-8000-000000000612",
+        "type": "TfsGit"
+      },
+      "triggerInfo": {
+        "ci.message": "Match by reference first"
+      },
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000112/_build/results?buildId=6302"
+        }
+      }
+    },
+    {
+      "id": 6301,
+      "buildNumber": "2026.50.1",
+      "status": "completed",
+      "result": "succeeded",
+      "queueTime": "2026-12-10T09:00:00Z",
+      "startTime": "2026-12-10T09:00:00Z",
+      "finishTime": "2026-12-10T10:05:00Z",
+      "sourceBranch": "refs/heads/release/2026-week-50-payments-by-reference",
+      "sourceVersion": "e420393cf6d505e2397ed975ae5f2c121bf3b171",
+      "reason": "individualCI",
+      "requestedFor": {
+        "id": "5a3c1e00-0000-4000-8000-000000000011",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+        "displayName": "Noor Sample",
+        "uniqueName": "noor.sample@example.test"
+      },
+      "requestedBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000011",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEx",
+        "displayName": "Noor Sample",
+        "uniqueName": "noor.sample@example.test"
+      },
+      "definition": {
+        "id": 63,
+        "name": "payments-gateway ship",
+        "path": "\\"
+      },
+      "repository": {
+        "id": "5a3c1e00-0000-4000-8000-000000000612",
+        "type": "TfsGit"
+      },
+      "triggerInfo": {
+        "ci.message": "Match by reference first"
+      },
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000112/_build/results?buildId=6301"
+        }
+      }
+    }
+  ]
+}

@@ -107,6 +107,18 @@ public sealed partial class DeploymentTargetRowViewModel(string key) : FetchedRo
     [ObservableProperty]
     public partial string ToolTip { get; private set; } = string.Empty;
 
+    /// <summary>What its card says (<see cref="ShowCard"/>).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Spoken))]
+    public partial DeploymentCard Card { get; private set; } = DeploymentCard.Empty;
+
+    /// <summary>Its card's column: its environment's place in <see cref="DeploymentCard.Columns"/>.</summary>
+    [ObservableProperty]
+    public partial int Column { get; set; }
+
+    /// <summary>The card as a screen reader says it.</summary>
+    public string Spoken => $"{Name}: {Card.Spoken}";
+
     ItemRef IPaneSubject.Ref => new(ItemKind, Key);
 
     string IPaneSubject.SubjectName => Name;
@@ -165,6 +177,15 @@ public sealed partial class DeploymentTargetRowViewModel(string key) : FetchedRo
         // Last: the detail pane reloads on it, with everything above already set.
         Target = target;
     }
+
+    /// <summary>Works the card out again: after an <see cref="Update"/>, or when whose the approvals are changed.</summary>
+    public void ShowCard(DateTimeOffset now, Func<Guid, ApprovalWaitsFor> waitsFor, bool isRead)
+    {
+        if (Target is { } target)
+        {
+            Card = DeploymentCard.Of(target, now, waitsFor, isRead);
+        }
+    }
 }
 
 /// <summary>One app's group on the Deployments page: its targets in profile order.</summary>
@@ -189,4 +210,16 @@ public sealed partial class DeploymentAppGroup(string app, Shared.Lists.IRowSele
     public partial string? Note { get; set; }
 
     public bool HasNote => Note is not null;
+
+    /// <summary>Whether the targets show as cards, one column per environment; else as rows.</summary>
+    [ObservableProperty]
+    public partial bool ShowsCards { get; set; }
+
+    /// <summary>How many columns the cards have, the same for every app.</summary>
+    [ObservableProperty]
+    public partial int Columns { get; set; }
+
+    /// <summary>What goes on in the app, beside its name over the cards; null when it is calm.</summary>
+    [ObservableProperty]
+    public partial DeploymentCardLine? Doing { get; set; }
 }

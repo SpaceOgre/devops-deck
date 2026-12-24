@@ -27,6 +27,9 @@ public sealed partial class DeploymentTargetPanel : ObservableObject, IDisposabl
     private ConnectionShared<DeploymentLists>.Lease? _lease;
     private bool _loaded;
 
+    // The card Up or Down moved to and the column they aim at.
+    private (DeploymentTargetRowViewModel? Row, int Column) _line;
+
     /// <param name="connection">The active connection; its profile names the targets.</param>
     /// <param name="services">The app's services.</param>
     /// <param name="opener">Opens the detail pane's links beside (the window's navigator); null: in the browser.</param>
@@ -35,6 +38,7 @@ public sealed partial class DeploymentTargetPanel : ObservableObject, IDisposabl
         ArgumentNullException.ThrowIfNull(services);
         _connection = connection ?? throw new ArgumentNullException(nameof(connection));
         _sync = services.Sync;
+        Columns = DeploymentCard.Columns(_connection.Profile);
         Detail = new DeploymentTargetDetailViewModel(connection, services, VisibleRows, () => opener, () => Lists);
     }
 
@@ -99,8 +103,85 @@ public sealed partial class DeploymentTargetPanel : ObservableObject, IDisposabl
         }
     }
 
-    /// <summary>The rows in the order the page shows them, for j/k.</summary>
-    public IReadOnlyList<DeploymentTargetRowViewModel> VisibleRows() => [.. Groups.SelectMany(g => g.Rows)];
+    /// <summary>
+    /// The environments' columns when the targets show as cards. Every target counts, also one the filter hides, so the
+    /// columns stay where they are while filtering.
+    /// </summary>
+    public IReadOnlyList<string> Columns { get; }
+
+    /// <summary>Whether the targets show as cards; the view says so when its width holds every column.</summary>
+    [ObservableProperty]
+    public partial bool ShowsCards { get; set; }
+
+    /// <summary>Whose approval an approval is, for the cards' words; <see cref="ShowCards"/> after its answers changed.</summary>
+    public Func<Guid, ApprovalWaitsFor> WaitsFor { get; set; } = _ => ApprovalWaitsFor.NotKnown;
+
+    /// <summary>The rows in the order the page shows them, for j/k: cards by column.</summary>
+    public IReadOnlyList<DeploymentTargetRowViewModel> VisibleRows() => [.. Groups.SelectMany(RowsOf)];
+
+    /// <summary>
+    /// How many of the <see cref="VisibleRows"/> the arrows Left (-1) and Right (+1) move among cards: to the app's next
+    /// card, 0 at either end.
+    /// </summary>
+    public int StepsAside(int direction)
+    {
+        if (Detail.Selected is not { } selected || Groups.FirstOrDefault(g => g.Rows.Contains(selected)) is not { } group)
+        {
+            return 0;
+        }
+
+        var next = RowsOf(group).ToList().IndexOf(selected) + Math.Sign(direction);
+        return next >= 0 && next < group.Rows.Count ? Math.Sign(direction) : 0;
+    }
+
+    /// <summary>
+    /// The same for Up (-1) and Down (+1): to the next app's card in the same column, or the nearest one it has; the
+    /// column aimed at is remembered while only these keys move the selection. 0 when there is no app that way.
+    /// </summary>
+    public int StepsToLine(int direction)
+    {
+        if (Detail.Selected is not { } selected)
+        {
+            return 0;
+        }
+
+        var at = Groups.ToList().FindIndex(g => g.Rows.Contains(selected)) + Math.Sign(direction);
+        if (at < 0 || at >= Groups.Count)
+        {
+            return 0;
+        }
+
+        var column = ReferenceEquals(_line.Row, selected) ? _line.Column : selected.Column;
+        var next = RowsOf(Groups[at]).MinBy(r => Math.Abs(r.Column - column))!;
+        _line = (next, column);
+        var rows = VisibleRows().ToList();
+        return rows.IndexOf(next) - rows.IndexOf(selected);
+    }
+
+    /// <summary>Works out every card's words again, without touching the rows or the selection.</summary>
+    public void ShowCards()
+    {
+        if (Lists is not { } lists)
+        {
+            return;
+        }
+
+        foreach (var row in _all)
+        {
+            row.ShowCard(lists.Now, WaitsFor, lists.Value?.IsCurrent != false);
+        }
+    }
+
+    partial void OnShowsCardsChanged(bool value)
+    {
+        foreach (var group in Groups)
+        {
+            group.ShowsCards = value;
+        }
+    }
+
+    private IEnumerable<DeploymentTargetRowViewModel> RowsOf(DeploymentAppGroup group) =>
+        ShowsCards ? group.Rows.OrderBy(r => r.Column) : group.Rows;
 
     [RelayCommand]
     public void Refresh() => Lists?.RefreshNow();
@@ -166,12 +247,14 @@ public sealed partial class DeploymentTargetPanel : ObservableObject, IDisposabl
         {
             var row = _rows.Get(target.Key, key => new DeploymentTargetRowViewModel(key));
             row.Update(target, now);
+            row.Column = Columns.TakeWhile(c => !string.Equals(c, row.Environment, StringComparison.OrdinalIgnoreCase)).Count();
             row.RecordFetch(lists.Source.LastUpdated);
             all.Add(row);
         }
 
         _rows.Keep(all.Select(r => r.Key));
         _all = all;
+        ShowCards();
         _loaded = true;
         AfterChange();
     }
@@ -189,12 +272,13 @@ public sealed partial class DeploymentTargetPanel : ObservableObject, IDisposabl
             apps,
             group => group.App,
             app => app,
-            app => new DeploymentAppGroup(app, Detail.Selection),
+            app => new DeploymentAppGroup(app, Detail.Selection) { ShowsCards = ShowsCards, Columns = Columns.Count },
             (_, _) => { });
         foreach (var group in Groups)
         {
             var rows = shown.Where(r => r.App == group.App).ToList();
             KeyedListDiffer.Apply(group.Rows, rows, r => r.Key);
+            group.Doing = DeploymentCard.Doing([.. rows.Select(r => r.Target).OfType<TargetDeployments>()]);
             var unknown = rows.SelectMany(r => r.Target?.UnknownRuns ?? []).DistinctBy(u => u.RunId).ToList();
             group.Note = unknown.Count switch
             {

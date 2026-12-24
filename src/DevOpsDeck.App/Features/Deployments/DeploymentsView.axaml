@@ -1,6 +1,6 @@
 <!--
   The Deployments page: the approvals waiting for me first (the Pipelines slice's block, left out when none wait), then
-  one group per app with a row per environment, a filter box above the list, and the selected approval's or target's
+  one group per app with a card per environment (one column each; a row each when they do not fit), a filter box above the list, and the selected approval's or target's
   detail pane on the right. One selection across both kinds.
 -->
 <UserControl xmlns="https://github.com/avaloniaui"
@@ -11,6 +11,45 @@
              xmlns:d="using:DevOpsDeck.App.Features.Deployments"
              x:Class="DevOpsDeck.App.Features.Deployments.DeploymentsView"
              x:DataType="d:DeploymentsViewModel">
+    <UserControl.Resources>
+        <!-- A card is its list item: the row's hover, selection and focus ring, with an edge. -->
+        <ControlTheme x:Key="EnvironmentCard" TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}" x:DataType="d:DeploymentTargetRowViewModel">
+            <Setter Property="d:EnvironmentColumnsPanel.Column" Value="{Binding Column}" />
+            <Setter Property="d:EnvironmentColumnsPanel.IsWaiting" Value="{Binding Card.IsWaiting}" />
+            <Setter Property="AutomationProperties.Name" Value="{Binding Spoken}" />
+            <Setter Property="ToolTip.Tip" Value="{Binding ToolTip}" />
+            <Setter Property="Background" Value="{DynamicResource Surface.Raised}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Border.Default}" />
+            <Setter Property="BorderThickness" Value="{StaticResource Edge.All}" />
+            <Setter Property="CornerRadius" Value="{StaticResource Radius.Medium}" />
+            <Setter Property="Padding" Value="{StaticResource Inset.2}" />
+            <Setter Property="VerticalContentAlignment" Value="Top" />
+            <Style Selector="^ /template/ Border#PART_FocusRing">
+                <Setter Property="CornerRadius" Value="{StaticResource Radius.Medium}" />
+            </Style>
+            <Style Selector="^[(d|EnvironmentColumnsPanel.IsWaiting)=True]">
+                <Setter Property="BorderBrush" Value="{DynamicResource Status.Waiting.Foreground}" />
+            </Style>
+            <Style Selector="^:selected">
+                <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+            </Style>
+        </ControlTheme>
+    </UserControl.Resources>
+    <UserControl.Styles>
+        <!-- What goes on, in its colour; the words say it too. -->
+        <Style Selector="TextBlock.line">
+            <Setter Property="Foreground" Value="{DynamicResource Text.Secondary}" />
+        </Style>
+        <Style Selector="TextBlock.line.failed">
+            <Setter Property="Foreground" Value="{DynamicResource Status.Failed.Foreground}" />
+        </Style>
+        <Style Selector="TextBlock.line.running">
+            <Setter Property="Foreground" Value="{DynamicResource Status.Running.Foreground}" />
+        </Style>
+        <Style Selector="TextBlock.line.waiting">
+            <Setter Property="Foreground" Value="{DynamicResource Status.Waiting.Foreground}" />
+        </Style>
+    </UserControl.Styles>
     <Grid x:Name="Panes" ColumnDefinitions="Auto,Auto,*" RowDefinitions="*,Auto">
         <!-- List -->
         <c:PaneFrame x:Name="ListFrame" IsActive="{Binding Panes.IsListFocused}" AutomationProperties.Name="List">
@@ -46,12 +85,48 @@
                                     <c:StatusDot Status="Waiting" ShowGlyph="True" VerticalAlignment="Top" />
                                     <TextBlock Grid.Column="1" Classes="small" TextWrapping="Wrap" Text="{Binding Targets.Warning}" />
                                 </Grid>
-                                <ItemsControl ItemsSource="{Binding Targets.Groups}">
+                                <ItemsControl x:Name="TargetGroups" ItemsSource="{Binding Targets.Groups}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate x:DataType="d:DeploymentAppGroup">
                                             <StackPanel Margin="{StaticResource Inset.ListGroupGap}">
-                                                <c:SectionHeader Title="{Binding App}" Count="{Binding Rows.Count, StringFormat={}{0}}" Padding="{StaticResource Inset.Row}" />
+                                                <!-- Cards, one column per environment, when the list holds every column. -->
+                                                <StackPanel IsVisible="{Binding ShowsCards}">
+                                                    <c:PriorityRowPanel Margin="{StaticResource Inset.Row}" Spacing="{StaticResource Space.2}">
+                                                        <TextBlock c:PriorityRowPanel.GiveWay="2" c:PriorityRowPanel.Minimum="0" c:PriorityRowPanel.Drops="False"
+                                                                   Text="{Binding App}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                        <TextBlock c:PriorityRowPanel.GiveWay="1" c:PriorityRowPanel.Minimum="0" c:PriorityRowPanel.Drops="False"
+                                                                   Classes="small line" Classes.failed="{Binding Doing.IsFailed, FallbackValue=False}"
+                                                                   Classes.running="{Binding Doing.IsRunning, FallbackValue=False}"
+                                                                   Classes.waiting="{Binding Doing.IsWaiting, FallbackValue=False}"
+                                                                   Text="{Binding Doing.Text}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                                                   IsVisible="{Binding Doing, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                                    </c:PriorityRowPanel>
+                                                    <ListBox ItemsSource="{Binding Rows}"
+                                                             Margin="{StaticResource Inset.RowLine}"
+                                                             ItemContainerTheme="{StaticResource EnvironmentCard}"
+                                                             design:ListSelection.Rows="{Binding Selection}"
+                                                             AutomationProperties.Name="{Binding App, StringFormat='Deploy targets of {0}'}">
+                                                        <ListBox.ItemsPanel>
+                                                            <ItemsPanelTemplate>
+                                                                <d:EnvironmentColumnsPanel x:DataType="d:DeploymentAppGroup"
+                                                                                           Columns="{Binding Columns}"
+                                                                                           Spacing="{StaticResource Space.2}"
+                                                                                           MaxColumnWidth="{StaticResource Size.EnvironmentCard.Max}" />
+                                                            </ItemsPanelTemplate>
+                                                        </ListBox.ItemsPanel>
+                                                        <ListBox.ItemTemplate>
+                                                            <DataTemplate x:DataType="d:DeploymentTargetRowViewModel">
+                                                                <d:DeploymentCardView />
+                                                            </DataTemplate>
+                                                        </ListBox.ItemTemplate>
+                                                    </ListBox>
+                                                </StackPanel>
+
+                                                <!-- Else a row each. -->
+                                                <c:SectionHeader Title="{Binding App}" Count="{Binding Rows.Count, StringFormat={}{0}}" Padding="{StaticResource Inset.Row}"
+                                                                 IsVisible="{Binding !ShowsCards}" />
                                                 <ListBox ItemsSource="{Binding Rows}"
+                                                         IsVisible="{Binding !ShowsCards}"
                                                          ItemsPanel="{StaticResource AllRowsPanel}"
                                                          design:ListSelection.Rows="{Binding Selection}"
                                                          AutomationProperties.Name="{Binding App, StringFormat='Deploy targets of {0}'}">

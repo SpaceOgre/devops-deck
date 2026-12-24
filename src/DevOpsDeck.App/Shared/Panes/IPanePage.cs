@@ -29,6 +29,12 @@ public interface IPanePage
     /// <summary>Moves the selection by <paramref name="delta"/> rows; returns the new row (for the view to focus), or null.</summary>
     object? MoveSelection(int delta);
 
+    /// <summary>
+    /// Up (-1) or Down (+1) with the list focused: as <see cref="MoveSelection"/> (the default), or to the line above or below
+    /// where a line of the list holds several rows (the Deployments page's cards), whose rows j and k still walk one by one.
+    /// </summary>
+    object? MoveLine(int delta) => MoveSelection(delta);
+
     /// <summary>The detail pane's links on what it shows now (the link cursor), or null when it has none.</summary>
     IPaneLinks? Links { get; }
 
@@ -44,7 +50,8 @@ public interface IPanePage
 
     /// <summary>
     /// Left (-1) or Right (+1) with the list focused: closes or opens the selected row's children, or moves to its parent
-    /// or first child, where the list folds (the Backlog view's stories); false (the default) leaves the key to the list.
+    /// or first child, where the list folds (the Backlog view's stories), or moves within a line of several rows (the
+    /// Deployments page's cards); false (the default) leaves the key to the list.
     /// </summary>
     bool FoldSelection(int direction) => false;
 

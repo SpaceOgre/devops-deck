@@ -1,0 +1,245 @@
+{
+  "basedOn": "../other-team",
+  "connection": {
+    "organizationUrl": "https://dev.azure.com/fabrikam-sample",
+    "project": "Billing Engine",
+    "projectId": "5a3c1e00-0000-4000-8000-000000000112",
+    "team": "Ledger",
+    "teamId": "5a3c1e00-0000-4000-8000-000000000211",
+    "signedInAs": "Alex Example",
+    "environments": [
+      {
+        "name": "Development",
+        "colour": "#7A6FF0"
+      },
+      {
+        "name": "Integration testing",
+        "colour": "#E07B39"
+      },
+      {
+        "name": "Acceptance for partners",
+        "colour": "#C2549D"
+      },
+      {
+        "name": "Staging",
+        "colour": "#2BA39A"
+      },
+      {
+        "name": "Live",
+        "colour": "#3FA34D",
+        "production": true
+      }
+    ],
+    "deployments": {
+      "targets": [
+        {
+          "app": "payments-gateway",
+          "environment": "Development",
+          "pipelines": [
+            63
+          ],
+          "stage": "development",
+          "source": "branch"
+        },
+        {
+          "app": "payments-gateway",
+          "environment": "Integration testing",
+          "pipelines": [
+            63
+          ],
+          "stage": "integration_testing",
+          "source": "branch"
+        },
+        {
+          "app": "payments-gateway",
+          "environment": "Acceptance for partners",
+          "pipelines": [
+            63
+          ],
+          "stage": "acceptance_for_partners",
+          "source": "branch"
+        },
+        {
+          "app": "payments-gateway",
+          "environment": "Staging",
+          "pipelines": [
+            63
+          ],
+          "stage": "staging",
+          "source": "branch"
+        },
+        {
+          "app": "payments-gateway",
+          "environment": "Live",
+          "pipelines": [
+            63
+          ],
+          "stage": "live",
+          "source": "branch"
+        },
+        {
+          "app": "ledger-service",
+          "environment": "Staging",
+          "pipelines": [
+            62
+          ],
+          "stage": "staging",
+          "source": "branch"
+        },
+        {
+          "app": "ledger-service",
+          "environment": "Live",
+          "pipelines": [
+            62
+          ],
+          "stage": "live",
+          "source": "branch"
+        },
+        {
+          "app": "customer-statements-and-reminders",
+          "environment": "Acceptance for partners",
+          "pipelines": [
+            64
+          ],
+          "stage": "acceptance_for_partners",
+          "source": "branch"
+        },
+        {
+          "app": "archive-viewer",
+          "environment": "Live",
+          "pipelines": [
+            65
+          ],
+          "stage": "live",
+          "source": "branch"
+        }
+      ]
+    }
+  },
+  "responses": [
+    {
+      "path": "Billing Engine/_apis/build/builds",
+      "file": "runs-of-63.json",
+      "query": "definitions=63&queryOrder=queueTimeDescending"
+    },
+    {
+      "path": "Billing Engine/_apis/build/builds",
+      "file": "runs-of-64.json",
+      "query": "definitions=64&queryOrder=queueTimeDescending"
+    },
+    {
+      "path": "Billing Engine/_apis/build/builds",
+      "file": "runs-of-65.json",
+      "query": "definitions=65&queryOrder=queueTimeDescending"
+    },
+    {
+      "path": "Billing Engine/_apis/build/builds",
+      "file": "runs-unfinished.json",
+      "query": "definitions=62,63,64,65&queryOrder=queueTimeDescending"
+    },
+    {
+      "path": "Billing Engine/_apis/build/builds",
+      "file": "runs-6303.json",
+      "query": "buildIds=6303"
+    },
+    {
+      "path": "Billing Engine/_apis/build/builds/6303/logs/1",
+      "file": "pipelines/joblogs/6303-1.txt"
+    },
+    {
+      "path": "Billing Engine/_apis/build/builds/6303/logs/2",
+      "file": "pipelines/joblogs/6303-2.txt"
+    },
+    {
+      "path": "Billing Engine/_apis/build/builds/6303/logs/3",
+      "file": "pipelines/joblogs/6303-3.txt"
+    },
+    {
+      "path": "Billing Engine/_apis/build/builds/6303/timeline",
+      "file": "timeline-6303.json"
+    },
+    {
+      "path": "Billing Engine/_apis/build/builds",
+      "file": "runs-6302.json",
+      "query": "buildIds=6302"
+    },
+    {
+      "path": "Billing Engine/_apis/build/builds/6302/logs/1",
+      "file": "pipelines/joblogs/6302-1.txt"
+    },
+    {
+      "path": "Billing Engine/_apis/build/builds/6302/logs/2",
+      "file": "pipelines/joblogs/6302-2.txt"
+    },
+    {
+      "path": "Billing Engine/_apis/build/builds/6302/logs/3",
+      "file": "pipelines/joblogs/6302-3.txt"
+    },
+    {
+      "path": "Billing Engine/_apis/build/builds/6302/logs/4",
+      "file": "pipelines/joblogs/6302-4.txt"
+    },
+    {
+      "path": "Billing Engine/_apis/build/builds/6302/logs/5",
+      "file": "pipelines/joblogs/6302-5.txt"
+    },
+    {
+      "path": "Billing Engine/_apis/build/builds/6302/logs/6",
+      "file": "pipelines/joblogs/6302-6.txt"
+    },
+    {
+      "path": "Billing Engine/_apis/build/builds/6302/timeline",
+      "file": "timeline-6302.json"
+    },
+    {
+      "path": "Billing Engine/_apis/build/builds",
+      "file": "runs-6301.json",
+      "query": "buildIds=6301"
+    },
+    {
+      "path": "Billing Engine/_apis/build/builds/6301/logs/1",
+      "file": "pipelines/joblogs/6301-1.txt"
+    },
+    {
+      "path": "Billing Engine/_apis/build/builds/6301/logs/2",
+      "file": "pipelines/joblogs/6301-2.txt"
+    },
+    {
+      "path": "Billing Engine/_apis/build/builds/6301/logs/3",
+      "file": "pipelines/joblogs/6301-3.txt"
+    },
+    {
+      "path": "Billing Engine/_apis/build/builds/6301/logs/4",
+      "file": "pipelines/joblogs/6301-4.txt"
+    },
+    {
+      "path": "Billing Engine/_apis/build/builds/6301/logs/5",
+      "file": "pipelines/joblogs/6301-5.txt"
+    },
+    {
+      "path": "Billing Engine/_apis/build/builds/6301/logs/6",
+      "file": "pipelines/joblogs/6301-6.txt"
+    },
+    {
+      "path": "Billing Engine/_apis/build/builds/6301/timeline",
+      "file": "timeline-6301.json"
+    },
+    {
+      "path": "Billing Engine/_apis/build/builds",
+      "file": "runs-6401.json",
+      "query": "buildIds=6401"
+    },
+    {
+      "path": "Billing Engine/_apis/build/builds/6401/logs/1",
+      "file": "pipelines/joblogs/6401-1.txt"
+    },
+    {
+      "path": "Billing Engine/_apis/build/builds/6401/logs/2",
+      "file": "pipelines/joblogs/6401-2.txt"
+    },
+    {
+      "path": "Billing Engine/_apis/build/builds/6401/timeline",
+      "file": "timeline-6401.json"
+    }
+  ]
+}

@@ -33,8 +33,9 @@ guide and [quirks.md](docs/agents/quirks.md), which says what is and is not veri
 | [pipelines.md](docs/agents/pipelines.md) | My runs on home and when a failure goes, hiding a run, the run pane, stages and stopped stages, rerun and cancel, the Pipelines page and its two views, Run new | `Features/Pipelines/`, `fixtures/default/pipelines/`, `tools/fixtures/make_pipeline_windows.py`, `make_pipeline_list.py`, `make_run_new.py` |
 | [run-logs-and-tests.md](docs/agents/run-logs-and-tests.md) | A run's job logs (steps, reading, following a running job) and its Tests and Coverage tabs | `JobLogViewModel`, `JobLogLayout`, `RunTestsViewModel`, `RunTestRules`, `CoverageTreeRules`, `PipelineRunItemTab`, `Shared/Design/LogText/`, `tools/fixtures/make_logs.py`, `make_tests_coverage.py` |
 | [deploy-approvals.md](docs/agents/deploy-approvals.md) | Deploy approvals: mine and others', never answered blind, the newer-run warning, answering once | `ApprovalRules`, `ApprovalLists`, `AnswerApproval`, `ApproveDeployment`, `RejectDeployment`; **anything that answers an approval** |
-| [deployments-releases.md](docs/agents/deployments-releases.md) | The profile's environments, deploy targets and versioning in use: the Deployments core and page, Deploy / Redeploy / Roll back, the release rules and the Releases page | `Features/Deployments/`, `Features/Releases/`, `Shared/Profiles/Version*`, `fixtures/default/deployments/`, `fixtures/default/releases/` |
-| [ways-to-deploy.md](docs/agents/ways-to-deploy.md) | Deploy from a branch (patterns, reads, what is sent, what is assumed), what is known to run now, and the guards every way to production shares, with the table of them | `DeployToTarget`, `DeploySourceField`, `DeployGuards`; **a new write that can start or approve a run** |
+| [deployments-releases.md](docs/agents/deployments-releases.md) | The profile's deploy targets and versioning in use: the Deployments core and page, Deploy / Redeploy / Roll back, the Releases page and its rules | `Features/Deployments/`, `Features/Releases/`, `Shared/Profiles/Version*`, `fixtures/default/deployments/`, `fixtures/default/releases/` |
+| [deployment-cards.md](docs/agents/deployment-cards.md) | The Deployments page's cards: columns, words, keys | `DeploymentCard*`, `EnvironmentColumnsPanel` |
+| [ways-to-deploy.md](docs/agents/ways-to-deploy.md) | Deploy from a branch, what is known to run now, and the guards every way to production shares | `DeployToTarget`, `DeploySourceField`, `DeployGuards`; **a new write that can start or approve a run** |
 | [people-notifications.md](docs/agents/people-notifications.md) | Avatars (the Graph picture exception, caches, learned descriptors), the person card, notifications (kinds, rules, memory, service), Windows toasts, the tray, polling while hidden, the single instance | `Shared/People/`, `Shared/Notifications/`, `Shell/NotificationService`, the tray and single instance in `Shell/`, `tools/notifications/`, `tools/fixtures/make_avatars.py`; anything that shows a person |
 | [markdown.md](docs/agents/markdown.md) | `MarkdownView`: what renders, the HTML rule, work item HTML, details, inline tags, mentions, emoji, images and links (the host rule), code colours | `Shared/Design/Markdown/`, `MarkdownView`, `MentionChip`, `PersonMention`; a description, comment or work item text; a MarkView or TextMate upgrade |
 | [local-checkouts.md](docs/agents/local-checkouts.md) | Linking a repository to a local clone and opening a pull request's files in an editor: reading `.git`, remote matching, worktrees, safe paths, blob ids, the `vscode://` link and other programs, the "Link a folder" dialog, Settings › Folders and editor, what is never read, logged or sent | `Shared/Checkouts/`, `Features/Settings/LocalFolders*`, `PullRequestDetailViewModel.Checkouts.cs`, `fixtures/default/checkouts.json`; anything that reads a local folder or starts a program |
@@ -124,6 +125,7 @@ src/
 fixtures/default/               invented Azure DevOps responses for fixture mode (see "Fixture mode")
 fixtures/work-items-only/       the default set for a person who may only see work items (it refuses the rest)
 fixtures/other-team/            a second project whose team works in another way: its own process, no profile (generated)
+fixtures/five-environments/     that team with a profile of five environments with long names (generated)
 fixtures/stress/                three invented pull requests with many threads and files, for --timing-probe (generated)
 profiles/                       example.profile.json (invented)
 docs/design/                    the eighteen committed pictures and app-icon-sizes.png (see "Screenshots")
@@ -147,6 +149,7 @@ tools/
                                 make_avatars.py: draws the invented profile pictures (abstract faces, fixed seed);
                                 make_stress.py: writes fixtures/stress (fixed seed, so it is the same every run);
                                 make_other_team.py: writes fixtures/other-team;
+                                make_five_environments.py: writes fixtures/five-environments;
                                 make_workitem_details.py: the work item pane's texts, relations and comments;
                                 make_workitem_environments.py: the work items' environment fields and links;
                                 make_diff_4821.py: !4821's file contents for the diff viewer;

@@ -45,6 +45,30 @@ public static class DeploymentPresenter
         };
     }
 
+    /// <summary>
+    /// <see cref="InFlightText"/> and <see cref="FailedWord"/> as the verb after a deployment's label on its card:
+    /// <c>is deploying</c>, <c>waits for you</c>, <c>may go to Prod</c>, <c>was rejected</c>, <c>failed</c>.
+    /// </summary>
+    /// <param name="deployment">The deployment.</param>
+    /// <param name="waitsFor">Who a waiting one waits for.</param>
+    public static string CardWords(Deployment deployment, ApprovalWaitsFor waitsFor)
+    {
+        ArgumentNullException.ThrowIfNull(deployment);
+        return deployment switch
+        {
+            { State: DeployStageState.Waiting } => waitsFor switch
+            {
+                ApprovalWaitsFor.Me => "waits for you",
+                ApprovalWaitsFor.Others => "waits for others",
+                _ => "waits for approval",
+            },
+            { IsInFlight: true, MayGoTo: null } => $"is {InFlightText(deployment)}",
+            { IsInFlight: true } => InFlightText(deployment),
+            { State: DeployStageState.Canceled } or { StoppedBy: DeployStop.Rejected } => $"was {FailedWord(deployment)}",
+            _ => FailedWord(deployment),
+        };
+    }
+
     /// <summary><see cref="InFlightText"/> set between commas after the deployment: <c>queued</c>, <c>which may go to Prod</c>.</summary>
     public static string InFlightAside(Deployment deployment)
     {
@@ -92,7 +116,14 @@ public static class DeploymentPresenter
     public static BadgeTone IncomingTone(TargetDeployments target)
     {
         ArgumentNullException.ThrowIfNull(target);
-        return (target.Incoming.Count > 0 ? target.Incoming[0] : null)?.State switch
+        return target.Incoming.Count > 0 ? InFlightTone(target.Incoming[0]) : BadgeTone.Running;
+    }
+
+    /// <summary>The tone of a deployment on its way: waiting for an approval, running, or neutral while queued.</summary>
+    public static BadgeTone InFlightTone(Deployment deployment)
+    {
+        ArgumentNullException.ThrowIfNull(deployment);
+        return deployment.State switch
         {
             DeployStageState.Waiting => BadgeTone.Waiting,
             DeployStageState.Queued => BadgeTone.Neutral,

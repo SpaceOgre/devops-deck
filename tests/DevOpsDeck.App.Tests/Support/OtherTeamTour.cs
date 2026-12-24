@@ -72,6 +72,16 @@ internal static class OtherTeamTour
         new("connect", "connect"),
     ];
 
+    /// <summary>What the same team has more with a profile of five environments (fixtures/five-environments): a shell of its own.</summary>
+    public static readonly IReadOnlyList<TourStop> EnvironmentStops =
+    [
+        new("deployments", "deployments"),
+        new("a target with a run on its way", "deployments", "select-target:payments-gateway/Integration testing"),
+        new("a target whose last run failed", "deployments", "select-target:payments-gateway/Acceptance for partners"),
+        new("a target that waits", "deployments", "select-target:ledger-service/Live"),
+        new("a target nothing was deployed to", "deployments", "select-target:archive-viewer/Live"),
+    ];
+
     /// <summary>Whether something is open over the page.</summary>
     public static bool HasDialog(MainWindowViewModel shell) =>
         shell.Services.Actions.IsConfirming || shell.Services.Claude.IsOpen || shell.Palette.IsOpen
