@@ -6,6 +6,7 @@ using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Design.Controls;
+using DevOpsDeck.App.Shared.Design.Diagrams;
 using DevOpsDeck.App.Shared.Panes;
 
 namespace DevOpsDeck.App.Shared.Design;
@@ -306,10 +307,10 @@ public static class ListKeyboard
             && (e.Source as Visual)?.FindAncestorOfType<Button>(includeSelf: true) is { } button && (ReferenceEquals(button, bar) || bar.IsVisualAncestorOf(button));
     }
 
-    // A button of a pane's ActionRow that shows the focus ring (reached with Tab) is pressed by Enter, and Alt+Down opens
+    // A button of a pane's ActionRow, or a diagram's in a text, that shows the focus ring (reached with Tab) is pressed by Enter, and Alt+Down opens
     // its menu. After a click it has no ring, and the keys stay the pane's.
     private static bool PressesRowButton(KeyEventArgs e) =>
-        e.Source is Button button && button.FindAncestorOfType<ActionRow>() is not null
+        e.Source is Button button && (button.FindAncestorOfType<ActionRow>() is not null || button.FindAncestorOfType<DiagramView>() is not null)
         && (((e.Key, e.KeyModifiers) == (Key.Enter, KeyModifiers.None) && button.Classes.Contains(":focus-visible"))
             || (ActionMenuButton.IsOpenKey(e) && button.FindAncestorOfType<ActionMenuButton>() is not null));
 

@@ -12,7 +12,8 @@ namespace DevOpsDeck.App.Shared.Design.Markdown;
 /// <summary>
 /// Scrolls the pane a text is in to one of its headings. The Markdown control scrolls only itself, and here the pane around
 /// it does the scrolling. It draws only what is near the visible part, so the way to a heading far off is taken in steps: to
-/// where it may be, from what is drawn, until it is drawn itself and at the top.
+/// where it may be, from what is drawn, until it is drawn itself and at the top. Pictures and diagrams above it that get
+/// their height later push it away: it is brought back once they are there.
 /// </summary>
 internal static partial class HeadingScroll
 {
@@ -52,11 +53,22 @@ internal static partial class HeadingScroll
         var wanted = place is { } y ? Math.Clamp(pane.Offset.Y + y, 0, last) : last;
         if (left is not null && isDrawn && Math.Abs(wanted - pane.Offset.Y) <= 1)
         {
+            if (MarkdownImageLoads.Pending > 0)
+            {
+                _ = StepLaterAsync(viewer, pane, index, pane.Offset.Y, steps - 1);
+            }
+
             return;
         }
 
         pane.Offset = pane.Offset.WithY(wanted);
         Dispatcher.UIThread.Post(() => Step(viewer, pane, index, pane.Offset.Y, steps - 1), DispatcherPriority.Background);
+    }
+
+    private static async Task StepLaterAsync(MarkdownViewer viewer, ScrollViewer pane, int index, double left, int steps)
+    {
+        await MarkdownImageLoads.WhenIdleAsync();
+        Dispatcher.UIThread.Post(() => Step(viewer, pane, index, left, steps), DispatcherPriority.Background);
     }
 
     // A heading in a closed <details> section shows once the section is open, and those around it.

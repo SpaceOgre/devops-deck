@@ -4,6 +4,13 @@
   "isParentPage": true,
   "subPages": [
     {
+      "path": "/Diagrams",
+      "order": 7,
+      "gitItemPath": "/Diagrams.md",
+      "subPages": [],
+      "isParentPage": true
+    },
+    {
       "path": "/New here?",
       "order": 6,
       "gitItemPath": "/New-here%3F.md",

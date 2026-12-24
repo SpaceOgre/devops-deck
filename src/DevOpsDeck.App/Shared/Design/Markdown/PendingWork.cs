@@ -42,7 +42,8 @@ internal sealed class PendingWork
 
         try
         {
-            return await work();
+            // Not back on the UI thread: the count goes down even when that one is busy, or waits for it.
+            return await work().ConfigureAwait(false);
         }
         finally
         {

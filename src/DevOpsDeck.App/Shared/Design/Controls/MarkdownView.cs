@@ -40,12 +40,13 @@ namespace DevOpsDeck.App.Shared.Design.Controls;
 /// tokenised off the UI thread (<see cref="CodeColours"/>) and shown plain until then; once they are, a view that showed a
 /// block plain renders again, once. A block over <see cref="CodeTokenizer.MaxLines"/> lines or
 /// <see cref="CodeTokenizer.MaxChars"/> characters stays plain.</item>
+/// <item>A Mermaid diagram is drawn (<c>Shared/Design/Diagrams</c>), or shows as its text with the reason.</item>
 /// <item>A text that makes the renderer throw shows as plain selectable text with a short muted note
 /// (<see cref="IsFallback"/>).</item>
 /// </list>
 /// </remarks>
 [TemplatePart(ViewerPart, typeof(MarkdownViewer))]
-public class MarkdownView : TemplatedControl, IMarkdownRenderHost
+public partial class MarkdownView : TemplatedControl, IMarkdownRenderHost
 {
     public const string ViewerPart = "PART_Viewer";
 
@@ -259,6 +260,9 @@ public class MarkdownView : TemplatedControl, IMarkdownRenderHost
     /// <summary>The text is rendered as Markdown (not <see cref="IsFallback"/>).</summary>
     public bool IsRendered => !_isFallback;
 
+    // Draws Mermaid diagrams (Shared/Design/Diagrams); without that part, as on the phone, they show as code.
+    partial void AddDiagrams(MarkdownViewer viewer);
+
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
         ArgumentNullException.ThrowIfNull(e);
@@ -286,6 +290,7 @@ public class MarkdownView : TemplatedControl, IMarkdownRenderHost
         _viewer.Extensions.Add(new WeightedTablesExtension());
         _viewer.Extensions.Add(new MarkdownRenderersExtension(this));
         _viewer.Extensions.Add(new CodeColoursExtension(_codeHighlighter));
+        AddDiagrams(_viewer);
         if (Own is { } own)
         {
             _viewer.Extensions.Add(own);

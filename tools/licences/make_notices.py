@@ -36,6 +36,8 @@ GROUPS = [
      ['package:CommunityToolkit.Mvvm/License.md', 'package:CommunityToolkit.Mvvm/ThirdPartyNotices.txt']),
     ('Markdig', ['Markdig'], 'The Markdown parser.', ['markdig.txt']),
     ('MarkView', ['MarkView.*'], 'Draws Markdown.', ['markview.txt']),
+    ('Mermaider', ['Mermaider', 'Sugiyama'], 'Places the parts of Mermaid diagrams. The second text is its own list: dagre, whose code it holds.',
+     ['mermaider.txt', 'package:Sugiyama/THIRD-PARTY-NOTICES.md']),
     ('MicroCom', ['MicroCom.Runtime'], '', ['microcom.txt']),
     ('TextMateSharp', ['TextMateSharp', 'TextMateSharp.Grammars'], 'The colours of code.', ['textmatesharp.txt']),
     ('TextMate grammars and themes', [], 'Inside `TextMateSharp.Grammars`. Only the ones the app ships are listed.',
@@ -45,8 +47,8 @@ GROUPS = [
     ('SQLitePCLRaw', ['SQLitePCLRaw.*'], '', ['sqlitepclraw.txt', 'sqlitepclraw-notice.txt']),
     ('SQLite', ['SQLite'], 'The database engine (`e_sqlite3`).', ['package:SQLite/LICENSE.txt']),
     ('Tmds.DBus', ['Tmds.DBus.Protocol'], '', ['tmds-dbus.txt']),
-    ('.NET', ['Microsoft.Data.Sqlite.Core'], 'The .NET runtime and libraries, compiled into the app, and '
-     'Microsoft.Data.Sqlite.', ['runtime:LICENSE.TXT', 'runtime:THIRD-PARTY-NOTICES.TXT']),
+    ('.NET', ['Microsoft.Data.Sqlite.Core', 'Microsoft.Extensions.ObjectPool'], 'The .NET runtime and libraries, compiled into the '
+     'app, Microsoft.Data.Sqlite and Microsoft.Extensions.ObjectPool.', ['runtime:LICENSE.TXT', 'runtime:THIRD-PARTY-NOTICES.TXT']),
 ]
 
 
