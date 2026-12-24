@@ -754,7 +754,8 @@ public sealed class StateChangeTests
             };
             _ = await client.SendAsync(change);
             return Wire.Answered(500);
-        });
+        }
+        );
         await phone.App.Session!.WorkItem(Story).RefreshAsync();
         await phone.App.Session.WorkItem(Story).RefreshAsync();
         await Assert.That(StateOf(phone)).IsEqualTo("Active");
@@ -790,7 +791,8 @@ public sealed class StateChangeTests
             {
                 reads.TrySetResult();
                 return held.Task;
-            });
+            }
+            );
             return Wire.Answered(400);
         };
         var ended = new TaskCompletionSource();
