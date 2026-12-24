@@ -1,0 +1,44 @@
+{
+  "count": 1,
+  "value": [
+    {
+      "id": 6303,
+      "buildNumber": "2026.50.3",
+      "status": "inProgress",
+      "queueTime": "2026-12-14T08:50:00Z",
+      "startTime": "2026-12-14T08:50:00Z",
+      "sourceBranch": "refs/heads/main",
+      "sourceVersion": "d2468ab27b8c44e5ba1bd58fd1f40c9d33b389a4",
+      "reason": "individualCI",
+      "requestedFor": {
+        "id": "5a3c1e00-0000-4000-8000-000000000012",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+        "displayName": "Ivo Sample",
+        "uniqueName": "ivo.sample@example.test"
+      },
+      "requestedBy": {
+        "id": "5a3c1e00-0000-4000-8000-000000000012",
+        "descriptor": "aad.N2IxZDJlMDAtMDAwMC00MDAwLTkwMDAtMDAwMDAwMDAwMDEy",
+        "displayName": "Ivo Sample",
+        "uniqueName": "ivo.sample@example.test"
+      },
+      "definition": {
+        "id": 63,
+        "name": "payments-gateway ship",
+        "path": "\\"
+      },
+      "repository": {
+        "id": "5a3c1e00-0000-4000-8000-000000000612",
+        "type": "TfsGit"
+      },
+      "triggerInfo": {
+        "ci.message": "Match by reference first"
+      },
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000112/_build/results?buildId=6303"
+        }
+      }
+    }
+  ]
+}

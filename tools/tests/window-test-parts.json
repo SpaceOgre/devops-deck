@@ -8,6 +8,7 @@
     "CommitDiffLayoutTests",
     "ConfirmDialogPlainWordsTests",
     "ConnectPageTests",
+    "DeploymentCardsWindowTests",
     "DiffThreadsLayoutTests",
     "FileDiffLayoutTests",
     "FileTreeLayoutTests",

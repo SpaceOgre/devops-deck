@@ -14,6 +14,7 @@
     <None Include="..\..\fixtures\default\**" Link="fixtures\default\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\fixtures\work-items-only\**" Link="fixtures\work-items-only\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\fixtures\other-team\**" Link="fixtures\other-team\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\fixtures\five-environments\**" Link="fixtures\five-environments\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\profiles\example.profile.json" Link="profiles\example.profile.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>

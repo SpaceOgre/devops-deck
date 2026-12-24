@@ -173,6 +173,9 @@ public class PaneKeysTests
         await Assert.That(list.Delta).IsEqualTo(inList == KeyRouteKind.MoveSelection ? delta : 0);
         await Assert.That(detail.Delta).IsEqualTo(inDetail == KeyRouteKind.MoveLink ? delta : 0);
 
+        // The arrows go by lines, where a line of the list holds several rows; j and k walk every row.
+        await Assert.That(list.Name == PaneKeys.LineName).IsEqualTo(key is Key.Up or Key.Down);
+
         // The list and the detail pane share one subject: an action key starts the same action in both.
         if (list.Kind is KeyRouteKind.Action or KeyRouteKind.Copy)
         {

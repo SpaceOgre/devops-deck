@@ -14,7 +14,8 @@ namespace DevOpsDeck.App.Shell.Fixtures;
 /// </param>
 /// <param name="BasedOn">
 /// Another fixture folder, relative to this one, whose files, connection, clock and answers this set takes over: a set that
-/// only refuses something has nothing else of its own. That folder may not be based on a third.
+/// only refuses something has nothing else of its own. A connection and answers of its own come before that folder's. That
+/// folder may not be based on a third.
 /// </param>
 /// <param name="Refused">Parts of an address (<c>/_apis/git/</c>): a request with one is answered 403, as to a person without access.</param>
 /// <param name="LeftOut">The areas (<see cref="Shared.Access.AccessArea.Key"/>) the settings know as refused from an earlier start.</param>

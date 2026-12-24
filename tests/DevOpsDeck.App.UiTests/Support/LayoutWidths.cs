@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using DevOpsDeck.App.Features.Deployments;
 using DevOpsDeck.App.Features.Pipelines;
 using DevOpsDeck.App.Features.PullRequests;
 using DevOpsDeck.App.Features.Settings;
@@ -26,7 +27,7 @@ internal static class LayoutWidths
     /// side by side), the run pane that holds a job's steps beside its log, the window's minimum, the screenshot width, a detail pane's readable maximum (the content's, and the pane's with its
     /// insets), and the page area (and the
     /// window, with the rail) where three columns fit, with and without the list, where the Settings page folds its menu, and the detail panes that hold
-    /// three and four columns of facts and two sections beside each other. Call on the headless UI thread.
+    /// three and four columns of facts and two sections beside each other, and the list panes that hold the Deployments page's cards. Call on the headless UI thread.
     /// </summary>
     public static IReadOnlyList<double> Named()
     {
@@ -59,6 +60,8 @@ internal static class LayoutWidths
             FactColumnsFrom(3) + PaneBodyInsets(),
             FactColumnsFrom(FactsGrid.MaxColumns) + PaneBodyInsets(),
             PairFrom() + PaneBodyInsets(),
+            CardsFrom(3),
+            CardsFrom(5),
         ];
     }
 
@@ -76,6 +79,9 @@ internal static class LayoutWidths
 
     /// <summary>The narrowest content that shows a detail pane's two sections beside each other.</summary>
     public static double PairFrom() => SectionPair.BesideFrom(Token("Size.Section.Min"), Token("Space.6"));
+
+    /// <summary>The narrowest list pane that shows <paramref name="columns"/> environments of the Deployments page as cards (the fixture sets have three and five).</summary>
+    public static double CardsFrom(int columns) => DeploymentsView.CardsFrom(columns, key => Application.Current!.FindResource(key));
 
     /// <summary>A detail pane's insets at both sides of its content together (Inset.PaneBody; the header and the other panes use the same 24 px).</summary>
     public static double PaneBodyInsets() =>
