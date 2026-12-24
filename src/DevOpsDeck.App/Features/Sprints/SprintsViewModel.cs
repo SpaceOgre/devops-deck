@@ -189,6 +189,8 @@ public sealed class SprintsViewModel : ObservableObject, IPageLifecycle, IRefres
     /// <summary>The selected row, for the side pane's selection tab in a narrow window.</summary>
     public IPaneSubject? Subject => IsPlanView ? null : Detail.Selected;
 
+    public void ClaimSelection() => Detail.Selection.Claim();
+
     /// <summary>The selection's detail pane, whose commands the palette lists.</summary>
     public object? SubjectContent => IsPlanView || Detail.Selected is null ? null : Detail;
 

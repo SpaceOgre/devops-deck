@@ -212,9 +212,9 @@ public sealed class PullRequestItemTab : ItemTab<PullRequestItemTab.Read>, IPull
         foreach (var list in RunningPullRequests.Of(Connection).Where(list => !list.IsAbandoned))
         {
             // Not one whose details the list kept from an earlier read: the tab then reads its own.
-            if (list.Find(Id) is { DetailsReadAt: null } snapshot)
+            if (list.Find(Id) is { DetailsReadAt: null } snapshot && MayTakeFrom(list.Source, list.Source.LastUpdated))
             {
-                held.Add((snapshot, list.Source.LastUpdated, list.Source.IsPageVisible));
+                held.Add((snapshot, list.Source.LastUpdated, list.Source.IsInFront));
             }
         }
 
@@ -225,13 +225,13 @@ public sealed class PullRequestItemTab : ItemTab<PullRequestItemTab.Read>, IPull
     {
         if (PullRequestLists.Peek(Connection) is { } mine && mine.Find(Id) is not null)
         {
-            foreach (var source in new[] { mine.CreatedSource, mine.ReviewingSource }.Where(s => s.IsPageVisible))
+            foreach (var source in new[] { mine.CreatedSource, mine.ReviewingSource }.Where(s => s.IsInFront))
             {
                 yield return source;
             }
         }
 
-        if (AllPullRequestLists.Peek(Connection) is { Source.IsPageVisible: true } all && all.Rows.Any(r => r.Id == Id))
+        if (AllPullRequestLists.Peek(Connection) is { Source.IsInFront: true } all && all.Rows.Any(r => r.Id == Id))
         {
             yield return all.Source;
         }

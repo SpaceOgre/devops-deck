@@ -6,6 +6,7 @@ using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Shared.Panes;
 using DevOpsDeck.App.Shell;
 using DevOpsDeck.App.Tests.Support;
+using TUnit.Core.Executors;
 
 namespace DevOpsDeck.App.Tests.Shell;
 
@@ -13,6 +14,7 @@ namespace DevOpsDeck.App.Tests.Shell;
 /// <see cref="INavigator.OpenBeside"/>: it finds the kind the slices registered, builds the tab and opens it in
 /// <see cref="MainWindowViewModel.SidePane"/>; anything it cannot open is refused with a notice.
 /// </summary>
+[TestExecutor<DedicatedThreadExecutor>]
 public class OpenBesideTests
 {
     [Test]

@@ -56,6 +56,8 @@ public sealed class MergeQueueViewModel : ObservableObject, IPageLifecycle, IRef
     /// <summary>The pull request slice's row: the side pane's selection tab in a narrow window.</summary>
     public IPaneSubject? Subject => Panel.Detail.Selected?.PullRequest;
 
+    public void ClaimSelection() => Panel.Detail.Selection.Claim();
+
     /// <summary>
     /// The pull request slice's detail pane, so the palette lists the pull request's commands for it; the priority
     /// commands are the page's (<see cref="MergeQueueFeature"/>).
