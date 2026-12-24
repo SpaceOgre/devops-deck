@@ -1,0 +1,13 @@
+# The export worker's image: built in one stage, run in a smaller one.
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+ARG CONFIGURATION=Release
+WORKDIR /src
+COPY . .
+RUN dotnet publish src/Export.Worker -c $CONFIGURATION -o /app
+
+FROM mcr.microsoft.com/dotnet/runtime:10.0
+ENV EXPORT_MAX_ATTEMPTS=5
+WORKDIR /app
+COPY --from=build /app .
+USER 1001
+ENTRYPOINT ["dotnet", "Export.Worker.dll"]

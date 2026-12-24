@@ -1,0 +1,25 @@
+{
+  "count": 1,
+  "infoCode": 0,
+  "results": [
+    {
+      "fileName": "invoice-table.ts",
+      "path": "/src/app/invoices/invoice-table.ts",
+      "matches": {
+        "content": [],
+        "fileName": []
+      },
+      "repository": {
+        "name": "billing-web",
+        "id": "5a3c1e00-0000-4000-8000-000000000502",
+        "type": "git"
+      },
+      "versions": [
+        {
+          "branchName": "main",
+          "changeId": "1111111111111111111111111111111111111111"
+        }
+      ]
+    }
+  ]
+}

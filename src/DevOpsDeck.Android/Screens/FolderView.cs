@@ -66,7 +66,7 @@ internal sealed class FolderView : ScreenView
     {
         var name = _page.RepositoryName ?? "Repository";
         Fill(_header, Part("bar", [name, _page.Address], () => ItemHeader.Build(
-            _shell, Ui.Text(name, bold: true, wrap: false), _page.Path == "/" ? name : $"{name}, {_page.Path[1..]}", _page.Address)));
+            _shell, Ui.Text(name, bold: true, wrap: false), _page.Path == "/" ? name : $"{name}, {_page.Path[1..]}", _page.Address, Search(name))));
 
         var content = _page.Content;
         List<Control> parts = [];
@@ -114,6 +114,10 @@ internal sealed class FolderView : ScreenView
 
         Fill(_body, parts);
     }
+
+    // Looks in this repository's code; an empty one has none.
+    private Button? Search(string name) => _page.IsEmpty ? null : Ui.Flat(Ui.Icon("Icon.Search", Sizes.BarIcon),
+        () => _shell.Navigation.Push(SearchScreen.Above(_shell.Navigation.Stack, _page.Repository, _page.Branch)), $"Search in {name}");
 
     // The button with the branch, and the path beside it, or under it when both do not fit.
     private Control Where()

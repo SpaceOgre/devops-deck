@@ -1,5 +1,5 @@
 {
-  "count": 9,
+  "count": 10,
   "value": [
     {
       "objectId": "9a0509fae2752b14c3314342ed9596799e006e99",
@@ -16,6 +16,11 @@
       "objectId": "86c3134a15704299f70aa2e98e70d7287e1dd38c",
       "gitObjectType": "blob",
       "path": "/CONTRIBUTING.md"
+    },
+    {
+      "objectId": "4a4302cfa302290b0ab3f57a2c6d0a25fa4eab50",
+      "gitObjectType": "blob",
+      "path": "/Dockerfile"
     },
     {
       "objectId": "218d465065f7f816e04650668f16ae8d40d8c700",

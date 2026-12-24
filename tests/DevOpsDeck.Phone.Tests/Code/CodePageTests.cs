@@ -45,7 +45,7 @@ public sealed class CodePageTests
         _watched.Clear();
         var root = await OpenAsync(phone, _orders, "/");
         await Assert.That(root.Content.Value!.Entries.Select(e => e.Name)).IsEquivalentTo(
-            ["data", "docs", "external", "src", ".editorconfig", "CONTRIBUTING.md", "orders-api.slnx", "README.md"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
+            ["data", "docs", "external", "src", ".editorconfig", "CONTRIBUTING.md", "Dockerfile", "orders-api.slnx", "README.md"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
         await Assert.That(_watched.Asked.Count).IsEqualTo(2);
         await Assert.That(_watched.Asked[0]).IsEqualTo($"{Git}/{_orders}/items");
         await Assert.That(root.Readme.Value!.Markdown).StartsWith("# orders-api");
