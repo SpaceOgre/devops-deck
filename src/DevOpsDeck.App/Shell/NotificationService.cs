@@ -425,6 +425,13 @@ public sealed class NotificationService : IDisposable
         }
 
         _enabled = enabled;
+        if (_connections.Primary is { } first && settings.Connection?.ProjectId != first.ProjectId)
+        {
+            // The settings have the next first project (or none) and the connection has not followed yet: they say nothing of
+            // what this one refuses. OnConnectionChanged works it out for the project that comes.
+            return;
+        }
+
         var on = KindsOn(settings, _connections.Primary);
         foreach (var kind in _on.Where(k => !on.Contains(k)))
         {
@@ -449,6 +456,10 @@ public sealed class NotificationService : IDisposable
         }
 
         _shownFor = key;
+
+        // Another first project may refuse something else. Nothing is forgotten: what is remembered is of the one before, or
+        // went when this one refused it.
+        _on = KindsOn(_settings.Current, _connections.Primary);
         if (_connections.Primary is { } first)
         {
             UseFirst(first.Key);

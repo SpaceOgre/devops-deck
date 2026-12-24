@@ -105,8 +105,9 @@ public sealed class ActiveConnection
         string.Equals(project, Project, StringComparison.OrdinalIgnoreCase) || (Guid.TryParse(project, out var id) && id == ProjectId);
 
     /// <summary>
-    /// Whether the app stopped working with this project while it goes on with the organisation's others, also for a connection
-    /// that was replaced before. Being replaced alone does not make it so: what was started on it is still its own.
+    /// Whether the app stopped working with this project while it goes on with the organisation's others. A connection that
+    /// was replaced before learns of it too, unless Clear stored lists came between: that ends what the project's connections
+    /// share. Being replaced alone does not make it so: what was started on it is still its own.
     /// </summary>
     public bool IsRemoved => Stored.IsRemoved;
 

@@ -35,8 +35,9 @@ now, null once the app no longer works with it.
   source gives `Ended` to the store with what it writes (`DailyList`, `WorkItemStatesCache`): a write is before the deletion or not at all, and who asked still gets the answer.
 - **What is open of a removed project closes** (`RemovedProjects`, on `ProjectsChanged`): its tabs, also in the main area, its rows
   in the palette's Recent, and an open palette. It would go on reading, and store again what was deleted. A dialog on it
-  closes; text in it is saved as a draft where a draft can hold it, else the dialog stays to copy from and sends nothing
-  (`RemovedProject`). A work item's fields being edited are not asked about: the step that lets a person remove a project does.
+  closes; a comment typed in its text field is saved as a draft where a draft can hold it, else the dialog stays to copy from
+  and sends nothing (`RemovedProject`). **A dialog with a form closes with what was filled in**, unasked: Run new's branch and
+  values, and a work item's fields being edited.
 - **What the removal of one project leaves**: its comment drafts and viewed marks, which Disconnect does delete; and what the
   token was seen to do, and the choices kept for the project in the settings, as Disconnect does. Disconnect removes every project.
 - **A new session takes every project along**: a profile applied and Clear stored lists make all connections again on one
@@ -92,6 +93,12 @@ now, null once the app no longer works with it.
   of two projects may be sorted side by side.
 - **Ready to use, shown nowhere yet**: `ActionRequest.Connection` (the dialog can name the project), `NotificationToast.OtherProject`
   (the toast can), `SavedProject.Follow`, and `ActionPipeline`'s refusal for a removed project.
+- **The step that lets a person remove a project** asks first when one of those two forms is open for it: Run new, or Edit of
+  a work item.
+- **A send of several requests** (`PublishDrafts`) is checked for a removed project before the first one only: the rest are
+  still sent when the project is removed meanwhile.
+- **What an action opens afterwards** (the run it started) is asked for by a reference made before. One started in the first
+  project names none, so after another project became the first it is asked for there.
 - **Still for the first project only**: the pages and the rail, home's blocks, a number typed and the search in the palette,
   a summary toast's click, refused access (`AccessKeeper`), Settings (its profile editor), and the choices kept per page. An address of a project not worked with opens in the browser with no offer to add it.
 
