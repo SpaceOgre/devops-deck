@@ -89,18 +89,37 @@ public sealed partial class AndroidProjectTests
         }
     }
 
-    /// <summary>Another app can start its one screen, with nothing that it reads, and no other part of it.</summary>
+    /// <summary>
+    /// Another app can start its one screen, with nothing that it reads, and the activity without a screen that takes links
+    /// (docs/agents/android.md, "Links"), by these filters. No other part of it.
+    /// </summary>
     [Test]
-    public async Task Other_apps_reach_its_one_activity_only()
+    public async Task Other_apps_reach_its_screen_and_what_takes_links_only()
     {
         foreach (var (name, text) in Files("android"))
         {
-            await Assert.That(Regex.IsMatch(text, @"\b(IntentFilter|ContentProvider|IntentService|Debuggable)\b")).IsFalse().Because(name);
+            await Assert.That(Regex.IsMatch(text, @"\b(ContentProvider|IntentService|Debuggable)\b")).IsFalse().Because(name);
+            await Assert.That(text.Contains("IntentFilter", StringComparison.Ordinal)).IsEqualTo(name == "LinkActivity.cs").Because(name);
         }
 
         var exported = Files("android").SelectMany(f => Regex.Matches(f.Text, @"\bExported\s*=\s*\w+").Select(m => (f.Name, m.Value)));
-        await Assert.That(exported).IsEquivalentTo([("MainActivity.cs", "Exported = true")]);
-        await Assert.That(Files("android").Sum(f => Regex.Count(f.Text, @"\[Activity\b"))).IsEqualTo(1);
+        await Assert.That(exported).IsEquivalentTo([("MainActivity.cs", "Exported = true"), ("LinkActivity.cs", "Exported = true")]);
+        await Assert.That(Files("android").Sum(f => Regex.Count(f.Text, @"\[Activity\b"))).IsEqualTo(2);
+
+        var link = Files("android").Single(f => f.Name == "LinkActivity.cs").Text;
+        await Assert.That(Squeezed(link[link.IndexOf("[Activity(", StringComparison.Ordinal)..link.IndexOf("public sealed class", StringComparison.Ordinal)])).IsEqualTo(Squeezed("""
+            [Activity(Name = "io.github.spaceogre.devopsdeck.LinkActivity", Exported = true, NoHistory = true, ExcludeFromRecents = true,
+                TaskAffinity = "", Theme = "@android:style/Theme.NoDisplay")]
+            [IntentFilter([Intent.ActionSend], Categories = [Intent.CategoryDefault], DataMimeType = "text/plain")]
+            [IntentFilter([Intent.ActionView], Categories = [Intent.CategoryDefault, Intent.CategoryBrowsable],
+                DataScheme = "https", DataHosts = ["dev.azure.com", "*.visualstudio.com"],
+                DataPathAdvancedPatterns =
+                [
+                    "/_workitems/edit/.*", "/[^/]+/_workitems/edit/.*", "/[^/]+/[^/]+/_workitems/edit/.*",
+                    "/_git/[^/]+/pullrequest/.*", "/[^/]+/_git/[^/]+/pullrequest/.*", "/[^/]+/[^/]+/_git/[^/]+/pullrequest/.*",
+                    "/_git/[^/]+", "/[^/]+/_git/[^/]+", "/[^/]+/[^/]+/_git/[^/]+",
+                ])]
+            """));
 
         var manifest = await File.ReadAllTextAsync(Path.Combine(_folder, "Properties", "AndroidManifest.xml"));
         foreach (var part in new[] { "intent-filter", "android:exported", "android:debuggable", "<activity", "<service", "<receiver", "<provider" })
@@ -109,6 +128,29 @@ public sealed partial class AndroidProjectTests
         }
 
         await Assert.That(await File.ReadAllTextAsync(Path.Combine(_folder, "DevOpsDeck.Android.csproj"))).DoesNotContain("Debuggable");
+    }
+
+    /// <summary>
+    /// The activity that takes links hands over what the app's state recognised, never the address: the main activity is
+    /// started with the launcher's own intent, and reads none. What the app does not show goes to the browser by its name.
+    /// </summary>
+    [Test]
+    public async Task A_link_goes_no_further_than_the_activity_that_takes_it()
+    {
+        var link = Files("android").Single(f => f.Name == "LinkActivity.cs").Text;
+        await Assert.That(link).Contains("links.Receive(Text(isShared), isShared, Browser.IsFrom(this))").And.Contains("GetLaunchIntentForPackage(PackageName!) is { } app")
+            .And.Contains("            StartActivity(app);");
+        await Assert.That(Regex.Count(link, @"StartActivity\(")).IsEqualTo(1);
+        await Assert.That(Regex.IsMatch(link, @"SetContentView|PutExtra|SetData|SetResult|Session|Navigation")).IsFalse();
+
+        foreach (var (name, text) in Files("android").Where(f => f.Name != "LinkActivity.cs"))
+        {
+            await Assert.That(Regex.IsMatch(text, @"\bIntent!?\??\s*\.\s*(Data|DataString|Extras|Get\w+)|\bintent\b\??\s*\.")).IsFalse().Because(name);
+        }
+
+        await Assert.That(Files("android").Single(f => f.Name == "Browser.cs").Text).Contains(".SetPackage(browser)");
+        await Assert.That(Body(Files("android").Single(f => f.Name == "MainActivity.cs").Text, "internal bool OpenInBrowser(Uri address)"))
+            .Contains("if (Phone.Links.LinkScreens.IsAzureDevOps(address))").And.Contains("return Browser.Open(this, address);");
     }
 
     /// <summary>The lines that keep a token on the screen from staying anywhere else.</summary>
@@ -214,6 +256,9 @@ public sealed partial class AndroidProjectTests
         var asked = Sources().SelectMany(s => Permissions().Matches(s.Text).Select(m => m.Groups[1].Value));
         await Assert.That(asked).IsEquivalentTo(["Internet", "UseBiometric"]);
     }
+
+    // Without its remarks and its line breaks.
+    private static string Squeezed(string code) => Regex.Replace(Regex.Replace(code, "//.*", string.Empty), @"\s+", string.Empty);
 
     private static IEnumerable<string> SendersIn(string text) => _senders.Where(s => Regex.IsMatch(text, $@"\b{s}\b"));
 

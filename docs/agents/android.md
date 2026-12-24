@@ -2,7 +2,7 @@
 
 The Android companion of DevOpsDeck: it reads and never writes. What it has now: connecting, My work, the
 sprints and the backlog, the pull request lists, one pull request (Overview, Comments and Files), one work item (Overview
-and Discussion), the code (repositories, folders and files on a branch), the search in work items and in code, and Settings. The root [AGENTS.md](../../AGENTS.md) rules apply: read it
+and Discussion), the code (repositories, folders and files on a branch), the search in work items and in code, Settings, and links from other apps. The root [AGENTS.md](../../AGENTS.md) rules apply: read it
 first, then [core.md](core.md).
 
 ## The projects
@@ -80,6 +80,9 @@ Three locks, each enough alone:
 organisation's own host): what is sent goes only where lock 3 checked it. A redirect to a sign-in page is a token that is not
 accepted; any other is an error in words (`Trouble`).
 
+**A link from another app adds no request** and no address: what is read for it is a number or a name in the connected project,
+through the reads below ([Links](#links)).
+
 A new read: call the client from `DevOpsDeck.Phone`, add its line, and add it to the table below. A host that is not
 there yet needs a decision in review ([Safety rules](../../AGENTS.md#safety-rules)).
 
@@ -103,6 +106,7 @@ Measured on the fixtures. Only what is on the screen is read; nothing is read in
 | Code | 1: the repositories | Opened or come back to when what is shown is older than 2 minutes; pulled down |
 | A folder | 1 for the folder, never what is in the folders under it, and 1 for its README when there is one and it is another than the one read. 1 for the repositories when its name is not known yet (from a link, or after a restart) | As Code |
 | The branches | 1 | The chooser is opened, by the same rule |
+| Code from another app's link | 1: the repositories, when they were not read yet or are due; then as a folder | Opened |
 | A file on a branch | 1 (at most 1 MB is read), and the repositories as for a folder. A link to a path is asked for as a folder first, because it does not say which it is: 1 more | As Code |
 | Pictures of people | 1 for each person, once in a run; at most 3 at a time | When their row is drawn |
 | Pictures in a text | 1 each, only from the organisation's own host; others show a placeholder | When drawn |
@@ -222,8 +226,8 @@ them.
   the token is still on it, and else says that it was not emptied. Android itself or a keyboard with a clipboard history may
   have kept a copy before that: the app cannot reach it, and says to delete it there.
 - No log and no crash service: errors reach the screen as words of the app's own (`Trouble`). `AndroidProjectTests` looks for
-  whatever writes to Android's log, for the lines that protect the token's step, and that other apps can start the one activity
-  and nothing else.
+  whatever writes to Android's log, for the lines that protect the token's step, and that other apps can start the screen's
+  activity and the one that takes [links](#links), and nothing else.
 
 ## Whose certificates it trusts
 
@@ -272,8 +276,42 @@ person whose network needs such an authority sees "No network" and has to use an
 - **Disconnect** asks once more, then removes the token and its key first, and then the settings and the lists. What cannot
   be removed does not keep the rest, and the screen says so. A read still under way writes nothing back: only what a read
   brought is stored, and `ListStore` takes back a write that began before. The token itself works until it is revoked in Azure DevOps, and the question says so.
+- **A link from another app waits** until the lock is open, and while it is not decided whether it asks: nothing of it is shown,
+  read or said before ([Links](#links)).
 - `Shell` shows the first of these that is there: the lock, connecting, the back stack. The screens wait under the lock.
 - Permissions: `INTERNET` (a real build only) and `USE_BIOMETRIC`.
+
+## Links
+
+A link in an email or a chat opens its screen: a work item, a pull request, a file or a folder. A link is input from strangers,
+so this is a narrow door.
+
+- **`LinkActivity`** is the only part that takes links, a tapped one (`VIEW`, https, `dev.azure.com` and `*.visualstudio.com`, the
+  paths of what the app shows) or a shared text (`SEND`). It has no screen, is in no list of recent apps, and ends at once. It
+  gives the text to `PhoneLinks` and starts the app with the launcher's own intent: the address reaches neither the main
+  activity, nor its saved state, nor a log. `AndroidProjectTests` holds its filters word for word.
+- **`LinkScreens`** says what an address opens, for links in texts and in the search as well, with the parser there is
+  (`ItemAddresses`). The organisation is compared by its whole name, so both forms of its address are the same one
+  ([Item addresses](quirks.md)); look-alike hosts, http, a port or a name before the host are none. **A new kind is added there**,
+  and its path to the filters of `LinkActivity`.
+- **`LinkText`** finds the addresses: a tapped text is one, a shared text is searched to a limit, and the first the app can show
+  counts. An address wrapped by Outlook's Safe Links is read out of the wrapped one; nobody is asked for it.
+- **What the app does not show goes to the browser**, by the browser's package name (`Browser`), so Android cannot give it back.
+  The same holds for every address of Azure DevOps that the app itself opens in the browser. When the browser returns an address
+  at once, nothing is done (`PhoneLinks.Receive`). A shared text without an address of Azure DevOps goes nowhere: the app says so.
+- **It waits** in memory (`PhoneLinks.Open`): until the app is in front, behind the lock, and while a token is asked for or a project chosen, which it
+  neither ends nor changes; the app says that it waits. When another project is chosen, it does not open. Without a connection
+  the app says so and keeps nothing.
+- **Back** goes to what was open (`Navigation.Arrive`). A link that started the app has nothing under it: back leaves to the mail,
+  and My work is not read. Once the person opens the app by its icon, back goes to My work.
+- **Code** is named by its repository's name and not its id: `CodeLinkView` reads the repositories first and then gives way to the
+  folder. A repository that is not there is said, with a button for the browser.
+- **Settings, Links** says what Android says (`LinkState`, from `DomainVerificationManager`): "Open supported links" ("In the app" on Android 16), and which of
+  the two addresses are ticked. The app cannot turn them on: these are Microsoft's addresses, so Android wants the person's
+  choice. Its button opens Android's page.
+- To try it on the emulator without that page: `adb shell pm set-app-links-user-selection --user 0 --package <id> true
+  dev.azure.com "*.visualstudio.com"`, then `adb shell am start -a android.intent.action.VIEW -c
+  android.intent.category.BROWSABLE -d '<address>'`.
 
 ## When something is wrong
 
@@ -292,6 +330,8 @@ need no button (pull down).
 - **Where you were** (`Navigation.Save`, in Android's saved state): the stack of screens as kinds, ids, a file's or folder's path
   and its branch, never search text.
   It survives rotation, and Android stopping the app. While a token is asked for, the organisation's address too.
+- **Of a link from another app** only the screen it opened, as above. A link that waits, or one to code whose repository is not
+  known yet (`CodeLinkScreen`), is in memory only.
 - **Nothing else**: descriptions, comments, changes, folders, READMEs and files are in memory only and go when their pull request,
   work item, folder or file closes; search text goes with the search.
 - Nothing is backed up or moved to a new phone: `allowBackup` is off and `data_extraction_rules.xml` excludes everything.
@@ -331,6 +371,7 @@ need no button (pull down).
   for an unknown type until it is known, in the same place. A long type name is cut, not the
   number, and both stop growing at 1.3 (`TextSize.Type`): `User Story` is whole on a phone 360 dp wide.
 - A link to a pull request, a work item or code on a branch of this project opens here, and anything else in the browser.
+- A line at the bottom (`Shell.Notice`) stays 3 seconds, a long one 6.
 - While a finger is down, nothing scrolls itself into view (`ScreenView.Scrolled`): a long text takes the focus when it is touched,
   and moved the link away from under the finger.
 - **A work item or pull request named in a text** (`#4102`, `!4817`) is one line: icon, number, title, state (`MentionChip` in
@@ -347,5 +388,6 @@ need no button (pull down).
 - The code search, and folders and files on a branch, against Azure DevOps: only with the invented data.
 - On a real phone. TalkBack. A real fingerprint or face: the emulator was asked for its PIN. The lock in split screen. Under a sheet, what is
   dimmed can still be reached by a screen reader.
+- Links from a real mail app, a real Safe Links address, and what a real browser does with the address it is given.
 - A proxy of a Wi-Fi network: .NET sends the requests itself and may not follow it.
 - A pull request with thousands of changed files, or a file with hundreds of comments.

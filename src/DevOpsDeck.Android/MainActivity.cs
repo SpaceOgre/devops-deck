@@ -14,7 +14,7 @@ using DevOpsDeck.Phone.Storage;
 namespace DevOpsDeck.PhoneUi;
 
 /// <summary>
-/// The app's one activity. A turned phone, a new theme or a split screen is handled here and nothing is made anew; a new
+/// The app's one activity with a screen; links come through <see cref="LinkActivity"/>. It reads nothing from the intent that starts it. A turned phone, a new theme or a split screen is handled here and nothing is made anew; a new
 /// font size makes a new activity, which finds the state in <see cref="Host"/>. When Android stops the whole app, only
 /// which screens were open is saved (<see cref="Phone.Navigation.Save"/>), or the address when a token was asked for: never a token and nothing that was read.
 /// </summary>
@@ -61,6 +61,11 @@ public sealed class MainActivity : AvaloniaMainActivity
         if (Host.WasStarted && !_isMadeAnew)
         {
             Host.App.OpenedAnew();
+        }
+
+        if (!_isMadeAnew)
+        {
+            Host.App.Links.Opened();
         }
 
         _isMadeAnew = false;
@@ -116,6 +121,12 @@ public sealed class MainActivity : AvaloniaMainActivity
         outState.PutString(AddressKey, Host.App.AddressToGoOnWith);
     }
 
+    protected override void OnNewIntent(Intent? intent)
+    {
+        base.OnNewIntent(intent);
+        Host.App.Links.Opened();
+    }
+
     protected override void OnResume()
     {
         base.OnResume();
@@ -168,6 +179,12 @@ public sealed class MainActivity : AvaloniaMainActivity
         if (address.Scheme != Uri.UriSchemeHttps && address.Scheme != Uri.UriSchemeHttp)
         {
             return false;
+        }
+
+        // Android could give an address of Azure DevOps to this app again. Any other may have an app of its own.
+        if (Phone.Links.LinkScreens.IsAzureDevOps(address))
+        {
+            return Browser.Open(this, address);
         }
 
         try
