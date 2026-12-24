@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization.Metadata;
+using DevOpsDeck.App.Shared.Connection;
 
 namespace DevOpsDeck.App.Shared.Sync;
 
@@ -20,4 +21,14 @@ public interface ISnapshotStore
 
     /// <summary>Deletes every snapshot of <paramref name="connection"/> (on disconnect).</summary>
     Task DeleteConnectionAsync(string connection, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Deletes every snapshot of <paramref name="project"/> (<see cref="ProjectKey.Owns"/>) and nothing else of its
+    /// organisation. As written here it is for a store that never holds a second project, where that is all of it.
+    /// </summary>
+    Task DeleteProjectAsync(ProjectKey project, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        return DeleteConnectionAsync(project.Organisation, cancellationToken);
+    }
 }

@@ -28,7 +28,7 @@ pages and blocks, not one with errors. The root [AGENTS.md](../../AGENTS.md) rul
 
 `AccessSettings` (`access` in `settings.json`) holds, for one organisation, project and person: the refused areas and when,
 what is shown anyway, and for which areas home's line was closed. It is a state beside the user's own `pages`, which it
-never changes. A refusal that could not be saved waits for the next read that ends. Another connection does not read it, and Disconnect removes it. The log names the area only.
+never changes. A refusal that could not be saved waits for the next read that ends. Another connection does not read it, nor does [another project](projects.md#adding-and-removing-a-project) of the same one, and Disconnect removes it. The log names the area only.
 
 With nothing refused `AccessKeeper` sends nothing. Otherwise it sends **one request per refused area** at each start after
 the first frame, when the token or connection changes, and on "Check again". An area that answers is back at once; no

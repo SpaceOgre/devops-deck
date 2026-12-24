@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using DevOpsDeck.App.Shared.Access;
 using DevOpsDeck.App.Shared.Checkouts;
 using DevOpsDeck.App.Shared.Claude;
+using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Design;
 using DevOpsDeck.App.Shared.Profiles;
 
@@ -123,6 +124,10 @@ public sealed record AppSettings(
 /// connection does not use, such as its name and repositories), so the profile editor and Export start from it; absent
 /// in files written before, and without a profile. The sections above stay what the app reads.
 /// </param>
+/// <param name="MoreProjects">
+/// The organisation's other projects the app works with (<see cref="SavedProject"/>); null with one project, and in files
+/// written before. A version from before it reads the file as if it were not there, and leaves it out when it writes.
+/// </param>
 /// <remarks>
 /// The profile's sections stay flat in <c>settings.json</c> (<c>mergeQueue</c>, <c>pullRequests</c>, <c>release</c>,
 /// <c>environments</c>, <c>deployments</c>, <c>versioning</c> next to the project), as before they were one record in code; <see cref="Profile"/> reads them as one.
@@ -142,7 +147,8 @@ public sealed record SavedConnection(
     IReadOnlyList<EnvironmentSettings>? Environments = null,
     DeploymentSettings? Deployments = null,
     VersioningSettings? Versioning = null,
-    string? ProfileDocument = null)
+    string? ProfileDocument = null,
+    IReadOnlyList<SavedProject>? MoreProjects = null)
 {
     /// <summary>The imported profile's sections as one record.</summary>
     [JsonIgnore]
@@ -175,5 +181,48 @@ public sealed record SavedConnection(
             profile?.Environments,
             profile?.Deployments,
             profile?.Versioning,
+            profileDocument);
+}
+
+/// <summary>
+/// Another project of the saved connection's organisation, with what the connection keeps of the first one. It names no
+/// organisation, person or token: those are the connection's. The profile's sections are flat, as in <see cref="SavedConnection"/>.
+/// </summary>
+/// <param name="Project">The project name.</param>
+/// <param name="ProjectId">The project id.</param>
+/// <param name="Team">The team name.</param>
+/// <param name="TeamId">The team id.</param>
+/// <param name="Follow">How much of it the app shows.</param>
+/// <param name="MergeQueue">The merge queue section of its profile, if any.</param>
+/// <param name="PullRequests">The pull request section of its profile, if any.</param>
+/// <param name="Release">The release section of its profile, if any.</param>
+/// <param name="Environments">The environments of its profile, if any.</param>
+/// <param name="Deployments">The deployments section of its profile, if any.</param>
+/// <param name="Versioning">The versioning section of its profile, if any.</param>
+/// <param name="ProfileDocument">Its profile's whole text, if any.</param>
+public sealed record SavedProject(
+    string Project,
+    Guid ProjectId,
+    string Team,
+    Guid TeamId,
+    ProjectFollow Follow = ProjectFollow.Everything,
+    MergeQueueSettings? MergeQueue = null,
+    PullRequestSettings? PullRequests = null,
+    ReleaseRhythm? Release = null,
+    IReadOnlyList<EnvironmentSettings>? Environments = null,
+    DeploymentSettings? Deployments = null,
+    VersioningSettings? Versioning = null,
+    string? ProfileDocument = null)
+{
+    /// <summary>Its profile's sections as one record.</summary>
+    [JsonIgnore]
+    public ConnectionProfile Profile => new(MergeQueue, PullRequests, Release, Environments, Deployments, Versioning);
+
+    /// <summary>A saved project with <paramref name="profile"/>'s sections.</summary>
+    public static SavedProject Create(
+        string project, Guid projectId, string team, Guid teamId, ProjectFollow follow, ConnectionProfile? profile, string? profileDocument = null) =>
+        new(
+            project, projectId, team, teamId, follow,
+            profile?.MergeQueue, profile?.PullRequests, profile?.Release, profile?.Environments, profile?.Deployments, profile?.Versioning,
             profileDocument);
 }

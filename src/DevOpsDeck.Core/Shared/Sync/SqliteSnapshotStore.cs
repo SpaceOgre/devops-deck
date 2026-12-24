@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
+using DevOpsDeck.App.Shared.Connection;
 using Microsoft.Data.Sqlite;
 
 namespace DevOpsDeck.App.Shared.Sync;
@@ -110,6 +111,44 @@ public sealed partial class SqliteSnapshotStore : ISnapshotStore, IAvatarStore, 
                 return null;
             },
             cancellationToken);
+
+    /// <summary>
+    /// Deletes the project's lists. What is stored for the organisation stays, also what is a project's there (what was
+    /// notified, viewed marks): no row of it says which project.
+    /// </summary>
+    public Task DeleteProjectAsync(ProjectKey project, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        return RunAsync<object?>(
+            db =>
+            {
+                using var transaction = db.BeginTransaction();
+                var keys = new List<string>();
+                using (var command = db.CreateCommand())
+                {
+                    command.CommandText = "SELECT source_key FROM snapshots WHERE connection = $connection";
+                    command.Parameters.AddWithValue("$connection", project.Organisation);
+                    using var reader = command.ExecuteReader();
+                    while (reader.Read())
+                    {
+                        keys.Add(reader.GetString(0));
+                    }
+                }
+
+                foreach (var key in keys.Where(project.Owns))
+                {
+                    using var command = db.CreateCommand();
+                    command.CommandText = "DELETE FROM snapshots WHERE connection = $connection AND source_key = $key";
+                    command.Parameters.AddWithValue("$connection", project.Organisation);
+                    command.Parameters.AddWithValue("$key", key);
+                    command.ExecuteNonQuery();
+                }
+
+                transaction.Commit();
+                return null;
+            },
+            cancellationToken);
+    }
 
     public Task DeleteAvatarsAsync(string connection, CancellationToken cancellationToken = default) =>
         RunAsync<object?>(

@@ -55,7 +55,7 @@ public sealed partial class DeploymentTargetDetailViewModel : ObservableObject, 
         _opener = opener ?? throw new ArgumentNullException(nameof(opener));
         _actions = services.Actions;
         _launcher = services.Launcher;
-        _current = () => services.Connection.Primary;
+        _current = () => services.Connection.Now(connection);
         _time = services.Time;
         Selection = new RowSelection<DeploymentTargetRowViewModel>(rows ?? throw new ArgumentNullException(nameof(rows)), row => row.Key);
         Selection.SelectionChanged += OnSelectionChanged;

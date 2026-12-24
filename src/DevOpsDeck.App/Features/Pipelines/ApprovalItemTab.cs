@@ -53,7 +53,7 @@ public sealed class ApprovalItemTab : ItemTab<Snapshot<ApprovalSnapshot>>, IPipe
     /// <summary>The approval's id.</summary>
     public Guid Id { get; }
 
-    public ActiveConnection Connection { get; }
+    public override ActiveConnection Connection { get; }
 
     /// <summary>Opens the links of this tab's pane beside, right after this tab (the window's navigator); null: in the browser.</summary>
     public IItemOpener? Opener { get; }

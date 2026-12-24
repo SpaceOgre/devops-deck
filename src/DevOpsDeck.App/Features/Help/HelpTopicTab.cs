@@ -1,3 +1,4 @@
+using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Shared.Panes;
 using DevOpsDeck.App.Shell;
@@ -24,6 +25,8 @@ public sealed class HelpTopicTab : ItemTab<string>
     }
 
     public HelpTopicViewModel Topic { get; }
+
+    public override ActiveConnection? Connection => null;
 
     public override object Content => Topic;
 

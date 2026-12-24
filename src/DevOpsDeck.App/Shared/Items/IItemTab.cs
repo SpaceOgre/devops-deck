@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Design;
 using DevOpsDeck.App.Shared.Panes;
 using DevOpsDeck.AzureDevOps;
@@ -16,6 +17,9 @@ public interface IItemTab : INotifyPropertyChanged, IDisposable
 {
     /// <summary>The item, with the kind's own spelling of the id (the tab set finds an open tab by it).</summary>
     ItemRef Ref { get; }
+
+    /// <summary>The project the item is read from; null for what is of none (the app's own help).</summary>
+    ActiveConnection? Connection => null;
 
     /// <summary>The item as the slice names it everywhere (<c>Task 4102</c>, <c>!4821</c>); a placeholder until loaded.</summary>
     string Name { get; }

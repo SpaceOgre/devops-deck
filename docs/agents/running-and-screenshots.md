@@ -115,6 +115,10 @@ are its known list.
 names, and apps on five, two and one of them: `OtherTeamTour.EnvironmentStops`, visited by both tests. It is `"basedOn"`
 the other team's set: a connection and answers of its own come before that set's.
 
+`fixtures/two-projects` is the default set with that team's project as a second one ([its projects](projects.md)):
+`"moreProjects"` names the folder of each (`"from"`), whose connection is the project and whose answers come after the set's own.
+The app looks as with the default set, since it shows the first project only.
+
 ### Action names
 
 `--action` takes these names, each where its page or pane is shown. Each page has its own item, so two changes
