@@ -600,6 +600,8 @@
     <!-- The strip of marks beside the diff's scroll bar (changes, threads, the matching word's and found places). -->
     <x:Double x:Key="Size.Diff.Marks">12</x:Double>
     <x:Double x:Key="Size.FileTree.Indent">12</x:Double>
+    <!-- A Mermaid diagram whose drawing is being made. -->
+    <x:Double x:Key="Size.Diagram.Waiting">120</x:Double>
     <!-- "On this page" beside a wiki page's text; each level of the page tree and of the headings indents by Space.4. -->
     <x:Double x:Key="Size.PageOutline">200</x:Double>
     <x:Double x:Key="Size.PageOutline.PaneMin">720</x:Double>

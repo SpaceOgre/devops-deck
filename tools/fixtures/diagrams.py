@@ -1,0 +1,166 @@
+"""One invented Mermaid diagram of each kind Azure DevOps draws in a wiki, and some the app shows as text (make_wiki.py)."""
+
+KINDS = {
+    "Flowchart": """graph TD
+    A[Order placed] --> B{Paid?}
+    B -->|Yes| C(Pack the order)
+    B -->|No| D([Send a reminder])
+    D -.-> B
+    C ==> E[(Stock)]
+    C --> F((Sent))
+    subgraph Warehouse
+        C
+        E
+    end
+    F --- G>Note to the customer]
+    F --> H{{Follow up}}
+    H --> I[/Report/]
+""",
+    "Sequence diagram": """sequenceDiagram
+    autonumber
+    actor C as Customer
+    participant S as Shop
+    participant P as Payments
+    C->>+S: Place the order
+    S->>+P: Reserve the amount
+    alt Enough money
+        P-->>-S: Reserved
+    else Declined
+        P--xS: Declined
+    end
+    loop Every minute
+        S->>S: Check the stock
+    end
+    Note over S,P: Both keep the order's number
+    S-->>-C: Confirmed
+""",
+    "Gantt chart": """gantt
+    title Release plan
+    dateFormat YYYY-MM-DD
+    section Build
+    Search page      :done, a1, 2026-01-05, 10d
+    Order page       :active, a2, after a1, 7d
+    section Test
+    Try it out       :crit, b1, after a2, 5d
+    Release          :milestone, m1, after b1, 0d
+""",
+    "Class diagram": """classDiagram
+    class Order {
+        +Guid Id
+        -decimal total
+        +Pay(amount) bool
+        #Cancel()* void
+    }
+    class Customer {
+        <<interface>>
+        +string Name
+    }
+    Customer "1" --> "0..*" Order : places
+    Order *-- OrderLine
+    Order o-- Address
+    RushOrder --|> Order
+    Order ..|> IPayable
+    Order ..> Clock : uses
+""",
+    "State diagram": """stateDiagram-v2
+    [*] --> Placed
+    Placed --> Paid : payment arrives
+    Paid --> Sent
+    state Paid {
+        [*] --> Packing
+        Packing --> Ready
+    }
+    state check <<choice>>
+    Sent --> check
+    check --> Delivered : signed
+    check --> Returned : refused
+    Delivered --> [*]
+    note right of Placed : Kept for a week
+""",
+    "User journey": """journey
+    title Buying a lamp
+    section Find
+      Search the shop: 5: Customer
+      Compare lamps: 3: Customer, Friend
+    section Buy
+      Pay: 2: Customer
+      Get the receipt: 4: Customer, Shop
+""",
+    "Pie chart": """pie showData
+    title Orders by channel
+    "Web" : 62
+    "Phone" : 23
+    "Shop" : 15
+""",
+    "Requirement diagram": """requirementDiagram
+    requirement order_req {
+    id: 1
+    text: An order is kept for ten years.
+    risk: high
+    verifymethod: test
+    }
+    element order_store {
+    type: database
+    }
+    order_store - satisfies -> order_req
+""",
+    "Git graph": """gitGraph
+    commit id: "Start"
+    branch search
+    checkout search
+    commit id: "Search page"
+    commit
+    checkout main
+    commit id: "Fix" tag: "v1.0"
+    merge search
+    commit
+""",
+    "Entity relationship diagram": """erDiagram
+    CUSTOMER ||--o{ ORDER : places
+    ORDER ||--|{ ORDER_LINE : contains
+    CUSTOMER }|..|{ ADDRESS : uses
+    CUSTOMER {
+        string name
+        int number PK
+    }
+    ORDER {
+        int id PK
+        int customer FK
+    }
+""",
+    "Timeline": """timeline
+    title The shop's history
+    section Start
+        2023 : First order
+             : First hire
+        2024 : Phone orders
+    section Growth
+        2025 : Second warehouse
+""",
+}
+
+# Heading: a diagram the app shows as its text, each for another reason.
+AS_TEXT = {
+    "A kind the app does not draw": """mindmap
+  Shop
+    Orders
+    Billing
+""",
+    "A comment on a column": """erDiagram
+    CUSTOMER {
+        int number PK "The customer's number"
+    }
+    CUSTOMER ||--o{ ORDER : places
+""",
+    "A link's end the app lacks": """graph LR
+    Cart --x Order
+""",
+    "A line nobody knows": """sequenceDiagram
+    Customer->>Shop: Place the order
+    frobnicate the order
+    Shop-->>Customer: Confirmed
+""",
+    "A label that is never closed": """graph LR
+    Cart[The cart --> Order
+""",
+}

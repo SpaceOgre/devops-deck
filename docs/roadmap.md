@@ -6,7 +6,7 @@ What is planned, in rough order. It is a direction and not a promise, and it has
 ## Now
 
 - **Several projects at once**, with My work over all of them. One organisation at a time.
-- **The wiki**: Mermaid diagrams, then editing a page. Reading it is done.
+- **The wiki**: editing a page. Reading it is done, with its Mermaid diagrams.
 - **Updates from inside the app**: it finds, downloads and checks a new version already; next it installs it when you ask.
 - **The phone app writes a little**: a comment on a work item or a pull request, and a work item's state.
 

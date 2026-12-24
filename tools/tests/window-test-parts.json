@@ -33,6 +33,7 @@
     "SidePaneTabKeysTests",
     "SinceMyReviewViewTests",
     "UpdateMessageTests",
+    "WikiDiagramWindowTests",
     "WorkItemPaneTopViewTests",
     "WorkItemRowLayoutTests"
   ],

@@ -48,7 +48,7 @@ public sealed class WikiTextTests
     [Test]
     public async Task What_only_stands_further_in_is_no_code()
     {
-        await Assert.That(Read("1. One\n\n    ::: mermaid\n    graph LR\n    :::").Markdown).Contains("Diagram (Mermaid)");
+        await Assert.That(Read("1. One\n\n    ::: video\n    <iframe>\n    :::").Markdown).Contains("**Video.**");
     }
 
     [Test]
@@ -61,9 +61,6 @@ public sealed class WikiTextTests
     }
 
     [Test]
-    [Arguments("::: mermaid\ngraph LR\n:::", "Diagram (Mermaid)", "graph LR")]
-    [Arguments(":::mermaid\ngraph LR\n:::", "Diagram (Mermaid)", "graph LR")]
-    [Arguments("```mermaid\ngraph LR\n```", "Diagram (Mermaid)", "graph LR")]
     [Arguments("```math\nx^2\n```", "Formula", "x^2")]
     [Arguments("$$\nx^2\n$$", "Formula", "x^2")]
     [Arguments("$$x^2$$", "Formula", "x^2")]
@@ -77,6 +74,10 @@ public sealed class WikiTextTests
 
     [Test]
     [Arguments("::: mermaid\ngraph LR")]
+    [Arguments("::: mermaid\ngraph LR\n:::")]
+    [Arguments(":::mermaid\ngraph LR\n[[_TOC_]]\n:::")]
+    [Arguments("```mermaid\ngraph LR\n```")]
+    [Arguments("1. One\n\n    ::: mermaid\n    graph LR\n    :::")]
     [Arguments("::: note\nHello\n:::")]
     [Arguments("$$\nx^2")]
     [Arguments("It costs $5 and $6.")]
@@ -87,7 +88,7 @@ public sealed class WikiTextTests
     [Test]
     public async Task A_box_cannot_be_left_by_its_text()
     {
-        var page = Read("::: mermaid\n```\n# Out\n```\n:::");
+        var page = Read("::: video\n```\n# Out\n```\n:::");
 
         await Assert.That(page.Markdown).Contains("> ````\n> ```\n> # Out\n> ```\n> ````");
         await Assert.That(page.Headings).IsEmpty();

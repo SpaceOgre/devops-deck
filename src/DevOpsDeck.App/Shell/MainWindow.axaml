@@ -44,7 +44,7 @@
         </ItemsPanelTemplate>
     </Window.Resources>
 
-    <Panel>
+    <Panel x:Name="Layers">
         <Grid x:Name="Columns" ColumnDefinitions="Auto,*,Auto,Auto" RowDefinitions="*,Auto">
             <!-- Rail: a click or Enter on a page's button shows the page and gives its focused pane the keyboard focus
                  (MainWindow.GiveFocusToPage); Tab reaches the rail, Up and Down move between its buttons. -->
@@ -115,6 +115,8 @@
 
         <!-- "Send to Claude" (Shared/Claude): sends nothing to Azure DevOps either. -->
         <claude:SendToClaudeOverlay Name="SendToClaude" DataContext="{Binding Services.Claude}" />
+
+        <!-- A diagram shown large (Shared/Design/Diagrams) comes here, under the next one, when the first is opened. -->
 
         <!-- Every write's confirm dialog and its result (Shared/Actions). -->
         <a:ActionOverlay Name="Overlay" DataContext="{Binding Services.Actions}" />

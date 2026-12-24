@@ -6,6 +6,7 @@ using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Checkouts;
 using DevOpsDeck.App.Shared.Claude;
 using DevOpsDeck.App.Shared.Connection;
+using DevOpsDeck.App.Shared.Design.Diagrams;
 using DevOpsDeck.App.Shared.Drafts;
 using DevOpsDeck.App.Shared.Logging;
 using DevOpsDeck.App.Shared.Notifications;
@@ -106,11 +107,14 @@ public sealed class AppServices
     /// <summary>The "Change the project or team" dialog.</summary>
     public ChangeProjectPrompt ChangeProject => field ??= new ChangeProjectPrompt(Connection, Switcher, KeptProfile);
 
+    /// <summary>A diagram of a text shown large.</summary>
+    public DiagramLarge Diagram => field ??= new DiagramLarge(Actions, Clipboard.SetTextAsync);
+
     /// <summary>What the signed-in person may not see, which the app leaves out.</summary>
     public AccessKeeper Access => field ??= new AccessKeeper(Settings, Connection, Sync, Time, Log);
 
     /// <summary>Whether a dialog that is not the actions' own is open: it is modal, as the confirm dialog is.</summary>
-    public bool IsDialogOpen => Checkouts.Prompt.IsOpen || Claude.IsOpen || ReplaceToken.IsOpen || ChangeProject.IsOpen;
+    public bool IsDialogOpen => Checkouts.Prompt.IsOpen || Claude.IsOpen || ReplaceToken.IsOpen || ChangeProject.IsOpen || Diagram.IsOpen;
 
     /// <summary>Closes those dialogs, changing nothing: what they ask belongs to the connection they were opened in.</summary>
     public void CloseDialogs()
@@ -119,6 +123,7 @@ public sealed class AppServices
         ReplaceToken.Close();
         ChangeProject.Close();
         Claude.Close();
+        Diagram.Close();
     }
 
     /// <summary>Completes once the open one has read what it shows (screenshots wait for it).</summary>

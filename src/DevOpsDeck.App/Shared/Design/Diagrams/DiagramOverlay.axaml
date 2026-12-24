@@ -1,0 +1,65 @@
+<!--
+  A diagram as large as the window lets it be (DiagramLarge): the wheel, + and - zoom, a drag or the arrows move it, 0 shows
+  the whole of it, Esc closes. The window makes it when the first one is opened.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:d="using:DevOpsDeck.App.Shared.Design.Diagrams"
+             x:Class="DevOpsDeck.App.Shared.Design.Diagrams.DiagramOverlay"
+             x:DataType="d:DiagramLarge">
+    <UserControl.KeyBindings>
+        <KeyBinding Gesture="Escape" Command="{Binding CloseCommand}" />
+    </UserControl.KeyBindings>
+
+    <Panel Background="{DynamicResource Surface.Overlay}" IsVisible="{Binding IsOpen}">
+        <Border Margin="{StaticResource Inset.6}"
+                Background="{DynamicResource Surface.Panel}"
+                BorderBrush="{DynamicResource Border.Default}"
+                BorderThickness="{StaticResource Edge.All}"
+                CornerRadius="{StaticResource Radius.Large}"
+                BoxShadow="{StaticResource Shadow.Overlay}"
+                ClipToBounds="True"
+                KeyboardNavigation.TabNavigation="Cycle">
+            <DockPanel>
+                <DockPanel DockPanel.Dock="Top" Margin="{StaticResource Inset.Panel}">
+                    <Button DockPanel.Dock="Right" Classes="ghost icon" Command="{Binding CloseCommand}" ToolTip.Tip="Close (Esc)" AutomationProperties.Name="Close">
+                        <c:GlyphIcon Data="{StaticResource Icon.Close}" />
+                    </Button>
+                    <WrapPanel>
+                        <TextBlock x:Name="Heading" Classes="title" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="{StaticResource Inset.Row}" />
+                        <Button x:Name="Smaller" Classes="ghost icon" ToolTip.Tip="Smaller (-)" AutomationProperties.Name="Smaller">
+                            <c:GlyphIcon Data="{StaticResource Icon.Minus}" />
+                        </Button>
+                        <TextBlock x:Name="Percent" Classes="secondary" VerticalAlignment="Center" />
+                        <Button x:Name="Larger" Classes="ghost icon" ToolTip.Tip="Larger (+)" AutomationProperties.Name="Larger">
+                            <c:GlyphIcon Data="{StaticResource Icon.Plus}" />
+                        </Button>
+                        <Button x:Name="Whole" Classes="ghost" ToolTip.Tip="Show the whole diagram (0)">
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}">
+                                <c:GlyphIcon Data="{StaticResource Icon.FullPage}" />
+                                <TextBlock Text="Fit" />
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="ghost" Command="{Binding CopyShownCommand}" ToolTip.Tip="Copy the diagram's text">
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}">
+                                <c:GlyphIcon Data="{StaticResource Icon.Copy}" />
+                                <TextBlock Text="Copy text" />
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="ghost" Command="{Binding BrowseCommand}" IsVisible="{Binding CanBrowse}" ToolTip.Tip="Open its page in the browser">
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}">
+                                <c:GlyphIcon Data="{StaticResource Icon.External}" />
+                                <TextBlock Text="Open in browser" />
+                            </StackPanel>
+                        </Button>
+                    </WrapPanel>
+                </DockPanel>
+                <Separator DockPanel.Dock="Top" />
+                <Canvas x:Name="Room" Background="Transparent" Focusable="True" ClipToBounds="True" Cursor="SizeAll">
+                    <d:DiagramCanvas x:Name="Picture" Font="{StaticResource Font.Ui}" MonoFont="{StaticResource Font.Mono}" />
+                </Canvas>
+            </DockPanel>
+        </Border>
+    </Panel>
+</UserControl>

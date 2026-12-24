@@ -42,6 +42,7 @@
                                 <SelectableTextBlock Classes="small muted" Text="{Binding PicturesText}" TextWrapping="Wrap"
                                                      IsVisible="{Binding PicturesText, Converter={x:Static ObjectConverters.IsNotNull}}" />
                                 <c:MarkdownView x:Name="Text"
+                                                WebAddress="{Binding WebAddress}"
                                                 Images="{Binding Images}"
                                                 Addresses="{Binding Addresses}"
                                                 Markdown="{Binding Markdown}"
