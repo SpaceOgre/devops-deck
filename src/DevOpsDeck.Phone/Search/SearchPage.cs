@@ -9,6 +9,7 @@ using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.Phone.Code;
 using DevOpsDeck.Phone.Lists;
 using DevOpsDeck.Phone.Sprints;
+using DevOpsDeck.Phone.WorkItems;
 
 namespace DevOpsDeck.Phone.Search;
 
@@ -227,6 +228,17 @@ public sealed class SearchPage
         Found.Stop();
         FoundCode.Stop();
         (OnThisPhone, _straight) = ([], []);
+    }
+
+    /// <summary>
+    /// The state of a work item was changed. What a search finds is not read again: Azure DevOps' index follows a change only later,
+    /// and would answer with the state from before.
+    /// </summary>
+    internal void Follow(ChangedState now)
+    {
+        Found.Outdate(f => f with { Rows = now.In(f.Rows) });
+        LookHere();
+        Changed?.Invoke();
     }
 
     private void OnRepositories()

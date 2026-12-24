@@ -35,5 +35,5 @@ It asks for nothing that the lists and [the runs](android.md#what-my-work-has-of
   review (the oldest first), my pull requests, my work items (All, Working on, Not started), my failed runs and the
   approvals. Work items and failed runs have share and the browser, to the web's "assigned to me" and runs pages. In
   my pull requests the stuck and the ready have the reason of "Needs you" as their badge (`MyWork.InMyList`).
-- **What is stored is read again** on My work however new it is (`Load.IsDueOnMyWork`): "ready" and "Nothing needs you" are
+- **What is stored is read again** on My work however new it is (`Load.IsDueOrStored`): "ready" and "Nothing needs you" are
   of a read of now alone, so a restart within the 2 minutes would leave them out. The stored rows show meanwhile.

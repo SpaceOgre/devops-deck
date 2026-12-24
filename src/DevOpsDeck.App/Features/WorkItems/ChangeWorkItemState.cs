@@ -13,41 +13,12 @@ namespace DevOpsDeck.App.Features.WorkItems;
 /// </summary>
 public static class ChangeWorkItemState
 {
-    /// <summary>Whether <paramref name="item"/> can move to <paramref name="target"/>.</summary>
-    public static ActionAvailability Check(WorkItemSnapshot item, IReadOnlyList<WorkItemState> states, string? target)
-    {
-        ArgumentNullException.ThrowIfNull(item);
-        ArgumentNullException.ThrowIfNull(states);
-        if (states.Count == 0)
-        {
-            return ActionAvailability.Unavailable($"The states of {item.Type} are not loaded yet.");
-        }
+    /// <inheritdoc cref="WorkItemStateRules.Check"/>
+    public static ActionAvailability Check(WorkItemSnapshot item, IReadOnlyList<WorkItemState> states, string? target) =>
+        WorkItemStateRules.Check(item, states, target);
 
-        if (target is null)
-        {
-            return ActionAvailability.Unavailable($"{item.State} is the last state of {item.Type}.");
-        }
-
-        if (string.Equals(target, item.State, StringComparison.OrdinalIgnoreCase))
-        {
-            return ActionAvailability.Unavailable($"It is already {item.State}.");
-        }
-
-        return states.Any(s => string.Equals(s.Name, target, StringComparison.OrdinalIgnoreCase))
-            ? ActionAvailability.Available
-            : ActionAvailability.Unavailable($"{item.Type} has no state {target}.");
-    }
-
-    /// <summary>
-    /// Whether a move to <paramref name="target"/> asks first: a completed state (Closed, Done) or a removed one, and a
-    /// state whose category the app does not know (it could be either). Only a move to a
-    /// proposed, in-progress or resolved state is direct.
-    /// </summary>
-    public static bool AsksFirst(WorkItemState target)
-    {
-        ArgumentNullException.ThrowIfNull(target);
-        return target.Category is not (WorkItemStateCategory.Proposed or WorkItemStateCategory.InProgress or WorkItemStateCategory.Resolved);
-    }
+    /// <inheritdoc cref="WorkItemStateRules.AsksFirst"/>
+    public static bool AsksFirst(WorkItemState target) => WorkItemStateRules.AsksFirst(target);
 
     /// <summary>
     /// The state change as an action. A move to a completed or removed state, or from a state the type's states do not name
@@ -78,7 +49,7 @@ public static class ChangeWorkItemState
         var patch = WorkItemsClient.StatePatch(item.Rev, target.Name);
         var request = WorkItemPatch.Request(connection, item.Id, patch);
         var about = item.About;
-        var back = states.FirstOrDefault(s => string.Equals(s.Name, item.State, StringComparison.OrdinalIgnoreCase));
+        var back = WorkItemStateRules.Named(states, item.State);
         if (AsksFirst(target) || back is null)
         {
             return ActionRequest.ForWrite(
