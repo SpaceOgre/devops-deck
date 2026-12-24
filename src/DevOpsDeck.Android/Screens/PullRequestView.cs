@@ -99,11 +99,10 @@ internal sealed class PullRequestView : ScreenView
 
         Fill(_body, parts);
 
-        // Nothing is written to one that is completed or abandoned.
+        // Nothing is written to one that is completed or abandoned; a text that was begun stays in reach.
         var comment = new CommentScreen(CommentOn.PullRequest, _page.Id);
-        var kept = _session.KeptComment(comment);
-        _footer.Child = _screen.Tab == PullRequestTab.Comments && _page.Details.Value is { Snapshot: var open } && PullRequestRules.Closed(open) is null
-            ? Part("comment", [kept], () => CommentField.Build(_shell, comment, kept))
+        _footer.Child = _session.CommentEntry(comment, _screen.Tab == PullRequestTab.Comments) is { } entry
+            ? Part("comment", [entry], () => CommentField.Build(_shell, comment, entry))
             : null;
     }
 

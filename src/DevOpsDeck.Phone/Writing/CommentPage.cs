@@ -21,7 +21,6 @@ public sealed class CommentPage
     private readonly KeptFor _item;
     private readonly SendStep _send;
     private readonly Action<CommentPage, SendResult> _ended;
-    private string? _unsure;
 
     internal CommentPage(CommentScreen screen, WorkItemPage? workItem, PullRequestPage? pullRequest, KeptTexts texts, KeptFor item, SendStep send, Action<CommentPage, SendResult> ended)
     {
@@ -44,8 +43,16 @@ public sealed class CommentPage
 
     /// <summary>Who hears of it, and what it does besides.</summary>
     public string Notified => IsOnPullRequest
-        ? "The author and the reviewers are notified. It counts as unresolved until someone resolves it."
-        : "People who follow the work item are notified.";
+        ? $"The author and the reviewers are notified{AndMentioned}. It counts as unresolved until someone resolves it."
+        : $"People who follow the work item are notified{AndMentioned}.";
+
+    // Azure DevOps tells whoever is named as @<id>, also in a text that was pasted.
+    private string AndMentioned => MarkdownMentions.FindPeople(Text).Count switch
+    {
+        0 => string.Empty,
+        1 => ", and the person it mentions",
+        var people => $", and the {people} people it mentions",
+    };
 
     /// <summary>The people and items that are known already: a preview reads nothing.</summary>
     public IMarkdownMentions Mentions => IsOnPullRequest ? _pullRequest!.Mentions : _workItem!.Mentions;
@@ -58,9 +65,20 @@ public sealed class CommentPage
     /// <summary>Why it was not sent the last time; null when it was not tried since the text was changed.</summary>
     public SendResult? NotSent { get; private set; }
 
-    /// <summary>It was sent before without an answer: why that is not known, or null.</summary>
+    /// <summary>
+    /// It was sent before and nobody knows whether it arrived: what to say of it, or null. It has <see cref="NotSent"/> in it when
+    /// a later try did not go out. The words are true for every reason, which is not kept with the text.
+    /// </summary>
     public string? MayHaveBeenSent =>
-        IsSending || _texts.Find(_item) is not { MayHaveBeenSent: true } ? null : $"{_unsure ?? "The connection broke before Azure DevOps answered."} Look in the discussion before you send it again.";
+        IsSending || _texts.Find(_item) is not { MayHaveBeenSent: true } ? null
+        : NotSent is { } problem ? $"This try was not sent. {problem.Text} The one before may have been: look in the discussion before you send it again."
+        : "The app did not hear whether Azure DevOps has it. Look in the discussion before you send it again.";
+
+    /// <summary>
+    /// It was not sent because what was stored before cannot be read, now or ever: only the person can say that it is given up
+    /// (<see cref="GiveUpStoredAsync"/>).
+    /// </summary>
+    public bool CanGiveUpStored => NotSent is not null && _texts.IsUnreadable;
 
     /// <summary>Why nothing can be sent to the item now, or null.</summary>
     public string? Waits => IsOnPullRequest
@@ -84,6 +102,28 @@ public sealed class CommentPage
         RaiseChanged();
     }
 
+    /// <summary>The person saw the comment in the discussion: the text is not needed any more. Sends nothing.</summary>
+    public void Remove()
+    {
+        if (IsSending)
+        {
+            return;
+        }
+
+        _texts.Keep(_item, null);
+        NotSent = null;
+        RaiseChanged();
+        _ = Task.Run(_texts.Flush);
+    }
+
+    /// <summary>The person gives up the texts that are stored and cannot be read. This one stays.</summary>
+    public async Task GiveUpStoredAsync()
+    {
+        await Task.Run(_texts.GiveUpStored);
+        NotSent = null;
+        RaiseChanged();
+    }
+
     /// <summary>Reads the item when it is not there or old.</summary>
     public Task OpenAsync() => Task.WhenAll(_texts.LoadAsync(), IsOnPullRequest ? _pullRequest!.OpenAsync() : _workItem!.OpenAsync());
 
@@ -100,18 +140,27 @@ public sealed class CommentPage
 
         var text = Text;
         var wasUnsure = _texts.Find(_item)!.MayHaveBeenSent;
+
+        // Now, while it is known: the pull request may be read again meanwhile.
+        var repository = _pullRequest?.Shown?.RepositoryId;
         (IsSending, NotSent) = (true, null);
         RaiseChanged();
 
         // First on the phone: when Android stops the app before the answer, the next start says that it may have been sent.
-        _texts.Keep(_item, new KeptText(text, MayHaveBeenSent: true));
         // When that cannot be written, nothing is sent: that start would offer it as one that was not.
+        _texts.Keep(_item, new KeptText(text, MayHaveBeenSent: true));
         SendResult result;
         try
         {
             result = await Task.Run(_texts.Flush)
-                ? await SendOnceAsync(text) ?? new SendResult(SendOutcome.NotSent, "Another comment is on its way. Try again when it is sent.")
-                : new SendResult(SendOutcome.NotSent, "The phone could not store the comment, and it does that before it sends one. Try again.");
+                ? await SendOnceAsync(repository, text) ?? new SendResult(SendOutcome.NotSent, "Another comment is on its way. Try again when it is sent.")
+                : new SendResult(SendOutcome.NotSent, _texts.IsUnreadable ? CannotRead : "The phone could not store the comment, and it does that before it sends one. Try again.");
+        }
+#pragma warning disable CA1031 // The send step tells whatever happens once it has begun: what comes here left before that.
+        catch (Exception)
+#pragma warning restore CA1031
+        {
+            result = new SendResult(SendOutcome.NotSent, "The app could not make it ready to send.");
         }
         finally
         {
@@ -124,7 +173,6 @@ public sealed class CommentPage
                 _texts.Keep(_item, null);
                 break;
             case SendOutcome.MayHaveBeenSent:
-                _unsure = result.Text;
                 break;
             default:
                 // Gone meanwhile: the phone was disconnected, and nothing is kept again. An earlier try may still be there.
@@ -157,8 +205,11 @@ public sealed class CommentPage
         _pullRequest?.Changed -= RaiseChanged;
     }
 
-    private Task<SendResult?> SendOnceAsync(string text) => IsOnPullRequest
-        ? _send.CommentOnPullRequestAsync(_pullRequest!.Shown!.RepositoryId, _screen.Id, text)
+    private const string CannotRead =
+        "The phone stores a comment before it sends it, and cannot read the ones it stored before. Try again. If that never helps, remove them: what you began on other items and did not send is lost, this text stays.";
+
+    private Task<SendResult?> SendOnceAsync(Guid? repository, string text) => IsOnPullRequest
+        ? _send.CommentOnPullRequestAsync(repository!.Value, _screen.Id, text)
         : _send.CommentOnWorkItemAsync(_screen.Id, text);
 
     private void RaiseChanged() => Changed?.Invoke();

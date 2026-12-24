@@ -23,6 +23,7 @@ internal sealed class CommentView : ScreenView
     private readonly StackPanel _body = new() { MaxWidth = Sizes.Reading, Spacing = Sizes.IconGap, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(Sizes.Edge, 0, Sizes.Edge, Sizes.Edge) };
     private readonly ScrollViewer _scroll;
     private readonly TextBox _box = Ui.Prose(Ui.Field("Your comment"));
+    private readonly BoxText _text;
     private bool _isPreview;
     private bool _wasOpened;
 
@@ -33,7 +34,8 @@ internal sealed class CommentView : ScreenView
         _page = session.Comment(screen);
         _box.Text = _page.Text;
         _box.CaretIndex = _page.Text.Length;
-        _box.TextChanged += (_, _) => _page.Write(_box.Text ?? string.Empty);
+        _text = new BoxText(_page.Text);
+        _box.TextChanged += (_, _) => TakeText();
         Children.Add(_header);
         _scroll = new ScrollViewer { Content = _body, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
         Children.Add(_scroll.At(row: 1));
@@ -69,7 +71,7 @@ internal sealed class CommentView : ScreenView
         _header.Child = Part("header", [_page.Name, _page.IsOnPullRequest ? null : _session.WorkItem(_page.Screen.Id).Shown], Header);
 
         // Kept texts may be read after the screen is there, and a sent one is gone.
-        if (_box.Text != _page.Text && (_box.Text ?? string.Empty) != _page.Text)
+        if (_text.Gives(_box.Text ?? string.Empty, _page.Text))
         {
             _box.Text = _page.Text;
             _box.CaretIndex = _page.Text.Length;
@@ -97,9 +99,10 @@ internal sealed class CommentView : ScreenView
             parts.Add(Part("preview", [_page.Text], Preview));
         }
 
-        if (_page.NotSent is { } problem)
+        // With one before it that may have been sent there is one box, which says both.
+        if (_page.NotSent is { } problem && unsure is null)
         {
-            parts.Add(Part("not sent", [problem], () => NotSent(problem)));
+            parts.Add(Part("not sent", [problem, _page.CanGiveUpStored], () => Box("Not sent", problem.Text, "Failed", WayOut())));
         }
 
         if (_page.Waits is { } waits)
@@ -109,7 +112,7 @@ internal sealed class CommentView : ScreenView
 
         if (unsure is not null)
         {
-            parts.Add(Part("unsure", [unsure], () => Unsure(unsure)));
+            parts.Add(Part("unsure", [unsure, _page.CanGiveUpStored], () => Box("It may have been sent", unsure, "Waiting", WayOut())));
             parts.Add(Part("look", [], () => Ui.Primary("Look in the discussion", Look)));
             parts.Add(Part("again", [_page.CanSend], () =>
             {
@@ -118,10 +121,16 @@ internal sealed class CommentView : ScreenView
                 again.HorizontalAlignment = HorizontalAlignment.Stretch;
                 return again;
             }));
+            parts.Add(Part("there", [], () =>
+            {
+                var there = Ui.Secondary("It is there, remove my text", Remove);
+                there.HorizontalAlignment = HorizontalAlignment.Stretch;
+                return there;
+            }));
         }
         else
         {
-            parts.Add(Part("notified", [isPreview], () => Ui.Small(isPreview ? _page.Notified : $"Markdown works. {_page.Notified}")));
+            parts.Add(Part("notified", [isPreview, _page.Notified], () => Ui.Small(isPreview ? _page.Notified : $"Markdown works. {_page.Notified}")));
             parts.Add(Part("send", [_page.IsSending, _page.CanSend], () => Ui.Primary(_page.IsSending ? "Sending" : "Comment", Send, _page.CanSend)));
         }
 
@@ -167,10 +176,11 @@ internal sealed class CommentView : ScreenView
         return card;
     }
 
-    private static Border NotSent(SendResult problem) => Box("Not sent", problem.Text, "Failed",
-        problem.Outcome == SendOutcome.TokenRefused ? Ui.Secondary("Paste a new token", Host.App.PasteNewToken) : null);
-
-    private static Border Unsure(string why) => Box("It may have been sent", why, "Waiting");
+    // What the person can do about it, besides trying again.
+    private Button? WayOut() =>
+        _page.NotSent is { Outcome: SendOutcome.TokenRefused } ? Ui.Secondary("Paste a new token", Host.App.PasteNewToken)
+        : _page.CanGiveUpStored ? Ui.Secondary("Remove the stored texts", () => _ = _page.GiveUpStoredAsync())
+        : null;
 
     // Said by a screen reader when it comes: the person waits for it.
     private static Border Box(string title, string text, string tone, Control? action = null)
@@ -200,13 +210,25 @@ internal sealed class CommentView : ScreenView
         HideKeyboard();
 
         // The box says a little later that its text changed: a word the keyboard has only just let go is sent too.
-        _page.Write(_box.Text ?? string.Empty);
+        TakeText();
         _ = _page.SendAsync();
     }
 
-    private void Look()
+    private void TakeText()
     {
-        _ = _page.ReadCommentsAsync();
+        var text = _box.Text ?? string.Empty;
+        if (_text.Took(text))
+        {
+            _page.Write(text);
+        }
+    }
+
+    private void Look() => _ = Host.App.LookAsync(_page);
+
+    private void Remove()
+    {
+        HideKeyboard();
+        _page.Remove();
         _shell.Back();
     }
 
@@ -230,28 +252,32 @@ internal sealed class CommentView : ScreenView
 /// <summary>The field at the bottom of an item's comments that opens the screen to write one.</summary>
 internal static class CommentField
 {
-    private const string Words = "Write a comment";
-
-    /// <param name="shell">The shell.</param>
-    /// <param name="screen">What the comment is on.</param>
-    /// <param name="kept">What was begun and not sent, or null.</param>
-    internal static Control Build(Shell shell, CommentScreen screen, string? kept)
+    internal static Control Build(Shell shell, CommentScreen screen, CommentEntry entry)
     {
-        var text = kept is null ? Words : kept.TrimStart().ReplaceLineEndings(" ");
         var shape = new Border
         {
-            Child = Ui.Text(text, colour: kept is null ? "Text.Muted" : "Text.Primary", wrap: false),
+            Child = Ui.Text(entry.Text, colour: entry.Kept is null ? "Text.Muted" : "Text.Primary", wrap: false),
             Padding = new Thickness(Sizes.Edge, Sizes.IconGap),
             MinHeight = Sizes.Touch,
             CornerRadius = new CornerRadius(Sizes.Touch / 2),
             BorderThickness = new Thickness(1),
         }.Token(Border.BorderBrushProperty, "Border.Strong").Token(Border.BackgroundProperty, "Surface.Panel");
-        var button = Ui.Flat(shape, () => shell.Navigation.Push(screen), kept is null ? Words : $"{Words}, begun and not sent: {text}");
+        var button = Ui.Flat(shape, () => shell.Navigation.Push(screen), entry.Name);
         button.Padding = default;
         button.HorizontalAlignment = HorizontalAlignment.Stretch;
         button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
         button.MaxWidth = Sizes.Reading;
-        return new Border { Child = button, Padding = new Thickness(Sizes.IconGap, Sizes.Gap), BorderThickness = new Thickness(0, 1, 0, 0) }
+        Control field = button;
+        if (entry.Looking is { } looking)
+        {
+            // Under the list and not in it: in sight wherever it is scrolled to.
+            var line = Ui.Small(looking, "Text.Secondary");
+            line.MaxWidth = Sizes.Reading;
+            AutomationProperties.SetLiveSetting(line, AutomationLiveSetting.Polite);
+            field = Ui.Column(Sizes.Gap, line, button);
+        }
+
+        return new Border { Child = field, Padding = new Thickness(Sizes.IconGap, Sizes.Gap), BorderThickness = new Thickness(0, 1, 0, 0) }
             .Token(Border.BorderBrushProperty, "Border.Subtle");
     }
 }

@@ -226,7 +226,9 @@ public sealed class PhoneRequestsTests
                 var operation = _operations[first == 0xFE ? (short)(0xFE00 | code.ReadByte()) : first];
                 if (operation.OperandType == OperandType.InlineSwitch)
                 {
-                    code.Offset += 4 * code.ReadInt32();
+                    // Read before the place is: `code.Offset += 4 * code.ReadInt32()` would go on from before the number.
+                    var targets = code.ReadInt32();
+                    code.Offset += 4 * targets;
                 }
                 else if (operation.OperandType is OperandType.InlineMethod or OperandType.InlineTok)
                 {

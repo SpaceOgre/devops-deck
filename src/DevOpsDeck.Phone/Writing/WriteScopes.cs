@@ -15,7 +15,7 @@ public static class WriteScopes
 
     public const string RefusedTitle = "Azure DevOps refused it";
 
-    public const string Refused = "Nothing was changed. Most likely the token may only read, or you may not comment here.";
+    public const string Refused = "This try changed nothing. Most likely the token may only read, or you may not comment here.";
 
     /// <summary>What each is for, in the words before and after its name.</summary>
     public static IReadOnlyList<(string Before, string Scope)> Needed { get; } =

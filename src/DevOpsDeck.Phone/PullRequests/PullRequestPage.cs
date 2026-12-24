@@ -25,6 +25,7 @@ public sealed class PullRequestPage
     private readonly List<KeptFile> _files = [];
     private (IReadOnlyList<LinkedWorkItem> Items, IReadOnlyList<MentionedPullRequest> PullRequests) _mentioned = ([], []);
     private Task? _reading;
+    private int _waiting;
     private bool _isClosed;
 
     internal PullRequestPage(int id, ActiveConnection connection, PhoneLists lists, TimeProvider time)
@@ -109,10 +110,14 @@ public sealed class PullRequestPage
     /// </summary>
     public async Task ReadCommentsAsync()
     {
+        _waiting++;
+        Changed?.Invoke();
         while (_reading is { IsCompleted: false } running)
         {
             await running;
         }
+
+        _waiting--;
 
         // Not the page's one read: whoever asks for all of it meanwhile gets that, and it takes the place of this.
         if (!_isClosed && await Details.RunAsync(ct => LoadPullRequests.ByIdAsync(_connection, Id, ct)) && !_isClosed)
@@ -120,6 +125,9 @@ public sealed class PullRequestPage
             ShowMentions(_mentioned.Items, _mentioned.PullRequests);
         }
     }
+
+    /// <summary>The comments are being read, or will be when what is read before them is there.</summary>
+    public bool IsReadingComments => _waiting > 0 || Details.IsReading;
 
     /// <summary>It is on no screen any more: nothing more is read for it.</summary>
     internal void Close()

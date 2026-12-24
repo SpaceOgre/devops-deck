@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net;
 using DevOpsDeck.App.Features.Pipelines;
+using DevOpsDeck.App.Features.PullRequests;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Design.Markdown;
 using DevOpsDeck.App.Shared.Profiles;
@@ -174,11 +175,37 @@ public sealed class PhoneSession : IDisposable
         return page;
     }
 
-    /// <summary>The text of a comment that was begun on an item and not sent, or null.</summary>
-    public string? KeptComment(CommentScreen screen)
+    /// <summary>
+    /// The field under an item's comments, or null. It is where one can be written, and wherever the item is when a text was
+    /// begun on it, also where nothing can be sent any more: no text is out of reach.
+    /// </summary>
+    /// <param name="screen">What the comment is on; its page is open.</param>
+    /// <param name="isOnComments">The comments are what is shown of it.</param>
+    public CommentEntry? CommentEntry(CommentScreen screen, bool isOnComments)
     {
         ArgumentNullException.ThrowIfNull(screen);
-        return _texts.Find(KeptFor(screen))?.Text;
+        var kept = _texts.Find(KeptFor(screen));
+        bool isRead, takesComments, hasFailed, isReading;
+        if (screen.On == CommentOn.PullRequest)
+        {
+            var page = PullRequest(screen.Id);
+            isRead = page.Details.Value is not null;
+            takesComments = page.Details.Value is { Snapshot: var pr } && PullRequestRules.Closed(pr) is null;
+            hasFailed = page.Details.Trouble is not null;
+            isReading = page.IsReadingComments;
+        }
+        else
+        {
+            var page = WorkItem(screen.Id);
+            isRead = page.Read.Value is not null;
+            takesComments = isRead && page.OtherProject is null;
+            hasFailed = page.Read.Trouble is not null || page.Discussion.Trouble is not null;
+            isReading = page.IsReadingComments;
+        }
+
+        // One that cannot be read has no tabs.
+        var isShown = isRead ? isOnComments && (takesComments || kept is not null) : hasFailed && kept is not null;
+        return isShown ? new CommentEntry(kept, isReading, hasFailed) : null;
     }
 
     private KeptFor KeptFor(CommentScreen screen) => new(Saved.Organisation, Saved.UserId, Saved.ProjectId, screen.On, screen.Id);

@@ -47,6 +47,7 @@ public sealed class KeptTexts
     private int _version;
     private int _written;
     private bool _isRead;
+    private volatile bool _isUnreadable;
     private bool _isWaiting;
 
     /// <param name="file">The file they are in; null for none.</param>
@@ -67,6 +68,9 @@ public sealed class KeptTexts
 
     /// <summary>They are kept on the phone's storage too.</summary>
     public bool IsOn { get; private set; }
+
+    /// <summary>What is stored could not be read the last time, and may be later. Until then nothing new is stored.</summary>
+    public bool IsUnreadable => IsOn && _isUnreadable;
 
     /// <summary>Raised on the thread that called <see cref="LoadAsync"/>, when it found some.</summary>
     public event Action? Loaded;
@@ -178,6 +182,31 @@ public sealed class KeptTexts
                 }
             }
 
+            _ = Write();
+        }
+    }
+
+    /// <summary>
+    /// The person gives up what is stored and cannot be read: from now on what is in memory is written in its place. Nothing
+    /// happens when it can be read after all.
+    /// </summary>
+    public void GiveUpStored()
+    {
+        lock (_writing)
+        {
+            if (!IsOn || TryRead())
+            {
+                return;
+            }
+
+            _isRead = true;
+            _isUnreadable = false;
+            lock (_gate)
+            {
+                _version++;
+            }
+
+            // With nothing in memory this deletes the file.
             _ = Write();
         }
     }
@@ -311,6 +340,7 @@ public sealed class KeptTexts
         {
             if (EncryptedFile.MayPass(ex))
             {
+                _isUnreadable = true;
                 return false;
             }
 
@@ -339,6 +369,7 @@ public sealed class KeptTexts
             }
         }
 
+        _isUnreadable = false;
         Volatile.Write(ref _isRead, true);
         return true;
     }

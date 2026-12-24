@@ -96,11 +96,10 @@ internal sealed class WorkItemView : ScreenView
 
         Fill(_body, parts);
 
-        // An item of another project is not written to.
+        // An item of another project is not written to; a text that was begun stays in reach.
         var comment = new CommentScreen(CommentOn.WorkItem, _page.Id);
-        var kept = _session.KeptComment(comment);
-        _footer.Child = _screen.Tab == WorkItemTab.Discussion && _page is { Read.Value: not null, OtherProject: null }
-            ? Part("comment", [kept], () => CommentField.Build(_shell, comment, kept))
+        _footer.Child = _session.CommentEntry(comment, _screen.Tab == WorkItemTab.Discussion) is { } entry
+            ? Part("comment", [entry], () => CommentField.Build(_shell, comment, entry))
             : null;
     }
 

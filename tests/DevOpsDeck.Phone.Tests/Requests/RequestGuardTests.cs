@@ -179,6 +179,20 @@ public sealed class RequestGuardTests
         await Assert.That(network.Sent).IsEqualTo(0);
     }
 
+    /// <summary>A read that is not listed, at the same moment as a comment: it is refused, and the comment still goes.</summary>
+    [Test]
+    public async Task A_read_that_is_refused_does_not_use_up_the_permit()
+    {
+        var permit = new WritePermit();
+        using var network = new StubNetwork(_ => new HttpResponseMessage(HttpStatusCode.OK));
+        using var client = PhoneSession.ClientFor(Organisation(), "Sample Project", network, permit);
+        using var allowed = permit.Allow("POST", new Uri(Comments), Encoding.UTF8.GetBytes(Comment));
+        await Assert.That(async () => await client.GetAsync(new Uri("https://dev.azure.com/fabrikam-sample/_apis/not/listed"))).Throws<RequestRefusedException>();
+        using var body = new StringContent(Comment, Encoding.UTF8, "application/json");
+        using var answer = await client.PostAsync(new Uri(Comments), body);
+        await Assert.That(answer.IsSuccessStatusCode).IsTrue();
+    }
+
     /// <summary>Allowed, and not one of the writes in the list all the same: the permit alone opens nothing.</summary>
     [Test]
     [Arguments("PATCH", Base + "_apis/wit/workitems/4101?api-version=7.1", """[{"op":"add","path":"/fields/System.State","value":"Closed"}]""")]

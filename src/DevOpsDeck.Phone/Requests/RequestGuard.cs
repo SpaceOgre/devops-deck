@@ -102,10 +102,11 @@ public sealed class RequestGuard : DelegatingHandler
         && !NamesAnotherMethod(request)
         && PhoneRequests.Find(_organisation, _project, request.Method.Method, uri) is not null;
 
-    // The permit is used up first, whatever else is wrong with the request: what was allowed is this try, not the next one.
+    // The permit is used up first, whatever else is wrong with the request: what was allowed is this try, not the next one. A GET
+    // is no try to write, so one that is not listed, at the same moment, is refused and takes nothing from the comment.
     private async Task<bool> IsAllowedWriteAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
-        if (_permit is null)
+        if (_permit is null || request.Method == HttpMethod.Get)
         {
             return false;
         }

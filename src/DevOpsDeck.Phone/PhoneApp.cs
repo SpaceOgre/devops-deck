@@ -518,6 +518,28 @@ public sealed class PhoneApp : IDisposable
         }
     }
 
+    /// <summary>
+    /// From the screen of a comment that may have been sent to the comments of its item, all of them, which are read again: whether
+    /// it is there is for the person to see.
+    /// </summary>
+    public Task LookAsync(CommentPage page)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        var reading = page.ReadCommentsAsync();
+        Navigation.Back();
+        if (Navigation.Top is WorkItemScreen item && page.Screen is { On: CommentOn.WorkItem } onItem && onItem.Id == item.Id)
+        {
+            Navigation.Replace(item with { Tab = WorkItemTab.Discussion });
+        }
+        else if (Navigation.Top is PullRequestScreen pr && page.Screen is { On: CommentOn.PullRequest } onPullRequest && onPullRequest.Id == pr.Id)
+        {
+            // Also in a thread that somebody has resolved since.
+            Navigation.Replace(pr with { Tab = PullRequestTab.Comments, AllThreads = true });
+        }
+
+        return reading;
+    }
+
     /// <summary>One line about a comment that has ended, for a few seconds on the screen, once; null when there is none, or nothing may be seen.</summary>
     public string? TakeWords()
     {
@@ -546,6 +568,7 @@ public sealed class PhoneApp : IDisposable
             SendOutcome.Sent => $"Commented on {page.Name}.",
             _ when isOnTop => null,
             SendOutcome.MayHaveBeenSent => $"The comment on {page.Name} may have been sent. Look in the discussion before you send it again.",
+            _ when page.MayHaveBeenSent is not null => $"The comment on {page.Name} was not sent this time, but the try before may have been. Look in the discussion before you send it again.",
             SendOutcome.Refused => $"Azure DevOps refused the comment on {page.Name}: the token may only read, or you may not comment there. The text is kept.",
             SendOutcome.TokenRefused => $"The comment on {page.Name} was not sent: Azure DevOps no longer accepts the token. The text is kept.",
             _ => $"The comment on {page.Name} was not sent. The text is kept.",

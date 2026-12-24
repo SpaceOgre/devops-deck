@@ -47,6 +47,7 @@ public sealed class WorkItemPage
     private readonly Load<IReadOnlyList<LinkedWorkItem>> _mentioned;
     private IReadOnlyList<LinkedWorkItem> _near = [];
     private Task? _reading;
+    private int _waiting;
     private bool _isClosed;
 
     internal WorkItemPage(int id, ActiveConnection connection, PhoneLists lists, SprintsPage sprints, TimeProvider time)
@@ -121,11 +122,14 @@ public sealed class WorkItemPage
     /// <summary>Reads the discussion again, and nothing else that is not new in it: after a comment, and before one is sent again.</summary>
     public async Task ReadCommentsAsync()
     {
+        _waiting++;
+        Changed?.Invoke();
         while (_reading is { IsCompleted: false } running)
         {
             await running;
         }
 
+        _waiting--;
         if (Read.Value is not { } read)
         {
             await OpenAsync();
@@ -139,6 +143,9 @@ public sealed class WorkItemPage
             }
         }
     }
+
+    /// <summary>The discussion is being read, or will be when what is read before it is there.</summary>
+    public bool IsReadingComments => _waiting > 0 || Read.IsReading || Discussion.IsReading;
 
     /// <summary>It is on no screen any more: nothing more is read for it.</summary>
     internal void Close()

@@ -25,7 +25,7 @@ public enum SendOutcome
 }
 
 /// <param name="Outcome">How it ended.</param>
-/// <param name="Text">Why, in words; empty when it was sent. Never an address, a server's text or what was written.</param>
+/// <param name="Text">Why it was not sent, in words; empty when it was, or may have been. Never an address, a server's text or what was written.</param>
 public sealed record SendResult(SendOutcome Outcome, string Text = "");
 
 /// <summary>
@@ -106,7 +106,7 @@ internal sealed class SendStep
         catch (Exception)
 #pragma warning restore CA1031
         {
-            return new SendResult(SendOutcome.MayHaveBeenSent, NoAnswer);
+            return new SendResult(SendOutcome.MayHaveBeenSent);
         }
         finally
         {
@@ -114,16 +114,13 @@ internal sealed class SendStep
         }
     }
 
-    private const string NoAnswer = "The connection broke before Azure DevOps answered.";
-
-    private const string RefusedWords = "Azure DevOps refused it. Nothing was changed.";
+    private const string RefusedWords = "Azure DevOps refused it.";
 
     private SendResult ResultOf(AdoApiException ex) => ex switch
     {
         // Its answer could not be read, but it said yes.
         { WriteWasAccepted: true } => new(SendOutcome.Sent),
-        { WriteMayHaveArrived: true, Kind: AdoErrorKind.Network } => new(SendOutcome.MayHaveBeenSent, NoAnswer),
-        { WriteMayHaveArrived: true } => new(SendOutcome.MayHaveBeenSent, "Azure DevOps had a problem, and did not say whether it has the comment."),
+        { WriteMayHaveArrived: true } => new(SendOutcome.MayHaveBeenSent),
         { Kind: AdoErrorKind.Forbidden } => new(SendOutcome.Refused, RefusedWords),
         { Kind: AdoErrorKind.Network } => new(SendOutcome.NotSent, "There is no connection to Azure DevOps."),
         { Kind: AdoErrorKind.NotFound } => new(SendOutcome.NotSent, "It is gone, or you may not see it any more."),
@@ -131,6 +128,9 @@ internal sealed class SendStep
         { Kind: AdoErrorKind.RateLimited } => new(SendOutcome.NotSent, Trouble.Of(ex, ReadSubject.Discussion, _time).Text),
         { StatusCode: System.Net.HttpStatusCode.Conflict or System.Net.HttpStatusCode.PreconditionFailed } =>
             new(SendOutcome.NotSent, "It was changed at the same moment. Try again."),
+
+        // The read before it failed: the comment itself was never offered.
+        { NothingWasSent: true } => new(SendOutcome.NotSent, "Azure DevOps could not say which project it is in, and the app asks that first. Try again."),
         _ => new(SendOutcome.NotSent, "Azure DevOps did not take it."),
     };
 

@@ -12,6 +12,7 @@ namespace DevOpsDeck.Phone.Tests.Writing;
 /// <summary>Writing a comment and sending it, over the whole app without its screens.</summary>
 public sealed class CommentTests
 {
+    private const string Unsure = "The app did not hear whether Azure DevOps has it. Look in the discussion before you send it again.";
     private const string Text = "A comment, *invented*: \"å\" <b> & ' 👍";
 
     private static readonly CommentScreen _onItem = new(CommentOn.WorkItem, 4101);
@@ -34,7 +35,7 @@ public sealed class CommentTests
         await Assert.That(phone.App.Navigation.Top).IsEqualTo(new WorkItemScreen(4101) { Tab = WorkItemTab.Discussion });
         await Assert.That(phone.App.TakeWords()).IsEqualTo("Commented on 4101.");
         await Assert.That(phone.App.TakeWords()).IsNull();
-        await Assert.That(phone.App.Session.KeptComment(_onItem)).IsNull();
+        await Assert.That(Kept(phone.App, _onItem)).IsNull();
     }
 
     [Test]
@@ -252,7 +253,7 @@ public sealed class CommentTests
         var page = await WriteAsync(phone, _onItem);
         phone.Invented.Pretends = Pretend.BreaksWhileSending;
         await page.SendAsync();
-        await Assert.That(page.MayHaveBeenSent).IsEqualTo("The connection broke before Azure DevOps answered. Look in the discussion before you send it again.");
+        await Assert.That(page.MayHaveBeenSent).IsEqualTo(Unsure);
         await page.ReadCommentsAsync();
         await Assert.That(phone.App.Session!.WorkItem(4101).Discussion.Value!.Comments.Count(c => c.RawText == Text)).IsEqualTo(1);
 
@@ -302,7 +303,7 @@ public sealed class CommentTests
         await Assert.That(phone.App.TakeWords()).IsEqualTo(isTaken
             ? "Commented on 4101."
             : "Azure DevOps refused the comment on 4101: the token may only read, or you may not comment there. The text is kept.");
-        await Assert.That(phone.App.Session!.KeptComment(_onItem)).IsEqualTo(isTaken ? null : Text);
+        await Assert.That(Kept(phone.App, _onItem)).IsEqualTo(isTaken ? null : Text);
     }
 
     /// <summary>Sent while the app is left: the file does not go on saying that it may have been.</summary>
@@ -329,6 +330,253 @@ public sealed class CommentTests
         await Assert.That(page.Details.Trouble).IsNull();
     }
 
+    /// <summary>Unsure, then a try that did not go out: one true thing is said of both, and the warning stays.</summary>
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task A_later_try_that_was_not_sent_leaves_the_first_in_doubt(bool isOnTop)
+    {
+        var wire = new Wire { Answer = _ => Answered(500) };
+        using var phone = await OpenAsync(wire, _onPullRequest);
+        var page = await WriteAsync(phone, _onPullRequest);
+        await page.SendAsync();
+        await Assert.That(page.MayHaveBeenSent).IsEqualTo(Unsure);
+        _ = phone.App.TakeWords();
+
+        var answer = new TaskCompletionSource();
+        wire.Until = answer.Task;
+        wire.Answer = _ => throw new HttpRequestException(HttpRequestError.ConnectionError);
+        var again = page.SendAsync();
+        if (!isOnTop)
+        {
+            phone.App.Back();
+        }
+
+        answer.SetResult();
+        await again;
+        await Assert.That(page.MayHaveBeenSent).IsEqualTo(
+            "This try was not sent. There is no connection to Azure DevOps. The one before may have been: look in the discussion before you send it again.");
+        await Assert.That(phone.App.TakeWords()).IsEqualTo(isOnTop
+            ? null
+            : "The comment on !4821 was not sent this time, but the try before may have been. Look in the discussion before you send it again.");
+
+        var next = phone.Again();
+        await next.StartAsync();
+        await Assert.That(next.Session!.Comment(_onPullRequest).MayHaveBeenSent).IsEqualTo(Unsure);
+    }
+
+    /// <summary>The person saw it there: the text goes, also from the phone, and nothing is sent.</summary>
+    [Test]
+    public async Task Saying_that_it_is_there_removes_the_text_and_sends_nothing()
+    {
+        var wire = new Wire { Answer = _ => Answered(500) };
+        using var phone = await OpenAsync(wire, _onItem);
+        var page = await WriteAsync(phone, _onItem);
+        await page.SendAsync();
+        page.Remove();
+        await Assert.That(page.Text).IsEmpty();
+        await Assert.That(page.MayHaveBeenSent).IsNull();
+        await Assert.That(phone.App.Texts.Flush()).IsTrue();
+        await Assert.That(File.Exists(Path.Combine(phone.Folder, "comments"))).IsFalse();
+        await Assert.That(wire.Written).HasSingleItem();
+    }
+
+    /// <summary>The read of its project fails: the comment was never offered, so nobody "did not take it".</summary>
+    [Test]
+    public async Task A_check_of_the_project_that_fails_sends_nothing_and_says_so()
+    {
+        var wire = new Wire();
+        using var phone = await OpenAsync(wire, _onItem);
+        var page = await WriteAsync(phone, _onItem);
+        wire.OnRead = ("workitemsbatch", () => Task.FromResult(Answered(500)));
+        await page.SendAsync();
+        await Assert.That(wire.Written).IsEmpty();
+        await Assert.That(page.NotSent).IsEqualTo(new SendResult(SendOutcome.NotSent, "Azure DevOps could not say which project it is in, and the app asks that first. Try again."));
+        await Assert.That(page.MayHaveBeenSent).IsNull();
+        await Assert.That(page.Text).IsEqualTo(Text);
+    }
+
+    /// <summary>It was sent, and the list could not be read after it: it stays sent, and the list says what is wrong with it.</summary>
+    [Test]
+    public async Task A_read_that_fails_after_it_was_sent_changes_nothing_of_that()
+    {
+        var wire = new Wire();
+        using var phone = await OpenAsync(wire, _onItem);
+        var page = await WriteAsync(phone, _onItem);
+        var discussion = phone.App.Session!.WorkItem(4101).Discussion;
+        await Assert.That(discussion.Trouble).IsNull();
+        wire.OnRead = ("/comments?", () => Task.FromResult(Answered(500)));
+        await page.SendAsync();
+        await Assert.That(discussion.Trouble).IsNotNull();
+        await Assert.That(page.Text).IsEmpty();
+        await Assert.That(page.MayHaveBeenSent ?? page.NotSent?.Text).IsNull();
+        await Assert.That(phone.App.TakeWords()).IsEqualTo("Commented on 4101.");
+        await Assert.That(wire.Written).HasSingleItem();
+    }
+
+    /// <summary>Something that nobody thought of, before anything left: the text is not marked as maybe sent.</summary>
+    [Test]
+    public async Task What_fails_before_the_send_step_was_not_sent()
+    {
+        var wire = new Wire();
+        using var phone = await OpenAsync(wire, _onPullRequest);
+        var page = await WriteAsync(phone, _onPullRequest);
+        phone.Keys.Made = () =>
+        {
+            phone.Keys.Made = null;
+            throw new InvalidOperationException("invented");
+        };
+        await page.SendAsync();
+        await Assert.That(wire.Written).IsEmpty();
+        await Assert.That(page.IsSending).IsFalse();
+        await Assert.That(page.NotSent!.Outcome).IsEqualTo(SendOutcome.NotSent);
+        await Assert.That(page.MayHaveBeenSent).IsNull();
+    }
+
+    /// <summary>What is stored can never be read again: the person can give it up, and then this one goes.</summary>
+    [Test]
+    public async Task Stored_texts_that_cannot_be_read_do_not_stop_comments_for_ever()
+    {
+        var wire = new Wire();
+        using var phone = await OpenAsync(wire, _onItem);
+        _ = await WriteAsync(phone, _onItem, "An older one");
+        phone.App.Left();
+        phone.Keys.AreClosed = true;
+        var texts = new KeptTexts(Path.Combine(phone.Folder, "comments"), phone.Keys, TimeProvider.System, isOn: true);
+        using var session = PhoneSession.Open(phone.Invented.Connection, InventedAzureDevOps.Token, wire.Around(phone.Invented.Network), phone.App.Lists, TimeProvider.System, texts);
+        var page = session.Comment(_onPullRequest);
+        await page.OpenAsync();
+        page.Write(Text);
+        await page.SendAsync();
+        await Assert.That(wire.Written).IsEmpty();
+        await Assert.That(page.CanGiveUpStored).IsTrue();
+        await page.GiveUpStoredAsync();
+        await Assert.That(page.CanGiveUpStored).IsFalse();
+        await Assert.That(page.Text).IsEqualTo(Text);
+        await page.SendAsync();
+        await Assert.That(wire.Written).HasSingleItem();
+    }
+
+    /// <summary>No text is out of reach: not on a pull request that was completed since, and not on one that cannot be read.</summary>
+    [Test]
+    public async Task A_text_stays_in_reach_where_nothing_can_be_sent_any_more()
+    {
+        var wire = new Wire();
+        using var phone = await OpenAsync(wire, _onPullRequest);
+        var page = await WriteAsync(phone, _onPullRequest);
+        var session = phone.App.Session!;
+        wire.IsCompleted = true;
+        await page.ReadCommentsAsync();
+        await Assert.That(session.CommentEntry(_onPullRequest, isOnComments: true)!.Text).IsEqualTo(Text);
+        await Assert.That(session.CommentEntry(_onPullRequest, isOnComments: false)).IsNull();
+        await Assert.That(page.Waits).IsNotNull();
+        page.Write(string.Empty);
+        await Assert.That(session.CommentEntry(_onPullRequest, isOnComments: true)).IsNull();
+        page.Write(Text);
+        phone.App.Left();
+
+        var next = phone.Again();
+        await next.StartAsync();
+        phone.Invented.Pretends = Pretend.NoNetwork;
+        next.Navigation.Push(new PullRequestScreen(4821));
+        await Assert.That(next.Session!.CommentEntry(_onPullRequest, isOnComments: false)).IsNull();
+        await next.Session.PullRequest(4821).OpenAsync();
+        await Assert.That(next.Session.CommentEntry(_onPullRequest, isOnComments: false)!.Text).IsEqualTo(Text);
+        await Assert.That(next.Session.Comment(_onPullRequest).Waits).IsNotNull();
+        next.Session.Comment(_onPullRequest).Remove();
+        await Assert.That(next.Session.CommentEntry(_onPullRequest, isOnComments: false)).IsNull();
+    }
+
+    /// <summary>The same for a work item that was moved to another project.</summary>
+    [Test]
+    public async Task A_text_stays_in_reach_on_an_item_of_another_project()
+    {
+        var wire = new Wire();
+        using var phone = await OpenAsync(wire, _onItem);
+        var page = await WriteAsync(phone, _onItem);
+        wire.Project = "Elsewhere";
+        var item = phone.App.Session!.WorkItem(4101);
+        await item.RefreshAsync();
+        await Assert.That(item.OtherProject).IsEqualTo("Elsewhere");
+        await Assert.That(phone.App.Session.CommentEntry(_onItem, isOnComments: true)!.Text).IsEqualTo(Text);
+        await Assert.That(page.Waits).Contains("Elsewhere");
+        await Assert.That(page.CanSend).IsFalse();
+        page.Write(string.Empty);
+        await Assert.That(phone.App.Session.CommentEntry(_onItem, isOnComments: true)).IsNull();
+    }
+
+    /// <summary>Looking whether it is there: at once that the list is being read, all of the comments, and no answer is no "it is not there".</summary>
+    [Test]
+    public async Task Looking_says_what_the_list_is_worth()
+    {
+        foreach (var screen in new[] { _onItem, _onPullRequest })
+        {
+            var wire = new Wire { Answer = _ => Answered(500) };
+            using var phone = await OpenAsync(wire, screen);
+            var page = await WriteAsync(phone, screen);
+            await page.SendAsync();
+            var session = phone.App.Session!;
+            await Assert.That(session.CommentEntry(screen, isOnComments: true)!.Looking).IsNull();
+
+            var answer = new TaskCompletionSource<HttpResponseMessage>();
+            wire.OnRead = (screen == _onItem ? "/comments?" : "/pullrequests/4821", () => answer.Task);
+            var looking = phone.App.LookAsync(page);
+            await Assert.That(phone.App.Navigation.Top).IsEqualTo(screen == _onItem
+                ? new WorkItemScreen(4101) { Tab = WorkItemTab.Discussion }
+                : new PullRequestScreen(4821) { Tab = PullRequestTab.Comments, AllThreads = true });
+            await Assert.That(session.CommentEntry(screen, isOnComments: true)!.Looking).IsEqualTo("Reading the comments again. Yours may not be in the list yet.");
+            answer.SetResult(Answered(500));
+            await looking;
+            await Assert.That(session.CommentEntry(screen, isOnComments: true)!.Looking).IsEqualTo("The comments could not be read, so it is not known whether yours is there.");
+            wire.OnRead = null;
+            await session.Comment(screen).ReadCommentsAsync();
+            await Assert.That(session.CommentEntry(screen, isOnComments: true)!.Looking).IsNull();
+            await Assert.That(wire.Written).HasSingleItem();
+        }
+    }
+
+    [Test]
+    public async Task Who_a_pasted_mention_names_is_told()
+    {
+        const string Someone = "@<5A3C1E00-0000-4000-8000-000000000002>";
+        const string Other = "@<5A3C1E00-0000-4000-8000-000000000003>";
+        using var phone = await OpenAsync(new Wire(), _onItem);
+        var page = await WriteAsync(phone, _onItem, $"`{Someone}`");
+        await Assert.That(page.Notified).IsEqualTo("People who follow the work item are notified.");
+        page.Write($"{Someone} and {Someone}");
+        await Assert.That(page.Notified).IsEqualTo("People who follow the work item are notified, and the person it mentions.");
+        page.Write($"{Someone} and {Other}");
+        await Assert.That(page.Notified).IsEqualTo("People who follow the work item are notified, and the 2 people it mentions.");
+    }
+
+    [Test]
+    public async Task The_field_says_how_it_stands_and_only_the_beginning_of_it()
+    {
+        static CommentEntry Entry(string text, bool mayHaveBeenSent) => new(new KeptText(text, mayHaveBeenSent), IsReading: false, HasFailed: false);
+        await Assert.That(new CommentEntry(null, IsReading: true, HasFailed: true)).Satisfies(e => e is { Text: "Write a comment", Name: "Write a comment", Looking: null });
+        await Assert.That(Entry("\n a\nb", false)).Satisfies(e => e is { Text: "a b", Name: "Write a comment, begun and not sent: a b", Looking: null });
+        await Assert.That(Entry("a", true)).Satisfies(e => e is { Text: "May have been sent: a", Name: "Write a comment, may have been sent: a" });
+        var start = new string('x', CommentEntry.MaxSpoken - 1);
+        await Assert.That(Entry(start + "\U0001F44D and more", false).Text).IsEqualTo(start + "…");
+        await Assert.That(Entry(start + "yz", false).Text).IsEqualTo(start + "y…");
+    }
+
+    /// <summary>The page is drawn between a key and the box saying so: the key stays.</summary>
+    [Test]
+    public async Task A_box_that_is_ahead_is_not_set_back()
+    {
+        var text = new BoxText("a");
+        await Assert.That(text.Gives("ab", "a")).IsFalse();
+        await Assert.That(text.Gives("ab", "read from the phone")).IsFalse();
+        await Assert.That(text.Took("ab")).IsTrue();
+        await Assert.That(text.Took("ab")).IsFalse();
+        await Assert.That(text.Gives("ab", "ab")).IsFalse();
+
+        // It was sent, and the page is empty.
+        await Assert.That(text.Gives("ab", string.Empty)).IsTrue();
+        await Assert.That(text.Took(string.Empty)).IsFalse();
+    }
+
     /// <summary>What another person's token finds on the phone.</summary>
     [Test]
     public async Task Another_persons_token_removes_the_texts_and_a_new_one_of_the_same_person_does_not()
@@ -337,10 +585,10 @@ public sealed class CommentTests
         using var phone = await OpenAsync(wire, _onItem);
         _ = await WriteAsync(phone, _onItem);
         await phone.App.SaveAsync(phone.Invented.Connection, InventedAzureDevOps.Token);
-        await Assert.That(phone.App.Session!.KeptComment(_onItem)).IsEqualTo(Text);
+        await Assert.That(Kept(phone.App, _onItem)).IsEqualTo(Text);
         await phone.App.SaveAsync(phone.Invented.Connection with { UserId = Guid.NewGuid() }, InventedAzureDevOps.Token);
         await phone.App.SaveAsync(phone.Invented.Connection, InventedAzureDevOps.Token);
-        await Assert.That(phone.App.Session!.KeptComment(_onItem)).IsNull();
+        await Assert.That(Kept(phone.App, _onItem)).IsNull();
     }
 
     [Test]
@@ -422,6 +670,8 @@ public sealed class CommentTests
         return page;
     }
 
+    private static string? Kept(PhoneApp app, CommentScreen screen) => app.Session!.Comment(screen).Text is { Length: > 0 } text ? text : null;
+
     private static HttpResponseMessage Answered(int status)
     {
         var answer = new HttpResponseMessage((HttpStatusCode)status)
@@ -447,12 +697,18 @@ public sealed class CommentTests
         private readonly List<string> _read = [];
         private readonly TaskCompletionSource _arrived = new();
 
-        internal Func<HttpRequestMessage, HttpResponseMessage>? Answer { get; init; }
+        internal Func<HttpRequestMessage, HttpResponseMessage>? Answer { get; set; }
 
-        internal Task Until { get; init; } = Task.CompletedTask;
+        /// <summary>The answer to a read whose address has this in it, instead of the invented one.</summary>
+        internal (string Part, Func<Task<HttpResponseMessage>> Answer)? OnRead { get; set; }
+
+        internal Task Until { get; set; } = Task.CompletedTask;
 
         /// <summary>The pull request is completed from now on.</summary>
         internal bool IsCompleted { get; set; }
+
+        /// <summary>The project that every work item is in from now on.</summary>
+        internal string? Project { get; set; }
 
         internal List<string> Written => _written;
 
@@ -487,6 +743,11 @@ public sealed class CommentTests
                     {
                         wire._read.Add(path);
                     }
+
+                    if (wire.OnRead is { } other && path.Contains(other.Part, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return await other.Answer();
+                    }
                 }
 
                 var response = await base.SendAsync(request, cancellationToken);
@@ -494,6 +755,12 @@ public sealed class CommentTests
                 {
                     var text = await response.Content.ReadAsStringAsync(cancellationToken);
                     response.Content = new StringContent(System.Text.RegularExpressions.Regex.Replace(text, "\"status\":\\s*\"active\"", "\"status\":\"completed\""), Encoding.UTF8, "application/json");
+                }
+
+                if (wire.Project is { } project && response.Content.Headers.ContentType?.MediaType == "application/json")
+                {
+                    var text = await response.Content.ReadAsStringAsync(cancellationToken);
+                    response.Content = new StringContent(System.Text.RegularExpressions.Regex.Replace(text, "\"System.TeamProject\":\\s*\"[^\"]*\"", $"\"System.TeamProject\":\"{project}\""), Encoding.UTF8, "application/json");
                 }
 
                 return response;

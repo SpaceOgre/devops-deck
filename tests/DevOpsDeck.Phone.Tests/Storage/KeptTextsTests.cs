@@ -141,6 +141,32 @@ public sealed class KeptTextsTests : IDisposable
         await Assert.That(Directory.GetFiles(_folder)).IsEmpty();
     }
 
+    /// <summary>Never by itself: only when the person says so is a file given up that may be readable later.</summary>
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task What_cannot_be_read_is_given_up_only_when_told(bool canBeReadAfterAll)
+    {
+        var first = Open();
+        first.Keep(_item, new KeptText(Secret));
+        _ = first.Flush();
+        var other = _item with { Id = 4102 };
+        _keys.AreClosed = true;
+        var texts = Open();
+        texts.Keep(other, new KeptText("newer"));
+        await Assert.That(texts.Flush()).IsFalse();
+        await Assert.That(texts.IsUnreadable).IsTrue();
+        _keys.AreClosed = !canBeReadAfterAll;
+        texts.GiveUpStored();
+        _keys.AreClosed = false;
+        await Assert.That(texts.IsUnreadable).IsFalse();
+        await Assert.That(texts.Flush()).IsTrue();
+        var next = Open();
+        await next.LoadAsync();
+        await Assert.That(next.Find(other)!.Text).IsEqualTo("newer");
+        await Assert.That(next.Find(_item)?.Text).IsEqualTo(canBeReadAfterAll ? Secret : null);
+    }
+
     /// <summary>What was emptied or sent before the file could be read does not come back from it.</summary>
     [Test]
     public async Task What_was_sent_meanwhile_stays_away()

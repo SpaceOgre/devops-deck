@@ -26,7 +26,7 @@ Three locks, each enough alone:
    **A write passes only when both hold**: it is one of `PhoneWrites.All`, in the connected project, with exactly that query and
    a body that says that and nothing more (a file, a line or an answer to a comment is another property, so refused); and
    `SendStep` has just allowed exactly this method, address and body (`WritePermit`). A permit is for one try: any write that is
-   tried uses it up, also a refused one. A client that only checks a token has no permit at all.
+   tried uses it up, also a refused one; a GET is none, and takes nothing from it. A client that only checks a token has no permit at all.
 
 **No redirect is followed** (`PhoneSession.Network`; the desktop app follows those of the
 organisation's own host): what is sent goes only where lock 3 checked it. A redirect to a sign-in page is a token that is not
@@ -54,11 +54,15 @@ there yet needs a decision in review ([Safety rules](../../AGENTS.md#safety-rule
 | Answer | Said | Then |
 |---|---|---|
 | A success, also one whose body cannot be read | "Commented on 4101." | The comments are read again; the new one is there because Azure DevOps says so |
-| No connection to send on; 400, 404, 409, 412, 429 | "Not sent", and why | The text stays |
+| No connection to send on; 400, 404, 409, 412, 429; the read of the item's project before it failed | "Not sent", and why | The text stays |
 | 403; 401 or a sign-in page while the token still reads | The sheet that names both permissions | The text stays, and so does everything else |
 | 401 or a sign-in page, and the token reads nothing either | "Not sent", with "Paste a new token" | The text stays |
-| The connection broke, a time-out, a 5xx, another redirect | "It may have been sent": look in the discussion, or send again | The text stays, and says so also after a restart |
+| The connection broke, a time-out, a 5xx, another redirect | "It may have been sent": look in the discussion, send again, or "It is there, remove my text" | The text stays, and says so also after a restart |
 
+- **Unsure, and then a try that did not go out**: one box says both, "This try was not sent" and that the one before may have been. The words are true for
+  every reason that nobody knows, so none is kept with the text.
+- **Looking** (`PhoneApp.LookAsync`) goes to all comments of the item and reads them. Until that has ended, and when it failed, the field under them says what the
+  list is worth (`CommentEntry.Looking`): an old list is no "it is not there".
 - **401** has two meanings, so who the token belongs to is asked once more: that needs no permission.
 - **Closing the screen does not stop it.** The item's page stays in memory until it has ended. The person's screen is then left as it is
   and one line says how it ended (`PhoneApp.TakeWords`), never over the lock or the cover.
@@ -69,7 +73,10 @@ there yet needs a decision in review ([Safety rules](../../AGENTS.md#safety-rule
 ## The screen
 
 - **The field** under the comments is a button that looks like one. It is not on a pull request that is completed or abandoned
-  (`PullRequestRules.Closed`) nor on an item of another project, as on the desktop. It shows the beginning of a kept text.
+  (`PullRequestRules.Closed`) nor on an item of another project, as on the desktop, **unless a text was begun there**: then it is, also under an item that
+  cannot be read, and the screen says why nothing can be sent. It shows the beginning of a kept text, and whether that may have been sent (`CommentEntry`).
+- **The box and the page** (`BoxText`): Avalonia says a little later that a text changed, so a page drawn in between never sets the box back.
+- **Who is told**: a pasted `@<id>` notifies that person, so the line under the box counts them (`MarkdownMentions.FindPeople`).
 - **`CommentScreen`** holds what the comment is on, never the text. The box stays where it is under a preview, so its cursor and place stay.
 - **The preview** is the app's `MarkdownView` with [its rules](markdown.md#markdown) and **asks for nothing**: a picture is a place, and a person or
   item has a name only when the item's page knew it already.
@@ -87,6 +94,7 @@ there yet needs a decision in review ([Safety rules](../../AGENTS.md#safety-rule
 - It belongs to the organisation, person and project. A new token or another project of the same person keeps it; another person's token
   removes it. **Disconnect**, and a start without a connection, delete it. **Remember the lists off**: in memory only.
 - A file that cannot be read just now (the phone is locked) is never written over. One whose key is gone is given up.
+  Android does not always tell the two apart, and until it is read no comment is sent: the box that says so has "Remove the stored texts", and only that tap gives them up.
 
 ## The permissions
 
