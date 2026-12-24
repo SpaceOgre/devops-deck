@@ -42,6 +42,12 @@ public sealed class OrganisationSession
 
     public AdoHttp Http { get; }
 
+    /// <summary>
+    /// The projects the app works with on this session, the first one first; set by the app's connection service. Empty where
+    /// nobody sets it (the phone app, a connection being tried): a connection is then alone.
+    /// </summary>
+    public IReadOnlyList<ActiveConnection> Projects { get; internal set; } = [];
+
     public AdoOrganization Organization => Http.Organization;
 
     /// <summary>The connection key in the snapshot store: the organisation's base URL.</summary>

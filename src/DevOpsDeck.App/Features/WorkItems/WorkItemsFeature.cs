@@ -53,7 +53,7 @@ public static class WorkItemsFeature
     // "4102" or "#4102", while connected.
     private static WorkItemItemTab? OpenItem(FeatureContext context, string id) =>
         int.TryParse(id.TrimStart('#'), NumberStyles.None, CultureInfo.InvariantCulture, out var number) && number > 0
-            && context.Services.Connection.Primary is { } connection
+            && context.Connection is { } connection
             ? new WorkItemItemTab(number, connection, context.Services, context.Navigator)
             : null;
 
@@ -154,7 +154,7 @@ public static class WorkItemsFeature
 
         foreach (var child in detail.Links.Items.Select(i => i.Value).OfType<WorkItemChild>())
         {
-            var childRef = child.Ref;
+            var childRef = child.RefIn(detail.Top.Connection);
             yield return new PaletteCommand($"Work item: open {child.Item.Snapshot.Name} beside", () => context.Navigator.OpenBeside(childRef)) { Detail = child.Item.Title, IconKey = Shared.Items.KindIcons.WorkItem };
         }
 

@@ -313,7 +313,7 @@ public sealed partial class BacklogBoard
             }
 
             change.IsAsked = true;
-            var running = actions.RunAsync(RequestFor(change));
+            var running = actions.RunAsync(RequestFor(change).On(Connection));
             actions.KeepFailure(earlier);
             var outcome = await running;
             actions.KeepFailure(earlier);

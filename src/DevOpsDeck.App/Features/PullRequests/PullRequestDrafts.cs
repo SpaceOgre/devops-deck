@@ -238,7 +238,7 @@ public sealed partial class PullRequestDrafts : ObservableObject
             {
                 Result = result;
             }
-        }, _pane.RefreshOf(row)));
+        }, _pane.RefreshOf(row)).On(_lists.Connection));
     }
 
     internal async Task EditAsync(DraftRow row)
@@ -275,7 +275,7 @@ public sealed partial class PullRequestDrafts : ObservableObject
                 },
             },
         };
-        await _actions.RunAsync(request.WithPreviewMentions(_mentions.PeopleOnly).WithMentions(_pane.MentionLookup()));
+        await _actions.RunAsync(request.WithPreviewMentions(_mentions.PeopleOnly).WithMentions(_pane.MentionLookup()).On(_lists.Connection));
     }
 
     /// <summary>Deletes one draft at once, with Undo.</summary>

@@ -90,14 +90,14 @@ public sealed record EnvironmentCell(EnvironmentCellState State, string ToolTip,
 }
 
 /// <summary>
-/// One change's row in the section, on the pane's link cursor: a pull request in the project opens beside
+/// One change's row in the section, on the pane's link cursor: a pull request in a project the app works with opens beside
 /// (<c>pullrequest:4790</c>), anything else (a commit, a pull request of another project) in the browser.
 /// </summary>
 public sealed class EnvironmentChangeRow
 {
     private readonly Func<Task> _openInBrowser;
 
-    public EnvironmentChangeRow(WorkItemChangeResult result, IReadOnlyList<EnvironmentRun> runs, bool sameProject, Func<Task> openInBrowser, string mainBranch = Shared.Profiles.VersioningSettings.DefaultMainBranch)
+    public EnvironmentChangeRow(WorkItemChangeResult result, IReadOnlyList<EnvironmentRun> runs, ActiveConnection connection, Func<Task> openInBrowser, string mainBranch = Shared.Profiles.VersioningSettings.DefaultMainBranch)
     {
         ArgumentNullException.ThrowIfNull(result);
         ArgumentNullException.ThrowIfNull(runs);
@@ -110,8 +110,9 @@ public sealed class EnvironmentChangeRow
         ShortState = ShortStateText(result);
         Version = VersionText(result);
         Cells = [.. result.Cells.Select((cell, index) => new EnvironmentCell(cell.State, CellText(result, cell, runs[index]), cell.Incoming))];
-        Ref = change.IsPullRequest && sameProject
-            ? new ItemRef(PullRequests.PullRequestsFeature.ItemKind, change.Artifact.PullRequestId!.Value.ToString(CultureInfo.InvariantCulture))
+        ArgumentNullException.ThrowIfNull(connection);
+        Ref = change.IsPullRequest
+            ? connection.Beside(change.Artifact.ProjectId)?.Item(PullRequests.PullRequestsFeature.ItemKind, change.Artifact.PullRequestId!.Value.ToString(CultureInfo.InvariantCulture))
             : null;
         ToolTip = Ref is not null
             ? $"{Label}: {Title}. Opens beside; Ctrl+click opens it in the browser."
@@ -465,7 +466,7 @@ public sealed partial class WorkItemEnvironmentsPane : ObservableObject, IDispos
         Rows = [.. answer.Changes.Where(r => WorkItemEnvironmentsRule.IsInTable(r.Change)).Select(result => new EnvironmentChangeRow(
             result,
             answer.Runs,
-            result.Change.Artifact.ProjectId == connection.ProjectId,
+            connection,
             () => _openInBrowser(result.Change),
             main))];
         Overall = answer.Overall;

@@ -95,6 +95,13 @@ public sealed partial class ConnectionService : ObservableObject
         return Projects.FirstOrDefault(p => p.Key == connection.Key);
     }
 
+    /// <summary>
+    /// The connection an item is read and written with: the first project's when it names none, else its project's. Null without
+    /// a connection, and for a project the app does not work with (any more).
+    /// </summary>
+    public ActiveConnection? Of(Items.ItemRef item) =>
+        item.Project is { } project ? Projects.FirstOrDefault(p => p.ProjectId == project) : Primary;
+
     [ObservableProperty]
     public partial ConnectionState State { get; private set; }
 
@@ -381,7 +388,7 @@ public sealed partial class ConnectionService : ObservableObject
         _settings.Update(s => s.Connection is { } saved
             ? s with { Connection = saved with { MoreProjects = [.. (Entries(saved) ?? []).Where(p => p.ProjectId != project.ProjectId), project] } }
             : s);
-        _others = [.. _others, added];
+        UseOthers([.. _others, added]);
         ProjectsChanged?.Invoke(this, EventArgs.Empty);
         return added;
     }
@@ -416,7 +423,8 @@ public sealed partial class ConnectionService : ObservableObject
             _settings.Update(s => s with { PipelineRuns = s.PipelineRunOptions.WithoutHiddenRuns(project) });
         }
 
-        _others = [.. _others.Where(p => p.Key != project)];
+        UseOthers([.. _others.Where(p => p.Key != project)]);
+        removed.Stored.IsRemoved = true;
         End(project);
         ProjectsChanged?.Invoke(this, EventArgs.Empty);
         try
@@ -547,8 +555,15 @@ public sealed partial class ConnectionService : ObservableObject
     // The others first: who hears that Primary changed finds the projects that belong to it.
     private void Use(ActiveConnection? first, IReadOnlyList<ActiveConnection> others)
     {
+        first?.Session.Projects = [first, .. others];
         _others = others;
         Primary = first;
+    }
+
+    private void UseOthers(IReadOnlyList<ActiveConnection> others)
+    {
+        _others = others;
+        Session?.Projects = Projects;
     }
 
     // Every project again on a new session over the same transport: a session starts with nobody learned, and the transport

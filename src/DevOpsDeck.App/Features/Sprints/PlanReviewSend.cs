@@ -20,7 +20,7 @@ internal sealed class PlanReviewSend(
     // What the last send read when it found something else than its review showed.
     private BacklogList? _changed;
 
-    private bool IsSameConnection => ReferenceEquals(connection, services.Connection.Primary);
+    private bool IsSameConnection => ReferenceEquals(connection, services.Connection.Now(connection));
 
     public static string TooManyChildren =>
         $"There are more than {LoadBacklog.MaxChildren.ToString(CultureInfo.InvariantCulture)} tasks and bugs under the planned stories, so the plan cannot be sent from here: take some stories out of it.";
@@ -54,7 +54,7 @@ internal sealed class PlanReviewSend(
             var form = new PlanReviewForm(review, requests, list, SprintPhaseRules.Today(services.Time), send, before);
             _changed = null;
             var outcome = await services.Actions.RunAsync(
-                ActionRequest.ForForm(form.Title, form.Consequence, form, "Send") with { Name = PlanSend.ActionName });
+                ActionRequest.ForForm(form.Title, form.Consequence, form, "Send") with { Name = PlanSend.ActionName, Connection = connection });
             if (outcome != ActionOutcome.NotSent || _changed is not { } again)
             {
                 return;

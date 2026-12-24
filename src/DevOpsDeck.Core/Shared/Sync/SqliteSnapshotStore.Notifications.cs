@@ -152,13 +152,15 @@ public sealed partial class SqliteSnapshotStore
             cancellationToken);
     }
 
-    public Task ForgetNotificationKindAsync(string kind, CancellationToken cancellationToken = default) =>
+    public Task ForgetNotificationKindAsync(string kind, string? connection = null, CancellationToken cancellationToken = default) =>
         RunAsync<object?>(
             db =>
             {
                 using var command = db.CreateCommand();
-                command.CommandText = "DELETE FROM notification_seen WHERE kind = $kind; DELETE FROM notification_baselines WHERE kind = $kind";
+                var which = connection is null ? "kind = $kind" : "kind = $kind AND connection = $connection";
+                command.CommandText = $"DELETE FROM notification_seen WHERE {which}; DELETE FROM notification_baselines WHERE {which}";
                 command.Parameters.AddWithValue("$kind", kind);
+                command.Parameters.AddWithValue("$connection", connection ?? string.Empty);
                 command.ExecuteNonQuery();
                 return null;
             },

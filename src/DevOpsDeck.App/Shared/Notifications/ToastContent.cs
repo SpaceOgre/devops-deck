@@ -46,13 +46,13 @@ public static class ToastContent
     }
 
     /// <summary>
-    /// The toast's tag: the item it is about (<c>pullrequest:4821</c>), <see cref="SummaryTag"/> for a summary, <c>test</c>
-    /// for the test notification. Over <see cref="MaxTagLength"/> it becomes a hash of itself, so it stays one per item.
+    /// The toast's tag: the item it is about (<c>pullrequest:4821</c>), <see cref="SummaryTag"/> for a summary (each with its
+    /// project's id when that is not the first one), <c>test</c> for the test notification. Over <see cref="MaxTagLength"/> it becomes a hash of itself, so it stays one per item.
     /// </summary>
     public static string Tag(NotificationToast toast)
     {
         ArgumentNullException.ThrowIfNull(toast);
-        var tag = toast.IsTest ? NotificationActivation.TestKind : toast.Item?.ToString() ?? SummaryTag;
+        var tag = toast.IsTest ? NotificationActivation.TestKind : toast.Item?.ToString() ?? (toast.OtherProject is { } other ? $"{SummaryTag}@{other:N}" : SummaryTag);
         return tag.Length <= MaxTagLength ? tag : Hash(tag);
     }
 

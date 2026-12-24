@@ -5,13 +5,16 @@ namespace DevOpsDeck.App.Shared.Notifications;
 
 /// <summary>
 /// What a click on a toast asks for: the notification's kind and the item it is about, nothing else. A toast carries this
-/// as its arguments (<see cref="Format"/>: <c>kind=review-requested&amp;item=pullrequest:4821</c>), Windows hands them
+/// as its arguments (<see cref="Format"/>: <c>kind=review-requested&amp;item=pullrequest:4821&amp;project={id}</c>), Windows hands them
 /// back through the COM activator, and <see cref="TryParse"/> reads them again as untrusted text: anything that is not
 /// exactly this shape opens nothing. No title, no text and no address ever travels in them, so a click can only open an
 /// item by id (or a kind's page, for a summary).
 /// </summary>
 /// <param name="Kind">The kind; null for the test notification, which opens nothing.</param>
-/// <param name="Item">The item to open beside the page; null for a summary (its kind's page) or the test.</param>
+/// <param name="Item">
+/// The item to open beside the page, with its project (none in a toast of a version before projects had one: the first
+/// project's); null for a summary (its kind's page) or the test.
+/// </param>
 public sealed record NotificationActivation(NotificationKind? Kind, ItemRef? Item)
 {
     /// <summary>The longest argument string read; anything longer is refused unread.</summary>
@@ -36,11 +39,13 @@ public sealed record NotificationActivation(NotificationKind? Kind, ItemRef? Ite
         }
 
         var kind = $"kind={NotificationKinds.Name(toast.Kind)}";
-        return toast.Item is { } item && IsValidItem(item) ? $"{kind}&item={item}" : kind;
+        return toast.Item is not { } item || !IsValidItem(item) ? kind
+            : (toast.Project ?? item.Project) is { } project ? $"{kind}&item={item.InProject}&project={project:N}"
+            : $"{kind}&item={item.InProject}";
     }
 
     /// <summary>
-    /// Reads arguments handed back by Windows: exactly <c>kind=…</c> and optionally <c>&amp;item=kind:id</c>, each once, a
+    /// Reads arguments handed back by Windows: exactly <c>kind=…</c>, optionally <c>&amp;item=kind:id</c> and with it <c>&amp;project=id</c>, each once, a
     /// known kind (or <c>test</c>, without an item), an item kind of lower-case letters and an id of letters, digits and
     /// dashes, all within <see cref="MaxLength"/>. False for anything else.
     /// </summary>
@@ -54,6 +59,7 @@ public sealed record NotificationActivation(NotificationKind? Kind, ItemRef? Ite
 
         string? kindText = null;
         string? itemText = null;
+        Guid? project = null;
         foreach (var part in arguments.Split('&'))
         {
             var equals = part.IndexOf('=', StringComparison.Ordinal);
@@ -72,13 +78,16 @@ public sealed record NotificationActivation(NotificationKind? Kind, ItemRef? Ite
                 case "item" when itemText is null:
                     itemText = value;
                     break;
+                case "project" when project is null && Guid.TryParseExact(value, "N", out var id):
+                    project = id;
+                    break;
                 default:
                     // An unknown field, or one given twice.
                     return false;
             }
         }
 
-        if (kindText is null)
+        if (kindText is null || (project is not null && itemText is null))
         {
             return false;
         }
@@ -102,12 +111,12 @@ public sealed record NotificationActivation(NotificationKind? Kind, ItemRef? Ite
         ItemRef? item = null;
         if (itemText is not null)
         {
-            if (!ItemRef.TryParse(itemText, out var parsed) || !IsValidItem(parsed) || !string.Equals(parsed.ToString(), itemText, StringComparison.Ordinal))
+            if (!ItemRef.TryParse(itemText, out var parsed) || !IsValidItem(parsed) || !string.Equals(parsed.InProject, itemText, StringComparison.Ordinal))
             {
                 return false;
             }
 
-            item = parsed;
+            item = parsed with { Project = project };
         }
 
         activation = new NotificationActivation(kind, item);

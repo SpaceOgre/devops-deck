@@ -30,7 +30,7 @@ public static class WorkItemPeek
             (item, type) = read[0];
         }
 
-        var row = new WorkItemRowViewModel(id);
+        var row = new WorkItemRowViewModel(id, connection.ItemProject);
         row.UpdateAlone(item, type, services.Time.GetUtcNow(), null, null, null);
         return new ItemPeek(row.Name, row.Title, row.IconKey, row.TypeColour, row.State, row.StateStatus, OpenWorkItemInBrowser.Url(connection, item));
     }

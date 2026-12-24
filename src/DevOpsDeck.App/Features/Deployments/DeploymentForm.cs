@@ -210,7 +210,7 @@ public abstract class DeploymentForm : ActionForm
 
     /// <summary>After a send that started or reran a run: the toast's button opens it beside.</summary>
     protected void OfferRun(int runId) =>
-        FollowUp = new ActionFollowUp($"Open run {Number(runId)} beside", () => Opener()?.OpenBeside(PipelineRunItemTab.RefOf(runId)));
+        FollowUp = new ActionFollowUp($"Open run {Number(runId)} beside", () => Opener()?.OpenBeside(PipelineRunItemTab.RefOf(runId, Connection.ItemProject)));
 
     /// <summary>
     /// Sends the form's one write. When Azure DevOps refused it or asked to sign in, nothing was started, and that is said.

@@ -83,8 +83,25 @@ public sealed record LinkedWorkItem(
 {
     public int Id => Snapshot.Id;
 
-    /// <summary>The work item as a link opens it beside (<c>workitem:4102</c>).</summary>
-    public Shared.Items.ItemRef Ref => new(Shared.Items.ItemKinds.WorkItem, IdText);
+    /// <summary>
+    /// The project <paramref name="item"/> is in when the app works with it, else <paramref name="connection"/>, which it was
+    /// read with; that one also while the item is not read.
+    /// </summary>
+    public static ActiveConnection ProjectOf(WorkItemSnapshot? item, ActiveConnection connection)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+        return item is not null && WorkItemRules.OtherProjectOf(item, connection.Project) is { } other && connection.Beside(other) is { } of ? of : connection;
+    }
+
+    /// <summary>
+    /// The work item as a link opens it beside (<c>workitem:4102</c>): in its own project when the app works with that one, else
+    /// in <paramref name="connection"/>'s, which it was read with.
+    /// </summary>
+    public Shared.Items.ItemRef RefIn(ActiveConnection connection)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+        return ProjectOf(Snapshot, connection).Item(Shared.Items.ItemKinds.WorkItem, IdText);
+    }
 
     public string IdText => Snapshot.Id.ToString(CultureInfo.InvariantCulture);
 
