@@ -51,6 +51,12 @@ public sealed class Load<T>(ReadSubject subject, TimeProvider time)
         _ => true,
     };
 
+    /// <summary>
+    /// <see cref="IsDue"/> for a list of My work, which says some things of a read of now alone: what is stored is read
+    /// again however new it is, else a restart within <see cref="FreshFor"/> would leave them out.
+    /// </summary>
+    public bool IsDueOnMyWork => IsDue || IsStored && Trouble is null;
+
     /// <summary>Shows a value from before (the phone's storage) until one is read.</summary>
     public void Show(T value, DateTimeOffset readAt)
     {
