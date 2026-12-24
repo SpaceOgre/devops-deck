@@ -24,7 +24,7 @@ public class MentionDialogTests
 
     private sealed class People : IMentionSource
     {
-        public Task<MentionSourceResult> LoadAsync() => Task.FromResult(new MentionSourceResult(
+        public Task<MentionSourceResult> LoadAsync() => Task.FromResult<MentionSourceResult>(new MentionPeopleRead(
         [
             Person(2, "Robin Sample"),
             Person(3, "Rosa Example"),

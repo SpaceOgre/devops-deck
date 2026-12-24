@@ -232,6 +232,92 @@ public class MentionDraftTests
         await Assert.That(draft.Encode()).IsEqualTo("@ @Robin Sample");
     }
 
+    /// <summary>A keyboard on a screen names no key, and the caret after the change says where it was.</summary>
+    [Test]
+    [Arguments("@Ada Sample @Robin Sample ", "@Robin Sample ", 0)]
+    [Arguments("@Robin Sample ", "@@Robin Sample ", 1)]
+    [Arguments("@Robin Sample ", "@ @Robin Sample ", 2)]
+    public async Task A_change_that_ends_at_the_caret_keeps_the_mentions_around_it(string before, string after, int caret)
+    {
+        foreach (var isTold in new[] { true, false })
+        {
+            var draft = new MentionDraft();
+            draft.Update(before);
+            draft.Mark(before.IndexOf("@Robin", StringComparison.Ordinal), _robin, Name);
+            draft.Update(after, isTold ? caret : null);
+            await Assert.That(draft.Ranges.Count).IsEqualTo(isTold ? 1 : 0).Because($"{after}, {isTold}");
+            await Assert.That(draft.Ranges.All(r => after[r.Start..r.End] == "@" + Name)).IsTrue();
+        }
+    }
+
+    /// <summary>The caret is not where the change was: the text around it says so, and nothing is certain.</summary>
+    [Test]
+    public async Task A_caret_that_does_not_fit_the_change_keeps_nothing_uncertain()
+    {
+        var draft = new MentionDraft();
+        draft.Update("@Robin Sample and more");
+        draft.Mark(0, _robin, Name);
+        draft.Update("@ @Robin Sample and more", 9);
+        await Assert.That(draft.Ranges).IsEmpty();
+        foreach (var caret in new[] { -1, 99 })
+        {
+            draft.Update($"x{draft.Text}", caret);
+        }
+    }
+
+    /// <summary>One of two people of one name is deleted, and the caret is elsewhere already: which of them is left is not guessed.</summary>
+    [Test]
+    [Arguments(0)]
+    [Arguments(14)]
+    public async Task Which_of_two_people_of_one_name_is_left_is_never_told_by_the_caret(int caret)
+    {
+        var draft = new MentionDraft();
+        draft.Update("@Robin Sample @Robin Sample ");
+        draft.Mark(0, _robin, Name);
+        draft.Mark(14, _other, Name);
+        draft.Update("@Robin Sample ", caret);
+        await Assert.That(draft.Encode()).IsEqualTo("@Robin Sample ");
+    }
+
+    /// <summary>The name was typed out before it was chosen, and the space after it is deleted: once, and once more.</summary>
+    [Test]
+    public async Task The_text_before_a_choice_does_not_speak_against_it()
+    {
+        var draft = new MentionDraft();
+        draft.Update("Ask @Robin Sample", 17);
+        draft.Expect(4, 17, TextEditKind.Insert);
+        draft.Update("Ask @Robin Sample ");
+        draft.Mark(4, _robin, Name);
+        for (var i = 0; i < 2; i++)
+        {
+            draft.Update("Ask @Robin Sample", 17);
+            await Assert.That(draft.Encode()).IsEqualTo($"Ask {Robin}");
+            draft.Update("Ask @Robin Sample ", 18);
+            await Assert.That(draft.Encode()).IsEqualTo($"Ask {Robin} ");
+        }
+
+        // An undo goes back to before it, and a change that nobody can place may be one.
+        draft.ExpectUndoRedo();
+        draft.Update("Ask @Robin Sample", 17);
+        await Assert.That(draft.Encode()).IsEqualTo("Ask @Robin Sample");
+    }
+
+    /// <summary>The same words named someone else before: that does speak against it.</summary>
+    [Test]
+    public async Task Another_person_who_was_there_by_that_name_still_does()
+    {
+        var draft = new MentionDraft();
+        draft.Update("Ask @Robin Sample", 17);
+        draft.Mark(4, _other, Name);
+        draft.Update("Ask @Robin Sampl", 16);
+        draft.Update("Ask @Robin Sample", 17);
+        draft.Expect(4, 17, TextEditKind.Insert);
+        draft.Update("Ask @Robin Sample ");
+        draft.Mark(4, _robin, Name);
+        draft.Update("Ask @Robin Sample", 17);
+        await Assert.That(draft.Encode()).IsEqualTo("Ask @Robin Sample");
+    }
+
     [Test]
     public async Task Clearing_the_text_forgets_the_mentions()
     {

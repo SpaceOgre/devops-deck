@@ -57,7 +57,7 @@ internal abstract class ScreenView : Grid
     }
 
     /// <summary>Puts <paramref name="parts"/> in <paramref name="panel"/>, touching only what is another.</summary>
-    protected static void Fill(Panel panel, params IReadOnlyList<Control> parts)
+    internal static void Fill(Panel panel, params IReadOnlyList<Control> parts)
     {
         for (var i = 0; i < parts.Count; i++)
         {

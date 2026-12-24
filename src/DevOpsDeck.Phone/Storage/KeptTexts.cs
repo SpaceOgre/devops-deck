@@ -15,7 +15,22 @@ public sealed record KeptFor(string Organisation, Guid? User, Guid ProjectId, Co
 /// <summary>A comment that was written and is not known to be sent.</summary>
 /// <param name="Text">The text.</param>
 /// <param name="MayHaveBeenSent">It was sent and no answer came, or the app was stopped before one did.</param>
-public sealed record KeptText(string Text, bool MayHaveBeenSent = false);
+public sealed record KeptText(string Text, bool MayHaveBeenSent = false)
+{
+    /// <summary>The people chosen in it. Of the same moment as the text: each counts only where it has exactly their name.</summary>
+    public IReadOnlyList<KeptPerson> People { get; init; } = [];
+
+    public bool Equals(KeptText? other) =>
+        other is not null && Text == other.Text && MayHaveBeenSent == other.MayHaveBeenSent && People.SequenceEqual(other.People);
+
+    public override int GetHashCode() => HashCode.Combine(Text, MayHaveBeenSent, People.Count);
+}
+
+/// <summary>A person chosen in a kept text.</summary>
+/// <param name="At">Where their <c>@Name</c> begins.</param>
+/// <param name="Id">Whom Azure DevOps is told.</param>
+/// <param name="Name">The name that stands there.</param>
+public sealed record KeptPerson(int At, Guid Id, string Name);
 
 /// <summary>
 /// The comments that were begun and not sent, one for each item: in memory, and in one file that is encrypted as the token is

@@ -106,6 +106,9 @@ public sealed class WorkItemPage
     /// <summary>The people and work items its texts mention.</summary>
     public WorkItemMentions Mentions { get; } = new();
 
+    /// <summary>The work items of this project around it that were read: its parent, what is under it, and those its texts mention.</summary>
+    internal IEnumerable<LinkedWorkItem> Near => _near.Concat(_mentioned.Value ?? []).Where(i => WorkItemRules.OtherProjectOf(i.Snapshot, _connection.Project) is null);
+
     /// <summary>What keeps the app from asking Azure DevOps anything more for this work item by itself, or null.</summary>
     public Trouble? Stops => new[] { Read.Trouble, Family.Trouble, PullRequests.Trouble, Discussion.Trouble, _mentioned.Trouble }
         .FirstOrDefault(t => t?.StopsReading(_time) == true);

@@ -10,17 +10,20 @@ public sealed record TeamMembersRead(IReadOnlyList<IdentityRef> Members, bool Fa
 /// <summary>
 /// The members of the connection's team (Teams - Get Team Members With Extended Properties), for mention suggestions:
 /// read the first time they are asked for, one page of <see cref="Top"/>, and the answer kept for the connection. A
-/// refusal (the token, its scopes) is kept too; any other failure is tried again the next time they are asked for. No
-/// Avalonia types.
+/// refusal (the token, its scopes) is kept too; any other failure is tried again the next time they are asked for, and not
+/// before the time is over that Azure DevOps asks to wait. No Avalonia types.
 /// </summary>
-public sealed class TeamMembers(CoreClient core, string project, string team)
+public sealed class TeamMembers(CoreClient core, string project, string team, TimeProvider time)
 {
     /// <summary>The most members read.</summary>
     public const int Top = 500;
 
+    // How long to wait when Azure DevOps asks for it and does not say how long.
+    private static readonly TimeSpan _unsaid = TimeSpan.FromMinutes(1);
+
     private readonly Lock _gate = new();
     private Task<TeamMembersRead>? _read;
-    private volatile bool _again;
+    private DateTimeOffset? _againFrom;
 
     /// <summary>The team; a failure is logged and given as an empty, failed read.</summary>
     public Task<TeamMembersRead> ReadAsync(IAppLog log)
@@ -28,9 +31,9 @@ public sealed class TeamMembers(CoreClient core, string project, string team)
         ArgumentNullException.ThrowIfNull(log);
         lock (_gate)
         {
-            if (_read is null || (_again && _read.IsCompleted))
+            if (_read is null || (_read.IsCompleted && _againFrom <= time.GetUtcNow()))
             {
-                _again = false;
+                _againFrom = null;
                 _read = LoadAsync(log);
             }
 
@@ -53,7 +56,12 @@ public sealed class TeamMembers(CoreClient core, string project, string team)
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            _again = ex is not AdoApiException { Kind: AdoErrorKind.Unauthorized or AdoErrorKind.Forbidden or AdoErrorKind.SignInRequired };
+            _againFrom = ex switch
+            {
+                AdoApiException { Kind: AdoErrorKind.Unauthorized or AdoErrorKind.Forbidden or AdoErrorKind.SignInRequired } => null,
+                AdoApiException { Kind: AdoErrorKind.RateLimited, RetryAfter: var wait } => time.GetUtcNow() + (wait ?? _unsaid),
+                _ => time.GetUtcNow(),
+            };
             log.Warning("mentions", $"Team members for mention suggestions: {(ex is AdoApiException ado ? LogText.Failure(ado) : ex.GetType().Name)}");
             return new TeamMembersRead([], true);
         }

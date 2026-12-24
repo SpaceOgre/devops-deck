@@ -71,7 +71,7 @@
     <AvaloniaResource Include="$(Design)/Icons.axaml" Link="Design/Icons.axaml" />
     <AvaloniaResource Include="$(Design)/Markdown/MarkdownTheme.axaml" Link="Design/MarkdownTheme.axaml" />
     <Compile Include="$(Design)/Markdown/*.cs" Link="Design/Markdown/%(Filename)%(Extension)" />
-    <Compile Include="$(Design)/Controls/MarkdownView.cs;$(Design)/Controls/MarkdownDetails.cs;$(Design)/Controls/LinkButton.cs" Link="Design/%(Filename)%(Extension)" />
+    <Compile Include="$(Design)/Controls/MarkdownView.cs;$(Design)/Controls/MarkdownDetails.cs;$(Design)/Controls/LinkButton.cs;$(Design)/Controls/TextHighlights.cs" Link="Design/%(Filename)%(Extension)" />
     <Using Remove="Android.Widget;Android.App" />
   </ItemGroup>
 

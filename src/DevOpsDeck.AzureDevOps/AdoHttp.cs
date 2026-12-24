@@ -74,6 +74,9 @@ public sealed class AdoHttp
     /// </summary>
     public AdoHttp WithoutRetries() => new(_http, Organization, _credential, _options.WithoutRetries());
 
+    /// <summary>The clock its waits go by.</summary>
+    public TimeProvider Time => _options.TimeProvider;
+
     /// <summary>
     /// The rate-limit headers of the latest response that had any, or <see langword="null"/> if none has yet.
     /// The sync engine reads it to slow down before Azure DevOps starts rejecting requests.

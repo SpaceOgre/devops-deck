@@ -2,8 +2,11 @@ using System.Globalization;
 using System.Net;
 using DevOpsDeck.App.Features.Pipelines;
 using DevOpsDeck.App.Features.PullRequests;
+using DevOpsDeck.App.Features.WorkItems;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Design.Markdown;
+using DevOpsDeck.App.Shared.Logging;
+using DevOpsDeck.App.Shared.Mentions;
 using DevOpsDeck.App.Shared.Profiles;
 using DevOpsDeck.AzureDevOps;
 using DevOpsDeck.AzureDevOps.Auth;
@@ -210,11 +213,37 @@ public sealed class PhoneSession : IDisposable
         {
             var isOnPullRequest = screen.On == CommentOn.PullRequest;
             _comments[screen] = page = new CommentPage(
-                screen, isOnPullRequest ? null : WorkItem(screen.Id), isOnPullRequest ? PullRequest(screen.Id) : null, _texts, KeptFor(screen), _send,
+                screen, isOnPullRequest ? null : WorkItem(screen.Id), isOnPullRequest ? PullRequest(screen.Id) : null, _texts, KeptFor(screen), _send, Suggested(screen), Held(screen),
                 (ended, result) => CommentEnded?.Invoke(ended, result));
         }
 
         return page;
+    }
+
+    // Who and what a comment suggests. The people are asked for when @ is first typed; the item may still be read then.
+    private MentionLookup Suggested(CommentScreen screen)
+    {
+        var (item, pullRequest) = screen.On == CommentOn.WorkItem ? (WorkItem(screen.Id), (PullRequestPage?)null) : (null, PullRequest(screen.Id));
+        return MentionSources.For(_connection, async () =>
+        {
+            if (item is not null)
+            {
+                await (item.Discussion.Value is null ? item.OpenAsync() : Task.CompletedTask);
+                return Read(item.Discussion.Value is not null, WorkItemMentionSources.People(item.Read.Value?.Item, item.Discussion.Value?.Comments, _connection.Descriptors));
+            }
+
+            await (pullRequest!.Details.Value is null ? pullRequest.OpenAsync() : Task.CompletedTask);
+            return Read(pullRequest.Details.Value is not null, PullRequestMentionSources.People(pullRequest.Shown, pullRequest.Threads, _connection.Descriptors));
+        }, NullAppLog.Instance);
+
+        static MentionSourceResult Read(bool isWhole, IReadOnlyList<MentionPerson> people) => isWhole ? new MentionPeopleRead(people) : new MentionPeopleMissing(people, null);
+    }
+
+    private HeldItems Held(CommentScreen screen)
+    {
+        var isOnPullRequest = screen.On == CommentOn.PullRequest;
+        return new HeldItems(isOnPullRequest ? null : WorkItem(screen.Id), isOnPullRequest ? PullRequest(screen.Id) : null, Lists, Sprints, () => (_workItems.Values, _pullRequests.Values),
+            () => new SearchPage(new SearchScreen(), _connection, Lists, Sprints, Code, ScreenFor, Time), () => _connection.UserId);
     }
 
     /// <summary>
