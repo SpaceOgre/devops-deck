@@ -32,7 +32,7 @@ public sealed partial class PlanRow(int id, Action<PlanRow> tick, Action<PlanRow
 
     /// <summary><c>new, from the backlog</c> on a story moved in; <c>1/4 done</c> on another; empty on a child.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasBadge))]
+    [NotifyPropertyChangedFor(nameof(HasBadge), nameof(BadgeToolTip))]
     public partial string Badge { get; set; } = string.Empty;
 
     [ObservableProperty]
@@ -48,6 +48,9 @@ public sealed partial class PlanRow(int id, Action<PlanRow> tick, Action<PlanRow
     public partial string Note { get; set; } = string.Empty;
 
     public bool HasBadge => Badge.Length > 0;
+
+    /// <summary>A progress badge in words (<see cref="StoryProgress.Description"/>); null for any other badge.</summary>
+    public string? BadgeToolTip => HasBadge && Badge == Item.Progress ? Item.ProgressToolTip : null;
 
     public bool HasMark => Mark.Length > 0;
 
