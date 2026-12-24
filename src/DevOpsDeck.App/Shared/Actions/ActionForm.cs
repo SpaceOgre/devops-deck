@@ -99,6 +99,12 @@ public abstract partial class ActionForm : ObservableObject
     /// </summary>
     public virtual string? ReviewText => null;
 
+    /// <summary>What the line beside the buttons says while the choices show and nothing is wrong with them (<c>2 fields changed</c>), or null.</summary>
+    protected virtual string? ChoicesText => null;
+
+    /// <summary>Esc: whether the form used it itself (it closed a list of its own), so the dialog stays open.</summary>
+    public virtual bool TakesEscape() => false;
+
     /// <summary>The dialog's title while reviewing, or null to keep the action's.</summary>
     public virtual string? ReviewTitle => null;
 
@@ -172,9 +178,9 @@ public abstract partial class ActionForm : ObservableObject
         && (ReviewText is null || IsReviewing)
         && (!HasDryRun || (State == DryRunState.Passed && string.Equals(_checkedDetails, Fingerprint, StringComparison.Ordinal)));
 
-    /// <summary>What has to happen before Confirm enables, or null when it is enabled: the line beside the buttons.</summary>
+    /// <summary>What has to happen before Confirm enables, or null when it is enabled: the line beside the buttons (<see cref="ChoicesText"/> on the choices).</summary>
     public string? ReadyText => Problem
-        ?? (ReviewText is not null && !IsReviewing ? null
+        ?? (ReviewText is not null && !IsReviewing ? ChoicesText
             : !HasDryRun || IsReady ? null
             : State switch
             {

@@ -39,7 +39,7 @@ public static class Disconnect
     }
 
     /// <summary>Disconnect as an action: the dialog names what goes, and the send is <see cref="ConnectionService.DisconnectAsync"/>, then the files for Claude.</summary>
-    public static ActionRequest Create(ConnectionService connection, ActiveConnection current, string? unsentPlan = null, HandoffFiles? handoff = null, KeptProfile? kept = null, ConnectionDrafts? drafts = null)
+    public static ActionRequest Create(ConnectionService connection, ActiveConnection current, UnsentDrafts? unsent = null, HandoffFiles? handoff = null, KeptProfile? kept = null, ConnectionDrafts? drafts = null)
     {
         ArgumentNullException.ThrowIfNull(connection);
         ArgumentNullException.ThrowIfNull(current);
@@ -49,9 +49,9 @@ public static class Disconnect
             + (InWords(drafts) is { } comments ? $" {char.ToUpperInvariant(comments[0])}{comments[1..]} on pull requests, never published, go too: this computer has the only copy." : string.Empty);
         return ActionRequest.ForLocalChoice(
             Title(current),
-            unsentPlan is null
+            unsent is not { Any: true }
                 ? description
-                : $"{description} Your plan is dropped too ({unsentPlan}).",
+                : $"{description} Your {unsent.Noun} {unsent.Is} dropped too ({unsent.Unsent}).",
             $"{current.Organization.Name} · {current.Project} · {current.Team}",
             "Disconnect",
             _ => SendAsync(connection, handoff, drafts),

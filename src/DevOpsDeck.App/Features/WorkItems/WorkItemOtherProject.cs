@@ -31,7 +31,7 @@ internal static class WorkItemOtherProject
 
     private static bool IsChange(string name) =>
         WorkItemActions.NextState.Is(name) || WorkItemActions.AssignToMe.Is(name) || WorkItemActions.MoveToSprint.Is(name)
-        || WorkItemActions.NewComment.Is(name) || WorkItemActions.Tags.Is(name)
+        || WorkItemActions.NewComment.Is(name) || WorkItemActions.Tags.Is(name) || WorkItemActions.Edit.Is(name)
         || name.StartsWith(WorkItemActions.StatePrefix, StringComparison.OrdinalIgnoreCase)
         || name.StartsWith(MoveWorkItemToSprint.ActionPrefix, StringComparison.OrdinalIgnoreCase);
 }

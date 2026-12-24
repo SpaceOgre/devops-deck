@@ -1,0 +1,72 @@
+# Edit a work item guide
+
+Shift+E, **Edit…** in the work item pane, the palette and `--action edit` open one form for a work item: title, assigned to,
+state, parent, tags, and those of description and acceptance criteria its type has. Read it before changing the form, what it
+sends or what it keeps. See also [Actions](actions.md) (the review step) and [quirks](quirks.md#quirks-found).
+
+## What must stay true
+
+- **Built from a read of its own.** `EditWorkItem.ReadAsync` reads the item again when the form opens, never what a list or
+  the pane holds; the revision tested is that read's. Then the type's fields, its states, the parents, the signed-in user.
+  Without the item or its type's fields the form does not open; the others only narrow it, with the reason.
+- **Only what the person changed is sent.** `EditedChanges` holds the changed fields against the item as read, and
+  `Operations` is the one place that turns them into a PATCH: `test /rev` first, then only those. A text whose line endings
+  alone differ is not changed (a text box writes its own), and a changed one keeps the endings it had. Nothing else is
+  normalised: a tab or a no-break space someone typed is a character.
+- **A long text can be typed in only when Azure DevOps marks it as Markdown, or it is empty** (`EditTextKind`). HTML, and text
+  without a mark, is shown with Open in browser and never sent: Markdown is for good. A changed text goes with its format.
+- **The form holds its own item.** Its id, connection and read are fixed when it opens, so a selection that moves changes
+  nothing; a choice made while it is still read opens nothing.
+- **Someone else's change is never written over unseen.** After any refusal with an answer the item is read again; another
+  revision is a conflict, whatever the refusal's words. Nothing is saved, the text stays, and **Show their change** lists every
+  field that differs (`OtherChange`), also those the form lacks. Only then does **Put my changes on the new version**
+  work; tags are added to and removed from theirs. A field both changed has **Use theirs**. A conflict at Save opens the same
+  form again. A text that became HTML meanwhile leaves the person's own to copy.
+- **Always reviewed, no Undo.** The review (`EditReview`) names each field, old to new, and a text's lines behind Show; a
+  completed or removed state, and a new tag, say what they mean. `validateOnly=true` checks it before Save. A rule's
+  refusal shows at the field its words name, else in the dialog.
+- **Sent once.** The PATCH is not repeated after a 503 (`PatchJsonPatchOnceAsync`). Without an answer the notice says it is not
+  known; Edit reads the item again and shows what is not saved.
+- **Typed text is kept** when the form closes, until the app closes: in memory, by organisation, project and item
+  (`WorkItemEditStore`, an [unsent draft](actions.md#actions)). Edit brings it back on the revision it was typed on, so a change
+  since then is a conflict to look at. The notice has Discard, the form Start over; closing the app, Disconnect and a switch ask.
+- **After a save** the pane shows the answer (`WorkItemEditing.ShowSaved`), so the list's one refresh reads nothing more for it.
+
+**Parents** are the open items of the backlog level above (`EditWorkItem.LevelOf`), read as for
+[New user story](work-items-sprints.md#new-user-story). The parent is off, with why, when the type is on no level, the links do
+not name one parent plainly, or it is in another project. People are Nobody, Me and those on the loaded items.
+
+## Requests
+
+| When | Requests |
+|---|---|
+| The form opens | the item (`workitemsbatch`), its type's fields, its states (cached a day), the signed-in user (once per connection), the team's areas and backlog settings (cached), the parents (WIQL and a batch) |
+| Review | one PATCH with `validateOnly=true`, after the project check every write makes |
+| Save | the same PATCH without it, then the list's refresh |
+| A refusal | the item once more, and its new parent when that is not listed |
+
+## Documented and assumed
+
+- Documented (Work Items - Update, 7.2-preview.3): `PATCH _apis/wit/workitems/{id}` with `validateOnly` and `$expand`; the
+  samples `test /rev`, `remove /relations/{index}` for a link, `add /fields/System.AssignedTo` with `""` to clear it, and
+  `add /multilineFieldsFormat/{field}` after the field's own operation (`"markdown"` there, `Markdown` in the blog below).
+- Documented (the blog "Markdown support arrives for work items", July 2025): the format operation works for any large text
+  field; a field once saved as Markdown cannot go back to HTML; the HTML to Markdown conversion is only in the web page.
+- Assumed: what an update without the format operation does to a field's format is not said, so every changed text names it,
+  also one that is Markdown already. `remove` empties a text, the tags and the assignee. A new parent is a `remove` and an
+  `add` of relations in one PATCH, and the index is the link's place in the batch read's `relations`. `$expand=all` brings
+  the format and the links in the answer (without them the pane waits for its next read). Every type has the title,
+  state, assignee and tags. How a failed `/rev` test is answered is not documented: the app reads the item again instead.
+  A rule's refusal names its field as "Rule Error for field X".
+- Not yet tried against Azure DevOps.
+
+## Fixtures and `--action`
+
+`make_backlog.py` writes the types' fields and the answers. A title with "Refused" on 4101 shows a rule's refusal; 4101 has
+Markdown texts, 4110 HTML ones, 4120 an unmarked one. After `edit`: `title:<text>`, `state:<name>`, `assignee:<name>`,
+`parent:<id>` (0 for none), `add-tag:<tag>`, `remove-tag:<tag>`, `description:<text>`, `acceptance:<text>` (`\n` for a line
+break), `preview`, `review`, `show` (a text's lines), `back`, `check`, `show-theirs`, `keep-mine`. None of them saves.
+
+What must change together: `EditWorkItem*.cs`, `Edited*.cs`, `EditReview*.cs`, `OtherChange`, `TextChanges`, `WorkItemEditing`,
+`WorkItemEditStore`, `WorkItemsClient.EditAsync` / `ValidateEditAsync`, and `EditWorkItemTests`, `EditedChangesTests`,
+`EditWorkItemWindowTests`.

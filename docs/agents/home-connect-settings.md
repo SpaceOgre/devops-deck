@@ -153,7 +153,7 @@ this computer, and leaving. Opening the page sends nothing.
     project and team (`KeptProfile.Align`), and so is an unapplied draft of it; with a removed profile its draft goes too.
   - `ConnectionSwitcher.SwitchAsync(project, team, keepProfile)` saves it with the same token and stored lists, and the
     notice offers **Undo**, unless something was lost: a removed profile or a dropped plan, which the notice names. With an
-    unsent plan it asks "Discard your plan and switch?" first; when a profile goes too, the keyboard starts on "Keep the plan".
+    unsent plan or [work item edits](edit-work-item.md) it asks "Discard your plan and switch?" first; when a profile goes too, the keyboard starts on "Keep the plan".
   - The keyboard starts in the project box, and Enter there never presses Change. The buttons stay in view in the least window; what is between them and the title scrolls.
   - Projects that cannot be read, or a project without a team the token can see, say so in the dialog; Change stays off.
 - **Replace…** (`ReplaceTokenPrompt`, `ReplaceTokenViewModel`, `ReplaceTokenOverlay`; `--action token:replace`): the new

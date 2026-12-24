@@ -274,6 +274,8 @@ def upsert_items():
 
 NEW_ID = 4301
 PARENTS = [4090]
+# The story whose Edit is refused with "Refused" in its title.
+EDITED = 4101
 
 
 def write_new_story():
@@ -289,6 +291,20 @@ def write_new_story():
                {"$id": "1", "message": "TF401320: Rule Error for field Value Area. Error code: Required, InvalidEmpty.",
                 "typeKey": "RuleValidationException"})
     write_json(WORKITEMS / "reordered.json", {"count": 1, "value": [{"id": NEW_ID, "order": 1.0}]})
+
+
+def write_edit():
+    """The fields of the types that Edit on a work item reads and New does not: no acceptance criteria."""
+    for name, extra in (("task", []), ("bug", [("Microsoft.VSTS.TCM.ReproSteps", "Repro Steps")])):
+        fields = [("System.Title", "Title"), ("System.Description", "Description"), ("System.AreaPath", "Area Path"), *extra]
+        write_json(WORKITEMS / f"type-{name}-fields.json",
+                   {"count": len(fields), "value": [{"referenceName": r, "name": n} for r, n in fields]})
+
+
+    # The check of a title with "Refused" in it: a rule's own words, which name the field.
+    write_json(WORKITEMS / "edit-refused.json",
+               {"$id": "1", "message": "TF401320: Rule Error for field Title. Error code: HasValues, LimitedToValues, InvalidNotOldValue.",
+                "typeKey": "RuleValidationException"})
 
 
 def write_levels():
@@ -328,6 +344,8 @@ def level_lines():
             # The parents a new item of the level below may have: this level's open items.
             lines.append(f'    {{ {post}, "query": "$top=201", "body": ["IN (\\\\u0027{kind}\\\\u0027)", "ORDER BY [System.ChangedDate] DESC"], "file": "workitems/wiql-level-{name}.json" }},')
     lines += [
+        f'    {{ "path": "{types}/Task/fields", "file": "workitems/type-task-fields.json" }},',
+        f'    {{ "path": "{types}/Bug/fields", "file": "workitems/type-bug-fields.json" }},',
         f'    {{ "path": "{types}/Idea", "file": "workitems/type-idea.json" }},',
         f'    {{ "path": "{types}/Idea/states", "file": "workitems/states-idea.json" }},',
         f'    {{ "path": "{types}/Epic", "file": "workitems/type-epic.json" }},',
@@ -359,6 +377,8 @@ def write_manifest(known_patches):
         f'    {{ "method": "PATCH", "path": "{PROJECT}/{TEAM}/_apis/work/workitemsorder", "file": "workitems/reordered.json" }},',
     ]
     lines += level_lines()
+    lines.append(f'    {{ "method": "PATCH", "path": "_apis/wit/workitems/{EDITED}", "query": "validateOnly=true", "body": ["Refused"], '
+                 f'"file": "workitems/edit-refused.json", "status": 400 }},')
     for sprint in sprint_ids():
         lines.append(f'    {{ "method": "PATCH", "path": "{PROJECT}/{TEAM}/_apis/work/iterations/{sprint}/workitemsorder", '
                      f'"file": "workitems/reordered.json" }},')
@@ -366,7 +386,9 @@ def write_manifest(known_patches):
         lines.append(f'    {{ "method": "POST", "path": "{PROJECT}/_apis/wit/wiql", "query": "$top=201", '
                      f'"body": ["[System.Parent] = {story}"], "file": "workitems/wiql-children-{story}.json" }},')
     every = {**CHILDREN, **FINISHED_CHILDREN}
-    moved = sorted({*STORY_ORDER, *FINISHED_ORDER, *(c for cs in every.values() for c in cs)} - known_patches)
+    # Moved in the backlog, or (the levels' items) saved from Edit.
+    levels = {i for _, _, placed, unplaced, finished in LEVELS for i in placed + unplaced + finished}
+    moved = sorted({*STORY_ORDER, *FINISHED_ORDER, *levels, *(c for cs in every.values() for c in cs)} - known_patches)
     for wid in moved:
         lines.append(f'    {{ "method": "PATCH", "path": "_apis/wit/workitems/{wid}", "file": "workitems/updated.json" }},')
     lines.append(END)
@@ -417,6 +439,7 @@ def main():
         write_json(WORKITEMS / f"wiql-children-{story}.json", wiql(CHILDREN.get(story, [])))
     write_new_story()
     write_levels()
+    write_edit()
     write_manifest(patched_elsewhere())
 
 

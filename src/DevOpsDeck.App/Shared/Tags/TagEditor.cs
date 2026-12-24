@@ -33,6 +33,19 @@ public sealed record TagTarget
     /// <summary>The merge queue's priority label, which Make priority and Remove priority own; null when there is none here.</summary>
     public string? PriorityLabel { get; init; }
 
+    /// <summary>
+    /// Told the tags as they were chosen, and the one of them no tag of the project has (else null), by a form that sends
+    /// them later with its other fields: the editor then sends nothing itself. Null for a pane, whose <see cref="Add"/>, <see cref="Remove"/> and <see cref="Create"/> send at once.
+    /// </summary>
+    public Action<IReadOnlyList<string>, string?>? Choose { get; init; }
+
+    /// <summary>The target of a form's tags (<see cref="Choose"/>).</summary>
+    public static TagTarget ForForm(string key, string words, IReadOnlyList<string> tags, Func<IEnumerable<string>> seen, Action<IReadOnlyList<string>, string?> choose)
+    {
+        static ActionRequest Never(string tag) => throw new InvalidOperationException("A form's tags are sent by the form.");
+        return new TagTarget { Key = key, Words = words, Noun = "work item", Tags = tags, Seen = seen, Choose = choose, Add = Never, Remove = Never, Create = Never };
+    }
+
     /// <summary>The action that adds an existing tag (direct).</summary>
     public required Func<string, ActionRequest> Add { get; init; }
 
@@ -116,6 +129,13 @@ public sealed partial class TagEditor : ObservableObject
 
     private const string AddHint = "Add a tag (Shift+T)";
 
+    /// <summary>Whether Shift+T opens the picker here: in a pane, not in a form's dialog, which takes no pane keys.</summary>
+    [ObservableProperty]
+    public partial bool HasShortcut { get; private set; } = true;
+
+    /// <summary>What the create row says it does with a new tag.</summary>
+    public string CreateNote => HasShortcut ? "asks first" : "created when you save";
+
     /// <summary>Why tags cannot change (a completed pull request), or null.</summary>
     public string? UnavailableReason { get; private set; }
 
@@ -170,7 +190,9 @@ public sealed partial class TagEditor : ObservableObject
         OnPropertyChanged(nameof(UnavailableReason));
         CanEdit = target is not null && unavailableReason is null;
         IsAddShown = CanEdit || target?.TagsUnknown == true;
-        AddToolTip = CanEdit ? AddHint : unavailableReason ?? AddHint;
+        HasShortcut = target?.Choose is null;
+        OnPropertyChanged(nameof(CreateNote));
+        AddToolTip = !HasShortcut ? "Add a tag" : CanEdit ? AddHint : unavailableReason ?? AddHint;
         IsShown = target is not null && (IsAddShown || target.Tags.Count > 0);
         var chipsOf = target is null ? null : $"{target.Key}\n{CanEdit}\n{target.PriorityLabel}\n{string.Join('\n', target.Tags)}";
         if (chipsOf != _chipsOf)
@@ -390,6 +412,12 @@ public sealed partial class TagEditor : ObservableObject
         {
             if (CanEdit && _target is { } now)
             {
+                if (now.Choose is { } choose)
+                {
+                    choose([.. now.Tags.Where(t => !TagNames.Same(t, tag))], null);
+                    return;
+                }
+
                 Sending = _actions.RunAsync(now.Remove(tag));
             }
         }))
@@ -423,6 +451,17 @@ public sealed partial class TagEditor : ObservableObject
         // Any close that nobody asked for sends nothing.
         if (!_committing || target is null)
         {
+            return;
+        }
+
+        if (target.Choose is { } choose)
+        {
+            string[] added = [.. ticked, .. create is null ? Array.Empty<string>() : [create]];
+            if (added.Length > 0)
+            {
+                choose([.. target.Tags, .. added.Where(t => !TagNames.Contains(target.Tags, t))], create);
+            }
+
             return;
         }
 

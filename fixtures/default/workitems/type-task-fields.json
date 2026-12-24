@@ -1,0 +1,17 @@
+{
+  "count": 3,
+  "value": [
+    {
+      "referenceName": "System.Title",
+      "name": "Title"
+    },
+    {
+      "referenceName": "System.Description",
+      "name": "Description"
+    },
+    {
+      "referenceName": "System.AreaPath",
+      "name": "Area Path"
+    }
+  ]
+}

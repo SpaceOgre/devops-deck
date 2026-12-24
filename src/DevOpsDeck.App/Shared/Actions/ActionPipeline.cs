@@ -761,7 +761,7 @@ public sealed partial class ActionPipeline : ObservableObject
     public Func<bool>? IsComposing { get; set; }
 
     /// <summary>
-    /// Esc: nothing while an input method composes (the key is its own), else closes the list of suggested people when it is open, else cancels the dialog. The window binds the key to
+    /// Esc: nothing while an input method composes (the key is its own), else closes the list of suggested people or the form's own when one is open, else cancels the dialog. The window binds the key to
     /// this: a key binding runs before the key reaches the box, so the box could not keep it from the dialog.
     /// </summary>
     [RelayCommand(CanExecute = nameof(IsConfirming))]
@@ -776,7 +776,7 @@ public sealed partial class ActionPipeline : ObservableObject
         {
             suggestions.Dismiss();
         }
-        else
+        else if (Pending?.Form?.TakesEscape() != true)
         {
             Cancel();
         }

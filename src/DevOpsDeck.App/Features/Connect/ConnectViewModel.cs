@@ -478,10 +478,7 @@ public sealed partial class ConnectViewModel : ObservableObject, IActionPage, IL
         Token = string.Empty;
 
         // Only now: a save that failed leaves the plan as it was.
-        foreach (var draft in lost)
-        {
-            draft.Discard();
-        }
+        lost.Discard();
 
         if (isOtherPerson && !await ClearListsAsync())
         {

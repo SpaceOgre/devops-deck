@@ -1,7 +1,7 @@
 namespace DevOpsDeck.App.Shared.Actions;
 
 /// <summary>
-/// Work the user planned and has not sent, kept by a slice while the app runs (the Plan view's draft). The window asks
+/// Work the user planned and has not sent, kept by a slice while the app runs (the Plan view's draft, a work item's edits). The window asks
 /// before the app closes, and Connect asks before a change of project drops it; neither ever sends it.
 /// </summary>
 public interface IUnsentDraft
@@ -9,11 +9,14 @@ public interface IUnsentDraft
     /// <summary>What is not sent, in words (<c>4 stories moved, nothing sent yet</c>), or null when there is nothing.</summary>
     string? Unsent { get; }
 
-    /// <summary>The page that shows it.</summary>
-    string PageKey { get; }
+    /// <summary>What a question calls it, without "your" or "the": <c>plan</c>, <c>work item edits</c>.</summary>
+    string Noun { get; }
+
+    /// <summary>The page that shows it; null when it is on no page of its own.</summary>
+    string? PageKey { get; }
 
     /// <summary>The <c>StartAction</c> name that shows it on its page.</summary>
-    string ShowAction { get; }
+    string? ShowAction { get; }
 
     /// <summary>Whether it belongs to this organisation, project and team.</summary>
     bool BelongsTo(Uri organization, Guid projectId, Guid teamId);

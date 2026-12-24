@@ -1,0 +1,204 @@
+using System.Net;
+using System.Text.Json.Nodes;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.VisualTree;
+using DevOpsDeck.App.Features.WorkItems;
+using DevOpsDeck.App.Shared.Design.Controls;
+using DevOpsDeck.App.Shell;
+using DevOpsDeck.App.Tests.Support;
+using DevOpsDeck.App.UiTests.Support;
+
+namespace DevOpsDeck.App.UiTests.Features.WorkItems;
+
+/// <summary>
+/// Edit in the real window: Shift+E and the title's focus, what Esc closes, that drawing a text changes nothing in it, and
+/// the form, its review and someone else's change inside the window from wide to narrow and at the minimum height.
+/// </summary>
+public class EditWorkItemWindowTests
+{
+    // What a text box could change by itself: both line endings, a tab, a space that does not break, a trailing blank line.
+    private const string Odd = "One\r\nTwo\twith a tab\r\n\r\nThree\u00A0and four  \r\n- five\r\n";
+
+    private static readonly string[] _open = ["view:sprints", "scope:everyone", "select-work-item:4101", "focus:list"];
+
+    [Test]
+    public async Task Shift_E_opens_it_on_the_title_and_drawing_the_texts_changes_nothing()
+    {
+        var problems = await ShellWindow.RunAsync(async (window, shell, _, found) =>
+        {
+            await StartAsync(window, shell, _open);
+            Keys.Press(window, Key.E, RawInputModifiers.Shift);
+            await SettleAsync(window, shell);
+            if (shell.Services.Actions.PendingForm is not EditWorkItemForm form)
+            {
+                found.Add($"Shift+E opened nothing; focus on {Keys.Describe(window.FocusManager?.GetFocusedElement())}");
+                return;
+            }
+
+            if (window.FocusManager?.GetFocusedElement() is not TextBox { Name: "TitleBox" })
+            {
+                found.Add($"The title is not focused: {Keys.Describe(window.FocusManager?.GetFocusedElement())}");
+            }
+
+            // Every text drawn, focused, previewed and back.
+            foreach (var box in window.GetVisualDescendants().OfType<EditWorkItemFormView>().Single().GetVisualDescendants().OfType<TextBox>().Where(b => b.IsEffectivelyVisible).ToList())
+            {
+                box.Focus(NavigationMethod.Tab);
+                await SettleAsync(window, shell);
+            }
+
+            foreach (var text in form.Texts)
+            {
+                text.IsPreviewing = true;
+                await SettleAsync(window, shell);
+                text.IsPreviewing = false;
+                await SettleAsync(window, shell);
+            }
+
+            if (form.Changes.Count != 0)
+            {
+                found.Add($"Drawing changed {string.Join(", ", form.Changes.Fields)}");
+            }
+
+            // Esc closes the tag picker first, then the form.
+            form.Tags.Open();
+            await SettleAsync(window, shell);
+            Keys.Press(window, Key.Escape, RawInputModifiers.None);
+            await SettleAsync(window, shell);
+            if (form.Tags.IsPickerOpen || shell.Services.Actions.PendingForm != form)
+            {
+                found.Add("Esc did not close the tag picker alone");
+            }
+
+            Keys.Press(window, Key.Escape, RawInputModifiers.None);
+            await SettleAsync(window, shell);
+            if (shell.Services.Actions.Pending is not null)
+            {
+                found.Add("Esc did not close the form");
+            }
+        }, fixtures => fixtures.Capture.MapBody = (uri, body) => WithItem(uri, body, item => item["fields"]!["System.Description"] = Odd));
+
+        await Assert.That(problems).IsEmpty();
+    }
+
+    [Test]
+    [Arguments(900d)]
+    [Arguments(0d)]
+    public async Task The_form_its_review_and_their_change_stay_in_the_window_from_wide_to_narrow(double height)
+    {
+        DefaultFixtures? over = null;
+        var problems = await ShellWindow.RunAsync(async (window, shell, _, found) =>
+        {
+            await StartAsync(window, shell, [.. _open, "edit", "title:A story with a long title that has to wrap or scroll in a narrow window"]);
+            await SweepAsync(window, height, "the form", found);
+            await StartAsync(window, shell, ["description:One\\nTwo\\nThree", "review", "show"]);
+            await SweepAsync(window, height, "the review", found);
+
+            over!.Capture.MapBody = (uri, body) => WithItem(uri, body, item =>
+            {
+                item["rev"] = 10;
+                item["fields"]!["System.Title"] = "The title someone else gave it, which is a long one too";
+                item["fields"]!["System.Description"] = "Their text";
+            });
+            over.Capture.Status = (method, _) => method == "PATCH" ? HttpStatusCode.Conflict : null;
+            await StartAsync(window, shell, ["check", "show-theirs"]);
+            if (shell.Services.Actions.PendingForm is not EditWorkItemForm { IsShowingTheirs: true, IsChoosing: true })
+            {
+                found.Add("their change is not shown");
+            }
+
+            await SweepAsync(window, height, "their change", found);
+        }, fixtures => over = fixtures);
+
+        await Assert.That(problems).IsEmpty();
+    }
+
+    private static async Task SweepAsync(MainWindow window, double height, string what, List<string> found)
+    {
+        var at = height > 0 ? height : LayoutWidths.Token("Size.Window.MinHeight");
+        foreach (var width in LayoutWidths.NamedOnly((int)LayoutWidths.Token("Size.Window.MinWidth"), 1440))
+        {
+            window.Width = width;
+            window.Height = at;
+            await Layouts.SettleAsync(window);
+            Check(window, $"{what} at {width} x {at}", found);
+        }
+    }
+
+    // The dialog and its buttons inside the window, and nothing of the form wider than its place.
+    private static void Check(Window window, string what, List<string> found)
+    {
+        if (window.GetVisualDescendants().OfType<ConfirmDialog>().FirstOrDefault(d => d.IsEffectivelyVisible) is not { } dialog)
+        {
+            found.Add($"{what}: no dialog shown");
+            return;
+        }
+
+        var parts = dialog.GetVisualDescendants().OfType<Control>().ToList();
+        foreach (var control in parts.OfType<Button>().Where(b => b.IsEffectivelyVisible && (b.Name == ConfirmDialog.PrimaryPart || b.Content is "Cancel" or "Back")).Cast<Control>()
+            .Append(parts.First(c => c.Name == ConfirmDialog.TitlePart)).Append(dialog))
+        {
+            var origin = control.TranslatePoint(default, window) ?? default;
+            if (origin.X < -0.5 || origin.Y < -0.5 || origin.X + control.Bounds.Width > window.Width + 0.5 || origin.Y + control.Bounds.Height > window.Height + 0.5)
+            {
+                found.Add($"{what}: {control.GetType().Name} {control.Name} leaves the window");
+            }
+        }
+
+        var view = parts.OfType<EditWorkItemFormView>().Single();
+        foreach (var control in view.GetVisualDescendants().OfType<Control>().Where(c => c.IsEffectivelyVisible && c is TextBox or ComboBox or SearchPicker or Button or TextBlock))
+        {
+            // What scrolls inside its own box may be wider than it.
+            if (control.GetVisualAncestors().TakeWhile(a => a != view).Any(a => a is ScrollViewer or TextBox))
+            {
+                continue;
+            }
+
+            var left = control.TranslatePoint(default, view)?.X ?? 0;
+            if (left < -0.5 || left + control.Bounds.Width > view.Bounds.Width + 0.5)
+            {
+                found.Add($"{what}: {Keys.Describe(control)} is wider than the form");
+            }
+        }
+    }
+
+    private static async Task StartAsync(MainWindow window, MainWindowViewModel shell, IEnumerable<string> actions)
+    {
+        if (shell.CurrentPage?.GetType().Name != "SprintsViewModel")
+        {
+            shell.NavigateTo("sprints");
+            await SettleAsync(window, shell);
+        }
+
+        foreach (var action in actions)
+        {
+            shell.StartAction(action);
+            await SettleAsync(window, shell);
+        }
+    }
+
+    private static async Task SettleAsync(MainWindow window, MainWindowViewModel shell)
+    {
+        await shell.WhenIdleAsync();
+        await Layouts.SettleAsync(window);
+    }
+
+    private static string WithItem(string uri, string body, Action<JsonNode> change)
+    {
+        if (!uri.Contains("workitemsbatch", StringComparison.Ordinal))
+        {
+            return body;
+        }
+
+        var read = JsonNode.Parse(body)!;
+        foreach (var item in read["value"]!.AsArray().Where(i => i!["id"]!.GetValue<int>() == 4101 && i["fields"]!["System.Title"] is not null))
+        {
+            change(item!);
+        }
+
+        return read.ToJsonString();
+    }
+}

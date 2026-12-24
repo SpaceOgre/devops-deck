@@ -781,9 +781,11 @@ public class ConnectViewModelTests
 
         public string? Unsent => "1 story moved, nothing sent yet";
 
-        public string PageKey => "sprints";
+        public string Noun => "plan";
 
-        public string ShowAction => "view:plan";
+        public string? PageKey => "sprints";
+
+        public string? ShowAction => "view:plan";
 
         public bool BelongsTo(Uri organization, Guid projectId, Guid teamId) => false;
 

@@ -43,7 +43,7 @@ public class OtherProjectTests
         await Assert.That(detail.Environments.IsShown).IsFalse();
         await Assert.That(detail.TagEditing.CanEdit).IsFalse();
         await Assert.That(detail.TagEditing.UnavailableReason).IsEqualTo(Why);
-        foreach (var action in new[] { detail.NextStateAction, detail.AssignToMeAction, detail.MoveToSprintAction, detail.NewCommentAction })
+        foreach (var action in new[] { detail.NextStateAction, detail.AssignToMeAction, detail.MoveToSprintAction, detail.EditAction, detail.NewCommentAction })
         {
             await Assert.That(action.CanRun).IsFalse();
             await Assert.That(action.UnavailableReason).IsEqualTo(Why);
@@ -89,6 +89,7 @@ public class OtherProjectTests
     [Arguments("assign-to-me")]
     [Arguments("new-comment")]
     [Arguments("tags")]
+    [Arguments("edit")]
     [Arguments("state:Closed")]
     [Arguments("move-to-sprint:Sprint 24")]
     public async Task A_key_or_palette_command_that_would_change_it_says_why_and_sends_nothing(string name)

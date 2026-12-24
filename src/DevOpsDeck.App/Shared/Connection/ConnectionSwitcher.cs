@@ -69,34 +69,34 @@ public sealed class ConnectionSwitcher(ConnectionService connection, ActionPipel
     public static ConnectOption? DefaultTeam(IReadOnlyList<ConnectOption> teams, string project, string? wanted = null) =>
         Find(teams, wanted) ?? Find(teams, $"{project} Team") ?? (teams.Count > 0 ? teams[0] : null);
 
-    /// <summary>The unsent plans that do not belong to this project and team.</summary>
-    public IReadOnlyList<IUnsentDraft> LostDrafts(Uri organization, Guid projectId, Guid teamId) =>
-        [.. _drafts.Where(d => d.Unsent is not null && !d.BelongsTo(organization, projectId, teamId))];
+    /// <summary>The unsent work (a plan, work item edits) that does not belong to this project and team.</summary>
+    public UnsentDrafts LostDrafts(Uri organization, Guid projectId, Guid teamId) =>
+        UnsentDrafts.Of(_drafts.Where(d => !d.BelongsTo(organization, projectId, teamId)));
 
     /// <summary>
     /// Asks before <paramref name="lost"/> are dropped (by the caller, once the switch is saved); true without any. A plan
     /// made for another project or team cannot be kept. When a team profile goes too (<paramref name="losesProfile"/>), the
     /// keyboard starts on "Keep the plan".
     /// </summary>
-    public async Task<bool> MayDropAsync(IReadOnlyList<IUnsentDraft> lost, bool losesProfile)
+    public async Task<bool> MayDropAsync(UnsentDrafts lost, bool losesProfile)
     {
         ArgumentNullException.ThrowIfNull(lost);
-        if (lost.Count == 0)
+        if (!lost.Any)
         {
             return true;
         }
 
         return await _actions.RunAsync(ActionRequest.ForLocalChoice(
-            "Discard your plan and switch?",
-            "Your plan belongs to the current project and team: switching drops it. Cancel keeps it and switches nothing. Nothing is sent to Azure DevOps.",
-            $"{lost[0].Unsent}.",
+            $"Discard your {lost.Noun} and switch?",
+            $"Your {lost.Noun} belong{lost.S} to the current project and team: switching drops {lost.It}. Cancel keeps {lost.It} and switches nothing. Nothing is sent to Azure DevOps.",
+            $"{lost.Unsent}.",
             "Discard and switch",
             _ => Task.CompletedTask,
             "Switching…",
-            "The plan is dropped once the switch is saved.") with
+            $"The {lost.Noun} {lost.Is} dropped once the switch is saved.") with
         {
             IsDestructive = true,
-            CancelText = "Keep the plan",
+            CancelText = lost.KeepText,
             StartsOnCancel = losesProfile,
         }) == ActionOutcome.Sent;
     }
@@ -131,14 +131,14 @@ public sealed class ConnectionSwitcher(ConnectionService connection, ActionPipel
             return false;
         }
 
-        Drop(lost);
+        lost.Discard();
         var text = project.Id == current.ProjectId ? $"Now {team.Name}." : $"Now {project.Name}, {team.Name}.";
-        if (lost.Count > 0 || losesProfile)
+        if (lost.Any || losesProfile)
         {
-            var gone = (lost.Count > 0, losesProfile) switch
+            var gone = (lost.Any, losesProfile) switch
             {
-                (true, true) => "Your plan was dropped and the team profile was removed.",
-                (true, false) => "Your plan was dropped.",
+                (true, true) => $"Your {lost.Noun} {lost.Was} dropped and the team profile was removed.",
+                (true, false) => $"Your {lost.Noun} {lost.Was} dropped.",
                 _ => "The team profile was removed.",
             };
             _actions.ReportSuccess($"{text} {gone}");
@@ -196,7 +196,7 @@ public sealed class ConnectionSwitcher(ConnectionService connection, ActionPipel
             return false;
         }
 
-        Drop(lost);
+        lost.Discard();
         var switched = project.Id != current.ProjectId || team.Id != current.TeamId ? $" Now {project.Name}, {team.Name}." : string.Empty;
         _actions.ReportSuccess($"Applied {name}.{switched} {ConnectionProfileText.Summary(profile.ConnectionProfile)}{(note is null ? string.Empty : $" {note}")}");
         return true;
@@ -222,14 +222,6 @@ public sealed class ConnectionSwitcher(ConnectionService connection, ActionPipel
 
     private static bool IsOther(string? wanted, string current) =>
         wanted is not null && !string.Equals(wanted, current, StringComparison.OrdinalIgnoreCase);
-
-    private static void Drop(IReadOnlyList<IUnsentDraft> lost)
-    {
-        foreach (var draft in lost)
-        {
-            draft.Discard();
-        }
-    }
 
     // The saved organisation and token: the same organisation keeps its stored lists.
     private async Task<bool> SaveAsync(ActiveConnection current, ConnectOption project, ConnectOption team, ConnectionProfile profile, string? document)
