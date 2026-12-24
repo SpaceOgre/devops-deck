@@ -86,12 +86,14 @@ What is not said here is as in the version's: the commit, its build, the message
 - **Repository**: any of the project's that is not disabled, read once for the whole app (`ProjectRepositories`). Another one
   clears everything chosen in the one before it, but the name and the message.
 - **Branch**: the default one first, then by name. No branch is known to be a release's here.
+- **A repository or branch that another one begins with** (`app` beside `app-web`) counts once typing pauses.
 - **Name**: typed. No form is suggested or missed: the app knows no team's rule for such names. Without regard to capitals, one that
   exists is not allowed.
 - **The commit it was opened for is meant itself** (`TagCommitPicker.Want`): when its branch has moved on nothing asks again.
   When it is not on the branch, none is chosen and the dialog says so; the newest is never taken in its place.
 - **What it starts** is told by the last tags named like it (`TagsAlike`): the same beginning up to the first digit, or up to
-  the last separator. It is read when typing pauses, once for each kind of name.
+  the last separator. It is read when typing pauses, once for each kind of name. Until it is read nothing is said of what the
+  kind before started or deploys: "Reading what the tag may start…".
 - **What it deploys** (`TagReads.DeploysElsewhereAsync`): the profile does not say which repository a target is built from, so
   the definition of each pipeline that deploys tags is read. When all of them build other repositories, no target is
   listed. When one builds this repository or cannot be read, or this is the repository the versions are of, it is as for a
@@ -107,12 +109,12 @@ token create and manage repositories. The app never needs it and cannot see whet
 
 - A version's box starts with "Version 2.9.0" (any other tag's is empty) and follows the version until it is edited.
 - At most 4,000 characters, the app's own limit: a longer one is said, never cut. Its lines are sent with `\n`.
-- **Refused** (403 that does not name a permission; the scope is then the likely reason, and said so): the dialog opens again with everything as it was, says why, and
+- **Refused** (403 or 401 that does not name a permission; the scope is then the likely reason, and said so: the dialog read with the same token right before, so the token itself is accepted): the dialog opens again with everything as it was, says why, and
   has **Create without the message** as a button of its own, off with its reason while the dialog's own button is off. The
   message stays in its box until the tag without it is created (`ActionForm.AsksAgain`,
   [Actions](actions.md#a-form-that-asks-again)). The refusal is kept with the token's other seen writes, and the box then
-  starts empty with a line that says why.
-- **A token that is not accepted** (401) says nothing about a scope: it is said as such, and nothing is kept.
+  starts empty with a line that says why, in the project it was refused in only.
+- **A tag without a message** that is answered with 401 says nothing about a scope: it is said as such, and nothing is kept.
 - **A missing permission** ("Create tag" of the repository) is told apart (`CreateGitTag.IsPermission`, and the plain
   tag's `updateStatus`): no scope helps, so it is never kept as a refused scope.
 
@@ -142,7 +144,7 @@ A version's dialog:
 |---|---|
 | Before the dialog | none |
 | It opens | tags, branches, commits, the branch's runs, the runs of the newest version's tag (5; one or two more when it has no deploy), then what is in it: the commits in batches, and the work items' link query and titles |
-| The tag may deploy one of the profile's targets | the deployment lists, when they were last read over a minute ago |
+| The tag may deploy one of the profile's targets | the deployment lists, when typing pauses and they were last read over a minute ago. The dialog holds them from the first time until it closes (`ITagDeploys`), so they are also polled as for a page that is not shown |
 | Another branch | commits, its runs, what is in it; whether the commit the person picked is on it, when it is not among those read |
 | Another commit | what is in it (none for one that is the version before itself); a pasted id: the commit, and whether it is on the branch |
 | Create | the deployments again (production only), the last tags' runs when they could not be read, tags, the branch, whether the commit is on it (only when it is not the newest), the write, the tag |
@@ -162,7 +164,7 @@ Read on Learn 2026-12-24 (REST 7.1); nothing was tried.
 - Documented: Annotated Tags - Create needs `vso.code_manage`, Refs - Update Refs `vso.code_write`. Refs - Update Refs answers
   200 also when it refuses, with `success` and `updateStatus` for each ref.
 - Assumed: that Annotated Tags - Create refuses a name that exists, and never moves it. The name is looked up right before.
-- Assumed: that it refuses a token without the scope with 403. Such an answer that names no permission
+- Not known: whether it refuses a token without the scope with 403 or with 401; both are taken alike. Such an answer that names no permission
   (`TF401027`, a `NeedsPermission` type) is taken as most likely the scope's.
 - Assumed: that Commits - Get finds a commit by the first 7 or more digits of its id; one that is not found or not unique
   is said so.

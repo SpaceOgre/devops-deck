@@ -468,7 +468,7 @@ restart. Another project or team keeps it; a new token, Clear stored lists and D
 - any success ends a kept refusal of its scope, also one that proves nothing (below).
 - a success is kept unless the entry has `ProvesOnSuccess: false` (comments, likes and thread status, which another
   scope also allows; answering an approval, for which the documentation names two scopes).
-- only a 403 on the write itself is kept as refused; not a 403 on a read before it, not a 401 (about the token), and
+- only a 403 on the write itself is kept as refused; not a 403 on a read before it, not a 401 (about the token; but for a tag's message, `Reads401AsRefused`), and
   not when part of the write was accepted (`ActionFailedException.PartWay`).
 - dropped when the token or connection changed while the write ran; deleted on Disconnect, a changed token and Clear
   cached data.

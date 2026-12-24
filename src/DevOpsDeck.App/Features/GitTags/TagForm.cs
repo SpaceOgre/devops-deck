@@ -40,6 +40,7 @@ public sealed record TagFormContext(
 public abstract partial class TagForm : ActionForm, IDisposable
 {
     private readonly TagFormContext _context;
+    private readonly ITagDeploys _targets;
     private readonly SelectionLoad _started = new();
     private readonly SelectionLoad _deploys = new();
     private IReadOnlyList<string> _earlier = [];
@@ -61,6 +62,7 @@ public abstract partial class TagForm : ActionForm, IDisposable
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
         (Reads, RepositoryName) = (context.Reads, context.RepositoryName);
+        _targets = context.Targets.TagDeploysOf(Reads.Connection);
         (Branch, Commit) = FieldsOf(startBranch);
         _started.PropertyChanged += (_, _) => Shown();
         _deploys.PropertyChanged += (_, _) => Shown();
@@ -107,7 +109,12 @@ public abstract partial class TagForm : ActionForm, IDisposable
         get
         {
             const string General = "Pipelines that start on a new tag will start.";
-            if (_startedRuns is not { } started || _started.IsLoading)
+            if (_started.IsLoading || _deploys.IsLoading)
+            {
+                return $"{General} {ReadingStarts}";
+            }
+
+            if (_startedRuns is not { } started)
             {
                 return General;
             }
@@ -140,6 +147,8 @@ public abstract partial class TagForm : ActionForm, IDisposable
     public NewTag? NewTag => Commit.Chosen is { } commit && Branch.Branch is not null && GitTagNames.Problem(TagName) is null
         ? new(TagName, commit.Id, SentMessage)
         : null;
+
+    private const string ReadingStarts = "Reading what the tag may start…";
 
     private string SentMessage => _withoutMessage ? string.Empty : NewTag.Clean(Message);
 
@@ -248,7 +257,7 @@ public abstract partial class TagForm : ActionForm, IDisposable
         ?? NameProblem
         ?? MessageProblem
         ?? _deploys.Error
-        ?? (_startedRuns is null || _started.IsLoading || _deploysOf != DeploysKey ? "Reading what the tag may start…" : null);
+        ?? (_startedRuns is null || _started.IsLoading || _deploysOf != DeploysKey ? ReadingStarts : null);
 
     private string? MessageProblem => SentMessage.Length is var length && length > NewTag.MaxMessage
         ? string.Create(CultureInfo.InvariantCulture, $"The message has {length:N0} characters, and it may have {NewTag.MaxMessage:N0}: shorten it.")
@@ -291,13 +300,19 @@ public abstract partial class TagForm : ActionForm, IDisposable
     /// <summary>The message a kind of tag starts with; empty for none.</summary>
     protected virtual string SuggestedMessage => string.Empty;
 
-    /// <summary>After the name changed: its message, and what is compared with it.</summary>
-    protected void NameChanged()
+    /// <summary>Whether the name is being set by <see cref="Fill"/>: not typed, so nothing more of it is waited for.</summary>
+    protected bool IsFilling { get; set; }
+
+    /// <summary>How long to wait for more of a name.</summary>
+    protected TimeSpan TypingPause => IsFilling ? TimeSpan.Zero : TagCommitPicker.Pause;
+
+    /// <summary>After the name changed: its message, and what is compared with it, after <paramref name="pause"/> while it is typed.</summary>
+    protected void NameChanged(TimeSpan pause = default)
     {
         if (_isBuilt)
         {
             SuggestMessage();
-            ReadDeploys();
+            ReadDeploys(pause);
             Shown();
         }
     }
@@ -307,6 +322,10 @@ public abstract partial class TagForm : ActionForm, IDisposable
     {
         var reads = Reads;
         _earlier = earlier;
+
+        // What the tags before started says nothing of a name of another kind, nor does where that deploys.
+        _startedRuns = null;
+        ReadDeploys();
         _started.Start(
             async ct =>
             {
@@ -367,7 +386,7 @@ public abstract partial class TagForm : ActionForm, IDisposable
         switch (colon < 0 ? null : name[..colon].Trim().ToUpperInvariant())
         {
             case "BRANCH":
-                Branch.Text = value;
+                Branch.Choose(value);
                 return true;
             case "COMMIT":
                 return Commit.Choose(value);
@@ -402,6 +421,7 @@ public abstract partial class TagForm : ActionForm, IDisposable
             Commit.Dispose();
             _started.Dispose();
             _deploys.Dispose();
+            _targets.Dispose();
         }
     }
 
@@ -489,23 +509,26 @@ public abstract partial class TagForm : ActionForm, IDisposable
 
         RequireSameConnection();
         var outcome = await CreateGitTag.SendAsync(Reads, tag, cancellationToken);
-        switch (outcome.End)
+        switch (outcome)
         {
-            case TagEnd.Created:
+            case TagOutcome.Created:
                 Created = tag.Name;
                 SuccessMessage = outcome.Text;
                 FollowUp = new ActionFollowUp("Open", () => _context.Open(repository, tag.Name));
                 return;
-            case TagEnd.MessageRefused:
-                _messageRefusal = outcome.Text;
+            case TagOutcome.MessageRefused refused:
+                _messageRefusal = refused.Text;
                 AskAgain();
-                break;
+                throw Failed(refused.Text, refused.Error, readAgain: false);
+            case TagOutcome.Refused refused:
+                throw Failed(refused.Text, refused.Error, readAgain: refused.Error is null);
+            case TagOutcome.Unsure unsure:
+                throw Failed(unsure.Text, unsure.Error, readAgain: true);
         }
-
-        throw outcome.Error is { } error
-            ? new ActionFailedException(outcome.Text, error) { ReadAgain = outcome.End == TagEnd.Unsure }
-            : new ActionFailedException(outcome.Text) { ReadAgain = true };
     }
+
+    private static ActionFailedException Failed(string text, AdoApiException? error, bool readAgain) =>
+        error is null ? new(text) { ReadAgain = readAgain } : new(text, error) { ReadAgain = readAgain };
 
     private void RequireSameConnection()
     {
@@ -524,7 +547,7 @@ public abstract partial class TagForm : ActionForm, IDisposable
             _startedRuns = started = read;
         }
 
-        var now = await _context.Targets.DeploysOfTagAsync(Reads.Connection, started.Runs, started.IsAll, tag.Name, tag.CommitId, _deploysNow.Any(d => d.IsProduction), cancellationToken);
+        var now = await _targets.ReadAsync(started.Runs, started.IsAll, tag.Name, tag.CommitId, _deploysNow.Any(d => d.IsProduction), cancellationToken);
         if (!now.SequenceEqual(_deploysNow))
         {
             // Shown as it is now, and asked again: what was agreed to is not what would happen.
@@ -639,10 +662,10 @@ public abstract partial class TagForm : ActionForm, IDisposable
     // What was compared last is of this name and commit; nothing to compare without them, or without a pipeline.
     private string? DeploysKey => _startedRuns is not null && NewTag is { } tag ? $"{tag.Name} {tag.CommitId}" : null;
 
-    private void ReadDeploys()
+    private void ReadDeploys(TimeSpan pause = default)
     {
         var key = DeploysKey;
-        if (key == _deploysOf)
+        if (key is not null && key == _deploysOf)
         {
             return;
         }
@@ -659,7 +682,11 @@ public abstract partial class TagForm : ActionForm, IDisposable
 
         var (tag, started) = (NewTag!, _startedRuns!);
         _deploys.Start(
-            ct => _context.Targets.DeploysOfTagAsync(Reads.Connection, started.Runs, started.IsAll, tag.Name, tag.CommitId, readNow: false, ct),
+            async ct =>
+            {
+                await Task.Delay(pause, Time, ct);
+                return await _targets.ReadAsync(started.Runs, started.IsAll, tag.Name, tag.CommitId, readNow: false, ct);
+            },
             deploys =>
             {
                 (_deploysNow, _deploysOf) = (deploys, key);

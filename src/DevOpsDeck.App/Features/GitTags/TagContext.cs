@@ -28,7 +28,7 @@ public sealed record TagContext(
     {
         ArgumentNullException.ThrowIfNull(reads);
         ArgumentNullException.ThrowIfNull(isSame);
-        var reading = Access.ReadWritesAsync();
+        var reading = Access.ReadWritesAsync(reads.Connection);
         Opening(OpenedAsync(reading));
         var writes = await reading;
         return new TagFormContext(
@@ -45,7 +45,12 @@ public sealed record TagContext(
     private async Task OpenedAsync(Task reading)
     {
         await reading;
-        await Actions.WhenConfirmingAsync();
+
+        // While another action is sent this dialog is refused: none is on its way, and a later one is not it.
+        if (!Actions.IsSending)
+        {
+            await Actions.WhenConfirmingAsync();
+        }
     }
 
     /// <summary>The dialog of <paramref name="form"/>, which sends nothing before its button is pressed.</summary>

@@ -23,7 +23,6 @@ public sealed partial class GitTagForm : TagForm
     private string? _default;
     private IReadOnlyList<RepositoryTag>? _tags;
     private IReadOnlyList<string>? _alike;
-    private bool _isFilling;
 
     /// <param name="context">What it reads and sends with; its repository is none yet.</param>
     /// <param name="start">Where it starts, or null: the repository is chosen in it.</param>
@@ -62,16 +61,15 @@ public sealed partial class GitTagForm : TagForm
         ArgumentNullException.ThrowIfNull(name);
         if (name.StartsWith("repository:", StringComparison.OrdinalIgnoreCase))
         {
-            Repository.Text = name["repository:".Length..].Trim();
+            Repository.Choose(name["repository:".Length..].Trim());
             return true;
         }
 
         if (name.StartsWith("name:", StringComparison.OrdinalIgnoreCase))
         {
-            // Not typed, so nothing more of it is waited for.
-            _isFilling = true;
+            IsFilling = true;
             Name = name["name:".Length..].Trim();
-            _isFilling = false;
+            IsFilling = false;
             return true;
         }
 
@@ -102,8 +100,8 @@ public sealed partial class GitTagForm : TagForm
 
     partial void OnNameChanged(string value)
     {
-        ReadAlike(_isFilling ? TimeSpan.Zero : TagCommitPicker.Pause);
-        NameChanged();
+        ReadAlike(TypingPause);
+        NameChanged(TypingPause);
     }
 
     private void OnRepositoryChanged()

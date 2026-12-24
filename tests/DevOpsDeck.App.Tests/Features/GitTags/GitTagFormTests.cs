@@ -1,4 +1,5 @@
 using System.Net;
+using DevOpsDeck.App.Features.Deployments;
 using DevOpsDeck.App.Features.GitTags;
 using DevOpsDeck.App.Features.Pipelines;
 using DevOpsDeck.App.Features.PullRequests;
@@ -6,6 +7,7 @@ using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shell;
 using DevOpsDeck.App.Tests.Support;
+using DevOpsDeck.AzureDevOps;
 using DevOpsDeck.AzureDevOps.Dtos;
 using TUnit.Assertions.Enums;
 using TUnit.Core.Executors;
@@ -127,6 +129,167 @@ public class GitTagFormTests
         await open.FillAsync("name:docs-2026.12");
         await Assert.That(open.Form.StartsText).Contains("docs-2026.10 started orders-api Deploy, which may deploy it to:");
         await Assert.That(open.Actions.PendingIsDestructive).IsTrue();
+    }
+
+    [Test]
+    public async Task What_a_name_of_another_kind_deploys_is_never_what_the_one_before_did()
+    {
+        using var open = await Opened.EmptyAsync(TwoKinds);
+        await open.FillAsync("repository:orders-api");
+        open.Form.Name = "int-2";
+        await open.SettleAsync();
+        await Assert.That((open.Form.DeployLines.Count, open.Actions.PendingIsDestructive, open.Form.Problem)).IsEqualTo((1, false, null));
+        await Assert.That(open.Form.DeployLines[0]).StartsWith("orders-api docs · Test");
+
+        // Pasted: nothing of the other kind is said meanwhile, and what is said then is of this one.
+        open.Form.Name = "web-2.0.0";
+        await Assert.That((open.Form.DeployLines.Count, open.Form.Problem)).IsEqualTo((0, "Reading what the tag may start…"));
+        await Assert.That(open.Form.StartsText).IsEqualTo("Pipelines that start on a new tag will start. Reading what the tag may start…");
+        await open.SettleAsync();
+        await Assert.That(open.Form.StartsText).Contains("web-1.0.0 started orders-api Deploy, which may deploy it to:");
+        await Assert.That((open.Form.DeployLines.Any(l => l.StartsWith("orders-api · Prod", StringComparison.Ordinal)), open.Actions.PendingIsDestructive, open.Form.Problem))
+            .IsEqualTo((true, true, null));
+        await Assert.That(open.Actions.PendingRequiredName).IsEqualTo("Prod");
+    }
+
+    [Test]
+    public async Task A_pause_on_a_shorter_name_leaves_nothing_of_it()
+    {
+        using var open = await Opened.EmptyAsync(TwoKinds);
+        await open.FillAsync("repository:orders-api");
+        open.Form.Name = "web";
+        await open.SettleAsync();
+        await Assert.That(open.Form.StartsText).Contains("There is no earlier tag to tell which.");
+        await Assert.That(open.Actions.PendingIsDestructive).IsTrue();
+
+        foreach (var name in new[] { "int", "int-", "int-2" })
+        {
+            open.Form.Name = name;
+        }
+
+        await Assert.That((open.Form.DeployLines.Count, open.Form.Problem)).IsEqualTo((0, "Reading what the tag may start…"));
+        await open.SettleAsync();
+        await Assert.That(open.Form.StartsText).Contains("int-1 started orders-api Deploy, which may deploy it to:");
+        await Assert.That((open.Form.DeployLines.Count, open.Actions.PendingIsDestructive)).IsEqualTo((1, false));
+    }
+
+    [Test]
+    public async Task The_deployment_lists_are_read_once_however_the_name_is_typed()
+    {
+        using var open = await Opened.EmptyAsync();
+        await open.FillAsync("repository:orders-api");
+        var before = ListReads(open);
+        foreach (var isPausing in new[] { true, false })
+        {
+            foreach (var length in Enumerable.Range(1, 10))
+            {
+                open.Form.Name = "v2.9.0-rc1"[..length];
+                if (isPausing)
+                {
+                    await open.SettleAsync();
+                }
+            }
+        }
+
+        await open.SettleAsync();
+        await Assert.That((open.Form.DeployLines.Count > 0, ListReads(open) - before)).IsEqualTo((true, 1));
+
+        // The dialog lets them go: the next one reads them again.
+        open.Actions.Cancel();
+        await open.Actions.LastRun!;
+        await Assert.That(DeploymentLists.Peek(open.Test.Services.Connection.Primary!)).IsNull();
+
+        static int ListReads(Opened open) => open.Asked.Count(r => r.Contains("tagFilters=Prod", StringComparison.Ordinal));
+    }
+
+    [Test]
+    public async Task A_name_that_another_begins_with_is_read_once_typing_pauses()
+    {
+        using var open = await Opened.EmptyAsync(f => f.Capture.MapBody = (uri, body) =>
+            uri.Contains("/_apis/git/repositories?", StringComparison.Ordinal) ? body.Replace("\"docs-site\"", "\"orders\"", StringComparison.Ordinal)
+            : uri.Contains("filter=heads%2F&", StringComparison.Ordinal) ? body.Replace("refs/heads/release/2.7", "refs/heads/main-old", StringComparison.Ordinal)
+            : body);
+        var before = open.Asked.Count;
+        foreach (var length in Enumerable.Range(1, "orders-api".Length))
+        {
+            open.Form.Repository.Text = "orders-api"[..length];
+            await Assert.That(open.Form.Repository.Chosen?.Name).IsEqualTo(length == "orders-api".Length ? "orders-api" : null);
+        }
+
+        await open.SettleAsync();
+        await Assert.That(open.Asked.Skip(before).Any(r => r.Contains("/repositories/orders/", StringComparison.Ordinal))).IsFalse();
+        await Assert.That(open.Form.Branch.Branch).IsEqualTo("main");
+
+        // Back to the shorter one: meant once typing pauses. The same for a branch.
+        open.Form.Repository.Text = "orders";
+        await Assert.That((open.Form.Repository.Chosen, open.Form.Problem)).IsEqualTo((null, "Reading the repositories…"));
+        open.Form.Repository.Text = "orders-api";
+        await open.SettleAsync();
+        var branches = open.Form.Branch;
+        branches.Text = "main-old";
+        await Assert.That(branches.Branch).IsEqualTo("main-old");
+        branches.Text = "main";
+        await Assert.That((branches.Branch, branches.Problem)).IsEqualTo((null, "Reading the branches…"));
+        await open.SettleAsync();
+        await Assert.That((branches.Branch, branches.Problem)).IsEqualTo(("main", null));
+
+        open.Form.Repository.Text = "orders";
+        await open.SettleAsync();
+        await Assert.That(open.Form.Repository.Chosen?.Name).IsEqualTo("orders");
+    }
+
+    [Test]
+    public async Task A_refused_message_empties_the_box_in_its_own_project_only()
+    {
+        using var projects = new TwoProjects();
+        using var test = projects.Services();
+        var connections = test.Services.Connection;
+        var second = connections.Projects.Single(c => c.Project == "Billing Engine");
+        connections.TokenAccess.Track(CreateGitTag.MessageScopeKey, second)!(
+            new AdoApiException(AdoErrorKind.Forbidden, "Refused.", HttpStatusCode.Forbidden, "POST x"));
+        await connections.TokenAccess.Saved;
+
+        foreach (var (connection, isRefused) in new[] { (connections.Primary!, false), (second, true) })
+        {
+            var context = await TagContext.For(test.Services, connection).FormAsync(new TagReads(connection, "x", null), "x", () => true);
+            await Assert.That((connection.Project, context.MessageWasRefused)).IsEqualTo((connection.Project, isRefused));
+        }
+    }
+
+    [Test]
+    public async Task A_dialog_refused_while_something_is_sent_is_not_waited_for()
+    {
+        using var open = await Opened.EmptyAsync();
+        open.Actions.Cancel();
+        await open.Actions.LastRun!;
+        var sending = new TaskCompletionSource();
+        var other = open.Actions.RunAsync(ActionRequest.ForWrite(
+            "Do it?", "It is done.", new WriteRequest("PUT", new Uri("https://dev.azure.com/x"), "{}"), "subject", "Do it", _ => sending.Task) with
+        { Name = "approve" });
+        open.Actions.Confirm();
+
+        var connection = open.Test.Services.Connection.Primary!;
+        var request = await NewGitTag.CreateAsync(TagContext.For(open.Test.Services, connection), connection, null);
+        await Assert.That(await open.Actions.RunAsync(request!.On(connection))).IsEqualTo(ActionOutcome.Busy);
+        await open.Test.Services.DialogOpening.WaitAsync(TimeSpan.FromSeconds(30));
+        sending.SetResult();
+        await other;
+    }
+
+    // Tags whose runs deploy only the documentation to Test, and tags whose runs deploy to production.
+    private static void TwoKinds(DefaultFixtures fixtures)
+    {
+        fixtures.Capture.MapBody = (uri, body) => uri.Contains("/repositories/orders-api/refs?filter=tags%2F&", StringComparison.Ordinal)
+            ? body.Replace("\"value\": [", $$"""
+                "value": [{"name":"refs/tags/int-1","objectId":"{{MainTip}}"},{"name":"refs/tags/web-1.0.0","objectId":"{{MainTip}}"},
+                """, StringComparison.Ordinal)
+            : body;
+        fixtures.Capture.AtOnce = uri => uri.Contains("branchName=refs%2Ftags%2Fint-1", StringComparison.Ordinal) ? Run("int-1", """{"environment":"Docs","deployApi":"false"}""")
+            : uri.Contains("branchName=refs%2Ftags%2Fweb-1.0.0", StringComparison.Ordinal) ? Run("web-1.0.0", "{}")
+            : null;
+
+        static string Run(string tag, string parameters) =>
+            $$"""{"count":1,"value":[{"id":9001,"definition":{"id":51,"name":"orders-api Deploy"},"reason":"individualCI","status":"completed","result":"succeeded","sourceBranch":"refs/tags/{{tag}}","templateParameters":{{parameters}}}]}""";
     }
 
     [Test]
