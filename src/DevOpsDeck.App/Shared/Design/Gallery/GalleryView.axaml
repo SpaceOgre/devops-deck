@@ -1118,7 +1118,7 @@
                             <c:FilterChip Text="Text: “a long filter text that trims before it gets too wide for one chip”" />
                         </WrapPanel>
                         <Separator />
-                        <c:SectionHeader Title="CountPill" Count="a choice with how much waits in it: chosen, none, not read yet, not complete with and without a number, hover, focus, a long name" />
+                        <c:SectionHeader Title="CountPill" Count="how much waits in it; … not read yet, a sign when not complete; hover, focus, a long name" />
                         <WrapPanel ItemSpacing="{StaticResource Space.2}" LineSpacing="{StaticResource Space.2}">
                             <c:CountPill Text="All" Count="7" IsSelected="True" />
                             <c:CountPill Text="Orders" Count="4" />

@@ -3,6 +3,8 @@ using Avalonia.Input;
 using Avalonia.VisualTree;
 using DevOpsDeck.App.Features.MyWork;
 using DevOpsDeck.App.Features.Settings;
+using DevOpsDeck.App.Shared.Access;
+using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Design.Controls;
 using DevOpsDeck.App.Shell;
 using DevOpsDeck.App.Tests.Support;
@@ -90,16 +92,31 @@ public class HomeProjectsWindowTests
                 }
 
                 window.Height = 900;
+
+                // One project refuses something: its pill and All have the sign, inside the pill at every width.
+                var second = test.Services.Connection.Projects[1];
+                test.Services.Settings.Update(s => AccessSettings.Keep(s, AccessSettings.Of(s, second.Key).WithRefused([AccessArea.Approvals], test.Time.GetUtcNow())));
+                await Layouts.SettleAsync(window);
+                var signs = view.GetVisualDescendants().OfType<CountPill>()
+                    .Select(p => (Pill: p, Sign: p.GetVisualDescendants().OfType<GlyphIcon>().Single(g => g.Name == "PART_Incomplete"))).ToList();
+                if (string.Join(", ", signs.Select(s => s.Sign.IsEffectivelyVisible && s.Sign.Bounds.Width > 0)) != "True, False, True")
+                {
+                    found.Add($"the signs: {string.Join(", ", signs.Select(s => s.Sign.IsEffectivelyVisible))}");
+                }
+
                 foreach (var width in LayoutWidths.NamedOnly(900, 1440))
                 {
                     window.Width = width;
                     await Layouts.SettleAsync(window);
                     var list = Boxes.Of(view.FindControl<PaneFrame>("ListFrame")!, window);
+                    found.AddRange(signs.Where(s => s.Sign.IsEffectivelyVisible && Boxes.Of(s.Sign, window).Right > Boxes.Of(s.Pill, window).Right)
+                        .Select(s => $"My work at {width}: the sign is cut in {s.Pill.Text}"));
                     found.AddRange(Outside(view.GetVisualDescendants().OfType<Control>().Where(c => c is CountPill or ProjectChip), window, list.Right)
                         .Select(o => $"My work at {width}: {o}"));
                 }
 
                 window.Width = 900;
+                test.Services.Connection.SetFollow(second.Key, ProjectFollow.WhatNeedsMe);
                 shell.NavigateTo("settings");
                 shell.StartAction("tab:connection");
                 await shell.WhenIdleAsync();
