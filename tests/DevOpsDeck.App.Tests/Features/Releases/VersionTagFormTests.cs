@@ -238,7 +238,7 @@ public class VersionTagFormTests
         var form = open.Form;
         foreach (var (name, said) in new[]
         {
-            ("v2.6.9", "v2.6.9"),
+            ("v2.6.9", "v2.6.9 is lower than v2.8.0, the newest version."),
             ("release-9", "release-9 does not have the form v{major}.{minor}.{patch}: the Releases page will not show it."),
             ("v2.5.0", "v2.5.0 is lower than v2.8.0, the newest version."),
         })
@@ -247,7 +247,7 @@ public class VersionTagFormTests
             await open.SettleAsync();
             await Assert.That((form.IsOther, form.TagName)).IsEqualTo((true, name));
             await Assert.That(form.SummaryText).Contains(name);
-            await Assert.That(name == "v2.6.9" || open.Actions.PendingWarning!.Contains(said, StringComparison.Ordinal)).IsTrue();
+            await Assert.That(open.Actions.PendingWarning).Contains(said);
         }
 
         // Older than what production runs: the environment's name is typed.
@@ -272,7 +272,9 @@ public class VersionTagFormTests
         using var open = await Opened.OnAsync("v2.9.0");
         var (form, picker) = (open.Form, open.Form.Commit);
         await Assert.That(form.Fill("commits")).IsTrue();
-        await Assert.That((picker.IsOpen, open.Actions.CanConfirm, picker.Title, picker.Rows.Count)).IsEqualTo((true, false, "Choose a commit on main", 12));
+        await Assert.That((picker.IsOpen, picker.Title, picker.Rows.Count)).IsEqualTo((true, "Choose a commit on main", 12));
+        // The dialog's button takes the commit meanwhile, and nothing can be sent.
+        await Assert.That((open.Actions.PendingConfirmText, open.Actions.PendingIsDestructive, form.IsReady)).IsEqualTo(("Use 5d1e7a20", false, false));
         await Assert.That(picker.Rows.Take(2).Select(r => r.BuildText)).IsEquivalentTo(["build passed", "build failed"], CollectionOrdering.Matching);
         await Assert.That(picker.Rows[10].TagsText).IsEqualTo("v2.8.0");
 
@@ -283,7 +285,8 @@ public class VersionTagFormTests
         form.Fill("commits");
         picker.Search = "cache";
         await Assert.That(picker.Rows.Single().Title).IsEqualTo("Try another cache for the price list");
-        picker.UseCommand.Execute(null);
+        open.Actions.Confirm();
+        await Assert.That((picker.IsOpen, open.Writes.Count, open.Actions.PendingConfirmText)).IsEqualTo((false, 0, "Create v2.9.0"));
         await open.SettleAsync();
         await Assert.That((picker.IsNewest, picker.FollowsTip)).IsEqualTo((false, false));
         await Assert.That(open.Actions.PendingWarning).IsEqualTo("Build failed 07:31 (orders-api CI): the tag is created all the same.");
@@ -303,8 +306,8 @@ public class VersionTagFormTests
         picker.UseCommand.Execute(null);
         await open.SettleAsync();
         await Assert.That(form.NewTag!.CommitId).IsEqualTo(Old);
-        // Not among the runs that were read, which go back to a later day: not said to have none.
-        await Assert.That(form.BuildText).IsEqualTo("No build");
+        // Every run of the branch was read, so it is known to have none.
+        await Assert.That(form.BuildText).IsEqualTo("No build of this branch");
     }
 
     [Test]

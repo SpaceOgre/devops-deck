@@ -39,9 +39,11 @@ with a "v" in the code.
 - **A name that is odd is allowed**, and said: another form than the profile's (the Releases page will not show it), another
   line than the release branch's, lower than a version there is. One that exists, or that git refuses, is not.
 - **Commit**: the branch's newest, or one from the list (50 at a time, searched among those read; a pasted id of 7 to 40
-  digits is looked up and must be on the branch). The list stands in the place of the fields and Esc goes back to them.
-- **Its build** (`CommitBuild.Of`): the newest finished run of **each** pipeline on that commit, a failed one first. "No
-  build" only when every run since the commit is among those read (200), else "not read". A failed or unfinished build
+  digits is looked up and must be on the branch). The list stands in the place of the fields, the dialog's own
+  button uses the commit meanwhile (`TagForm.Review`), and Esc goes back.
+- **Its build** (`CommitBuild.Of`): the newest finished run of **each** pipeline on that commit, a failed one first. Only
+  the chosen branch's runs are read, so a commit that was built on another one says "no build of this branch", and that
+  only when every run since the commit is among those read (200), else "not read". A failed or unfinished build
   is said at the top of the dialog, and never stops anything.
 - **What the tag starts**: the pipelines that the newest version's tag started by itself (a run whose reason is a push).
   When the profile deploys with one of them, each target is listed with what runs there now, by the guards of

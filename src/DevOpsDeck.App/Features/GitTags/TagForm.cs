@@ -76,10 +76,10 @@ public abstract partial class TagForm : ActionForm, IDisposable
     [ObservableProperty]
     public partial string Message { get; set; } = string.Empty;
 
-    /// <summary>Under the message: that it is optional, and what it needs.</summary>
+    /// <summary>Under the message: what it needs.</summary>
     public string MessageNote => _context.MessageWasRefused
-        ? $"Left empty: Azure DevOps refused a message with this token before. It needs {TokenScopes.TagMessages.Label}; a tag without one does not."
-        : $"Optional. A message needs the token scope {TokenScopes.TagMessages.Label}; a tag without one does not.";
+        ? $"Left empty: Azure DevOps refused a message with this token before. It needs {TokenScopes.TagMessages.Label}."
+        : $"Only a message needs the token scope {TokenScopes.TagMessages.Label}.";
 
     /// <summary>What the commit is, under its field: its build, and what a kind of tag adds.</summary>
     public virtual string? CommitNote => null;
@@ -146,9 +146,20 @@ public abstract partial class TagForm : ActionForm, IDisposable
 
     public override string? ConfirmText => GitTagNames.Problem(TagName) is null ? $"Create {TagName}" : "Create the tag";
 
-    public override bool IsDestructive => _deploysNow.Any(d => d.IsProduction);
+    /// <summary>While a commit is chosen the dialog's button takes it; nothing can be sent then.</summary>
+    public override string? ReviewText => Commit.IsOpen ? Commit.UseText : null;
 
-    private TypedNames? Production => TypedNames.For(_deploysNow.Where(d => d.IsProduction && d.Age != RunDeployAge.NotOlder).Select(d => d.Environment));
+    public override void Review()
+    {
+        if (Commit.IsOpen && Commit.UseCommand.CanExecute(null))
+        {
+            Commit.UseCommand.Execute(null);
+        }
+    }
+
+    public override bool IsDestructive => !Commit.IsOpen && _deploysNow.Any(d => d.IsProduction);
+
+    private TypedNames? Production => Commit.IsOpen ? null : TypedNames.For(_deploysNow.Where(d => d.IsProduction && d.Age != RunDeployAge.NotOlder).Select(d => d.Environment));
 
     public override string? RequiredName => Production?.Text;
 
@@ -158,6 +169,11 @@ public abstract partial class TagForm : ActionForm, IDisposable
     {
         get
         {
+            if (Commit.IsOpen)
+            {
+                return null;
+            }
+
             List<string?> lines = [_messageRefusal, _movedText];
             if (Commit.Chosen is not null && Commit.Build.IsDoubtful)
             {
@@ -192,8 +208,10 @@ public abstract partial class TagForm : ActionForm, IDisposable
 
     public override string? Problem =>
         _context.ConnectionProblem()
-        ?? (Commit.IsOpen ? "Choose the commit first, or go back." : null)
-        ?? Branch.Problem
+        ?? (Commit.IsOpen ? null : NotReady);
+
+    // Why the tag cannot be created yet.
+    private string? NotReady => Branch.Problem
         ?? Commit.Error
         ?? (Commit.Chosen is null ? $"Reading the commits of {Branch.Branch}…" : null)
         ?? ReadingProblem
@@ -234,6 +252,7 @@ public abstract partial class TagForm : ActionForm, IDisposable
             {
                 _startedRuns = runs;
                 ReadDeploys();
+                Shown();
             },
             "Could not read what the last tag started");
     }

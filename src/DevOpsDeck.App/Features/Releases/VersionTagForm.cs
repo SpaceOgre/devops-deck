@@ -203,7 +203,11 @@ public sealed partial class VersionTagForm : TagForm
 
         _contentsLoad.Start(
             ct => _contents.RunAsync(_data with { Tags = versions }, range, ct),
-            contents => _contentsText = $"{VersionContentsWords.Of(contents).Summary} since {range.From.Name}",
+            contents =>
+            {
+                _contentsText = $"{VersionContentsWords.Of(contents).Summary} since {range.From.Name}";
+                Shown();
+            },
             "Could not count what is in it");
     }
 }

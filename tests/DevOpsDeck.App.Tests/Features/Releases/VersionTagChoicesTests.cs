@@ -45,6 +45,7 @@ public class VersionTagChoicesTests
         await Assert.That(Notes("main", "nightly")).IsEquivalentTo(["nightly does not have the form v{major}.{minor}.{patch}: the Releases page will not show it."]);
         await Assert.That(Notes("release/2.7", "v2.9.0")).IsEquivalentTo(["release/2.7 is the branch of 2.7, and v2.9.0 is a version of 2.9."]);
         await Assert.That(Notes("release/2.6", "v2.6.1")).IsEquivalentTo(["v2.6.1 is lower than v2.6.3, which is there already."]);
+        await Assert.That(Notes("main", "v2.7.9")).IsEquivalentTo(["v2.7.9 is lower than v2.8.0, the newest version."]);
         await Assert.That(Notes("main", "v2.5.0")).IsEquivalentTo(["v2.5.0 is lower than v2.8.0, the newest version."]);
 
         static IReadOnlyList<string> Notes(string branch, string name) => VersionTagChoices.Notes(branch, name, _tags, _versioning);

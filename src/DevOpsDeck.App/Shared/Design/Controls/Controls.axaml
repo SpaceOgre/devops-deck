@@ -1600,14 +1600,18 @@
                         BorderThickness="{TemplateBinding BorderThickness}"
                         Padding="{TemplateBinding Padding}">
                     <Panel>
-                        <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="{StaticResource Space.3}"
+                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{StaticResource Space.3}"
                               IsVisible="{TemplateBinding Views, Converter={x:Static ObjectConverters.IsNull}}">
-                            <TextBlock Classes="title" Text="{TemplateBinding Title}" VerticalAlignment="Center" />
-                            <TextBlock Grid.Column="1" Classes="small muted" Text="{TemplateBinding Status}" VerticalAlignment="Center" />
+                            <!-- Narrow, the status goes before the title is cut. -->
+                            <c:PriorityRowPanel Spacing="{StaticResource Space.3}" VerticalAlignment="Center">
+                                <TextBlock Classes="title" Text="{TemplateBinding Title}" VerticalAlignment="Center" />
+                                <TextBlock c:PriorityRowPanel.GiveWay="1" c:PriorityRowPanel.DockRight="True"
+                                           Classes="small muted" Text="{TemplateBinding Status}" VerticalAlignment="Center" />
+                            </c:PriorityRowPanel>
                             <!-- The page's own button (Releases: New tag…). -->
-                            <ContentPresenter Grid.Column="2" Content="{TemplateBinding Extra}" VerticalAlignment="Center"
+                            <ContentPresenter Grid.Column="1" Content="{TemplateBinding Extra}" VerticalAlignment="Center"
                                               IsVisible="{TemplateBinding Extra, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                            <c:ActionButton Grid.Column="3" Classes="ghost" Command="{TemplateBinding RefreshCommand}"
+                            <c:ActionButton Grid.Column="2" Classes="ghost" Command="{TemplateBinding RefreshCommand}"
                                             Text="Refresh" Keys="F5" ToolTip.Tip="Refresh (F5)" />
                         </Grid>
                         <c:ToolbarViewsPanel Spacing="{StaticResource Space.3}"

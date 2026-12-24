@@ -119,8 +119,11 @@ public abstract partial class ActionForm : ObservableObject
     /// <summary>Whether the choices are shown: always, for a form without a review step.</summary>
     public bool IsChoosing => !IsReviewing;
 
-    /// <summary>Shows the review of the current choices (a form with a <see cref="ReviewText"/> and nothing wrong with them).</summary>
-    public void Review()
+    /// <summary>
+    /// Shows the review of the current choices (a form with a <see cref="ReviewText"/> and nothing wrong with them). A form whose
+    /// first button does a step of its own (choosing a tag's commit) does that instead.
+    /// </summary>
+    public virtual void Review()
     {
         if (ReviewText is null || Problem is not null || IsReviewing)
         {

@@ -68,7 +68,7 @@ public sealed record CommitBuild(CommitBuildState State, string? Pipeline = null
         CommitBuildState.Failed => "build failed",
         CommitBuildState.Cancelled => "build cancelled",
         CommitBuildState.Running => "build running",
-        CommitBuildState.None => "no build",
+        CommitBuildState.None => "no build of this branch",
         _ => "build not read",
     };
 

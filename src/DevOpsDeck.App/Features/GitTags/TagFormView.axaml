@@ -11,7 +11,7 @@
              x:Class="DevOpsDeck.App.Features.GitTags.TagFormView"
              x:DataType="t:TagForm">
     <Panel>
-        <t:TagCommitView DataContext="{Binding Commit}" IsVisible="{Binding IsOpen}" />
+        <t:TagCommitView Name="Chooser" DataContext="{Binding Commit}" IsVisible="{Binding IsOpen}" />
         <StackPanel Spacing="{StaticResource Space.3}" IsVisible="{Binding !Commit.IsOpen}">
             <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" IsVisible="{Binding OffersWithoutMessage}">
                 <Button Content="Create without the message" Command="{Binding CreateWithoutMessageCommand}" />
@@ -30,26 +30,29 @@
 
                 <TextBlock Grid.Row="2" Classes="small secondary" Text="Commit" Margin="{StaticResource Inset.FieldLabel}" />
                 <StackPanel Grid.Row="2" Grid.Column="1" Spacing="{StaticResource Space.1}">
-                    <Button Command="{Binding Commit.OpenCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                    <Button Name="CommitButton" Command="{Binding Commit.OpenCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
                             ToolTip.Tip="Choose another commit" AutomationProperties.Name="{Binding Commit.Text}">
                         <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{StaticResource Space.2}">
-                            <TextBlock Classes="mono" Text="{Binding Commit.Text}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                            <TextBlock Classes="mono" FontWeight="Normal" Text="{Binding Commit.Text}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                             <TextBlock Grid.Column="1" Classes="small muted" Text="newest" IsVisible="{Binding Commit.IsNewest}" VerticalAlignment="Center" />
                             <c:GlyphIcon Grid.Column="2" Data="{StaticResource Icon.ChevronDown}" />
                         </Grid>
                     </Button>
-                    <WrapPanel ItemSpacing="{StaticResource Space.2}">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.2}">
                         <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}" IsVisible="{Binding BuildText, Converter={x:Static ObjectConverters.IsNotNull}}">
                             <c:StatusDot Status="{Binding BuildStatus}" ShowGlyph="True" />
                             <TextBlock Classes="small" Text="{Binding BuildText}" VerticalAlignment="Center" />
                         </StackPanel>
-                        <TextBlock Classes="small secondary" Text="{Binding CommitNote}" TextWrapping="Wrap" />
-                    </WrapPanel>
+                        <TextBlock Grid.Column="1" Classes="small secondary" Text="{Binding CommitNote}" TextWrapping="Wrap" />
+                    </Grid>
                     <TextBlock Classes="small muted" Text="{Binding Commit.BuildsProblem}" TextWrapping="Wrap"
                                IsVisible="{Binding Commit.BuildsProblem, Converter={x:Static ObjectConverters.IsNotNull}}" />
                 </StackPanel>
 
-                <TextBlock Grid.Row="3" Classes="small secondary" Text="Message" Margin="{StaticResource Inset.FieldLabel}" />
+                <StackPanel Grid.Row="3" Margin="{StaticResource Inset.FieldLabel}">
+                    <TextBlock Classes="small secondary" Text="Message" />
+                    <TextBlock Classes="small muted" Text="optional" />
+                </StackPanel>
                 <StackPanel Grid.Row="3" Grid.Column="1" Spacing="{StaticResource Space.1}">
                     <TextBox Text="{Binding Message, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap" MaxLength="4000"
                              MaxHeight="{StaticResource Size.MessageBox.Min}" AutomationProperties.Name="Message, optional" />

@@ -79,7 +79,7 @@ public static class VersionTagChoices
         {
             notes.Add($"{name} is lower than {ofLine.Name}, which is there already.");
         }
-        else if (version.IsLineStart && tags.Where(t => t.Version.IsLineStart).MaxBy(t => t.Version) is { } newest && newest.Version > version)
+        else if ((version.IsLineStart || IsMain(branch, versioning)) && tags.Where(t => t.Version.IsLineStart).MaxBy(t => t.Version) is { } newest && newest.Version > version)
         {
             notes.Add($"{name} is lower than {newest.Name}, the newest version.");
         }

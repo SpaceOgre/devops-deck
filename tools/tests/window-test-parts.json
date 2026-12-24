@@ -69,6 +69,7 @@
     "RunPaneTabsViewTests",
     "RunTestsLayoutTests",
     "SideTabKeysTests",
+    "VersionTagWindowTests",
     "WikiWindowTests",
     "WorkItemPaneLinkTests"
   ],

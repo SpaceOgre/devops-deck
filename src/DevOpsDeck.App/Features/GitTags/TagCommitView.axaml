@@ -1,7 +1,7 @@
 <!--
   Choosing the commit of a new tag, in the place of the dialog's fields: a search box that also takes a commit's id, the
-  branch's commits newest first (id, title, the tags on it, who and when, its build), one more page, and Back / Use. The
-  dialog's own button is off meanwhile.
+  branch's commits newest first (id, title, the tags on it, who and when, its build) and one more page. The dialog's
+  own button uses the commit meanwhile.
 -->
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -10,7 +10,12 @@
              x:Class="DevOpsDeck.App.Features.GitTags.TagCommitView"
              x:DataType="t:TagCommitPicker">
     <StackPanel Spacing="{StaticResource Space.3}">
-        <TextBlock Classes="strong" Text="{Binding Title}" TextWrapping="Wrap" />
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.2}">
+            <Button Classes="ghost" Command="{Binding CloseCommand}" ToolTip.Tip="Back to the tag (Esc)" AutomationProperties.Name="Back to the tag">
+                <c:GlyphIcon Data="{StaticResource Icon.Back}" />
+            </Button>
+            <TextBlock Grid.Column="1" Classes="strong" Text="{Binding Title}" TextWrapping="Wrap" VerticalAlignment="Center" />
+        </Grid>
         <TextBox Name="SearchBox" Text="{Binding Search, Mode=TwoWay}" PlaceholderText="Search, or paste a commit id" AcceptsReturn="False"
                  AutomationProperties.Name="Search the commits, or paste a commit id" />
         <Border BorderBrush="{DynamicResource Border.Subtle}" BorderThickness="{StaticResource Edge.All}" CornerRadius="{StaticResource Radius.Medium}"
@@ -37,9 +42,5 @@
         <Button Classes="ghost" Content="Show more commits" Command="{Binding ShowMoreCommand}" IsVisible="{Binding CanShowMore}" HorizontalAlignment="Left" />
         <TextBlock Classes="small secondary" Text="{Binding Note}" TextWrapping="Wrap"
                    IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" HorizontalAlignment="Right">
-            <Button Content="Back" Command="{Binding CloseCommand}" />
-            <Button Classes="primary" Content="{Binding UseText}" Command="{Binding UseCommand}" />
-        </StackPanel>
     </StackPanel>
 </UserControl>

@@ -1,5 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Threading;
 
 namespace DevOpsDeck.App.Features.GitTags;
 
@@ -12,7 +14,18 @@ public partial class TagFormView : UserControl
     /// <summary>The control the name is chosen or typed in.</summary>
     public static readonly StyledProperty<Control?> NameFieldProperty = AvaloniaProperty.Register<TagFormView, Control?>(nameof(NameField));
 
-    public TagFormView() => InitializeComponent();
+    public TagFormView()
+    {
+        InitializeComponent();
+        // The list that had the focus is gone: back to the button that opened it.
+        Chooser.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == IsVisibleProperty && !Chooser.IsVisible && IsLoaded)
+            {
+                Dispatcher.UIThread.Post(() => CommitButton.Focus(NavigationMethod.Tab), DispatcherPriority.Loaded);
+            }
+        };
+    }
 
     public string NameLabel
     {
