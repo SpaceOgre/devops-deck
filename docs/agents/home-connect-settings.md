@@ -237,11 +237,13 @@ connection keeps (the same model an import produces: `ConnectionProfile` and the
   `ColourChoice` of the design system's environment colours, or the profile's own colour kept as an extra swatch, and
   production; Add, Move up, Move down, Remove, Alt+Up and Alt+Down on a row; older-form `pipelineId`, `stageIdentifier`
   and `runTag` are kept and named under the row), Versioning (on or off, which is the Releases page; repository, tag
-  pattern, main branch, release branch pattern, one minor version per sprint), Merge queue (on or off, context, label;
-  the rest is kept) and Pull request defaults (the default merge strategy). Each field writes the draft as it is typed and
+  pattern, main branch, release branch pattern, one minor version per sprint), Merge queue (below) and Pull
+  request defaults (the default merge strategy). Each field writes the draft as it is typed and
   shows the draft's problem for its own property under it (`ProfileDraft.ErrorFor("environments[1].name")`); a problem
   of the section shows in an `ErrorBanner` above the rows. A form over a text that does not read says so and waits for
-  the JSON to be fixed. The environment's work item field and Versioning's repository are pick fields (see Pick lists).
+  the JSON to be fixed. The environment's work item field, Versioning's repository and the merge queue's check are pick
+  fields (see Pick lists).
+- **Merge queue form**: see [The form](merge-queue.md#the-form).
 - **Deployments form** (`DeploymentsForm.cs`, `DeployForms.cs`, `ParameterList.cs`): on or off (the Deployments page;
   off keeps what it removed until the form is left, so on again brings it back), then three tabs. **Targets**: the apps
   (`deployments.targets` grouped by `app`, in file order) in a list on the left (`Size.AppList`; a dot on an app with a
@@ -349,7 +351,7 @@ connection keeps (the same model an import produces: `ConnectionProfile` and the
   a warning beside the field ("Not among the project's
   pipelines read at 09:41: kept as typed. Check it, or the list is out of date."), never a block, and none is given
   while the list is unread or failed. A list that could not be read is one quiet line under the field ("Could not read
-  the pipelines: … Type the value: it is kept as typed."). Lists are kept per connection (organisation and project) for
+  the pipelines: … Type the value: it is kept as typed."). Lists are kept per connection (`ProfileLookups.For`) for
   the session in `ProfileEditorViewModel`, read only when a form that needs them opens (`ProfileSectionForm.Opened`) or
   a field's list opens the first time, never at start-up or in a refresh. A failed list is read again only when a form
   that needs it opens again, never when a field's list opens or is typed in; the stages (read with no request) are read
@@ -361,6 +363,7 @@ connection keeps (the same model an import produces: `ConnectionProfile` and the
   | Pipelines (name shown, id stored) | the Pipelines slice's `PipelineDefinitions` (`GET {project}/_apis/build/definitions`) | the Deployments form opens | its snapshot, a day (see [Pipelines page](pipelines.md#pipelines-page)) | 1, or 0 while its stored list is fresh |
   | Repositories (by name) | `GET {project}/_apis/git/repositories` | the Versioning form opens | [shared](platform.md#sync), 10 minutes | 1 or 0 |
   | Work item fields (reference name; read-only ones left out, `Custom.` first) | `GET {project}/_apis/wit/fields` | the Environments form opens | the session | 1 |
+  | Checks on pull requests (`genre/name`, the one on the most first) | none: `PostedStatuses` | the Merge queue form shows, and when more is read meanwhile | the session | 0 |
   | Stages (per pipeline) | none: the Deployments core's stored runs (`DeploymentStagesSeen`) | the Deployments form opens | the session | 0 |
 
   A target's Stage offers only the stages seen in its own pipelines' runs; with none seen it says "No stages seen in
@@ -386,16 +389,11 @@ connection keeps (the same model an import produces: `ConnectionProfile` and the
   Local configuration, so nothing in this dialog is sent to Azure DevOps.
 - **Palette**: "Settings: team profile" (while connected), and "Profile: export" and "Profile: edit deployments" (when the
   connection has a profile).
-- **Actions** (`--action`, after `tab:profile` or on their own on the Settings page): `profile:edit:<section>`
-  (`environments`, `versioning`, `merge-queue`, `pull-requests`, `deployments`; another section, such as
-  `repositories`, opens the JSON view on its line), `profile:deployments:targets|deploy|redeploy` (the Deployments form
-  at that tab), `profile:deployments:app:<name>` (its Targets with that app chosen), `profile:pick:<field>` (opens a pick
-  list on its form: `repository`, `field` (the first environment's), `pipeline` and `stage` (the chosen app's first
-  target's), `deploy-pipeline`, `redeploy-pipeline`), `profile:json`, `profile:back`, `profile:start-empty`,
-  `profile:apply`, `profile:discard`, `profile:export`, `profile:leave`, and for screenshots and tests
-  `profile:set:<path>=<text>` and `profile:remove:<path>` (`profile:set:environments[0].name=` empties a name; a literal
-  change, as in the JSON view) and `profile:rename-environment:<from>=<to>` (as typed in the Environments form, so what
-  names it follows). Screenshots wait for the pick lists being read (`SettingsViewModel` is an `ILoadingPage`). The arguments table:
-  [Fixture mode and app arguments](running-and-screenshots.md#fixture-mode-and-app-arguments).
+- **Actions** (`--action`, after `tab:profile` or on their own on the Settings page): the `profile:` names in
+  [Fixture mode and app arguments](running-and-screenshots.md#fixture-mode-and-app-arguments). `profile:pick:<field>` opens a
+  pick list on its form: `repository`, `field` (the first environment's), `pipeline` and `stage` (the chosen app's first
+  target's), `deploy-pipeline`, `redeploy-pipeline`, `check` (the merge queue's). `profile:set` and `profile:remove` change
+  the draft literally, as the JSON view does; `profile:rename-environment` does it as typed in the form, so what names it
+  follows. Screenshots wait for the pick lists being read (`SettingsViewModel` is an `ILoadingPage`).
 - **Layout**: the summary and the forms sit in a `ReadableWidth` (so at 900 px the rows wrap their fields, and on a
   wide window they stop at `Size.PaneContent.Max`); the JSON view and the bar use the full width.

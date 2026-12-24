@@ -137,6 +137,25 @@ public sealed record MergeQueueState(MergeQueueStanding Standing, int? Place, st
     /// <summary>The badge's compact text: "2nd", "Q".</summary>
     public string CompactText => Place is { } place ? MergeQueueStatus.Ordinal(place) : "Q";
 
+    /// <summary>The tone of a status by itself, whatever the pull request's auto-complete says.</summary>
+    internal static BadgeTone ToneOf(MergeQueuePlace status) => status switch
+    {
+        { Kind: MergeQueueStatusKind.Removed } => BadgeTone.Failed,
+        { Kind: MergeQueueStatusKind.InQueue, Place: not null } => PlacedTone(status),
+        { Kind: MergeQueueStatusKind.InQueue } => WaitingTone(status),
+        _ => BadgeTone.Neutral,
+    };
+
+    /// <summary>The dot of a tone, where a list shows one beside the words.</summary>
+    internal static StatusKind StatusOf(BadgeTone tone) => tone switch
+    {
+        BadgeTone.Succeeded => StatusKind.Succeeded,
+        BadgeTone.Running => StatusKind.Running,
+        BadgeTone.Failed => StatusKind.Failed,
+        BadgeTone.Waiting => StatusKind.Waiting,
+        _ => StatusKind.Neutral,
+    };
+
     private static BadgeTone PlacedTone(MergeQueuePlace status) =>
         status.IsFailed ? BadgeTone.Failed
         : status.IsSucceeded ? BadgeTone.Succeeded

@@ -1,0 +1,148 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:s="using:DevOpsDeck.App.Features.Settings"
+             x:Class="DevOpsDeck.App.Features.Settings.MergeQueueFormView"
+             x:DataType="s:MergeQueueForm">
+    <StackPanel Spacing="{StaticResource Space.4}" IsEnabled="{Binding IsAvailable}">
+        <CheckBox Content="This project has a merge queue" IsChecked="{Binding IsOn}" />
+        <StackPanel Spacing="{StaticResource Space.4}" IsVisible="{Binding IsOn}">
+            <c:SectionPair>
+                <StackPanel Spacing="{StaticResource Space.1}">
+                    <TextBlock Classes="small muted" Text="The check it posts on a pull request" />
+                    <c:ComboField IsMonospace="True" Text="{Binding StatusContextField.Text}" SearchText="{Binding StatusContextField.Query}"
+                                  ItemsSource="{Binding StatusContextField.Matches}" IsDropDownOpen="{Binding StatusContextField.IsDropDownOpen}"
+                                  Hint="{Binding StatusContextField.Hint}" Warning="{Binding StatusContextField.Warning}" Note="{Binding StatusContextField.Note}"
+                                  PlaceholderText="release-train/position" AutomationProperties.Name="The check it posts on a pull request" />
+                    <c:ErrorBanner Text="{Binding StatusContextError}" />
+                    <TextBlock Classes="small muted" TextWrapping="Wrap" Text="Pick from the checks on your pull requests, or type it" />
+                </StackPanel>
+                <StackPanel Spacing="{StaticResource Space.1}">
+                    <TextBlock Classes="small muted" Text="Tag that gives priority" />
+                    <TextBox Classes="mono" Text="{Binding PriorityLabel}" AutomationProperties.Name="Tag that gives priority" />
+                    <TextBlock Classes="small muted" TextWrapping="Wrap" Text="Leave empty if there is none" />
+                </StackPanel>
+            </c:SectionPair>
+            <c:SectionPair>
+                <StackPanel Spacing="{StaticResource Space.1}">
+                    <TextBlock Classes="small muted" Text="A pull request joins when" />
+                    <ComboBox ItemsSource="{Binding Joins}" SelectedItem="{Binding JoinedBy, Mode=TwoWay}" HorizontalAlignment="Stretch"
+                              AutomationProperties.Name="A pull request joins when" />
+                    <c:ErrorBanner Text="{Binding JoinedByError}" />
+                    <TextBlock Classes="small muted" TextWrapping="Wrap" Text="Or: in another way, which the app then does not describe" />
+                </StackPanel>
+                <StackPanel Spacing="{StaticResource Space.1}">
+                    <TextBlock Classes="small muted" Text="Tag on the queue's own runs" />
+                    <TextBox Classes="mono" Text="{Binding RunTag}" AutomationProperties.Name="Tag on the queue's own runs" />
+                    <TextBlock Classes="small muted" TextWrapping="Wrap" Text="Finds the run a pull request travels in" />
+                </StackPanel>
+            </c:SectionPair>
+            <c:SectionPair>
+                <StackPanel Spacing="{StaticResource Space.1}">
+                    <TextBlock Classes="small muted" Text="Said when you give priority" />
+                    <TextBox Text="{Binding PriorityNote}" TextWrapping="Wrap" AutomationProperties.Name="Said when you give priority" />
+                    <TextBlock Classes="small muted" TextWrapping="Wrap" Text="Shown after the tag is added or removed" />
+                </StackPanel>
+                <StackPanel Spacing="{StaticResource Space.1}">
+                    <TextBlock Classes="small muted" Text="Said when you join" />
+                    <TextBox Text="{Binding JoinNote}" TextWrapping="Wrap" AutomationProperties.Name="Said when you join" />
+                    <TextBlock Classes="small muted" TextWrapping="Wrap" Text="Shown in the dialogs of auto-complete, when that is what joins" />
+                </StackPanel>
+            </c:SectionPair>
+            <TextBlock Classes="small muted" TextWrapping="Wrap" Text="{Binding KeptNote}"
+                       IsVisible="{Binding KeptNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+            <StackPanel Spacing="{StaticResource Space.1}">
+                <TextBlock Classes="title" Text="What its texts mean" />
+                <TextBlock Classes="small muted" TextWrapping="Wrap"
+                           Text="The first one that fits decides. Type the text as the queue posts it, and put in a part where it changes: the place, the priority word, what it is doing, or anything." />
+                <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding IsEmpty}"
+                           Text="No texts yet: the Merge queue page shows each one as it was posted, with no place." />
+                <c:ErrorBanner Text="{Binding RowsError}" />
+                <ItemsControl ItemsSource="{Binding Rows}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="s:MergeQueueStatusRow">
+                            <c:ReorderRow ItemName="{Binding Name}" CanMoveUp="{Binding CanMoveUp}" CanMoveDown="{Binding CanMoveDown}"
+                                          MoveUpCommand="{Binding MoveUpCommand}" MoveDownCommand="{Binding MoveDownCommand}"
+                                          RemoveCommand="{Binding RemoveCommand}">
+                                <StackPanel Spacing="{StaticResource Space.1}">
+                                    <c:SectionPair IsEnabled="{Binding IsEditable}" ColumnSpacing="{StaticResource Space.3}" RowSpacing="{StaticResource Space.2}">
+                                        <StackPanel Spacing="{StaticResource Space.1}">
+                                            <TextBlock Classes="small muted" Text="The text is" />
+                                            <s:MergeQueueTextFieldView DataContext="{Binding Field}" />
+                                        </StackPanel>
+                                        <Grid ColumnDefinitions="2*,3*" RowDefinitions="Auto,Auto" ColumnSpacing="{StaticResource Space.3}" RowSpacing="{StaticResource Space.1}">
+                                            <TextBlock Classes="small muted" Text="and the check is" />
+                                            <ComboBox Grid.Row="1" ItemsSource="{Binding States}" SelectedItem="{Binding State, Mode=TwoWay}" HorizontalAlignment="Stretch"
+                                                      AutomationProperties.Name="{Binding Name, StringFormat='The check of {0}'}" />
+                                            <TextBlock Grid.Column="1" Classes="small muted" Text="then it is" />
+                                            <ComboBox Grid.Row="1" Grid.Column="1" ItemsSource="{Binding Meanings}" SelectedItem="{Binding Meaning, Mode=TwoWay}"
+                                                      HorizontalAlignment="Stretch" AutomationProperties.Name="{Binding Name, StringFormat='What {0} means'}">
+                                                <ComboBox.ItemTemplate>
+                                                    <DataTemplate x:DataType="s:QueueChoice">
+                                                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.2}">
+                                                            <c:StatusDot Status="{Binding Status}" VerticalAlignment="Center" />
+                                                            <TextBlock Grid.Column="1" Text="{Binding Text}" TextTrimming="CharacterEllipsis" />
+                                                        </Grid>
+                                                    </DataTemplate>
+                                                </ComboBox.ItemTemplate>
+                                            </ComboBox>
+                                        </Grid>
+                                    </c:SectionPair>
+                                    <c:ErrorBanner Text="{Binding Error}" />
+                                    <TextBlock Classes="small muted" TextWrapping="Wrap" Text="{Binding FitsText}"
+                                               IsVisible="{Binding FitsText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                    <TextBlock Classes="small muted" TextWrapping="Wrap" Text="{Binding KeptNote}"
+                                               IsVisible="{Binding KeptNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                </StackPanel>
+                            </c:ReorderRow>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Button Content="Add a text" Command="{Binding AddCommand}" HorizontalAlignment="Left" Margin="{StaticResource Inset.RowLine.Flush}" />
+            </StackPanel>
+
+            <StackPanel Spacing="{StaticResource Space.1}">
+                <TextBlock Classes="small muted" Text="What it is doing while it only waits its turn" />
+                <s:MergeQueueTextFieldView DataContext="{Binding WaitingActivity}" />
+                <c:ErrorBanner Text="{Binding WaitingActivityError}" />
+                <TextBlock Classes="small muted" TextWrapping="Wrap"
+                           Text="A pull request with a place whose text says this gets the waiting colour. Leave empty if the queue does not say." />
+            </StackPanel>
+
+            <!-- The texts are other people's: plain text only. -->
+            <Border BorderBrush="{DynamicResource Border.Subtle}" BorderThickness="{StaticResource Edge.All}"
+                    CornerRadius="{StaticResource Radius.Medium}" Padding="{StaticResource Inset.Card}">
+                <StackPanel Spacing="{StaticResource Space.2}">
+                    <WrapPanel ItemSpacing="{StaticResource Space.2}">
+                        <TextBlock Classes="title" Text="On your pull requests now" />
+                        <TextBlock Classes="muted" Text="{Binding Readings.ReadText}" />
+                    </WrapPanel>
+                    <TextBlock Classes="small secondary" TextWrapping="Wrap" Text="{Binding Readings.Note}"
+                               IsVisible="{Binding Readings.Note, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    <ItemsControl ItemsSource="{Binding Readings.Rows}" Grid.IsSharedSizeScope="True">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="s:MergeQueueReading">
+                                <Border BorderBrush="{DynamicResource Border.Subtle}" BorderThickness="{StaticResource Edge.Top}" Padding="{StaticResource Inset.ReorderRow}">
+                                    <Grid ColumnSpacing="{StaticResource Space.4}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" SharedSizeGroup="QueueReadingId" />
+                                            <ColumnDefinition Width="3*" />
+                                            <ColumnDefinition Width="2*" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Classes="muted" Text="{Binding Id}" />
+                                        <TextBlock Grid.Column="1" TextWrapping="Wrap" Text="{Binding Text}" />
+                                        <Grid Grid.Column="2" ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.2}">
+                                            <c:StatusDot Status="{Binding Status}" ShowGlyph="True" VerticalAlignment="Top" />
+                                            <TextBlock Grid.Column="1" TextWrapping="Wrap" Text="{Binding Result}" />
+                                        </Grid>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

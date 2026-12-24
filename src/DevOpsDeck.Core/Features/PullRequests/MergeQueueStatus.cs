@@ -15,8 +15,12 @@ public static class MergeQueueStatus
     /// The queue's latest status on the pull request, read; <see cref="MergeQueueStatusKind.NoStatus"/> when the queue has
     /// posted none; null only when no status context is configured.
     /// </summary>
-    public static MergeQueuePlace? Find(IReadOnlyList<GitPullRequestStatus> statuses, MergeQueueSettings? settings)
+    public static MergeQueuePlace? Find(IReadOnlyList<GitPullRequestStatus> statuses, MergeQueueSettings? settings) => Find(statuses, settings, out _);
+
+    /// <summary>As above, with the entry of <c>mergeQueue.statuses</c> that fits (its place in the list), or null when none does.</summary>
+    internal static MergeQueuePlace? Find(IReadOnlyList<GitPullRequestStatus> statuses, MergeQueueSettings? settings, out int? entry)
     {
+        entry = null;
         ArgumentNullException.ThrowIfNull(statuses);
         if (settings is null || Split(settings.StatusContext) is not (var genre, var name))
         {
@@ -29,7 +33,8 @@ public static class MergeQueueStatus
             return settings.IsJoinedByAutoComplete ? NoStatus : NoStatus with { IsJoiningUnsaid = true };
         }
 
-        return MergeQueueReader.For(settings).Read(latest.State, latest.Description) with
+        (var place, entry) = MergeQueueReader.For(settings).Read(latest.State, latest.Description);
+        return place with
         {
             IsFailed = latest.State is GitStatusState.Failed or GitStatusState.Error,
             IsSucceeded = latest.State == GitStatusState.Succeeded,
