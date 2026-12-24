@@ -80,8 +80,8 @@
                 </c:FitSwitch>
                 <c:FitSwitch c:PriorityRowPanel.GiveWay="4" c:PriorityRowPanel.Drops="False" c:PriorityRowPanel.DockRight="True"
                              IsVisible="{Binding HasProgress}" VerticalAlignment="Center" ToolTip.Tip="{Binding ProgressToolTip}">
-                    <c:Badge Text="{Binding Progress}" VerticalAlignment="Center" />
-                    <c:Badge Text="{Binding ProgressCompact}" VerticalAlignment="Center" />
+                    <c:Badge Text="{Binding Progress}" VerticalAlignment="Center" AutomationProperties.Name="{Binding ProgressToolTip}" />
+                    <c:Badge Text="{Binding ProgressCompact}" VerticalAlignment="Center" AutomationProperties.Name="{Binding ProgressToolTip}" />
                 </c:FitSwitch>
                 <c:Badge c:PriorityRowPanel.DockRight="True" Text="{Binding KeptReason}" IsVisible="{Binding IsKept}" VerticalAlignment="Center" />
                 <c:StateLabel c:PriorityRowPanel.DockRight="True" Text="{Binding State}" Status="{Binding StateStatus}" VerticalAlignment="Center"

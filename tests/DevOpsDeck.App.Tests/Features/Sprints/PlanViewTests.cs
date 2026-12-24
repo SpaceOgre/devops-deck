@@ -58,6 +58,11 @@ public class PlanViewTests
         await Assert.That(page.Board.BarText).IsEqualTo("2 stories moved, nothing sent yet");
         await Assert.That(page.Page.Views.Tabs[^1].Badge).IsEqualTo("2 not sent");
         await Assert.That(page.Row(4160).Badge).IsEqualTo("new, from the backlog");
+        await Assert.That(page.Row(4160).BadgeToolTip).IsNull();
+        var counted = page.Board.Left.Rows.Concat(page.Board.Right.Rows).Where(r => r.Badge.EndsWith(" done", StringComparison.Ordinal)).ToList();
+        await Assert.That(counted).IsNotEmpty();
+        await Assert.That(counted.Where(r => r.BadgeToolTip != r.Item.ProgressToolTip)).IsEmpty();
+        await Assert.That(counted[0].BadgeToolTip).Contains("items you cannot see do not");
         await Assert.That(page.Board.Left.Count).IsEqualTo("3 stories, 2 moved out");
         await Assert.That(page.Writes).IsEmpty();
         await Assert.That(page.Page.HasUnsent).IsFalse();
