@@ -1415,9 +1415,11 @@ public class RequestCountTests
         await Assert.That(page.StartAction("select-version:v2.8.0")).IsTrue();
         await page.WhenLoadedAsync();
 
-        // Opening an earlier and a later sprint reads nothing: the sprints and tags are already read.
+        // Opening an earlier and a later sprint reads nothing, nor does hiding them: the sprints and tags are already read.
         page.Board.ShowEarlier();
         page.Board.ShowLater();
+        page.Board.HideEarlier();
+        page.Board.HideLater();
         await page.WhenLoadedAsync();
 
         // First show: the version tags' 6 and the deploy targets' 31 (Version_tags_take_6_requests_then_2,

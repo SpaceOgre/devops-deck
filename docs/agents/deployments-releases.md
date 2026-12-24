@@ -612,8 +612,9 @@ What it shows:
   stays here until one does."
 - **Show an earlier sprint / Show a later sprint**: a button above the first group and one below the last
   (`ReleaseBoard.ShowEarlier`, `ShowLater`, shown while `MoreEarlier`, `MoreLater`), the nearest sprint not shown each
-  click (worked out with the clock at the click), kept by id for the page's life. Opening reads nothing (the sprints and tags are already read); an opened sprint shows what the data has
-  (tags beyond the newest 30 stay undated, so their "tagged" date is missing).
+  click, by the clock at the click. Under each, **Hide earlier sprints / Hide later sprints** puts all that was opened at
+  that end away (`ShownSprints.OpenedEarlier`, `OpenedLater`). Neither reads anything; tags beyond the newest 30 stay
+  undated.
 - **Rows are versions** (`ReleaseGroups.Build`): with `perSprint`, the line's tags newest patch first
   (`VersionRules.OfLine`), then one row for what is not tagged yet: the next patch on the line's release branch
   (`release/2.7` since v2.7.1, only when `releaseBranch` is set), or, for the line right after the newest `x.y.0`, the
@@ -624,8 +625,8 @@ What it shows:
   `next:2.8.1`. A group without rows says why (`ReleaseGroups.EmptyText`).
 - **How many** (decided): a group shows its newest `ReleaseGroups.ShownTags` (5) tags, and the selected one when it is
   older (a new tag never pushes the selection out of sight), then the next row, then "Show 4 older versions"
-  (`ReleaseGroup.ShowMore`: the board keeps it by sprint id, `ReleaseBoard.ShowAllOf`, so it outlives the group going
-  and coming back, until the page closes); the count in the header is all its tags. `select-version` (and
+  (`ReleaseGroup.ShowMoreOrFewer`; kept by sprint id, `ReleaseBoard.ShowAllOf`, until the page closes or "Show fewer
+  versions" in its place); the count in the header is all its tags. `select-version` (and
   `ReleaseBoard.Reveal`) shows the group's older versions first when the version is behind them.
 - **Hotfixes on older lines** (`ReleaseGroups.OlderLineHotfixes`, decided): a patch of a line no shown sprint has, below
   the sprint's own line, is listed under the shown sprint whose line's window holds it (`ReleaseGroups.WindowOf`: the
@@ -692,7 +693,7 @@ leases them). With `fixtures/default` (`RequestCountTests.The_releases_page_take
 | First show | 50: the version tags' 6, the deploy targets' 31, and the first row's contents (v2.7.1) on an empty store: its range, the artifact query, the work items, their stories, the signed-in user (once per connection) and 4 types' states and type (once a day): 13 |
 | A refresh | 16: the tags' 2 and the targets' 14 (the selected version's range is between tags: not read again) |
 | Selecting a version | 9 for v2.8.0 (its range, the commits of the five older lines' patches in its window, the artifact query, the work items, their stories), then 0; a next version 4, again on each release data refresh; one with no range yet 0 |
-| Showing an earlier or later sprint, Show more | 0 |
+| Showing or hiding an earlier or later sprint, older versions | 0 |
 | Window hidden | 0 (`The_releases_page_reads_nothing_while_the_window_is_hidden`) |
 | Without deploy targets | the tags' and the contents' only: no build request |
 
