@@ -66,5 +66,46 @@ public interface IApprovalTargetsLease : IApprovalTargets, IDisposable
     Task WhenReadAsync();
 }
 
-/// <summary>Where an approval's deployment goes, in the profile's words.</summary>
-public sealed record ApprovalTarget(string App, string Environment);
+/// <summary>Where an approval's deployment goes, in the profile's words, what runs there now and what comes.</summary>
+public sealed record ApprovalTarget(string App, string Environment)
+{
+    /// <summary>What it runs now; null when that is not known, which is never "nothing".</summary>
+    public ApprovalVersion? Now { get; init; }
+
+    /// <summary>What it ran when that was last known, while <see cref="Now"/> is not.</summary>
+    public ApprovalVersion? LastKnown { get; init; }
+
+    /// <summary>What the run waiting deploys.</summary>
+    public ApprovalVersion? Comes { get; init; }
+
+    /// <summary>How <see cref="Comes"/> compares with <see cref="Now"/>, by the rule that guards every way to deploy.</summary>
+    public ApprovalChange Change { get; init; }
+
+    /// <summary>The parts the run deploys when it leaves some out: <c>API only</c>.</summary>
+    public string? PartsNote { get; init; }
+
+    /// <summary>Whether the app is built from the repository the profile's version tags are on, so <see cref="IApprovalContents"/> can say what is new.</summary>
+    public bool HasContents { get; init; }
+}
+
+/// <summary>What a target runs, or gets.</summary>
+/// <param name="Label">The version tag, else <c>branch @ 1a2b3c4</c>.</param>
+/// <param name="IsVersion">Whether <paramref name="Label"/> is a version tag of the profile's pattern.</param>
+/// <param name="Since">When it was deployed; null for one that is not deployed yet.</param>
+public sealed record ApprovalVersion(string Label, bool IsVersion, DateTimeOffset? Since = null);
+
+/// <summary>What an approval does to a target.</summary>
+public enum ApprovalChange
+{
+    /// <summary>It cannot be compared.</summary>
+    Unknown,
+
+    /// <summary>Not older than what runs now, nor the same.</summary>
+    Newer,
+
+    /// <summary>The same runs there now.</summary>
+    Same,
+
+    /// <summary>It takes the target back.</summary>
+    Older,
+}

@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using DevOpsDeck.App.Features.Pipelines;
 using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Connection;
+using DevOpsDeck.App.Shared.Design;
 using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Shared.Lists;
 using DevOpsDeck.App.Shared.Panes;
@@ -98,7 +99,26 @@ public sealed partial class DeploymentTargetDetailViewModel : ObservableObject, 
         .Where(a => a.UnavailableReason is not null)
         .Select(a => $"{a.Action.Label.TrimEnd('…')}: {a.UnavailableReason}")];
 
-    public bool HasDeployReasons => DeployReasons.Count > 0;
+    /// <summary>The same as the lines under the buttons; null when all apply.</summary>
+    public string? DeployReason => DeployReasons is { Count: > 0 } reasons ? string.Join('\n', reasons) : null;
+
+    /// <summary>
+    /// What needs attention first: why approving what waits is pointless (<see cref="SupersededLines"/>), then the last
+    /// attempt when it did not deploy; null for neither.
+    /// </summary>
+    public PaneAttention? Attention => Selected?.Target is { } target
+        ? PaneAttention.Of(
+            HasSupersededLines ? StatusKind.Waiting : target.Failed is { } last ? DeploymentPresenter.FailedStatus(last) : StatusKind.Neutral,
+            [.. SupersededLines, target.Failed is { } failed ? $"The last attempt did not deploy: {failed.Label}\n{WordText.Capital(DeploymentPresenter.DeploymentNote(failed))}" : null])
+        : null;
+
+    /// <summary>The attempt the box tells of, as its button; null when the box says something else first.</summary>
+    public CursorItem? FailedLink => !HasSupersededLines && Selected?.Target?.Failed is { } failed
+        ? Links.Items.FirstOrDefault(i => i.Value is DeploymentLink link && link.Link.Ref == PipelineRunItemTab.RefOf(failed.RunId))
+        : null;
+
+    /// <summary>The pane's own lines of More.</summary>
+    public IReadOnlyList<MenuEntry> More => [MenuEntry.For(CopyIdAction), MenuEntry.For(CopyLinkAction), MenuEntry.For(OpenAction)];
 
     /// <summary>
     /// Completes when a dialog being prepared (Deploy reads the version tags first) is shown or given up: screenshots and
@@ -138,8 +158,10 @@ public sealed partial class DeploymentTargetDetailViewModel : ObservableObject, 
     /// <summary>The shared-stage note, or null.</summary>
     public string? SharedStageLine => Selected?.Target is { } target ? DeploymentPresenter.SharedStageLine(target) : null;
 
-    /// <summary>Whether Roll back would be offered, in words.</summary>
-    public string RollbackLine => Selected?.Target is { } target ? DeploymentPresenter.RollbackLine(target) : string.Empty;
+    /// <summary>Whether Roll back would be offered, in words, under its own label.</summary>
+    public string RollbackLine => Selected?.Target is { } target
+        ? WordText.Capital(DeploymentPresenter.RollbackLine(target).Replace("Roll back: ", string.Empty, StringComparison.Ordinal))
+        : string.Empty;
 
     /// <summary>The runs whose timeline could not be read, each with the reason; empty for none.</summary>
     public IReadOnlyList<string> UnknownLines => Selected?.Target?.UnknownRuns
@@ -277,7 +299,8 @@ public sealed partial class DeploymentTargetDetailViewModel : ObservableObject, 
             (a, b) => a is DeploymentLink x && b is DeploymentLink y && x.Link.Ref == y.Link.Ref);
         _bound.Refresh();
         OnPropertyChanged(nameof(DeployReasons));
-        OnPropertyChanged(nameof(HasDeployReasons));
+        OnPropertyChanged(nameof(DeployReason));
+        OnPropertyChanged(nameof(More));
         OnPropertyChanged(nameof(Title));
         OnPropertyChanged(nameof(CurrentLine));
         OnPropertyChanged(nameof(SourceLine));
@@ -288,5 +311,7 @@ public sealed partial class DeploymentTargetDetailViewModel : ObservableObject, 
         OnPropertyChanged(nameof(EmptyLine));
         OnPropertyChanged(nameof(SupersededLines));
         OnPropertyChanged(nameof(HasSupersededLines));
+        OnPropertyChanged(nameof(Attention));
+        OnPropertyChanged(nameof(FailedLink));
     }
 }

@@ -13,7 +13,7 @@
              Height="{StaticResource Size.Row.Double}"
              ToolTip.Tip="{Binding ToolTip}">
     <DockPanel Background="Transparent" HorizontalSpacing="{StaticResource Space.2}">
-        <c:StatusDot DockPanel.Dock="Left" Status="Waiting" ShowGlyph="True" VerticalAlignment="Center" />
+        <c:StatusDot DockPanel.Dock="Left" Status="{Binding Status}" ShowGlyph="True" VerticalAlignment="Center" />
         <c:PriorityRowPanel Spacing="{StaticResource Space.2}" VerticalAlignment="Center">
             <StackPanel c:PriorityRowPanel.GiveWay="9" c:PriorityRowPanel.Minimum="0" c:PriorityRowPanel.Drops="False"
                         Spacing="{StaticResource Space.1}" VerticalAlignment="Center">

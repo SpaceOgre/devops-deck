@@ -133,7 +133,7 @@ public static class ApprovalRules
 
     /// <summary>
     /// The second line of a two-line row: who requested it (mine) or whom it waits for (others), and how long; once someone
-    /// approved, how many of how many and who is still waited for. An approval I answered says so.
+    /// approved, how many of how many and who is still waited for. An approval I answered says so, and one that is over how it ended.
     /// </summary>
     public static string WaitingForLine(ApprovalSnapshot approval, string age)
     {
@@ -144,10 +144,19 @@ public static class ApprovalRules
         var approved = approval.Approvers.Where(a => a.Status == ApproverStatus.Approved).ToList();
         if (approved.Count > 0)
         {
-            var min = approval.MinRequiredApprovers;
-            var required = min <= 0 ? approval.Approvers.Count : Math.Min(min, approval.Approvers.Count);
             var who = Names([.. approved.Select(a => ShortName(a.AnsweredBy ?? a.Name))]);
-            return $"{mine}{Number(approved.Count)} of {Number(required)} approved: {who}. Waiting for {AskedInOrder(approval)}";
+            var count = $"{ApprovedOf(approval)} approved: {who}.";
+            if (approval.Status is ApproverStatus.Pending or ApproverStatus.NotYet)
+            {
+                return $"{mine}{count} Waiting for {AskedInOrder(approval)}";
+            }
+
+            return approval.Status == ApproverStatus.Approved ? mine + count : Ended();
+        }
+
+        if (approval.Status is not (ApproverStatus.Pending or ApproverStatus.NotYet))
+        {
+            return Ended();
         }
 
         if (approval.ForOthers || mine.Length > 0)
@@ -156,6 +165,19 @@ public static class ApprovalRules
         }
 
         return approval.Run?.RequestedFor is { } requester ? $"Requested by {requester}{since}" : $"Waiting{since}";
+
+        // My rejection is how it ended.
+        string Ended() => approval.MyAnswer == ApproverStatus.Rejected ? mine.TrimEnd()
+            : $"{mine}{EndedText(approval.Status, approval.Approvers) ?? "It was approved."}";
+    }
+
+    /// <summary>How many approved, of how many are needed: <c>1 of 2</c>.</summary>
+    public static string ApprovedOf(ApprovalSnapshot approval)
+    {
+        ArgumentNullException.ThrowIfNull(approval);
+        var min = approval.MinRequiredApprovers;
+        var required = min <= 0 ? approval.Approvers.Count : Math.Min(min, approval.Approvers.Count);
+        return $"{Number(approval.Approvers.Count(a => a.Status == ApproverStatus.Approved))} of {Number(required)}";
     }
 
     /// <summary>
@@ -178,18 +200,21 @@ public static class ApprovalRules
         return environment is null ? $"{app}, {version}" : $"{app} to {environment}, {version}";
     }
 
+    /// <summary>Every target the stage deploys, for the dialogs; null when no target is known to wait for it.</summary>
+    public static string? DeploysSentence(ApprovalSnapshot approval) => Places(approval) is { } places ? $"The stage deploys {places}." : null;
+
     /// <summary>
-    /// Every target the stage deploys, for the pane and the dialogs: <c>It deploys orders-api and orders-api docs to Test.</c>;
-    /// null when no target is known to wait for it.
+    /// Every target the stage deploys: <c>orders-api and orders-api docs to Test</c>; null when no target is known to wait
+    /// for it.
     /// </summary>
-    public static string? DeploysSentence(ApprovalSnapshot approval)
+    public static string? Places(ApprovalSnapshot approval)
     {
         ArgumentNullException.ThrowIfNull(approval);
         var places = approval.Targets
             .GroupBy(t => t.Environment, StringComparer.OrdinalIgnoreCase)
             .Select(g => $"{WordText.Join([.. g.Select(t => t.App)])} to {g.Key}")
             .ToList();
-        return places.Count == 0 ? null : $"The stage deploys {WordText.Join(places)}.";
+        return places.Count == 0 ? null : WordText.Join(places);
     }
 
     /// <summary>The detail pane's line for an approval that waits for others: who was asked and whether I may answer.</summary>
@@ -200,7 +225,7 @@ public static class ApprovalRules
             : approval.IAmBlocked ? "You can see this, but the run's requester may not answer it."
             : !approval.CanAnswer ? "You can see this, but Azure DevOps does not let you answer it."
             : NotReadReason(approval) is null ? "You are allowed to approve for them."
-            // The reason stands under the buttons.
+            // The reason stands above it.
             : null;
         return rest is null ? $"Asked: {AskedInOrder(approval)}." : $"Asked: {AskedInOrder(approval)}. {rest}";
     }
@@ -292,7 +317,52 @@ public static class ApprovalRules
             approval = approval with { Details = state, TargetsNotRead = true, TargetsRefused = targets.IsLeftOut };
         }
 
+        // Once answered the targets may be read no more, while others can still approve: what they judged then stands, also
+        // that nothing supersedes it. An approval judged before still knows what its own rule said.
+        var own = approval.IsJudged ? approval.OwnNewer : approval.Newer;
+        var isRead = targets.StateOf(approval) == ApprovalReadState.Read;
+        if (!isRead && approval is { Status: ApproverStatus.Pending, Answer: { IsJudged: true } answer })
+        {
+            return approval with { IsJudged = true, OwnNewer = own, Newer = NewerSince(approval, answer, own), Guard = answer.Guard };
+        }
+
+        var isJudged = isRead && (approval.Run is not { } its || targets.Covers(its.PipelineId));
+        approval = approval with { IsJudged = isJudged, OwnNewer = isJudged ? own : null, Newer = own };
         return targets.TryNewer(approval.Id, out var newer) ? approval with { Newer = newer } : approval;
+    }
+
+    // A run that came after my answer was not judged: it is said as its own rule does. Beside one that was judged newer, that
+    // one stays (its version is known to be higher) and the later one is said under it.
+    private static NewerRunSnapshot? NewerSince(ApprovalSnapshot approval, ApprovalAnswer answer, NewerRunSnapshot? own)
+    {
+        if (own is null || own.Id == answer.OwnNewer?.Id || own.Id == answer.Newer?.Id)
+        {
+            return answer.Newer;
+        }
+
+        return answer.Newer is not { } judged ? own
+            : judged with { Warning = $"{NewerWarning(approval with { Newer = judged })}\n{NewerWarning(approval with { Newer = own })}" };
+    }
+
+    /// <summary>
+    /// How an approval ended when it was not approved: <c>It was rejected by Alex Example.</c>, <c>It timed out.</c>; null
+    /// while it waits and once it is approved. Without a name when it is not known who rejected it.
+    /// </summary>
+    public static string? EndedText(ApproverStatus status, IReadOnlyList<ApproverSnapshot> approvers)
+    {
+        ArgumentNullException.ThrowIfNull(approvers);
+        var rejecter = approvers.FirstOrDefault(a => a.Status == ApproverStatus.Rejected);
+        return status switch
+        {
+            ApproverStatus.Pending or ApproverStatus.NotYet or ApproverStatus.Approved => null,
+            ApproverStatus.Rejected => (rejecter?.AnsweredBy ?? (rejecter is { IsGroup: false, Id: not null } ? rejecter.Name : null)) is { } name
+                ? $"It was rejected by {name}."
+                : "It was rejected.",
+            ApproverStatus.TimedOut => "It timed out.",
+            ApproverStatus.Canceled => "It was cancelled.",
+            ApproverStatus.Skipped => "It was skipped.",
+            _ => "It is no longer pending.",
+        };
     }
 
     /// <summary>

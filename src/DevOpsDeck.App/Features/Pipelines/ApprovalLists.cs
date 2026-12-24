@@ -53,6 +53,8 @@ public sealed partial class ApprovalLists : ConnectionList<ApprovalList>, IPipel
     /// <summary>The last list read (or cached), or null before the first.</summary>
     public ApprovalList? Value { get; private set; }
 
+    public (DateTimeOffset? At, bool Failed) LastRead => (Source.LastUpdated, Source.LastError is not null);
+
     /// <summary>The approvals waiting for me, the one waiting longest first.</summary>
     public ObservableCollection<ApprovalRowViewModel> Rows { get; } = [];
 

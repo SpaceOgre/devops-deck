@@ -22,4 +22,10 @@ public interface IPaneRefresh
 
     /// <summary>Refreshes the pane directly, without a list refresh to supply its data.</summary>
     bool RefreshFocused(long since) => RefreshInPane(since);
+
+    /// <summary>
+    /// Reads at once what the pane reads only after the selection has rested, and completes when it is in (a screenshot
+    /// waits for it).
+    /// </summary>
+    Task WhenReadAsync() => Task.CompletedTask;
 }
