@@ -116,11 +116,11 @@ public sealed class PhoneSession : IDisposable
     /// Uses a team profile, or none. The deployments and the releases have a connection of their own with it: every other
     /// screen reads and says the same with a profile as without one.
     /// </summary>
-    internal void Use(ConnectionProfile? profile)
+    internal void Use(ConnectionProfile? profile, DateTimeOffset since = default)
     {
         Team?.Stop();
         Team = profile is { HasDeployments: true } or { HasVersioning: true }
-            ? new TeamPages(new ActiveConnection(_connection.Session, Saved.Project, Saved.ProjectId, Saved.Team, Saved.TeamId, profile), _store, Time)
+            ? new TeamPages(new ActiveConnection(_connection.Session, Saved.Project, Saved.ProjectId, Saved.Team, Saved.TeamId, profile), _store, Time, since)
             : null;
     }
 

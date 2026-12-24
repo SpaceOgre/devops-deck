@@ -67,9 +67,10 @@ public sealed class DeploymentsPage
         where T : class =>
         new(null, load is { Value: null, IsReading: false, Trouble: not null } ? "Not read" : PlaceLine.ReadText(readAt ?? load.ReadAt, load.IsReading, time));
 
-    public async Task ShowStoredAsync()
+    /// <summary>What was stored since <paramref name="since"/>, until it is read.</summary>
+    internal async Task ShowStoredAsync(DateTimeOffset since)
     {
-        if (await _store.GetAsync(_connection.CacheKey, StoreKey, TeamJsonContext.Default.DeploymentList) is { } stored)
+        if (await _store.GetAsync(_connection.CacheKey, StoreKey, TeamJsonContext.Default.DeploymentList) is { } stored && stored.FetchedAt >= since)
         {
             Runs.Show(new(stored.Value, null), stored.FetchedAt);
         }

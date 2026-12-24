@@ -143,9 +143,10 @@ public sealed class ReleasesPage
 
     private string StoreKey => LoadVersionTags.SourceKey(Connection);
 
-    public async Task ShowStoredAsync()
+    /// <summary>What was stored since <paramref name="since"/>, until it is read.</summary>
+    internal async Task ShowStoredAsync(DateTimeOffset since)
     {
-        if (await _store.GetAsync(Connection.CacheKey, StoreKey, TeamJsonContext.Default.ReleaseData) is { } stored)
+        if (await _store.GetAsync(Connection.CacheKey, StoreKey, TeamJsonContext.Default.ReleaseData) is { } stored && stored.FetchedAt >= since)
         {
             Versions.Show(stored.Value, stored.FetchedAt);
         }

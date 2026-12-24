@@ -39,6 +39,24 @@ public sealed class TeamProfileTests
         await Assert.That(WatchedPhone.TextIn(invented.Folder)).DoesNotContain("orders-api docs");
     }
 
+    /// <summary>The targets of one profile say nothing about what was read for another.</summary>
+    [Test]
+    public async Task What_was_read_for_the_profile_before_is_not_shown_for_this_one()
+    {
+        using var invented = await StartedAsync();
+        invented.App.ChooseProfile("one.json", Bytes(_good));
+        await invented.App.Session!.Team!.Releases!.OpenAsync();
+        var app = invented.Again();
+        await app.StartAsync();
+        await Assert.That(app.Session!.Team!.Deployments!.Apps).IsNotEmpty();
+
+        app.ChooseProfile("two.json", Bytes(_good.Replace("Fabrikam sample team", "Another", StringComparison.Ordinal)));
+        app = invented.Again();
+        await app.StartAsync();
+        await Assert.That(app.Session!.Team!.Deployments!.Apps).IsEmpty();
+        await Assert.That(app.Session.Team.Releases!.Groups).IsNull();
+    }
+
     [Test]
     public async Task What_is_refused_changes_nothing_and_says_why()
     {

@@ -32,8 +32,15 @@ public sealed class TeamPages
 {
     private readonly Dictionary<string, ReleasePage> _versions = new(StringComparer.Ordinal);
 
-    internal TeamPages(ActiveConnection connection, ISnapshotStore store, TimeProvider time)
+    private readonly DateTimeOffset _since;
+
+    /// <param name="connection">The connection, with the profile.</param>
+    /// <param name="store">What the phone keeps.</param>
+    /// <param name="time">The clock.</param>
+    /// <param name="since">When the profile was chosen: what was read before that was read for another one.</param>
+    internal TeamPages(ActiveConnection connection, ISnapshotStore store, TimeProvider time, DateTimeOffset since = default)
     {
+        _since = since;
         Connection = connection;
         Deployments = connection.Profile.HasDeployments ? new DeploymentsPage(connection, store, time) : null;
         Releases = connection.Profile.HasVersioning ? new ReleasesPage(connection, Deployments, store, time) : null;
@@ -81,8 +88,8 @@ public sealed class TeamPages
 
     internal async Task ShowStoredAsync()
     {
-        await (Deployments?.ShowStoredAsync() ?? Task.CompletedTask);
-        await (Releases?.ShowStoredAsync() ?? Task.CompletedTask);
+        await (Deployments?.ShowStoredAsync(_since) ?? Task.CompletedTask);
+        await (Releases?.ShowStoredAsync(_since) ?? Task.CompletedTask);
     }
 
     internal void Keep(IReadOnlyList<Screen> screens)

@@ -342,6 +342,31 @@ public sealed class TeamPagesTests
     }
 
     [Test]
+    public async Task The_requests_of_each_screen()
+    {
+        using var phone = new InventedPhone();
+        var team = Use(phone);
+        var counts = new List<int>();
+        await CountAsync(phone, team.Releases!.OpenAsync());
+        await CountAsync(phone, team.Releases.RefreshAsync());
+        var page = team.Release("v2.8.0")!;
+        await CountAsync(phone, page.OpenAsync());
+        await CountAsync(phone, page.RefreshAsync());
+        await Assert.That(string.Join(", ", counts)).IsEqualTo("38, 16, 18, 20");
+
+        using var other = new InventedPhone();
+        counts.Clear();
+        await CountAsync(other, Use(other).Release("v2.8.0")!.OpenAsync());
+        await Assert.That(string.Join(", ", counts)).IsEqualTo("55");
+
+        async Task CountAsync(InventedPhone of, Task read)
+        {
+            await read;
+            counts.Add(of.Requests.Count - counts.Sum());
+        }
+    }
+
+    [Test]
     public async Task A_version_is_restored_after_the_app_was_stopped()
     {
         var before = new Navigation();

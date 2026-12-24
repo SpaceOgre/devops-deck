@@ -480,7 +480,7 @@ public sealed class PhoneApp : IDisposable
     {
         Session?.Dispose();
         var session = Session = PhoneSession.Open(connection, token, Environment.Network(), Lists, Environment.Time);
-        session.Use(Profile?.Used);
+        session.Use(Profile?.Used, Profile?.Added ?? default);
         await session.Lists.ShowStoredAsync();
         await session.Sprints.ShowStoredAsync();
         await session.Code.ShowStoredAsync();
@@ -533,7 +533,7 @@ public sealed class PhoneApp : IDisposable
 
         _kept = kept;
         Follow();
-        Session?.Use(Profile?.Used);
+        Session?.Use(Profile?.Used, Profile?.Added ?? default);
     }
 
     private void Begin(ConnectFlow? connecting)
