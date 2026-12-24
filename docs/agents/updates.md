@@ -83,7 +83,8 @@ A prerelease is offered only to somebody who has one. A version without a downlo
 the signed update file and at most one zip, and only files with those names are ever deleted. A zip is written as `.part`
 and gets its name once its size and hash are right. At the next start both are checked again from the signature on, without
 a request; what is installed since, or no longer passes, and what an interrupted run left, is deleted. Skip deletes them
-too. With "Download them by itself" on, a download that did not get to its end starts again then.
+too. A file that another program holds then is tried again
+every 10 s, six times in all. With "Download them by itself" on, a download that did not get to its end starts again then.
 
 - The zip is checked again when a look finds the same version and before Open the folder: a scanner or the person may
   have taken it.
