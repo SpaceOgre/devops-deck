@@ -145,63 +145,70 @@ public static class ReleaseAttention
 /// <param name="State">The version's state there, as its cell in the list has it (of all its targets together).</param>
 public sealed record EnvironmentLine(string Environment, ReleaseCellState State)
 {
-    /// <summary>
-    /// Per target that had the version: the deployment its state tells of, then a later attempt that did not succeed. Empty
-    /// when none had it.
-    /// </summary>
-    public IReadOnlyList<RunLine> Runs { get; init; } = [];
+    /// <summary>What became of it on each of the environment's targets, in the profile's order.</summary>
+    public IReadOnlyList<TargetFact> Targets { get; init; } = [];
 
     /// <summary>Whether the environment is known to run the whole of this version now.</summary>
     public bool RunsNow { get; init; }
 
-    /// <summary>The fact of <paramref name="version"/> on <paramref name="environment"/>.</summary>
-    /// <param name="version">The version.</param>
-    /// <param name="environment">The environment.</param>
-    /// <param name="state">Its state there (<see cref="LineReleases.Cell"/>).</param>
-    /// <param name="targets">The targets counted (<see cref="ReleaseAttempts.Counted"/>): an environment with several names each.</param>
-    /// <param name="deployments">Every deployment of a version read.</param>
-    /// <param name="runningNow">The version each environment runs now, where known.</param>
-    public static EnvironmentLine Of(
-        VersionNumber version,
-        string environment,
-        ReleaseCellState state,
-        IReadOnlyList<DeployTarget> targets,
-        IReadOnlyList<VersionDeployment> deployments,
-        IReadOnlyDictionary<string, VersionNumber> runningNow)
+    /// <summary>The deployments told of, over all targets; empty when none had it.</summary>
+    public IReadOnlyList<RunLine> Runs => [.. Targets.SelectMany(t => t.Runs)];
+
+    /// <summary>The fact of <paramref name="row"/>'s version on <paramref name="environment"/>.</summary>
+    public static EnvironmentLine Of(ReleaseRowViewModel row, string environment, IReleaseDetailHost host)
     {
-        ArgumentNullException.ThrowIfNull(targets);
-        ArgumentNullException.ThrowIfNull(deployments);
-        ArgumentNullException.ThrowIfNull(runningNow);
-        var here = targets.Where(t => string.Equals(t.Environment, environment, StringComparison.OrdinalIgnoreCase)).ToList();
-        return new EnvironmentLine(environment, state)
+        ArgumentNullException.ThrowIfNull(row);
+        ArgumentNullException.ThrowIfNull(host);
+        var here = ReleaseAttempts.Counted(host.Connection.Profile).Where(t => IsSame(t.Environment, environment)).ToList();
+        return new EnvironmentLine(environment, row.Cells.FirstOrDefault(c => IsSame(c.Environment, environment))?.State ?? ReleaseCellState.NotRun)
         {
-            Runs = [.. here.SelectMany(t => OfTarget(version, t, here.Count > 1, [.. deployments.Where(d => d.IsTo(t.Key))]))],
-            RunsNow = runningNow.TryGetValue(environment, out var now) && now == version,
+            Targets = [.. here.Select(t => OfTarget(row, t, here.Count > 1, host))],
+            RunsNow = host.RunningNow.TryGetValue(environment, out var now) && now == row.Version,
         };
+
+        static bool IsSame(string one, string other) => string.Equals(one, other, StringComparison.OrdinalIgnoreCase);
     }
 
-    // The list's rule for a cell, on one target alone.
-    private static IEnumerable<RunLine> OfTarget(VersionNumber version, DeployTarget target, bool isNamed, IReadOnlyList<VersionDeployment> deployments)
+    // The list's rule for a cell, on one target alone and as far back as its own runs were read.
+    private static TargetFact OfTarget(ReleaseRowViewModel row, DeployTarget target, bool isNamed, IReleaseDetailHost host)
     {
-        if (ReleaseAttempts.Latest(deployments, version, target.Environment) is not { } latest)
+        var version = row.Version;
+        var deployments = host.Deployments.Where(d => d.IsTo(target.Key)).ToList();
+        var since = new Dictionary<string, DateTimeOffset>(StringComparer.OrdinalIgnoreCase);
+        if (host.TargetsReadSince.TryGetValue(target.Key, out var oldest))
         {
-            yield break;
+            since[target.Environment] = oldest;
         }
 
-        var state = LineReleases.Cell(version, target.Environment, ReleaseAttempts.Attempts(deployments));
-        var told = state == ReleaseCellState.Succeeded
-            ? ReleaseAttempts.Latest(deployments.Where(d => d.State == DeployAttemptState.Succeeded), version, target.Environment)!
-            : latest;
-        var app = isNamed ? target.App : null;
-        yield return new RunLine(app, state, told)
+        var state = LineReleases.Cell(version, target.Environment, ReleaseAttempts.Attempts(deployments), new RunsCoverage(since), row.Tag?.Date);
+        var fact = new TargetFact(isNamed ? target.App : null, state);
+        if (ReleaseAttempts.Latest(deployments, version, target.Environment) is not { } latest)
         {
-            IsPassed = state == ReleaseCellState.Failed && deployments.Any(d =>
-                d.State == DeployAttemptState.Succeeded && d.Version > version && d.Deployment.Time > told.Deployment.Time && Covers(d.Deployment, told.Deployment)),
-        };
-        if (!ReferenceEquals(latest, told))
-        {
-            yield return new RunLine(app, ReleaseCellState.Failed, latest) { IsLater = true };
+            return fact;
         }
+
+        if (state != ReleaseCellState.Succeeded)
+        {
+            return fact with
+            {
+                Runs =
+                [
+                    new RunLine(fact.App, state, latest)
+                    {
+                        IsPassed = state == ReleaseCellState.Failed && deployments.Any(d =>
+                            d.State == DeployAttemptState.Succeeded && d.Version > version && d.Deployment.Time > latest.Deployment.Time && Covers(d.Deployment, latest.Deployment)),
+                    },
+                ],
+            };
+        }
+
+        // Some parts of it again, after the whole of it: the target still has all, by the run that put it there.
+        var success = ReleaseAttempts.Latest(deployments.Where(d => d.State == DeployAttemptState.Succeeded), version, target.Environment)!;
+        var told = new RunLine(fact.App, state, success with { Deployment = success.Whole ?? success.Deployment });
+        return fact with
+        {
+            Runs = latest.State == DeployAttemptState.Succeeded ? [told] : [told, new RunLine(fact.App, ReleaseCellState.Failed, latest) { IsLater = true }],
+        };
     }
 
     // Whether a deployment took every part that another one meant to: "API only" leaves the rest as it was.
@@ -215,35 +222,59 @@ public sealed record EnvironmentLine(string Environment, ReleaseCellState State)
     private RunLine? Only => Runs is [{ App: null } only] ? only : null;
 
     /// <summary>The state in words; for several lines, all of them.</summary>
-    public string Text => Ran ? string.Join("; ", Lines.Select(l => l.Text)) : State switch
-    {
-        ReleaseCellState.Skipped => "skipped",
-        ReleaseCellState.NotInRunsRead => "not in the runs read",
-        _ => ReleaseCellViewModel.TextOf(State),
-    };
+    public string Text => Ran ? string.Join("; ", Lines.Select(l => l.Text)) : TargetFact.WordOf(State);
 
-    /// <summary>The lines to show, each opening its run.</summary>
-    public IReadOnlyList<EnvironmentRunText> Lines => Only is { } only ? [new(only.Value, only)] : [.. Runs.Select(r => new EnvironmentRunText(r.Line, r))];
+    /// <summary>The lines to show: each deployment, which opens its run, and each other target's word for having none.</summary>
+    public IReadOnlyList<EnvironmentRunText> Lines => Only is { } only ? [new(only.Value, only)]
+        : [.. Targets.SelectMany(t => t.Runs.Count > 0 ? t.Runs.Select(r => new EnvironmentRunText(r.Line, r)) : [new EnvironmentRunText(t.NoRunLine, null)])];
 
     /// <summary>When, or why where the state alone does not say it; null for neither.</summary>
     public string? Note => Only is { } only ? WordText.Capital(string.Join('\n', only.Details))
-        : State == ReleaseCellState.Skipped ? "it went straight to a higher patch"
+        : State == ReleaseCellState.Skipped ? TargetFact.SkippedWhy
         : null;
+}
+
+/// <summary>What became of the version on one target.</summary>
+/// <param name="App">The target's app, where its environment has several targets; else null.</param>
+/// <param name="State">The version's state on that target.</param>
+public sealed record TargetFact(string? App, ReleaseCellState State)
+{
+    /// <summary>Why a version is skipped.</summary>
+    public const string SkippedWhy = "it went straight to a higher patch";
+
+    /// <summary>The deployment <see cref="State"/> tells of, then a later attempt that did not succeed; empty when none had it.</summary>
+    public IReadOnlyList<RunLine> Runs { get; init; } = [];
+
+    /// <summary>The line of a target without a deployment of it: <c>web: not deployed</c>.</summary>
+    public string NoRunLine => $"{App}: {WordOf(State)}{(State == ReleaseCellState.Skipped ? $", {SkippedWhy}" : string.Empty)}";
+
+    /// <summary>A state without a deployment, in words short enough for a fact.</summary>
+    public static string WordOf(ReleaseCellState state) => state switch
+    {
+        ReleaseCellState.Skipped => "skipped",
+        ReleaseCellState.NotInRunsRead => "not in the runs read",
+        _ => ReleaseCellViewModel.TextOf(state),
+    };
 }
 
 /// <summary>One line of an environment's fact, as it is shown.</summary>
 /// <param name="Text">Its words.</param>
-/// <param name="Run">What it tells of.</param>
-public sealed record EnvironmentRunText(string Text, RunLine Run)
+/// <param name="Run">What it tells of; null for a target without a deployment of the version.</param>
+public sealed record EnvironmentRunText(string Text, RunLine? Run)
 {
+    /// <summary>Whether a click opens a run.</summary>
+    public bool HasRun => Run is not null;
+
+    public StatusKind Status => Run?.Status ?? StatusKind.Neutral;
+
     /// <summary>What a click opens.</summary>
-    public string? ToolTip => (Run.Link?.Value as ItemLink)?.ToolTip;
+    public string? ToolTip => (Run?.Link?.Value as ItemLink)?.ToolTip;
 }
 
 /// <summary>One deployment of the version to one target, as the version pane tells of it.</summary>
 /// <param name="App">The target's app, where its environment has several targets; else null.</param>
 /// <param name="State">The version's state on that target.</param>
-/// <param name="Deployment">The deployment the state tells of: the newest success of a deployed one, else the newest.</param>
+/// <param name="Deployment">The deployment the state tells of: the newest success of a deployed one (the whole one, when only some parts went out again after it), else the newest.</param>
 public sealed record RunLine(string? App, ReleaseCellState State, VersionDeployment Deployment)
 {
     /// <summary>An attempt on the same target after the success the line before it tells of.</summary>

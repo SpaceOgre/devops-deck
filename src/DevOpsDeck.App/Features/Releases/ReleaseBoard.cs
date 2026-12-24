@@ -80,6 +80,8 @@ public sealed partial class ReleaseBoard : ObservableObject, IReleaseDetailHost,
 
     public IReadOnlyDictionary<string, VersionNumber> RunningNow { get; private set; } = new Dictionary<string, VersionNumber>();
 
+    public IReadOnlyDictionary<string, DateTimeOffset> TargetsReadSince { get; private set; } = new Dictionary<string, DateTimeOffset>();
+
     /// <summary>The one line in place of the groups when no tag matches the pattern, else null.</summary>
     public string? NoTagsText => Lists?.Value is { Tags.Count: 0 } && Connection.Profile.Versioning is { } versioning
         ? $"No version tag matches {versioning.Tag} on {versioning.Repository}."
@@ -300,6 +302,7 @@ public sealed partial class ReleaseBoard : ObservableObject, IReleaseDetailHost,
 
         Deployments = TargetLists is { } targets ? ReleaseAttempts.Of(targets.Targets, Connection.Profile) : [];
         RunningNow = ReleaseAttempts.RunningNow(TargetLists?.Targets ?? [], Connection.Profile);
+        TargetsReadSince = ReleaseAttempts.TargetsReadSince(TargetLists?.Targets ?? []);
         var attempts = ReleaseAttempts.Attempts(Deployments);
         var deploymentsRead = TargetLists?.Value is not null;
         var coverage = TargetLists is { } read ? ReleaseAttempts.Coverage(read.Targets, Connection.Profile) : RunsCoverage.None;

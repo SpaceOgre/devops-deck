@@ -198,11 +198,12 @@ public class ReleasePaneTopTests
         var pane = Pane("v2.0.0", web, higherApi);
         await Assert.That(pane.Top.Attention).IsEqualTo(new PaneAttention(StatusKind.Failed, "Failed on Demo (web)", "Thu 3 Dec 09:00 UTC"));
         await Assert.That(IdOf(pane.Top.FailedRun)).IsEqualTo("13");
-        await Assert.That(Shown(pane.EnvironmentLines[2])).IsEquivalentTo(["13: web: failed, Thu 3 Dec 09:00 UTC"]);
+        await Assert.That(Shown(pane.EnvironmentLines[2])).IsEquivalentTo([": api: not in the runs read", "13: web: failed, Thu 3 Dec 09:00 UTC"], CollectionOrdering.Matching);
 
         var passed = Pane("v2.0.0", web, higherApi, Ran("Demo", "v2.1.0", 15, DeployStageState.Succeeded, 5, app: "web"));
         await Assert.That(passed.Top.Attention).IsNull();
-        await Assert.That(Shown(passed.EnvironmentLines[2])).IsEquivalentTo(["13: web: failed, Thu 3 Dec 09:00 UTC, a higher version was deployed since"]);
+        await Assert.That(Shown(passed.EnvironmentLines[2])).IsEquivalentTo(
+            [": api: not in the runs read", "13: web: failed, Thu 3 Dec 09:00 UTC, a higher version was deployed since"], CollectionOrdering.Matching);
     }
 
     [Test]
@@ -231,6 +232,69 @@ public class ReleasePaneTopTests
             Ran("Demo", "v2.0.0", 14, DeployStageState.Failed, 4, app: "web"));
         await Assert.That(Shown(again.EnvironmentLines[2])).IsEquivalentTo(
             ["12: api: deployed, Wed 2 Dec 09:00 UTC", "13: web: deployed, Thu 3 Dec 09:00 UTC", "14: web, later attempt: failed, Fri 4 Dec 09:00 UTC"], CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task A_target_that_has_nothing_of_it_says_so_beside_the_one_that_has_it()
+    {
+        // The other target is before and after the one that had it; its runs read reach back before the tag, or do not, or one could not be read.
+        foreach (var app in new[] { "admin", "web" })
+        {
+            var had = Ran("Demo", "v2.0.1", 12, DeployStageState.Succeeded, 2);
+            var before = Ran("Demo", "v1.0.0", 9, DeployStageState.Succeeded, -2, app: app);
+            await Check("not deployed", had, before);
+            await Check("not in the runs read", had, Ran("Demo", "v1.0.0", 9, DeployStageState.Succeeded, 1, app: app));
+            await Check("skipped, it went straight to a higher patch", had, Ran("Demo", "v2.0.0", 9, DeployStageState.Succeeded, -2, app: app), Ran("Demo", "v2.0.2", 14, DeployStageState.Succeeded, 3, app: app));
+            await Assert.That(Pane("v2.0.1", [had, before], unread: $"{app}/Demo").EnvironmentLines[2].Text).Contains($"{app}: not in the runs read");
+
+            async Task Check(string word, params VersionDeployment[] deployments)
+            {
+                var pane = Pane("v2.0.1", deployments);
+                string[] lines = [$": {app}: {word}", "12: api: deployed, Wed 2 Dec 09:00 UTC"];
+                await Assert.That(Shown(pane.EnvironmentLines[2])).IsEquivalentTo(app == "admin" ? lines : lines.Reverse(), CollectionOrdering.Matching).Because($"{app} {word}");
+                await Assert.That(pane.EnvironmentLines[2].RunsNow).IsFalse().Because($"{app} {word}");
+                await Assert.That(pane.RunLinks.Items.Select(i => IdOf(i)!)).IsEquivalentTo(["12"]).Because($"{app} {word}");
+            }
+        }
+
+        // None of them had it: the environment's own word, as with one target.
+        var none = Pane("v2.0.1", Ran("Demo", "v1.0.0", 9, DeployStageState.Succeeded, -2), Ran("Demo", "v1.0.0", 9, DeployStageState.Succeeded, -2, app: "web")).EnvironmentLines[2];
+        await Assert.That((none.Text, none.Ran)).IsEqualTo(("not deployed", false));
+    }
+
+    [Test]
+    public async Task Some_parts_again_after_the_whole_of_it_leave_the_whole_of_it_there()
+    {
+        var failed = Ran("Demo", "v2.0.0", 13, DeployStageState.Failed, 1);
+        var whole = Ran("Prod", "v2.0.0", 12, DeployStageState.Succeeded, 2);
+        var part = Ran("Prod", "v2.0.0", 15, DeployStageState.Succeeded, 5, parts: "API");
+
+        // A failed run between them, of any version, changes nothing.
+        foreach (var between in new VersionDeployment[][] { [], [Ran("Prod", "v2.0.0", 14, DeployStageState.Failed, 4)], [Ran("Prod", "v2.1.0", 14, DeployStageState.Failed, 4)] })
+        {
+            var pane = Pane("v2.0.0", [failed, whole, part, .. between]);
+            await Assert.That(Shown(pane.EnvironmentLines[1])).IsEquivalentTo(["12: deployed"]);
+            await Assert.That(pane.EnvironmentLines[1].Note).IsEqualTo("Wed 2 Dec 09:00 UTC");
+            await Assert.That(pane.Top.Attention!.Title).IsEqualTo("In Prod, but failed on Demo");
+        }
+
+        // The other order: the newest is the whole.
+        var last = Pane("v2.0.0", failed, Ran("Prod", "v2.0.0", 11, DeployStageState.Succeeded, 1, parts: "API"), whole);
+        await Assert.That(Shown(last.EnvironmentLines[1])).IsEquivalentTo(["12: deployed"]);
+        await Assert.That(last.Top.Attention!.Title).IsEqualTo("In Prod, but failed on Demo");
+
+        // Something else went there in between: a higher version, a lower one, some parts of one, or a build without a version.
+        var other = Ran("Prod", "v2.1.0", 14, DeployStageState.Succeeded, 4);
+        foreach (var between in new[]
+        {
+            other, Ran("Prod", "v1.0.0", 14, DeployStageState.Succeeded, 4), Ran("Prod", "v2.1.0", 14, DeployStageState.Succeeded, 4, parts: "Web"),
+            other with { Deployment = other.Deployment with { Version = null, Label = "main @ 1a2b3c4" } },
+        })
+        {
+            var pane = Pane("v2.0.0", failed, whole, between, part);
+            await Assert.That(Shown(pane.EnvironmentLines[1])).IsEquivalentTo(["15: deployed · API only"]).Because(between.Deployment.Label);
+            await Assert.That(pane.Top.Attention!.Title).IsEqualTo("Failed on Demo").Because(between.Deployment.Label);
+        }
     }
 
     [Test]
@@ -278,6 +342,11 @@ public class ReleasePaneTopTests
             ["api: failed, passed True, run 9119", "site: failed, passed False, run 9119"], CollectionOrdering.Matching);
         await Assert.That(pane.Top.Attention).IsEqualTo(new PaneAttention(StatusKind.Failed, "In Prod, but failed on Demo (site)", "Fri 11 Dec 16:10 UTC"));
 
+        // v2.8.0 went to one of Demo's targets only, and the other's runs read reach back to its tag.
+        var one = (await SelectAsync(page, "v2.8.0")).EnvironmentLines[2];
+        await Assert.That(Shown(one)).IsEquivalentTo(["9131: api: deployed, Mon 14 Dec 09:20 UTC", ": site: not deployed"], CollectionOrdering.Matching);
+        await SelectAsync(page, "v2.7.1");
+
         // The stages of a newer run that goes to Prod can no longer be read.
         fixtures.Capture.Status = (_, uri) => uri.Contains("/9131/timeline", StringComparison.Ordinal) ? System.Net.HttpStatusCode.InternalServerError : null;
         page.Board.Refresh();
@@ -298,7 +367,8 @@ public class ReleasePaneTopTests
 
         var unknown = prod[0] with { Current = null };
         var other = prod[0] with { Current = prod[0].History[^1] };
-        var partial = prod[0] with { Current = prod[0].Current! with { OnlyParts = ["API"] } };
+        var parts = prod[0].Current! with { OnlyParts = ["API"] };
+        var partial = prod[0] with { Current = parts, Deployments = [parts] };
 
         // A run whose stages could not be read may have deployed last, whatever its number.
         foreach (var id in new[] { 9200, 9000 })
@@ -443,7 +513,7 @@ public class ReleasePaneTopTests
         }
     }
 
-    private static IEnumerable<string> Shown(EnvironmentLine fact) => fact.Lines.Select(l => $"{IdOf(l.Run.Link)}: {l.Text}");
+    private static IEnumerable<string> Shown(EnvironmentLine fact) => fact.Lines.Select(l => $"{IdOf(l.Run?.Link)}: {l.Text}");
 
     // The timeline with these stages completed so, added where it has none.
     private static string WithStages(string timeline, params (string Name, string Result, string At)[] stages)
@@ -469,33 +539,34 @@ public class ReleasePaneTopTests
 
     private static VersionNumber Number(string tag) => Sample.Tag(tag, "2026-12-01").Version;
 
-    // Finished (or started) on that day of December at 09:00, its run queued an hour before.
+    // Finished (or started) on that day of December (0 and below: of November) at 09:00, its run queued an hour before.
     private static VersionDeployment Ran(string environment, string tag, int run, DeployStageState state, int day, DeployStop? stop = null, string app = "api", string? parts = null)
     {
-        var at = new DateTimeOffset(2026, 12, day, 9, 0, 0, TimeSpan.Zero);
+        var at = new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero).AddDays(day - 1);
         return new VersionDeployment(new DeployTarget(app, environment, [50], app), Number(tag), ReleaseAttempts.StateOf(state)!.Value, new Deployment(
             run, $"{run}", 50, "orders-api deploy", state, at, at.AddHours(-1), tag, Number(tag), null, 1, null, "Alex Example", null, null, environment, null, stop, parts is null ? null : [parts]));
     }
 
     private static ReleaseDetailViewModel Pane(string tag, params VersionDeployment[] deployments) => Pane(tag, deployments, null);
 
-    // The real pane over these deployments, on Test, Prod and Demo; each runs its newest success, but the one where runs were missed.
-    private static ReleaseDetailViewModel Pane(string tag, VersionDeployment[] deployments, string? missed)
+    // The real pane over these deployments, on Test, Prod and Demo, each target with its real state but for what its runs
+    // did: an environment where runs were missed, and a target with a run that could not be read.
+    private static ReleaseDetailViewModel Pane(string tag, VersionDeployment[] given, string? missed = null, string? unread = null)
     {
-        var targets = deployments.Select(d => d.Target).DistinctBy(t => t.Key).OrderBy(t => t.App, StringComparer.Ordinal).ToList();
-        using var fixtures = new DefaultFixtures(withApprovals: false, profile: p => p with { Deployments = p.Deployments! with { Targets = targets } });
+        var profileTargets = given.Select(d => d.Target).DistinctBy(t => t.Key).OrderBy(t => t.App, StringComparer.Ordinal).ToList();
+        using var fixtures = new DefaultFixtures(withApprovals: false, profile: p => p with { Deployments = p.Deployments! with { Targets = profileTargets } });
         using var test = fixtures.Services();
-        var running = new Dictionary<string, VersionNumber>();
-        foreach (var environment in targets.Where(x => x.Environment != missed).GroupBy(x => x.Environment))
+        var profile = fixtures.Connection.Profile;
+        var targets = profileTargets.Select(target =>
         {
-            var newest = environment.Select(x => deployments.Where(d => d.IsTo(x.Key) && d.State == DeployAttemptState.Succeeded).MaxBy(d => d.Deployment.Time)).ToList();
-            if (newest.TrueForAll(d => d is { Deployment.PartsNote: null }) && newest.Select(d => d!.Version).Distinct().ToList() is [var version])
-            {
-                running[environment.Key] = version;
-            }
-        }
-
-        var host = new Host(fixtures.Connection, deployments, running);
+            Deployment[] all = [.. given.Where(d => d.IsTo(target.Key)).Select(d => d.Deployment).OrderByDescending(d => d.Time)];
+            Deployment[] successes = [.. all.Where(d => d.State == DeployStageState.Succeeded)];
+            return new TargetDeployments(
+                target, null, all, target.Environment == missed ? null : successes.FirstOrDefault(), [], null, successes, [], [], RollbackPolicy.Allowed, 10,
+                target.Key == unread ? [new UnknownRun(99, "no")] : []);
+        }).ToList();
+        var deployments = ReleaseAttempts.Of(targets, profile);
+        var host = new Host(fixtures.Connection, deployments, ReleaseAttempts.RunningNow(targets, profile), ReleaseAttempts.TargetsReadSince(targets));
         var row = new ReleaseRowViewModel(tag);
         var attempts = ReleaseAttempts.Attempts(deployments);
         row.Update(
@@ -507,7 +578,8 @@ public class ReleasePaneTopTests
         return pane;
     }
 
-    private sealed class Host(ActiveConnection connection, IReadOnlyList<VersionDeployment> deployments, IReadOnlyDictionary<string, VersionNumber> running) : IReleaseDetailHost
+    private sealed class Host(ActiveConnection connection, IReadOnlyList<VersionDeployment> deployments, IReadOnlyDictionary<string, VersionNumber> running, IReadOnlyDictionary<string, DateTimeOffset> since)
+        : IReleaseDetailHost
     {
         public ActiveConnection Connection => connection;
 
@@ -518,6 +590,8 @@ public class ReleasePaneTopTests
         public IReadOnlyList<VersionDeployment> Deployments => deployments;
 
         public IReadOnlyDictionary<string, VersionNumber> RunningNow => running;
+
+        public IReadOnlyDictionary<string, DateTimeOffset> TargetsReadSince => since;
 
         public IReadOnlyList<string> Environments { get; } = ["Test", "Prod", "Demo"];
 

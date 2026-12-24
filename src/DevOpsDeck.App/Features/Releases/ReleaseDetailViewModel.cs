@@ -32,6 +32,9 @@ public interface IReleaseDetailHost
     /// <summary>The version each environment runs now, where that is known (<see cref="ReleaseAttempts.RunningNow"/>).</summary>
     IReadOnlyDictionary<string, VersionNumber> RunningNow { get; }
 
+    /// <summary>How far back the runs read of each target go, by its key (<see cref="ReleaseAttempts.TargetsReadSince"/>).</summary>
+    IReadOnlyDictionary<string, DateTimeOffset> TargetsReadSince { get; }
+
     /// <summary>The environments the cells show, in promotion order.</summary>
     IReadOnlyList<string> Environments { get; }
 
@@ -251,17 +254,13 @@ public sealed partial class ReleaseDetailViewModel : ObservableObject, IPaneRefr
 
     private void ShowEnvironments(ReleaseRowViewModel row)
     {
-        var targets = ReleaseAttempts.Counted(_host.Connection.Profile);
-        var lines = row.IsNext ? [] : _host.Environments.Select(environment => EnvironmentLine.Of(
-            row.Version,
-            environment,
-            row.Cells.FirstOrDefault(c => string.Equals(c.Environment, environment, StringComparison.OrdinalIgnoreCase))?.State ?? ReleaseCellState.NotRun,
-            targets,
-            _host.Deployments,
-            _host.RunningNow)).ToList();
+        var lines = row.IsNext ? [] : _host.Environments.Select(environment => EnvironmentLine.Of(row, environment, _host)).ToList();
         RunLinks.Reset([.. lines.SelectMany(l => l.Runs).Select(RunLink)]);
         var links = new Queue<CursorItem>(RunLinks.Items);
-        EnvironmentLines = [.. lines.Select(l => l with { Runs = [.. l.Runs.Select(r => r with { Link = links.Dequeue() })] })];
+        EnvironmentLines = [.. lines.Select(l => l with
+        {
+            Targets = [.. l.Targets.Select(t => t with { Runs = [.. t.Runs.Select(r => r with { Link = links.Dequeue() })] })],
+        })];
     }
 
     private ItemLink RunLink(RunLine line)

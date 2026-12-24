@@ -641,8 +641,7 @@ What it shows:
 - **Environment colour** (decided): the column headers are `Badge`s in the tone of the profile's colour, with a
   `ColourDot` beside a neutral one, as the Deployments page shows it (`EnvironmentTone.Of` and `ColourOf` in
   `Shared/Profiles/`); a cell is a
-  `StatusDot` with its glyph in the version's state there (`Status.*`), or a muted "–" where nothing deployed it. No text is
-  coloured.
+  `StatusDot` with its glyph in the version's state there (`Status.*`), or a muted "–" where nothing deployed it.
 - **Cells** (`ReleaseAttempts`): only targets deployed from tags count, and of those the ones whose `app` is
   `versioning.repository` (ignoring case), so the docs target sharing orders-api's stage does not make a version look
   deployed; when no target's app is the repository, every tag target counts. Each counted target's deployments with a
@@ -654,8 +653,8 @@ What it shows:
   name, "Tagged Mon 14 Dec 06:10 UTC" (tooltip: annotated or lightweight), the commit. **The box** (`ReleaseAttention`), the first that
   applies: "In Prod, but failed on Demo", when, "Open the run"; "Waits for approval on Test"; "Not tagged yet", when it is expected and what is counted; that no deploy run went out, or none among those read. **More** alone in its row. **A fact per environment** (`EnvironmentLine`; none for a next version, or without
   deploy targets): the state, when, and a click opens the run beside (not on the link cursor). "In X" only where
-  X is known to run all of it now (`ReleaseAttempts.RunningNow`; the cells keep "deployed"); a line per target (`RunLine`, with its app where X has several); no box for a failure a higher
-  version passed since on the same target; the words are `DeploymentPresenter.FailedWord`'s; a success keeps its own time and run, "Later attempt: failed, …"
+  X is known to run all of it now (`ReleaseAttempts.RunningNow`; the cells keep "deployed"); a line per target (`TargetFact`, with its app where X has several, also one without it once another had it); no box for a failure a higher
+  version passed since on the same target; the words are `DeploymentPresenter.FailedWord`'s; a success keeps its own time and run (the whole one's, when only parts went out again), "Later attempt: failed, …"
   under it; a wait says "Run queued …", as its start is not read. The time stands out when the versions, the deployments or the contents could
   not be read.
   **What is in it**, read on demand (`ContentsLoad`, a `SelectionLoad`): the counts at the heading ("7 work items · 10 commits"), the
@@ -664,16 +663,15 @@ What it shows:
   items not shown to me, "Released earlier in v2.7.1: 4103", and for an `x.y.0` with older lines' patches in its window
   the ports it carries and what was not checked and why (`ReleaseDetailViewModel.EarlierText`). What is a story:
   [`TeamBacklog.IsStory`](backlog-levels.md#where-the-levels-come-from); contents grouped before the team's levels were known are grouped again
-  once they are, and only a head not read yet is read.
+  once they are, and only a head not read yet is read. A failed read is the pane's error line and leaves the rest.
 - **Actions** (`ReleaseActions`, `OpenVersion`): **Open in browser** (O): the tag in the repository's files,
   `{organisation}/{project}/_git/{repository}?version=GT{tag}` (a next row: its branch, `GB{branch}`; the web's own address
   form, not a documented API); **Copy id**: the tag's name (`v2.8.0`; off on a next row: "v2.8.1 is not tagged yet, so it
-  has no tag to copy."); **Copy link**: the address Open opens. No write: the Releases page sends nothing (Deploy, Redeploy and Roll back are on the Deployments page).
+  has no tag to copy."); **Copy link**: the address Open opens. No write: the Releases page sends nothing.
 - **Keys** (`ReleasesKeyboard.Kind`, the kind `version`): O only; j/k, Enter, Esc, h/l, F6, Ctrl+C and the side pane's keys
-  are the router's. The footer shows the router's keys (no filter).
+  are the router's.
 - **Palette** (`AddSubjectCommands`, only while the version pane is a subject and the page exists): "Version: open in
-  browser", "copy id", "copy link", and "Version: open Task 4130 beside" for each work item of the contents. No page
-  commands beyond the shell's Refresh.
+  browser", "copy id", "copy link", and "Version: open Task 4130 beside" for each work item of the contents.
 - **Waiting for the deployments**: with deploy targets, no group shows until they are read (or their read failed), so a
   slipped release never pops in above the rows and moves the first row, the selection and the scroll
   (`ReleaseBoard.IsWaitingForDeployments`; a cached snapshot counts as read). **One clock**: each apply reads the clock

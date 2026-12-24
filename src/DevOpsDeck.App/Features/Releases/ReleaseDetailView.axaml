@@ -59,15 +59,19 @@
                                                 <ItemsControl ItemsSource="{Binding Lines}" IsVisible="{Binding Ran}" VerticalAlignment="Center">
                                                     <ItemsControl.ItemTemplate>
                                                         <DataTemplate x:DataType="rel:EnvironmentRunText">
-                                                            <c:LinkButton Classes="ghost" Click="OnRunClick"
-                                                                          AutomationProperties.Name="{Binding ToolTip}"
-                                                                          ToolTip.Tip="{Binding ToolTip}"
-                                                                          HorizontalAlignment="Left" Padding="0" BorderThickness="0">
-                                                                <DockPanel HorizontalSpacing="{StaticResource Space.1}">
-                                                                    <c:StatusDot DockPanel.Dock="Left" Status="{Binding Run.Status}" ShowGlyph="True" VerticalAlignment="Top" />
-                                                                    <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
-                                                                </DockPanel>
-                                                            </c:LinkButton>
+                                                            <Panel>
+                                                                <c:LinkButton Classes="ghost" Click="OnRunClick" IsVisible="{Binding HasRun}"
+                                                                              AutomationProperties.Name="{Binding ToolTip}"
+                                                                              ToolTip.Tip="{Binding ToolTip}"
+                                                                              HorizontalAlignment="Left" Padding="0" BorderThickness="0">
+                                                                    <DockPanel HorizontalSpacing="{StaticResource Space.1}">
+                                                                        <c:StatusDot DockPanel.Dock="Left" Status="{Binding Status}" ShowGlyph="True" VerticalAlignment="Top" />
+                                                                        <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+                                                                    </DockPanel>
+                                                                </c:LinkButton>
+                                                                <!-- A target that has nothing of it: no run to open. -->
+                                                                <TextBlock Classes="muted" Text="{Binding Text}" TextWrapping="Wrap" IsVisible="{Binding !HasRun}" />
+                                                            </Panel>
                                                         </DataTemplate>
                                                     </ItemsControl.ItemTemplate>
                                                 </ItemsControl>
