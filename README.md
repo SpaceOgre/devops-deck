@@ -20,8 +20,9 @@ trademark of Microsoft.
   what your environments and pipelines are; [the example](profiles/example.profile.json) shows one.
 
 Everything the app can do, and what has only been tried with invented data so far, is in
-[the text of version 1.0](docs/releases/1.0.md). It is made and used on Windows. It also builds for macOS, but nobody has
-tried it on a Mac yet. The source holds an Android app for reading, which you build yourself.
+[the text of version 1.0](docs/releases/1.0.md). It is made and used on Windows. It also builds for macOS, where it has only been
+started with the sample data: see [On a Mac](#on-a-mac). The source holds an Android app for reading, which you build
+yourself.
 
 Most actions ask first and say what will happen. A few small ones are sent at once, with Undo.
 
@@ -68,6 +69,34 @@ also need the "Desktop development with C++" workload of Visual Studio:
 ```
 dotnet publish src/DevOpsDeck.App -c Release -r win-x64 -o publish/win-x64
 ```
+
+### On a Mac
+
+You need the .NET 11 SDK and the Xcode command line tools (`xcode-select --install`). Then, in the folder with the
+source, this makes `DevOpsDeck.app` with its icon:
+
+```
+tools/macos/make-app.sh
+```
+
+It builds for the processor of your Mac (say `osx-x64` or `osx-arm64` after it for the other one) and puts the app in
+`artifacts/macos/<architecture>/`. Open it from there in Finder, or with `open`; you can move it to Applications. To try
+it with the sample data first, on Apple silicon:
+
+```
+open artifacts/macos/osx-arm64/DevOpsDeck.app --args --fixtures "$PWD/fixtures/default"
+```
+
+The app is signed for your own Mac only (ad hoc): it is not notarised, and not made to be handed to others. The script
+asks for macOS 14 or later; .NET 11 itself is supported from macOS 15.
+
+What is known so far: it has been built from source and started on a Mac with the sample data. Not known to work:
+
+- **Connecting** has not been tried, nor keeping the token in the Keychain. After building again, macOS may ask before the
+  new build reads the token.
+- **Notifications** are not built for macOS.
+- **The menu bar icon and the keys** are not confirmed.
+- **The script** itself has not been run on a Mac yet. Please [say how it went](../../issues).
 
 [CONTRIBUTING.md](CONTRIBUTING.md) says how to send a change, and the [roadmap](docs/roadmap.md) what is planned.
 [AGENTS.md](AGENTS.md) is the guide to the code, for people and for coding agents.

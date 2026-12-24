@@ -26,15 +26,6 @@ public interface IReleaseDetailHost
     /// <summary>The release data while the page is shown, else null.</summary>
     ReleaseLists? Lists { get; }
 
-    /// <summary>Every deployment of a version to an environment the cells show (empty without deploy targets).</summary>
-    IReadOnlyList<VersionDeployment> Deployments { get; }
-
-    /// <summary>The version each environment runs now, where that is known (<see cref="ReleaseAttempts.RunningNow"/>).</summary>
-    IReadOnlyDictionary<string, VersionNumber> RunningNow { get; }
-
-    /// <summary>How far back the runs read of each target go, by its key (<see cref="ReleaseAttempts.TargetsReadSince"/>).</summary>
-    IReadOnlyDictionary<string, DateTimeOffset> TargetsReadSince { get; }
-
     /// <summary>The environments the cells show, in promotion order.</summary>
     IReadOnlyList<string> Environments { get; }
 
@@ -254,7 +245,7 @@ public sealed partial class ReleaseDetailViewModel : ObservableObject, IPaneRefr
 
     private void ShowEnvironments(ReleaseRowViewModel row)
     {
-        var lines = row.IsNext ? [] : _host.Environments.Select(environment => EnvironmentLine.Of(row, environment, _host)).ToList();
+        var lines = row.Cells.Select(c => c.Line).ToList();
         RunLinks.Reset([.. lines.SelectMany(l => l.Runs).Select(RunLink)]);
         var links = new Queue<CursorItem>(RunLinks.Items);
         EnvironmentLines = [.. lines.Select(l => l with

@@ -160,6 +160,7 @@ tools/
   help/                         make_pictures.py: the help topics' pictures, cropped from --screenshot in fixture mode
   notifications/                check.ps1 and check-instance.ps1 (the real toast and single-instance checks, with their
                                 own identities) and README.md (the manual checklist)
+  macos/                        make-app.sh (DevOpsDeck.app, on a Mac) and its Info.plist
   licences/                     make_notices.py: writes THIRD-PARTY-NOTICES.md from the packages that ship; texts/: the
                                 licence texts the packages do not carry themselves
   publish/                      check_words.py: that what is about to be pushed holds no word of a private list
@@ -374,6 +375,9 @@ dotnet publish src/DevOpsDeck.App -c Release -r osx-arm64    # on a Mac only
 - No `Activator.CreateInstance`, `Type.GetType(string)`, runtime code generation or reflection-based
   DI/ORM (Dapper, EF Core without precompiled queries); prefer source generators.
 - Native interop uses `[LibraryImport]` (source-generated), not `[DllImport]` with runtime marshalling.
+- `tools/macos/make-app.sh [osx-arm64|osx-x64]` (on a Mac) publishes and makes `artifacts/macos/<rid>/DevOpsDeck.app`:
+  the published files in `Contents/MacOS`, `tools/macos/Info.plist` with the build's version, `Assets/AppIcon.icns`, the
+  licence and the notices, signed ad hoc. No certificate, no notarisation, and it switches no protection off.
 - `--startup-probe <file>` makes the app append its milliseconds from process start to the main window's first drawn
   frame to `<file>` and exit; `--startup-stages <file>` beside it appends each start-up stage's time. CI uses the probe as
   a smoke test of the published app; `tools/startup/measure.ps1` runs both 20 times. Locally always with `--fixtures` (see
@@ -485,7 +489,7 @@ git -C <repo> push origin v0.2.0
 - What a version can do, for the person who uses it, is in `docs/releases/<major.minor>.md` (now [1.0](docs/releases/1.0.md)).
 - A change a user notices adds **one line** to the file of the coming version, in the same pull request.
 - Not covered: code signing (Windows SmartScreen warns; macOS needs a paid Apple Developer ID and notarisation), a
-  macOS `.app` bundle, and auto-update.
+  download of the macOS `.app` (`tools/macos/make-app.sh` makes one on the Mac it runs on, see "Publishing"), and auto-update.
 
 ## Conventions
 

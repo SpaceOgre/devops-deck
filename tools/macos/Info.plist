@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- The bundle's Info.plist. make-app.sh writes it into the app with the build's version in place of @VERSION@. -->
+<plist version="1.0">
+<dict>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleName</key>
+    <string>DevOpsDeck</string>
+    <key>CFBundleDisplayName</key>
+    <string>DevOpsDeck</string>
+    <!-- Stays the same for good: macOS knows the app, and what it has allowed it, by this. -->
+    <key>CFBundleIdentifier</key>
+    <string>app.devopsdeck.desktop</string>
+    <key>CFBundleExecutable</key>
+    <string>DevOpsDeck</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
+    <key>CFBundleShortVersionString</key>
+    <string>@VERSION@</string>
+    <key>CFBundleVersion</key>
+    <string>@VERSION@</string>
+    <!-- What the .NET Native AOT compiler builds for, and the oldest macOS Avalonia supports without a paid plan.
+         .NET 11 itself is supported from macOS 15. -->
+    <key>LSMinimumSystemVersion</key>
+    <string>14.0</string>
+    <key>LSApplicationCategoryType</key>
+    <string>public.app-category.developer-tools</string>
+    <key>NSHighResolutionCapable</key>
+    <true/>
+    <key>NSPrincipalClass</key>
+    <string>NSApplication</string>
+</dict>
+</plist>
