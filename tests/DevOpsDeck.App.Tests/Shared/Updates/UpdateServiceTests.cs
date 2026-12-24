@@ -135,6 +135,53 @@ public sealed class UpdateServiceTests : IDisposable
         await Assert.That(File.Exists(Zip)).IsFalse();
     });
 
+    /// <summary>A scanner holds a new file for a moment. It must not cost the person the version until the next look.</summary>
+    [Test]
+    [Arguments("DevOpsDeck.update", false)]
+    [Arguments("DevOpsDeck-1.2.0-win-x64.zip", false)]
+    [Arguments("DevOpsDeck.update.part", true)]
+    public Task What_was_kept_is_shown_although_another_program_held_a_file(string name, bool atOnce) => OneThread.RunAsync(async () =>
+    {
+        _gitHub.Publish(_key, "1.2.0");
+        using (var first = Service())
+        {
+            await first.LookNowAsync();
+            await first.DownloadAsync();
+        }
+
+        var asked = _gitHub.Requests.Count;
+        using var second = Service();
+        second.Start();
+        using (new FileStream(Path.Combine(Updates, name), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
+        {
+            await PassAsync(second, UpdateService.After);
+            await Assert.That(second.State.Phase).IsEqualTo(atOnce ? UpdatePhase.Ready : UpdatePhase.None);
+        }
+
+        await PassAsync(second, UpdateService.After);
+        await Assert.That(second.State.Phase).IsEqualTo(UpdatePhase.Ready);
+        await Assert.That(_gitHub.Requests).Count().IsEqualTo(asked);
+    });
+
+    [Test]
+    public Task Whoever_waits_for_the_last_check_waits_for_the_one_that_works() => OneThread.RunAsync(async () =>
+    {
+        _gitHub.Publish(_key, "1.2.0");
+        var answer = new TaskCompletionSource();
+        _gitHub.Until = answer.Task;
+        using var service = Service();
+        service.Start();
+
+        // Many hours at once: the checks after the first find it at work.
+        _time.Advance(TimeSpan.FromHours(5));
+        await Task.Yield();
+        await Assert.That(service.LastCheck.IsCompleted).IsFalse();
+
+        answer.SetResult();
+        await service.LastCheck;
+        await Assert.That(service.State.Phase).IsEqualTo(UpdatePhase.Out);
+    });
+
     [Test]
     public Task A_download_is_ready_once_checked_and_still_after_a_restart() => OneThread.RunAsync(async () =>
     {
