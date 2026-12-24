@@ -41,7 +41,8 @@ public static class FileRows
     /// <param name="threads">The pull request's threads.</param>
     /// <param name="iteration">The version of the files that <paramref name="loaded"/> is of (0: not known).</param>
     /// <param name="opened">The gaps opened, by <see cref="GapRow.Key"/>.</param>
-    public static IReadOnlyList<FileRow> Build(LoadedFileDiff loaded, IEnumerable<PullRequestThread> threads, int iteration, IReadOnlySet<int> opened)
+    /// <param name="openAll">Every gap is open.</param>
+    public static IReadOnlyList<FileRow> Build(LoadedFileDiff loaded, IEnumerable<PullRequestThread> threads, int iteration, IReadOnlySet<int> opened, bool openAll = false)
     {
         ArgumentNullException.ThrowIfNull(loaded);
         var file = loaded.File;
@@ -54,7 +55,7 @@ public static class FileRows
             return rows;
         }
 
-        var layout = DiffLayout.Build(diff, DiffMode.Unified, opened, pinned: [.. DiffThreads.Pins(here, file, iteration)]);
+        var layout = DiffLayout.Build(diff, DiffMode.Unified, opened, openAll, pinned: [.. DiffThreads.Pins(here, file, iteration)]);
         var placed = here.Select(t => Place(layout, t, file, iteration)).ToLookup(p => (p.Place, p.Row));
         rows.AddRange(placed[(DiffThreadPlace.File, -1)].Select(p => p.Shown));
         if (placed[(DiffThreadPlace.Earlier, -1)].ToList() is { Count: > 0 } earlier)
@@ -98,7 +99,7 @@ public static class FileRows
     };
 
     // A line cut off says so in a row of its own, where wrapping and moving sideways do not hide it.
-    private static IEnumerable<FileRow> Line(int line, LineChange change, string text, SyntaxToken[] tokens, IReadOnlyList<CharRange> words)
+    internal static IEnumerable<FileRow> Line(int line, LineChange change, string text, SyntaxToken[] tokens, IReadOnlyList<CharRange> words)
     {
         var number = (line + 1).ToString(CultureInfo.InvariantCulture);
         if (text.Length <= MaxLineCharacters)

@@ -50,6 +50,9 @@ internal static class Sizes
     internal const double Radius = 8;
     internal const double SmallRadius = 5;
 
+    /// <summary>The most that words at the right of a row's name take from it.</summary>
+    internal const double Beside = 130;
+
     /// <summary>The bar of places at the bottom.</summary>
     internal const double Places = 60;
 

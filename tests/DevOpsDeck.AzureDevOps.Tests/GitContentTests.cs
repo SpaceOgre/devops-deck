@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
+using DevOpsDeck.AzureDevOps.Dtos;
 using DevOpsDeck.AzureDevOps.Tests.Support;
 
 namespace DevOpsDeck.AzureDevOps.Tests;
@@ -53,6 +54,32 @@ public class GitContentTests
 
         await Assert.That(ado.SingleRequest.Uri.AbsoluteUri).IsEqualTo(
             $"https://dev.azure.com/contoso-test/Sample%20Project/_apis/git/repositories/{_repositoryId:D}/items?path=%2Fsrc%2F%C3%85%20%26%20B%2FRetry%20Policy.cs&versionDescriptor.version={Commit}&versionDescriptor.versionType=commit&download=false&api-version=7.1");
+    }
+
+    [Test]
+    public async Task A_folder_on_a_branch_is_read_one_level_deep()
+    {
+        var ado = new TestAdo();
+        ado.Handler.RespondJson("""{"count":2,"value":[{"objectId":"1","gitObjectType":"tree","path":"/C# å","isFolder":true},{"objectId":"2","gitObjectType":"blob","path":"/C# å/100 %.md"}]}""");
+
+        var items = await new GitClient(ado.Http).ListItemsAsync("Sample Project", _repositoryId, "/C# å", "release/2.8 #1");
+
+        await Assert.That(ado.SingleRequest.Uri.AbsoluteUri).IsEqualTo(
+            $"https://dev.azure.com/contoso-test/Sample%20Project/_apis/git/repositories/{_repositoryId:D}/items?scopePath=%2FC%23%20%C3%A5&recursionLevel=oneLevel&versionDescriptor.version=release%2F2.8%20%231&versionDescriptor.versionType=branch&api-version=7.1");
+        await Assert.That(items[0]).IsEqualTo(new GitItem("/C# å", true, GitObjectType.Tree, "1"));
+        await Assert.That(items[1]).IsEqualTo(new GitItem("/C# å/100 %.md", null, GitObjectType.Blob, "2"));
+    }
+
+    [Test]
+    public async Task A_file_on_a_branch_is_read_by_path_and_capped()
+    {
+        var ado = new TestAdo();
+        ado.Handler.Respond(Bytes(new byte[2048]));
+
+        await Assert.That(await new GitClient(ado.Http).GetBranchItemContentAsync("Sample Project", _repositoryId, "/a b.cs", "feature/x", 1024)).IsNull();
+
+        await Assert.That(ado.SingleRequest.Uri.AbsoluteUri).IsEqualTo(
+            $"https://dev.azure.com/contoso-test/Sample%20Project/_apis/git/repositories/{_repositoryId:D}/items?path=%2Fa%20b.cs&versionDescriptor.version=feature%2Fx&versionDescriptor.versionType=branch&download=false&api-version=7.1");
     }
 
     [Test]

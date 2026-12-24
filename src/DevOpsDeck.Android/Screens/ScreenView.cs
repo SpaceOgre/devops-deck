@@ -2,8 +2,10 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Threading;
 using DevOpsDeck.Phone;
 using DevOpsDeck.PhoneUi.Controls;
 
@@ -86,6 +88,14 @@ internal abstract class ScreenView : Grid
     {
         var content = new StackPanel { MaxWidth = Sizes.Reading };
         var scroll = new ScrollViewer { Content = content, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+
+        // A finger touches what it sees. A long text that takes the focus under it would scroll itself into view, and the
+        // link that was touched would be somewhere else when the finger is lifted.
+        var isTouched = false;
+        content.AddHandler(PointerPressedEvent, (_, _) => isTouched = true, RoutingStrategies.Tunnel);
+        content.AddHandler(PointerReleasedEvent, (_, _) => Dispatcher.UIThread.Post(() => isTouched = false), RoutingStrategies.Tunnel);
+        content.AddHandler(PointerCaptureLostEvent, (_, _) => isTouched = false, RoutingStrategies.Direct | RoutingStrategies.Bubble);
+        content.AddHandler(RequestBringIntoViewEvent, (_, e) => e.Handled |= isTouched);
         return (Pulled(scroll, refresh), content);
     }
 

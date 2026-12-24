@@ -1,8 +1,12 @@
 using System.Globalization;
+using DevOpsDeck.App.Features.Search;
 using DevOpsDeck.App.Features.Sprints;
 using DevOpsDeck.App.Features.WorkItems;
 using DevOpsDeck.App.Shared.Connection;
+using DevOpsDeck.App.Shared.Design.Diff;
+using DevOpsDeck.App.Shared.Design.TextFind;
 using DevOpsDeck.App.Shared.Items;
+using DevOpsDeck.Phone.Code;
 using DevOpsDeck.Phone.Lists;
 using DevOpsDeck.Phone.Sprints;
 
@@ -25,9 +29,33 @@ public sealed record Straight(string Words, Screen Opens);
 /// <param name="HasMore">A second request brings more.</param>
 public sealed record FoundInAzureDevOps(IReadOnlyList<WorkItemRow> Rows, string? Words, bool HasMore);
 
+/// <summary>What is searched in.</summary>
+public enum SearchTab
+{
+    WorkItems,
+    Code,
+}
+
+/// <summary>A file that the code search found.</summary>
+/// <param name="Name">The file's name.</param>
+/// <param name="Where"><c>orders-api, src/Orders.Api/Validation</c>, and the branch when it is not the default one.</param>
+/// <param name="Line">The number of the line it was found in, or null when the answer does not name it.</param>
+/// <param name="Code">That line, or null.</param>
+/// <param name="Words">Where in <paramref name="Code"/> the searched words are.</param>
+/// <param name="Opens">Its screen at the hit, or null: then <paramref name="Web"/>.</param>
+/// <param name="Web">Its page in the browser, or null when it is in no Git repository.</param>
+public sealed record CodeHit(string Name, string Where, string? Line, string? Code, IReadOnlyList<CharRange> Words, Screen? Opens, Uri? Web);
+
+/// <summary>What the code search found.</summary>
+/// <param name="Files">The files, in its order.</param>
+/// <param name="Total">How many there are in all.</param>
+/// <param name="Words">What to say under them, or instead of them; null when there is nothing to add.</param>
+/// <param name="HasMore">A second request brings more.</param>
+public sealed record CodeInAzureDevOps(IReadOnlyList<CodeHit> Files, int Total, string? Words, bool HasMore);
+
 /// <summary>
 /// The search. While the person types, only what the app holds in memory is looked through; Azure DevOps is asked by
-/// <see cref="AskAsync"/> alone, one request each time. The text is in this object and in that request, and nowhere else:
+/// <see cref="AskAsync"/> alone, one request each time, for what the chosen tab is about. The text is in this object and in that request, and nowhere else:
 /// it is not stored, not logged, and not on the back stack.
 /// </summary>
 public sealed class SearchPage
@@ -44,19 +72,24 @@ public sealed class SearchPage
     private readonly ActiveConnection _connection;
     private readonly PhoneLists _lists;
     private readonly SprintsPage _sprints;
+    private readonly RepositoriesPage _repositories;
     private readonly Func<Uri, Screen?> _screenFor;
     private readonly TimeProvider _time;
+    private IReadOnlyList<Straight> _straight = [];
     private bool _isClosed;
 
-    internal SearchPage(ActiveConnection connection, PhoneLists lists, SprintsPage sprints, Func<Uri, Screen?> screenFor, TimeProvider time)
+    internal SearchPage(ActiveConnection connection, PhoneLists lists, SprintsPage sprints, RepositoriesPage repositories, Func<Uri, Screen?> screenFor, TimeProvider time)
     {
         _connection = connection;
         _lists = lists;
         _sprints = sprints;
+        _repositories = repositories;
         _screenFor = screenFor;
         _time = time;
         Found = new(ReadSubject.Search, time);
         Found.Changed += () => Changed?.Invoke();
+        FoundCode = new(ReadSubject.CodeSearch, time);
+        FoundCode.Changed += () => Changed?.Invoke();
     }
 
     public event Action? Changed;
@@ -66,16 +99,34 @@ public sealed class SearchPage
     /// <summary>What Azure DevOps answered for <see cref="Text"/>; nothing until it is asked.</summary>
     public Load<FoundInAzureDevOps> Found { get; }
 
+    /// <summary>The same for its code.</summary>
+    public Load<CodeInAzureDevOps> FoundCode { get; }
+
+    public SearchTab Tab { get; private set; }
+
     /// <summary>What the app holds that matches, exact numbers first.</summary>
     public IReadOnlyList<SearchHit> OnThisPhone { get; private set; } = [];
 
-    /// <summary>The items a number or link names that the app does not hold.</summary>
-    public IReadOnlyList<Straight> Straight { get; private set; } = [];
+    /// <summary>The items a number or link names that the app does not hold; among code only a link's.</summary>
+    public IReadOnlyList<Straight> Straight => GoesStraight ? _straight : [];
 
     /// <summary>Whether there is something to ask Azure DevOps for.</summary>
     public bool CanAsk => SearchText.Searched(Text).Length > 0 && !IsAddress;
 
+    // Among code a number is something to look for.
+    private bool GoesStraight => Tab == SearchTab.WorkItems || IsAddress;
+
     private bool IsAddress => Uri.TryCreate(Text.Trim(), UriKind.Absolute, out var uri) && uri.Scheme is "https" or "http";
+
+    /// <summary>Another tab: no request, and what was found stays in both.</summary>
+    public void Show(SearchTab tab)
+    {
+        if (tab != Tab)
+        {
+            Tab = tab;
+            Changed?.Invoke();
+        }
+    }
 
     /// <summary>The person typed: no request, and what was found for another text is gone.</summary>
     public void Type(string text)
@@ -88,29 +139,31 @@ public sealed class SearchPage
 
         Text = text;
         LookHere();
+        FoundCode.Clear();
         Found.Clear();
     }
 
     /// <summary>Enter: where a number or link goes, else null, and then Azure DevOps is to be asked.</summary>
     public Screen? Enter()
     {
-        var straight = Exact();
+        var straight = GoesStraight ? Exact() : [];
         return straight.Count == 0 ? null
             : OnThisPhone.Select(h => h.Opens).FirstOrDefault(straight.Contains) ?? straight[0];
     }
 
     /// <summary>Asks Azure DevOps, because the person asked for it.</summary>
-    public Task AskAsync() => RunAsync(First);
+    public Task AskAsync() => Tab == SearchTab.Code ? RunCodeAsync(First) : RunAsync(First);
 
     /// <summary>Asks once more, for more of them.</summary>
-    public Task AskMoreAsync() => RunAsync(More);
+    public Task AskMoreAsync() => Tab == SearchTab.Code ? RunCodeAsync(More) : RunAsync(More);
 
     internal void Close()
     {
         _isClosed = true;
         Text = string.Empty;
         Found.Stop();
-        (OnThisPhone, Straight) = ([], []);
+        FoundCode.Stop();
+        (OnThisPhone, _straight) = ([], []);
     }
 
     private async Task RunAsync(int top)
@@ -136,14 +189,104 @@ public sealed class SearchPage
             }
 
             var hasMore = top < More && found.Total > found.Received;
-            return new FoundInAzureDevOps(rows, WordsFor(found, rows.Count, hasMore), hasMore);
+            return new FoundInAzureDevOps(rows, WordsFor(found.Note ?? "No work items found.", found.Total, found.Received, rows.Count, hasMore), hasMore);
         });
     }
 
-    private static string? WordsFor(FoundWorkItems found, int shown, bool hasMore) =>
-        shown == 0 ? found.Note ?? "No work items found."
-        : hasMore || found.Total <= found.Received ? null
-        : string.Create(CultureInfo.InvariantCulture, $"The first {shown} of {found.Total} are shown.");
+    private async Task RunCodeAsync(int top)
+    {
+        if (_isClosed || !CanAsk || FoundCode.IsReading || FoundCode.Trouble?.StopsReading(_time) == true)
+        {
+            return;
+        }
+
+        var text = SearchText.Searched(Text);
+        await FoundCode.RunAsync(async ct =>
+        {
+            var found = await SearchCode.RunAsync(_connection, text, top, withSnippets: true, ct);
+            var words = CodeWords.In(text);
+            var hits = found.Files.Select(f => Hit(f, words, found.Files)).ToList();
+            var hasMore = top < More && found.Total > found.Received;
+            return new CodeInAzureDevOps(hits, found.Total, WordsFor(found.Note ?? "No code found. Azure DevOps searches the default branch, and others only when they are set up for it.",
+                found.Total, found.Received, hits.Count, hasMore), hasMore);
+        });
+    }
+
+    private CodeHit Hit(FoundFile file, IReadOnlyList<string> words, IReadOnlyList<FoundFile> all)
+    {
+        var id = file.Web is null ? null : file.RepositoryId ?? _repositories.IdOf(file.Repository);
+        if (id is { } known)
+        {
+            _repositories.Found(known, file.Repository);
+        }
+
+        var match = file.Matches.FirstOrDefault(m => m is { Line: not null, Snippet: not null }) ?? (file.Matches is [var first, ..] ? first : null);
+        var byDefault = id is { } of ? _repositories.DefaultBranchOf(of) : null;
+        var branch = file.Branch ?? byDefault;
+
+        // Only a branch that is not the default one is named. While the default one is not known, those are named that would
+        // look the same otherwise: a repository's hits on more than one branch.
+        var isOther = file.Branch is { } on && (byDefault is { Length: > 0 } ? on != byDefault
+            : all.Any(f => f.Repository == file.Repository && f.Branch is { } other && other != on));
+        var ending = isOther ? $", on {file.Branch}" : string.Empty;
+        var (line, marked) = Near(match?.Snippet, words);
+
+        var folder = CodePaths.Split(file.Path).Folder;
+        return new CodeHit(
+            file.Name,
+            file.Web is null ? $"{file.Repository}: not a Git repository, so the app cannot open it" : folder.Length == 0 ? $"{file.Repository}{ending}" : $"{file.Repository}, {folder}{ending}",
+            match?.Line?.ToString(CultureInfo.InvariantCulture),
+            line,
+            marked,
+            id is { } repository && branch is { Length: > 0 } ? new CodeFileScreen(repository, branch, file.Path, match?.Line, match?.Offset) : null,
+            file.Web);
+    }
+
+    // The line as a phone has room for it: when the first word is far in it, it begins a little before that word.
+    private static (string? Line, IReadOnlyList<CharRange> Marked) Near(string? line, IReadOnlyList<string> words)
+    {
+        const int Far = 24;
+        const int Before = 8;
+        var marked = Marked(line);
+        if (marked is not [var first, ..] || first.Start <= Far)
+        {
+            return (line, marked);
+        }
+
+        line = "\u2026" + line![(first.Start - Before)..];
+        return (line, Marked(line));
+
+        List<CharRange> Marked(string? text)
+        {
+            var places = new List<CharRange>();
+            foreach (var word in text is null ? [] : words)
+            {
+                TextSearch.FindIn(text!, word, matchCase: false, places);
+            }
+
+            return Apart(places);
+        }
+    }
+
+    // Two words may stand over each other ("order" in "orders"): each character is marked once.
+    private static List<CharRange> Apart(List<CharRange> places)
+    {
+        var apart = new List<CharRange>();
+        foreach (var place in places.OrderBy(p => p.Start).ThenByDescending(p => p.Length))
+        {
+            if (apart.Count == 0 || place.Start >= apart[^1].Start + apart[^1].Length)
+            {
+                apart.Add(place);
+            }
+        }
+
+        return apart;
+    }
+
+    private static string? WordsFor(string none, int total, int received, int shown, bool hasMore) =>
+        shown == 0 ? none
+        : hasMore || total <= received ? null
+        : string.Create(CultureInfo.InvariantCulture, $"The first {shown} of {total} are shown.");
 
     private void LookHere()
     {
@@ -169,12 +312,13 @@ public sealed class SearchPage
             OnThisPhone = [.. pullRequests.Concat(workItems).OrderBy(h => exact.Contains(h.Opens) ? 0 : 1).Take(MaxHeld)];
         }
 
-        Straight = [.. exact
+        _straight = [.. exact
             .Where(s => !OnThisPhone.Any(h => h.Opens == s))
             .Select(s => new Straight(s switch
             {
                 WorkItemScreen item => $"Open work item {Number(item.Id)}",
                 PullRequestScreen pr => $"Open pull request !{Number(pr.Id)}",
+                CodeFolderScreen code => $"Open {CodeName(code)}",
                 FileScreen file => $"Open a file of pull request !{Number(file.PullRequestId)}",
                 _ => "Open the link",
             }, s))];
@@ -197,6 +341,9 @@ public sealed class SearchPage
                 _ => [new WorkItemScreen(id), new PullRequestScreen(id)],
             };
     }
+
+    private string CodeName(CodeFolderScreen code) =>
+        CodePaths.Split(code.Path).Name is { Length: > 0 } name ? name : _repositories.NameOf(code.Repository) ?? "the repository";
 
     private static string Number(int id) => id.ToString(CultureInfo.InvariantCulture);
 }

@@ -21,6 +21,9 @@ public sealed class ListStore : ISnapshotStore
     // Goes up with every deletion: a write that began before it takes its file back.
     private int _deleted;
 
+    // Every read and write that was begun and may not have ended.
+    private Task _inUse = Task.CompletedTask;
+
     public ListStore(string folder, bool isOn)
     {
         _folder = folder ?? throw new ArgumentNullException(nameof(folder));
@@ -32,6 +35,12 @@ public sealed class ListStore : ISnapshotStore
     }
 
     public bool IsOn { get; private set; }
+
+    /// <summary>
+    /// Ends when no file is read or written any more, whether that went well or not. The UI thread may wait for it: Windows does
+    /// not delete an open file, so a test does before it takes its folder away. Android does delete it.
+    /// </summary>
+    internal Task InUse => Task.WhenAny(_inUse);
 
     public void Turn(bool on)
     {
@@ -58,7 +67,28 @@ public sealed class ListStore : ISnapshotStore
         }
     }
 
-    public async Task<Snapshot<T>?> GetAsync<T>(string connection, string sourceKey, JsonTypeInfo<T> type, CancellationToken cancellationToken = default)
+    public Task<Snapshot<T>?> GetAsync<T>(string connection, string sourceKey, JsonTypeInfo<T> type, CancellationToken cancellationToken = default) =>
+        Use(ReadAsync(connection, sourceKey, type, cancellationToken));
+
+    public Task SetAsync<T>(string connection, string sourceKey, T value, DateTimeOffset fetchedAt, JsonTypeInfo<T> type, CancellationToken cancellationToken = default) =>
+        Use(WriteAsync(connection, sourceKey, value, fetchedAt, type, cancellationToken));
+
+    public Task DeleteConnectionAsync(string connection, CancellationToken cancellationToken = default)
+    {
+        DeleteAll();
+        return Task.CompletedTask;
+    }
+
+    private TTask Use<TTask>(TTask task)
+        where TTask : Task
+    {
+        _inUse = _inUse.IsCompleted ? task : Task.WhenAll(_inUse, task);
+        return task;
+    }
+
+    // ConfigureAwait(false) here and in WriteAsync, the exception to the rule: the UI thread may wait for InUse, so what ends it must
+    // not need that thread.
+    private async Task<Snapshot<T>?> ReadAsync<T>(string connection, string sourceKey, JsonTypeInfo<T> type, CancellationToken cancellationToken)
     {
         var file = FileOf(connection, sourceKey);
         if (!IsOn || !File.Exists(file))
@@ -68,7 +98,7 @@ public sealed class ListStore : ISnapshotStore
 
         try
         {
-            var bytes = await File.ReadAllBytesAsync(file, cancellationToken);
+            var bytes = await File.ReadAllBytesAsync(file, cancellationToken).ConfigureAwait(false);
             var at = new DateTimeOffset(BinaryPrimitives.ReadInt64LittleEndian(bytes), TimeSpan.Zero);
             return JsonSerializer.Deserialize(bytes.AsSpan(sizeof(long)), type) is { } value ? new Snapshot<T>(value, at) : null;
         }
@@ -79,7 +109,7 @@ public sealed class ListStore : ISnapshotStore
         }
     }
 
-    public async Task SetAsync<T>(string connection, string sourceKey, T value, DateTimeOffset fetchedAt, JsonTypeInfo<T> type, CancellationToken cancellationToken = default)
+    private async Task WriteAsync<T>(string connection, string sourceKey, T value, DateTimeOffset fetchedAt, JsonTypeInfo<T> type, CancellationToken cancellationToken)
     {
         if (!IsOn)
         {
@@ -91,14 +121,14 @@ public sealed class ListStore : ISnapshotStore
         BinaryPrimitives.WriteInt64LittleEndian(bytes, fetchedAt.UtcTicks);
         json.CopyTo(bytes, sizeof(long));
         var file = FileOf(connection, sourceKey);
-        var deleted = _deleted;
+        var deleted = Volatile.Read(ref _deleted);
         try
         {
             Directory.CreateDirectory(_folder);
             var half = $"{file}.{Guid.NewGuid():N}";
-            await File.WriteAllBytesAsync(half, bytes, cancellationToken);
+            await File.WriteAllBytesAsync(half, bytes, cancellationToken).ConfigureAwait(false);
             File.Move(half, file, overwrite: true);
-            if (deleted != _deleted)
+            if (deleted != Volatile.Read(ref _deleted))
             {
                 File.Delete(file);
             }
@@ -107,12 +137,6 @@ public sealed class ListStore : ISnapshotStore
         {
             // A full disk, or the store deleted meanwhile: the lists are still on screen, only not kept.
         }
-    }
-
-    public Task DeleteConnectionAsync(string connection, CancellationToken cancellationToken = default)
-    {
-        DeleteAll();
-        return Task.CompletedTask;
     }
 
     // The key names projects and types: only its hash is a file name.

@@ -90,7 +90,8 @@ public sealed class PhoneRequestsTests
         await Assert.That(PhoneRequests.All.Where(r => r.Method != "GET").Select(r => r.Client).Distinct()).IsEquivalentTo(PhoneRequests.PostsThatRead);
         await Assert.That(PhoneRequests.All.Where(r => r.Method is not ("GET" or "POST"))).IsEmpty();
         await Assert.That(PhoneRequests.All.Where(r => r.Method == "POST").Select(r => r.Path))
-            .IsEquivalentTo(["{name}/_apis/wit/wiql", "_apis/wit/workitemsbatch", "_apis/wit/workitemsbatch", "{name}/_apis/search/workitemsearchresults"]);
+            .IsEquivalentTo(["{name}/_apis/wit/wiql", "_apis/wit/workitemsbatch", "_apis/wit/workitemsbatch", "{name}/_apis/search/workitemsearchresults",
+                "{name}/_apis/search/codesearchresults"]);
     }
 
     /// <summary>The phone sends through the clients only: its own code never sends with an <see cref="HttpClient"/>.</summary>

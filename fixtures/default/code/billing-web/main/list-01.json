@@ -1,0 +1,27 @@
+{
+  "count": 4,
+  "value": [
+    {
+      "objectId": "9a0509fae2752b14c3314342ed9596799e006e99",
+      "gitObjectType": "tree",
+      "path": "/",
+      "isFolder": true
+    },
+    {
+      "objectId": "8d268c3398d161c63b4ed26ea6419ea92ebd40ee",
+      "gitObjectType": "blob",
+      "path": "/README.md"
+    },
+    {
+      "objectId": "9921ea4e55f11865d1f8fec7d85f2d65492f610f",
+      "gitObjectType": "blob",
+      "path": "/package.json"
+    },
+    {
+      "objectId": "4207b4ac08dacdfaa771edf06affa4e0d7bf185a",
+      "gitObjectType": "tree",
+      "path": "/src",
+      "isFolder": true
+    }
+  ]
+}

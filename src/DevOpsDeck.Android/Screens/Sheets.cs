@@ -36,10 +36,11 @@ internal abstract class SheetView : ScreenView
         top.Children.Add(words);
         top.Children.Add(Ui.Flat(Ui.Icon("Icon.Close", Sizes.BarIcon), Close, "Close").At(column: 1));
         Rows = new StackPanel { Margin = new Thickness(0, 0, 0, Sizes.IconGap) };
-        var content = new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto") };
+        var content = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,*,Auto") };
         content.Children.Add(top);
-        content.Children.Add(new ScrollViewer { Content = Rows, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled }.At(row: 1));
-        content.Children.Add(Foot.At(row: 2));
+        content.Children.Add(Head.At(row: 1));
+        content.Children.Add(new ScrollViewer { Content = Rows, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled }.At(row: 2));
+        content.Children.Add(Foot.At(row: 3));
         _sheet = new Border
         {
             Child = content,
@@ -55,6 +56,12 @@ internal abstract class SheetView : ScreenView
 
     protected StackPanel Rows { get; }
 
+    /// <summary>What stays under the title while the rows scroll.</summary>
+    protected Border Head { get; } = new();
+
+    /// <summary>It is as high as it can be, whatever is in it.</summary>
+    protected virtual bool IsTall => false;
+
     /// <summary>What stays at the bottom while the rows scroll.</summary>
     protected Border Foot { get; } = new();
 
@@ -64,10 +71,31 @@ internal abstract class SheetView : ScreenView
     protected override Size MeasureOverride(Size constraint)
     {
         _sheet.MaxHeight = double.IsInfinity(constraint.Height) ? double.PositiveInfinity : constraint.Height * 0.85;
+        _sheet.MinHeight = IsTall && !double.IsInfinity(constraint.Height) ? _sheet.MaxHeight : 0;
         return base.MeasureOverride(constraint);
     }
 
     protected void Close() => Shell.Navigation.Back();
+
+    /// <summary>One of the choices, with a mark at the one shown.</summary>
+    protected static Control Choice(string name, string? note, bool isShown, Action choose)
+    {
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = Sizes.IconGap };
+        var mark = Ui.Icon("Icon.Check", colour: "Text.Accent");
+        mark.Opacity = isShown ? 1 : 0;
+        grid.Children.Add(mark);
+
+        // The note goes under the name when both do not fit beside each other.
+        var words = new WrapPanel { ItemSpacing = Sizes.IconGap, Children = { Ui.Text(name, bold: isShown) } };
+        if (note is not null)
+        {
+            words.Children.Add(Ui.Small(note));
+        }
+
+        words.VerticalAlignment = VerticalAlignment.Center;
+        grid.Children.Add(words.At(column: 1));
+        return Ui.RowOf(grid, $"{name}{(note is null ? null : $", {note}")}{(isShown ? ", shown" : null)}", choose);
+    }
 }
 
 /// <summary>The sprints of the team: the current ones, the coming ones, the backlog, and the earlier ones when asked for.</summary>
@@ -100,7 +128,7 @@ internal sealed class SprintSheetView : SheetView
             rows.Add(Line(_page.Shown.IsReading ? "Reading" : _page.Shown.Value is null ? "The sprints are not read yet." : "This team has no sprints."));
         }
 
-        rows.Add(Choice("Backlog", _page.BacklogCount ?? "in no sprint", _page.IsBacklog, _page.ChooseBacklog));
+        rows.Add(Choose("Backlog", _page.BacklogCount ?? "in no sprint", _page.IsBacklog, _page.ChooseBacklog));
         if (SprintWords.Earlier(sprints, today) is { Count: > 0 } earlier)
         {
             rows.Add(Ui.Setting("Earlier sprints", null, Ui.Icon(_showsEarlier ? "Icon.ChevronDown" : "Icon.ChevronRight"), $"Earlier sprints, {(_showsEarlier ? "shown" : "hidden")}", () =>
@@ -118,25 +146,13 @@ internal sealed class SprintSheetView : SheetView
     }
 
     private Control Row(Sprint sprint) =>
-        Choice(sprint.Name, SprintWords.Beside(sprint, _page.Today), sprint == _page.Sprint, () => _page.Choose(sprint));
+        Choose(sprint.Name, SprintWords.Beside(sprint, _page.Today), sprint == _page.Sprint, () => _page.Choose(sprint));
 
-    private Control Choice(string name, string note, bool isShown, Action choose)
+    private Control Choose(string name, string note, bool isShown, Action choose) => Choice(name, note, isShown, () =>
     {
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = Sizes.IconGap };
-        var mark = Ui.Icon("Icon.Check", colour: "Text.Accent");
-        mark.Opacity = isShown ? 1 : 0;
-        grid.Children.Add(mark);
-
-        // The note goes under the name when both do not fit beside each other.
-        var words = new WrapPanel { ItemSpacing = Sizes.IconGap, Children = { Ui.Text(name, bold: isShown), Ui.Small(note) } };
-        words.VerticalAlignment = VerticalAlignment.Center;
-        grid.Children.Add(words.At(column: 1));
-        return Ui.RowOf(grid, $"{name}, {note}{(isShown ? ", shown" : null)}", () =>
-        {
-            choose();
-            Close();
-        });
-    }
+        choose();
+        Close();
+    });
 }
 
 /// <summary>State, person and type, of what the sprint has. A tap changes the list under it at once.</summary>

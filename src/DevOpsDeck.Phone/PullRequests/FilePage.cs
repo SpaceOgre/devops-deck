@@ -15,6 +15,8 @@ public sealed class FilePage
     private readonly TimeProvider _time;
     private Task? _reading;
     private bool _isClosed;
+    private bool _openAll;
+    private (LoadedFileDiff From, IReadOnlyList<PullRequestThread> Threads, int Opened, bool OpenAll, IReadOnlyList<FileRow> Rows)? _built;
 
     // The version shown, and the comments that were read with it: newer comments have other line numbers than an older file.
     private FileVersions? _versions;
@@ -28,6 +30,7 @@ public sealed class FilePage
         _time = time;
         Diff = new(ReadSubject.File, time);
         Diff.Changed += OnChanged;
+        Find.Changed += OnChanged;
         pullRequest.Changed += OnChanged;
     }
 
@@ -40,6 +43,9 @@ public sealed class FilePage
     public ChangedFile? File => PullRequest.File(Path);
 
     public Load<LoadedFileDiff> Diff { get; }
+
+    /// <summary>Find in this file. Once it is opened every unchanged line shows, so that it misses none.</summary>
+    public FindInFile Find { get; } = new();
 
     /// <summary>What to say about the file: it, or the pull request around it, could not be read.</summary>
     public Trouble? Trouble => Diff.Trouble ?? PullRequest.Details.Trouble ?? PullRequest.Files.Trouble
@@ -62,14 +68,32 @@ public sealed class FilePage
         return index >= 0 && index + step >= 0 && index + step < Count ? PullRequest.Files.Value!.Shown[index + step].Path : null;
     }
 
-    public IReadOnlyList<FileRow> Rows => Diff.Value is { } loaded ? FileRows.Build(loaded, _threads, _versions?.IterationId ?? 0, _opened) : [];
+    /// <summary>The same list until something in it is another.</summary>
+    public IReadOnlyList<FileRow> Rows
+    {
+        get
+        {
+            if (Diff.Value is not { } loaded)
+            {
+                return [];
+            }
+
+            if (_built is not { } built || !ReferenceEquals(built.From, loaded) || !ReferenceEquals(built.Threads, _threads)
+                || built.Opened != _opened.Count || built.OpenAll != _openAll)
+            {
+                _built = built = (loaded, _threads, _opened.Count, _openAll, FileRows.Build(loaded, _threads, _versions?.IterationId ?? 0, _opened, _openAll));
+            }
+
+            return built.Rows;
+        }
+    }
 
     /// <summary>Shows the unchanged lines of a gap.</summary>
     public void OpenGap(int key)
     {
         if (_opened.Add(key))
         {
-            Changed?.Invoke();
+            OnChanged();
         }
     }
 
@@ -87,7 +111,12 @@ public sealed class FilePage
         Diff.Stop();
     }
 
-    private void OnChanged() => Changed?.Invoke();
+    private void OnChanged()
+    {
+        _openAll |= Find.IsOpen;
+        Find.Look(Rows);
+        Changed?.Invoke();
+    }
 
     private Task ReadAsync(bool pulled)
     {
@@ -130,7 +159,7 @@ public sealed class FilePage
 
         (_versions, _threads) = (files.Versions, details.Threads);
         Diff.Take(kept.Diff, kept.ReadAt);
-        Changed?.Invoke();
+        OnChanged();
         return true;
     }
 }

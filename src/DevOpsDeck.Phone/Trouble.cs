@@ -1,3 +1,4 @@
+using DevOpsDeck.App.Features.Search;
 using DevOpsDeck.AzureDevOps;
 
 namespace DevOpsDeck.Phone;
@@ -30,6 +31,9 @@ public sealed record ReadSubject(string What, string Scope)
     /// <summary>What a 401 says when nothing is read beside it that would tell a refused token from a missing scope.</summary>
     public string? Unauthorized { get; init; }
 
+    /// <summary>What a 404 says, when more is known than that it is gone or may not be seen.</summary>
+    public string? NotFound { get; init; }
+
     public static ReadSubject PullRequests { get; } = new("pull requests", "Code: Read");
 
     public static ReadSubject PullRequest { get; } = new("this pull request", "Code: Read");
@@ -52,6 +56,33 @@ public sealed record ReadSubject(string What, string Scope)
     {
         Unauthorized = "Azure DevOps refused the search. The token may not search work items (it needs Work Items: Read), or it has expired.",
     };
+
+    public static ReadSubject CodeSearch { get; } = new("the code search in Azure DevOps", "Code: Read")
+    {
+        Unauthorized = "Azure DevOps refused the search. The token may not search code (it needs Code: Read), or it has expired.",
+        NotFound = SearchCode.NotAvailable,
+    };
+
+    public static ReadSubject Repositories { get; } = new("the repositories", "Code: Read");
+
+    public static ReadSubject Branches { get; } = new("the branches", "Code: Read");
+
+    public static ReadSubject RepositoryOnBranch { get; } = new("this repository", "Code: Read")
+    {
+        NotFound = "Azure DevOps cannot show this repository on this branch: the branch is gone, or you may not read the repository.",
+    };
+
+    public static ReadSubject FolderOnBranch { get; } = new("this folder", "Code: Read")
+    {
+        NotFound = "This folder is not on this branch, or the branch is gone.",
+    };
+
+    public static ReadSubject FileOnBranch { get; } = new("this file", "Code: Read")
+    {
+        NotFound = "This file is not on this branch, or the branch is gone.",
+    };
+
+    public static ReadSubject Readme { get; } = new("the README", "Code: Read");
 }
 
 /// <summary>A failure in words for the person, with what they can do. Never an address, a server's text or a token.</summary>
@@ -85,7 +116,7 @@ public sealed record Trouble(TroubleKind Kind, string Text)
             AdoErrorKind.Forbidden => new(TroubleKind.MissingScope,
                 $"The token may not read {subject.What}. It needs {subject.Scope}: tick it on the token in Azure DevOps, or paste a new token. If it is ticked, you may not have access."),
             AdoErrorKind.NotFound => new(TroubleKind.CannotBeRead,
-                $"Azure DevOps cannot show {subject.What}: it is gone, or you may not see it."),
+                subject.NotFound ?? $"Azure DevOps cannot show {subject.What}: it is gone, or you may not see it."),
             AdoErrorKind.OtherProject => new(TroubleKind.CannotBeRead, "It is in another project."),
             AdoErrorKind.RateLimited => Wait(ado.RetryAfter, time),
             _ when (int?)ado.StatusCode is >= 300 and < 400 => new(TroubleKind.Other,

@@ -1,0 +1,33 @@
+{
+  "count": 5,
+  "value": [
+    {
+      "objectId": "6809464e76f93e0813c1248135107ef273d7eb47",
+      "gitObjectType": "tree",
+      "path": "/src/Orders.Api",
+      "isFolder": true
+    },
+    {
+      "objectId": "2f09fbfcbcf633a201d5f239bd04e68910c16a78",
+      "gitObjectType": "tree",
+      "path": "/src/Orders.Api/Export",
+      "isFolder": true
+    },
+    {
+      "objectId": "b112c1a3b05f7a182279a2a56a7a15e46497df97",
+      "gitObjectType": "blob",
+      "path": "/src/Orders.Api/Orders.Api.csproj"
+    },
+    {
+      "objectId": "088845172a6d01c3c753049c9676a7ca421328dc",
+      "gitObjectType": "blob",
+      "path": "/src/Orders.Api/Program.cs"
+    },
+    {
+      "objectId": "3972a64a633ad0d5f86f4e6bdc82243a3f8df40e",
+      "gitObjectType": "tree",
+      "path": "/src/Orders.Api/Validation",
+      "isFolder": true
+    }
+  ]
+}

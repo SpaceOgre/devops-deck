@@ -1,0 +1,27 @@
+{
+  "count": 4,
+  "value": [
+    {
+      "objectId": "aa3ff28855be23ac8cced615d47377b56e32e633",
+      "gitObjectType": "tree",
+      "path": "/docs",
+      "isFolder": true
+    },
+    {
+      "objectId": "a7ba39837136e8cda4385a59a1d206ba2177cec5",
+      "gitObjectType": "tree",
+      "path": "/docs/C# och 100 %",
+      "isFolder": true
+    },
+    {
+      "objectId": "7a673777c9a911c45b9a8ceae4244af9565c44ed",
+      "gitObjectType": "blob",
+      "path": "/docs/Så här gör vi.md"
+    },
+    {
+      "objectId": "6f95fc433a628385d497c0135688afca62b6b7a0",
+      "gitObjectType": "blob",
+      "path": "/docs/flow.png"
+    }
+  ]
+}
