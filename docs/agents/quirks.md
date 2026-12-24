@@ -11,7 +11,7 @@ The [Azure DevOps CLI](https://github.com/Azure/azure-devops-cli-extension/blob/
 reads and resends the existing nested completion options when editing those preferences. The app follows that pattern.
 Fixture coverage verifies the request and guards. The service's treatment of omitted lists, whether it immediately
 re-evaluates auto-complete on an options-only PATCH, and permission to edit another user's auto-complete choices
-remain unverified against Azure DevOps. The PR update contract documents no conditional revision for this update,
+remain unverified against Azure DevOps. No conditional revision is documented,
 so a concurrent edit after the last read can race the PATCH.
 
 What the client and slices rest on, by area, each once. A section elsewhere that depends on one points here.
@@ -114,6 +114,7 @@ what a team's own pipelines or extensions may do, which Azure DevOps does not pr
     Not yet confirmed.
   - Assumed: an expired build's run is not worth opening from the pull request (it ran on an older source), so an
     expired check shows no link and says to queue it again.
+- **Draft comments**: [not documented](draft-comments.md#not-verified).
 - **Likes on a comment** (see [Likes](pull-request-threads.md#likes)). **Not verified on a real
   organisation**: neither call has been sent to one.
   - Documented ([Pull Request Comment Likes](https://learn.microsoft.com/en-us/rest/api/azure/devops/git/pull-request-comment-likes?view=azure-devops-rest-7.1),

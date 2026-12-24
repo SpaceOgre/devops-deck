@@ -69,13 +69,63 @@ public class ConfirmDialog : TemplatedControl
     public static readonly StyledProperty<ICommand?> OfferCommandProperty =
         AvaloniaProperty.Register<ConfirmDialog, ICommand?>(nameof(OfferCommand));
 
+    public static readonly StyledProperty<string?> OfferHeadingProperty =
+        AvaloniaProperty.Register<ConfirmDialog, string?>(nameof(OfferHeading));
+
+    public static readonly StyledProperty<string?> OfferLineProperty =
+        AvaloniaProperty.Register<ConfirmDialog, string?>(nameof(OfferLine));
+
+    public static readonly StyledProperty<bool> OffersDraftProperty =
+        AvaloniaProperty.Register<ConfirmDialog, bool>(nameof(OffersDraft));
+
+    public static readonly StyledProperty<ICommand?> SaveDraftCommandProperty =
+        AvaloniaProperty.Register<ConfirmDialog, ICommand?>(nameof(SaveDraftCommand));
+
+    public static readonly StyledProperty<string?> DraftNoteProperty =
+        AvaloniaProperty.Register<ConfirmDialog, string?>(nameof(DraftNote));
+
     private Button? _back;
+
+    /// <summary>Whether "Save as draft" stands before the primary button.</summary>
+    public bool OffersDraft
+    {
+        get => GetValue(OffersDraftProperty);
+        set => SetValue(OffersDraftProperty, value);
+    }
+
+    /// <summary>Keeps the message on this computer (the button, and Ctrl+S in a message's dialog); the owner closes the dialog.</summary>
+    public ICommand? SaveDraftCommand
+    {
+        get => GetValue(SaveDraftCommandProperty);
+        set => SetValue(SaveDraftCommandProperty, value);
+    }
+
+    /// <summary>Where a draft is kept, in place of the line about Esc; null for a message that cannot be one.</summary>
+    public string? DraftNote
+    {
+        get => GetValue(DraftNoteProperty);
+        set => SetValue(DraftNoteProperty, value);
+    }
 
     /// <summary>Something to do before confirming, as a button under the description; null shows none.</summary>
     public string? OfferText
     {
         get => GetValue(OfferTextProperty);
         set => SetValue(OfferTextProperty, value);
+    }
+
+    /// <summary>What to know before confirming, in a box with the offer's button; null: the button alone.</summary>
+    public string? OfferHeading
+    {
+        get => GetValue(OfferHeadingProperty);
+        set => SetValue(OfferHeadingProperty, value);
+    }
+
+    /// <summary>The line under <see cref="OfferHeading"/>.</summary>
+    public string? OfferLine
+    {
+        get => GetValue(OfferLineProperty);
+        set => SetValue(OfferLineProperty, value);
     }
 
     /// <summary>Does what <see cref="OfferText"/> says; the dialog stays open.</summary>
@@ -312,6 +362,10 @@ public class ConfirmDialog : TemplatedControl
             dialog.PseudoClasses.Set(":no-enter", !e.GetNewValue<bool>()));
         IsCommentMultilineProperty.Changed.AddClassHandler<ConfirmDialog>((dialog, e) =>
             dialog.PseudoClasses.Set(":multiline", e.GetNewValue<bool>()));
+        OfferHeadingProperty.Changed.AddClassHandler<ConfirmDialog>((dialog, e) =>
+            dialog.PseudoClasses.Set(":offer-box", e.NewValue is string));
+        DraftNoteProperty.Changed.AddClassHandler<ConfirmDialog>((dialog, e) =>
+            dialog.PseudoClasses.Set(":draft", e.NewValue is string));
         IsPreviewingProperty.Changed.AddClassHandler<ConfirmDialog>((dialog, _) => dialog.UpdatePreviewState());
         CanPreviewProperty.Changed.AddClassHandler<ConfirmDialog>((dialog, _) => dialog.UpdatePreviewState());
     }
@@ -594,6 +648,17 @@ public class ConfirmDialog : TemplatedControl
 
         if (!IsCommentMultiline)
         {
+            return;
+        }
+
+        if (e.Key == Key.S && e.KeyModifiers == KeyModifiers.Control && DraftNote is not null && SaveDraftCommand is { } save)
+        {
+            if (save.CanExecute(null))
+            {
+                save.Execute(null);
+            }
+
+            e.Handled = true;
             return;
         }
 

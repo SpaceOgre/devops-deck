@@ -1,10 +1,12 @@
 using DevOpsDeck.App.Features.Deployments;
 using DevOpsDeck.App.Features.Pipelines;
+using DevOpsDeck.App.Features.Releases;
 using DevOpsDeck.App.Shared.Access;
 using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Checkouts;
 using DevOpsDeck.App.Shared.Claude;
 using DevOpsDeck.App.Shared.Connection;
+using DevOpsDeck.App.Shared.Drafts;
 using DevOpsDeck.App.Shared.Logging;
 using DevOpsDeck.App.Shared.Notifications;
 using DevOpsDeck.App.Shared.People;
@@ -127,6 +129,9 @@ public sealed class AppServices
     public ClaudeHandoff Claude =>
         field ??= new ClaudeHandoff(Settings, Checkouts, new HandoffFiles(Paths.DataDirectory, Time), Clipboard, Log);
 
+    /// <summary>The comments written and not published, per connection (<c>drafts/</c> in the data folder).</summary>
+    public CommentDraftStore CommentDrafts => field ??= new CommentDraftStore(Paths.DraftsDirectory, Time, Log);
+
     /// <summary>
     /// What the profile's deploy targets run now, for the Pipelines slice's guards (an approval opened beside, a rerun of a
     /// deploy run): that slice cannot read them itself.
@@ -134,6 +139,13 @@ public sealed class AppServices
     public IDeployTargetSource DeployTargets
     {
         get => field ??= new DeployTargetSource(Sync, Settings);
+        init;
+    }
+
+    /// <summary>What a version waiting for approval has that the one running lacks, for the Pipelines slice's approval pane: the Releases slice reads it.</summary>
+    public IApprovalContents ApprovalContents
+    {
+        get => field ??= new ApprovalContentsSource(Sync, Settings);
         init;
     }
 

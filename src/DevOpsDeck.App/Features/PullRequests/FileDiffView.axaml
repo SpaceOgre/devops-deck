@@ -65,6 +65,9 @@
                 </Panel>
             </Border>
         </DataTemplate>
+        <DataTemplate x:DataType="pr:DraftRow">
+            <pr:DraftCard IsInDiff="True" IsInPlace="{Binding IsLineKnown}" />
+        </DataTemplate>
         <DataTemplate x:DataType="pr:DiffThreadHeading">
             <TextBlock Classes="small muted" Text="{Binding Text}" />
         </DataTemplate>

@@ -85,13 +85,14 @@ home and not on the Merge queue page.
 ## The row
 
 `PullRequestRow`, two lines (`Size.Row.Double`), the same on every view, group and on home. Line 1 is what people scan and
-say: status dot, title, id, age. Line 2 starts under the title: author (not on mine), repository, target branch, tags, my flag, then the badges.
+say: status dot, title, id, age. Line 2 starts under the title: author (not on mine), repository, target branch, tags, a pencil with the number of my
+[drafts](draft-comments.md), my flag, then the badges.
 
 - **The dot**: neutral for a draft, failed for a conflict or a removal from the merge queue, else the [checks'
   summary](pull-request-checks.md#which-checks-count).
 - **What gives way** (`PriorityRowPanel`, `FitSwitch`): line 1 trims only the title. Line 2 drops the flag, then tags,
   target branch and repository, then the badges take their compact form, and last the author, whose picture and name
-  go together. `PullRequestRowLayoutTests` sweeps the widths with every gallery sample.
+  go together. The pencil stays: a draft forgotten is a comment nobody gets. `PullRequestRowLayoutTests` sweeps the widths with every gallery sample.
 - **Target branch** (`PullRequestPresenter.TargetNote`): shown only when it is not the repository's default. The
   default is the list's own `repository.defaultBranch` when the answer has it, else read with the project's
   repositories, once a day (`RepositoryDefaultBranches`); while unknown, `main` stands for it. A repository missing

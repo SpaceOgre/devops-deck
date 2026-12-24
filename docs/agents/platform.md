@@ -578,8 +578,8 @@ server echoes, and HTML bodies are never included). `Kind`:
 `ServerMessage` and `TypeKey` come from Azure DevOps's JSON error body (`message`, `typeKey`) when there is one.
 Throttled requests are retried up to 3 times, waiting `Retry-After` (or 2 s, doubling), but never longer than
 30 s; no other failure is retried. What must not happen twice is sent once: after a 503 the real run, a stage's retry, an
-approval, a re-queued check (`PostOnceAsync`, `PatchOnceAsync`, `PatchOnceWithoutBodyAsync`) and a created work item (`PostJsonPatchOnceAsync`) are not sent again, since
-Azure DevOps may have carried them out; after a 429 they are. `AdoHttp.LastRateLimit` holds the latest `X-RateLimit-*` / `Retry-After`
+approval, a comment, a re-queued check (`PostOnceAsync`, `PatchOnceAsync`, `PatchOnceWithoutBodyAsync`) and a created work item (`PostJsonPatchOnceAsync`) are not resent:
+they may be done; after a 429 they are. `AdoHttp.LastRateLimit` holds the latest `X-RateLimit-*` / `Retry-After`
 headers for the sync engine.
 
 What the client and the slices rest on that is not checked against Azure DevOps, by area, is in

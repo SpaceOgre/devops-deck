@@ -193,7 +193,7 @@ Gallery/                the style gallery (--gallery) and the three-pane composi
   never shorten or go (`ToolbarViewsPanel`; three with a badge fit `Size.ListPane.Min`). The tab list's automation name
   is the page's title, and a `TabBar` and its items report as a tab list and tabs with a selected state, each named by
   its title, count (`CountDescription` when set) and badge, unless the view sets `AutomationProperties.Name`.
-- A detail pane with more than one kind of content splits it with `TabBar` (items `TabBarItem`: `Title`, `Count`, `CountAttention` (a leading part in `Status.Waiting.Foreground`, "1/3"),
+- A detail pane with more than one kind of content splits it with `TabBar` (items `TabBarItem`: `Title`, `Count`, `CountAttention` (a leading part in `Status.Waiting.Foreground`, "1/3"), `Notice`,
   `CountDescription` (the count in words, for the tooltip),
   `Shortcut` for the tooltip, `IsSelected`, `Command`): a bottom rule in `Border.Subtle`, the selected tab in semibold
   with a 2 px `Accent` bar, hover `Surface.Hover`, the focus ring on `:focus-visible`, Left/Right move between tabs and
@@ -209,7 +209,7 @@ Gallery/                the style gallery (--gallery) and the three-pane composi
   `Size.ItemTab.*`, `Inset.ItemTab`, `Inset.TabStrip`.
 - `ListRow` lays out its identifier, metadata and trailing text in one auto column and leaves out the empty ones, so
   a row without trailing text has no spacing for it (the commit rows' ages used to sit 8 px left of the rows above).
-- Buttons: no class (secondary), `primary`, `ghost`, `danger`; add `icon` for a square icon button and `active`
+- Buttons: no class (secondary), `primary`, `ghost`, `danger`, `danger-text`; `icon` for a square icon button and `active`
   for the current item of a group. Text classes: `heading`, `large`, `small`, `title`, `secondary`, `muted`,
   `mono` (ids, branches, versions).
 - Keyboard focus must always be visible: stock controls show `FocusRing` through the themes; a new templated

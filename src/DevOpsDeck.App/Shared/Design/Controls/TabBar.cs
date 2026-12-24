@@ -103,6 +103,12 @@ public class TabBarItem : TemplatedControl
     public static readonly StyledProperty<string?> BadgeProperty =
         AvaloniaProperty.Register<TabBarItem, string?>(nameof(Badge));
 
+    public static readonly StyledProperty<string?> NoticeProperty =
+        AvaloniaProperty.Register<TabBarItem, string?>(nameof(Notice));
+
+    public static readonly StyledProperty<string?> NoticeDescriptionProperty =
+        AvaloniaProperty.Register<TabBarItem, string?>(nameof(NoticeDescription));
+
     public static readonly StyledProperty<string?> ShortcutProperty =
         AvaloniaProperty.Register<TabBarItem, string?>(nameof(Shortcut));
 
@@ -130,6 +136,8 @@ public class TabBarItem : TemplatedControl
         CountAttentionProperty.Changed.AddClassHandler<TabBarItem>((tab, _) => tab.UpdateState());
         CountDescriptionProperty.Changed.AddClassHandler<TabBarItem>((tab, _) => tab.UpdateState());
         BadgeProperty.Changed.AddClassHandler<TabBarItem>((tab, _) => tab.UpdateState());
+        NoticeProperty.Changed.AddClassHandler<TabBarItem>((tab, _) => tab.UpdateState());
+        NoticeDescriptionProperty.Changed.AddClassHandler<TabBarItem>((tab, _) => tab.UpdateState());
         IsCountFailedProperty.Changed.AddClassHandler<TabBarItem>((tab, _) => tab.UpdateState());
     }
 
@@ -170,6 +178,20 @@ public class TabBarItem : TemplatedControl
     {
         get => GetValue(BadgeProperty);
         set => SetValue(BadgeProperty, value);
+    }
+
+    /// <summary>What is only the user's own, after the count in the accent colour (<c>3 drafts</c>), or null or empty for none.</summary>
+    public string? Notice
+    {
+        get => GetValue(NoticeProperty);
+        set => SetValue(NoticeProperty, value);
+    }
+
+    /// <summary>In a narrow pane: what <see cref="Notice"/> says in full, for the tooltip; the notice is then only a number, after a pencil.</summary>
+    public string? NoticeDescription
+    {
+        get => GetValue(NoticeDescriptionProperty);
+        set => SetValue(NoticeDescriptionProperty, value);
     }
 
     /// <summary>The key that shows the tab (<c>2</c>), named in the tooltip.</summary>
@@ -259,7 +281,9 @@ public class TabBarItem : TemplatedControl
         PseudoClasses.Set(":selected", IsSelected);
         PseudoClasses.Set(":attention", !string.IsNullOrEmpty(CountAttention));
         PseudoClasses.Set(":count-failed", IsCountFailed);
-        ToolTip.SetTip(this, Tip(Title, string.IsNullOrEmpty(CountDescription) ? Badge : CountDescription, Shortcut));
+        var description = string.IsNullOrEmpty(CountDescription) ? Badge : CountDescription;
+        var notice = string.IsNullOrEmpty(NoticeDescription) ? Notice : NoticeDescription;
+        ToolTip.SetTip(this, Tip(Title, string.IsNullOrEmpty(notice) ? description : string.IsNullOrEmpty(description) ? notice : $"{description}, {notice}", Shortcut));
     }
 }
 

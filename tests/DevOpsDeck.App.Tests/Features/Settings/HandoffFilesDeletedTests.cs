@@ -52,6 +52,42 @@ public class HandoffFilesDeletedTests
     [Test]
     [Arguments(false)]
     [Arguments(true)]
+    public async Task Draft_comments_go_with_the_connection_after_being_named_and_stay_when_only_lists_are_cleared(bool disconnects)
+    {
+        using var test = Connected();
+        var drafts = test.Services.CommentDrafts.For(test.Services.Connection.Current!.CacheKey);
+        foreach (var project in new[] { "Sample Project", "Another Project" })
+        {
+            drafts.Save(new DevOpsDeck.App.Shared.Drafts.CommentDraft
+            {
+                Id = Guid.NewGuid(),
+                AuthorId = Guid.NewGuid(),
+                Project = project,
+                RepositoryId = Guid.NewGuid(),
+                PullRequestId = 1,
+                Kind = DevOpsDeck.App.Shared.Drafts.CommentDraftKind.New,
+                Text = "Invented",
+                SavedAt = test.Time.GetUtcNow(),
+            });
+        }
+
+        using var viewModel = new SettingsViewModel(test.Services, new RecordingNavigator());
+        var running = disconnects ? viewModel.Connection.DisconnectAsync() : viewModel.Connection.ClearCacheAsync();
+        if (disconnects)
+        {
+            await Assert.That(test.Services.Actions.Pending!.Consequence).Contains("2 draft comments on pull requests, never published, go too");
+        }
+
+        test.Services.Actions.Confirm();
+        await running;
+
+        await Assert.That(Directory.GetFiles(test.Services.Paths.DraftsDirectory).Length).IsEqualTo(disconnects ? 0 : 1);
+        await Assert.That(drafts.All.Count).IsEqualTo(disconnects ? 0 : 2);
+    }
+
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
     public async Task Clear_cached_data_deletes_the_files_and_says_when_it_could_not(bool fails)
     {
         using var test = Connected();

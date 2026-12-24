@@ -42,6 +42,11 @@ public sealed partial class ActionPipeline : ObservableObject
     [NotifyPropertyChangedFor(nameof(HasResult), nameof(ResultSucceeded), nameof(ResultFailed), nameof(PendingUndo))]
     public partial ActionResult? LastResult { get; private set; }
 
+    partial void OnLastResultChanged(ActionResult? value) => LastResult = Kept.On(value);
+
+    /// <summary>The Undos every notice keeps, such as a discarded draft's.</summary>
+    public KeptUndos Kept { get; } = new();
+
     /// <summary>What the toast says while an action is sent.</summary>
     [ObservableProperty]
     public partial string SendingMessage { get; private set; } = DefaultSendingMessage;
@@ -176,7 +181,7 @@ public sealed partial class ActionPipeline : ObservableObject
     public string? PendingConsequence => Pending?.Form is { IsReviewing: true, ReviewConsequence: { } text } ? text : Pending?.Consequence;
 
     /// <summary>The confirm button's text: the form's review button in its first step, else the action's.</summary>
-    public string? PendingConfirmText => Pending?.Form is { IsReviewing: false, ReviewText: { } review } ? review : Pending?.ConfirmText;
+    public string? PendingConfirmText => Pending?.Form is { IsReviewing: false, ReviewText: { } review } ? review : Pending?.Form?.ConfirmText ?? Pending?.ConfirmText;
 
     /// <summary>Whether the request shows: not while a form with a review step still shows its choices.</summary>
     public bool PendingShowsDetails => Pending?.Form is not { IsReviewing: false, ReviewText: not null };
@@ -202,7 +207,12 @@ public sealed partial class ActionPipeline : ObservableObject
     private Task RunOfferAsync() => Pending?.Offer?.Run() ?? Task.CompletedTask;
 
     /// <summary>The pending action's warning: its form's for the current choices, else its own.</summary>
-    public string? PendingWarning => Pending is { Form: { } form } ? form.Warning : Pending?.Warning;
+    public string? PendingWarning => Drafting.Problem ?? (Pending is { Form: { } form } ? form.Warning : Pending?.Warning);
+
+    internal void WarningChanged() => OnPropertyChanged(nameof(PendingWarning));
+
+    /// <summary>"Save as draft" of the dialog shown.</summary>
+    public DialogDraft Drafting => field ??= new DialogDraft(this);
 
     /// <summary>Whether the pending action shows as a danger action: its form's for the current choices, else its own.</summary>
     public bool PendingIsDestructive => Pending is { Form: { } form } ? form.IsDestructive : Pending?.IsDestructive == true;
@@ -421,8 +431,7 @@ public sealed partial class ActionPipeline : ObservableObject
     }
 
     /// <summary>
-    /// The last action started (completed before the first), so a caller that started one without awaiting it (a key,
-    /// the palette, <c>--action</c>) or a test can wait until it has ended.
+    /// The last action started (completed before the first), so a caller that did not await it, or a test, can wait until it has ended.
     /// </summary>
     public Task<ActionOutcome> LastRun { get; private set; } = Task.FromResult(ActionOutcome.Cancelled);
 
@@ -440,6 +449,7 @@ public sealed partial class ActionPipeline : ObservableObject
             PreviewMentions = Mentions is { } session
                 ? new ChosenMentions(session.Draft, action.Comment!.PreviewMentions)
                 : action.Comment?.PreviewMentions;
+            Drafting.Open(action.Comment?.Draft);
             TypedName = string.Empty;
             IsPreviewing = false;
             Watch(action.Form);
@@ -476,6 +486,7 @@ public sealed partial class ActionPipeline : ObservableObject
             {
                 // A form that still reads something for its dialog stops.
                 (action.Form as IDisposable)?.Dispose();
+                LastResult ??= Kept.Notice();
                 return ActionOutcome.Cancelled;
             }
         }
@@ -483,6 +494,7 @@ public sealed partial class ActionPipeline : ObservableObject
         if (action.IsQuestion)
         {
             Log.Info("action", $"{NameOf(action)}: answered.");
+            LastResult ??= Kept.Notice();
             return ActionOutcome.Sent;
         }
 
@@ -529,7 +541,7 @@ public sealed partial class ActionPipeline : ObservableObject
         catch (AdoApiException ex)
         {
             wrote?.Invoke(ex);
-            LastResult = new ActionResult(false, ex.Message) { ConnectionFailed = IsAboutTheConnection(ex) };
+            LastResult = new ActionResult(false, ex.Message) { ConnectionFailed = ActionResult.IsAboutTheConnection(ex) };
             Log.Warning("action", $"{NameOf(action)}: failed: {LogText.Failure(ex)}");
             return ActionOutcome.Failed;
         }
@@ -541,7 +553,7 @@ public sealed partial class ActionPipeline : ObservableObject
                 wrote?.Invoke(refusal);
             }
 
-            LastResult = new ActionResult(false, ex.Message) { ConnectionFailed = IsAboutTheConnection(ex.InnerException as AdoApiException) };
+            LastResult = new ActionResult(false, ex.Message) { ConnectionFailed = ActionResult.IsAboutTheConnection(ex.InnerException as AdoApiException) };
             // In the action's own words: the log keeps the facts of the Azure DevOps error under it, never the words, and
             // says "part-way" only when earlier requests of the action were already sent.
             Log.Warning("action", $"{NameOf(action)}: failed{(ex.PartWay ? " part-way" : string.Empty)}: {(ex.InnerException is AdoApiException inner ? LogText.Failure(inner) : "see the toast")}");
@@ -574,9 +586,6 @@ public sealed partial class ActionPipeline : ObservableObject
         action.Refresh?.Invoke();
         return ActionOutcome.Sent;
     }
-
-    private static bool IsAboutTheConnection(AdoApiException? ex) =>
-        ex?.Kind is AdoErrorKind.Network or AdoErrorKind.Unauthorized or AdoErrorKind.SignInRequired;
 
     // The toast's Undo for a direct write: the opposite action, built when pressed (from the data as it is then) and sent
     // through the pipeline like any action. An Undo from before a connection or profile change (ForgetUndo) is refused, and
@@ -613,10 +622,7 @@ public sealed partial class ActionPipeline : ObservableObject
     public void ForgetUndo()
     {
         _undoEra++;
-        if (PendingUndo is not null)
-        {
-            LastResult = null;
-        }
+        LastResult = Kept.WithoutRefused(LastResult);
     }
 
     /// <summary>
@@ -665,7 +671,7 @@ public sealed partial class ActionPipeline : ObservableObject
     }
 
     /// <summary>Completes when the pending form's dry run, if one runs, has ended (screenshots wait for it).</summary>
-    public Task WhenFormIdleAsync() => Pending?.Form?.WhenCheckedAsync() ?? Mentions?.Suggestions.WhenLoadedAsync() ?? Task.CompletedTask;
+    public Task WhenFormIdleAsync() => Drafting.Ending is { IsCompleted: false } ending ? ending : Pending?.Form?.WhenCheckedAsync() ?? Mentions?.Suggestions.WhenLoadedAsync() ?? Task.CompletedTask;
 
     /// <summary>
     /// Told a write's name (or its <see cref="ActionRequest.ScopeKey"/>) before it is sent; what it returns is told how it ended (<c>TokenAccess.Track</c>: which
@@ -741,7 +747,10 @@ public sealed partial class ActionPipeline : ObservableObject
             return;
         }
 
-        _decision?.TrySetResult(true);
+        if (!Drafting.Confirmed())
+        {
+            _decision?.TrySetResult(true);
+        }
     }
 
     /// <summary>Drops the pending action; nothing is sent.</summary>
@@ -774,7 +783,11 @@ public sealed partial class ActionPipeline : ObservableObject
     }
 
     [RelayCommand]
-    public void DismissResult() => LastResult = null;
+    public void DismissResult()
+    {
+        Kept.Clear();
+        LastResult = null;
+    }
 
     /// <summary>Runs the result toast's follow-up (open the run just started beside), then dismisses the toast.</summary>
     [RelayCommand]
@@ -789,6 +802,7 @@ public sealed partial class ActionPipeline : ObservableObject
         var followUp = LastResult?.FollowUp;
         LastResult = null;
         followUp?.Run();
+        LastResult ??= IsBusy ? null : Kept.Notice();
     }
 
     /// <summary>What an action started while another is open or being sent says; nothing is sent.</summary>
@@ -823,7 +837,7 @@ public sealed partial class ActionPipeline : ObservableObject
         var others = PendingUndos.Where(u => !ReferenceEquals(u, undo)).ToList();
         LastResult = null;
         undo.Run();
-        _ = KeepUndosAsync(LastRun, others, _undoEra, notice: null, label: undo.Label);
+        _ = KeepUndosAsync(LastRun, others, _undoEra, KeptUndos.After(undo, others), undo.Label);
     }
 
     /// <summary>Runs one of a batch's other Undos (the toast's buttons beside the first).</summary>
@@ -847,9 +861,9 @@ public sealed partial class ActionPipeline : ObservableObject
             return;
         }
 
-        if (LastResult is not { } result)
+        if (LastResult is not { } result || (result.IsOnlyKept && notice is not null))
         {
-            LastResult = notice;
+            LastResult = notice ?? Kept.Notice();
             return;
         }
 
@@ -872,18 +886,11 @@ public sealed partial class ActionPipeline : ObservableObject
     }
 
     /// <summary>Puts <paramref name="earlier"/>, when it is a failure, first in the notice of what a caller ran right after it.</summary>
-    public void KeepFailure(ActionResult? earlier)
-    {
-        if (earlier is { Succeeded: false } && earlier.Message != FinishTheOpenActionFirst && LastResult?.Message.StartsWith(earlier.Message, StringComparison.Ordinal) != true)
-        {
-            LastResult = LastResult is { } last ? last with { Succeeded = false, Message = $"{earlier.Message}\n{last.Message}" } : earlier;
-        }
-    }
+    public void KeepFailure(ActionResult? earlier) => LastResult = ActionResult.WithFailure(earlier, LastResult);
 
     /// <summary>
-    /// Reports something done on this computer only (a run hidden), with Undo in the notice and the palette
-    /// (<see cref="PendingUndo"/>): <paramref name="undo"/> is refused after the connection or profile changed, as a
-    /// direct write's is. Nothing was sent.
+    /// Reports something done on this computer only (a run hidden), with Undo in the notice and the palette (<see cref="PendingUndo"/>):
+    /// <paramref name="undo"/> is refused after the connection or profile changed, as a direct write's is. Nothing was sent.
     /// </summary>
     public void ReportLocal(string message, Action undo)
     {
@@ -905,13 +912,9 @@ public sealed partial class ActionPipeline : ObservableObject
     }
 
     /// <summary>Reports something done without a confirm dialog (a profile applied), in the same toast as an action's result.</summary>
-    public void ReportSuccess(string message) => ReportSuccess(message, null);
-
-    /// <summary>
-    /// Reports something done without a confirm dialog, with a button on the toast (<paramref name="followUp"/>: Discard
-    /// for a profile draft left unapplied).
-    /// </summary>
-    public void ReportSuccess(string message, ActionFollowUp? followUp)
+    /// <param name="message">What was done.</param>
+    /// <param name="followUp">A button on the toast (Discard for a profile draft left unapplied), or null.</param>
+    public void ReportSuccess(string message, ActionFollowUp? followUp = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(message);
         LastResult = new ActionResult(true, message) { FollowUp = followUp };

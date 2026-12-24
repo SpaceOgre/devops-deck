@@ -39,6 +39,8 @@ public class MergeQueueRowLayoutTests
             var all = new Seen();
             foreach (var row in page.Panel.VisibleRows())
             {
+                // Mine has drafts too, so the pencil with their number is among the parts.
+                row.PullRequest.DraftCount = row.IsMine ? 12 : 0;
                 Sweep(row, $"!{row.Id}", all);
             }
 
@@ -82,7 +84,7 @@ public class MergeQueueRowLayoutTests
         var activity = second.Children.OfType<TextBlock>().Single(t => PriorityRowPanel.GetGiveWay(t) == 6);
         var target = second.Children.OfType<TextBlock>().Single(t => PriorityRowPanel.GetGiveWay(t) == 2);
         var flag = second.Children.OfType<GlyphIcon>().Single(t => PriorityRowPanel.GetGiveWay(t) == 1);
-        var badges = second.Children.OfType<StackPanel>().Single();
+        var badges = second.Children.OfType<StackPanel>().Single(p => !PriorityRowPanel.GetDrops(p));
         var natural = new Dictionary<Control, double>();
         var widestTitle = 0.0;
         foreach (var width in LayoutWidths.Sweep(1600, Narrowest))

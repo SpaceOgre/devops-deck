@@ -14,6 +14,30 @@ public class GitClientTests
     private static readonly string[] _frontendTags = ["Frontend:True", "Old:False"];
 
     [Test]
+    public async Task A_comment_is_never_sent_again_by_the_client()
+    {
+        // 503 with Retry-After: other requests are sent again, but this one may have been carried out.
+        foreach (var reply in new[] { true, false })
+        {
+            var ado = new TestAdo();
+            ado.Handler.Respond(HttpStatusCode.ServiceUnavailable, configure: r => r.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.FromSeconds(1)));
+            var git = new GitClient(ado.Http);
+            await Assert.That(async () =>
+            {
+                if (reply)
+                {
+                    await git.AddCommentAsync("Sample Project", _repositoryId, 1, 2, "Hello");
+                }
+                else
+                {
+                    await git.CreateThreadAsync("Sample Project", _repositoryId, 1, GitClient.NewThreadBody("Hello"));
+                }
+            }).Throws<AdoApiException>();
+            await Assert.That(ado.SingleRequest.Method).IsEqualTo(HttpMethod.Post);
+        }
+    }
+
+    [Test]
     public async Task ListActivePullRequests_searches_the_project_by_creator_with_top_and_skip()
     {
         var ado = new TestAdo();

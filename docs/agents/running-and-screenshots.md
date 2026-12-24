@@ -119,7 +119,7 @@ that add names to different pages do not touch the same line.
   `move-to-sprint:<sprint name|backlog>` (that move: at once with no open child, else its dialog); the four tag names
   of a pull request, the same.
 - **Sprints**: `view:sprints|backlog|plan` (the page's view, saved; the Plan view's names are listed under
-  [Plan view](work-items-sprints.md#plan-view), and `plan-review` opens its review) and, in the Backlog view, `level:<name>`, `levels`, `show-finished` ([Backlog levels](backlog-levels.md#choosing-a-level)), `backlog-group:<sprint
+  [Plan view](work-items-sprints.md#plan-view), and `plan-review` opens its review) and, in the Backlog view, `level:<name>`, `levels`, `show-finished` ([Levels](backlog-levels.md#choosing-a-level)), `backlog-group:<sprint
   name|backlog>` opens or closes that group, `move-up|move-down|move-top|move-bottom` moves the selected story in its
   group (sent; fixture mode only), `drop-line:<id>` shows the drop line above it (sends nothing), and
   `new-story` opens the new item form. There: `title:<text>`,
@@ -152,9 +152,10 @@ that add names to different pages do not touch the same line.
 - **Connect**: `connect` (Next or Check it, never the last button), `connect:address:<text>`, `connect:step:1|2|3` (fixture
   mode: with the address typed, or `fabrikam-other`), `another-organisation` (step 1 again) and `import-profile`.
 - **Any page, dialog and pane**: `preview` in an open reply or comment dialog (Write/Preview, as Ctrl+Shift+P),
+  `save-draft`, `publish-drafts`, `show-drafts` ([drafts](draft-comments.md#publishing)),
   `mention-suggest` (in a pull request comment or reply: the list of people for the `@` at the end of the typed text,
   so `reply,comment:Hi @ro,mention-suggest`) and `mention-pick[:<name>]` (inserts the selected person, or the one named),
-  `open-details` (opens every Markdown `<details>` section shown, for a screenshot), `person-card[:<name>]` (opens a
+  `open-details` (opens every Markdown `<details>` section shown), `person-card[:<name>]` (opens a
   person's card as a click would: the first person mention shown, or the mention of that name, else the avatar of that
   name outside a list row; `person-card:avatar:<name>` an avatar only, `person-card:unknown` an unknown user's mention;
   see [Person card](people-notifications.md#person-card)), `copy-id` and `copy-link` on any selected row (fixture mode
@@ -207,9 +208,9 @@ that add names to different pages do not touch the same line.
   `filter:text=<text>`, `clear-filters`, `run-pipeline:<id>` (selects it and opens Run new), `pipeline-run-new` and
   `pipeline-open`.
 - **The Deployments page**: `select-target[:<app>/<environment>]` (the first target, or that one), `select-approval`,
-  `select-superseded-approval`, `show-other-approvals`, `hide-other-approvals`, `select-other-approval[:<n>]` (opens
+  `show-new-items`, `select-superseded-approval`, `show-other-approvals`, `hide-other-approvals`, `select-other-approval[:<n>]` (opens
   "Waiting for others" and selects its first or nth row; then `approve-deployment` or `reject-deployment`),
-  `filter:<text>` (or `filter:text=<text>`; empty removes it) and `clear-filters`, then the
+  `filter:<text>` (or `filter:text=<text>`; empty removes it), `clear-filters`, then the
   target's `open`, `copy-id` and `copy-link`, and `deploy`, `redeploy` and `roll-back` (their dialogs), then in the open
   dialog `mode:<name>`, `version:<tag>`, `branch:<name>`, `find-branch:<text>` (the branch list open), `source:<run id>`, `run:<run id>`, `part:<parameter>=on|off`, `check` (the dry
   run) and `type-name:<text>` (see [Deploy, Redeploy and Roll

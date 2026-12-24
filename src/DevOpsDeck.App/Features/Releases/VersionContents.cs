@@ -74,9 +74,13 @@ public static class VersionContentsRules
     /// <summary>
     /// Folds <paramref name="linked"/> into groups: a story heads its group; a task, bug or any item whose parent is a
     /// story (found in <paramref name="linked"/> or <paramref name="parents"/>) goes under it; anything else stands alone.
-    /// Groups by head id, children by id. Which types are stories is <paramref name="isStory"/>'s to say.
+    /// Groups by head id, children by id.
     /// </summary>
-    public static IReadOnlyList<ContentsGroup> Fold(IReadOnlyList<LinkedWorkItem> linked, IReadOnlyDictionary<int, LinkedWorkItem> parents, Func<string, bool> isStory)
+    /// <param name="linked">The items linked to the commits.</param>
+    /// <param name="parents">Parents that are not among them.</param>
+    /// <param name="isStory">Whether a type is on the level that heads a group.</param>
+    public static IReadOnlyList<ContentsGroup> Fold(
+        IReadOnlyList<LinkedWorkItem> linked, IReadOnlyDictionary<int, LinkedWorkItem> parents, Func<string, bool> isStory)
     {
         ArgumentNullException.ThrowIfNull(linked);
         ArgumentNullException.ThrowIfNull(parents);

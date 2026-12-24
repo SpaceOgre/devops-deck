@@ -11,7 +11,7 @@ namespace DevOpsDeck.App.Features.PullRequests;
 public sealed class PullRequestPaneTop : ObservableObject
 {
     /// <summary>How much older than its list the pane may be before the time stands out.</summary>
-    public static readonly TimeSpan OldAfter = TimeSpan.FromMinutes(2);
+    public static readonly TimeSpan OldAfter = Shared.Panes.PaneAttention.OldAfter;
 
     private readonly PullRequestDetailViewModel _pane;
     private readonly IPullRequestDetailHost _lists;
@@ -127,6 +127,8 @@ public sealed class PullRequestPaneTop : ObservableObject
     public IReadOnlyList<MenuEntry> More => Pr is null ? [] :
     [
         .. _queueEntries,
+        .. IsOpen && _pane.Comments.Drafts is { CanPublishAny: true } drafts
+            ? [new MenuEntry($"Publish my drafts ({drafts.All.Count(d => d.CanPublish)})…", drafts.PublishAllCommand) { Name = PublishDrafts.Name }] : Array.Empty<MenuEntry>(),
         .. IsOpen && _pane.ShowMarkAsDraft ? [MenuEntry.For(_pane.MarkAsDraftAction)] : Array.Empty<MenuEntry>(),
         .. IsOpen ? [MenuEntry.For(_pane.IsFlaggedByMe ? _pane.RemoveFlagAction : _pane.FlagAction)] : Array.Empty<MenuEntry>(),
         .. _pane.HasClaude ? [new MenuEntry("Send to Claude…", _pane.SendToClaudeCommand) { Name = PullRequestActions.SendToClaude }] : Array.Empty<MenuEntry>(),

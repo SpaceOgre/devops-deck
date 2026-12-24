@@ -66,9 +66,11 @@
   [
     "ActionFormDialogTests",
     "ActionRowKeysTests",
+    "ApprovalPaneViewTests",
     "BacklogGroupHeaderLayoutTests",
     "DetailPiecesLayoutTests",
     "DiffFindKeysTests",
+    "DraftsWindowTests",
     "EmojiTests",
     "FileIconTests",
     "FocusReturnTests",
