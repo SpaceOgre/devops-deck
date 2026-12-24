@@ -28,6 +28,9 @@ public sealed class DiagramPlacesTests
     [Arguments("long names of commits", "gitGraph\ncommit id: \"a rather long name of a commit\"\ncommit id: \"another rather long name\"")]
     [Arguments("long tags", "gitGraph\ncommit tag: \"a-rather-long-tag-for-1.0\"\ncommit tag: \"a-rather-long-tag-for-1.1\"")]
     [Arguments("a state in two groups", "stateDiagram-v2\nstate X {\na --> b\n}\nstate Y {\na --> c\n}")]
+    [Arguments("a note of many lines between messages", "sequenceDiagram\nA->>B: m1\nNote over A,B: one<br>two<br>three<br>four\nB->>A: m2")]
+    [Arguments("a note in a block and one after it", "sequenceDiagram\nloop r\nA->>B: m1\nNote over B: in\nend\nNote over A: out\nA->>B: m2")]
+    [Arguments("a line back over the next part", "flowchart LR\nA -->|try again| A\nA --> B")]
     [Arguments("nine people", "journey\nsection S\nOne: 3: A, B, C, D, E\nTwo: 3: F, G, H, I")]
     public async Task What_the_library_puts_in_a_wrong_place_shows_as_text(string what, string text)
     {
@@ -48,6 +51,17 @@ public sealed class DiagramPlacesTests
     [Arguments("flowchart LR\nA --> |yes| B\nB -->  |no|C")]
     [Arguments("erDiagram\nCUSTOMER||--o{ORDER : places\nLONE\na[\"Some words\"]")]
     [Arguments("classDiagram\nclass A {\n+name : string\n}\nnote for A \"one<br/>two\"")]
+    [Arguments("sequenceDiagram\nA->>B: m1\nNote right of B: one<br/>two<br/>three\nB->>A: m2")]
+    [Arguments("stateDiagram-v2\n[*] --> A\nnote right of A\none\ntwo\nthree\nfour\nfive\nend note")]
+    [Arguments("sequenceDiagram\nA->>B: m1\nloop until an answer comes or thirty seconds have gone by without one\nB->>A: m2\nend")]
+    [Arguments("sequenceDiagram\nalt the thing is there and the person may read it\nA->>B: m1\nelse the thing is not there, or the person may not read it at all\nB->>A: m2\nend")]
+    [Arguments("sequenceDiagram\nA->>+B: m1\nB->>+C: m2\ncritical write all of it down\nC-->>-B: m3\nend\nB-->>-A: m4")]
+    [Arguments("sequenceDiagram\nA->>B: m1\nloop r\nA->>B: m2\nend\nNote right of B: after it")]
+    [Arguments("sequenceDiagram\nalt a\nA->>B: m1\nend\nNote over A,B: after it\nA->>B: m2")]
+    [Arguments("journey\ntitle The way of a customer from the first visit to a purchase that is paid\nsection S\nLook: 4: Customer, Seller, Support")]
+    [Arguments("pie showData\ntitle Time\n\"Meetings and planning, with each day's round of all the teams\" : 12.25\n\"Work\" : 22.5")]
+    [Arguments("classDiagram\nnamespace N {\nclass Order\nclass Person\n}\nOrder --> Person\nnote for Order \"the first of all\"")]
+    [Arguments("requirementDiagram\nrequirement r {\nid: 1\n}\nelement e {\ntype: test\n}\ne - verifies -> r\ne - traces -> r")]
     public async Task What_is_in_its_place_is_drawn(string text)
     {
         var drawn = await Diagrams.DrawAsync(text);
@@ -118,6 +132,82 @@ public sealed class DiagramPlacesTests
         await Assert.That(DiagramDrawing.Read(source, moved, Diagrams.Colours).Picture).IsNull();
     }
 
+    // A dot, a line or another word on a word, wherever it is; one behind a thing with words does no harm.
+    [Test]
+    public async Task What_lies_on_a_word_is_noticed_whatever_it_is_a_part_of()
+    {
+        var failures = new List<string>();
+        foreach (var (diagram, _) in DiagramFactsTests.Kinds)
+        {
+            var drawing = await DiagramDrawing.PlaceAsync(DiagramSource.Read(diagram), Diagrams.Colours, TimeSpan.FromSeconds(30), CancellationToken.None);
+            var words = DiagramSvg.Read(drawing, Diagrams.Colours).Shapes.Select(s => s.Shape).OfType<DiagramWords>().ToList();
+            var isRead = DiagramLegible.IsAll(DiagramSvg.Read(drawing, Diagrams.Colours).Shapes);
+            if (!isRead || words.Count == 0)
+            {
+                failures.Add($"{diagram[..12]}: as it is");
+            }
+
+            foreach (var word in words)
+            {
+                var (left, top, right, bottom) = DiagramPlaces.BoundsOf(word);
+                var (x, y) = ((left + right) / 2, (top + bottom) / 2);
+                Check(word, $"<circle cx='{x}' cy='{y}' r='2' fill='#f28e2b'/>");
+                Check(word, $"<rect x='{left - 5}' y='{top - 5}' width='{right - left + 10}' height='{bottom - top + 10}' fill='#f28e2b'/>");
+                Check(word, $"<line x1='{left - 9}' y1='{y}' x2='{right + 9}' y2='{y}' stroke='#000000'/>");
+                Check(word, $"<text x='{x}' y='{word.At.Y}' text-anchor='middle' font-size='12' fill='#000000'>on it</text>");
+            }
+
+            void Check(DiagramWords word, FormattableString more)
+            {
+                var changed = new XElement(drawing);
+                var added = XElement.Parse(more.ToString(CultureInfo.InvariantCulture));
+                added.Name = drawing.Name.Namespace + added.Name.LocalName;
+                changed.Add(added);
+                if (DiagramLegible.IsAll(DiagramSvg.Read(changed, Diagrams.Colours).Shapes))
+                {
+                    failures.Add($"{diagram[..12]}: {added.Name.LocalName} on {word.Text}");
+                }
+            }
+        }
+
+        await Assert.That(failures).IsEmpty();
+    }
+
+    [Test]
+    public async Task A_line_behind_a_thing_with_words_does_no_harm()
+    {
+        var drawing = await DiagramDrawing.PlaceAsync(DiagramSource.Read("flowchart TD\nA[words]"), Diagrams.Colours, TimeSpan.FromSeconds(30), CancellationToken.None);
+        var line = new XElement(drawing.Name.Namespace + "line", new XAttribute("x1", 0), new XAttribute("y1", 0), new XAttribute("x2", 200), new XAttribute("y2", 100), new XAttribute("stroke", "#000000"));
+        var before = new XElement(drawing);
+        before.AddFirst(line);
+        var after = new XElement(drawing);
+        after.Add(line);
+
+        await Assert.That(DiagramLegible.IsAll(DiagramSvg.Read(before, Diagrams.Colours).Shapes)).IsTrue();
+        await Assert.That(DiagramLegible.IsAll(DiagramSvg.Read(after, Diagrams.Colours).Shapes)).IsFalse();
+    }
+
+    [Test]
+    public async Task A_long_name_stands_before_the_first_day()
+    {
+        var drawn = await Diagrams.DrawAsync("gantt\nsection Team\nWrite down how each and every one of the public addresses is used :a, 2026-03-02, 5d\nTry it :crit, 2026-03-07, 3d");
+        var name = DiagramPlaces.BoundsOf(drawn.Picture!.Shapes.OfType<DiagramWords>().Single(w => w.Text.StartsWith("Write", StringComparison.Ordinal)));
+        var bars = drawn.Picture.Shapes.OfType<DiagramOutline>().Select(o => DiagramPlaces.BoundsOf(o)).Where(b => b.Top < name.Bottom && b.Bottom > name.Top && b.Bottom - b.Top is > 15 and < 30).ToList();
+
+        await Assert.That(bars).IsNotEmpty();
+        await Assert.That(bars.TrueForAll(b => b.Left > name.Right)).IsTrue();
+    }
+
+    [Test]
+    public async Task People_have_colours_that_can_be_told_apart()
+    {
+        var drawing = await DiagramDrawing.PlaceAsync(DiagramSource.Read("journey\nsection S\nOne: 3: A, B, C, D\nTwo: 3: E, F, G, H"), Diagrams.Colours, TimeSpan.FromSeconds(30), CancellationToken.None);
+        var colours = drawing.Descendants().Where(e => e.Attribute("class")?.Value == "actor-dot").Select(e => Convert.ToInt32(e.Attribute("fill")!.Value[1..], 16)).ToList();
+
+        await Assert.That(colours.Count).IsEqualTo(8);
+        await Assert.That(colours.Index().Any(a => colours.Take(a.Index).Any(b => Math.Abs((a.Item >> 16) - (b >> 16)) + Math.Abs(((a.Item >> 8) & 255) - ((b >> 8) & 255)) + Math.Abs((a.Item & 255) - (b & 255)) < 60))).IsFalse();
+    }
+
     [Test]
     public async Task Two_messages_that_change_places_are_noticed()
     {
@@ -145,6 +235,8 @@ public sealed class DiagramPlacesTests
     [Arguments("gantt\naxisFormat %d/%m\nA :2026-01-05, 10d", "The line for today is not drawn. The axis is not written the way the text asks for.")]
     [Arguments("gantt\ntodayMarker off\ntickInterval 1week\nweekday monday\nA :2026-01-05, 10d", "The axis is not written the way the text asks for.")]
     [Arguments("gitGraph TB:\ncommit\ncommit", "It goes to the right.")]
+    [Arguments("gitGraph\ncommit id: \"1\"\ncommit id: \"2\"\ncommit\ncommit", "Commits without a name have a number.")]
+    [Arguments("gitGraph\ncommit id: \"one\"\ncommit", null)]
     [Arguments("gitGraph\ncommit\nbranch b order: 2\ncommit", "The branches are in the order they are made in.")]
     [Arguments("stateDiagram-v2\nstate A {\ndirection LR\nb --> c\n}", "A direction inside a group is not followed.")]
     [Arguments("flowchart TD\nsubgraph A\ndirection LR\nb --> c\nend", "A direction inside a group is not followed.")]
@@ -170,6 +262,42 @@ public sealed class DiagramPlacesTests
         await Assert.That(dates).IsInOrder();
         await Assert.That(dates.Distinct().Count()).IsEqualTo(dates.Count);
         await Assert.That(dates[0]).IsEqualTo("2026-01-01");
+    }
+
+    // The library rounds places, and a mark a hair before a day is not the day before it.
+    [Test]
+    public async Task Each_date_on_an_axis_is_the_day_at_its_mark()
+    {
+        var random = new Random(57);
+        var (failures, months, dates) = (new List<string>(), 0, 0);
+        for (var i = 0; i < 150; i++)
+        {
+            var (first, length, gap) = (new DateTime(2026, 1, 1).AddDays(random.Next(700)), random.Next(1, i % 3 == 0 ? 20 : 700), random.Next(-20, 200));
+            var text = $"gantt\n{new string('w', random.Next(1, 40))} :{first:yyyy-MM-dd}, {length}d\nTwo :{first.AddDays(Math.Max(0, length + gap)):yyyy-MM-dd}, {random.Next(1, 60)}d";
+            var drawing = await DiagramDrawing.PlaceAsync(DiagramSource.Read(text), Diagrams.Colours, TimeSpan.FromSeconds(30), CancellationToken.None);
+            var bars = drawing.Descendants().Where(e => e.Attribute("class")?.Value == "gantt-task").Select(t => (From: Day(t, "start"), Days: (Day(t, "end") - Day(t, "start")).TotalDays, Bar: t.Elements().First(e => e.Name.LocalName == "rect"))).ToList();
+            var (from, days, bar) = bars.MaxBy(b => b.Days);
+            foreach (var mark in drawing.Descendants().Where(e => e.Name.LocalName == "text" && e.Parent!.Attribute("class")?.Value == "gantt-axis" && e.Value.Length > 0))
+            {
+                // Where the mark is, to a fiftieth of a pixel.
+                var at = (Number(mark, "x") - Number(bar, "x")) * days / Number(bar, "width");
+                var near = 0.02 * days / Number(bar, "width");
+                var isDate = mark.Value.Length == 10;
+                (dates, months) = isDate ? (dates + 1, months) : (dates, months + 1);
+                var format = isDate ? "yyyy-MM-dd" : "MMM d";
+                if (mark.Value != from.AddDays(Math.Floor(at + near)).ToString(format, CultureInfo.InvariantCulture))
+                {
+                    failures.Add($"{mark.Value} at {at:0.0000} days from {from:yyyy-MM-dd}: {text}");
+                }
+            }
+        }
+
+        await Assert.That(failures).IsEmpty();
+        await Assert.That(dates).IsGreaterThan(300);
+        await Assert.That(months).IsGreaterThan(100);
+
+        static DateTime Day(XElement task, string name) => DateTime.Parse(task.Attribute("data-" + name)!.Value, CultureInfo.InvariantCulture);
+        static double Number(XElement element, string name) => double.Parse(element.Attribute(name)!.Value, CultureInfo.InvariantCulture);
     }
 
     [Test]

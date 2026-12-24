@@ -14,6 +14,7 @@ public sealed class DiagramLimitsTests
     [Test]
     [Arguments("erDiagram", "||--o{", " : r", 80, 240)]
     [Arguments("erDiagram", "||--o{", " : r", 20, 60)]
+    [Arguments("erDiagram", "||--o{", " : r", 46, 60)]
     [Arguments("requirementDiagram", "- satisfies ->", "", 40, 160)]
     [Arguments("requirementDiagram", "- satisfies ->", "", 20, 60)]
     [Arguments("classDiagram", "-->", "", 40, 160)]
@@ -91,6 +92,20 @@ public sealed class DiagramLimitsTests
         await Assert.That(drawn.WhyNot).IsEqualTo("It takes too long to draw.");
         await Assert.That(drawn.IsKept).IsFalse();
         await Assert.That((await Diagrams.DrawAsync("flowchart TD\nToo --x Long")).IsKept).IsTrue();
+    }
+
+    // One that fails each time must not be tried for each time it is shown.
+    [Test]
+    public async Task A_drawing_that_fails_for_no_reason_in_its_text_is_tried_once_more()
+    {
+        const string Text = "flowchart TD\nA[half \ud800 of one] --> B";
+
+        await Assert.That((await DiagramDrawing.DrawAsync(Text, Diagrams.Colours, CancellationToken.None)).IsKept).IsFalse();
+        await Assert.That(DiagramDrawing.Known(Text, Diagrams.Colours)).IsNull();
+
+        await DiagramDrawing.DrawAsync(Text, Diagrams.Colours, CancellationToken.None);
+        await Assert.That(DiagramDrawing.Known(Text, Diagrams.Colours)?.Picture is null).IsTrue();
+        await Assert.That(DiagramDrawing.Known(Text, Diagrams.Colours)).IsNotNull();
     }
 
     private static async Task RefusedAsync(string text) =>

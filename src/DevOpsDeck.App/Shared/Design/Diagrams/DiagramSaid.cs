@@ -15,6 +15,9 @@ internal abstract class DiagramSaid
     /// <summary>What <see cref="DiagramPlaces"/> must find in the drawing.</summary>
     public DiagramFacts Places { get; } = new();
 
+    /// <summary>What of the text is not drawn as it asks, by its name in <see cref="DiagramSource"/>, or null.</summary>
+    public virtual string? NotFollowed => null;
+
     /// <summary>Takes one statement; false for one that cannot stand here, or that Mermaid reads in a way the app does not draw.</summary>
     public abstract bool Takes(Match statement);
 

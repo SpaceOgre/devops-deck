@@ -9,6 +9,11 @@ internal sealed class SaidCommits : DiagramSaid
     private readonly Dictionary<string, (int Commit, string Of)> _branches = new(StringComparer.Ordinal) { ["main"] = (0, "main") };
     private string _current = "main";
     private int _count;
+    private bool _hasNumber;
+    private bool _isNumbered;
+
+    // A number that the text gives looks the same as one that the library counts.
+    public override string? NotFollowed => _hasNumber && _isNumbered ? "counted" : null;
 
     public SaidCommits() => Facts.Add("gitgraph-branch", "main");
 
@@ -49,6 +54,9 @@ internal sealed class SaidCommits : DiagramSaid
         }
 
         _branches[_current] = (_count, _current);
+
+        _hasNumber |= int.TryParse(id.Value, out _);
+        _isNumbered |= !id.Success && merged is null;
 
         // Mermaid makes up a name for a commit without one, the library counts them. A merge has none.
         IEnumerable<string?> words = [Words(statement, "id") ?? (merged is null ? $"{_count - 1}" : null), Words(statement, "tag")];

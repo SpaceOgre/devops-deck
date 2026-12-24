@@ -22,6 +22,7 @@ internal sealed partial class DiagramSource
         ("order", "The branches are in the order they are made in."),
         ("right", "It goes to the right."),
         ("comment", "The comments on its columns are left out."),
+        ("counted", "Commits without a name have a number."),
         ("inner", "A direction inside a group is not followed."),
     ];
 
@@ -223,6 +224,7 @@ internal sealed partial class DiagramSource
         }
 
         said!.End();
+        source.Lack(said.NotFollowed);
         source.Text = kept.Text();
         return source;
     }

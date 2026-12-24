@@ -35,6 +35,9 @@ internal static class DiagramDrawing
     private static readonly Dictionary<(string Text, DiagramColours Colours), Drawn> _kept = [];
     private static readonly Queue<(string Text, DiagramColours Colours)> _order = [];
 
+    // What took too long, or failed in a way nobody foresaw, once: the second time it stays.
+    private static readonly HashSet<(string Text, DiagramColours Colours)> _failed = [];
+
     /// <summary>Completes once no diagram is being drawn: <c>--screenshot</c> and tests wait for it.</summary>
     public static Task WhenIdleAsync() => MarkdownImageLoads.WhenIdleAsync();
 
@@ -63,13 +66,19 @@ internal static class DiagramDrawing
             }
 
             var drawn = await DrawAsync(text, colours, _deadline, cancellationToken);
-            if (!drawn.IsKept)
-            {
-                return drawn;
-            }
-
             lock (_gate)
             {
+                if (!drawn.IsKept && !_failed.Remove((text, colours)))
+                {
+                    if (_failed.Count >= MaxKept)
+                    {
+                        _failed.Clear();
+                    }
+
+                    _failed.Add((text, colours));
+                    return drawn;
+                }
+
                 if (_kept.TryAdd((text, colours), drawn))
                 {
                     _order.Enqueue((text, colours));
@@ -127,7 +136,7 @@ internal static class DiagramDrawing
         var (width, height, shapes) = DiagramSvg.Read(drawing, colours);
         return width > MaxSide || height > MaxSide || shapes.Count > MaxShapes ? new(null, "It is too large to draw.")
             : shapes.Count == 0 || !source.Facts.AreIn(DiagramFacts.Of(drawing)) ? new(null, "The app would leave out a part of it.")
-            : DiagramPlaces.Of(shapes) is not { } places ? new(null, "The app would draw parts of it on each other.")
+            : !DiagramLegible.IsAll(shapes) || DiagramPlaces.Of(shapes) is not { } places ? new(null, "The app would draw parts of it on each other.")
             : !source.Places.AreIn(places) ? new(null, Misplaced)
             : new(new DiagramPicture(source.Kind, source.Title, source.Lacks, width, height, [.. shapes.Select(s => s.Shape)]), null);
     }
@@ -139,9 +148,7 @@ internal static class DiagramDrawing
         await MermaidRenderer.RenderSvgAsync(source.Text, svg, OptionsFor(DiagramStatements.All.First(s => s.Name == source.Kind).Type, colours, deadline), cancellationToken);
         svg.Position = 0;
         var drawing = DiagramSvg.Load(svg);
-        DiagramRepairs.Labels(drawing);
-        DiagramRepairs.Frames(drawing);
-        DiagramRepairs.Axis(drawing);
+        DiagramRepairs.All(drawing);
         return drawing;
     }
 
@@ -167,5 +174,5 @@ internal static class DiagramDrawing
 }
 
 /// <summary>A diagram's drawing, or in a few words why there is none.</summary>
-/// <param name="IsKept">Whether the text alone decides it. A busy moment does not: it is tried again the next time it is shown.</param>
+/// <param name="IsKept">Whether the text alone decides it. A busy moment does not: it is tried once more the next time it is shown.</param>
 internal sealed record Drawn(DiagramPicture? Picture, string? WhyNot, bool IsKept = true);

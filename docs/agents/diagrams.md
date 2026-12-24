@@ -14,7 +14,7 @@ request, a comment and a work item alike. `Shared/Design/Diagrams/` does the res
 3. `DiagramSvg` reads that SVG against a strict list of elements, attributes, classes and markers. Anything else ends it. DOCTYPE,
    entities and addresses are refused; nothing in it is run, followed or asked for.
 4. `DiagramFacts` compares what the text says with what is drawn, and both must be equal ([below](#nothing-is-lost)).
-5. `DiagramPlaces` looks at where everything stands ([below](#in-its-place)).
+5. `DiagramLegible` and `DiagramPlaces` look at where everything stands ([below](#in-its-place)).
 6. `DiagramCanvas` draws it with Avalonia, in the theme's colours; `DiagramPainter` makes it again when the theme changes.
 
 **What cannot be drawn whole is shown as its text, with the reason.** A drawing that leaves something out and does not say so is
@@ -66,9 +66,25 @@ what the text says (`DiagramSaid.Places`):
 - a git graph's commits on their branch, from left to right; a timeline's events below their period; a Gantt chart's bars at their days.
 
 How wide words are is reckoned from Inter's own widths (`DiagramPlaces.WidthOf`), as a typeface can be asked only on the UI thread:
-another typeface for the app needs another table. `DiagramRepairs` puts right what is only a size or a date: the frame around a
-line's words, a block's frame around what hangs out of it, and the dates of a long Gantt axis. `DiagramSvg` makes the picture larger
-for words outside it. Nothing else is moved: laying out a kind ourselves is another matter.
+another typeface for the app needs another table.
+
+`DiagramPlaces` knows things by what they are a part of, so it does not see two shapes of one part on each other, or a shape that is
+no part's. `DiagramLegible` looks at every shape in the order it is drawn, whatever it is: no two words lie on each other, nothing
+filled is drawn over a word, and no line or edge runs through one, unless something filled between them hides it. What it lets pass,
+as the words can still be read: the pale line down from a person behind a block's heading, a Gantt chart's lines of days behind a
+milestone's name, and a link into a group through the group's heading. **Not looked at**: shapes without words against each other,
+where neither has a place to compare (a journey's faces and their line, the marks of a legend, the bars of who is at work).
+
+`DiagramRepairs` puts right what is only a size, a date or room for a word:
+
+- the frame around a line's words and a tag, and the box of a note, which the library makes as high as one line;
+- a block's frame around what hangs out of it, its headings beside its type and off the bars of who is at work, and its end above a
+  note that comes after it;
+- a legend beside a long title, how much a slice is after its name, and a Gantt chart's days after its longest name;
+- the dates of a long Gantt axis. The library rounds places, so a mark may be a hair before its day: `Rounded` allows for that;
+- one of two nearly equal colours for the people of a journey.
+
+`DiagramSvg` makes the picture larger for words outside it. Nothing else is moved: laying out a kind ourselves is another matter.
 
 ## What is drawn
 
@@ -77,7 +93,7 @@ These are the kinds Azure DevOps lists for a wiki. "Shown as text" is always wit
 | Kind | Drawn | Shown as text because of |
 |---|---|---|
 | Flowchart, `graph` | parts, shapes, links, labels, groups | `--x`, `--o` (also `---ops`), `**bold**`, new `@{}` shapes, pictures and tags in a label |
-| Sequence | also its title, numbers, notes, activation, a participant created later | `activate` for another than the message before it reaches, two notes after each other in the same place, a note before the first message or first in a block, a block right in a block, an empty one, `box`, `->` and `-->` (they would get an arrowhead), numbers that start or stop later |
+| Sequence | also its title, numbers, notes, activation, a participant created later | `activate` for another than the message before it reaches, two notes after each other in the same place, a note before the first message, or first or last in a block, a note of four lines or more between messages (three have room), a block right in a block, an empty one, `box`, `->` and `-->` (they would get an arrowhead), numbers that start or stop later |
 | Class | also generics, namespaces, a note | `()--`, static `$`, relations with two ends, `*..` and `o..`, an annotation before its name, a `~` around no type |
 | State | also groups, choice, fork, notes | notes that lie on other states, `--` between regions, history, a second description, an empty group |
 | Entity relationship | also a key | two keys on a column, names in quotes, cardinality in words |
@@ -92,7 +108,8 @@ Any other kind (`mindmap`, `C4Context`, ...) and settings in front matter or `%%
 
 **Drawn, but not as the text asks, and said below the drawing** (`DiagramSource._notFollowed`): its own colours (`style`, `classDef`, a
 theme, other settings of its look), a direction inside a group, a git graph's direction and branch order, a Gantt chart's axis format, the
-comments on an entity's columns. Not said: a longer link's length, bold inside a line. A title in front matter is read as YAML writes
+comments on an entity's columns. A git graph's commits without a name get a number, which can be the same as a name in the text:
+that is said when one of its names is a number. Not said: a longer link's length, bold inside a line. A title in front matter is read as YAML writes
 one value on one line; another form shows as text.
 `click` and `link` lines do nothing. A line may cross a group's heading, as the library places it.
 
@@ -108,7 +125,8 @@ One is drawn at a time, however many a page has. Eight at the edge of the limits
 never more than about 20 MB at once (December 2026).
 
 A result is kept for the text only when the text decides it. One that ran out of time, or failed in a way nobody foresaw
-(`Drawn.IsKept`), is tried again the next time it is shown: a busy moment must not last until the next start.
+(`Drawn.IsKept`), is tried once more the next time it is shown, as a busy moment must not last until the next start. The second
+answer is kept: the library cannot be stopped at a time of ours, and an entity diagram that took 5 s took them each time.
 
 ## An upgrade of Mermaider
 
@@ -118,7 +136,8 @@ It is a young library that changes often. Its version is pinned; before another 
    not: a form the library begins to draw may move, one it begins to leave out must be refused.
 2. The names it gives in its SVG (`class`, `data-…`, markers) are what `DiagramFacts` reads. One that changes shows every diagram of
    the kind as text, so it is noticed; `A_piece_taken_out_of_a_drawing_is_noticed` says whether the comparison still sees each loss.
-   `A_thing_moved_onto_another_is_noticed` says the same of places. Look at the wiki page "Diagrams" in both themes for the rest.
+   `A_thing_moved_onto_another_is_noticed` and `What_lies_on_a_word_is_noticed_whatever_it_is_a_part_of` say the same of places. A
+   repair that is no longer needed goes. Look at the wiki page "Diagrams" in both themes for the rest.
 3. A new element, class or marker in its SVG gives the text box for everything that uses it. Add it to `DiagramSvg` after reading what
    it means, never by letting unknown ones pass.
 4. The time of the largest texts `DiagramStatements.Most` lets through, for the kinds with links.

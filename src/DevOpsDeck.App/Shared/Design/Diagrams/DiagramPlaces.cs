@@ -97,6 +97,9 @@ internal sealed class DiagramPlaces
 
     private static XElement? Owner(XElement from) => from.AncestorsAndSelf().FirstOrDefault(e => Is(e, "marker") || _owners.Any(o => Is(e, o)));
 
+    // Words stand in their frame, also those of a line.
+    private static bool IsOut(Box words, Box frame) => words.Left < frame.Left - Slack || words.Right > frame.Right + Slack || words.Top < frame.Top - Slack || words.Bottom > frame.Bottom + Slack;
+
     private void Take(XElement? owner, List<PlacedShape> shapes)
     {
         if (owner is null)
@@ -148,7 +151,7 @@ internal sealed class DiagramPlaces
                 // The dots of who takes part sit on a task's edge, and its words may be a little wider than its frame.
                 var whole = boxes.Where(b => b.From.Name.LocalName != "text" || kind == "block").Select(b => b.Box).DefaultIfEmpty(Box.Of(shapes[0].Shape)).Aggregate(Box.With);
                 _items.Add(new(kind, owner, whole, words, true));
-                Refuse(boxes.Exists(b => b.From.Name.LocalName == "text" && (b.Box.Left < whole.Left - Slack || b.Box.Right > whole.Right + Slack)));
+                Refuse(boxes.Exists(b => b.From.Name.LocalName == "text" && IsOut(b.Box, whole)));
                 if (kind == "block")
                 {
                     _splits[owner] = [.. shapes.Where(s => s.From.Name.LocalName == "line").Select(s => Box.Of(s.Shape).Top)];
@@ -191,7 +194,8 @@ internal sealed class DiagramPlaces
         {
             for (var j = i + 1; j < items.Count; j++)
             {
-                Refuse(items[i].Box.Overlaps(items[j].Box) && (items[i].Owner != items[j].Owner || items[i].Kind == "commit"));
+                // The frames of two lines' words may touch: there is room beside the words.
+                Refuse(items[i].Box.Overlaps(items[i].Kind == "edge-label" && items[j].Kind == "edge-label" ? items[j].Box.Words : items[j].Box) && (items[i].Owner != items[j].Owner || items[i].Kind == "commit"));
             }
         }
 
@@ -199,7 +203,7 @@ internal sealed class DiagramPlaces
         {
             var group = _groups[i].Box;
             Refuse(_groups.Skip(i + 1).Any(g => g.Box.Overlaps(group) && !g.Box.Holds(group) && !group.Holds(g.Box))
-                || items.Exists(n => n.Kind != "edge-label" && n.Box.Overlaps(group) && !group.Holds(n.Box)));
+                || items.Exists(n => n.Kind != "edge-label" && (n.Kind == "note" ? n.Box.Words : n.Box).Overlaps(group) && !group.Holds(n.Box)));
         }
     }
 
@@ -436,7 +440,7 @@ internal sealed class DiagramPlaces
 
         public double Height => Bottom - Top;
 
-        /// <summary>Without the room beside the words of a line's label: another line may touch that.</summary>
+        /// <summary>Without the room beside the words of a line or a note: another thing may touch that.</summary>
         public Box Words => new(Left + 6, Top, Right - 6, Bottom);
 
         public DiagramPoint Middle => new((Left + Right) / 2, (Top + Bottom) / 2);

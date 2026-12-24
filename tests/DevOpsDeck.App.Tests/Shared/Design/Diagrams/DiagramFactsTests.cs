@@ -137,7 +137,7 @@ public sealed partial class DiagramFactsTests
             $"pie title {Long}\n\"{Some}\" : 60",
             $"journey\ntitle {Some}\nsection {Some}\n{Long}: 3: {Some}",
             $"requirementDiagram\nrequirement {Long} {{\nid: 1\ntext: {Long}\nrisk: high\n}}",
-            $"gitGraph\ncommit id: \"{Long}\" tag: \"{Long}\"\nbranch {Long.Replace(' ', '_')}\ncommit",
+            $"gitGraph\ncommit id: \"{Some}\" tag: \"{Long}\"\nbranch {Long.Replace(' ', '_')}\ncommit",
             $"timeline\ntitle {Long}\nsection {Some}\n{Long} : {Long}",
         ];
         var failures = new List<string>();
