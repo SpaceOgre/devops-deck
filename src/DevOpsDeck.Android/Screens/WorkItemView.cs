@@ -18,6 +18,7 @@ internal sealed class WorkItemView : ScreenView
     private readonly WorkItemPage _page;
     private readonly Border _header = new();
     private readonly StackPanel _body;
+    private readonly Border _footer = new();
     private readonly StackPanel _tab = new();
     private readonly TextBlock _updated = Ui.Small(string.Empty);
     private WorkItemScreen _screen;
@@ -31,6 +32,7 @@ internal sealed class WorkItemView : ScreenView
         Children.Add(_header);
         (var whole, _body) = Scrolled(_page.RefreshAsync);
         Children.Add(whole.At(row: 1));
+        Children.Add(_footer.At(row: 2));
         _page.Changed += Draw;
     }
 
@@ -93,6 +95,12 @@ internal sealed class WorkItemView : ScreenView
         }
 
         Fill(_body, parts);
+
+        // An item of another project is not written to; a text that was begun stays in reach.
+        var comment = new CommentScreen(CommentOn.WorkItem, _page.Id);
+        _footer.Child = _session.CommentEntry(comment, _screen.Tab == WorkItemTab.Discussion) is { } entry
+            ? Part("comment", [entry], () => CommentField.Build(_shell, comment, entry))
+            : null;
     }
 
     // What is not known is left out: before it is read, only what a list said.

@@ -4,6 +4,7 @@ using DevOpsDeck.Phone.Connection;
 using DevOpsDeck.Phone.Links;
 using DevOpsDeck.Phone.Storage;
 using DevOpsDeck.Phone.Team;
+using DevOpsDeck.Phone.Writing;
 
 namespace DevOpsDeck.Phone;
 
@@ -19,6 +20,9 @@ public sealed record PhoneEnvironment(string Folder, ISecretStore Secrets, TimeP
     public (PhoneConnection Connection, string Token)? Invented { get; init; }
 
     public bool IsInvented => Invented is not null;
+
+    /// <summary>What encrypts the comments that are not sent; null: they are in memory only.</summary>
+    public ITokenKeys? Keys { get; init; }
 
     /// <summary>What the phone says now, for the lock; null when it does not say, and then the app asks.</summary>
     public Func<PhoneMoment?> Moment { get; init; } = static () => null;
@@ -49,6 +53,9 @@ public sealed class PhoneApp : IDisposable
     private bool _isStarted;
     private string? _goOnWith;
 
+    // About a comment that has ended, until a screen shows it.
+    private string? _words;
+
     // Asking for a token because the stored one could not be read just then: it is tried again.
     private ConnectFlow? _waitsForToken;
 
@@ -65,6 +72,7 @@ public sealed class PhoneApp : IDisposable
         _kept = _profileFile.Read();
         Follow();
         Lists = new ListStore(Path.Combine(environment.Folder, "lists"), Settings.RememberLists);
+        Texts = new KeptTexts(Path.Combine(environment.Folder, "comments"), environment.Keys, environment.Time, Settings.RememberLists);
         IsLocked = Settings.AskFingerprint;
         Links = new PhoneLinks(this);
     }
@@ -83,6 +91,9 @@ public sealed class PhoneApp : IDisposable
 
     /// <summary>What the phone keeps of the lists.</summary>
     public ListStore Lists { get; }
+
+    /// <summary>The comments that were begun and not sent.</summary>
+    public KeptTexts Texts { get; }
 
     /// <summary>The connection, or null while there is none.</summary>
     public PhoneSession? Session { get; private set; }
@@ -155,6 +166,7 @@ public sealed class PhoneApp : IDisposable
             // It may work now.
             (Settings, _state) = _file.Read();
             Lists.Turn(Settings.RememberLists);
+            _ = Try(() => Texts.Turn(Settings.RememberLists));
             Follow();
         }
 
@@ -169,7 +181,7 @@ public sealed class PhoneApp : IDisposable
                 var flow = ConnectFlow.New(this, _state switch
                 {
                     // It says that there is no connection: what is left of one has no other way to be removed.
-                    SettingsState.Read => LeftWords(Try(() => Environment.Secrets.Delete(KeyOf(null))), Try(Lists.DeleteAll) & ForgetProfile()),
+                    SettingsState.Read => LeftWords(Try(() => Environment.Secrets.Delete(KeyOf(null))), Try(Lists.DeleteAll) & Try(Texts.DeleteAll) & ForgetProfile()),
                     SettingsState.Unreadable => "The app could not read its settings, so it does not know what it was connected to. "
                         + "Close it and open it again. If that does not help, connect again, or remove everything from this phone.",
                     _ => null,
@@ -238,6 +250,9 @@ public sealed class PhoneApp : IDisposable
         }
 
         RaiseChanged();
+
+        // Android may stop the app from here on without another word.
+        _ = Texts.Flush();
     }
 
     /// <summary>The app is on screen again: from here on it is locked, or shows what it did (<see cref="LockRule"/>).</summary>
@@ -332,6 +347,7 @@ public sealed class PhoneApp : IDisposable
             Lists.Turn(Settings.RememberLists);
         }
 
+        _ = Try(() => Texts.Turn(Settings.RememberLists));
         RaiseChanged();
     }
 
@@ -357,7 +373,7 @@ public sealed class PhoneApp : IDisposable
     }
 
     /// <summary>
-    /// Removes the token, the lists, the team profile and the settings from the phone. The token itself still works in Azure DevOps: only
+    /// Removes the token, the lists, the comments that are not sent, the team profile and the settings from the phone. The token itself still works in Azure DevOps: only
     /// the person can revoke it there. The token goes first, and what cannot be removed keeps nothing else from going: the
     /// screen says so.
     /// </summary>
@@ -369,8 +385,10 @@ public sealed class PhoneApp : IDisposable
         Session = null;
         Links.Forget();
         Settings = new PhoneSettings();
-        var isRestGone = Try(() => Write(Settings)) & Try(Lists.DeleteAll) & ForgetProfile();
+        var isRestGone = Try(() => Write(Settings)) & Try(Lists.DeleteAll) & Try(Texts.DeleteAll) & ForgetProfile();
         Lists.Turn(Settings.RememberLists);
+        _ = Try(() => Texts.Turn(Settings.RememberLists));
+        _words = null;
         Navigation.Go(Place.MyWork);
 
         // Also from the lock, on a phone without a screen lock any more: there is nothing left to lock.
@@ -408,6 +426,9 @@ public sealed class PhoneApp : IDisposable
             Lists.DeleteAll();
             Navigation.Go(Place.MyWork);
         }
+
+        // What was begun stays with a new token and in another project, but only for the person who wrote it.
+        Texts.KeepOnlyOf(connection.Organisation, connection.UserId);
 
         var settings = Settings with { Connection = connection };
         Write(settings);
@@ -479,7 +500,8 @@ public sealed class PhoneApp : IDisposable
     private async Task OpenAsync(PhoneConnection connection, string token)
     {
         Session?.Dispose();
-        var session = Session = PhoneSession.Open(connection, token, Environment.Network(), Lists, Environment.Time);
+        var session = Session = PhoneSession.Open(connection, token, Environment.Network(), Lists, Environment.Time, Texts);
+        session.CommentEnded += (page, result) => Ended(session, page, result);
         session.Use(Profile?.Used, Profile?.Added ?? default);
         await session.Lists.ShowStoredAsync();
         await session.Sprints.ShowStoredAsync();
@@ -487,12 +509,80 @@ public sealed class PhoneApp : IDisposable
         await session.Pipelines.ShowStoredAsync();
         await session.MyRuns.ShowStoredAsync();
         await session.ShowStoredTeamAsync();
+        await Texts.LoadAsync();
 
         // Disconnected meanwhile: connecting is on screen, and stays.
         if (ReferenceEquals(Session, session))
         {
             Begin(null);
         }
+    }
+
+    /// <summary>
+    /// From the screen of a comment that may have been sent to the comments of its item, all of them, which are read again: whether
+    /// it is there is for the person to see.
+    /// </summary>
+    public Task LookAsync(CommentPage page)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        var reading = page.ReadCommentsAsync();
+        Navigation.Back();
+        if (Navigation.Top is WorkItemScreen item && page.Screen is { On: CommentOn.WorkItem } onItem && onItem.Id == item.Id)
+        {
+            Navigation.Replace(item with { Tab = WorkItemTab.Discussion });
+        }
+        else if (Navigation.Top is PullRequestScreen pr && page.Screen is { On: CommentOn.PullRequest } onPullRequest && onPullRequest.Id == pr.Id)
+        {
+            // Also in a thread that somebody has resolved since.
+            Navigation.Replace(pr with { Tab = PullRequestTab.Comments, AllThreads = true });
+        }
+
+        return reading;
+    }
+
+    /// <summary>One line about a comment that has ended, for a few seconds on the screen, once; null when there is none, or nothing may be seen.</summary>
+    public string? TakeWords()
+    {
+        if (Front != PhoneFront.Screens || IsAway)
+        {
+            return null;
+        }
+
+        var words = _words;
+        _words = null;
+        return words;
+    }
+
+    // The person may have gone on meanwhile. The screen under theirs is never changed: only words come.
+    private void Ended(PhoneSession session, CommentPage page, SendResult result)
+    {
+        if (Session != session)
+        {
+            // Disconnected, or another project, meanwhile. A text that is still kept says how it stands.
+            return;
+        }
+
+        var isOnTop = Navigation.Top == page.Screen;
+        _words = result.Outcome switch
+        {
+            SendOutcome.Sent => $"Commented on {page.Name}.",
+            _ when isOnTop => null,
+            SendOutcome.MayHaveBeenSent => $"The comment on {page.Name} may have been sent. Look in the discussion before you send it again.",
+            _ when page.MayHaveBeenSent is not null => $"The comment on {page.Name} was not sent this time, but the try before may have been. Look in the discussion before you send it again.",
+            SendOutcome.Refused => $"Azure DevOps refused the comment on {page.Name}: the token may only read, or you may not comment there. The text is kept.",
+            SendOutcome.TokenRefused => $"The comment on {page.Name} was not sent: Azure DevOps no longer accepts the token. The text is kept.",
+            _ => $"The comment on {page.Name} was not sent. The text is kept.",
+        };
+        if (isOnTop && result.Outcome == SendOutcome.Sent)
+        {
+            Navigation.Back();
+        }
+        else if (isOnTop && result.Outcome == SendOutcome.Refused)
+        {
+            Navigation.Push(new WriteRefusedSheet());
+        }
+
+        RaiseChanged();
     }
 
     // Whether the profile is for what the phone is connected to can change with each of them.

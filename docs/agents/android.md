@@ -1,6 +1,6 @@
 # The phone app
 
-The Android companion of DevOpsDeck: it reads and never writes. What it has now: connecting, My work, the
+The Android companion of DevOpsDeck: it reads, and [comments](android-writing.md). What it has now: connecting, My work, the
 sprints and the backlog, the pipeline runs with one run and a step's log, what runs where and the versions with a [team profile](android-team.md), the pull request lists, one pull request (Overview, Comments and Files), one work item (Overview
 and Discussion), the code (repositories, folders and files on a branch), the search in work items and in code, Settings, and links from other apps. The root [AGENTS.md](../../AGENTS.md) rules apply: read it
 first, then [core.md](core.md).
@@ -52,7 +52,7 @@ dotnet build src/DevOpsDeck.Android -c Release -p:PhoneFixtures=true -p:PhoneAbi
   everything seems slow.
 - Settings has two rows in a fixture build only. **Pretend** gives a wrong state on every request from then on
   (`InventedAzureDevOps.Pretends`: no network, an expired token, a missing Code scope, no pictures, a search that is refused, a token without the scope for pipelines or for tests, a person without access to pipelines, no runs, asked to wait, slow, an empty day, a long day with
-  more pull requests than My work shows).
+  more pull requests than My work shows, a token that only reads, a connection that breaks while a comment is sent).
   **What is stored of the token** shows the encrypted bytes and searches the app's private files for the plain token. The
   first start is connected already; Disconnect leads to connecting, which takes any text as a token.
 - To look at the app's own files, or to take its Keystore key away, build a fixture build with `-c Debug
@@ -60,32 +60,10 @@ dotnet build src/DevOpsDeck.Android -c Release -p:PhoneFixtures=true -p:PhoneAbi
   deletes the key), and put them back: it must ask for a new token. A real build is never debuggable.
 - The first start after an install is slow (code is compiled on the spot); measure the second.
 
-## It only reads
+## What it may send
 
-Three locks, each enough alone:
-
-1. **The screens cannot name a request.** The Android project has `DisableTransitiveProjectReferences` and refers to
-   `DevOpsDeck.Phone` and `DevOpsDeck.Core` only, so the compiler does not know the Azure DevOps client there.
-   `AndroidProjectTests` reads the project, its sources and the desktop's that are linked in: no reference to the client,
-   and nothing that sends by itself.
-2. **Every call is in a list.** `PhoneRequests.All` names each client method, its HTTP method, its path and what it is
-   for. `PhoneRequestsTests` reads which methods of the client library the compiled `DevOpsDeck.Phone` and
-   `DevOpsDeck.Core` name, of every type in it, and compares: a new call without a line fails, and so does any line that is
-   not a GET, or not a POST in `PhoneRequests.PostsThatRead` (WIQL, the two batch reads, the searches for work items and for code, and a version's
-   commits and the work items linked to them: their question does not fit in an address). Its `_notRequests` are the methods that send nothing.
-3. **Nothing else leaves the phone.** `ReadOnlyHandler` is the outermost part of the only `HttpClient`: a request that is
-   not in the list, by host, method and path, or that has a header naming another method, is refused before it is sent. On
-   the search host only the listed searches of the connected project pass, with the desktop's own check (`IsSearch`).
-
-**No redirect is followed** (`PhoneSession.Network`; the desktop app follows those of the
-organisation's own host): what is sent goes only where lock 3 checked it. A redirect to a sign-in page is a token that is not
-accepted; any other is an error in words (`Trouble`).
-
-**A link from another app adds no request** and no address: what is read for it is a number or a name in the connected project,
-through the reads below ([Links](#links)).
-
-A new read: call the client from `DevOpsDeck.Phone`, add its line, and add it to the table below. A host that is not
-there yet needs a decision in review ([Safety rules](../../AGENTS.md#safety-rules)).
+Reads that are in a list, and two writes: a comment on a work item and one on a pull request itself. The three locks that keep it
+so, the step that sends, and the kept texts: [Writing on the phone](android-writing.md). Read it before you add a request.
 
 ## What a screen reads
 
@@ -117,6 +95,7 @@ Measured on the fixtures. Only what is on the screen is read; nothing is read in
 | The branches | 1 | The chooser is opened, by the same rule |
 | Code from another app's link | 1: the repositories, when they were not read yet or are due; then as a folder | Opened |
 | A file on a branch | 1 (at most 1 MB is read), and the repositories as for a folder. A link to a path is asked for as a folder first, because it does not say which it is: 1 more | As Code |
+| Writing a comment | What its item needs, when that is not there or due. The preview: none. [Sending](android-writing.md#the-send-step): the write (and before one on a work item 1 read of its project), then the comments: 1 for a work item and the names in its texts, 4 for a pull request | The button |
 | Pictures of people | 1 for each person, once in a run; at most 3 at a time | When their row is drawn |
 | Pictures in a text | 1 each, only from the organisation's own host; others show a placeholder | When drawn |
 
@@ -256,7 +235,7 @@ them.
   scope: after it, 401 and 403 both mean a scope (or access) that is missing. Code, Work Items, and Project and Team are
   needed; without Graph or Identity the app shows initials, or mentions without a name, and without Build or Test Management
   [no pipelines or no failed tests](#a-token-without-the-scopes-and-a-person-without-access). It cannot see whether a token can
-  also write, and says so.
+  also write, says so, and names the two [optional permissions](android-writing.md#the-permissions).
 - **Nothing is chosen for the person**: with several projects and none in the link, the project is theirs to choose.
 - **A new token** keeps the settings and the screens that were open. **Another project** uses the stored token. The
   connection there was stays until the last button, and the token until the new one is stored.
@@ -266,7 +245,7 @@ them.
 
 - `TokenStore` (in `DevOpsDeck.Phone`, so the tests run it) keeps the file, `KeystoreKeys` the keys: AES-256 in GCM, made in
   Android's Keystore, which never gives them out. The file `token` in `NoBackupFilesDir` is which key, the IV's length, the
-  IV and the encrypted token. The organisation's address is bound to it (associated data), so it cannot be read for another
+  IV and the encrypted token (`EncryptedFile`). The organisation's address is bound to it (associated data), so it cannot be read for another
   organisation. There is one token on the phone, whatever organisation it is for.
 - **Replacing** makes a new key under the other of two names (`devopsdeck-token-a`, `-b`), writes `token.new`, moves it over
   `token`, and only then deletes the old key. Whatever fails before the move leaves the token there was.
@@ -341,8 +320,8 @@ person whose network needs such an authority sees "No network" and has to use an
   shows the app itself until Android pauses it: the cover is over it then, with either of the two.
 - **The words** about all this are in `LockWords`, the same while connecting and in Settings. A change to when it asks
   changes them too.
-- **Remember the lists** (on at first): off removes them at once.
-- **Disconnect** asks once more, then removes the token and its key first, and then the settings and the lists. What cannot
+- **Remember the lists** (on at first): off removes them, and the kept comments, from the phone at once.
+- **Disconnect** asks once more, then removes the token and its key first, and then the settings, the lists and the kept comments. What cannot
   be removed does not keep the rest, and the screen says so. A read still under way writes nothing back: only what a read
   brought is stored, and `ListStore` takes back a write that began before. The token itself works until it is revoked in Azure DevOps, and the question says so.
 - **A link from another app waits** until the lock is open, and while it is not decided whether it asks: nothing of it is shown,
@@ -409,7 +388,8 @@ need no button (pull down).
   It survives rotation, and Android stopping the app. While a token is asked for, the organisation's address too.
 - **Of a link from another app** only the screen it opened, as above. A link that waits, or one to code whose repository is not
   known yet (`CodeLinkScreen`), is in memory only.
-- **Nothing else**: descriptions, comments, changes, folders, READMEs, files, logs and test results are in memory only and go when their pull request,
+- **The comments you began and did not send**, encrypted ([Kept texts](android-writing.md#kept-texts)). Never where the lists are off.
+- **Nothing else**: descriptions, read comments, changes, folders, READMEs, files, logs and test results are in memory only and go when their pull request,
   work item, folder, file or run closes; search text goes with the search.
 - Nothing is backed up or moved to a new phone: `allowBackup` is off and `data_extraction_rules.xml` excludes everything.
 

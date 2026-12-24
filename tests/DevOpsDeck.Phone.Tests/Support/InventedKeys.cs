@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using DevOpsDeck.Phone.Storage;
 
@@ -9,11 +10,12 @@ internal sealed class InventedKeys : ITokenKeys
     private const int OnceLength = 12;
     private const int TagLength = 16;
 
-    private readonly Dictionary<string, byte[]> _keys = [];
+    // The comments are encrypted on another thread than the token.
+    private readonly ConcurrentDictionary<string, byte[]> _keys = [];
 
     public string Description => "invented keys";
 
-    public IReadOnlyCollection<string> Names => _keys.Keys;
+    public IReadOnlyCollection<string> Names => [.. _keys.Keys];
 
     /// <summary>What happens when a key was made, before anything is written with it.</summary>
     public Action? Made { get; set; }
@@ -64,6 +66,6 @@ internal sealed class InventedKeys : ITokenKeys
     public void Delete(string name)
     {
         Deleting?.Invoke(name);
-        _keys.Remove(name);
+        _ = _keys.TryRemove(name, out _);
     }
 }
