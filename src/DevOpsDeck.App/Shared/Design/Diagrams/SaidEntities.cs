@@ -45,6 +45,20 @@ internal sealed class SaidEntities : DiagramSaid
         return true;
     }
 
+    // The library loses "A||--o{B" without spaces, and an entity that stands alone.
+    public override void Keep(KeptStatements kept, string line, Match statement, bool isOutermost)
+    {
+        if (statement.Groups["bare"].Success)
+        {
+            kept.Add(line + " {");
+            kept.Add("}");
+            return;
+        }
+
+        kept.Add(statement.Groups["comment"] is { Success: true } comment ? line[..comment.Index]
+            : statement.Groups["link"] is { Success: true } link ? line.Remove(link.Index, link.Length).Insert(link.Index, $" {link.Value} ") : line);
+    }
+
     public override void End()
     {
         base.End();

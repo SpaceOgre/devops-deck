@@ -14,7 +14,8 @@ request, a comment and a work item alike. `Shared/Design/Diagrams/` does the res
 3. `DiagramSvg` reads that SVG against a strict list of elements, attributes, classes and markers. Anything else ends it. DOCTYPE,
    entities and addresses are refused; nothing in it is run, followed or asked for.
 4. `DiagramFacts` compares what the text says with what is drawn, and both must be equal ([below](#nothing-is-lost)).
-5. `DiagramCanvas` draws it with Avalonia, in the theme's colours; `DiagramPainter` makes it again when the theme changes.
+5. `DiagramPlaces` looks at where everything stands ([below](#in-its-place)).
+6. `DiagramCanvas` draws it with Avalonia, in the theme's colours; `DiagramPainter` makes it again when the theme changes.
 
 **What cannot be drawn whole is shown as its text, with the reason.** A drawing that leaves something out and does not say so is
 the worst thing this can do, worse than none.
@@ -23,6 +24,8 @@ the worst thing this can do, worse than none.
   view are drawn; the last ones are kept in memory, none on disk. Nothing of a text is logged.
 - A height is known only once a diagram is drawn, so `HeadingScroll` corrects itself when those above a heading are done,
   unless the person has scrolled.
+- A text is rendered again when its mentions are read. The diagram taken away then changes theme once more, without the app's colours:
+  `DiagramPainter` draws nothing for it.
 - A diagram is at most as wide as the text and never scaled up. A click, or Enter on it, opens it large (`DiagramLarge`,
   `DiagramOverlay`): wheel, `+`, `-`, `0`, the arrows, dragging, Esc. The focus goes back to where it was.
 - Copy text copies what was written. Open in browser is shown where the text has an address of its own (`WebAddress`: a wiki
@@ -47,7 +50,25 @@ dashes, heads and words, each member, message, task and commit in its place. `Di
   moves to the first mention, `activate` becomes the sign of the message before it, `~` around a type becomes two marks of our own.
 - `&lt;`, `&#35;` and Mermaid's `#35;` are read once, as characters (`DiagramText`), after the library.
 
-Not compared: which group a part stands in, which messages a block holds, and what the library adds (an axis, a legend, percentages).
+Not compared: what the library adds (an axis, a legend, percentages).
+
+## In its place
+
+The library also puts things on each other, or where they mean something else: a note in the wrong part of an `alt`, two lines as one.
+`DiagramPlaces` works on the shapes that are drawn, and a diagram that fails shows as its text. **No two things lie on each other**
+(parts, notes, a line's words, commits, headings), no line runs through one that is not its own, no two lines run along each other
+unless they leave or reach the same end, and words stay in their frame. And what a place means is made into facts, compared with
+what the text says (`DiagramSaid.Places`):
+
+- which group each part, class, task and period is in, and what is written at its head; which part a note is tied to;
+- a sequence from the top: each message, note, and start, part and end of a block after the one before. That holds for order, for
+  what a block holds, and for blocks in blocks;
+- a git graph's commits on their branch, from left to right; a timeline's events below their period; a Gantt chart's bars at their days.
+
+How wide words are is reckoned from Inter's own widths (`DiagramPlaces.WidthOf`), as a typeface can be asked only on the UI thread:
+another typeface for the app needs another table. `DiagramRepairs` puts right what is only a size or a date: the frame around a
+line's words, a block's frame around what hangs out of it, and the dates of a long Gantt axis. `DiagramSvg` makes the picture larger
+for words outside it. Nothing else is moved: laying out a kind ourselves is another matter.
 
 ## What is drawn
 
@@ -56,21 +77,23 @@ These are the kinds Azure DevOps lists for a wiki. "Shown as text" is always wit
 | Kind | Drawn | Shown as text because of |
 |---|---|---|
 | Flowchart, `graph` | parts, shapes, links, labels, groups | `--x`, `--o` (also `---ops`), `**bold**`, new `@{}` shapes, pictures and tags in a label |
-| Sequence | also its title, numbers, notes, activation, a participant created later | `activate` for another than the message before it reaches, `box`, `->` and `-->` (they would get an arrowhead), numbers that start or stop later |
-| Class | also generics, namespaces, notes | `()--`, static `$`, relations with two ends, `*..` and `o..`, an annotation before its name, a `~` around no type |
-| State | also groups, choice, fork, notes | `--` between regions, history, a second description, an empty group |
-| Entity relationship | also keys | a column's comment, two keys, names in quotes, cardinality in words, an entity alone |
+| Sequence | also its title, numbers, notes, activation, a participant created later | `activate` for another than the message before it reaches, two notes after each other in the same place, a note before the first message or first in a block, a block right in a block, an empty one, `box`, `->` and `-->` (they would get an arrowhead), numbers that start or stop later |
+| Class | also generics, namespaces, a note | `()--`, static `$`, relations with two ends, `*..` and `o..`, an annotation before its name, a `~` around no type |
+| State | also groups, choice, fork, notes | notes that lie on other states, `--` between regions, history, a second description, an empty group |
+| Entity relationship | also a key | two keys on a column, names in quotes, cardinality in words |
 | Gantt | without the line for today (said below it) | `excludes`, `includes`, `until`, hours, two tags on a task, a date or name it does not know |
 | Pie | all | a slice of 0, two of one name |
-| User journey | all | a score outside 1 to 5 |
+| User journey | all | a score outside 1 to 5, more than eight people (there are eight colours) |
 | Requirement | all | a field it does not know |
-| Git graph | also tags | a commit's message, two tags, `cherry-pick` |
+| Git graph | also tags | a commit's message, two tags, `cherry-pick`, long names or tags beside each other |
 | Timeline | all | `<br>`, a colon without a space after it |
 
 Any other kind (`mindmap`, `C4Context`, ...) and settings in front matter or `%%{init}%%` that change what is shown: as text.
 
-**Drawn, but not as the text asks**, by choice: its own colours (`style`, `classDef`), said below the drawing; and, not said, a theme it names, a direction inside
-a group, a git graph's direction and branch order, a longer link's length, a Gantt chart's axis format, bold inside a line.
+**Drawn, but not as the text asks, and said below the drawing** (`DiagramSource._notFollowed`): its own colours (`style`, `classDef`, a
+theme, other settings of its look), a direction inside a group, a git graph's direction and branch order, a Gantt chart's axis format, the
+comments on an entity's columns. Not said: a longer link's length, bold inside a line. A title in front matter is read as YAML writes
+one value on one line; another form shows as text.
 `click` and `link` lines do nothing. A line may cross a group's heading, as the library places it.
 
 ## Limits
@@ -95,7 +118,7 @@ It is a young library that changes often. Its version is pinned; before another 
    not: a form the library begins to draw may move, one it begins to leave out must be refused.
 2. The names it gives in its SVG (`class`, `data-…`, markers) are what `DiagramFacts` reads. One that changes shows every diagram of
    the kind as text, so it is noticed; `A_piece_taken_out_of_a_drawing_is_noticed` says whether the comparison still sees each loss.
-   Look at the wiki page "Diagrams" in both themes for the rest.
+   `A_thing_moved_onto_another_is_noticed` says the same of places. Look at the wiki page "Diagrams" in both themes for the rest.
 3. A new element, class or marker in its SVG gives the text box for everything that uses it. Add it to `DiagramSvg` after reading what
    it means, never by letting unknown ones pass.
 4. The time of the largest texts `DiagramStatements.Most` lets through, for the kinds with links.
@@ -109,4 +132,4 @@ and "Shown as text" (`--view wiki --action "open-page:/Diagrams"`).
 
 **Not compared with Azure DevOps**: its own drawing places parts otherwise, and which version of Mermaid it uses is not known here.
 
-What must change together: a kind or form: `DiagramStatements`, its `DiagramSaid`, `diagrams.py`, the table above, `DiagramStatementsTests`, `DiagramFactsTests`.
+What must change together: a kind or form: `DiagramStatements`, its `DiagramSaid`, `diagrams.py`, the table above, `DiagramStatementsTests`, `DiagramFactsTests`, `DiagramPlacesTests`.

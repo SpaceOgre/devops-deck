@@ -47,7 +47,7 @@ public sealed class DiagramSafetyTests
     [Test]
     public async Task What_the_library_writes_is_read()
     {
-        var (width, height, shapes) = Read("""<rect x="1" y="2" width="30" height="20" fill="#ffffff"/><text x="4" y="9" fill="#000000">One</text>""");
+        var (width, height, shapes) = Read("""<rect x="1" y="2" width="30" height="20" fill="#ffffff"/><text x="4" y="9" font-size="8" fill="#000000">One</text>""");
 
         await Assert.That((width, height, shapes.Count)).IsEqualTo((100d, 50d, 2));
     }
@@ -112,6 +112,9 @@ public sealed class DiagramSafetyTests
         await Assert.That(!isChanged || shown == colours.Text || shown == colours.Background).IsTrue();
     }
 
-    private static (double, double, List<DiagramShape>) Read(string parts) => DiagramSvg.Read(
-        DiagramSvg.Load(new MemoryStream(Encoding.UTF8.GetBytes($"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50">{parts}</svg>"""))), Diagrams.Colours);
+    private static (double Width, double Height, List<DiagramShape> Shapes) Read(string parts)
+    {
+        var (width, height, shapes) = DiagramSvg.Read(DiagramSvg.Load(new MemoryStream(Encoding.UTF8.GetBytes($"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50">{parts}</svg>"""))), Diagrams.Colours);
+        return (width, height, [.. shapes.Select(s => s.Shape)]);
+    }
 }

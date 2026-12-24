@@ -224,6 +224,41 @@ public sealed class WikiDiagramWindowTests
         await Assert.That(asked).IsEmpty();
     }
 
+    // A page is written again once the names of its mentions are read. The diagram taken away changes theme on its way out.
+    [Test]
+    public async Task A_text_written_again_draws_its_diagram_again_in_each_theme()
+    {
+        var problems = await HeadlessApp.RunAsync(async () =>
+        {
+            var found = new List<string>();
+            foreach (var theme in (ThemeVariant[])[ThemeVariant.Light, ThemeVariant.Dark])
+            {
+                var view = new MarkdownView { Markdown = "```mermaid\nflowchart TD\nA --> B\n```" };
+                var window = new Window { Content = view, Width = 700, Height = 400, RequestedThemeVariant = theme };
+                window.Show();
+                try
+                {
+                    await Layouts.UntilAsync(window, () => view.GetVisualDescendants().OfType<DiagramView>().Any(IsDone), "the diagram");
+                    var before = view.GetVisualDescendants().OfType<DiagramView>().Single();
+                    view.Markdown += "\n\nMore words.";
+                    await Layouts.UntilAsync(window, () => view.GetVisualDescendants().OfType<DiagramView>().Any(d => d != before && IsDone(d)), "the diagram again");
+                }
+                catch (InvalidOperationException e)
+                {
+                    found.Add($"{theme}: {e.Message}");
+                }
+                finally
+                {
+                    window.Close();
+                }
+            }
+
+            return found;
+        });
+
+        await Assert.That(problems).IsEmpty();
+    }
+
     // The diagrams above the heading get their height only once they are drawn.
     [Test]
     public async Task A_heading_below_diagrams_is_at_the_top_once_they_are_drawn_and_far_ones_are_not_drawn()

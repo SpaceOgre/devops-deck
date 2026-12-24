@@ -146,11 +146,10 @@ AS_TEXT = {
     Orders
     Billing
 """,
-    "A comment on a column": """erDiagram
-    CUSTOMER {
-        int number PK "The customer's number"
-    }
-    CUSTOMER ||--o{ ORDER : places
+    "Two notes that would lie on each other": """sequenceDiagram
+    Customer->>Shop: Place the order
+    Note over Shop: Stock is checked
+    Note over Shop: Payment is checked
 """,
     "A link's end the app lacks": """graph LR
     Cart --x Order

@@ -54,7 +54,7 @@ internal static class DiagramSvg
     }
 
     /// <summary>The shapes of <paramref name="root"/>, with its size. Throws <see cref="DiagramNotDrawnException"/> for anything it does not know.</summary>
-    public static (double Width, double Height, List<DiagramShape> Shapes) Read(XElement root, DiagramColours colours)
+    public static (double Width, double Height, List<PlacedShape> Shapes) Read(XElement root, DiagramColours colours)
     {
         var reading = new Reading(colours);
         reading.Learn(root);
@@ -66,7 +66,32 @@ internal static class DiagramSvg
 
         var offset = new DiagramPoint(-box[0], -box[1]);
         reading.Children(root, new Inherited(offset, null, null, null));
-        return (box[2], box[3], reading.Shapes);
+        return Whole(box[2], box[3], reading.Shapes);
+    }
+
+    // The library does not make room for the words of a message, or for a note in front of the first part.
+    private static (double Width, double Height, List<PlacedShape> Shapes) Whole(double width, double height, List<PlacedShape> shapes)
+    {
+        const double Margin = 8;
+        var all = shapes.Select(s => DiagramPlaces.BoundsOf(s.Shape)).ToList();
+        if (all.Count == 0)
+        {
+            return (width, height, shapes);
+        }
+
+        var (left, top) = (Before(all.Min(b => b.Left)), Before(all.Min(b => b.Top)));
+        (width, height) = (After(width, all.Max(b => b.Right)) + left, After(height, all.Max(b => b.Bottom)) + top);
+        return (width, height, left + top == 0 ? shapes : [.. shapes.Select(s => s with { Shape = Moved(s.Shape) })]);
+
+        static double Before(double least) => least < 0 ? Margin - least : 0;
+        static double After(double size, double most) => most > size ? most + Margin : size;
+
+        DiagramShape Moved(DiagramShape shape) => shape switch
+        {
+            DiagramOutline o => o with { Offset = new(o.Offset.X + left, o.Offset.Y + top) },
+            DiagramWords w => w with { At = new(w.At.X + left, w.At.Y + top) },
+            _ => shape,
+        };
     }
 
     private sealed record Inherited(DiagramPoint Offset, string? Fill, string? Stroke, string? StrokeWidth);
@@ -78,7 +103,7 @@ internal static class DiagramSvg
         private readonly DiagramPaint _paints = new();
         private readonly Dictionary<string, Marker> _markers = [];
 
-        public List<DiagramShape> Shapes { get; } = [];
+        public List<PlacedShape> Shapes { get; } = [];
 
         /// <summary>Checks every element and attribute, then takes the named colours and the arrow heads.</summary>
         public void Learn(XElement root)
@@ -167,7 +192,7 @@ internal static class DiagramSvg
             var width = _paints.Size(element.Attribute("stroke-width")?.Value ?? from.StrokeWidth ?? "1");
             var dashes = element.Attribute("stroke-dasharray")?.Value is { } dash and not "none" ? dash.Split([' ', ','], StringSplitOptions.RemoveEmptyEntries).Select(DiagramPaint.Number).ToArray() : [];
             var pen = stroke is { } colour && width > 0 ? new DiagramPen(colour, width, dashes, element.Attribute("stroke-linecap")?.Value == "round") : null;
-            Shapes.Add(new DiagramOutline(data, points, element.Name.LocalName is "line" or "polyline" ? null : fill, pen, from.Offset, turn));
+            Shapes.Add(new(new DiagramOutline(data, points, element.Name.LocalName is "line" or "polyline" ? null : fill, pen, from.Offset, turn), element));
             Head(element.Attribute("marker-start")?.Value, points, from.Offset, isStart: true);
             Head(element.Attribute("marker-end")?.Value, points, from.Offset, isStart: false);
         }
@@ -264,11 +289,11 @@ internal static class DiagramSvg
                 var first = parts.First(p => !string.IsNullOrWhiteSpace(p.Text)).From;
                 string? Of(string name) => first.Attribute(name)?.Value ?? element.Attribute(name)?.Value;
                 var where = new DiagramPoint(place.X + from.Offset.X, place.Y + from.Offset.Y);
-                Shapes.Add(new DiagramWords(
+                Shapes.Add(new(new DiagramWords(
                     words, where, anchor, size,
                     Of("font-weight") switch { null or "normal" => 400, "bold" => 700, var weight => (int)DiagramPaint.Number(weight) },
                     Of("font-style") == "italic", isMono, Of("text-decoration") == "underline",
-                    Readable(colour, where with { Y = where.Y - (size * 0.35) })));
+                    Readable(colour, where with { Y = where.Y - (size * 0.35) })), element));
             }
         }
 
@@ -278,7 +303,7 @@ internal static class DiagramSvg
             var behind = colours.Background;
             for (var i = Shapes.Count - 1; i >= 0; i--)
             {
-                if (Shapes[i] is DiagramOutline { Fill: { } fill } outline && DiagramPath.Holds(outline.Points, new(at.X - outline.Offset.X, at.Y - outline.Offset.Y)))
+                if (Shapes[i].Shape is DiagramOutline { Fill: { } fill } outline && DiagramPath.Holds(outline.Points, new(at.X - outline.Offset.X, at.Y - outline.Offset.Y)))
                 {
                     behind = fill;
                     break;

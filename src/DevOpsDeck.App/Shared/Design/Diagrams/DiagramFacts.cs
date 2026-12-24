@@ -97,9 +97,15 @@ internal sealed class DiagramFacts
     public static string Row(IEnumerable<string> pieces) =>
         string.Join(' ', pieces.SelectMany(p => p.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)).Order(StringComparer.Ordinal));
 
+    /// <summary>A part's name as the text has it: the library numbers each "[*]".</summary>
+    public static string? Name(string? id) =>
+        id is null ? null : Numbered(id, "_start") ? Start : Numbered(id, "_end") ? End : id;
+
     /// <summary>A number, however many zeros it is written with.</summary>
     public static string Number(string number) =>
         double.TryParse(number, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) ? value.ToString("R", CultureInfo.InvariantCulture) : number;
+
+    private static bool Numbered(string id, string name) => id.StartsWith(name, StringComparison.Ordinal) && id.AsSpan(name.Length).IndexOfAnyExceptInRange('0', '9') < 0;
 
     private sealed class Reading
     {
@@ -268,11 +274,6 @@ internal sealed class DiagramFacts
         private static string? Slice(XElement slice, string name) => Data(slice, name) is not { } value ? null : name == "value" ? Number(value) : DiagramText.Drawn(value);
 
         private static string? Data(XElement element, string name) => element.Attribute("data-" + name)?.Value is { } value ? name is "id" ? Name(value) : value : null;
-
-        private static string? Name(string? id) =>
-            id is null ? null : Numbered(id, "_start") ? Start : Numbered(id, "_end") ? End : id;
-
-        private static bool Numbered(string id, string name) => id.StartsWith(name, StringComparison.Ordinal) && id.AsSpan(name.Length).IndexOfAnyExceptInRange('0', '9') < 0;
 
         private static double Attribute(XElement element, string name) => DiagramPaint.Number(element.Attribute(name)?.Value ?? "0");
 

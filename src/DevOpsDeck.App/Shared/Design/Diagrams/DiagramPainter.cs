@@ -46,12 +46,11 @@ internal sealed class DiagramPainter
     private void Draw()
     {
         Stop();
-        if (Written is not { } written || !_owner.IsAttachedToVisualTree())
+        if (Written is not { } written || !_owner.IsAttachedToVisualTree() || Colours() is not { } colours)
         {
             return;
         }
 
-        var colours = Colours();
         if (DiagramDrawing.Known(written, colours) is { } known)
         {
             _show(known);
@@ -79,14 +78,15 @@ internal sealed class DiagramPainter
         }
     }
 
-    // The app's colours in the owner's theme, for a drawing on Surface.Panel.
-    private DiagramColours Colours()
+    // The app's colours in the owner's theme, for a drawing on Surface.Panel. None while the owner is being taken away: its
+    // theme changes once more when it no longer has the app's colours.
+    private DiagramColours? Colours()
     {
-        return new(Of("Surface.Panel"), Of("Text.Primary"), Of("Text.Secondary"), Of("Text.Muted"), Of("Accent"));
+        return Of("Surface.Panel") is { } background && Of("Text.Primary") is { } text && Of("Text.Secondary") is { } muted && Of("Text.Muted") is { } line && Of("Accent") is { } accent
+            ? new(background, text, muted, line, accent)
+            : null;
 
-        DiagramColour Of(string token) =>
-            _owner.TryFindResource(token, _owner.ActualThemeVariant, out var value) && value is ISolidColorBrush { Color: var colour }
-                ? new(colour.R, colour.G, colour.B)
-                : throw new InvalidOperationException($"There is no colour {token}.");
+        DiagramColour? Of(string token) =>
+            _owner.TryFindResource(token, _owner.ActualThemeVariant, out var value) && value is ISolidColorBrush { Color: var colour } ? new(colour.R, colour.G, colour.B) : null;
     }
 }

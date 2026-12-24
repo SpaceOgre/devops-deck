@@ -97,12 +97,12 @@ internal sealed partial record DiagramStatements(string Name, DiagramTypes Type,
 
     private const string FlowEnd = "-{2,5}>|-{3,6}(?![-xo])|={2,5}>|={3,6}(?![=xo])";
 
-    private const string FlowLink = @"\s*(?<link><?(?:" + FlowEnd + @"|-\.{1,4}-(?:>|(?![xo]))|~{3,5})(?:\s*\|" + FlowWords + @"\|)?|<?(?:--|==|-\.)\s*(?:""(?<t>[^""]*)""|(?<t>[^""|<>\s-][^""|<>]*?))\s*(?:" + FlowEnd + @"|\.{1,4}-(?:>|(?![xo]))))\s*";
+    private const string FlowLink = @"\s*(?<link><?(?:" + FlowEnd + @"|-\.{1,4}-(?:>|(?![xo]))|~{3,5})(?:(?<gap>\s*)\|" + FlowWords + @"\|)?|<?(?:--|==|-\.)\s*(?:""(?<t>[^""]*)""|(?<t>[^""|<>\s-][^""|<>]*?))\s*(?:" + FlowEnd + @"|\.{1,4}-(?:>|(?![xo]))))\s*";
 
     [GeneratedRegex(@"^(?:graph|flowchart)(?:\s+(?:TB|TD|BT|RL|LR)|(?<bare>))$", Options, Timeout)]
     private static partial Regex FlowHeader();
 
-    [GeneratedRegex(@"^(?:(?<open>subgraph)\s+(?:(?<named>" + FlowId + @")\s*\[" + FlowWords + @"\]|(?<named>(?<t>[^\[\]""]+))|""(?<t>[^""]+)"")|(?<close>end)|direction\s+(?:TB|TD|BT|RL|LR)|"
+    [GeneratedRegex(@"^(?:(?<open>subgraph)\s+(?:(?<named>" + FlowId + @")\s*\[" + FlowWords + @"\]|(?<named>(?<t>[^\[\]""]+))|""(?<t>[^""]+)"")|(?<close>end)|(?<inner>direction)\s+(?:TB|TD|BT|RL|LR)|"
         + FlowNode + @"(?:(?:\s*&\s*|" + FlowLink + ")" + FlowNode + ")*)$", Options, Timeout)]
     private static partial Regex Flow();
 
@@ -133,13 +133,13 @@ internal sealed partial record DiagramStatements(string Name, DiagramTypes Type,
     [GeneratedRegex(@"^classDiagram(?:-v2)?$", Options, Timeout)]
     private static partial Regex ClassHeader();
 
-    [GeneratedRegex(@"^(?:class\s+(?:(?<named>" + ClassName + @")\s*\[""(?<t>[^""]+)""\]|(?<id>" + ClassName + @"))\s*(?:\{\s*\}|(?<body>\{))?|(?<close>\})|direction\s+(?:TB|TD|BT|RL|LR)|namespace\s+(?<space>[\w.]+)\s*(?<open>\{)"
+    [GeneratedRegex(@"^(?:class\s+(?:(?<named>" + ClassName + @")\s*\[""(?<t>[^""]+)""\]|(?<id>" + ClassName + @"))\s*(?:\{\s*\}|(?<body>\{))?|(?<close>\})|(?<inner>direction)\s+(?:TB|TD|BT|RL|LR)|namespace\s+(?<space>[\w.]+)\s*(?<open>\{)"
         + @"|(?<id>" + ClassName + @")\s*(?:""(?<many>[^""]+)""\s*)?(?<link>(?:<\||\*|(?<![\p{L}\p{N}_-])o|<)?(?:--|\.\.)|(?:--|\.\.)(?:\|>|\*|o(?![\p{L}\p{N}_-])|>))\s*(?:""(?<many>[^""]+)""\s*)?(?<id>" + ClassName + @")(?:\s*:\s*(?<t>.+))?"
-        + @"|(?<id>" + ClassName + @")\s*:\s*(?<row>(?:(?!--|\.\.)[^$<>{}])+)|note\s+(?:for\s+" + ClassName + @"\s+)?""(?<remark>[^""]+)"")$", Options, Timeout)]
+        + @"|(?<id>" + ClassName + @")\s*:\s*(?<row>(?:(?!--|\.\.)[^$<>{}])+)|note\s+(?:for\s+(?<about>" + ClassName + @")\s+)?""(?<remark>[^""]+)"")$", Options, Timeout)]
     private static partial Regex Class();
 
     // It has no "$" (static), which would be drawn as it is written.
-    [GeneratedRegex(@"^(?:(?<close>\})|<<(?<kind>[^<>]+)>>|(?<row>[+\-#~]?\s*[\p{L}_][^$:<>{}]*))$", Options, Timeout)]
+    [GeneratedRegex(@"^(?:(?<close>\})|<<(?<kind>[^<>]+)>>|(?<row>[+\-#~]?\s*[\p{L}_](?:[^$:<>{}]*|[^$<>{}()]*)))$", Options, Timeout)]
     private static partial Regex ClassMember();
 
     [GeneratedRegex("^(?:" + Style + @"|cssClass\s+" + Quoted + @"\s+[\w-]+|" + Click + @"|callback\s+[^\s""]+\s+" + Quoted + @"(?:\s+" + Quoted + @")?|link\s+[^\s""]+\s+" + Quoted + @"(?:\s+" + Quoted + @")?(?:\s+_\w+)?)$", Options, Timeout)]
@@ -152,7 +152,7 @@ internal sealed partial record DiagramStatements(string Name, DiagramTypes Type,
     private const string StateName = @"(?<id>\[\*\]|[\p{L}\p{N}_][\p{L}\p{N}_.]*)(?::::[\w-]+)?";
 
     [GeneratedRegex(@"^(?:" + StateName + @"\s*(?<link>-->)\s*" + StateName + @"(?:\s*:\s*(?<t>.+))?|(?<says>state\s+""(?<t>[^""]+)""\s+as\s+(?<named>\w+))|state\s+""(?<t>[^""]+)""\s+as\s+(?<named>\w+)\s*(?<open>\{)|state\s+(?<named>\w+)\s*<<(?<shape>choice|fork|join)>>|state\s+(?<id>\w+)\s*(?<open>\{)|(?<close>\})"
-        + @"|(?<says>(?<named>\w+)\s*:\s*(?<t>.+))|direction\s+(?:TB|TD|BT|RL|LR)|hide\s+empty\s+description|[Nn]ote\s+(?:left|right)\s+of\s+(?<id>\w+)(?:\s*:\s*(?<remark>.+)|(?<note>)))$", Options, Timeout)]
+        + @"|(?<says>(?<named>\w+)\s*:\s*(?<t>.+))|(?<inner>direction)\s+(?:TB|TD|BT|RL|LR)|hide\s+empty\s+description|[Nn]ote\s+(?:left|right)\s+of\s+(?<id>\w+)(?:\s*:\s*(?<remark>.+)|(?<note>)))$", Options, Timeout)]
     private static partial Regex State();
 
     [GeneratedRegex("^(?:" + Style + "|" + UseClass + "|" + Click + ")$", Options, Timeout)]
@@ -163,10 +163,10 @@ internal sealed partial record DiagramStatements(string Name, DiagramTypes Type,
     private static partial Regex EntityHeader();
 
     [GeneratedRegex(@"^(?:(?<id>[\p{L}\p{N}_-]+?)\s*(?<link>(?:\|\||\|o|\}\||\}o)(?:--|\.\.)(?:\|\||o\||\|\{|o\{))\s*(?<id>[\p{L}\p{N}_-]+)(?:\s*:\s*(?:""(?<t>[^""]*)""|(?<t>[^""]+)))?"
-        + @"|(?:(?<named>[\p{L}\p{N}_-]+)\s*\[(?:""(?<t>[^""]+)""|(?<t>[^""\]]+))\]|(?<id>[\p{L}\p{N}_-]+))\s*(?:\{\s*\}|(?<body>\{))|direction\s+(?:TB|TD|BT|RL|LR))$", Options, Timeout)]
+        + @"|(?:(?<named>[\p{L}\p{N}_-]+)\s*\[(?:""(?<t>[^""]+)""|(?<t>[^""\]]+))\]|(?<id>[\p{L}\p{N}_-]+))\s*(?:\{\s*\}|(?<body>\{)|(?<bare>))|direction\s+(?:TB|TD|BT|RL|LR))$", Options, Timeout)]
     private static partial Regex Entity();
 
-    [GeneratedRegex(@"^(?:(?<close>\})|(?<column>[\p{L}\p{N}_()\[\]-]+)\s+(?<column>[\p{L}\p{N}_()\[\]-]+)(?:\s+(?<column>PK|FK|UK))?)$", Options, Timeout)]
+    [GeneratedRegex(@"^(?:(?<close>\})|(?<column>[\p{L}\p{N}_()\[\]-]+)\s+(?<column>[\p{L}\p{N}_()\[\]-]+)(?:\s+(?<column>PK|FK|UK))?(?<comment>\s+""[^""]*"")?)$", Options, Timeout)]
     private static partial Regex EntityMember();
 
     // --- Gantt: days only, as the axis has no hours. Days left out ("excludes") would end a task on another day than they
@@ -176,7 +176,7 @@ internal sealed partial record DiagramStatements(string Name, DiagramTypes Type,
     [GeneratedRegex(@"^gantt$", Options, Timeout)]
     private static partial Regex GanttHeader();
 
-    [GeneratedRegex(@"^(?:title\s+(?<title>.+)|dateFormat\s+(?<format>(?:YYYY|YY|MM?|DD?|[-/. ])+)|axisFormat\s+.*%.*|tickInterval\s+\d+\s*(?:day|week|month)|weekday\s+(?:mon|tues|wednes|thurs|fri|satur|sun)day|todayMarker\s+(?:(?<off>off)|(?:stroke|fill|color|opacity|display)[\w-]*\s*:.+)|section\s+(?<section>.+)"
+    [GeneratedRegex(@"^(?:title\s+(?<title>.+)|dateFormat\s+(?<format>(?:YYYY|YY|MM?|DD?|[-/. ])+)|(?<axis>axisFormat\s+.*%.*|tickInterval\s+\d+\s*(?:day|week|month)|weekday\s+(?:mon|tues|wednes|thurs|fri|satur|sun)day)|todayMarker\s+(?:(?<off>off)|(?:stroke|fill|color|opacity|display)[\w-]*\s*:.+)|section\s+(?<section>.+)"
         + @"|(?!(?:title|dateFormat|axisFormat|todayMarker|section)\s)(?<t>[^:]+?)\s*:\s*(?:(?<tag>active|done|crit|milestone)\s*,\s*)?(?:(?:(?!(?:active|done|crit|milestone|vert)\b)(?<task>[\p{L}\p{N}_-]+)\s*,\s*)?(?<start>" + GanttDate + @"|after(?:\s+(?<after>[\p{L}\p{N}_-]+))+)\s*,\s*)?(?<end>" + GanttDate + @"|(?<length>\d{1,3}(?:\.\d)?)(?<unit>[dw])|(?<length>\d{1,3})(?<unit>[My])))$", Options, Timeout)]
     private static partial Regex Gantt();
 
@@ -213,10 +213,10 @@ internal sealed partial record DiagramStatements(string Name, DiagramTypes Type,
     // --- Git graph. A cherry-pick would look like any commit.
     private const string GitTold = @"\s+(?:id\s*:\s*""(?<id>[^""]+)""|tag\s*:\s*""(?<tag>[^""]+)""|type\s*:\s*(?<type>NORMAL|HIGHLIGHT|REVERSE))";
 
-    [GeneratedRegex(@"^gitGraph(?:\s+(?:LR|TB|BT))?\s*:?$", Options, Timeout)]
+    [GeneratedRegex(@"^gitGraph(?:\s+(?:LR|(?<right>TB|BT)))?\s*:?$", Options, Timeout)]
     private static partial Regex GitHeader();
 
-    [GeneratedRegex(@"^(?:(?<commit>commit)(?:" + GitTold + @")*|branch\s+""?(?<branch>[^\s""]+)""?(?:\s+order\s*:\s*\d+)?|(?:checkout|switch)\s+""?(?<to>[^\s""]+)""?|merge\s+""?(?<merge>[^\s""]+)""?(?:" + GitTold + ")*)$", Options, Timeout)]
+    [GeneratedRegex(@"^(?:(?<commit>commit)(?:" + GitTold + @")*|branch\s+""?(?<branch>[^\s""]+)""?(?<order>\s+order\s*:\s*\d+)?|(?:checkout|switch)\s+""?(?<to>[^\s""]+)""?|merge\s+""?(?<merge>[^\s""]+)""?(?:" + GitTold + ")*)$", Options, Timeout)]
     private static partial Regex Git();
 
     // --- Timeline. Mermaid wants a space after the colon, so "10:30" is no event at 10.

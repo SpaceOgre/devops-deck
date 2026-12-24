@@ -16,6 +16,7 @@ internal static class DiagramDrawing
     private const int MaxSide = 12_000;
     private const int MaxShapes = 12_000;
     private const int MaxKept = 60;
+    private const string Misplaced = "The app would draw a part of it in the wrong place.";
 
     private static readonly ResourceLimits _limits = ResourceLimits.Default with
     {
@@ -94,11 +95,7 @@ internal static class DiagramDrawing
         try
         {
             var source = DiagramSource.Read(text);
-            var drawing = await PlaceAsync(source, colours, deadline, cancellationToken);
-            var (width, height, shapes) = DiagramSvg.Read(drawing, colours);
-            return width > MaxSide || height > MaxSide || shapes.Count > MaxShapes ? new(null, "It is too large to draw.")
-                : shapes.Count == 0 || !source.Facts.AreIn(DiagramFacts.Of(drawing)) ? new(null, "The app would leave out a part of it.")
-                : new(new DiagramPicture(source.Kind, source.Title, source.Lacks, width, height, shapes), null);
+            return Read(source, await PlaceAsync(source, colours, deadline, cancellationToken), colours);
         }
         catch (DiagramNotDrawnException e)
         {
@@ -124,13 +121,28 @@ internal static class DiagramDrawing
         }
     }
 
-    /// <summary>What the drawing library makes of a text that was read.</summary>
+    /// <summary>The shapes of a drawing, when they say what the text says.</summary>
+    internal static Drawn Read(DiagramSource source, XElement drawing, DiagramColours colours)
+    {
+        var (width, height, shapes) = DiagramSvg.Read(drawing, colours);
+        return width > MaxSide || height > MaxSide || shapes.Count > MaxShapes ? new(null, "It is too large to draw.")
+            : shapes.Count == 0 || !source.Facts.AreIn(DiagramFacts.Of(drawing)) ? new(null, "The app would leave out a part of it.")
+            : DiagramPlaces.Of(shapes) is not { } places ? new(null, "The app would draw parts of it on each other.")
+            : !source.Places.AreIn(places) ? new(null, Misplaced)
+            : new(new DiagramPicture(source.Kind, source.Title, source.Lacks, width, height, [.. shapes.Select(s => s.Shape)]), null);
+    }
+
+    /// <summary>What the drawing library makes of a text that was read, with its sizes put right.</summary>
     internal static async Task<XElement> PlaceAsync(DiagramSource source, DiagramColours colours, TimeSpan deadline, CancellationToken cancellationToken)
     {
         using var svg = new MemoryStream();
         await MermaidRenderer.RenderSvgAsync(source.Text, svg, OptionsFor(DiagramStatements.All.First(s => s.Name == source.Kind).Type, colours, deadline), cancellationToken);
         svg.Position = 0;
-        return DiagramSvg.Load(svg);
+        var drawing = DiagramSvg.Load(svg);
+        DiagramRepairs.Labels(drawing);
+        DiagramRepairs.Frames(drawing);
+        DiagramRepairs.Axis(drawing);
+        return drawing;
     }
 
     private static RenderOptions OptionsFor(DiagramTypes type, DiagramColours colours, TimeSpan deadline) => new()

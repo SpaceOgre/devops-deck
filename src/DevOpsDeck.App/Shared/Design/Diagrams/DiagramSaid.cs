@@ -12,6 +12,9 @@ internal abstract class DiagramSaid
 
     public DiagramFacts Facts { get; } = new();
 
+    /// <summary>What <see cref="DiagramPlaces"/> must find in the drawing.</summary>
+    public DiagramFacts Places { get; } = new();
+
     /// <summary>Takes one statement; false for one that cannot stand here, or that Mermaid reads in a way the app does not draw.</summary>
     public abstract bool Takes(Match statement);
 
@@ -19,7 +22,14 @@ internal abstract class DiagramSaid
     public void TakeTitle(Match line) => _title = line.Groups["title"] is { Success: true } title ? DiagramText.Said(title.Value) : _title;
 
     /// <summary>The words of a note over several lines, once they have ended.</summary>
-    public void TakeNote(string words) => Facts.Add("note", DiagramText.Said(words));
+    public void TakeNote(string words)
+    {
+        Facts.Add("note", DiagramText.Said(words));
+        Places.Add("note", DiagramText.Said(words), About);
+    }
+
+    /// <summary>The part the note that is read now is about.</summary>
+    protected string? About { get; set; }
 
     /// <summary>Hands the statement on, in the form the drawing library takes.</summary>
     public virtual void Keep(KeptStatements kept, string line, Match statement, bool isOutermost) => kept.Add(line, statement, isOutermost);

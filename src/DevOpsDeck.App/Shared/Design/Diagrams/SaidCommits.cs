@@ -37,6 +37,7 @@ internal sealed class SaidCommits : DiagramSaid
 
         var before = _branches[_current];
         _count++;
+        Places.Add("on", $"{_count}", DiagramText.Said(_current));
         if (before.Commit > 0)
         {
             Facts.Add("gitgraph-link", $"{before.Commit}", $"{_count}", before.Of == _current ? "lane" : "fork");

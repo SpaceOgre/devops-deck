@@ -12,6 +12,9 @@ internal sealed class SaidMessages : DiagramSaid
     private int _messages;
     private Sent? _last;
 
+    // What comes after what, from the top.
+    private readonly List<string> _order = [];
+
     /// <summary>The message before: its line and where in it a sign goes, null once it has one.</summary>
     private sealed record Sent(string From, string To, int Line, int? Sign);
 
@@ -50,6 +53,7 @@ internal sealed class SaidMessages : DiagramSaid
         if (statement.Groups["open"] is { Success: true } open)
         {
             _blocks.Push(new(open.Value) { Words = open.Value + Words(statement, "t") });
+            _order.Add($"{open.Value} {Words(statement, "t")}");
             return true;
         }
 
@@ -62,6 +66,7 @@ internal sealed class SaidMessages : DiagramSaid
 
             block.Words += Words(statement, "t");
             block.Parts++;
+            _order.Add($"part {Words(statement, "t")}");
             return true;
         }
 
@@ -69,6 +74,7 @@ internal sealed class SaidMessages : DiagramSaid
         {
             if (_blocks.TryPop(out var ended))
             {
+                _order.Add("end");
                 Facts.Add("block", ended.Type, ended.Words, $"{ended.Parts}");
             }
 
@@ -80,6 +86,7 @@ internal sealed class SaidMessages : DiagramSaid
         if (statement.Groups["side"] is { Success: true } side)
         {
             Facts.Add("sequence-note", side.Value, string.Join(',', ids), Words(statement, "t"));
+            _order.Add($"note {Words(statement, "t")}");
             return true;
         }
 
@@ -108,6 +115,8 @@ internal sealed class SaidMessages : DiagramSaid
     {
         base.End();
 
+        Places.Add("order", DiagramPlaces.InOrder(_order));
+
         // One that does not end goes on to the last message.
         foreach (var actor in _active.SelectMany(a => Enumerable.Repeat(a.Key, a.Value)))
         {
@@ -122,6 +131,7 @@ internal sealed class SaidMessages : DiagramSaid
 
     private bool Message(Match statement, string from, string to)
     {
+        _order.Add("message");
         var arrow = statement.Groups["message"].Value;
         var isDashed = arrow.Contains("--", StringComparison.Ordinal);
         var head = arrow[^1] switch { 'x' => "cross", ')' => "open", _ => "filled" };

@@ -14,10 +14,24 @@ internal sealed partial class DiagramSource
     private const int MaxLines = 400;
     private const int MaxLineLength = 1_000;
 
-    private DiagramSource(string kind, DiagramFacts facts)
+    // What the app does another way than the text asks, by the group that catches it.
+    private static readonly (string Group, string Sentence)[] _notFollowed =
+    [
+        ("look", "Its own colours are not used."),
+        ("axis", "The axis is not written the way the text asks for."),
+        ("order", "The branches are in the order they are made in."),
+        ("right", "It goes to the right."),
+        ("comment", "The comments on its columns are left out."),
+        ("inner", "A direction inside a group is not followed."),
+    ];
+
+    private readonly List<string> _lacks = [];
+
+    private DiagramSource(string kind, DiagramSaid said)
     {
         Kind = kind;
-        Facts = facts;
+        Facts = said.Facts;
+        Places = said.Places;
     }
 
     /// <summary>What it is, for people: "Flowchart".</summary>
@@ -25,18 +39,25 @@ internal sealed partial class DiagramSource
 
     public string? Title { get; private set; }
 
-    /// <summary>What the drawing lacks and does not show by itself, in a sentence.</summary>
-    public string? Lacks { get; private set; }
+    /// <summary>What the drawing lacks or does another way, and does not show by itself, in sentences.</summary>
+    public string? Lacks => _lacks.Count == 0 ? null : string.Join(' ', _lacks);
 
     /// <summary>All that the drawing must show, and nothing else.</summary>
     public DiagramFacts Facts { get; }
+
+    /// <summary>What the places of it mean: what is in which group, and what comes after what.</summary>
+    public DiagramFacts Places { get; }
 
     /// <summary>What is handed to the drawing library: without titles, comments, links and settings.</summary>
     public string Text { get; private set; } = string.Empty;
 
     /// <summary>The kind a text says it is, or null: also for one that is not drawn.</summary>
-    public static string? KindOf(string text) => Lines(text).Select(l => l.Trim()).SkipWhile(l => l == "---" || FrontMatter().IsMatch(l) || l.StartsWith("%%", StringComparison.Ordinal) || l.Length == 0)
-        .Select(l => DiagramStatements.All.FirstOrDefault(k => k.Header.IsMatch(l))?.Name).FirstOrDefault();
+    public static string? KindOf(string text)
+    {
+        var lines = Lines(text);
+        var header = lines.Skip(HeaderOf(lines) is var (start, end) && end > start ? end + 1 : 0).Select(l => l.Trim()).FirstOrDefault(l => l.Length > 0 && !l.StartsWith("%%", StringComparison.Ordinal));
+        return header is null ? null : DiagramStatements.All.FirstOrDefault(k => k.Header.IsMatch(header.Split(';')[0].Trim()))?.Name;
+    }
 
     /// <summary>Reads a text; throws <see cref="DiagramNotDrawnException"/> with the reason when it is not one the app draws whole.</summary>
     public static DiagramSource Read(string text)
@@ -66,7 +87,7 @@ internal sealed partial class DiagramSource
 
     private static DiagramSource ReadLines(string[] written)
     {
-        var (title, first) = Header(written);
+        var (title, first, hasLook) = Header(written);
         DiagramStatements? statements = null;
         DiagramSource? source = null;
         DiagramSaid? said = null;
@@ -121,6 +142,8 @@ internal sealed partial class DiagramSource
                     throw Line(i, "a setting the app does not have");
                 }
 
+                hasLook = true;
+                source?.Lack("look");
                 continue;
             }
 
@@ -143,8 +166,11 @@ internal sealed partial class DiagramSource
                     statements = DiagramStatements.All.FirstOrDefault(k => k.Header.IsMatch(line))
                         ?? throw new DiagramNotDrawnException("The app does not draw this kind of diagram.");
                     said = statements.Said();
-                    source = new DiagramSource(statements.Name, said.Facts) { Title = title, Lacks = statements.Lacks };
+                    source = new DiagramSource(statements.Name, said) { Title = title };
                     var header = statements.Header.Match(line);
+                    source._lacks.AddRange(statements.Lacks is { } always ? [always] : []);
+                    source.Lack(header.Groups["right"].Success ? "right" : null);
+                    source.Lack(hasLook ? "look" : null);
                     said.TakeTitle(header);
 
                     // Without a direction it goes down.
@@ -157,7 +183,7 @@ internal sealed partial class DiagramSource
                 {
                     if (statements.Left.Match(line) is { Success: true } left)
                     {
-                        source!.Lacks = left.Groups["look"].Success ? "Its own colours are not used." : source.Lacks;
+                        source!.Lack(left.Groups["look"].Success ? "look" : null);
                         continue;
                     }
 
@@ -174,7 +200,12 @@ internal sealed partial class DiagramSource
                 }
 
                 links += Links(statement);
-                source!.Lacks = statement.Groups["off"].Success ? null : source.Lacks;
+                source!.Lack(_notFollowed.FirstOrDefault(n => statement.Groups[n.Group].Success && (n.Group != "inner" || parts.Count > 0)).Group);
+                if (statement.Groups["off"].Success)
+                {
+                    source._lacks.Remove(statements.Lacks!);
+                }
+
                 note = statement.Groups["note"].Success ? [] : null;
                 named.UnionWith(statement.Groups["named"].Captures.Concat(statement.Groups["id"].Captures).Select(c => c.Value.Trim()));
                 said.Keep(kept, line, statement, isOutermost: parts.Count == 0);
@@ -194,6 +225,14 @@ internal sealed partial class DiagramSource
         said!.End();
         source.Text = kept.Text();
         return source;
+    }
+
+    private void Lack(string? group)
+    {
+        if (group is not null && Array.Find(_notFollowed, n => n.Group == group).Sentence is var sentence && !_lacks.Contains(sentence))
+        {
+            _lacks.Add(sentence);
+        }
     }
 
     // Follows the parts that are open; false for the end of none.
@@ -232,26 +271,34 @@ internal sealed partial class DiagramSource
     private static DiagramNotDrawnException Line(int index, string what) => new($"Line {index + 1} has {what}.");
 
     // "---", names and values, "---": only a title is read, and other settings than its look are refused.
-    private static (string? Title, int First) Header(string[] written)
+    private static (string? Title, int First, bool HasLook) Header(string[] written)
     {
-        var start = Array.FindIndex(written, l => !string.IsNullOrWhiteSpace(l));
-        if (start < 0 || written[start].Trim() != "---")
+        var (start, end) = HeaderOf(written);
+        if (start < 0)
         {
-            return (null, 0);
+            return (null, 0, false);
         }
 
-        var end = Array.FindIndex(written, start + 1, l => l.Trim() == "---");
         if (end < 0)
         {
             throw Line(start, "a header that does not end");
         }
 
         string? title = null;
+        var indent = written[(start + 1)..end].Where(l => !string.IsNullOrWhiteSpace(l)).Select(l => l.Length - l.TrimStart().Length).DefaultIfEmpty(0).Min();
+        written = [.. written.Select((l, i) => i > start && i < end ? l[Math.Min(indent, l.Length)..] : l)];
         for (var i = start + 1; i < end; i++)
         {
-            if (written[i].StartsWith("title:", StringComparison.Ordinal))
+            if (written[i].StartsWith("title", StringComparison.Ordinal))
             {
-                title = written[i][6..].Trim().Trim('"', '\'');
+                // One value on one line, as YAML writes it: plain, or in either quotes.
+                var value = HeaderTitle().Match(written[i]);
+                if (!value.Success || (written[i + 1].Length > 0 && char.IsWhiteSpace(written[i + 1][0]) && !string.IsNullOrWhiteSpace(written[i + 1])))
+                {
+                    throw Line(i, "a title the app cannot read");
+                }
+
+                title = value.Groups["single"].Success ? value.Groups["single"].Value.Replace("''", "'", StringComparison.Ordinal) : value.Groups["t"].Value;
             }
             else if (OwnSettings().IsMatch(written[i]))
             {
@@ -259,7 +306,15 @@ internal sealed partial class DiagramSource
             }
         }
 
-        return (string.IsNullOrWhiteSpace(title) ? null : title, end + 1);
+        var hasLook = written[(start + 1)..end].Any(l => !string.IsNullOrWhiteSpace(l) && l[0] != '#' && !l.StartsWith("title", StringComparison.Ordinal));
+        return (string.IsNullOrWhiteSpace(title) ? null : title, end + 1, hasLook);
+    }
+
+    // The lines "---" of the header, or -1.
+    private static (int Start, int End) HeaderOf(string[] written)
+    {
+        var start = Array.FindIndex(written, l => !string.IsNullOrWhiteSpace(l));
+        return start < 0 || written[start].Trim() != "---" ? (-1, -1) : (start, Array.FindIndex(written, start + 1, l => l.Trim() == "---"));
     }
 
     // "graph TD; A-->B; B-->C" is three statements. Where Mermaid reads no semicolon, one makes the line unlike any statement.
@@ -297,8 +352,8 @@ internal sealed partial class DiagramSource
         return statements.Where(s => s.Length > 0);
     }
 
-    [GeneratedRegex(@"^(title|config|theme|look|layout|\s+\S+)\s*:", RegexOptions.CultureInvariant)]
-    private static partial Regex FrontMatter();
+    [GeneratedRegex(@"^title\s*:(?:\s+(?:""(?<t>[^""\\]*)""|'(?<single>(?:[^']|'')*)'|(?<t>(?![-?:]\s)[^\s""'#&*!|>%@`{}\[\],](?:(?!\s\#|:\s|:$).)*?)))?(?:\s+\#.*|\s*)$", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture)]
+    private static partial Regex HeaderTitle();
 
     // Settings that change what is drawn, not how it looks.
     [GeneratedRegex(@"gitGraph|mainBranch|showCommitLabel|showBranches|rotateCommit|mirrorActors|showSequenceNumbers|hideEmpty|displayMode|topAxis|parallelCommits", RegexOptions.CultureInvariant)]

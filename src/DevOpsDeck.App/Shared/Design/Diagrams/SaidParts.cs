@@ -7,22 +7,63 @@ internal abstract class SaidParts : DiagramSaid
 {
     private readonly HashSet<string> _groups = new(StringComparer.Ordinal);
 
+    // The groups that are open, each with its words, its name and what was named in it; and what is in which, by the words.
+    private readonly Stack<(string Words, string? Id, List<string> Named)> _open = [];
+    private readonly Dictionary<string, string> _in = new(StringComparer.Ordinal);
+    private readonly List<(string Words, string? Id, string? In)> _headed = [];
+
     // Each part, with its shape and words once they are given.
     private readonly Dictionary<string, (string Shape, string? Words)?> _parts = new(StringComparer.Ordinal);
 
-    protected void Mention(string id) => _parts.TryAdd(id, null);
+    /// <summary>Whether a part named in two groups is in the last of them; else it is in the first that ends.</summary>
+    protected abstract bool IsInLast { get; }
+
+    protected void Mention(string id)
+    {
+        _parts.TryAdd(id, null);
+        Name(id);
+    }
+
+    /// <summary>Notes that something was named in the group that is open.</summary>
+    protected void Name(string id)
+    {
+        if (_open.TryPeek(out var group))
+        {
+            group.Named.Add(id);
+            if (IsInLast)
+            {
+                _in[id] = group.Words;
+            }
+        }
+    }
 
     protected bool IsLabelled(string id) => _parts.GetValueOrDefault(id) is not null;
 
-    protected void Label(string id, string shape, string? words) => _parts[id] = (shape, words);
+    protected void Label(string id, string shape, string? words)
+    {
+        _parts[id] = (shape, words);
+        Name(id);
+    }
 
     protected void Group(string? id, string words)
     {
         Facts.Add("subgraph");
         Facts.AddWords(words);
+        Places.Add("heading", words, words);
+        _headed.Add((words, id, _open.TryPeek(out var outer) ? outer.Words : null));
+        _open.Push((words, id, []));
         if (id is not null && !_groups.Add(id))
         {
             throw new DiagramNotDrawnException("Two groups of it have one name.");
+        }
+    }
+
+    protected void EndGroup()
+    {
+        var (words, id, named) = _open.Pop();
+        foreach (var name in named.Where(n => n != id))
+        {
+            _in.TryAdd(name, words);
         }
     }
 
@@ -41,6 +82,20 @@ internal abstract class SaidParts : DiagramSaid
         {
             var plain = Plain(id);
             Facts.Add("node", id, given?.Shape ?? plain.Shape, given?.Words ?? plain.Words);
+            In(id, _in.GetValueOrDefault(id));
+        }
+
+        foreach (var (words, id, outer) in _headed)
+        {
+            Places.Add("group", words, outer ?? (id is null ? null : _in.GetValueOrDefault(id)));
+        }
+    }
+
+    protected void In(string id, string? group)
+    {
+        if (_headed.Count > 0)
+        {
+            Places.Add("in", id, group);
         }
     }
 }
@@ -56,8 +111,16 @@ internal sealed class SaidFlow : SaidParts
         ("{{", "}}", "hexagon"), ("{", "}", "diamond"), (">", "]", "asymmetric"),
     ];
 
+    protected override bool IsInLast => false;
+
     public override bool Takes(Match statement)
     {
+        if (statement.Groups["close"].Success)
+        {
+            EndGroup();
+            return true;
+        }
+
         if (statement.Groups["open"].Success)
         {
             var name = statement.Groups["named"] is { Success: true } named && !named.Value.Any(char.IsWhiteSpace) ? named.Value : null;
@@ -108,6 +171,18 @@ internal sealed class SaidFlow : SaidParts
         IEnumerable<string> Between(int start, int end) => parts.Where(p => p.Index >= start && p.Index < end).Select(p => p.Value);
     }
 
+    // The library cannot read "A --> |yes| B": the space goes in front of the line, so that all else stays in its place.
+    public override void Keep(KeptStatements kept, string line, Match statement, bool isOutermost)
+    {
+        foreach (var gap in statement.Groups["gap"].Captures.Where(g => g.Length > 0))
+        {
+            var start = statement.Groups["link"].Captures.Last(l => l.Index < gap.Index).Index;
+            line = line.Remove(gap.Index, gap.Length).Insert(start, gap.Value);
+        }
+
+        base.Keep(kept, line, statement, isOutermost);
+    }
+
     protected override (string Shape, string Words) Plain(string id) => ("rectangle", id);
 
     private static (Capture At, string Words)? WordsIn(Match statement, Capture part) =>
@@ -120,16 +195,28 @@ internal sealed class SaidStates : SaidParts
     // The groups that are open, each by a number: "[*]" is another start or end in each.
     private readonly Stack<int> _open = new([0]);
     private readonly HashSet<(int Group, string Name)> _ends = [];
+    private readonly List<(string Name, string? Group)> _marks = [];
+    private readonly Dictionary<int, string> _words = [];
     private int _count;
+
+    protected override bool IsInLast => true;
+
+    public override void End()
+    {
+        base.End();
+        _marks.ForEach(m => In(m.Name, m.Group));
+    }
 
     public override bool Takes(Match statement)
     {
         if (statement.Groups["close"].Success)
         {
             _open.Pop();
+            EndGroup();
             return true;
         }
 
+        About = statement.Groups["id"].Value;
         if (statement.Groups["remark"] is { Success: true } remark)
         {
             TakeNote(remark.Value);
@@ -158,6 +245,7 @@ internal sealed class SaidStates : SaidParts
         {
             Group(id, Words(statement, "t") ?? id);
             _open.Push(++_count);
+            _words[_count] = Words(statement, "t") ?? id;
             return true;
         }
 
@@ -182,6 +270,7 @@ internal sealed class SaidStates : SaidParts
             if (_ends.Add((_open.Peek(), end)))
             {
                 Facts.Add("node", end, end == DiagramFacts.Start ? "statestart" : "stateend", string.Empty);
+                _marks.Add((end, _words.GetValueOrDefault(_open.Peek())));
             }
 
             return end;

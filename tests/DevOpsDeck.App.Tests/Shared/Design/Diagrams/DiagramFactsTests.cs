@@ -14,7 +14,7 @@ public sealed partial class DiagramFactsTests
     private const string TheText = "(its text)";
 
     // One of each kind, with every sort of thing it can have.
-    private static readonly (string Diagram, string Part)[] _kinds =
+    internal static readonly (string Diagram, string Part)[] Kinds =
     [
         ("flowchart TD\nA[One] -->|first| B{Two}\nA -.-> B\nsubgraph S [Three]\nC((Four)) <==> D\nend\nB --> S", "§[Some words] --> B"),
         ("sequenceDiagram\nautonumber\nactor A as Ada\nA->>+B: ask\nB--)A: later\nB-->>-A: tell\nNote over A,B: both\nalt yes\nA-xB: no\nelse maybe\nB->>B: think\nend", "A->>§: some words"),
@@ -123,19 +123,22 @@ public sealed partial class DiagramFactsTests
     public async Task Long_words_are_found_again_in_their_lines()
     {
         const string Long = "an order is kept for ten years and then for some more until nobody asks for it";
+
+        // Where the library breaks no line, longer words would reach out of their frame.
+        const string Some = "kept for ten years";
         string[] diagrams =
         [
             $"flowchart TD\nA[{Long}] -->|{Long}| B\nsubgraph S [{Long}]\nB\nend",
-            $"sequenceDiagram\nparticipant A as {Long}\nA->>B: {Long}\nNote over A,B: {Long}\nloop {Long}\nA->>B: x\nend",
+            $"sequenceDiagram\nparticipant A as {Some}\nA->>B: {Long}\nNote over A,B: {Long}\nloop {Long}\nA->>B: x\nend",
             $"classDiagram\nclass A[\"{Long}\"] {{\n+{Long.Replace(' ', '_')}(int a, string b) bool\n}}\nA --> B : {Long}\nnote \"{Long}\"",
-            $"stateDiagram-v2\nA --> B : {Long}\nB : {Long}\nnote right of A : {Long}",
+            $"stateDiagram-v2\nA --> B : {Long}\nB : {Long}\nnote right of A : {Some}",
             $"erDiagram\nA ||--|| B : \"{Long}\"\nA[\"{Long}\"] {{\n{Long.Replace(' ', '_')} {Long.Replace(' ', '_')} PK\n}}",
             $"gantt\ntitle {Long}\nsection {Long}\n{Long} :2026-01-05, 5d",
-            $"pie title {Long}\n\"{Long}\" : 60",
-            $"journey\ntitle {Long}\nsection {Long}\n{Long}: 3: {Long}",
+            $"pie title {Long}\n\"{Some}\" : 60",
+            $"journey\ntitle {Some}\nsection {Some}\n{Long}: 3: {Some}",
             $"requirementDiagram\nrequirement {Long} {{\nid: 1\ntext: {Long}\nrisk: high\n}}",
             $"gitGraph\ncommit id: \"{Long}\" tag: \"{Long}\"\nbranch {Long.Replace(' ', '_')}\ncommit",
-            $"timeline\ntitle {Long}\nsection {Long}\n{Long} : {Long}",
+            $"timeline\ntitle {Long}\nsection {Some}\n{Long} : {Long}",
         ];
         var failures = new List<string>();
         foreach (var diagram in diagrams)
@@ -147,7 +150,7 @@ public sealed partial class DiagramFactsTests
         }
 
         await Assert.That(failures).IsEmpty();
-        await Assert.That(diagrams.Length).IsEqualTo(_kinds.Length);
+        await Assert.That(diagrams.Length).IsEqualTo(Kinds.Length);
     }
 
     // Of two shapes the last counts, wherever each is written.
@@ -180,7 +183,7 @@ public sealed partial class DiagramFactsTests
     public async Task A_description_takes_nothing_with_it(string description)
     {
         var failures = new List<string>();
-        foreach (var (diagram, _) in _kinds)
+        foreach (var (diagram, _) in Kinds)
         {
             var (header, rest) = (diagram[..diagram.IndexOf('\n', StringComparison.Ordinal)], diagram[diagram.IndexOf('\n', StringComparison.Ordinal)..]);
             var plain = Diagrams.Text(await Diagrams.DrawAsync(diagram));
@@ -202,7 +205,7 @@ public sealed partial class DiagramFactsTests
     public async Task A_part_named_like_a_keyword_is_drawn_or_the_text_is_shown()
     {
         var failures = new List<string>();
-        foreach (var (diagram, part) in _kinds)
+        foreach (var (diagram, part) in Kinds)
         {
             var count = 0;
             foreach (var keyword in _keywords)
@@ -232,7 +235,7 @@ public sealed partial class DiagramFactsTests
     public async Task A_piece_taken_out_of_a_drawing_is_noticed()
     {
         var failures = new List<string>();
-        foreach (var (diagram, _) in _kinds)
+        foreach (var (diagram, _) in Kinds)
         {
             var source = DiagramSource.Read(diagram);
             var drawing = await DiagramDrawing.PlaceAsync(source, Diagrams.Colours, TimeSpan.FromSeconds(30), CancellationToken.None);

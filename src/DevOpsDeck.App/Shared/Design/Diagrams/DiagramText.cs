@@ -27,6 +27,9 @@ internal static partial class DiagramText
         return Raw().IsMatch(plain) ? throw new DiagramNotDrawnException("The app would leave out a part of it.") : Drawn(plain);
     }
 
+    /// <summary>With a space for each "&lt;br&gt;": the library writes it out in a class diagram's note, and breaks the lines itself.</summary>
+    public static string OnOneLine(string words) => Break().Replace(words, " ");
+
     /// <summary>
     /// A class's member with "List~List~int~~" written as code writes it, or null when a "~" is not around a type. The one
     /// in front of a member means "package" and stays.
@@ -91,6 +94,9 @@ internal static partial class DiagramText
 
     [GeneratedRegex(@"</?(?:br|b|i|em|strong|u|s|sub|sup|small)\s*/?>", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex Tag();
+
+    [GeneratedRegex(@"<br\s*/?>", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    private static partial Regex Break();
 
     [GeneratedRegex(@"<\w+\s[^>]*=|</\w|\$\$|\bfa[a-z]?:fa-", RegexOptions.CultureInvariant)]
     private static partial Regex Raw();
