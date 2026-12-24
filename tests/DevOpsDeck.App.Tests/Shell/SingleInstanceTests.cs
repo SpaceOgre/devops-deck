@@ -1,4 +1,6 @@
+using System.IO.Pipes;
 using DevOpsDeck.App.Shell;
+using DevOpsDeck.App.Tests.Support;
 
 namespace DevOpsDeck.App.Tests.Shell;
 
@@ -111,6 +113,54 @@ public class SingleInstanceTests
         var request = await received.Task.WaitAsync(TimeSpan.FromSeconds(10));
 
         await Assert.That(request.ClickArguments).IsNull();
+    }
+
+    /// <summary>
+    /// An instance that ends may still have its pipe open when the next begins (it did 3 times in 4000 on a quiet computer): the
+    /// next one must listen all the same, and what met the old pipe must reach it.
+    /// </summary>
+    [Test]
+    public async Task A_message_that_meets_the_pipe_of_an_ending_instance_reaches_the_next_one()
+    {
+        var identity = $"DevOpsDeck.Test.{Guid.NewGuid():N}";
+        var ending = new NamedPipeServerStream(SingleInstance.PipeName(identity), PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        using var next = SingleInstance.TryClaim(identity)!;
+        var received = new TaskCompletionSource<InstanceRequest>(TaskCreationOptions.RunContinuationsAsynchronously);
+        next.Attach(request => received.TrySetResult(request));
+        var sent = Task.Run(() => SingleInstance.Send(identity, InstanceMessage.Show, Wait.Limit));
+
+        // Taken by the old one, which ends without an answer.
+        await ending.WaitForConnectionAsync().WaitAsync(Wait.Limit);
+        await Assert.That(await ending.ReadAsync(new byte[InstanceMessage.MaxLength]).AsTask().WaitAsync(Wait.Limit)).IsGreaterThan(0);
+        await Assert.That(received.Task.IsCompleted).IsFalse();
+        await ending.DisposeAsync();
+
+        await Assert.That(await sent.WaitAsync(Wait.Limit)).IsTrue();
+        await Assert.That((await received.Task.WaitAsync(Wait.Limit)).ClickArguments).IsNull();
+    }
+
+    [Test]
+    public async Task An_instance_that_has_ended_takes_nothing_and_leaves_its_name_free()
+    {
+        var identity = $"DevOpsDeck.Test.{Guid.NewGuid():N}";
+        var taken = 0;
+        var ending = SingleInstance.TryClaim(identity)!;
+        ending.Attach(_ => taken++);
+        await Assert.That(SingleInstance.Send(identity, InstanceMessage.Show, Wait.Limit)).IsTrue();
+        ending.Dispose();
+
+        // Its name is free at once: a second pipe of it would be refused.
+        await using var next = new NamedPipeServerStream(SingleInstance.PipeName(identity), PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        await Assert.That(taken).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task One_that_takes_the_message_and_never_answers_is_not_waited_for_longer_than_asked()
+    {
+        var identity = $"DevOpsDeck.Test.{Guid.NewGuid():N}";
+        await using var hung = new NamedPipeServerStream(SingleInstance.PipeName(identity), PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+
+        await Assert.That(await Task.Run(() => SingleInstance.Send(identity, InstanceMessage.Show, TimeSpan.FromMilliseconds(200))).WaitAsync(Wait.Limit)).IsFalse();
     }
 
     [Test]

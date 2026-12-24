@@ -67,6 +67,10 @@
     <!-- The public half of the key that signs the updates; a placeholder until it is made. See docs/agents/updates.md. -->
     <EmbeddedResource Include="Shared\Updates\update-key.pem" LogicalName="updates/update-key.pem" />
   </ItemGroup>
+  <ItemGroup Condition="$(RuntimeIdentifier.StartsWith('win-'))">
+    <!-- What the exe itself is linked against comes from Windows' folder, never from beside it (Shell/NativeLibraries). -->
+    <LinkerArg Include="/DEPENDENTLOADFLAG:0x800" />
+  </ItemGroup>
   <ItemGroup>
     <!-- Native AOT: drop the TextMate grammars and themes the app never loads (about 5 MB; see the file). -->
     <IlcArg Include="--substitution:$(MSBuildThisFileDirectory)TextMateGrammars.Substitutions.xml" />

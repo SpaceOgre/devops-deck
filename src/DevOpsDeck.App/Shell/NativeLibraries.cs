@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using DevOpsDeck.App.Shared.Updates;
@@ -15,6 +16,16 @@ internal static partial class NativeLibraries
     private const uint OwnFolder = 0x100;
     private const uint AddedFolders = 0x400;
     private const uint System32 = 0x800;
+
+    /// <summary>The assemblies that import one of <see cref="AppFiles.Libraries"/>; a test looks that none is missing.</summary>
+    public static IReadOnlyList<Assembly> Importers { get; } =
+    [
+        typeof(SkiaSharp.SKPath).Assembly,
+        typeof(HarfBuzzSharp.Buffer).Assembly,
+        typeof(SQLitePCL.SQLite3Provider_e_sqlite3).Assembly,
+        typeof(Avalonia.Win32PlatformOptions).Assembly,
+        typeof(Avalonia.HarfBuzzApplicationExtensions).Assembly,
+    ];
 
     /// <summary>What is wrong with the version's folder, for the person; null when it is whole, or this copy was not published.</summary>
     /// <param name="program">The folder of the exe.</param>
@@ -54,14 +65,14 @@ internal static partial class NativeLibraries
             return null;
         }
 
-        // For what is loaded by its name alone, as Avalonia does with ANGLE.
+        // For what is loaded by its name alone.
         if (!SetDefaultDllDirectories(AddedFolders | System32) || AddDllDirectory(folder) == 0)
         {
             throw new InvalidOperationException($"Windows refused the folder of the libraries ({Marshal.GetLastPInvokeError()}).");
         }
 
         // An import of an assembly is looked for beside the exe first, whatever is set above.
-        foreach (var assembly in new[] { typeof(SkiaSharp.SKPath).Assembly, typeof(HarfBuzzSharp.Buffer).Assembly, typeof(SQLitePCL.SQLite3Provider_e_sqlite3).Assembly })
+        foreach (var assembly in Importers)
         {
             NativeLibrary.SetDllImportResolver(assembly, (name, _, _) => Load(folder, name));
         }

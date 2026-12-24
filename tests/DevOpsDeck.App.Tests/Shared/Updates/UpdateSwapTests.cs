@@ -117,13 +117,7 @@ public sealed class UpdateSwapTests : IDisposable
     {
         Next();
         var elsewhere = _folder.File("elsewhere");
-        Directory.Move(InProgram("DevOpsDeck-1.1.0"), elsewhere);
-        using (var link = Process.Start(new ProcessStartInfo("cmd.exe", ["/c", "mklink", "/J", InProgram("DevOpsDeck-1.1.0"), elsewhere]) { CreateNoWindow = true })!)
-        {
-            await link.WaitForExitAsync().WaitAsync(Wait.Limit);
-        }
-
-        await Assert.That(Directory.Exists(InProgram("DevOpsDeck-1.1.0"))).IsTrue();
+        await MoveAndLinkAsync("DevOpsDeck-1.1.0", elsewhere);
         State.Write(Installed());
         Swap("1.2.0").CleanUp();
         await Assert.That(File.Exists(Path.Combine(elsewhere, "libSkiaSharp.dll"))).IsTrue();
@@ -131,6 +125,29 @@ public sealed class UpdateSwapTests : IDisposable
         // Nor is the version in use one that lies elsewhere.
         await Assert.That(await Swap().PrepareAsync(Offer(), CancellationToken.None)).IsEqualTo(PrepareResult.NotHere);
         Directory.Delete(InProgram("DevOpsDeck-1.1.0"));
+    }
+
+    [Test]
+    public async Task A_link_in_the_place_of_the_new_versions_folder_is_not_followed_either()
+    {
+        Next();
+        var elsewhere = _folder.File("elsewhere");
+        await MoveAndLinkAsync("DevOpsDeck-1.2.0", elsewhere);
+        var before = Directory.GetFiles(elsewhere);
+        State.Write(Installed() with { Step = SwapStep.Ended, Outcome = SwapOutcome.DidNotStart, IsTold = true });
+        Swap().CleanUp();
+
+        await Assert.That(before).IsNotEmpty();
+        await Assert.That(Directory.GetFiles(elsewhere)).IsEquivalentTo(before);
+        Directory.Delete(InProgram("DevOpsDeck-1.2.0"));
+    }
+
+    private async Task MoveAndLinkAsync(string name, string elsewhere)
+    {
+        Directory.Move(InProgram(name), elsewhere);
+        using var link = Process.Start(new ProcessStartInfo("cmd.exe", ["/c", "mklink", "/J", InProgram(name), elsewhere]) { CreateNoWindow = true })!;
+        await link.WaitForExitAsync().WaitAsync(Wait.Limit);
+        await Assert.That(Directory.Exists(InProgram(name))).IsTrue();
     }
 
     [Test]

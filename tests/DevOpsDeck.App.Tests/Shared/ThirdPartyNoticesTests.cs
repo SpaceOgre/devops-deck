@@ -116,12 +116,14 @@ public class ThirdPartyNoticesTests
     {
         var release = await File.ReadAllTextAsync(Path.Combine(_root, ".github", "workflows", "release.yml"));
 
-        // Windows: the publish puts them in the version's folder, and the Zip step refuses a version without them.
+        // Windows: the publish puts them in the version's folder, and what makes the zip refuses a version without them.
+        var zip = await File.ReadAllTextAsync(Path.Combine(_root, "tools", "release", "make-zip.ps1"));
+        await Assert.That(release).Contains("tools/release/make-zip.ps1");
         var project = await File.ReadAllTextAsync(Path.Combine(_root, "src", "DevOpsDeck.App", "DevOpsDeck.App.csproj"));
         foreach (var text in new[] { "LICENSE", "THIRD-PARTY-NOTICES.md" })
         {
             await Assert.That(project).Contains($"$(MSBuildThisFileDirectory)../../{text}");
-            await Assert.That(release).Contains($"${{own}}{text}");
+            await Assert.That(zip).Contains($"\"${{own}}{text}\"");
         }
 
         await Assert.That(release).Contains("cp LICENSE THIRD-PARTY-NOTICES.md");

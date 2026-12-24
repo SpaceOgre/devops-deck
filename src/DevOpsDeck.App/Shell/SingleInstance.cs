@@ -88,8 +88,15 @@ public sealed class SingleInstance : IDisposable
     /// <summary>How long a second start tries to reach the first (it may be starting itself).</summary>
     public static readonly TimeSpan SendTimeout = TimeSpan.FromSeconds(5);
 
+    // Ends the message, and is the answer that it was taken.
+    private const byte End = (byte)'\n';
+
     // How long the listener waits for a connected client's message.
     private static readonly TimeSpan _readTimeout = TimeSpan.FromSeconds(2);
+
+    // How long after a try that met no pipe, or one that was closing, comes the next; the listener's grows up to the second.
+    private static readonly TimeSpan _pause = TimeSpan.FromMilliseconds(20);
+    private static readonly TimeSpan _longestPause = TimeSpan.FromSeconds(5);
 
     private readonly Mutex _mutex;
     private readonly string _pipeName;
@@ -97,6 +104,7 @@ public sealed class SingleInstance : IDisposable
     private readonly Lock _gate = new();
     private readonly List<InstanceRequest> _pending = [];
     private Action<InstanceRequest>? _received;
+    private Task _listening = Task.CompletedTask;
     private bool _disposed;
 
     private SingleInstance(Mutex mutex, string pipeName)
@@ -152,13 +160,13 @@ public sealed class SingleInstance : IDisposable
         }
 
         var instance = new SingleInstance(mutex, PipeName(identity));
-        _ = Task.Run(instance.ListenAsync);
+        instance._listening = Task.Run(instance.ListenAsync);
         return instance;
     }
 
     /// <summary>
-    /// Sends <paramref name="message"/> to the instance holding <paramref name="identity"/>; false when none answered within
-    /// <paramref name="timeout"/> (it may be hung, or exiting).
+    /// Sends <paramref name="message"/> to the instance holding <paramref name="identity"/>; true once it has said that it took
+    /// it, false when none did within <paramref name="timeout"/>. One that is ending does not take it: the next one is tried.
     /// </summary>
     public static bool Send(string identity, string message, TimeSpan timeout)
     {
@@ -169,15 +177,35 @@ public sealed class SingleInstance : IDisposable
             return false;
         }
 
+        return Task.Run(() => SendAsync(PipeName(identity), [.. bytes, End], timeout)).GetAwaiter().GetResult();
+    }
+
+    private static async Task<bool> SendAsync(string pipe, byte[] line, TimeSpan timeout)
+    {
+        using var limit = new CancellationTokenSource(timeout);
         try
         {
-            using var client = new NamedPipeClientStream(".", PipeName(identity), PipeDirection.Out, PipeOptions.CurrentUserOnly);
-            client.Connect((int)timeout.TotalMilliseconds);
-            client.Write(bytes);
-            client.Flush();
-            return true;
+            while (true)
+            {
+                try
+                {
+                    await using var client = new NamedPipeClientStream(".", pipe, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+                    await client.ConnectAsync(limit.Token);
+                    await client.WriteAsync(line, limit.Token);
+                    if (await client.ReadAsync(new byte[1], limit.Token) == 1)
+                    {
+                        return true;
+                    }
+                }
+                catch (IOException)
+                {
+                    // It was closing.
+                }
+
+                await Task.Delay(_pause, limit.Token);
+            }
         }
-        catch (Exception ex) when (ex is TimeoutException or IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is OperationCanceledException or UnauthorizedAccessException)
         {
             return false;
         }
@@ -187,50 +215,66 @@ public sealed class SingleInstance : IDisposable
     public void Attach(Action<InstanceRequest> received)
     {
         ArgumentNullException.ThrowIfNull(received);
-        InstanceRequest[] kept;
         lock (_gate)
         {
             _received = received;
-            kept = [.. _pending];
-            _pending.Clear();
-        }
+            foreach (var request in _pending)
+            {
+                received(request);
+            }
 
-        foreach (var request in kept)
-        {
-            received(request);
+            _pending.Clear();
         }
     }
 
-    /// <summary>Stops listening and closes the mutex (exit); Windows closes it too when the process ends.</summary>
+    /// <summary>
+    /// Stops listening and closes the mutex (exit); Windows closes it too when the process ends. Nothing is taken after it: who
+    /// sends then gets no answer, and tries the next instance.
+    /// </summary>
     public void Dispose()
     {
-        if (_disposed)
+        lock (_gate)
         {
-            return;
+            if (_disposed)
+            {
+                return;
+            }
+
+            _disposed = true;
         }
 
-        _disposed = true;
         _stop.Cancel();
+        // The pipe goes before the claim, so that the next instance finds its name free.
+        _listening.Wait(_readTimeout);
         _mutex.Dispose();
     }
 
     private async Task ListenAsync()
     {
         var token = _stop.Token;
+        var pause = _pause;
         while (!token.IsCancellationRequested)
         {
             NamedPipeServerStream server;
             try
             {
-                server = new NamedPipeServerStream(_pipeName, PipeDirection.In, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+                server = new NamedPipeServerStream(_pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                // The name is taken (by something else of this user): a second start then cannot reach this instance and
-                // starts as before. Said once; nothing else changes.
-                Log.Warning("app", $"Listening for a second start failed: {ex.GetType().Name}.");
-                return;
+                // The name is taken: by an instance that is ending, or by something else of this user, and then a second
+                // start cannot reach this instance and starts as before. Said once.
+                if (pause == _pause)
+                {
+                    Log.Warning("app", $"Listening for a second start has to wait: {ex.GetType().Name}.");
+                }
+
+                await Task.Delay(pause, token).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+                pause = pause * 2 < _longestPause ? pause * 2 : _longestPause;
+                continue;
             }
+
+            pause = _pause;
 
             await using (server)
             {
@@ -240,14 +284,16 @@ public sealed class SingleInstance : IDisposable
                     using var read = CancellationTokenSource.CreateLinkedTokenSource(token);
                     read.CancelAfter(_readTimeout);
                     var text = await ReadMessageAsync(server, read.Token);
-                    if (InstanceMessage.TryParse(text, out var request))
-                    {
-                        Deliver(request);
-                    }
-                    else
+                    if (!InstanceMessage.TryParse(text, out var request))
                     {
                         Log.Warning("app", "A second start sent a message the app does not accept; it did nothing.");
                     }
+                    else if (!Deliver(request))
+                    {
+                        return;
+                    }
+
+                    await server.WriteAsync(new byte[] { End }, read.Token);
                 }
                 catch (OperationCanceledException) when (token.IsCancellationRequested)
                 {
@@ -261,12 +307,12 @@ public sealed class SingleInstance : IDisposable
         }
     }
 
-    // At most MaxLength bytes, until the client closes its end; null when longer or holding anything but printable ASCII.
+    // At most MaxLength bytes, until the end of the line; null when longer or holding anything but printable ASCII.
     private static async Task<string?> ReadMessageAsync(Stream stream, CancellationToken cancellationToken)
     {
         var buffer = new byte[InstanceMessage.MaxLength + 1];
         var length = 0;
-        while (length < buffer.Length)
+        while (length < buffer.Length && !buffer.AsSpan(0, length).Contains(End))
         {
             var n = await stream.ReadAsync(buffer.AsMemory(length), cancellationToken);
             if (n == 0)
@@ -277,6 +323,11 @@ public sealed class SingleInstance : IDisposable
             length += n;
         }
 
+        if (buffer.AsSpan(0, length).IndexOf(End) is var end and >= 0)
+        {
+            length = end;
+        }
+
         if (length > InstanceMessage.MaxLength || buffer.AsSpan(0, length).ContainsAnyExceptInRange((byte)' ', (byte)'~'))
         {
             return null;
@@ -285,19 +336,26 @@ public sealed class SingleInstance : IDisposable
         return Encoding.ASCII.GetString(buffer, 0, length);
     }
 
-    private void Deliver(InstanceRequest request)
+    // False once this instance is ending: what it took then would be lost.
+    private bool Deliver(InstanceRequest request)
     {
-        Action<InstanceRequest>? received;
         lock (_gate)
         {
-            received = _received;
-            if (received is null)
+            if (_disposed)
+            {
+                return false;
+            }
+
+            if (_received is null)
             {
                 _pending.Add(request);
-                return;
             }
-        }
+            else
+            {
+                _received(request);
+            }
 
-        received(request);
+            return true;
+        }
     }
 }

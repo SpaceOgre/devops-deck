@@ -114,13 +114,15 @@ internal sealed partial class UpdateInstaller
             {
                 instance?.Dispose();
                 StartApp()?.Dispose();
+                GiveClicks();
                 return 0;
             }
         }
 
-        if (state.Step == SwapStep.PuttingBack || Watch() == Watched.Failed)
+        var seen = state.Step == SwapStep.PuttingBack ? Watched.Failed : Watch();
+        if (seen == Watched.Works || (seen == Watched.Failed && PutBack(state)))
         {
-            PutBack(state);
+            GiveClicks();
         }
 
         return 0;
@@ -239,14 +241,15 @@ internal sealed partial class UpdateInstaller
     }
 
     // The exe is touched only once the disk says so: a cut after it must not be read as a new version that is in place.
-    private void PutBack(SwapState state)
+    // True when it started the old version.
+    private bool PutBack(SwapState state)
     {
         using (var instance = Claim())
         {
             if (instance is null || _file.Read() is not { Step: SwapStep.Replacing or SwapStep.PuttingBack })
             {
                 // Somebody started it, or it was seen to work from another session.
-                return;
+                return false;
             }
 
             instance.Attach(KeepClick);
@@ -267,7 +270,7 @@ internal sealed partial class UpdateInstaller
             {
                 Try(() => _file.Write(state with { Step = SwapStep.Replacing }));
                 _tell($"DevOpsDeck {state.To} does not start on this computer, and {state.From} could not be put back. Get DevOpsDeck from its releases page on GitHub and unpack it into a new folder.");
-                return;
+                return false;
             }
 
             Try(() =>
@@ -282,36 +285,40 @@ internal sealed partial class UpdateInstaller
             });
         }
 
-        StartApp()?.Dispose();
+        using var started = StartApp();
+        return started is not null;
     }
 
     private Process? StartApp()
     {
         InstanceHandOver.LetOthersComeForward();
-        Process? process;
         try
         {
-            process = Process.Start(new ProcessStartInfo(Path.Combine(_program, AppFiles.Exe), AppStart.AtAbout) { UseShellExecute = false, WorkingDirectory = _program });
+            return Process.Start(new ProcessStartInfo(Path.Combine(_program, AppFiles.Exe), AppStart.AtAbout) { UseShellExecute = false, WorkingDirectory = _program });
         }
         catch (Exception ex) when (ex is Win32Exception or IOException or InvalidOperationException)
         {
             return null;
         }
+    }
 
+    // A click on a notification meanwhile opens in the version that stays. Not earlier: one that fails would take it along.
+    private void GiveClicks()
+    {
         string[] clicks;
         lock (_clicks)
         {
             clicks = [.. _clicks];
-            _clicks.Clear();
         }
 
-        // A click on a notification meanwhile opens in the version that runs now.
         foreach (var message in clicks.Select(InstanceMessage.Open).OfType<string>())
         {
-            _ = SingleInstance.Send(_identity, message, CloseLimit);
+            if (!SingleInstance.Send(_identity, message, CloseLimit))
+            {
+                // Nobody is there any more.
+                return;
+            }
         }
-
-        return process;
     }
 
     private SingleInstance? Claim() => WaitFor(() => SingleInstance.TryClaim(_identity), CloseLimit);

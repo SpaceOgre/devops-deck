@@ -50,9 +50,15 @@ internal sealed class AppStart(string exe, string version, bool isRelease, strin
         if (handOver is not null)
         {
             Instance = SingleInstance.TryClaim(identity);
-            if (Instance is null && handOver())
+            if (Instance is null)
             {
-                return 0;
+                if (handOver())
+                {
+                    return 0;
+                }
+
+                // It was ending, and is gone now: this is the one instance after all.
+                Instance = SingleInstance.TryClaim(identity);
             }
 
             if (OperatingSystem.IsWindows() && isRelease)

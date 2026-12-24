@@ -180,7 +180,7 @@ tools/
   licences/                     make_notices.py: writes THIRD-PARTY-NOTICES.md from the packages that ship; texts/: the
                                 licence texts the packages do not carry themselves
   publish/                      check_words.py: that what is about to be pushed holds no word of a private list
-  release/                      make-update-file.ps1: writes and signs the update file of a release
+  release/                      make-zip.ps1: zips a published Windows version; make-update-file.ps1: writes and signs its update file
   startup/                      measure.ps1: --startup-probe and --startup-stages, 20 runs, interleaved across builds
   tests/                        run-tests.ps1: the full suite, its window tests as several processes side by side
 ```

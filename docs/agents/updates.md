@@ -187,14 +187,16 @@ The version in use then deletes the other one's folder, the copies of the exe an
   ([Draft comments](draft-comments.md)); `snapshots.db` is a cache whose tables a later version may add to, and never change or
   drop a column of: a value in a form it does not know is no value (`SqliteSnapshotStoreTests`).
 - **A start or a click on a notification meanwhile** hands over to the installer as to a running app
-  ([Tray and background](people-notifications.md#tray-and-background)); it passes a click on to the version that starts.
+  ([Tray and background](people-notifications.md#tray-and-background)); it keeps a click until the version that
+  stays has taken it, so one that fails does not take it along.
 - **Not covered**: a power cut may lose what the disk itself had not written, though each file and the state are flushed first. A
   program that ends without an error before its window opens is never concluded to have failed. Another disk mounted into a
   folder of an NTFS one is taken for NTFS.
 
-**Where libraries are looked for**: Skia, HarfBuzz and SQLite by their full path in the version's folder; ANGLE, which Avalonia
-loads by its name, in that folder and the system's; every import of the app's own in the system's folder. Not beside the exe, in the
-current folder or in PATH. A folder that is missing or lacks a library is said in a message of Windows. The build output and a
+**Where libraries are looked for**: the four of `AppFiles.Libraries` by their full path in the version's folder, for every assembly
+that imports one (`NativeLibraries.Importers`; a test reads the imports of all of them); every import of the app's own, and what
+the exe is linked against, in the system's folder. Not beside the exe, in the current folder or in PATH. To check it, put real
+libraries there: one that Windows cannot load is passed over, and shows nothing. A folder that is missing or lacks a library is said in a message of Windows. The build output and a
 Mac have them where .NET puts them, and nothing is changed there. A new native library goes into `AppFiles.Libraries`.
 
 **The tests** (`UpdateInstallTests`) start real processes of an invented app, `tests/DevOpsDeck.SwapApp`, published as one exe
@@ -208,7 +210,7 @@ The form of the file is written by `tools/release/make-update-file.ps1` and read
 `MakeUpdateFileTests` runs the script and reads what it made. The form of a version is in `UpdateVersion` and in the
 `version` job of `release.yml`; the names of the zips are in that workflow, the script and `UpdateReader`.
 The form of a published version is in `DevOpsDeck.App.csproj` (`PublishIntoVersionFolder`), `AppFiles`, `UpdateUnpacker` and the
-Zip step of that workflow: apps already out there refuse to install another one. All of it rests on the exe holding all of
+`tools/release/make-zip.ps1`: apps already out there refuse to install another one. All of it rests on the exe holding all of
 the app's own code (Native AOT). The repository's
 address is in `UpdateAddresses` alone.
 

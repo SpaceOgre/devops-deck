@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO.Compression;
 using System.Security.AccessControl;
 using System.Security.Cryptography;
@@ -94,6 +95,63 @@ public sealed class UpdateUnpackerTests : IDisposable
                 refused.Add(what);
             }
         }
+    }
+
+    [Test]
+    [RunOn(OS.Windows)]
+    public async Task While_another_program_can_still_write_to_the_download_it_is_not_unpacked()
+    {
+        var zip = Zip((Top + "DevOpsDeck.exe", "exe"));
+        await File.WriteAllBytesAsync(Download, zip);
+        await using (new FileStream(Download, FileMode.Open, FileAccess.Write, FileShare.ReadWrite))
+        {
+            await Assert.That(() => UpdateUnpacker.UnpackAsync(Download, Signed(zip), "1.2.0", Next, _ => { }, CancellationToken.None)).Throws<IOException>();
+        }
+
+        await Assert.That(Directory.Exists(Next)).IsFalse();
+    }
+
+    /// <summary>What release.yml makes of a published version, unpacked as an app does it.</summary>
+    [Test]
+    [RunOn(OS.Windows)]
+    public async Task The_zip_of_a_release_is_unpacked_whole()
+    {
+        string[] own = [.. AppFiles.Libraries, .. AppFiles.Texts];
+        await Assert.That(await MakeZipAsync(own)).IsEqualTo(0);
+        var zip = await File.ReadAllBytesAsync(Download);
+        await Assert.That(await UpdateUnpacker.UnpackAsync(Download, Signed(zip), "1.2.0", Next, _ => { }, CancellationToken.None)).IsTrue();
+
+        await Assert.That(Directory.GetFileSystemEntries(Next).Select(f => Path.GetFileName(f)!)).IsEquivalentTo([AppFiles.Exe, .. own]);
+        await Assert.That(await File.ReadAllTextAsync(Path.Combine(Next, own[0]))).IsEqualTo(own[0]);
+    }
+
+    [Test]
+    [RunOn(OS.Windows)]
+    [Arguments(".hidden.dll")]
+    [Arguments("sub/more.dll")]
+    [Arguments("symbols.pdb")]
+    [Arguments("../beside.dll")]
+    public async Task A_release_that_an_app_would_refuse_is_not_made(string file)
+    {
+        await Assert.That(await MakeZipAsync([.. AppFiles.Texts, file])).IsNotEqualTo(0);
+        await Assert.That(File.Exists(Download)).IsFalse();
+    }
+
+    // tools/release/make-zip.ps1, as release.yml runs it, on a published folder with these files.
+    private async Task<int> MakeZipAsync(IEnumerable<string> own)
+    {
+        var published = _folder.File("published");
+        foreach (var file in own.Select(n => "DevOpsDeck-1.2.0/" + n).Append(AppFiles.Exe))
+        {
+            var path = Path.Combine(published, file);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            await File.WriteAllTextAsync(path, Path.GetFileName(file));
+        }
+
+        var start = new ProcessStartInfo("pwsh", ["-NoProfile", "-NonInteractive", "-File", Path.Combine(AppSources.Root(), "tools/release/make-zip.ps1"), "-Version", "1.2.0", "-Published", published, "-Out", _folder.Path]);
+        using var process = MakeUpdateFileTests.Start(start);
+        await process.WaitForExitAsync().WaitAsync(Wait.Limit);
+        return process.ExitCode;
     }
 
     [Test]

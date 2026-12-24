@@ -151,28 +151,10 @@ jobs:
           $log = Join-Path $env:APPDATA 'DevOpsDeck/logs/devopsdeck.log'
           if (-not (Select-String -LiteralPath $log -SimpleMatch "DevOpsDeck $env:VERSION (release build) started" -Quiet)) { throw 'The exe has lost its ReleaseBuild mark.' }
 
-      # What was published and started above, as it is: the exe, and one folder named after the version with all else
-      # (DevOpsDeck.App.csproj). An app out there refuses to install any other form (Shared/Updates/UpdateUnpacker), so this
-      # step does too; it also keeps 100+ MB of debug symbols out of the download.
+      # What was published and started above, as it is.
       - name: Zip
         shell: pwsh
-        run: |
-          $name = "DevOpsDeck-$env:VERSION-win-x64"
-          $stage = Join-Path 'dist' $name
-          New-Item -ItemType Directory -Force $stage | Out-Null
-          $names = @(Get-ChildItem publish/win-x64 -Recurse -File -Name | ForEach-Object { $_.Replace('\', '/') })
-          $own = "DevOpsDeck-$env:VERSION/"
-          $names | ForEach-Object { "  $_" }
-          $other = @($names | Where-Object { $_ -cne 'DevOpsDeck.exe' -and $_ -cnotmatch "^$([regex]::Escape($own))[A-Za-z0-9._-]+\.(dll|md)$" -and $_ -cne "${own}LICENSE" })
-          if ($other) { throw "The published version holds something else than its exe and its folder: $other" }
-          foreach ($needed in 'DevOpsDeck.exe', "${own}LICENSE", "${own}THIRD-PARTY-NOTICES.md") { if ($names -cnotcontains $needed) { throw "$needed is missing." } }
-          Copy-Item publish/win-x64/* -Destination $stage -Recurse
-          Compress-Archive -Path $stage -DestinationPath "dist/$name.zip" -CompressionLevel Optimal
-          $hash = (Get-FileHash "dist/$name.zip" -Algorithm SHA256).Hash.ToLowerInvariant()
-          # sha256sum format, so `sha256sum -c` checks it; on Windows compare with Get-FileHash.
-          Set-Content -Path "dist/$name.zip.sha256" -Value "$hash  $name.zip" -NoNewline -Encoding ascii
-          Remove-Item -Recurse $stage
-          Get-ChildItem dist | Format-Table Name, Length
+        run: tools/release/make-zip.ps1 -Version $env:VERSION -Published publish/win-x64 -Out dist
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

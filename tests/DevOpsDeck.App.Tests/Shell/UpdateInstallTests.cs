@@ -161,6 +161,25 @@ public class UpdateInstallTests
         await Assert.That(await File.ReadAllTextAsync(trial.SettingsFile + ".before-update")).IsEqualTo(SwapTrial.Settings);
     }
 
+    /// <summary>A click taken meanwhile reaches the version that stays, not one that fails and would take it along.</summary>
+    [Test]
+    [Arguments("crash-once", "1.2.0")]
+    [Arguments("crash", "1.1.0")]
+    public async Task A_click_meanwhile_outlives_a_version_that_fails(string behaviour, string stays)
+    {
+        using var trial = new SwapTrial(behaviour).With("SWAP_WAIT_AT", "kept the old exe");
+        trial.Update();
+        await trial.UntilAsync(() => trial.Steps.Contains("kept the old exe"), "the installer");
+        using var click = trial.Start("click", Click);
+        await click.WaitForExitAsync().WaitAsync(Wait.Limit);
+        trial.GoOn();
+        await trial.UntilSaidAsync($"{stays} received {Click}");
+        await trial.CloseAsync();
+
+        await Assert.That(trial.Said.Count(l => l.EndsWith(Click, StringComparison.Ordinal))).IsEqualTo(1);
+        await SameDataAsync(trial, stays);
+    }
+
     [Test]
     public async Task Starts_and_a_click_meanwhile_end_in_the_one_new_window()
     {
