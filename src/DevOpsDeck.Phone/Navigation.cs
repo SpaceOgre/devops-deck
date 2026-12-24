@@ -46,6 +46,7 @@ public enum WorkItemTab
 [JsonDerivedType(typeof(ReleaseScreen), "release")]
 [JsonDerivedType(typeof(RunScopeSheet), "runScope")]
 [JsonDerivedType(typeof(RunPipelineSheet), "runPipeline")]
+[JsonDerivedType(typeof(MyListScreen), "myList")]
 public abstract record Screen
 {
     /// <summary>It comes up from the bottom over the screen under it, which stays in sight.</summary>
@@ -124,6 +125,11 @@ public sealed record BranchSheet(Guid Repository, string Branch) : Screen
 }
 
 public sealed record SettingsScreen : Screen;
+
+/// <summary>One whole list of My work, on a page of its own.</summary>
+/// <param name="List">Which.</param>
+/// <param name="Work">Work items: which of them are shown.</param>
+public sealed record MyListScreen(Lists.MyList List, Lists.WorkFilter Work = Lists.WorkFilter.All) : Screen;
 
 /// <param name="Id">The pipeline run's id (not its number, which is a name).</param>
 public sealed record RunScreen(int Id) : Screen;
