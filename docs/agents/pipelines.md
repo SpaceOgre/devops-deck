@@ -9,7 +9,7 @@ My pipeline runs on home, a run's pane and its stages, the Pipelines page with i
 | Approve, Reject, what waits for me or for others | [deploy-approvals.md](deploy-approvals.md) |
 | What an answer's field means, what is unverified | [quirks.md](quirks.md#quirks-found), Pipelines and approvals |
 
-`Features/Pipelines/`. Home composes `PipelineRunPanel`, `PipelineRunSections`, `PipelineRunRow`,
+`Features/Pipelines/`, what reads and decides without a view in `DevOpsDeck.Core` ([Core](core.md)). Home composes `PipelineRunPanel`, `PipelineRunSections`, `PipelineRunRow`,
 `PipelineRunDetailView`, `PipelineKeyboard` and `IPipelineRunPage`: the slice's public contract. The same run pane is
 on home, on the Pipelines page and in a side tab, so a change is seen in three places. Every `--action` name is in the
 [arguments table](running-and-screenshots.md#fixture-mode-and-app-arguments).
@@ -36,7 +36,7 @@ page is the history and leaves nothing out.)
 **A picked run that left stays** in its place, with the reason (`RowSelection.Kept`, `KeptPipelineRun`), here and on the
 Pipelines page: [What the user reads stays](../../AGENTS.md#adding-a-list-slice).
 
-**For a pipeline the profile deploys with** (`RunPipelineRules.DeployPipelines`) the same tag goes to several
+**For a pipeline the profile deploys with** (`DeployPipelines`) the same tag goes to several
 environments, so the later run must also have the same template parameters (`PipelineRunSnapshot.ParametersKey`, a
 hash) and be going or have succeeded. Where the answer gives no parameters nothing replaces it.
 

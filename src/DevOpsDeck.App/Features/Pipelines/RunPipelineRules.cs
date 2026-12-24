@@ -20,45 +20,6 @@ public static class RunPipelineRules
 
     private const string Pull = "refs/pull/";
 
-    /// <summary>
-    /// The pipelines the profile names for deploying: <c>deploy.pipeline</c>, <c>redeploy.pipeline</c>, each
-    /// <c>appDeploys</c> entry's pipeline and redeploy pipeline, and every target's <c>pipelines</c>.
-    /// </summary>
-    public static IReadOnlySet<int> DeployPipelines(DeploymentSettings? deployments)
-    {
-        var ids = new HashSet<int>();
-        if (deployments is null)
-        {
-            return ids;
-        }
-
-        if (deployments.Deploy is { } deploy)
-        {
-            ids.Add(deploy.Pipeline);
-        }
-
-        if (deployments.Redeploy is { } redeploy)
-        {
-            ids.Add(redeploy.Pipeline);
-        }
-
-        foreach (var app in deployments.AppDeploys ?? [])
-        {
-            ids.Add(app.Pipeline);
-            if (app.Redeploy is { } own)
-            {
-                ids.Add(own.Pipeline);
-            }
-        }
-
-        foreach (var target in deployments.Targets ?? [])
-        {
-            ids.UnionWith(target.Pipelines);
-        }
-
-        return ids;
-    }
-
     /// <summary>Whether Run new may queue <paramref name="pipelineId"/>: any pipeline but the profile's deploy pipelines.</summary>
     public static ActionAvailability Check(int pipelineId, ConnectionProfile profile)
     {
@@ -68,7 +29,7 @@ public static class RunPipelineRules
             return ActionAvailability.Unavailable($"There is no pipeline {pipelineId.ToString(CultureInfo.InvariantCulture)}: a pipeline's id is a whole number from 1.");
         }
 
-        return DeployPipelines(profile.Deployments).Contains(pipelineId)
+        return DeployPipelines.Of(profile.Deployments).Contains(pipelineId)
             ? ActionAvailability.Unavailable(DeployPipelineReason)
             : ActionAvailability.Available;
     }

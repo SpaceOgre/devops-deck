@@ -26,6 +26,6 @@ public static class CopyPipelineRun
     {
         ArgumentNullException.ThrowIfNull(run);
         ArgumentNullException.ThrowIfNull(clipboard);
-        return ActionRequest.Copy($"the link to {run.Name}", OpenPipelineRunInBrowser.Url(connection, run).AbsoluteUri, $"Copied the link to {run.Name}", clipboard.SetTextAsync);
+        return ActionRequest.Copy($"the link to {run.Name}", PipelineRunAddress.Url(connection, run).AbsoluteUri, $"Copied the link to {run.Name}", clipboard.SetTextAsync);
     }
 }

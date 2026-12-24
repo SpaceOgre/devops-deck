@@ -45,7 +45,7 @@ public static class RerunFailedJobs
     {
         ArgumentNullException.ThrowIfNull(connection);
         ArgumentNullException.ThrowIfNull(run);
-        return RunPipelineRules.DeployPipelines(connection.Profile.Deployments).Contains(run.PipelineId)
+        return DeployPipelines.Of(connection.Profile.Deployments).Contains(run.PipelineId)
             && (!run.SourceBranch.StartsWith("refs/pull/", StringComparison.OrdinalIgnoreCase)
                 || StagesThatRunAgain(run.Stages ?? []).Any(s => !PipelineRunRules.IsImplicitStage(s.RefName)
                     && connection.Profile.Targets.Any(t => t.Pipelines.Contains(run.PipelineId)

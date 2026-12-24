@@ -143,7 +143,7 @@ public static class CheckLinks
         ArgumentNullException.ThrowIfNull(connection);
         if (row.RunId is { } runId)
         {
-            return RunLink(row, runId, OpenPipelineRunInBrowser.Url(connection, runId));
+            return RunLink(row, runId, PipelineRunAddress.Url(connection, runId));
         }
 
         if (ItemAddresses.Parse(connection.Organization, connection.Project, connection.ProjectId, row.TargetUrl) is not { } address)

@@ -59,6 +59,18 @@ public static class LoadPipelineRuns
         CancellationToken cancellationToken) =>
         RunAsync(connection, previous, null, time, cancellationToken);
 
+    /// <summary>The same, with what the caller holds already.</summary>
+    /// <param name="connection">The active connection.</param>
+    /// <param name="previous">The last list read (or cached); null for none.</param>
+    /// <param name="notificationRuns">The runs read while the window was hidden; null for none.</param>
+    /// <param name="time">The clock (for the last days).</param>
+    /// <param name="cancellationToken">Cancels the refresh.</param>
+    /// <param name="days">How many days back failed runs are read.</param>
+    /// <param name="isHidden">Whether the user hid a run; null: none is hidden.</param>
+    /// <param name="held">
+    /// A pull request as a list the caller holds has it, and when that list was read: it is not read again. Null: every
+    /// failed run's pull request is read by id.
+    /// </param>
     internal static async Task<PipelineRunList> RunAsync(
         ActiveConnection connection,
         PipelineRunList? previous,
@@ -66,7 +78,8 @@ public static class LoadPipelineRuns
         TimeProvider time,
         CancellationToken cancellationToken,
         int days = PipelineRunRules.RecentDays,
-        Func<PipelineRunSnapshot, bool>? isHidden = null)
+        Func<PipelineRunSnapshot, bool>? isHidden = null,
+        Func<int, (PullRequestSnapshot Pull, DateTimeOffset ReadAt)?>? held = null)
     {
         ArgumentNullException.ThrowIfNull(connection);
         ArgumentNullException.ThrowIfNull(time);
@@ -79,8 +92,8 @@ public static class LoadPipelineRuns
         var active = (await activeCall).Where(b => b.Status != BuildStatus.Completed).Select(Map).ToList();
         var (completed, olderNotRead) = await completedCall;
         using var gate = new RequestGate(RequestGate.PerRefresh);
-        var deploy = RunPipelineRules.DeployPipelines(connection.Profile.Deployments);
-        var looks = new PullRequestLooks(connection, [previous, notificationRuns], now, gate);
+        var deploy = DeployPipelines.Of(connection.Profile.Deployments);
+        var looks = new PullRequestLooks(connection, [previous, notificationRuns], now, gate, held);
         var (read, _) = await SelectWithStagesAsync(
             connection,
             async rejected =>
@@ -101,15 +114,16 @@ public static class LoadPipelineRuns
         PipelineRunList? foreground,
         TimeProvider time,
         CancellationToken cancellationToken,
-        Func<PipelineRunSnapshot, bool>? isHidden = null)
+        Func<PipelineRunSnapshot, bool>? isHidden = null,
+        Func<int, (PullRequestSnapshot Pull, DateTimeOffset ReadAt)?>? held = null)
     {
         var me = await connection.GetUserIdAsync(cancellationToken);
         var now = time.GetUtcNow();
         var (completed, _) = await CompletedAsync(connection, me, now, PipelineRunRules.RecentDays, cancellationToken);
-        var deploy = RunPipelineRules.DeployPipelines(connection.Profile.Deployments);
+        var deploy = DeployPipelines.Of(connection.Profile.Deployments);
         // No request for a pull request's state here: only what the app already knows.
         using var gate = new RequestGate(RequestGate.PerRefresh);
-        var looks = new PullRequestLooks(connection, [previous, foreground], now, gate);
+        var looks = new PullRequestLooks(connection, [previous, foreground], now, gate, held);
         var (read, _) = await SelectWithStagesAsync(
             connection,
             rejected => Task.FromResult<IReadOnlyList<PipelineRunSnapshot>>(
@@ -176,13 +190,15 @@ public static class LoadPipelineRuns
         private readonly ActiveConnection _connection;
         private readonly DateTimeOffset _now;
         private readonly RequestGate _gate;
+        private readonly Func<int, (PullRequestSnapshot Pull, DateTimeOffset ReadAt)?>? _held;
         private readonly Dictionary<int, PullRequestLook> _known = [];
         private readonly Dictionary<int, PullRequestLook> _kept = [];
         private int _reads = MaxPullRequestReads;
 
-        public PullRequestLooks(ActiveConnection connection, IEnumerable<PipelineRunList?> earlier, DateTimeOffset now, RequestGate gate)
+        public PullRequestLooks(ActiveConnection connection, IEnumerable<PipelineRunList?> earlier, DateTimeOffset now, RequestGate gate, Func<int, (PullRequestSnapshot Pull, DateTimeOffset ReadAt)?>? held)
         {
             _connection = connection;
+            _held = held;
             _now = now;
             _gate = gate;
             foreach (var look in earlier.SelectMany(l => l?.PullRequests ?? []).OrderBy(e => e.ReadAt))
@@ -205,7 +221,7 @@ public static class LoadPipelineRuns
         public bool IsClosed(int id)
         {
             var known = _kept.GetValueOrDefault(id);
-            if (PullRequestLists.Held(_connection, id) is not { } held)
+            if (_held?.Invoke(id) is not { } held)
             {
                 return known is { State: not PullRequestLookState.Open };
             }
@@ -221,7 +237,7 @@ public static class LoadPipelineRuns
             var reads = new List<int>();
             foreach (var id in failures.Select(r => r.PullRequestId).OfType<int>().Distinct().Take(MaxPullRequests))
             {
-                if (PullRequestLists.Held(_connection, id) is { } held)
+                if (_held?.Invoke(id) is { } held)
                 {
                     if (held.Pull.State is PullRequestState.Completed or PullRequestState.Abandoned)
                     {

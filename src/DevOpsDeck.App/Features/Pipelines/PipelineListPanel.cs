@@ -236,7 +236,7 @@ public sealed partial class PipelineListPanel : ObservableObject, IDisposable
     /// <summary>The pipelines the palette offers Run new for: those shown that are not the profile's deploy pipelines.</summary>
     public IEnumerable<PipelineRowViewModel> RunnableRows()
     {
-        var deploy = RunPipelineRules.DeployPipelines(Connection.Profile.Deployments);
+        var deploy = DeployPipelines.Of(Connection.Profile.Deployments);
         return _visible.Where(r => !deploy.Contains(r.Id));
     }
 

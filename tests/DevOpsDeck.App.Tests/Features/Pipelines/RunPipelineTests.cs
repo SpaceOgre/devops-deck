@@ -376,7 +376,7 @@ public class RunPipelineTests
         var profile = fixtures.Connection.Profile;
 
         // The profile's deploy (51), redeploy (53), app deploy (54) and target (50) pipelines.
-        await Assert.That(RunPipelineRules.DeployPipelines(profile.Deployments)).IsEquivalentTo([50, 51, 53, 54], CollectionOrdering.Any);
+        await Assert.That(DeployPipelines.Of(profile.Deployments)).IsEquivalentTo([50, 51, 53, 54], CollectionOrdering.Any);
 
         // 9131: orders-api Deploy (51).
         await Assert.That(page.StartAction("select-run:9131")).IsTrue();

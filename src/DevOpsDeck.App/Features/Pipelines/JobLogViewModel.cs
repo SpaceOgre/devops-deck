@@ -25,12 +25,6 @@ namespace DevOpsDeck.App.Features.Pipelines;
 /// </summary>
 public sealed partial class JobLogViewModel : ObservableObject, IDisposable
 {
-    /// <summary>
-    /// What one read keeps: the last 100,000 lines of a log, at most 16 MB of them, each cut at 4,000 characters; it
-    /// reads at most 32 MB of a log before asking for its line count and reading only its tail.
-    /// </summary>
-    public static readonly TextTailLimits Limits = new(MaxLines: 100_000, MaxKeptBytes: 16L * 1024 * 1024, MaxLineChars: 4_000, MaxDownloadBytes: 32L * 1024 * 1024);
-
     private readonly IPipelineDetailHost _host;
     private object? _refreshAsk;
     private DateTimeOffset? _readAt;
@@ -240,39 +234,11 @@ public sealed partial class JobLogViewModel : ObservableObject, IDisposable
 
     /// <summary>The line in place of the log: the step has none (it did not run, or was skipped), or nothing is selected.</summary>
     public string? NoLogText => Job is null || Log.IsLoading || Log.Error is not null || Document is not null ? null
-        : Step is null && Job.Job.Steps.Count == 0 ? NoStepsText(Job.Job)
+        : Step is null && Job.Job.Steps.Count == 0 ? LoadJobLog.NoStepsText(Job.Job)
         : Step is null ? "Select a step to see its log."
         : Step.Step.State == StageState.Pending ? $"{Step.Name} has not started, so it has no log yet."
-        : Step.Step.State == StageState.Running ? RunningText(Step.Step, _host.Now)
+        : Step.Step.State == StageState.Running ? LoadJobLog.RunningText(Step.Step, _host.Now)
         : $"{Step.Name} has no log: {PipelineRunRules.JobStateText(Step.Step.State, Step.Step.Result)}, nothing was written.";
-
-    /// <summary>
-    /// The line for a running step without a log. Azure DevOps documents that the agent sends a step's output as a live
-    /// feed while it runs and uploads it as the step's log when the step ends (Pipeline runs, "Result reporting and
-    /// collection"): the documented log call has nothing for it until then, so the line says so rather than "nothing was
-    /// written" (a step running for minutes said that).
-    /// </summary>
-    public static string RunningText(StepSnapshot step, DateTimeOffset now)
-    {
-        ArgumentNullException.ThrowIfNull(step);
-        var started = step.StartTime is { } start
-            ? TimeText.Age(start, now) is "now" ? $"; {step.Name} started just now" : $"; {step.Name} started {TimeText.Age(start, now)} ago"
-            : string.Empty;
-        return $"Azure DevOps gives a step's log when the step has finished{started}.";
-    }
-
-    /// <summary>
-    /// The line for a job without steps: one that has not started or did not run says so (a review finding: it read as
-    /// if the steps were only missing from the timeline); else Open in browser shows its log.
-    /// </summary>
-    public static string NoStepsText(JobSnapshot job)
-    {
-        ArgumentNullException.ThrowIfNull(job);
-        return job.State == StageState.Pending ? $"{job.Name} has not started, so it has no steps or log yet."
-            : job.Result is StageResult.Skipped or StageResult.Canceled && job.StartTime is null
-                ? $"{job.Name} did not run ({PipelineRunRules.JobStateText(job.State, job.Result)}), so it has no steps or log."
-            : "The run's timeline records no step of this job; Open in browser shows its log.";
-    }
 
     /// <summary>
     /// The header above the steps: <c>Integration tests › Search API tests</c>; the job's name alone under the implicit
@@ -635,50 +601,16 @@ public sealed partial class JobLogViewModel : ObservableObject, IDisposable
         var runId = _runId;
         var key = step.Key;
         Log.Start(
-            ct => ReadAsync(connection.Builds, connection.Project, runId, logId, key, ct),
+            ct => LoadJobLog.ReadAsync(connection.Builds, connection.Project, runId, logId, key, ct),
             read =>
             {
-                Note = NoteFor(read.Tail);
+                Note = LoadJobLog.NoteFor(read.Tail);
                 Document = read.Document;
                 FetchedAt = _host.Now;
                 Changed();
             },
             $"Could not load the log of {step.Name}");
         Changed();
-    }
-
-    /// <summary>Reads a log's tail and parses it on the thread pool.</summary>
-    internal static async Task<LogRead> ReadAsync(BuildClient builds, string project, int runId, int logId, string key, CancellationToken cancellationToken)
-    {
-        var tail = await builds.GetLogTailAsync(project, runId, logId, Limits, cancellationToken);
-        var document = await Task.Run(() => LogParser.Parse(key, tail.Lines, tail.FirstLine), cancellationToken);
-        return new LogRead(tail, document);
-    }
-
-    /// <summary>
-    /// What a read left out, in words: <c>The first 12,345 lines are not shown: …</c>; null when it kept the whole log.
-    /// </summary>
-    public static string? NoteFor(TextTail tail)
-    {
-        ArgumentNullException.ThrowIfNull(tail);
-        var parts = new List<string>();
-        if (tail.ReachedDownloadCap)
-        {
-            parts.Add($"The log is longer than the {Limits.MaxDownloadBytes / (1024 * 1024)} MB the app reads, so only part of it is shown.");
-        }
-        else if (tail.LeftOut > 0)
-        {
-            parts.Add($"The first {tail.LeftOut.ToString("N0", CultureInfo.InvariantCulture)} lines are not shown: the app keeps the last "
-                + $"{Limits.MaxLines.ToString("N0", CultureInfo.InvariantCulture)} lines ({Limits.MaxKeptBytes / (1024 * 1024)} MB) of a log.");
-        }
-
-        if (tail.CutLines > 0)
-        {
-            parts.Add($"{tail.CutLines.ToString("N0", CultureInfo.InvariantCulture)} lines longer than "
-                + $"{Limits.MaxLineChars.ToString("N0", CultureInfo.InvariantCulture)} characters are cut.");
-        }
-
-        return parts.Count == 0 ? null : string.Join(" ", parts) + " Open in browser shows the whole log.";
     }
 
     private void Stop()
@@ -720,6 +652,3 @@ public sealed partial class JobLogViewModel : ObservableObject, IDisposable
         RefreshCommand.NotifyCanExecuteChanged();
     }
 }
-
-/// <summary>One read of a log: what the transport kept, and the parsed lines.</summary>
-public sealed record LogRead(TextTail Tail, LogDocument Document);

@@ -212,7 +212,7 @@ public sealed partial class PullRequestChecks : ObservableObject
             ? new CheckLink(
                 c,
                 new Shared.Items.ItemRef(Pipelines.PipelinesFeature.RunItemKind, run.Id.ToString(CultureInfo.InvariantCulture)),
-                OpenPipelineRunInBrowser.Url(_lists.Connection, run.Id),
+                PipelineRunAddress.Url(_lists.Connection, run.Id),
                 $"Opens run {run.Id.ToString(CultureInfo.InvariantCulture)} beside (Shift+Enter: in the browser)")
             {
                 IsNewer = true,

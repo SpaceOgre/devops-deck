@@ -72,10 +72,10 @@ public class JobLogTests
     [Test]
     public async Task The_note_says_what_the_cap_left_out()
     {
-        await Assert.That(JobLogViewModel.NoteFor(new TextTail(["a"], 1, 1, false))).IsNull();
-        await Assert.That(JobLogViewModel.NoteFor(new TextTail(["a"], 12_346, 12_346, false)))
+        await Assert.That(LoadJobLog.NoteFor(new TextTail(["a"], 1, 1, false))).IsNull();
+        await Assert.That(LoadJobLog.NoteFor(new TextTail(["a"], 12_346, 12_346, false)))
             .IsEqualTo("The first 12,345 lines are not shown: the app keeps the last 100,000 lines (16 MB) of a log. Open in browser shows the whole log.");
-        await Assert.That(JobLogViewModel.NoteFor(new TextTail(["a"], 1, 1, false, CutLines: 2))!)
+        await Assert.That(LoadJobLog.NoteFor(new TextTail(["a"], 1, 1, false, CutLines: 2))!)
             .Contains("2 lines longer than 4,000 characters are cut.");
     }
 
@@ -652,7 +652,7 @@ public class JobLogTests
     public async Task A_job_without_steps_says_whether_it_ran(StageState state, StageResult result, string expected)
     {
         var job = new JobSnapshot(Guid.NewGuid(), "Deploy", 1, state, result, null, null, null, null, []);
-        await Assert.That(JobLogViewModel.NoStepsText(job)).IsEqualTo(expected);
+        await Assert.That(LoadJobLog.NoStepsText(job)).IsEqualTo(expected);
     }
 
     private static string Describe(object row) => row switch

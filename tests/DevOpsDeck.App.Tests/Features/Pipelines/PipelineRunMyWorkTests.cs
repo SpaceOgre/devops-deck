@@ -330,7 +330,8 @@ public class PipelineRunMyWorkTests
         using var lease = PullRequestLists.Acquire(fixtures.Connection, test.Services.Sync);
         await lease.Value.WhenLoadedAsync();
 
-        await LoadPipelineRuns.RunAsync(fixtures.Connection, null, fixtures.Time, CancellationToken.None);
+        using var runs = PipelineRunLists.Acquire(fixtures.Connection, test.Services.Sync, test.Services.Settings);
+        await runs.Value.WhenLoadedAsync();
 
         // !4821 is in the lists; !4760 is completed, so no list holds it.
         await Assert.That(fixtures.Requests).DoesNotContain("GET Sample Project/_apis/git/pullrequests/4821?api-version=7.1");
