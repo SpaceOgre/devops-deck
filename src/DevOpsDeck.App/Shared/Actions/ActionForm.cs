@@ -241,15 +241,23 @@ public abstract partial class ActionForm : ObservableObject
     /// <summary>Asks with <paramref name="ask"/>, and again for as long as the send says so (<see cref="AsksAgain"/>).</summary>
     internal async Task<ActionOutcome> AskedAsync(Func<Task<ActionOutcome>> ask)
     {
-        ActionOutcome outcome;
-        do
+        try
         {
-            AsksAgain = false;
-            outcome = await ask();
-        }
-        while (AsksAgain);
+            ActionOutcome outcome;
+            do
+            {
+                AsksAgain = false;
+                outcome = await ask();
+            }
+            while (AsksAgain);
 
-        return outcome;
+            return outcome;
+        }
+        finally
+        {
+            // Sent or not, its dialog does not open again: what it reads and listens to is let go.
+            (this as IDisposable)?.Dispose();
+        }
     }
 
     /// <summary>The dry run of the request shown; only called when <see cref="HasDryRun"/>. Throws <see cref="AdoApiException"/> when refused.</summary>

@@ -322,6 +322,7 @@ public sealed partial class ActionPipeline : ObservableObject
         if (IsBusy)
         {
             ReportBusy();
+            (action.Form as IDisposable)?.Dispose();
             return Task.FromResult(ActionOutcome.Busy);
         }
 
@@ -486,8 +487,6 @@ public sealed partial class ActionPipeline : ObservableObject
 
             if (!confirmed)
             {
-                // A form that still reads something for its dialog stops.
-                (action.Form as IDisposable)?.Dispose();
                 LastResult ??= Kept.Notice();
                 return ActionOutcome.Cancelled;
             }

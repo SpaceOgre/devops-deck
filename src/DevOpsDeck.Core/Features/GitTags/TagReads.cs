@@ -16,7 +16,7 @@ public sealed record BranchCommits(string Tip, IReadOnlyList<TagCommit> Commits,
 /// <summary>What earlier tags started by themselves: what a new one like them starts, as far as is known.</summary>
 /// <param name="Tag">The tag they are of, or null when none of those looked at has a run.</param>
 /// <param name="Runs">The newest run of each pipeline that the push, or another pipeline, started.</param>
-/// <param name="SawDeploy">Whether a pipeline that the profile deploys tags with ran on it, by itself or by hand: only then is it known what is deployed.</param>
+/// <param name="SawDeploy">Whether it started a pipeline that the profile deploys tags with, or any where the profile has none: only then is it known what is deployed.</param>
 /// <param name="Problem">Why the runs could not be read (a safe message), or null.</param>
 public sealed record TagStarts(string? Tag, IReadOnlyList<Build> Runs, bool SawDeploy, string? Problem = null);
 
@@ -130,8 +130,8 @@ public sealed class TagReads(ActiveConnection connection, string repository, Gui
         (await TagsAsync(name, cancellationToken)).FirstOrDefault(t => string.Equals(t.Name, name, StringComparison.Ordinal));
 
     /// <summary>
-    /// What the first of <paramref name="tags"/> that shows it started, directly or through another pipeline. A tag without a
-    /// run of a pipeline that deploys tags (too new, or its runs are deleted) gives way to the next, at most
+    /// What the first of <paramref name="tags"/> that shows it started, directly or through another pipeline. A tag that
+    /// started no pipeline that deploys tags (too new, or its runs are deleted) gives way to the next, at most
     /// <see cref="EarlierTags"/> of them. Never throws for a failed read.
     /// </summary>
     public async Task<TagStarts> StartedByAsync(IReadOnlyList<string> tags, CancellationToken cancellationToken)
@@ -150,10 +150,10 @@ public sealed class TagReads(ActiveConnection connection, string repository, Gui
                 .Where(r => r.Definition is not null
                     && r.Reason is BuildReason.IndividualCI or BuildReason.BatchedCI or BuildReason.BuildCompletion or BuildReason.ResourceTrigger)
                 .GroupBy(r => r.Definition!.Id).Select(g => g.MaxBy(r => r.Id)!).ToList();
-            var sawDeploy = runs.Any(r => r.Definition?.Id is { } id && _tagPipelines.Contains(id));
-            if (sawDeploy || (started.Count > 0 && _tagPipelines.Count == 0))
+            // One started by hand says nothing of what a tag starts: its build may not be done yet.
+            if (started.Any(r => _tagPipelines.Contains(r.Definition!.Id)) || (started.Count > 0 && _tagPipelines.Count == 0))
             {
-                return new(tag, started, sawDeploy);
+                return new(tag, started, true);
             }
 
             first ??= started.Count > 0 ? new(tag, started, false) : null;

@@ -37,7 +37,7 @@ public class VersionTagFormTests
         await Assert.That(form.StartsText).IsEqualTo(
             "Pipelines that start on a new tag will start. v2.8.0 started orders-api Deploy and orders-api CI, which may deploy it to:");
         await Assert.That(form.DeployLines.Select(l => l.Split(':')[0])).IsEquivalentTo(
-            ["orders-api · Test", "orders-api · Prod", "orders-api · Demo"], CollectionOrdering.Matching);
+            ["orders-api · Test", "orders-api · Prod", "orders-api · Demo", "orders-api docs · Test"], CollectionOrdering.Matching);
         await Assert.That(form.DeployLines[1]).IsEqualTo("orders-api · Prod: runs v2.7.1 (run 9119) now, has v2.8.0 queued (run 9131)");
 
         // Production, but newer than what runs there: no name to type. A key alone never presses the button.
@@ -426,7 +426,7 @@ public class VersionTagFormTests
         {
             await Assert.That(open.TagRunReads).IsEqualTo(TagReads.EarlierTags);
             await Assert.That(open.Form.StartsText).EndsWith("started none that Azure DevOps still has. It is not known what it deploys. By the profile it may be:");
-            await Assert.That(open.Form.DeployLines.Select(l => l.Split(':')[0])).IsEquivalentTo(["orders-api · Test", "orders-api · Prod", "orders-api · Demo"]);
+            await Assert.That(open.Form.DeployLines.Select(l => l.Split(':')[0])).IsEquivalentTo(["orders-api · Test", "orders-api · Prod", "orders-api · Demo", "orders-api docs · Test"]);
             await Assert.That((open.Actions.PendingIsDestructive, open.Actions.PendingRequiredName, open.Actions.CanConfirm)).IsEqualTo((true, null, true));
         }
 
@@ -456,6 +456,101 @@ public class VersionTagFormTests
         await Assert.That(open.Form.DeployLines[1]).StartsWith("orders-api · Prod: runs v2.7.0 ");
         await open.ConfirmAsync();
         await Assert.That(open.Writes.Count).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task A_name_typed_where_the_dialog_chose_other_stays_on_another_branch()
+    {
+        using var open = await Opened.OnAsync("v2.9.0");
+        var form = open.Form;
+        form.Branch.Text = "feature/order-notes";
+        await open.SettleAsync();
+        await Assert.That((form.IsOther, form.TagName)).IsEqualTo((true, ""));
+
+        // Typed in the box, a letter at a time.
+        foreach (var length in Enumerable.Range(1, "v2.8.9".Length))
+        {
+            form.OtherName = "v2.8.9"[..length];
+        }
+
+        form.Branch.Text = "main";
+        await open.SettleAsync();
+        await Assert.That((form.IsOther, form.TagName, open.Actions.PendingConfirmText)).IsEqualTo((true, "v2.8.9", "Create v2.8.9"));
+
+        // Nothing typed: the branch's own next version is offered.
+        using var other = await Opened.OnAsync("v2.9.0");
+        other.Form.Branch.Text = "feature/order-notes";
+        await other.SettleAsync();
+        other.Form.Branch.Text = "main";
+        await other.SettleAsync();
+        await Assert.That((other.Form.IsOther, other.Form.TagName)).IsEqualTo((false, "v2.9.0"));
+    }
+
+    [Test]
+    public async Task What_was_said_of_a_commit_or_a_version_goes_when_another_is_chosen()
+    {
+        using (var open = await Opened.OnAsync("v2.9.0"))
+        {
+            open.Fixtures.Capture.AtOnce = Moved;
+            await open.ConfirmAsync();
+            await open.SettleAsync();
+            await Assert.That(open.Actions.PendingWarning).Contains("The button below still puts the tag on 5d1e7a20.");
+
+            // A third commit: neither the one it was said of nor the newest.
+            open.Fixtures.Capture.AtOnce = null;
+            var third = open.Form.Commit.Rows.First(r => r.Id != MainTip[..8] && r.Id != NewTip[..8]);
+            await Assert.That(open.Form.Commit.Choose(third.Id)).IsTrue();
+            await open.SettleAsync();
+            await Assert.That(open.Actions.PendingWarning ?? string.Empty).DoesNotContain("has moved");
+            await Assert.That((open.Form.OffersNewest, open.Form.SummaryText.Contains(third.Id, StringComparison.Ordinal))).IsEqualTo((false, true));
+        }
+
+        using (var open = await Opened.OnAsync("v2.9.0"))
+        {
+            open.Fixtures.Capture.MapBody = (uri, body) => uri.Contains("/build/builds", StringComparison.Ordinal) ? body.Replace("v2.7.1", "v2.7.0", StringComparison.Ordinal) : body;
+            await open.ConfirmAsync();
+            await Assert.That(open.Actions.PendingWarning).Contains("what v2.9.0 deploys");
+            open.Form.Versions.Single(v => v.Name == "v3.0.0").Command.Execute(null);
+            await open.SettleAsync();
+            await Assert.That(open.Form.TagName).IsEqualTo("v3.0.0");
+            await Assert.That(open.Actions.PendingWarning ?? string.Empty).DoesNotContain("v2.9.0");
+        }
+    }
+
+    [Test]
+    public async Task A_deploy_started_by_hand_does_not_say_what_a_tag_starts()
+    {
+        // The newest tag's build still runs, and somebody started the deploy by hand: the tag before it tells.
+        static string ByHand(string uri, string body) => uri.Contains(TagRuns + "v2.8.0", StringComparison.Ordinal)
+            ? body.Replace("individualCI", "manual", StringComparison.Ordinal) : body;
+        using (var open = await Opened.OnAsync("v2.9.0", f =>
+        {
+            f.Capture.MapBody = ByHand;
+            f.Capture.EmptyList = uri => uri.Contains(TagRuns, StringComparison.Ordinal) && !uri.Contains(TagRuns + "v2.8.0", StringComparison.Ordinal);
+        }))
+        {
+            await Assert.That(open.TagRunReads).IsEqualTo(TagReads.EarlierTags);
+            await Assert.That(open.Form.StartsText).Contains("It is not known what it deploys. By the profile it may be:");
+            await Assert.That((open.Actions.PendingIsDestructive, open.Form.DeployLines.Any(l => l.StartsWith("orders-api · Prod", StringComparison.Ordinal)))).IsEqualTo((true, true));
+        }
+    }
+
+    [Test]
+    public async Task A_form_that_was_sent_no_longer_follows_the_next_dialog()
+    {
+        using var open = await Opened.OnAsync("v2.9.0");
+        await open.ConfirmAsync();
+        await Assert.That(open.Actions.LastResult!.Succeeded).IsTrue();
+        await open.Page.WhenLoadedAsync();
+        var told = new List<string?>();
+        open.Form.PropertyChanged += (_, e) => told.Add(e.PropertyName);
+        await Assert.That(open.Page.StartAction(ReleasesViewModel.NewTagAction)).IsTrue();
+        var next = (VersionTagForm)(await open.Actions.WhenConfirmingAsync()).Form!;
+        await next.WhenCheckedAsync();
+        await next.WhenCheckedAsync();
+        next.Fill("version:v 9");
+        next.Fill("version:v2.8.9");
+        await Assert.That(told).IsEmpty();
     }
 
     [Test]

@@ -100,22 +100,25 @@ public static class DeployGuards
         profile.Targets.Where(t => MayDeploy(t, run, profile));
 
     /// <summary>
-    /// The targets a new tag is deployed to: those of the pipelines an earlier tag started (<paramref name="started"/>). Null
-    /// (it is not known what a tag starts): every target the profile deploys tags to, when production is among them.
+    /// The targets a new tag may be deployed to: those of the pipelines an earlier tag started (<paramref name="started"/>),
+    /// and, when they do not tell all (<paramref name="isAll"/> false), every target the profile deploys tags to, when
+    /// production is among them. A parameter that nobody gave and the profile has no default for may have any value.
     /// </summary>
-    public static IReadOnlyList<DeployTarget> TagTargets(IReadOnlyList<DeployRunSnapshot>? started, ConnectionProfile profile)
+    public static IReadOnlyList<DeployTarget> TagTargets(IReadOnlyList<DeployRunSnapshot> started, bool isAll, ConnectionProfile profile)
     {
+        ArgumentNullException.ThrowIfNull(started);
         ArgumentNullException.ThrowIfNull(profile);
-        if (started is not null)
-        {
-            return [.. started.SelectMany(r => TargetsOf(r, profile)).DistinctBy(t => t.Key, StringComparer.OrdinalIgnoreCase)];
-        }
+        bool May(DeployTarget target, int pipeline, IReadOnlyDictionary<string, string> parameters) =>
+            target.Pipelines.Contains(pipeline) && DeploymentRules.MayMeetWhen(target.When, parameters, profile.Deployments?.DefaultsFor(pipeline));
 
-        var all = profile.Targets
-            .Where(t => t.Source == DeploySource.Tag
-                && t.Pipelines.Any(p => DeploymentRules.MeetsWhen(t.When, new Dictionary<string, string>(), profile.Deployments?.DefaultsFor(p))))
-            .ToList();
-        return all.Any(t => profile.IsProduction(t.Environment)) ? all : [];
+        var none = new Dictionary<string, string>();
+        var guessed = isAll ? [] : profile.Targets.Where(t => t.Source == DeploySource.Tag && t.Pipelines.Any(p => May(t, p, none))).ToList();
+        return
+        [
+            .. started.SelectMany(r => profile.Targets.Where(t => May(t, r.DefinitionId, r.Parameters)))
+                .Concat(guessed.Any(t => profile.IsProduction(t.Environment)) ? guessed : [])
+                .DistinctBy(t => t.Key, StringComparer.OrdinalIgnoreCase),
+        ];
     }
 
     /// <summary>

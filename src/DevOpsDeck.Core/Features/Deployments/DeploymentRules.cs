@@ -198,6 +198,21 @@ public static class DeploymentRules
     }
 
     /// <summary>
+    /// Whether a run may meet <paramref name="when"/>, as far as is known: as <see cref="MeetsWhen"/>, but a parameter with
+    /// neither a value nor a default counts as met, as it may have any.
+    /// </summary>
+    public static bool MayMeetWhen(
+        IReadOnlyList<IReadOnlyDictionary<string, string>>? when,
+        IReadOnlyDictionary<string, string> parameters,
+        IReadOnlyDictionary<string, string>? defaults)
+    {
+        ArgumentNullException.ThrowIfNull(parameters);
+        return when is null || when.Any(group => group.All(wanted =>
+            (Find(parameters, wanted.Key) ?? (defaults is null ? null : Find(defaults, wanted.Key))) is not { } value
+            || string.Equals(value.Trim(), wanted.Value.Trim(), StringComparison.OrdinalIgnoreCase)));
+    }
+
+    /// <summary>
     /// The run a redeploy run deployed again: for a run of the profile's redeploy pipeline, its source run parameter as a
     /// build id; null for any other run, or a value that is not a positive id.
     /// </summary>

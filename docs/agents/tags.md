@@ -41,7 +41,7 @@ with a "v" in the code.
 - **Branch**: main and the release branches first (`VersionTagChoices.Order`), then the others. On main the next version
   and the next major one are offered, on a release branch its next patch, by the tags as they are when the dialog opens.
   Any other branch offers none, and a name is typed (**Other…**).
-- **Another branch keeps what the person chose**: a typed name always, a picked version when it is offered there too, a
+- **Another branch keeps what the person chose**: a typed name always (also one typed where the dialog itself chose Other), a picked version when it is offered there too, a
   picked commit when it is on that branch. What does not fit is replaced, and the dialog says what by what. When the branch
   the dialog was opened for is gone, its version stays as a typed name and the field says that there is no such branch.
 - **A name that is odd is allowed**, and said: another form than the profile's (the Releases page will not show it), another
@@ -51,7 +51,7 @@ with a "v" in the code.
 - **Commit**: the branch's newest, or one from the list (50 at a time, searched among those read). What looks like an id, 7 to 40
   digits, means that commit: looked up when it is not among them, it must be on the branch, and it comes first; a title that
   holds the id comes after it and is never highlighted for it. The dialog says when the chosen commit has a tag already, and
-  when it has nothing new since the version before. . The list stands in the place of the fields, the dialog's own
+  when it has nothing new since the version before. The list stands in the place of the fields, the dialog's own
   button uses the commit meanwhile (`TagForm.Review`), and Esc goes back.
 - **Its build** (`CommitBuild.Of`): the newest finished run of **each** pipeline on that commit, a failed one first. Only
   the chosen branch's runs are read, so a commit that was built on another one says "no build of this branch", and that
@@ -59,9 +59,12 @@ with a "v" in the code.
   older run may have failed; there is no request for one commit's runs. A run of a pipeline the profile deploys with is no
   build, unless a push starts that pipeline. A failed or unfinished build is said at the top of the dialog, and never stops anything.
 - **What the tag starts** (`TagReads.StartedByAsync`): the pipelines that the newest version's tag started, by the push or
-  through another pipeline. A tag without a run of a pipeline the profile deploys tags with (too new, or its runs are
-  deleted) gives way to the one before, three at most. When none tells, or the runs cannot be read, every target the profile
-  deploys tags to is listed, if production is among them, and the dialog says that it is not known. Each target is listed with what runs there now, by the guards of
+  through another pipeline. A tag that started no pipeline the profile deploys tags with (too new, or its runs are
+  deleted) gives way to the one before, three at most; a run started by hand does not count, as the tag did not start it.
+  When none tells, or the runs cannot be read, every target the profile
+  deploys tags to is listed, if production is among them, with those of what was seen to start, and the dialog says that it is not known.
+  A target whose `when` names a parameter that the run did not give, and that has no default in the profile, is listed: it may
+  have any value (`DeployGuards.TagTargets`). Each target is listed with what runs there now, by the guards of
   [Ways to deploy](ways-to-deploy.md): production makes the button red, and an older version, or one that cannot be compared,
   needs the environment's name typed.
 
@@ -93,6 +96,8 @@ blocks for good:
 4. The branch still exists and holds the commit.
 5. The branch's newest commit is the one that was shown, when the newest was chosen. If it moved, the dialog opens again:
    its button still means the commit that was chosen, and **Take the newest** is a button beside; the list is read again and the commit is not called the newest. It never moves along.
+
+What the dialog says after it opened again goes when another commit is chosen, or, for the deploys, another version too.
 
 Then the request, then the tag is read: its commit must be the chosen one. The page reads its tags again and selects the
 new version.
