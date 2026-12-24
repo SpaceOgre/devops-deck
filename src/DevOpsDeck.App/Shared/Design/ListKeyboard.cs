@@ -87,7 +87,7 @@ public static class ListKeyboard
                 HandleKey(
                     root,
                     target,
-                    map() with { Side = panes.Side?.Keys, ListHidden = panes.IsListHidden, SideHidden = panes.IsSideHidden, ViewCount = current.Views?.Tabs.Count ?? 0 },
+                    map() with { Side = panes.Side?.Keys, ListHidden = panes.IsListHidden, SideHidden = panes.IsSideHidden, ViewCount = current.Views?.Tabs.Count ?? 0, ProjectChoices = current.ProjectChoices },
                     e);
             },
             RoutingStrategies.Tunnel);

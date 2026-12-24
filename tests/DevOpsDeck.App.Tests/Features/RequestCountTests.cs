@@ -1365,7 +1365,7 @@ public class RequestCountTests
         test.Services.Settings.Update(s => s with { Access = AccessSettings.Of(s).WithRefused([AccessArea.Releases], fixtures.Time.GetUtcNow()) });
         var sent = fixtures.Requests.Count;
         var refused = await contents.ReadAsync(fixtures.Connection, "v2.7.0", "v2.8.0", again: true, CancellationToken.None);
-        await Assert.That((contents.IsLeftOut, refused.Read)).IsEqualTo((true, false));
+        await Assert.That((contents.IsLeftOut(fixtures.Connection), refused.Read)).IsEqualTo((true, false));
         await Assert.That(refused.Problem!).Contains("refused");
         await Assert.That(fixtures.Requests.Count).IsEqualTo(sent);
     }

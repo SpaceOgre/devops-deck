@@ -431,6 +431,11 @@ public sealed partial class ConnectionService : ObservableObject
             _settings.Update(s => s with { Wiki = s.Wiki?.Without(project) });
         }
 
+        if (_settings.Current.MoreAccess is not null)
+        {
+            _settings.Update(s => s with { MoreAccess = s.MoreAccess?.Where(a => a?.ProjectId != project.ProjectId).ToList() is { Count: > 0 } left ? left : null });
+        }
+
         UseOthers([.. _others.Where(p => p.Key != project)]);
         removed.Stored.IsRemoved = true;
         End(project);

@@ -180,7 +180,8 @@ public class ProjectNotificationTests
         var opened = clicks.Selected!.Value;
 
         // The row chosen by itself is what the click asks for: the detail pane shows it, without a tab.
-        await Assert.That(clicks.Click($"kind=review-requested&item={opened.Kind}:{opened.Id}")).IsNull();
+        var project = opened.Project is { } id ? $"&project={id:N}" : string.Empty;
+        await Assert.That(clicks.Click($"kind=review-requested&item={opened.Kind}:{opened.Id}{project}")).IsNull();
         await Assert.That(clicks.Count).IsEqualTo(0);
 
         answer.SetResult();

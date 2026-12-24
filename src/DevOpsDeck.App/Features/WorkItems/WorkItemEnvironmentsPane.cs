@@ -368,7 +368,7 @@ public sealed partial class WorkItemEnvironmentsPane : ObservableObject, IDispos
         var applies = services?.Sync is not null && row?.Snapshot is not null
             && WorkItemEnvironmentsRule.Applies(connection.Profile) && links is { Any: true }
             && WorkItemRules.OtherProjectOf(row.Snapshot, connection.Project) is null;
-        var leftOut = services?.Settings is { } settings && IsLeftOut(settings.Current);
+        var leftOut = services?.Settings is { } settings && IsLeftOut(settings.Current, connection.Key);
         if (!applies || leftOut)
         {
             Clear(isShown: false);
@@ -530,9 +530,9 @@ public sealed partial class WorkItemEnvironmentsPane : ObservableObject, IDispos
         _ => string.Empty,
     };
 
-    private static bool IsLeftOut(Shared.Settings.AppSettings settings) =>
-        DeploymentsFeature.IsLeftOut(settings)
-        || AccessSettings.Of(settings).LeavesOut(AccessSettings.PageKey(ReleasesFeature.PageKey), AccessArea.Releases);
+    private static bool IsLeftOut(Shared.Settings.AppSettings settings, ProjectKey project) =>
+        DeploymentsFeature.IsLeftOut(settings, project)
+        || AccessSettings.Of(settings, project).LeavesOut(AccessSettings.PageKey(ReleasesFeature.PageKey), AccessArea.Releases);
 
     private void AcquireLeases(ActiveConnection connection, SyncEngine sync)
     {
