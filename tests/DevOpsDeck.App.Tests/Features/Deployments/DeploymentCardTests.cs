@@ -91,6 +91,17 @@ public class DeploymentCardTests
     }
 
     [Test]
+    [Arguments(null, "main, 13 Dec failed", "main, 14 Dec is queued")]
+    [Arguments(DeployStop.TimedOut, "main, 13 Dec approval timed out", "main, 14 Dec is queued")]
+    [Arguments(DeployStop.Rejected, "main, 14 Dec is queued", "main, 13 Dec was rejected")]
+    public async Task What_is_queued_comes_after_a_failure_and_before_a_rejection(DeployStop? stop, string first, string second)
+    {
+        var card = Card(State(Run(1, 5, DeployStageState.Succeeded), Run(2, 1, DeployStageState.Failed, stop), Run(3, 0, DeployStageState.Queued)));
+
+        await Assert.That(Lines(card)).IsEquivalentTo([first, second], CollectionOrdering.Matching);
+    }
+
+    [Test]
     public async Task What_runs_comes_before_what_waits_and_the_others_are_counted()
     {
         var card = Card(State(
@@ -108,6 +119,66 @@ public class DeploymentCardTests
 
         await Assert.That(target.Superseded.Count + target.Incoming.Count).IsGreaterThan(0);
         await Assert.That(Lines(Card(target))).Contains(l => l.Contains("waits for approval", StringComparison.Ordinal));
+    }
+
+    [Test]
+    public async Task An_approval_of_mine_is_said_whatever_leads_and_before_the_others()
+    {
+        var target = State(
+            Run(1, 5, DeployStageState.Succeeded), Run(2, 2, DeployStageState.Running), Run(3, 1, DeployStageState.Waiting), Run(4, 1, DeployStageState.Waiting), Run(5, 0, DeployStageState.Queued));
+        var (mine, others) = (Guid.NewGuid(), Guid.NewGuid());
+        target = target with { Incoming = [.. target.Incoming.Select(d => d.RunId switch { 3 => d with { ApprovalId = mine }, 4 => d with { ApprovalId = others }, _ => d })] };
+
+        var card = DeploymentCard.Of(target, _now, id => id == mine ? ApprovalWaitsFor.Me : ApprovalWaitsFor.Others);
+
+        await Assert.That(Lines(card)).IsEquivalentTo(["main, 12 Dec is deploying", "1 more waits for you", "1 more waits for others, 1 more queued"], CollectionOrdering.Matching);
+        await Assert.That(card.Lines.Select(l => l.Tone)).IsEquivalentTo([BadgeTone.Running, BadgeTone.Waiting, BadgeTone.Neutral], CollectionOrdering.Matching);
+        await Assert.That(card.IsWaiting).IsTrue();
+        await Assert.That(Lines(Card(target, ApprovalWaitsFor.Me))).Contains("2 more wait for you");
+
+        await Assert.That(DeploymentCard.Doing([target])!.Text).IsEqualTo("Deploying to Live");
+        await Assert.That(DeploymentCard.AlsoWaits([target])!.Text).IsEqualTo("1 waits for approval");
+        await Assert.That(DeploymentCard.AlsoWaits([State(Run(1, 1, DeployStageState.Waiting))])).IsNull();
+    }
+
+    [Test]
+    public async Task One_that_waits_after_a_newer_one_was_deployed_says_that_it_is_older()
+    {
+        var target = State(Run(1, 5, DeployStageState.Waiting), Run(2, 1, DeployStageState.Succeeded));
+
+        // Without versions, only that it is superseded.
+        var card = Card(target, ApprovalWaitsFor.Me);
+        await Assert.That(Lines(card)).IsEquivalentTo(["main, 9 Dec waits for you", "superseded by main, 13 Dec"], CollectionOrdering.Matching);
+        await Assert.That(card.IsWaiting).IsTrue();
+        await Assert.That(DeploymentCard.Doing([target])!.Text).IsEqualTo("1 waits for approval");
+
+        var older = target.Superseded[0].Deployment with { Label = "v2.7.0", Version = new VersionNumber(2, 7, 0) };
+        var newer = target.Current! with { Label = "v2.8.0", Version = new VersionNumber(2, 8, 0) };
+        var versions = target with { Current = newer, Superseded = [new SupersededDeployment(older, newer)] };
+        await Assert.That(Lines(Card(versions, ApprovalWaitsFor.Me))).IsEquivalentTo(["v2.7.0 waits for you", "older, superseded by v2.8.0"], CollectionOrdering.Matching);
+
+        // Beside something on its way it is counted, never as the next one.
+        var queued = versions with { Incoming = [newer with { RunId = 9, State = DeployStageState.Queued, Label = "v2.9.0", Version = new VersionNumber(2, 9, 0) }] };
+        await Assert.That(Lines(Card(queued, ApprovalWaitsFor.Me))).IsEquivalentTo(["v2.9.0 is queued", "1 superseded waits for you"], CollectionOrdering.Matching);
+        await Assert.That(Card(queued).IsWaiting).IsTrue();
+    }
+
+    [Test]
+    public async Task The_parts_stand_with_the_deployment_they_are_of()
+    {
+        var target = State(Run(1, 5, DeployStageState.Succeeded), Run(2, 1, DeployStageState.Waiting), Run(3, 0, DeployStageState.Failed), Run(4, 2, DeployStageState.Queued));
+        target = target with { Incoming = [.. target.Incoming.Select(d => d.State == DeployStageState.Waiting ? d with { OnlyParts = ["API"] } : d)] };
+
+        await Assert.That(Lines(Card(target))).IsEquivalentTo(["main, 13 Dec waits for approval", "API only", "main, 14 Dec failed", "1 more queued"], CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task What_runs_and_what_comes_both_name_their_commit_when_built_the_same_day()
+    {
+        var card = Card(State(Run(1, 0, DeployStageState.Succeeded, commit: "aaaaaaa"), Run(2, 0, DeployStageState.Waiting, commit: "bbbbbbb")));
+
+        await Assert.That(card.Version).IsEqualTo("main @ aaaaaaa");
+        await Assert.That(card.Lines[0].Label).IsEqualTo("main @ bbbbbbb");
     }
 
     [Test]
@@ -197,5 +268,79 @@ public class DeploymentCardTests
         var open = page.Approvals!.IsOthersOpen;
         await Assert.That(page.FoldSelection(open ? -1 : 1)).IsTrue();
         await Assert.That(page.Approvals.IsOthersOpen).IsEqualTo(!open);
+    }
+
+    [Test]
+    public async Task The_first_choice_stays_through_the_other_form_a_refresh_and_a_new_approval()
+    {
+        // The targets are listed in another order than the environments, so the first card is not the first row.
+        using var fixtures = new DefaultFixtures(withApprovals: false, profile: p => p with { Deployments = p.Deployments! with { Targets = [.. p.Targets.Reverse()] } });
+        using var test = fixtures.Services();
+        using var page = new DeploymentsViewModel(fixtures.Connection, test.Services);
+        page.OnShown();
+        await page.WhenLoadedAsync();
+        await Assert.That(page.Targets.Detail.Selected!.Key).IsEqualTo("search-indexer/Prod");
+
+        page.Targets.ShowsCards = true;
+        await Assert.That(page.Targets.VisibleRows()[0].Key).IsEqualTo("search-indexer/Test");
+        fixtures.Capture.EmptyList = null;
+        page.Refresh();
+        await test.Sync.WhenSettledAsync();
+
+        await Assert.That(page.Approvals!.HasRows).IsTrue();
+        await Assert.That(page.Targets.Detail.Selected?.Key).IsEqualTo("search-indexer/Prod");
+
+        // Until it is gone.
+        page.StartAction("filter:nothing-is-called-this");
+        await Assert.That(page.ShowsApproval).IsTrue();
+    }
+
+    [Test]
+    public async Task The_filter_finds_what_a_card_shows()
+    {
+        using var fixtures = new DefaultFixtures();
+        using var test = fixtures.Services();
+        test.Services.Connection.LoadSaved();
+        using var page = new DeploymentsViewModel(test.Services.Connection.Current!, test.Services);
+        page.OnShown();
+        await page.WhenLoadedAsync();
+
+        page.StartAction("filter:main, 10 Dec");
+        await Assert.That(page.Targets.VisibleRows().Select(r => r.Key)).IsEquivalentTo(["web/Demo"]);
+        page.StartAction("filter:waits for you");
+        await Assert.That(page.Targets.VisibleRows().Select(r => r.Key)).IsEquivalentTo(["orders-api/Test", "web/Prod"]);
+
+        // The words change with the approvals, and the filter follows.
+        page.Targets.WaitsFor = _ => ApprovalWaitsFor.Others;
+        page.Targets.ShowCards();
+        await Assert.That(page.Targets.VisibleRows()).IsEmpty();
+    }
+
+    [Test]
+    public async Task Any_other_move_forgets_the_column_the_arrows_aim_at()
+    {
+        using var fixtures = new DefaultFixtures();
+        using var test = fixtures.Services();
+        test.Services.Connection.LoadSaved();
+        using var page = new DeploymentsViewModel(test.Services.Connection.Current!, test.Services);
+        page.OnShown();
+        await page.WhenLoadedAsync();
+        page.Targets.ShowsCards = true;
+        var others = new (string Name, Action Move, string Then)[]
+        {
+            ("none", () => { }, "web/Demo"),
+            ("a click", () => page.Targets.Detail.Selection.SelectRow(page.Selected!), "web/Test"),
+            ("Left at the edge", () => page.FoldSelection(-1), "web/Test"),
+            ("J and K", () => { page.MoveSelection(1); page.MoveSelection(-1); }, "web/Test"),
+        };
+        foreach (var (name, move, then) in others)
+        {
+            page.StartAction("select-target:orders-api/Demo");
+            page.MoveLine(1);
+            await Assert.That(page.Targets.Detail.Selected!.Key).IsEqualTo("orders-api docs/Test");
+            move();
+            page.MoveLine(1);
+            await Assert.That($"{name}: {page.Targets.Detail.Selected!.Key}").IsEqualTo($"{name}: {then}");
+        }
     }
 }

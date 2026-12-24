@@ -45,7 +45,7 @@ public sealed record DeploymentCardLine(string? Label, string Text, BadgeTone To
 /// <param name="Version">What runs there: <c>v2.7.1</c>, <c>main, 14 Dec</c>, or <c>not known</c>.</param>
 /// <param name="Since">How long ago, with the part note; or what is known instead.</param>
 /// <param name="Lines">The lines under the rule; none on a calm target.</param>
-/// <param name="IsWaiting">Whether something waits for an approval there.</param>
+/// <param name="IsWaiting">Whether anything there waits for an approval, whatever else goes on.</param>
 /// <param name="Share">The share of the running run's stages that are over, 0 to 1; null while nothing runs or it is not known.</param>
 /// <param name="ShareText">The same in words.</param>
 public sealed record DeploymentCard(string Version, string Since, IReadOnlyList<DeploymentCardLine> Lines, bool IsWaiting, double? Share, string? ShareText)
@@ -56,9 +56,11 @@ public sealed record DeploymentCard(string Version, string Since, IReadOnlyList<
 
     public bool HasShare => Share is not null;
 
+    /// <summary>What it shows as text, which the page's filter searches.</summary>
+    public string Shown => string.Join(". ", new[] { $"{Version}, {Since}" }.Concat(Lines.Select(l => l.IsNote ? l.Text : $"{l.Label} {l.Text}")));
+
     /// <summary>The whole card in one sentence, for a screen reader.</summary>
-    public string Spoken => string.Join(
-        ". ", new[] { $"{Version}, {Since}" }.Concat(Lines.Select(l => l.IsNote ? l.Text : $"{l.Label} {l.Text}")).Append(ShareText).Where(t => !string.IsNullOrEmpty(t)));
+    public string Spoken => ShareText is null ? Shown : $"{Shown}. {ShareText}";
 
     /// <summary>The card of <paramref name="target"/> at <paramref name="now"/>.</summary>
     /// <param name="target">The target's state.</param>
@@ -71,7 +73,10 @@ public sealed record DeploymentCard(string Version, string Since, IReadOnlyList<
         ArgumentNullException.ThrowIfNull(waitsFor);
         ApprovalWaitsFor For(Deployment d) => WaitsFor(d, waitsFor);
 
-        var lead = target.Incoming
+        // Those a newer success took out of what is on its way still run or wait: they are said, and called superseded. One
+        // of them leads only when nothing else is on its way.
+        var gone = target.Superseded.Where(s => !s.ByInFlight && target.Incoming.All(i => i.RunId != s.Deployment.RunId)).Select(s => s.Deployment).ToList();
+        var lead = (target.Incoming.Count > 0 ? target.Incoming : gone)
             .OrderBy(d => d.State switch
             {
                 DeployStageState.Running => 0,
@@ -79,45 +84,48 @@ public sealed record DeploymentCard(string Version, string Since, IReadOnlyList<
                 _ => 3,
             })
             .FirstOrDefault();
-
-        // Those a newer success took out of what is on its way still run or wait: they are counted, never dropped. That they
-        // are superseded, and by what, is in the tooltip and the pane.
-        var rest = target.Incoming.Concat(target.Superseded.Select(s => s.Deployment).Where(s => target.Incoming.All(i => i.RunId != s.RunId)))
-            .Where(d => !ReferenceEquals(d, lead))
-            .ToList();
-        Deployment[] shown = [.. new[] { target.Current, lead, target.Failed }.OfType<Deployment>()];
+        var over = lead is null ? null : target.Superseded.FirstOrDefault(s => !s.ByInFlight && s.Deployment.RunId == lead.RunId);
+        Deployment[] shown = [.. new[] { target.Current, lead, target.Failed, over?.By }.OfType<Deployment>()];
 
         var about = new List<DeploymentCardLine>();
         if (lead is not null)
         {
             about.Add(new(Label(lead, shown, now), DeploymentPresenter.CardWords(lead, For(lead)), DeploymentPresenter.InFlightTone(lead)));
+            var its = new[] { lead.PartsNote, over is null ? null : DeploymentPresenter.OlderNote(over, Label(over.By, shown, now)) }.OfType<string>().ToList();
+            if (its.Count > 0)
+            {
+                about.Add(new(null, string.Join(", ", its)));
+            }
         }
 
         if (target.Failed is { } failed)
         {
             var line = new DeploymentCardLine(Label(failed, shown, now), DeploymentPresenter.CardWords(failed, default), DeploymentPresenter.FailedTone(failed));
 
-            // What only stands in line comes after what went wrong; what runs or waits comes before it.
-            about.Insert(lead?.State == DeployStageState.Queued ? 0 : about.Count, line);
+            // What only stands in line comes after what went wrong, but before a decision already taken (rejected, cancelled);
+            // what runs or waits comes before both.
+            about.Insert(lead?.State == DeployStageState.Queued && line.Tone != BadgeTone.Neutral ? 0 : about.Count, line);
         }
 
-        var notes = new List<string>();
-        if (lead?.PartsNote is { } parts)
-        {
-            notes.Add(parts);
-        }
-
-        var more = lead is null ? string.Empty : "more ";
-        notes.AddRange(rest
-            .GroupBy(d => (d.State, d.MayGoTo))
+        var more = target.Incoming.Concat(gone)
+            .Where(d => !ReferenceEquals(d, lead))
+            .GroupBy(d => (d.State, d.MayGoTo, Whose: For(d), IsGone: gone.Contains(d)))
             .OrderBy(g => g.Key.State == DeployStageState.Running ? 0 : g.Key.State == DeployStageState.Waiting ? 1 : 2)
-            .Select(g => $"{Number(g.Count())} {more}{(g.Key.State == DeployStageState.Waiting && g.Count() == 1 ? "waits for approval" : g.Key.State == DeployStageState.Waiting ? "wait for approval" : DeploymentPresenter.InFlightText(g.First()))}"));
+            .ThenBy(g => g.Key.Whose switch { ApprovalWaitsFor.Me => 0, ApprovalWaitsFor.Others => 1, _ => 2 })
+            .ThenBy(g => g.Key.IsGone)
+            .ToLookup(g => g.Key.State == DeployStageState.Waiting && g.Key.Whose == ApprovalWaitsFor.Me, g => MoreText(g.First(), g.Count(), g.Key.Whose, g.Key.IsGone));
+        if (more[true].Any())
+        {
+            about.Add(new(null, string.Join(", ", more[true]), BadgeTone.Waiting));
+        }
+
         var unread = target.UnknownRuns.Count switch
         {
             0 => null,
             1 => "1 run could not be read",
             var n => $"{Number(n)} runs could not be read",
         };
+        var notes = more[false].ToList();
         if (unread is not null && (target.Current ?? target.LastKnown) is not null)
         {
             notes.Add(unread);
@@ -130,10 +138,10 @@ public sealed record DeploymentCard(string Version, string Since, IReadOnlyList<
 
         var running = lead is { State: DeployStageState.Running, RunStages: > 0 } ? lead : null;
         return new DeploymentCard(
-            target.Current is { } current ? Label(current, [current], now) : DeploymentPresenter.CurrentLabel(target),
+            target.Current is { } current ? Label(current, shown, now) : DeploymentPresenter.CurrentLabel(target),
             SinceOf(target, shown, now, isRead, unread),
             about,
-            lead?.State == DeployStageState.Waiting,
+            Waits(target),
             running is null ? null : (double)running.RunStagesDone / running.RunStages,
             running is null ? null : $"{Number(running.RunStagesDone)} of the run's {WordText.Count(running.RunStages, "stage")} done");
     }
@@ -153,9 +161,9 @@ public sealed record DeploymentCard(string Version, string Since, IReadOnlyList<
             return new(null, $"Deploying to {WordText.Join(running)}", BadgeTone.Running);
         }
 
-        if (With(DeployStageState.Waiting) is { Length: > 0 } waiting)
+        if (Waiting(targets) is { } waiting)
         {
-            return new(null, $"{Number(waiting.Length)} {(waiting.Length == 1 ? "waits" : "wait")} for approval", BadgeTone.Waiting);
+            return waiting;
         }
 
         // A rejection and a cancellation are someone's decision: the card says them, the heading does not.
@@ -171,6 +179,30 @@ public sealed record DeploymentCard(string Version, string Since, IReadOnlyList<
         }
 
         return With(DeployStageState.Queued) is { Length: > 0 } queued ? new(null, $"Queued for {WordText.Join(queued)}") : null;
+    }
+
+    /// <summary>How many of the app's environments wait for approval while it deploys, beside <see cref="Doing"/>; else null.</summary>
+    public static DeploymentCardLine? AlsoWaits(IReadOnlyList<TargetDeployments> targets) =>
+        Doing(targets) is { IsRunning: true } ? Waiting(targets) : null;
+
+    private static DeploymentCardLine? Waiting(IReadOnlyList<TargetDeployments> targets) => targets.Count(Waits) switch
+    {
+        0 => null,
+        1 => new(null, "1 waits for approval", BadgeTone.Waiting),
+        var n => new(null, $"{Number(n)} wait for approval", BadgeTone.Waiting),
+    };
+
+    // Also one that a newer success supersedes: it can still be answered.
+    private static bool Waits(TargetDeployments target) =>
+        target.Incoming.Concat(target.Superseded.Select(s => s.Deployment)).Any(d => d.State == DeployStageState.Waiting);
+
+    // "1 more waits for you", "2 more queued", "1 superseded waits for others".
+    private static string MoreText(Deployment deployment, int count, ApprovalWaitsFor whose, bool isGone)
+    {
+        var does = deployment.State != DeployStageState.Waiting ? DeploymentPresenter.InFlightText(deployment)
+            : DeploymentPresenter.CardWords(deployment, whose) is var waits && count == 1 ? waits
+            : $"wait{waits["waits".Length..]}";
+        return $"{Number(count)} {(isGone ? "superseded" : "more")} {does}";
     }
 
     /// <summary>

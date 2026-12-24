@@ -222,4 +222,8 @@ public sealed partial class DeploymentAppGroup(string app, Shared.Lists.IRowSele
     /// <summary>What goes on in the app, beside its name over the cards; null when it is calm.</summary>
     [ObservableProperty]
     public partial DeploymentCardLine? Doing { get; set; }
+
+    /// <summary>How many of its environments wait for approval while it deploys to another; else null.</summary>
+    [ObservableProperty]
+    public partial DeploymentCardLine? AlsoWaits { get; set; }
 }

@@ -31,7 +31,7 @@ One line of cards per app, and one card per target. Each environment has its own
 - **What is on its way**: a deployment that is running, queued or waiting for an approval (`v2.8.0 waits for you`). For a run started elsewhere the app cannot always tell where it goes: then it says `may go to Prod`. While something is deploying, a bar shows how many of the run's stages are done.
 - **What did not deploy**: the last attempt, if it failed, was cancelled, or was rejected at its approval.
 
-A waiting deployment can be **superseded**: something newer has already replaced it, so approving it would be pointless. The pane on the right says so.
+A waiting deployment can be **superseded**: something newer has already replaced it, so approving it would be pointless. The card says so, and the pane on the right says by what.
 
 Left and Right move between an app's environments, Up and Down between apps, and J and K through all of them.
 

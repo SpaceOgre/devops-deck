@@ -30,6 +30,9 @@ public sealed partial class DeploymentsViewModel : ObservableObject, IPageLifecy
     private IRowSelection[] _selections = [];
     private bool _isShown;
 
+    // The approvals were read, so the first row chosen by itself is no longer replaced by one that arrives later.
+    private bool _isChosen;
+
     /// <param name="connection">The connection whose deploy targets it shows (its profile has some).</param>
     /// <param name="services">The app's services.</param>
     /// <param name="panes">The window's pane focus (<c>FeatureContext.Panes</c>); a new one when left out (tests).</param>
@@ -172,7 +175,11 @@ public sealed partial class DeploymentsViewModel : ObservableObject, IPageLifecy
 
     public IPaneLinks? Links => ShowsApproval ? Approvals!.Detail.Links : ShowsTarget ? Targets.Detail.Links : null;
 
-    public object? MoveSelection(int delta) => RowSelection.Move(_selections, delta);
+    public object? MoveSelection(int delta)
+    {
+        Targets.ForgetLine();
+        return RowSelection.Move(_selections, delta);
+    }
 
     /// <summary>
     /// Up and Down among the cards go to the app above or below, in the same column, and from the first app to the approvals;
@@ -188,7 +195,7 @@ public sealed partial class DeploymentsViewModel : ObservableObject, IPageLifecy
         var steps = Targets.StepsToLine(delta);
         return steps == 0 && delta < 0 && _selections.Length > 1 && _selections[0].Count > 0
             ? MoveSelection(-1 - ((IRowSelection)Targets.Detail.Selection).SelectedIndex)
-            : MoveSelection(steps);
+            : RowSelection.Move(_selections, steps);
     }
 
     private bool ShowsCard => Targets.ShowsCards && ShowsTarget;
@@ -324,14 +331,19 @@ public sealed partial class DeploymentsViewModel : ObservableObject, IPageLifecy
         Targets.Dispose();
     }
 
-    // The first row is selected until the user picks one; a selected row that left the lists (the panels then clear
-    // it) is replaced by the first one shown.
+    // The first row is selected, and stays until the user picks another or it leaves the lists (the panels then clear it),
+    // whatever comes before it later or in the other form. Only an approval read after the targets, when the page opens,
+    // still takes the place of a target.
     private void KeepSelection()
     {
-        if (!_selections.Any(s => s.IsPicked))
+        var first = _selections.FirstOrDefault(s => s.Count > 0);
+        var held = _selections.FirstOrDefault(s => s.HasSelection);
+        if (held is null || (!_isChosen && !held.IsPicked && !ReferenceEquals(held, first)))
         {
-            _selections.FirstOrDefault(s => s.Count > 0)?.SelectFirst();
+            first?.SelectFirst();
         }
+
+        _isChosen |= Approvals is null || Approvals.Lists.Source is { HasRefreshed: true } or { LastError: not null };
     }
 
     private void OnRowsChanged(object? sender, EventArgs e) => KeepSelection();

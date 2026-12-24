@@ -29,7 +29,8 @@
             <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="d:DeploymentCardLine">
                     <Panel>
-                        <TextBlock Classes="small muted" Text="{Binding Text}" TextWrapping="Wrap" IsVisible="{Binding IsNote}" />
+                        <TextBlock Classes="small" Classes.muted="{Binding IsNeutral}" Classes.line="{Binding IsWaiting}" Classes.waiting="{Binding IsWaiting}"
+                                   Text="{Binding Text}" TextWrapping="Wrap" IsVisible="{Binding IsNote}" />
                         <WrapPanel ItemSpacing="{StaticResource Space.1}" IsVisible="{Binding IsAbout}">
                             <TextBlock Classes="small line" Classes.failed="{Binding IsFailed}" Classes.running="{Binding IsRunning}" Classes.waiting="{Binding IsWaiting}"
                                        Text="{Binding Label}" TextTrimming="CharacterEllipsis" />

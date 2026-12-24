@@ -40,6 +40,14 @@ public sealed partial class DeploymentTargetPanel : ObservableObject, IDisposabl
         _sync = services.Sync;
         Columns = DeploymentCard.Columns(_connection.Profile);
         Detail = new DeploymentTargetDetailViewModel(connection, services, VisibleRows, () => opener, () => Lists);
+        Detail.Selection.RowPicked += (_, _) => ForgetLine();
+        Detail.Selection.SelectionChanged += (_, _) =>
+        {
+            if (!ReferenceEquals(Detail.Selected, _line.Row))
+            {
+                ForgetLine();
+            }
+        };
     }
 
     /// <summary>Raised after the shown rows changed (a refresh, the filter) and the selection was kept.</summary>
@@ -53,7 +61,7 @@ public sealed partial class DeploymentTargetPanel : ObservableObject, IDisposabl
     /// <summary>One group per app with a target shown, in profile order.</summary>
     public ObservableCollection<DeploymentAppGroup> Groups { get; } = [];
 
-    /// <summary>The text filter: every word in the app, the environment or the current or incoming label, ignoring case.</summary>
+    /// <summary>The text filter: every word in the app, the environment, the labels or what the card says, ignoring case.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsFiltered))]
     public partial string FilterText { get; set; } = string.Empty;
@@ -158,8 +166,20 @@ public sealed partial class DeploymentTargetPanel : ObservableObject, IDisposabl
         return rows.IndexOf(next) - rows.IndexOf(selected);
     }
 
-    /// <summary>Works out every card's words again, without touching the rows or the selection.</summary>
+    /// <summary>Forgets the column Up and Down aim at: any other key or a click chose the card, even the same one.</summary>
+    public void ForgetLine() => _line = default;
+
+    /// <summary>Works out every card's words again; a filter, which matches them, is then applied again.</summary>
     public void ShowCards()
+    {
+        SetCards();
+        if (IsFiltered && _loaded)
+        {
+            AfterChange();
+        }
+    }
+
+    private void SetCards()
     {
         if (Lists is not { } lists)
         {
@@ -222,7 +242,7 @@ public sealed partial class DeploymentTargetPanel : ObservableObject, IDisposabl
         Detail.Dispose();
     }
 
-    /// <summary>Whether <paramref name="row"/> matches the filter <paramref name="text"/>: every word in its app, environment or labels.</summary>
+    /// <summary>Whether <paramref name="row"/> matches the filter <paramref name="text"/>: every word in its app, environment, labels or card (also shown as a row, so the width never changes what matches).</summary>
     public static bool Matches(DeploymentTargetRowViewModel row, string text)
     {
         ArgumentNullException.ThrowIfNull(row);
@@ -231,7 +251,7 @@ public sealed partial class DeploymentTargetPanel : ObservableObject, IDisposabl
             return true;
         }
 
-        var haystack = string.Join(' ', row.App, row.Environment, row.Current, row.Incoming, row.Failed);
+        var haystack = string.Join(' ', row.App, row.Environment, row.Current, row.Incoming, row.Failed, row.Card.Shown);
         return text.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .All(word => haystack.Contains(word, StringComparison.OrdinalIgnoreCase));
     }
@@ -254,7 +274,7 @@ public sealed partial class DeploymentTargetPanel : ObservableObject, IDisposabl
 
         _rows.Keep(all.Select(r => r.Key));
         _all = all;
-        ShowCards();
+        SetCards();
         _loaded = true;
         AfterChange();
     }
@@ -278,7 +298,9 @@ public sealed partial class DeploymentTargetPanel : ObservableObject, IDisposabl
         {
             var rows = shown.Where(r => r.App == group.App).ToList();
             KeyedListDiffer.Apply(group.Rows, rows, r => r.Key);
-            group.Doing = DeploymentCard.Doing([.. rows.Select(r => r.Target).OfType<TargetDeployments>()]);
+            TargetDeployments[] targets = [.. rows.Select(r => r.Target).OfType<TargetDeployments>()];
+            group.Doing = DeploymentCard.Doing(targets);
+            group.AlsoWaits = DeploymentCard.AlsoWaits(targets);
             var unknown = rows.SelectMany(r => r.Target?.UnknownRuns ?? []).DistinctBy(u => u.RunId).ToList();
             group.Note = unknown.Count switch
             {

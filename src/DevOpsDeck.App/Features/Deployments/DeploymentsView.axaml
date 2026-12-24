@@ -92,14 +92,18 @@
                                                 <!-- Cards, one column per environment, when the list holds every column. -->
                                                 <StackPanel IsVisible="{Binding ShowsCards}">
                                                     <c:PriorityRowPanel Margin="{StaticResource Inset.Row}" Spacing="{StaticResource Space.2}">
-                                                        <TextBlock c:PriorityRowPanel.GiveWay="2" c:PriorityRowPanel.Minimum="0" c:PriorityRowPanel.Drops="False"
+                                                        <TextBlock c:PriorityRowPanel.GiveWay="3" c:PriorityRowPanel.Minimum="0" c:PriorityRowPanel.Drops="False"
                                                                    Text="{Binding App}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                                                        <TextBlock c:PriorityRowPanel.GiveWay="1" c:PriorityRowPanel.Minimum="0" c:PriorityRowPanel.Drops="False"
+                                                        <TextBlock c:PriorityRowPanel.GiveWay="2" c:PriorityRowPanel.Minimum="0" c:PriorityRowPanel.Drops="False"
                                                                    Classes="small line" Classes.failed="{Binding Doing.IsFailed, FallbackValue=False}"
                                                                    Classes.running="{Binding Doing.IsRunning, FallbackValue=False}"
                                                                    Classes.waiting="{Binding Doing.IsWaiting, FallbackValue=False}"
                                                                    Text="{Binding Doing.Text}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
                                                                    IsVisible="{Binding Doing, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                                        <!-- Goes when it does not fit whole: the cards say it too. -->
+                                                        <TextBlock x:Name="AlsoWaits" c:PriorityRowPanel.GiveWay="1" Classes="small line waiting"
+                                                                   Text="{Binding AlsoWaits.Text}" VerticalAlignment="Center"
+                                                                   IsVisible="{Binding AlsoWaits, Converter={x:Static ObjectConverters.IsNotNull}}" />
                                                     </c:PriorityRowPanel>
                                                     <ListBox ItemsSource="{Binding Rows}"
                                                              Margin="{StaticResource Inset.RowLine}"

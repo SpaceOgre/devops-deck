@@ -192,6 +192,18 @@ public static class DeploymentPresenter
         return target.Superseded.Count > 0 ? $"{Number(target.Superseded.Count)} superseded" : string.Empty;
     }
 
+    /// <summary>
+    /// What a card says of one that still runs or waits after a newer one was deployed, in the pane's words: <c>older,
+    /// superseded by v2.8.0</c>; without versions to compare not that it is older.
+    /// </summary>
+    /// <param name="superseded">The deployment and what supersedes it.</param>
+    /// <param name="by">What supersedes it, as the card names it.</param>
+    public static string OlderNote(SupersededDeployment superseded, string by)
+    {
+        ArgumentNullException.ThrowIfNull(superseded);
+        return superseded.IsByVersion ? $"older, superseded by {by}" : $"superseded by {by}";
+    }
+
     /// <summary>Why the superseded ones are: a newer version, or only a run queued later (which may have the older code).</summary>
     public static string SupersededReason(TargetDeployments target)
     {
