@@ -130,6 +130,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
         SidePaneWidth = new Shared.Settings.SidePaneWidth(services.Settings);
         Title = $"{AppName} {Version}";
 
+        News = new UpdateNews(this);
+
         services.Connection.Changed += OnConnectionChanged;
         services.Connection.ProjectsChanged += (_, _) => RemovedProjects.Close(this, _recent);
         services.Settings.Changed += OnSettingsChanged;
@@ -143,6 +145,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
     public string Title { get; }
 
     public AppServices Services { get; }
+
+    /// <summary>What the window says of a new version of the app.</summary>
+    public UpdateNews News { get; }
 
     public ObservableCollection<RailItemViewModel> RailTop { get; } = [];
 
@@ -753,6 +758,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
             };
             (page.Placement == RailPlacement.Top ? RailTop : RailBottom).Add(item);
         }
+
+        News.Mark();
     }
 
     /// <summary>For tests: whether a page's view model has been created and is cached.</summary>
@@ -776,6 +783,10 @@ public sealed partial class RailItemViewModel(
 {
     [ObservableProperty]
     public partial bool IsActive { get; set; }
+
+    /// <summary>What there is to see on the page, for a screen reader: with it the button has a dot. Null for nothing.</summary>
+    [ObservableProperty]
+    public partial string? Note { get; set; }
 
     public string Key { get; } = key;
 

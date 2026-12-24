@@ -3,8 +3,8 @@
 How a downloaded version learns of the next one, and what it checks before it trusts it. The root
 [AGENTS.md](../../AGENTS.md) rules apply: read it first.
 
-**What exists now**: the release makes a signed update file, and the app can read and check one. Nothing asks for it yet:
-no request is made, nothing is shown, nothing is installed.
+**What exists now**: a released app looks once a day, tells, downloads and checks. **It installs nothing yet**: the person
+unpacks the file.
 
 ## Rules that bind every change
 
@@ -16,7 +16,14 @@ no request is made, nothing is shown, nothing is installed.
   bring an old mistake back.
 - **The private key** is in GitHub's protected environment and with the owner, nowhere else: never in the repository, a
   log, an argument or a test. Tests and dry runs make a key of their own and throw it away.
-- **The log** holds version numbers and `UpdateResult` or `UpdatePackageResult`, nothing else of the file.
+- **The log** holds version numbers, `UpdateResult` or `UpdatePackageResult`, and the status or kind of a failure: no
+  address, and nothing else of the file.
+- **Only a copy that `release.yml` built looks.** It passes `-p:ReleaseBuild=true`, which `AppVersion.IsRelease` reads.
+  A build from the source, fixture mode, a screenshot and a probe never look, download or are replaced.
+- **Without the Azure DevOps token.** The requests are not part of [its rule](platform.md#azure-devops-client) and never
+  touch it: see [Asking GitHub](#asking-github).
+- **Nothing without a press.** It looks by itself; it downloads when the person presses Download, or by itself once they
+  have turned that on (off at first).
 
 ## The update file
 
@@ -41,8 +48,48 @@ follows is the signed JSON (`UpdateManifest`): the version, one download per pla
 | `UpdateReader` | The file's length, signature and form, then the version and the platform: an `UpdateResult`, and an `Update` only when there is one to install. |
 | `UpdatePackage` | The downloaded zip's size and hash, read from an open stream ([what its caller must do](#from-the-check-to-the-unpacking)). |
 | `UpdatePlatform` | This process's platform, by the zip's name for it. |
+| `UpdateAddresses` | The addresses, and the exact list of what may be asked. |
+| `UpdateClient` | The two requests, with an HTTP client of its own. |
+| `UpdateFolder` | The kept update file and the one download on the disk. |
+| `UpdateService` | When it looks, what is on offer (`UpdateState`), the download, Skip, and what is remembered (`UpdateSettings`). |
 
 A prerelease is offered only to somebody who has one. A version without a download for the platform is no update for it.
+
+## Asking GitHub
+
+| Request | When |
+|---|---|
+| The latest release's `DevOpsDeck.update` | Once a day, 10 s after the window at the earliest, and on Look now |
+| That version's zip | Download |
+
+- Each is a GET with the header `User-Agent: DevOpsDeck` and nothing else about the person or the computer. GitHub answers
+  with a redirect or two, so a look is two or three requests.
+- **The list** (`UpdateAddresses.Allows`): https on its usual port, `github.com` under this repository's releases, and
+  `release-assets.githubusercontent.com`, where GitHub sent its downloads on 2026-12-24. Each redirect is followed by hand
+  and checked first; another host ends the request. When GitHub moves its downloads, looking fails until a new version
+  has the new host: a wider list is not the answer.
+- The web address is used, not the API, whose limit is 60 requests an hour for an address without sign-in. That the
+  web address does not count towards it is assumed.
+- `UpdateClient` makes its own HTTP client and takes no credential, header or address from outside, so the token cannot
+  reach it. An answer is read to one byte past its limit; 30 s of silence end it.
+- The attempt counts as the day's look, also when it failed. A failure is said only when the person pressed Look now.
+- "Latest" is GitHub's: a draft or a prerelease is never offered. Somebody on a prerelease gets the next release.
+
+## What is kept
+
+`AppPaths.UpdatesDirectory`: `%LOCALAPPDATA%/DevOpsDeck/updates` on Windows, `updates` in the data folder elsewhere. It holds
+the signed update file and at most one zip, and only files with those names are ever deleted. A zip is written as `.part`
+and gets its name once its size and hash are right. At the next start both are checked again from the signature on, without
+a request; what is installed since, or no longer passes, is deleted. Skip deletes them too.
+
+## What the person sees
+
+- **Settings › About**: the version on offer with what is new as plain text, one card for what went wrong, the two switches,
+  the version with Look now. A copy that cannot look says why and opens the list of versions instead.
+- **A Mac** is only told: Open in browser, and the person replaces the app.
+- **Once per version** a message at the bottom right (`UpdateNews`), when the app found it by itself. It takes no focus and
+  gives way to an action's result. After that a dot, on Settings in the rail and on About in its menu.
+- `--action update:<state>` shows each with invented data in fixture mode (`UpdateExamples`).
 
 ## From the check to the unpacking
 
@@ -60,7 +107,8 @@ Nothing unpacks yet. The change that does holds to this and tests it.
 
 The form of the file is written by `tools/release/make-update-file.ps1` and read by `UpdateReader`;
 `MakeUpdateFileTests` runs the script and reads what it made. The form of a version is in `UpdateVersion` and in the
-`version` job of `release.yml`; the names of the zips are in that workflow, the script and `UpdateReader`.
+`version` job of `release.yml`; the names of the zips are in that workflow, the script and `UpdateReader`. The repository's
+address is in `UpdateAddresses` alone.
 
 ## In the release
 

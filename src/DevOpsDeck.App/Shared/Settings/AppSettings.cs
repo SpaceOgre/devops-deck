@@ -29,6 +29,7 @@ namespace DevOpsDeck.App.Shared.Settings;
 /// <param name="Pages">The pages and home blocks chosen in Settings › Pages; null (an older file): all on, in the app's order.</param>
 /// <param name="Claude">"Send to Claude"'s route and changed prompt texts; null: the defaults.</param>
 /// <param name="Access">What the signed-in person may not see here, which is left out; null: nothing (read it with <see cref="AccessSettings.Of"/>).</param>
+/// <param name="Updates">Whether the app looks for new versions, and what it knows of them; null (an older file): it looks, once a day.</param>
 /// <param name="ShowTechnicalDetails">
 /// Whether confirm dialogs show the exact request (Settings › General › Advanced); off by default, also in an older file.
 /// </param>
@@ -50,7 +51,8 @@ public sealed record AppSettings(
     bool ShowTechnicalDetails = false,
     LocalCheckoutSettings? LocalCheckouts = null,
     ClaudeSettings? Claude = null,
-    AccessSettings? Access = null)
+    AccessSettings? Access = null,
+    UpdateSettings? Updates = null)
 {
     public static AppSettings Default { get; } = new();
 

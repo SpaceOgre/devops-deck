@@ -1,0 +1,31 @@
+<!-- A new version, once: bottom right, where an action's result shows (which goes first). Made when there is one. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:shell="using:DevOpsDeck.App.Shell"
+             x:Class="DevOpsDeck.App.Shell.UpdateMessageView"
+             x:DataType="shell:UpdateNews">
+    <Border Margin="{StaticResource Inset.4}"
+            MaxWidth="{StaticResource Size.Dialog}"
+            Padding="{StaticResource Inset.Panel}"
+            Background="{DynamicResource Surface.Raised}"
+            BorderBrush="{DynamicResource Border.Default}"
+            BorderThickness="{StaticResource Edge.All}"
+            CornerRadius="{StaticResource Radius.Large}"
+            BoxShadow="{StaticResource Shadow.Overlay}"
+            AutomationProperties.LiveSetting="Polite"
+            AutomationProperties.Name="{Binding Message.Title, FallbackValue={x:Null}}">
+        <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="{StaticResource Space.3}">
+            <c:GlyphIcon Data="{StaticResource Icon.Download}" Foreground="{DynamicResource Accent}" VerticalAlignment="Center" />
+            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                <TextBlock Classes="title" Text="{Binding Message.Title, FallbackValue={x:Null}}" TextWrapping="Wrap" />
+                <TextBlock Classes="small muted" Text="{Binding Message.Detail, FallbackValue={x:Null}}" TextWrapping="Wrap" />
+            </StackPanel>
+            <Button Grid.Column="2" Content="What is new" Command="{Binding ShowNewCommand}" VerticalAlignment="Center" />
+            <Button Grid.Column="3" Classes="ghost icon" Command="{Binding DismissCommand}" VerticalAlignment="Center"
+                    ToolTip.Tip="Dismiss" AutomationProperties.Name="Dismiss">
+                <c:GlyphIcon Data="{StaticResource Icon.Close}" />
+            </Button>
+        </Grid>
+    </Border>
+</UserControl>

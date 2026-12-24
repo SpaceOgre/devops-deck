@@ -32,7 +32,7 @@ public enum SettingsTab
     /// <summary>Where "Send to Claude" opens, and its prompt texts.</summary>
     Claude,
 
-    /// <summary>The version, the folders and the log.</summary>
+    /// <summary>The version and its updates, the folders and the log.</summary>
     About,
 }
 
@@ -318,6 +318,12 @@ public sealed partial class SettingsViewModel : ObservableObject, IActionPage, I
             return Profile.StartAction(name);
         }
 
+        if (name.StartsWith(UpdateExamples.ActionPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            Tab = SettingsTab.About;
+            return About.StartAction(name);
+        }
+
         if (After(name, NotificationsActionPrefix) is { } notify)
         {
             return OnOff(notify, on => Notifications.IsOn = on);
@@ -373,6 +379,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IActionPage, I
         LocalFolders.Dispose();
         Connection.Dispose();
         Notifications.Dispose();
+        About.Dispose();
         _services.Settings.Changed -= OnSettingsChanged;
         _services.Connection.PropertyChanged -= OnConnectionChanged;
     }

@@ -20,6 +20,10 @@
          Ours stay in obj/ for diagnosing a crash; the native packages' ones are removed below. -->
     <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
   </PropertyGroup>
+  <ItemGroup Condition="'$(ReleaseBuild)' == 'true'">
+    <!-- Set by .github/workflows/release.yml only: this copy looks for updates (AppVersion.IsRelease). -->
+    <AssemblyMetadata Include="ReleaseBuild" Value="true" />
+  </ItemGroup>
   <Target Name="RemoveNativeSymbolsFromPublish" AfterTargets="ComputeResolvedFilesToPublishList">
     <ItemGroup>
       <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Extension)' == '.pdb'" />

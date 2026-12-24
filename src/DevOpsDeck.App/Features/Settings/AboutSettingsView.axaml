@@ -9,9 +9,58 @@
         <c:ReadableWidth MaxContentWidth="{StaticResource Size.SettingsPage.Max}">
             <StackPanel Margin="{StaticResource Inset.6}" Spacing="{StaticResource Space.6}">
                 <TextBlock Classes="heading" Text="About" AutomationProperties.HeadingLevel="1" />
-                <c:SettingCard>
-                    <c:SettingRow Title="Version">
-                        <SelectableTextBlock Classes="mono" Text="{Binding Version, Mode=OneTime}" />
+
+                <!-- The version on offer. One main button; what is new is plain text. -->
+                <c:SettingCard BorderBrush="{DynamicResource Accent}" IsVisible="{Binding Updates.HasOffer}">
+                    <c:SettingRow Title="{Binding Updates.OfferTitle}" Description="{Binding Updates.OfferDetail}">
+                        <WrapPanel ItemSpacing="{StaticResource Space.2}" LineSpacing="{StaticResource Space.2}">
+                            <Button Content="Skip this version" Command="{Binding Updates.SkipCommand}" IsVisible="{Binding Updates.CanSkip}" />
+                            <Button Classes="primary" Content="Download" Command="{Binding Updates.DownloadCommand}" IsVisible="{Binding Updates.CanDownload}" />
+                            <Button Content="Stop" Command="{Binding Updates.StopCommand}" IsVisible="{Binding Updates.CanStop}"
+                                    AutomationProperties.Name="Stop the download" />
+                            <Button Classes="primary" Content="Open the folder" Command="{Binding Updates.OpenFolderCommand}" IsVisible="{Binding Updates.CanOpenFolder}" />
+                            <Button Classes="primary" Content="Open in browser" Command="{Binding Updates.OpenPageCommand}" IsVisible="{Binding Updates.CanFetch}" />
+                        </WrapPanel>
+                    </c:SettingRow>
+                    <StackPanel Margin="{StaticResource Inset.Panel}" Spacing="{StaticResource Space.1}">
+                        <TextBlock Classes="title" Text="What is new" IsVisible="{Binding Updates.HasNew}" />
+                        <ItemsControl ItemsSource="{Binding Updates.New}" IsVisible="{Binding Updates.HasNew}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="x:String">
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.2}">
+                                        <TextBlock Text="•" />
+                                        <TextBlock Grid.Column="1" Text="{Binding}" TextWrapping="Wrap" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Button Classes="ghost link" Margin="{StaticResource Inset.FlushButton}" HorizontalAlignment="Left" Content="{Binding Updates.EverythingText}" Command="{Binding Updates.OpenPageCommand}"
+                                ToolTip.Tip="Open its page on GitHub in the browser" />
+                    </StackPanel>
+                </c:SettingCard>
+
+                <c:SettingCard IsVisible="{Binding Updates.HasProblem}">
+                    <c:SettingRow Title="{Binding Updates.ProblemTitle}" Description="{Binding Updates.ProblemDetail}">
+                        <c:SettingRow.Leading>
+                            <c:StatusDot Status="Waiting" ShowGlyph="True" />
+                        </c:SettingRow.Leading>
+                        <Button Content="Open in browser" Command="{Binding Updates.OpenPageCommand}" IsVisible="{Binding Updates.ProblemHasPage}" />
+                    </c:SettingRow>
+                </c:SettingCard>
+
+                <c:SettingCard Title="Updates">
+                    <c:SettingRow Title="Look for new versions" Description="{x:Static s:UpdatesViewModel.LookNote}" IsVisible="{Binding Updates.CanLook}">
+                        <c:Switch IsChecked="{Binding Updates.Looks}" />
+                    </c:SettingRow>
+                    <c:SettingRow Title="Download them by itself" Description="Downloaded and checked, never installed" IsVisible="{Binding Updates.CanDownloadByItself}">
+                        <c:Switch IsChecked="{Binding Updates.DownloadsByItself}" />
+                    </c:SettingRow>
+                    <c:SettingRow Title="{Binding Updates.VersionTitle}" Description="{Binding Updates.VersionNote}">
+                        <Panel>
+                            <Button Content="Look now" Command="{Binding Updates.LookNowCommand}" IsVisible="{Binding Updates.CanLook}" />
+                            <Button Content="See versions" Command="{Binding Updates.OpenVersionsCommand}" IsVisible="{Binding !Updates.CanLook}"
+                                    ToolTip.Tip="Open the versions on GitHub in the browser" />
+                        </Panel>
                     </c:SettingRow>
                 </c:SettingCard>
 

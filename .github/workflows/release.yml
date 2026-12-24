@@ -114,8 +114,9 @@ jobs:
       - name: Test
         run: dotnet test --solution DevOpsDeck.slnx -c Release --no-build
 
+      # ReleaseBuild marks the copy as one that looks for updates; a build from the source never does.
       - name: Publish (Native AOT)
-        run: dotnet publish src/DevOpsDeck.App -c Release -r win-x64 -o publish/win-x64 -p:Version=${{ env.VERSION }}
+        run: dotnet publish src/DevOpsDeck.App -c Release -r win-x64 -o publish/win-x64 -p:Version=${{ env.VERSION }} -p:ReleaseBuild=true
 
       - name: Startup smoke test
         shell: pwsh
@@ -195,7 +196,7 @@ jobs:
         run: dotnet restore DevOpsDeck.slnx
 
       - name: Publish (Native AOT)
-        run: dotnet publish src/DevOpsDeck.App -c Release -r osx-arm64 -o publish/osx-arm64 -p:Version=${{ env.VERSION }}
+        run: dotnet publish src/DevOpsDeck.App -c Release -r osx-arm64 -o publish/osx-arm64 -p:Version=${{ env.VERSION }} -p:ReleaseBuild=true
 
       # Not a gate: CI has never started the app on a macOS runner, so a failure here is reported, not fatal.
       - name: Startup smoke test

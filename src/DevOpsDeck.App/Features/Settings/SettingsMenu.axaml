@@ -24,5 +24,6 @@
     <c:SideMenuItem Title="Claude" Icon="{StaticResource Icon.Spark}" IsSelected="{Binding IsClaudeTab}"
                     Command="{Binding SelectTabCommand}" CommandParameter="claude" />
     <c:SideMenuItem Title="About" Icon="{StaticResource Icon.Info}" IsSelected="{Binding IsAboutTab}"
+                    HasNews="{Binding About.Updates.HasOffer}" AutomationProperties.HelpText="{Binding About.Updates.Note}"
                     Command="{Binding SelectTabCommand}" CommandParameter="about" Margin="{StaticResource Inset.MenuGap}" />
 </c:SideMenu>

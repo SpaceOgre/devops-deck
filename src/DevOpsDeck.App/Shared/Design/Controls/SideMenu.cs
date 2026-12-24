@@ -53,11 +53,14 @@ public class SideMenu : TabBar
     internal void OnSelectedChanged() => KeyboardNavigation.SetTabOnceActiveElement(this, Selected);
 }
 
-/// <summary>One page of a <see cref="SideMenu"/>: its icon and title.</summary>
+/// <summary>One page of a <see cref="SideMenu"/>: its icon and title, and a dot while there is news on it.</summary>
 public class SideMenuItem : TabBarItem
 {
     public static readonly StyledProperty<Geometry?> IconProperty =
         AvaloniaProperty.Register<SideMenuItem, Geometry?>(nameof(Icon));
+
+    public static readonly StyledProperty<bool> HasNewsProperty =
+        AvaloniaProperty.Register<SideMenuItem, bool>(nameof(HasNews));
 
     static SideMenuItem()
     {
@@ -68,6 +71,13 @@ public class SideMenuItem : TabBarItem
     {
         get => GetValue(IconProperty);
         set => SetValue(IconProperty, value);
+    }
+
+    /// <summary>Whether the dot shows; say what it means in <c>AutomationProperties.HelpText</c>.</summary>
+    public bool HasNews
+    {
+        get => GetValue(HasNewsProperty);
+        set => SetValue(HasNewsProperty, value);
     }
 
     protected override AutomationPeer OnCreateAutomationPeer() => new TabBarItemAutomationPeer(this, AutomationControlType.ListItem);

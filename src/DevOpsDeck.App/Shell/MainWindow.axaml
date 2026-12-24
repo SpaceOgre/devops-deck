@@ -30,8 +30,13 @@
                     Command="{Binding Navigate}"
                     CommandParameter="{Binding Key}"
                     ToolTip.Tip="{Binding ToolTip}"
-                    AutomationProperties.Name="{Binding Title}">
-                <c:GlyphIcon Data="{Binding IconKey, Converter={x:Static design:ResourceGeometryConverter.Instance}}" />
+                    AutomationProperties.Name="{Binding Title}"
+                    AutomationProperties.HelpText="{Binding Note}">
+                <Panel>
+                    <c:GlyphIcon Data="{Binding IconKey, Converter={x:Static design:ResourceGeometryConverter.Instance}}" />
+                    <Ellipse Classes="news" HorizontalAlignment="Right" VerticalAlignment="Top"
+                             IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                </Panel>
             </Button>
         </DataTemplate>
         <ItemsPanelTemplate x:Key="RailPanel">
@@ -81,6 +86,21 @@
                           MinWidth="{StaticResource Size.Splitter}" IsVisible="False" />
             <side:SidePaneView x:Name="Side" Grid.Column="3" Grid.RowSpan="2" DataContext="{Binding SidePane}" IsVisible="False" />
         </Grid>
+
+        <!-- A new version of the app, once; an action's result comes in its place. -->
+        <ContentControl Name="UpdateMessage" Content="{Binding News.Message}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Focusable="False">
+            <ContentControl.IsVisible>
+                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                    <Binding Path="!Services.Actions.IsSending" />
+                    <Binding Path="!Services.Actions.HasResult" />
+                </MultiBinding>
+            </ContentControl.IsVisible>
+            <ContentControl.ContentTemplate>
+                <DataTemplate x:DataType="shell:UpdateMessage">
+                    <shell:UpdateMessageView DataContext="{Binding $parent[shell:MainWindow].((shell:MainWindowViewModel)DataContext).News}" />
+                </DataTemplate>
+            </ContentControl.ContentTemplate>
+        </ContentControl>
 
         <shell:PaletteView DataContext="{Binding Palette}" IsVisible="{Binding IsOpen}" />
 

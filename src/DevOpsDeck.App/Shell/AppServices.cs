@@ -13,6 +13,7 @@ using DevOpsDeck.App.Shared.People;
 using DevOpsDeck.App.Shared.Secrets;
 using DevOpsDeck.App.Shared.Settings;
 using DevOpsDeck.App.Shared.Sync;
+using DevOpsDeck.App.Shared.Updates;
 
 namespace DevOpsDeck.App.Shell;
 
@@ -188,6 +189,17 @@ public sealed class AppServices
 
     /// <summary>The files marked viewed in pull requests (in <c>snapshots.db</c> in the app; in memory by default).</summary>
     public IViewedFileStore ViewedFiles { get; init; } = new InMemoryViewedFileStore();
+
+    /// <summary>New versions of the app. Without one given (tests) it is a copy built from the source, which never looks.</summary>
+    internal UpdateService Updates
+    {
+        get => field ??= CreateUpdates(Settings, Paths, UpdateClient.Offline(Time), isRelease: false, Time, Log);
+        init;
+    }
+
+    /// <summary>The updates of this copy of the app.</summary>
+    internal static UpdateService CreateUpdates(SettingsStore settings, AppPaths paths, UpdateClient client, bool isRelease, TimeProvider time, IAppLog log) =>
+        new(settings, new UpdateFolder(paths.UpdatesDirectory), client, UpdateKey.OfApp, AppVersion.Current, isRelease, UpdatePlatform.Current, time, log);
 
     /// <summary>
     /// Fixture mode (<c>--fixtures</c>): answers come from files, the token lives in memory and the data folder
