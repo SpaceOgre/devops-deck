@@ -1,4 +1,5 @@
 using System.Globalization;
+using DevOpsDeck.App.Features.GitTags;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Shared.Lists;
@@ -60,6 +61,7 @@ public sealed class PipelineRunItemTab : ItemTab<Snapshot<PipelineRunSnapshot>>,
             IsPaneFocused = panes is null ? null : () => panes.Side?.HasFocus(Ref) ?? panes.IsSideFocused,
             Claude = services.Claude,
             DeployTargets = services.DeployTargets,
+            Top = { Tagging = TagContext.For(services, connection) },
         };
         PropertyChanged += (_, e) =>
         {

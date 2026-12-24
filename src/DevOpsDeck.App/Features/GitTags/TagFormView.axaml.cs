@@ -14,6 +14,9 @@ public partial class TagFormView : UserControl
     /// <summary>The control the name is chosen or typed in.</summary>
     public static readonly StyledProperty<Control?> NameFieldProperty = AvaloniaProperty.Register<TagFormView, Control?>(nameof(NameField));
 
+    /// <summary>The control the repository is chosen in; null where it is given.</summary>
+    public static readonly StyledProperty<Control?> RepositoryFieldProperty = AvaloniaProperty.Register<TagFormView, Control?>(nameof(RepositoryField));
+
     public TagFormView()
     {
         InitializeComponent();
@@ -31,6 +34,12 @@ public partial class TagFormView : UserControl
     {
         get => GetValue(NameLabelProperty);
         set => SetValue(NameLabelProperty, value);
+    }
+
+    public Control? RepositoryField
+    {
+        get => GetValue(RepositoryFieldProperty);
+        set => SetValue(RepositoryFieldProperty, value);
     }
 
     public Control? NameField

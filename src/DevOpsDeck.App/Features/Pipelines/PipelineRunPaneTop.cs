@@ -2,7 +2,9 @@ using System.ComponentModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using DevOpsDeck.App.Features.GitTags;
 using DevOpsDeck.App.Shared.Actions;
+using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Lists;
 using DevOpsDeck.App.Shared.Panes;
 
@@ -24,6 +26,17 @@ public sealed partial class PipelineRunPaneTop : ObservableObject
     }
 
     private PipelineRunSnapshot? Run => _pane.Selected?.Snapshot;
+
+    /// <summary>What "New tag…" opens its dialog with; null: a pane built alone, which opens none.</summary>
+    public TagContext? Tagging { get; set; }
+
+    /// <summary>New tag…: the commit it built, on its branch.</summary>
+    public BoundAction? NewTag { get; private set; }
+
+    /// <summary>Adds "New tag…" to the pane's actions.</summary>
+    internal void AddNewTag(BoundActions<PipelineRunSnapshot> actions, Func<ActiveConnection> connection) =>
+        NewTag = actions.Add(PipelineActions.NewTag, TagPipelineRun.Check, async run =>
+            Tagging is { } tagging ? await NewGitTag.CreateAsync(tagging, connection(), TagPipelineRun.StartOf(run)) : null);
 
     /// <summary>
     /// The latest read of the run, its list or its stages failed, or it is still going and much older than its list: the time
@@ -60,6 +73,7 @@ public sealed partial class PipelineRunPaneTop : ObservableObject
     public IReadOnlyList<MenuEntry> More => Run is null ? [] :
     [
         .. _pane.CanSendToClaude ? [new MenuEntry("Send to Claude…", _pane.SendToClaudeCommand) { Name = PipelineRunDetailViewModel.SendToClaudeAction }] : Array.Empty<MenuEntry>(),
+        MenuEntry.For(NewTag!),
         MenuEntry.For(_pane.CopyIdAction),
         MenuEntry.For(_pane.CopyLinkAction),
         MenuEntry.For(_pane.OpenAction),

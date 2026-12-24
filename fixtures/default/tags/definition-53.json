@@ -1,0 +1,13 @@
+{
+  "id": 53,
+  "name": "orders-api Redeploy",
+  "path": "\\Deploy",
+  "queueStatus": "enabled",
+  "repository": {
+    "id": "5a3c1e00-0000-4000-8000-000000000501",
+    "name": "orders-api",
+    "type": "TfsGit",
+    "defaultBranch": "refs/heads/main"
+  },
+  "variables": {}
+}

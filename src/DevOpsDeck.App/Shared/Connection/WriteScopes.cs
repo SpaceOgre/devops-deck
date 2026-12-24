@@ -13,7 +13,11 @@ namespace DevOpsDeck.App.Shared.Connection;
 /// Whether such a success is kept all the same, as uncertain about the scope: it still shows that the token can do this
 /// (answering an approval).
 /// </param>
-public sealed record WriteScope(TokenScope Scope, string What, bool ProvesOnSuccess = true, bool KeepsSuccess = false);
+/// <param name="Reads401AsRefused">
+/// Whether a 401 counts as refused too: only for a write that is sent right after reads with the same token worked, so that it
+/// cannot be the token itself.
+/// </param>
+public sealed record WriteScope(TokenScope Scope, string What, bool ProvesOnSuccess = true, bool KeepsSuccess = false, bool Reads401AsRefused = false);
 
 /// <summary>
 /// The one compiled table of which scope each write needs, by the action's name (<c>ActionRequest.Name</c>). A new write
@@ -51,7 +55,7 @@ public static class WriteScopes
         }
 
         yield return ("create-git-tag", new(code, "you created a tag"));
-        yield return ("create-git-tag-message", new(TokenScopes.TagMessages, "you created a tag with a message"));
+        yield return ("create-git-tag-message", new(TokenScopes.TagMessages, "you created a tag with a message", Reads401AsRefused: true));
         yield return ("Re-queue a check", new(code, "you re-queued a check"));
         yield return ("Make a check optional", new(code, "you made a check optional"));
         yield return ("make-priority", new(code, "you changed a merge queue priority"));

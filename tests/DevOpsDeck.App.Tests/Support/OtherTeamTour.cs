@@ -61,6 +61,8 @@ internal static class OtherTeamTour
         new("the dialog that votes", "pullrequests", "select-pull-request:6102", "approve") { OverThePage = true },
         new("the dialog that sets auto-complete, which asks how to merge", "pullrequests", "select-pull-request:6101", "autocomplete") { OverThePage = true },
         new("the dialog of a new run", "pipelines", "view:pipelines", "run-pipeline:61") { OverThePage = true },
+        new("the dialog that tags the commit of a run", "pipelines", "view:runs", "scope:everyone", "select-run:6202", "new-tag") { OverThePage = true },
+        new("the dialog of a new tag", "wiki", "palette:New tag", "palette-enter", "name:ship/2026.50", "repository:ledger-service") { OverThePage = true },
         new("the text for Claude", "sprints", "view:sprints", "select-work-item:6020", "send-to-claude") { OverThePage = true },
         new("the palette", "sprints", "palette-level:all") { OverThePage = true },
         new("wiki", "wiki", "open-page:/Ledger/Rounding"),

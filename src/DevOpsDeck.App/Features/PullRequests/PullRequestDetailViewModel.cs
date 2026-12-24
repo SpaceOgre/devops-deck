@@ -187,6 +187,7 @@ public sealed partial class PullRequestDetailViewModel : ObservableObject, IPane
             OpenTags(null);
             return Task.FromResult<ActionRequest?>(null);
         });
+        Top.AddNewTag(_bound, () => _lists.Connection);
         OpenAction = _bound.Add(PullRequestActions.Open, null, pr => OpenInBrowser.Create(_lists.Connection, pr, _launcher));
         CopyIdAction = _bound.Add(PullRequestActions.CopyId, null, pr => CopyPullRequest.Id(pr, _clipboard));
         CopyLinkAction = _bound.Add(PullRequestActions.CopyLink, null, pr => CopyPullRequest.Link(_lists.Connection, pr, _clipboard));

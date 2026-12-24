@@ -22,24 +22,21 @@ public sealed record NewTag(string Name, string CommitId, string Message)
     public bool HasMessage => Message.Length > 0;
 }
 
-/// <summary>How creating a tag ended.</summary>
-public enum TagEnd
+/// <summary>What became of a tag, in words.</summary>
+public closed record TagOutcome(string Text)
 {
     /// <summary>It is there, on the chosen commit.</summary>
-    Created,
+    public sealed record Created(string Text) : TagOutcome(Text);
 
-    /// <summary>Azure DevOps refused it, and nothing was created.</summary>
-    Refused,
+    /// <summary>It was refused, and nothing was created. <paramref name="Error"/> is null when the answer was not an error.</summary>
+    public sealed record Refused(string Text, AdoApiException? Error = null) : TagOutcome(Text);
 
-    /// <summary>It refused a tag with a message, most likely for the token's scope: one without may be allowed.</summary>
-    MessageRefused,
+    /// <summary>A tag with a message was refused, most likely for the token's scope: one without may be allowed.</summary>
+    public sealed record MessageRefused(string Text, AdoApiException Error) : TagOutcome(Text);
 
-    /// <summary>Something else is there, or it is not known what is.</summary>
-    Unsure,
+    /// <summary>Something else is there, or it is not known what is. <paramref name="Error"/> is null when no error came.</summary>
+    public sealed record Unsure(string Text, AdoApiException? Error = null) : TagOutcome(Text);
 }
-
-/// <summary>What became of a tag, in words.</summary>
-public sealed record TagOutcome(TagEnd End, string Text, AdoApiException? Error = null);
 
 /// <summary>
 /// Creates a tag: one request, never sent a second time, then the tag is read to say what is there. It never moves, replaces
@@ -87,7 +84,7 @@ public static class CreateGitTag
             }
             else if (await connection.Git.CreateTagAsync(connection.Project, reads.Repository, tag.Name, tag.CommitId, cancellationToken) is { Success: not true } refused)
             {
-                return await RefusedAsync(reads, tag, new(TagEnd.Refused, $"{tag.Name} was not created. {Words(refused.UpdateStatus)}"));
+                return await RefusedAsync(reads, tag, new TagOutcome.Refused($"{tag.Name} was not created. {Words(refused.UpdateStatus)}"));
             }
         }
         catch (AdoApiException ex) when (!ex.WriteMayHaveArrived)
@@ -122,19 +119,18 @@ public static class CreateGitTag
         if (IsPermission(error))
         {
             // Without the error: it says nothing about the token's scope.
-            return new(TagEnd.Refused, $"{tag.Name} was not created. {PermissionText}");
+            return new TagOutcome.Refused($"{tag.Name} was not created. {PermissionText}");
         }
 
-        // A 401 is a token that is not accepted at all: nothing about a scope.
-        if (tag.HasMessage && error.Kind == AdoErrorKind.Forbidden)
+        // A 401 too: the dialog read with this token right before, so it is accepted, and only the scope is left.
+        if (tag.HasMessage && error.Kind is (AdoErrorKind.Forbidden or AdoErrorKind.Unauthorized))
         {
-            return new(
-                TagEnd.MessageRefused,
+            return new TagOutcome.MessageRefused(
                 $"{tag.Name} was not created. Azure DevOps refused a tag with a message and did not say why: most likely the token lacks the scope {TokenScopes.TagMessages.Label}. Without the message {TokenScopes.Code.Label} is enough.",
                 error);
         }
 
-        return new(TagEnd.Refused, $"{tag.Name} was not created. {error.Message}", error);
+        return new TagOutcome.Refused($"{tag.Name} was not created. {error.Message}", error);
     }
 
     // A refusal does not always say why; that the name was taken meanwhile is seen by looking.
@@ -143,7 +139,7 @@ public static class CreateGitTag
         try
         {
             return await reads.CreatedAsync(tag.Name, CancellationToken.None) is { } there
-                ? new(TagEnd.Refused, ExistsText(there))
+                ? new TagOutcome.Refused(ExistsText(there))
                 : refusal;
         }
         catch (AdoApiException)
@@ -163,14 +159,13 @@ public static class CreateGitTag
         catch (AdoApiException ex)
         {
             return problem is null
-                ? new(TagEnd.Created, $"Created {tag.Name}. It could not be read again to check its commit: {ex.Message}")
-                : new(TagEnd.Unsure, $"{tag.Name} may have been created. {problem} The tags could not be read either: look in Azure DevOps before you try again.", error);
+                ? new TagOutcome.Created($"Created {tag.Name}. It could not be read again to check its commit: {ex.Message}")
+                : new TagOutcome.Unsure($"{tag.Name} may have been created. {problem} The tags could not be read either: look in Azure DevOps before you try again.", error);
         }
 
         if (there is null)
         {
-            return new(
-                TagEnd.Unsure,
+            return new TagOutcome.Unsure(
                 problem is null
                     ? $"Azure DevOps said that {tag.Name} was created, but it is not among the tags. Look in Azure DevOps before you try again."
                     : $"{tag.Name} is not there. {problem} It was read just now, and nothing was sent again: look once more before you do.",
@@ -180,8 +175,8 @@ public static class CreateGitTag
         // A tag with a message is a new object: one without is somebody else's, on whatever commit.
         var isOurs = there.CommitId == tag.CommitId && there.IsAnnotated == tag.HasMessage;
         return !isOurs
-            ? new(TagEnd.Unsure, $"{tag.Name} is there, but on {TagCommit.Shorten(there.CommitId)}{(there.IsAnnotated == tag.HasMessage ? string.Empty : there.IsAnnotated ? " with a message" : " without a message")}: not as you chose. Someone else may have created it. Nothing was changed.", error)
-            : new(TagEnd.Created, problem is null
+            ? new TagOutcome.Unsure($"{tag.Name} is there, but on {TagCommit.Shorten(there.CommitId)}{(there.IsAnnotated == tag.HasMessage ? string.Empty : there.IsAnnotated ? " with a message" : " without a message")}: not as you chose. Someone else may have created it. Nothing was changed.", error)
+            : new TagOutcome.Created(problem is null
                 ? $"Created {tag.Name} on {TagCommit.Shorten(tag.CommitId)}. A tag is removed in the browser."
                 : $"{tag.Name} is there, on {TagCommit.Shorten(tag.CommitId)}. {problem} It was read just now. A tag is removed in the browser.");
     }
