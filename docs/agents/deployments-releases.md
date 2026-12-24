@@ -454,16 +454,17 @@ contract (`Sprint`, `SprintPhaseRules`) and the Work items slice's (`LinkedWorkI
   `VersionRules.NextMinor` (one minor above the highest line with an `x.y.0` tag, when no sprint says) and
   `VersionRules.NextPatch` (one patch above a line's highest tag, the line's `x.y.0` without one). The work items slice reads them
   through `ReleaseLists.SprintVersions` and the value's `Tags`; nothing else of the slice.
-- **A line's releases** (`LineReleases`): per tag of a line (newest patch first) and per environment in promotion
-  order, from `EnvironmentAttempt`s (environment, version, `DeployAttemptState`, time), the small input this slice
-  defines. With no attempt of the version on an environment, the cell claims only what the runs read show
+- **A version's state** (`LineReleases`): on one deploy target, from its `EnvironmentAttempt`s (environment, version,
+  `DeployAttemptState`, time). With no attempt of the version, it claims only what the runs read show
   (`RunsCoverage`, below): **not in the runs read** (`NotInRunsRead`, a "–" whose tooltip says the runs read do not reach
-  back to its tag) when that environment's runs read start after the tag (or the tag has no date, or nothing was read
+  back to its tag) when the runs read there start after the tag (or the tag has no date, or nothing was read
   there); else **skipped** (`IsSkipped`) when the environment went from a lower patch of its line straight to a higher
   one (a success of each there, the lower first: a hotfix passed it), else not run. With an attempt: the latest
   attempt's state, but a failure or cancel after an earlier success of that version is succeeded; superseded when it
-  waits or is queued while a higher version succeeded there. All of it is per environment: the targets of one
-  environment are merged, and a cell says the environment, not a target. `NewsOf` (`RunNews`) says what the tag's row
+  waits or is queued while a higher version succeeded there. **An environment** (`EnvironmentLine.Of`) is its targets put
+  together: the one that needs attention most speaks for it, in `RunLine.Weight`'s order (failed or stopped, on its way,
+  cancelled, deployed; what a higher version has since passed on its own target comes after deployed). Only when no
+  target has an attempt are they looked at as one. `NewsOf` (`RunNews`) says what the tag's row
   may claim: `Ran` (an attempt somewhere), `NotYet` (none, and tagged less than a day ago: `NotYetFor`), `Never` (none,
   and every environment's runs read reach back to the tag) or `OutsideRunsRead` (none among the runs read, which do not
   reach back to it on some environment: the row says nothing, the pane says how far back they go). Turning runs and
@@ -614,7 +615,7 @@ What it shows:
   click (worked out with the clock at the click), kept by id for the page's life. Opening reads nothing (the sprints and tags are already read); an opened sprint shows what the data has
   (tags beyond the newest 30 stay undated, so their "tagged" date is missing).
 - **Rows are versions** (`ReleaseGroups.Build`): with `perSprint`, the line's tags newest patch first
-  (`LineReleases.Rows`), then one row for what is not tagged yet: the next patch on the line's release branch
+  (`VersionRules.OfLine`), then one row for what is not tagged yet: the next patch on the line's release branch
   (`release/2.7` since v2.7.1, only when `releaseBranch` is set), or, for the line right after the newest `x.y.0`, the
   coming `x.y.0` on `mainBranch` since that tag, expected at its sprint's freeze ("next · main since v2.8.0 · expected
   Mon 28 Dec · w53"), or, for an expected line further ahead, its `x.y.0` with the expected day and no range ("next ·
@@ -643,18 +644,18 @@ What it shows:
   `Shared/Profiles/`); a cell is a
   `StatusDot` with its glyph in the version's state there (`Status.*`), or a muted "–" where nothing deployed it.
 - **Cells** (`ReleaseAttempts`): only targets deployed from tags count, and of those the ones whose `app` is
-  `versioning.repository` (ignoring case), so the docs target sharing orders-api's stage does not make a version look
-  deployed; when no target's app is the repository, every tag target counts. Each counted target's deployments with a
-  version become `EnvironmentAttempt`s (a stage state's `NotRun` is none), and `LineReleases.Cell` gives the cell
-  (deployed, failed, cancelled, deploying, queued, "queued, and may go there" (`MayCome`), waiting for approval, superseded, skipped, not deployed, not in the runs
-  read; the words are the tooltip; skipped is a muted "skipped" in place of the "–"). The environments are the profile's, in promotion order, that a counted target names. **With `versioning` but
+  `versioning.repository` (ignoring case); when no target's app is the repository, every tag target counts. Each counted target's deployments with a
+  version become `EnvironmentAttempt`s (a stage state's `NotRun` is none). **A cell is the pane's fact** (one
+  `EnvironmentLine`), so list and pane have the same words and colours: a rejection is neutral in both. Its tooltip names
+  the targets where they differ ("failed on web, deployed on api"). A target without the version leaves the cell deployed
+  (decided); the tooltip says so. Skipped is a muted "skipped" in place of the "–". The environments are the profile's, in promotion order, that a counted target names. **With `versioning` but
   no deploy targets** the versions show without cells or headers, and nothing of the Deployments core is leased or read.
-- **The version pane** (`ReleaseDetailViewModel`; its top `ReleasePaneTop`), of the [detail pane pieces](design-system.md#detail-pane-pieces): its sprint and line, the
-  name, "Tagged Mon 14 Dec 06:10 UTC" (tooltip: annotated or lightweight), the commit. **The box** (`ReleaseAttention`), the first that
-  applies: "In Prod, but failed on Demo", when, "Open the run"; "Waits for approval on Test"; "Not tagged yet", when it is expected and what is counted; that no deploy run went out, or none among those read. **More** alone in its row. **A fact per environment** (`EnvironmentLine`; none for a next version, or without
+- **The version pane** (`ReleaseDetailViewModel`; its top `ReleasePaneTop`) ([detail pane pieces](design-system.md#detail-pane-pieces)): sprint and line,
+  name, "Tagged Mon 14 Dec 06:10 UTC", commit. **The box** (`ReleaseAttention`), the first that
+  applies: "In Prod, but failed on Demo", when, "Open the run"; "Waits for approval on Test"; "Not tagged yet"; that no deploy run went out, or none among those read. **More** alone in its row. **A fact per environment** (`EnvironmentLine`; none for a next version, or without
   deploy targets): the state, when, and a click opens the run beside (not on the link cursor). "In X" only where
-  X is known to run all of it now (`ReleaseAttempts.RunningNow`; the cells keep "deployed"); a line per target (`TargetFact`, with its app where X has several, also one without it once another had it); no box for a failure a higher
-  version passed since on the same target; the words are `DeploymentPresenter.FailedWord`'s; a success keeps its own time and run (the whole one's, when only parts went out again), "Later attempt: failed, …"
+  X is known to run all of it now (`ReleaseAttempts.RunningNow`); a line per target (`TargetFact`, with its app where X has several, also one without it once another had it); no box for a failure a higher
+  version passed since on the same target (alone in its environment, its cell stays failed); the words are `DeploymentPresenter.FailedWord`'s; a success keeps its own time and run (the whole one's, when only parts went out again), "Later attempt: failed, …"
   under it; a wait says "Run queued …", as its start is not read. The time stands out when the versions, the deployments or the contents could
   not be read.
   **What is in it**, read on demand (`ContentsLoad`, a `SelectionLoad`): the counts at the heading ("7 work items · 10 commits"), the
@@ -700,6 +701,6 @@ per connection.
 
 What must change together: which sprints and their phases: `ReleaseSprints` and `ReleaseSprintsTests`; the groups and rows: `ReleaseGroups`, `ReleaseRowViewModel`, `ReleaseRow`, `ReleaseGroupsTests`,
 `ReleasesPageTests` and `ReleaseRowLayoutTests`; which targets count: `ReleaseAttempts` and `ReleaseGroupsTests`; the pane:
-`ReleaseDetailViewModel`, `ReleasePaneTop`, `ReleaseDetailView`, `ReleasePaneTopTests` and `ReleasePaneTopViewTests`; an action: `ReleaseActions`, `OpenVersion`,
+`ReleaseDetailViewModel`, `ReleasePaneTop`, `ReleaseDetailView`, `EnvironmentLineTests`, `ReleasePaneTopTests` and `ReleasePaneTopViewTests`; an action: `ReleaseActions`, `OpenVersion`,
 `ReleasesKeyboard`, the palette in `ReleasesFeature` and `ReleasesPageTests`; the key: `ReleasesKeyboard` and
 `PaneKeysTests`; what is read: `RequestCountTests`; the look: `docs/design/releases-{dark,light}.png`.

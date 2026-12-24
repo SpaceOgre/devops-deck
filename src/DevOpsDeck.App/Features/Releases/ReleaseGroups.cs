@@ -7,7 +7,7 @@ namespace DevOpsDeck.App.Features.Releases;
 /// <summary>
 /// What the Releases page lists: one group per shown sprint (<see cref="ReleaseSprints"/>), each headed by its phase, days
 /// left, version line (derived ones "expected"), its dates with ISO weeks and a small timeline, with the line's tags as
-/// rows, newest patch first, each with one cell per environment (<see cref="LineReleases"/>), then one "next" row for what
+/// rows, newest patch first, each with one cell per environment (<see cref="EnvironmentLine"/>), then one "next" row for what
 /// is not tagged yet, then the hotfixes on older lines tagged during the sprint. Plain functions.
 /// <list type="bullet">
 /// <item>A tagged line's next row is its next patch, on its release branch since its newest tag (only when the profile
@@ -38,37 +38,35 @@ public static class ReleaseGroups
     /// <param name="versions">Each sprint's line.</param>
     /// <param name="tags">The version tags.</param>
     /// <param name="environments">The cells' environments, in promotion order.</param>
-    /// <param name="attempts">The deployments as attempts.</param>
+    /// <param name="deployments">What the runs read say of the deployments.</param>
     /// <param name="versioning">The profile's versioning.</param>
     /// <param name="deploymentsRead">Whether the deployments were read (a tag with no attempt is then marked "no deploy run").</param>
     /// <param name="production">What is known of production (a slipped release's note names it), or null.</param>
-    /// <param name="coverage">How far back the runs read go per environment; null: as far as needed (the rules alone).</param>
     /// <param name="now">Now (main's window ends here; a tag younger than <see cref="LineReleases.NotYetFor"/> is "not yet").</param>
     public static IReadOnlyList<ReleaseSection> Build(
         IReadOnlyList<ReleaseSprint> shown,
         IReadOnlyList<SprintVersion> versions,
         IReadOnlyList<VersionTag> tags,
         IReadOnlyList<string> environments,
-        IReadOnlyList<EnvironmentAttempt> attempts,
+        VersionDeployments deployments,
         VersioningSettings versioning,
         bool deploymentsRead = false,
         ProductionAttempts? production = null,
-        RunsCoverage? coverage = null,
         DateTimeOffset? now = null)
     {
         ArgumentNullException.ThrowIfNull(shown);
         ArgumentNullException.ThrowIfNull(versions);
         ArgumentNullException.ThrowIfNull(tags);
         ArgumentNullException.ThrowIfNull(environments);
-        ArgumentNullException.ThrowIfNull(attempts);
+        ArgumentNullException.ThrowIfNull(deployments);
         ArgumentNullException.ThrowIfNull(versioning);
         var markRuns = deploymentsRead && environments.Count > 0;
         var at = now ?? DateTimeOffset.MaxValue;
         ReleaseEntry EntryOf(VersionTag tag, VersionLine? olderLine = null) => new(
             tag,
-            [.. environments.Select(e => new ReleaseCell(e, LineReleases.Cell(tag.Version, e, attempts, coverage, tag.Date)))],
+            [.. environments.Select(e => EnvironmentLine.Of(tag.Version, tag.Date, e, deployments))],
             null,
-            markRuns ? LineReleases.NewsOf(tag.Version, tag.Date, environments, attempts, coverage ?? Complete(environments), at) : RunNews.Ran,
+            markRuns ? LineReleases.NewsOf(tag.Version, tag.Date, environments, deployments.Attempts, deployments.Coverage ?? Complete(environments), at) : RunNews.Ran,
             olderLine);
 
         var newestStart = tags.Where(t => t.Version.IsLineStart).MaxBy(t => t.Version);
@@ -349,7 +347,7 @@ public sealed record ReleaseSection(
 /// <param name="Next">The next version, or null for a tag.</param>
 /// <param name="RunNews">What the runs read say when none deployed the tag (<see cref="LineReleases.NewsOf"/>; only once they are read).</param>
 /// <param name="OlderLine">For a hotfix on an older line, that line; else null.</param>
-public sealed record ReleaseEntry(VersionTag? Tag, IReadOnlyList<ReleaseCell> Cells, NextVersion? Next, RunNews RunNews = RunNews.Ran, VersionLine? OlderLine = null)
+public sealed record ReleaseEntry(VersionTag? Tag, IReadOnlyList<EnvironmentLine> Cells, NextVersion? Next, RunNews RunNews = RunNews.Ran, VersionLine? OlderLine = null)
 {
     /// <summary>The row's key: the tag's name, or <c>next:2.8.1</c>.</summary>
     public string Key => Tag?.Name ?? $"next:{Next!.Version}";

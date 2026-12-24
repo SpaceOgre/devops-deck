@@ -428,7 +428,7 @@ public class ReleasesPageTests
         var versioning = test.Services.Connection.Current!.Profile.Versioning!;
         var tags = lists.Value!.Tags.Append(Sample.Tag("v2.6.10", "2026-12-14")).ToList();
         var sprint = new ReleaseSprint(lists.SprintDates.Single(d => d.Sprint.Name == "Sprint 21"), ReleasePhase.Ended, null, IsOpened: true);
-        var section = ReleaseGroups.Build([sprint], lists.SprintVersions, tags, page.Board.Environments, [], versioning).Single();
+        var section = ReleaseGroups.Build([sprint], lists.SprintVersions, tags, page.Board.Environments, VersionDeployments.None, versioning).Single();
         group.Update(section, versioning, new DateOnly(2026, 12, 14));
 
         await Assert.That(string.Join(" ", group.Rows.Select(r => r.Name))).IsEqualTo("v2.6.10 v2.6.8 v2.6.7 v2.6.6 v2.6.5 v2.6.4 v2.6.11");

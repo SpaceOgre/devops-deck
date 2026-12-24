@@ -216,7 +216,7 @@ public class ReleasePaneTopTests
                 "v2.0.0", Ran("Test", "v2.0.0", 11, DeployStageState.Succeeded, 1), Ran("Demo", "v2.0.0", 12, DeployStageState.Succeeded, api),
                 Ran("Demo", "v2.0.0", 13, DeployStageState.Failed, web, app: "web"));
             var fact = pane.EnvironmentLines[2];
-            await Assert.That(fact.State).IsEqualTo(ReleaseCellState.Succeeded).Because(order);
+            await Assert.That(fact.State).IsEqualTo(ReleaseCellState.Failed).Because(order);
             await Assert.That(fact.Runs.Select(l => $"{l.App} {l.Word} {IdOf(l.Link)} {l.IsLater}")).IsEquivalentTo(["api deployed 12 False", "web failed 13 False"], CollectionOrdering.Matching).Because(order);
             await Assert.That(fact.Note).IsNull();
             await Assert.That(pane.Top.Attention!.Title).IsEqualTo("In Test, but failed on Demo (web)").Because(order);
@@ -539,13 +539,8 @@ public class ReleasePaneTopTests
 
     private static VersionNumber Number(string tag) => Sample.Tag(tag, "2026-12-01").Version;
 
-    // Finished (or started) on that day of December (0 and below: of November) at 09:00, its run queued an hour before.
-    private static VersionDeployment Ran(string environment, string tag, int run, DeployStageState state, int day, DeployStop? stop = null, string app = "api", string? parts = null)
-    {
-        var at = new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero).AddDays(day - 1);
-        return new VersionDeployment(new DeployTarget(app, environment, [50], app), Number(tag), ReleaseAttempts.StateOf(state)!.Value, new Deployment(
-            run, $"{run}", 50, "orders-api deploy", state, at, at.AddHours(-1), tag, Number(tag), null, 1, null, "Alex Example", null, null, environment, null, stop, parts is null ? null : [parts]));
-    }
+    private static VersionDeployment Ran(string environment, string tag, int run, DeployStageState state, int day, DeployStop? stop = null, string app = "api", string? parts = null) =>
+        Sample.Ran(environment, tag, run, state, day, stop, app, parts);
 
     private static ReleaseDetailViewModel Pane(string tag, params VersionDeployment[] deployments) => Pane(tag, deployments, null);
 
@@ -553,24 +548,14 @@ public class ReleasePaneTopTests
     // did: an environment where runs were missed, and a target with a run that could not be read.
     private static ReleaseDetailViewModel Pane(string tag, VersionDeployment[] given, string? missed = null, string? unread = null)
     {
-        var profileTargets = given.Select(d => d.Target).DistinctBy(t => t.Key).OrderBy(t => t.App, StringComparer.Ordinal).ToList();
-        using var fixtures = new DefaultFixtures(withApprovals: false, profile: p => p with { Deployments = p.Deployments! with { Targets = profileTargets } });
+        var targets = Sample.Targets(given, missed, unread);
+        using var fixtures = new DefaultFixtures(withApprovals: false, profile: p => p with { Deployments = p.Deployments! with { Targets = [.. targets.Select(t => t.Target)] } });
         using var test = fixtures.Services();
-        var profile = fixtures.Connection.Profile;
-        var targets = profileTargets.Select(target =>
-        {
-            Deployment[] all = [.. given.Where(d => d.IsTo(target.Key)).Select(d => d.Deployment).OrderByDescending(d => d.Time)];
-            Deployment[] successes = [.. all.Where(d => d.State == DeployStageState.Succeeded)];
-            return new TargetDeployments(
-                target, null, all, target.Environment == missed ? null : successes.FirstOrDefault(), [], null, successes, [], [], RollbackPolicy.Allowed, 10,
-                target.Key == unread ? [new UnknownRun(99, "no")] : []);
-        }).ToList();
-        var deployments = ReleaseAttempts.Of(targets, profile);
-        var host = new Host(fixtures.Connection, deployments, ReleaseAttempts.RunningNow(targets, profile), ReleaseAttempts.TargetsReadSince(targets));
+        var read = VersionDeployments.Of(targets, fixtures.Connection.Profile);
+        var host = new Host(fixtures.Connection);
         var row = new ReleaseRowViewModel(tag);
-        var attempts = ReleaseAttempts.Attempts(deployments);
         row.Update(
-            new ReleaseEntry(Sample.Tag(tag, "2026-11-30"), [.. host.Environments.Select(e => new ReleaseCell(e, LineReleases.Cell(Number(tag), e, attempts)))], null, RunNews.Ran),
+            new ReleaseEntry(Sample.Tag(tag, "2026-11-30"), [.. host.Environments.Select(e => EnvironmentLine.Of(Number(tag), Sample.Tag(tag, "2026-11-30").Date, e, read))], null, RunNews.Ran),
             "Sprint 1",
             fixtures.Connection.Profile.Versioning!);
         var pane = new ReleaseDetailViewModel(host, test.Services.Actions, test.Services.Launcher, test.Services.Clipboard, () => [row]);
@@ -578,20 +563,13 @@ public class ReleasePaneTopTests
         return pane;
     }
 
-    private sealed class Host(ActiveConnection connection, IReadOnlyList<VersionDeployment> deployments, IReadOnlyDictionary<string, VersionNumber> running, IReadOnlyDictionary<string, DateTimeOffset> since)
-        : IReleaseDetailHost
+    private sealed class Host(ActiveConnection connection) : IReleaseDetailHost
     {
         public ActiveConnection Connection => connection;
 
         public IItemOpener? Opener => null;
 
         public ReleaseLists? Lists => null;
-
-        public IReadOnlyList<VersionDeployment> Deployments => deployments;
-
-        public IReadOnlyDictionary<string, VersionNumber> RunningNow => running;
-
-        public IReadOnlyDictionary<string, DateTimeOffset> TargetsReadSince => since;
 
         public IReadOnlyList<string> Environments { get; } = ["Test", "Prod", "Demo"];
 

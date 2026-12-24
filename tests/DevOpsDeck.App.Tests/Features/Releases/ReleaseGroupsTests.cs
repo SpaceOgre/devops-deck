@@ -77,7 +77,7 @@ public class ReleaseGroupsTests
         var tags = new[] { Tag("v2.6.0", 11, 2), Tag("v2.7.0", 11, 30), Tag("v2.7.1", 12, 9) };
         var version = new SprintVersion(dates, new VersionLine(2, 7), tags[1], IsExpected: false);
 
-        var section = ReleaseGroups.Build([sprint], [version], tags, ["Test"], [], _versioning).Single();
+        var section = ReleaseGroups.Build([sprint], [version], tags, ["Test"], VersionDeployments.None, _versioning).Single();
 
         await Assert.That(section.Entries.Select(e => e.Key)).IsEquivalentTo(["v2.7.1", "v2.7.0", "next:2.7.2"], CollectionOrdering.Matching);
         await Assert.That(section.Entries[2].Next!.Branch).IsEqualTo("release/2.7");
@@ -105,7 +105,7 @@ public class ReleaseGroupsTests
 
         // A line not derived (tagged elsewhere, or none could be worked out) and not right after the newest has no next row.
         var (sprint, dates) = Sprint("Sprint 26", new DateOnly(2027, 1, 11), new DateOnly(2027, 1, 29), ReleasePhase.Development);
-        var section = ReleaseGroups.Build([sprint], [new SprintVersion(dates, new VersionLine(2, 6), null, IsExpected: false)], tags, [], [], _versioning).Single();
+        var section = ReleaseGroups.Build([sprint], [new SprintVersion(dates, new VersionLine(2, 6), null, IsExpected: false)], tags, [], VersionDeployments.None, _versioning).Single();
         await Assert.That(section.Entries).IsEmpty();
         await Assert.That(ReleaseGroups.EmptyText(section, _versioning)).IsEqualTo("No tag of v2.6 was found.");
     }
@@ -117,13 +117,13 @@ public class ReleaseGroupsTests
         var tags = new[] { Tag("v2.6.2", 11, 20), Tag("v2.7.1", 12, 9), Tag("v2.8.0", 12, 14) };
         var versioning = _versioning with { PerSprint = false };
 
-        var section = ReleaseGroups.Build([sprint], [], tags, [], [], versioning).Single();
+        var section = ReleaseGroups.Build([sprint], [], tags, [], VersionDeployments.None, versioning).Single();
 
         await Assert.That(section.Entries.Select(e => e.Key)).IsEquivalentTo(["v2.8.0", "v2.7.1"], CollectionOrdering.Matching);
         await Assert.That(ReleaseGroups.Title(section, versioning)).IsEqualTo("Sprint 23 · test · 3 days left");
         await Assert.That(section.Hotfixes).IsEmpty();
 
-        var quiet = ReleaseGroups.Build([sprint], [], [tags[0]], [], [], versioning).Single();
+        var quiet = ReleaseGroups.Build([sprint], [], [tags[0]], [], VersionDeployments.None, versioning).Single();
         await Assert.That(ReleaseGroups.EmptyText(quiet, versioning)).IsEqualTo("No version tag was set during this sprint.");
     }
 
@@ -159,7 +159,7 @@ public class ReleaseGroupsTests
             [new SprintVersion(d24, new VersionLine(2, 9), null, IsExpected: true), new SprintVersion(d25, new VersionLine(2, 10), null, IsExpected: true)],
             tags,
             [],
-            [],
+            VersionDeployments.None,
             _versioning);
 
         // The line right after the newest x.y.0: main since it, expected at the freeze.
@@ -191,7 +191,7 @@ public class ReleaseGroupsTests
         };
         var versions = new[] { new SprintVersion(d22, new VersionLine(2, 7), tags[4], false), new SprintVersion(d23, new VersionLine(2, 8), tags[6], false) };
 
-        var sections = ReleaseGroups.Build([s22, s23], versions, tags, ["Prod"], [], _versioning, deploymentsRead: true);
+        var sections = ReleaseGroups.Build([s22, s23], versions, tags, ["Prod"], VersionDeployments.None, _versioning, deploymentsRead: true);
 
         // v2.6.3 is in v2.7's window (after v2.6.0, up to v2.7.0); v2.6.5 and v2.6.6 in v2.8's (after v2.7.0, up to v2.8.0),
         // newest first. v2.7.1 stays on its own line (Sprint 22 is shown), and v2.5.4, after v2.8.0, is in v2.9's (not shown).
@@ -200,11 +200,11 @@ public class ReleaseGroupsTests
         await Assert.That(sections[1].Hotfixes[0].OlderLine).IsEqualTo(new VersionLine(2, 6));
         // With the deployments read (and no coverage given: the rules alone) and nothing attempted, no run went out from them.
         await Assert.That(sections[1].Hotfixes.All(e => e.RunNews == RunNews.Never)).IsTrue();
-        await Assert.That(ReleaseGroups.Build([s22, s23], versions, tags, ["Prod"], [], _versioning).SelectMany(s => s.Hotfixes).Any(e => e.RunNews != RunNews.Ran)).IsFalse();
+        await Assert.That(ReleaseGroups.Build([s22, s23], versions, tags, ["Prod"], VersionDeployments.None, _versioning).SelectMany(s => s.Hotfixes).Any(e => e.RunNews != RunNews.Ran)).IsFalse();
 
         // Once Sprint 21 (line 2.6) is shown too, its patches are on its own line again.
         var (s21, d21) = Sprint("Sprint 21", new DateOnly(2026, 11, 9), new DateOnly(2026, 11, 27), ReleasePhase.Ended);
-        var withLine = ReleaseGroups.Build([s21, s22, s23], [new SprintVersion(d21, new VersionLine(2, 6), tags[0], false), .. versions], tags, [], [], _versioning);
+        var withLine = ReleaseGroups.Build([s21, s22, s23], [new SprintVersion(d21, new VersionLine(2, 6), tags[0], false), .. versions], tags, [], VersionDeployments.None, _versioning);
         await Assert.That(withLine.SelectMany(s => s.Hotfixes)).IsEmpty();
         await Assert.That(withLine[0].Entries.Select(e => e.Key)).IsEquivalentTo(["v2.6.6", "v2.6.5", "v2.6.3", "v2.6.0", "next:2.6.7"], CollectionOrdering.Matching);
         await Assert.That(ReleaseGroups.DatesLine(withLine[0])).StartsWith("ended Fri 27 Nov · w48 · ");
@@ -217,7 +217,7 @@ public class ReleaseGroupsTests
         var tags = new[] { Tag("v2.8.0", 12, 14) };
         var production = new ProductionAttempts(["Prod"], [], []);
 
-        var section = ReleaseGroups.Build([sprint], [new SprintVersion(dates, new VersionLine(2, 8), tags[0], false)], tags, [], [], _versioning, production: production).Single();
+        var section = ReleaseGroups.Build([sprint], [new SprintVersion(dates, new VersionLine(2, 8), tags[0], false)], tags, [], VersionDeployments.None, _versioning, production: production).Single();
 
         await Assert.That(ReleaseGroups.Title(section, _versioning)).IsEqualTo("Sprint 23 · not on production yet · v2.8");
         await Assert.That(section.Note).IsEqualTo(
@@ -272,7 +272,7 @@ public class ReleaseGroupsTests
         var versions = new[] { new SprintVersion(d23, new VersionLine(2, 8), tags[2], false), new SprintVersion(d24, new VersionLine(2, 9), null, true) };
         var now = new DateTimeOffset(2026, 12, 15, 9, 0, 0, TimeSpan.Zero);
 
-        var sections = ReleaseGroups.Build([s23, s24], versions, tags, [], [], _versioning, now: now);
+        var sections = ReleaseGroups.Build([s23, s24], versions, tags, [], VersionDeployments.None, _versioning, now: now);
 
         // 07:30, before v2.8.0 was tagged: in v2.8.0's window (its ports check reads it), so under Sprint 23. 23:30, after:
         // in main's window, under Sprint 24. Before, both went under the later-starting Sprint 24.
