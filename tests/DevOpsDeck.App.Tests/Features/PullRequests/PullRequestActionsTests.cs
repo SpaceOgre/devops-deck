@@ -3,6 +3,7 @@ using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Settings;
 using DevOpsDeck.App.Tests.Support;
 using DevOpsDeck.AzureDevOps.Dtos;
+using TUnit.Assertions.Enums;
 
 namespace DevOpsDeck.App.Tests.Features.PullRequests;
 
@@ -112,22 +113,69 @@ public class PullRequestActionsTests
     }
 
     [Test]
-    public async Task Set_auto_complete_keeps_the_pull_requests_own_options_and_always_sends_a_strategy()
+    public async Task Set_auto_complete_keeps_the_pull_requests_own_options_with_the_strategy_to_send()
     {
         var own = Snapshot.Sample(mine: true) with { Completion = new CompletionSettings(PullRequestMergeStrategy.Rebase, false, null) };
-        var ownWithoutStrategy = Snapshot.Sample(mine: true) with { Completion = new CompletionSettings(null, false, null) };
-        var squashOnly = Snapshot.Sample(mine: true) with { MergePolicy = new MergeStrategyPolicy(true, false, false, false) };
 
         await Assert.That(SetAutoComplete.Options(own, PullRequestMergeStrategy.Squash, _defaults))
-            .IsEqualTo(new GitPullRequestCompletionOptions(PullRequestMergeStrategy.Rebase, false, null));
-        await Assert.That(SetAutoComplete.Options(ownWithoutStrategy, PullRequestMergeStrategy.NoFastForward, _defaults))
-            .IsEqualTo(new GitPullRequestCompletionOptions(PullRequestMergeStrategy.NoFastForward, false, null));
-        await Assert.That(SetAutoComplete.Options(squashOnly, PullRequestMergeStrategy.RebaseMerge, _defaults))
-            .IsEqualTo(new GitPullRequestCompletionOptions(PullRequestMergeStrategy.Squash, true, false));
-        await Assert.That(SetAutoComplete.Options(own with { MergePolicy = squashOnly.MergePolicy }, PullRequestMergeStrategy.Rebase, _defaults))
             .IsEqualTo(new GitPullRequestCompletionOptions(PullRequestMergeStrategy.Squash, false, null));
-        await Assert.That(SetAutoComplete.Options(Snapshot.Sample(mine: true), null, _defaults))
-            .IsEqualTo(new GitPullRequestCompletionOptions(PullRequestMergeStrategy.Squash, true, false));
+        await Assert.That(SetAutoComplete.Options(Snapshot.Sample(mine: true), PullRequestMergeStrategy.Rebase, _defaults))
+            .IsEqualTo(new GitPullRequestCompletionOptions(PullRequestMergeStrategy.Rebase, true, false));
+        await Assert.That(SetAutoComplete.Strategy(own, PullRequestMergeStrategy.Squash)!.Strategy).IsEqualTo(PullRequestMergeStrategy.Rebase);
+        await Assert.That(SetAutoComplete.Strategy(own with { Completion = own.Completion! with { MergeStrategy = null } }, null)).IsNull();
+    }
+
+    [Test]
+    public async Task Without_a_profile_or_a_policy_set_auto_complete_asks_how_to_merge_and_sends_nothing_before_the_choice()
+    {
+        using var fixtures = new DefaultFixtures(profile: p => p with { PullRequests = null });
+        var pr = await FindAsync(fixtures, 4809);
+        var action = SetAutoComplete.Create(fixtures.Connection, pr, _me, _defaults, null);
+        var form = (AutoCompleteForm)action.Form!;
+        var pipeline = new ActionPipeline();
+        var running = pipeline.RunAsync(action);
+
+        await Assert.That(action.Title).IsEqualTo("Set auto-complete on !4809?");
+        await Assert.That(action.Consequence).DoesNotContain("Merge strategy");
+        await Assert.That(form.Ways.Select(w => w.Name))
+            .IsEquivalentTo(["Merge (no fast-forward)", "Squash commit", "Rebase and fast-forward", "Semi-linear merge"], CollectionOrdering.Matching);
+        await Assert.That(form.Way).IsNull();
+        await Assert.That(form.Requests).IsEmpty();
+        await Assert.That(form.IsReady).IsFalse();
+        await Assert.That(form.Problem).IsEqualTo("Choose a merge strategy first.");
+        await Assert.That(form.Why).IsEqualTo($"Neither the pull request, a policy on {pr.TargetBranch} nor a team profile says how to merge it.");
+
+        // Confirm (and whoever else calls the send) does nothing before the choice.
+        pipeline.Confirm();
+        await Assert.That(async () => await form.SendAsync(CancellationToken.None)).Throws<ActionFailedException>();
+        await Assert.That(pipeline.IsConfirming).IsTrue();
+        await Assert.That(fixtures.Bodies).IsEmpty();
+
+        await Assert.That(form.Fill("merge-strategy:fast")).IsFalse();
+        await Assert.That(form.Fill("merge-strategy:squash")).IsTrue();
+        await Assert.That(form.Fill("merge-strategy:rebaseMerge")).IsTrue();
+        var url = $"{Base}5a3c1e00-0000-4000-8000-000000000501/pullRequests/4809?api-version=7.1";
+        var body = $"{{\"autoCompleteSetBy\":{{\"id\":\"{_me}\"}},\"completionOptions\":{{\"mergeStrategy\":\"rebaseMerge\",\"deleteSourceBranch\":true,\"transitionWorkItems\":false}}}}";
+        await Assert.That(pipeline.PendingDetails).IsEqualTo($"PATCH {url}\n{body}");
+
+        pipeline.Confirm();
+        await Assert.That(await running).IsEqualTo(ActionOutcome.Sent);
+        await Assert.That(fixtures.Bodies).IsEquivalentTo([("PATCH", url, body)]);
+        await Assert.That(pipeline.LastResult!.Message).IsEqualTo("Auto-complete set on !4809 (semi-linear merge).");
+    }
+
+    [Test]
+    public async Task A_policy_that_allows_several_leaves_only_those_to_choose()
+    {
+        using var fixtures = new DefaultFixtures(profile: p => p with { PullRequests = null });
+        var pr = await FindAsync(fixtures, 4809) with { MergePolicy = new MergeStrategyPolicy(true, false, true, false) };
+
+        var form = (AutoCompleteForm)SetAutoComplete.Create(fixtures.Connection, pr, _me, _defaults, null).Form!;
+
+        await Assert.That(form.Ways.Select(w => w.Strategy))
+            .IsEquivalentTo([PullRequestMergeStrategy.Squash, PullRequestMergeStrategy.Rebase], CollectionOrdering.Matching);
+        await Assert.That(form.Fill("merge-strategy:noFastForward")).IsFalse();
+        await Assert.That(form.Way).IsNull();
     }
 
     [Test]
@@ -175,7 +223,7 @@ public class PullRequestActionsTests
         var own = Snapshot.Sample(mine: true) with { Completion = new CompletionSettings(PullRequestMergeStrategy.Squash, false, true) };
         var mine = new AutoCompleteDefaults(DeleteSourceBranch: true, TransitionWorkItems: false);
 
-        var options = SetAutoComplete.Options(own, null, mine);
+        var options = SetAutoComplete.Options(own, PullRequestMergeStrategy.Squash, mine);
 
         await Assert.That(options).IsEqualTo(new GitPullRequestCompletionOptions(PullRequestMergeStrategy.Squash, false, true));
         await Assert.That(SetAutoComplete.AfterMerge(own, options))
@@ -184,7 +232,7 @@ public class PullRequestActionsTests
     }
 
     [Test]
-    public async Task Set_auto_complete_without_a_policy_sends_the_connections_default()
+    public async Task Set_auto_complete_without_a_policy_sends_the_profiles_default()
     {
         using var fixtures = new DefaultFixtures();
         var pr = await FindAsync(fixtures, 4809);
@@ -194,7 +242,7 @@ public class PullRequestActionsTests
         var url = $"{Base}5a3c1e00-0000-4000-8000-000000000501/pullRequests/4809?api-version=7.1";
         var body = $"{{\"autoCompleteSetBy\":{{\"id\":\"{_me}\"}},\"completionOptions\":{{\"mergeStrategy\":\"squash\",\"deleteSourceBranch\":true,\"transitionWorkItems\":false}}}}";
         await Assert.That(pr.MergePolicy).IsNull();
-        await Assert.That(action.Consequence).Contains("Merge strategy: Squash commit (the connection's default).");
+        await Assert.That(action.Consequence).Contains("Merge strategy: Squash commit (the team profile's default).");
         await Assert.That(await RunConfirmedAsync(action)).IsEqualTo(ActionOutcome.Sent);
         await Assert.That(fixtures.Bodies).IsEquivalentTo([("PATCH", url, body)]);
     }

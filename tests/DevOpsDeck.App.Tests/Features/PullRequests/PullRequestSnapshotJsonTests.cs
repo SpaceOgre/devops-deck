@@ -20,7 +20,7 @@ public class PullRequestSnapshotJsonTests
 
         await Assert.That(read.Completion).IsEqualTo(pr.Completion);
         await Assert.That(read.MergePolicy).IsEqualTo(pr.MergePolicy);
-        await Assert.That(SetAutoComplete.Strategy(read with { Completion = null }, null).Strategy).IsEqualTo(PullRequestMergeStrategy.RebaseMerge);
+        await Assert.That(SetAutoComplete.Strategy(read with { Completion = null }, PullRequestMergeStrategy.RebaseMerge)!.Strategy).IsEqualTo(PullRequestMergeStrategy.RebaseMerge);
     }
 
     [Test]

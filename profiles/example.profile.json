@@ -43,8 +43,8 @@
     "waitingActivity": "^next departure"
   },
   "pullRequests": {
-    // The merge strategy "Set auto-complete" sends when the pull request has none and its target branch has no
-    // "Require a merge strategy" policy: squash, noFastForward, rebase or rebaseMerge. Squash when left out.
+    // The merge strategy "Set auto-complete" sends when neither the pull request nor its target branch's
+    // "Require a merge strategy" policy decides it: squash, noFastForward, rebase or rebaseMerge. It asks when left out.
     "defaultMergeStrategy": "squash"
   },
   // The Deployments page exists only with this section.

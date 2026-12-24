@@ -13,7 +13,7 @@ DevOpsDeck never starts with Windows by itself.
 
 ## When a pull request is completed
 
-**Delete the source branch** and **Complete the linked work items** are what Set auto-complete asks for when a pull request has no completion options of its own. A pull request that has them keeps them.
+**Delete the source branch** and **Complete the linked work items** are what Set auto-complete asks for when a pull request has no completion options of its own. A pull request that has them keeps them. How it is merged is not a setting here: the pull request, a policy on its target branch or the [team profile](help:team-profile) says it, and else the dialog asks.
 
 ## Start on
 

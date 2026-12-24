@@ -203,7 +203,7 @@ public class EnvironmentLineTests
         await Assert.That(seen.Keys).IsEquivalentTo(
             [
                 "failed", "rejected", "approval timed out", "check failed", "deploying", "queued", "waiting for approval", "cancelled", "deployed", "superseded",
-                "not deployed", ReleaseCellViewModel.TextOf(ReleaseCellState.NotInRunsRead),
+                "not deployed", ReleaseWords.TextOf(ReleaseCellState.NotInRunsRead),
             ], CollectionOrdering.Any);
     }
 
@@ -244,8 +244,8 @@ public class EnvironmentLineTests
         await Check("deploying", StatusKind.Running, "deploying on api, rejected on web", On("api", DeployStageState.Running, 2), rejected);
 
         // The row goes by the same order over its environments, and the box still tells of the failures in its own.
-        await Assert.That(ReleaseRowViewModel.StatusOf([Line(rejected), Line(On("api", DeployStageState.Waiting, 2))])).IsEqualTo(StatusKind.Waiting);
-        await Assert.That(ReleaseRowViewModel.StatusOf([Line(On("api", DeployStageState.Succeeded, 2)), Line(rejected)])).IsEqualTo(StatusKind.Neutral);
+        await Assert.That(ReleaseWords.StatusOf([Line(rejected), Line(On("api", DeployStageState.Waiting, 2))])).IsEqualTo(StatusKind.Waiting);
+        await Assert.That(ReleaseWords.StatusOf([Line(On("api", DeployStageState.Succeeded, 2)), Line(rejected)])).IsEqualTo(StatusKind.Neutral);
         var three = Line(rejected, On("api", DeployStageState.Failed, 1), On("docs", DeployStageState.Failed, 2, DeployStop.CheckFailed));
         await Assert.That(ReleaseAttention.Failures([three]).Select(r => r.Word)).IsEquivalentTo(["failed", "check failed", "rejected"], CollectionOrdering.Matching);
     }

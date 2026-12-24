@@ -212,7 +212,9 @@ finished checks**, so:
 - A failed read is not kept.
 - **No write goes by kept details.** Re-queue and Make optional are off with them, until the pane's own read is in.
   Auto-complete (the merge strategies allowed) and an approval of my own (whether it counts) read the evaluations
-  themselves then, one request (`FreshPolicies`): auto-complete is not asked for when that fails, the approval leaves its
+  themselves then, one request (`FreshPolicies`). Auto-complete does so too for a row whose details were never read or
+  failed (`DetailsLoaded` false: All active, Other, C pressed before the pane's read is in), as "not read" is not "no
+  policy"; a row with its own details costs none. Auto-complete is not asked for when the read fails, the approval leaves its
   note out, and no dialog opens once the pull request is no longer the one the pane shows. What else a write checks
   (votes, draft, auto-complete, tags) is the list's row, read at every poll. A new write that uses checks, policies,
   statuses or threads needs one of the two.
@@ -293,11 +295,14 @@ built by one method so that the dialog shows what is sent:
 - **Drafts**: Azure DevOps disables voting on a draft, so votes and auto-complete are off with a reason that says who
   can publish it. Publish and Mark as draft are for the author only; marking as a draft removes every vote, and
   publishing notifies the required reviewers and starts the policies: the dialogs say it.
-- **The merge strategy is always sent** (`MergeStrategyRules.Choose`): without one Azure DevOps uses a merge commit,
-  which a squash-only policy blocks. In order: the pull request's own, unless the target branch's policy forbids it;
-  the policy's (squash when allowed, then rebase, rebase with merge commit, no fast-forward; with two policies only
-  what both allow); the profile's `pullRequests.defaultMergeStrategy`; squash. A row without details knows no policy, so
-  it goes to the profile's. The dialog names it and why.
+- **The merge strategy is always sent, and never the app's own idea** (`MergeStrategyRules.Decided`): without one Azure
+  DevOps uses a merge commit, which a squash-only policy blocks. In order: the pull request's own (the deprecated
+  `squashMerge` counts only without a policy, as Microsoft Learn says: `MergeStrategyRules.Own`); the only one the target branch's policy allows (what every required
+  one allows; optional ones only narrow it, `MergeStrategyRules.FindPolicy`); the profile's `pullRequests.defaultMergeStrategy`. One the
+  policy forbids decides nothing. The dialog names it and why.
+- **When nothing decides it, the dialog asks** (`AutoCompleteForm`): what the policy allows, else all four, in Azure
+  DevOps' names and order, each with what it does. Nothing is chosen beforehand; until then there is no request and Confirm is
+  off. The choice is not kept. `--action merge-strategy:<name>` chooses.
 - **After the merge** (`SetAutoComplete.Options`): the pull request's own completion options, else the user's in
   Settings (`AutoCompleteDefaults`). The web remembers the user's last choice, but no documented REST call reads that,
   so the app keeps its own. The dialog says both options and where they come from; the line in the

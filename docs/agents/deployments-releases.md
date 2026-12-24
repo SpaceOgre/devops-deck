@@ -11,7 +11,7 @@ Roll back) and **Releases** (rail, after Sprints; each relevant sprint's version
 only when the connection's profile has their sections, and are otherwise absent from the rail, the palette and `--view`,
 not empty.
 
-What they are made of, each with its own section:
+What they are made of, each in its own section (without a view: in [Core](core.md)):
 
 - **The profile**: the `environments`, `deployments` and `versioning` sections and the `release` fields, read and
   checked, kept with the connection and shown in Settings (see [Secrets, connection and profiles](platform.md#secrets-connection-and-profiles)), and
@@ -156,7 +156,7 @@ Rules (`DeploymentRules`), each a pure function tested in `DeploymentRulesTests`
   ticks by default (its part parameter as queued, else the defaults for the run's pipeline, else the part's `default`,
   else on) and deployed at least one: `Deployment.OnlyParts` and `PartsNote` ("API only", "Docs site only"). The parts are
   those of the run's mode when one can be told (`ModeOf`: the first mode that sets parameters, all of which the run had,
-  and whose ref is the run's (`DeploymentActionRules.DeploysFrom`): a tag for a mode that offers versions, a branch its
+  and whose ref is the run's (`DeploymentRules.DeploysFrom`): a tag for a mode that offers versions, a branch its
   patterns allow for one that offers branches, the same branch otherwise; then `DeploySettings.PartsOf`: the mode's
   own `parts`, else `deploy.parts`), else `deploy.parts`; for a redeploy pipeline (the root's or an app's,
   `RedeployFor(pipeline)`), that redeploy's parts.
@@ -662,7 +662,7 @@ What it shows:
   work items as links, those under a story standing in from it (`ItemLink.Under`; the tooltip names it), which are the
   pane's link cursor (`IPanePage.Links`), and **under the list** what the counts leave out: commits linked to no work item, the cap's line or the rules' note, work
   items not shown to me, "Released earlier in v2.7.1: 4103", and for an `x.y.0` with older lines' patches in its window
-  the ports it carries and what was not checked and why (`ReleaseDetailViewModel.EarlierText`). What is a story:
+  the ports it carries and what was not checked and why (`VersionContentsRules.EarlierText`). What is a story:
   [`TeamBacklog.IsStory`](backlog-levels.md#where-the-levels-come-from); contents grouped before the team's levels were known are grouped again
   once they are, and only a head not read yet is read. A failed read is the pane's error line and leaves the rest.
 - **Actions** (`ReleaseActions`, `OpenVersion`): **Open in browser** (O): the tag in the repository's files,

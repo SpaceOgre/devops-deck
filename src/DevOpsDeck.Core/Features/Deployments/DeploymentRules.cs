@@ -502,9 +502,25 @@ public static class DeploymentRules
     }
 
     /// <summary>
+    /// Whether a run at <paramref name="sourceBranch"/> can be one of <paramref name="mode"/>: a tag when it offers versions, a
+    /// branch it allows when it offers branches, else the mode's own ref (ignoring case, as the runs are compared).
+    /// </summary>
+    public static bool DeploysFrom(DeployMode mode, string? sourceBranch)
+    {
+        ArgumentNullException.ThrowIfNull(mode);
+        return VersionNames.TagOfRef(sourceBranch) is not null && mode.OffersVersions
+            || (mode.OffersBranches
+                ? sourceBranch?.StartsWith(GitRefs.HeadsPrefix, StringComparison.Ordinal) == true && mode.AllowsBranch(GitRefs.Branch(sourceBranch))
+                : !mode.OffersVersions && string.Equals(
+                    GitRefs.Branch(mode.Ref, StringComparison.OrdinalIgnoreCase),
+                    GitRefs.Branch(sourceBranch, StringComparison.OrdinalIgnoreCase),
+                    StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
     /// The deploy mode a run of the deploy pipeline was queued in: the first mode (in profile order) that sets parameters,
     /// all of which the run had (with <paramref name="defaults"/>), and which deploys from the run's ref
-    /// (<see cref="DeploymentActionRules.DeploysFrom"/>); null when none says (a mode without parameters cannot be told from another by the run).
+    /// (<see cref="DeploysFrom"/>); null when none says (a mode without parameters cannot be told from another by the run).
     /// </summary>
     public static DeployMode? ModeOf(DeployRunSnapshot run, DeploySettings deploy, IReadOnlyDictionary<string, string>? defaults)
     {
@@ -512,7 +528,7 @@ public static class DeploymentRules
         ArgumentNullException.ThrowIfNull(deploy);
         return (deploy.Modes ?? []).FirstOrDefault(m => m.Parameters is { Count: > 0 } parameters
             && MeetsAll(parameters, run.Parameters, defaults)
-            && DeploymentActionRules.DeploysFrom(m, run.SourceBranch));
+            && DeploysFrom(m, run.SourceBranch));
     }
 
     /// <summary>

@@ -168,7 +168,7 @@ Prod-US"); the line under the box says to type it exactly as written.
 
 **A run the profile does not allow** (`DeployGuards.NotAllowed`), started in the web for example: a rerun and an approval
 warn "The profile does not allow this branch for Prod." (or "this tag", "a pull request's code") when no mode for that
-environment deploys from the run's ref (`DeploymentActionRules.DeploysFrom`), on any environment. It is a warning only, with
+environment deploys from the run's ref (`DeploymentRules.DeploysFrom`), on any environment. It is a warning only, with
 no name to type of its own. A redeploy is judged by its source; a run of another pipeline than `deploy.pipeline`, or an
 environment without a mode, says nothing.
 

@@ -230,7 +230,7 @@ public sealed partial class ProfileEditorViewModel : ObservableObject, IDisposab
 
     /// <summary>What a profile adds, said when there is none.</summary>
     public const string NoProfileNote =
-        "A team profile says how your team works, which Azure DevOps cannot tell: environments, deployments, versions and the merge queue. Without one there are no Deployments, Releases and Merge queue pages, a sprint shows its days left but no phase, and pull requests are squashed.";
+        "A team profile says how your team works, which Azure DevOps cannot tell: environments, deployments, versions and the merge queue. Without one there are no Deployments, Releases and Merge queue pages, a sprint shows its days left but no phase, and Set auto-complete asks how to merge when nothing else decides it.";
 
     // --- Commands ------------------------------------------------------------------------------------------------
 

@@ -144,7 +144,7 @@ public sealed record ReleaseRhythm(
 
 /// <summary>Pull request defaults.</summary>
 /// <param name="DefaultMergeStrategy">
-/// The merge strategy "Set auto-complete" sends when the pull request has none and its target branch has no merge
-/// strategy policy: <c>squash</c>, <c>noFastForward</c>, <c>rebase</c> or <c>rebaseMerge</c>. Squash when left out.
+/// The merge strategy "Set auto-complete" sends when neither the pull request nor its target branch's merge
+/// strategy policy decides it: <c>squash</c>, <c>noFastForward</c>, <c>rebase</c> or <c>rebaseMerge</c>. It asks when left out.
 /// </param>
 public sealed record PullRequestSettings(PullRequestMergeStrategy? DefaultMergeStrategy);

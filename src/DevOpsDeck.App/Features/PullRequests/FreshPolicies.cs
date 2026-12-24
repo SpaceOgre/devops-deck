@@ -6,7 +6,9 @@ namespace DevOpsDeck.App.Features.PullRequests;
 
 /// <summary>
 /// The branch policies a write goes by, never from details the list kept (<see cref="PullRequestSnapshot.DetailsReadAt"/>):
-/// they are read for the write when the pane's own read is not in yet, or failed. No request otherwise. Null too when
+/// they are read for the write when the pane's own read is not in yet, or failed. Auto-complete also reads them for a row
+/// whose details were never read (<see cref="PullRequestSnapshot.DetailsLoaded"/>): not read is not "no policy". One request
+/// then, none when the row has its own. Null too when
 /// another pull request was selected meanwhile, or the page was left or went with its connection (<c>shown</c>: the one the
 /// pane shows now): no dialog then opens, and nothing is reported, for the one that was left.
 /// </summary>
@@ -18,7 +20,7 @@ internal static class FreshPolicies
     {
         try
         {
-            return StillShown(await LoadPullRequests.WithPoliciesReadAsync(connection, pr, CancellationToken.None), shown);
+            return StillShown(await LoadPullRequests.WithPoliciesReadAsync(connection, pr, whenNotRead: true, CancellationToken.None), shown);
         }
         catch (AdoApiException ex)
         {
@@ -44,7 +46,7 @@ internal static class FreshPolicies
 
         try
         {
-            return StillShown(await LoadPullRequests.WithPoliciesReadAsync(connection, pr, CancellationToken.None), shown);
+            return StillShown(await LoadPullRequests.WithPoliciesReadAsync(connection, pr, whenNotRead: false, CancellationToken.None), shown);
         }
         catch (AdoApiException)
         {

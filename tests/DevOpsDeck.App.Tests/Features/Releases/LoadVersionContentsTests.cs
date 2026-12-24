@@ -33,11 +33,11 @@ public class LoadVersionContentsTests
         await Assert.That(contents.EarlierPatchesChecked).IsEqualTo(5);
         await Assert.That(contents.EarlierPatchesNotChecked).IsEqualTo(0);
         await Assert.That(contents.PortCount).IsEqualTo(1);
-        await Assert.That(ReleaseDetailViewModel.EarlierText(contents)).IsEqualTo(
+        await Assert.That(VersionContentsRules.EarlierText(contents)).IsEqualTo(
             "Also carries the port of 1 fix that an older line released first. Checked against 5 patches of older lines tagged in its window.");
         var earlier = contents.ReleasedEarlier.Single();
         await Assert.That(earlier.Tag.Name).IsEqualTo("v2.7.1");
-        await Assert.That(ReleaseDetailViewModel.EarlierText(contents with { ReleasedEarlier = [earlier with { WorkItemIds = [4103, 4104, 4105] }] }))
+        await Assert.That(VersionContentsRules.EarlierText(contents with { ReleasedEarlier = [earlier with { WorkItemIds = [4103, 4104, 4105] }] }))
             .StartsWith("Also carries the ports of 3 fixes that older lines released first. ");
         await Assert.That(earlier.WorkItemIds).IsEquivalentTo([4103]);
     }
@@ -154,7 +154,7 @@ public class LoadVersionContentsTests
         await Assert.That(routes.Requests.Count).IsEqualTo(1 + LoadVersionContents.MaxEarlierPatches);
         await Assert.That(contents.EarlierPatchesChecked).IsEqualTo(LoadVersionContents.MaxEarlierPatches);
         await Assert.That(contents.EarlierPatchesNotChecked).IsEqualTo(2);
-        await Assert.That(ReleaseDetailViewModel.EarlierText(contents)).EndsWith(
+        await Assert.That(VersionContentsRules.EarlierText(contents)).EndsWith(
             $"Not checked: 2 past the {LoadVersionContents.MaxEarlierPatches} read. A fix one of them released may be listed here as new.");
     }
 
@@ -187,7 +187,7 @@ public class LoadVersionContentsTests
 
         // Before: v1.9.3 skipped and v2.0.2 ignored, "Checked against 1 patch" and nothing more.
         await Assert.That(contents.Earlier).IsEqualTo(new EarlierCheck(1, 0, 1, 1, null));
-        await Assert.That(ReleaseDetailViewModel.EarlierText(contents)).IsEqualTo(
+        await Assert.That(VersionContentsRules.EarlierText(contents)).IsEqualTo(
             "Checked against 1 patch of older lines tagged in its window. Not checked: 1 with no tag before it to compare with, 1 with no date read, "
             + "which may be in it. A fix one of them released may be listed here as new.");
 
@@ -195,7 +195,7 @@ public class LoadVersionContentsTests
         VersionTag[] undated = [Sample.Tag("v2.0.0"), Sample.Tag("v2.0.1", "2026-12-04"), Sample.Tag("v2.1.0", "2026-12-14")];
         using var other = DevOpsDeck.App.Shared.Sync.SqliteSnapshotStore.InMemory();
         var unknown = await new LoadVersionContents(connection, other, TimeProvider.System).RunAsync(data with { Tags = undated }, VersionRanges.Of(new VersionNumber(2, 1, 0), undated)!, CancellationToken.None);
-        await Assert.That(ReleaseDetailViewModel.EarlierText(unknown)).IsEqualTo(
+        await Assert.That(VersionContentsRules.EarlierText(unknown)).IsEqualTo(
             "Older lines' patches were not checked: v2.0.0 has no date read, so the window they were tagged in is not known. A fix one of them released may be listed here as new.");
     }
 }
