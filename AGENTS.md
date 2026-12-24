@@ -17,7 +17,7 @@ guide and [quirks.md](docs/agents/quirks.md), which says what is and is not veri
 | [projects.md](docs/agents/projects.md) | A session and its projects, their items, writes and load, stored keys | `Shared/Connection/`; `ProjectPace`; **anything stored under a key**; **an `ItemRef`** |
 | [core.md](docs/agents/core.md) | `DevOpsDeck.Core`, the code without a UI, shared with the phone app: what belongs in it, moving a file into it | `src/DevOpsDeck.Core/`; a new loader, model or rule; moving code between the projects; a package reference of Core |
 | [android.md](docs/agents/android.md) | The phone app: projects, building, requests, connecting, token, lock, links, Settings, storage | `src/DevOpsDeck.Android/`, `src/DevOpsDeck.Phone/`, `src/DevOpsDeck.Phone.Fixtures/`, `tests/DevOpsDeck.Phone.Tests/`; a Core loader's request |
-| [android-writing.md](docs/agents/android-writing.md) | What the phone may send, comments | **anything the phone sends** |
+| [android-writing.md](docs/agents/android-writing.md) | What the phone may send | **anything the phone sends** |
 | [android-my-work.md](docs/agents/android-my-work.md) | Its My work | `MyWork`, `My*View` |
 | [android-team.md](docs/agents/android-team.md) | Its team profile, deployments and versions | `src/DevOpsDeck.Phone/Team/`, `TeamViews` |
 | [actions.md](docs/agents/actions.md) | The confirm-then-send pipeline: `ActionRequest`, message and comment fields, preview, `BoundActions`, two-phase forms | `Shared/Actions/`; **any new write to Azure DevOps**; a new action button or palette action on a selection |
@@ -442,8 +442,8 @@ These bind every change, whatever it touches. Each is stated here in short; the 
   merge, no vote, nothing whose way back the app cannot send), sent at once with Undo in the toast. A direct action names
   its undo and is one of the compiled list `DirectActions.Names`, which the pipeline enforces ([the table of all of them](docs/agents/actions.md#direct-actions)); an
   `--action` runs one only in fixture mode
-  ([Actions](docs/agents/actions.md#actions)). The phone app has no pipeline: its two writes, both comments, go through its own one
-  send step and the button of the screen they are written on ([Writing on the phone](docs/agents/android-writing.md)).
+  ([Actions](docs/agents/actions.md#actions)). The phone app has no pipeline: its three writes (two comments and a
+  work item's state) go through its own one send step, each from a tap ([Writing on the phone](docs/agents/android-writing.md)).
 - **Markdown never renders HTML**, loads an image with the token only from the organisation's own host, and opens a
   link only on a click ([Markdown](docs/agents/markdown.md#markdown)). Only the help topic view turns on bundled pictures
   (`MarkdownView.Bundled`): an image named by a plain file name read from the app's own embedded help pictures, never a

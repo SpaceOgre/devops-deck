@@ -1,5 +1,6 @@
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Layout;
 using DevOpsDeck.App.Features.WorkItems;
 using DevOpsDeck.App.Shared.Design;
 using DevOpsDeck.Phone;
@@ -30,10 +31,15 @@ internal sealed class WorkItemView : ScreenView
         _page = session.WorkItem(id);
         _screen = new WorkItemScreen(id);
         Children.Add(_header);
-        (var whole, _body) = Scrolled(_page.RefreshAsync);
+        (var whole, _body) = Scrolled(() =>
+        {
+            _session.States.Forget(_page.Id);
+            return _page.RefreshAsync();
+        });
         Children.Add(whole.At(row: 1));
         Children.Add(_footer.At(row: 2));
         _page.Changed += Draw;
+        session.States.Changed += Draw;
     }
 
     private Uri Address => _session.WorkItemAddress(_page.Id, _page.OtherProject);
@@ -52,7 +58,11 @@ internal sealed class WorkItemView : ScreenView
         _ = _page.OpenAsync();
     }
 
-    internal override void Closed() => _page.Changed -= Draw;
+    internal override void Closed()
+    {
+        _page.Changed -= Draw;
+        _session.States.Changed -= Draw;
+    }
 
     private void Draw()
     {
@@ -75,7 +85,14 @@ internal sealed class WorkItemView : ScreenView
             parts.Add(Slow());
         }
 
-        parts.Add(Part("facts", [item, _page.Read.Value, _page.Sprint], () => Facts(item)));
+        if (_session.States.WordsOf(_page.Id) is { } words)
+        {
+            parts.Add(Part("change", [words], () => Ui.Banner(words, "Waiting")));
+        }
+
+        var canChange = _session.States.CanChange(_page);
+        var goingTo = _session.States.GoingTo(_page.Id);
+        parts.Add(Part("facts", [item, _page.Read.Value, _page.Sprint, canChange, goingTo], () => Facts(item, canChange, goingTo)));
         if (item is not null)
         {
             _updated.Text = _page.Read.ReadAt is { } read ? $"Updated {Trouble.Clock(read, _session.Time)}" : "From the list, not read yet";
@@ -104,14 +121,21 @@ internal sealed class WorkItemView : ScreenView
     }
 
     // What is not known is left out: before it is read, only what a list said.
-    private Control Facts(WorkItemRow? item)
+    private Control Facts(WorkItemRow? item, bool canChange, string? goingTo)
     {
         var title = Ui.Text(item?.Title ?? $"Work item {_page.Id}", TextSize.Heading, bold: true);
         AutomationProperties.SetHeadingLevel(title, 1);
         var facts = Ui.Column(Sizes.Gap, title);
         if (item is not null)
         {
-            var state = Ui.Wrapped(Ui.Badge(item.State, item.Status));
+            var state = Ui.Wrapped(canChange ? StateButton(item) : Ui.Badge(item.State, item.Status));
+            if (goingTo is not null)
+            {
+                var going = Ui.Small($"Changing to {goingTo}", "Text.Secondary");
+                AutomationProperties.SetLiveSetting(going, AutomationLiveSetting.Polite);
+                state.Children.Add(going);
+            }
+
             if (_page.Person is { } person)
             {
                 state.Children.Add(Ui.Person(_session.Pictures, person));
@@ -140,6 +164,22 @@ internal sealed class WorkItemView : ScreenView
         }
 
         return Ui.Padded(facts, Sizes.SmallGap);
+    }
+
+    // The badge, as high as a finger needs, with the sign that there are others behind it.
+    private Button StateButton(WorkItemRow item)
+    {
+        var badge = Ui.Badge(item.State, item.Status);
+        var words = badge.Child!;
+        badge.Child = null;
+        var sign = Ui.Icon("Icon.ChevronDown", Sizes.SmallIcon, $"Status.{item.Status}.Foreground");
+        sign.VerticalAlignment = VerticalAlignment.Center;
+        DockPanel.SetDock(sign, Dock.Right);
+        badge.Child = new DockPanel { HorizontalSpacing = Sizes.SmallGap, Children = { sign, words } };
+        var button = Ui.Flat(badge, () => _shell.Navigation.Push(new StateSheet(item.Id)), $"{item.State}, change the status");
+        button.Padding = default;
+        button.HorizontalContentAlignment = HorizontalAlignment.Left;
+        return button;
     }
 
     private IReadOnlyList<Control> Overview(WorkItemDetails details)

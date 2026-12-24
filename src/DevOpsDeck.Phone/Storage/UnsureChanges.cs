@@ -1,0 +1,257 @@
+using System.Collections.Immutable;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace DevOpsDeck.Phone.Storage;
+
+/// <summary>Which work item's state was changed, and by whom: another person or organisation never sees it.</summary>
+/// <param name="Organisation">The organisation's address.</param>
+/// <param name="User">Who the token belongs to; null when it is not known.</param>
+/// <param name="ProjectId">The connected project.</param>
+/// <param name="Id">The work item's number.</param>
+public sealed record ChangeFor(string Organisation, Guid? User, Guid ProjectId, int Id);
+
+/// <summary>
+/// The changes of a state that were sent and whose answer is not known: noted before one is sent, and taken away when it is
+/// answered, or when the work item was read again. In memory, and in one small file that is encrypted as the token is
+/// (<see cref="EncryptedFile"/>). Off, nothing is on the phone's storage. Nothing here is ever sent again.
+/// </summary>
+public sealed class UnsureChanges
+{
+    // Bound to the file: it is this and nothing else.
+    private const string About = "changes without an answer";
+
+    private readonly EncryptedFile? _file;
+
+    // Held while the file is read or written.
+    private readonly Lock _writing = new();
+    private readonly Lock _gate = new();
+    private ImmutableDictionary<ChangeFor, UnsureState> _states = ImmutableDictionary<ChangeFor, UnsureState>.Empty;
+    private bool _isRead;
+
+    /// <param name="file">The file they are in; null for none.</param>
+    /// <param name="keys">Its keys; null for none.</param>
+    /// <param name="isOn">Whether they are kept in it. Off, one that is still there is deleted.</param>
+    public UnsureChanges(string? file, ITokenKeys? keys, bool isOn)
+    {
+        _file = file is null || keys is null ? null : new EncryptedFile(file, keys, "devopsdeck-changes");
+        IsOn = isOn && _file is not null;
+        if (!IsOn)
+        {
+            _isRead = true;
+            _ = _file?.Delete();
+        }
+    }
+
+    public bool IsOn { get; private set; }
+
+    /// <summary>The changes of this person in this project: the work item, the state it may have now, and whether the person was told.</summary>
+    internal IReadOnlyList<(ChangeFor Item, UnsureState Change)> Of(string organisation, Guid? user, Guid projectId)
+    {
+        lock (_gate)
+        {
+            return [.. _states.Where(s => IsOf(s.Key, organisation, user) && s.Key.ProjectId == projectId).Select(s => (s.Key, s.Value)).OrderBy(s => s.Key.Id)];
+        }
+    }
+
+    /// <summary>Notes that this item may have <paramref name="state"/> now; null: it is known what it has. <see cref="Flush"/> stores it.</summary>
+    internal void Note(ChangeFor item, string? state)
+    {
+        lock (_gate)
+        {
+            _states = state is null ? _states.Remove(item) : _states.SetItem(item, new UnsureState(state));
+        }
+    }
+
+    /// <summary>Notes that the person was told of it. Nothing when it is not noted any more. <see cref="Flush"/> stores it.</summary>
+    internal void Said(ChangeFor item)
+    {
+        lock (_gate)
+        {
+            _states = _states.TryGetValue(item, out var state) ? _states.SetItem(item, state with { IsSaid = true }) : _states;
+        }
+    }
+
+    /// <summary>Stores what is noted, on this thread.</summary>
+    /// <returns>False when it is only in memory, though it should not be.</returns>
+    internal bool Flush()
+    {
+        lock (_writing)
+        {
+            if (!IsOn || _file is null)
+            {
+                return true;
+            }
+
+            if (!TryRead())
+            {
+                return false;
+            }
+
+            List<StoredChange> stored;
+            lock (_gate)
+            {
+                stored = [.. _states.Select(s => new StoredChange(s.Key, s.Value.State, s.Value.IsSaid))];
+            }
+
+            if (stored.Count == 0)
+            {
+                return _file.Delete();
+            }
+
+            var plain = JsonSerializer.SerializeToUtf8Bytes(stored, UnsureChangesJsonContext.Default.ListStoredChange);
+            try
+            {
+                _file.Write(About, plain);
+                return true;
+            }
+            catch (Exception ex) when (EncryptedFile.IsKnown(ex))
+            {
+                return false;
+            }
+            finally
+            {
+                Array.Clear(plain);
+            }
+        }
+    }
+
+    /// <summary>Reads what is stored, once: not before the person may see the app.</summary>
+    internal Task LoadAsync() => Task.Run(() =>
+    {
+        lock (_writing)
+        {
+            _ = TryRead();
+        }
+    });
+
+    /// <summary>Whether they are on the phone's storage. Off, what was there is deleted, and what is noted stays in memory.</summary>
+    /// <exception cref="IOException">Android could not delete them.</exception>
+    public void Turn(bool on)
+    {
+        lock (_writing)
+        {
+            if (IsOn == on || _file is null)
+            {
+                return;
+            }
+
+            if (on)
+            {
+                IsOn = true;
+                _ = Flush();
+                return;
+            }
+
+            _ = TryRead();
+            IsOn = false;
+            Remove();
+        }
+    }
+
+    /// <summary>Drops what others than this person changed: the token is another's now.</summary>
+    public void KeepOnlyOf(string organisation, Guid? user)
+    {
+        lock (_writing)
+        {
+            _ = TryRead();
+            var others = false;
+            lock (_gate)
+            {
+                foreach (var item in _states.Keys.Where(k => !IsOf(k, organisation, user)))
+                {
+                    (_states, others) = (_states.Remove(item), true);
+                }
+            }
+
+            if (others)
+            {
+                _ = Flush();
+            }
+        }
+    }
+
+    /// <summary>Removes all of it, from memory and from the phone.</summary>
+    /// <exception cref="IOException">Android could not delete the file.</exception>
+    public void DeleteAll()
+    {
+        lock (_writing)
+        {
+            lock (_gate)
+            {
+                _states = ImmutableDictionary<ChangeFor, UnsureState>.Empty;
+            }
+
+            Remove();
+        }
+    }
+
+    private static bool IsOf(ChangeFor item, string organisation, Guid? user) =>
+        item.User == user && string.Equals(item.Organisation, organisation, StringComparison.OrdinalIgnoreCase);
+
+    private void Remove()
+    {
+        _isRead = true;
+        if (_file?.Delete() == false)
+        {
+            throw new IOException("Android could not remove the changes without an answer.");
+        }
+    }
+
+    // Under _writing. False only while it may be readable later. One that never will be is written over: it says no more than
+    // that an item, which is read again in any case, may have been changed.
+    private bool TryRead()
+    {
+        if (_isRead)
+        {
+            return true;
+        }
+
+        List<StoredChange> stored = [];
+        try
+        {
+            if (_file?.Read(About) is { } plain)
+            {
+                try
+                {
+                    stored = JsonSerializer.Deserialize(plain, UnsureChangesJsonContext.Default.ListStoredChange) ?? [];
+                }
+                finally
+                {
+                    Array.Clear(plain);
+                }
+            }
+        }
+        catch (Exception ex) when (EncryptedFile.IsKnown(ex) && EncryptedFile.MayPass(ex))
+        {
+            return false;
+        }
+        catch (Exception ex) when (EncryptedFile.IsKnown(ex) || ex is JsonException)
+        {
+            stored = [];
+        }
+
+        _isRead = true;
+        lock (_gate)
+        {
+            // What was noted meanwhile is newer.
+            foreach (var one in stored.Where(s => !_states.ContainsKey(s.Item)))
+            {
+                _states = _states.Add(one.Item, new UnsureState(one.State, one.IsSaid));
+            }
+        }
+
+        return true;
+    }
+}
+
+/// <summary>The state an item may have now.</summary>
+/// <param name="State">The state's name.</param>
+/// <param name="IsSaid">The person was told that it is not known: once is enough, and the item's own page goes on saying it.</param>
+internal sealed record UnsureState(string State, bool IsSaid = false);
+
+internal sealed record StoredChange(ChangeFor Item, string State, bool IsSaid);
+
+[JsonSourceGenerationOptions(RespectNullableAnnotations = true, RespectRequiredConstructorParameters = true)]
+[JsonSerializable(typeof(List<StoredChange>))]
+internal sealed partial class UnsureChangesJsonContext : JsonSerializerContext;

@@ -103,7 +103,7 @@ public sealed class RequestGuard : DelegatingHandler
         && PhoneRequests.Find(_organisation, _project, request.Method.Method, uri) is not null;
 
     // The permit is used up first, whatever else is wrong with the request: what was allowed is this try, not the next one. A GET
-    // is no try to write, so one that is not listed, at the same moment, is refused and takes nothing from the comment.
+    // is no try to write, so one that is not listed, at the same moment, is refused and takes nothing from the write.
     private async Task<bool> IsAllowedWriteAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         if (_permit is null || request.Method == HttpMethod.Get)
@@ -115,7 +115,7 @@ public sealed class RequestGuard : DelegatingHandler
         return request.RequestUri is { IsAbsoluteUri: true } uri
             && _permit.Take(request.Method.Method, uri, body)
             && !NamesAnotherMethod(request)
-            && request.Content?.Headers.ContentType?.MediaType == "application/json"
-            && PhoneWrites.Find(_organisation, _project, request.Method.Method, uri, body) is not null;
+            && PhoneWrites.Find(_organisation, _project, request.Method.Method, uri, body) is { } write
+            && request.Content?.Headers.ContentType?.MediaType == write.MediaType;
     }
 }

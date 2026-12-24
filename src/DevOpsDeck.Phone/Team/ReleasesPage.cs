@@ -143,9 +143,12 @@ public sealed class ReleasesPage
     internal ActiveConnection Connection { get; }
 
     /// <summary>What the versions hold; it keeps what does not change.</summary>
-    internal LoadVersionContents Contents { get; }
+    internal LoadVersionContents Contents { get; private set; }
 
     internal TimeProvider Time => _time;
+
+    /// <summary>The state of a work item was changed: what a version holds is read again when it is shown next.</summary>
+    internal void ForgetContents() => Contents = new LoadVersionContents(Connection, _store, _time);
 
     /// <summary>Since when the runs read cover every environment; null when some has none read.</summary>
     internal DateTimeOffset? RunsReadSince { get; private set; }
