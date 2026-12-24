@@ -1,7 +1,7 @@
 # The phone app's team profile, deployments and releases
 
-What a team profile adds to the phone app: two more tabs in Pipelines, and a page for a version. It only reads. Read
-[android.md](android.md) first; its rules, locks and [requests per screen](android.md#what-a-screen-reads) hold here too.
+What a team profile adds to the phone app: two more tabs in Pipelines, and a page for a version. They only read. Read
+[android.md](android.md) first; its rules, [locks](android-writing.md#what-leaves-the-phone) and [requests per screen](android.md#what-a-screen-reads) hold here too.
 
 ## The team profile
 

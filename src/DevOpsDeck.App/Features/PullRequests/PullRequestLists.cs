@@ -42,14 +42,16 @@ public sealed partial class PullRequestLists : ObservableObject, ISharedSources,
             PullRequestsJsonContext.Default.PullRequestList,
             ct => LoadPullRequests.CreatedByMeAsync(connection, defaults, notificationOnly: false, ct, _details),
             () => connection.Http.LastRateLimit,
-            ct => LoadPullRequests.CreatedByMeAsync(connection, null, notificationOnly: true, ct));
+            ct => LoadPullRequests.CreatedByMeAsync(connection, null, notificationOnly: true, ct),
+            connection.Pace);
         ReviewingSource = sync.Create(
             new SyncSourceOptions(LoadPullRequests.ReviewingKey(connection), VisibleInterval, BackgroundInterval) { Area = AccessArea.PullRequests },
             connection.CacheKey,
             PullRequestsJsonContext.Default.PullRequestList,
             ct => LoadPullRequests.ReviewingAsync(connection, defaults, ct),
             () => connection.Http.LastRateLimit,
-            ct => LoadPullRequests.ReviewingAsync(connection, null, notificationOnly: true, ct));
+            ct => LoadPullRequests.ReviewingAsync(connection, null, notificationOnly: true, ct),
+            connection.Pace);
         CreatedSource.ValueChanged += (_, list) =>
         {
             var items = _createdWritten.Over(list.Items);

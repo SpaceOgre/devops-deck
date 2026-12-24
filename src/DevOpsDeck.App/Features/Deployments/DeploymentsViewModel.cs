@@ -171,6 +171,8 @@ public sealed partial class DeploymentsViewModel : ObservableObject, IPageLifecy
 
     public IPaneSubject? Subject => Selected as IPaneSubject;
 
+    public void ClaimSelection() => _selections.FirstOrDefault(s => s.HasSelection)?.Claim();
+
     public object? SubjectContent => ShowsApproval ? Approvals!.Detail : ShowsTarget ? Targets.Detail : null;
 
     public IPaneLinks? Links => ShowsApproval ? Approvals!.Detail.Links : ShowsTarget ? Targets.Detail.Links : null;

@@ -34,6 +34,9 @@ public interface IRowSelection
     /// <summary>Whether the selected row is the user's own: picked, moved to or acted on, not one chosen automatically.</summary>
     bool IsPicked { get; }
 
+    /// <summary>The selected row, also one chosen automatically, is the user's own from now on.</summary>
+    void Claim();
+
     /// <summary>Whether the selected row is one its list no longer has: selecting another takes it out of its group at once.</summary>
     bool HasKept { get; }
 

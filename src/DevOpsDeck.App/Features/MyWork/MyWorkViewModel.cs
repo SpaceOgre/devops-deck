@@ -238,6 +238,8 @@ public sealed partial class MyWorkViewModel : ObservableObject, IPageLifecycle, 
     /// <summary>The selected row, for the side pane's selection tab in a narrow window.</summary>
     public IPaneSubject? Subject => Selected as IPaneSubject;
 
+    public void ClaimSelection() => _selections.FirstOrDefault(s => s.HasSelection)?.Claim();
+
     /// <summary>The selected kind's detail pane, whose commands the palette lists.</summary>
     public object? SubjectContent => ShowsApproval ? Approvals!.Detail
         : ShowsPullRequest ? PullRequests!.Detail

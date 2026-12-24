@@ -1,8 +1,9 @@
 # DevOpsDeck
 
-DevOpsDeck is a fast, open-source Azure DevOps desktop app and client for Windows, with an [Android app](#on-android) to
-read on the go. Pull requests, pipelines, work items, sprints and deployments are in one window. It is a native app (.NET
-and [Avalonia](https://avaloniaui.net)), dark or light, and almost everything works from the keyboard.
+DevOpsDeck is a fast, open-source Azure DevOps desktop app and client for Windows and [macOS](#on-a-mac), with an
+[Android app](#on-android) to read on the go; [Linux](#on-linux) is planned. Pull requests, pipelines, work items, sprints
+and deployments are in one window. It is a native app (.NET and [Avalonia](https://avaloniaui.net)), dark or light, and
+almost everything works from the keyboard.
 
 ![My work: what waits for you, on one page](docs/design/home-dark.png)
 
@@ -21,16 +22,18 @@ trademark of Microsoft.
   what your environments and pipelines are; [the example](profiles/example.profile.json) shows one.
 
 Everything the app can do, and what has only been tried with invented data so far, is in
-[the text of version 1.0](docs/releases/1.0.md). It is made and used on Windows. It also builds for macOS, where it has only been
-started with the sample data: see [On a Mac](#on-a-mac).
+[the text of version 1.0](docs/releases/1.0.md). It is made and used every day on Windows. On macOS it builds and
+starts, and has only been tried with the sample data: see [On a Mac](#on-a-mac). On Linux it cannot connect yet: see
+[On Linux](#on-linux).
 
 Most actions ask first and say what will happen. A few small ones are sent at once, with Undo.
 
 ## On Android
 
 The Android app shows what waits for you, pull requests with their changes, pipeline runs and their logs, sprints and work
-items, and the code of your repositories. It only reads: it cannot change anything in Azure DevOps. It is tried mostly on
-an emulator so far, needs Android 15 or later, and you build it yourself:
+items, and the code of your repositories. It can comment on a work item or a pull request, when its token may; it changes
+nothing else in Azure DevOps. It is tried mostly on an emulator so far, commenting only with invented data. It needs Android
+15 or later, and you build it yourself:
 [how to build the Android app](docs/agents/android.md#building-it).
 
 ## Install
@@ -44,7 +47,7 @@ says how to start it.
 
 Connecting takes three steps: your organisation (paste any link from Azure DevOps), a personal access token, and your
 project and team. The token is kept in Windows Credential Manager
-and is sent only to Azure DevOps. The app has no server of its own and collects nothing.
+or the macOS Keychain, and is sent only to Azure DevOps. The app has no server of its own and collects nothing.
 
 | Scope of the token | What it is for |
 |---|---|
@@ -104,6 +107,12 @@ What is known so far: it has been built from source and started on a Mac with th
 - **Notifications** are not built for macOS.
 - **The menu bar icon and the keys** are not confirmed.
 - **The script** itself has not been run on a Mac yet. Please [say how it went](../../issues).
+
+### On Linux
+
+Not yet, but it is planned. The app is made with .NET and Avalonia, which both run on Linux. What is missing first is a safe
+place for the token: the app uses the credential store of Windows or macOS, and has none for Linux, so it cannot connect
+there. It has not been built or tried on Linux so far.
 
 [CONTRIBUTING.md](CONTRIBUTING.md) says how to send a change, and the [roadmap](docs/roadmap.md) what is planned.
 [AGENTS.md](AGENTS.md) is the guide to the code, for people and for coding agents.

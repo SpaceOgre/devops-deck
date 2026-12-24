@@ -124,11 +124,12 @@ public sealed class PhoneAppTests
         using var phone = new InventedApp(startsConnected: true);
         await phone.App.StartAsync();
         await phone.App.Session!.Lists.RefreshAsync(Place.MyWork, pulled: false);
-        var wasAllThere = false;
-        phone.Keys.Deleting = _ => wasAllThere = phone.App.Session is not null && phone.App.Settings.Connection is not null
-            && Directory.Exists(Path.Combine(phone.Folder, "lists"));
+        (string Key, bool IsAllThere)? first = null;
+        phone.Keys.Deleting = name => first ??= (name, phone.App.Session is not null && phone.App.Settings.Connection is not null
+            && Directory.Exists(Path.Combine(phone.Folder, "lists")));
         phone.App.Disconnect();
-        await Assert.That(wasAllThere).IsTrue();
+        await Assert.That(first!.Value.Key).StartsWith("devopsdeck-token");
+        await Assert.That(first.Value.IsAllThere).IsTrue();
         await Assert.That(phone.App.Connecting!.Reason).IsNull();
     }
 

@@ -84,7 +84,8 @@ now, null once the app no longer works with it.
 - **Notifications** are checked, remembered and forgotten per project (`NotificationService`). A toast carries its project, so
   one whose project is gone since opens nothing and the footer says why. An older version opens nothing for a newer toast.
   **In the app only the first project is checked** (`NotificationService.ChecksOtherProjects` is off), however another was added: a
-  summary toast still opens the first project's page, a toast does not name its project, and the cost is not measured.
+  summary toast still opens the first project's page, a toast does not name its project. What it costs is in the "Hidden" column of
+  [their load](#the-load-of-several-projects).
 - **The dialog of an action names its project** while the app works with several (`ActionRequest.ShownProject`, a line of its own
   under the subject), whatever the settings: a new write needs only its connection. A direct action has no dialog.
 - **A deploy offers its own project's targets only**: every list, form and guard of the Deployments slice takes them from the
@@ -116,7 +117,7 @@ project's rules. The notice then says where it is and offers **Add this project*
 
 - **All projects' lists**: for each of `ConnectionService.Projects` take the lease the page takes for one
   (`ConnectionShared<T>`, `XxxLists.Acquire(connection, sync)`), again on `ProjectsChanged`. Every lease is requests of its own:
-  with one project they are as before.
+  with one project they are as before, with several see [their load](#the-load-of-several-projects).
 - **A row says its project**: `IPaneSubject.Ref` has it in `ItemRef.Project`, and its lists' `Connection` has the name. Row
   view models take it when they are made (`project`); keys of rows of several projects need it too, as a run and an approval
   of two projects may be sorted side by side.
@@ -130,6 +131,52 @@ project's rules. The notice then says where it is and offers **Add this project*
   project names none, so after another project became the first it is asked for there.
 - **Still for the first project only**: the pages and the rail, home's blocks, a number typed and the search in the palette,
   a summary toast's click, refused access (`AccessKeeper`), Settings (its profile editor), and the choices kept per page.
+
+## The load of several projects
+
+A page that shows several projects at once sets `Lease.IsBeside` on its leases for all but the one in front (the first, or the
+one the user chose). A page that shows one project sets nothing. No page of the app sets it yet: My work does once it shows
+several. `ProjectPace` (`ActiveConnection.Pace`) is the rule, `SyncSchedule` and `SyncSource` apply it:
+
+- **In front, or alone**: every list on its own interval, as with one project. One project costs no request more.
+- **Beside, followed whole**: each interval times the number of projects followed whole (at least 2), at most 2 minutes
+  (`ProjectPace.Longest`).
+- **Beside, only what needs me**: every 2 minutes, with everything a row shows. Its work items are not leased at all.
+- **Turns**: at most two lists of the projects beside are read at once in the whole organisation (`ListsAtOnce`), so also for
+  background and hidden polls of every project but the first. What is asked for (F5, after a write) and the first read of a
+  list no page has shown beside (a dialog may wait for it) take no turn. One that still waits for its first turn when the page
+  is left waits on.
+- **Little left of the rate limit**: a list beside waits for the reset (at most four times its background interval), the one in front only slows down.
+  A first read waits for a `Retry-After` only, and so does the one after a hidden window is shown again of a list with a
+  lighter hidden read. After a `Retry-After` those beside wait 10 seconds more.
+- **An open item** in a tab is as fresh as with one project: it counts only on a list in front (`ISyncSource.IsInFront`), so
+  beside a list it is read by id each minute, and opened by id when the row is a minute old (`ItemTab.MayTakeFrom`).
+
+Requests a minute, every project as busy as `fixtures/default` (the first with it whole; W: followed whole, N: only what needs
+me), all notifications on, over 20 minutes on a fake clock. "Before" is each project read as if alone, and "At once" moves by two or so from run to run.
+"Hidden" has the notifications of every project checked (`ChecksOtherProjects`), which the app has off: there it is 2.3
+whatever the projects.
+
+| Beside the first | My work, before | My work | Another page (without its own) | Hidden | At once, before | At once |
+|---|---|---|---|---|---|---|
+| none | 66 | 66 | 10 | 2.3 | 20 | 20 |
+| N | 110 | 81 | 17 | 4.6 | 38 | 32 |
+| W | 132 | 100 | 19 | 4.6 | 46 | 30 |
+| N N N | 200 | 112 | 32 | 9.2 | 77 | 32 |
+| W N N | 221 | 131 | 34 | 9.2 | 84 | 32 |
+| W W N | 242 | 131 | 36 | 9.2 | 76 | 32 |
+| W W W | 263 | 129 | 38 | 9.2 | 81 | 32 |
+
+With notifications off the hidden window asks for nothing, and the rest is the same to within 2 a minute. `ProjectLoadTests`
+holds My work to 140 a minute for four projects; measure again with `ManyProjects` after a change to a list of My work.
+
+What a page that sets `IsBeside` has to do itself:
+
+- **Say that a list waits**: one that has nothing stored and waits for its turn shows neither "Loading…" nor a reason
+  (`IsRefreshing` is false until it is read), so its project's block would look empty.
+- **Expect to wait**: `WhenLoadedAsync` on a list beside completes after its turn in the queue. Whoever needs it at once asks
+  with `RefreshNowAsync`.
+- **Its detail pane** shows the selected row as its list has it, up to 2 minutes old. Only an open tab reads by id.
 
 ## Stored keys
 

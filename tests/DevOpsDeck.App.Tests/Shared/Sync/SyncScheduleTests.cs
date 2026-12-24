@@ -65,6 +65,43 @@ public class SyncScheduleTests
     }
 
     [Test]
+    public async Task A_list_beside_another_projects_has_its_own_interval_only_while_its_page_is_shown()
+    {
+        var schedule = Attempted();
+        var beside = TimeSpan.FromMinutes(2);
+
+        await Assert.That(schedule.TimeUntilNext(_t0, true, pageVisible: true, beside: beside)).IsEqualTo(beside);
+        await Assert.That(schedule.TimeUntilNext(_t0, true, pageVisible: false, beside: beside)).IsEqualTo(_options.BackgroundInterval);
+        await Assert.That(schedule.TimeUntilNext(_t0, false, true, pollsWhileHidden: true, beside: beside)).IsEqualTo(SyncSchedule.HiddenInterval);
+    }
+
+    [Test]
+    public async Task With_little_left_a_list_beside_waits_for_the_reset_but_not_for_one_far_away()
+    {
+        var beside = TimeSpan.FromMinutes(1);
+        var schedule = Attempted();
+        schedule.RecordRateLimit(new AdoRateLimitStatus("Core", 200, 10, _t0.AddMinutes(8), null, _t0));
+        await Assert.That(schedule.TimeUntilNext(_t0, true, true, beside: beside)).IsEqualTo(TimeSpan.FromMinutes(8));
+
+        var far = Attempted();
+        far.RecordRateLimit(new AdoRateLimitStatus("Core", 200, 10, _t0.AddHours(5), null, _t0));
+        await Assert.That(far.TimeUntilNext(_t0, true, true, beside: beside)).IsEqualTo(_options.BackgroundInterval * _options.SlowdownFactor);
+        far.RequestNow();
+        await Assert.That(far.TimeUntilNext(_t0, true, true, beside: beside)).IsEqualTo(TimeSpan.Zero);
+    }
+
+    [Test]
+    public async Task After_a_hold_the_project_in_front_is_read_before_those_beside()
+    {
+        var schedule = Attempted();
+        schedule.RecordRateLimited(_t0, TimeSpan.FromMinutes(5));
+
+        await Assert.That(schedule.TimeUntilNext(_t0, true, true)).IsEqualTo(TimeSpan.FromMinutes(5));
+        await Assert.That(schedule.TimeUntilNext(_t0, true, true, beside: TimeSpan.FromMinutes(1)))
+            .IsEqualTo(TimeSpan.FromMinutes(5) + SyncSchedule.BesideAfterHold);
+    }
+
+    [Test]
     public async Task A_manual_refresh_is_due_at_once()
     {
         var schedule = Attempted();

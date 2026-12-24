@@ -72,6 +72,14 @@ public sealed partial class AndroidProjectTests
         }
     }
 
+    /// <summary>One place starts a comment on its way: what the two buttons of its screen call. By its name, so also as a delegate.</summary>
+    [Test]
+    public async Task Only_the_writing_screens_buttons_send()
+    {
+        var senders = Sources().SelectMany(s => s.Text.Split('\n').Where(l => Regex.IsMatch(l, @"\bSendAsync\b")).Select(l => (Name: Path.GetFileName(s.Name), Line: l.Trim())));
+        await Assert.That(senders).IsEquivalentTo([("CommentView.cs", "_ = _page.SendAsync();")]);
+    }
+
     [Test]
     [Arguments("Android.Util.Log.Debug(Tag, token);")]
     [Arguments("using Android.Util; Log.Info(Tag, token);")]

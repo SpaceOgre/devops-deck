@@ -86,7 +86,7 @@ public sealed class ApprovalItemTab : ItemTab<Snapshot<ApprovalSnapshot>>, IPipe
     protected override async Task<Snapshot<ApprovalSnapshot>> ReadAsync(CancellationToken cancellationToken)
     {
         var lists = ApprovalLists.Peek(Connection);
-        return Listed(lists) is { } listed && lists?.Source.LastUpdated is { } fetchedAt && IsCurrent(fetchedAt)
+        return Listed(lists) is { } listed && lists?.Source.LastUpdated is { } fetchedAt && IsCurrent(fetchedAt) && MayTakeFrom(lists.Source, fetchedAt)
             ? new Snapshot<ApprovalSnapshot>(listed, fetchedAt)
             : await ReadByIdAsync(cancellationToken);
     }
@@ -98,7 +98,7 @@ public sealed class ApprovalItemTab : ItemTab<Snapshot<ApprovalSnapshot>>, IPipe
     }
 
     protected override async Task<Snapshot<ApprovalSnapshot>> BeatReadAsync(CancellationToken cancellationToken) =>
-        ApprovalLists.Peek(Connection) is { Source: { IsPageVisible: true, LastUpdated: { } at } } lists && Listed(lists) is { } listed && IsCurrent(at)
+        ApprovalLists.Peek(Connection) is { Source: { IsInFront: true, LastUpdated: { } at } } lists && Listed(lists) is { } listed && IsCurrent(at)
             ? new Snapshot<ApprovalSnapshot>(listed, at)
             : await ReadKeepingTimelinesAsync(cancellationToken);
 
@@ -106,10 +106,10 @@ public sealed class ApprovalItemTab : ItemTab<Snapshot<ApprovalSnapshot>>, IPipe
         new(await LoadApprovals.ByIdAsync(Connection, Id, cancellationToken, _finishedTimelines), Now);
 
     protected override DateTimeOffset? ShownListReadAt =>
-        ApprovalLists.Peek(Connection) is { Source.IsPageVisible: true } lists && Listed(lists) is not null ? lists.Source.LastUpdated : null;
+        ApprovalLists.Peek(Connection) is { Source.IsInFront: true } lists && Listed(lists) is not null ? lists.Source.LastUpdated : null;
 
     protected override IEnumerable<Shared.Sync.ISyncSource> ShownListsHolding() =>
-        ApprovalLists.Peek(Connection) is { Source.IsPageVisible: true } lists && Listed(lists) is not null ? [lists.Source] : [];
+        ApprovalLists.Peek(Connection) is { Source.IsInFront: true } lists && Listed(lists) is not null ? [lists.Source] : [];
 
     // Only one the latest refresh read in full, which can then be answered; else the tab reads it by id.
     private ApprovalSnapshot? Listed(ApprovalLists? lists) => lists is { Value: { } value, Source.LastError: null }
