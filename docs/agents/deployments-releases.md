@@ -456,23 +456,22 @@ contract (`Sprint`, `SprintPhaseRules`) and the Work items slice's (`LinkedWorkI
   through `ReleaseLists.SprintVersions` and the value's `Tags`; nothing else of the slice.
 - **A version's state** (`LineReleases`): on one deploy target, from its `EnvironmentAttempt`s (environment, version,
   `DeployAttemptState`, time). With no attempt of the version, it claims only what the runs read show
-  (`RunsCoverage`, below): **not in the runs read** (`NotInRunsRead`, a "–" whose tooltip says the runs read do not reach
-  back to its tag) when the runs read there start after the tag (or the tag has no date, or nothing was read
+  (`RunsCoverage`, below): **not in the runs read** (`NotInRunsRead`, a "–") when the runs read there start after the tag (or the tag has no date, or nothing was read
   there); else **skipped** (`IsSkipped`) when the environment went from a lower patch of its line straight to a higher
   one (a success of each there, the lower first: a hotfix passed it), else not run. With an attempt: the latest
   attempt's state, but a failure or cancel after an earlier success of that version is succeeded; superseded when it
   waits or is queued while a higher version succeeded there. **An environment** (`EnvironmentLine.Of`) is its targets put
-  together: the one that needs attention most speaks for it, in `RunLine.Weight`'s order (failed or stopped, on its way,
-  cancelled, deployed; what a higher version has since passed on its own target comes after deployed). Only when no
+  together: the one that needs attention most speaks for it, in `RunLine.Weight`'s order (failed, timed out or a check failed, on its way,
+  rejected, cancelled, deployed: a decision taken never hides what is still open; what a higher version has since passed on its own target comes after deployed). Only when no
   target has an attempt are they looked at as one. `NewsOf` (`RunNews`) says what the tag's row
   may claim: `Ran` (an attempt somewhere), `NotYet` (none, and tagged less than a day ago: `NotYetFor`), `Never` (none,
   and every environment's runs read reach back to the tag) or `OutsideRunsRead` (none among the runs read, which do not
   reach back to it on some environment: the row says nothing, the pane says how far back they go). Turning runs and
   stages into attempts is `ReleaseAttempts`, over the Deployments core's `TargetDeployments`; `ReleaseAttempts.Coverage`
-  gives `RunsCoverage`: per counted target the oldest queue time among its deployments read (an unfinished run does not count, as it is read however old it is, and neither does a run read only because a
-  redeploy names it as its source: it is not one of the newest runs), and per environment the latest of
+  gives `RunsCoverage`: per counted target the oldest queue time among its deployments read (not an unfinished run, which is read however old it is, nor one read only because a
+  redeploy names it as its source), and per environment the latest of
   its targets' (the environment is covered only where all its targets are); an environment with a target that has no
-  deployment read covers nothing. Why: only the newest runs per target are read (`DeploymentRules.DefaultRuns`), so
+  deployment read, or a run whose stages could not be read (it may have deployed any version), covers nothing. Why: only the newest runs per target are read (`DeploymentRules.DefaultRuns`), so
   "no run" is only known back to the oldest of them.
 - **Which sprints are shown** (`ReleaseSprints.Shown`, `ReleaseSprint`, `ReleasePhase`), from the relevant sprints
   (releasing, test, development: `SprintPhaseRules.Relevant`, worked out by the board with the same today as the phases,

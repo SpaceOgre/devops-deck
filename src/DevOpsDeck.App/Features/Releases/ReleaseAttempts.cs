@@ -60,7 +60,7 @@ public static class ReleaseAttempts
     /// oldest queue time of its deployments, with or without a version, leaving out unfinished runs, runs no list of the newest runs held and runs another
     /// deployment of the same target only redeployed (read however old they are, so possibly older than the runs list); per environment, the latest of its
     /// targets' (so it never claims more than every target there read). An environment with a counted target that read
-    /// nothing covers nothing.
+    /// nothing covers nothing, and neither does one with a run whose stages could not be read: that may have deployed any version.
     /// </summary>
     public static RunsCoverage Coverage(IEnumerable<TargetDeployments> targets, ConnectionProfile profile)
     {
@@ -68,9 +68,17 @@ public static class ReleaseAttempts
         var counted = Counted(profile).Select(t => t.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var since = new Dictionary<string, DateTimeOffset>(StringComparer.OrdinalIgnoreCase);
         var blind = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var unread = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var target in targets.Where(t => counted.Contains(t.Key)))
         {
             var environment = target.Target.Environment;
+            if (target.UnknownRuns.Count > 0)
+            {
+                blind.Add(environment);
+                unread.Add(environment);
+                continue;
+            }
+
             if (ReadSince(target) is not { } oldest)
             {
                 blind.Add(environment);
@@ -85,7 +93,7 @@ public static class ReleaseAttempts
             since.Remove(environment);
         }
 
-        return new RunsCoverage(since);
+        return new RunsCoverage(since) { Unread = unread };
     }
 
     /// <summary>

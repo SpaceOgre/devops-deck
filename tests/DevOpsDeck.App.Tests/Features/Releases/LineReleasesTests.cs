@@ -160,7 +160,7 @@ public class LineReleasesTests
         await Assert.That(LineReleases.Cell(_v271, "Demo", attempts, _coverage, Tagged(6))).IsEqualTo(ReleaseCellState.NotInRunsRead);
         await Assert.That(LineReleases.Cell(_v271, "Prod", [], _coverage, Tagged(6))).IsEqualTo(ReleaseCellState.NotRun);
         await Assert.That(LineReleases.Cell(_v271, "Load", [], _coverage, Tagged(9))).IsEqualTo(ReleaseCellState.NotInRunsRead);
-        await Assert.That(ReleaseCellViewModel.TextOf(ReleaseCellState.NotInRunsRead)).IsEqualTo("not in the runs read (they do not reach back to its tag)");
+        await Assert.That(ReleaseCellViewModel.TextOf(ReleaseCellState.NotInRunsRead)).IsEqualTo("not in the runs read (an older one, or one that could not be read, may have deployed it)");
         // An attempt read always counts, whatever the coverage.
         await Assert.That(LineReleases.Cell(_v270, "Demo", attempts, _coverage, Tagged(1))).IsEqualTo(ReleaseCellState.Succeeded);
     }

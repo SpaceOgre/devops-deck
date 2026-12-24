@@ -109,7 +109,7 @@ public static class LineReleases
     /// What can be said of a tag's runs: <see cref="RunNews.Ran"/> when an attempt of it was read; otherwise
     /// <see cref="RunNews.NotYet"/> while it is younger than <see cref="NotYetFor"/>, <see cref="RunNews.Never"/> when the runs
     /// read on every environment reach back to its tag (<see cref="RunsCoverage.Covers"/>), else
-    /// <see cref="RunNews.OutsideRunsRead"/>: its runs may be older than those read.
+    /// <see cref="RunNews.OutsideRunsRead"/>: its runs may be older than those read, or one that could not be read.
     /// </summary>
     public static RunNews NewsOf(
         VersionNumber version,
@@ -124,6 +124,11 @@ public static class LineReleases
         if (!NoRunWentOut(version, attempts))
         {
             return RunNews.Ran;
+        }
+
+        if (environments.Any(coverage.Unread.Contains))
+        {
+            return RunNews.OutsideRunsRead;
         }
 
         if (tagged is { } at && now - at < NotYetFor)
@@ -144,7 +149,7 @@ public enum RunNews
     /// <summary>No run went out from it: the runs read on every environment reach back to its tag.</summary>
     Never,
 
-    /// <summary>No run of it among those read, which do not reach back to its tag: nothing is claimed.</summary>
+    /// <summary>No run of it among those read, which do not reach back to its tag, or one could not be read: nothing is claimed.</summary>
     OutsideRunsRead,
 
     /// <summary>No run yet, and it was tagged less than <see cref="LineReleases.NotYetFor"/> ago.</summary>
@@ -159,6 +164,9 @@ public enum RunNews
 /// <param name="Since">Per environment (names ignoring case), the oldest queue time read.</param>
 public sealed record RunsCoverage(IReadOnlyDictionary<string, DateTimeOffset> Since)
 {
+    /// <summary>The environments with a run whose stages could not be read: it may have deployed any version, also one just tagged.</summary>
+    public IReadOnlySet<string> Unread { get; init; } = new HashSet<string>();
+
     /// <summary>Nothing read: covers nothing.</summary>
     public static RunsCoverage None { get; } = new(new Dictionary<string, DateTimeOffset>());
 
@@ -235,6 +243,6 @@ public enum ReleaseCellState
     /// <summary>Nothing deployed it there: the environment went from a lower patch of its line straight to a higher one.</summary>
     Skipped,
 
-    /// <summary>No attempt of it among the runs read there, which do not reach back to its tag: not known.</summary>
+    /// <summary>No attempt of it among the runs read there, which do not reach back to its tag, or one could not be read: not known.</summary>
     NotInRunsRead,
 }

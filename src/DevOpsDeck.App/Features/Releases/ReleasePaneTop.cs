@@ -124,7 +124,7 @@ public static class ReleaseAttention
         RunNews.NotYet => "No deploy run yet",
         RunNews.OutsideRunsRead => "No deploy run among the runs read\n" + (since is { } at
             ? $"They reach back to {ReleaseGroups.DayWithWeek(DateOnly.FromDateTime(at.UtcDateTime))} only."
-            : "On some environment none was read."),
+            : "On some environment none was read, or one could not be."),
         _ => null,
     };
 
@@ -226,6 +226,9 @@ public sealed record EnvironmentLine(string Environment, ReleaseCellState State)
 
     /// <summary>The state as a colour: that of the deployment that speaks for the environment.</summary>
     public StatusKind Status => First(Targets)?.Status ?? StatusKind.Neutral;
+
+    /// <summary>How much it needs attention, the lowest first (<see cref="RunLine.Weight"/>).</summary>
+    public int Weight => First(Targets)?.Weight ?? int.MaxValue;
 
     /// <summary>The state in a word or two, as <see cref="Status"/>'s deployment has it.</summary>
     public string Word => First(Targets)?.Word ?? ReleaseCellViewModel.TextOf(State);
@@ -348,25 +351,25 @@ public sealed record RunLine(string? App, ReleaseCellState State, VersionDeploym
     public StatusKind Status => State == ReleaseCellState.Failed ? DeploymentPresenter.FailedStatus(Deployment.Deployment) : ReleaseCellViewModel.StatusOf(State);
 
     /// <summary>
-    /// Which of an environment's targets speaks for it, the lowest: where it failed or was stopped, what is broken first;
-    /// then what is on its way; then a cancelled one; then deployed. What a higher version has passed on its own target
+    /// Which of an environment's targets speaks for it, the lowest: what failed, then what a timeout or a check stopped;
+    /// then what is on its way, which a decision already taken (rejected, then cancelled) never hides; then deployed. What a higher version has passed on its own target
     /// does not take that from a target that has it, and neither does a run that is superseded or need not go there.
     /// </summary>
     public int Weight
     {
         get
         {
-            var stopped = Status switch { StatusKind.Failed => 0, StatusKind.Waiting => 1, _ => 2 };
+            var stopped = Status switch { StatusKind.Failed => 0, StatusKind.Waiting => 1, _ => 5 };
             return State switch
             {
-                ReleaseCellState.Failed => IsPassed ? 8 + stopped : stopped,
-                ReleaseCellState.Running => 3,
-                ReleaseCellState.Queued => 4,
-                ReleaseCellState.Waiting => 5,
-                ReleaseCellState.Canceled => IsPassed ? 11 : 6,
+                ReleaseCellState.Failed => IsPassed ? 10 + stopped : stopped,
+                ReleaseCellState.Running => 2,
+                ReleaseCellState.Queued => 3,
+                ReleaseCellState.Waiting => 4,
+                ReleaseCellState.Canceled => IsPassed ? 16 : 6,
                 ReleaseCellState.Succeeded => 7,
-                ReleaseCellState.Superseded => 12,
-                _ => 13,
+                ReleaseCellState.Superseded => 17,
+                _ => 18,
             };
         }
     }

@@ -388,7 +388,7 @@ public class ReleasePaneTopTests
     {
         await Assert.That(ReleaseAttention.Of(Row(RunNews.OutsideRunsRead), [], new DateTimeOffset(2026, 11, 30, 9, 0, 0, TimeSpan.Zero))).IsEqualTo(
             new PaneAttention(StatusKind.Neutral, "No deploy run among the runs read", "They reach back to Mon 30 Nov · w49 only."));
-        await Assert.That(ReleaseAttention.Of(Row(RunNews.OutsideRunsRead), [], null)!.Detail).IsEqualTo("On some environment none was read.");
+        await Assert.That(ReleaseAttention.Of(Row(RunNews.OutsideRunsRead), [], null)!.Detail).IsEqualTo("On some environment none was read, or one could not be.");
         await Assert.That(ReleaseAttention.Of(Row(RunNews.NotYet), [], null)).IsEqualTo(new PaneAttention(StatusKind.Neutral, "No deploy run yet"));
         await Assert.That(ReleaseAttention.Of(Row(), [], null)).IsNull();
 

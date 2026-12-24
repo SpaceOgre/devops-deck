@@ -2,9 +2,11 @@ using System.Text.Json.Nodes;
 using DevOpsDeck.App.Features.Deployments;
 using DevOpsDeck.App.Features.Releases;
 using DevOpsDeck.App.Shared.Design;
+using DevOpsDeck.App.Shared.Panes;
 using DevOpsDeck.App.Shared.Profiles;
 using DevOpsDeck.App.Tests.Support;
 using TUnit.Assertions.Enums;
+using TUnit.Core.Executors;
 
 namespace DevOpsDeck.App.Tests.Features.Releases;
 
@@ -12,6 +14,7 @@ namespace DevOpsDeck.App.Tests.Features.Releases;
 /// A version's cell in the list, worked out per target of its environment and then put together
 /// (<see cref="EnvironmentLine"/>), and that it says what the version pane says of the same deployments.
 /// </summary>
+[TestExecutor<DedicatedThreadExecutor>]
 public class EnvironmentLineTests
 {
     private const string Tag = "v2.0.0";
@@ -58,8 +61,8 @@ public class EnvironmentLineTests
         (VersionDeployment Api, string Word)[] order =
         [
             (On("api", DeployStageState.Failed, 2), "failed"), (On("api", DeployStageState.Failed, 2, DeployStop.TimedOut), "approval timed out"),
-            (On("api", DeployStageState.Failed, 2, DeployStop.Rejected), "rejected"), (On("api", DeployStageState.Running, 2), "deploying"),
-            (On("api", DeployStageState.Queued, 2), "queued"), (On("api", DeployStageState.Waiting, 2), "waiting for approval"),
+            (On("api", DeployStageState.Running, 2), "deploying"), (On("api", DeployStageState.Queued, 2), "queued"),
+            (On("api", DeployStageState.Waiting, 2), "waiting for approval"), (On("api", DeployStageState.Failed, 2, DeployStop.Rejected), "rejected"),
             (On("api", DeployStageState.Canceled, 2), "cancelled"), (On("api", DeployStageState.Succeeded, 2), "deployed"),
         ];
         for (var i = 0; i < order.Length; i++)
@@ -168,18 +171,28 @@ public class EnvironmentLineTests
                 }
             }
 
-            // The box tells of a failure: the cell has the word and colour of the first one, and otherwise shows none beside a target that has it.
-            Holds(failures.Count == 0 || (cell.Text, cell.Status) == (failures[0].Word, failures[0].Status), "a failure the box tells of");
-            Holds(failures.Count == 0 || box!.Title.Contains(cell.Text, StringComparison.OrdinalIgnoreCase), "the box's own words");
-            Holds(failures.Count > 0 || cell.State != ReleaseCellState.Failed || cell.Line.Targets.All(t => t.State is not ReleaseCellState.Succeeded and not ReleaseCellState.Running), "a failure the box is silent on");
-            Holds(cell.Text != "waiting for approval" || box!.Title.StartsWith("Waits for approval", StringComparison.Ordinal), "a wait");
-
-            // From the deployments alone, without the rules: each target's newest of this version.
+            // From the deployments alone, without the rules: each target's newest of this version, what is on its way and what failed.
+            bool HigherOn(VersionDeployment one, DateTimeOffset after) => given.Any(d =>
+                d.Target.App == one.Target.App && d.Version > _version && d.State == DeployAttemptState.Succeeded && d.Deployment.Time > after);
             var newest = given.Where(d => d.Version == _version).GroupBy(d => d.Target.App).Select(g => (Latest: g.MaxBy(d => d.Deployment.Time)!, Had: g.Any(d => d.State == DeployAttemptState.Succeeded))).ToList();
-            var broken = newest.Where(t => t.Latest.State == DeployAttemptState.Failed && !t.Had && !given.Any(d =>
-                d.Target.App == t.Latest.Target.App && d.Version > _version && d.State == DeployAttemptState.Succeeded && d.Deployment.Time > t.Latest.Deployment.Time)).ToList();
+            var broken = newest.Where(t => t.Latest.State == DeployAttemptState.Failed && !t.Had && !HigherOn(t.Latest, t.Latest.Deployment.Time)).Select(t => t.Latest).ToList();
+            var isOnlyRejected = broken.All(d => d.Deployment.StoppedBy == DeployStop.Rejected);
+            var isOpen = newest.Any(t => t.Latest.State == DeployAttemptState.Running
+                || (t.Latest.State is DeployAttemptState.Queued or DeployAttemptState.Waiting && !HigherOn(t.Latest, DateTimeOffset.MinValue)));
+
+            // What is still open is never hidden by a decision already taken, nor by a target that has it.
+            Holds(!isOpen || !isOnlyRejected || cell.Status is StatusKind.Running or StatusKind.Waiting, "something is on its way");
+            Holds(!isOpen || !isOnlyRejected || cell.Text is "deploying" or "queued" or "waiting for approval", "the word for what is on its way");
+
+            // Else the box tells of a failure: the cell has the word and colour of the first one, and otherwise shows none beside a target that has it.
+            var hides = isOpen && isOnlyRejected;
+            Holds(failures.Count == 0 || hides || (cell.Text, cell.Status) == (failures[0].Word, failures[0].Status), "a failure the box tells of");
+            Holds(failures.Count == 0 || hides || box!.Title.Contains(cell.Text, StringComparison.OrdinalIgnoreCase), "the box's own words");
+            Holds(failures.Count > 0 || cell.State != ReleaseCellState.Failed || cell.Line.Targets.All(t => t.State is not ReleaseCellState.Succeeded and not ReleaseCellState.Running), "a failure the box is silent on");
+            Holds(cell.Text != "waiting for approval" || (box!.Status == StatusKind.Waiting && $"{box.Title}\n{box.Detail}".Contains("Waits for approval", StringComparison.Ordinal)), "a wait");
+
             Holds(broken.Count > 0 == failures.Count > 0, "what failed");
-            Holds(!broken.Any(t => t.Latest.Deployment.StoppedBy is null) || cell.Status == StatusKind.Failed, "red for what broke");
+            Holds(!broken.Any(d => d.Deployment.StoppedBy is null) || cell.Status == StatusKind.Failed, "red for what broke");
             Holds(cell.Status != StatusKind.Succeeded || (broken.Count == 0 && newest.Any(t => t.Had) && newest.All(t => t.Latest.State != DeployAttemptState.Running)), "green only when nothing speaks against it");
             Holds(cell.Ran == (newest.Count > 0), "whether it ran");
         }
@@ -219,13 +232,71 @@ public class EnvironmentLineTests
             ], CollectionOrdering.Matching);
         await Assert.That(page.StartAction("select-version:v2.7.1")).IsTrue();
         await Assert.That(page.Board.Detail.Top.Attention!.Title).IsEqualTo("In Test, but failed on Prod (site), rejected on Demo");
+        await Assert.That(page.Board.Detail.EnvironmentLines.Select(l => l.Text)).IsEquivalentTo(
+            ["deployed", "api: deployed, Fri 11 Dec 16:02 UTC; site: failed, Fri 11 Dec 16:20 UTC", "rejected"], CollectionOrdering.Matching);
+    }
 
-        // Each pane fact is its cell's own, for every version shown.
-        foreach (var row in page.Board.VisibleRows().Where(r => !r.IsNext).ToList())
+    [Test]
+    public async Task A_rejection_never_hides_a_deploy_that_is_still_open()
+    {
+        var rejected = On("web", DeployStageState.Failed, 3, DeployStop.Rejected);
+        await Check("waiting for approval", StatusKind.Waiting, "waiting for approval on api, rejected on web", On("api", DeployStageState.Waiting, 2), rejected);
+        await Check("deploying", StatusKind.Running, "deploying on api, rejected on web", On("api", DeployStageState.Running, 2), rejected);
+
+        // The row goes by the same order over its environments, and the box still tells of the failures in its own.
+        await Assert.That(ReleaseRowViewModel.StatusOf([Line(rejected), Line(On("api", DeployStageState.Waiting, 2))])).IsEqualTo(StatusKind.Waiting);
+        await Assert.That(ReleaseRowViewModel.StatusOf([Line(On("api", DeployStageState.Succeeded, 2)), Line(rejected)])).IsEqualTo(StatusKind.Neutral);
+        var three = Line(rejected, On("api", DeployStageState.Failed, 1), On("docs", DeployStageState.Failed, 2, DeployStop.CheckFailed));
+        await Assert.That(ReleaseAttention.Failures([three]).Select(r => r.Word)).IsEquivalentTo(["failed", "check failed", "rejected"], CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task On_the_page_a_run_that_could_not_be_read_leaves_nothing_claimed_of_the_versions_without_one()
+    {
+        using var fixtures = new DefaultFixtures(withApprovals: false);
+        using var test = fixtures.Services();
+        using var page = new ReleasesViewModel(fixtures.Connection, test.Services);
+        page.OnShown();
+        await page.WhenLoadedAsync();
+
+        // Everything was read: a real "not deployed" and "skipped".
+        await Assert.That((Metadata("v2.6.7"), States("v2.6.7"))).IsEqualTo(("tagged Thu 10 Dec · no deploy run", "NotRun NotRun NotRun"));
+        await Assert.That(States("v2.6.3")).IsEqualTo("NotRun Skipped NotRun");
+
+        // Run 9131, on its way to Test and Prod, can no longer be read.
+        fixtures.Capture.Status = (_, uri) => uri.Contains("/9131/timeline", StringComparison.Ordinal) ? System.Net.HttpStatusCode.InternalServerError : null;
+        page.Board.Refresh();
+        await test.Services.Sync.WhenSettledAsync();
+        var blind = page.Board.TargetLists!.Targets.Where(t => t.Target.App == "orders-api" && t.UnknownRuns.Count > 0).Select(t => t.Target.Environment).ToList();
+        await Assert.That(blind).Contains("Prod");
+        foreach (var name in new[] { "v2.6.7", "v2.6.3" })
         {
-            await Assert.That(page.StartAction("select-version:" + row.Name)).IsTrue();
-            await Assert.That(page.Board.Detail.EnvironmentLines.Select(l => (l.Environment, l.Word, l.Status)))
-                .IsEquivalentTo(row.Cells.Select(c => (c.Environment, c.Text, c.Status)), CollectionOrdering.Matching).Because(row.Name);
+            await Assert.That(Metadata(name)).DoesNotContain("no deploy run").Because(name);
+            foreach (var cell in Row(name).Cells)
+            {
+                await Assert.That(cell.State == ReleaseCellState.NotInRunsRead).IsEqualTo(blind.Contains(cell.Environment)).Because($"{name} {cell.Environment}");
+            }
+        }
+
+        await Assert.That(page.StartAction("select-version:v2.6.7")).IsTrue();
+        await Assert.That(page.Board.Detail.Top.Attention).IsEqualTo(
+            new PaneAttention(StatusKind.Neutral, "No deploy run among the runs read", "On some environment none was read, or one could not be."));
+        await Assert.That(page.Board.Detail.EnvironmentLines.Single(l => l.Environment == "Prod").Text).IsEqualTo("not in the runs read");
+
+        ReleaseRowViewModel Row(string name) => page.Board.VisibleRows().Single(r => r.Name == name);
+        string Metadata(string name) => Row(name).Metadata;
+        string States(string name) => string.Join(" ", Row(name).Cells.Select(c => c.State));
+    }
+
+    [Test]
+    public async Task A_run_that_could_not_be_read_may_have_deployed_a_version_tagged_just_now()
+    {
+        var targets = Sample.Targets([Sample.Ran("Test", "v1.0.0", 9, DeployStageState.Succeeded, -3)], unread: "api/Test");
+        var profile = new ConnectionProfile(Deployments: new DeploymentSettings([.. targets.Select(t => t.Target)]));
+        var tagged = new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
+        foreach (var (read, news) in new[] { (targets, RunNews.OutsideRunsRead), ([.. targets.Select(t => t with { UnknownRuns = [] })], RunNews.NotYet) })
+        {
+            await Assert.That(LineReleases.NewsOf(_version, tagged, ["Test"], [], ReleaseAttempts.Coverage(read, profile), tagged.AddHours(1))).IsEqualTo(news);
         }
     }
 

@@ -58,7 +58,7 @@ public sealed partial class ReleaseRowViewModel(string key) : FetchedRow, IPaneS
     [ObservableProperty]
     public partial RunNews RunNews { get; private set; }
 
-    /// <summary>Its state as one colour: the worst of its cells (failed, then running, waiting, succeeded).</summary>
+    /// <summary>Its state as one colour: that of the cell that needs attention most.</summary>
     [ObservableProperty]
     public partial StatusKind Status { get; private set; }
 
@@ -113,7 +113,7 @@ public sealed partial class ReleaseRowViewModel(string key) : FetchedRow, IPaneS
                 {
                     RunNews.Never => ". No deploy run went out from it: the runs read reach back to its tag.",
                     RunNews.NotYet => ". No deploy run yet: it was tagged less than a day ago.",
-                    RunNews.OutsideRunsRead => ". No deploy run of it among the runs read, which do not reach back to its tag.",
+                    RunNews.OutsideRunsRead => ". No deploy run of it among the runs read; an older one, or one that could not be read, may be of it.",
                     _ => string.Empty,
                 });
     }
@@ -152,12 +152,11 @@ public sealed partial class ReleaseRowViewModel(string key) : FetchedRow, IPaneS
 
     partial void OnNameChanged(string value) => OnPropertyChanged(nameof(Ref));
 
-    /// <summary>The worst of <paramref name="cells"/>' colours.</summary>
+    /// <summary>The colour of the cell that needs attention most (<see cref="RunLine.Weight"/>'s order).</summary>
     public static StatusKind StatusOf(IReadOnlyCollection<EnvironmentLine> cells)
     {
         ArgumentNullException.ThrowIfNull(cells);
-        StatusKind[] worstFirst = [StatusKind.Failed, StatusKind.Running, StatusKind.Waiting, StatusKind.Succeeded];
-        return worstFirst.Where(s => cells.Any(c => c.Status == s)).FirstOrDefault(StatusKind.Neutral);
+        return cells.MinBy(c => c.Weight)?.Status ?? StatusKind.Neutral;
     }
 
     /// <summary>The row's position text for tests and the footer: <c>v2.8.0 (Sprint 23)</c>.</summary>
@@ -231,7 +230,7 @@ public sealed partial class ReleaseCellViewModel : ObservableObject
         ReleaseCellState.Waiting => "waiting for approval",
         ReleaseCellState.Superseded => "superseded",
         ReleaseCellState.Skipped => "skipped (hotfix): the environment went from a lower patch of its line straight to a higher one",
-        ReleaseCellState.NotInRunsRead => "not in the runs read (they do not reach back to its tag)",
+        ReleaseCellState.NotInRunsRead => "not in the runs read (an older one, or one that could not be read, may have deployed it)",
         _ => "not deployed",
     };
 }
