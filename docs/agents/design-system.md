@@ -325,7 +325,7 @@ pane may use them as they are.
   setting that takes effect at once.
 - **`Switch`**: the knob's side says which, never colour alone; its outline is `Accent.Hover` (on) or `Text.Muted` (off), which
   reach 3:1 on `Surface.App`, `Surface.Panel` and `Surface.Raised` (`TokenContrastTests`): do not put one in a hovered or selected list row.
-- **`SideMenu`** with `SideMenuItem`s (`Title`, `Icon`, `IsSelected`, `Command`) and plain headings between them: a page's
+- **`SideMenu`** with `SideMenuItem`s (`Title`, `Icon`, `IsSelected`, `Command`, and `HasNews` for a dot, the style `news`) and plain headings between them: a page's
   menu down its left side (`Size.SideMenu`), one Tab stop, Up and Down show the page at once (`ShowsOnMove`; off in a drop-down).
 - A `ghost` button with class `link` reads as a link (`Text.Accent`), also inside a data template.
 

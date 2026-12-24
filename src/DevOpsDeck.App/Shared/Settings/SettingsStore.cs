@@ -12,6 +12,7 @@ public sealed class SettingsStore
     private readonly string _path;
     private readonly Lock _gate = new();
     private AppSettings? _current;
+    private bool _isUnread;
 
     public SettingsStore(string path)
     {
@@ -24,6 +25,22 @@ public sealed class SettingsStore
 
     /// <summary>Why the file could not be read on the last load, or null.</summary>
     public string? LoadError { get; private set; }
+
+    /// <summary>
+    /// Whether the file is there, could not be read and was not saved since: <see cref="Current"/> are the defaults, and a
+    /// save would replace what the person had. Only a press of theirs may do that, never something the app does by itself.
+    /// </summary>
+    public bool CouldNotRead
+    {
+        get
+        {
+            lock (_gate)
+            {
+                _current ??= Load();
+                return _isUnread;
+            }
+        }
+    }
 
     /// <summary>The settings, read from disk on first use.</summary>
     public AppSettings Current
@@ -47,6 +64,7 @@ public sealed class SettingsStore
             updated = change(_current ??= Load());
             Write(updated);
             _current = updated;
+            _isUnread = false;
         }
 
         Changed?.Invoke(this, updated);
@@ -72,11 +90,13 @@ public sealed class SettingsStore
         catch (JsonException ex)
         {
             LoadError = $"The settings file {_path} is damaged (line {ex.LineNumber + 1}); the defaults are used until you save new settings.";
+            _isUnread = true;
             return AppSettings.Default;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             LoadError = $"The settings file {_path} could not be read: {ex.Message}";
+            _isUnread = true;
             return AppSettings.Default;
         }
     }

@@ -130,6 +130,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
         SidePaneWidth = new Shared.Settings.SidePaneWidth(services.Settings);
         Title = $"{AppName} {Version}";
 
+        News = new UpdateNews(this);
+
         services.Connection.Changed += OnConnectionChanged;
         services.Connection.ProjectsChanged += (_, removed) =>
         {
@@ -149,6 +151,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
     public string Title { get; }
 
     public AppServices Services { get; }
+
+    /// <summary>What the window says of a new version of the app.</summary>
+    public UpdateNews News { get; }
 
     public ObservableCollection<RailItemViewModel> RailTop { get; } = [];
 
@@ -759,38 +764,17 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
             };
             (page.Placement == RailPlacement.Top ? RailTop : RailBottom).Add(item);
         }
+
+        News.Mark();
     }
 
     /// <summary>For tests: whether a page's view model has been created and is cached.</summary>
     internal bool IsPageCreated(string key) => _pageViewModels.ContainsKey(key);
 }
 
-/// <summary>One icon on the rail.</summary>
 /// <summary>What <see cref="MainWindowViewModel.PageShown"/> says: whether the user asked for the page.</summary>
 public sealed class PageShownEventArgs(bool byUser) : EventArgs
 {
     /// <summary>The user asked for it (the rail, the palette, a key, a button, a notification's click), not the app.</summary>
     public bool ByUser { get; } = byUser;
-}
-
-public sealed partial class RailItemViewModel(
-    string key,
-    string title,
-    string iconKey,
-    string? shortcut,
-    IRelayCommand<string> navigate) : ObservableObject
-{
-    [ObservableProperty]
-    public partial bool IsActive { get; set; }
-
-    public string Key { get; } = key;
-
-    public string Title { get; } = title;
-
-    public string IconKey { get; } = iconKey;
-
-    /// <summary>The tooltip: the title and its shortcut, if any.</summary>
-    public string ToolTip { get; } = shortcut is null ? title : $"{title} ({shortcut})";
-
-    public IRelayCommand<string> Navigate { get; } = navigate;
 }

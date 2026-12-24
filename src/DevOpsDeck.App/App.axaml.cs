@@ -17,6 +17,7 @@ using DevOpsDeck.App.Shared.People;
 using DevOpsDeck.App.Shared.Secrets;
 using DevOpsDeck.App.Shared.Settings;
 using DevOpsDeck.App.Shared.Sync;
+using DevOpsDeck.App.Shared.Updates;
 using DevOpsDeck.App.Shell;
 using DevOpsDeck.App.Shell.Fixtures;
 using DevOpsDeck.AzureDevOps;
@@ -113,7 +114,7 @@ public partial class App : Application
 
         var paths = fixtures?.Paths ?? AppPaths.ForCurrentUser();
         var log = new FileAppLog(paths.LogDirectory);
-        log.Info("app", $"{AppVersion.AppName} {AppVersion.Current} started{(fixtures is null ? string.Empty : " in fixture mode")} on {System.Runtime.InteropServices.RuntimeInformation.OSDescription}.");
+        log.Info("app", $"{AppVersion.AppName} {AppVersion.Current}{(AppVersion.IsRelease ? AppVersion.ReleaseMark : string.Empty)} started{(fixtures is null ? string.Empty : " in fixture mode")} on {System.Runtime.InteropServices.RuntimeInformation.OSDescription}.");
         LogUnhandledExceptions(log, () => tray?.Dispose());
         var settings = new SettingsStore(paths.SettingsFile);
         ISecretStore secrets = fixtures is null ? SecretStores.ForCurrentOs() : new InMemorySecretStore();
@@ -184,12 +185,14 @@ public partial class App : Application
             NotificationRegistrar = registrar,
             NotificationMemory = snapshots,
             ViewedFiles = snapshots,
+            Updates = AppServices.CreateUpdates(settings, paths, fixtures is null ? UpdateClient.Create(time) : UpdateClient.Offline(time), AppVersion.IsRelease, time, log),
         };
         StartupStages.Mark(StartupStages.Services);
         desktop.Exit += (_, _) =>
         {
             // The tray icon goes first, so nothing is left in the notification area however the rest goes.
             tray?.Dispose();
+            services.Updates.Dispose();
             snapshots.Dispose();
             avatars.Dispose();
             httpClient.Dispose();
@@ -224,6 +227,12 @@ public partial class App : Application
         window.Opened += (_, _) => Dispatcher.UIThread.Post(() => _ = Task.Run(services.Claude.Files.DeleteOld), DispatcherPriority.Background);
         // What Azure DevOps refused is asked for once more, so access that came back shows; nothing refused: no request.
         window.Opened += (_, _) => Dispatcher.UIThread.Post(() => _ = services.Access.CheckAsync(), DispatcherPriority.Background);
+        if (fixtures is null && runsInBackground)
+        {
+            // Looks for a new version some seconds later, and only in a copy release.yml built.
+            window.Opened += (_, _) => Dispatcher.UIThread.Post(services.Updates.Start, DispatcherPriority.Background);
+        }
+
         window.Closing += (_, e) =>
         {
             // The close button (or Alt+F4) with "keep running in the tray" chosen hides the window instead; Exit (the

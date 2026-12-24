@@ -114,8 +114,9 @@ jobs:
       - name: Test
         run: dotnet test --solution DevOpsDeck.slnx -c Release --no-build
 
+      # ReleaseBuild marks the copy as one that looks for updates; a build from the source never does.
       - name: Publish (Native AOT)
-        run: dotnet publish src/DevOpsDeck.App -c Release -r win-x64 -o publish/win-x64 -p:Version=${{ env.VERSION }}
+        run: dotnet publish src/DevOpsDeck.App -c Release -r win-x64 -o publish/win-x64 -p:Version=${{ env.VERSION }} -p:ReleaseBuild=true
 
       - name: Startup smoke test
         shell: pwsh
@@ -141,6 +142,14 @@ jobs:
           $info = (Get-Item publish/win-x64/DevOpsDeck.exe).VersionInfo
           "File version $($info.FileVersion), product version $($info.ProductVersion)"
           if (-not $info.ProductVersion.StartsWith($env:VERSION)) { throw "The exe's product version is not $env:VERSION." }
+
+      # Without the mark the released version would never look for an update, and say nothing of it. The plain smoke test
+      # above has written the log; this runner has no connection, so nothing was asked of anybody.
+      - name: Check that the exe is marked as a release
+        shell: pwsh
+        run: |
+          $log = Join-Path $env:APPDATA 'DevOpsDeck/logs/devopsdeck.log'
+          if (-not (Select-String -LiteralPath $log -SimpleMatch "DevOpsDeck $env:VERSION (release build) started" -Quiet)) { throw 'The exe has lost its ReleaseBuild mark.' }
 
       # The csproj already keeps debug symbols out of the publish folder; *.pdb and *.dbg are dropped again here
       # so a change there can never put 100+ MB of symbols in the download.
@@ -195,7 +204,7 @@ jobs:
         run: dotnet restore DevOpsDeck.slnx
 
       - name: Publish (Native AOT)
-        run: dotnet publish src/DevOpsDeck.App -c Release -r osx-arm64 -o publish/osx-arm64 -p:Version=${{ env.VERSION }}
+        run: dotnet publish src/DevOpsDeck.App -c Release -r osx-arm64 -o publish/osx-arm64 -p:Version=${{ env.VERSION }} -p:ReleaseBuild=true
 
       # Not a gate: CI has never started the app on a macOS runner, so a failure here is reported, not fatal.
       - name: Startup smoke test
@@ -208,6 +217,7 @@ jobs:
           if kill -0 $pid 2>/dev/null; then kill $pid; echo "::warning::The app did not open its window within 60 seconds."; exit 1; fi
           if [ ! -f "$out" ]; then echo "::warning::The app exited before its window opened."; exit 1; fi
           echo "Started in $(cat "$out") ms"
+          grep -qF "DevOpsDeck $VERSION (release build) started" "$HOME/Library/Application Support/DevOpsDeck/logs/devopsdeck.log" || { echo "::warning::The app has lost its ReleaseBuild mark."; exit 1; }
 
       # ditto keeps the executable bit, which a plain zip from some tools drops.
       - name: Zip

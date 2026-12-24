@@ -941,9 +941,10 @@
             <ControlTemplate>
                 <Panel>
                     <Border Background="{TemplateBinding Background}" CornerRadius="{StaticResource Radius.Medium}" />
-                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.2}" Margin="{TemplateBinding Padding}">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space.2}" Margin="{TemplateBinding Padding}">
                         <c:GlyphIcon Data="{TemplateBinding Icon}" VerticalAlignment="Center" />
                         <TextBlock Grid.Column="1" Text="{TemplateBinding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                        <Ellipse Grid.Column="2" Classes="news" VerticalAlignment="Center" IsVisible="{TemplateBinding HasNews}" />
                     </Grid>
                     <Border Name="PART_FocusRing"
                             Margin="{StaticResource Inset.FocusRing}"
