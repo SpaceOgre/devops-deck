@@ -24,8 +24,10 @@ mono_crash.*
 [Dd]ebugPublic/
 [Rr]elease/
 [Rr]eleases/
-# The Releases slice, its tests and its fixtures are source, not build output; docs/releases holds the release texts.
+# The Releases slice, its tests and its fixtures are source, not build output; docs/releases holds the release texts,
+# tools/release the script that signs an update.
 !docs/releases/
+!tools/release/
 !src/DevOpsDeck.App/Features/Releases/
 !src/DevOpsDeck.Core/Features/Releases/
 !tests/DevOpsDeck.App.Tests/Features/Releases/
