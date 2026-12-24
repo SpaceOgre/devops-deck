@@ -291,7 +291,9 @@ internal sealed class Shell : Grid
 
     private ScreenView Create(Phone.Connection.PhoneSession session, Screen screen) => screen switch
     {
-        PlaceScreen { Place: Place.MyWork or Place.PullRequests } place => new ListsView(this, session, place.Place),
+        PlaceScreen { Place: Place.MyWork } => new MyWorkView(this, session),
+        MyListScreen list => new MyListView(this, session, list),
+        PlaceScreen { Place: Place.PullRequests } => new ListsView(this, session),
         PlaceScreen { Place: Place.Sprints } => new SprintsView(this, session),
         PlaceScreen { Place: Place.Pipelines } => session.Team switch
         {

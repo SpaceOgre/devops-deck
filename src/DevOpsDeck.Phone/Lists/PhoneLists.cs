@@ -169,7 +169,7 @@ public sealed class PhoneLists
             return running;
         }
 
-        return pulled || list.IsDue ? _reading[list] = RunAsync() : Task.FromResult(false);
+        return pulled || list.IsDueOnMyWork ? _reading[list] = RunAsync() : Task.FromResult(false);
 
         async Task<bool> RunAsync()
         {
