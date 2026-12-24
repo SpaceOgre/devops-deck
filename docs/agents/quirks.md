@@ -831,6 +831,6 @@ policy's `settings.buildDefinitionId`), and that a higher build id is a newer ru
   (`vso.code`, `vso.build`, `vso.work`, `vso.test` → `vso.profile`) is Learn's OAuth scope table; that it holds for the
   checkboxes of a PAT is assumed.
 - Approvals - Update lists both `vso.build_execute` and `vso.pipelineresources_use`, so a success proves neither.
-- Which of the scopes are optional in practice has not been tried either.
 - `{organisation}/_usersSettings/tokens` as the address of the tokens page is assumed.
 - Microsoft is retiring tokens made for all organisations; its pages give two different dates, so the app gives none.
+**Creating a tag**: [Documented and assumed](tags.md#documented-and-assumed).

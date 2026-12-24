@@ -385,6 +385,8 @@
     <Thickness x:Key="Inset.Code">12,8</Thickness>
     <Thickness x:Key="Inset.Cell">8,4</Thickness>
     <Thickness x:Key="Inset.Label">8,0,0,0</Thickness>
+    <!-- A field's label to the left of it, on the line of the field's first text. -->
+    <Thickness x:Key="Inset.FieldLabel">0,8,0,0</Thickness>
     <!-- A detail pane with tabs: the header and actions above, the tab bar (its first tab's text lines up with the header,
          10 px in from the tab's edge), and each tab's body. -->
     <Thickness x:Key="Inset.PaneHeader">24,24,24,16</Thickness>

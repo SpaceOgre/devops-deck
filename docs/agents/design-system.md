@@ -23,10 +23,10 @@ StockControls.axaml     control themes for Button, CheckBox, ListBoxItem, ToolTi
 Theme.axaml             app-wide styles: window defaults, text classes, the default focus ring
 Controls/               shared controls and their themes (Controls.axaml): GlyphIcon, FileIcon, ColourIcon, StatusDot, ColourDot,
                         StateLabel, Badge, KeyHint,
-                        ListRow, SectionHeader, ConfirmDialog, SearchPicker (+ SearchPickerItems<T>),
+                        ListRow, SectionHeader, ConfirmDialog, CarefulPress (a button no Enter or double click presses), SearchPicker (+ SearchPickerItems<T>),
                         CheckListPicker (+ CheckListItems: tick several of a long list, with a search box),
                         ComboField (+ PickOption: a typed value with suggestions that filter as it is typed),
-                        TitleFirstRowPanel (row parts by Role), ActionButton, PageToolbar, ErrorBanner,
+                        TitleFirstRowPanel (row parts by Role), ActionButton, PageToolbar (Extra: a page's own button), ErrorBanner,
                         DescriptionBlock, MarkdownView (see "Markdown"), MarkdownDetails (a <details> section's row),
                         MentionChip (a #123 or !123 mention), PersonMention (a @<GUID> mention, a button: @Name, or
                         "@unknown user"), PersonCard (a person's card in an overlay popup: the picture large, the

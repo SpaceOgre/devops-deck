@@ -1,5 +1,6 @@
 using System.Net;
 using DevOpsDeck.App.Shared.Actions;
+using DevOpsDeck.App.Tests.Support;
 using DevOpsDeck.AzureDevOps;
 
 namespace DevOpsDeck.App.Tests.Shared.Actions;
@@ -44,6 +45,45 @@ public class ActionFormTests
         await Assert.That(await running).IsEqualTo(ActionOutcome.Sent);
         await Assert.That(form.Sent).IsEquivalentTo(["{\"value\":\"b\"}"]);
         await Assert.That(pipeline.LastResult!.Message).IsEqualTo("Sent b.");
+    }
+
+    [Test]
+    public async Task A_form_that_asks_again_opens_as_it_was_left_and_sends_nothing_by_itself()
+    {
+        var pipeline = new ActionPipeline();
+        var form = new AskingForm();
+        var refreshed = 0;
+        var running = pipeline.RunAsync(ActionRequest.ForForm("Send it?", "Sends it.", form, "Send") with { Refresh = () => refreshed++ });
+        for (var i = 1; i <= 2; i++)
+        {
+            pipeline.Confirm();
+            await Wait.UntilAsync(() => pipeline.PendingForm == form && form.Tries == i, "the dialog again");
+            await Assert.That(running.IsCompleted).IsFalse();
+        }
+
+        // Its own way on, or Cancel: the send that worked ends it.
+        form.MaySend = true;
+        pipeline.Confirm();
+        await Assert.That(await running).IsEqualTo(ActionOutcome.Sent);
+        await Assert.That((form.Tries, pipeline.Pending, pipeline.LastResult!.Succeeded)).IsEqualTo((3, null, true));
+    }
+
+    private sealed class AskingForm : ActionForm
+    {
+        public int Tries { get; private set; }
+
+        public bool MaySend { get; set; }
+
+        public override IReadOnlyList<WriteRequest> Requests => [];
+
+        public override string Subject => "sample";
+
+        protected override Task SendCoreAsync(CancellationToken cancellationToken)
+        {
+            Tries++;
+            AsksAgain = !MaySend;
+            return MaySend ? Task.CompletedTask : throw new ActionNotSentException("Nothing was sent yet.");
+        }
     }
 
     [Test]

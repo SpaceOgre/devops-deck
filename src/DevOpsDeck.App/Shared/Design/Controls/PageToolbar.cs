@@ -13,6 +13,10 @@ namespace DevOpsDeck.App.Shared.Design.Controls;
 /// </summary>
 public class PageToolbar : TemplatedControl
 {
+    /// <summary>The page's own button between the status and Refresh, for a page without views; null for none.</summary>
+    public static readonly StyledProperty<object?> ExtraProperty =
+        AvaloniaProperty.Register<PageToolbar, object?>(nameof(Extra));
+
     public static readonly StyledProperty<string?> TitleProperty =
         AvaloniaProperty.Register<PageToolbar, string?>(nameof(Title));
 
@@ -48,5 +52,11 @@ public class PageToolbar : TemplatedControl
     {
         get => GetValue(RefreshCommandProperty);
         set => SetValue(RefreshCommandProperty, value);
+    }
+
+    public object? Extra
+    {
+        get => GetValue(ExtraProperty);
+        set => SetValue(ExtraProperty, value);
     }
 }

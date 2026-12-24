@@ -403,7 +403,8 @@ public class ReleasePaneTopTests
 
         await Assert.That(pane.Top.More.Select(m => m.Name!)).IsEquivalentTo(
             [ReleaseActions.CopyId.Name, ReleaseActions.CopyLink.Name, ReleaseActions.Open.Name], CollectionOrdering.Matching);
-        await Assert.That(pane.Top.More.Select(m => m.Name!).Order()).IsEquivalentTo(ReleaseActions.All.Select(a => a.Name).Order(), CollectionOrdering.Matching);
+        // Tagging is the button beside More, on a version that can be tagged.
+        await Assert.That(pane.Top.More.Select(m => m.Name!).Order()).IsEquivalentTo(ReleaseActions.All.Where(a => a != ReleaseActions.Tag).Select(a => a.Name).Order(), CollectionOrdering.Matching);
         await Assert.That(pane.Top.More[^1].Text).IsEqualTo("Open in browser");
         await Assert.That(pane.Top.More[0].Reason).IsEqualTo("v2.8.1 is not tagged yet, so it has no tag to copy.");
     }

@@ -34,6 +34,11 @@ public interface IReleaseDetailHost
 
     /// <summary>Whether the last read of the versions, or of the deployments, failed: what is shown is older.</summary>
     bool IsReadFailed { get; }
+
+    /// <summary>Reads the versions again after a tag dialog, and selects <paramref name="name"/> once it is among them; null for no new tag. A host without the dialog does nothing.</summary>
+    void ShowTagged(string? name)
+    {
+    }
 }
 
 /// <summary>
@@ -56,7 +61,8 @@ public sealed partial class ReleaseDetailViewModel : ObservableObject, IPaneRefr
         ActionPipeline actions,
         IUrlLauncher launcher,
         ITextClipboard clipboard,
-        Func<IReadOnlyList<ReleaseRowViewModel>> rows)
+        Func<IReadOnlyList<ReleaseRowViewModel>> rows,
+        TagVersionContext? tagging = null)
     {
         _host = host ?? throw new ArgumentNullException(nameof(host));
         _actions = actions ?? throw new ArgumentNullException(nameof(actions));
@@ -70,6 +76,10 @@ public sealed partial class ReleaseDetailViewModel : ObservableObject, IPaneRefr
         };
         Selection.SelectedRowChanged += (_, _) => ShowRow();
         _bound = new BoundActions<ReleaseRowViewModel>(actions, () => Selected, connection: () => _host.Connection);
+        TagAction = _bound.Add(
+            ReleaseActions.Tag,
+            row => tagging is null ? ActionAvailability.Unavailable("Versions are tagged on the Releases page.") : TagVersion.Check(row),
+            row => TagVersion.CreateAsync(tagging!, _host.Connection, _host.Lists, row.Next, _host.ShowTagged));
         OpenAction = _bound.Add(ReleaseActions.Open, null, row => OpenVersion.Open(_host.Connection, row, _launcher));
         CopyIdAction = _bound.Add(ReleaseActions.CopyId, OpenVersion.CheckCopyId, row => OpenVersion.CopyId(row, clipboard));
         CopyLinkAction = _bound.Add(ReleaseActions.CopyLink, null, row => OpenVersion.CopyLink(_host.Connection, row, clipboard));
@@ -97,6 +107,8 @@ public sealed partial class ReleaseDetailViewModel : ObservableObject, IPaneRefr
     public SelectionLoad ContentsLoad { get; } = new();
 
     public BoundAction OpenAction { get; }
+
+    public BoundAction TagAction { get; }
 
     public BoundAction CopyIdAction { get; }
 

@@ -134,10 +134,11 @@ public sealed record PatchWindow(DateTimeOffset? From, DateTimeOffset? To, IRead
     public bool IsKnown => From is not null;
 }
 
-/// <summary>One end of a range: a tag (by its commit) or a branch.</summary>
-/// <param name="Tag">The tag, or null for a branch.</param>
-/// <param name="Branch">The branch's short name (<c>main</c>), or null for a tag.</param>
-public sealed record RangeEnd(VersionTag? Tag, string? Branch)
+/// <summary>One end of a range: a tag (by its commit), a branch, or a commit of its own.</summary>
+/// <param name="Tag">The tag, or null for another end.</param>
+/// <param name="Branch">The branch's short name (<c>main</c>), or null for another end.</param>
+/// <param name="Commit">The commit's id, for an end that is neither.</param>
+public sealed record RangeEnd(VersionTag? Tag, string? Branch, string? Commit = null)
 {
     /// <summary>A tag's end: its commit, so a moved tag never changes what a kept range means.</summary>
     public static RangeEnd OfTag(VersionTag tag) => new(tag ?? throw new ArgumentNullException(nameof(tag)), null);
@@ -146,13 +147,20 @@ public sealed record RangeEnd(VersionTag? Tag, string? Branch)
     public static RangeEnd OfBranch(string branch) =>
         new(null, string.IsNullOrWhiteSpace(branch) ? throw new ArgumentException("A branch needs a name.", nameof(branch)) : branch);
 
-    /// <summary>What the commits batch is sent: the tag's commit, else the branch.</summary>
-    public GitVersionDescriptor Descriptor => Tag is { } tag
-        ? GitVersionDescriptor.Commit(tag.CommitId)
+    /// <summary>A commit's end: what a tag that does not exist yet would have.</summary>
+    public static RangeEnd OfCommit(string commitId) =>
+        new(null, null, string.IsNullOrWhiteSpace(commitId) ? throw new ArgumentException("A commit needs an id.", nameof(commitId)) : commitId);
+
+    /// <summary>What the commits batch is sent: the tag's commit or the commit itself, else the branch.</summary>
+    public GitVersionDescriptor Descriptor => (Tag?.CommitId ?? Commit) is { } commit
+        ? GitVersionDescriptor.Commit(commit)
         : GitVersionDescriptor.Branch(Branch!);
 
-    /// <summary>The tag's name or the branch's, for a key and for the page.</summary>
-    public string Name => Tag?.Name ?? Branch!;
+    /// <summary>The tag's name, the branch's or the commit's id, for the page.</summary>
+    public string Name => Tag?.Name ?? Branch ?? Commit!;
+
+    /// <summary>For a key: what it stands for now, so a commit's end and a tag's on it are the same.</summary>
+    internal string KeyPart => Tag?.CommitId ?? Commit ?? "branch:" + Branch;
 }
 
 /// <summary>The commits from one end to the other: what <see cref="From"/> lacks and <see cref="To"/> has.</summary>
@@ -168,5 +176,5 @@ public sealed record VersionRange(RangeEnd From, RangeEnd To, VersionNumber? Ver
     public bool IsFixed => From.Tag is not null && To.Tag is not null;
 
     /// <summary>A key for the run's memory: both ends' commits or names.</summary>
-    public string Key => $"{From.Tag?.CommitId ?? "branch:" + From.Branch}..{To.Tag?.CommitId ?? "branch:" + To.Branch}";
+    public string Key => $"{From.KeyPart}..{To.KeyPart}";
 }
