@@ -76,11 +76,8 @@ public sealed partial class ReleaseBoard : ObservableObject, IReleaseDetailHost,
     /// <summary>The deploy targets while the page is shown and the profile has some; else null.</summary>
     public DeploymentLists? TargetLists => _deployments?.Value;
 
-    public IReadOnlyList<VersionDeployment> Deployments { get; private set; } = [];
-
-    public IReadOnlyDictionary<string, VersionNumber> RunningNow { get; private set; } = new Dictionary<string, VersionNumber>();
-
-    public IReadOnlyDictionary<string, DateTimeOffset> TargetsReadSince { get; private set; } = new Dictionary<string, DateTimeOffset>();
+    /// <summary>What the runs read say of the versions' deployments (empty without deploy targets).</summary>
+    public VersionDeployments Deployments { get; private set; } = VersionDeployments.None;
 
     /// <summary>The one line in place of the groups when no tag matches the pattern, else null.</summary>
     public string? NoTagsText => Lists?.Value is { Tags.Count: 0 } && Connection.Profile.Versioning is { } versioning
@@ -302,16 +299,13 @@ public sealed partial class ReleaseBoard : ObservableObject, IReleaseDetailHost,
             return;
         }
 
-        Deployments = TargetLists is { } targets ? ReleaseAttempts.Of(targets.Targets, Connection.Profile) : [];
-        RunningNow = ReleaseAttempts.RunningNow(TargetLists?.Targets ?? [], Connection.Profile);
-        TargetsReadSince = ReleaseAttempts.TargetsReadSince(TargetLists?.Targets ?? []);
-        var attempts = ReleaseAttempts.Attempts(Deployments);
+        Deployments = VersionDeployments.Of(TargetLists?.Targets ?? [], Connection.Profile);
         var deploymentsRead = TargetLists?.Value is not null;
-        var coverage = TargetLists is { } read ? ReleaseAttempts.Coverage(read.Targets, Connection.Profile) : RunsCoverage.None;
+        var coverage = Deployments.Coverage!;
         RunsReadSince = Environments.Count > 0 && Environments.All(e => coverage.SinceOf(e) is not null)
             ? Environments.Max(e => coverage.SinceOf(e)!.Value)
             : null;
-        var production = deploymentsRead ? ProductionAttempts.Of(Connection.Profile, Environments, attempts) : null;
+        var production = deploymentsRead ? ProductionAttempts.Of(Connection.Profile, Environments, Deployments.Attempts) : null;
         ProductionText = AreDeploymentsLeftOut(_settings.Current)
             ? "Where each version is deployed is not known: Azure DevOps refused to show the runs."
             : production?.Why;
@@ -335,7 +329,7 @@ public sealed partial class ReleaseBoard : ObservableObject, IReleaseDetailHost,
         _nextEarlier = shown.NextEarlier;
         _nextLater = shown.NextLater;
         var sections = ReleaseGroups.Build(
-            shown.Sprints, lists.SprintVersions, data.Tags, Environments, attempts, versioning, deploymentsRead, production, coverage, now);
+            shown.Sprints, lists.SprintVersions, data.Tags, Environments, Deployments, versioning, deploymentsRead, production, now);
         KeyedListDiffer.ApplyRows(
             Groups,
             sections,

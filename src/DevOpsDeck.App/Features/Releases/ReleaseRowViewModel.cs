@@ -58,7 +58,7 @@ public sealed partial class ReleaseRowViewModel(string key) : FetchedRow, IPaneS
     [ObservableProperty]
     public partial RunNews RunNews { get; private set; }
 
-    /// <summary>Its state as one colour: the worst of its cells (failed, then running, waiting, succeeded).</summary>
+    /// <summary>Its state as one colour: that of the cell that needs attention most.</summary>
     [ObservableProperty]
     public partial StatusKind Status { get; private set; }
 
@@ -99,8 +99,8 @@ public sealed partial class ReleaseRowViewModel(string key) : FetchedRow, IPaneS
             entry.Cells,
             cell => cell.Environment,
             cell => cell.Environment,
-            cell => new ReleaseCellViewModel(cell.Environment, cell.State, Name),
-            (vm, cell) => vm.Update(cell.State, Name));
+            cell => new ReleaseCellViewModel(cell, Name),
+            (vm, cell) => vm.Update(cell, Name));
         Status = StatusOf(entry.Cells);
         ToolTip = entry.Tag is null
             ? entry.Next!.Range is { } range
@@ -109,12 +109,12 @@ public sealed partial class ReleaseRowViewModel(string key) : FetchedRow, IPaneS
                 : $"{Name}: not tagged yet{(entry.Next.After is { } after ? $", next after {after}" : string.Empty)}."
             : (entry.Cells.Count == 0
                 ? $"{Name}, {Metadata}"
-                : $"{Name}, {Metadata}. " + string.Join(", ", entry.Cells.Select(c => $"{c.Environment}: {ReleaseCellViewModel.TextOf(c.State)}")))
+                : $"{Name}, {Metadata}. " + string.Join("; ", entry.Cells.Select(c => $"{c.Environment}: {c.Sentence}")))
                 + (entry.RunNews switch
                 {
                     RunNews.Never => ". No deploy run went out from it: the runs read reach back to its tag.",
                     RunNews.NotYet => ". No deploy run yet: it was tagged less than a day ago.",
-                    RunNews.OutsideRunsRead => ". No deploy run of it among the runs read, which do not reach back to its tag.",
+                    RunNews.OutsideRunsRead => ". No deploy run of it among the runs read; an older one, or one that could not be read, may be of it.",
                     _ => string.Empty,
                 });
     }
@@ -153,16 +153,11 @@ public sealed partial class ReleaseRowViewModel(string key) : FetchedRow, IPaneS
 
     partial void OnNameChanged(string value) => OnPropertyChanged(nameof(Ref));
 
-    /// <summary>The worst state of <paramref name="cells"/> as a status colour.</summary>
-    public static StatusKind StatusOf(IReadOnlyCollection<ReleaseCell> cells)
+    /// <summary>The colour of the cell that needs attention most (<see cref="RunLine.Weight"/>'s order).</summary>
+    public static StatusKind StatusOf(IReadOnlyCollection<EnvironmentLine> cells)
     {
         ArgumentNullException.ThrowIfNull(cells);
-        var states = cells.Select(c => c.State).ToList();
-        return states.Contains(ReleaseCellState.Failed) ? StatusKind.Failed
-            : states.Any(s => s is ReleaseCellState.Running or ReleaseCellState.Queued) ? StatusKind.Running
-            : states.Contains(ReleaseCellState.Waiting) ? StatusKind.Waiting
-            : states.Contains(ReleaseCellState.Succeeded) ? StatusKind.Succeeded
-            : StatusKind.Neutral;
+        return cells.MinBy(c => c.Weight)?.Status ?? StatusKind.Neutral;
     }
 
     /// <summary>The row's position text for tests and the footer: <c>v2.8.0 (Sprint 23)</c>.</summary>
@@ -172,18 +167,22 @@ public sealed partial class ReleaseRowViewModel(string key) : FetchedRow, IPaneS
 /// <summary>A version's state on one environment, as its cell shows it: a status dot with its glyph, or a dash when nothing ran.</summary>
 public sealed partial class ReleaseCellViewModel : ObservableObject
 {
-    public ReleaseCellViewModel(string environment, ReleaseCellState state, string version)
+    public ReleaseCellViewModel(EnvironmentLine line, string version)
     {
-        Environment = environment;
-        Update(state, version);
+        ArgumentNullException.ThrowIfNull(line);
+        Line = line;
+        Update(line, version);
     }
 
-    /// <summary>The environment's name.</summary>
-    public string Environment { get; }
-
+    /// <summary>What became of the version there: the pane's fact, too.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Status), nameof(Ran), nameof(Text), nameof(IsSkipped), nameof(ShowsDash))]
-    public partial ReleaseCellState State { get; private set; }
+    [NotifyPropertyChangedFor(nameof(State), nameof(Status), nameof(Ran), nameof(Text), nameof(IsSkipped), nameof(ShowsDash))]
+    public partial EnvironmentLine Line { get; private set; }
+
+    /// <summary>The environment's name.</summary>
+    public string Environment => Line.Environment;
+
+    public ReleaseCellState State => Line.State;
 
     [ObservableProperty]
     public partial string ToolTip { get; private set; } = string.Empty;
@@ -197,10 +196,10 @@ public sealed partial class ReleaseCellViewModel : ObservableObject
     /// <summary>Whether the cell is a dash: nothing deployed it there and nothing skipped it, or nothing among the runs read.</summary>
     public bool ShowsDash => State is ReleaseCellState.NotRun or ReleaseCellState.NotInRunsRead;
 
-    /// <summary>The state as a status colour: superseded, cancelled and not run are neutral.</summary>
-    public StatusKind Status => StatusOf(State);
+    /// <summary>The state as a status colour: superseded, rejected, cancelled and not run are neutral.</summary>
+    public StatusKind Status => Line.Status;
 
-    /// <summary>A state as a status colour.</summary>
+    /// <summary>A state as a status colour; what a failure was is its deployment's to say (<see cref="RunLine.Status"/>).</summary>
     public static StatusKind StatusOf(ReleaseCellState state) => state switch
     {
         ReleaseCellState.Succeeded => StatusKind.Succeeded,
@@ -211,12 +210,13 @@ public sealed partial class ReleaseCellViewModel : ObservableObject
     };
 
     /// <summary>The state in words.</summary>
-    public string Text => TextOf(State);
+    public string Text => Line.Word;
 
-    public void Update(ReleaseCellState state, string version)
+    public void Update(EnvironmentLine line, string version)
     {
-        State = state;
-        ToolTip = $"{Environment}: {version} {TextOf(state)}";
+        ArgumentNullException.ThrowIfNull(line);
+        Line = line;
+        ToolTip = $"{Environment}: {version} {line.Sentence}";
     }
 
     /// <summary><c>deployed</c>, <c>waiting for approval</c>, …</summary>
@@ -229,9 +229,9 @@ public sealed partial class ReleaseCellViewModel : ObservableObject
         ReleaseCellState.Queued => "queued",
         ReleaseCellState.MayCome => "queued, and may go there",
         ReleaseCellState.Waiting => "waiting for approval",
-        ReleaseCellState.Superseded => "superseded: a higher version is already deployed",
+        ReleaseCellState.Superseded => "superseded",
         ReleaseCellState.Skipped => "skipped (hotfix): the environment went from a lower patch of its line straight to a higher one",
-        ReleaseCellState.NotInRunsRead => "not in the runs read (they do not reach back to its tag)",
+        ReleaseCellState.NotInRunsRead => "not in the runs read (an older one, or one that could not be read, may have deployed it)",
         _ => "not deployed",
     };
 }
