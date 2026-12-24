@@ -33,6 +33,32 @@ public class NotificationActivationTests
     }
 
     [Test]
+    public async Task A_toast_names_its_project_and_one_of_a_version_before_that_names_none()
+    {
+        var project = Guid.Parse("5a3c1e00-0000-4000-8000-000000000101");
+        var item = new ItemRef("pullrequest", "4821");
+
+        var arguments = NotificationActivation.Format(Toast(NotificationKind.ReviewRequested, item) with { Project = project });
+        await Assert.That(arguments).IsEqualTo("kind=review-requested&item=pullrequest:4821&project=5a3c1e00000040008000000000000101");
+        await Assert.That(NotificationActivation.TryParse(arguments, out var activation)).IsTrue();
+        await Assert.That(activation!.Item).IsEqualTo(item with { Project = project });
+
+        await Assert.That(NotificationActivation.TryParse("kind=review-requested&item=pullrequest:4821", out var before)).IsTrue();
+        await Assert.That(before!.Item).IsEqualTo(item);
+    }
+
+    [Test]
+    [Arguments("kind=review-requested&project=5a3c1e00000040008000000000000101")]
+    [Arguments("kind=test&project=5a3c1e00000040008000000000000101")]
+    [Arguments("kind=review-requested&item=pullrequest:4821&project=")]
+    [Arguments("kind=review-requested&item=pullrequest:4821&project=Sample")]
+    [Arguments("kind=review-requested&item=pullrequest:4821&project=5a3c1e00-0000-4000-8000-000000000101")]
+    [Arguments("kind=review-requested&item=pullrequest:4821&project=5a3c1e00000040008000000000000101&project=5a3c1e00000040008000000000000101")]
+    [Arguments("kind=review-requested&item=pullrequest:4821@5a3c1e00000040008000000000000101")]
+    public async Task A_project_written_in_another_way_opens_nothing(string arguments) =>
+        await Assert.That(NotificationActivation.TryParse(arguments, out _)).IsFalse();
+
+    [Test]
     public async Task A_summary_carries_the_kind_only_and_the_test_its_own_word()
     {
         await Assert.That(NotificationActivation.TryParse(NotificationActivation.Format(Toast(NotificationKind.MyRunFailed, null)), out var summary)).IsTrue();

@@ -1,3 +1,4 @@
+using DevOpsDeck.App.Shared.Access;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Shared.Notifications;
@@ -39,7 +40,7 @@ public class NotificationServiceTests
 
     private sealed class Setup : IDisposable
     {
-        public Setup(INotificationMemory? memory = null, bool connected = true)
+        public Setup(INotificationMemory? memory = null, bool connected = true, AccessArea? area = null)
         {
             Test = memory is null ? new TestServices() : TestServices.WithMemory(memory);
             if (connected)
@@ -50,7 +51,7 @@ public class NotificationServiceTests
 
             Feeds =
             [
-                new NotificationFeed(NotificationKind.ReviewRequested, "pullrequests", (_, _, _) => Track(NotificationKind.ReviewRequested)),
+                new NotificationFeed(NotificationKind.ReviewRequested, "pullrequests", (_, _, _) => Track(NotificationKind.ReviewRequested)) { Area = area },
                 new NotificationFeed(NotificationKind.WorkItemAssigned, "home", (_, _, _) => Track(NotificationKind.WorkItemAssigned)),
             ];
             Service = new NotificationService(Feeds, Test.Services, Navigator);
@@ -135,6 +136,52 @@ public class NotificationServiceTests
         await SwitchAsync(setup, SampleConnection.ProjectId);
         await RaiseAsync(setup, "review:1", "review:4", "review:5");
         await Assert.That(setup.Shown).IsEmpty();
+    }
+
+    /// <summary>With one project: the one left refuses the kind, the one that comes does not.</summary>
+    [Test]
+    public async Task A_kind_the_project_left_refuses_is_checked_in_the_next_one()
+    {
+        using var setup = new Setup(area: AccessArea.PullRequests);
+        await RefusedInTheFirstAsync(setup);
+        var made = setup.Subscriptions.Count;
+
+        await SwitchAsync(setup, _another);
+
+        // One feed, so nothing is asked of the one left on the way.
+        await Assert.That(setup.Subscriptions.Count).IsEqualTo(made + 1);
+        await Assert.That(setup.Service.Subscribed).IsEquivalentTo([NotificationKind.ReviewRequested]);
+        await RaiseAsync(setup, "review:7");
+        await RaiseAsync(setup, "review:7", "review:8");
+        await Assert.That(setup.Shown.Single().Item!.Value.Id).IsEqualTo("8");
+    }
+
+    /// <summary>With one project: back in the one that refuses the kind nothing is checked, and the other's memory stays.</summary>
+    [Test]
+    public async Task A_kind_the_next_project_refuses_is_not_checked_there_and_the_one_left_keeps_its_memory()
+    {
+        using var setup = new Setup(area: AccessArea.PullRequests);
+        await RefusedInTheFirstAsync(setup);
+        await SwitchAsync(setup, _another);
+        await RaiseAsync(setup, "review:7");
+        var made = setup.Subscriptions.Count;
+
+        await SwitchAsync(setup, SampleConnection.ProjectId);
+        await Assert.That(setup.Service.Subscribed).IsEmpty();
+        await Assert.That(setup.Subscriptions.Count).IsEqualTo(made);
+
+        await SwitchAsync(setup, _another);
+        await RaiseAsync(setup, "review:7", "review:8");
+        await Assert.That(setup.Shown.Single().Item!.Value.Id).IsEqualTo("8");
+    }
+
+    private static async Task RefusedInTheFirstAsync(Setup setup)
+    {
+        setup.Settings(enabled: true, workItems: false);
+        setup.Service.Start();
+        setup.Test.Services.Settings.Update(s => s with { Access = AccessSettings.Of(s).WithRefused([AccessArea.PullRequests], setup.Test.Time.GetUtcNow()) });
+        await setup.Service.WhenIdleAsync();
+        await Assert.That(setup.Service.Subscribed).IsEmpty();
     }
 
     /// <summary>The settings have the new project and the app closed before the memory did, or the token was gone at the start.</summary>

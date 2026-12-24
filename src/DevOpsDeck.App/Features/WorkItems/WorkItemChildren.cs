@@ -15,7 +15,8 @@ namespace DevOpsDeck.App.Features.WorkItems;
 /// <param name="Category">Its state's category; unknown when its type's states could not be read.</param>
 public sealed record WorkItemChild(LinkedWorkItem Item, PersonKey? Assignee, WorkItemStateCategory Category = WorkItemStateCategory.Unknown)
 {
-    public ItemRef Ref => Item.Ref;
+    /// <inheritdoc cref="LinkedWorkItem.RefIn"/>
+    public ItemRef RefIn(ActiveConnection connection) => Item.RefIn(connection);
 
     /// <summary>The assignee's name, or <c>Unassigned</c>.</summary>
     public string AssigneeText => Assignee?.Name ?? "Unassigned";

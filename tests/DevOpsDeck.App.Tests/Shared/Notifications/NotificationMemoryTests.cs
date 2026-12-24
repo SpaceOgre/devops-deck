@@ -190,6 +190,31 @@ public class NotificationMemoryTests
     }
 
     [Test]
+    [Arguments("sqlite")]
+    [Arguments("memory")]
+    public async Task Forgetting_a_kind_of_one_project_leaves_the_others(string store)
+    {
+        var memory = Create(store);
+        try
+        {
+            const string Second = Org + "|5a3c1e0000004000800000000000010a";
+            await memory.RecordNotificationsAsync(Org, "approval-waiting", ["approval:a"], _now);
+            await memory.RecordNotificationsAsync(Second, "approval-waiting", ["approval:b"], _now);
+            await memory.RecordNotificationsAsync(Second, "my-run-failed", ["run:1"], _now);
+
+            await memory.ForgetNotificationKindAsync("approval-waiting", Second);
+
+            await Assert.That((await memory.GetNotificationsAsync(Second, "approval-waiting")).HasBaseline).IsFalse();
+            await Assert.That((await memory.GetNotificationsAsync(Second, "my-run-failed")).HasBaseline).IsTrue();
+            await Assert.That((await memory.GetNotificationsAsync(Org, "approval-waiting")).Seen).IsEquivalentTo(["approval:a"]);
+        }
+        finally
+        {
+            (memory as IDisposable)?.Dispose();
+        }
+    }
+
+    [Test]
     public async Task Deleting_a_connections_data_deletes_its_memory_and_leaves_others()
     {
         using var store = SqliteSnapshotStore.InMemory();

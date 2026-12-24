@@ -207,9 +207,9 @@ public sealed partial class ActionPipeline : ObservableObject
     private Task RunOfferAsync() => Pending?.Offer?.Run() ?? Task.CompletedTask;
 
     /// <summary>The pending action's warning: its form's for the current choices, else its own.</summary>
-    public string? PendingWarning => Drafting.Problem ?? (Pending is { Form: { } form } ? form.Warning : Pending?.Warning);
+    public string? PendingWarning => RemovedProject.Warning(Pending) ?? Drafting.Problem ?? (Pending is { Form: { } form } ? form.Warning : Pending?.Warning);
 
-    internal void WarningChanged() => OnPropertyChanged(nameof(PendingWarning));
+    internal void WarningChanged() => OnFormChanged(null, new(null));
 
     /// <summary>"Save as draft" of the dialog shown.</summary>
     public DialogDraft Drafting => field ??= new DialogDraft(this);
@@ -246,7 +246,7 @@ public sealed partial class ActionPipeline : ObservableObject
     public bool HasComment => Pending?.Comment is not null;
 
     /// <summary>Whether Confirm can be pressed: a dialog is shown, and a message it requires is typed.</summary>
-    public bool CanConfirm => Pending is { } pending
+    public bool CanConfirm => Pending is { } pending && RemovedProject.Of(pending) is null
         && (pending.Comment?.Accepts(Comment) ?? true)
         && (pending.Form is not { } form ? NameTyped()
             : form is { ReviewText: not null, IsReviewing: false } ? form.Problem is null : form.IsReady && NameTyped());
@@ -499,7 +499,7 @@ public sealed partial class ActionPipeline : ObservableObject
         }
 
         SendingMessage = action.SendingMessage ?? DefaultSendingMessage;
-        var wrote = action.Kind == ActionKind.Local ? null : TrackWrite?.Invoke(action.ScopeKey ?? NameOf(action));
+        var wrote = action.Kind == ActionKind.Local ? null : TrackWrite?.Invoke(action.ScopeKey ?? NameOf(action), action.Connection);
         IsSending = true;
         try
         {
@@ -508,7 +508,7 @@ public sealed partial class ActionPipeline : ObservableObject
             var done = action.Form?.SuccessMessage ?? action.SuccessMessage ?? "Done.";
             LastResult = new ActionResult(true, done)
             {
-                FollowUp = action.Undo is { } undo ? UndoOf(undo, action.UndoBlocked) with { Done = done } : action.Form?.FollowUp,
+                FollowUp = action.Undo is { } undo ? UndoOf(undo, action.UndoBlocked, action.Connection) with { Done = done } : action.Form?.FollowUp,
             };
             Log.Info("action", $"{NameOf(action)}: sent.");
         }
@@ -590,7 +590,7 @@ public sealed partial class ActionPipeline : ObservableObject
     // The toast's Undo for a direct write: the opposite action, built when pressed (from the data as it is then) and sent
     // through the pipeline like any action. An Undo from before a connection or profile change (ForgetUndo) is refused, and
     // so is one whose subject no longer takes writes (`blocked`'s reason: a pull request completed or abandoned since).
-    private ActionFollowUp UndoOf(Func<ActionRequest> undo, Func<string?>? blocked)
+    private ActionFollowUp UndoOf(Func<ActionRequest> undo, Func<string?>? blocked, ActiveConnection? connection)
     {
         var era = _undoEra;
         return new("Undo", () =>
@@ -607,7 +607,7 @@ public sealed partial class ActionPipeline : ObservableObject
                 return;
             }
 
-            var request = undo();
+            var request = undo().OrOn(connection);
             _ = RunAsync(blocked is null || request.UndoBlocked is not null ? request : request with { UndoBlocked = blocked });
         })
         { IsUndo = true };
@@ -674,10 +674,10 @@ public sealed partial class ActionPipeline : ObservableObject
     public Task WhenFormIdleAsync() => Drafting.Ending is { IsCompleted: false } ending ? ending : Pending?.Form?.WhenCheckedAsync() ?? Mentions?.Suggestions.WhenLoadedAsync() ?? Task.CompletedTask;
 
     /// <summary>
-    /// Told a write's name (or its <see cref="ActionRequest.ScopeKey"/>) before it is sent; what it returns is told how it ended (<c>TokenAccess.Track</c>: which
+    /// Told a write's name (or its <see cref="ActionRequest.ScopeKey"/>) and its project before it is sent; what it returns is told how it ended (<c>TokenAccess.Track</c>: which
     /// scopes the app has seen work). Null: nothing is kept (tests).
     /// </summary>
-    public Func<string, Action<AdoApiException?>?>? TrackWrite { get; set; }
+    public Func<string, ActiveConnection?, Action<AdoApiException?>?>? TrackWrite { get; set; }
 
     private const string DefaultSendingMessage = "Sending to Azure DevOps…";
 

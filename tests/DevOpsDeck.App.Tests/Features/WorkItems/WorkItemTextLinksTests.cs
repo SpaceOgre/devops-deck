@@ -1,8 +1,10 @@
 using CommunityToolkit.Mvvm.Input;
 using DevOpsDeck.App.Features.WorkItems;
+using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Design.Controls;
 using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.AzureDevOps;
+using DevOpsDeck.AzureDevOps.Auth;
 
 namespace DevOpsDeck.App.Tests.Features.WorkItems;
 
@@ -31,16 +33,14 @@ public class WorkItemTextLinksTests
     [Arguments("https://dev.azure.com/fabrikam-sample/Sample%20Project/_boards/board/t/Sample%20Team/Stories?workitem=12345", "workitem:12345")]
     public async Task A_page_of_the_connected_project_opens_its_item(string address, string expected)
     {
-        await Assert.That(WorkItemTextLinks.ItemOf(_devAzure, "Sample Project", _projectId, new Uri(address))?.ToString()).IsEqualTo(expected);
+        await Assert.That(WorkItemTextLinks.ItemOf(In(_devAzure), new Uri(address))?.ToString()).IsEqualTo(expected);
     }
 
     [Test]
     public async Task The_visualstudio_com_form_works_on_its_own_host_only()
     {
-        await Assert.That(WorkItemTextLinks.ItemOf(_visualStudio, "Sample Project", _projectId,
-            new Uri("https://fabrikam-sample.visualstudio.com/Sample%20Project/_workitems/edit/77"))?.ToString()).IsEqualTo("workitem:77");
-        await Assert.That(WorkItemTextLinks.ItemOf(_visualStudio, "Sample Project", _projectId,
-            new Uri("https://dev.azure.com/fabrikam-sample/Sample%20Project/_workitems/edit/77"))).IsNull();
+        await Assert.That(WorkItemTextLinks.ItemOf(In(_visualStudio), new Uri("https://fabrikam-sample.visualstudio.com/Sample%20Project/_workitems/edit/77"))?.ToString()).IsEqualTo("workitem:77");
+        await Assert.That(WorkItemTextLinks.ItemOf(In(_visualStudio), new Uri("https://dev.azure.com/fabrikam-sample/Sample%20Project/_workitems/edit/77"))).IsNull();
     }
 
     [Test]
@@ -63,8 +63,11 @@ public class WorkItemTextLinksTests
     [Arguments("https://dev.azure.com/fabrikam-sample/Sample%20Project/_workitems/edit/%2E%2E")]
     public async Task Anything_else_is_a_web_address_for_the_browser(string address)
     {
-        await Assert.That(WorkItemTextLinks.ItemOf(_devAzure, "Sample Project", _projectId, new Uri(address))).IsNull();
+        await Assert.That(WorkItemTextLinks.ItemOf(In(_devAzure), new Uri(address))).IsNull();
     }
+
+    private static ActiveConnection In(AdoOrganization organisation) => new(
+        new AdoHttp(new HttpClient(), organisation, new PatCredential("invented")), "Sample Project", _projectId, "Sample Team", Guid.Empty);
 
     [Test]
     public async Task A_link_command_of_another_parameter_type_opens_nothing_and_does_not_throw()

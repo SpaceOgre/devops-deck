@@ -63,7 +63,7 @@ public sealed class PaletteRecent(TimeProvider time)
     // Opened before a connection change: an answer that comes after it is the old organisation's.
     private void Take(Opening open)
     {
-        if (open.Tab.LoadedAt is not null && (open.IsLocal || open.Generation == _generation))
+        if (open.Tab.LoadedAt is not null && (open.IsLocal || (open.Generation == _generation && open.Tab.Connection?.IsRemoved != true)))
         {
             Add(Of(open.Tab, open.IsLocal, open.At, open.Order));
         }
@@ -74,6 +74,13 @@ public sealed class PaletteRecent(TimeProvider time)
     {
         _generation++;
         _items.RemoveAll(i => !i.IsLocal);
+    }
+
+    /// <summary>Forgets the items of a project the app no longer works with; one still being read is not added.</summary>
+    public void Leave(Func<ItemRef, bool> isGone)
+    {
+        ArgumentNullException.ThrowIfNull(isGone);
+        _items.RemoveAll(i => !i.IsLocal && isGone(i.Ref));
     }
 
     /// <summary>How long ago, as a Recent row says it: <c>just now</c>, <c>10 min ago</c>, <c>1 h ago</c>, <c>3 d ago</c>.</summary>

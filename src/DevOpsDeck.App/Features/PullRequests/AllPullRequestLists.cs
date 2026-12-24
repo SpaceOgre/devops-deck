@@ -39,7 +39,7 @@ public sealed partial class AllPullRequestLists : ConnectionList<PullRequestList
         ArgumentNullException.ThrowIfNull(value);
         var items = _written.Over(value.Items);
         PullRequestSightings.Report(Connection, items, Source.LastUpdated);
-        PullRequestRows.Apply(Rows, items, Now, Source.LastUpdated, keepOutdated: true);
+        PullRequestRows.Apply(Rows, items, Now, Source.LastUpdated, Connection.ItemProject, keepOutdated: true);
         MayHaveMore = value.MayHaveMore;
         RowsChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -66,7 +66,7 @@ public sealed partial class AllPullRequestLists : ConnectionList<PullRequestList
         var row = read.Details.Snapshot.State == PullRequestState.Active ? read.RowIn(PullRequestGroup.AllActive, held?.Snapshot, tags) : null;
         if (held is not null)
         {
-            PullRequestRows.Put(Rows, id, row, Now);
+            PullRequestRows.Put(Rows, id, row, Now, Connection.ItemProject);
             RowsChanged?.Invoke(this, EventArgs.Empty);
         }
 

@@ -24,7 +24,7 @@ public sealed class WorkItemItemTab : ItemTab<WorkItemItemTab.Read>, IWorkItemDe
     private IReadOnlyList<WorkItemRowViewModel> _rows = [];
 
     public WorkItemItemTab(int id, ActiveConnection connection, AppServices services, IItemOpener? opener = null)
-        : base(RefOf(id), services?.Time!, $"Work item {IdText(id)}", IdText(id), KindIcons.WorkItem)
+        : base(RefOf(id, connection?.ItemProject), services?.Time!, $"Work item {IdText(id)}", IdText(id), KindIcons.WorkItem)
     {
         ArgumentNullException.ThrowIfNull(services);
         Opener = opener;
@@ -82,7 +82,7 @@ public sealed class WorkItemItemTab : ItemTab<WorkItemItemTab.Read>, IWorkItemDe
     protected override Task ContentLoaded() => Detail.WhenIdleAsync();
 
     /// <summary>The item reference of work item <paramref name="id"/>.</summary>
-    public static ItemRef RefOf(int id) => new(WorkItemsFeature.ItemKind, IdText(id));
+    public static ItemRef RefOf(int id, Guid? project = null) => new(WorkItemsFeature.ItemKind, IdText(id)) { Project = project };
 
     /// <summary>
     /// After an action on it: this tab reads it again, and every running list that may show it refreshes too (my work
@@ -179,7 +179,7 @@ public sealed class WorkItemItemTab : ItemTab<WorkItemItemTab.Read>, IWorkItemDe
         ArgumentNullException.ThrowIfNull(data);
         ItemFetchedAt = data.FetchedAt;
         var first = _row is null;
-        var row = _row ??= new WorkItemRowViewModel(Id);
+        var row = _row ??= new WorkItemRowViewModel(Id, Connection.ItemProject);
         if (data.Listed is { } listed)
         {
             row.Update(listed.Entry, listed.Sprint, listed.List, Now);

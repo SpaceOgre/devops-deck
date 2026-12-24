@@ -60,7 +60,7 @@ public sealed partial class DeploymentTargetDetailViewModel : ObservableObject, 
         Selection = new RowSelection<DeploymentTargetRowViewModel>(rows ?? throw new ArgumentNullException(nameof(rows)), row => row.Key);
         Selection.SelectionChanged += OnSelectionChanged;
         Selection.SelectedRowChanged += OnSelectedRowChanged;
-        _bound = new BoundActions<TargetDeployments>(services.Actions, () => Selected?.Target);
+        _bound = new BoundActions<TargetDeployments>(services.Actions, () => Selected?.Target, connection: () => _connection);
         DeployAction = _bound.Add(DeploymentActions.Deploy, t => DeployToTarget.Check(t, _connection.Profile), t => Prepare(PrepareDeployAsync(t)));
         RedeployAction = _bound.Add(
             DeploymentActions.Redeploy,
@@ -114,7 +114,7 @@ public sealed partial class DeploymentTargetDetailViewModel : ObservableObject, 
 
     /// <summary>The attempt the box tells of, as its button; null when the box says something else first.</summary>
     public CursorItem? FailedLink => !HasSupersededLines && Selected?.Target?.Failed is { } failed
-        ? Links.Items.FirstOrDefault(i => i.Value is DeploymentLink link && link.Link.Ref == PipelineRunItemTab.RefOf(failed.RunId))
+        ? Links.Items.FirstOrDefault(i => i.Value is DeploymentLink link && link.Link.Ref == PipelineRunItemTab.RefOf(failed.RunId, _connection.ItemProject))
         : null;
 
     /// <summary>The pane's own lines of More.</summary>
@@ -261,14 +261,14 @@ public sealed partial class DeploymentTargetDetailViewModel : ObservableObject, 
         if (deployment.ApprovalId is { } approval)
         {
             yield return new ItemLink(
-                ApprovalItemTab.RefOf(approval), KindIcons.Approval, null, "Approval", $"{deployment.StageName} of {deployment.Label}",
+                ApprovalItemTab.RefOf(approval, _connection.ItemProject), KindIcons.Approval, null, "Approval", $"{deployment.StageName} of {deployment.Label}",
                 $"waiting for it since {PipelineRunRules.At(deployment.Time)}",
                 () => _actions.RunAsync(OpenDeployTarget.OpenRun(_connection, deployment, _launcher)));
         }
     }
 
     private ItemLink RunLink(Deployment deployment, string note) => new(
-        PipelineRunItemTab.RefOf(deployment.RunId),
+        PipelineRunItemTab.RefOf(deployment.RunId, _connection.ItemProject),
         KindIcons.PipelineRun,
         null,
         deployment.Label,

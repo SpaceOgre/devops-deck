@@ -277,7 +277,7 @@ public sealed partial class SprintBoard : ObservableObject, IWorkItemDetailHost,
             section => section.Sprint.Sprint.Id,
             section =>
             {
-                var group = new SprintGroup(section.Sprint.Sprint.Id, selection, _collapsedStories, ToggleStory);
+                var group = new SprintGroup(section.Sprint.Sprint.Id, selection, _collapsedStories, ToggleStory, Connection.ItemProject);
                 group.Update(section, list, now, scope, filteringItems, lists.Source.LastUpdated);
                 return group;
             },

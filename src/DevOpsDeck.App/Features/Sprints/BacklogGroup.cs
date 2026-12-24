@@ -12,7 +12,7 @@ namespace DevOpsDeck.App.Features.Sprints;
 /// rows while open. Rows are diffed in place by id.
 /// </summary>
 public sealed partial class BacklogGroup(
-    string key, RowSelection<WorkItemRowViewModel> selection, Action<BacklogGroup> toggled, Action<WorkItemRowViewModel> storyToggled, Action<BacklogGroup>? planned = null) : ObservableObject
+    string key, RowSelection<WorkItemRowViewModel> selection, Action<BacklogGroup> toggled, Action<WorkItemRowViewModel> storyToggled, Action<BacklogGroup>? planned = null, Guid? project = null) : ObservableObject
 {
     private SectionContent? _content;
 
@@ -129,7 +129,7 @@ public sealed partial class BacklogGroup(
 
         WorkItemRowViewModel Create(BacklogRow shown)
         {
-            var row = new WorkItemRowViewModel(shown.Entry.Item.Id);
+            var row = new WorkItemRowViewModel(shown.Entry.Item.Id, project);
             Show(row, shown);
             return row;
         }
