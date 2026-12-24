@@ -60,7 +60,7 @@ public static class ReleaseAttempts
     /// oldest queue time of its deployments, with or without a version, leaving out unfinished runs, runs no list of the newest runs held and runs another
     /// deployment of the same target only redeployed (read however old they are, so possibly older than the runs list); per environment, the latest of its
     /// targets' (so it never claims more than every target there read). An environment with a counted target that read
-    /// nothing covers nothing.
+    /// nothing covers nothing, and neither does one with a run whose stages could not be read: that may have deployed any version.
     /// </summary>
     public static RunsCoverage Coverage(IEnumerable<TargetDeployments> targets, ConnectionProfile profile)
     {
@@ -68,9 +68,17 @@ public static class ReleaseAttempts
         var counted = Counted(profile).Select(t => t.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var since = new Dictionary<string, DateTimeOffset>(StringComparer.OrdinalIgnoreCase);
         var blind = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var unread = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var target in targets.Where(t => counted.Contains(t.Key)))
         {
             var environment = target.Target.Environment;
+            if (target.UnknownRuns.Count > 0)
+            {
+                blind.Add(environment);
+                unread.Add(environment);
+                continue;
+            }
+
             if (ReadSince(target) is not { } oldest)
             {
                 blind.Add(environment);
@@ -85,7 +93,7 @@ public static class ReleaseAttempts
             since.Remove(environment);
         }
 
-        return new RunsCoverage(since);
+        return new RunsCoverage(since) { Unread = unread };
     }
 
     /// <summary>
@@ -186,6 +194,35 @@ public static class ReleaseAttempts
     /// <summary>Whether the page needs the deploy targets (it leases <see cref="DeploymentLists"/> only then).</summary>
     public static bool NeedsDeployments(ActiveConnection connection) =>
         (connection ?? throw new ArgumentNullException(nameof(connection))).Profile.HasDeployments && Counted(connection.Profile).Count > 0;
+}
+
+/// <summary>What the runs read say of the versions' deployments: what the cells and the pane's facts are worked out from.</summary>
+/// <param name="Targets">The targets that count (<see cref="ReleaseAttempts.Counted"/>).</param>
+/// <param name="All">Every deployment of a version to one of them.</param>
+/// <param name="Coverage">How far back the runs read go per environment; null: as far as needed (the rules alone).</param>
+/// <param name="TargetsReadSince">How far back they go per target (<see cref="ReleaseAttempts.TargetsReadSince"/>).</param>
+/// <param name="RunningNow">The version each environment runs now, where that is known (<see cref="ReleaseAttempts.RunningNow"/>).</param>
+public sealed record VersionDeployments(
+    IReadOnlyList<DeployTarget> Targets,
+    IReadOnlyList<VersionDeployment> All,
+    RunsCoverage? Coverage,
+    IReadOnlyDictionary<string, DateTimeOffset> TargetsReadSince,
+    IReadOnlyDictionary<string, VersionNumber> RunningNow)
+{
+    /// <summary>No targets and no deployments.</summary>
+    public static VersionDeployments None { get; } =
+        new([], [], null, new Dictionary<string, DateTimeOffset>(), new Dictionary<string, VersionNumber>());
+
+    /// <summary><see cref="All"/> as the rules read them.</summary>
+    public IReadOnlyList<EnvironmentAttempt> Attempts { get; } = ReleaseAttempts.Attempts(All);
+
+    /// <summary>What <paramref name="targets"/> say; nothing is covered when none was read.</summary>
+    public static VersionDeployments Of(IReadOnlyList<TargetDeployments> targets, ConnectionProfile profile) => new(
+        ReleaseAttempts.Counted(profile),
+        ReleaseAttempts.Of(targets, profile),
+        ReleaseAttempts.Coverage(targets, profile),
+        ReleaseAttempts.TargetsReadSince(targets),
+        ReleaseAttempts.RunningNow(targets, profile));
 }
 
 /// <summary>One deployment of a version to a target.</summary>

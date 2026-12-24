@@ -117,7 +117,7 @@ public class RefusedListsTests
         await test.Services.Access.CheckAsync();
         await test.Sync.WhenSettledAsync();
         await Assert.That(page.Board.TargetLists!.Value).IsNotNull();
-        await Assert.That(page.Board.Deployments).IsNotEmpty();
+        await Assert.That(page.Board.Deployments.All).IsNotEmpty();
         await Assert.That(page.Board.ProductionText ?? string.Empty).DoesNotContain("refused");
     }
 
