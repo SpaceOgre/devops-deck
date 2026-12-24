@@ -351,7 +351,7 @@ connection keeps (the same model an import produces: `ConnectionProfile` and the
   a warning beside the field ("Not among the project's
   pipelines read at 09:41: kept as typed. Check it, or the list is out of date."), never a block, and none is given
   while the list is unread or failed. A list that could not be read is one quiet line under the field ("Could not read
-  the pipelines: … Type the value: it is kept as typed."). Lists are kept per connection (organisation and project) for
+  the pipelines: … Type the value: it is kept as typed."). Lists are kept per connection (`ProfileLookups.For`) for
   the session in `ProfileEditorViewModel`, read only when a form that needs them opens (`ProfileSectionForm.Opened`) or
   a field's list opens the first time, never at start-up or in a refresh. A failed list is read again only when a form
   that needs it opens again, never when a field's list opens or is typed in; the stages (read with no request) are read
@@ -363,7 +363,7 @@ connection keeps (the same model an import produces: `ConnectionProfile` and the
   | Pipelines (name shown, id stored) | the Pipelines slice's `PipelineDefinitions` (`GET {project}/_apis/build/definitions`) | the Deployments form opens | its snapshot, a day (see [Pipelines page](pipelines.md#pipelines-page)) | 1, or 0 while its stored list is fresh |
   | Repositories (by name) | `GET {project}/_apis/git/repositories` | the Versioning form opens | [shared](platform.md#sync), 10 minutes | 1 or 0 |
   | Work item fields (reference name; read-only ones left out, `Custom.` first) | `GET {project}/_apis/wit/fields` | the Environments form opens | the session | 1 |
-  | Checks on pull requests (`genre/name`, the one on the most first) | none: `PostedStatuses` | the Merge queue form opens, and when more is read while it is open | the session | 0 |
+  | Checks on pull requests (`genre/name`, the one on the most first) | none: `PostedStatuses` | the Merge queue form shows, and when more is read meanwhile | the session | 0 |
   | Stages (per pipeline) | none: the Deployments core's stored runs (`DeploymentStagesSeen`) | the Deployments form opens | the session | 0 |
 
   A target's Stage offers only the stages seen in its own pipelines' runs; with none seen it says "No stages seen in

@@ -42,7 +42,7 @@ public class MergeQueueFormTests
         var form = test.Form;
         var before = test.Draft.Text;
         test.Post(1, "Car 2: departing");
-        form.Opened();
+        form.IsShown = true;
 
         await Assert.That((form.IsOn, form.StatusContext, form.PriorityLabel, form.RunTag)).IsEqualTo((true, "release-train/position", "express", "train-run"));
         await Assert.That(form.JoinedBy!.Text).IsEqualTo("Auto-complete is set");
@@ -166,7 +166,7 @@ public class MergeQueueFormTests
         await Assert.That(form.Rows[0].KeptNote).IsEqualTo("Also has more: kept as it is; Edit as JSON changes it.");
         await Assert.That(form.JoinedByError).IsNotNull();
         await Assert.That(form.Rows[0].Error).IsNotNull();
-        form.Opened();
+        form.IsShown = true;
         await Assert.That(test.Draft.Text).IsEqualTo(before);
 
         form.Rows[0].Meaning = MergeQueueStatusRow.KnownMeanings[2];
@@ -185,7 +185,7 @@ public class MergeQueueFormTests
         test.Post(13, "The train is being serviced");
         test.Post(14, "Car 2: next departure, once main is clear");
         test.Post(15, "Passed", context: "quality/gate");
-        form.Opened();
+        form.IsShown = true;
 
         await Assert.That(form.Readings.Rows.Select(r => $"{r.Id} {r.Text} > {r.Result}")).IsEquivalentTo(
         [
@@ -221,7 +221,7 @@ public class MergeQueueFormTests
     {
         using var test = new Setup();
         var form = test.Form;
-        form.Opened();
+        form.IsShown = true;
         await Assert.That(form.Readings.Note).StartsWith("No pull request has been read yet");
         await Assert.That(form.Rows[0].FitsText).IsNull();
 
@@ -238,7 +238,7 @@ public class MergeQueueFormTests
     {
         using var test = new Setup();
         var field = test.Form.StatusContextField;
-        test.Form.Opened();
+        test.Form.IsShown = true;
         await Assert.That((field.Warning, field.Note)).IsEqualTo((null, null));
 
         test.Post(1, "Passed", context: "quality/gate");
@@ -292,13 +292,67 @@ public class MergeQueueFormTests
     {
         using var test = new Setup();
         var before = test.Fixtures.Requests.Count;
-        test.Form.Opened();
+        test.Form.IsShown = true;
         test.Post(1, "Car 1: departing");
         test.Form.Rows[1].Field.Text = "Car {place}: {activity}";
         test.Form.Dispose();
         test.Post(2, "Car 2: departing");
         await Assert.That(test.Form.Readings.Rows).Count().IsEqualTo(1);
         await Assert.That(test.Fixtures.Requests.Count).IsEqualTo(before);
+    }
+
+    [Test]
+    public async Task A_hidden_form_does_not_listen_and_catches_up_when_shown()
+    {
+        using var test = new Setup();
+        test.Form.IsShown = true;
+        test.Post(1, "Car 1: departing");
+        test.Form.IsShown = false;
+        test.Post(2, "Car 2: departing");
+        await Assert.That(test.Form.Readings.Rows).Count().IsEqualTo(1);
+        test.Form.IsShown = true;
+        await Assert.That(test.Form.Readings.Rows).Count().IsEqualTo(2);
+        test.Post(3, "Car 3: departing");
+        await Assert.That(test.Form.Readings.Rows).Count().IsEqualTo(3);
+    }
+
+    [Test]
+    public async Task A_null_entry_becomes_one_with_the_first_change_and_another_kind_of_value_cannot_be_changed()
+    {
+        using var test = new Setup("""{ "statusContext": "a/b", "statuses": [ null, 5, { "means": "left", "text": "^No ticket" } ] }""");
+        var before = test.Draft.Text;
+        var rows = test.Form.Rows;
+        test.Form.IsShown = true;
+        await Assert.That(test.Draft.Text).IsEqualTo(before);
+        await Assert.That(rows.Select(r => r.IsEditable)).IsEquivalentTo([true, false, true], CollectionOrdering.Matching);
+        await Assert.That(rows[1].KeptNote).Contains("Edit as JSON");
+
+        rows[0].Field.Text = "Car {place}";
+        rows[0].Meaning = MergeQueueStatusRow.KnownMeanings.Single(m => m.Text == "In the queue");
+        rows[1].Remove();
+        await Assert.That(test.Settings.Statuses!.AsEnumerable()).IsEquivalentTo(
+            [new MergeQueueStatusEntry("placed", @"^Car (?<place>\d+)$"), new("left", "^No ticket")], CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task The_box_says_when_the_pull_requests_were_read()
+    {
+        var time = new FakeTimeProvider(new DateTimeOffset(2026, 12, 10, 9, 41, 0, TimeSpan.Zero));
+        var posted = new PostedStatuses(time);
+        using var form = new MergeQueueForm(ProfileSamples.Draft(ProfileSamples.Small), new ProfileLookups(new Source(posted), time));
+        form.IsShown = true;
+        await Assert.That(form.Readings.ReadText).IsEqualTo("Changes as you type");
+        posted.Keep(1, []);
+        await Assert.That(form.Readings.ReadText).IsEqualTo("Read at 09:41, changes as you type");
+        time.Advance(TimeSpan.FromMinutes(30));
+        posted.Keep(2, []);
+        await Assert.That(form.Readings.ReadText).IsEqualTo("Read between 09:41 and 10:11, changes as you type");
+        time.Advance(TimeSpan.FromDays(1));
+        posted.Keep(3, []);
+        time.Advance(TimeSpan.FromDays(1));
+        form.IsShown = false;
+        form.IsShown = true;
+        await Assert.That(form.Readings.ReadText).IsEqualTo("Read at 11 Dec 10:11, changes as you type");
     }
 
     [Test]

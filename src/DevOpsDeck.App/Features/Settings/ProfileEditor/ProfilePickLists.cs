@@ -263,15 +263,17 @@ public sealed partial class PickList : ObservableObject
 
 /// <summary>
 /// The pick lists of one connection, kept by Settings › Team profile for the session (Settings is not tied to the connection,
-/// so they survive Apply); a connection to another organisation or project gets new ones.
+/// so they survive Apply); see <see cref="For"/> for when a connection gets new ones.
 /// </summary>
 public sealed class ProfileLookups
 {
-    public ProfileLookups(IProfileLookupSource source, TimeProvider time, string key = "")
+    private string _key = string.Empty;
+    private SessionMemory? _memory;
+
+    public ProfileLookups(IProfileLookupSource source, TimeProvider time)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(time);
-        Key = key;
         Pipelines = new PickList("pipelines", source.PipelinesAsync, time);
         Repositories = new PickList("repositories", source.RepositoriesAsync, time);
         WorkItemFields = new PickList("work item fields", source.WorkItemFieldsAsync, time);
@@ -280,8 +282,17 @@ public sealed class ProfileLookups
         StatusContexts = new PickList("checks on pull requests", _ => Task.FromResult(new PickLoad(Contexts(Posted))), time, rereadAlways: true);
     }
 
-    /// <summary>Which connection they belong to (organisation and project).</summary>
-    public string Key { get; }
+    /// <summary>
+    /// The lists of <paramref name="connection"/>: <paramref name="kept"/> while the organisation, the project and what the
+    /// connection remembers stay (Apply puts it in place again), new ones for another, for another person, and after a
+    /// Disconnect: what one person read is not shown to the next.
+    /// </summary>
+    internal static ProfileLookups For(ActiveConnection connection, SyncEngine sync, TimeProvider time, ProfileLookups? kept)
+    {
+        var key = $"{connection.CacheKey}|{connection.ProjectId:N}";
+        return kept?._key == key && ReferenceEquals(kept._memory, connection.Memory) ? kept
+            : new ProfileLookups(new AdoProfileLookupSource(connection, sync), time) { _key = key, _memory = connection.Memory };
+    }
 
     public PickList Pipelines { get; }
 
@@ -296,6 +307,9 @@ public sealed class ProfileLookups
 
     /// <summary>The statuses on the pull requests read so far, or null.</summary>
     public PostedStatuses? Posted { get; }
+
+    /// <summary>Completes once every list being read is in.</summary>
+    internal Task WhenLoadedAsync() => Task.WhenAll(Pipelines.Loaded, Repositories.Loaded, WorkItemFields.Loaded, Stages.Loaded);
 
     // The check on the most pull requests first.
     private static List<PickOption> Contexts(PostedStatuses? posted) =>

@@ -6,6 +6,9 @@ public sealed class SessionMemory
     private readonly Dictionary<Type, object> _values = [];
     private readonly Lock _gate = new();
 
+    /// <summary>The app's clock, for what remembers when something was read.</summary>
+    public TimeProvider Time { get; init; } = TimeProvider.System;
+
     public T Get<T>(Func<T> create)
         where T : class
     {

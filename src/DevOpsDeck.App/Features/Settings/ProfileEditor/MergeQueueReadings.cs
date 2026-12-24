@@ -64,12 +64,18 @@ public sealed partial class MergeQueueReadings : ObservableObject
     /// <summary>The most pull requests listed; all are counted.</summary>
     public const int MaxShown = 50;
 
+    private const string Follows = "Changes as you type";
+
     /// <summary>The pull requests with a text from the queue, the newest first.</summary>
     public ObservableCollection<MergeQueueReading> Rows { get; } = [];
 
     /// <summary>What stands in place of the list, or how many texts no row fits; null when there is nothing to say.</summary>
     [ObservableProperty]
     public partial string? Note { get; private set; }
+
+    /// <summary>When the pull requests were last read, and that the box follows the form: <c>Read at 09:41, changes as you type</c>.</summary>
+    [ObservableProperty]
+    public partial string ReadText { get; private set; } = Follows;
 
     /// <summary>
     /// Reads every text again. Gives how many pull requests each entry of <c>statuses</c> decides, with one's text; null
@@ -80,6 +86,7 @@ public sealed partial class MergeQueueReadings : ObservableObject
         if (settings is null)
         {
             Rows.Clear();
+            ReadText = Follows;
             Note = "Shown again once the profile can be read.";
             return null;
         }
@@ -87,7 +94,7 @@ public sealed partial class MergeQueueReadings : ObservableObject
         var all = posted?.All ?? [];
         var fits = new Dictionary<int, (int Count, string Example)>();
         var (count, undescribed) = (0, 0);
-        foreach (var (id, statuses) in all)
+        foreach (var (id, statuses, _) in all)
         {
             if (MergeQueueStatus.Find(statuses, settings, out var entry) is not { Sentence: { } sentence } place)
             {
@@ -116,11 +123,26 @@ public sealed partial class MergeQueueReadings : ObservableObject
             Rows.RemoveAt(Rows.Count - 1);
         }
 
+        ReadText = all.Count == 0 ? Follows : $"{ReadAt(all.Min(p => p.SeenAt), all.Max(p => p.SeenAt), posted!.Time)}, changes as you type";
         Note = all.Count == 0 ? "No pull request has been read yet: open the Pull requests page once, then come back."
             : string.IsNullOrWhiteSpace(settings.StatusContext) ? "Choose the check first."
             : count == 0 ? $"None of the {WordText.Count(all.Count, "pull request", "pull requests")} read has this check."
             : Counted(count, undescribed);
         return count == 0 ? null : fits;
+    }
+
+    // The day too when it is not today's: the app may have been open since yesterday.
+    private static string ReadAt(DateTimeOffset oldest, DateTimeOffset newest, TimeProvider time)
+    {
+        var today = time.GetLocalNow().Date;
+        string At(DateTimeOffset at)
+        {
+            var local = TimeZoneInfo.ConvertTime(at, time.LocalTimeZone);
+            return local.ToString(local.Date == today ? "HH:mm" : "d MMM HH:mm", CultureInfo.InvariantCulture);
+        }
+
+        var (from, to) = (At(oldest), At(newest));
+        return from == to ? $"Read at {to}" : $"Read between {from} and {to}";
     }
 
     private static string? Counted(int count, int undescribed)

@@ -25,7 +25,6 @@ public sealed partial class MergeQueueForm : ProfileSectionForm
 
     private readonly PostedStatuses? _posted;
     private JsonNode? _removed;
-    private bool _isOpened;
 
     public MergeQueueForm(ProfileDraft draft, ProfileLookups? lookups = null)
         : base(draft)
@@ -117,20 +116,13 @@ public sealed partial class MergeQueueForm : ProfileSectionForm
     /// <summary>What the pull requests already read would say.</summary>
     public MergeQueueReadings Readings { get; } = new();
 
-    public override void Opened()
-    {
-        if (!_isOpened)
-        {
-            _isOpened = true;
-            _posted?.Changed += OnPosted;
-        }
-
-        OnPosted(this, EventArgs.Empty);
-    }
+    /// <summary>Whether the form is on the screen: only then it follows what is read, and reads the texts at once.</summary>
+    [ObservableProperty]
+    public partial bool IsShown { get; internal set; }
 
     public override void Dispose()
     {
-        _posted?.Changed -= OnPosted;
+        IsShown = false;
         base.Dispose();
     }
 
@@ -159,7 +151,18 @@ public sealed partial class MergeQueueForm : ProfileSectionForm
 
     internal void ChangeRow(int index, Action<JsonObject> change) => Section(section =>
     {
-        if (ProfileNodes.Array(section, StatusesKey) is { } array && index < array.Count && array[index] is JsonObject entry)
+        if (ProfileNodes.Array(section, StatusesKey) is not { } array || index >= array.Count)
+        {
+            return;
+        }
+
+        // An entry the file leaves null has nothing to keep: what is chosen makes it one.
+        if (array[index] is null)
+        {
+            array[index] = new JsonObject();
+        }
+
+        if (array[index] is JsonObject entry)
         {
             change(entry);
         }
@@ -199,7 +202,7 @@ public sealed partial class MergeQueueForm : ProfileSectionForm
                 Rows.Add(new MergeQueueStatusRow(this));
             }
 
-            Rows[i].Load(entries![i] as JsonObject, i, count);
+            Rows[i].Load(entries![i], i, count);
         }
 
         OnPropertyChanged(nameof(IsEmpty));
@@ -220,10 +223,10 @@ public sealed partial class MergeQueueForm : ProfileSectionForm
         ShowReadings();
     }
 
-    // Only once the form is shown: the draft has all forms from the start.
+    // Only while the form is shown: the draft has all forms from the start.
     private void ShowReadings()
     {
-        if (!_isOpened)
+        if (!IsShown)
         {
             return;
         }
@@ -233,6 +236,19 @@ public sealed partial class MergeQueueForm : ProfileSectionForm
         {
             var (count, example) = fits?.GetValueOrDefault(row.Index) ?? default;
             row.ShowFits(fits is null ? null : count, example);
+        }
+    }
+
+    partial void OnIsShownChanged(bool value)
+    {
+        if (value)
+        {
+            _posted?.Changed += OnPosted;
+            OnPosted(this, EventArgs.Empty);
+        }
+        else
+        {
+            _posted?.Changed -= OnPosted;
         }
     }
 

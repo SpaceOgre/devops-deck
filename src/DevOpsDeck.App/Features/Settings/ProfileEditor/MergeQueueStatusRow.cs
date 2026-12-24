@@ -97,6 +97,10 @@ public sealed partial class MergeQueueStatusRow : ObservableObject
     [ObservableProperty]
     public partial QueueChoice? Meaning { get; set; } = KnownMeanings[0];
 
+    /// <summary>False for something else than an entry in the list (a number): moved and removed here, changed as JSON.</summary>
+    [ObservableProperty]
+    public partial bool IsEditable { get; private set; } = true;
+
     [ObservableProperty]
     public partial string? Error { get; private set; }
 
@@ -117,8 +121,9 @@ public sealed partial class MergeQueueStatusRow : ObservableObject
     [RelayCommand]
     public void Remove() => _form.Remove(Index);
 
-    internal void Load(JsonObject? entry, int index, int count)
+    internal void Load(JsonNode? node, int index, int count)
     {
+        var entry = node as JsonObject;
         _loading = true;
         try
         {
@@ -128,7 +133,8 @@ public sealed partial class MergeQueueStatusRow : ObservableObject
             Field.Load(ProfileNodes.Text(entry, "text"));
             (States, State) = QueueChoice.For(KnownStates, ProfileNodes.Has(entry, "state") ? ProfileNodes.Text(entry, "state") : null);
             (Meanings, Meaning) = QueueChoice.For(KnownMeanings, ProfileNodes.Has(entry, "means") ? ProfileNodes.Text(entry, "means") : null);
-            KeptNote = MergeQueueForm.Kept(entry, _shown);
+            IsEditable = node is null or JsonObject;
+            KeptNote = IsEditable ? MergeQueueForm.Kept(entry, _shown) : "This is no entry the form can show: Edit as JSON changes it.";
         }
         finally
         {

@@ -46,6 +46,14 @@ Settings › Team profile › Merge queue (`MergeQueueForm.cs`, `MergeQueueFormV
   texts the app has already read (`PostedStatuses`: every read of a pull request's statuses goes through it and keeps the
   latest per check, in memory, at most 300 pull requests). It sends nothing, and reads with `MergeQueueStatus.Find`, the
   page's own code. The texts are other people's: plain text, never logged. At most 50 are listed, all are counted.
+- **A closed pull request leaves that box** by what a list proves (`PostedStatuses.Listed`, no request added): one missing from
+  every active pull request of the project (All active, the Merge queue page), when that list was not cut at 300, or from
+  all I created, once it was in it. The lists I review are filtered and prove nothing. Without such a proof, one not seen active for
+  an hour while others were (`MaxBehind`) is left out, and the box says when they were read.
+- **It follows the reads only while it is on the screen** (`MergeQueueForm.IsShown`, set by `ProfileEditorViewModel`), and
+  a refresh is one update (`PostedStatuses.Gather`): a new loader that reads statuses gathers them too. What was read
+  belongs to the connection's `Memory`, so another person, or the same after a Disconnect, starts with none of it.
+- An entry of `statuses` that is `null` becomes one with the first change; a number or text there is changed as JSON only.
 - Every key checks and tries all of them, so `MergeQueueExpression.Read` keeps the expressions it made (25 ms a key with 50
   rows and 300 pull requests in a Debug build, 130 ms without).
 

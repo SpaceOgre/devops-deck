@@ -37,6 +37,8 @@ public static class LoadPullRequests
     {
         ArgumentNullException.ThrowIfNull(connection);
         ArgumentNullException.ThrowIfNull(row);
+        var posted = PostedStatuses.For(connection);
+        using var gathering = posted.Gather();
         var me = await connection.GetUserIdAsync(cancellationToken);
         var pr = connection.Git.GetPullRequestAsync(connection.Project, row.Id, cancellationToken);
         var threads = connection.Git.ListThreadsAsync(connection.Project, row.RepositoryId, row.Id, cancellationToken);
@@ -46,7 +48,7 @@ public static class LoadPullRequests
         var snapshot = Map(await pr, row.Group, me, new(await threads, await statuses, await evaluations), connection.Profile.MergeQueue);
         if (snapshot.State != PullRequestState.Active)
         {
-            PostedStatuses.For(connection).Forget(row.Id);
+            posted.Forget(row.Id);
         }
 
         if (snapshot.RepositoryDefaultBranch is null)
@@ -84,6 +86,8 @@ public static class LoadPullRequests
     internal static async Task<PullRequestById> ReadByIdAsync(ActiveConnection connection, int pullRequestId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(connection);
+        var posted = PostedStatuses.For(connection);
+        using var gathering = posted.Gather();
         var me = await connection.GetUserIdAsync(cancellationToken);
         var pr = await connection.Git.GetPullRequestAsync(connection.Project, pullRequestId, cancellationToken);
         var repository = pr.Repository?.Id ?? Guid.Empty;
@@ -100,7 +104,7 @@ public static class LoadPullRequests
         pr = pr with { Labels = await labels };
         if (pr.Status is PullRequestStatus.Completed or PullRequestStatus.Abandoned)
         {
-            PostedStatuses.For(connection).Forget(pullRequestId);
+            posted.Forget(pullRequestId);
         }
 
         return new PullRequestById(pr, new(await threads, await statuses, await evaluations), me, connection.Profile.MergeQueue);
@@ -179,10 +183,14 @@ public static class LoadPullRequests
     public static async Task<PullRequestList> AllActiveAsync(ActiveConnection connection, RepositoryDefaultBranches? defaults, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(connection);
+        var posted = PostedStatuses.For(connection);
+        using var gathering = posted.Gather();
         var me = await connection.GetUserIdAsync(cancellationToken);
+        var mark = posted.Mark();
         var prs = await connection.Git.ListActivePullRequestsAsync(connection.Project, cancellationToken: cancellationToken)
             .Take(MaxAllActive)
             .ToListAsync(cancellationToken);
+        posted.Listed(prs.Select(pr => pr.PullRequestId), mark, prs.Count < MaxAllActive ? PostedListing.All : PostedListing.Some);
         var branches = await DefaultBranchesAsync(defaults, prs, cancellationToken);
         var items = prs
             .DistinctBy(pr => pr.PullRequestId)
@@ -291,10 +299,14 @@ public static class LoadPullRequests
             return new PullRequestList([]);
         }
 
+        var posted = PostedStatuses.For(connection);
+        using var gathering = posted.Gather();
         var me = await connection.GetUserIdAsync(cancellationToken);
+        var mark = posted.Mark();
         var prs = await connection.Git.ListActivePullRequestsAsync(connection.Project, cancellationToken: cancellationToken)
             .Take(MaxAllActive)
             .ToListAsync(cancellationToken);
+        posted.Listed(prs.Select(pr => pr.PullRequestId), mark, prs.Count < MaxAllActive ? PostedListing.All : PostedListing.Some);
         var queued = prs
             .Where(pr => pr.Repository is not null && !pr.IsDraft && pr.AutoCompleteSetBy is { } setBy && !PersonKey.IsSame(setBy.Id, Guid.Empty))
             .DistinctBy(pr => pr.PullRequestId)
@@ -392,8 +404,12 @@ public static class LoadPullRequests
         ActiveConnection connection, RepositoryDefaultBranches? defaults, bool notificationOnly, CancellationToken cancellationToken, PullRequestDetailReads? kept = null)
     {
         ArgumentNullException.ThrowIfNull(connection);
+        var posted = PostedStatuses.For(connection);
+        using var gathering = posted.Gather();
         var me = await connection.GetUserIdAsync(cancellationToken);
+        var mark = posted.Mark();
         var prs = await connection.Git.ListActivePullRequestsAsync(connection.Project, creatorId: me, cancellationToken: cancellationToken).ToListAsync(cancellationToken);
+        posted.Listed(prs.Select(pr => pr.PullRequestId), mark, PostedListing.Mine);
         var rows = prs.Select(pr => (pr, PullRequestGroup.CreatedByMe)).ToList();
         kept?.Retain(prs.Select(pr => pr.PullRequestId).ToHashSet());
         return await WithDetailsAsync(connection, me, rows, await DefaultBranchesAsync(defaults, prs, cancellationToken), notificationOnly, cancellationToken, kept);
@@ -413,8 +429,12 @@ public static class LoadPullRequests
     internal static async Task<PullRequestList> ReviewingAsync(ActiveConnection connection, RepositoryDefaultBranches? defaults, bool notificationOnly, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(connection);
+        var posted = PostedStatuses.For(connection);
+        using var gathering = posted.Gather();
         var me = await connection.GetUserIdAsync(cancellationToken);
+        var mark = posted.Mark();
         var prs = await connection.Git.ListActivePullRequestsAsync(connection.Project, reviewerId: me, cancellationToken: cancellationToken).ToListAsync(cancellationToken);
+        posted.Listed(prs.Select(pr => pr.PullRequestId), mark, PostedListing.Some);
         var rows = prs
             .Where(pr => !PersonKey.IsSame(pr.CreatedBy?.Id, me))
             .Select(pr => (pr, PullRequestRules.ReviewGroup(pr.IsDraft, pr.Reviewers ?? [], me)))

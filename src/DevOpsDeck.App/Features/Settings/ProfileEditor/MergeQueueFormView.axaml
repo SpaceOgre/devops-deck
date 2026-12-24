@@ -66,7 +66,7 @@
                                           MoveUpCommand="{Binding MoveUpCommand}" MoveDownCommand="{Binding MoveDownCommand}"
                                           RemoveCommand="{Binding RemoveCommand}">
                                 <StackPanel Spacing="{StaticResource Space.1}">
-                                    <c:SectionPair ColumnSpacing="{StaticResource Space.3}" RowSpacing="{StaticResource Space.2}">
+                                    <c:SectionPair IsEnabled="{Binding IsEditable}" ColumnSpacing="{StaticResource Space.3}" RowSpacing="{StaticResource Space.2}">
                                         <StackPanel Spacing="{StaticResource Space.1}">
                                             <TextBlock Classes="small muted" Text="The text is" />
                                             <s:MergeQueueTextFieldView DataContext="{Binding Field}" />
@@ -116,7 +116,7 @@
                 <StackPanel Spacing="{StaticResource Space.2}">
                     <WrapPanel ItemSpacing="{StaticResource Space.2}">
                         <TextBlock Classes="title" Text="On your pull requests now" />
-                        <TextBlock Classes="muted" Text="From the last read, changes as you type" />
+                        <TextBlock Classes="muted" Text="{Binding Readings.ReadText}" />
                     </WrapPanel>
                     <TextBlock Classes="small secondary" TextWrapping="Wrap" Text="{Binding Readings.Note}"
                                IsVisible="{Binding Readings.Note, Converter={x:Static ObjectConverters.IsNotNull}}" />

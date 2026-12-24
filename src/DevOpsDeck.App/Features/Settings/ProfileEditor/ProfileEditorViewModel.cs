@@ -44,6 +44,8 @@ public sealed partial class ProfileEditorViewModel : ObservableObject, IDisposab
     private bool _askedAboutDraft;
     private (string Project, string Team)? _loadedFor;
     private ProfileLookups? _lookups;
+    private ProfileSectionForm? _opened;
+    private bool _isLeft;
 
     public ProfileEditorViewModel(AppServices services, INavigator navigator)
     {
@@ -78,7 +80,7 @@ public sealed partial class ProfileEditorViewModel : ObservableObject, IDisposab
             if (value is not null)
             {
                 value.Changed += OnDraftChanged;
-                var lookups = Lookups();
+                var lookups = _lookups = _services.Connection.Current is { } now ? ProfileLookups.For(now, _services.Sync, _services.Time, _lookups) : null;
                 Environments = new EnvironmentsForm(value, lookups);
                 Versioning = new VersioningForm(value, lookups);
                 Deployments = new DeploymentsForm(value, lookups);
@@ -96,6 +98,7 @@ public sealed partial class ProfileEditorViewModel : ObservableObject, IDisposab
             OnPropertyChanged(nameof(MergeQueue));
             OnPropertyChanged(nameof(PullRequests));
             OnPropertyChanged(nameof(Deployments));
+            ShowForm();
             Refresh();
         }
     }
@@ -156,17 +159,11 @@ public sealed partial class ProfileEditorViewModel : ObservableObject, IDisposab
 
     public DeploymentsForm? Deployments { get; private set; }
 
-    /// <summary>The pick lists of the active connection, or null without one (kept for the session, per organisation and project).</summary>
+    /// <summary>The pick lists of the active connection, or null without one (<see cref="ProfileLookups.For"/>).</summary>
     public ProfileLookups? PickLists => _lookups;
 
     /// <summary>Completes once every pick list being read is in.</summary>
-    public async Task WhenPickListsLoadedAsync()
-    {
-        if (_lookups is { } lookups)
-        {
-            await Task.WhenAll(lookups.Pipelines.Loaded, lookups.Repositories.Loaded, lookups.WorkItemFields.Loaded, lookups.Stages.Loaded);
-        }
-    }
+    public Task WhenPickListsLoadedAsync() => _lookups?.WhenLoadedAsync() ?? Task.CompletedTask;
 
     public VersioningForm? Versioning { get; private set; }
 
@@ -316,10 +313,11 @@ public sealed partial class ProfileEditorViewModel : ObservableObject, IDisposab
 
         if (ProfileSections.WithForms.Contains(section))
         {
+            _opened = null;
             FormSection = section;
             Mode = ProfileEditorMode.Form;
             Form?.Reload();
-            Form?.Opened();
+            ShowForm();
             return;
         }
 
@@ -410,12 +408,21 @@ public sealed partial class ProfileEditorViewModel : ObservableObject, IDisposab
     [RelayCommand]
     public Task ExportAsync() => _services.KeptProfile.ExportAsync();
 
+    /// <summary>The tab is shown, also again.</summary>
+    public void OnShown()
+    {
+        _isLeft = false;
+        ShowForm();
+    }
+
     /// <summary>
     /// The tab or the Settings page was left. A draft with changes stays (it is there when the tab is shown again), and the
     /// first time a draft is left a toast says so, with Discard on it; asked once per draft.
     /// </summary>
     public void Left()
     {
+        _isLeft = true;
+        ShowForm();
         if (_draft is not { IsDirty: true } || _askedAboutDraft)
         {
             return;
@@ -669,24 +676,6 @@ public sealed partial class ProfileEditorViewModel : ObservableObject, IDisposab
         return picker is not null;
     }
 
-    // The pick lists of the active connection: the same ones while the organisation and project stay (Apply puts the
-    // connection in place again), new ones for another.
-    private ProfileLookups? Lookups()
-    {
-        if (_services.Connection.Current is not { } connection)
-        {
-            return null;
-        }
-
-        var key = $"{connection.CacheKey}|{connection.ProjectId:N}";
-        if (_lookups?.Key != key)
-        {
-            _lookups = new ProfileLookups(new AdoProfileLookupSource(connection, _services.Sync), _services.Time, key);
-        }
-
-        return _lookups;
-    }
-
     public void Dispose()
     {
         if (_services.KeptProfile.Unapplied == HasUnapplied)
@@ -716,6 +705,7 @@ public sealed partial class ProfileEditorViewModel : ObservableObject, IDisposab
         {
             _loadedFor = null;
             Draft = null;
+            _lookups = null;
             return;
         }
 
@@ -829,6 +819,19 @@ public sealed partial class ProfileEditorViewModel : ObservableObject, IDisposab
         OnPropertyChanged(nameof(IsJson));
         OnPropertyChanged(nameof(UnsavedChanges));
         ApplyCommand.NotifyCanExecuteChanged();
+    }
+
+    partial void OnModeChanged(ProfileEditorMode value) => ShowForm();
+
+    // The open form, also one made anew under it (another connection), starts its lists; only while it shows does it listen.
+    private void ShowForm()
+    {
+        MergeQueue?.IsShown = !_isLeft && IsMergeQueueForm;
+        if (!_isLeft && Form is { } form && !ReferenceEquals(form, _opened))
+        {
+            _opened = form;
+            form.Opened();
+        }
     }
 
     private void DisposeForms()
