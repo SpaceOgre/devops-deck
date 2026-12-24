@@ -82,11 +82,30 @@ public sealed class InventedAzureDevOps : IDisposable
 
     public static InventedAzureDevOps Open(string folder)
     {
-        using var file = File.OpenRead(Path.Combine(folder, FixtureManifest.FileName));
-        var manifest = JsonSerializer.Deserialize(file, FixtureJsonContext.Default.FixtureManifest);
+        var manifest = Read(folder);
+        if (manifest?.BasedOn is { } other)
+        {
+            // Its own answers first, as on the desktop: of two that match a request as well, the first is taken.
+            var (own, ownFolder) = (manifest, Path.GetFullPath(folder));
+            folder = Path.Combine(folder, other);
+            manifest = Read(folder) is { } under
+                ? under with
+                {
+                    Connection = own.Connection ?? under.Connection,
+                    Responses = [.. (own.Responses ?? []).Select(r => r with { File = Path.Combine(ownFolder, r.File) }), .. under.Responses ?? []],
+                }
+                : null;
+        }
+
         return manifest?.Connection is { } saved
             ? new InventedAzureDevOps(folder, manifest, saved)
             : throw new InvalidDataException("The fixtures' manifest has no connection.");
+    }
+
+    private static FixtureManifest? Read(string folder)
+    {
+        using var file = File.OpenRead(Path.Combine(folder, FixtureManifest.FileName));
+        return JsonSerializer.Deserialize(file, FixtureJsonContext.Default.FixtureManifest);
     }
 
     public void Dispose() => _handler.Dispose();

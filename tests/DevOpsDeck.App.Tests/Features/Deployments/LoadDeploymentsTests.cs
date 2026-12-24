@@ -41,6 +41,30 @@ public class LoadDeploymentsTests
         await Assert.That(queries[4].Pipelines).IsEquivalentTo([54]);
     }
 
+    /// <summary>
+    /// Unfinished runs that nobody here started: what the page's list makes of them, which the phone app must too
+    /// (its <c>TeamPagesTests</c> compares with the same rules).
+    /// </summary>
+    [Test]
+    public async Task An_unfinished_run_goes_only_where_it_is_known_to_go()
+    {
+        using var fixtures = new DefaultFixtures(runsOnTheirWay: true);
+        using var lease = DeploymentLists.Acquire(fixtures.Connection, fixtures.Sync);
+        await lease.Value.WhenLoadedAsync();
+
+        await Assert.That(lease.Value.Value!.Runs.Take(4).Select(r => r.Id)).IsEquivalentTo([9184, 9183, 9182, 9181], CollectionOrdering.Matching);
+        var goes = lease.Value.Targets
+            .SelectMany(t => t.Incoming.Concat(t.Superseded.Select(s => s.Deployment)).Select(d => (t.Key, d.RunId, d.State, d.MayGoTo)))
+            .Where(d => d.RunId is >= 9181 and <= 9184);
+        await Assert.That(goes).IsEquivalentTo(
+        [
+            ("orders-api/Prod", 9184, DeployStageState.Queued, "Prod"),
+            ("orders-api/Demo", 9184, DeployStageState.Queued, (string?)null),
+            ("orders-api docs/Test", 9183, DeployStageState.Queued, (string?)null),
+        ]);
+        await Assert.That(Target(lease.Value.Targets, "orders-api/Test").Incoming.Single().RunId).IsEqualTo(9131);
+    }
+
     [Test]
     public async Task Each_target_shows_its_state_at_the_fixtures_clock()
     {

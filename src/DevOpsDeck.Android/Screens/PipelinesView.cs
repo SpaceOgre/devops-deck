@@ -5,11 +5,12 @@ using DevOpsDeck.App.Shared.Settings;
 using DevOpsDeck.Phone;
 using DevOpsDeck.Phone.Connection;
 using DevOpsDeck.Phone.Pipelines;
+using DevOpsDeck.Phone.Team;
 using DevOpsDeck.PhoneUi.Controls;
 
 namespace DevOpsDeck.PhoneUi.Screens;
 
-/// <summary>The Pipelines place: the runs of the last week, those that run first.</summary>
+/// <summary>The Pipelines place, or its Runs tab: the runs of the last week, those that run first.</summary>
 internal sealed class PipelinesView : ScreenView
 {
     // Rows are drawn as far as they are scrolled to: a week can have hundreds.
@@ -17,6 +18,7 @@ internal sealed class PipelinesView : ScreenView
 
     private readonly Shell _shell;
     private readonly PhoneSession _session;
+    private readonly TeamPages? _team;
     private readonly PipelinesPage _page;
     private readonly PlaceLineView _line = new();
     private readonly StackPanel _says = new();
@@ -29,10 +31,9 @@ internal sealed class PipelinesView : ScreenView
     {
         _shell = shell;
         _session = session;
+        _team = session.Team;
         _page = session.Pipelines;
-        var header = Ui.Column(0, PlaceHeader.Build(shell, Place.Pipelines, _line), _says);
-        header.MaxWidth = Sizes.Reading;
-        Children.Add(header);
+        Children.Add(PipelinesTop.Build(shell, session, _line, _says));
         (var whole, _body) = Scrolled(_page.RefreshAsync);
         _scroll = (ScrollViewer)_body.Parent!;
         _scroll.ScrollChanged += (_, _) =>
@@ -48,7 +49,8 @@ internal sealed class PipelinesView : ScreenView
         Draw();
     }
 
-    internal override bool IsOf(Screen screen) => screen is PlaceScreen { Place: Place.Pipelines };
+    internal override bool IsOf(Screen screen) => 
+        screen is PlaceScreen { Place: Place.Pipelines } && PipelinesTop.IsShown(_session, _team, PipelinesTab.Runs);
 
     internal override void Opened() => _ = _page.OpenAsync();
 

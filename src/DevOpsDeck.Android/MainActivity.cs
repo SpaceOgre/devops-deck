@@ -34,6 +34,8 @@ public sealed class MainActivity : AvaloniaMainActivity
     // What the splash screen was last told, which Android keeps.
     private static ThemeChoice? _told;
 
+    private const int ProfileAnswer = 1;
+
     private BackCallback? _back;
     private Cover? _cover;
     private int _turn;
@@ -236,6 +238,67 @@ public sealed class MainActivity : AvaloniaMainActivity
         send.PutExtra(Intent.ExtraSubject, title);
         send.PutExtra(Intent.ExtraText, address.AbsoluteUri);
         StartActivity(Intent.CreateChooser(send, (string?)null));
+    }
+
+    /// <summary>Android's own list of files, for a team profile: it gives the app that one file to read, and needs no permission.</summary>
+    internal void ChooseProfile()
+    {
+        var choose = new Intent(Intent.ActionOpenDocument);
+        choose.AddCategory(Intent.CategoryOpenable);
+
+        // A profile is JSON, and many apps that keep files do not say so.
+        choose.SetType("*/*");
+        try
+        {
+            StartActivityForResult(choose, ProfileAnswer);
+        }
+        catch (ActivityNotFoundException)
+        {
+            Host.App.ChooseProfile(null, null);
+        }
+    }
+
+    protected override async void OnActivityResult(int requestCode, Result resultCode, Intent? data)
+    {
+        base.OnActivityResult(requestCode, resultCode, data);
+        if (requestCode != ProfileAnswer || resultCode != Result.Ok || data?.Data is not { } file || ContentResolver is not { } files)
+        {
+            return;
+        }
+
+        // Another app may have to fetch the file first.
+        var (name, content) = await Task.Run(() => Read(files, file));
+        Host.App.ChooseProfile(name, content);
+    }
+
+    // What another app gives can fail in any way it likes, and be of any length.
+    private static (string? Name, byte[]? Content) Read(ContentResolver files, Android.Net.Uri file)
+    {
+        try
+        {
+            string? name = null;
+            using (var about = files.Query(file, [Android.Provider.IOpenableColumns.DisplayName], null, null, null))
+            {
+                if (about?.MoveToFirst() == true)
+                {
+                    name = about.GetString(0);
+                }
+            }
+
+            using var stream = files.OpenInputStream(file);
+            if (stream is null)
+            {
+                return (name, null);
+            }
+
+            var content = new byte[Phone.Team.TeamProfile.MaxBytes + 1];
+            var length = stream.ReadAtLeast(content, content.Length, throwOnEndOfStream: false);
+            return (name, content[..length]);
+        }
+        catch (Exception e) when (e is Java.Lang.Exception or IOException or UnauthorizedAccessException or InvalidOperationException or NotSupportedException)
+        {
+            return (null, null);
+        }
     }
 
     /// <summary>

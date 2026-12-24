@@ -181,13 +181,9 @@ public sealed partial class DeploymentLists : ConnectionList<DeploymentList>, ID
 
     private void Show(DeploymentList read)
     {
-        // A list cached by an older version of the app holds stages that mean something else: show none until the
-        // refresh reads them again (the loader keeps nothing of it either).
-        var list = read.IsCurrent ? read : DeploymentList.Empty;
         _read = read;
         Value = read;
-        var shown = DeploymentOverlay.WithAnswers(DeploymentOverlay.Apply(list, Connection.Profile, _started), _answered.Answer);
-        Targets = DeploymentRules.StateOfAll(shown, Connection.Profile);
+        Targets = DeploymentOverlay.TargetsOf(read, Connection.Profile, _started, _answered.Answer);
         Hurry();
         OnPropertyChanged(nameof(Targets));
         TargetsChanged?.Invoke(this, EventArgs.Empty);
