@@ -273,6 +273,8 @@ public sealed partial class ProjectPipelineRunPanel : ObservableObject, IPipelin
 
     void IPipelineDetailHost.RefreshNow() => Refresh();
 
+    (DateTimeOffset? At, bool Failed) IPipelineDetailHost.LastRead => Lists is { Source: var source } ? (source.LastUpdated, source.LastError is not null) : (null, false);
+
     /// <summary>
     /// Completes once the list has loaded (while shown) for the query now chosen (or its refresh failed) and the selected
     /// run's own timeline load (if any) is done.
@@ -743,6 +745,7 @@ public sealed partial class ProjectPipelineRunPanel : ObservableObject, IPipelin
     {
         OnPropertyChanged(nameof(Error));
         OnPropertyChanged(nameof(Status));
+        Detail.Top.RefreshRead();
 
         // A refresh for the new query that failed: whoever waits for it stops waiting (the error shows).
         if (_stale && Lists is { IsRefreshing: false, Error: not null })

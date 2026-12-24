@@ -27,6 +27,7 @@ public sealed partial class PipelineRunDetailViewModel : ObservableObject, IPane
     private readonly Func<ActiveConnection?> _current;
     private readonly RunNewStarter _runNew;
     private readonly RerunStarter _rerun;
+    private readonly RunPullRequestName _pullRequest = new();
     private Task _preparing = Task.CompletedTask;
 
     public PipelineRunDetailViewModel(
@@ -44,9 +45,9 @@ public sealed partial class PipelineRunDetailViewModel : ObservableObject, IPane
         _launcher = launcher ?? throw new ArgumentNullException(nameof(launcher));
         _clipboard = clipboard ?? throw new ArgumentNullException(nameof(clipboard));
         _runNew = new RunNewStarter(() => new RunNewContext(_lists.Connection, _actions, _launcher, () => _lists.Opener, _current, null));
-        _runNew.PropertyChanged += (_, _) => OnPropertyChanged(nameof(RunNewPreparing));
+        _runNew.PropertyChanged += (_, _) => Top!.RefreshNote();
         _rerun = new RerunStarter(() => _lists.Connection, _actions, () => DeployTargets);
-        _rerun.PropertyChanged += (_, _) => OnPropertyChanged(nameof(RerunPreparing));
+        _rerun.PropertyChanged += (_, _) => Top!.RefreshNote();
         Selection = new RowSelection<PipelineRunRowViewModel>(rows ?? throw new ArgumentNullException(nameof(rows)), row => row.Id);
         Selection.SelectionChanged += OnSelectionChanged;
         Selection.SelectedRowChanged += OnSelectedRowChanged;
@@ -57,6 +58,7 @@ public sealed partial class PipelineRunDetailViewModel : ObservableObject, IPane
         Tests = new RunTestsViewModel(() => _lists.Connection);
         Tests.FailedTestsChanged += (_, _) => ShowJobs(keep: true);
         Tests.CoverageRowsChanged += (_, _) => KeepCoverageCursor();
+        Top = new PipelineRunPaneTop(this);
         Jobs.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is nameof(LinkCursor.Current) or nameof(LinkCursor.Items))
@@ -77,6 +79,12 @@ public sealed partial class PipelineRunDetailViewModel : ObservableObject, IPane
         CopyIdAction = _bound.Add(PipelineActions.CopyId, null, run => CopyPipelineRun.Id(run, _clipboard));
         CopyLinkAction = _bound.Add(PipelineActions.CopyLink, null, run => CopyPipelineRun.Link(_lists.Connection, run, _clipboard));
     }
+
+    /// <summary>What the pane shows above its tabs.</summary>
+    public PipelineRunPaneTop Top { get; }
+
+    /// <summary>When the list that holds the run was read, and whether that failed.</summary>
+    internal (DateTimeOffset? At, bool Failed) LastRead => _lists.LastRead;
 
     /// <summary>The selection, moved by j/k and kept when the lists change.</summary>
     public RowSelection<PipelineRunRowViewModel> Selection { get; }
@@ -106,7 +114,7 @@ public sealed partial class PipelineRunDetailViewModel : ObservableObject, IPane
     internal Task AllLoaded => Task.WhenAll(TimelineLoaded, Tests.Loaded, PullRequestRead.Loaded);
 
     /// <summary>The read of the validated pull request's title and state.</summary>
-    internal Shared.Lists.SelectionLoad PullRequestRead { get; } = new();
+    internal SelectionLoad PullRequestRead => _pullRequest.Read;
 
     /// <summary>The open job and its step's log; while one is open the pane shows it instead of the stages.</summary>
     public JobLogViewModel JobLog { get; }
@@ -248,9 +256,6 @@ public sealed partial class PipelineRunDetailViewModel : ObservableObject, IPane
         ReferenceEquals(RerunAction, PipelineActions.RetryStage) ? "retry stage"
         : ReferenceEquals(RerunAction, PipelineActions.RetryJobs) ? "retry jobs"
         : "rerun failed";
-
-    /// <summary>Why the action the pane offers is disabled (Cancel while the run is active, else Rerun), or null.</summary>
-    public string? UnavailableReason => IsActive ? CancelAction.UnavailableReason : RerunFailedJobsAction.UnavailableReason;
 
     /// <summary>Whether the run has not finished (the pane offers Cancel then, else Rerun failed jobs).</summary>
     public bool IsActive => Selected?.Snapshot?.IsActive == true;
@@ -528,51 +533,13 @@ public sealed partial class PipelineRunDetailViewModel : ObservableObject, IPane
         _expanded.Clear();
         // Each run shows the tab it was left on, Stages the first time (set before the cursor's rows, which follow it).
         Tab = Selected is { } selected ? PaneMemory.TabOf(selected.Id) : RunPaneTab.Stages;
-        Tests.Show(Selected?.Id, IsActive);
+        Tests.Show(Selected?.Id, IsActive, Selected?.Snapshot?.FinishedAt);
         ShowJobs(keep: false);
         StartLoad(Selected);
-        ShowPullRequest();
+        _pullRequest.Show(_lists.Connection, Selected);
         Refresh();
         OnPropertyChanged(nameof(Selected));
         OnPropertyChanged(nameof(HasSelection));
-    }
-
-    // The pull request's title and state: from a list that holds it, else read once for this run in this state. A read
-    // that fails (no access) leaves "the pull request this run validates".
-    private void ShowPullRequest()
-    {
-        if (Selected is not { Snapshot: { PullRequestId: { } id } run } row)
-        {
-            PullRequestRead.Stop();
-            return;
-        }
-
-        var connection = _lists.Connection;
-        if (PullRequests.PullRequestHeadline.Listed(connection, id) is { } listed)
-        {
-            PullRequestRead.Stop();
-            row.NamePullRequest(listed.Text);
-            return;
-        }
-
-        var state = $"{run.State}/{run.Result}";
-        if (row.PullRequestReadFor == state)
-        {
-            return;
-        }
-
-        row.PullRequestReadFor = state;
-        PullRequestRead.Start(
-            ct => PullRequests.PullRequestHeadline.ReadAsync(connection, id, ct),
-            headline => row.NamePullRequest(headline.Text),
-            "Could not read the pull request",
-            end =>
-            {
-                if (end == Shared.Lists.SelectionLoadEnd.Stopped && row.PullRequestReadFor == state)
-                {
-                    row.PullRequestReadFor = null;
-                }
-            });
     }
 
     // A refresh replaced the selected run: re-check what applies, and read its timeline again when the list could not.
@@ -589,8 +556,15 @@ public sealed partial class PipelineRunDetailViewModel : ObservableObject, IPane
                 JobLog.Update(Selected?.Stages ?? []);
             }
 
-            // The row sets its snapshot before its stage rows: the line was worked out with none yet, so again now.
+            // The row sets its snapshot before its stage rows: these were worked out with none yet, so again now.
             OnPropertyChanged(nameof(NoStagesText));
+            Top.Refresh();
+            return;
+        }
+
+        if (e.PropertyName == nameof(PipelineRunRowViewModel.FetchedAt))
+        {
+            Top.RefreshRead();
             return;
         }
 
@@ -621,10 +595,10 @@ public sealed partial class PipelineRunDetailViewModel : ObservableObject, IPane
 
         _newSnapshot = true;
 
-        ShowPullRequest();
+        _pullRequest.Show(_lists.Connection, Selected);
 
         // A run read while running reads its tests and coverage once more when it has finished.
-        Tests.Show(Selected?.Id, IsActive);
+        Tests.Show(Selected?.Id, IsActive, Selected?.Snapshot?.FinishedAt);
         Refresh();
     }
 
@@ -992,6 +966,7 @@ public sealed partial class PipelineRunDetailViewModel : ObservableObject, IPane
             OnPropertyChanged(nameof(EscHint));
             OnPropertyChanged(nameof(FooterKeys));
             OnPropertyChanged(nameof(Links));
+            Top.Refresh();
         }
 
         OnPropertyChanged(nameof(CanSendToClaude));
@@ -1004,11 +979,11 @@ public sealed partial class PipelineRunDetailViewModel : ObservableObject, IPane
         OnPropertyChanged(nameof(FooterKeys));
         OnPropertyChanged(nameof(IsActive));
         OnPropertyChanged(nameof(CanSendToClaude));
-        OnPropertyChanged(nameof(UnavailableReason));
         OnPropertyChanged(nameof(NoStagesText));
         OnPropertyChanged(nameof(IsLoadingTimeline));
         OnPropertyChanged(nameof(TimelineError));
         JobLog.RunStateChanged();
         _bound.Refresh();
+        Top.Refresh();
     }
 }

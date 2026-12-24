@@ -61,6 +61,13 @@ public sealed class PipelineRunItemTab : ItemTab<Snapshot<PipelineRunSnapshot>>,
             Claude = services.Claude,
             DeployTargets = services.DeployTargets,
         };
+        PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ErrorText))
+            {
+                Detail.Top.RefreshRead();
+            }
+        };
         Detail.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is nameof(PipelineRunDetailViewModel.FooterKeys) or nameof(PipelineRunDetailViewModel.HasSelection))
@@ -183,6 +190,9 @@ public sealed class PipelineRunItemTab : ItemTab<Snapshot<PipelineRunSnapshot>>,
     }
 
     DateTimeOffset IPipelineDetailHost.Now => Now;
+
+    /// <inheritdoc />
+    public (DateTimeOffset? At, bool Failed) LastRead => (ShownListReadAt, ErrorText is not null);
 
     /// <summary>Whether the tab reads its open job's timeline on the interval now.</summary>
     public bool IsFollowing => _follow is not null;
