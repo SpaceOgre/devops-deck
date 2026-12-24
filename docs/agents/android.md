@@ -95,7 +95,7 @@ Measured on the fixtures. Only what is on the screen is read; nothing in the bac
 | The branches | 1 | The chooser is opened, by the same rule |
 | Code from another app's link | 1: the repositories, when they were not read yet or are due; then as a folder | Opened |
 | A file on a branch | 1 (at most 1 MB is read), and the repositories as for a folder. A link to a path is asked for as a folder first, because it does not say which it is: 1 more | As Code |
-| Writing a comment | What its item needs, when that is not there or due. The preview and typing: none, but 1 for the team at the first `@`, once in a run. [Searching all work items](android-writing.md#suggesting-while-typing): 1. [Sending](android-writing.md#the-send-step): the write (and before one on a work item 1 read of its project), then the comments: 1 for a work item and the names in its texts, 4 for a pull request | The button |
+| Writing a comment | What its item needs, when that is not there or due. The preview and [typing](android-writing.md#suggesting-while-typing): none, but 1 at the first `@` of a run. [Sending](android-writing.md#the-send-step): the write (and before one on a work item 1 read of its project), then the comments: 1 for a work item and the names in its texts, 4 for a pull request | The button |
 | Changing a state | 1 read of its project and [the change](android-writing.md#the-state-of-a-work-item), then the item: 2 | A state, its question or Undo is tapped |
 | Pictures of people | 1 for each person, once in a run; 3 at a time | When their row is drawn |
 | Pictures in a text | 1 each, only from the organisation's own host; others: a placeholder | When drawn |
