@@ -24,7 +24,7 @@ public sealed class WikiPageTests
         using var test = fixtures.Services();
         using var page = await OpenAsync(fixtures, test);
 
-        await Assert.That(Tree(page)).IsEqualTo("Welcome|>How we work|>Orders|>Search|>Billing|>Release notes|New here?");
+        await Assert.That(Tree(page)).IsEqualTo("Welcome|>How we work|>Orders|>Search|>Billing|>Release notes|New here?|>Diagrams");
         await Assert.That(page.SubjectName).IsEqualTo("Welcome");
         await Assert.That(page.Board.Detail.Markdown).IsNotNull();
         await Assert.That(page.Board.EmptyText).IsNull();
@@ -47,7 +47,7 @@ public sealed class WikiPageTests
 
         // The page brought the level below it, so opening it asks for nothing.
         await Assert.That(fixtures.Requests.Count).IsEqualTo(before);
-        await Assert.That(Tree(page)).IsEqualTo("Welcome|vHow we work|-Code review|->On call|->Releasing|>Orders|>Search|>Billing|>Release notes|New here?");
+        await Assert.That(Tree(page)).IsEqualTo("Welcome|vHow we work|-Code review|->On call|->Releasing|>Orders|>Search|>Billing|>Release notes|New here?|>Diagrams");
         await Assert.That(page.FoldSelection(1)).IsTrue();
         await Assert.That(page.SubjectName).IsEqualTo("Code review");
         await Assert.That(page.FoldSelection(1)).IsFalse();
@@ -69,7 +69,7 @@ public sealed class WikiPageTests
         page.Board.Rows.Single(r => r.Page.Title == "Billing").Toggle();
         await page.WhenLoadedAsync();
 
-        await Assert.That(Tree(page)).EndsWith("vBilling|-Reminders|-How invoice numbers are made|>Release notes|New here?");
+        await Assert.That(Tree(page)).EndsWith("vBilling|-Reminders|-How invoice numbers are made|>Release notes|New here?|>Diagrams");
         await Assert.That(page.SubjectName).IsEqualTo("Welcome");
         await Assert.That(fixtures.Requests.Count).IsEqualTo(before + 1);
     }
@@ -86,7 +86,7 @@ public sealed class WikiPageTests
         page.Board.Rows.Single(r => r.Page.Title == "How we work").Toggle();
 
         await Assert.That(page.SubjectName).IsEqualTo("How we work");
-        await Assert.That(Tree(page)).IsEqualTo("Welcome|>How we work|>Orders|>Search|>Billing|>Release notes|New here?");
+        await Assert.That(Tree(page)).IsEqualTo("Welcome|>How we work|>Orders|>Search|>Billing|>Release notes|New here?|>Diagrams");
     }
 
     [Test]

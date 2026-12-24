@@ -20,7 +20,7 @@ What renders (`MarkdownText.Pipeline`, our own, not MarkView's default): heading
 strikethrough, inline code, fenced and indented code (language label, long lines wrapped: `WrapCodeBlockLines`),
 ordered, bullet and nested lists, task lists, block quotes, pipe tables, thematic breaks, links, autolinks, images and
 emoji shortcodes; YAML front matter is hidden. A single newline inside a paragraph is a line break, as Azure DevOps shows
-it (`UseSoftlineBreakAsHardlineBreak`; code keeps its own lines). Mermaid diagrams are [drawn](diagrams.md). Footnotes, math and other extensions show as text. The text is
+it (`UseSoftlineBreakAsHardlineBreak`; code keeps its own lines). Mermaid is [drawn](diagrams.md). Footnotes, math and other extensions show as text. The text is
 selectable. Theme: `Markdown/MarkdownTheme.axaml` maps MarkView's resource keys to our tokens in both themes (included
 in `App.axaml` as XAML, which keeps it AOT clean; including it from code gives IL2026), plus `Inset.Code` and
 `Inset.Cell`. Tables size each column by its longest cell (`WeightedTables`, clamped 10 to 40) instead of equal widths.
