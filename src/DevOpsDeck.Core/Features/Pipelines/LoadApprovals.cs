@@ -117,7 +117,7 @@ public static class LoadApprovals
         CancellationToken cancellationToken)
     {
         var me = await connection.GetUserIdAsync(cancellationToken);
-        var mine = await PendingForMeAsync(connection, me, cancellationToken);
+        var (mine, _) = await PendingForMeAsync(connection, me, cancellationToken);
         var known = (previous?.Approvals ?? []).Concat(foreground?.Approvals ?? [])
             .DistinctBy(a => a.Id)
             .ToDictionary(a => a.Id);
@@ -133,10 +133,49 @@ public static class LoadApprovals
         return new ApprovalList([.. mine.Select(a => known[a.Id])]);
     }
 
-    private static async Task<List<Approval>> PendingForMeAsync(ActiveConnection connection, Guid me, CancellationToken cancellationToken)
+    /// <summary>
+    /// The approvals that wait for me, to look at and not to answer (the phone app): the list call, and for one not read in
+    /// full before, its run, that run's timeline and its check suite. Neither newer runs nor the timeout are read, so
+    /// <see cref="ApprovalSnapshot.Newer"/> and <see cref="ApprovalSnapshot.TimeoutMinutes"/> say nothing here.
+    /// </summary>
+    /// <param name="connection">The active connection.</param>
+    /// <param name="previous">The last list read this way; null for none.</param>
+    /// <param name="cancellationToken">Cancels the refresh.</param>
+    public static async Task<ApprovalList> MineToSeeAsync(ActiveConnection connection, ApprovalList? previous, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+        var me = await connection.GetUserIdAsync(cancellationToken);
+        var (mine, isCapped) = await PendingForMeAsync(connection, me, cancellationToken);
+        var known = (previous?.Approvals ?? []).Where(a => a.Details == ApprovalReadState.Read).ToDictionary(a => a.Id);
+        var added = mine.Where(a => !known.ContainsKey(a.Id)).ToList();
+        if (added.Count > 0)
+        {
+            foreach (var approval in await MapAsync(
+                connection, me, added, null, cancellationToken, includeNewer: false, cache: new ReadCache { WithoutTimeout = true }))
+            {
+                known.Add(approval.Id, approval);
+            }
+        }
+
+        return new ApprovalList([.. mine.Select(a => known[a.Id])], ListCapped: isCapped);
+    }
+
+    /// <summary>Which approvals wait now, and which of them for me: the list call alone (the phone app's run page).</summary>
+    public static async Task<PendingApprovals> PendingAsync(ActiveConnection connection, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+        var me = await connection.GetUserIdAsync(cancellationToken);
+        var pending = await connection.Approvals.ListPendingAsync(connection.Project, ApprovalRules.ListTop, cancellationToken);
+        return new(
+            pending.Where(a => ApprovalRules.IsMine(a, me)).DistinctBy(a => a.Id).ToDictionary(a => a.Id, a => a.CreatedOn),
+            pending.Select(a => a.Id).ToHashSet(),
+            pending.Count >= ApprovalRules.ListTop);
+    }
+
+    private static async Task<(List<Approval> Mine, bool IsCapped)> PendingForMeAsync(ActiveConnection connection, Guid me, CancellationToken cancellationToken)
     {
         var pending = await connection.Approvals.ListPendingAsync(connection.Project, ApprovalRules.ListTop, cancellationToken);
-        return WaitingLongest(pending.Where(a => ApprovalRules.IsMine(a, me)), ApprovalRules.MaxApprovals);
+        return (WaitingLongest(pending.Where(a => ApprovalRules.IsMine(a, me)), ApprovalRules.MaxApprovals), pending.Count >= ApprovalRules.ListTop);
     }
 
     /// <summary>
@@ -246,7 +285,7 @@ public static class LoadApprovals
             var check = knownChecks.TryGetValue(approval.Id, out var before) && (before.ResourceRead || !ApprovalRules.IsForOthers(approval, me))
                 ? new CheckFacts(before.Resource, before.ResourceType, before.CheckConfigurationId, before.TimeoutMinutes)
                 : suite is { } suiteId
-                    ? await gate.RunAsync(ct => CheckFactsAsync(connection, suiteId, approval.Id, ct), cancellationToken)
+                    ? await gate.RunAsync(ct => CheckFactsAsync(connection, suiteId, approval.Id, !cache.WithoutTimeout, ct), cancellationToken)
                     : null;
             // Read in full: the run, its stage and resource, and every timeline the newer-run verdict rests on.
             var complete = run is not null && stage is not null && check?.Resource is not null && timelines[run.Id] is not null
@@ -274,6 +313,9 @@ public static class LoadApprovals
 
         /// <summary>What the deploy targets read too; null for a read of its own (one approval by id, the notifications).</summary>
         public ApprovalRound? Round { get; init; }
+
+        /// <summary>The checks' configurations, which hold only the timeout, are not read.</summary>
+        public bool WithoutTimeout { get; init; }
     }
 
     /// <summary>One approval as the slice keeps it.</summary>
@@ -353,7 +395,8 @@ public static class LoadApprovals
 
     // The resource from the stage's check suite (the approval's own check run, else the first approval check), then the
     // timeout from its configuration. A failure leaves them unknown, to be read again on the next refresh.
-    private static async Task<CheckFacts?> CheckFactsAsync(ActiveConnection connection, Guid suiteId, Guid approvalId, CancellationToken cancellationToken)
+    private static async Task<CheckFacts?> CheckFactsAsync(
+        ActiveConnection connection, Guid suiteId, Guid approvalId, bool withTimeout, CancellationToken cancellationToken)
     {
         try
         {
@@ -369,7 +412,9 @@ public static class LoadApprovals
             int? timeout = null;
             try
             {
-                timeout = (await connection.Approvals.GetCheckConfigurationAsync(connection.Project, configuration.Id, cancellationToken)).Timeout;
+                timeout = withTimeout
+                    ? (await connection.Approvals.GetCheckConfigurationAsync(connection.Project, configuration.Id, cancellationToken)).Timeout
+                    : null;
             }
             catch (AdoApiException)
             {

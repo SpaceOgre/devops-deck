@@ -16,13 +16,14 @@ namespace DevOpsDeck.PhoneUi;
 /// </summary>
 internal sealed class Shell : Grid
 {
-    private static readonly (Place Place, string Icon)[] Places =
-    [
-        (Place.MyWork, "Icon.Home"),
-        (Place.Sprints, "Icon.Sprint"),
-        (Place.PullRequests, "Icon.PullRequest"),
-        (Place.Code, "Icon.FileCode"),
-    ];
+    private static readonly Dictionary<Place, string> _icons = new()
+    {
+        [Place.MyWork] = "Icon.Home",
+        [Place.Sprints] = "Icon.Sprint",
+        [Place.PullRequests] = "Icon.PullRequest",
+        [Place.Pipelines] = "Icon.Phone.Pipelines",
+        [Place.Code] = "Icon.FileCode",
+    };
 
     private readonly Phone.PhoneApp _app;
     private readonly Panel _screens = new() { ClipToBounds = true };
@@ -30,7 +31,7 @@ internal sealed class Shell : Grid
     // Over the places too: a choice that comes up from the bottom.
     private readonly Panel _sheets = new() { ClipToBounds = true };
     private readonly Panel _fronts = new() { ClipToBounds = true };
-    private readonly Grid _places = new() { ColumnDefinitions = new ColumnDefinitions("*,*,*,*") };
+    private readonly Grid _places = new();
     private readonly Border _placesBar;
     private readonly TextBlock _notice = Ui.Text(string.Empty);
     private readonly Border _noticeBox;
@@ -115,7 +116,7 @@ internal sealed class Shell : Grid
         }
     }
 
-    /// <summary>A link in a text: a pull request, a work item or code of this project here, anything else in the browser.</summary>
+    /// <summary>A link in a text: a pull request, a work item, a run or code of this project here, anything else in the browser.</summary>
     internal void OpenLink(Uri link)
     {
         if (_app.Session?.ScreenFor(link) is { } screen)
@@ -289,6 +290,11 @@ internal sealed class Shell : Grid
     {
         PlaceScreen { Place: Place.MyWork or Place.PullRequests } place => new ListsView(this, session, place.Place),
         PlaceScreen { Place: Place.Sprints } => new SprintsView(this, session),
+        PlaceScreen { Place: Place.Pipelines } => new PipelinesView(this, session),
+        RunScreen run => new RunView(this, session, run.Id),
+        LogScreen log => new LogView(this, session, log),
+        RunScopeSheet => new RunScopeSheetView(this, session),
+        RunPipelineSheet => new RunPipelineSheetView(this, session),
         PlaceScreen => new CodeView(this, session),
         CodeFolderScreen folder => new FolderView(this, session, folder),
         CodeFileScreen file => new CodeFileView(this, session, file),
@@ -319,22 +325,26 @@ internal sealed class Shell : Grid
     private void DrawPlaces()
     {
         _places.Children.Clear();
-        foreach (var (place, icon) in Places)
+
+        // As much room as its word needs, and the rest shared out: with a fifth each, the longest is cut on a narrow phone.
+        _places.ColumnDefinitions = [.. Navigation.Places.Select(p => new ColumnDefinition(Ui.WidthInBar(Navigation.NameOf(p)) + Sizes.IconGap, GridUnitType.Star))];
+        for (var i = 0; i < Navigation.Places.Count; i++)
         {
+            var place = Navigation.Places[i];
             var name = Navigation.NameOf(place);
             var here = place == Navigation.Place;
             var colour = here ? "Text.Primary" : "Text.Muted";
 
-            // A quarter of the screen each: like Android's own bars, these words stop growing before they are cut.
+            // Like Android's own bars, these words stop growing before they are cut.
             var label = Ui.Text(name, TextSize.InBar, colour, bold: here, wrap: false);
             label.HorizontalAlignment = HorizontalAlignment.Center;
-            var picture = Ui.Icon(icon, Sizes.BarIcon, colour);
+            var picture = Ui.Icon(_icons[place], Sizes.BarIcon, colour);
             picture.HorizontalAlignment = HorizontalAlignment.Center;
             var button = Ui.Flat(Ui.Column(Sizes.SmallGap, picture, label), () => Navigation.Go(place), here ? $"{name}, shown" : name);
             button.HorizontalAlignment = HorizontalAlignment.Stretch;
             button.Padding = new Thickness(2, Sizes.Gap);
             button.MinHeight = Sizes.Places;
-            _places.Children.Add(button.At(column: (int)place));
+            _places.Children.Add(button.At(column: i));
         }
     }
 }

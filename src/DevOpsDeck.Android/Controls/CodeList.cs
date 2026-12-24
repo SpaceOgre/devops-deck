@@ -5,6 +5,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
 using DevOpsDeck.App.Shared.Design.Diff;
+using DevOpsDeck.App.Shared.Design.LogText;
 using DevOpsDeck.App.Shared.Design.Markdown;
 using DevOpsDeck.Phone.PullRequests;
 
@@ -170,7 +171,7 @@ internal sealed class CodeList : Panel
         {
             LineChange.Added => ("+", "Diff.Added.Line", "Diff.Added.Word", "Added line"),
             LineChange.Removed => ("-", "Diff.Removed.Line", "Diff.Removed.Word", "Removed line"),
-            _ => (" ", null, null, "Line"),
+            _ => (" ", null, null, row.Log is LogLineKind.Error or LogLineKind.Warning ? $"{row.Log}, line" : "Line"),
         };
         var grid = new Grid { ColumnDefinitions = [new ColumnDefinition(_numberWidth, GridUnitType.Pixel), new ColumnDefinition(SignWidth, GridUnitType.Pixel), new ColumnDefinition(GridLength.Star)] };
         var number = Cell(row.Number, "Text.Muted");
@@ -178,7 +179,15 @@ internal sealed class CodeList : Panel
         number.Margin = new Thickness(0, 0, Sizes.Gap, 0);
         grid.Children.Add(number);
         grid.Children.Add(Cell(sign, "Text.Secondary").At(column: 1));
-        var text = Cell(string.Empty, "Text.Primary");
+        var text = Cell(string.Empty, row.Log switch
+        {
+            LogLineKind.Error => "Status.Failed.Foreground",
+            LogLineKind.Warning => "Status.Waiting.Foreground",
+            LogLineKind.Command => "Text.Accent",
+            LogLineKind.Debug => "Text.Muted",
+            _ => "Text.Primary",
+        });
+        text.FontWeight = row.Log is LogLineKind.Section or LogLineKind.Group ? FontWeight.Bold : FontWeight.Normal;
         text.TextWrapping = Wraps ? TextWrapping.Wrap : TextWrapping.NoWrap;
         Fill(text.Inlines!, row, word, _found.GetValueOrDefault(KeyOf(row)));
         grid.Children.Add((Wraps ? text : (Control)new Slide(_side, text)).At(column: 2));

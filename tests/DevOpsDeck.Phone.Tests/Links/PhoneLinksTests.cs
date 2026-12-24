@@ -13,7 +13,7 @@ public sealed class PhoneLinksTests
     private const string Project = "https://dev.azure.com/fabrikam-sample/Sample%20Project";
     private const string Item = $"{Project}/_workitems/edit/4102";
     private const string PullRequest = $"{Project}/_git/web/pullrequest/4821";
-    private const string Run = $"{Project}/_build/results?buildId=120345";
+    private const string Pipeline = $"{Project}/_build?definitionId=12";
 
     private static readonly Screen _myWork = new PlaceScreen(Place.MyWork);
 
@@ -60,6 +60,33 @@ public sealed class PhoneLinksTests
         await Assert.That(phone.App.CanGoBack).IsTrue();
         phone.App.Back();
         await Assert.That(phone.App.Navigation.Stack).IsEquivalentTo(new Screen[] { _myWork });
+    }
+
+    /// <summary>
+    /// The filter lets every address of a run's page in, because the number is in the query, which it does not see. One without a
+    /// usable number, and any run while the token does not read them, is the browser's, once: what it sends back goes nowhere.
+    /// </summary>
+    [Test]
+    public async Task A_run_opens_here_or_once_in_the_browser()
+    {
+        using var phone = await OpenAsync();
+        var links = phone.App.Links;
+        const string Run = $"{Project}/_build/results?buildId=9117";
+        await Assert.That(links.Receive(Run, isShared: false)).IsEqualTo(new LinkReceipt(OpensApp: true));
+        await Assert.That(phone.App.Navigation.Top).IsEqualTo(new RunScreen(9117));
+        phone.App.Navigation.Push(new LogScreen(9117, 12));
+
+        foreach (var bad in new[] { $"{Project}/_build/results", $"{Project}/_build/results?buildId=x" })
+        {
+            await Assert.That(links.Receive(bad, isShared: false).Browser).IsEqualTo(new Uri(bad));
+            await Assert.That(links.Receive(bad, isShared: false, isFromBrowser: true)).IsEqualTo(new LinkReceipt(OpensApp: false));
+        }
+
+        phone.Invented.Pretends = Pretend.NoPipelineScope;
+        await phone.App.Session!.Pipelines.RefreshAsync();
+        await Assert.That(links.Receive(Run, isShared: false)).IsEqualTo(new LinkReceipt(OpensApp: false, new Uri(Run)));
+        await Assert.That(links.Receive(Run, isShared: false, isFromBrowser: true)).IsEqualTo(new LinkReceipt(OpensApp: false));
+        await Assert.That(links.Receive(Item, isShared: false).OpensApp).IsTrue();
     }
 
     [Test]
@@ -179,7 +206,7 @@ public sealed class PhoneLinksTests
         await Assert.That(phone.App.Links.TakeWords()).IsNull();
 
         // What the app would not show anyway needs no connection.
-        await Assert.That(phone.App.Links.Receive(Run, isShared: false).Browser).IsEqualTo(new Uri(Run));
+        await Assert.That(phone.App.Links.Receive(Pipeline, isShared: false).Browser).IsEqualTo(new Uri(Pipeline));
         await connecting.CheckAsync(InventedAzureDevOps.Token);
         await connecting.FinishAsync();
         await Assert.That(phone.App.Navigation.Stack).IsEquivalentTo(new Screen[] { _myWork });
@@ -244,25 +271,25 @@ public sealed class PhoneLinksTests
         var time = new FakeTimeProvider();
         using var phone = new InventedApp(startsConnected: true);
         using var app = new PhoneApp(phone.App.Environment with { Time = time });
-        await Assert.That(app.Links.Receive(Run, isShared: false)).IsEqualTo(new LinkReceipt(OpensApp: false, new Uri(Run)));
+        await Assert.That(app.Links.Receive(Pipeline, isShared: false)).IsEqualTo(new LinkReceipt(OpensApp: false, new Uri(Pipeline)));
 
         // The browser sends it straight back.
-        await Assert.That(app.Links.Receive(Run, isShared: false, isFromBrowser: true)).IsEqualTo(new LinkReceipt(OpensApp: false));
+        await Assert.That(app.Links.Receive(Pipeline, isShared: false, isFromBrowser: true)).IsEqualTo(new LinkReceipt(OpensApp: false));
 
         // Another tap in the mail, another address, and the same one later are no round.
-        await Assert.That(app.Links.Receive(Run, isShared: false).Browser).IsNotNull();
-        await Assert.That(app.Links.Receive(Run + "1", isShared: false, isFromBrowser: true).Browser).IsNotNull();
+        await Assert.That(app.Links.Receive(Pipeline, isShared: false).Browser).IsNotNull();
+        await Assert.That(app.Links.Receive(Pipeline + "1", isShared: false, isFromBrowser: true).Browser).IsNotNull();
         time.Advance(TimeSpan.FromSeconds(6));
-        await Assert.That(app.Links.Receive(Run + "1", isShared: false, isFromBrowser: true).Browser).IsNotNull();
+        await Assert.That(app.Links.Receive(Pipeline + "1", isShared: false, isFromBrowser: true).Browser).IsNotNull();
     }
 
     [Test]
     public async Task Of_a_shared_text_the_first_link_it_shows_counts()
     {
         using var phone = await OpenAsync();
-        phone.App.Links.Receive($"Broken by {Run}, see https://example.com and {Item}, then {PullRequest}.", isShared: true);
+        phone.App.Links.Receive($"Broken by {Pipeline}, see https://example.com and {Item}, then {PullRequest}.", isShared: true);
         await Assert.That(phone.App.Navigation.Top).IsEqualTo(new WorkItemScreen(4102));
-        await Assert.That(phone.App.Links.Receive($"Look at {Run}.", isShared: true).Browser).IsEqualTo(new Uri(Run));
+        await Assert.That(phone.App.Links.Receive($"Look at {Pipeline}.", isShared: true).Browser).IsEqualTo(new Uri(Pipeline));
 
         // Nothing but Azure DevOps goes on to the browser.
         foreach (var text in new[] { "https://example.com/a", "lunch?", "", null })
@@ -371,7 +398,7 @@ public sealed class PhoneLinksTests
     {
         using var phone = await OpenAsync();
         phone.App.Links.Receive($"{Project}/_git/secret-name?path=%2Fsecret-path", isShared: false);
-        phone.App.Links.Receive($"{Run}&secret-name", isShared: false);
+        phone.App.Links.Receive($"{Pipeline}&secret-name", isShared: false);
         phone.App.Set(s => s with { Theme = ThemeChoice.Dark });
         await Assert.That(WatchedPhone.TextIn(phone.Folder)).DoesNotContain("secret");
         await Assert.That(phone.App.Navigation.Save()).DoesNotContain("secret");

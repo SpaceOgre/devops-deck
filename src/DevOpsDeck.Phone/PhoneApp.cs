@@ -445,6 +445,8 @@ public sealed class PhoneApp : IDisposable
         await session.Lists.ShowStoredAsync();
         await session.Sprints.ShowStoredAsync();
         await session.Code.ShowStoredAsync();
+        await session.Pipelines.ShowStoredAsync();
+        await session.MyRuns.ShowStoredAsync();
 
         // Disconnected meanwhile: connecting is on screen, and stays.
         if (ReferenceEquals(Session, session))

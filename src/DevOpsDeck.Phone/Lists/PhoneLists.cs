@@ -114,6 +114,10 @@ public sealed class PhoneLists
     /// <summary>A pull request as a list read it in this run, for its page's header and a mention; else null.</summary>
     internal PullRequestSnapshot? Find(int id) => _snapshots.GetValueOrDefault(id);
 
+    /// <summary>A pull request of mine that is open, as the list of now has it, and when that was read; else null.</summary>
+    internal (PullRequestSnapshot Pull, DateTimeOffset ReadAt)? OpenNow(int id) =>
+        Created is { Trouble: null, Value: { } rows, ReadAt: { } at } && rows.Any(r => r.Id == id) && Find(id) is { } pull ? (pull, at) : null;
+
     /// <summary>A pull request's row, also one the phone kept from before.</summary>
     public PullRequestRow? Row(int id) => (ToReview.Value ?? []).Concat(Created.Value ?? []).FirstOrDefault(r => r.Id == id);
 

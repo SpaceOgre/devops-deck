@@ -27,6 +27,9 @@ internal sealed class PlaceLineView : Panel
             _about.Text = value.About;
             _read.Text = value.ReadAfter;
             this.Named(value.Spoken);
+
+            // A longer text in the width of the one before is as wide as that was, which tells nobody to measure again.
+            InvalidateMeasure();
         }
     }
 

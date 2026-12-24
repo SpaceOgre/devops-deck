@@ -97,6 +97,104 @@ public class BuildLogTests
         await Assert.That(tail.TotalLines).IsEqualTo(200);
     }
 
+    /// <summary>
+    /// Whatever the lengths of its lines, the end of a log over the cap is its end, in a few requests: lines alike, long ones
+    /// last, a long one first, and all of them long.
+    /// </summary>
+    [Test]
+    [Arguments("alike", 3)]
+    [Arguments("long last", 5)]
+    [Arguments("long first", 3)]
+    [Arguments("few and long", 4)]
+    public async Task Past_the_download_cap_the_end_is_the_end(string kind, int requests)
+    {
+        var limits = new TextTailLimits(MaxLines: 1_000, MaxKeptBytes: 20_000, MaxLineChars: 4_000, MaxDownloadBytes: 20_000);
+        string[] lines = kind switch
+        {
+            "alike" => [.. Enumerable.Range(1, 3_000).Select(i => $"{i} {new string('x', 90)}")],
+            "long last" => [.. Enumerable.Range(1, 3_000).Select(i => $"{i} {new string('x', i > 2_900 ? 3_000 : 2)}")],
+            "long first" => [.. Enumerable.Range(1, 60).Select(i => $"{i} {new string('x', i == 1 ? 50_000 : 5)}")],
+            _ => [.. Enumerable.Range(1, 40).Select(i => $"{i} {new string('x', 3_000)}")],
+        };
+        var ado = Serve(lines);
+
+        var tail = await new BuildClient(ado.Http).GetLogTailAsync("Sample Project", 9117, 14, limits);
+
+        await Assert.That(tail.Lines[^1]).IsEqualTo(lines[^1]);
+        await Assert.That(tail.ReachedDownloadCap).IsFalse();
+        await Assert.That(tail.TotalLines).IsEqualTo(lines.Length);
+        await Assert.That(tail.Lines[0]).StartsWith($"{tail.FirstLine} ");
+        await Assert.That(tail.Lines.Count).IsEqualTo(lines.Length - (int)tail.LeftOut);
+        await Assert.That(ado.Handler.Requests.Count).IsEqualTo(requests);
+        await Assert.That(requests).IsLessThanOrEqualTo(2 + BuildClient.MostTailReads);
+    }
+
+    /// <summary>One line longer than all that is read: its beginning, with its own number, and no endless reading.</summary>
+    [Test]
+    [Arguments(1)]
+    [Arguments(5_000)]
+    public async Task A_last_line_longer_than_the_cap_shows_its_beginning(int count)
+    {
+        var limits = new TextTailLimits(MaxLines: 1_000, MaxKeptBytes: 20_000, MaxLineChars: 400, MaxDownloadBytes: 20_000);
+        string[] lines = [.. Enumerable.Range(1, count).Select(i => $"{i} {new string('x', i == count ? 90_000 : 20)}")];
+        var ado = Serve(lines);
+
+        var tail = await new BuildClient(ado.Http).GetLogTailAsync("Sample Project", 9117, 14, limits);
+
+        await Assert.That(tail.Lines.Count).IsEqualTo(1);
+        await Assert.That(tail.Lines[0]).StartsWith($"{count} xxx");
+        await Assert.That(tail.FirstLine).IsEqualTo(count);
+        await Assert.That(tail.ReachedDownloadCap).IsTrue();
+        await Assert.That(ado.Handler.Requests.Count).IsLessThanOrEqualTo(2 + BuildClient.MostTailReads);
+    }
+
+    [Test]
+    public async Task The_reader_stops_at_the_cap_and_only_there()
+    {
+        async Task<TextTail> Read(string text, long cap)
+        {
+            using var stream = new MemoryStream(Encoding.UTF8.GetBytes(text));
+            return (await TextTailReader.ReadAsync(stream, _limits with { MaxDownloadBytes = cap }, CancellationToken.None)).Tail;
+        }
+
+        // As long as the cap is not over it.
+        var whole = await Read("ab\ncd\nef", 8);
+        await Assert.That((whole.Lines.Count, whole.ReachedDownloadCap)).IsEqualTo((3, false));
+
+        // The line that was cut through is left out; alone, its beginning is kept.
+        var cut = await Read("ab\ncd\nefgh", 8);
+        await Assert.That((string.Join(',', cut.Lines), cut.TotalLines, cut.ReachedDownloadCap)).IsEqualTo(("ab,cd", 2L, true));
+        var one = await Read(new string('x', 100), 8);
+        await Assert.That((string.Join(',', one.Lines), one.ReachedDownloadCap)).IsEqualTo((new string('x', 8), true));
+    }
+
+    // Answers as Azure DevOps does: the list of logs, the whole log, or the lines asked for.
+    private static TestAdo Serve(string[] lines)
+    {
+        var ado = new TestAdo();
+        for (var i = 0; i < 12; i++)
+        {
+            ado.Handler.Respond(request =>
+            {
+                if (request.RequestUri!.AbsolutePath.EndsWith("/logs", StringComparison.Ordinal))
+                {
+                    return new HttpResponseMessage(HttpStatusCode.OK)
+                    {
+                        Content = new StringContent($$"""{ "count": 1, "value": [ { "id": 14, "lineCount": {{lines.Length}} } ] }""", Encoding.UTF8, "application/json"),
+                    };
+                }
+
+                var query = System.Web.HttpUtility.ParseQueryString(request.RequestUri.Query);
+                var asked = query["startLine"] is { } start
+                    ? lines[(int.Parse(start, System.Globalization.CultureInfo.InvariantCulture) - 1)..int.Parse(query["endLine"]!, System.Globalization.CultureInfo.InvariantCulture)]
+                    : lines;
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(string.Join("\r\n", asked), Encoding.UTF8, "text/plain") };
+            });
+        }
+
+        return ado;
+    }
+
     [Test]
     public async Task Past_the_download_cap_without_a_line_count_keeps_what_was_read()
     {
