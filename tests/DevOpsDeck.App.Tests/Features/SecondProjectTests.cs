@@ -6,6 +6,7 @@ using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Shared.Panes;
+using DevOpsDeck.App.Shared.Profiles;
 using DevOpsDeck.App.Shell;
 using DevOpsDeck.App.Tests.Support;
 using TUnit.Core.Executors;
@@ -37,6 +38,7 @@ public class SecondProjectTests
         await Assert.That(start()).IsTrue();
         var form = (RunPipelineForm)(await test.Services.Actions.WhenConfirmingAsync()).Form!;
         await Assert.That(form.Problem).IsNull();
+        await Assert.That(test.Services.Actions.Pending!.ShownProject).IsEqualTo("Project: Sample Project");
         await CheckAsync(form);
         await Assert.That(test.Services.Actions.CanConfirm).IsTrue();
 
@@ -78,6 +80,7 @@ public class SecondProjectTests
         page.OnShown();
         await page.WhenLoadedAsync();
         var form = await DeploymentsStartAsync(test, page, action);
+        await Assert.That(test.Services.Actions.Pending!.ShownProject).IsEqualTo("Project: Sample Project");
         await CheckAsync(form);
         await Assert.That(form.IsReady).IsTrue();
 
@@ -97,6 +100,64 @@ public class SecondProjectTests
 
         await Assert.That(Sent(two).All(s => s.Uri.StartsWith(Own, StringComparison.Ordinal))).IsTrue();
         test.Services.Actions.Cancel();
+    }
+
+    /// <summary>
+    /// Both projects have a profile, with a target of the same name and one the other lacks: each page and dialog holds its
+    /// own project's only, and so does what a rerun or an approval is judged by.
+    /// </summary>
+    [Test]
+    public async Task A_deploy_offers_only_its_own_projects_targets()
+    {
+        using var two = new TwoProjects();
+        using var test = two.Services(defaultIsSecond: true);
+        var service = test.Services.Connection;
+        await Assert.That(service.ApplyProfile(
+            new ConnectionProfile(
+                Environments: [new EnvironmentSettings("Test"), new EnvironmentSettings("Ledger only")],
+                Deployments: new DeploymentSettings([new DeployTarget("orders-api", "Test", [71], "Deploy"), new DeployTarget("ledger", "Ledger only", [71], "Deploy")])),
+            null)).IsTrue();
+        var (first, second) = (service.Projects[0], service.Projects[1]);
+        using var firstPage = new DeploymentsViewModel(first, test.Services);
+        using var secondPage = new DeploymentsViewModel(second, test.Services);
+        firstPage.OnShown();
+        secondPage.OnShown();
+        await firstPage.WhenLoadedAsync();
+        await secondPage.WhenLoadedAsync();
+
+        await Assert.That(Targets(first)).IsEquivalentTo(["orders-api/Test", "ledger/Ledger only"]);
+        await Assert.That(Targets(second)).IsEquivalentTo(second.Profile.Targets.Select(t => t.Key));
+        await Assert.That(Targets(second)).DoesNotContain("ledger/Ledger only");
+        await Assert.That(secondPage.StartAction("select-target:ledger/Ledger only")).IsFalse();
+        await Assert.That(firstPage.StartAction("select-target:orders-api/Prod")).IsFalse();
+
+        // The target both have: the dialog is the second project's, pipeline and all.
+        var form = await DeploymentsStartAsync(test, secondPage, "redeploy");
+        await CheckAsync(form);
+        await Assert.That(form.Details).Contains("Sample%20Project");
+        await Assert.That(form.Details).DoesNotContain("Billing%20Engine");
+        await Assert.That(form.Details).DoesNotContain("/pipelines/71/");
+        test.Services.Actions.Cancel();
+        await test.Services.Actions.LastRun;
+
+        string[] Targets(ActiveConnection of)
+        {
+            using var lease = DeploymentLists.Acquire(of, test.Sync);
+            return [.. lease.Value.Targets.Select(t => t.Target.Key)];
+        }
+    }
+
+    [Test]
+    public async Task With_one_project_a_dialog_names_none()
+    {
+        using var test = new DefaultFixtures().Services();
+        test.Services.Connection.LoadSaved();
+        var connection = test.Services.Connection.Primary!;
+        var asking = test.Services.Actions.RunAsync(ActionRequest.ForQuestion("Late?", "Late.", "Late", "Send").On(connection));
+
+        await Assert.That(test.Services.Actions.Pending!.ShownProject).IsNull();
+        test.Services.Actions.Cancel();
+        await asking;
     }
 
     [Test]

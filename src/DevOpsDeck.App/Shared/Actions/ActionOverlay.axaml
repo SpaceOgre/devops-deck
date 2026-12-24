@@ -23,6 +23,7 @@
                              DraftNote="{Binding Drafting.Note}"
                              Subject="{Binding PendingSubject}"
                              SubjectCode="{Binding PendingSubjectCode}"
+                             Project="{Binding Pending.ShownProject, FallbackValue={x:Null}}"
                              CommentNote="{Binding PendingMentionsText}"
                              ShowDetails="{Binding PendingShowsRequest}"
                              Details="{Binding PendingRequestText}"

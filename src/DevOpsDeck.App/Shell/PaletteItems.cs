@@ -137,7 +137,7 @@ public sealed class PaletteItems
                 return false;
             }
 
-            _ = _context.Services.Launcher.OpenAsync(uri);
+            _ = _context.Services.Actions.Pages.OpenAsync(uri, _context.Services.Launcher.OpenAsync);
             return true;
         }
 
@@ -189,7 +189,7 @@ public sealed class PaletteItems
                     address.Uri,
                     label,
                     address.Project is { } other
-                        ? $"In project {other}, not {of.Project}: Enter opens it in the browser"
+                        ? $"In project {other}, {(of.Session.Projects.Count > 1 ? "not one of yours here" : $"not {of.Project}")}: Enter opens it in the browser"
                         : "No project in the address: Enter opens it in the browser",
                     address),
             ItemAddressKind.Commit => PaletteItemResult.ForBrowser(address.Uri, "Commit " + address.Id![..Math.Min(8, address.Id!.Length)], "A commit has no place in the app: Enter opens it in the browser", address),

@@ -470,7 +470,7 @@ public sealed class NotificationService : IDisposable
     }
 
     // A project was added: its first check of each kind is silent. Or removed: its feeds stop.
-    private void OnProjectsChanged(object? sender, EventArgs e)
+    private void OnProjectsChanged(object? sender, ActiveConnection? removed)
     {
         Reconcile();
         StatusChanged?.Invoke(this, EventArgs.Empty);

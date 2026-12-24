@@ -419,6 +419,9 @@ public class ConfirmDialog : TemplatedControl
     public static readonly StyledProperty<string?> SubjectProperty =
         AvaloniaProperty.Register<ConfirmDialog, string?>(nameof(Subject));
 
+    public static readonly StyledProperty<string?> ProjectProperty =
+        AvaloniaProperty.Register<ConfirmDialog, string?>(nameof(Project));
+
     public static readonly StyledProperty<string?> SubjectCodeProperty =
         AvaloniaProperty.Register<ConfirmDialog, string?>(nameof(SubjectCode));
 
@@ -464,6 +467,13 @@ public class ConfirmDialog : TemplatedControl
     {
         get => GetValue(SubjectProperty);
         set => SetValue(SubjectProperty, value);
+    }
+
+    /// <summary>The project the action is on, under <see cref="Subject"/>; null (the app works with one) shows none.</summary>
+    public string? Project
+    {
+        get => GetValue(ProjectProperty);
+        set => SetValue(ProjectProperty, value);
     }
 
     /// <summary>Code the action is about, in monospace above <see cref="Subject"/>; null shows none.</summary>
