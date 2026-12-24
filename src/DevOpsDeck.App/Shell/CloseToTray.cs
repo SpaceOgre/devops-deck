@@ -18,8 +18,25 @@ public sealed class CloseToTray(SettingsStore settings, IAppLog log, bool allowe
     /// <summary>Whether the app is quitting (Exit chosen), so a close goes through.</summary>
     public bool IsExiting { get; private set; }
 
+    /// <summary>Whether the update is installed once the app has closed: "Restart and update" was pressed and nothing else since.</summary>
+    public bool UpdatesOnExit { get; private set; }
+
     /// <summary>Marks the app as quitting: the next close is not turned into a hide.</summary>
-    public void Exit() => IsExiting = true;
+    /// <param name="goesOn">Whether this goes on with a close that had something to ask or send first.</param>
+    public void Exit(bool goesOn = false)
+    {
+        IsExiting = true;
+        UpdatesOnExit &= goesOn;
+    }
+
+    /// <summary>
+    /// The close that follows is "Restart and update"'s. When the user then keeps the app open (a plan not sent), it installs
+    /// nothing later: any other way of closing forgets it.
+    /// </summary>
+    public void ExitToUpdate() => UpdatesOnExit = true;
+
+    /// <summary>The app closes in another way: Windows shuts down.</summary>
+    public void ForgetUpdate() => UpdatesOnExit = false;
 
     /// <summary>
     /// The close button was pressed (or Alt+F4): true when the window should hide instead of closing (the caller cancels the
@@ -27,6 +44,7 @@ public sealed class CloseToTray(SettingsStore settings, IAppLog log, bool allowe
     /// </summary>
     public bool ShouldHide()
     {
+        ForgetUpdate();
         if (IsExiting || !settings.Current.WindowOptions.KeepsRunningInTray)
         {
             return false;

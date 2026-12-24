@@ -33,6 +33,7 @@
     "SearchPickerReleaseTests",
     "SidePaneTabKeysTests",
     "SinceMyReviewViewTests",
+    "UpdateEndTests",
     "UpdateMessageTests",
     "WikiDiagramWindowTests",
     "WorkItemPaneTopViewTests",

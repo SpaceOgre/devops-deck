@@ -112,6 +112,37 @@ public class TrayAndBackgroundTests
     }
 
     [Test]
+    [Arguments("goes on", true)]
+    [Arguments("exit", false)]
+    [Arguments("close button", false)]
+    [Arguments("shutdown", false)]
+    public async Task Only_the_close_that_restart_asked_for_installs_the_update(string then, bool installs)
+    {
+        using var setup = new Setup();
+        var closer = new CloseToTray(setup.Test.Services.Settings, setup.Test.Log, allowed: true);
+        closer.ExitToUpdate();
+
+        // What was not sent was asked about first, and the person did this then.
+        switch (then)
+        {
+            case "goes on":
+                closer.Exit(goesOn: true);
+                break;
+            case "exit":
+                closer.Exit();
+                break;
+            case "close button":
+                _ = closer.ShouldHide();
+                break;
+            default:
+                closer.ForgetUpdate();
+                break;
+        }
+
+        await Assert.That(closer.UpdatesOnExit).IsEqualTo(installs);
+    }
+
+    [Test]
     public async Task Close_hides_only_with_the_tray_chosen_and_never_once_exit_was_asked_for()
     {
         using var setup = new Setup();
