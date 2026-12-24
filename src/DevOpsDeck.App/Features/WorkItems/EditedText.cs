@@ -5,6 +5,9 @@ using DevOpsDeck.AzureDevOps.Dtos;
 
 namespace DevOpsDeck.App.Features.WorkItems;
 
+/// <summary>A text made Markdown: kept with its HTML, because converting a long one takes long and is done once, when asked.</summary>
+public sealed record ConvertedText(string Html, string Markdown);
+
 /// <summary>
 /// One long text of the Edit form: a box with Write and Preview when it is Markdown or empty, else the text as it reads, with
 /// why it cannot be changed here. An HTML one can be made Markdown, only when asked (<see cref="Convert"/>).
@@ -61,8 +64,8 @@ public sealed partial class EditedText : ObservableObject
     /// <summary>The item's own text where it cannot be changed; else null.</summary>
     public WorkItemText? ReadOnly { get; private set; }
 
-    /// <summary>The HTML the text in the box was made from, or null: saving it makes the field Markdown for good.</summary>
-    public string? ConvertedFrom { get; private set; }
+    /// <summary>What the text in the box was made from, or null: saving it makes the field Markdown for good.</summary>
+    public ConvertedText? ConvertedFrom { get; private set; }
 
     /// <summary>What saving a converted text does; null for any other.</summary>
     public string? Warning => ConvertedFrom is null ? null
@@ -86,13 +89,13 @@ public sealed partial class EditedText : ObservableObject
     /// <summary>Shows it as <paramref name="item"/> has it, with <paramref name="mine"/> in its place when the user typed one.</summary>
     /// <param name="item">The item.</param>
     /// <param name="mine">What the user typed, or null.</param>
-    /// <param name="convertedFrom">The HTML that text was made from, or null.</param>
-    public void Show(EditedItem item, string? mine, string? convertedFrom = null)
+    /// <param name="convertedFrom">What that text was made from, or null.</param>
+    public void Show(EditedItem item, string? mine, ConvertedText? convertedFrom = null)
     {
         ArgumentNullException.ThrowIfNull(item);
         var kind = item.KindOf(Field);
         _html = _isOnType && kind == EditTextKind.Html ? item.TextOf(Field) : null;
-        ConvertedFrom = mine is not null && convertedFrom is not null && convertedFrom == _html ? convertedFrom : null;
+        ConvertedFrom = mine is not null && convertedFrom is not null && convertedFrom.Html == _html ? convertedFrom : null;
         Refusal = null;
         CanType = _isOnType && (item.TakesText(Field) || ConvertedFrom is not null);
         IsStranded = !CanType && mine is not null;
@@ -134,7 +137,7 @@ public sealed partial class EditedText : ObservableObject
             return;
         }
 
-        (ConvertedFrom, CanType, ReadOnly, Note) = (_html, true, null, null);
+        (ConvertedFrom, CanType, ReadOnly, Note) = (new(_html!, markdown), true, null, null);
         Text = markdown;
         OnPropertyChanged(string.Empty);
         _changed();
@@ -144,8 +147,8 @@ public sealed partial class EditedText : ObservableObject
     [RelayCommand]
     private void KeepHtml()
     {
-        (var html, ConvertedFrom, CanType, IsPreviewing) = (ConvertedFrom, null, false, false);
-        ReadOnly = WorkItemText.Of(html, "html");
+        (ConvertedFrom, CanType, IsPreviewing) = (null, false, false);
+        ReadOnly = WorkItemText.Of(_html, "html");
         Note = OlderFormatting;
         Text = string.Empty;
         OnPropertyChanged(string.Empty);

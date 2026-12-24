@@ -256,6 +256,24 @@ public class EditWorkItemTests
     }
 
     [Test]
+    public async Task Typing_during_a_conflict_goes_on_from_the_one_conversion()
+    {
+        await using var edit = await OpenOldAsync();
+        edit.Fill("convert");
+        var first = edit.Form.Texts[0].ConvertedFrom;
+        edit.TheyChange(item =>
+        {
+            item["rev"] = 10;
+            item["fields"]![Description] = "<div>Their text</div>";
+        });
+        await edit.ReviewAsync();
+        edit.Fill("show-theirs", "title:One", "title:Two", "description:Typed on");
+
+        await Assert.That(edit.Form.Changes.ConvertedFrom[Description]).IsSameReferenceAs(first);
+        await Assert.That(edit.Form.TheirChanges.Single(r => r.Field == Description).Note).Contains("stays here to copy");
+    }
+
+    [Test]
     public async Task Theirs_brings_a_converted_text_back_as_HTML_to_read()
     {
         await using var edit = await OpenOldAsync();

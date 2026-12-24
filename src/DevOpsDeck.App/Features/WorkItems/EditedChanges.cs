@@ -32,7 +32,7 @@ public sealed record EditedChanges(string? Title = null, string? State = null, S
     /// The HTML each converted text was made from, by field: that text may take the place of this HTML and of no other, and
     /// it is a change also when not a word of it was typed.
     /// </summary>
-    public ImmutableSortedDictionary<string, string> ConvertedFrom { get; init; } = ImmutableSortedDictionary<string, string>.Empty;
+    public ImmutableSortedDictionary<string, ConvertedText> ConvertedFrom { get; init; } = ImmutableSortedDictionary<string, ConvertedText>.Empty;
 
     public bool HasTags => AddedTags.Length + RemovedTags.Length > 0;
 
@@ -73,7 +73,7 @@ public sealed record EditedChanges(string? Title = null, string? State = null, S
     public bool IsConverted(EditedItem item, string field)
     {
         ArgumentNullException.ThrowIfNull(item);
-        return ConvertedFrom.TryGetValue(field, out var html) && item.KindOf(field) == EditTextKind.Html && html == item.TextOf(field);
+        return ConvertedFrom.TryGetValue(field, out var converted) && item.KindOf(field) == EditTextKind.Html && converted.Html == item.TextOf(field);
     }
 
     /// <summary>What becomes of the change of <paramref name="field"/> when it is put on <paramref name="theirs"/>, who changed it too.</summary>
@@ -89,7 +89,7 @@ public sealed record EditedChanges(string? Title = null, string? State = null, S
 
     /// <summary>Whether a text is a conversion's result with not a word typed in it.</summary>
     public bool IsOnlyConverted(string field, string text) =>
-        ConvertedFrom.TryGetValue(field, out var html) && HtmlConversion.Of(html).Markdown is { } markdown && SameText(text, markdown);
+        ConvertedFrom.TryGetValue(field, out var converted) && SameText(text, converted.Markdown);
 
     /// <summary>Whether <paramref name="person"/> is who has <paramref name="item"/> now.</summary>
     public static bool IsAssignee(EditedItem item, StoryPerson person)

@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text;
 using System.Text.RegularExpressions;
 using DevOpsDeck.App.Shared.Design.Markdown;
 
@@ -41,7 +40,7 @@ public sealed partial record HtmlConversion(string? Markdown, IReadOnlyList<stri
             return new(null, reader.Losses);
         }
 
-        if (!string.Equals(Contents(tree), Contents(blocks), StringComparison.Ordinal))
+        if (!string.Equals(HtmlContents.Of(tree), HtmlContents.Of(blocks), StringComparison.Ordinal))
         {
             return new(null, [Layout]);
         }
@@ -335,11 +334,38 @@ public sealed partial record HtmlConversion(string? Markdown, IReadOnlyList<stri
                         Lose(rows.Count == 0 ? "a table without a heading row" : "a table with headings beside its rows");
                     }
 
-                    cells.Add(new(MarkdownBlockKind.Paragraph) { Runs = OneLine(cell, Look(cell, own), "a table cell with more than one line of text") });
+                    cells.Add(new(MarkdownBlockKind.Paragraph) { Runs = WithoutEdges(OneLine(cell, Look(cell, own), "a table cell with more than one line of text")) });
                 }
 
                 rows.Add(cells);
             }
+        }
+
+        // A cell without the no-break spaces editors leave at its ends, which the parser takes off too; one between words stays.
+        private static List<TextRun> WithoutEdges(IReadOnlyList<TextRun> runs)
+        {
+            List<TextRun> kept = [.. runs];
+            while (kept is [{ IsCode: false, Image: null } first, ..] && (first.Text.Length == 0 || IsEdge(first.Text[0])))
+            {
+                kept[0] = first with { Text = first.Text.TrimStart(' ', '\u00A0') };
+                if (kept[0].Text.Length == 0)
+                {
+                    kept.RemoveAt(0);
+                }
+            }
+
+            while (kept is [.., { IsCode: false, Image: null } last] && (last.Text.Length == 0 || IsEdge(last.Text[^1])))
+            {
+                kept[^1] = last with { Text = last.Text.TrimEnd(' ', '\u00A0') };
+                if (kept[^1].Text.Length == 0)
+                {
+                    kept.RemoveAt(kept.Count - 1);
+                }
+            }
+
+            return kept;
+
+            static bool IsEdge(char c) => c is ' ' or '\u00A0';
         }
 
         private string CodeOf(HtmlTree node, bool isBlock)
@@ -473,73 +499,6 @@ public sealed partial record HtmlConversion(string? Markdown, IReadOnlyList<stri
         }
     }
 
-    // What there is to read, in order, with the link each part leads by and the images: nothing of it may go on the way to blocks.
-    private static string Contents(HtmlTree tree)
-    {
-        var contents = new ContentText();
-        Walk(tree, null);
-        return contents.ToString();
-
-        void Walk(HtmlTree node, string? link)
-        {
-            link = node.Name == "a" ? node.Attributes.GetValueOrDefault("href")?.Trim() : link;
-            contents.Add(node.Text, link, node.Name == "img" ? node.Attributes.GetValueOrDefault("src")?.Trim() : null);
-            foreach (var child in node.Children)
-            {
-                Walk(child, link);
-            }
-        }
-    }
-
-    private static string Contents(IEnumerable<MarkdownBlock> blocks)
-    {
-        var contents = new ContentText();
-        Walk(blocks);
-        return contents.ToString();
-
-        void Walk(IEnumerable<MarkdownBlock> some)
-        {
-            foreach (var block in some)
-            {
-                foreach (var run in block.Runs)
-                {
-                    contents.Add(run.Image is null ? run.Text : string.Empty, run.Link, run.Image);
-                }
-
-                contents.Add(block.Code, null, null);
-                foreach (var part in block.Parts)
-                {
-                    Walk(part);
-                }
-            }
-        }
-    }
-
     [GeneratedRegex(@"[ \t\r\n\f]+", RegexOptions.CultureInvariant)]
     private static partial Regex Spaces();
-
-    private sealed class ContentText
-    {
-        private readonly StringBuilder _text = new();
-        private string? _link;
-
-        public void Add(string text, string? link, string? image)
-        {
-            var words = string.Concat(text.Where(c => !char.IsWhiteSpace(c)));
-            if (words.Length == 0 && image is null)
-            {
-                return;
-            }
-
-            if (link != _link)
-            {
-                _text.Append('\u0001').Append(link).Append('\u0002');
-                _link = link;
-            }
-
-            _text.Append(words).Append(image is null ? string.Empty : $"\u0003{image}\u0002");
-        }
-
-        public override string ToString() => _text.ToString();
-    }
 }

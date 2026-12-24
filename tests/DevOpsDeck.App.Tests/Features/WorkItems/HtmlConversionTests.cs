@@ -85,6 +85,24 @@ public partial class HtmlConversionTests
         await Assert.That(HtmlConversion.Of("<ul><li>a</li><li>&nbsp;</li><li>b</li></ul>").Markdown).IsEqualTo("- a\n-\n- b");
 
     [Test]
+    [Arguments("<td>b&nbsp;</td>", "b")]
+    [Arguments("<td>&nbsp;b</td>", "b")]
+    [Arguments("<td>&nbsp; &nbsp;b&nbsp; </td>", "b")]
+    [Arguments("<td><div><b>b&nbsp;</b><span> &nbsp;</span></div></td>", "**b**")]
+    [Arguments("<td>b&nbsp;c</td>", "b\u00A0c")]
+    [Arguments("<td>&nbsp;b&nbsp;c&nbsp;</td>", "b\u00A0c")]
+    [Arguments("<td><a href=\"https://a.example.test\">b&nbsp;</a>&nbsp;</td>", "[b](https://a.example.test)")]
+    [Arguments("<td>&nbsp;</td>", "")]
+    public async Task A_cell_leaves_out_the_no_break_spaces_at_its_edges_alone(string cell, string text)
+    {
+        var body = HtmlConversion.Of($"<table><tr><th>a</th></tr><tr>{cell}</tr></table>");
+        await Assert.That(body.Markdown).IsEqualTo($"| a |\n| --- |\n| {text} |");
+
+        var heading = HtmlConversion.Of($"<table><tr>{cell.Replace("td>", "th>", StringComparison.Ordinal)}</tr><tr><td>a</td></tr></table>");
+        await Assert.That(heading.Markdown).IsEqualTo($"| {text} |\n| --- |\n| a |");
+    }
+
+    [Test]
     public async Task Two_lists_after_each_other_stay_two()
     {
         const string html = "<ul><li>a</li></ul><ul><li>b</li></ul><ol><li>c</li></ol><ol><li>d</li></ol>";

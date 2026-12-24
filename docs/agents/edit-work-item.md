@@ -53,10 +53,10 @@ and the review says it again. A text only converted can be saved: "Only its form
   for it; the other fields can be saved. `HtmlMarkdown`, which shows HTML, drops things quietly: never decide by it.
 - **An allowlist decides.** Every element, attribute, class and style that `HtmlConversion.Reader` does not name is a loss, and so is
   HTML a browser would have to guess about (a tag not closed, an unknown entity: `HtmlTree`), and a text over 100,000 characters.
-- **Nothing leaves unseen.** The words, links and images of the HTML are compared with those of the blocks read from it (`Contents`).
+- **Nothing leaves unseen.** The words, links and images of the HTML are compared with those of the blocks read from it (`HtmlContents`).
 - **The result is read back** with the view's parser and compared with the HTML: words, look, links, images, structure
   (`MarkdownBlocks.Shape`; a no-break space counts as a character). A difference is "a layout Markdown cannot repeat", as in `<b>Note:</b>text`, where bold cannot end.
-- **It belongs to the HTML it was made from** (`EditedChanges.ConvertedFrom`), also when kept and opened again. Over someone's newer HTML
+- **It belongs to the HTML it was made from** (`EditedChanges.ConvertedFrom`, with the Markdown it gave: a text is converted once, when asked), also when kept and opened again. Over someone's newer HTML
   a typed text is left to copy; a mere conversion goes, and their row says so; Use theirs brings their HTML back, to read.
 
 Carried over: paragraphs, line breaks, headings, bold, italic, struck text, code, lists in lists and their first number, quotes, rules,
@@ -78,6 +78,8 @@ Noise, left out without a word (`HtmlConversion.Look.cs`):
 | Borders, padding and width of a table, `max-width:100%` of an image, a span of 1 | a Markdown table and image have their own |
 | Several empty lines after each other become one, and so does a line of no-break spaces alone; empty lines at an end, and an empty heading, quote or list, go | Markdown has one gap between paragraphs, and none of them holds a word |
 | How many ordinary spaces part two words, and the look of a space | HTML shows one; a no-break space in a line with words is kept |
+| No-break spaces at the edges of a table's cell, only there | editors fill a cell with them, a Markdown cell has none at its edges; one between two words is kept |
+| A `<pre>` of nothing but spaces, and empty lines at the end of any | there is no code in it |
 | `id`, `lang`, `dir=ltr`, a link's `target` and `rel`, the classes `x-hidden-focus` and `MsoNormal`, spans that say nothing | they hold no words and no look |
 
 ## Requests
@@ -117,5 +119,5 @@ break), `preview`, `review`, `show` (a text's lines), `back`, `check`, `show-the
 refused, then the acceptance criteria are converted). None of them saves.
 
 What must change together: `EditWorkItem*.cs`, `Edited*.cs`, `EditReview*.cs`, `OtherChange`, `TextChanges`, `WorkItemEditing`,
-`WorkItemEditStore`, `WorkItemsClient.EditAsync` / `ValidateEditAsync`, and `EditWorkItemTests`, `EditedChangesTests`, `HtmlConversion*`, `HtmlTree`, `MarkdownBlocks` and `HtmlConversionTests`,
+`WorkItemEditStore`, `WorkItemsClient.EditAsync` / `ValidateEditAsync`, and `EditWorkItemTests`, `EditedChangesTests`, `HtmlConversion*`, `HtmlContents`, `HtmlTree`, `MarkdownBlocks` and `HtmlConversionTests`,
 `EditWorkItemWindowTests`.

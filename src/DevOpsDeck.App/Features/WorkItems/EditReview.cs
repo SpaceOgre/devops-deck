@@ -59,7 +59,7 @@ internal static class EditReview
             if (changes.Texts.TryGetValue(text.Field, out var after))
             {
                 var isConverted = changes.IsConverted(item, text.Field);
-                var before = isConverted ? HtmlConversion.Of(item.TextOf(text.Field)).Markdown ?? string.Empty : item.TypedTextOf(text.Field);
+                var before = isConverted ? changes.ConvertedFrom[text.Field].Markdown : item.TypedTextOf(text.Field);
                 var lines = TextChanges.Between(before, string.IsNullOrWhiteSpace(after) ? string.Empty : after);
                 rows.Add(new(text.Name, string.Empty, isConverted && lines.Lines.Count == 0 ? "Only its format changes" : lines.Summary, lines.Lines)
                 {
