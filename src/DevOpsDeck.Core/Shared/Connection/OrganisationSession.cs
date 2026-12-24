@@ -47,6 +47,9 @@ public sealed class OrganisationSession
     /// </summary>
     public IReadOnlyList<ActiveConnection> Projects { get; internal set; } = [];
 
+    /// <summary>The turns that the lists of several projects take to be read (<see cref="Sync.ProjectPace"/>).</summary>
+    internal SemaphoreSlim Turns { get; } = new(Sync.ProjectPace.ListsAtOnce);
+
     public AdoOrganization Organization => Http.Organization;
 
     /// <summary>The connection key in the snapshot store: the organisation's base URL.</summary>

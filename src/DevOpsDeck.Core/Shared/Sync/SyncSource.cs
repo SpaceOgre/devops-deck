@@ -30,6 +30,7 @@ public sealed partial class SyncSource<T> : ObservableObject, ISyncSource, ISync
     private readonly Action<ISyncSourceControl>? _stopped;
     private readonly Action<ISyncSourceControl>? _asked;
     private readonly Action<SyncReadEnd>? _ended;
+    private readonly ProjectPace? _pace;
     private readonly CancellationTokenSource _stop = new();
     private readonly TaskCompletionSource _firstLoad = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private TaskCompletionSource _wake = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -58,7 +59,8 @@ public sealed partial class SyncSource<T> : ObservableObject, ISyncSource, ISync
         IAppLog? log = null,
         Action<ISyncSourceControl>? asked = null,
         Func<CancellationToken, Task<T>>? fetchWhileHidden = null,
-        Action<SyncReadEnd>? ended = null)
+        Action<SyncReadEnd>? ended = null,
+        ProjectPace? pace = null)
     {
         _log = log ?? NullAppLog.Instance;
         _options = options ?? throw new ArgumentNullException(nameof(options));
@@ -74,6 +76,7 @@ public sealed partial class SyncSource<T> : ObservableObject, ISyncSource, ISync
         _stopped = stopped;
         _asked = asked;
         _ended = ended;
+        _pace = pace;
     }
 
     /// <summary>Raised whenever <see cref="Value"/> is set, from the cache or a refresh; lists diff it in.</summary>
@@ -128,6 +131,20 @@ public sealed partial class SyncSource<T> : ObservableObject, ISyncSource, ISync
         }
     }
 
+    /// <inheritdoc/>
+    public bool IsBeside
+    {
+        get;
+        set
+        {
+            if (field != value)
+            {
+                field = value;
+                Wake();
+            }
+        }
+    }
+
     /// <summary>
     /// Whether a notification kind leases the source, so it keeps polling every <see cref="SyncSchedule.HiddenInterval"/>
     /// while the window is hidden or minimised.
@@ -162,7 +179,8 @@ public sealed partial class SyncSource<T> : ObservableObject, ISyncSource, ISync
 
     /// <summary>
     /// For tests: whether the loop waits now with nothing asked of it (no <see cref="RefreshNow"/> or visibility change it
-    /// has not gone round for yet).
+    /// has not gone round for yet), or has ended: a source being stopped ends before the engine lets go of it, and whoever
+    /// waits may go on in between.
     /// </summary>
     bool ISyncSourceControl.IsSettled
     {
@@ -170,7 +188,7 @@ public sealed partial class SyncSource<T> : ObservableObject, ISyncSource, ISync
         {
             lock (_parkGate)
             {
-                return _park is not null && !_wake.Task.IsCompleted;
+                return _loop is { IsCompleted: true } || (_park is not null && !_wake.Task.IsCompleted);
             }
         }
     }
@@ -319,12 +337,7 @@ public sealed partial class SyncSource<T> : ObservableObject, ISyncSource, ISync
                     _schedule.RequestNow();
                 }
 
-                var wait = _schedule.TimeUntilNext(
-                    now,
-                    _visibility.IsWindowVisible,
-                    IsPageVisible,
-                    PollsWhileHidden,
-                    !_visibility.IsWindowVisible && PollsWhileHidden && _visibility.IsBatterySaverOn);
+                var wait = TimeUntilNext(now);
                 if (wait is null)
                 {
                     await ParkAsync(wake.Task.WaitAsync(cancellationToken), null);
@@ -340,10 +353,13 @@ public sealed partial class SyncSource<T> : ObservableObject, ISyncSource, ISync
                         // Due: go round and refresh.
                     }
                 }
+                else if (_pace is { } pace && TakesTurn(pace))
+                {
+                    await RefreshInTurnAsync(pace.Turns, wake.Task, cancellationToken);
+                }
                 else
                 {
                     await RefreshOnceAsync(cancellationToken);
-                    continue;
                 }
             }
         }
@@ -354,6 +370,62 @@ public sealed partial class SyncSource<T> : ObservableObject, ISyncSource, ISync
         finally
         {
             _firstLoad.TrySetResult();
+        }
+    }
+
+    private TimeSpan? TimeUntilNext(DateTimeOffset now)
+    {
+        if (_pace is { } pace && TakesTurn(pace))
+        {
+            // What another project's read was told counts before this one's next, not after it.
+            _schedule.RecordRateLimit(_rateLimit());
+        }
+
+        return _schedule.TimeUntilNext(
+            now,
+            _visibility.IsWindowVisible,
+            IsPageVisible,
+            PollsWhileHidden,
+            !_visibility.IsWindowVisible && PollsWhileHidden && _visibility.IsBatterySaverOn,
+            IsBeside ? _pace?.Interval(_options.VisibleInterval) : null);
+    }
+
+    // A poll of a project that is not in front. What someone asked for (F5, after a write) goes at once, and so does the first
+    // read of a list that no page shows: a dialog may be waiting for it.
+    private bool TakesTurn(ProjectPace pace) =>
+        !FullRefreshRequested() && (IsBeside || (!pace.IsFirst && !IsPageVisible && _firstLoad.Task.IsCompleted));
+
+    // Woken while it waits, it goes round without having read: it may have been asked for, shown for itself or hidden.
+    private async Task RefreshInTurnAsync(SemaphoreSlim turns, Task woken, CancellationToken cancellationToken)
+    {
+        using var stopWaiting = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var turn = turns.WaitAsync(stopWaiting.Token);
+        var read = await Task.WhenAny(turn, woken) == turn;
+        if (!read)
+        {
+            await stopWaiting.CancelAsync();
+        }
+
+        try
+        {
+            await turn;
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return;
+        }
+
+        try
+        {
+            // The reads before it may have been told to wait: then it goes round and waits too.
+            if (read && TimeUntilNext(_time.GetUtcNow()) == TimeSpan.Zero)
+            {
+                await RefreshOnceAsync(cancellationToken);
+            }
+        }
+        finally
+        {
+            turns.Release();
         }
     }
 

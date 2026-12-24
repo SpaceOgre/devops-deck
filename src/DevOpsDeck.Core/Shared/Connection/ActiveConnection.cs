@@ -1,6 +1,7 @@
 using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Shared.People;
 using DevOpsDeck.App.Shared.Profiles;
+using DevOpsDeck.App.Shared.Sync;
 using DevOpsDeck.AzureDevOps;
 
 namespace DevOpsDeck.App.Shared.Connection;
@@ -38,6 +39,7 @@ public sealed class ActiveConnection
         TeamId = teamId;
         Profile = profile ?? ConnectionProfile.None;
         Key = new ProjectKey(session.CacheKey, projectId);
+        Pace = new ProjectPace(this);
         Git = new GitClient(session.Http, projectId);
         WorkItems = new WorkItemsClient(session.Http, project, projectId);
         Builds = new BuildClient(session.Http, projectId);
@@ -84,6 +86,9 @@ public sealed class ActiveConnection
 
     /// <summary>What an item of this project says of it (<see cref="ItemRef.Project"/>): nothing for the first project.</summary>
     public Guid? ItemProject => IsFirst ? null : ProjectId;
+
+    /// <summary>How often and when its lists are read beside other projects'.</summary>
+    public ProjectPace Pace { get; }
 
     /// <summary>An item of this project.</summary>
     public ItemRef Item(string kind, string id) => new(kind, id) { Project = ItemProject };

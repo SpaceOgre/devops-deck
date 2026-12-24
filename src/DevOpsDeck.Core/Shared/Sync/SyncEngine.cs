@@ -42,6 +42,7 @@ public sealed class SyncEngine(ISnapshotStore store, TimeProvider time, AppVisib
     /// <paramref name="fetch"/>. Pass <paramref name="rateLimit"/> (<c>() =&gt; http.LastRateLimit</c>) so it
     /// slows down when Azure DevOps asks. Call <see cref="SyncSource{T}.Start"/> on the UI thread.
     /// An optional <paramref name="fetchWhileHidden"/> supplies notification observations without changing the page snapshot.
+    /// <paramref name="pace"/> is the project's, for a list that may be shown beside another project's.
     /// </summary>
     public SyncSource<T> Create<T>(
         SyncSourceOptions options,
@@ -49,10 +50,11 @@ public sealed class SyncEngine(ISnapshotStore store, TimeProvider time, AppVisib
         JsonTypeInfo<T> type,
         Func<CancellationToken, Task<T>> fetch,
         Func<AdoRateLimitStatus?>? rateLimit = null,
-        Func<CancellationToken, Task<T>>? fetchWhileHidden = null)
+        Func<CancellationToken, Task<T>>? fetchWhileHidden = null,
+        ProjectPace? pace = null)
         where T : class
     {
-        var source = new SyncSource<T>(options, connection, type, fetch, Store, Time, Visibility, rateLimit, Forget, Log, Asked, fetchWhileHidden, end => ReadEnded?.Invoke(this, end));
+        var source = new SyncSource<T>(options, connection, type, fetch, Store, Time, Visibility, rateLimit, Forget, Log, Asked, fetchWhileHidden, end => ReadEnded?.Invoke(this, end), pace);
         lock (_gate)
         {
             _sources.Add(source);

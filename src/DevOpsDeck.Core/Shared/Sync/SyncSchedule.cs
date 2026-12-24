@@ -16,6 +16,12 @@ public sealed class SyncSchedule(SyncSourceOptions options)
     /// <summary>What <see cref="HiddenInterval"/> is multiplied by while Windows' battery saver is on.</summary>
     public const int BatterySaverFactor = 2;
 
+    /// <summary>
+    /// How long after a <c>Retry-After</c> has passed a list beside another project's waits still, so that the project in
+    /// front is read first.
+    /// </summary>
+    public static readonly TimeSpan BesideAfterHold = TimeSpan.FromSeconds(10);
+
     private readonly SyncSourceOptions _options = options ?? throw new ArgumentNullException(nameof(options));
     private DateTimeOffset? _lastAttempt;
     private DateTimeOffset _notBefore = DateTimeOffset.MinValue;
@@ -91,13 +97,24 @@ public sealed class SyncSchedule(SyncSourceOptions options)
     /// <param name="pageVisible">Whether a page showing the source is shown.</param>
     /// <param name="pollsWhileHidden">Whether a notification kind leases the source, so it polls while the window cannot be seen.</param>
     /// <param name="batterySaver">Whether Windows' battery saver is on (doubles the hidden interval).</param>
-    public TimeSpan? TimeUntilNext(DateTimeOffset now, bool windowVisible, bool pageVisible, bool pollsWhileHidden = false, bool batterySaver = false)
+    /// <param name="beside">
+    /// The interval of a shown page that shows the source beside another project's, else null. While the rate limit is nearly
+    /// used up such a source waits for its reset, so that what is left goes to the project in front.
+    /// </param>
+    public TimeSpan? TimeUntilNext(
+        DateTimeOffset now, bool windowVisible, bool pageVisible, bool pollsWhileHidden = false, bool batterySaver = false, TimeSpan? beside = null)
     {
         if (!windowVisible && !pollsWhileHidden)
         {
             return null;
         }
 
+        if (!windowVisible || !pageVisible)
+        {
+            beside = null;
+        }
+
+        var notBefore = _notBefore;
         DateTimeOffset due;
         if (_requested || _lastAttempt is null)
         {
@@ -107,7 +124,7 @@ public sealed class SyncSchedule(SyncSourceOptions options)
         {
             var interval = !windowVisible
                 ? HiddenInterval * (batterySaver ? BatterySaverFactor : 1)
-                : pageVisible ? _options.VisibleInterval : _options.BackgroundInterval;
+                : pageVisible ? beside ?? _options.VisibleInterval : _options.BackgroundInterval;
             if (windowVisible && pageVisible && now < _hurryUntil && _hurry < interval)
             {
                 interval = _hurry;
@@ -119,11 +136,19 @@ public sealed class SyncSchedule(SyncSourceOptions options)
             }
 
             due = _lastAttempt.Value + interval;
+            if (beside is not null)
+            {
+                // At most as long as a page not shown would wait: a reset may be said to be far away.
+                var longest = _lastAttempt.Value + _options.BackgroundInterval * _options.SlowdownFactor;
+                var reset = _slowUntil < longest ? _slowUntil : longest;
+                due = reset > due ? reset : due;
+                notBefore = _notBefore == DateTimeOffset.MinValue ? _notBefore : _notBefore + BesideAfterHold;
+            }
         }
 
-        if (due < _notBefore)
+        if (due < notBefore)
         {
-            due = _notBefore;
+            due = notBefore;
         }
 
         return due > now ? due - now : TimeSpan.Zero;
