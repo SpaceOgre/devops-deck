@@ -593,6 +593,7 @@ public sealed partial class WorkItemDetailViewModel : ObservableObject, IPaneRef
                 "Move now instead") with
             {
                 CancelText = "Keep the plan",
+                Connection = _lists.Connection,
             });
             asked.TrySetResult();
             var outcome = await answer;
@@ -833,7 +834,7 @@ public sealed partial class WorkItemDetailViewModel : ObservableObject, IPaneRef
     }
 
     private Task OpenTextLinkInBrowserAsync(Uri? uri) =>
-        MarkdownLinks.IsWeb(uri) ? _launcher.OpenAsync(uri!) : Task.CompletedTask;
+        MarkdownLinks.IsWeb(uri) ? _actions.Pages.OpenAsync(uri!, _launcher.OpenAsync) : Task.CompletedTask;
 
     private Task OpenMentionAsync(MarkdownMention? mention) =>
         mention is { Kind: MentionKind.WorkItem } && _mentions.WorkItem(mention.Id) is { } item

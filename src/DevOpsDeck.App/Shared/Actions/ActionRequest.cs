@@ -56,6 +56,9 @@ public sealed record ActionRequest(
     /// <summary>What it is about, in plain words under the title, whatever the settings: <c>orders-api · Add retries</c>.</summary>
     public string? Subject { get; init; }
 
+    /// <summary>The project it is on, as its dialog says it while the app works with several; else null.</summary>
+    public string? ShownProject => Connection is { Session.Projects.Count: > 1 } connection ? $"Project: {connection.Project}" : null;
+
     /// <summary>Code it is about, shown in monospace above <see cref="Subject"/> (the line a line comment is on), or null.</summary>
     public string? SubjectCode { get; init; }
 
@@ -139,6 +142,9 @@ public sealed record ActionRequest(
 
     /// <summary>What to say once it was sent: <c>Approved !4821.</c></summary>
     public string? SuccessMessage { get; init; }
+
+    /// <summary>The page <see cref="OpenInBrowser"/> opens, so the notice can offer what follows from it (<see cref="PageOffers"/>); else null.</summary>
+    public Uri? Page { get; private init; }
 
     /// <summary>Runs after a successful send: refreshes the sync source whose data the action changed.</summary>
     public Action? Refresh { get; init; }
@@ -455,6 +461,7 @@ public sealed record ActionRequest(
         {
             Kind = ActionKind.Local,
             SuccessMessage = $"Opened {what} in the browser.",
+            Page = url,
         };
     }
 }
@@ -589,6 +596,18 @@ public sealed record ActionResult(bool Succeeded, string Message)
             || last?.Message.StartsWith(earlier.Message, StringComparison.Ordinal) == true ? last
         : last is { IsOnlyKept: false } ? last with { Succeeded = false, Message = $"{earlier.Message}\n{last.Message}" }
         : earlier;
+
+    /// <summary>
+    /// This one with the Undos <paramref name="others"/> after its own, which is then called <paramref name="label"/> (null:
+    /// as it is). The first is always <see cref="FollowUp"/>, when there is no other button.
+    /// </summary>
+    internal ActionResult WithUndos(IReadOnlyList<ActionFollowUp> others, string? label)
+    {
+        List<ActionFollowUp> undos = [.. MoreUndos, .. others];
+        return FollowUp is { } own ? this with { FollowUp = own.IsUndo && label is not null ? own with { Label = label } : own, MoreUndos = undos }
+            : undos.Count > 0 ? this with { FollowUp = undos[0], MoreUndos = [.. undos.Skip(1)] }
+            : this;
+    }
 
     internal static bool IsAboutTheConnection(AdoApiException? ex) =>
         ex?.Kind is AdoErrorKind.Network or AdoErrorKind.Unauthorized or AdoErrorKind.SignInRequired;

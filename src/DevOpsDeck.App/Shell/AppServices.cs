@@ -48,6 +48,7 @@ public sealed class AppServices
         {
             field = value;
             Actions.TrackWrite = value.TokenAccess.Track;
+            Actions.Pages.Find = page => LinkedProjects.Of(page);
         }
     }
 
@@ -92,6 +93,9 @@ public sealed class AppServices
 
     /// <summary>Switching project or team, and applying a profile file: one place for Settings and Connect.</summary>
     public ConnectionSwitcher Switcher => field ??= new ConnectionSwitcher(Connection, Actions, Drafts, KeptProfile);
+
+    /// <summary>"Add this project" in the notice of a link that opened in the browser.</summary>
+    public AddLinkedProject LinkedProjects => field ??= new AddLinkedProject(Connection, Actions);
 
     /// <summary>The "Replace the token" dialog.</summary>
     public ReplaceTokenPrompt ReplaceToken => field ??= new ReplaceTokenPrompt(Connection, Actions, Launcher.OpenAsync, Avatars.ClearAsync, Drafts);
