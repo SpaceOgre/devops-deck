@@ -347,7 +347,7 @@ public sealed partial class TagEditor : ObservableObject
             return false;
         }
 
-        Sending = _actions.RunAsync(target.Remove(tag.Trim()));
+        Sending = _actions.RunAsync(target.Remove(tag.Trim()).On(_connection()));
         return true;
     }
 
@@ -359,7 +359,7 @@ public sealed partial class TagEditor : ObservableObject
             return false;
         }
 
-        Sending = _actions.RunAsync(target.Create(tag.Trim()));
+        Sending = _actions.RunAsync(target.Create(tag.Trim()).On(_connection()));
         return true;
     }
 
@@ -398,7 +398,7 @@ public sealed partial class TagEditor : ObservableObject
         }
 
         var existing = known.FirstOrDefault(t => TagNames.Same(t, tag));
-        await _actions.RunAsync(existing is null ? target.Create(tag) : target.Add(existing));
+        await _actions.RunAsync((existing is null ? target.Create(tag) : target.Add(existing)).On(_connection()));
     }
 
     private static bool IsPriority(TagTarget target, string tag) => target.PriorityLabel is { } label && TagNames.Same(label, tag);
@@ -418,7 +418,7 @@ public sealed partial class TagEditor : ObservableObject
                     return;
                 }
 
-                Sending = _actions.RunAsync(now.Remove(tag));
+                Sending = _actions.RunAsync(now.Remove(tag).On(_connection()));
             }
         }))
         {
@@ -497,7 +497,7 @@ public sealed partial class TagEditor : ObservableObject
             requests.Add((create, target.Create(create)));
         }
 
-        await _actions.RunEachAsync(requests);
+        await _actions.RunEachAsync([.. requests.Select(r => (r.Name, r.Action.On(_connection())))]);
     }
 
     private async Task LoadAsync(TagTarget target)

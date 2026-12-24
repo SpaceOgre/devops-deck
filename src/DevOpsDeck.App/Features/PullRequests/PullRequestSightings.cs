@@ -13,7 +13,7 @@ internal static class PullRequestSightings
             // One whose checks the list kept is as old as they are: a hidden tab's dot follows the checks.
             foreach (var read in pullRequests.GroupBy(p => p.ChecksReadAt ?? fetched))
             {
-                ListSightings.For(connection).Report(read.Select(p => (PullRequestItemTab.RefOf(p.Id), (object)p)), read.Key);
+                ListSightings.For(connection).Report(read.Select(p => (PullRequestItemTab.RefOf(p.Id, connection.ItemProject), (object)p)), read.Key);
             }
         }
     }

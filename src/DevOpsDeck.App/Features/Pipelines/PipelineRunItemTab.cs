@@ -41,7 +41,7 @@ public sealed class PipelineRunItemTab : ItemTab<Snapshot<PipelineRunSnapshot>>,
     /// <param name="panes">The window's pane focus: Ctrl+C copies a failed test's name only while the tab's pane has the
     /// keyboard. Null (a tab built alone): never.</param>
     public PipelineRunItemTab(int id, ActiveConnection connection, AppServices services, IItemOpener? opener = null, PaneFocus? panes = null)
-        : base(RefOf(id), services?.Time!, $"Run {IdText(id)}", IdText(id), KindIcons.PipelineRun)
+        : base(RefOf(id, connection?.ItemProject), services?.Time!, $"Run {IdText(id)}", IdText(id), KindIcons.PipelineRun)
     {
         ArgumentNullException.ThrowIfNull(services);
         Opener = opener;
@@ -176,7 +176,7 @@ public sealed class PipelineRunItemTab : ItemTab<Snapshot<PipelineRunSnapshot>>,
 
         if (!IsShown)
         {
-            var row = new PipelineRunRowViewModel(Id);
+            var row = new PipelineRunRowViewModel(Id, Connection.ItemProject);
             row.Update(seen, Now);
             Title = row.Title;
             Status = row.Status;
@@ -206,7 +206,7 @@ public sealed class PipelineRunItemTab : ItemTab<Snapshot<PipelineRunSnapshot>>,
     internal Task<long> ParkedAsync(long after = 0) => _followPark.ParkedAsync(after);
 
     /// <summary>The item reference of the run with build id <paramref name="id"/>.</summary>
-    public static ItemRef RefOf(int id) => new(PipelinesFeature.RunItemKind, IdText(id));
+    public static ItemRef RefOf(int id, Guid? project = null) => new(PipelinesFeature.RunItemKind, IdText(id)) { Project = project };
 
     /// <summary>After an action on it: this tab reads it again, and my runs and the project's runs (those shown) refresh too.</summary>
     public void RefreshNow()
@@ -247,7 +247,7 @@ public sealed class PipelineRunItemTab : ItemTab<Snapshot<PipelineRunSnapshot>>,
         ItemFetchedAt = read.FetchedAt;
         var data = read.Value;
         var first = _row is null;
-        var row = _row ??= new PipelineRunRowViewModel(Id);
+        var row = _row ??= new PipelineRunRowViewModel(Id, Connection.ItemProject);
 
         // A run read again without its stages has them read again by the pane (its NeedsTimeline).
         row.Update(data, Now, read.FetchedAt);

@@ -92,10 +92,10 @@ public sealed partial class PaletteItemResult : ObservableObject
     public string ToolTip => string.Join(" · ", new[] { Label, Title, State ?? string.Empty, Note }.Where(t => t.Length > 0));
 
     /// <summary>An item of <paramref name="kind"/> to open beside; <paramref name="address"/> when it came from a pasted link.</summary>
-    internal static PaletteItemResult ForItem(ItemKindDefinition kind, int id, string label, string iconKey, ItemAddress? address) =>
+    internal static PaletteItemResult ForItem(ItemKindDefinition kind, int id, string label, string iconKey, ItemAddress? address, Guid? project = null) =>
         new(iconKey, label, $"{WordText.Capital(kind.Title)} · Enter opens beside")
         {
-            Ref = new ItemRef(kind.Kind, id.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+            Ref = new ItemRef(kind.Kind, id.ToString(System.Globalization.CultureInfo.InvariantCulture)) { Project = project },
             Kind = kind,
             Id = id,
             Address = address,

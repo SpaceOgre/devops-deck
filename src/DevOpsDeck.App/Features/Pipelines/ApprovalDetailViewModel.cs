@@ -46,7 +46,7 @@ public sealed partial class ApprovalDetailViewModel : ObservableObject, IPaneRef
         Selection.SelectedRowChanged += OnSelectedRowChanged;
 
         // StartAction (palette, keys, --action) reads them.
-        _bound = new BoundActions<ApprovalSnapshot>(actions, () => Selected?.Snapshot, Selection.Claim);
+        _bound = new BoundActions<ApprovalSnapshot>(actions, () => Selected?.Snapshot, Selection.Claim, () => _lists.Connection);
         ApproveAction = _bound.Add(ApprovalActions.Approve, approval => WhileWaiting(ApproveDeployment.Check(approval)), approval => ApproveDeployment.Create(_lists.Connection, approval, AfterAnswer, DeployTargets));
         RejectAction = _bound.Add(ApprovalActions.Reject, approval => WhileWaiting(RejectDeployment.Check(approval)), approval => RejectDeployment.Create(_lists.Connection, approval, AfterAnswer));
         OpenAction = _bound.Add(ApprovalActions.Open, CheckOpenInBrowser, approval => approval.Run is { } run
@@ -225,7 +225,7 @@ public sealed partial class ApprovalDetailViewModel : ObservableObject, IPaneRef
             if (approval.Run is { } run)
             {
                 links.Add(new ItemLink(
-                    PipelineRunItemTab.RefOf(run.Id), KindIcons.PipelineRun, null, run.RunName, run.Pipeline, "the run waiting",
+                    PipelineRunItemTab.RefOf(run.Id, _lists.Connection.ItemProject), KindIcons.PipelineRun, null, run.RunName, run.Pipeline, "the run waiting",
                     () => _actions.RunAsync(OpenPipelineRunInBrowser.Create(_lists.Connection, run, _launcher))));
                 runs = 1;
             }
@@ -237,7 +237,7 @@ public sealed partial class ApprovalDetailViewModel : ObservableObject, IPaneRef
                 var prefix = approval.Pipeline + " ";
                 var runName = newer.Name.StartsWith(prefix, StringComparison.Ordinal) ? newer.Name[prefix.Length..] : newer.Name;
                 links.Add(new ItemLink(
-                    PipelineRunItemTab.RefOf(newer.Id), KindIcons.PipelineRun, null, runName, approval.Pipeline, newer.IsByVersion ? "newer run" : "run queued later",
+                    PipelineRunItemTab.RefOf(newer.Id, _lists.Connection.ItemProject), KindIcons.PipelineRun, null, runName, approval.Pipeline, newer.IsByVersion ? "newer run" : "run queued later",
                     () => _actions.RunAsync(OpenPipelineRunInBrowser.Create(_lists.Connection, newer.Id, newer.Name, _launcher))));
                 newerRuns = 1;
             }
@@ -268,7 +268,7 @@ public sealed partial class ApprovalDetailViewModel : ObservableObject, IPaneRef
         var id = item.Id.ToString(CultureInfo.InvariantCulture);
         var name = $"{item.Type} {id}";
         return new ItemLink(
-            new ItemRef(ItemKinds.WorkItem, id), item.IconKey, item.Colour, name, item.Title,
+            _lists.Connection.Item(ItemKinds.WorkItem, id), item.IconKey, item.Colour, name, item.Title,
             item.Under is { } under ? $"under {under}" : item.IsNew ? string.Empty : "no new commit of its own",
             () => _actions.RunAsync(ActionRequest.OpenInBrowser(name, "the work item's", item.Web, _launcher.OpenAsync)));
     }

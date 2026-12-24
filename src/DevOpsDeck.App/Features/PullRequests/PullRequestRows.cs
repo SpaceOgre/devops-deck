@@ -10,7 +10,7 @@ internal static class PullRequestRows
     /// Shows <paramref name="pr"/>, read at <paramref name="now"/>, as the row of <paramref name="id"/>, newest first; null takes
     /// that row away. The other rows are left as they are.
     /// </summary>
-    public static void Put(ObservableCollection<PullRequestRowViewModel> rows, int id, PullRequestSnapshot? pr, DateTimeOffset now)
+    public static void Put(ObservableCollection<PullRequestRowViewModel> rows, int id, PullRequestSnapshot? pr, DateTimeOffset now, Guid? project)
     {
         var others = rows.Where(r => r.Id != id).Select(r => r.Snapshot!);
         IReadOnlyList<PullRequestSnapshot> shown = pr is null
@@ -21,7 +21,7 @@ internal static class PullRequestRows
             shown,
             row => row.Id,
             item => item.Id,
-            key => new PullRequestRowViewModel(key),
+            key => new PullRequestRowViewModel(key, project),
             (row, item) =>
             {
                 if (row.Id == id)
@@ -42,13 +42,14 @@ internal static class PullRequestRows
         IReadOnlyList<PullRequestSnapshot> items,
         DateTimeOffset now,
         DateTimeOffset? fetchedAt,
+        Guid? project,
         bool keepOutdated = false) =>
         KeyedListDiffer.ApplyRows(
             rows,
             items,
             row => row.Id,
             pr => pr.Id,
-            id => new PullRequestRowViewModel(id),
+            id => new PullRequestRowViewModel(id, project),
             (row, pr) =>
             {
                 row.Update(pr, now);

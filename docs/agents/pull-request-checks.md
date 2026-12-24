@@ -35,8 +35,8 @@ decided from what was already read.
   tests failed, the Tests section instead. A run with no failed job shows the run itself, never a green job's log.
 - That second step happens only if, once the run is read, its tab is still the one shown (`IItemOpener.IsShowing`),
   the same pull request is selected and no other check was opened meanwhile.
-- **A status** links to its `targetUrl`, read by the one link parser (`ItemAddresses.Parse`). A run of the connected
-  project opens beside. Any other http(s) address opens only in the browser, on a key or click, never read, and the
+- **A status** links to its `targetUrl`, read by the one link parser (`ItemAddresses.Parse`). A run of a
+  project the app works with opens beside. Any other http(s) address opens only in the browser, on a key or click, never read, and the
   token never goes with it (`MarkdownLinks.IsWeb`). Anything else (`javascript:`, `file:`, a relative path) stays
   plain text.
 - **Everything else is plain text**; a build policy without a run says why in its tooltip

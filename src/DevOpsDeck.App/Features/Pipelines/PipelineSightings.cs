@@ -14,7 +14,7 @@ internal static class PipelineSightings
         }
 
         var sightings = ListSightings.For(connection);
-        sightings.Report(runs.Select(r => (PipelineRunItemTab.RefOf(r.Id), (object)r)), fetched);
+        sightings.Report(runs.Select(r => (PipelineRunItemTab.RefOf(r.Id, connection.ItemProject), (object)r)), fetched);
         sightings.ReportRuns(runs
             .Where(r => r.PullRequestId is not null)
             .Select(r => new SeenRun(r.Id, r.PullRequestId!.Value, r.PipelineId, $"{r.State}/{r.Result}", !r.IsActive, r.QueuedAt)), fetched);

@@ -13,7 +13,7 @@ namespace DevOpsDeck.App.Features.PullRequests;
 /// One pull request row: part of the slice's public contract, shown by the Pull requests page and the home page.
 /// Updated in place by the list differ (<see cref="Update"/>), so selection survives a refresh.
 /// </summary>
-public sealed partial class PullRequestRowViewModel(int id) : FetchedRow, IPaneSubject
+public sealed partial class PullRequestRowViewModel(int id, Guid? project = null) : FetchedRow, IPaneSubject
 {
     public int Id { get; } = id;
 
@@ -391,7 +391,7 @@ public sealed partial class PullRequestRowViewModel(int id) : FetchedRow, IPaneS
         FullDescription = detailed.Description;
     }
 
-    Shared.Items.ItemRef IPaneSubject.Ref => PullRequestItemTab.RefOf(Id);
+    Shared.Items.ItemRef IPaneSubject.Ref => PullRequestItemTab.RefOf(Id, project);
 
     string IPaneSubject.SubjectName => IdText;
 

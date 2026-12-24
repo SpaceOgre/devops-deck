@@ -68,7 +68,7 @@ public sealed partial class PipelineRunDetailViewModel : ObservableObject, IPane
         };
 
         // StartAction (palette, keys, --action) reads them.
-        _bound = new BoundActions<PipelineRunSnapshot>(actions, () => Selected?.Snapshot, Selection.Claim);
+        _bound = new BoundActions<PipelineRunSnapshot>(actions, () => Selected?.Snapshot, Selection.Claim, () => _lists.Connection);
         RerunFailedJobsAction = _bound.Add(PipelineActions.RerunFailedJobs, RerunFailedJobs.Check, PrepareRerun);
         CancelAction = _bound.Add(PipelineActions.Cancel, CancelPipelineRun.Check, run => CancelPipelineRun.Create(_lists.Connection, run, RefreshAfterSend));
         RunNewAction = _bound.Add(

@@ -147,7 +147,7 @@ public sealed partial class WorkItemPanel : ObservableObject, IDisposable
             KeptWorkItem.WithSprint(Lists.Sections, keptIn?.Sprint, keptIn is null ? 0 : Groups.IndexOf(keptIn)),
             group => group.SprintId,
             section => section.Sprint.Sprint.Id,
-            id => new WorkItemSprintGroup(id, Detail),
+            id => new WorkItemSprintGroup(id, Detail, Lists.Connection.ItemProject),
             (group, section) => group.Update(section, list, now));
         foreach (var row in Groups.SelectMany(group => group.Rows).Where(row => !ReferenceEquals(row, selection.Kept)))
         {

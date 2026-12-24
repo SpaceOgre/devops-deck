@@ -131,6 +131,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
         Title = $"{AppName} {Version}";
 
         services.Connection.Changed += OnConnectionChanged;
+        services.Connection.ProjectsChanged += (_, _) => RemovedProjects.Close(this, _recent);
         services.Settings.Changed += OnSettingsChanged;
         BuildRail();
     }
@@ -548,20 +549,26 @@ public sealed partial class MainWindowViewModel : ObservableObject, INavigator
     {
         if (_registry.FindItemKind(item.Kind) is not { } kind)
         {
-            Panes.Notice = $"Cannot open {item}: no page knows that kind of item.";
+            Panes.Notice = $"Cannot open {item.InProject}: no page knows that kind of item.";
             return (Opened.Not, null);
         }
 
         // The app's own items (a help topic) need no connection; every other kind's id belongs to one.
         if (Services.Connection.Primary is null && !kind.IsLocal)
         {
-            Panes.Notice = $"Cannot open {item}: not connected to Azure DevOps.";
+            Panes.Notice = $"Cannot open {item.InProject}: not connected to Azure DevOps.";
             return (Opened.Not, null);
         }
 
-        if (kind.Create(_context, item.Id) is not { } tab)
+        if ((kind.IsLocal ? _context : _context.For(item)) is not { } context)
         {
-            Panes.Notice = $"Cannot open {item}: '{item.Id}' is not a {kind.Title} id.";
+            Panes.Notice = $"Cannot open {item.InProject}: its project is no longer one the app works with.";
+            return (Opened.Not, null);
+        }
+
+        if (kind.Create(context, item.Id) is not { } tab)
+        {
+            Panes.Notice = $"Cannot open {item.InProject}: '{item.Id}' is not a {kind.Title} id.";
             return (Opened.Not, null);
         }
 

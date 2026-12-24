@@ -119,7 +119,7 @@ public sealed partial class PipelineRunLists : ConnectionList<PipelineRunList>, 
             runs,
             row => row.Id,
             run => run.Id,
-            id => new PipelineRunRowViewModel(id),
+            id => new PipelineRunRowViewModel(id, Connection.ItemProject),
             (row, run) =>
             {
                 row.Update(run, now, Source.LastUpdated);
