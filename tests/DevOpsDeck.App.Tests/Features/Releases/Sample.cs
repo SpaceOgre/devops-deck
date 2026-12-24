@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
+using DevOpsDeck.App.Features.Deployments;
 using DevOpsDeck.App.Features.Releases;
 using DevOpsDeck.App.Features.Sprints;
 
@@ -36,6 +37,34 @@ internal static class Sample
         finish is null ? null : new DateTimeOffset(Day(finish), TimeOnly.MinValue, TimeSpan.Zero));
 
     public static DateOnly Day(string value) => DateOnly.ParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// A deployment to <paramref name="app"/>'s target on an environment: finished (or started) on that day of December (0 and
+    /// below: of November) at 09:00, its run queued an hour before.
+    /// </summary>
+    public static VersionDeployment Ran(string environment, string tag, int run, DeployStageState state, int day, DeployStop? stop = null, string app = "api", string? parts = null)
+    {
+        var at = new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero).AddDays(day - 1);
+        var version = Tag(tag).Version;
+        return new VersionDeployment(new DeployTarget(app, environment, [50], app), version, ReleaseAttempts.StateOf(state)!.Value, new Deployment(
+            run, $"{run}", 50, "orders-api deploy", state, at, at.AddHours(-1), tag, version, null, 1, null, "Alex Example", null, null, environment, null, stop, parts is null ? null : [parts]));
+    }
+
+    /// <summary>
+    /// The targets these deployments went to, by app, each with its real state but for what its runs did: an environment
+    /// where runs were <paramref name="missed"/>, and a target (its key) with a run that could not be read.
+    /// </summary>
+    public static IReadOnlyList<TargetDeployments> Targets(IReadOnlyList<VersionDeployment> given, string? missed = null, string? unread = null) =>
+    [
+        .. given.Select(d => d.Target).DistinctBy(t => t.Key).OrderBy(t => t.App, StringComparer.Ordinal).Select(target =>
+        {
+            Deployment[] all = [.. given.Where(d => d.IsTo(target.Key)).Select(d => d.Deployment).OrderByDescending(d => d.Time)];
+            Deployment[] successes = [.. all.Where(d => d.State == DeployStageState.Succeeded)];
+            return new TargetDeployments(
+                target, null, all, target.Environment == missed ? null : successes.FirstOrDefault(), [], null, successes, [], [], RollbackPolicy.Allowed, 10,
+                target.Key == unread ? [new UnknownRun(99, "no")] : []);
+        }),
+    ];
 
     /// <summary>A 40 hex digit id derived from <paramref name="text"/>.</summary>
     public static string Id(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)))[..40];

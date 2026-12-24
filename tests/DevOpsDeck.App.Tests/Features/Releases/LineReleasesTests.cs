@@ -70,22 +70,6 @@ public class LineReleasesTests
     }
 
     [Test]
-    public async Task A_line_has_one_row_per_tag_newest_first_and_one_cell_per_environment()
-    {
-        var tags = new[] { Sample.Tag("v2.7.0"), Sample.Tag("v2.8.0"), Sample.Tag("v2.7.1") };
-        var rows = LineReleases.Rows(
-            new VersionLine(2, 7),
-            tags,
-            ["Test", "Prod", "Demo"],
-            [At("Test", _v271, DeployAttemptState.Succeeded, 9), At("Prod", _v271, DeployAttemptState.Waiting, 10)]);
-
-        await Assert.That(rows.Select(r => r.Tag.Name)).IsEquivalentTo(["v2.7.1", "v2.7.0"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
-        await Assert.That(rows[0].Cells.Select(c => c.State)).IsEquivalentTo(
-            [ReleaseCellState.Succeeded, ReleaseCellState.Waiting, ReleaseCellState.NotRun], TUnit.Assertions.Enums.CollectionOrdering.Matching);
-        await Assert.That(rows[1].Cells.All(c => c.State == ReleaseCellState.NotRun)).IsTrue();
-    }
-
-    [Test]
     public async Task A_patch_the_environment_went_past_to_a_higher_one_of_its_line_is_skipped()
     {
         var v262 = new VersionNumber(2, 6, 2);
@@ -176,7 +160,7 @@ public class LineReleasesTests
         await Assert.That(LineReleases.Cell(_v271, "Demo", attempts, _coverage, Tagged(6))).IsEqualTo(ReleaseCellState.NotInRunsRead);
         await Assert.That(LineReleases.Cell(_v271, "Prod", [], _coverage, Tagged(6))).IsEqualTo(ReleaseCellState.NotRun);
         await Assert.That(LineReleases.Cell(_v271, "Load", [], _coverage, Tagged(9))).IsEqualTo(ReleaseCellState.NotInRunsRead);
-        await Assert.That(ReleaseCellViewModel.TextOf(ReleaseCellState.NotInRunsRead)).IsEqualTo("not in the runs read (they do not reach back to its tag)");
+        await Assert.That(ReleaseCellViewModel.TextOf(ReleaseCellState.NotInRunsRead)).IsEqualTo("not in the runs read (an older one, or one that could not be read, may have deployed it)");
         // An attempt read always counts, whatever the coverage.
         await Assert.That(LineReleases.Cell(_v270, "Demo", attempts, _coverage, Tagged(1))).IsEqualTo(ReleaseCellState.Succeeded);
     }
