@@ -72,6 +72,9 @@ internal enum UpdateProblem
     /// <summary>It was interrupted, or the new exe could not be put in place; the version in use is as it was.</summary>
     NotInstalled,
 
+    /// <summary>It was not installed, as the settings could not be copied first.</summary>
+    SettingsNotCopied,
+
     /// <summary>Two starts of the new version failed, and the one before was put back.</summary>
     PutBack,
 }
@@ -119,7 +122,7 @@ internal sealed record UpdateState(
     bool HasNewSettings = false)
 {
     /// <summary>Whether the problem is about installing: a look the app makes by itself does not take it away.</summary>
-    public bool IsAboutInstalling => Problem is UpdateProblem.NotHere or UpdateProblem.FolderTaken or UpdateProblem.NotInstallable or UpdateProblem.InUse or UpdateProblem.NotInstalled or UpdateProblem.PutBack;
+    public bool IsAboutInstalling => Problem is UpdateProblem.NotHere or UpdateProblem.FolderTaken or UpdateProblem.NotInstallable or UpdateProblem.InUse or UpdateProblem.NotInstalled or UpdateProblem.SettingsNotCopied or UpdateProblem.PutBack;
 
     public bool CanLook => Ability is UpdateAbility.Tells or UpdateAbility.Downloads;
 

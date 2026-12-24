@@ -32,7 +32,7 @@ public sealed class UpdatesViewModelTests
             ("none", ""), ("newest", ""), ("no-answer", ""), ("no-key", ""),
             ("out", "skip download"), ("downloading", "stop"), ("ready", "skip restart"), ("refused", "skip download page"), ("gone", "skip download"),
             ("not-trusted", "page"), ("not-readable", "page"), ("mac", "skip fetch"),
-            ("not-here", "skip restart page"), ("in-use", "skip restart page"), ("not-installed", "skip restart page"), ("put-back", "log"),
+            ("not-here", "skip restart page"), ("in-use", "skip restart page"), ("not-installed", "skip restart page"), ("settings-not-copied", "skip restart"), ("put-back", "log"),
         })
         {
             test.Services.Updates.Show(UpdateExamples.Find(state)!, isFound: false);

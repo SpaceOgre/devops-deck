@@ -100,8 +100,7 @@ public partial class App : Application
             new WorkItemRowGalleryView { DataContext = new WorkItemRowGalleryViewModel() });
     }
 
-    /// <summary>Opens the app's window. <paramref name="start"/> is this process's start: null without one, as in the designer.</summary>
-    internal static void StartShell(IClassicDesktopStyleApplicationLifetime desktop, AppArguments arguments, ThemeController theme, ShellBuilder shell, Application application, AppStart? start)
+    private static void StartShell(IClassicDesktopStyleApplicationLifetime desktop, AppArguments arguments, ThemeController theme, ShellBuilder shell, Application application, AppStart? start)
     {
         MainWindow? window = null;
         CloseToTray? closer = null;

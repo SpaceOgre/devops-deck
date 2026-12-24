@@ -51,8 +51,8 @@ internal static class Program
             () => BuildAvaloniaApp().StartWithClassicDesktopLifetime(args));
     }
 
-    /// <summary>This start, or null in a test.</summary>
-    internal static Shell.AppStart? Start { get; private set; }
+    /// <summary>This process's start, which the app takes from here; null without one, as in the designer.</summary>
+    internal static Shell.AppStart? Start { get; set; }
 
     private static Shell.AppStart Prepared(Action<string> tell) => new(
         Environment.ProcessPath!,

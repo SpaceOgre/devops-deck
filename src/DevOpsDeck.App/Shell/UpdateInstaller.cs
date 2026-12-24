@@ -213,7 +213,13 @@ internal sealed partial class UpdateInstaller
             }
 
             files.Bring();
-            state = state with { Step = SwapStep.Replacing, HasSettings = new SettingsCopy(_settings).Keep() };
+            var hasSettings = false;
+            if (!Try(() => hasSettings = new SettingsCopy(_settings).Keep()))
+            {
+                return Refuse(SwapOutcome.SettingsNotCopied);
+            }
+
+            state = state with { Step = SwapStep.Replacing, HasSettings = hasSettings };
             _done?.Invoke("copied the settings");
             _file.Write(state);
             _done?.Invoke("replacing");
@@ -222,12 +228,17 @@ internal sealed partial class UpdateInstaller
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
+            return Refuse(SwapOutcome.NotWritten);
+        }
+
+        SwapState Refuse(SwapOutcome outcome)
+        {
             if (!files.HasExe && files.HasOld)
             {
                 _ = Try(files.PutBack);
             }
 
-            return End(state, SwapOutcome.NotWritten);
+            return End(state, outcome);
         }
     }
 
@@ -411,25 +422,36 @@ internal sealed partial class UpdateInstaller
 
     // The exe is touched only once the disk says so: a cut after it must not be read as a new version that is in place. The
     // settings go first: once the old exe is there, they are the old version's, and no later step may write over them.
-    // Null when somebody started the new version once more meanwhile: that start is to be watched too.
+    // Null when this version was started once more meanwhile: that start is to be watched too.
     private (bool StartsOld, string? Problem)? PutBack(SwapState state)
     {
         var problem = $"DevOpsDeck {state.To} fails on this computer, and {state.From} could not be put back. {Download}";
         using var instance = Claim();
         if (instance is null)
         {
-            return null;
+            // Not one of this folder: it may stay open for days, and the next start here finishes this.
+            using var again = Running();
+            return again is not null ? null
+                : (false, $"DevOpsDeck {state.To} fails on this computer, and another DevOpsDeck is open. Close that one and start this one again: {state.From} then comes back.");
         }
 
         instance.Attach(KeepClick);
-        if (Read() is not { Step: SwapStep.Replacing or SwapStep.PuttingBack } now)
+        var now = Read();
+        if (now?.Step == SwapStep.Installed || !_file.Exists)
         {
-            // The disk does not say, or it was seen to work from another session, and here it does not.
+            // It was seen to work from another session of Windows.
+            return (false, null);
+        }
+
+        if (now is not { Step: SwapStep.Replacing or SwapStep.PuttingBack })
+        {
+            // The disk does not say.
             return (false, problem);
         }
 
         state = now with { Step = SwapStep.PuttingBack };
         var files = new ProgramFiles(_program, state, _done);
+        var settings = new SettingsCopy(_settings);
         try
         {
             if (!files.HasOld || !files.IsFree(CloseLimit))
@@ -441,7 +463,7 @@ internal sealed partial class UpdateInstaller
             _done?.Invoke("decided to put back");
             if (state.HasSettings)
             {
-                state = state with { HasNewSettings = !Try(new SettingsCopy(_settings).PutBack) };
+                state = state with { HasNewSettings = !Try(settings.PutBack) };
                 _done?.Invoke("put back the settings");
                 if (state.HasNewSettings)
                 {
@@ -453,6 +475,8 @@ internal sealed partial class UpdateInstaller
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
+            // The new version stays, and with it what it knows as its settings.
+            _ = Try(settings.TakeBack);
             _ = Try(() => _file.Write(state with { Step = SwapStep.Replacing, HasNewSettings = false }));
             return (false, problem);
         }

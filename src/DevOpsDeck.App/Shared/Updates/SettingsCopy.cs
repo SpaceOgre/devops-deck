@@ -10,6 +10,9 @@ internal sealed class SettingsCopy(string settings)
 {
     private readonly string _copy = settings + ".before-update";
 
+    // What the new version left, while it is not sure that the old one comes back.
+    private byte[]? _newer;
+
     /// <summary>
     /// Copies them; false when there are none or they are damaged, and an earlier copy stays as it is. Settings that are there
     /// and cannot be copied throw: a new version must not come in over them.
@@ -35,11 +38,26 @@ internal sealed class SettingsCopy(string settings)
     }
 
     /// <summary>The settings are as they were. The copy stays, until <see cref="Delete"/>.</summary>
-    public void PutBack() => Replace(_copy, settings);
+    public void PutBack()
+    {
+        DiskRetry.Run(() => _newer = File.Exists(settings) ? File.ReadAllBytes(settings) : null);
+        Replace(_copy, settings);
+    }
+
+    /// <summary>The new version stays after all: its settings are as before <see cref="PutBack"/>.</summary>
+    public void TakeBack()
+    {
+        if (_newer is { } newer)
+        {
+            Replace(() => new MemoryStream(newer), settings);
+        }
+    }
 
     public void Delete() => DiskRetry.Run(() => File.Delete(_copy));
 
-    private static void Replace(string from, string to)
+    private static void Replace(string from, string to) => Replace(() => new FileStream(from, FileMode.Open, FileAccess.Read, FileShare.Read), to);
+
+    private static void Replace(Func<Stream> from, string to)
     {
         var unfinished = to + ".part";
         DiskRetry.Copy(from, unfinished);

@@ -180,7 +180,7 @@ public sealed class UpdateSwapTests : IDisposable
         await Assert.That(string.Concat(text.Where(c => !char.IsWhiteSpace(c)))).IsEqualTo(
             """{"step":"Ended","from":"1.1.0","to":"1.2.0","oldFiles":["a.dll"],"newFiles":["b.dll"],"hasSettings":true,"outcome":"DidNotStart","isTold":true,"hasNewSettings":true}""");
         await Assert.That(string.Join(' ', Enum.GetNames<SwapStep>())).IsEqualTo("Unknown Unpacking Prepared Replacing PuttingBack Installed Ended");
-        await Assert.That(string.Join(' ', Enum.GetNames<SwapOutcome>())).IsEqualTo("None Cancelled InUse NotWritten DidNotStart Unknown");
+        await Assert.That(string.Join(' ', Enum.GetNames<SwapOutcome>())).IsEqualTo("None Cancelled InUse NotWritten SettingsNotCopied DidNotStart Unknown");
         string[] words = [InstallerProcess.Argument, InstallerProcess.Ready, InstallerProcess.Go, UpdateStart.OpenedName("x", 7), UpdateStart.WorksName("x"), string.Join(' ', AppStart.AtAbout)];
         await Assert.That(string.Join('|', words)).IsEqualTo(@"--install-update|ready|go|Local\x.Opened.7|Local\x.Works|--view settings --action tab:about");
         await Assert.That((AppFiles.Exe, AppFiles.FolderOf("1.2.0"), SwapFile.Name, SingleInstance.AppIdentity, InstanceMessage.Show))

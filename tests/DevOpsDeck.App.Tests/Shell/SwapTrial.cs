@@ -55,6 +55,9 @@ internal sealed class SwapTrial : IDisposable
         }
     }
 
+    /// <summary>As an instance of another folder that answers nobody: its place is taken until this is disposed.</summary>
+    public IDisposable TakePlace() => new Mutex(false, $@"Local\{_identity}");
+
     private string StopName => $"{_identity}.Stop";
 
     public string Program { get; private set; }

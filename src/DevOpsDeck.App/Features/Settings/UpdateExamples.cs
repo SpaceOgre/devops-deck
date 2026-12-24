@@ -47,6 +47,7 @@ internal static class UpdateExamples
             "folder-taken" => found with { Phase = UpdatePhase.Ready, Problem = UpdateProblem.FolderTaken },
             "in-use" => found with { Phase = UpdatePhase.Ready, Problem = UpdateProblem.InUse },
             "not-installed" => found with { Phase = UpdatePhase.Ready, Problem = UpdateProblem.NotInstalled },
+            "settings-not-copied" => found with { Phase = UpdatePhase.Ready, Problem = UpdateProblem.SettingsNotCopied },
             Untold => none with { Problem = UpdateProblem.NotInstalled, IsUntold = true },
             "put-back" => none with { Problem = UpdateProblem.PutBack, Failed = "9.2.0" },
             "put-back-settings" => none with { Problem = UpdateProblem.PutBack, Failed = "9.2.0", HasNewSettings = true },

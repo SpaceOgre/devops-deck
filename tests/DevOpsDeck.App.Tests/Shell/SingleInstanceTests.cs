@@ -151,6 +151,20 @@ public class SingleInstanceTests
         await Assert.That((SingleInstance.IsHeld(identity), instance.Stop().Count)).IsEqualTo((true, 0));
     }
 
+    /// <summary>
+    /// It stops between taking a message and answering it: without the answer the sender would give the same one to the next
+    /// instance. Stopping from inside the taking waits its two seconds, as the listener cannot end meanwhile.
+    /// </summary>
+    [Test]
+    public async Task What_it_took_as_it_stops_is_answered()
+    {
+        var identity = $"DevOpsDeck.Test.{Guid.NewGuid():N}";
+        using var instance = SingleInstance.TryClaim(identity)!;
+        instance.Attach(_ => instance.Stop());
+
+        await Assert.That(await Task.Run(() => SingleInstance.Send(identity, InstanceMessage.Show, SingleInstance.SendTimeout))).IsTrue();
+    }
+
     [Test]
     public async Task An_instance_that_has_ended_takes_nothing_and_leaves_its_name_free()
     {

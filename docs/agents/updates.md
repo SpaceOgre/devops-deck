@@ -187,6 +187,8 @@ known to work, an old one once the person was told.
 - **What stops it before the rename** starts the old version, which tells why. When the old version cannot be put back,
   or does not start afterwards, a plain message of Windows says so. Nothing is held while it is open (the place of the single
   instance, the lock), so a start or a click then opens a window.
+- **An app of another folder** has the same single instance. While it is open nothing is put back: the installer says so and ends,
+  and the next start from this folder finishes it.
 - **The disk says it first.** The exe is put back only once `puttingBack` is written.
 - **The state is beside the exe**, with names relative to it: a second copy of the app has its own, and a moved folder or another
   drive letter changes nothing. `DevOpsDeck-update.lock` is held by whoever works on the folder, also from another Windows
@@ -196,9 +198,10 @@ known to work, an old one once the person was told.
 - **Run as administrator** nothing is different: only the signed zip is trusted of what others can write, and what the app starts
   gets the rights the app has, never more.
 - **Settings that are damaged** are not copied over a good copy. Settings that are there and cannot be copied stop the update
-  before the exe is touched. They are copied once per update, before the new version can have changed them.
+  before the exe is touched, and the card says that it was they. They are copied once per update, before the new version can
+  have changed them.
 - **They come back before the exe does**: once the old version runs they are its own, and no later step writes over them. When
-  they cannot come back, the old version comes all the same, the card says so (`HasNewSettings`), and the copy stays.
+  the exe then cannot follow, the new version gets its own again. When they cannot come back, the old version comes all the same, the card says so (`HasNewSettings`), and the copy stays.
 - **An older version over a newer one's data**: the settings come back; the drafts' file has a version number
   ([Draft comments](draft-comments.md)); `snapshots.db` is a cache whose tables a later version may add to, and never change or
   drop a column of: a value in a form it does not know is no value (`SqliteSnapshotStoreTests`).
@@ -212,6 +215,8 @@ known to work, an old one once the person was told.
   program that ends without an error before its window opens is never concluded to have failed. Another disk mounted into a
   folder of an NTFS one is taken for NTFS.
 
+## The libraries and the tests
+
 **Where libraries are looked for**: the four of `AppFiles.Libraries` by their full path in the version's folder, for every assembly
 that imports one (`NativeLibraries.Importers`; a test reads the imports of all of them); every import of the app's own, and what
 the exe is linked against, in the system's folder. Not beside the exe, in the current folder or in PATH. To check it, put real
@@ -219,8 +224,8 @@ libraries there: one that Windows cannot load is passed over, and shows nothing.
 Mac have them where .NET puts them, and nothing is changed there. A new native library goes into `AppFiles.Libraries`.
 
 **The tests** (`UpdateInstallTests`) start real processes of an invented app, `tests/DevOpsDeck.SwapApp`, published as one exe
-that starts by `AppStart` too, in a temporary folder with an identity of its own. `UpdateEndTests` runs `App.StartShell` itself
-over the fixtures, for what the real app says and does around them. A process is killed after each step, both ways,
+that starts by `AppStart` too, in a temporary folder with an identity of its own. `UpdateEndTests` runs the real `App`
+with `Program.Start` over the fixtures, for what the real app says and does around them. A process is killed after each step, both ways,
 and each case says which version runs then and what it tells. A new change on the disk calls `done` with a name, and tests fail
 until that name is in their list. The real app cannot be run through it by a test: its data folder is the user's.
 

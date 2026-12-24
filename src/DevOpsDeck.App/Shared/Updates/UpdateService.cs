@@ -453,6 +453,7 @@ internal sealed class UpdateService : IDisposable
             {
                 SwapOutcome.DidNotStart => UpdateProblem.PutBack,
                 SwapOutcome.InUse => UpdateProblem.InUse,
+                SwapOutcome.SettingsNotCopied => UpdateProblem.SettingsNotCopied,
                 _ => UpdateProblem.NotInstalled,
             },
             Failed = ended.Outcome == SwapOutcome.DidNotStart ? ended.To : null,

@@ -48,6 +48,9 @@ internal enum SwapOutcome
     /// <summary>The program's folder did not take the new exe.</summary>
     NotWritten,
 
+    /// <summary>The settings are there and could not be copied. The program's folder was not touched.</summary>
+    SettingsNotCopied,
+
     /// <summary>The new version was in place, and two starts of it were seen to fail.</summary>
     DidNotStart,
 

@@ -20,6 +20,8 @@ public class Desktop : DispatchProxy
     private readonly Dictionary<string, object?> _values = [];
     private EventHandler<ControlledApplicationLifetimeExitEventArgs>? _exit;
 
+    public string[] Args { set => _values["Args"] = value; }
+
     public void End() => _exit?.Invoke(this, new ControlledApplicationLifetimeExitEventArgs(0));
 
     protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
@@ -155,13 +157,19 @@ public class UpdateEndTests
 
         async Task<int> OpenAsync()
         {
-            var application = Application.Current!;
             var desktop = DispatchProxy.Create<IClassicDesktopStyleApplicationLifetime, Desktop>();
-            var shell = new ShellBuilder();
-            DevOpsDeck.App.Shell.Features.RegisterAll(shell);
-            var arguments = AppArguments.Parse(["--fixtures", Path.Combine(AppContext.BaseDirectory, "fixtures", "default")], [.. shell.Registry.Pages.Select(p => p.Key)]);
-            var theme = application.RequestedThemeVariant;
-            App.StartShell(desktop, arguments, new ThemeController(application), shell, application, start);
+            ((Desktop)(object)desktop).Args = ["--fixtures", Path.Combine(AppContext.BaseDirectory, "fixtures", "default")];
+            // As Main leaves it for the app. The tests' own app has no lifetime, and Avalonia gives a running one no other.
+            Program.Start = start;
+            try
+            {
+                new App { ApplicationLifetime = desktop }.OnFrameworkInitializationCompleted();
+            }
+            finally
+            {
+                Program.Start = null;
+            }
+
             var window = desktop.MainWindow!;
             Check(!HasOpened(), "opened before its window is");
             window.Show();
@@ -184,7 +192,6 @@ public class UpdateEndTests
             {
                 window.Close();
                 ((Desktop)(object)desktop).End();
-                application.RequestedThemeVariant = theme;
             }
 
             return 7;

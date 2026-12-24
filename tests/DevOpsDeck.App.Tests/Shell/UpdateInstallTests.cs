@@ -542,6 +542,63 @@ public class UpdateInstallTests
         await SameDataAsync(trial, "1.1.0");
     }
 
+    /// <summary>The settings are back already when the exe cannot follow: the version that stays keeps those it left.</summary>
+    [Test]
+    public async Task A_new_version_that_stays_keeps_its_settings()
+    {
+        using var trial = new SwapTrial("newer-settings").With("SWAP_FAIL_AT", "put back the settings");
+        trial.Update();
+        await trial.UntilAsync(() => trial.Said.Any(l => l.Contains(" box: ", StringComparison.Ordinal)), "the message");
+        await trial.CloseAsync();
+
+        await Assert.That((trial.InPlace, trial.State!.Step)).IsEqualTo(("1.2.0", SwapStep.Replacing));
+        await Assert.That(await File.ReadAllTextAsync(trial.SettingsFile)).Contains("1.2.0");
+        trial.Without("SWAP_FAIL_AT");
+        using var start = trial.Start();
+        await trial.UntilSaidAsync("1.1.0 tells DidNotStart");
+        await trial.CloseAsync();
+        await SameDataAsync(trial, "1.1.0");
+    }
+
+    /// <summary>It would wait for that one for as long as it is open: the next start here finishes it.</summary>
+    [Test]
+    public async Task While_an_app_of_another_folder_is_open_it_ends_and_says_so()
+    {
+        using var trial = new SwapTrial("crash").With("SWAP_CLOSE", "1").With("SWAP_SLOW", "1.2.0");
+        trial.Update();
+        await trial.UntilSaidAsync("1.2.0 is slow");
+        using (trial.TakePlace())
+        {
+            trial.GoOn();
+            await trial.UntilAsync(() => trial.Said.Any(l => l.Contains(" box: ", StringComparison.Ordinal)), "the message");
+            await trial.CloseAsync();
+        }
+
+        await Assert.That(trial.Said[^1]).StartsWith("1.2.0 box: DevOpsDeck 1.2.0 fails on this computer, and another DevOpsDeck is open.");
+        await Assert.That(Starts(trial)).IsEqualTo(2);
+        trial.Without("SWAP_CLOSE");
+        trial.Without("SWAP_SLOW");
+        using var start = trial.Start();
+        await trial.UntilSaidAsync("1.1.0 tells DidNotStart");
+        await trial.CloseAsync();
+        await SameDataAsync(trial, "1.1.0");
+    }
+
+    [Test]
+    public async Task A_version_that_works_in_another_session_is_not_put_back_and_nothing_is_said()
+    {
+        using var trial = new SwapTrial("crash-later");
+        trial.Update();
+        await trial.UntilSaidAsync("1.2.0 up");
+        new SwapFile(trial.Program).Write(trial.State! with { Step = SwapStep.Installed });
+        trial.GoOn();
+        await trial.UntilSaidAsync("1.2.0 up", times: 2);
+        await trial.CloseAsync();
+
+        await Assert.That((trial.InPlace, trial.State!.Step)).IsEqualTo(("1.2.0", SwapStep.Installed));
+        await Assert.That(trial.Said.Any(l => l.Contains(" box: ", StringComparison.Ordinal))).IsFalse();
+    }
+
     /// <summary>A scanner takes the old exe too, just as it is back.</summary>
     [Test]
     public async Task An_old_version_that_does_not_start_after_it_was_put_back_is_said()
@@ -580,7 +637,7 @@ public class UpdateInstallTests
             }
 
             trial.GoOn();
-            await trial.UntilSaidAsync("1.1.0 tells NotWritten");
+            await trial.UntilSaidAsync("1.1.0 tells SettingsNotCopied");
         }
 
         await trial.CloseAsync();

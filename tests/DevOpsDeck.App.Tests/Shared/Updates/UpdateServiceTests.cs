@@ -669,6 +669,7 @@ public sealed class UpdateServiceTests : IDisposable
     [Arguments(nameof(SwapOutcome.DidNotStart), nameof(UpdateProblem.PutBack), "1.2.0")]
     [Arguments(nameof(SwapOutcome.InUse), nameof(UpdateProblem.InUse), null)]
     [Arguments(nameof(SwapOutcome.NotWritten), nameof(UpdateProblem.NotInstalled), null)]
+    [Arguments(nameof(SwapOutcome.SettingsNotCopied), nameof(UpdateProblem.SettingsNotCopied), null)]
     [Arguments(nameof(SwapOutcome.None), nameof(UpdateProblem.NotInstalled), null)]
     public Task An_exchange_that_ended_with_the_old_version_is_told_once_and_a_look_leaves_it(string outcome, string problem, string? skipped) => OneThread.RunAsync(async () =>
     {
