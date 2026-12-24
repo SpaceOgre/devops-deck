@@ -86,7 +86,8 @@ internal abstract class ScreenView : Grid
     /// <summary>A column that scrolls and reads again when it is pulled down, with lines no longer than a page's.</summary>
     protected static (Control Whole, StackPanel Content) Scrolled(Func<Task> refresh)
     {
-        var content = new StackPanel { MaxWidth = Sizes.Reading };
+        // With a background a finger hits it where nothing is drawn: a screen with nothing on it is pulled down too.
+        var content = new StackPanel { MaxWidth = Sizes.Reading, Background = Brushes.Transparent };
         var scroll = new ScrollViewer { Content = content, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
 
         // A finger touches what it sees. A long text that takes the focus under it would scroll itself into view, and the

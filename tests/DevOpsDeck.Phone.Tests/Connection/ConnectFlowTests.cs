@@ -26,12 +26,14 @@ public sealed class ConnectFlowTests
         await flow.CheckAsync($"  {Token}\n");
         Console.WriteLine(string.Join('\n', phone.Invented.Requests));
         await Assert.That(phone.Invented.Unanswered).IsEmpty();
-        await Assert.That(phone.Invented.Requests.Count).IsEqualTo(8);
+        await Assert.That(phone.Invented.Requests.Count).IsEqualTo(10);
         await Assert.That(flow.Step).IsEqualTo(ConnectStep.Ready);
         await Assert.That(flow.Report!.UserName).IsEqualTo("Alex Example");
         await Assert.That(flow.Report.Parts).IsEquivalentTo([
             new TokenPart("Pull requests and code", PartState.Works),
             new TokenPart("Work items and sprints", PartState.Works),
+            new TokenPart("Pipelines and approvals", PartState.Works),
+            new TokenPart("Failed tests of a run", PartState.Without, "Not in this token: they are not shown. Test Management: Read adds them."),
             new TokenPart("Pictures", PartState.Works)]);
 
         // Which project is the person's to say.
@@ -124,7 +126,27 @@ public sealed class ConnectFlowTests
         flow.Back();
         phone.Invented.Pretends = Pretend.NoPictures;
         await flow.CheckAsync(Token);
-        await Assert.That(flow.Report!.Parts.Skip(2).Select(p => p.State).Distinct()).IsEquivalentTo([PartState.Without]);
+        await Assert.That(flow.Report!.Parts.Single(p => p.Name == "Pictures").State).IsEqualTo(PartState.Without);
+    }
+
+    /// <summary>A token made before the app had pipelines connects as before, and is told what would add them.</summary>
+    [Test]
+    [Arguments(Pretend.NoPipelineScope)]
+    [Arguments(Pretend.NoPipelineAccess)]
+    public async Task A_token_without_pipelines_is_good_enough(Pretend pretend)
+    {
+        using var phone = new InventedApp();
+        await phone.App.StartAsync();
+        var flow = phone.App.Connecting!;
+        flow.UseAddress(InventedApp.Address + "/Sample%20Project");
+        phone.Invented.Pretends = pretend;
+        await flow.CheckAsync(Token);
+        await Assert.That(flow.Step).IsEqualTo(ConnectStep.Ready);
+        await Assert.That(flow.Report!.Parts.Single(p => p.Name == "Pipelines and approvals"))
+            .IsEqualTo(new TokenPart("Pipelines and approvals", PartState.Without, "Not in this token: they are not shown. Build: Read adds them."));
+        await Assert.That(flow.Report.Parts.Where(p => p.State == PartState.Missing)).IsEmpty();
+        flow.ChooseTeam(flow.Report.Teams[0]);
+        await Assert.That(flow.CanFinish).IsTrue();
     }
 
     [Test]

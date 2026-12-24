@@ -1,6 +1,7 @@
 using System.Globalization;
 using DevOpsDeck.App.Features.PullRequests;
 using DevOpsDeck.App.Shared.Design.Diff;
+using DevOpsDeck.App.Shared.Design.LogText;
 using DevOpsDeck.App.Shared.Design.Markdown;
 
 namespace DevOpsDeck.Phone.PullRequests;
@@ -16,7 +17,11 @@ public enum LineChange
 }
 
 /// <summary>A line of code: its number, whether it was added or removed, its text, its colours and the words that changed.</summary>
-public sealed record CodeRow(string Number, LineChange Change, string Text, IReadOnlyList<SyntaxToken> Tokens, IReadOnlyList<CharRange> Words) : FileRow;
+public sealed record CodeRow(string Number, LineChange Change, string Text, IReadOnlyList<SyntaxToken> Tokens, IReadOnlyList<CharRange> Words) : FileRow
+{
+    /// <summary>What a line of a log is (an error, a command), which gives its colour; plain for code.</summary>
+    public LogLineKind Log { get; init; }
+}
 
 /// <summary>Unchanged lines left out; <paramref name="Key"/> opens them.</summary>
 public sealed record GapRow(int Count, int Key) : FileRow;

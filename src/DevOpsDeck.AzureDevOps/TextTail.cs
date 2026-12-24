@@ -6,7 +6,7 @@ namespace DevOpsDeck.AzureDevOps;
 /// <param name="MaxLines">The most lines kept: the last ones.</param>
 /// <param name="MaxKeptBytes">The most bytes (UTF-8, a line break counted as one) the kept lines may take.</param>
 /// <param name="MaxLineChars">A longer line is cut to this many characters and ends with an ellipsis.</param>
-/// <param name="MaxDownloadBytes">Reading stops after this many bytes of the answer.</param>
+/// <param name="MaxDownloadBytes">Reading stops after this many bytes of the answer, also inside a line.</param>
 public sealed record TextTailLimits(int MaxLines, long MaxKeptBytes, int MaxLineChars, long MaxDownloadBytes)
 {
     /// <summary>Checks that every limit is positive.</summary>
@@ -50,16 +50,21 @@ public static class TextTailReader
         ArgumentNullException.ThrowIfNull(stream);
         ArgumentNullException.ThrowIfNull(limits);
         limits.Validated();
-        var counting = new CountingStream(stream);
+        var counting = new CappedStream(stream, limits.MaxDownloadBytes);
         using var reader = new StreamReader(counting, Encoding.UTF8, detectEncodingFromByteOrderMarks: true, bufferSize: 64 * 1024, leaveOpen: true);
         var kept = new Queue<(string Line, long Bytes, bool Cut)>();
         long keptBytes = 0;
         long total = 0;
         var cutKept = 0;
         var sawText = false;
-        var capped = false;
         while (await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false) is { } line)
         {
+            // The line the cap cut through is not a line of the text, unless it is all there is.
+            if (counting.IsCut && total > 0)
+            {
+                break;
+            }
+
             if (!sawText && line.AsSpan().TrimStart().Length > 0)
             {
                 sawText = true;
@@ -86,22 +91,19 @@ public static class TextTailReader
                 keptBytes -= dropped.Bytes;
                 cutKept -= dropped.Cut ? 1 : 0;
             }
-
-            if (counting.BytesRead >= limits.MaxDownloadBytes)
-            {
-                capped = true;
-                break;
-            }
         }
 
         var first = total - kept.Count + 1;
-        return new(new TextTail([.. kept.Select(k => k.Line)], first, total, capped, cutKept), false);
+        return new(new TextTail([.. kept.Select(k => k.Line)], first, total, counting.IsCut, cutKept), false);
     }
 
-    // Counts the bytes read through it, so the reader can stop at the download cap.
-    private sealed class CountingStream(Stream inner) : Stream
+    // Ends at the download cap, so that one endless line is not read whole either.
+    private sealed class CappedStream(Stream inner, long cap) : Stream
     {
-        public long BytesRead { get; private set; }
+        private long _read;
+
+        /// <summary>There was more after the cap. Known once the reader asked for it.</summary>
+        public bool IsCut { get; private set; }
 
         public override bool CanRead => true;
 
@@ -113,26 +115,44 @@ public static class TextTailReader
 
         public override long Position
         {
-            get => BytesRead;
+            get => _read;
             set => throw new NotSupportedException();
         }
 
         public override int Read(byte[] buffer, int offset, int count)
         {
-            var read = inner.Read(buffer, offset, count);
-            BytesRead += read;
-            return read;
+            if (count == 0 || IsCut)
+            {
+                return 0;
+            }
+
+            var left = cap - _read;
+            var read = inner.Read(buffer, offset, (int)Math.Clamp(left, 1, count));
+            return Counted(read, left);
         }
 
         public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
         {
-            var read = await inner.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
-            BytesRead += read;
-            return read;
+            if (buffer.IsEmpty || IsCut)
+            {
+                return 0;
+            }
+
+            var left = cap - _read;
+            var read = await inner.ReadAsync(buffer[..(int)Math.Clamp(left, 1, buffer.Length)], cancellationToken).ConfigureAwait(false);
+            return Counted(read, left);
         }
 
         public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
             ReadAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
+
+        // At the cap one byte more tells whether the text ends there.
+        private int Counted(int read, long left)
+        {
+            IsCut = left <= 0 && read > 0;
+            _read += IsCut ? 0 : read;
+            return IsCut ? 0 : read;
+        }
 
         public override void Flush()
         {

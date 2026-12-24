@@ -31,7 +31,7 @@ public sealed class PhoneLinks
     {
         var addresses = isShared ? LinkText.Shared(text) : LinkText.Tapped(text);
         var connection = _app.ConnectedTo;
-        if (addresses.Select(a => LinkScreens.For(a, connection)).FirstOrDefault(s => s is not null) is { } screen)
+        if (addresses.Select(a => LinkScreens.For(a, connection)).FirstOrDefault(s => s is not null && _app.Session?.IsRefused(s) != true) is { } screen)
         {
             if (connection is null)
             {

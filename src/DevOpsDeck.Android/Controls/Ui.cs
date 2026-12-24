@@ -188,7 +188,7 @@ internal static class Ui
     internal static Button Secondary(string text, Action run, string colour = "Text.Primary", string? icon = null)
     {
         var words = Text(text, colour: colour);
-        var button = Framed(icon is null ? words : Row(Sizes.Gap, Icon(icon, colour: "Text.Accent"), words), run, text);
+        var button = Framed(icon is null ? words : Beside(Icon(icon, colour: "Text.Accent"), words), run, text);
         button.BorderThickness = new Thickness(1);
         return button.Token(Button.BackgroundProperty, "Surface.Raised").Token(Button.BorderBrushProperty, "Border.Strong");
     }
@@ -403,6 +403,30 @@ internal static class Ui
             BorderThickness = new Thickness(1),
         }.Token(Border.BorderBrushProperty, chosen ? "Text.Accent" : "Border.Strong").Token(Border.BackgroundProperty, chosen ? "Surface.Selected" : "Surface.Panel");
         var button = Flat(shape, choose, chosen ? $"{text}, shown" : text);
+        button.Padding = new Thickness(0, Sizes.SmallGap);
+        return button;
+    }
+
+    /// <summary>How wide a word of the bar at the bottom is as the one shown, which is the widest it gets.</summary>
+    internal static double WidthInBar(string word) => new FormattedText(
+        word, English, FlowDirection.LeftToRight, new Typeface(FontFamily.Default, weight: FontWeight.SemiBold),
+        Application.Current!.TryGetResource(TextSize.InBar, null, out var size) && size is double points ? points : 13, Brushes.Black).Width;
+
+    /// <summary>A rounded choice of many: what is chosen, and a sheet with the others behind it.</summary>
+    internal static Control Opener(string text, string what, Action open)
+    {
+        // A long name is cut before the sign that says that there are others.
+        var name = Text(text, TextSize.Small, wrap: false);
+        var sign = Icon("Icon.ChevronDown", Sizes.SmallIcon);
+        DockPanel.SetDock(sign, Dock.Right);
+        var shape = new Border
+        {
+            Child = new DockPanel { HorizontalSpacing = Sizes.Gap, Children = { sign, name } },
+            Padding = new Thickness(Sizes.IconGap, 6),
+            CornerRadius = new CornerRadius(Sizes.Radius),
+            BorderThickness = new Thickness(1),
+        }.Token(Border.BorderBrushProperty, "Border.Strong").Token(Border.BackgroundProperty, "Surface.Panel");
+        var button = Flat(shape, open, $"{text}, choose {what}");
         button.Padding = new Thickness(0, Sizes.SmallGap);
         return button;
     }

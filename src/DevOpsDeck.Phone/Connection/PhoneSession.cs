@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net;
+using DevOpsDeck.App.Features.Pipelines;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Design.Markdown;
 using DevOpsDeck.AzureDevOps;
@@ -7,6 +8,7 @@ using DevOpsDeck.AzureDevOps.Auth;
 using DevOpsDeck.Phone.Code;
 using DevOpsDeck.Phone.Links;
 using DevOpsDeck.Phone.Lists;
+using DevOpsDeck.Phone.Pipelines;
 using DevOpsDeck.Phone.PullRequests;
 using DevOpsDeck.Phone.Requests;
 using DevOpsDeck.Phone.Search;
@@ -29,6 +31,8 @@ public sealed class PhoneSession : IDisposable
     private readonly Dictionary<CodeFolderScreen, FolderPage> _folders = [];
     private readonly Dictionary<CodeFileScreen, CodeFilePage> _files = [];
     private readonly Dictionary<Guid, BranchesPage> _branches = [];
+    private readonly Dictionary<int, RunPage> _runs = [];
+    private readonly Dictionary<LogScreen, LogPage> _logs = [];
     private SearchPage? _search;
 
     private PhoneSession(PhoneConnection saved, AdoOrganization organisation, string token, HttpMessageHandler network, ListStore store, TimeProvider time)
@@ -41,6 +45,8 @@ public sealed class PhoneSession : IDisposable
         Lists = new PhoneLists(_connection, store, time);
         Sprints = new SprintsPage(_connection, Lists, store, time);
         Code = new RepositoriesPage(_connection, Lists, store, time);
+        Pipelines = new PipelinesPage(_connection, store, time);
+        MyRuns = new MyRuns(_connection, Lists, Pipelines, store, time);
         Images = new OrganisationImages(http);
         Pictures = new PersonPictures(_connection);
     }
@@ -58,6 +64,12 @@ public sealed class PhoneSession : IDisposable
 
     /// <summary>The Code place.</summary>
     public RepositoriesPage Code { get; }
+
+    /// <summary>The Pipelines place.</summary>
+    public PipelinesPage Pipelines { get; }
+
+    /// <summary>What My work has of the pipelines.</summary>
+    public MyRuns MyRuns { get; }
 
     /// <summary>The pictures of descriptions and comments.</summary>
     public IMarkdownImages Images { get; }
@@ -111,6 +123,48 @@ public sealed class PhoneSession : IDisposable
 
         return page;
     }
+
+    /// <summary>The page of a run: the same one while it or a log of it is open.</summary>
+    public RunPage Run(int id)
+    {
+        if (!_runs.TryGetValue(id, out var page))
+        {
+            _runs[id] = page = new RunPage(id, _connection, Pipelines, MyRuns, Time);
+        }
+
+        return page;
+    }
+
+    /// <summary>The log of a step: the same page while it is open.</summary>
+    public LogPage Log(LogScreen screen)
+    {
+        ArgumentNullException.ThrowIfNull(screen);
+        if (!_logs.TryGetValue(screen, out var page))
+        {
+            _logs[screen] = page = new LogPage(screen, Run(screen.RunId), _connection, Time);
+        }
+
+        return page;
+    }
+
+    /// <summary>Reads what <paramref name="place"/>, My work or Pull requests, shows.</summary>
+    public async Task RefreshAsync(Place place, bool pulled)
+    {
+        // The pull requests first: they say which failed runs are of one that is open, without a request.
+        var lists = Lists.RefreshAsync(place, pulled);
+        if (place == Place.MyWork)
+        {
+            await Task.WhenAll(lists, MyRuns.RefreshAsync(pulled, lists));
+        }
+
+        await lists;
+    }
+
+    /// <summary>The screen would only say that the token does not read it, as far as is known: the browser shows it.</summary>
+    internal bool IsRefused(Screen screen) => screen is RunScreen && (Pipelines.IsRefused || MyRuns.IsRefused);
+
+    /// <summary>A run's page in the browser.</summary>
+    public Uri RunAddress(int id) => PipelineRunAddress.Url(_connection, id);
 
     /// <summary>The search: the same one, with its text, while its screen is open.</summary>
     public SearchPage Search() => _search ??= new SearchPage(_connection, Lists, Sprints, Code, ScreenFor, Time);
@@ -173,6 +227,18 @@ public sealed class PhoneSession : IDisposable
             _files.Remove(screen);
         }
 
+        foreach (var (screen, page) in _logs.Where(p => !screens.Contains(p.Key)).ToList())
+        {
+            page.Close();
+            _logs.Remove(screen);
+        }
+
+        foreach (var (id, page) in _runs.Where(p => !screens.Exists(s => s is RunScreen r && r.Id == p.Key || s is LogScreen l && l.RunId == p.Key)).ToList())
+        {
+            page.Close();
+            _runs.Remove(id);
+        }
+
         foreach (var (id, page) in _branches.Where(p => !screens.Exists(s => s is CodeFolderScreen f && f.Repository == p.Key)).ToList())
         {
             page.Close();
@@ -200,10 +266,15 @@ public sealed class PhoneSession : IDisposable
     }
 
     /// <summary>
-    /// The screen for a link in a text: a pull request, a work item, or a file or folder on a branch of this project, or null
+    /// The screen for a link in a text: a pull request, a work item, a pipeline run, or a file or folder on a branch of this project, or null
     /// for the browser. Whether a path is a file's is not in its address: the folder's screen finds out.
     /// </summary>
-    public Screen? ScreenFor(Uri link) => LinkScreens.For(link, Saved) is var screen && screen is CodeLinkScreen code ? Find(code) : screen;
+    public Screen? ScreenFor(Uri link) => LinkScreens.For(link, Saved) switch
+    {
+        CodeLinkScreen code => Find(code),
+        { } screen when IsRefused(screen) => null,
+        var screen => screen,
+    };
 
     /// <summary>The folder's screen for code that a link names; null while its repository is not known, or has no branch.</summary>
     internal CodeFolderScreen? Find(CodeLinkScreen link) =>
@@ -223,6 +294,18 @@ public sealed class PhoneSession : IDisposable
         Lists.Stop();
         Sprints.Stop();
         Code.Stop();
+        Pipelines.Stop();
+        MyRuns.Stop();
+        foreach (var page in _logs.Values)
+        {
+            page.Close();
+        }
+
+        foreach (var page in _runs.Values)
+        {
+            page.Close();
+        }
+
         foreach (var page in _folders.Values)
         {
             page.Close();
