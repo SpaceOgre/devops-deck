@@ -30,7 +30,8 @@ review checks the plain words with the setting off.
 
 ## Actions
 
-Every write to Azure DevOps goes through `Shared/Actions/ActionPipeline` (`AppServices.Actions`), one at a time:
+Every desktop write to Azure DevOps goes through `Shared/Actions/ActionPipeline` (`AppServices.Actions`), one at a time
+([phone](android-writing.md#the-send-step)):
 
 - A slice builds an `ActionRequest`: a title (a question), what it is about (`Subject`), one sentence on the
   consequence, the exact details that will be sent (method, URL and body), the confirm button's text, `IsDestructive` (a

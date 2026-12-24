@@ -197,7 +197,7 @@ internal sealed class Shell : Grid
             ShowTop();
         }
 
-        if (_app.Links.TakeWords() is { } words)
+        if ((_app.Links.TakeWords() ?? _app.TakeWords()) is { } words)
         {
             Notice(words);
         }
@@ -316,6 +316,8 @@ internal sealed class Shell : Grid
         SprintSheet => new SprintSheetView(this, session),
         SprintFilterSheet => new SprintFilterView(this, session),
         PullRequestScreen pr => new PullRequestView(this, session, pr.Id),
+        CommentScreen comment => new CommentView(this, session, comment),
+        WriteRefusedSheet => new WriteRefusedView(this),
         SettingsScreen => new SettingsView(this, _app, session),
         FileScreen changed => new FileView(this, session, changed),
         _ => throw new InvalidOperationException("A screen without a view."),

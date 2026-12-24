@@ -26,6 +26,13 @@ public enum WorkItemTab
     Discussion,
 }
 
+/// <summary>What a comment is on.</summary>
+public enum CommentOn
+{
+    WorkItem,
+    PullRequest,
+}
+
 /// <summary>
 /// A screen on the back stack, by what it shows: enough to show it again after Android stopped the app, and nothing of
 /// what was read (<see cref="Navigation.Save"/>).
@@ -47,6 +54,8 @@ public enum WorkItemTab
 [JsonDerivedType(typeof(RunScopeSheet), "runScope")]
 [JsonDerivedType(typeof(RunPipelineSheet), "runPipeline")]
 [JsonDerivedType(typeof(MyListScreen), "myList")]
+[JsonDerivedType(typeof(CommentScreen), "comment")]
+[JsonDerivedType(typeof(WriteRefusedSheet), "writeRefused")]
 public abstract record Screen
 {
     /// <summary>It comes up from the bottom over the screen under it, which stays in sight.</summary>
@@ -69,6 +78,20 @@ public sealed record FileScreen(int PullRequestId, string Path, int? ThreadId = 
 /// <param name="Id">The work item's number.</param>
 /// <param name="Tab">The tab shown.</param>
 public sealed record WorkItemScreen(int Id, WorkItemTab Tab = WorkItemTab.Overview) : Screen;
+
+/// <summary>
+/// Writing a comment. The text is not part of it: it is kept encrypted, apart (<see cref="Storage.KeptTexts"/>). Only a tap on
+/// the item's own screen opens it, never a link.
+/// </summary>
+/// <param name="On">What it is on.</param>
+/// <param name="Id">Its number.</param>
+public sealed record CommentScreen(CommentOn On, int Id) : Screen;
+
+/// <summary>Azure DevOps refused a write: what the token needs for one.</summary>
+public sealed record WriteRefusedSheet : Screen
+{
+    public override bool IsSheet => true;
+}
 
 /// <summary>
 /// Search. What was searched for is not part of it: that is never written anywhere.

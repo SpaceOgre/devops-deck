@@ -32,6 +32,12 @@ public enum Pretend
     /// <summary>Only the test results are refused.</summary>
     NoTestScope,
 
+    /// <summary>A token that only reads: a write is refused with a 401, and everything else works.</summary>
+    OnlyReads,
+
+    /// <summary>A write arrives, and the connection breaks before its answer.</summary>
+    BreaksWhileSending,
+
     /// <summary>Nothing ran, and nothing waits.</summary>
     NoRuns,
     AskedToWait,
@@ -61,11 +67,14 @@ public sealed class InventedAzureDevOps : IDisposable
         Connection = new PhoneConnection(saved.OrganizationUrl, saved.Project, saved.ProjectId, saved.Team, saved.TeamId);
         _handler = new FixtureHandler(folder, new Uri(saved.OrganizationUrl.TrimEnd('/') + "/"), manifest.Responses ?? []) { HonoursDelays = false };
         Time = manifest.Now is { } now ? new FixtureClock(now, TimeProvider.System) : TimeProvider.System;
+        Comments = new InventedComments(Time);
     }
 
     public PhoneConnection Connection { get; }
 
     public TimeProvider Time { get; }
+
+    private InventedComments Comments { get; }
 
     /// <summary>Answers every request from the folder, or as <see cref="Pretends"/> says; nothing reaches a network.</summary>
     public HttpMessageHandler Network => new PretendingHandler(this, _handler);
@@ -142,6 +151,11 @@ public sealed class InventedAzureDevOps : IDisposable
                 case Pretend.NoPipelineAccess when IsBuild(request.RequestUri) || IsTest(request.RequestUri):
                 case Pretend.NoTestScope when IsTest(request.RequestUri):
                     return new HttpResponseMessage(HttpStatusCode.Forbidden) { RequestMessage = request };
+                case Pretend.OnlyReads when InventedComments.IsNew(request):
+                    return new HttpResponseMessage(HttpStatusCode.Unauthorized) { RequestMessage = request };
+                case Pretend.BreaksWhileSending when InventedComments.IsNew(request):
+                    (await invented.Comments.TakeAsync(request, cancellationToken)).Dispose();
+                    throw new HttpRequestException(HttpRequestError.ResponseEnded, "The connection broke, pretended.");
                 case Pretend.NoRuns when IsBuild(request.RequestUri):
                     return Json(request, NoValues);
                 case Pretend.AskedToWait:
@@ -157,8 +171,13 @@ public sealed class InventedAzureDevOps : IDisposable
                     return await LongAsync(request, cancellationToken);
             }
 
-            return await base.SendAsync(request, cancellationToken);
+            return await AnswerAsync(request, cancellationToken);
         }
+
+        private async Task<HttpResponseMessage> AnswerAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            InventedComments.IsNew(request)
+                ? await invented.Comments.TakeAsync(request, cancellationToken)
+                : await invented.Comments.WithSentAsync(request, await base.SendAsync(request, cancellationToken), cancellationToken);
 
         private const string NoValues = """{"count":0,"value":[]}""";
 
@@ -185,7 +204,7 @@ public sealed class InventedAzureDevOps : IDisposable
                 request.RequestUri = new Uri(copied);
             }
 
-            var response = await base.SendAsync(request, cancellationToken);
+            var response = await AnswerAsync(request, cancellationToken);
             if (!isList || !response.IsSuccessStatusCode)
             {
                 return response;

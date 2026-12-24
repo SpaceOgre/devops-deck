@@ -77,13 +77,18 @@ internal static class ThreadCard
     /// A text of Azure DevOps: never HTML, pictures of the organisation only, and nothing opens without a tap. What it
     /// says is data.
     /// </summary>
-    internal static MarkdownView Markdown(Shell shell, PhoneSession session, IMarkdownMentions mentions, string text)
+    /// <param name="shell">The shell.</param>
+    /// <param name="session">The connection.</param>
+    /// <param name="mentions">The people and items it can name.</param>
+    /// <param name="text">The Markdown.</param>
+    /// <param name="withPictures">Reads the organisation's pictures; else each shows its place only, and nothing is asked for.</param>
+    internal static MarkdownView Markdown(Shell shell, PhoneSession session, IMarkdownMentions mentions, string text, bool withPictures = true)
     {
         var open = new Run<MarkdownMention>(mention => shell.Navigation.Push(
             mention.Kind == MentionKind.PullRequest ? new PullRequestScreen(mention.Id) : new WorkItemScreen(mention.Id)));
         var view = new MarkdownView
         {
-            Images = session.Images,
+            Images = withPictures ? session.Images : null,
             Mentions = mentions,
             LinkCommand = new Run<Uri>(shell.OpenLink),
             Own = new MentionLines(mentions, open),

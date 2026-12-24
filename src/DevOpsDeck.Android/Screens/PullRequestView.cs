@@ -20,6 +20,7 @@ internal sealed class PullRequestView : ScreenView
     private readonly PullRequestPage _page;
     private readonly Border _header = new();
     private readonly StackPanel _body;
+    private readonly Border _footer = new();
     private readonly StackPanel _tab = new();
     private readonly TextBlock _updated = Ui.Small(string.Empty);
     private PullRequestScreen _screen;
@@ -34,6 +35,7 @@ internal sealed class PullRequestView : ScreenView
         var (whole, body) = Scrolled(_page.RefreshAsync);
         _body = body;
         Children.Add(whole.At(row: 1));
+        Children.Add(_footer.At(row: 2));
         _page.Changed += Draw;
     }
 
@@ -96,6 +98,12 @@ internal sealed class PullRequestView : ScreenView
         }
 
         Fill(_body, parts);
+
+        // Nothing is written to one that is completed or abandoned; a text that was begun stays in reach.
+        var comment = new CommentScreen(CommentOn.PullRequest, _page.Id);
+        _footer.Child = _session.CommentEntry(comment, _screen.Tab == PullRequestTab.Comments) is { } entry
+            ? Part("comment", [entry], () => CommentField.Build(_shell, comment, entry))
+            : null;
     }
 
     private Control Facts(PullRequestSnapshot? pr)
