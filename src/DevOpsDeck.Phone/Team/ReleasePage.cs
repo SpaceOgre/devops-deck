@@ -5,6 +5,7 @@ using DevOpsDeck.App.Shared.Design;
 using DevOpsDeck.App.Shared.Lists;
 using DevOpsDeck.App.Shared.Panes;
 using DevOpsDeck.Phone.Lists;
+using DevOpsDeck.Phone.WorkItems;
 
 namespace DevOpsDeck.Phone.Team;
 
@@ -146,6 +147,9 @@ public sealed class ReleasePage
     /// <summary>Reads all of it again (pulled down).</summary>
     public Task RefreshAsync() => _turn.Start(pulled: true);
 
+    /// <summary>The state of a work item was changed: to what, or null when that is not known.</summary>
+    internal void Outdate(ChangedState? now) => Contents.Outdate(now is null ? null : now.In);
+
     internal void Close()
     {
         _isClosed = true;
@@ -204,14 +208,15 @@ public sealed class ReleasePage
                 await _releases.KnowLevelsAsync(CancellationToken.None);
             }
 
-            if (pulled || Contents.IsDue && (Contents.Value is null || Contents.Trouble is not null || !range.IsFixed)
+            var isOutdated = Contents.IsOutdated;
+            if (pulled || Contents.IsDue && (isOutdated || Contents.Value is null || Contents.Trouble is not null || !range.IsFixed)
                 || Contents.Value is { } shown && _releases.Contents.IsOutdated(shown))
             {
                 _contentsOf = range.Key;
                 await Contents.RunAsync(async ct =>
                 {
                     await _releases.KnowLevelsAsync(ct);
-                    return await _releases.Contents.RunAsync(data, range, ct, again: pulled);
+                    return await _releases.Contents.RunAsync(data, range, ct, again: pulled || isOutdated);
                 });
             }
         }

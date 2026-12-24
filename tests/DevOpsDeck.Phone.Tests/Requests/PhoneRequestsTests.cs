@@ -75,7 +75,9 @@ public sealed class PhoneRequestsTests
         "WorkItem.GetString",
         "WorkItemsClient.CommentBody",
         "WorkItemsClient.CommentsPath",
+        "WorkItemsClient.StatePatch",
         "WorkItemsClient.WiqlLiteral",
+        "WorkItemsClient.WorkItemPath",
     ];
 
     /// <summary>What a request and an answer are made of: nothing here sends.</summary>
@@ -102,13 +104,14 @@ public sealed class PhoneRequestsTests
         await Assert.That(Writes().Except(called)).IsEmpty();
     }
 
-    /// <summary>A third write is a decision, not a line somebody adds.</summary>
+    /// <summary>A fourth write is a decision, not a line somebody adds.</summary>
     [Test]
-    public async Task There_are_exactly_two_writes() =>
-        await Assert.That(PhoneWrites.All.Select(w => $"{w.Request.Client} {w.Request.Method} {w.Request.Path}?{w.Query}")).IsEquivalentTo(
+    public async Task There_are_exactly_three_writes() =>
+        await Assert.That(PhoneWrites.All.Select(w => $"{w.Request.Client} {w.Request.Method} {w.Request.Path}?{w.Query} {w.MediaType}")).IsEquivalentTo(
         [
-            "WorkItemsClient.AddCommentAsync POST {name}/_apis/wit/workItems/{n}/comments?format=markdown&api-version=7.2-preview.4",
-            "GitClient.CreateThreadAsync POST {name}/_apis/git/repositories/{id}/pullRequests/{n}/threads?api-version=7.1",
+            "WorkItemsClient.AddCommentAsync POST {name}/_apis/wit/workItems/{n}/comments?format=markdown&api-version=7.2-preview.4 application/json",
+            "GitClient.CreateThreadAsync POST {name}/_apis/git/repositories/{id}/pullRequests/{n}/threads?api-version=7.1 application/json",
+            "WorkItemsClient.UpdateAsync PATCH _apis/wit/workitems/{n}?api-version=7.1 application/json-patch+json",
         ]);
 
     /// <summary>One class sends the writes and allows them: nothing else in the app names either.</summary>
@@ -140,6 +143,19 @@ public sealed class PhoneRequestsTests
         // The screen to write on is opened by the screens, never by a link or a start; only a saved stack brings it back.
         var makers = CallersIn(typeof(PhoneRequests).Assembly.Location, ["CommentScreen..ctor"]).Select(c => c.Caller).Distinct();
         await Assert.That(makers.Except(["CommentScreen", "NavigationJsonContext"])).IsEmpty();
+    }
+
+    /// <summary>The same for a state: the screens tap and confirm, and the app without screens does neither.</summary>
+    [Test]
+    public async Task Nothing_changes_a_state_by_itself()
+    {
+        var phone = typeof(PhoneRequests).Assembly.Location;
+        await Assert.That(CallersIn(phone, ["SendStep.ChangeStateAsync"]).Select(c => c.Caller)).IsEquivalentTo(["StateChanges"]);
+        await Assert.That(CallersIn(phone, ["StateChanges.TapAsync", "StateChanges.ConfirmAsync"])).IsEmpty();
+
+        // Both send in one way, and nothing else of the class does.
+        await Assert.That(CallersIn(phone, ["StateChanges.SendAsync"])).IsEquivalentTo([("StateChanges", "StateChanges.SendAsync"), ("StateChanges", "StateChanges.SendAsync")]);
+        await Assert.That(CallersIn(phone, ["StateSheet..ctor"]).Select(c => c.Caller).Distinct().Except(["StateSheet", "NavigationJsonContext"])).IsEmpty();
     }
 
     [Test]

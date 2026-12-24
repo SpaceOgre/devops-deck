@@ -3,6 +3,7 @@ using DevOpsDeck.App.Features.PullRequests;
 using DevOpsDeck.App.Features.WorkItems;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Sync;
+using DevOpsDeck.Phone.WorkItems;
 
 namespace DevOpsDeck.Phone.Lists;
 
@@ -121,6 +122,9 @@ public sealed class PhoneLists
     /// <summary>A pull request's row, also one the phone kept from before.</summary>
     public PullRequestRow? Row(int id) => (ToReview.Value ?? []).Concat(Created.Value ?? []).FirstOrDefault(r => r.Id == id);
 
+    /// <summary>The state of a work item was changed: to what, or null when that is not known.</summary>
+    internal void Outdate(ChangedState? now) => WorkItems.Outdate(now is null ? null : now.InMine);
+
     internal void Stop()
     {
         ToReview.Stop();
@@ -169,7 +173,7 @@ public sealed class PhoneLists
             return running;
         }
 
-        return pulled || list.IsDueOnMyWork ? _reading[list] = RunAsync() : Task.FromResult(false);
+        return pulled || list.IsDueOrStored ? _reading[list] = RunAsync() : Task.FromResult(false);
 
         async Task<bool> RunAsync()
         {

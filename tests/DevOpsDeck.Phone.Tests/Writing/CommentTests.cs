@@ -132,7 +132,7 @@ public sealed class CommentTests
     {
         foreach (var screen in new[] { _onItem, _onPullRequest })
         {
-            var wire = new Wire { Answer = _ => Answered(status) };
+            var wire = new Wire { Answer = _ => Wire.Answered(status) };
             using var phone = await OpenAsync(wire, screen);
             var page = await WriteAsync(phone, screen);
             await page.SendAsync();
@@ -177,7 +177,7 @@ public sealed class CommentTests
             {
                 Answer = _ =>
                 {
-                    var answer = Answered(503);
+                    var answer = Wire.Answered(503);
                     answer.Headers.RetryAfter = new(TimeSpan.FromMilliseconds(1));
                     return answer;
                 },
@@ -234,7 +234,7 @@ public sealed class CommentTests
     [Test]
     public async Task A_token_that_works_nowhere_asks_for_a_new_one()
     {
-        var wire = new Wire { Answer = _ => Answered(401) };
+        var wire = new Wire { Answer = _ => Wire.Answered(401) };
         using var phone = await OpenAsync(wire, _onPullRequest);
         var page = await WriteAsync(phone, _onPullRequest);
         phone.Invented.Pretends = Pretend.TokenExpired;
@@ -292,7 +292,7 @@ public sealed class CommentTests
     public async Task Closing_the_screen_does_not_stop_it(bool isTaken)
     {
         var answer = new TaskCompletionSource();
-        var wire = new Wire { Until = answer.Task, Answer = isTaken ? null : _ => Answered(403) };
+        var wire = new Wire { Until = answer.Task, Answer = isTaken ? null : _ => Wire.Answered(403) };
         using var phone = await OpenAsync(wire, _onItem);
         var sending = (await WriteAsync(phone, _onItem)).SendAsync();
         phone.App.Back();
@@ -336,7 +336,7 @@ public sealed class CommentTests
     [Arguments(false)]
     public async Task A_later_try_that_was_not_sent_leaves_the_first_in_doubt(bool isOnTop)
     {
-        var wire = new Wire { Answer = _ => Answered(500) };
+        var wire = new Wire { Answer = _ => Wire.Answered(500) };
         using var phone = await OpenAsync(wire, _onPullRequest);
         var page = await WriteAsync(phone, _onPullRequest);
         await page.SendAsync();
@@ -369,7 +369,7 @@ public sealed class CommentTests
     [Test]
     public async Task Saying_that_it_is_there_removes_the_text_and_sends_nothing()
     {
-        var wire = new Wire { Answer = _ => Answered(500) };
+        var wire = new Wire { Answer = _ => Wire.Answered(500) };
         using var phone = await OpenAsync(wire, _onItem);
         var page = await WriteAsync(phone, _onItem);
         await page.SendAsync();
@@ -388,7 +388,7 @@ public sealed class CommentTests
         var wire = new Wire();
         using var phone = await OpenAsync(wire, _onItem);
         var page = await WriteAsync(phone, _onItem);
-        wire.OnRead = ("workitemsbatch", () => Task.FromResult(Answered(500)));
+        wire.OnRead = ("workitemsbatch", () => Task.FromResult(Wire.Answered(500)));
         await page.SendAsync();
         await Assert.That(wire.Written).IsEmpty();
         await Assert.That(page.NotSent).IsEqualTo(new SendResult(SendOutcome.NotSent, "Azure DevOps could not say which project it is in, and the app asks that first. Try again."));
@@ -405,7 +405,7 @@ public sealed class CommentTests
         var page = await WriteAsync(phone, _onItem);
         var discussion = phone.App.Session!.WorkItem(4101).Discussion;
         await Assert.That(discussion.Trouble).IsNull();
-        wire.OnRead = ("/comments?", () => Task.FromResult(Answered(500)));
+        wire.OnRead = ("/comments?", () => Task.FromResult(Wire.Answered(500)));
         await page.SendAsync();
         await Assert.That(discussion.Trouble).IsNotNull();
         await Assert.That(page.Text).IsEmpty();
@@ -511,7 +511,7 @@ public sealed class CommentTests
     {
         foreach (var screen in new[] { _onItem, _onPullRequest })
         {
-            var wire = new Wire { Answer = _ => Answered(500) };
+            var wire = new Wire { Answer = _ => Wire.Answered(500) };
             using var phone = await OpenAsync(wire, screen);
             var page = await WriteAsync(phone, screen);
             await page.SendAsync();
@@ -525,7 +525,7 @@ public sealed class CommentTests
                 ? new WorkItemScreen(4101) { Tab = WorkItemTab.Discussion }
                 : new PullRequestScreen(4821) { Tab = PullRequestTab.Comments, AllThreads = true });
             await Assert.That(session.CommentEntry(screen, isOnComments: true)!.Looking).IsEqualTo("Reading the comments again. Yours may not be in the list yet.");
-            answer.SetResult(Answered(500));
+            answer.SetResult(Wire.Answered(500));
             await looking;
             await Assert.That(session.CommentEntry(screen, isOnComments: true)!.Looking).IsEqualTo("The comments could not be read, so it is not known whether yours is there.");
             wire.OnRead = null;
@@ -672,99 +672,5 @@ public sealed class CommentTests
 
     private static string? Kept(PhoneApp app, CommentScreen screen) => app.Session!.Comment(screen).Text is { Length: > 0 } text ? text : null;
 
-    private static HttpResponseMessage Answered(int status)
-    {
-        var answer = new HttpResponseMessage((HttpStatusCode)status)
-        {
-            Content = status == 203
-                ? new StringContent("<html>sign in</html>", Encoding.UTF8, "text/html")
-                : new StringContent("""{"message":"a server's own words"}""", Encoding.UTF8, "application/json"),
-        };
-        if (status == 302)
-        {
-            answer.Headers.Location = new Uri("https://elsewhere.example.com/");
-        }
-
-        return answer;
-    }
-
     private static string Json(string text) => System.Text.Json.JsonSerializer.Serialize(text);
-
-    /// <summary>What goes over the invented network: each write is noted, waits and is answered as told.</summary>
-    private sealed class Wire
-    {
-        private readonly List<string> _written = [];
-        private readonly List<string> _read = [];
-        private readonly TaskCompletionSource _arrived = new();
-
-        internal Func<HttpRequestMessage, HttpResponseMessage>? Answer { get; set; }
-
-        /// <summary>The answer to a read whose address has this in it, instead of the invented one.</summary>
-        internal (string Part, Func<Task<HttpResponseMessage>> Answer)? OnRead { get; set; }
-
-        internal Task Until { get; set; } = Task.CompletedTask;
-
-        /// <summary>The pull request is completed from now on.</summary>
-        internal bool IsCompleted { get; set; }
-
-        /// <summary>The project that every work item is in from now on.</summary>
-        internal string? Project { get; set; }
-
-        internal List<string> Written => _written;
-
-        internal List<string> Read => _read;
-
-        /// <summary>The first write has come.</summary>
-        internal Task Arrived => _arrived.Task;
-
-        internal void Clear() => _read.Clear();
-
-        internal HttpMessageHandler Around(HttpMessageHandler inner) => new Handler(this, inner);
-
-        private sealed class Handler(Wire wire, HttpMessageHandler inner) : DelegatingHandler(inner)
-        {
-            protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-            {
-                var path = request.RequestUri!.PathAndQuery;
-                if (request.Method == HttpMethod.Post && (path.Contains("/comments?", StringComparison.Ordinal) || path.Contains("/threads?", StringComparison.Ordinal)))
-                {
-                    var body = await request.Content!.ReadAsStringAsync(cancellationToken);
-                    wire._written.Add($"{request.Method} {path} {body}");
-                    _ = wire._arrived.TrySetResult();
-                    await wire.Until.WaitAsync(cancellationToken);
-                    if (wire.Answer is { } answer)
-                    {
-                        return answer(request);
-                    }
-                }
-                else
-                {
-                    lock (wire._read)
-                    {
-                        wire._read.Add(path);
-                    }
-
-                    if (wire.OnRead is { } other && path.Contains(other.Part, StringComparison.OrdinalIgnoreCase))
-                    {
-                        return await other.Answer();
-                    }
-                }
-
-                var response = await base.SendAsync(request, cancellationToken);
-                if (wire.IsCompleted && response.Content.Headers.ContentType?.MediaType == "application/json")
-                {
-                    var text = await response.Content.ReadAsStringAsync(cancellationToken);
-                    response.Content = new StringContent(System.Text.RegularExpressions.Regex.Replace(text, "\"status\":\\s*\"active\"", "\"status\":\"completed\""), Encoding.UTF8, "application/json");
-                }
-
-                if (wire.Project is { } project && response.Content.Headers.ContentType?.MediaType == "application/json")
-                {
-                    var text = await response.Content.ReadAsStringAsync(cancellationToken);
-                    response.Content = new StringContent(System.Text.RegularExpressions.Regex.Replace(text, "\"System.TeamProject\":\\s*\"[^\"]*\"", $"\"System.TeamProject\":\"{project}\""), Encoding.UTF8, "application/json");
-                }
-
-                return response;
-            }
-        }
-    }
 }
