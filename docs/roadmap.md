@@ -5,23 +5,16 @@ What is planned, in rough order. It is a direction and not a promise, and it has
 
 ## Now
 
-- **New detail pages** for pull requests, work items, approvals, runs and releases: what needs attention first, and one row
-  of buttons.
+- **Works for any project**: the last places where the app takes one way of working for granted, such as the phases of a sprint
+  and how a pull request is merged without a team profile.
 
 ## Next
 
-- **Fewer requests** to Azure DevOps for the same pages.
-- **Works for any project.** Story types, states, estimates and backlog levels come from the project's own process, and
-  environments from the team profile. Without them a page shows less, never something wrong.
 - **Several projects at once**, with My work over all of them. One organisation at a time.
 
 ## After that
 
-- **Edit a work item**: title, description, acceptance criteria and who has it.
 - **A friendlier Deployments page**: each app as a row of environments, in the order a version travels.
-- **Open a side tab in the main area**, and come back to the same place.
-- **Works with limited access.** Someone who only follows work items sees no empty blocks and no errors for the rest.
-- **The Android app**: code.
 - **Help pages** for everything new.
 
 ## Later
