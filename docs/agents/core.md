@@ -9,10 +9,12 @@ package.
 
 ## What belongs in Core
 
-- **Loaders** (`LoadPullRequests`, `LoadWorkItems`, `LoadBacklog`, `LoadFileDiff`, ...) and the **models** they give.
-- **Rules**: plain functions over those models (`PullRequestRules`, `WorkItemRules`, `SprintPhaseRules`, ...).
+- **Loaders** (`LoadPullRequests`, `LoadWorkItems`, `LoadBacklog`, `LoadFileDiff`, `LoadPipelineRuns`, `LoadApprovals`,
+  `LoadJobLog`, ...) and the **models** they give.
+- **Rules**: plain functions over those models (`PullRequestRules`, `WorkItemRules`, `SprintPhaseRules`, `PipelineRunRules`,
+  `ApprovalRules`, `RunTestRules`, ...).
 - **What they stand on**: sync and the snapshot store, the active connection, profiles, people, item addresses, times, the
-  log's interface, the secret store's interface, the diff model, the find box's search (`TextSearch`), the code search and the
+  log's interface, the secret store's interface, the token's scopes, the diff model, a log for showing (`LogText/`), the find box's search (`TextSearch`), the code search and the
   address of a file it found (`SearchCode`, `SearchAddresses`).
 - **Markdown's rules**: the parser's pipeline, HTML to Markdown, links, mentions, details, code colours by scope. What draws
   it stays in the app.
@@ -26,7 +28,8 @@ package.
 - The shell, the panes, settings, notifications, local checkouts and Send to Claude.
 - Code for one operating system: `WindowsCredentialStore`, `MacKeychainStore` and `SecretStores` (which picks one),
   `PowerStatus`, the notifications' interop.
-- The pages the phone app does not have: Deployments, Releases, Pipelines, Merge queue.
+- The pages the phone app does not have: Deployments, Releases, Merge queue. Of Pipelines, what only the desktop does:
+  Run new, rerun, cancel, answering an approval, the filters, the list of pipelines and the coverage tree.
 
 ## Rules
 
@@ -46,7 +49,7 @@ package.
 1. Find what it uses that is in the app. Often it is one small type that shares a file with something bigger: give that type
    a file of its own and move only that (`ActionAvailability`, `EnvironmentTone`, `WorkItemGitLinks`).
 2. If it calls a function in an action or view model file, move the function to a rules class in Core and let the old place
-   call it (`PullRequestAddress`, `PullRequestRules.IsWaitingFor`, `LoadBacklog.ChildrenWiql`).
+   call it (`PullRequestAddress`, `PipelineRunAddress`, `PullRequestRules.IsWaitingFor`, `LoadBacklog.ChildrenWiql`).
 3. `git mv` it to the same folder under `src/DevOpsDeck.Core`, in a commit without edits to the file.
 
 Do not move a whole slice, or add an interface, to free one file.
@@ -62,4 +65,6 @@ What the phone app's next steps may need, and the cut to make then. None of thes
 | `PullRequestLists`, `AllPullRequestLists`, `AbandonedPullRequestLists` | They hold `PullRequestRowViewModel`s | None: the phone app has its own (`PhoneLists`), over `LoadPullRequests`. If the two become the same, split the sources from the rows. |
 | `WorkItemLists`, `TeamWorkItemLists`, `BacklogLists` | The first two implement `IWorkItemDetailHost`, which names the side pane's `IItemOpener`; `BacklogLists` stays with them | Take `IWorkItemDetailHost` off the lists and give the panel a small adapter in the app; the lists then hold only snapshots. |
 | `WorkItemChildren` | It first looks in the running `WorkItemLists` and `TeamWorkItemLists` | Move it after those lists, or let the caller pass the rows it already has. |
+| `PipelineRunLists`, `ProjectPipelineRunLists`, `ApprovalLists`, `ApprovalRounds` | They poll, hold rows and share reads with the deploy targets | None: a list of the phone's own over the loaders. `LoadPipelineRuns` takes the pull requests a caller already holds as `held`. |
+| `StageRow`, `JobRow`, `RunAttention` | Rows of the run pane: they name its item links, its box and its actions | A stage's words are `PipelineRunRules`, `ApproverRow` and `RunFailure`, in Core. If the phone needs the box, split `RunAttention`'s causes from `PaneAttention`. |
 | The design system: tokens, themes, icons, `MarkdownView` | Avalonia, with 13 `avares://DevOpsDeck/` addresses and tests that read its files by path. The phone app links the files it needs (`Tokens.axaml`, `Icons.axaml`, `Markdown/`, `MarkdownView`, `MarkdownDetails`, `LinkButton`; the list is in `DevOpsDeck.Android.csproj`) and has stand-ins for `MentionChip` and `PersonMention` | A project of its own, `DevOpsDeck.Design`, with the assembly name in every one of those addresses, the tests' paths and `InternalsVisibleTo` changed with it. First cut `MentionChip` and `PersonMention` loose from the person card and the panes. `ListKeyboard`, `ListSelection` and the pane controls stay: they need the panes. |

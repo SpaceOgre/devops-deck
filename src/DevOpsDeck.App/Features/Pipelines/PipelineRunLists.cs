@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using DevOpsDeck.App.Features.PullRequests;
 using DevOpsDeck.App.Shared.Access;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Lists;
@@ -31,10 +32,12 @@ public sealed partial class PipelineRunLists : ConnectionList<PipelineRunList>, 
     }
 
     protected override Task<PipelineRunList> LoadAsync(CancellationToken cancellationToken) =>
-        LoadPipelineRuns.RunAsync(Connection, Value, _notificationRuns, Time, cancellationToken, _readDays = Days, IsHidden);
+        LoadPipelineRuns.RunAsync(Connection, Value, _notificationRuns, Time, cancellationToken, _readDays = Days, IsHidden, Held);
 
     protected override async Task<PipelineRunList> LoadWhileHiddenAsync(CancellationToken cancellationToken) =>
-        _notificationRuns = await LoadPipelineRuns.ForNotificationsAsync(Connection, _notificationRuns, Value, Time, cancellationToken, IsHidden);
+        _notificationRuns = await LoadPipelineRuns.ForNotificationsAsync(Connection, _notificationRuns, Value, Time, cancellationToken, IsHidden, Held);
+
+    private (PullRequestSnapshot Pull, DateTimeOffset ReadAt)? Held(int id) => PullRequestLists.Held(Connection, id);
 
     /// <summary>Raised once a refresh is applied to both groups: the moment to keep a selection.</summary>
     public event EventHandler? RowsChanged;

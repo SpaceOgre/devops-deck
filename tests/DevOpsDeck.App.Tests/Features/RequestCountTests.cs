@@ -300,7 +300,7 @@ public class RequestCountTests
         var connection = fixtures.Connection;
 
         // Under the download cap (32 MB) a log is one read; only a longer one adds the list of logs and a ranged read.
-        var tail = await connection.Builds.GetLogTailAsync(connection.Project, 9117, 23, JobLogViewModel.Limits);
+        var tail = await connection.Builds.GetLogTailAsync(connection.Project, 9117, 23, LoadJobLog.Limits);
 
         await Assert.That(tail.TotalLines).IsEqualTo(50_033);
         await Assert.That(fixtures.Requests.Count).IsEqualTo(1);

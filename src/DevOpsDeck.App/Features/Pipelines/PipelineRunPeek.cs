@@ -29,6 +29,6 @@ public static class PipelineRunPeek
             null,
             row.StateText.Length > 0 ? row.StateText : null,
             row.Status,
-            OpenPipelineRunInBrowser.Url(connection, snapshot));
+            PipelineRunAddress.Url(connection, snapshot));
     }
 }

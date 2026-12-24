@@ -475,7 +475,7 @@ public sealed partial class ProjectPipelineRunPanel : ObservableObject, IPipelin
     /// <summary>The pipelines Run new may queue from the palette: those the page knows, less the profile's deploy pipelines.</summary>
     public IReadOnlyList<PipelineDefinition> RunnablePipelines()
     {
-        var deploy = RunPipelineRules.DeployPipelines(Connection.Profile.Deployments);
+        var deploy = DeployPipelines.Of(Connection.Profile.Deployments);
         return [.. KnownPipelines().Where(p => !deploy.Contains(p.Id))];
     }
 

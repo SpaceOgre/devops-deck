@@ -203,7 +203,7 @@ public static partial class PipelineRunRules
                 : (shown ?? RunningJob(stage)?.Name) is { } running ? (running, BadgeTone.Running) : (string.Empty, BadgeTone.Neutral);
         }
 
-        return stage.StoppedBy is { } check ? (RunAttention.StoppedText(shown, check), stage.IsRejected ? BadgeTone.Neutral : BadgeTone.Waiting)
+        return stage.StoppedBy is { } check ? (RunFailure.StoppedText(shown, check), stage.IsRejected ? BadgeTone.Neutral : BadgeTone.Waiting)
             : (shown ?? FirstFailedJob(stage)) is { } failed ? (failed, BadgeTone.Failed)
             : (string.Empty, BadgeTone.Neutral);
     }
