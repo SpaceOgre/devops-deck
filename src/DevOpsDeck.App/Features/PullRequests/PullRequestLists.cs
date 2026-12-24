@@ -171,7 +171,12 @@ public sealed partial class PullRequestLists : ObservableObject, ISharedSources,
 
         if (ReviewingSource.IsRefreshing)
         {
-            _reviewingWritten.Add(id, row is { Group: not PullRequestGroup.CreatedByMe } ? row : null);
+            // Active and in no group: it may be mine to review through a team, which only the list's answer says.
+            if (row is not null || read.Details.Snapshot.State != PullRequestState.Active)
+            {
+                _reviewingWritten.Add(id, row is { Group: not PullRequestGroup.CreatedByMe } ? row : null);
+            }
+
             ReviewingSource.RefreshNow();
         }
     }

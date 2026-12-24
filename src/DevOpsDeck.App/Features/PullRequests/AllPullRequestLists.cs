@@ -56,19 +56,20 @@ public sealed partial class AllPullRequestLists : ConnectionList<PullRequestList
 
     /// <summary>
     /// Shows a pull request just read by id in its row, when the list has one; one that is closed leaves it. A refresh on its
-    /// way leaves that row alone and is followed by another, as in <see cref="PullRequestLists"/>.
+    /// way leaves that row alone and is followed by another, as in <see cref="PullRequestLists"/>, also when the list does not have
+    /// the pull request yet.
     /// </summary>
     internal void Show(PullRequestById read, IReadOnlyList<string>? tags)
     {
         var id = read.PullRequest.PullRequestId;
-        if (Rows.FirstOrDefault(r => r.Id == id) is not { } held)
+        var held = Rows.FirstOrDefault(r => r.Id == id);
+        var row = read.Details.Snapshot.State == PullRequestState.Active ? read.RowIn(PullRequestGroup.AllActive, held?.Snapshot, tags) : null;
+        if (held is not null)
         {
-            return;
+            PullRequestRows.Put(Rows, id, row, Now);
+            RowsChanged?.Invoke(this, EventArgs.Empty);
         }
 
-        var row = read.Details.Snapshot.State == PullRequestState.Active ? read.RowIn(PullRequestGroup.AllActive, held.Snapshot, tags) : null;
-        PullRequestRows.Put(Rows, id, row, Now);
-        RowsChanged?.Invoke(this, EventArgs.Empty);
         if (IsRefreshing)
         {
             _written.Add(id, row);
