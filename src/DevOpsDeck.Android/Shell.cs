@@ -34,7 +34,7 @@ internal sealed class Shell : Grid
     private readonly Border _placesBar;
     private readonly TextBlock _notice = Ui.Text(string.Empty);
     private readonly Border _noticeBox;
-    private readonly DispatcherTimer _noticeTimer = new() { Interval = TimeSpan.FromSeconds(3) };
+    private readonly DispatcherTimer _noticeTimer = new();
     private readonly List<ScreenView?> _views = [];
 
     // Over the screens, which wait under it: the lock, or connecting.
@@ -88,9 +88,10 @@ internal sealed class Shell : Grid
 
     private static AvaloniaProperty TextElementFont => Avalonia.Controls.Documents.TextElement.FontFamilyProperty;
 
-    /// <summary>One line at the bottom for a few seconds.</summary>
+    /// <summary>One line at the bottom for a few seconds, longer for more words.</summary>
     internal void Notice(string text)
     {
+        _noticeTimer.Interval = TimeSpan.FromSeconds(text.Length > 40 ? 6 : 3);
         _notice.Text = text;
         _noticeBox.IsVisible = true;
         _noticeTimer.Stop();
@@ -101,7 +102,16 @@ internal sealed class Shell : Grid
     {
         if (MainActivity.Current?.OpenInBrowser(address) != true)
         {
-            Notice("This phone has no browser for that link.");
+            Notice(Phone.Links.LinkWords.NoBrowser);
+        }
+    }
+
+    /// <summary>The arrow over an item, which does what Android's back does: over a link that started the app it leaves to where the link was.</summary>
+    internal void Back()
+    {
+        if (!Navigation.Back())
+        {
+            MainActivity.Current?.OnBackPressedDispatcher.OnBackPressed();
         }
     }
 
@@ -186,6 +196,11 @@ internal sealed class Shell : Grid
             ShowTop();
         }
 
+        if (_app.Links.TakeWords() is { } words)
+        {
+            Notice(words);
+        }
+
         MainActivity.Current?.FollowCover();
     }
 
@@ -210,7 +225,9 @@ internal sealed class Shell : Grid
 
     private void ShowTop()
     {
-        if (_front is not null || _app.Session is not { } session)
+        // A connection that is new is followed first: a screen of now would be of the one before. A window made anew waits until
+        // the app is in front, which may bring a link: the screen under that would be read for nothing.
+        if (_front is not null || _app.Session is not { } session || !ReferenceEquals(_shown, session) || _app.IsAway && _views.Count == 0)
         {
             return;
         }
@@ -275,6 +292,7 @@ internal sealed class Shell : Grid
         PlaceScreen => new CodeView(this, session),
         CodeFolderScreen folder => new FolderView(this, session, folder),
         CodeFileScreen file => new CodeFileView(this, session, file),
+        CodeLinkScreen link => new CodeLinkView(this, session, link),
         BranchSheet branches => new BranchSheetView(this, session, branches),
         WorkItemScreen item => new WorkItemView(this, session, item.Id),
         SearchScreen => new SearchView(this, session),

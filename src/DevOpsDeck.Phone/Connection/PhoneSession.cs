@@ -2,10 +2,10 @@ using System.Globalization;
 using System.Net;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Design.Markdown;
-using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.AzureDevOps;
 using DevOpsDeck.AzureDevOps.Auth;
 using DevOpsDeck.Phone.Code;
+using DevOpsDeck.Phone.Links;
 using DevOpsDeck.Phone.Lists;
 using DevOpsDeck.Phone.PullRequests;
 using DevOpsDeck.Phone.Requests;
@@ -203,28 +203,16 @@ public sealed class PhoneSession : IDisposable
     /// The screen for a link in a text: a pull request, a work item, or a file or folder on a branch of this project, or null
     /// for the browser. Whether a path is a file's is not in its address: the folder's screen finds out.
     /// </summary>
-    public Screen? ScreenFor(Uri link)
-    {
-        var address = ItemAddresses.Parse(_connection.Organization, _connection.Project, _connection.ProjectId, link);
-        if (address?.Code is { } code)
-        {
-            var branch = code.Version is { } version
-                ? version.StartsWith("GB", StringComparison.Ordinal) ? version[2..] : null
-                : Code.IdOf(code.Repository) is { } known ? Code.DefaultBranchOf(known) : null;
-            return branch is { Length: > 0 } && Code.IdOf(code.Repository) is { } repository
-                ? new CodeFolderScreen(repository, branch, CodePaths.Folder(code.Path ?? "/"))
-                : null;
-        }
+    public Screen? ScreenFor(Uri link) => LinkScreens.For(link, Saved) is var screen && screen is CodeLinkScreen code ? Find(code) : screen;
 
-        return address is not { Scope: ItemAddressScope.ThisProject, Number: { } id } ? null
-            : address.Kind switch
-            {
-                ItemAddressKind.WorkItem => new WorkItemScreen(id),
-                ItemAddressKind.PullRequest when address.File is { } path => new FileScreen(id, path),
-                ItemAddressKind.PullRequest => new PullRequestScreen(id, address.FilesSection ? PullRequestTab.Files : PullRequestTab.Overview),
-                _ => null,
-            };
-    }
+    /// <summary>The folder's screen for code that a link names; null while its repository is not known, or has no branch.</summary>
+    internal CodeFolderScreen? Find(CodeLinkScreen link) =>
+        Code.IdOf(link.Repository) is { } repository && (link.Branch ?? Code.DefaultBranchOf(repository)) is { Length: > 0 } branch
+            ? new CodeFolderScreen(repository, branch, CodePaths.Folder(link.Path))
+            : null;
+
+    /// <summary>Code that a link names, whose repository is not known yet.</summary>
+    public CodeLinkPage CodeLink(CodeLinkScreen screen) => new(screen, _connection, Code, Find);
 
     /// <summary>A work item's page in the browser, in <paramref name="project"/> when it is not the connected one.</summary>
     public Uri WorkItemAddress(int id, string? project = null) =>

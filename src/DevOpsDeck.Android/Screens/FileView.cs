@@ -136,11 +136,15 @@ internal sealed class FileView : ScreenView
         grid.Children.Add(Move("Previous file", _page.Neighbour(-1)));
         grid.Children.Add(Wide(Ui.Flat(Ui.Small("All files", "Text.Secondary"), () =>
         {
-            // Under it is the pull request, maybe with another tab: a file can be opened from a comment.
-            _shell.Navigation.Back();
-            if (_shell.Navigation.Top is PullRequestScreen pr)
+            // Under it is the pull request, maybe with another tab: a file can be opened from a comment. A link opens it without one.
+            if (_shell.Navigation.Stack is [.., PullRequestScreen pr, _] && pr.Id == _screen.PullRequestId)
             {
+                _shell.Navigation.Back();
                 _shell.Navigation.Replace(pr with { Tab = PullRequestTab.Files });
+            }
+            else
+            {
+                _shell.Navigation.Replace(new PullRequestScreen(_screen.PullRequestId, PullRequestTab.Files));
             }
         })).At(column: 1));
         grid.Children.Add(Move("Next file", _page.Neighbour(1)).At(column: 2));

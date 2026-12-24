@@ -2,6 +2,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using DevOpsDeck.Phone;
 using DevOpsDeck.Phone.Connection;
+using DevOpsDeck.Phone.Links;
 using DevOpsDeck.Phone.Storage;
 using DevOpsDeck.PhoneUi.Controls;
 #if FIXTURES
@@ -10,7 +11,7 @@ using DevOpsDeck.Phone.Fixtures;
 
 namespace DevOpsDeck.PhoneUi.Screens;
 
-/// <summary>The connection, how the app is protected, the theme, what the phone keeps, and leaving.</summary>
+/// <summary>Links from other apps, the connection, how the app is protected, the theme, what the phone keeps, and leaving.</summary>
 internal sealed class SettingsView : ScreenView
 {
     private static readonly (ThemeChoice Theme, string Name)[] _themes =
@@ -40,15 +41,23 @@ internal sealed class SettingsView : ScreenView
 
     internal override bool IsOf(Screen screen) => screen is SettingsScreen;
 
+    // Also when the app is back from Android's page.
+    internal override void Opened() => Draw();
+
     internal override void Closed() => _app.Changed -= Draw;
 
     private void Draw()
     {
         var settings = _app.Settings;
+        var links = LinkState.Now();
         List<Control> rows =
         [
+            Part("links heading", [], () => Ui.Section("Links")),
+            Part("links", [LinkSetup.Under(links), LinkSetup.Button(links)], () => new LinksBlock(_shell, links)),
+            Part("connection heading", [], () => Ui.Section("Connection")),
             Part("connection", [], Connection),
             Part("token", [], () => Ui.Setting("New token", "the old one stops being used", Ui.Icon("Icon.ChevronRight", Sizes.SmallIcon, "Text.Muted"), "New token", _app.PasteNewToken)),
+            Part("app heading", [], () => Ui.Section("This app")),
             Part("fingerprint", [settings.AskFingerprint], () => Protection.Fingerprint(_shell, _app)),
             Part("explained", [], () => new LockExplained(_shell, _app)),
             Part("hide", [settings.HideContent], () => Ui.Switch(
