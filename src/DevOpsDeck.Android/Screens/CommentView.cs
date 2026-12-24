@@ -130,7 +130,11 @@ internal sealed class CommentView : ScreenView
         }
         else
         {
-            parts.Add(Part("notified", [isPreview, _page.Notified], () => Ui.Small(isPreview ? _page.Notified : $"Markdown works. {_page.Notified}")));
+            if (_page.Waits is null)
+            {
+                parts.Add(Part("notified", [isPreview, _page.Notified], () => Ui.Small(isPreview ? _page.Notified : $"Markdown works. {_page.Notified}")));
+            }
+
             parts.Add(Part("send", [_page.IsSending, _page.CanSend], () => Ui.Primary(_page.IsSending ? "Sending" : "Comment", Send, _page.CanSend)));
         }
 
