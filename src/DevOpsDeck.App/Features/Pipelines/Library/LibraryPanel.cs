@@ -25,7 +25,8 @@ public sealed partial class LibraryPanel : ObservableObject, IDisposable
 
     private readonly SyncEngine _sync;
     private readonly RowCache<int, LibraryRowViewModel> _rows = new();
-    private readonly ObservableCollection<LibraryRowViewModel> _visible = [];
+    private readonly PaneFocus _panes;
+    private readonly RowGroup<LibraryRowViewModel> _visible = [];
     private readonly ObservableCollection<object> _entries = [];
     private ConnectionShared<LibraryLists>.Lease? _lease;
 
@@ -34,8 +35,10 @@ public sealed partial class LibraryPanel : ObservableObject, IDisposable
         ArgumentNullException.ThrowIfNull(services);
         Connection = connection ?? throw new ArgumentNullException(nameof(connection));
         _sync = services.Sync;
+        _panes = panes ?? throw new ArgumentNullException(nameof(panes));
         Entries = new(_entries);
         Detail = new LibraryDetailViewModel(this, services, panes, () => _visible);
+        Detail.Selection.KeptLeft += OnKeptLeft;
         RefreshCommand = new RelayCommand(Refresh);
     }
 
@@ -74,7 +77,8 @@ public sealed partial class LibraryPanel : ObservableObject, IDisposable
                 _lease.IsPageVisible = true;
                 _lease.Value.ValueChanged += OnValueChanged;
                 _lease.Value.PropertyChanged += OnListsChanged;
-                Apply();
+                Detail.Selection.IsShown = true;
+                Apply(refreshed: true);
             }
             else if (!value && _lease is { } lease)
             {
@@ -82,6 +86,7 @@ public sealed partial class LibraryPanel : ObservableObject, IDisposable
                 lease.Value.PropertyChanged -= OnListsChanged;
                 _lease = null;
                 lease.Dispose();
+                Detail.Selection.IsShown = false;
             }
 
             OnListsChanged(this, new PropertyChangedEventArgs(null));
@@ -126,19 +131,32 @@ public sealed partial class LibraryPanel : ObservableObject, IDisposable
     // What was read last. It stays while the view is hidden, so coming back shows it until the next read.
     private LibraryGroupList? _list;
 
+    /// <summary>Lets go of every group read: they may not be seen any more.</summary>
+    public void Forget()
+    {
+        IsPageVisible = false;
+        _list = new([]);
+        Apply(refreshed: false);
+        _list = null;
+        _entries.Clear();
+    }
+
     public void Dispose()
     {
         IsPageVisible = false;
+        Detail.Selection.KeptLeft -= OnKeptLeft;
         Detail.Dispose();
     }
 
     partial void OnFilterChanged(string value)
     {
-        Apply();
-        Detail.ShowVariables(keepCursor: true);
+        Apply(refreshed: false);
+        Detail.ShowVariables(VariablesChange.Filter);
     }
 
-    private void OnValueChanged(object? sender, LibraryGroupList list) => Apply();
+    private void OnValueChanged(object? sender, LibraryGroupList list) => Apply(refreshed: true);
+
+    private void OnKeptLeft(object? sender, EventArgs e) => ShowEntries();
 
     private void OnListsChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -147,7 +165,10 @@ public sealed partial class LibraryPanel : ObservableObject, IDisposable
         Detail.RefreshRead();
     }
 
-    private void Apply()
+    // A group the person chose that a refresh took out (deleted, or no longer found by the filter) stays in its place, muted
+    // and with the reason, so what they read and copy from is not exchanged for another. The filter they change themself lets
+    // it go.
+    private void Apply(bool refreshed)
     {
         _list = _lease?.Value.Value ?? _list;
         if (_list is not { } list)
@@ -157,23 +178,39 @@ public sealed partial class LibraryPanel : ObservableObject, IDisposable
 
         var (now, words) = (Now, LibraryRules.Words(Filter));
         var matching = list.Groups.Where(g => LibraryRules.Matches(g, words)).ToList();
-        KeyedListDiffer.ApplyRows(
-            _visible,
-            matching,
-            r => r.Id,
-            g => g.Id,
-            id => _rows.Get(id, i => new LibraryRowViewModel(i)),
-            (row, group) =>
-            {
-                row.Update(group, now);
-                row.RecordFetch(_lease?.Value.Source.LastUpdated);
-            });
-        _rows.Keep(list.Groups.Select(g => g.Id));
+        var rows = matching.Select(group =>
+        {
+            var row = _rows.Get(group.Id, id => new LibraryRowViewModel(id));
+            row.Update(group, now);
+            row.RecordFetch(_lease?.Value.Source.LastUpdated);
+            return row;
+        }).ToList();
+        var selection = Detail.Selection;
+        if (refreshed && _panes.IsDetailFocused)
+        {
+            // Someone in the pane reads its group, also when it was selected by itself.
+            selection.Claim();
+        }
+
+        selection.Arrange(rows.Select(r => (object)r.Id), refreshed);
+        selection.Fill(_visible, rows);
+        _rows.Keep(list.Groups.Select(g => g.Id).Concat(selection.Kept is { } kept ? [kept.Id] : []));
+        ShowEntries();
+        selection.Keep();
+    }
+
+    // The heading, which does not count a kept row, the rows and what there is to say.
+    private void ShowEntries()
+    {
+        if (_list is not { } list)
+        {
+            return;
+        }
 
         List<object> entries = [];
-        if (matching.Count > 0)
+        if (_visible.Count > 0)
         {
-            entries.Add(new LibraryHeading("Variable groups", matching.Count.ToString("N0", CultureInfo.InvariantCulture)));
+            entries.Add(new LibraryHeading("Variable groups", _visible.Listed.ToString("N0", CultureInfo.InvariantCulture)));
             entries.AddRange(_visible);
         }
 
@@ -186,12 +223,11 @@ public sealed partial class LibraryPanel : ObservableObject, IDisposable
         {
             entries.Add(new PipelineListNotice("The project has no variable groups."));
         }
-        else if (matching.Count == 0)
+        else if (_visible.Listed == 0)
         {
             entries.Add(new PipelineListNotice($"No variable group, variable or value matches \"{Filter.Trim()}\"."));
         }
 
         KeyedListDiffer.Apply(_entries, entries, entry => entry);
-        Detail.Selection.Keep();
     }
 }

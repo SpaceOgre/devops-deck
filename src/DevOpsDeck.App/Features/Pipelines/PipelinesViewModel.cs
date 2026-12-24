@@ -56,7 +56,9 @@ public sealed class PipelinesViewModel : ObservableObject, IPageLifecycle, IRefr
     public const string ViewAction = "view:";
 
     private readonly SettingsStore _settings;
-    private readonly bool _isBuilt;
+
+    // Whether a view chosen is the one to open next time: not while the page is made, and not one shown because the other went.
+    private bool _isSaving;
     private bool _isShown;
     private string? _notice;
 
@@ -81,13 +83,8 @@ public sealed class PipelinesViewModel : ObservableObject, IPageLifecycle, IRefr
         Library.Detail.Selection.SelectionChanged += OnSelectionChanged;
         Library.Detail.Selection.SelectedRowChanged += OnSelectedGroupChanged;
         var hasLibrary = !PipelinesFeature.IsLibraryLeftOut(_settings.Current);
-        ViewOptions =
-        [
-            new(PipelinesPageView.Runs, "Runs"),
-            new(PipelinesPageView.Pipelines, "Pipelines"),
-            .. hasLibrary ? [new PipelinesViewOption(PipelinesPageView.Library, "Library")] : Array.Empty<PipelinesViewOption>(),
-        ];
-        Views = new PageViews(Panes, i => SelectedView = ViewOptions[i], [.. ViewOptions.Select(o => o.Name)]);
+        (ViewOptions, Views) = ViewsOf(hasLibrary);
+        _settings.Changed += OnSettingsChanged;
         PipelineList.Detail.Selection.SelectionChanged += OnSelectionChanged;
         PipelineList.Detail.Selection.SelectedRowChanged += OnSelectedPipelineChanged;
         Panel.Detail.PropertyChanged += OnRunDetailChanged;
@@ -96,12 +93,12 @@ public sealed class PipelinesViewModel : ObservableObject, IPageLifecycle, IRefr
         // view. It stays saved, so the Library is shown again when it is back.
         var saved = _settings.Current.PipelineRunOptions.View;
         SelectedView = ViewOptions.FirstOrDefault(o => o.View == saved) ?? ViewOptions[0];
-        _isBuilt = true;
+        _isSaving = true;
         _notice = saved == PipelinesPageView.Library && !hasLibrary ? LibraryLeftOutNotice : null;
     }
 
     /// <summary>The views as the toolbar's tabs and Ctrl+1 to Ctrl+3 choose them.</summary>
-    public PageViews Views { get; }
+    public PageViews Views { get; private set => SetProperty(ref field, value); }
 
     /// <summary>The Pipelines view's list and pane.</summary>
     public PipelineListPanel PipelineList { get; }
@@ -112,8 +109,8 @@ public sealed class PipelinesViewModel : ObservableObject, IPageLifecycle, IRefr
     /// <summary>The Library view's list and pane.</summary>
     public LibraryPanel Library { get; }
 
-    /// <summary>The page's views: Runs, Pipelines, and Library unless it is left out.</summary>
-    public IReadOnlyList<PipelinesViewOption> ViewOptions { get; }
+    /// <summary>The page's views: Runs, Pipelines, and Library unless it is left out. The tab goes and comes in place.</summary>
+    public IReadOnlyList<PipelinesViewOption> ViewOptions { get; private set => SetProperty(ref field, value); }
 
     /// <summary>The view shown; a change is saved in settings, so the page opens on it next time.</summary>
     public PipelinesViewOption SelectedView
@@ -127,7 +124,7 @@ public sealed class PipelinesViewModel : ObservableObject, IPageLifecycle, IRefr
             }
 
             Views.Select(ViewOptions.TakeWhile(o => o != value).Count());
-            if (_isBuilt && _settings.Current.PipelineRunOptions.View != value.View)
+            if (_isSaving && _settings.Current.PipelineRunOptions.View != value.View)
             {
                 _settings.Update(s => s with { PipelineRuns = s.PipelineRunOptions with { View = value.View } });
             }
@@ -215,12 +212,14 @@ public sealed class PipelinesViewModel : ObservableObject, IPageLifecycle, IRefr
     public PaneFocus Panes { get; }
 
     /// <summary>What the keys act on: the selected run (<c>web Deploy 20261214.1</c>), pipeline or variable group, or null.</summary>
+#pragma warning disable CS8524 // Every view is named: a new one has to be placed here.
     public string? SubjectName => SelectedView.View switch
     {
         PipelinesPageView.Pipelines => PipelineList.Detail.Selected?.SubjectName,
         PipelinesPageView.Library => Library.Detail.Selected?.SubjectName,
-        _ => Panel.Detail.Selected?.Name, // Runs, and what a settings file may hold.
+        PipelinesPageView.Runs => Panel.Detail.Selected?.Name,
     };
+#pragma warning restore CS8524
 
     /// <summary>The selected run, for the side pane's selection tab in a narrow window (a pipeline or a variable group is not an item: none).</summary>
     public IPaneSubject? Subject => IsRunsView ? Panel.Detail.Selected : null;
@@ -238,20 +237,24 @@ public sealed class PipelinesViewModel : ObservableObject, IPageLifecycle, IRefr
     }
 
     /// <summary>The selection's detail pane, whose commands the palette lists.</summary>
+#pragma warning disable CS8524 // Every view is named: a new one has to be placed here.
     public object? SubjectContent => SelectedView.View switch
     {
         PipelinesPageView.Pipelines => PipelineList.Detail.HasSelection ? PipelineList.Detail : null,
         PipelinesPageView.Library => Library.Detail.HasSelection ? Library.Detail : null,
-        _ => Panel.Detail.Selected is null ? null : Panel.Detail,
+        PipelinesPageView.Runs => Panel.Detail.Selected is null ? null : Panel.Detail,
     };
+#pragma warning restore CS8524
 
     /// <summary>The pane's links: the run's jobs or the open job's steps, the pipeline's recent runs, or the group's variables.</summary>
+#pragma warning disable CS8524 // Every view is named: a new one has to be placed here.
     public IPaneLinks? Links => SelectedView.View switch
     {
         PipelinesPageView.Pipelines => PipelineList.Detail.HasSelection ? PipelineList.Detail.Links : null,
         PipelinesPageView.Library => Library.Detail.HasSelection ? Library.Detail.Links : null,
-        _ => Panel.Detail.HasSelection ? Panel.Detail.Links : null,
+        PipelinesPageView.Runs => Panel.Detail.HasSelection ? Panel.Detail.Links : null,
     };
+#pragma warning restore CS8524
 
     /// <summary>The list pane's saved width, shared with the other pages that have one.</summary>
     public ListPaneWidth ListPane { get; }
@@ -259,12 +262,14 @@ public sealed class PipelinesViewModel : ObservableObject, IPageLifecycle, IRefr
     PipelineRunPanel? IPipelineRunPage.PipelineRuns => null;
 
     /// <summary>Moves the selection by <paramref name="delta"/> rows across the groups; returns the new row.</summary>
+#pragma warning disable CS8524 // Every view is named: a new one has to be placed here.
     public object? MoveSelection(int delta) => SelectedView.View switch
     {
         PipelinesPageView.Pipelines => PipelineList.MoveSelection(delta),
         PipelinesPageView.Library => Library.MoveSelection(delta),
-        _ => Panel.MoveSelection(delta),
+        PipelinesPageView.Runs => Panel.MoveSelection(delta),
     };
+#pragma warning restore CS8524
 
     /// <inheritdoc />
     public bool Lists(ItemRef item) => IsRunsView && Panel.VisibleRows().Any(r => ((IPaneSubject)r).Ref == item);
@@ -304,12 +309,14 @@ public sealed class PipelinesViewModel : ObservableObject, IPageLifecycle, IRefr
         }
     }
 
+#pragma warning disable CS8524 // Every view is named: a new one has to be placed here.
     public Task WhenLoadedAsync() => SelectedView.View switch
     {
         PipelinesPageView.Pipelines => PipelineList.WhenLoadedAsync(),
         PipelinesPageView.Library => Library.WhenLoadedAsync(),
-        _ => Panel.WhenLoadedAsync(),
+        PipelinesPageView.Runs => Panel.WhenLoadedAsync(),
     };
+#pragma warning restore CS8524
 
     public bool StartAction(string name)
     {
@@ -388,6 +395,7 @@ public sealed class PipelinesViewModel : ObservableObject, IPageLifecycle, IRefr
 
     public void Dispose()
     {
+        _settings.Changed -= OnSettingsChanged;
         PipelineList.Detail.Selection.SelectionChanged -= OnSelectionChanged;
         PipelineList.Detail.Selection.SelectedRowChanged -= OnSelectedPipelineChanged;
         Panel.Detail.PropertyChanged -= OnRunDetailChanged;
@@ -441,6 +449,68 @@ public sealed class PipelinesViewModel : ObservableObject, IPageLifecycle, IRefr
         {
             OnPropertyChanged(nameof(DetailEscHint));
         }
+    }
+
+    private (IReadOnlyList<PipelinesViewOption> Options, PageViews Views) ViewsOf(bool hasLibrary)
+    {
+        IReadOnlyList<PipelinesViewOption> options =
+        [
+            new(PipelinesPageView.Runs, "Runs"),
+            new(PipelinesPageView.Pipelines, "Pipelines"),
+            .. hasLibrary ? [new PipelinesViewOption(PipelinesPageView.Library, "Library")] : Array.Empty<PipelinesViewOption>(),
+        ];
+        return (options, new PageViews(Panes, i => SelectedView = options[i], [.. options.Select(o => o.Name)]));
+    }
+
+    // The Library was refused, or may be read again. Only its tab goes or comes: a refusal may be known only when the person has
+    // gone on to a run, whose log and selection stay.
+    private void OnSettingsChanged(object? sender, AppSettings settings)
+    {
+        var hasLibrary = !PipelinesFeature.IsLibraryLeftOut(settings);
+        if (hasLibrary == ViewOptions.Any(o => o.View == PipelinesPageView.Library))
+        {
+            return;
+        }
+
+        var wasShown = IsLibraryView;
+        (ViewOptions, Views) = ViewsOf(hasLibrary);
+        if (!hasLibrary)
+        {
+            if (wasShown)
+            {
+                LeaveLibrary();
+            }
+
+            Library.Forget();
+        }
+        else if (!_isShown && settings.PipelineRunOptions.View == PipelinesPageView.Library)
+        {
+            // It was shown last, and nobody looks at the page: it opens on it again.
+            _notice = null;
+            SelectedView = ViewOptions[^1];
+        }
+
+        Views.Select(ViewOptions.TakeWhile(o => o != SelectedView).Count());
+    }
+
+    // The choice of the Library stays saved, so it opens again when it is back.
+    private void LeaveLibrary()
+    {
+        _isSaving = false;
+        SelectedView = ViewOptions[0];
+        _isSaving = true;
+        if (!_isShown)
+        {
+            _notice = LibraryLeftOutNotice;
+            return;
+        }
+
+        if (Panes.Focused == Pane.List || (Panes.IsDetailFocused && !Panes.IsItemInMain))
+        {
+            Panes.FocusRows(withoutRing: true);
+        }
+
+        Panes.Notice = LibraryLeftOutNotice;
     }
 
     // Only the shown view's list is read (and polled).

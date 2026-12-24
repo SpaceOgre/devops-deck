@@ -1,7 +1,9 @@
 using System.Net;
+using System.Text.Json.Nodes;
 using DevOpsDeck.App.Features.Pipelines;
 using DevOpsDeck.App.Features.Pipelines.Library;
 using DevOpsDeck.App.Shared.Access;
+using DevOpsDeck.App.Shared.Design;
 using DevOpsDeck.App.Shared.Panes;
 using DevOpsDeck.App.Shared.Settings;
 using DevOpsDeck.App.Shell;
@@ -256,10 +258,13 @@ public class LibraryViewTests
         await test.Services.Access.CheckAsync();
         await Assert.That(test.Services.Access.Problem).IsNull();
         await Assert.That(test.Services.Access.Current.IsRefused(AccessArea.Library)).IsTrue();
+        shell.NavigateTo("settings");
         fixtures.Capture.Status = null;
         await test.Services.Access.CheckAsync();
+        shell.NavigateTo(PipelinesFeature.PageKey);
         await SettleAsync(shell, test);
-        page = (PipelinesViewModel)shell.CurrentPage!;
+        await Assert.That(shell.CurrentPage).IsSameReferenceAs(page);
+        await Assert.That(page.Views.Tabs.Count).IsEqualTo(3);
         await Assert.That(page.IsLibraryView).IsTrue();
         await Assert.That(page.Library.VisibleRows.Count).IsEqualTo(5);
     }
@@ -277,5 +282,239 @@ public class LibraryViewTests
         await Assert.That(shell.CurrentPage).IsSameReferenceAs(page);
         await Assert.That(page.IsLibraryView).IsTrue();
         await Assert.That(test.Services.Access.Current.Areas).IsEmpty();
+    }
+
+    // Answers the library's next reads with the fixtures' groups as `change` leaves them.
+    private static void Change(DefaultFixtures fixtures, Action<JsonArray> change) => fixtures.Capture.MapBody = (uri, text) =>
+    {
+        if (!uri.Contains(Path, StringComparison.Ordinal))
+        {
+            return text;
+        }
+
+        var answer = JsonNode.Parse(text)!;
+        change(answer["value"]!.AsArray());
+        return answer.ToJsonString();
+    };
+
+    private static JsonNode Of(JsonArray groups, int id) => groups.Single(g => (int)g!["id"]! == id)!;
+
+    private static string? Cursor(PipelinesViewModel page) => (page.Library.Detail.Links.Current?.Value as LibraryVariableRow)?.Variable.Name;
+
+    [Test]
+    public async Task Copy_name_is_the_groups_name_wherever_the_keyboard_is()
+    {
+        using var fixtures = new DefaultFixtures();
+        using var test = fixtures.Services();
+        var (shell, page) = await OpenAsync(test);
+        shell.StartAction("select-group:18");
+        page.Panes.Focus(Pane.Detail);
+        page.Library.Detail.StartAction("select-variable:Log.Level");
+
+        shell.BuildCommands().Single(c => c.Title == "Variable group: copy name").Run();
+        await SettleAsync(shell, test);
+        await Assert.That(test.Clipboard.Copied).IsEquivalentTo(["orders-api Test"]);
+
+        // The row's right-click menu, which leaves the keyboard's pane as it is.
+        ICopiedByName row = page.Library.VisibleRows.Single(r => r.Id == 18);
+        await Assert.That(row.CopyHeader).IsEqualTo("Copy name");
+        await Assert.That(page.StartAction(row.CopyAction)).IsTrue();
+        await SettleAsync(shell, test);
+        await Assert.That(test.Clipboard.Copied).IsEquivalentTo(["orders-api Test", "orders-api Test"]);
+
+        // The key alone is the value, and the row says which was copied until the cursor leaves it.
+        var variable = (LibraryVariableRow)page.Library.Detail.Links.Current!.Value;
+        Press(page, Avalonia.Input.Key.C, Avalonia.Input.KeyModifiers.Control);
+        await SettleAsync(shell, test);
+        await Assert.That(test.Clipboard.Copied[^1]).IsEqualTo("Information");
+        await Assert.That(variable.IsCopied).IsTrue();
+        Press(page, Avalonia.Input.Key.K);
+        await Assert.That(variable.IsCopied).IsFalse();
+    }
+
+    [Test]
+    public async Task Shift_Enter_opens_the_group_and_copies_nothing()
+    {
+        using var fixtures = new DefaultFixtures();
+        using var test = fixtures.Services();
+        var (shell, page) = await OpenAsync(test);
+        shell.StartAction("select-group:18");
+        page.Panes.Focus(Pane.Detail);
+        page.Library.Detail.StartAction("select-variable:Log.Level");
+
+        Press(page, Avalonia.Input.Key.Enter, Avalonia.Input.KeyModifiers.Shift);
+        await SettleAsync(shell, test);
+
+        await Assert.That(test.Clipboard.Copied).IsEmpty();
+        await Assert.That(test.Launcher.Opened.Single().AbsoluteUri).EndsWith("variableGroupId=18");
+    }
+
+    [Test]
+    public async Task A_refresh_leaves_the_cursor_where_the_person_put_it()
+    {
+        using var fixtures = new DefaultFixtures();
+        using var test = fixtures.Services();
+        var (shell, page) = await OpenAsync(test);
+        shell.StartAction("select-group:18");
+        shell.StartAction("filter:text=database");
+        await Assert.That(Cursor(page)).IsEqualTo("Database.Name");
+        page.Panes.Focus(Pane.Detail);
+        page.Library.Detail.StartAction("select-variable:Log.Level");
+        var (links, moved) = (page.Library.Detail.Links, 0);
+        var (items, variables) = (links.Items.ToList(), page.Library.Detail.Variables);
+        links.PropertyChanged += (_, e) => moved += e.PropertyName == nameof(LinkCursor.Current) ? 1 : 0;
+
+        // Read again as it was: the same lines, and nothing moves (the view scrolls to the cursor when Current changes).
+        shell.Refresh();
+        await SettleAsync(shell, test);
+        await Assert.That((Cursor(page), moved)).IsEqualTo(("Log.Level", 0));
+        await Assert.That(links.Items.Zip(items).All(pair => ReferenceEquals(pair.First, pair.Second))).IsTrue();
+        await Assert.That(page.Library.Detail.Variables).IsSameReferenceAs(variables);
+
+        // Another value, a variable more and one less: the rest stays the same lines.
+        Change(fixtures, groups =>
+        {
+            var changed = Of(groups, 18)["variables"]!.AsObject();
+            changed["Log.Level"]!["value"] = "Trace";
+            changed["Added"] = new JsonObject { ["value"] = "1" };
+            changed.Remove("Database.Name");
+        });
+        shell.Refresh();
+        await SettleAsync(shell, test);
+        await Assert.That((Cursor(page), moved)).IsEqualTo(("Log.Level", 0));
+        await Assert.That(links.Items.Except(items).Select(i => ((LibraryVariableRow)i.Value).Variable.Name)).IsEquivalentTo(["Added"]);
+        Press(page, Avalonia.Input.Key.Enter);
+        await SettleAsync(shell, test);
+        await Assert.That(test.Clipboard.Copied).IsEquivalentTo(["Trace"]);
+
+        // The variable itself is gone: the cursor is on none, never on another.
+        Change(fixtures, groups => Of(groups, 18)["variables"]!.AsObject().Remove("Log.Level"));
+        shell.Refresh();
+        await SettleAsync(shell, test);
+        await Assert.That(Cursor(page)).IsNull();
+        Press(page, Avalonia.Input.Key.Enter);
+        await SettleAsync(shell, test);
+        await Assert.That(test.Clipboard.Copied.Count).IsEqualTo(1);
+
+        // Another filter does move it.
+        shell.StartAction("filter:text=orders.test");
+        await Assert.That(Cursor(page)).IsEqualTo("Api.BaseUrl");
+    }
+
+    [Test]
+    public async Task A_group_the_person_chose_stays_when_a_refresh_takes_it_out()
+    {
+        using var fixtures = new DefaultFixtures();
+        using var test = fixtures.Services();
+        var (shell, page) = await OpenAsync(test);
+        shell.StartAction("select-group:18");
+        page.Panes.Focus(Pane.Detail);
+        page.Library.Detail.StartAction("select-variable:Log.Level");
+        string Heading() => page.Library.Entries.OfType<LibraryHeading>().Single().Count;
+
+        // Deleted: in its place, with a reason, not counted, and its pane as it was.
+        Change(fixtures, groups => groups.Remove(Of(groups, 18)));
+        shell.Refresh();
+        await SettleAsync(shell, test);
+        await Assert.That(Names(page)).IsEquivalentTo(["billing-secrets", "orders-api Production", "orders-api Test", "shared", "web Test"], CollectionOrdering.Matching);
+        var kept = page.Library.VisibleRows.Single(r => r.Id == 18);
+        await Assert.That((kept.KeptReason, page.SubjectName, Cursor(page), Heading())).IsEqualTo(("No longer in this list", "orders-api Test", "Log.Level", "4"));
+        await Assert.That(shell.BuildCommands().Select(c => c.Title)).DoesNotContain("Variable group: orders-api Test");
+
+        // Read again it stays; back in the list it is an ordinary row again.
+        shell.Refresh();
+        await SettleAsync(shell, test);
+        await Assert.That((kept.IsKept, page.SubjectName)).IsEqualTo((true, "orders-api Test"));
+        fixtures.Capture.MapBody = null;
+        shell.Refresh();
+        await SettleAsync(shell, test);
+        await Assert.That((kept.IsKept, page.SubjectName, Cursor(page), Heading())).IsEqualTo((false, "orders-api Test", "Log.Level", "5"));
+
+        // The filter finds it no more: kept too, until another group is chosen.
+        shell.StartAction("filter:text=information");
+        await Assert.That(Names(page)).Contains("orders-api Test");
+        Change(fixtures, groups => Of(groups, 18)["variables"]!["Log.Level"]!["value"] = "Trace");
+        shell.Refresh();
+        await SettleAsync(shell, test);
+        await Assert.That((kept.IsKept, page.SubjectName)).IsEqualTo((true, "orders-api Test"));
+        page.Library.Filter = string.Empty;
+        await Assert.That((kept.IsKept, page.SubjectName, page.Library.VisibleRows.Count)).IsEqualTo((false, "orders-api Test", 5));
+
+        Change(fixtures, groups => groups.Remove(Of(groups, 18)));
+        shell.Refresh();
+        await SettleAsync(shell, test);
+        page.MoveSelection(1);
+        await Assert.That((page.SubjectName, page.Library.VisibleRows.Count, page.Library.Entries.OfType<LibraryRowViewModel>().Count())).IsEqualTo(("shared", 4, 4));
+    }
+
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task A_group_selected_by_itself_stays_only_for_someone_in_its_pane(bool isInPane)
+    {
+        using var fixtures = new DefaultFixtures();
+        using var test = fixtures.Services();
+        var (shell, page) = await OpenAsync(test);
+        if (isInPane)
+        {
+            page.Panes.Focus(Pane.Detail);
+        }
+
+        Change(fixtures, groups => groups.Remove(groups.Single(g => (string)g!["name"]! == "billing-secrets")));
+        shell.Refresh();
+        await SettleAsync(shell, test);
+
+        await Assert.That(page.SubjectName).IsEqualTo(isInPane ? "billing-secrets" : "orders-api Production");
+    }
+
+    [Test]
+    public async Task A_refusal_known_only_when_the_person_went_on_takes_the_tab_and_nothing_else()
+    {
+        using var fixtures = new DefaultFixtures();
+        using var test = fixtures.Services();
+        var shell = Shell(test);
+        shell.Start(PipelinesFeature.PageKey);
+        await SettleAsync(shell, test);
+        var page = (PipelinesViewModel)shell.CurrentPage!;
+
+        // The 401 says nothing yet: who the token belongs to is asked, and answered only when the person reads a run.
+        fixtures.Capture.Status = (_, uri) => uri.Contains(Path, StringComparison.Ordinal) ? HttpStatusCode.Unauthorized : null;
+        var asked = new TaskCompletionSource();
+        var answer = new TaskCompletionSource();
+        fixtures.Capture.Hold = uri =>
+        {
+            if (!uri.Contains("connectionData", StringComparison.OrdinalIgnoreCase))
+            {
+                return Task.CompletedTask;
+            }
+
+            asked.TrySetResult();
+            return answer.Task;
+        };
+        shell.StartAction("view:library");
+        await asked.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        shell.StartAction("view:runs");
+        page.MoveSelection(1);
+        page.Panes.Focus(Pane.Detail);
+        await page.WhenLoadedAsync();
+        page.Links!.Move(1);
+        var (run, link) = (page.SubjectName, ((LinkCursor)page.Links).Current);
+        await Assert.That(link).IsNotNull();
+
+        answer.SetResult();
+        await SettleAsync(shell, test);
+        await Wait.UntilAsync(() => page.Views.Tabs.Count == 2);
+
+        await Assert.That(shell.CurrentPage).IsSameReferenceAs(page);
+        await Assert.That((page.SubjectName, page.Panes.Focused)).IsEqualTo((run, Pane.Detail));
+        await Assert.That(((LinkCursor)page.Links!).Current).IsSameReferenceAs(link);
+        await Assert.That(page.Library.Groups).IsEmpty();
+
+        // Allowed again: the tab is back, and the person is not moved.
+        fixtures.Capture.Status = null;
+        await test.Services.Access.CheckAsync();
+        await SettleAsync(shell, test);
+        await Assert.That(page.Views.Tabs.Select(t => (t.Name, t.IsSelected))).IsEquivalentTo([("Runs", true), ("Pipelines", false), ("Library", false)], CollectionOrdering.Matching);
+        await Assert.That(page.SubjectName).IsEqualTo(run);
     }
 }

@@ -22,9 +22,12 @@ public static class LibraryActions
     public static ActionDescriptor CopyLines { get; } =
         new("copy-lines", $"{Subject}: copy all as name=value, without secrets", "Copy all as name=value, without secrets", string.Empty) { Icon = "Icon.Copy", Main = 2 };
 
-    /// <summary>Ctrl+C in the list: the name, which a pipeline refers to the group by.</summary>
+    /// <summary>
+    /// The name, which a pipeline refers to the group by. Not <c>copy-id</c>: that is the Ctrl+C key, which copies a value in the
+    /// pane (<see cref="LibraryDetailViewModel.StartAction"/>).
+    /// </summary>
     public static ActionDescriptor CopyName { get; } =
-        CopyActions.Id(Subject, "the group's name") with { Title = $"{Subject}: copy name", Label = "Copy group name", Shortcut = string.Empty };
+        new("copy-name", $"{Subject}: copy name", "Copy group name", string.Empty) { ToolTipLabel = "Copy the group's name", Icon = "Icon.Copy" };
 
     public static ActionDescriptor CopyLink { get; } = CopyActions.Link(Subject, "the group's");
 
@@ -55,10 +58,12 @@ public static class LibraryActions
         variable is null ? CheckValue(null) : ActionAvailability.Available;
 
     internal static ActionAvailability CheckLines(LibraryGroup group) =>
-        group.Variables.Any(v => v.Value is LibraryValue.Shown) ? ActionAvailability.Available : ActionAvailability.Unavailable("Azure DevOps shows no value of this group.");
+        group.Variables.Any(LibraryRules.IsLine) ? ActionAvailability.Available
+        : group.Variables.Any(v => v.Value is LibraryValue.Shown) ? ActionAvailability.Unavailable("Every value shown has line breaks, which name=value lines cannot hold.")
+        : ActionAvailability.Unavailable("Azure DevOps shows no value of this group.");
 
-    internal static ActionRequest CopyValueOf(LibraryVariable variable, ITextClipboard clipboard) =>
-        ActionRequest.Copy("the variable's value", variable.Value is LibraryValue.Shown shown ? shown.Text : string.Empty, "Copied the value", clipboard.SetTextAsync);
+    internal static ActionRequest CopyValueOf(LibraryVariable variable, Func<string, Task<bool>> copy) =>
+        ActionRequest.Copy("the variable's value", variable.Value is LibraryValue.Shown shown ? shown.Text : string.Empty, "Copied the value", copy);
 
     internal static ActionRequest CopyNameOf(LibraryVariable variable, ITextClipboard clipboard) =>
         ActionRequest.Copy("the variable's name", variable.Name, "Copied the variable's name", clipboard.SetTextAsync);

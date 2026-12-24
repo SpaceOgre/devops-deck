@@ -66,7 +66,6 @@ public static class PipelinesFeature
             RequiresConnection = true,
             ListsKinds = [RunItemKind],
             Area = AccessArea.Runs,
-            Shape = settings => IsLibraryLeftOut(settings) ? "without-library" : string.Empty,
         });
         shell.AddView<PipelinesViewModel>(() => new PipelinesView());
         shell.AddPageCommands(PageKey, Commands);

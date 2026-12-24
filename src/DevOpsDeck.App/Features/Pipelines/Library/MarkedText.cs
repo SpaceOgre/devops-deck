@@ -31,6 +31,13 @@ public sealed class MarkedText : SelectableTextBlock
         }
     }
 
+    // The table's rows are used again for other variables as it scrolls: what was selected is not the next one's.
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        ClearSelection();
+    }
+
     private void Fill()
     {
         ClearSelection();

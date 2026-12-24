@@ -77,11 +77,15 @@ public static class LoadLibrary
     public static async Task<LibraryGroupList> RunAsync(ActiveConnection connection, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(connection);
-        return Map(await connection.VariableGroups.ListAsync(connection.Project, MaxGroups + 1, cancellationToken), connection.ProjectId);
+        return Map(await connection.VariableGroups.ListAsync(connection.Project, MaxGroups + 1, cancellationToken), connection.ProjectId, connection.Project);
     }
 
     /// <summary>The answer as the view keeps it: each group once, at most <paramref name="max"/>, by name.</summary>
-    public static LibraryGroupList Map(IReadOnlyList<VariableGroup> groups, Guid project, int max = MaxGroups)
+    /// <param name="groups">The answer.</param>
+    /// <param name="project">This project's id.</param>
+    /// <param name="projectName">Its name, which tells it from others where an id is not known.</param>
+    /// <param name="max">How many are kept.</param>
+    public static LibraryGroupList Map(IReadOnlyList<VariableGroup> groups, Guid project, string projectName, int max = MaxGroups)
     {
         ArgumentNullException.ThrowIfNull(groups);
         var distinct = groups.Where(g => g.Id > 0).DistinctBy(g => g.Id).ToList();
@@ -89,17 +93,24 @@ public static class LoadLibrary
             [
                 .. distinct
                     .Take(max)
-                    .Select(g => Map(g, project))
+                    .Select(g => Map(g, p => IsOther(p, project, projectName)))
                     .OrderBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase)
                     .ThenBy(g => g.Id),
             ],
             distinct.Count > max);
     }
 
-    private static LibraryGroup Map(VariableGroup group, Guid project)
+    // By id. Without one (a settings file edited by hand, an answer that leaves it out) by name, and one that cannot be told is
+    // not called another.
+    private static bool IsOther(VariableGroupProject named, Guid project, string projectName) =>
+        named.Id != Guid.Empty && project != Guid.Empty
+            ? named.Id != project
+            : !string.IsNullOrEmpty(named.Name) && !string.Equals(named.Name, projectName, StringComparison.OrdinalIgnoreCase);
+
+    private static LibraryGroup Map(VariableGroup group, Func<VariableGroupProject, bool> isOther)
     {
         var isKeyVault = string.Equals(group.Type, KeyVaultType, StringComparison.OrdinalIgnoreCase);
-        var others = (group.VariableGroupProjectReferences ?? []).Select(r => r.ProjectReference).OfType<VariableGroupProject>().Where(p => p.Id != project).ToList();
+        var others = (group.VariableGroupProjectReferences ?? []).Select(r => r.ProjectReference).OfType<VariableGroupProject>().Where(isOther).ToList();
         return new LibraryGroup(
             group.Id,
             string.IsNullOrWhiteSpace(group.Name) ? $"Variable group {group.Id}" : group.Name,

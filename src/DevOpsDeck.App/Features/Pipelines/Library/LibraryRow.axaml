@@ -1,4 +1,4 @@
-<!-- One variable group of the Library: 32 px on one line, its name and what differs, how many variables it has and its age. -->
+<!-- One variable group of the Library: 32 px on one line, its name and what differs, how many variables it has and its age (on a kept row, RowSelection.Kept, why it left). -->
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
@@ -8,7 +8,10 @@
              Height="{StaticResource Size.Row}"
              ToolTip.Tip="{Binding ToolTip}">
     <c:TitleFirstRowPanel Spacing="{StaticResource Space.2}" Background="Transparent">
-        <TextBlock c:TitleFirstRowPanel.Role="Title" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-        <TextBlock c:TitleFirstRowPanel.Role="Age" Classes="small muted" Text="{Binding MetaText}" VerticalAlignment="Center" />
+        <TextBlock c:TitleFirstRowPanel.Role="Title" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Classes.muted="{Binding IsMuted}" />
+        <Panel c:TitleFirstRowPanel.Role="Age" VerticalAlignment="Center">
+            <TextBlock Classes="small muted" Text="{Binding MetaText}" IsVisible="{Binding !IsKept}" VerticalAlignment="Center" />
+            <c:Badge Text="{Binding KeptReason}" IsVisible="{Binding IsKept}" />
+        </Panel>
     </c:TitleFirstRowPanel>
 </UserControl>

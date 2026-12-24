@@ -9,6 +9,7 @@ namespace DevOpsDeck.App.Features.Pipelines.Library;
 
 public partial class LibraryDetailView : UserControl
 {
+    private LibraryDetailViewModel? _detail;
     private LinkCursor? _links;
 
     public LibraryDetailView()
@@ -23,7 +24,10 @@ public partial class LibraryDetailView : UserControl
     {
         base.OnDataContextChanged(e);
         _links?.PropertyChanged -= OnCursorChanged;
-        _links = (DataContext as LibraryDetailViewModel)?.Links;
+        _detail?.PropertyChanged -= OnDetailChanged;
+        _detail = DataContext as LibraryDetailViewModel;
+        _detail?.PropertyChanged += OnDetailChanged;
+        _links = _detail?.Links;
         _links?.PropertyChanged += OnCursorChanged;
     }
 
@@ -39,11 +43,21 @@ public partial class LibraryDetailView : UserControl
         }
     }
 
+    // Another group is shown from its top; the cursor then scrolls to what the filter found.
+    private void OnDetailChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(LibraryDetailViewModel.Selected))
+        {
+            Scroll.Offset = default;
+        }
+    }
+
+    // Raised only when the cursor goes to another variable: a refresh leaves the pane where it was scrolled.
     private void OnCursorChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(LinkCursor.Current) && _links?.Current is { } current)
         {
-            Dispatcher.UIThread.Post(() => Variables.ContainerFromItem(current)?.BringIntoView(), DispatcherPriority.Loaded);
+            Dispatcher.UIThread.Post(() => Variables.ScrollIntoView(current), DispatcherPriority.Loaded);
         }
     }
 }

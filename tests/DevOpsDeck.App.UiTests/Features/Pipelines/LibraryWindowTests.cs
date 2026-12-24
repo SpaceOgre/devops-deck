@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -138,5 +139,144 @@ public sealed class LibraryWindowTests
 
         await Assert.That(problems.Take(10)).IsEmpty();
         await Assert.That(checks).IsGreaterThan(20);
+    }
+
+    [Test]
+    public async Task A_group_of_thousands_stays_where_it_was_scrolled_and_draws_only_what_is_in_view()
+    {
+        const int Count = 2000;
+        var checks = 0;
+        var problems = await ShellWindow.RunAsync(
+            async (window, shell, test, found) =>
+            {
+                var page = (PipelinesViewModel)shell.CurrentPage!;
+                shell.StartAction("view:library");
+                await shell.WhenIdleAsync();
+                shell.StartAction("select-group:18");
+                await Layouts.SettleAsync(window);
+                var view = window.GetVisualDescendants().OfType<LibraryDetailView>().Single();
+                var (scroll, table) = (view.FindControl<ScrollViewer>("Scroll")!, view.FindControl<ItemsControl>("Variables")!);
+                int Drawn() => table.GetRealizedContainers().Count();
+                bool IsInView(string name) => table.GetVisualDescendants().OfType<MarkedText>().Any(t => t.IsEffectivelyVisible && t.Content?.Text == name && Boxes.Visible(t, scroll).Height > 1);
+                void Check(bool holds, string what)
+                {
+                    checks++;
+                    if (!holds)
+                    {
+                        found.Add($"{what}; {Drawn()} rows made, scrolled to {scroll.Offset.Y} of {scroll.Extent.Height}, cursor on {(page.Library.Detail.Links.Current?.Value as LibraryVariableRow)?.Variable.Name}");
+                    }
+                }
+
+                Check(page.Library.Detail.Variables.Count == Count, "every variable is there");
+                Check(Drawn() is > 10 and < 200, "only the rows in view are made");
+
+                // The cursor is far down: the pane scrolls to it, and shows it.
+                page.Panes.Focus(Pane.Detail);
+                page.Library.Detail.StartAction("select-variable:Name.1500");
+                await Layouts.SettleAsync(window);
+                Check(IsInView("Name.1500") && Drawn() < 200, "the pane scrolls to the cursor");
+
+                // Then the person scrolls on and selects some text; a refresh changes neither, also when a value is new.
+                scroll.Offset = new Vector(0, scroll.Offset.Y - 3000);
+                await Layouts.SettleAsync(window);
+                var at = scroll.Offset.Y;
+                var text = table.GetVisualDescendants().OfType<MarkedText>().First(t => t.IsEffectivelyVisible && Boxes.Visible(t, scroll).Height > 10);
+                (text.SelectionStart, text.SelectionEnd) = (0, 4);
+                var selected = text.SelectedText;
+                shell.Refresh();
+                await shell.WhenIdleAsync();
+                await Layouts.SettleAsync(window);
+                Check(Math.Abs(scroll.Offset.Y - at) < 1 && !IsInView("Name.1500"), "a refresh leaves the pane where it was scrolled");
+                Check(selected.Length == 4 && text.SelectedText == selected && text.IsEffectivelyVisible, "a refresh leaves the text selection");
+
+                // A letter in the filter marks the rows there are, and makes no new ones.
+                var rows = page.Library.Detail.Variables.ToList();
+                shell.StartAction("filter:text=name.17");
+                await Layouts.SettleAsync(window);
+                Check(page.Library.Detail.Variables.SequenceEqual(rows), "the filter keeps the rows");
+                Check(IsInView("Name.1700") || IsInView("Name.17"), "the pane scrolls to what the filter found");
+                Check(Drawn() < 200, "the filter makes no more rows");
+
+                // Another group is shown from its top.
+                shell.StartAction("filter:text=");
+                scroll.Offset = new Vector(0, 5000);
+                await Layouts.SettleAsync(window);
+                shell.StartAction("select-group:17");
+                await Layouts.SettleAsync(window);
+                Check(scroll.Offset.Y == 0, "another group is shown from its top");
+            },
+            before: fixtures => fixtures.Capture.MapBody = (uri, text) =>
+            {
+                if (!uri.Contains("/_apis/distributedtask/variablegroups", StringComparison.Ordinal))
+                {
+                    return text;
+                }
+
+                var answer = JsonNode.Parse(text)!;
+                answer["value"]!.AsArray().Single(g => (int)g!["id"]! == 18)!["variables"] = new JsonObject(
+                    Enumerable.Range(0, Count).Select(i => KeyValuePair.Create($"Name.{i:0000}", (JsonNode?)new JsonObject { ["value"] = $"value {i}" })));
+                return answer.ToJsonString();
+            },
+            startPage: PipelinesFeature.PageKey);
+
+        await Assert.That(problems).IsEmpty();
+        await Assert.That(checks).IsEqualTo(9);
+    }
+
+    [Test]
+    public async Task A_kept_group_says_why_and_goes_when_another_is_clicked()
+    {
+        var gone = false;
+        var checks = 0;
+        var problems = await ShellWindow.RunAsync(
+            async (window, shell, test, found) =>
+            {
+                var page = (PipelinesViewModel)shell.CurrentPage!;
+                shell.StartAction("view:library");
+                await shell.WhenIdleAsync();
+                shell.StartAction("select-group:18");
+                gone = true;
+                shell.Refresh();
+                await shell.WhenIdleAsync();
+                await Layouts.SettleAsync(window);
+                List<LibraryRow> Rows() => [.. window.GetVisualDescendants().OfType<LibraryRow>().Where(r => r.IsEffectivelyVisible)];
+                LibraryRow Row(string name) => Rows().Single(r => ((LibraryRowViewModel)r.DataContext!).Name == name);
+                void Check(bool holds, string what)
+                {
+                    checks++;
+                    if (!holds)
+                    {
+                        found.Add($"{what}; selected {page.SubjectName}, rows {string.Join(", ", Rows().Select(r => ((LibraryRowViewModel)r.DataContext!).Name))}");
+                    }
+                }
+
+                var kept = Row("orders-api Test");
+                Check(kept.GetVisualDescendants().OfType<Badge>().Any(b => b.IsEffectivelyVisible && b.Text == "No longer in this list"), "the row says why");
+                Check(kept.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == "orders-api Test" && t.Classes.Contains("muted")), "it is muted");
+
+                var at = Boxes.Of(Row("shared"), window).Center;
+                window.MouseDown(at, MouseButton.Left);
+                window.MouseUp(at, MouseButton.Left);
+                await Layouts.SettleAsync(window);
+                Check(page.SubjectName == "shared" && Rows().Count == 4, "a click on another row lets it go");
+                var list = window.GetVisualDescendants().OfType<VirtualizedListBox>().Single(l => l.Name == "LibraryList");
+                Check(list.SelectedItem == page.Library.Detail.Selected, "the clicked row is the one highlighted");
+            },
+            before: fixtures => fixtures.Capture.MapBody = (uri, text) =>
+            {
+                if (!gone || !uri.Contains("/_apis/distributedtask/variablegroups", StringComparison.Ordinal))
+                {
+                    return text;
+                }
+
+                var answer = JsonNode.Parse(text)!;
+                var groups = answer["value"]!.AsArray();
+                groups.Remove(groups.Single(g => (int)g!["id"]! == 18));
+                return answer.ToJsonString();
+            },
+            startPage: PipelinesFeature.PageKey);
+
+        await Assert.That(problems).IsEmpty();
+        await Assert.That(checks).IsEqualTo(4);
     }
 }

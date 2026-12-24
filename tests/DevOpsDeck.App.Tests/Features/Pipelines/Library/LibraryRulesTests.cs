@@ -1,4 +1,5 @@
 using DevOpsDeck.App.Features.Pipelines.Library;
+using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Design.Diff;
 using DevOpsDeck.AzureDevOps.Dtos;
 using TUnit.Assertions.Enums;
@@ -24,7 +25,7 @@ public class LibraryRulesTests
         [
             Answer(1, "plain", variables: new() { ["b"] = new("2", false, false), ["a"] = new("hidden", true, false), ["c"] = new(null, false, false), ["d"] = null, ["e"] = new("", false, false) }),
             Answer(2, "vault", "AzureKeyVault", new() { ["key"] = new("hidden", false, false) }),
-        ], _project);
+        ], _project, "Ours");
 
         await Assert.That(list.Groups[0].Variables.Select(v => (v.Name, v.Value))).IsEquivalentTo(
             new (string, LibraryValue)[]
@@ -41,7 +42,7 @@ public class LibraryRulesTests
     public async Task Groups_are_by_name_once_each_and_one_more_than_the_limit_is_said()
     {
         var other = Guid.NewGuid();
-        var list = LoadLibrary.Map([Answer(5, "web"), Answer(4, "Orders", projects: [(_project, "Ours"), (other, "Theirs")]), Answer(4, "Orders"), Answer(3, null, shared: true), Answer(2, "old")], _project, max: 3);
+        var list = LoadLibrary.Map([Answer(5, "web"), Answer(4, "Orders", projects: [(_project, "Ours"), (other, "Theirs")]), Answer(4, "Orders"), Answer(3, null, shared: true), Answer(2, "old")], _project, "Ours", max: 3);
 
         await Assert.That(list.Groups.Select(g => g.Name)).IsEquivalentTo(["Orders", "Variable group 3", "web"], CollectionOrdering.Matching);
         await Assert.That(list.Truncated).IsTrue();
@@ -49,7 +50,7 @@ public class LibraryRulesTests
         await Assert.That((list.Groups[1].IsInOtherProjects, list.Groups[1].OtherProjects.Count)).IsEqualTo((true, 0));
         await Assert.That(LibraryRules.NoteText(list.Groups[1])).IsEqualTo("Other projects use it too.");
         await Assert.That(list.Groups[2].IsInOtherProjects).IsFalse();
-        await Assert.That(LoadLibrary.Map([Answer(1, "a")], _project, max: 1).Truncated).IsFalse();
+        await Assert.That(LoadLibrary.Map([Answer(1, "a")], _project, "Ours", max: 1).Truncated).IsFalse();
     }
 
     [Test]
@@ -84,6 +85,45 @@ public class LibraryRulesTests
         await Assert.That(LibraryRules.Lines(group)).IsEqualTo($"A=1=2{Environment.NewLine}C=");
         await Assert.That(LibraryRules.LinesCopied(group)).IsEqualTo("Copied 2 variables as name=value, without 2 whose value Azure DevOps does not show");
         await Assert.That(LibraryRules.LinesCopied(Group(("A", new LibraryValue.Shown("1"))))).IsEqualTo("Copied 1 variable as name=value");
+    }
+
+    [Test]
+    [Arguments("first\nSECOND=2")]
+    [Arguments("first\r\nSECOND=2")]
+    [Arguments("first\rSECOND=2")]
+    public async Task A_value_with_line_breaks_is_no_line_of_name_and_value(string value)
+    {
+        var group = Group(("A", new LibraryValue.Shown("1")), ("B", new LibraryValue.Shown(value)), ("C", new LibraryValue.Secret()));
+
+        await Assert.That(LibraryRules.Lines(group)).IsEqualTo("A=1");
+        await Assert.That(LibraryRules.LinesCopied(group)).IsEqualTo("Copied 1 variable as name=value, without 1 whose value Azure DevOps does not show and 1 whose value has line breaks");
+        await Assert.That(LibraryActions.CheckLines(Group(("B", new LibraryValue.Shown(value))))).IsNotEqualTo(ActionAvailability.Available);
+    }
+
+    [Test]
+    public async Task This_project_is_no_other_one_also_when_its_id_is_not_known()
+    {
+        var answer = Answer(1, "orders", projects: [(_project, "Ours")]);
+
+        await Assert.That(LoadLibrary.Map([answer], Guid.Empty, "ours").Groups[0].IsInOtherProjects).IsFalse();
+        await Assert.That(LoadLibrary.Map([answer], Guid.Empty, "Another").Groups[0].OtherProjects).IsEquivalentTo(["Ours"]);
+        await Assert.That(LoadLibrary.Map([Answer(1, "orders", projects: [(Guid.Empty, "")])], _project, "Ours").Groups[0].IsInOtherProjects).IsFalse();
+    }
+
+    [Test]
+    public async Task A_row_draws_only_what_changed_and_says_copied_until_its_value_is_another()
+    {
+        var row = new LibraryVariableRow(new("Log.Level", new LibraryValue.Shown("Debug")), []) { IsCopied = true };
+        List<string> raised = [];
+        row.PropertyChanged += (_, e) => raised.Add(e.PropertyName!);
+
+        row.Update(new("Log.Level", new LibraryValue.Shown("Debug")), ["warning"]);
+        await Assert.That(raised).IsEmpty();
+        row.Update(new("Log.Level", new LibraryValue.Shown("Debug")), ["log"]);
+        await Assert.That(raised).IsEquivalentTo([nameof(LibraryVariableRow.Name)]);
+        await Assert.That((row.IsFound, row.IsCopied)).IsEqualTo((true, true));
+        row.Update(new("Log.Level", new LibraryValue.Secret()), ["log"]);
+        await Assert.That((row.IsSecret, row.IsCopied, row.AccessibleName)).IsEqualTo((true, false, "Log.Level: not shown by Azure DevOps"));
     }
 
     [Test]

@@ -129,21 +129,42 @@ public static class LibraryRules
         return notes.Count > 0 ? string.Join(' ', notes) : null;
     }
 
-    /// <summary>The group as <c>name=value</c> lines, without what is not known.</summary>
+    /// <summary>
+    /// Whether <paramref name="variable"/> can be a <c>name=value</c> line: its value is known and on one line. The rest of a value
+    /// with line breaks would look like other variables.
+    /// </summary>
+    public static bool IsLine(LibraryVariable variable)
+    {
+        ArgumentNullException.ThrowIfNull(variable);
+        return variable.Value is LibraryValue.Shown shown && shown.Text.AsSpan().IndexOfAny('\r', '\n') < 0;
+    }
+
+    /// <summary>The group as <c>name=value</c> lines, of the variables that can be one (<see cref="IsLine"/>).</summary>
     public static string Lines(LibraryGroup group)
     {
         ArgumentNullException.ThrowIfNull(group);
-        return string.Join(Environment.NewLine, group.Variables.Where(v => v.Value is LibraryValue.Shown).Select(v => $"{v.Name}={((LibraryValue.Shown)v.Value).Text}"));
+        return string.Join(Environment.NewLine, group.Variables.Where(IsLine).Select(v => $"{v.Name}={((LibraryValue.Shown)v.Value).Text}"));
     }
 
     /// <summary>The toast after <see cref="Lines"/>, which says what was left out and names no variable.</summary>
     public static string LinesCopied(LibraryGroup group)
     {
         ArgumentNullException.ThrowIfNull(group);
-        var copied = group.Variables.Count(v => v.Value is LibraryValue.Shown);
-        var left = group.Variables.Count - copied;
-        return $"Copied {WordText.Count(copied, "variable")} as name=value"
-            + (left == 0 ? string.Empty : $", without {left.ToString(CultureInfo.InvariantCulture)} whose value Azure DevOps does not show");
+        var copied = group.Variables.Count(IsLine);
+        var unknown = group.Variables.Count(v => v.Value is not LibraryValue.Shown);
+        var broken = group.Variables.Count - copied - unknown;
+        List<string> left = [];
+        if (unknown > 0)
+        {
+            left.Add($"{unknown.ToString(CultureInfo.InvariantCulture)} whose value Azure DevOps does not show");
+        }
+
+        if (broken > 0)
+        {
+            left.Add($"{broken.ToString(CultureInfo.InvariantCulture)} whose value has line breaks");
+        }
+
+        return $"Copied {WordText.Count(copied, "variable")} as name=value" + (left.Count == 0 ? string.Empty : $", without {WordText.Join(left)}");
     }
 
     private static bool Has(string text, string word) => text.Contains(word, StringComparison.OrdinalIgnoreCase);
