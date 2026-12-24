@@ -674,10 +674,11 @@ public sealed class UpdateServiceTests : IDisposable
     {
         _gitHub.Publish(_key, "1.2.0");
         Directory.CreateDirectory(Path.GetDirectoryName(Exe)!);
-        new SwapFile(Path.GetDirectoryName(Exe)!).Write(new SwapState(SwapStep.Ended, "1.1.0", "1.2.0", [], [], Outcome: Enum.Parse<SwapOutcome>(outcome)));
+        new SwapFile(Path.GetDirectoryName(Exe)!).Write(new SwapState(SwapStep.Ended, "1.1.0", "1.2.0", [], [], Outcome: Enum.Parse<SwapOutcome>(outcome), HasNewSettings: skipped is not null));
         using (var service = Service())
         {
             service.Start();
+            await Assert.That(service.State.HasNewSettings).IsEqualTo(skipped is not null);
             await Assert.That(service.State.Problem.ToString()).IsEqualTo(problem);
             await service.LastCheck;
             await PassAsync(service, TimeSpan.FromMinutes(1));

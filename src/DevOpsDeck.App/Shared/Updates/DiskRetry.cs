@@ -30,6 +30,18 @@ internal static class DiskRetry
         }
     }
 
+    /// <summary>
+    /// Copies a file's bytes, not its attributes or its rights, which are those of the folder it comes into. Whole and on the
+    /// disk before anything rests on it.
+    /// </summary>
+    public static void Copy(string from, string to) => Run(() =>
+    {
+        using var source = new FileStream(from, FileMode.Open, FileAccess.Read, FileShare.Read);
+        using var target = new FileStream(to, FileMode.Create, FileAccess.Write, FileShare.None);
+        source.CopyTo(target);
+        target.Flush(flushToDisk: true);
+    });
+
     // ERROR_HANDLE_DISK_FULL and ERROR_DISK_FULL: waiting does not help.
     private static bool IsFull(Exception ex) => (ex.HResult & 0xFFFF) is 39 or 112;
 }

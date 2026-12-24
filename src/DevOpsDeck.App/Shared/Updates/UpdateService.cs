@@ -248,9 +248,12 @@ internal sealed class UpdateService : IDisposable
 
         if (isPrepared)
         {
-            Installing?.Invoke(this, EventArgs.Empty);
+            CloseToInstall();
         }
     }
+
+    /// <summary>The installer waits: asks the window to close.</summary>
+    internal void CloseToInstall() => Installing?.Invoke(this, EventArgs.Empty);
 
     // What is installed is what the key signed now, not what an earlier look kept in the memory.
     private async Task<PrepareResult> PrepareAsync(UpdateSwap swap, Update offer)
@@ -454,6 +457,7 @@ internal sealed class UpdateService : IDisposable
             },
             Failed = ended.Outcome == SwapOutcome.DidNotStart ? ended.To : null,
             IsUntold = true,
+            HasNewSettings = ended.HasNewSettings,
         });
         return true;
     }

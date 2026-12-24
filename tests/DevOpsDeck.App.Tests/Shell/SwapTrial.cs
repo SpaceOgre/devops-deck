@@ -25,12 +25,14 @@ internal sealed class SwapTrial : IDisposable
     private static readonly string[] _files = [.. AppFiles.Libraries, .. AppFiles.Texts];
 
     private readonly EventWaitHandle _goOn;
+    private readonly EventWaitHandle _box;
 
     /// <param name="next">How the new version behaves: <c>ok</c>, <c>crash</c>, <c>hang</c>.</param>
     public SwapTrial(string next = "ok")
     {
         _stop = new EventWaitHandle(false, EventResetMode.ManualReset, StopName);
         _goOn = new EventWaitHandle(false, EventResetMode.ManualReset, StopName + ".GoOn");
+        _box = new EventWaitHandle(false, EventResetMode.ManualReset, StopName + ".Box");
         Program = _folder.File("program");
         Directory.CreateDirectory(Program);
         Directory.CreateDirectory(Updates);
@@ -94,6 +96,12 @@ internal sealed class SwapTrial : IDisposable
     /// <summary>Lets go on what waits at the step that <c>SWAP_WAIT_AT</c> names.</summary>
     public void GoOn() => _goOn.Set();
 
+    /// <summary>What waits, waits again.</summary>
+    public void Hold() => _goOn.Reset();
+
+    /// <summary>The person closes the message that <c>SWAP_BOX</c> keeps open.</summary>
+    public void CloseBox() => _box.Set();
+
     /// <summary>Starts what is in the program's folder.</summary>
     public Process Start(params string[] arguments) => StartExe(AppFiles.Exe, arguments);
 
@@ -145,6 +153,7 @@ internal sealed class SwapTrial : IDisposable
     {
         _stop.Set();
         _goOn.Set();
+        _box.Set();
         await Wait.UntilAsync(() => Own().Count == 0, "the processes to close", limit: TimeSpan.FromMinutes(1));
         _stop.Reset();
     }
@@ -183,6 +192,7 @@ internal sealed class SwapTrial : IDisposable
 
         _stop.Dispose();
         _goOn.Dispose();
+        _box.Dispose();
         _folder.Dispose();
     }
 

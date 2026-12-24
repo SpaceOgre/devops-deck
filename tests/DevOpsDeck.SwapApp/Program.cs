@@ -27,13 +27,19 @@ internal static class Program
         var own = File.ReadLines(_exe, Encoding.Latin1).Last().Split(' ');
         _version = own[0];
         DiskRetry.Limit = TimeSpan.FromSeconds(Limit("SWAP_DISK", 10));
-        var start = new AppStart(_exe, _version, Environment.GetEnvironmentVariable("SWAP_OWN_BUILD") is null, _settings, _identity, text => Say($"{_version} box: {text}"), Done);
+        var start = new AppStart(_exe, _version, Environment.GetEnvironmentVariable("SWAP_OWN_BUILD") is null, _settings, _identity, Tell, Done);
         if (args is [InstallerProcess.Argument])
         {
             if (own[1] == "silent-installer")
             {
                 Say($"{_version} is silent");
                 _ = _stop.WaitOne(TimeSpan.FromMinutes(5));
+            }
+
+            if (Environment.GetEnvironmentVariable("SWAP_HOLD") is not null)
+            {
+                Say($"{_version} gets ready");
+                WaitForTest();
             }
 
             return own[1] is "no-installer" or "silent-installer"
@@ -49,6 +55,17 @@ internal static class Program
         }
 
         return start.Run(() => args is ["click", var click] ? InstanceMessage.Open(click)! : InstanceMessage.Show, HandsOver, UseLibraries, () => Run(start, own[1], args));
+    }
+
+    // The real box, too, holds the process until the person closes it.
+    private static void Tell(string text)
+    {
+        Say($"{_version} box: {text}");
+        if (Environment.GetEnvironmentVariable("SWAP_BOX") is not null)
+        {
+            using var closed = EventWaitHandle.OpenExisting(Environment.GetEnvironmentVariable("SWAP_STOP") + ".Box");
+            _ = closed.WaitOne(TimeSpan.FromMinutes(1));
+        }
     }
 
     private static bool HandsOver(string message)
@@ -80,6 +97,11 @@ internal static class Program
                 return 3;
             case "crash":
                 return 3;
+            case "open-then-hang" when !File.Exists(Path.Combine(_root, "crashed")):
+                File.WriteAllText(Path.Combine(_root, "crashed"), string.Empty);
+                start.Update!.Opened();
+                Say($"{_version} crashes");
+                return 3;
             case "crash-once" when !File.Exists(Path.Combine(_root, "crashed")):
                 File.WriteAllText(Path.Combine(_root, "crashed"), string.Empty);
                 return 3;
@@ -88,13 +110,18 @@ internal static class Program
             case "sign-out":
                 // What Windows ends a process with when the person signs out.
                 return 0x40010004;
-            case "hang":
+            case "hang" or "open-then-hang":
                 // Longer than any limit of a test, and an end all the same.
                 _ = _stop.WaitOne(TimeSpan.FromMinutes(5));
                 return 0;
         }
 
-        start.Instance?.Attach(request => Say($"{_version} received {request.ClickArguments ?? "show"}"));
+        using var clicked = new ManualResetEventSlim();
+        start.Instance?.Attach(request =>
+        {
+            Say($"{_version} received {request.ClickArguments ?? "show"}");
+            clicked.Set();
+        });
         var isWatched = start.Update?.IsWatched == true;
         if (isWatched)
         {
@@ -108,6 +135,8 @@ internal static class Program
                 WaitForTest();
                 return 3;
             case "close-soon":
+                // The installer gives a click on once it has seen the window.
+                _ = clicked.Wait(TimeSpan.FromMinutes(1));
                 return 0;
             case "hang-later":
                 // Past the installer's limit for a window.
@@ -134,7 +163,7 @@ internal static class Program
 
             if (swap.Untold() is { } ended)
             {
-                Say($"{_version} tells {ended.Outcome}");
+                Say($"{_version} tells {ended.Outcome}{(ended.HasNewSettings ? " and new settings" : string.Empty)}");
                 swap.Told();
             }
 

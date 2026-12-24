@@ -22,6 +22,11 @@ internal sealed partial class UpdateInstaller
     private const int EndedByWindows = 0x40010004;
     private const int NotBegun = unchecked((int)0xC0000142);
 
+    // What Windows says of a file that another program holds.
+    private const int AccessDenied = 5;
+    private const int SharingViolation = 32;
+    private const int LockViolation = 33;
+
     private const string Download = "Get DevOpsDeck from its releases page on GitHub and unpack it into a new folder.";
 
     // How often what gives no signal is looked at.
@@ -60,6 +65,9 @@ internal sealed partial class UpdateInstaller
         Works,
         Failed,
 
+        /// <summary>It gave way to another start, which runs now.</summary>
+        HandedOver,
+
         /// <summary>It was closed, or Windows ends: nothing is known, and the next start is watched again.</summary>
         Unknown,
     }
@@ -82,27 +90,60 @@ internal sealed partial class UpdateInstaller
             return 1;
         }
 
-        using var held = _file.TryHold();
-        if (held is null || Wanted() is not { } state)
+        bool startsOld;
+        string? problem;
+        using (var held = _file.TryHold())
         {
-            return 1;
+            if (held is null || Wanted() is not { } state)
+            {
+                return 1;
+            }
+
+            output.WriteLine(InstallerProcess.Ready);
+            output.Flush();
+            if (input.ReadLine() != InstallerProcess.Go)
+            {
+                return 1;
+            }
+
+            // The input ends when the process that holds its other end does.
+            var rest = Task.Run(input.ReadToEnd);
+            var isClosed = rest.Wait(CloseLimit);
+            foreach (var line in isClosed ? rest.Result.Split('\n') : [])
+            {
+                if (InstanceMessage.TryParse(line.TrimEnd('\r'), out var asked))
+                {
+                    KeepClick(asked);
+                }
+            }
+
+            (startsOld, problem) = Work(state, isClosed);
         }
 
-        output.WriteLine(InstallerProcess.Ready);
-        output.Flush();
-        if (input.ReadLine() != InstallerProcess.Go)
+        // Nothing is held from here on. The old version can note an end that the disk refused before, and while a text is open,
+        // a start or a click is not taken by a process that opens nothing.
+        if (startsOld)
         {
-            return 1;
+            using var old = StartApp();
+            problem = old is null ? $"DevOpsDeck could not be started: its file is gone or blocked, perhaps by a virus scanner. {Download}" : null;
         }
 
-        // The input ends when the process that holds its other end does.
-        var rest = Task.Run(input.ReadToEnd);
-        var isClosed = rest.Wait(CloseLimit);
-        if (isClosed && InstanceMessage.TryParse(rest.Result.TrimEnd('\r', '\n'), out var asked))
+        if (problem is not null)
         {
-            KeepClick(asked);
+            _tell(problem);
         }
 
+        if (problem is null ? startsOld : SingleInstance.IsHeld(_identity))
+        {
+            GiveClicks(CloseLimit);
+        }
+
+        return 0;
+    }
+
+    // Whether the app is to be started now, and what the person has to be told without it.
+    private (bool StartsOld, string? Problem) Work(SwapState state, bool isClosed)
+    {
         using (var instance = isClosed ? Claim() : null)
         {
             if (instance is null)
@@ -111,34 +152,34 @@ internal sealed partial class UpdateInstaller
                 {
                     End(state, SwapOutcome.InUse);
                 }
-            }
-            else
-            {
-                instance.Attach(KeepClick);
-                state = state.Step == SwapStep.Prepared ? Exchange(state) : state;
+
+                return (true, null);
             }
 
-            if (instance is null || state.Step is not (SwapStep.Replacing or SwapStep.PuttingBack))
+            instance.Attach(KeepClick);
+            state = state.Step == SwapStep.Prepared ? Exchange(state) : state;
+            if (state.Step is not (SwapStep.Replacing or SwapStep.PuttingBack))
             {
-                instance?.Dispose();
-                using var old = StartApp();
-                if (old is null)
-                {
-                    _tell($"DevOpsDeck could not be started: its file is gone or blocked, perhaps by a virus scanner. {Download}");
-                }
-
-                GiveClicks(CloseLimit);
-                return 0;
+                return (true, null);
             }
         }
 
-        var seen = state.Step == SwapStep.PuttingBack ? Watched.Failed : Watch();
-        if (seen == Watched.Failed && PutBack(state))
+        while (state.Step == SwapStep.PuttingBack || Watch() == Watched.Failed)
         {
-            GiveClicks(CloseLimit);
+            if (PutBack(state) is { } end)
+            {
+                return end;
+            }
+
+            if (state.Step == SwapStep.PuttingBack)
+            {
+                // The next start finishes it.
+                GiveClicks(CloseLimit);
+                break;
+            }
         }
 
-        return 0;
+        return (false, null);
     }
 
     private SwapState? Wanted() =>
@@ -183,7 +224,7 @@ internal sealed partial class UpdateInstaller
         {
             if (!files.HasExe && files.HasOld)
             {
-                Try(files.PutBack);
+                _ = Try(files.PutBack);
             }
 
             return End(state, SwapOutcome.NotWritten);
@@ -194,37 +235,49 @@ internal sealed partial class UpdateInstaller
     {
         state = state with { Step = SwapStep.Ended, Outcome = outcome };
         // When the disk refuses this too, the old version's start finds what it says now, and ends it.
-        Try(() => _file.Write(state));
+        _ = Try(() => _file.Write(state));
         _done?.Invoke("ended");
+        if (state is { HasSettings: true, HasNewSettings: false })
+        {
+            _ = Try(new SettingsCopy(_settings).Delete);
+        }
+
         return state;
     }
 
     private Watched Watch()
     {
-        using var opened = new EventWaitHandle(false, EventResetMode.ManualReset, UpdateStart.OpenedName(_identity));
         using var works = new EventWaitHandle(false, EventResetMode.ManualReset, UpdateStart.WorksName(_identity));
         var seen = Watched.Failed;
         for (var failures = 0; seen == Watched.Failed; failures++)
         {
             // The person may have started it meanwhile: that start is watched like one of the installer's own.
-            var app = Running();
-            if (app is null)
+            var app = Running() ?? (failures < Starts ? StartApp() : null);
+            if (app is null && failures >= Starts)
             {
-                if (failures >= Starts)
-                {
-                    break;
-                }
-
-                opened.Reset();
-                app = StartApp();
+                break;
             }
 
-            seen = app is null ? Watched.Failed : Watch(app, opened, works);
+            // One that handed over to a start that was faster is not the one to look at.
+            seen = Watched.HandedOver;
+            while (seen == Watched.HandedOver)
+            {
+                using (app)
+                {
+                    seen = app is null ? Watched.Failed : Watch(app, works);
+                }
+
+                app = seen == Watched.HandedOver ? Running() : null;
+                if (seen == Watched.HandedOver && app is null)
+                {
+                    seen = Watched.Unknown;
+                }
+            }
         }
 
         if (seen == Watched.Works && Read() is { Step: SwapStep.Replacing } state)
         {
-            Try(() =>
+            _ = Try(() =>
             {
                 _file.Write(state with { Step = SwapStep.Installed });
                 _done?.Invoke("confirmed");
@@ -238,11 +291,12 @@ internal sealed partial class UpdateInstaller
         return seen;
     }
 
-    private Watched Watch(Process app, EventWaitHandle opened, EventWaitHandle works)
+    private Watched Watch(Process app, EventWaitHandle works)
     {
         try
         {
-            var seen = WaitFor<object>(() => opened.WaitOne(0) ? Watched.Opened : Ended(), StartLimit);
+            var isOpen = false;
+            var seen = WaitFor<object>(() => (isOpen = HasOpened(app)) ? Watched.Opened : Ended(), StartLimit);
             if (seen is Watched.Opened)
             {
                 // A click must not wait for the rest. When this version fails yet, the one that stays gets it too.
@@ -255,13 +309,8 @@ internal sealed partial class UpdateInstaller
                 return found;
             }
 
-            if (app.HasExited)
-            {
-                return Watched.Unknown;
-            }
-
             // Never one whose window is there: the person is using it.
-            if (opened.WaitOne(0))
+            if (app.HasExited || HasOpened(app))
             {
                 return Watched.Unknown;
             }
@@ -269,54 +318,54 @@ internal sealed partial class UpdateInstaller
             app.Kill();
             app.WaitForExit();
             return Watched.Failed;
+
+            // How it ended; null while it runs.
+            object? Ended()
+            {
+                if (!app.HasExited)
+                {
+                    return null;
+                }
+
+                if (works.WaitOne(0))
+                {
+                    return Watched.Works;
+                }
+
+                if (app.ExitCode is EndedByWindows or NotBegun || IsWindowsEnding())
+                {
+                    return Watched.Unknown;
+                }
+
+                // Without an error it was closed by the person: with its window open it had worked until then.
+                return app.ExitCode != 0 ? Watched.Failed
+                    : isOpen ? Watched.Works
+                    : !SingleInstance.IsHeld(_identity) ? Watched.Unknown
+                    : IsThere() ? Watched.HandedOver : null;
+            }
         }
         catch (Exception ex) when (ex is InvalidOperationException or Win32Exception)
         {
             // It closed by itself.
             return Watched.Unknown;
         }
-        finally
+    }
+
+    private bool HasOpened(Process app)
+    {
+        if (!EventWaitHandle.TryOpenExisting(UpdateStart.OpenedName(_identity, app.Id), out var opened))
         {
-            app.Dispose();
+            return false;
         }
 
-        // How it ended; null while it, or another start that it handed over to, still runs.
-        object? Ended()
-        {
-            if (!app.HasExited)
-            {
-                return null;
-            }
+        opened.Dispose();
+        return true;
+    }
 
-            if (works.WaitOne(0))
-            {
-                return Watched.Works;
-            }
-
-            if (app.ExitCode is EndedByWindows or NotBegun || IsWindowsEnding())
-            {
-                return Watched.Unknown;
-            }
-
-            if (app.ExitCode != 0)
-            {
-                return Watched.Failed;
-            }
-
-            if (!SingleInstance.IsHeld(_identity))
-            {
-                // Without an error it was closed by the person. With its window open it had worked until then.
-                return opened.WaitOne(0) ? Watched.Works : Watched.Unknown;
-            }
-
-            if (Running() is { } other)
-            {
-                app.Dispose();
-                app = other;
-            }
-
-            return null;
-        }
+    private bool IsThere()
+    {
+        using var other = Running();
+        return other is not null;
     }
 
     // The app from its place, in this Windows session, whoever started it.
@@ -360,65 +409,78 @@ internal sealed partial class UpdateInstaller
         }
     }
 
-    // The exe is touched only once the disk says so: a cut after it must not be read as a new version that is in place.
-    // True when it started the old version.
-    private bool PutBack(SwapState state)
+    // The exe is touched only once the disk says so: a cut after it must not be read as a new version that is in place. The
+    // settings go first: once the old exe is there, they are the old version's, and no later step may write over them.
+    // Null when somebody started the new version once more meanwhile: that start is to be watched too.
+    private (bool StartsOld, string? Problem)? PutBack(SwapState state)
     {
-        using (var instance = Claim())
+        var problem = $"DevOpsDeck {state.To} fails on this computer, and {state.From} could not be put back. {Download}";
+        using var instance = Claim();
+        if (instance is null)
         {
-            if (instance is null || Read() is not { Step: SwapStep.Replacing or SwapStep.PuttingBack })
-            {
-                // Somebody started it, or it was seen to work from another session.
-                return false;
-            }
-
-            instance.Attach(KeepClick);
-            var files = new ProgramFiles(_program, state, _done);
-            state = state with { Step = SwapStep.PuttingBack };
-            try
-            {
-                if (!files.HasOld || !files.IsFree(CloseLimit))
-                {
-                    throw new IOException("There is nothing to put back, or no place for it.");
-                }
-
-                _file.Write(state);
-                _done?.Invoke("decided to put back");
-                files.PutBack();
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                Try(() => _file.Write(state with { Step = SwapStep.Replacing }));
-                _tell($"DevOpsDeck {state.To} fails on this computer, and {state.From} could not be put back. {Download}");
-                return false;
-            }
-
-            Try(() =>
-            {
-                if (state.HasSettings)
-                {
-                    new SettingsCopy(_settings).PutBack();
-                    _done?.Invoke("put back the settings");
-                }
-
-                End(state, SwapOutcome.DidNotStart);
-            });
+            return null;
         }
 
-        using var started = StartApp();
-        return started is not null;
+        instance.Attach(KeepClick);
+        if (Read() is not { Step: SwapStep.Replacing or SwapStep.PuttingBack } now)
+        {
+            // The disk does not say, or it was seen to work from another session, and here it does not.
+            return (false, problem);
+        }
+
+        state = now with { Step = SwapStep.PuttingBack };
+        var files = new ProgramFiles(_program, state, _done);
+        try
+        {
+            if (!files.HasOld || !files.IsFree(CloseLimit))
+            {
+                return (false, problem);
+            }
+
+            _file.Write(state);
+            _done?.Invoke("decided to put back");
+            if (state.HasSettings)
+            {
+                state = state with { HasNewSettings = !Try(new SettingsCopy(_settings).PutBack) };
+                _done?.Invoke("put back the settings");
+                if (state.HasNewSettings)
+                {
+                    _ = Try(() => _file.Write(state));
+                }
+            }
+
+            files.PutBack();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _ = Try(() => _file.Write(state with { Step = SwapStep.Replacing, HasNewSettings = false }));
+            return (false, problem);
+        }
+
+        End(state, SwapOutcome.DidNotStart);
+        return (true, null);
     }
 
+    // One that is held for a moment, as a scanner does with each new program, is tried again.
     private Process? StartApp()
     {
         InstanceHandOver.LetOthersComeForward();
-        try
+        return WaitFor(Start, DiskRetry.Limit) as Process;
+
+        object? Start()
         {
-            return Process.Start(new ProcessStartInfo(Path.Combine(_program, AppFiles.Exe), AppStart.AtAbout) { UseShellExecute = false, WorkingDirectory = _program });
-        }
-        catch (Exception ex) when (ex is Win32Exception or IOException or InvalidOperationException)
-        {
-            return null;
+            try
+            {
+                return Process.Start(new ProcessStartInfo(Path.Combine(_program, AppFiles.Exe), AppStart.AtAbout) { UseShellExecute = false, WorkingDirectory = _program });
+            }
+            catch (Win32Exception ex) when (ex.NativeErrorCode is AccessDenied or SharingViolation or LockViolation)
+            {
+                return null;
+            }
+            catch (Exception ex) when (ex is Win32Exception or IOException or InvalidOperationException)
+            {
+                return ex;
+            }
         }
     }
 
@@ -460,7 +522,7 @@ internal sealed partial class UpdateInstaller
     private static T? WaitFor<T>(Func<T?> look, TimeSpan limit)
         where T : class
     {
-        var (waited, last) = (0L, Environment.TickCount64);
+        var awake = new AwakeTime(Environment.TickCount64);
         while (true)
         {
             if (look() is { } found)
@@ -468,27 +530,27 @@ internal sealed partial class UpdateInstaller
                 return found;
             }
 
-            if (waited >= limit.TotalMilliseconds)
+            if (awake.Passed >= limit)
             {
                 return null;
             }
 
             Thread.Sleep(_pause);
-            var now = Environment.TickCount64;
-            waited += Math.Min(now - last, 1000);
-            last = now;
+            _ = awake.Look(Environment.TickCount64);
         }
     }
 
-    // What the disk refuses now is done by whichever version starts next.
-    private static void Try(Action change)
+    // What the disk refuses now is done by whichever version starts next. False when it did.
+    private static bool Try(Action change)
     {
         try
         {
             change();
+            return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
+            return false;
         }
     }
 

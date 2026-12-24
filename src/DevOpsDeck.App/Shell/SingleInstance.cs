@@ -242,24 +242,31 @@ public sealed class SingleInstance : IDisposable
     }
 
     /// <summary>
-    /// Stops listening and closes the mutex (exit); Windows closes it too when the process ends. Nothing is taken after it: who
-    /// sends then gets no answer, and tries the next instance.
+    /// Stops listening and keeps the claim. Nothing is taken after it: who sends then gets no answer, and tries the next
+    /// instance. Gives the requests that were taken while nobody was attached, for whoever goes on.
     /// </summary>
-    public void Dispose()
+    public IReadOnlyList<InstanceRequest> Stop()
     {
         lock (_gate)
         {
-            if (_disposed)
-            {
-                return;
-            }
-
             _disposed = true;
         }
 
         _stop.Cancel();
-        // The pipe goes before the claim, so that the next instance finds its name free.
         _listening.Wait(_readTimeout);
+        lock (_gate)
+        {
+            InstanceRequest[] left = [.. _pending];
+            _pending.Clear();
+            return left;
+        }
+    }
+
+    /// <summary>Stops listening and closes the mutex (exit); Windows closes it too when the process ends.</summary>
+    public void Dispose()
+    {
+        // The pipe goes before the claim, so that the next instance finds its name free.
+        _ = Stop();
         _mutex.Dispose();
     }
 
@@ -307,7 +314,9 @@ public sealed class SingleInstance : IDisposable
                         return;
                     }
 
-                    await server.WriteAsync(new byte[] { End }, read.Token);
+                    // Also while this instance stops: the sender would give the same request to the next one.
+                    using var answer = new CancellationTokenSource(_readTimeout);
+                    await server.WriteAsync(new byte[] { End }, answer.Token);
                 }
                 catch (OperationCanceledException) when (token.IsCancellationRequested)
                 {

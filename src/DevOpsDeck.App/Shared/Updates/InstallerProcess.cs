@@ -61,8 +61,8 @@ internal sealed class InstallerProcess(TextWriter input, Process? process = null
     }
 
     /// <summary>It goes to work once this process is gone. False when it is no longer there.</summary>
-    /// <param name="message">What this start was asked for (<c>Shell/InstanceMessage</c>), for the version that stays; null when nothing.</param>
-    public bool LetGo(string? message = null)
+    /// <param name="messages">What this start was asked for (<c>Shell/InstanceMessage</c>), for the version that stays.</param>
+    public bool LetGo(IReadOnlyList<string>? messages = null)
     {
         try
         {
@@ -72,7 +72,7 @@ internal sealed class InstallerProcess(TextWriter input, Process? process = null
             }
 
             input.WriteLine(Go);
-            if (message is not null)
+            foreach (var message in messages ?? [])
             {
                 input.WriteLine(message);
             }

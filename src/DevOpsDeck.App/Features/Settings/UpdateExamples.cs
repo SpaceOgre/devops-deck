@@ -49,6 +49,7 @@ internal static class UpdateExamples
             "not-installed" => found with { Phase = UpdatePhase.Ready, Problem = UpdateProblem.NotInstalled },
             Untold => none with { Problem = UpdateProblem.NotInstalled, IsUntold = true },
             "put-back" => none with { Problem = UpdateProblem.PutBack, Failed = "9.2.0" },
+            "put-back-settings" => none with { Problem = UpdateProblem.PutBack, Failed = "9.2.0", HasNewSettings = true },
             "refused" => found with { Problem = UpdateProblem.NotAsPublished },
             "mac" => found with { Ability = UpdateAbility.Tells },
             "no-key" => new UpdateState(UpdateAbility.NoKey),

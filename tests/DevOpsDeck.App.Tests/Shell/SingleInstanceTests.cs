@@ -140,6 +140,18 @@ public class SingleInstanceTests
     }
 
     [Test]
+    public async Task One_that_stops_gives_what_it_took_and_keeps_its_place()
+    {
+        var identity = $"DevOpsDeck.Test.{Guid.NewGuid():N}";
+        using var instance = SingleInstance.TryClaim(identity)!;
+        await Assert.That(SingleInstance.Send(identity, InstanceMessage.Open("kind=test")!, Wait.Limit)).IsTrue();
+
+        await Assert.That(string.Join(' ', instance.Stop().Select(r => r.ClickArguments))).IsEqualTo("kind=test");
+        await Assert.That(SingleInstance.Send(identity, InstanceMessage.Show, TimeSpan.FromMilliseconds(200))).IsFalse();
+        await Assert.That((SingleInstance.IsHeld(identity), instance.Stop().Count)).IsEqualTo((true, 0));
+    }
+
+    [Test]
     public async Task An_instance_that_has_ended_takes_nothing_and_leaves_its_name_free()
     {
         var identity = $"DevOpsDeck.Test.{Guid.NewGuid():N}";

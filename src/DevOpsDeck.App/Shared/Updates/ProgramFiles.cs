@@ -43,14 +43,14 @@ internal sealed class ProgramFiles(string program, SwapState state, Action<strin
     {
         try
         {
-            Copy(_exe, Path.Combine(_old, AppFiles.Exe));
+            DiskRetry.Copy(_exe, Path.Combine(_old, AppFiles.Exe));
             done?.Invoke("kept the old exe");
         }
         catch (FileNotFoundException) when (!File.Exists(_exe))
         {
         }
 
-        Copy(Path.Combine(_new, AppFiles.Exe), _coming);
+        DiskRetry.Copy(Path.Combine(_new, AppFiles.Exe), _coming);
         done?.Invoke("brought the new exe");
     }
 
@@ -138,14 +138,4 @@ internal sealed class ProgramFiles(string program, SwapState state, Action<strin
             DiskRetry.Run(() => Directory.Delete(folder));
         }
     }
-
-    // Its bytes, not its attributes or its rights, which are those of the folder it comes into. Whole and on the disk before
-    // anything rests on it.
-    private static void Copy(string from, string to) => DiskRetry.Run(() =>
-    {
-        using var source = new FileStream(from, FileMode.Open, FileAccess.Read, FileShare.Read);
-        using var target = new FileStream(to, FileMode.Create, FileAccess.Write, FileShare.None);
-        source.CopyTo(target);
-        target.Flush(flushToDisk: true);
-    });
 }

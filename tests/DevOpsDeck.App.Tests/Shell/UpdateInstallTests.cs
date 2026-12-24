@@ -14,6 +14,7 @@ namespace DevOpsDeck.App.Tests.Shell;
 public class UpdateInstallTests
 {
     private const string Click = "kind=review-requested&item=pullrequest:4821";
+    private const string OtherClick = "kind=review-requested&item=pullrequest:4822";
     private const string Interrupted = nameof(SwapOutcome.None);
     private const string DidNotStart = nameof(SwapOutcome.DidNotStart);
 
@@ -41,8 +42,8 @@ public class UpdateInstallTests
     private static readonly (string Step, string Version, string? Tells)[] _back =
     [
         ("decided to put back", "1.1.0", DidNotStart),
-        ("put back the old exe", "1.1.0", DidNotStart),
         ("put back the settings", "1.1.0", DidNotStart),
+        ("put back the old exe", "1.1.0", DidNotStart),
         ("ended", "1.1.0", DidNotStart),
         // Told already: the next start says it no more.
         ("cleaned the old folder", "1.1.0", null),
@@ -135,8 +136,12 @@ public class UpdateInstallTests
     [Test]
     public async Task One_that_the_person_closes_before_that_works()
     {
-        using var trial = new SwapTrial("close-soon");
+        using var trial = new SwapTrial("close-soon").With("SWAP_WAIT_AT", "kept the old exe");
         trial.Update();
+        await trial.UntilAsync(() => trial.Steps.Contains("kept the old exe"), "the installer");
+        using var click = trial.Start("click", Click);
+        await click.WaitForExitAsync().WaitAsync(Wait.Limit);
+        trial.GoOn();
         await trial.UntilAsync(() => trial.State?.Step == SwapStep.Installed, "the end");
         await trial.CloseAsync();
 
@@ -320,6 +325,30 @@ public class UpdateInstallTests
         await SameDataAsync(trial, "1.2.0");
     }
 
+    /// <summary>That start holds the one instance's place until the installer is ready, and takes what comes for it.</summary>
+    [Test]
+    public async Task A_click_while_that_start_gives_way_is_given_on_too()
+    {
+        using var trial = new SwapTrial().With("SWAP_CUT_AT", "placed the new exe");
+        trial.Update();
+        await trial.UntilCutAsync();
+        await trial.CloseAsync();
+        // What closed the last ones would let this one go on at once.
+        trial.Hold();
+        using var first = trial.With("SWAP_HOLD", "1").Start("click", Click);
+        await trial.UntilSaidAsync("1.2.0 gets ready");
+        using var second = trial.Start("click", OtherClick);
+        await second.WaitForExitAsync().WaitAsync(Wait.Limit);
+        await Assert.That(trial.Said).Contains("1.2.0 handed over");
+        trial.GoOn();
+        await trial.UntilSaidAsync($"1.2.0 received {Click}");
+        await trial.UntilSaidAsync($"1.2.0 received {OtherClick}");
+        await trial.CloseAsync();
+
+        await Assert.That(trial.Said.Count(l => l.Contains(" received kind", StringComparison.Ordinal))).IsEqualTo(2);
+        await SameDataAsync(trial, "1.2.0");
+    }
+
     [Test]
     public async Task One_failure_does_not_put_it_back()
     {
@@ -412,7 +441,8 @@ public class UpdateInstallTests
 
         var code = start.Run(() => $"{++asked}", _ => false, () => null, () => 7);
 
-        await Assert.That((code, asked, start.Asked)).IsEqualTo((7, 1, "1"));
+        await Assert.That((code, asked)).IsEqualTo((7, 1));
+        await Assert.That(string.Join(' ', start.Asked)).IsEqualTo("1");
     }
 
     [Test]
@@ -484,6 +514,142 @@ public class UpdateInstallTests
         await Assert.That(trial.Said[^1]).StartsWith("1.2.0 box: DevOpsDeck 1.2.0 fails on this computer, and 1.1.0 could not be put back.");
         await Assert.That((trial.InPlace, trial.State!.Step)).IsEqualTo(("1.2.0", SwapStep.Replacing));
         await Assert.That(trial.Broken()).IsEmpty();
+    }
+
+    /// <summary>While the message is open nothing is held: a start opens a window, and what was taken before is given to it.</summary>
+    [Test]
+    public async Task A_message_that_is_open_is_in_nobodys_way()
+    {
+        using var trial = new SwapTrial("crash").With("SWAP_WAIT_AT", "kept the old exe").With("SWAP_FAIL_AT", "decided to put back").With("SWAP_BOX", "1");
+        trial.Update();
+        await trial.UntilAsync(() => trial.Steps.Contains("kept the old exe"), "the installer");
+        using var before = trial.Start("click", Click);
+        await before.WaitForExitAsync().WaitAsync(Wait.Limit);
+        trial.GoOn();
+        await trial.UntilAsync(() => trial.Said.Any(l => l.Contains(" box: ", StringComparison.Ordinal)), "the message");
+
+        // What was in the way of putting it back is gone. The first installer still runs, from the new version's folder.
+        trial.Without("SWAP_FAIL_AT");
+        trial.With("SWAP_DISK", "1");
+        using var meanwhile = trial.Start("click", OtherClick);
+        await trial.UntilSaidAsync($"1.1.0 received {OtherClick}");
+        trial.CloseBox();
+        await trial.UntilSaidAsync($"1.1.0 received {Click}");
+        await trial.CloseAsync();
+        trial.Without("SWAP_DISK");
+        await RunOnceAsync(trial);
+
+        await SameDataAsync(trial, "1.1.0");
+    }
+
+    /// <summary>A scanner takes the old exe too, just as it is back.</summary>
+    [Test]
+    public async Task An_old_version_that_does_not_start_after_it_was_put_back_is_said()
+    {
+        using var trial = new SwapTrial("crash").With("SWAP_WAIT_AT", "put back the old exe").With("SWAP_DISK", "0.2");
+        trial.Update();
+        await trial.UntilAsync(() => trial.Steps.Contains("put back the old exe"), "the old exe");
+        File.Move(Path.Combine(trial.Program, AppFiles.Exe), Path.Combine(trial.Program, "taken"));
+        trial.GoOn();
+        await trial.UntilAsync(() => trial.Said.Any(l => l.Contains(" box: ", StringComparison.Ordinal)), "the message");
+        await trial.CloseAsync();
+
+        await Assert.That(trial.Said[^1]).StartsWith("1.2.0 box: DevOpsDeck could not be started: its file is gone or blocked");
+        File.Move(Path.Combine(trial.Program, "taken"), Path.Combine(trial.Program, AppFiles.Exe));
+        trial.Without("SWAP_DISK");
+        await RunOnceAsync(trial);
+        await Assert.That(trial.Said).Contains("1.1.0 tells DidNotStart");
+        await SameDataAsync(trial, "1.1.0");
+    }
+
+    /// <summary>Settings that are there and cannot be copied: the new version must not come in over them.</summary>
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task Without_a_copy_of_the_settings_nothing_is_replaced(bool isLocked)
+    {
+        using var trial = new SwapTrial().With("SWAP_WAIT_AT", "brought the new exe").With("SWAP_DISK", "0.2");
+        trial.Update();
+        await trial.UntilAsync(() => trial.Steps.Contains("brought the new exe"), "the new exe");
+        var inTheWay = trial.SettingsFile + ".before-update.part";
+        using (isLocked ? new FileStream(trial.SettingsFile, FileMode.Open, FileAccess.ReadWrite, FileShare.None) : null)
+        {
+            if (!isLocked)
+            {
+                Directory.CreateDirectory(inTheWay);
+            }
+
+            trial.GoOn();
+            await trial.UntilSaidAsync("1.1.0 tells NotWritten");
+        }
+
+        await trial.CloseAsync();
+        trial.Without("SWAP_DISK");
+        await RunOnceAsync(trial);
+
+        await Assert.That(trial.Steps).DoesNotContain("copied the settings");
+        await Assert.That(trial.Steps).DoesNotContain("placed the new exe");
+        await SameDataAsync(trial, "1.1.0");
+    }
+
+    [Test]
+    public async Task Settings_that_cannot_be_put_back_are_said_and_never_come_later()
+    {
+        const string Newer = """{ "theme": "Light" }""";
+        const string Own = """{ "theme": "System" }""";
+        using var trial = new SwapTrial("crash-later").With("SWAP_DISK", "0.2");
+        trial.Update();
+        await trial.UntilSaidAsync("1.2.0 up");
+        await File.WriteAllTextAsync(trial.SettingsFile, Newer);
+        var inTheWay = trial.SettingsFile + ".part";
+        Directory.CreateDirectory(inTheWay);
+        trial.GoOn();
+        await trial.UntilSaidAsync("1.1.0 tells DidNotStart and new settings");
+        await trial.CloseAsync();
+        await Assert.That(await File.ReadAllTextAsync(trial.SettingsFile)).IsEqualTo(Newer);
+
+        Directory.Delete(inTheWay);
+        await File.WriteAllTextAsync(trial.SettingsFile, Own);
+        trial.Without("SWAP_DISK");
+        await RunOnceAsync(trial);
+        await Assert.That(await File.ReadAllTextAsync(trial.SettingsFile)).IsEqualTo(Own);
+        await Assert.That(trial.Wrong("1.1.0")).IsEmpty();
+    }
+
+    /// <summary>The settings are back before the old exe is, so a start that ends the update has none to write over the person's.</summary>
+    [Test]
+    public async Task A_start_that_ends_a_cut_put_back_leaves_the_settings()
+    {
+        const string Own = """{ "theme": "System" }""";
+        using var trial = new SwapTrial("newer-settings").With("SWAP_CUT_AT", "put back the old exe");
+        trial.Update();
+        await trial.UntilCutAsync();
+        await trial.CloseAsync();
+        await Assert.That(await File.ReadAllTextAsync(trial.SettingsFile)).IsEqualTo(SwapTrial.Settings);
+        await File.WriteAllTextAsync(trial.SettingsFile, Own);
+        await RunOnceAsync(trial);
+
+        await Assert.That(trial.Said).Contains("1.1.0 tells DidNotStart");
+        await Assert.That(await File.ReadAllTextAsync(trial.SettingsFile)).IsEqualTo(Own);
+        await Assert.That(File.Exists(trial.SettingsFile + ".before-update")).IsFalse();
+    }
+
+    /// <summary>A window speaks for its own process: one that opened and failed says nothing for the start after it.</summary>
+    [Test]
+    public async Task A_window_that_opened_before_does_not_count_for_a_start_that_hangs()
+    {
+        using var trial = new SwapTrial("open-then-hang").With("SWAP_START", "8").With("SWAP_SLOW", "1.2.0");
+        trial.Update();
+        await trial.UntilSaidAsync("1.2.0 is slow");
+        using var opens = trial.Start();
+        await opens.WaitForExitAsync().WaitAsync(Wait.Limit);
+        using var hangs = trial.Start();
+        await trial.UntilAsync(() => Starts(trial) == 2, "the start that hangs");
+        trial.GoOn();
+        await trial.UntilSaidAsync("1.1.0 tells DidNotStart");
+        await trial.CloseAsync();
+
+        await SameDataAsync(trial, "1.1.0");
     }
 
     /// <summary>One that says nothing is given up although its output stays open: the wait itself ends, and the process with it.</summary>

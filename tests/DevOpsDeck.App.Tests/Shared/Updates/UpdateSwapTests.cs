@@ -174,17 +174,25 @@ public sealed class UpdateSwapTests : IDisposable
     [Test]
     public async Task What_two_versions_say_to_each_other_keeps_its_form()
     {
-        State.Write(new SwapState(SwapStep.Ended, "1.1.0", "1.2.0", ["a.dll"], ["b.dll"], HasSettings: true, SwapOutcome.DidNotStart, IsTold: true));
+        State.Write(new SwapState(SwapStep.Ended, "1.1.0", "1.2.0", ["a.dll"], ["b.dll"], HasSettings: true, SwapOutcome.DidNotStart, IsTold: true, HasNewSettings: true));
         var text = await File.ReadAllTextAsync(InProgram("DevOpsDeck-update.json"));
 
         await Assert.That(string.Concat(text.Where(c => !char.IsWhiteSpace(c)))).IsEqualTo(
-            """{"step":"Ended","from":"1.1.0","to":"1.2.0","oldFiles":["a.dll"],"newFiles":["b.dll"],"hasSettings":true,"outcome":"DidNotStart","isTold":true}""");
+            """{"step":"Ended","from":"1.1.0","to":"1.2.0","oldFiles":["a.dll"],"newFiles":["b.dll"],"hasSettings":true,"outcome":"DidNotStart","isTold":true,"hasNewSettings":true}""");
         await Assert.That(string.Join(' ', Enum.GetNames<SwapStep>())).IsEqualTo("Unknown Unpacking Prepared Replacing PuttingBack Installed Ended");
         await Assert.That(string.Join(' ', Enum.GetNames<SwapOutcome>())).IsEqualTo("None Cancelled InUse NotWritten DidNotStart Unknown");
-        string[] words = [InstallerProcess.Argument, InstallerProcess.Ready, InstallerProcess.Go, UpdateStart.OpenedName("x"), UpdateStart.WorksName("x"), string.Join(' ', AppStart.AtAbout)];
-        await Assert.That(string.Join('|', words)).IsEqualTo(@"--install-update|ready|go|Local\x.Opened|Local\x.Works|--view settings --action tab:about");
+        string[] words = [InstallerProcess.Argument, InstallerProcess.Ready, InstallerProcess.Go, UpdateStart.OpenedName("x", 7), UpdateStart.WorksName("x"), string.Join(' ', AppStart.AtAbout)];
+        await Assert.That(string.Join('|', words)).IsEqualTo(@"--install-update|ready|go|Local\x.Opened.7|Local\x.Works|--view settings --action tab:about");
         await Assert.That((AppFiles.Exe, AppFiles.FolderOf("1.2.0"), SwapFile.Name, SingleInstance.AppIdentity, InstanceMessage.Show))
             .IsEqualTo(("DevOpsDeck.exe", "DevOpsDeck-1.2.0", "DevOpsDeck-update.json", "DevOpsDeck.Instance", "DevOpsDeck/1 show"));
+    }
+
+    [Test]
+    public async Task Only_the_time_in_which_the_computer_was_awake_counts()
+    {
+        var awake = new AwakeTime(5000);
+        _ = awake.Look(5600);
+        await Assert.That(awake.Look(5600 + 3_600_000)).IsEqualTo(TimeSpan.FromMilliseconds(1600));
     }
 
     [Test]

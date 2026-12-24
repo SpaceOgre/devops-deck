@@ -112,7 +112,7 @@ public sealed partial class UpdatesViewModel : ObservableObject, IDisposable
         UpdateProblem.NotInstallable => "Its form is a later one. Get it in the browser.",
         UpdateProblem.InUse => "Another program held the app's files: a virus scanner, or DevOpsDeck open for another person on this computer. Try again in a while, or get the new version in the browser.",
         UpdateProblem.NotInstalled => $"It was interrupted, or the app's folder did not take the files. You still have {Current}.",
-        UpdateProblem.PutBack => $"Version {State.Failed} failed twice on this computer. It is not offered again.",
+        UpdateProblem.PutBack => $"Version {State.Failed} failed twice on this computer. It is not offered again.{(State.HasNewSettings ? " Your settings from before could not be put back: they are as that version left them." : string.Empty)}",
         _ => string.Empty,
     };
 

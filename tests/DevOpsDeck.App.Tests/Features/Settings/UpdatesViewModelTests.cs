@@ -45,13 +45,25 @@ public sealed class UpdatesViewModelTests
         }
     }
 
+    [Test]
+    public async Task Settings_that_did_not_come_back_are_said_in_the_card()
+    {
+        using var test = new TestServices();
+        using var updates = new UpdatesViewModel(test.Services);
+        test.Services.Updates.Show(UpdateExamples.Find("put-back")!, isFound: false);
+        var without = updates.ProblemDetail;
+        test.Services.Updates.Show(UpdateExamples.Find("put-back-settings")!, isFound: false);
+
+        await Assert.That(updates.ProblemDetail).IsEqualTo(without + " Your settings from before could not be put back: they are as that version left them.");
+    }
+
     /// <summary>Fixture mode with a published copy: it shows what an ordinary start shows, and has nothing that touches the program's folder.</summary>
     [Test]
     public async Task A_start_that_takes_no_part_in_updates_shows_the_button_and_has_no_exchange()
     {
         using var test = new TestServices();
         var services = test.Services;
-        using var updates = AppServices.CreateUpdates(services.Settings, services.Paths, UpdateClient.Offline(services.Time), isRelease: true, isOnly: null, services.Time, services.Log);
+        using var updates = AppServices.CreateUpdates(services.Settings, services.Paths, UpdateClient.Offline(services.Time), isRelease: true, start: null, services.Time, services.Log);
 
         await Assert.That((updates.CanInstall, updates.Swap)).IsEqualTo((true, null));
     }

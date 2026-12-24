@@ -96,6 +96,7 @@ internal sealed class SwapOutcomeConverter() : SwapNameConverter<SwapOutcome>(Sw
 /// <param name="HasSettings">Whether the settings were copied before the new version came in.</param>
 /// <param name="Outcome">Why it ended with the old version.</param>
 /// <param name="IsTold">Whether the person was told of that.</param>
+/// <param name="HasNewSettings">Whether the old version came back and its settings could not: they are as the new one left them.</param>
 internal sealed record SwapState(
     SwapStep Step,
     string From,
@@ -104,7 +105,8 @@ internal sealed record SwapState(
     IReadOnlyList<string> NewFiles,
     bool HasSettings = false,
     SwapOutcome Outcome = SwapOutcome.None,
-    bool IsTold = false)
+    bool IsTold = false,
+    bool HasNewSettings = false)
 {
     /// <summary>
     /// Whether a name is that of a file in a folder and nothing more: no other folder, drive, stream or device, and none that

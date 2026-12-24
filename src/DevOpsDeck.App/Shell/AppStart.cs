@@ -20,7 +20,14 @@ internal sealed class AppStart(string exe, string version, bool isRelease, strin
     public static readonly IReadOnlyList<string> AtAbout = [AppArguments.ViewArgument, MainWindowViewModel.SettingsPage, AppArguments.ActionArgument, "tab:about"];
 
     private readonly string _program = Path.GetDirectoryName(exe)!;
+    private readonly List<string> _asked = [];
     private Func<bool>? _goOn;
+
+    /// <summary>The running exe.</summary>
+    public string Exe => exe;
+
+    /// <summary>For how long a new version has to run awake with its window: many a fault shows only once the lists are read.</summary>
+    public TimeSpan WorksAfter { get; init; } = TimeSpan.FromSeconds(30);
 
     /// <summary>This process's claim to be the one running instance, or null (it takes no part, or another holds it).</summary>
     public SingleInstance? Instance { get; private set; }
@@ -29,9 +36,10 @@ internal sealed class AppStart(string exe, string version, bool isRelease, strin
     public UpdateStart? Update { get; private set; }
 
     /// <summary>
-    /// What this start was to ask of another process, when it got so far and none took it: the app does it itself. Null otherwise.
+    /// The messages (<see cref="InstanceMessage"/>) that this start was to give to another process, when none took them: the app
+    /// does it itself.
     /// </summary>
-    public string? Asked { get; private set; }
+    public IReadOnlyList<string> Asked => _asked;
 
     /// <summary>The installer, when this process is one and may be (<see cref="InstallerProcess.Argument"/>).</summary>
     public UpdateInstaller? Installer(TimeSpan? closeLimit = null, TimeSpan? startLimit = null) =>
@@ -53,12 +61,14 @@ internal sealed class AppStart(string exe, string version, bool isRelease, strin
     /// <param name="app">The app itself.</param>
     public int Run(Func<string>? message, Func<string, bool> handOver, Func<string?> useLibraries, Func<int> app)
     {
+        var isGivenUp = false;
         if (message is not null)
         {
             Instance = SingleInstance.TryClaim(identity);
             if (Instance is null)
             {
-                if (handOver(Ask()))
+                _asked.Add(message());
+                if (handOver(_asked[0]))
                 {
                     return 0;
                 }
@@ -69,11 +79,18 @@ internal sealed class AppStart(string exe, string version, bool isRelease, strin
 
             if (OperatingSystem.IsWindows() && isRelease)
             {
-                Update = new UpdateStart(_program, version, settings, identity, Ask, done);
+                Update = new UpdateStart(_program, version, settings, identity, TakeAsked, done);
                 if (!Update.GoesOn(isOnly: Instance is not null))
                 {
                     Instance?.Dispose();
                     return 0;
+                }
+
+                if (isGivenUp)
+                {
+                    // The installer was gone at the last moment.
+                    Instance?.Dispose();
+                    Instance = SingleInstance.TryClaim(identity);
                 }
             }
         }
@@ -82,6 +99,9 @@ internal sealed class AppStart(string exe, string version, bool isRelease, strin
         {
             if (useLibraries() is { } problem)
             {
+                // While the text is open, a start or a click must not be taken by a process that opens nothing.
+                Instance?.Dispose();
+
                 // A new version that is watched says it by its end.
                 if (Update?.IsFirst != true)
                 {
@@ -102,8 +122,18 @@ internal sealed class AppStart(string exe, string version, bool isRelease, strin
             }
         }
 
-        // Once: a click comes only once.
-        string Ask() => Asked ??= message!();
+        // All that somebody was told is taken: this start's own click, and those that came while the installer got ready.
+        IReadOnlyList<string> TakeAsked()
+        {
+            isGivenUp = true;
+            if (_asked.Count == 0)
+            {
+                _asked.Add(message!());
+            }
+
+            _asked.AddRange((Instance?.Stop() ?? []).Select(r => InstanceMessage.Open(r.ClickArguments)).OfType<string>());
+            return _asked;
+        }
     }
 
     // The installer is gone: the app must not be too. It says what happened.

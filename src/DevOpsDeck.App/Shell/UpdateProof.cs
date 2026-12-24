@@ -1,24 +1,24 @@
 using Avalonia.Controls;
 using Avalonia.Threading;
+using DevOpsDeck.App.Shared.Updates;
 
 namespace DevOpsDeck.App.Shell;
 
 /// <summary>
 /// How a new version shows that it works: its window has opened, for which the libraries are loaded and the first page is laid
-/// out, and the UI thread has come to what waits behind that; then it runs for <see cref="Ticks"/> seconds more. Not a drawn
-/// frame: a locked or closed session draws none. The UI thread counts, so one that hangs does not get there, and a second in
-/// which the computer sleeps is not counted.
+/// out, and the UI thread has come to what waits behind that; then it runs for a while (<see cref="AppStart.WorksAfter"/>). Not a
+/// drawn frame: a locked or closed session draws none. The UI thread counts, so one that hangs does not get there, and only
+/// the time counts in which the computer is awake.
 /// </summary>
 internal static class UpdateProof
 {
-    /// <summary>For how many ticks of a second it has to run with its window: many a fault shows only once the lists are read.</summary>
-    public const int Ticks = 30;
+    private static readonly TimeSpan _tick = TimeSpan.FromSeconds(1);
 
     /// <param name="window">The app's window.</param>
+    /// <param name="after">How long it has to run.</param>
     /// <param name="opened">Said at once, on the UI thread.</param>
-    /// <param name="works">Said after the ticks, off the UI thread.</param>
-    /// <param name="tick">A tick's length; a second when not given.</param>
-    public static void Attach(Window window, Action opened, Action works, TimeSpan? tick = null)
+    /// <param name="works">Said after that time, off the UI thread.</param>
+    public static void Attach(Window window, TimeSpan after, Action opened, Action works)
     {
         window.Opened += OnOpened;
 
@@ -32,11 +32,11 @@ internal static class UpdateProof
         void Begin()
         {
             opened();
-            var left = Ticks;
-            var timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = tick ?? TimeSpan.FromSeconds(1) };
+            var awake = new AwakeTime(Environment.TickCount64);
+            var timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = after < _tick ? after : _tick };
             timer.Tick += (_, _) =>
             {
-                if (--left == 0)
+                if (awake.Look(Environment.TickCount64) >= after)
                 {
                     timer.Stop();
                     _ = Task.Run(works);

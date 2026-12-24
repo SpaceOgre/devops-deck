@@ -1,4 +1,7 @@
+using System.Reflection;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Headless;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -10,6 +13,32 @@ using DevOpsDeck.App.Tests.Support;
 using DevOpsDeck.App.UiTests.Support;
 
 namespace DevOpsDeck.App.UiTests.Shell;
+
+/// <summary>What the app takes of its lifetime, without one that ends the tests' UI thread. Avalonia lets nobody write a class for it.</summary>
+public class Desktop : DispatchProxy
+{
+    private readonly Dictionary<string, object?> _values = [];
+    private EventHandler<ControlledApplicationLifetimeExitEventArgs>? _exit;
+
+    public void End() => _exit?.Invoke(this, new ControlledApplicationLifetimeExitEventArgs(0));
+
+    protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
+    {
+        switch (targetMethod!.Name)
+        {
+            case "add_Exit":
+                _exit += (EventHandler<ControlledApplicationLifetimeExitEventArgs>)args![0]!;
+                return null;
+            case var name when name.StartsWith("set_", StringComparison.Ordinal):
+                _values[name[4..]] = args![0];
+                return null;
+            case var name when name.StartsWith("get_", StringComparison.Ordinal):
+                return _values.GetValueOrDefault(name[4..]);
+            default:
+                return null;
+        }
+    }
+}
 
 /// <summary>After an update, in the real window: where the restarted app opens, when the person counts as told, and the word that it works.</summary>
 public class UpdateEndTests
@@ -97,6 +126,90 @@ public class UpdateEndTests
         await Assert.That(problems).IsEmpty();
     }
 
+    /// <summary>
+    /// The app's own start and window, from the state on the disk to the last thing the process does: no part of it is left
+    /// out. In a folder with invented files, over the fixtures, with an identity of its own.
+    /// </summary>
+    [Test]
+    [RunOn(TUnit.Core.Enums.OS.Windows)]
+    public async Task The_real_app_says_that_it_works_and_closes_to_let_the_installer_work()
+    {
+        using var folder = new TempFolder();
+        var program = folder.File("program");
+        var old = Path.Combine(program, AppFiles.FolderOf("0.0.1"));
+        Directory.CreateDirectory(old);
+        await File.WriteAllTextAsync(Path.Combine(old, "a.dll"), "old");
+        var file = new SwapFile(program);
+        file.Write(new SwapState(SwapStep.Replacing, "0.0.1", AppVersion.Current, ["a.dll"], []));
+        var identity = $"DevOpsDeck.Test.{Guid.NewGuid():N}";
+        var told = new List<string>();
+        var start = new AppStart(Path.Combine(program, AppFiles.Exe), AppVersion.Current, isRelease: true, folder.File("settings.json"), identity, told.Add) { WorksAfter = TimeSpan.FromMilliseconds(1) };
+        var found = new List<string>();
+
+        var code = await Task.Run(() => start.Run(() => InstanceMessage.Show, _ => false, () => null, () => HeadlessApp.RunAsync(OpenAsync).GetAwaiter().GetResult()));
+
+        await Assert.That(found).IsEmpty();
+        await Assert.That(code).IsEqualTo(7);
+        // The word was given as the last thing: nobody was there to take it, and the app says so.
+        await Assert.That(string.Join('|', told)).StartsWith("DevOpsDeck could not be started again.");
+
+        async Task<int> OpenAsync()
+        {
+            var application = Application.Current!;
+            var desktop = DispatchProxy.Create<IClassicDesktopStyleApplicationLifetime, Desktop>();
+            var shell = new ShellBuilder();
+            DevOpsDeck.App.Shell.Features.RegisterAll(shell);
+            var arguments = AppArguments.Parse(["--fixtures", Path.Combine(AppContext.BaseDirectory, "fixtures", "default")], [.. shell.Registry.Pages.Select(p => p.Key)]);
+            var theme = application.RequestedThemeVariant;
+            App.StartShell(desktop, arguments, new ThemeController(application), shell, application, start);
+            var window = desktop.MainWindow!;
+            Check(!HasOpened(), "opened before its window is");
+            window.Show();
+            try
+            {
+                await Layouts.UntilAsync(window, () => !file.Exists, "the update to be over");
+                Check(HasOpened(), "not said that it opened");
+                Check(!Directory.Exists(old), "the old version is left");
+
+                var closed = false;
+                window.Closed += (_, _) => closed = true;
+                var viewModel = (MainWindowViewModel)window.DataContext!;
+                // The process goes on after this app's end, and so would its requests.
+                await viewModel.WhenIdleAsync();
+                viewModel.Services.Updates.CloseToInstall();
+                await Layouts.SettleAsync(window);
+                Check(closed, "open although the installer waits");
+            }
+            finally
+            {
+                window.Close();
+                ((Desktop)(object)desktop).End();
+                application.RequestedThemeVariant = theme;
+            }
+
+            return 7;
+        }
+
+        bool HasOpened()
+        {
+            if (!OperatingSystem.IsWindows() || !EventWaitHandle.TryOpenExisting(UpdateStart.OpenedName(identity, Environment.ProcessId), out var said))
+            {
+                return false;
+            }
+
+            said.Dispose();
+            return true;
+        }
+
+        void Check(bool holds, string what)
+        {
+            if (!holds)
+            {
+                found.Add(what);
+            }
+        }
+    }
+
     [Test]
     public async Task A_version_works_only_after_its_window_has_been_open_for_a_while()
     {
@@ -105,7 +218,7 @@ public class UpdateEndTests
             var said = new List<string>();
             var works = new TaskCompletionSource();
             var window = new Window();
-            UpdateProof.Attach(window, () => said.Add("opened"), works.SetResult, TimeSpan.FromMilliseconds(1));
+            UpdateProof.Attach(window, TimeSpan.FromMilliseconds(1), () => said.Add("opened"), works.SetResult);
             await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
             said.Add("shown");
             window.Show();

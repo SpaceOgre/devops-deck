@@ -103,6 +103,7 @@ internal enum UpdateAnswer
 /// <param name="IsInstalling">Whether the update is being made ready, or waits for the app to close.</param>
 /// <param name="Failed">The version that was put back, which is not on offer any more.</param>
 /// <param name="IsUntold">Whether the problem is how the last update ended, and the person has not seen it yet.</param>
+/// <param name="HasNewSettings">Whether the settings of before did not come back with the old version.</param>
 internal sealed record UpdateState(
     UpdateAbility Ability,
     UpdatePhase Phase = UpdatePhase.None,
@@ -114,7 +115,8 @@ internal sealed record UpdateState(
     int Percent = 0,
     bool IsInstalling = false,
     string? Failed = null,
-    bool IsUntold = false)
+    bool IsUntold = false,
+    bool HasNewSettings = false)
 {
     /// <summary>Whether the problem is about installing: a look the app makes by itself does not take it away.</summary>
     public bool IsAboutInstalling => Problem is UpdateProblem.NotHere or UpdateProblem.FolderTaken or UpdateProblem.NotInstallable or UpdateProblem.InUse or UpdateProblem.NotInstalled or UpdateProblem.PutBack;

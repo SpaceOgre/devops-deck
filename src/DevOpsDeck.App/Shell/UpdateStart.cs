@@ -12,14 +12,17 @@ namespace DevOpsDeck.App.Shell;
 /// <param name="version">Its version.</param>
 /// <param name="settings">The settings file.</param>
 /// <param name="identity">The single instance's identity.</param>
-/// <param name="message">What this start asks of another process that goes on for it.</param>
+/// <param name="asked">Takes what this start was asked for, to give it to the installer; nothing is taken from anybody after it.</param>
 /// <param name="done">Told after each change; the tests cut the process there.</param>
-internal sealed class UpdateStart(string program, string version, string settings, string identity, Func<string> message, Action<string>? done = null)
+internal sealed class UpdateStart(string program, string version, string settings, string identity, Func<IReadOnlyList<string>> asked, Action<string>? done = null)
 {
     // Long for a scanner, short for a person who waits for a window.
     private static readonly TimeSpan _readLimit = TimeSpan.FromSeconds(2);
 
     private readonly SwapFile _file = new(program);
+
+    // Goes with this process, so it speaks for no other one.
+    private EventWaitHandle? _opened;
 
     /// <summary>Whether this version has not shown yet that it works: <see cref="Confirm"/> says it.</summary>
     public bool IsFirst { get; private set; }
@@ -30,10 +33,10 @@ internal sealed class UpdateStart(string program, string version, string setting
     /// </summary>
     public bool IsWatched { get; private set; }
 
-    /// <summary>The event that a new version sets once its window has opened. It exists while an installer watches, as the next one does.</summary>
-    public static string OpenedName(string identity) => $@"Local\{identity}.Opened";
+    /// <summary>The event that a process of a new version makes once its window has opened. It exists for as long as the process.</summary>
+    public static string OpenedName(string identity, int process) => $@"Local\{identity}.Opened.{process}";
 
-    /// <summary>The event that it sets once it has run for a while after that.</summary>
+    /// <summary>The event that it sets once it has run for a while after that. It exists while an installer watches.</summary>
     public static string WorksName(string identity) => $@"Local\{identity}.Works";
 
     /// <summary>Whether to go on starting; false when the installer starts the app instead, once this process is gone.</summary>
@@ -74,7 +77,7 @@ internal sealed class UpdateStart(string program, string version, string setting
                 }
             }
 
-            return !IsFirst || InstallerProcess.StartAsync(program, version, CancellationToken.None).GetAwaiter().GetResult() is not { } installer || !installer.LetGo(message());
+            return !IsFirst || InstallerProcess.StartAsync(program, version, CancellationToken.None).GetAwaiter().GetResult() is not { } installer || !installer.LetGo(asked());
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -85,7 +88,7 @@ internal sealed class UpdateStart(string program, string version, string setting
 
     /// <summary>The window has opened and its thread answers: from now on the installer does not end this process.</summary>
     [SupportedOSPlatform("windows")]
-    public void Opened() => Say(OpenedName(identity));
+    public void Opened() => _opened ??= new EventWaitHandle(true, EventResetMode.ManualReset, OpenedName(identity, Environment.ProcessId));
 
     /// <summary>This version has run for a while with its window: it stays. False when there was nothing to say it of after all.</summary>
     [SupportedOSPlatform("windows")]
@@ -105,6 +108,11 @@ internal sealed class UpdateStart(string program, string version, string setting
 
         _file.Write(state with { Step = SwapStep.Installed });
         done?.Invoke("confirmed");
+        if (state.HasSettings)
+        {
+            new SettingsCopy(settings).Delete();
+        }
+
         return true;
     }
 
@@ -140,13 +148,12 @@ internal sealed class UpdateStart(string program, string version, string setting
             return;
         }
 
-        if (state is { Step: SwapStep.PuttingBack, HasSettings: true })
-        {
-            new SettingsCopy(settings).PutBack();
-            done?.Invoke("put back the settings");
-        }
-
+        // The settings came back before the exe did. From here on they are this version's, and the copy is too old for them.
         _file.Write(state with { Step = SwapStep.Ended, Outcome = reason });
         done?.Invoke("ended");
+        if (state is { HasSettings: true, HasNewSettings: false })
+        {
+            new SettingsCopy(settings).Delete();
+        }
     }
 }

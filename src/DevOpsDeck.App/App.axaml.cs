@@ -65,7 +65,7 @@ public partial class App : Application
             }
             else
             {
-                StartShell(desktop, arguments, theme, shell, this);
+                StartShell(desktop, arguments, theme, shell, this, Program.Start);
             }
         }
 
@@ -100,7 +100,8 @@ public partial class App : Application
             new WorkItemRowGalleryView { DataContext = new WorkItemRowGalleryViewModel() });
     }
 
-    private static void StartShell(IClassicDesktopStyleApplicationLifetime desktop, AppArguments arguments, ThemeController theme, ShellBuilder shell, Application application)
+    /// <summary>Opens the app's window. <paramref name="start"/> is this process's start: null without one, as in the designer.</summary>
+    internal static void StartShell(IClassicDesktopStyleApplicationLifetime desktop, AppArguments arguments, ThemeController theme, ShellBuilder shell, Application application, AppStart? start)
     {
         MainWindow? window = null;
         CloseToTray? closer = null;
@@ -186,7 +187,7 @@ public partial class App : Application
             NotificationRegistrar = registrar,
             NotificationMemory = snapshots,
             ViewedFiles = snapshots,
-            Updates = AppServices.CreateUpdates(settings, paths, fixtures is null ? UpdateClient.Create(time) : UpdateClient.Offline(time), AppVersion.IsRelease, isOnly: Program.Start is { Update: not null } start ? start.Instance is not null : null, time, log),
+            Updates = AppServices.CreateUpdates(settings, paths, fixtures is null ? UpdateClient.Create(time) : UpdateClient.Offline(time), AppVersion.IsRelease, start, time, log),
         };
         StartupStages.Mark(StartupStages.Services);
         desktop.Exit += (_, _) =>
@@ -202,7 +203,7 @@ public partial class App : Application
             (registrar as IDisposable)?.Dispose();
             if (closer?.UpdatesOnExit == true && services.Updates.Swap is { } swap)
             {
-                Program.Start?.OnExit(() =>
+                start?.OnExit(() =>
                 {
                     InstanceHandOver.LetOthersComeForward();
                     return swap.LetGo();
@@ -245,17 +246,17 @@ public partial class App : Application
         {
             // Looks for a new version some seconds later, and only in a copy release.yml built.
             window.Opened += (_, _) => Dispatcher.UIThread.Post(services.Updates.Start, DispatcherPriority.Background);
-            services.Updates.Installing += (_, _) =>
-            {
-                viewModel.Exits.WaitAgain();
-                closer.ExitToUpdate();
-                window.Close();
-            };
         }
 
-        if (OperatingSystem.IsWindows() && Program.Start?.Update is { IsWatched: true } update)
+        services.Updates.Installing += (_, _) =>
         {
-            UpdateProof.Attach(window, update.Opened, () => ConfirmUpdate(update, services.Updates.Swap, log));
+            viewModel.Exits.WaitAgain();
+            closer.ExitToUpdate();
+            window.Close();
+        };
+        if (OperatingSystem.IsWindows() && start?.Update is { IsWatched: true } update)
+        {
+            UpdateProof.Attach(window, start.WorksAfter, update.Opened, () => ConfirmUpdate(update, services.Updates.Swap, log));
         }
 
         window.Closing += (_, e) =>
@@ -320,7 +321,7 @@ public partial class App : Application
         }
 
         // A second start of the app hands over to this one (Program.Main): it shows the window, and opens a toast's click.
-        if (Program.Start?.Instance is { } instance)
+        if (start?.Instance is { } instance)
         {
             instance.Log = log;
             instance.Attach(request => Dispatcher.UIThread.Post(() =>
@@ -354,10 +355,13 @@ public partial class App : Application
         }
 
         clicks = new NotificationClicks(viewModel.Notifications, log);
-        if (InstanceMessage.TryParse(Program.Start?.Asked, out var asked) && asked.ClickArguments is { } own)
+        foreach (var message in start?.Asked ?? [])
         {
-            // This start took its click to hand it over, and nobody was there.
-            clicks.Receive(own);
+            // This start took it to hand it over, and nobody was there.
+            if (InstanceMessage.TryParse(message, out var asked) && asked.ClickArguments is { } own)
+            {
+                clicks.Receive(own);
+            }
         }
 
         viewModel.Start(palette ? MainWindowViewModel.HomePage : arguments.View);
