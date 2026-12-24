@@ -350,9 +350,11 @@ public class PullRequestReadsTests
         await tab.WhenIdleAsync();
         await Wait.UntilAsync(() => open.Lists.Other.Any(r => r.Id == 4830), "the voted row has moved");
 
-        List<int?> votes = [];
-        open.Lists.ReviewingSource.ValueChanged += (_, _) => votes.Add(open.Row(4830).Snapshot!.MyVote);
-        all.Value.RowsChanged += (_, _) => votes.Add(all.Value.Rows.Single(r => r.Id == 4830).Snapshot!.MyVote);
+        // Each list's own answers in order; which list is first is not given.
+        List<int?> mine = [];
+        List<int?> active = [];
+        open.Lists.ReviewingSource.ValueChanged += (_, _) => mine.Add(open.Row(4830).Snapshot!.MyVote);
+        all.Value.RowsChanged += (_, _) => active.Add(all.Value.Rows.Single(r => r.Id == 4830).Snapshot!.MyVote);
         if (nextFails)
         {
             open.Fixtures.Capture.Status = (_, uri) => uri.Contains("pullrequests?", StringComparison.Ordinal) && Volatile.Read(ref held) > 2 ? HttpStatusCode.InternalServerError : null;
@@ -363,8 +365,8 @@ public class PullRequestReadsTests
         await open.Test.Sync.WhenSettledAsync();
 
         // The held answers had no vote; the ones after them are taken as they are.
-        await Assert.That(votes.Count).IsGreaterThanOrEqualTo(2);
-        await Assert.That(votes.Take(2).All(v => v == 10)).IsTrue();
+        await Assert.That(string.Join(' ', mine)).IsEqualTo(nextFails ? "10" : "10 0");
+        await Assert.That(string.Join(' ', active)).IsEqualTo(nextFails ? "10" : "10 0");
         await Assert.That(open.Row(4830).Snapshot!.MyVote).IsEqualTo(nextFails ? 10 : 0);
         await Assert.That(open.Lists.NeedsMyReview.Concat(open.Lists.Other).Count(r => r.Id == 4830)).IsEqualTo(1);
     }
