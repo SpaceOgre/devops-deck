@@ -280,7 +280,7 @@ public sealed class PhoneSession : IDisposable
 
     private KeptFor KeptFor(CommentScreen screen) => new(Saved.Organisation, Saved.UserId, Saved.ProjectId, screen.On, screen.Id);
 
-    /// <summary>The page of a run: the same one while it or a log of it is open.</summary>
+    /// <summary>The page of a run: the same one while it, a log or the tests of it are open.</summary>
     public RunPage Run(int id)
     {
         if (!_runs.TryGetValue(id, out var page))
@@ -412,7 +412,15 @@ public sealed class PhoneSession : IDisposable
             _logs.Remove(screen);
         }
 
-        foreach (var (id, page) in _runs.Where(p => !screens.Exists(s => s is RunScreen r && r.Id == p.Key || s is LogScreen l && l.RunId == p.Key)).ToList())
+        var runs = screens.Select(s => s switch
+        {
+            RunScreen run => run.Id,
+            LogScreen log => log.RunId,
+            TestsScreen tests => tests.RunId,
+            FailedTestScreen test => test.RunId,
+            _ => 0,
+        }).ToHashSet();
+        foreach (var (id, page) in _runs.Where(p => !runs.Contains(p.Key)).ToList())
         {
             page.Close();
             _runs.Remove(id);

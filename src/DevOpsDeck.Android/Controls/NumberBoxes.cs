@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Layout;
 
 namespace DevOpsDeck.PhoneUi.Controls;
 
@@ -7,6 +8,21 @@ namespace DevOpsDeck.PhoneUi.Controls;
 internal sealed class NumberBoxes : Panel
 {
     private int _columns = 4;
+
+    /// <summary>One box: a number, and under it what it counts.</summary>
+    internal static Border Box(string number, string name, string colour = "Text.Primary")
+    {
+        var big = Ui.Text(number, TextSize.Heading, colour, bold: true, wrap: false);
+        var small = Ui.Small(name);
+        big.HorizontalAlignment = small.HorizontalAlignment = HorizontalAlignment.Center;
+        return new Border
+        {
+            Child = Ui.Column(2, big, small),
+            Padding = new Thickness(Sizes.SmallGap, Sizes.Gap),
+            CornerRadius = new CornerRadius(Sizes.Radius),
+            BorderThickness = new Thickness(1),
+        }.Token(Border.BorderBrushProperty, "Border.Subtle").Token(Border.BackgroundProperty, "Surface.Raised");
+    }
 
     protected override Size MeasureOverride(Size availableSize)
     {

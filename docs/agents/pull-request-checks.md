@@ -59,7 +59,7 @@ decided from what was already read.
   remembered; any other failure is read again at the next selection. A 403 on the tests is a refusal named on the check's row (the token's scope) and not asked again until
   F5.
 - **An early "none" is not final**: Azure DevOps publishes results some minutes after a build is marked finished, so
-  an empty answer within `CheckTests.PublishWindow` is asked again at the next selection, never by a poll. A 404 on
+  an empty answer within `RunTestRules.PublishWindow` is asked again at the next selection, never by a poll. A 404 on
   the test runs is an error, since a build without tests answers an empty list; a 404 on the coverage summary means no
   coverage.
 

@@ -19,6 +19,7 @@ guide and [quirks.md](docs/agents/quirks.md), which says what is and is not veri
 | [android.md](docs/agents/android.md) | The phone app: projects, building, requests, connecting, token, lock, links, Settings, storage | `src/DevOpsDeck.Android/`, `src/DevOpsDeck.Phone/`, `src/DevOpsDeck.Phone.Fixtures/`, `tests/DevOpsDeck.Phone.Tests/`; a Core loader's request |
 | [android-writing.md](docs/agents/android-writing.md) | What the phone may send | **anything the phone sends** |
 | [android-my-work.md](docs/agents/android-my-work.md) | Its My work | `MyWork`, `My*View` |
+| [android-tests.md](docs/agents/android-tests.md) | Its tests of a run | `TestsPage`, `TestWords`, `TestViews` |
 | [android-team.md](docs/agents/android-team.md) | Its team profile, deployments and versions | `src/DevOpsDeck.Phone/Team/`, `TeamViews` |
 | [actions.md](docs/agents/actions.md) | The confirm-then-send pipeline: `ActionRequest`, message and comment fields, preview, `BoundActions`, two-phase forms | `Shared/Actions/`; **any new write to Azure DevOps**; a new action button or palette action on a selection |
 | [quirks.md](docs/agents/quirks.md) | What the client and slices rest on that is documented, assumed or confirmed, by area | a rule that depends on Azure DevOps behaviour; before trusting a field, a paging rule or an address form; when in doubt |
@@ -39,7 +40,7 @@ guide and [quirks.md](docs/agents/quirks.md), which says what is and is not veri
 | [run-logs-and-tests.md](docs/agents/run-logs-and-tests.md) | A run's job logs (steps, reading, following a running job) and its Tests and Coverage tabs | `JobLogViewModel`, `JobLogLayout`, `RunTestsViewModel`, `RunTestRules`, `CoverageTreeRules`, `PipelineRunItemTab`, `Shared/Design/LogText/`, `tools/fixtures/make_logs.py`, `make_tests_coverage.py` |
 | [deploy-approvals.md](docs/agents/deploy-approvals.md) | Deploy approvals: mine and others', never answered blind, the newer-run warning, answering once | `ApprovalRules`, `ApprovalLists`, `AnswerApproval`, `ApproveDeployment`, `RejectDeployment`; **anything that answers an approval** |
 | [deployments-releases.md](docs/agents/deployments-releases.md) | The profile's deploy targets and versioning in use: the Deployments core and page, Deploy / Redeploy / Roll back, the Releases page and its rules | `Features/Deployments/`, `Features/Releases/`, `Shared/Profiles/Version*`, `fixtures/default/deployments/`, `fixtures/default/releases/` |
-| [tags.md](docs/agents/tags.md) | Creating a tag: the version dialog, choosing a commit and its build, the message and its scope, what is looked at right before sending, never moving or deleting one | `Features/GitTags/`, `VersionTagForm`, `VersionTagChoices`, `TagVersion`, `GitClient.Tags`, `tools/fixtures/make_tags.py`; **anything that writes a ref** |
+| [tags.md](docs/agents/tags.md) | Creating a tag: a version's dialog and any other tag's, its ways in, choosing a commit and its build, the message and its scope, what is looked at right before sending, never moving or deleting one | `Features/GitTags/`, `VersionTagForm`, `VersionTagChoices`, `TagVersion`, `GitClient.Tags`, `tools/fixtures/make_tags.py`; **anything that writes a ref** |
 | [deployment-cards.md](docs/agents/deployment-cards.md) | The Deployments page's cards: columns, words, keys | `DeploymentCard*`, `EnvironmentColumnsPanel` |
 | [ways-to-deploy.md](docs/agents/ways-to-deploy.md) | Deploy from a branch, what is known to run now, and the guards every way to production shares | `DeployToTarget`, `DeploySourceField`, `DeployGuards`; **a new write that can start or approve a run** |
 | [people-notifications.md](docs/agents/people-notifications.md) | Avatars (the Graph picture exception, caches, learned descriptors), the person card, notifications, Windows toasts, the tray, polling while hidden, the single instance | `Shared/People/`, `Shared/Notifications/`, `Shell/NotificationService`, the tray and single instance in `Shell/`, `tools/notifications/`, `tools/fixtures/make_avatars.py`; anything that shows a person |
@@ -69,7 +70,7 @@ src/
     Features/                   one folder per feature slice (MergeQueue/: the merge queue page and its priority toggle;
                                 Deployments/: the deploy targets' data, rules and page;
                                 Releases/: the release rules and the Releases page; see "Deployments and Releases";
-                                GitTags/: the dialog that creates a tag, for the slices that offer it;
+                                GitTags/: the dialog that creates a tag, for the slices that offer it, and "New tag…";
                                 Help/: the in-app help topics, their pictures and the help item kind;
                                 Search/: the palette's code and wiki search and the addresses their results open;
                                 Wiki/: the Wiki page and a wiki page as an item)

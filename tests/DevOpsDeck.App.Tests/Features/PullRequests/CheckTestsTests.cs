@@ -150,7 +150,7 @@ public class CheckTestsTests
         await Assert.That(fixtures.Requests.Skip(before).Count(DefaultFixtures.IsTestsRead)).IsEqualTo(2);
 
         // Past it: "nothing published" is kept, and a selection asks nothing.
-        test.Time.Advance(CheckTests.PublishWindow);
+        test.Time.Advance(RunTestRules.PublishWindow);
         await SelectAsync(panel, 4821);
         await SelectAsync(panel, 4809);
         before = fixtures.Requests.Count;
@@ -190,7 +190,7 @@ public class CheckTestsTests
         await Assert.That(full.IsSettled(finished)).IsTrue();
         await Assert.That(full.IsComplete).IsTrue();
         await Assert.That(empty.IsSettled(finished + TimeSpan.FromMinutes(9))).IsFalse();
-        await Assert.That(empty.IsSettled(finished + CheckTests.PublishWindow)).IsTrue();
+        await Assert.That(empty.IsSettled(finished + RunTestRules.PublishWindow)).IsTrue();
         await Assert.That(empty.IsComplete).IsFalse();
         await Assert.That((full with { CoverageError = "x" }).IsSettled(finished + TimeSpan.FromDays(1))).IsFalse();
         await Assert.That(CheckTests.Refused(finished).IsSettled(finished)).IsTrue();

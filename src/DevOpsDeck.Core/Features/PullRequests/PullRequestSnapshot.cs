@@ -160,6 +160,9 @@ public sealed record PullRequestSnapshot(
     /// <summary>The source branch's head (<c>lastMergeSourceCommit</c>): when it moves, commits and files are read again.</summary>
     public string? SourceCommit { get; init; }
 
+    /// <summary>The commit a completed one was merged as (<c>lastMergeCommit</c>); null otherwise, and when cached before it was kept.</summary>
+    public string? MergeCommit { get; init; }
+
     /// <summary>The source branch is in a fork (<c>forkSource</c>); false also when cached before it was kept.</summary>
     public bool IsFromFork { get; init; }
 

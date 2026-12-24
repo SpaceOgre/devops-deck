@@ -1,6 +1,7 @@
 using DevOpsDeck.App.Features.GitTags;
 using DevOpsDeck.App.Features.Releases;
 using DevOpsDeck.App.Shared.Actions;
+using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Tests.Support;
 using TUnit.Assertions.Enums;
 using TUnit.Core.Executors;
@@ -371,13 +372,25 @@ public class VersionTagFormTests
     }
 
     [Test]
-    public async Task A_token_that_is_not_accepted_is_said_and_nothing_is_remembered_of_its_scope()
+    public async Task A_message_refused_with_401_is_most_likely_the_scope_and_is_remembered()
     {
         using var open = await Opened.OnAsync("v2.9.0", f => f.Capture.Status = Refuse(System.Net.HttpStatusCode.Unauthorized));
         open.Fixtures.Capture.AtOnce = uri => uri.Contains("filter=tags%2Fv2.9.0&", StringComparison.Ordinal) ? Nothing : null;
         await open.ConfirmAsync();
+        await Assert.That(open.Actions.PendingWarning).Contains("most likely the token lacks the scope");
+        await Assert.That(open.Form.OffersWithoutMessage).IsTrue();
+        await Assert.That((await open.Test.Services.Connection.TokenAccess.ReadWritesAsync()).Single(w => w.Refused).Scope).IsEqualTo(TokenScopes.TagMessages.Scope);
+    }
+
+    [Test]
+    public async Task A_plain_tag_refused_with_401_says_nothing_about_a_scope()
+    {
+        using var open = await Opened.OnAsync("v2.9.0", f => f.Capture.Status = (method, uri) =>
+            method == "POST" && uri.Contains(Refs, StringComparison.Ordinal) ? System.Net.HttpStatusCode.Unauthorized : null);
+        open.Fixtures.Capture.AtOnce = uri => uri.Contains("filter=tags%2Fv2.9.0&", StringComparison.Ordinal) ? Nothing : null;
+        open.Form.Fill("message:");
+        await open.ConfirmAsync();
         await Assert.That(open.Actions.LastResult!.Message).Contains("did not accept your credentials (HTTP 401)");
-        await Assert.That(open.Actions.LastResult.Message).DoesNotContain("scope");
         await Assert.That(open.Form.OffersWithoutMessage).IsFalse();
         await Assert.That((await open.Test.Services.Connection.TokenAccess.ReadWritesAsync()).Any(w => w.Refused)).IsFalse();
     }
@@ -809,6 +822,7 @@ public class VersionTagFormTests
         {
             for (var i = 0; i < 3; i++)
             {
+                Test.Time.Advance(TagCommitPicker.Pause);
                 await Form.WhenCheckedAsync();
             }
         }

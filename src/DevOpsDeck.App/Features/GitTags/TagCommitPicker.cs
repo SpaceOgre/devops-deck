@@ -58,6 +58,7 @@ public sealed partial class TagCommitPicker : ObservableObject, IDisposable
     private FoundCommit? _found;
     private string? _tip;
     private TagCommit? _picked;
+    private string? _wanted;
 
     public TagCommitPicker(TagReads reads, TimeProvider time, Action changed)
     {
@@ -100,7 +101,7 @@ public sealed partial class TagCommitPicker : ObservableObject, IDisposable
 
     /// <summary>The field's text: <c>b7e1c2d3 Round the VAT once</c>.</summary>
     public string Text => Chosen is { } chosen ? $"{chosen.ShortId}  {chosen.Title}"
-        : IsLoading ? "Reading the commits…" : Error is not null ? "Not read" : "Choose a branch first";
+        : IsLoading ? "Reading the commits…" : Error is not null ? "Not read" : _commits.Count > 0 ? "Choose a commit" : "Choose a branch first";
 
     /// <summary>The field for a screen reader: its text, and that it is the newest.</summary>
     public string FieldName => IsNewest ? $"{Text}, newest" : Text;
@@ -156,6 +157,12 @@ public sealed partial class TagCommitPicker : ObservableObject, IDisposable
     }
 
     /// <summary>
+    /// The commit the dialog was opened for, by its whole id: chosen, and meant itself, on every branch that has it. On one that
+    /// does not, none is chosen, so another is never tagged in its place. Until the person chooses one.
+    /// </summary>
+    public void Want(string? id) => _wanted = id?.ToLowerInvariant();
+
+    /// <summary>
     /// Shows <paramref name="branch"/>'s commits from <paramref name="tip"/>; null for no branch. A commit the person chose stays
     /// chosen when it is on this branch too, else the newest one is.
     /// </summary>
@@ -175,7 +182,7 @@ public sealed partial class TagCommitPicker : ObservableObject, IDisposable
         if (branch is not null && tip is not null)
         {
             Notice = null;
-            _load.Start(ct => ReadAsync(branch, tip, _picked, ct), Apply, $"Could not read the commits of {branch}");
+            _load.Start(ct => ReadAsync(branch, tip, _picked, _wanted, ct), Apply, $"Could not read the commits of {branch}");
         }
 
         Refill();
@@ -212,7 +219,7 @@ public sealed partial class TagCommitPicker : ObservableObject, IDisposable
     /// <summary>Chooses the branch's newest commit, <paramref name="tip"/>, in place of the one that was chosen.</summary>
     public void TakeNewest(string tip)
     {
-        _picked = null;
+        (_picked, _wanted) = (null, null);
         Show(Branch, tip);
     }
 
@@ -299,20 +306,38 @@ public sealed partial class TagCommitPicker : ObservableObject, IDisposable
         Chosen = commit;
         FollowsTip = commit.Id == Tip;
         _picked = FollowsTip ? null : commit;
+        _wanted = null;
         Notice = null;
         IsOpen = false;
         Changed();
     }
 
-    // The commits, and whether the one the person chose is on this branch: one more request when it is not among them.
-    private async Task<(BranchCommits Read, bool HasPicked)> ReadAsync(string branch, string tip, TagCommit? picked, CancellationToken cancellationToken)
+    // The commits, and whether the one the person chose is on this branch: one more request when it is not among them. The one
+    // the dialog was opened for is looked up too, with two at most.
+    private async Task<(BranchCommits Read, bool HasPicked, FoundCommit? Wanted)> ReadAsync(
+        string branch, string tip, TagCommit? picked, string? wanted, CancellationToken cancellationToken)
     {
         var read = await _reads.CommitsAsync(branch, tip, cancellationToken);
-        return (read, picked is not null && (read.Commits.Any(c => c.Id == picked.Id) || await _reads.IsOnAsync(picked.Id, tip, cancellationToken)));
+        if (wanted is not null)
+        {
+            return (read, false, read.Commits.FirstOrDefault(c => c.Id == wanted) is { } there ? new(there, null) : await _reads.FindAsync(wanted, branch, tip, cancellationToken));
+        }
+
+        return (read, picked is not null && (read.Commits.Any(c => c.Id == picked.Id) || await _reads.IsOnAsync(picked.Id, tip, cancellationToken)), null);
     }
 
-    private void Apply((BranchCommits Read, bool HasPicked) answer)
+    private void Apply((BranchCommits Read, bool HasPicked, FoundCommit? Wanted) answer)
     {
+        if (answer.Wanted is { } wanted)
+        {
+            Notice = wanted.Problem is { } problem ? $"{problem} Choose a branch that has it, or another commit." : null;
+            FollowsTip = false;
+            Fill(answer.Read);
+            Chosen = wanted.Commit;
+            Changed();
+            return;
+        }
+
         if (_picked is { } picked && !answer.HasPicked)
         {
             Notice = $"{picked.ShortId} is not on {Branch}: its newest commit is chosen instead.";

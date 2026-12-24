@@ -430,6 +430,22 @@ def pipelines() -> None:
         latest.append(d | {"latestBuild": own[0], "latestCompletedBuild": next(r for r in own if r["status"] == "completed")})
     answer(definitions, write("pipelines/definitions-latest.json", listed(latest)), query="queryOrder=definitionNameAscending&includeLatestBuilds=true")
 
+    # What a new tag reads: a repository without a tag, and one whose tag started a run; no profile says what is deployed.
+    for id_, name in REPOSITORIES.items():
+        git, own = f"{PROJECT}/_apis/git/repositories/{name}", [r for r in RUNS if r["repository"]["id"] == id_]
+        author = {"name": NOOR["displayName"], "email": NOOR["uniqueName"], "date": "2026-12-14T06:39:00Z"}
+        built = [r for r in own if r["sourceBranch"] == "refs/heads/main"]
+        commits = [{"commitId": r["sourceVersion"], "comment": "Match by reference first", "author": author, "committer": author} for r in built]
+        tip = commits[0]["commitId"]
+        answer(f"{git}/refs", write(f"tags/{name}-branches.json", listed([
+            {"name": "refs/heads/main", "objectId": tip}, {"name": "refs/heads/payments/reference", "objectId": commit("run 6204")}])), query="filter=heads/")
+        answer(f"{git}/commits", write(f"tags/{name}-commits.json", listed(commits)), query=f"searchCriteria.itemVersion.version={tip}")
+        answer(f"{git}/refs", write(f"tags/{name}-tags.json", listed(
+            [{"name": "refs/tags/ship/2026.49", "objectId": commits[-1]["commitId"]}] if id_ == LEDGER else [])), query="filter=tags/&peelTags=true")
+        answer(builds, runs(f"main-of-{name}", lambda r: r in built), query=f"repositoryId={id_}&repositoryType=TfsGit&branchName=refs/heads/main")
+        answer(builds, write(f"tags/{name}-runs.json", listed([RUNS[3] | {"sourceBranch": "refs/tags/ship/2026.49"}] if id_ == LEDGER else [])),
+               query=f"repositoryId={id_}&repositoryType=TfsGit&branchName=refs/tags/ship/2026.49")
+
     stages = {
         6204: [("Compile", "inProgress", None, None), ("Verify", "pending", None, None)],
         6203: [("Compile", "completed", "succeeded", None), ("Staging", "completed", "succeeded", None), ("Live", "pending", None, None)],

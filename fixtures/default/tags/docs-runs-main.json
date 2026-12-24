@@ -1,0 +1,74 @@
+{
+  "count": 3,
+  "value": [
+    {
+      "id": 9186,
+      "buildNumber": "20261214.86",
+      "status": "completed",
+      "queueTime": "2026-12-10T09:16:00Z",
+      "startTime": "2026-12-10T09:16:00Z",
+      "sourceBranch": "refs/heads/main",
+      "sourceVersion": "f489b601ea798eb27f2211102404de3e68641af1",
+      "reason": "individualCI",
+      "definition": {
+        "id": 45,
+        "name": "docs-site CI",
+        "path": "\\Services"
+      },
+      "triggerInfo": {},
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=9186"
+        }
+      },
+      "result": "succeeded",
+      "finishTime": "2026-12-10T09:16:00Z"
+    },
+    {
+      "id": 9185,
+      "buildNumber": "20261214.85",
+      "status": "completed",
+      "queueTime": "2026-12-03T14:45:00Z",
+      "startTime": "2026-12-03T14:45:00Z",
+      "sourceBranch": "refs/heads/main",
+      "sourceVersion": "bf0b37f0ab5e7ac98eab6d8e0a0f44541c9e4f7d",
+      "reason": "individualCI",
+      "definition": {
+        "id": 45,
+        "name": "docs-site CI",
+        "path": "\\Services"
+      },
+      "triggerInfo": {},
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=9185"
+        }
+      },
+      "result": "succeeded",
+      "finishTime": "2026-12-03T14:45:00Z"
+    },
+    {
+      "id": 9184,
+      "buildNumber": "20261214.84",
+      "status": "completed",
+      "queueTime": "2026-11-27T08:09:00Z",
+      "startTime": "2026-11-27T08:09:00Z",
+      "sourceBranch": "refs/heads/main",
+      "sourceVersion": "cf89982f7aff283d5b489c7922a0cae721ad3278",
+      "reason": "individualCI",
+      "definition": {
+        "id": 45,
+        "name": "docs-site CI",
+        "path": "\\Services"
+      },
+      "triggerInfo": {},
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=9184"
+        }
+      },
+      "result": "succeeded",
+      "finishTime": "2026-11-27T08:09:00Z"
+    }
+  ]
+}

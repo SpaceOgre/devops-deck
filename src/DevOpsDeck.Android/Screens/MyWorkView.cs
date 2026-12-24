@@ -139,18 +139,8 @@ internal sealed class MyWorkView : ScreenView
         foreach (var number in numbers)
         {
             var text = number.Count is { } count ? $"{Ui.Count(count)}{(number.OrMore ? "+" : null)}" : "–";
-            var big = Ui.Text(text, TextSize.Heading, bold: true, wrap: false);
-            var small = Ui.Small(number.Name);
-            big.HorizontalAlignment = small.HorizontalAlignment = HorizontalAlignment.Center;
-            var box = new Border
-            {
-                Child = Ui.Column(2, big, small),
-                Padding = new Thickness(Sizes.SmallGap, Sizes.Gap),
-                CornerRadius = new CornerRadius(Sizes.Radius),
-                BorderThickness = new Thickness(1),
-            }.Token(Border.BorderBrushProperty, "Border.Subtle").Token(Border.BackgroundProperty, "Surface.Raised");
             var spoken = number.Count is null ? $"{number.Name}: not read" : $"{number.Name}: {Ui.Count(number.Count.Value)}{(number.OrMore ? " or more" : null)}";
-            var button = Ui.Flat(box, () => _shell.Navigation.Push(new MyListScreen(number.List)), $"{spoken}, opens the list");
+            var button = Ui.Flat(NumberBoxes.Box(text, number.Name), () => _shell.Navigation.Push(new MyListScreen(number.List)), $"{spoken}, opens the list");
             button.Padding = default;
             button.HorizontalAlignment = HorizontalAlignment.Stretch;
             button.HorizontalContentAlignment = HorizontalAlignment.Stretch;

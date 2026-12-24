@@ -84,6 +84,27 @@ public class RunTestsTests
         await Assert.That(test.Stack!.Length).IsLessThanOrEqualTo(RunTestRules.MaxStackChars + 2);
     }
 
+    /// <summary>The page of one test keeps more than a list does; the list's texts are as they were.</summary>
+    [Test]
+    public async Task A_page_keeps_more_of_a_failed_tests_texts_and_says_when_they_are_cut()
+    {
+        var run = RunTestRules.Numbers(Run(1, "Unit tests", 1, 1, 0), null);
+        var message = string.Join("\n", Enumerable.Range(1, 10).Select(i => $"line {i}"));
+        var result = new TestCaseResult(1, "Adds", "Sample.CartTests.Adds", "Sample.Cart.Tests.dll", "Failed", 1, message, "at Cart", null);
+
+        var (inList, onPage) = (RunTestRules.Failed(result, run), RunTestRules.Failed(result, run, TestTextLimits.Page));
+
+        await Assert.That((inList.IsMessageCut, inList.IsStackCut)).IsEqualTo((true, false));
+        await Assert.That((onPage.Message, onPage.IsMessageCut)).IsEqualTo((message, false));
+        await Assert.That((onPage.ClassName, onPage.Assembly)).IsEqualTo(("Sample.CartTests", "Sample.Cart.Tests"));
+
+        // One line over the limit is cut inside the line, which counts too.
+        var stack = new string('x', TestTextLimits.Page.StackChars + 1);
+        await Assert.That(RunTestRules.Failed(result with { StackTrace = stack }, run, TestTextLimits.Page).IsStackCut).IsTrue();
+        await Assert.That(RunTestRules.Failed(result with { StackTrace = stack[1..] }, run, TestTextLimits.Page).IsStackCut).IsFalse();
+        await Assert.That(TestTextLimits.List).IsEqualTo(new TestTextLimits(4, 600, 4000));
+    }
+
     [Test]
     public async Task Coverage_shows_only_the_kinds_the_answer_gives_and_never_a_percent_without_a_total()
     {

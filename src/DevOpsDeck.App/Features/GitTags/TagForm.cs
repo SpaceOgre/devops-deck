@@ -18,7 +18,7 @@ namespace DevOpsDeck.App.Features.GitTags;
 /// <param name="ConnectionProblem">Why nothing may be sent any more (the connection or the profile changed), or null.</param>
 /// <param name="Targets">What a deploy pipeline that the tag starts would replace.</param>
 /// <param name="Confirm">What the dialog's own button does, for "Create without the message".</param>
-/// <param name="Open">Opens a tag in the browser.</param>
+/// <param name="Open">Opens a repository's tag in the browser.</param>
 /// <param name="Time">The clock.</param>
 /// <param name="MessageWasRefused">Whether Azure DevOps refused a tag with a message with this token before.</param>
 public sealed record TagFormContext(
@@ -27,7 +27,7 @@ public sealed record TagFormContext(
     Func<string?> ConnectionProblem,
     IDeployTargetSource Targets,
     ICommand Confirm,
-    Action<string> Open,
+    Action<string, string> Open,
     TimeProvider Time,
     bool MessageWasRefused);
 
@@ -40,6 +40,7 @@ public sealed record TagFormContext(
 public abstract partial class TagForm : ActionForm, IDisposable
 {
     private readonly TagFormContext _context;
+    private readonly ITagDeploys _targets;
     private readonly SelectionLoad _started = new();
     private readonly SelectionLoad _deploys = new();
     private IReadOnlyList<string> _earlier = [];
@@ -57,25 +58,26 @@ public abstract partial class TagForm : ActionForm, IDisposable
     private bool _isSettingMessage;
     private bool _isBuilt;
 
-    protected TagForm(TagFormContext context, string startBranch, Func<IEnumerable<string>, IReadOnlyList<string>> order)
+    protected TagForm(TagFormContext context, string startBranch)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
-        Branch = new TagBranchField(context.Reads, startBranch, order, context.Time, OnBranchChanged);
-        Commit = new TagCommitPicker(context.Reads, context.Time, OnCommitChanged);
+        (Reads, RepositoryName) = (context.Reads, context.RepositoryName);
+        _targets = context.Targets.TagDeploysOf(Reads.Connection);
+        (Branch, Commit) = FieldsOf(startBranch);
         _started.PropertyChanged += (_, _) => Shown();
         _deploys.PropertyChanged += (_, _) => Shown();
         context.Confirm.CanExecuteChanged += OnCanConfirmChanged;
     }
 
-    public string RepositoryName => _context.RepositoryName;
+    public string RepositoryName { get; private set; }
 
-    protected TagReads Reads => _context.Reads;
+    protected TagReads Reads { get; private set; }
 
     protected TimeProvider Time => _context.Time;
 
-    public TagBranchField Branch { get; }
+    public TagBranchField Branch { get; private set; }
 
-    public TagCommitPicker Commit { get; }
+    public TagCommitPicker Commit { get; private set; }
 
     /// <summary>The tag's name as it is chosen or typed; empty for none yet.</summary>
     public abstract string TagName { get; }
@@ -107,7 +109,12 @@ public abstract partial class TagForm : ActionForm, IDisposable
         get
         {
             const string General = "Pipelines that start on a new tag will start.";
-            if (_startedRuns is not { } started || _started.IsLoading)
+            if (_started.IsLoading || _deploys.IsLoading)
+            {
+                return $"{General} {ReadingStarts}";
+            }
+
+            if (_startedRuns is not { } started)
             {
                 return General;
             }
@@ -119,7 +126,7 @@ public abstract partial class TagForm : ActionForm, IDisposable
                 : $"{WordText.Join([.. _earlier.Take(TagReads.EarlierTags)])} started none that Azure DevOps still has.";
             var isOpen = pipelines.Length > 0;
             return $"{General} {text}" + (_deploysNow.Count == 0 ? isOpen ? "." : string.Empty
-                : started.SawDeploy ? ", which may deploy it to:"
+                : started.IsAll ? ", which may deploy it to:"
                 : $"{(isOpen ? "." : string.Empty)} It is not known what it deploys. By the profile it may be:");
         }
     }
@@ -140,6 +147,8 @@ public abstract partial class TagForm : ActionForm, IDisposable
     public NewTag? NewTag => Commit.Chosen is { } commit && Branch.Branch is not null && GitTagNames.Problem(TagName) is null
         ? new(TagName, commit.Id, SentMessage)
         : null;
+
+    private const string ReadingStarts = "Reading what the tag may start…";
 
     private string SentMessage => _withoutMessage ? string.Empty : NewTag.Clean(Message);
 
@@ -235,22 +244,26 @@ public abstract partial class TagForm : ActionForm, IDisposable
         _context.ConnectionProblem()
         ?? (Commit.IsOpen ? null : NotReady);
 
+    /// <summary>Why there is no repository to tag yet, or null.</summary>
+    protected virtual string? RepositoryProblem => null;
+
     // Why the tag cannot be created yet.
-    private string? NotReady => Branch.Problem
+    private string? NotReady => RepositoryProblem
+        ?? Branch.Problem
         ?? Commit.Error
-        ?? (Commit.Chosen is null ? $"Reading the commits of {Branch.Branch}…" : null)
+        ?? (Commit.Chosen is not null ? null : Commit.IsLoading ? $"Reading the commits of {Branch.Branch}…" : "Choose a commit.")
         ?? ReadingProblem
         ?? GitTagNames.Problem(TagName)
         ?? NameProblem
         ?? MessageProblem
         ?? _deploys.Error
-        ?? (_startedRuns is null || _started.IsLoading || _deploysOf != DeploysKey ? "Reading what the tag may start…" : null);
+        ?? (_startedRuns is null || _started.IsLoading || _deploysOf != DeploysKey ? ReadingStarts : null);
 
     private string? MessageProblem => SentMessage.Length is var length && length > NewTag.MaxMessage
         ? string.Create(CultureInfo.InvariantCulture, $"The message has {length:N0} characters, and it may have {NewTag.MaxMessage:N0}: shorten it.")
         : null;
 
-    /// <summary>Starts the first reads: nothing was requested before the dialog.</summary>
+    /// <summary>Starts the repository's first reads: nothing was requested before the dialog.</summary>
     protected void Begin()
     {
         _isBuilt = true;
@@ -258,26 +271,71 @@ public abstract partial class TagForm : ActionForm, IDisposable
         Branch.Load();
     }
 
+    /// <summary>The branches in the order they are offered.</summary>
+    protected abstract IReadOnlyList<string> OrderBranches(IEnumerable<string> names);
+
+    /// <summary>
+    /// Another repository of the same project, read with <paramref name="reads"/>: its branch and commit are chosen anew, and
+    /// nothing said of the one before stays. <paramref name="commit"/> is the one the dialog is opened for, or null for the newest.
+    /// </summary>
+    protected void UseRepository(TagReads reads, string name, string startBranch, string? commit)
+    {
+        ArgumentNullException.ThrowIfNull(reads);
+        var (branch, picker) = (Branch, Commit);
+        _isBuilt = false;
+        _started.Stop();
+        _deploys.Stop();
+        (Reads, RepositoryName) = (reads, name);
+        (_earlier, _startedRuns, _deploysNow, _deploysOf) = ([], null, [], null);
+        (_movedTo, _movedText, _deploysText, _messageRefusal) = (null, null, null, null);
+        (Branch, Commit) = FieldsOf(startBranch);
+        Commit.Want(commit);
+        branch.Dispose();
+        picker.Dispose();
+    }
+
+    private (TagBranchField Branch, TagCommitPicker Commit) FieldsOf(string startBranch) =>
+        (new(Reads, startBranch, OrderBranches, Time, OnBranchChanged), new(Reads, Time, OnCommitChanged));
+
     /// <summary>The message a kind of tag starts with; empty for none.</summary>
     protected virtual string SuggestedMessage => string.Empty;
 
-    /// <summary>After the name changed: its message, and what is compared with it.</summary>
-    protected void NameChanged()
+    /// <summary>Whether the name is being set by <see cref="Fill"/>: not typed, so nothing more of it is waited for.</summary>
+    protected bool IsFilling { get; set; }
+
+    /// <summary>How long to wait for more of a name.</summary>
+    protected TimeSpan TypingPause => IsFilling ? TimeSpan.Zero : TagCommitPicker.Pause;
+
+    /// <summary>After the name changed: its message, and what is compared with it, after <paramref name="pause"/> while it is typed.</summary>
+    protected void NameChanged(TimeSpan pause = default)
     {
         if (_isBuilt)
         {
             SuggestMessage();
-            ReadDeploys();
+            ReadDeploys(pause);
             Shown();
         }
     }
 
-    /// <summary>Reads what <paramref name="earlier"/>, the last tags of its kind, the newest first, started: most likely what the new one starts.</summary>
-    protected void ReadStartedBy(IReadOnlyList<string> earlier)
+    /// <summary>Reads what <paramref name="earlier"/>, the last tags of its kind, the newest first, started: most likely what the new one starts. After <paramref name="pause"/>, while a name is typed.</summary>
+    protected void ReadStartedBy(IReadOnlyList<string> earlier, TimeSpan pause = default)
     {
+        var reads = Reads;
         _earlier = earlier;
+
+        // What the tags before started says nothing of a name of another kind, nor does where that deploys.
+        _startedRuns = null;
+        ReadDeploys();
         _started.Start(
-            ct => Reads.StartedByAsync(earlier, ct),
+            async ct =>
+            {
+                if (pause > TimeSpan.Zero)
+                {
+                    await Task.Delay(pause, Time, ct);
+                }
+
+                return await reads.StartedByAsync(earlier, ct);
+            },
             started =>
             {
                 _startedRuns = started;
@@ -328,7 +386,7 @@ public abstract partial class TagForm : ActionForm, IDisposable
         switch (colon < 0 ? null : name[..colon].Trim().ToUpperInvariant())
         {
             case "BRANCH":
-                Branch.Text = value;
+                Branch.Choose(value);
                 return true;
             case "COMMIT":
                 return Commit.Choose(value);
@@ -363,6 +421,7 @@ public abstract partial class TagForm : ActionForm, IDisposable
             Commit.Dispose();
             _started.Dispose();
             _deploys.Dispose();
+            _targets.Dispose();
         }
     }
 
@@ -430,6 +489,7 @@ public abstract partial class TagForm : ActionForm, IDisposable
     {
         var tag = NewTag!;
         var branch = Branch.Branch!;
+        var repository = RepositoryName;
         RequireSameConnection();
         _deploysText = null;
         await RequireSameDeploysAsync(tag, cancellationToken);
@@ -449,23 +509,32 @@ public abstract partial class TagForm : ActionForm, IDisposable
 
         RequireSameConnection();
         var outcome = await CreateGitTag.SendAsync(Reads, tag, cancellationToken);
-        switch (outcome.End)
+        if (outcome is TagOutcome.MessageRefused message)
         {
-            case TagEnd.Created:
-                Created = tag.Name;
-                SuccessMessage = outcome.Text;
-                FollowUp = new ActionFollowUp("Open", () => _context.Open(tag.Name));
-                return;
-            case TagEnd.MessageRefused:
-                _messageRefusal = outcome.Text;
-                AskAgain();
-                break;
+            _messageRefusal = message.Text;
+            AskAgain();
         }
 
-        throw outcome.Error is { } error
-            ? new ActionFailedException(outcome.Text, error) { ReadAgain = outcome.End == TagEnd.Unsure }
-            : new ActionFailedException(outcome.Text) { ReadAgain = true };
+        // An expression, so that the compiler asks what another outcome is.
+        var failure = outcome switch
+        {
+            TagOutcome.Created => null,
+            TagOutcome.MessageRefused refused => Failed(refused.Text, refused.Error, readAgain: false),
+            TagOutcome.Refused refused => Failed(refused.Text, refused.Error, readAgain: refused.Error is null),
+            TagOutcome.Unsure unsure => Failed(unsure.Text, unsure.Error, readAgain: true),
+        };
+        if (failure is not null)
+        {
+            throw failure;
+        }
+
+        Created = tag.Name;
+        SuccessMessage = outcome.Text;
+        FollowUp = new ActionFollowUp("Open", () => _context.Open(repository, tag.Name));
     }
+
+    private static ActionFailedException Failed(string text, AdoApiException? error, bool readAgain) =>
+        error is null ? new(text) { ReadAgain = readAgain } : new(text, error) { ReadAgain = readAgain };
 
     private void RequireSameConnection()
     {
@@ -484,7 +553,7 @@ public abstract partial class TagForm : ActionForm, IDisposable
             _startedRuns = started = read;
         }
 
-        var now = await _context.Targets.DeploysOfTagAsync(Reads.Connection, started.Runs, started.SawDeploy, tag.Name, tag.CommitId, _deploysNow.Any(d => d.IsProduction), cancellationToken);
+        var now = await _targets.ReadAsync(started.Runs, started.IsAll, tag.Name, tag.CommitId, _deploysNow.Any(d => d.IsProduction), cancellationToken);
         if (!now.SequenceEqual(_deploysNow))
         {
             // Shown as it is now, and asked again: what was agreed to is not what would happen.
@@ -599,10 +668,10 @@ public abstract partial class TagForm : ActionForm, IDisposable
     // What was compared last is of this name and commit; nothing to compare without them, or without a pipeline.
     private string? DeploysKey => _startedRuns is not null && NewTag is { } tag ? $"{tag.Name} {tag.CommitId}" : null;
 
-    private void ReadDeploys()
+    private void ReadDeploys(TimeSpan pause = default)
     {
         var key = DeploysKey;
-        if (key == _deploysOf)
+        if (key is not null && key == _deploysOf)
         {
             return;
         }
@@ -619,7 +688,11 @@ public abstract partial class TagForm : ActionForm, IDisposable
 
         var (tag, started) = (NewTag!, _startedRuns!);
         _deploys.Start(
-            ct => _context.Targets.DeploysOfTagAsync(Reads.Connection, started.Runs, started.SawDeploy, tag.Name, tag.CommitId, readNow: false, ct),
+            async ct =>
+            {
+                await Task.Delay(pause, Time, ct);
+                return await _targets.ReadAsync(started.Runs, started.IsAll, tag.Name, tag.CommitId, readNow: false, ct);
+            },
             deploys =>
             {
                 (_deploysNow, _deploysOf) = (deploys, key);

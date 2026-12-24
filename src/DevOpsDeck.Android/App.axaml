@@ -15,6 +15,8 @@
       <StreamGeometry x:Key="Icon.Phone.NoNetwork">M2,2 L14,14 M1.75,6.25 C2.5,5.5 3.4,4.9 4.4,4.5 M7,3.8 C9.75,3.6 12.4,4.5 14.25,6.25 M4.25,9 C4.9,8.4 5.7,8 6.5,7.8 M10.2,8.1 C10.75,8.3 11.3,8.6 11.75,9 M6.75,11.5 C7.5,11 8.5,11 9.25,11.5 M8,13.5 L8.01,13.5</StreamGeometry>
       <StreamGeometry x:Key="Icon.Phone.Branch">M4.5,1.75 A1.75,1.75 0 1 0 4.5,5.25 A1.75,1.75 0 1 0 4.5,1.75 M4.5,10.75 A1.75,1.75 0 1 0 4.5,14.25 A1.75,1.75 0 1 0 4.5,10.75 M11.5,3.25 A1.75,1.75 0 1 0 11.5,6.75 A1.75,1.75 0 1 0 11.5,3.25 M4.5,5.25 V10.75 M11.5,6.75 C11.5,9 9,9 4.5,9.5</StreamGeometry>
       <StreamGeometry x:Key="Icon.Phone.Pipelines">M1.75,4 A1.75,1.75 0 1 1 5.25,4 A1.75,1.75 0 1 1 1.75,4 Z M10.75,4 A1.75,1.75 0 1 1 14.25,4 A1.75,1.75 0 1 1 10.75,4 Z M10.75,12 A1.75,1.75 0 1 1 14.25,12 A1.75,1.75 0 1 1 10.75,12 Z M5.25,4 H10.75 M7,4 V10 A2,2 0 0 0 9,12 H10.75</StreamGeometry>
+      <!-- A flask: tests. -->
+      <StreamGeometry x:Key="Icon.Phone.Tests">M5.75,1.75 H10.25 M6.75,1.75 V6 L2.9,12.6 A1.1,1.1 0 0 0 3.85,14.25 H12.15 A1.1,1.1 0 0 0 13.1,12.6 L9.25,6 V1.75 M4.75,10 H11.25</StreamGeometry>
       <StreamGeometry x:Key="Icon.Phone.Wrap">M2,3.5 H14 M2,8 H11.75 A2.25,2.25 0 0 1 11.75,12.5 H8 M9.75,10.75 L8,12.5 L9.75,14.25 M2,12.5 H5</StreamGeometry>
       <StreamGeometry x:Key="Icon.Phone.Key">M10.5,2 A3.5,3.5 0 1 0 10.5,9 A3.5,3.5 0 1 0 10.5,2 M8,8 L2.5,13.5 M4.25,11.75 L6,13.5 M11.25,4.75 L11.26,4.75</StreamGeometry>
       <StreamGeometry x:Key="Icon.Phone.Fingerprint">M3,4 A6.4,6.4 0 0 1 13,4 M1.6,9.4 V7.8 M4.6,12.6 V8 A3.4,3.4 0 0 1 11.4,8 V9.4 M14.4,7.8 V10.6 M8,8 V11 A5,5 0 0 0 8.8,14.2 M11.4,12.2 V12.6</StreamGeometry>
