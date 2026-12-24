@@ -28,7 +28,9 @@ public static class MergeQueueExpression
     // time took over 100 ms with 50 entries. Two profiles' worth and what is being typed.
     private const int MaxKept = 200;
 
-    private static readonly TimeSpan _limit = TimeSpan.FromMilliseconds(50);
+    // Without backtracking the work grows only with the text, so this is not for a bad expression but for a computer that is
+    // too busy: time on the clock goes on while the thread waits, and a match given up is a status nobody recognises.
+    private static readonly TimeSpan _limit = TimeSpan.FromSeconds(1);
     private static readonly Lock _gate = new();
     private static readonly Dictionary<string, Regex> _kept = new(StringComparer.Ordinal);
 
