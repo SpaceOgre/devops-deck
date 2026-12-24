@@ -29,15 +29,17 @@ public sealed class CommentPage
     private readonly SendStep _send;
     private readonly Action<CommentPage, SendResult> _ended;
     private readonly MentionSession _mentions;
+    private readonly HeldItems _held;
 
     // Being changed by the page itself, which says so once when all of it is done.
     private bool _isChanging;
 
-    internal CommentPage(CommentScreen screen, WorkItemPage? workItem, PullRequestPage? pullRequest, KeptTexts texts, KeptFor item, SendStep send, MentionLookup suggested, Action<CommentPage, SendResult> ended)
+    internal CommentPage(CommentScreen screen, WorkItemPage? workItem, PullRequestPage? pullRequest, KeptTexts texts, KeptFor item, SendStep send, MentionLookup suggested, HeldItems held, Action<CommentPage, SendResult> ended)
     {
         (_screen, _workItem, _pullRequest, _texts, _item, _send, _ended) = (screen, workItem, pullRequest, texts, item, send, ended);
-        _mentions = new MentionSession(suggested);
-        Mentions = new ChosenMentions(_mentions.Draft, IsOnPullRequest ? _pullRequest!.Mentions : _workItem!.Mentions, suggested.Items);
+        _held = held;
+        _mentions = new MentionSession(suggested with { Items = held, MostRows = MostRows });
+        Mentions = new ChosenMentions(_mentions.Draft, IsOnPullRequest ? _pullRequest!.Mentions : _workItem!.Mentions, held);
         TakeKept();
         Suggestions.PropertyChanged += (_, _) => RaiseChanged();
         _texts.Loaded += OnLoaded;
@@ -96,12 +98,19 @@ public sealed class CommentPage
     public MentionSuggestions Suggestions => _mentions.Suggestions;
 
     /// <summary>How many there are in the list, as a screen reader says it when it opens; null when it has none.</summary>
-    public string? Offered => Suggestions.Rows is not { Count: > 0 and var count } rows ? null : rows[0].Item?.Shown.Kind switch
+    public string? Offered => Suggestions.Rows is not [var first, ..] rows ? null : first switch
     {
-        null => WordText.Count(count, "person", "people"),
-        MentionKind.WorkItem => WordText.Count(count, "work item"),
-        _ => WordText.Count(count, "pull request"),
+        MentionPersonRow => WordText.Count(rows.Count, "person", "people"),
+        MentionItemRow { Item.Kind: var kind } => WordText.Count(rows.Count, NameOf(kind)),
     };
+
+#pragma warning disable CS8524 // A new kind is to be named here; a number without a name is none.
+    private static string NameOf(MentionKind kind) => kind switch
+    {
+        MentionKind.WorkItem => "work item",
+        MentionKind.PullRequest => "pull request",
+    };
+#pragma warning restore CS8524
 
     /// <summary>It is on its way.</summary>
     public bool IsSending { get; private set; }
@@ -132,7 +141,13 @@ public sealed class CommentPage
 
     public bool CanSend => !IsSending && Waits is null && !string.IsNullOrWhiteSpace(Text);
 
-    /// <summary>The text is this now, with the caret here.</summary>
+    /// <summary>The next change of the text is an undo or a redo, until <see cref="EndUndo"/>.</summary>
+    public void BeginUndo() => _mentions.Draft.ExpectUndoRedo();
+
+    /// <summary>The undo has done what it does, maybe nothing.</summary>
+    public void EndUndo() => _mentions.Draft.Settle(keepPaste: false);
+
+    /// <summary>The text is this now, with the caret here: where it was changed is told by that.</summary>
     public void Write(string text, int? caret = null)
     {
         ArgumentNullException.ThrowIfNull(text);
@@ -143,7 +158,7 @@ public sealed class CommentPage
 
         Change(() =>
         {
-            _mentions.Draft.Update(text);
+            _mentions.Draft.Update(text, caret);
             Suggestions.Update(caret ?? text.Length, typed: true);
         });
     }
@@ -298,6 +313,7 @@ public sealed class CommentPage
     {
         _texts.Loaded -= OnLoaded;
         Suggestions.Close();
+        _held.Close();
         _workItem?.Changed -= RaiseChanged;
         _pullRequest?.Changed -= RaiseChanged;
     }

@@ -22,7 +22,7 @@ public static class PullRequestMentionSources
         return MentionSources.For(connection, () =>
         {
             var (pr, threads) = selected();
-            return Task.FromResult(People(pr, threads, connection.Descriptors));
+            return Task.FromResult<MentionSourceResult>(new MentionPeopleRead(People(pr, threads, connection.Descriptors)));
         }, log);
     }
 

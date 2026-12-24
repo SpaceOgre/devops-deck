@@ -50,9 +50,6 @@ public sealed class PhoneSession : IDisposable
     // The search that was last in sight: a file opened from a hit looks for its words.
     private SearchPage? _searching;
 
-    // The one that comments use, of its own: when Azure DevOps asks to wait, it waits for all of them.
-    private SearchPage? _suggesting;
-
     private PhoneSession(PhoneConnection saved, AdoOrganization organisation, string token, HttpMessageHandler network, ListStore store, KeptTexts texts, UnsureChanges unsure, TimeProvider time)
     {
         Saved = saved;
@@ -216,7 +213,7 @@ public sealed class PhoneSession : IDisposable
         {
             var isOnPullRequest = screen.On == CommentOn.PullRequest;
             _comments[screen] = page = new CommentPage(
-                screen, isOnPullRequest ? null : WorkItem(screen.Id), isOnPullRequest ? PullRequest(screen.Id) : null, _texts, KeptFor(screen), _send, Suggested(screen),
+                screen, isOnPullRequest ? null : WorkItem(screen.Id), isOnPullRequest ? PullRequest(screen.Id) : null, _texts, KeptFor(screen), _send, Suggested(screen), Held(screen),
                 (ended, result) => CommentEnded?.Invoke(ended, result));
         }
 
@@ -232,17 +229,21 @@ public sealed class PhoneSession : IDisposable
             if (item is not null)
             {
                 await (item.Discussion.Value is null ? item.OpenAsync() : Task.CompletedTask);
-                return WorkItemMentionSources.People(item.Read.Value?.Item, item.Discussion.Value?.Comments, _connection.Descriptors);
+                return Read(item.Discussion.Value is not null, WorkItemMentionSources.People(item.Read.Value?.Item, item.Discussion.Value?.Comments, _connection.Descriptors));
             }
 
             await (pullRequest!.Details.Value is null ? pullRequest.OpenAsync() : Task.CompletedTask);
-            return PullRequestMentionSources.People(pullRequest.Shown, pullRequest.Threads, _connection.Descriptors);
-        }, NullAppLog.Instance) with
-        {
-            Items = new HeldItems(item, pullRequest, Lists, Sprints, () => (_workItems.Values, _pullRequests.Values),
-                () => _suggesting ??= new SearchPage(new SearchScreen(), _connection, Lists, Sprints, Code, ScreenFor, Time), () => _connection.UserId),
-            MostRows = CommentPage.MostRows,
-        };
+            return Read(pullRequest.Details.Value is not null, PullRequestMentionSources.People(pullRequest.Shown, pullRequest.Threads, _connection.Descriptors));
+        }, NullAppLog.Instance);
+
+        static MentionSourceResult Read(bool isWhole, IReadOnlyList<MentionPerson> people) => isWhole ? new MentionPeopleRead(people) : new MentionPeopleMissing(people, null);
+    }
+
+    private HeldItems Held(CommentScreen screen)
+    {
+        var isOnPullRequest = screen.On == CommentOn.PullRequest;
+        return new HeldItems(isOnPullRequest ? null : WorkItem(screen.Id), isOnPullRequest ? PullRequest(screen.Id) : null, Lists, Sprints, () => (_workItems.Values, _pullRequests.Values),
+            () => new SearchPage(new SearchScreen(), _connection, Lists, Sprints, Code, ScreenFor, Time), () => _connection.UserId);
     }
 
     /// <summary>
@@ -530,7 +531,6 @@ public sealed class PhoneSession : IDisposable
             page.Close();
         }
 
-        _suggesting?.Close();
         foreach (var page in _comments.Values)
         {
             page.Close();

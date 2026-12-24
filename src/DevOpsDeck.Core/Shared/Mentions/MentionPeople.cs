@@ -16,10 +16,18 @@ public sealed record MentionPerson(Guid Id, PersonKey Person, string Detail)
     public string Label => Person.IsGroup ? $"{Detail} · group" : Detail;
 }
 
-/// <summary>What one source of people gave: the people, and a line when it could not give them.</summary>
-public sealed record MentionSourceResult(IReadOnlyList<MentionPerson> People, string? Note = null);
+/// <summary>What one source of people gave.</summary>
+public closed record MentionSourceResult(IReadOnlyList<MentionPerson> People);
 
-/// <summary>One group of people to suggest. Asked once per dialog, the first time <c>@</c> is typed.</summary>
+/// <summary>All it has.</summary>
+public sealed record MentionPeopleRead(IReadOnlyList<MentionPerson> People) : MentionSourceResult(People);
+
+/// <summary>Something could not be read: those who are known all the same. It is asked again at the next <c>@</c>.</summary>
+/// <param name="People">Who is known.</param>
+/// <param name="Note">What to say of it; null when nothing is said.</param>
+public sealed record MentionPeopleMissing(IReadOnlyList<MentionPerson> People, string? Note) : MentionSourceResult(People);
+
+/// <summary>One group of people to suggest. Asked the first time <c>@</c> is typed, and at a later one when something was missing.</summary>
 public interface IMentionSource
 {
     Task<MentionSourceResult> LoadAsync();

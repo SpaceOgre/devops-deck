@@ -2,7 +2,9 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Input;
 using Avalonia.Input.TextInput;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -32,6 +34,12 @@ internal sealed class CommentView : ScreenView
     private bool _isPreview;
     private bool _wasOpened;
 
+    private Control? _modes;
+
+    // The least that the box and the list are given.
+    private double _leastBox = Sizes.Writing;
+    private double _leastList = 2 * Sizes.Touch;
+
     internal CommentView(Shell shell, PhoneSession session, CommentScreen screen)
     {
         _shell = shell;
@@ -49,6 +57,7 @@ internal sealed class CommentView : ScreenView
                 _page.MoveTo(_box.CaretIndex);
             }
         };
+        _box.AddHandler(KeyDownEvent, OnUndo, RoutingStrategies.Tunnel);
         _people.Target = _box;
         _people.Token(TextHighlights.FillProperty, "Mention.Highlight");
         _field = new Panel { Children = { _box, _people } };
@@ -56,6 +65,7 @@ internal sealed class CommentView : ScreenView
         Children.Add(_header);
         _scroll = new ScrollViewer { Content = _body, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
         Children.Add(_scroll.At(row: 1));
+        SizeChanged += (_, _) => Shorten();
         _scroll.SizeChanged += (_, _) => FitBox();
         _body.SizeChanged += (_, _) => FitBox();
         _suggestions.LayoutUpdated += (_, _) => FitBox();
@@ -105,8 +115,7 @@ internal sealed class CommentView : ScreenView
         {
             // Hidden and not left out: the box must not change its place while someone types in it.
             var modes = Ui.Segments(["Write", "Preview"], _isPreview ? 1 : 0, i => Show(isPreview: i == 1));
-            modes.IsVisible = unsure is null;
-            return modes;
+            return _modes = modes;
         }));
 
         // The box stays where it is under a preview, with its cursor and where it was scrolled to.
@@ -124,9 +133,11 @@ internal sealed class CommentView : ScreenView
             _suggestions.Draw();
             parts.Add(_suggestions);
             Fill(_body, parts);
+            Shorten();
             return;
         }
 
+        _suggestions.Clear();
         if (isPreview)
         {
             parts.Add(Part("preview", [_page.Sent], Preview));
@@ -147,6 +158,11 @@ internal sealed class CommentView : ScreenView
         {
             parts.Add(Part("unsure", [unsure, _page.CanGiveUpStored], () => Box("It may have been sent", unsure, "Waiting", WayOut())));
             parts.Add(Part("look", [], () => Ui.Primary("Look in the discussion", Look)));
+            if (_page.Waits is null)
+            {
+                parts.Add(Part("told again", [_page.Notified], () => Ui.Small($"If you send it again: {_page.Notified}")));
+            }
+
             parts.Add(Part("again", [_page.CanSend], () =>
             {
                 var again = Ui.Secondary("Send again", Send, _page.CanSend ? "Text.Primary" : "Text.Muted");
@@ -172,6 +188,23 @@ internal sealed class CommentView : ScreenView
         }
 
         Fill(_body, parts);
+        Shorten();
+    }
+
+    // On a short screen the open list and the line that is written have all of it. Hidden and not left out: the box keeps the keyboard.
+    private void Shorten()
+    {
+        var hasList = _suggestions.Parent is not null;
+        var isShort = hasList && Bounds.Height is > 0 and < Sizes.Short;
+        _header.IsVisible = !isShort;
+        foreach (var above in _body.Children.TakeWhile(c => c != _field))
+        {
+            above.IsVisible = !isShort && (above != _modes || _page.MayHaveBeenSent is null);
+        }
+
+        (_leastBox, _leastList) = isShort ? (Sizes.Touch, Sizes.Touch) : (Sizes.Writing, 2 * Sizes.Touch);
+        _box.MinHeight = _leastBox;
+        FitBox();
     }
 
     private Control Header()
@@ -267,8 +300,34 @@ internal sealed class CommentView : ScreenView
         TakeText();
         if (_page.Choose(row) is { } caret)
         {
-            _box.CaretIndex = caret;
+            (_box.CaretIndex, _box.SelectionStart, _box.SelectionEnd) = (caret, caret, caret);
         }
+    }
+
+    // Of a keyboard with keys. What an undo brings back is told from what is typed only by its key.
+    private void OnUndo(object? sender, KeyEventArgs e)
+    {
+        var keys = Application.Current?.PlatformSettings?.HotkeyConfiguration;
+        var isUndo = keys?.Undo.Exists(k => k.Matches(e)) == true;
+        if (!isUndo && keys?.Redo.Exists(k => k.Matches(e)) != true)
+        {
+            return;
+        }
+
+        TakeText();
+        _page.BeginUndo();
+        if (isUndo)
+        {
+            _box.Undo();
+        }
+        else
+        {
+            _box.Redo();
+        }
+
+        TakeText();
+        _page.EndUndo();
+        e.Handled = true;
     }
 
     private void Look() => _ = Host.App.LookAsync(_page);
@@ -287,17 +346,17 @@ internal sealed class CommentView : ScreenView
     {
         if (_field.IsVisible && _scroll.Bounds.Height > 0)
         {
-            // The list has what the least box leaves, and two rows at least: the screen scrolls when even that is too much.
+            // The list has what the least box leaves, and a row or two at least: the screen scrolls when even that is too much.
             var hasList = _suggestions.Parent is not null;
             var others = _body.DesiredSize.Height - _field.DesiredSize.Height - (hasList ? _suggestions.DesiredSize.Height : 0);
             var room = _scroll.Bounds.Height - others;
-            var list = hasList ? Math.Min(_suggestions.Whole, Math.Max(2 * Sizes.Touch, room - Sizes.Writing)) : 0;
+            var list = hasList ? Math.Min(_suggestions.Whole, Math.Max(_leastList, room - _leastBox)) : 0;
             if (hasList && (double.IsInfinity(_suggestions.MaxHeight) || Math.Abs(_suggestions.MaxHeight - list) >= 1))
             {
                 _suggestions.MaxHeight = list;
             }
 
-            var height = Math.Max(Sizes.Writing, room - list);
+            var height = Math.Max(_leastBox, room - list);
             if (Math.Abs(_box.MaxHeight - height) >= 1 || double.IsInfinity(_box.MaxHeight))
             {
                 _box.MaxHeight = height;

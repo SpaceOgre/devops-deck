@@ -29,8 +29,12 @@ public enum TextEditKind
 /// </summary>
 public sealed class MentionDraft
 {
-    // Every state the text has left, by a hash of the text: the ranges it had, or null when it has had different ones.
-    private readonly Dictionary<string, MentionRange[]?> _seen = new(StringComparer.Ordinal);
+    // Every state the text has left, by a hash of the text: each different set of ranges it had.
+    private readonly Dictionary<string, List<MentionRange[]>> _seen = new(StringComparer.Ordinal);
+
+    // The text a mention was chosen in, by its hash: what it was before does not speak against the choice.
+    private readonly List<(string From, MentionRange Chosen)> _chosen = [];
+    private string? _left;
     private List<MentionRange> _ranges = [];
     private (string Text, MentionRange[] Ranges)? _clip;
     private (int Start, int End, TextEditKind Kind)? _expected;
@@ -116,6 +120,8 @@ public sealed class MentionDraft
         ArgumentNullException.ThrowIfNull(ranges);
         Settle(keepPaste: false);
         _seen.Clear();
+        _chosen.Clear();
+        _left = null;
         _clip = null;
         Text = text;
         _ranges = [];
@@ -179,7 +185,9 @@ public sealed class MentionDraft
     }
 
     /// <summary>The text is now <paramref name="text"/>.</summary>
-    public void Update(string? text)
+    /// <param name="text">The text.</param>
+    /// <param name="caret">Where the caret is after the change, for a box whose keys are not known: a keyboard on a screen.</param>
+    public void Update(string? text, int? caret = null)
     {
         text ??= string.Empty;
         if (string.Equals(text, Text, StringComparison.Ordinal))
@@ -193,6 +201,8 @@ public sealed class MentionDraft
 
         Remember();
         var placed = Placed(Text, text, expected);
+        var isByKey = placed is not null;
+        placed ??= restoring ? null : Before(Text, text, caret);
         var (start, removed, inserted) = placed ?? Difference(Text, text);
         var kept = placed is null ? Certain(Text, text) : Moved(start, removed, inserted);
         if (pasting && _clip is { } clip && string.Equals(text.Substring(start, inserted), clip.Text, StringComparison.Ordinal))
@@ -205,9 +215,9 @@ public sealed class MentionDraft
         {
             if (restoring)
             {
-                kept = [.. before ?? []];
+                kept = before is [var only] ? [.. only] : [];
             }
-            else if (placed is null && (before is null || !before.SequenceEqual(kept)))
+            else if (!isByKey && before.Exists(b => !b.SequenceEqual(kept) && !(placed is not null && IsBeforeChoice(text, b, kept))))
             {
                 // A change with no key to go by may be an undo (a context menu): the two readings differ.
                 kept = [];
@@ -224,15 +234,23 @@ public sealed class MentionDraft
 
     private void Remember()
     {
-        var key = Key(Text);
+        var key = _left = Key(Text);
         if (!_seen.TryGetValue(key, out var before))
         {
-            _seen[key] = [.. _ranges];
+            _seen[key] = before = [];
         }
-        else if (before is not null && !before.SequenceEqual(_ranges))
+
+        if (!before.Exists(b => b.SequenceEqual(_ranges)))
         {
-            _seen[key] = null;
+            before.Add([.. _ranges]);
         }
+    }
+
+    // A name typed out and then chosen: the same text was there a moment before, and differs by that choice alone.
+    private bool IsBeforeChoice(string text, MentionRange[] before, List<MentionRange> kept)
+    {
+        var key = Key(text);
+        return _chosen.Exists(c => c.From == key && kept.Contains(c.Chosen) && before.SequenceEqual(kept.Where(r => r != c.Chosen)));
     }
 
     private List<MentionRange> Moved(int start, int removed, int inserted)
@@ -269,6 +287,11 @@ public sealed class MentionDraft
         _ranges.RemoveAll(r => r.Start < range.End && r.End > range.Start);
         _ranges.Add(range);
         _ranges.Sort((a, b) => a.Start.CompareTo(b.Start));
+        if (_left is { } from)
+        {
+            _chosen.Add((from, range));
+        }
+
         Marked?.Invoke();
     }
 
@@ -309,6 +332,21 @@ public sealed class MentionDraft
             && old.AsSpan(start + removed).SequenceEqual(next.AsSpan(start + inserted))
                 ? (start, removed, inserted)
                 : null;
+    }
+
+    // The change ends where the caret is now, when what follows is as it was. Not for two people of one name: which of them
+    // is left must not hang on where a caret was a moment later.
+    private (int Start, int Removed, int Inserted)? Before(string old, string next, int? caret)
+    {
+        if (caret is not { } end || end < 0 || end > next.Length || next.Length - end is var after && after > old.Length
+            || !old.AsSpan(old.Length - after).SequenceEqual(next.AsSpan(end))
+            || _ranges.Exists(r => _ranges.Exists(o => o.Id != r.Id && string.Equals(o.Name, r.Name, StringComparison.OrdinalIgnoreCase))))
+        {
+            return null;
+        }
+
+        var start = old.AsSpan(0, old.Length - after).CommonPrefixLength(next.AsSpan(0, end));
+        return (start, old.Length - after - start, end - start);
     }
 
     // Without a key to go by the same two texts can be read as several edits (equal characters on both sides): a

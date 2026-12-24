@@ -12,8 +12,8 @@ public static class MentionSources
 {
     public const string TeamNote = "Your team could not be read.";
 
-    /// <summary>The people an item carries (<paramref name="own"/>, asked when <c>@</c> is first typed), then the team.</summary>
-    public static MentionLookup For(ActiveConnection connection, Func<Task<IReadOnlyList<MentionPerson>>> own, IAppLog log)
+    /// <summary>The people an item carries (<paramref name="own"/>, asked when <c>@</c> is typed), then the team.</summary>
+    public static MentionLookup For(ActiveConnection connection, Func<Task<MentionSourceResult>> own, IAppLog log)
     {
         ArgumentNullException.ThrowIfNull(connection);
         ArgumentNullException.ThrowIfNull(own);
@@ -52,9 +52,9 @@ public static class MentionSources
         people.Add(new MentionPerson(key, learned?.Fill(person) ?? person, detail));
     }
 
-    private sealed class Own(Func<Task<IReadOnlyList<MentionPerson>>> own) : IMentionSource
+    private sealed class Own(Func<Task<MentionSourceResult>> own) : IMentionSource
     {
-        public async Task<MentionSourceResult> LoadAsync() => new(await own());
+        public Task<MentionSourceResult> LoadAsync() => own();
     }
 
     private sealed class Team(ActiveConnection connection, IAppLog log) : IMentionSource
@@ -71,7 +71,7 @@ public static class MentionSources
                 }
             }
 
-            return new MentionSourceResult(people, read.Failed ? TeamNote : null);
+            return read.Failed ? new MentionPeopleMissing(people, TeamNote) : new MentionPeopleRead(people);
         }
     }
 }

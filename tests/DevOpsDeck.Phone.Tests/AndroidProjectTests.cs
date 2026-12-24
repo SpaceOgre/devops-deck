@@ -86,6 +86,17 @@ public sealed partial class AndroidProjectTests
         ]);
     }
 
+    /// <summary>Beside every button that sends a comment stands who is told of it.</summary>
+    [Test]
+    public async Task Who_is_told_stands_before_each_button_that_sends_a_comment()
+    {
+        var text = Regex.Replace(Sources().Single(s => Path.GetFileName(s.Name) == "CommentView.cs").Text, @"\s+", " ");
+        var (told, again) = (text.IndexOf("If you send it again: {_page.Notified}", StringComparison.Ordinal), text.IndexOf("Ui.Secondary(\"Send again\", Send,", StringComparison.Ordinal));
+        var (line, send) = (text.IndexOf("Markdown works. {_page.Notified}", StringComparison.Ordinal), text.IndexOf("\"Comment\", Send,", StringComparison.Ordinal));
+        await Assert.That(told).IsGreaterThan(0).And.IsLessThan(again);
+        await Assert.That(line).IsGreaterThan(again).And.IsLessThan(send);
+    }
+
     /// <summary>
     /// Those lines run at a tap: each is in what a button does, which nothing else calls, and what a button does is called by its
     /// click. Moved out of there, a line fails here, also when it stays as it is.

@@ -5,6 +5,7 @@ using Avalonia.Controls.Documents;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Threading;
 using DevOpsDeck.App.Shared.Design.Markdown;
 using DevOpsDeck.App.Shared.Mentions;
 using DevOpsDeck.Phone.Connection;
@@ -27,6 +28,10 @@ internal sealed class SuggestionList : Border
 
     // Drawn, so that a screen reader says it, and not seen.
     private readonly TextBlock _offered = new() { Height = 1, Opacity = 0.01 };
+
+    // The rows as they are drawn: one that says the same stays the same control, under a finger too.
+    private readonly Dictionary<MentionRow, Control> _controls = [];
+    private PicturesOnce? _pictures;
 
     private (IReadOnlyList<MentionRow>? Rows, string? SearchFor, bool IsSearching, string? Note) _drawn;
 
@@ -56,28 +61,53 @@ internal sealed class SuggestionList : Border
             return;
         }
 
-        if (!ReferenceEquals(_drawn.Rows, list.Rows))
+        // The rows that were there first are still the first: something came under them, and what is in sight stays.
+        if (_drawn.Rows is not { Count: > 0 and var before } shown || list.Rows.Count < before || !list.Rows.Take(before).SequenceEqual(shown))
         {
             _scroll.Offset = default;
         }
 
         _drawn = now;
+        foreach (var gone in _controls.Keys.Except(list.Rows).ToList())
+        {
+            _controls.Remove(gone);
+        }
 
-        _rows.Children.Clear();
-        _rows.Children.AddRange(list.Rows.Select(Row));
+        List<Control> parts = [];
+        foreach (var row in list.Rows)
+        {
+            parts.Add(_controls.TryGetValue(row, out var drawn) ? drawn : _controls[row] = Row(row));
+        }
+
         if (list.SearchFor is { } words)
         {
-            _rows.Children.Add(Search(list, words));
+            parts.Add(Search(list, words));
         }
 
         if (list.Note is { } note)
         {
             var line = Ui.Small(note, "Text.Secondary");
             AutomationProperties.SetLiveSetting(line, AutomationLiveSetting.Polite);
-            _rows.Children.Add(new Border { Child = line, Padding = new Thickness(Sizes.IconGap) });
+            parts.Add(new Border { Child = line, Padding = new Thickness(Sizes.IconGap) });
         }
 
-        _offered.Text = _page.Offered ?? string.Empty;
+        ScreenView.Fill(_rows, parts);
+
+        // When the list is on the screen: a screen reader says what changes there, and not what a part comes with.
+        Dispatcher.UIThread.Post(() => _offered.Text = _drawn.Rows is null ? string.Empty : _page.Offered ?? string.Empty, DispatcherPriority.Background);
+    }
+
+    /// <summary>It is off the screen: the next one is a new list, also for a screen reader and for pictures that could not be read.</summary>
+    internal void Clear()
+    {
+        if (_drawn.Rows is not null)
+        {
+            _drawn = default;
+            _pictures = null;
+            _controls.Clear();
+            _rows.Children.Clear();
+            _offered.Text = string.Empty;
+        }
     }
 
     private Control Row(MentionRow row)
@@ -88,18 +118,24 @@ internal sealed class SuggestionList : Border
         title.Inlines!.Add(row.Before);
         title.Inlines.Add(new Run(row.Match) { FontWeight = FontWeight.Bold });
         title.Inlines.Add(row.After);
-        if (row.Person is { } person)
+        var detail = row.Detail.Length > 0 ? row.Detail : null;
+        return row switch
         {
-            return Of(new Avatar(person.Person, _session.Pictures), null, title, row.Detail.Length > 0 ? row.Detail : null, null, $"{person.Name}, {row.Detail}", row);
-        }
-
-        var item = row.Item!.Shown;
-        return item.Kind == MentionKind.PullRequest
-            ? Of(Ui.Icon(item.IconKey), item.Written, title, row.Detail.Length > 0 ? row.Detail : null, null, $"Pull request {item.Id}, {item.Title}, {row.Detail}", row)
-            : Of(
-                Ui.Icon(item.IconKey, brush: item.IconColour is { } colour ? new SolidColorBrush(Color.FromRgb(colour.R, colour.G, colour.B)) : null),
-                Ui.Count(item.Id), title, item.State, item.State is { } state ? Ui.Badge(state, item.StateStatus, wrap: false) : null, $"Work item {item.Id}, {item.Title}, {item.State}", row);
+            MentionPersonRow { Person: var person } =>
+                Of(new Avatar(person.Person, _session.Pictures, _pictures ??= _session.Pictures.Once()), null, title, detail, null, $"{person.Name}, {row.Detail}", row),
+            MentionItemRow { Item: var item } => OfItem(item, title, detail, row),
+        };
     }
+
+#pragma warning disable CS8524 // A new kind is to be drawn here; a number without a name is none.
+    private Control OfItem(MarkdownMention item, TextBlock title, string? detail, MentionRow row) => item.Kind switch
+    {
+        MentionKind.PullRequest => Of(Ui.Icon(item.IconKey), item.Written, title, detail, null, $"Pull request {item.Id}, {item.Title}, {row.Detail}", row),
+        MentionKind.WorkItem => Of(
+            Ui.Icon(item.IconKey, brush: item.IconColour is { } colour ? new SolidColorBrush(Color.FromRgb(colour.R, colour.G, colour.B)) : null),
+            Ui.Count(item.Id), title, item.State, item.State is { } state ? Ui.Badge(state, item.StateStatus, wrap: false) : null, $"Work item {item.Id}, {item.Title}, {item.State}", row),
+    };
+#pragma warning restore CS8524
 
     // The end stands beside the title, or under it when a large text makes it as wide as the title.
     private Control Of(Control icon, string? number, TextBlock title, string? end, Control? badge, string name, MentionRow row)

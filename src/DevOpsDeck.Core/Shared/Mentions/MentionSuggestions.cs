@@ -4,26 +4,11 @@ using DevOpsDeck.App.Shared.Items;
 
 namespace DevOpsDeck.App.Shared.Mentions;
 
-/// <summary>One row of the list: a person, or a work item or pull request, with the name or title split round the part that matches.</summary>
-public sealed partial class MentionRow : ObservableObject
+/// <summary>One row of the list, with the name or title split round the part that matches.</summary>
+public closed partial class MentionRow : ObservableObject
 {
-    public MentionRow(MentionMatch match, string detail)
-        : this(match.Person.Name, match.MatchStart, match.MatchLength, detail) => Person = match.Person;
-
-    public MentionRow(MentionItemMatch match)
-        : this(match.Item.Shown.Title, match.MatchStart, match.MatchLength, match.Item.Label ?? string.Empty) => Item = match.Item;
-
-    private MentionRow(string text, int start, int length, string detail) =>
+    private protected MentionRow(string text, int start, int length, string detail) =>
         (Before, Match, After, Detail) = (text[..start], text.Substring(start, length), text[(start + length)..], detail);
-
-    /// <summary>Why a person is offered, or their sign-in name when another row has the same name; who opened a pull request.</summary>
-    public string Detail { get; }
-
-    /// <summary>The person, or null.</summary>
-    public MentionPerson? Person { get; }
-
-    /// <summary>The work item or pull request, or null.</summary>
-    public MentionItem? Item { get; }
 
     public string Before { get; }
 
@@ -31,14 +16,43 @@ public sealed partial class MentionRow : ObservableObject
 
     public string After { get; }
 
-    /// <summary>What stands in the text when it is chosen: <c>@Robin Sample</c>, <c>#4101</c>.</summary>
-    public string Written => Person is { } person ? "@" + person.Name : Item!.Shown.Written;
+    /// <summary>What the row says at its end.</summary>
+    public string Detail { get; }
 
-    /// <summary>Whether it is about the same one as <paramref name="other"/>, maybe with another name or title.</summary>
-    internal bool IsOf(MentionRow other) => Person is { } person ? person.Id == other.Person?.Id : Item!.Shown.Written == other.Item?.Shown.Written;
+    /// <summary>What stands in the text when it is chosen: <c>@Robin Sample</c>, <c>#4101</c>.</summary>
+    public abstract string Written { get; }
 
     [ObservableProperty]
     public partial bool IsSelected { get; set; }
+
+    /// <summary>Whether it is about the same one as <paramref name="other"/>, maybe with another name or title.</summary>
+    internal abstract bool IsOf(MentionRow other);
+
+    /// <summary>Whether it is about the same one and looks the same.</summary>
+    internal virtual bool IsSame(MentionRow other) =>
+        IsOf(other) && (Before, Match, After, Detail) == (other.Before, other.Match, other.After, other.Detail);
+}
+
+/// <summary>A person. <see cref="MentionRow.Detail"/> is why they are offered, or their sign-in name when another row has the same name.</summary>
+public sealed class MentionPersonRow(MentionMatch match, string detail) : MentionRow(match.Person.Name, match.MatchStart, match.MatchLength, detail)
+{
+    public MentionPerson Person { get; } = match.Person;
+
+    public override string Written => "@" + Person.Name;
+
+    internal override bool IsOf(MentionRow other) => other is MentionPersonRow { Person.Id: var id } && id == Person.Id;
+}
+
+/// <summary>A work item or pull request. <see cref="MentionRow.Detail"/> is who opened a pull request.</summary>
+public sealed class MentionItemRow(MentionItemMatch match) : MentionRow(match.Item.Shown.Title, match.MatchStart, match.MatchLength, match.Item.Label ?? string.Empty)
+{
+    public MarkdownMention Item { get; } = match.Item.Shown;
+
+    public override string Written => Item.Written;
+
+    internal override bool IsOf(MentionRow other) => other is MentionItemRow { Item: var item } && (item.Kind, item.Id) == (Item.Kind, Item.Id);
+
+    internal override bool IsSame(MentionRow other) => base.IsSame(other) && other is MentionItemRow { Item: var item } && item == Item;
 }
 
 /// <summary>What was chosen for the mark at <see cref="At"/>, and how much of the text it replaces.</summary>
@@ -51,21 +65,23 @@ public sealed record MentionChoice(int At, int Length, string Shown, MentionPers
 /// <summary>
 /// The list while a mark is typed: people for <c>@</c>, and work items for <c>#</c> and pull requests for <c>!</c> when the
 /// lookup has them. When it opens, what it shows and which row is chosen. It opens as the text is typed, closes when
-/// nothing matches, and stays closed for a mark it was closed on. The people are asked for the first time it would open;
+/// nothing matches, and stays closed for a mark it was closed on. The people are asked for the first time it would open, and
+/// again at a later <c>@</c> when something was missing;
 /// work items are searched for only by <see cref="SearchAsync"/>. No Avalonia types.
 /// </summary>
 public sealed partial class MentionSuggestions : ObservableObject
 {
     private readonly MentionDraft _draft;
     private readonly MentionLookup _lookup;
-    private readonly IReadOnlyList<MentionPerson>[] _groups;
+
+    // What each source gave; null while it has not answered.
+    private readonly MentionSourceResult?[] _groups;
     private readonly string _marks;
     private Task? _loading;
-    private string? _peopleNote;
 
     // The words that are being searched for, and what the last search found.
     private string? _searching;
-    private (string Words, MentionItemsFound Found)? _found;
+    private (string Words, MentionSearch Answer)? _answer;
     private bool _saysOnly;
     private MentionTrigger? _trigger;
     private int? _dismissed;
@@ -74,7 +90,7 @@ public sealed partial class MentionSuggestions : ObservableObject
     {
         _draft = draft ?? throw new ArgumentNullException(nameof(draft));
         _lookup = lookup ?? throw new ArgumentNullException(nameof(lookup));
-        _groups = [.. lookup.Sources.Select(_ => (IReadOnlyList<MentionPerson>)[])];
+        _groups = new MentionSourceResult?[lookup.Sources.Count];
         _marks = lookup.Items is null ? "@" : MentionSyntax.AllMarks;
         _draft.Edited += OnEdited;
     }
@@ -142,10 +158,11 @@ public sealed partial class MentionSuggestions : ObservableObject
             return;
         }
 
+        var isNew = _trigger?.At != now.At;
         _trigger = now;
-        if (now.Kind is null)
+        if (now.Kind is null && (_loading is null || (isNew && now.Query.Length == 0 && _loading.IsCompleted && _groups.Any(g => g is not MentionPeopleRead))))
         {
-            _loading ??= LoadAllAsync();
+            _loading = LoadAsync();
         }
 
         Show();
@@ -179,7 +196,7 @@ public sealed partial class MentionSuggestions : ObservableObject
         }
 
         var row = Rows[index];
-        var choice = new MentionChoice(trigger.At, WordEnd(trigger, row.Written) - trigger.At, row.Written, row.Person);
+        var choice = new MentionChoice(trigger.At, WordEnd(trigger, row.Written) - trigger.At, row.Written, (row as MentionPersonRow)?.Person);
         Close();
         return choice;
     }
@@ -213,14 +230,14 @@ public sealed partial class MentionSuggestions : ObservableObject
 
         _searching = words;
         Show();
-        var found = await items.SearchAsync(words);
+        var answer = await items.SearchAsync(words);
 
         // Another was begun meanwhile: this one is not asked for any more.
         if (_searching == words)
         {
             _searching = null;
-            _found = (words, found);
-            Show();
+            _answer = (words, answer);
+            Show(isLater: true);
         }
     }
 
@@ -248,7 +265,8 @@ public sealed partial class MentionSuggestions : ObservableObject
         }
     }
 
-    private void Show()
+    // What comes later than the letter that was typed goes under the rows that are there: one that a finger is on its way to stays.
+    private void Show(bool isLater = false)
     {
         if (_trigger is not { } trigger)
         {
@@ -257,56 +275,78 @@ public sealed partial class MentionSuggestions : ObservableObject
 
         if (trigger.Kind is { } kind)
         {
-            ShowItems(kind, trigger.Query);
+            ShowItems(kind, trigger.Query, isLater);
             return;
         }
 
-        var found = MentionFilter.Filter(_groups, trigger.Query, _lookup.Me);
+        var found = MentionFilter.Filter(_groups.Select(g => g?.People ?? []), trigger.Query, _lookup.Me);
         var shared = found.GroupBy(m => m.Person.Name, StringComparer.OrdinalIgnoreCase)
             .Where(g => g.Count() > 1)
             .Select(g => g.Key)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        Note = _peopleNote;
+        Note = PeopleNote;
         (SearchFor, IsSearching) = (null, false);
 
         // Alone it says why nobody is offered, and gives way as soon as a name is typed.
         _saysOnly = Note is not null && trigger.Query.Length == 0;
-        ShowRows([.. found.Take(_lookup.MostRows ?? int.MaxValue).Select(m => new MentionRow(m, Detail(m.Person, shared)))]);
+        ShowRows([.. found.Select(m => new MentionPersonRow(m, Detail(m.Person, shared)))], isLater);
     }
 
-    private void ShowItems(MentionKind kind, string query)
+    private string? PeopleNote => _groups.OfType<MentionPeopleMissing>().Select(g => g.Note).LastOrDefault(n => n is not null);
+
+    private void ShowItems(MentionKind kind, string query, bool isLater)
     {
-        var searched = kind == MentionKind.WorkItem ? _found : null;
-        var matches = MentionItemFilter.Filter(_lookup.Items!.Held(kind).Concat(searched?.Found.Items ?? []), query)
-            .Take(_lookup.MostRows ?? int.MaxValue)
-            .ToList();
+        var answer = kind == MentionKind.WorkItem ? _answer : null;
+        var found = answer?.Answer is MentionItemsFound given ? given.Items : [];
+        var matches = MentionItemFilter.Filter(_lookup.Items!.Held(kind).Concat(found), query).ToList();
         var words = SearchText.Searched(query);
-        var isAnswer = searched is { } last && last.Words == words && words.Length > 0;
         var hadMatches = matches.Count > 0;
-        if (isAnswer)
+        var isSearching = _searching is { } running && running == words;
+
+        // A search that failed can be tried again: its row stays, over why it failed.
+        var isAnswered = false;
+        Note = null;
+        if (answer is { } last && last.Words == words && words.Length > 0)
         {
+            (isAnswered, Note) = last.Answer switch
+            {
+                MentionItemsFound { Items.Count: 0 } when hadMatches => (true, "No other work items found."),
+                MentionItemsFound { Note: var note } => (true, note),
+                MentionSearchFailed { Why: var why } => (false, isSearching ? null : why),
+            };
+
             // It may have been found by more than its title.
-            matches.AddRange(searched!.Value.Found.Items.Where(i => !matches.Exists(m => m.Item.Shown.Id == i.Shown.Id)).Select(i => new MentionItemMatch(i)));
+            matches.AddRange(found.Where(i => !matches.Exists(m => m.Item.Shown.Id == i.Shown.Id)).Select(i => new MentionItemMatch(i)));
         }
 
         // A number is left as it is typed; and after a space that ends every match, the sentence goes on.
-        var isOffered = kind == MentionKind.WorkItem && !isAnswer && words.Length > 0 && !words.All(char.IsAsciiDigit)
+        var isOffered = kind == MentionKind.WorkItem && !isAnswered && words.Length > 0 && !words.All(char.IsAsciiDigit)
             && (matches.Count > 0 || !query.Any(char.IsWhiteSpace));
-        Note = !isAnswer ? null
-            : hadMatches && searched!.Value.Found is { Items.Count: 0, HasFailed: false } ? "No other work items found."
-            : searched!.Value.Found.Note;
         _saysOnly = Note is not null;
-        (SearchFor, IsSearching) = (isOffered ? words : null, isOffered && _searching == words);
-        ShowRows([.. matches.Select(m => new MentionRow(m))]);
+        (SearchFor, IsSearching) = (isOffered ? words : null, isOffered && isSearching);
+        ShowRows([.. matches.Select(m => new MentionItemRow(m))], isLater);
     }
 
-    private void ShowRows(List<MentionRow> rows)
+    private void ShowRows(List<MentionRow> all, bool isLater)
     {
-        var keep = SelectedIndex > 0 ? Rows[SelectedIndex] : null;
-        if (rows.Count > 0)
+        var rows = all.Take(_lookup.MostRows ?? int.MaxValue).ToList();
+        if (isLater)
         {
-            var selected = keep is null ? 0 : rows.FindIndex(r => r.IsOf(keep));
-            rows[Math.Max(selected, 0)].IsSelected = true;
+            // As it stands there, also when another group has the person too; not when a second one of that name came.
+            var stay = Rows.Where(r => all.Exists(n => n.IsOf(r))).Select(r => all.Find(n => n.IsOf(r) && all.Exists(o => !o.IsOf(n) && o.Written == n.Written)) ?? r).ToList();
+            rows = [.. stay, .. rows.Where(n => !stay.Exists(n.IsOf))];
+
+            // Only the signed-in user goes on being the last: nobody is on the way to their own name.
+            rows = [.. rows.OrderBy(r => r is MentionPersonRow { Person.Id: var id } && id == _lookup.Me)];
+        }
+
+        // A row that says the same is the same: the view need not draw it again.
+        rows = [.. rows.Select(n => Rows.FirstOrDefault(n.IsSame) ?? n)];
+        var keep = SelectedIndex > 0 ? Rows[SelectedIndex] : null;
+        var selected = keep is null ? 0 : Math.Max(rows.FindIndex(r => r.IsOf(keep)), 0);
+        for (var i = 0; i < rows.Count; i++)
+        {
+            rows[i].IsSelected = i == selected;
         }
 
         Rows = rows;
@@ -341,29 +381,28 @@ public sealed partial class MentionSuggestions : ObservableObject
             : end;
     }
 
-    private Task LoadAllAsync() => Task.WhenAll(_lookup.Sources.Select(LoadAsync));
+    // Those that gave all they have are not asked again.
+    private Task LoadAsync() => Task.WhenAll(_lookup.Sources.Select((source, i) => _groups[i] is MentionPeopleRead ? Task.CompletedTask : LoadAsync(source, i)));
 
     private async Task LoadAsync(IMentionSource source, int group)
     {
-        MentionSourceResult result;
         try
         {
-            result = await source.LoadAsync();
+            _groups[group] = await source.LoadAsync();
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            // A source says what failed itself; one that throws only leaves its group empty.
+            // A source says what failed itself; one that throws only leaves its group as it was.
+            _groups[group] ??= new MentionPeopleMissing([], null);
             return;
         }
 
-        _groups[group] = result.People;
-        _peopleNote = result.Note ?? _peopleNote;
         if (_trigger is null)
         {
-            Note = _peopleNote;
+            Note = PeopleNote;
         }
 
-        Show();
+        Show(isLater: true);
     }
 
     // The mark a list was closed on moves with the text before it, and is forgotten once it is edited away.

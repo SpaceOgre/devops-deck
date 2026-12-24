@@ -123,7 +123,7 @@ public class PullRequestMentionsTests
         var pipeline = await DialogAsync(panel.Detail, test, "new");
 
         var list = await TypeAsync(pipeline, "@");
-        var rows = list.Rows.Select(r => (r.Person!.Name, r.Person.Label)).ToList();
+        var rows = list.Rows.Cast<MentionPersonRow>().Select(r => (r.Person.Name, r.Person.Label)).ToList();
 
         await Assert.That(rows[0]).IsEqualTo(("Ivo Sample", "Reviewer"));
         await Assert.That(rows).Contains(("[Sample Project]\\Sample Project Team", "Reviewer · group"));
@@ -156,7 +156,7 @@ public class PullRequestMentionsTests
         var list = await TypeAsync(second, "@ro");
 
         await Assert.That(TeamReads(fixtures)).IsEqualTo(1);
-        await Assert.That(list.Rows.Select(r => r.Person!.Name)).Contains("Robin Sample");
+        await Assert.That(list.Rows.Cast<MentionPersonRow>().Select(r => r.Person.Name)).Contains("Robin Sample");
         second.Cancel();
     }
 
@@ -186,7 +186,7 @@ public class PullRequestMentionsTests
 
         var list = await TypeAsync(pipeline, "secret text @no");
 
-        await Assert.That(list.Rows.Select(r => r.Person!.Name)).Contains("Noor Sample");
+        await Assert.That(list.Rows.Cast<MentionPersonRow>().Select(r => r.Person.Name)).Contains("Noor Sample");
         await Assert.That(list.Note).IsEqualTo(MentionSources.TeamNote);
         var line = test.ReadLog().Split('\n').Single(l => l.Contains(" mentions: ", StringComparison.Ordinal));
         await Assert.That(line).Contains("Team members for mention suggestions");
@@ -200,7 +200,6 @@ public class PullRequestMentionsTests
     }
 
     [Test]
-    [Arguments(429, 2)]
     [Arguments(500, 2)]
     [Arguments(503, 2)]
     [Arguments(401, 1)]
@@ -229,6 +228,30 @@ public class PullRequestMentionsTests
         // The client's own retries are inside one read.
         await Assert.That(afterOne).IsGreaterThan(0);
         await Assert.That(asked > 0).IsEqualTo(reads == 2);
+    }
+
+    /// <summary>Told to wait, and not how long: a minute.</summary>
+    [Test]
+    public async Task It_is_not_tried_again_before_the_time_to_wait_is_over()
+    {
+        using var fixtures = new DefaultFixtures();
+        var asked = 0;
+        fixtures.Capture.Status = (_, uri) =>
+        {
+            asked += uri.Contains("/members?", StringComparison.Ordinal) ? 1 : 0;
+            return uri.Contains("/members?", StringComparison.Ordinal) ? System.Net.HttpStatusCode.TooManyRequests : null;
+        };
+        var time = new Microsoft.Extensions.Time.Testing.FakeTimeProvider();
+        var members = new DevOpsDeck.App.Shared.People.TeamMembers(fixtures.Connection.Core, "project", "team", time);
+
+        await members.ReadAsync(new MemoryLog());
+        var first = asked;
+        time.Advance(TimeSpan.FromSeconds(59));
+        await Assert.That((await members.ReadAsync(new MemoryLog())).Failed).IsTrue();
+        await Assert.That(asked).IsEqualTo(first);
+        time.Advance(TimeSpan.FromSeconds(1));
+        await members.ReadAsync(new MemoryLog());
+        await Assert.That(asked).IsGreaterThan(first);
     }
 
     [Test]
@@ -271,7 +294,7 @@ public class PullRequestMentionsTests
     public async Task Nothing_is_asked_without_a_project_and_a_team(string project, string team)
     {
         using var fixtures = new DefaultFixtures();
-        var members = new DevOpsDeck.App.Shared.People.TeamMembers(fixtures.Connection.Core, project, team);
+        var members = new DevOpsDeck.App.Shared.People.TeamMembers(fixtures.Connection.Core, project, team, TimeProvider.System);
 
         var read = await members.ReadAsync(new MemoryLog());
 

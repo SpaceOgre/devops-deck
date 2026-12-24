@@ -102,6 +102,155 @@ public sealed class SuggestionTests
         await Assert.That(page.Sent).IsEqualTo("@Noor Sample ");
     }
 
+    /// <summary>A change right before a chosen person, told by the caret; and the space after a name that was typed out.</summary>
+    [Test]
+    public async Task A_change_beside_a_chosen_person_leaves_them_that_person()
+    {
+        using var phone = await OpenAsync(new Wire(), _onPullRequest);
+        var page = await PageAsync(phone, _onPullRequest);
+        await TypeAsync(page, "Ask @Noor Sample");
+        page.Choose(page.Suggestions.Rows[0]);
+        page.Write("Ask @Noor Sample", 16);
+        await Assert.That(page.Sent.ToUpperInvariant()).IsEqualTo($"ASK @<{NoorId}>");
+        page.Write("Ask @ @Noor Sample", 6);
+        await Assert.That(page.Sent.ToUpperInvariant()).IsEqualTo($"ASK @ @<{NoorId}>");
+        page.Write("@Noor Sample", 0);
+        await Assert.That(page.Sent.ToUpperInvariant()).IsEqualTo($"@<{NoorId}>");
+
+        // An undo of the choice looks the same as deleting the space, and is told by its key alone.
+        page.Write("Ask @Noor Sample", 3);
+        await TypeAsync(page, string.Empty);
+        await TypeAsync(page, "Ask @Noor Sample");
+        page.Choose(page.Suggestions.Rows[0]);
+        page.BeginUndo();
+        page.Write("Ask @Noor Sample", 16);
+        page.EndUndo();
+        await Assert.That(page.Sent).IsEqualTo("Ask @Noor Sample");
+    }
+
+    /// <summary>Nobody knows whether it was sent, and it can be sent again: who is told then is known, after a restart too.</summary>
+    [Test]
+    public async Task Who_is_told_is_known_for_one_that_may_have_been_sent()
+    {
+        var wire = new Wire { Answer = _ => Wire.Answered(500) };
+        using var phone = await OpenAsync(wire, _onPullRequest);
+        var page = await PageAsync(phone, _onPullRequest);
+        await TypeAsync(page, "Ask @noo");
+        page.Choose(page.Suggestions.Rows[0]);
+        await page.SendAsync();
+        await Assert.That(page.MayHaveBeenSent).IsNotNull();
+        var next = phone.Again();
+        await next.StartAsync();
+        var again = next.Session!.Comment(_onPullRequest);
+        await again.OpenAsync();
+        await Assert.That(again.MayHaveBeenSent).IsNotNull();
+        await Assert.That(again.Waits).IsNull();
+        await Assert.That(again.Notified).StartsWith("The author, the reviewers and Noor Sample are notified.");
+    }
+
+    /// <summary>Each comment has a search of its own: both get their answer, and one that is refused says so.</summary>
+    [Test]
+    public async Task Two_comments_that_search_for_the_same_do_not_stop_each_other()
+    {
+        var hold = new TaskCompletionSource();
+        var wire = new Wire();
+        using var phone = await OpenAsync(wire, _onItem);
+        var (one, other) = (await PageAsync(phone, _onItem), await PageAsync(phone, _onPullRequest));
+        wire.OnRead = ("workitemsearchresults", async () =>
+        {
+            await hold.Task;
+            return Wire.Answered(500);
+        }
+        );
+        await TypeAsync(one, "See #zebra");
+        await TypeAsync(other, "See #zebra");
+        var first = one.Suggestions.SearchAsync();
+        wire.OnRead = null;
+        await other.Suggestions.SearchAsync();
+        await Assert.That(other.Suggestions.Note).IsEqualTo("No work items found.");
+        hold.SetResult();
+        await first;
+        await Assert.That(one.Suggestions.Note).IsNotNull();
+        await Assert.That(one.Suggestions.SearchFor).IsEqualTo("zebra");
+        await one.Suggestions.SearchAsync();
+        await Assert.That(one.Suggestions.Note).IsEqualTo("No work items found.");
+    }
+
+    /// <summary>A refused token is asked with again by the next comment, and one that is closed says nothing without words.</summary>
+    [Test]
+    public async Task A_refused_search_is_over_with_its_comment()
+    {
+        var wire = new Wire { OnRead = ("workitemsearchresults", () => Task.FromResult(Wire.Answered(401))) };
+        using var phone = await OpenAsync(wire, _onItem);
+        var page = await PageAsync(phone, _onItem);
+        await TypeAsync(page, "See #zebra");
+        await page.Suggestions.SearchAsync();
+        await Assert.That(page.Suggestions.Note).IsNotNull();
+        phone.App.Session!.Keep([new WorkItemScreen(4101)]);
+        wire.OnRead = null;
+        var next = await PageAsync(phone, _onItem);
+        await Assert.That(ReferenceEquals(next, page)).IsFalse();
+        await TypeAsync(next, "See #zebra ");
+        await TypeAsync(next, "See #zebra");
+        await next.Suggestions.SearchAsync();
+        await Assert.That(next.Suggestions.Note).IsEqualTo("No work items found.");
+        next.Close();
+        await TypeAsync(next, "Or #lion");
+        await next.Suggestions.SearchAsync();
+        await Assert.That(next.Suggestions.Note).IsNotNull();
+    }
+
+    /// <summary>The team that could not be read is asked for at the next at, and not at a letter.</summary>
+    [Test]
+    public async Task A_team_that_was_not_read_is_asked_for_again_at_the_next_at()
+    {
+        var wire = new Wire { OnRead = ("/members", () => Task.FromResult(Wire.Answered(500))) };
+        using var phone = await OpenAsync(wire, _onItem);
+        var page = await PageAsync(phone, _onItem);
+        await TypeAsync(page, "@");
+        await Assert.That(page.Suggestions.Note).IsNotNull();
+        wire.OnRead = null;
+        wire.Clear();
+        await TypeAsync(page, "@r");
+        await TypeAsync(page, "@r and ");
+        await Assert.That(wire.Read).IsEmpty();
+        await TypeAsync(page, "@r and @");
+        await Assert.That(wire.Read).HasSingleItem();
+        await Assert.That(page.Suggestions.Note).IsNull();
+        await Assert.That(page.Suggestions.Rows.Any(r => r.Detail == "In your team")).IsTrue();
+    }
+
+    /// <summary>The list is drawn with every letter: without a network it asks for each picture once all the same.</summary>
+    [Test]
+    public async Task A_picture_that_could_not_be_read_is_asked_for_once_while_the_list_is_open()
+    {
+        var wire = new Wire();
+        using var phone = await OpenAsync(wire, _onPullRequest);
+        var page = await PageAsync(phone, _onPullRequest);
+        await TypeAsync(page, "@noo");
+        var person = ((MentionPersonRow)page.Suggestions.Rows[0]).Person.Person;
+        wire.OnRead = ("avatars", async () =>
+        {
+            await Task.Yield();
+            throw new HttpRequestException("no network");
+        }
+        );
+        wire.Clear();
+        var pictures = phone.App.Session!.Pictures;
+        await pictures.GetAsync(person);
+        var each = wire.Read.Count;
+        await Assert.That(each).IsGreaterThan(0);
+        var once = pictures.Once();
+        for (var i = 0; i < 3; i++)
+        {
+            await Assert.That(await once.GetAsync(person)).IsNull();
+        }
+
+        await Assert.That(wire.Read.Count).IsEqualTo(2 * each);
+        await pictures.Once().GetAsync(person);
+        await Assert.That(wire.Read.Count).IsEqualTo(3 * each);
+    }
+
     [Test]
     public async Task Work_items_the_app_holds_are_suggested_without_a_request()
     {

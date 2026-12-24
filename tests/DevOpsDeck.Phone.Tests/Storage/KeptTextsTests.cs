@@ -33,6 +33,18 @@ public sealed class KeptTextsTests : IDisposable
         await Assert.That(next.Find(_item with { On = CommentOn.PullRequest })).IsNull();
     }
 
+    /// <summary>What the version before people were suggested wrote: all of it is there, and names nobody.</summary>
+    [Test]
+    public async Task One_of_the_version_before_people_were_kept_is_read()
+    {
+        var old = $$$"""[{"For":{"Organisation":"{{{_item.Organisation}}}","User":"{{{_me}}}","ProjectId":"{{{Guid.Empty}}}","On":0,"Id":4101},"Text":{"Text":"{{{Secret}}}","MayHaveBeenSent":true}}]""";
+        new EncryptedFile(File, _keys, "devopsdeck-comments").Write("comments that are not sent", System.Text.Encoding.UTF8.GetBytes(old));
+        var texts = Open();
+        await texts.LoadAsync();
+        await Assert.That(texts.Find(_item)).IsEqualTo(new KeptText(Secret, MayHaveBeenSent: true));
+        await Assert.That(texts.Find(_item)!.People).IsEmpty();
+    }
+
     [Test]
     public async Task It_is_written_by_itself_a_moment_after_the_first_change()
     {

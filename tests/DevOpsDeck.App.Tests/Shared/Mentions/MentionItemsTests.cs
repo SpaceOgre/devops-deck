@@ -17,11 +17,11 @@ public class MentionItemsTests
     {
         public int Searched { get; private set; }
 
-        public Func<string, Task<MentionItemsFound>> Search { get; init; } = _ => Task.FromResult(new MentionItemsFound([], null));
+        public Func<string, Task<MentionSearch>> Search { get; init; } = _ => Task.FromResult<MentionSearch>(new MentionItemsFound([], null));
 
         public IReadOnlyList<MentionItem> Held(MentionKind kind) => [.. held.Where(i => i.Shown.Kind == kind)];
 
-        public Task<MentionItemsFound> SearchAsync(string words)
+        public Task<MentionSearch> SearchAsync(string words)
         {
             Searched++;
             return Search(words);
@@ -30,7 +30,7 @@ public class MentionItemsTests
 
     private sealed class People(params MentionPerson[] people) : IMentionSource
     {
-        public Task<MentionSourceResult> LoadAsync() => Task.FromResult(new MentionSourceResult(people));
+        public Task<MentionSourceResult> LoadAsync() => Task.FromResult<MentionSourceResult>(new MentionPeopleRead(people));
     }
 
     private static MentionSession Session(IMentionItems? items) => new(new MentionLookup(null, [new People(_robin)]) { Items = items });
@@ -144,7 +144,7 @@ public class MentionItemsTests
     [Test]
     public async Task What_a_search_found_is_listed_also_when_no_title_has_the_words()
     {
-        var items = new Items(Item(1, "Zebra page")) { Search = _ => Task.FromResult(new MentionItemsFound([Item(1, "Zebra page"), Item(9, "Stripes")], "More")) };
+        var items = new Items(Item(1, "Zebra page")) { Search = _ => Task.FromResult<MentionSearch>(new MentionItemsFound([Item(1, "Zebra page"), Item(9, "Stripes")], "More")) };
         var session = Session(items);
         var list = Type(session, "#zebra");
         await list.SearchAsync();
@@ -162,18 +162,37 @@ public class MentionItemsTests
     {
         foreach (var (typed, hasFailed, wanted) in new[] { ("#zebra", false, "No other work items found."), ("#zebra", true, "Note"), ("#lion", false, "Note") })
         {
-            var list = Type(Session(new Items(Item(1, "Zebra page")) { Search = _ => Task.FromResult(new MentionItemsFound([], "Note", hasFailed)) }), typed);
+            var list = Type(Session(new Items(Item(1, "Zebra page")) { Search = _ => Task.FromResult<MentionSearch>(hasFailed ? new MentionSearchFailed("Note") : new MentionItemsFound([], "Note")) }), typed);
             await list.SearchAsync();
             await Assert.That(list.Note).IsEqualTo(wanted);
             await Assert.That(list.IsShown).IsTrue();
+
+            // One that failed can be asked for again.
+            await Assert.That(list.SearchFor).IsEqualTo(hasFailed ? "zebra" : null);
+            await Assert.That(list.IsSearching).IsFalse();
         }
+    }
+
+    [Test]
+    public async Task A_search_that_failed_is_tried_again_and_its_answer_comes_under_the_rows()
+    {
+        var answers = new Queue<MentionSearch>([new MentionSearchFailed("Why"), new MentionItemsFound([Item(9, "Zebra")], null)]);
+        var items = new Items(Item(1, "The zebra page")) { Search = _ => Task.FromResult(answers.Dequeue()) };
+        var list = Type(Session(items), "#zebra");
+        var first = list.Rows[0];
+        await list.SearchAsync();
+        await list.SearchAsync();
+        await Assert.That(items.Searched).IsEqualTo(2);
+        await Assert.That((list.Note, list.SearchFor)).IsEqualTo((null, null));
+        await Assert.That(ReferenceEquals(list.Rows[0], first)).IsTrue();
+        await Assert.That(list.Rows.Select(r => r.Written)).IsEquivalentTo(["#1", "#9"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
     }
 
     /// <summary>The person typed on while it ran: the list is about the new words, and the old answer opens nothing.</summary>
     [Test]
     public async Task An_answer_that_comes_late_opens_no_closed_list()
     {
-        var answer = new TaskCompletionSource<MentionItemsFound>();
+        var answer = new TaskCompletionSource<MentionSearch>();
         var session = Session(new Items { Search = _ => answer.Task });
         var list = Type(session, "#zebra");
         var searching = list.SearchAsync();

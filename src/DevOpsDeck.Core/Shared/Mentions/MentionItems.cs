@@ -13,11 +13,17 @@ public sealed record MentionItem(MarkdownMention Shown, string? By = null, bool 
     public string? Label => IsMine ? "You" : By;
 }
 
-/// <summary>What a search gave: the work items, and what to say under them, or instead of them.</summary>
+/// <summary>What a search for work items gave.</summary>
+public union MentionSearch(MentionItemsFound, MentionSearchFailed);
+
+/// <summary>An answer, maybe with none in it.</summary>
 /// <param name="Items">The work items.</param>
-/// <param name="Note">What to say, or null.</param>
-/// <param name="HasFailed">There was no answer, and the note says why.</param>
-public sealed record MentionItemsFound(IReadOnlyList<MentionItem> Items, string? Note, bool HasFailed = false);
+/// <param name="Note">What to say under them, or instead of them; null when there is nothing to add.</param>
+public sealed record MentionItemsFound(IReadOnlyList<MentionItem> Items, string? Note);
+
+/// <summary>There was no answer.</summary>
+/// <param name="Why">What to say of it.</param>
+public sealed record MentionSearchFailed(string Why);
 
 /// <summary>The work items and pull requests a message suggests.</summary>
 public interface IMentionItems
@@ -25,8 +31,8 @@ public interface IMentionItems
     /// <summary>What the app holds already, the nearest first. Asked with every letter: it reads nothing.</summary>
     IReadOnlyList<MentionItem> Held(MentionKind kind);
 
-    /// <summary>Asks Azure DevOps for work items, because the person chose to. A failure is its <see cref="MentionItemsFound.Note"/>.</summary>
-    Task<MentionItemsFound> SearchAsync(string words);
+    /// <summary>Asks Azure DevOps for work items, because the person chose to.</summary>
+    Task<MentionSearch> SearchAsync(string words);
 }
 
 /// <summary>An item that matches, and the part of its title that does; none when its number or who opened it does.</summary>

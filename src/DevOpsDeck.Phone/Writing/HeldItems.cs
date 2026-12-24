@@ -21,24 +21,29 @@ namespace DevOpsDeck.Phone.Writing;
 /// <param name="lists">The lists of My work.</param>
 /// <param name="sprints">The sprints that were read.</param>
 /// <param name="opened">The pages that are open.</param>
-/// <param name="searches">The search that comments use.</param>
+/// <param name="searches">Makes the search of this comment, the first time one is wanted.</param>
 /// <param name="me">The signed-in user, who may be known only after the first list.</param>
 internal sealed class HeldItems(
     WorkItemPage? workItem, PullRequestPage? pullRequest, PhoneLists lists, SprintsPage sprints,
     Func<(IEnumerable<WorkItemPage> WorkItems, IEnumerable<PullRequestPage> PullRequests)> opened, Func<SearchPage> searches, Func<Guid?> me) : IMentionItems
 {
+    private SearchPage? _search;
+
     public IReadOnlyList<MentionItem> Held(MentionKind kind) =>
         [.. (kind == MentionKind.WorkItem ? WorkItems() : PullRequests()).DistinctBy(i => i.Shown.Id)];
 
-    public async Task<MentionItemsFound> SearchAsync(string words)
+    public async Task<MentionSearch> SearchAsync(string words)
     {
-        var search = searches();
+        var search = _search ??= searches();
         search.Type(words);
         await search.AskAsync();
         return search.Found is { Trouble: null, Value: { } found }
             ? new MentionItemsFound([.. found.Rows.Where(r => r.Id != workItem?.Id).Select(Of)], found.HasMore ? "Azure DevOps found more. Type more of it to see others." : found.Words)
-            : new MentionItemsFound([], search.Found.Trouble?.Text, HasFailed: true);
+            : new MentionSearchFailed(search.Found.Trouble?.Text ?? "The search was stopped before it had an answer. Try again.");
     }
+
+    /// <summary>The comment is on no screen any more.</summary>
+    internal void Close() => _search?.Close();
 
     private IEnumerable<MentionItem> WorkItems() =>
         (workItem?.Near ?? pullRequest?.Near.Items ?? []).Select(WorkItemRow.Of)
