@@ -28,9 +28,18 @@ public sealed class PullRequestDetailReads
 {
     /// <summary>
     /// How old a kept read may be when a refresh uses it: five minutes less one refresh of a shown list (45 s), so what a
-    /// row shows is never older than five.
+    /// row shows is never older than five while its page is shown. A page that is left polls every five minutes, so what it
+    /// last kept can get about nine minutes old before that poll, which then reads everything. It is under
+    /// <see cref="SyncSchedule.HiddenInterval"/>, so nothing kept before a hidden window's read is used after it: the row has
+    /// what a notification spoke of once the window is shown again.
     /// </summary>
     public static readonly TimeSpan MaxAge = TimeSpan.FromMinutes(5) - TimeSpan.FromSeconds(45);
+
+    /// <summary>
+    /// How long after a write to a pull request what is read of it is not used again: Azure DevOps may answer at first with
+    /// the policies and statuses from before it.
+    /// </summary>
+    public static readonly TimeSpan SettleTime = TimeSpan.FromMinutes(1);
 
     private static readonly ConditionalWeakTable<ActiveConnection, PullRequestDetailReads> _shared = [];
 
@@ -39,6 +48,7 @@ public sealed class PullRequestDetailReads
     private readonly Dictionary<int, Kept> _kept = [];
     private readonly Dictionary<object, int> _shown = [];
     private readonly Dictionary<int, long> _outdated = [];
+    private readonly Dictionary<int, DateTimeOffset> _settled = [];
     private long _allOutdated;
     private long _mark;
 
@@ -82,6 +92,19 @@ public sealed class PullRequestDetailReads
         }
     }
 
+    /// <summary>
+    /// The pull request <paramref name="id"/> was written to: every refresh reads all of it until one has that started at
+    /// least <see cref="SettleTime"/> after now.
+    /// </summary>
+    public void Written(int id)
+    {
+        lock (_lock)
+        {
+            Outdate(id);
+            _settled[id] = _time.GetUtcNow() + SettleTime;
+        }
+    }
+
     /// <summary>The next refresh reads everything (F5); a read already on its way is not kept.</summary>
     public void OutdateAll()
     {
@@ -101,6 +124,7 @@ public sealed class PullRequestDetailReads
             return _kept.TryGetValue(pr.PullRequestId, out var kept)
                 && kept.Row == RowOf(pr)
                 && _time.GetUtcNow() - kept.ReadAt < MaxAge
+                && !(_settled.TryGetValue(pr.PullRequestId, out var settled) && kept.ReadAt < settled)
                 && !_shown.ContainsValue(pr.PullRequestId)
                 ? kept
                 : null;

@@ -101,6 +101,25 @@ public static class LoadPullRequests
         await connection.Git.ListLabelsAsync(connection.Project, repository, pullRequestId, cancellationToken);
 
     /// <summary>
+    /// <paramref name="row"/> with what its branch policies say for a write (the merge strategies, whether its author's vote
+    /// counts) read now, when the list kept them from an earlier read; else as it is, with no request.
+    /// </summary>
+    internal static async Task<PullRequestSnapshot> WithPoliciesReadAsync(ActiveConnection connection, PullRequestSnapshot row, CancellationToken cancellationToken)
+    {
+        if (row.DetailsReadAt is null)
+        {
+            return row;
+        }
+
+        var evaluations = await connection.Git.ListPolicyEvaluationsAsync(connection.Project, connection.ProjectId, row.Id, cancellationToken);
+        return row with
+        {
+            MergePolicy = MergeStrategyRules.FindPolicy(evaluations),
+            CreatorVoteCounts = PullRequestRules.CreatorVoteCounts(evaluations),
+        };
+    }
+
+    /// <summary>
     /// The active labels (tags) of one pull request (<c>GET …/pullRequests/{id}/labels</c>), for the selected row when its
     /// snapshot has none because the list's answer left them out. One request.
     /// </summary>
@@ -547,7 +566,11 @@ public static class LoadPullRequests
 
             return known is null
                 ? snapshot with { ListedThreads = new(() => PullRequestRules.Threads(reads.Threads!)) }
-                : snapshot with { DetailsReadAt = known.ReadAt };
+                : snapshot with
+                {
+                    DetailsReadAt = known.ReadAt,
+                    ChecksReadAt = parts.HasFlag(PullRequestReadParts.Statuses | PullRequestReadParts.Evaluations) ? null : known.ReadAt,
+                };
         }));
 
         return new PullRequestList(snapshots);

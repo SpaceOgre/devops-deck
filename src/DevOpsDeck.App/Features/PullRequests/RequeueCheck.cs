@@ -44,6 +44,11 @@ public static class RequeueCheck
             return ActionAvailability.Unavailable(StatusReason);
         }
 
+        if (subject.PullRequest.DetailsReadAt is not null)
+        {
+            return ActionAvailability.Unavailable(KeptReason);
+        }
+
         // Before !IsBuild: a row cached by a version without these fields has neither, and must not be called "not a
         // build validation"; the next refresh reads them.
         if (check.EvaluationId is null)
@@ -147,6 +152,9 @@ public static class RequeueCheck
     /// <summary>Why a status check is not re-queued (its tooltip says it).</summary>
     public const string StatusReason =
         "Not re-queued from here: a status check is posted by its own service, with no build to queue again (its page may have a way).";
+
+    /// <summary>Why nothing is re-queued from checks the list kept: the pane's own read of them is not in, or failed.</summary>
+    public const string KeptReason = "This check is from an earlier read and is being read again. If that fails, press F5.";
 
     /// <summary>Why a check without an evaluation id is not re-queued (also a row cached before the id was kept).</summary>
     public const string NoEvaluationReason =

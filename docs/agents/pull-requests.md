@@ -193,10 +193,12 @@ change of those numbers is a decision.
 **my own** pull requests. A poll reads them again only when
 
 - the list's row differs: title, votes and reviewers, a push, draft, auto-complete, merge result, tags (`RowOf`);
-- they would get older than five minutes before the next poll (`MaxAge`);
+- they would get older than five minutes before the next poll of a shown page (`MaxAge`);
 - a pane or a shown tab has the pull request (`IPullRequestDetailHost.Shows`);
-- something outdated them: F5 and Refresh (`PullRequestLists.RefreshAll`), a write to it, a run of it that a run list
-  saw start or finish (`ListSightings`).
+- something outdated them: F5 and Refresh (`PullRequestLists.RefreshAll`), a run of it that a run list saw start or
+  finish (`ListSightings`);
+- it was written to, from the page, the merge queue or a tab (`Written`): then at every poll until one that started a
+  minute after the write (`SettleTime`), as Azure DevOps may answer at first with the policies from before it.
 
 What moves by itself is read at every poll all the same (`Moving`): statuses and evaluations while a check runs, or waits
 with a run or for a posted status, and the statuses of one in the merge queue. The list says nothing about **comments and
@@ -204,11 +206,18 @@ finished checks**, so:
 
 - **Needs my review is always read whole.** It waits for me, and nothing in it may be a minute late.
 - On my own, a new comment (the count on the row and the "Activity" notification) can show up to five minutes late while
-  the window is seen, as it always could while it is hidden. A hidden window's notification read uses nothing kept.
-- A failed read is not kept. Actions on a check are off while a row's details are kept ones (`DetailsOutdated`), until the
-  pane's own read is in; votes, draft and auto-complete are checked on the list's row, read at every poll.
+  the page is shown, and up to about nine when it was left (the next poll, five minutes later, reads everything). A hidden
+  window's notification read uses nothing kept, and comes after everything kept has expired (`MaxAge` is under
+  `SyncSchedule.HiddenInterval`), so the row has the comment a toast spoke of once the window is shown.
+- A failed read is not kept.
+- **No write goes by kept details.** Re-queue and Make optional are off with them, until the pane's own read is in.
+  Auto-complete (the merge strategies allowed) and an approval of my own (whether it counts) read the evaluations
+  themselves then, one request (`FreshPolicies`): auto-complete is not asked for when that fails, the approval leaves its
+  note out. What else a write checks (votes, draft, auto-complete, tags) is the list's row, read at every poll. A new write
+  that uses checks, policies, statuses or threads needs one of the two.
 - A row with kept details has `PullRequestSnapshot.DetailsReadAt`: it is stamped with that time, not the list's, and a
-  pane that selects it reads its own (`NeedsDetails`), as does a tab beside.
+  pane that selects it reads its own (`NeedsDetails`), as does a tab beside. `ChecksReadAt` is the same for the checks
+  alone: a hidden tab's dot follows a check that a poll read again.
 
 The phone passes no `PullRequestDetailReads` and reads everything, as before.
 
@@ -218,7 +227,8 @@ The phone passes no `PullRequestDetailReads` and reads everything, as before.
 - **From a pull request beside**: it is read by id once (`WrittenPullRequests`), for the tab and for its row in every
   running list, in the group it now belongs in, or out of them when it is closed. The other rows wait for their next
   refresh, and the list's "Updated" does not move. A list whose refresh was on its way is read once more after it, as that
-  answer may be from before the write. When the read by id fails, the lists are read instead.
+  answer may be from before the write; until then it leaves the written row as it is (`WrittenRows`). When the read by id
+  fails, the list the row came from is read instead (my lists and All active when it was read by id).
 - **Writes that change other rows at once** still read a whole list: any write to a pull request that is in the merge
   queue, was in it or joined it (auto-complete, priority, a vote) reads the queue while its page shows
   (`WrittenPullRequests.Read`), and Reactivate reads the active and abandoned lists.

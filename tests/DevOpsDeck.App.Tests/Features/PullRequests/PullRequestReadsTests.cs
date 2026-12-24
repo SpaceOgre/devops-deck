@@ -184,6 +184,192 @@ public class PullRequestReadsTests
     }
 
     [Test]
+    [Arguments("page")]
+    [Arguments("queue")]
+    [Arguments("tab")]
+    public async Task For_a_minute_after_a_write_every_poll_reads_the_details_again(string from)
+    {
+        using var open = await Open.WithListsAsync();
+        await open.PollAsync();
+        var isRunning = false;
+        open.Evaluations(4809, body => isRunning ? body.Replace("\"rejected\"", "\"approved\"", StringComparison.Ordinal) : body);
+        open.Test.Time.Advance(TimeSpan.FromSeconds(5));
+        if (from == "page")
+        {
+            await open.Test.Sync.RefreshedAsync(() => open.Lists.RefreshFor(open.Row(4809)));
+        }
+        else if (from == "queue")
+        {
+            using var queue = new MergeQueuePanel(open.Connection, open.Test.Services);
+            await queue.WhenLoadedAsync();
+            queue.RefreshFor(open.Row(4809));
+            await open.Test.Sync.WhenSettledAsync();
+        }
+        else
+        {
+            using var tab = await open.TabAsync(4809);
+            await open.WriteAsync(tab);
+        }
+
+        // Azure DevOps still answers with the evaluation from before the write; at the next poll it has the new one.
+        await open.PollAsync();
+        await Assert.That(open.Row(4809).Snapshot!.Checks[0].State).IsEqualTo(CheckState.Failed);
+        isRunning = true;
+        await Assert.That(DetailsOf(await open.PollAsync(), 4809)).IsEqualTo(3);
+        await Assert.That(open.Row(4809).Snapshot!.Checks[0].State).IsEqualTo(CheckState.Succeeded);
+        await Assert.That(DetailsOf(await open.PollAsync(), 4809)).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task A_comment_the_hidden_window_notified_of_is_in_the_row_when_the_window_is_shown_again()
+    {
+        using var open = await Open.WithListsAsync();
+        open.Lease.PollsWhileHidden = true;
+        await open.PollAsync();
+
+        // Everything read just before the window is hidden: the youngest a kept entry can be at the hidden read.
+        await open.Test.Sync.RefreshedAsync(open.Lists.RefreshAll);
+        var before = open.Row(4802).Snapshot!.UnresolvedComments;
+        open.Test.Services.Sync.Visibility.IsWindowVisible = false;
+        await open.Test.Sync.WhenSettledAsync();
+        open.Fixtures.Capture.MapBody = (uri, body) => uri.Contains("/pullRequests/4802/threads", StringComparison.Ordinal)
+            ? """{"count":1,"value":[{"id":1,"status":"active","comments":[{"id":1,"commentType":"text","content":"Why?","author":{"id":"5a3c1e00-0000-4000-8000-000000000002","displayName":"Noor Sample"}}]}]}"""
+            : body;
+        var hidden = open.Fixtures.Requests.Count;
+        var park = ((ISyncSourceControl)open.Lists.CreatedSource).NextParkAsync();
+        open.Test.Time.Advance(SyncSchedule.HiddenInterval);
+        await park;
+        await open.Test.Sync.WhenSettledAsync();
+        await Assert.That(DetailsOf(open.Since(hidden), 4802)).IsEqualTo(1);
+        await Assert.That(open.Row(4802).Snapshot!.UnresolvedComments).IsEqualTo(before);
+
+        park = ((ISyncSourceControl)open.Lists.CreatedSource).NextParkAsync();
+        open.Test.Services.Sync.Visibility.IsWindowVisible = true;
+        await park;
+        await open.Test.Sync.WhenSettledAsync();
+        await Assert.That(open.Row(4802).Snapshot!.UnresolvedComments).IsEqualTo(before + 1);
+    }
+
+    [Test]
+    public async Task What_a_poll_read_again_of_the_checks_is_seen_as_new_as_the_list()
+    {
+        using var open = await Open.WithListsAsync();
+        var first = open.Lists.CreatedSource.LastUpdated;
+        await open.PollAsync();
+        var sightings = ListSightings.For(open.Connection);
+
+        // !4821's running check was read with the list, its threads were kept; of !4809 everything was kept.
+        await Assert.That(sightings.Latest(PullRequestItemTab.RefOf(4821))!.At).IsEqualTo(open.Lists.CreatedSource.LastUpdated!.Value);
+        await Assert.That(sightings.Latest(PullRequestItemTab.RefOf(4809))!.At).IsEqualTo(first!.Value);
+    }
+
+    [Test]
+    public async Task A_write_goes_by_policies_read_for_it_when_the_pane_could_not_read_its_own()
+    {
+        using var open = await Open.WithListsAsync();
+        await open.PollAsync();
+        using var panel = new PullRequestPanel(open.Connection, open.Test.Services, showOther: false) { AutoSelect = false, IsPageVisible = true };
+        await panel.WhenLoadedAsync();
+        await open.Test.Sync.WhenSettledAsync();
+        open.Fixtures.Capture.Status = (_, uri) => uri.Contains("/pullRequests/4809/threads", StringComparison.Ordinal) ? HttpStatusCode.InternalServerError : null;
+
+        // Since the list read them: only rebase is allowed, and the author's own vote does not count.
+        open.Evaluations(4809, body => body
+            .Replace("\"settings\": {}", "\"settings\": { \"minimumApproverCount\": 1, \"creatorVoteCounts\": false }", StringComparison.Ordinal)
+            .Replace("\"value\": [", """
+                "value": [ { "evaluationId": "5a3c1e00-0000-4000-8000-000048090009", "status": "rejected", "configuration": { "id": 9, "isBlocking": true, "isEnabled": true,
+                "type": { "id": "fa4e907d-c16b-4a4c-9dfa-4916e5d171ab" }, "settings": { "allowRebase": true } } },
+                """, StringComparison.Ordinal));
+        panel.Detail.Selected = panel.CreatedByMe.Single(r => r.Id == 4809);
+        await panel.Detail.AllLoaded;
+        await Assert.That(panel.Detail.Selected.Snapshot!.DetailsReadAt).IsNotNull();
+        await Assert.That(panel.Detail.Selected.Snapshot.MergePolicy).IsNull();
+
+        // A failed check is not queued again from kept details.
+        var check = panel.Detail.Checks.Entries.First(e => e.Row.IsFailed);
+        await Assert.That(check.CanRequeue).IsFalse();
+        await Assert.That(check.Requeue.Reason).IsEqualTo(RequeueCheck.KeptReason);
+
+        var actions = open.Test.Services.Actions;
+        var before = open.Fixtures.Requests.Count;
+        await Assert.That(panel.Detail.StartAction(PullRequestActions.SetAutoComplete.Name)).IsTrue();
+        await actions.WhenConfirmingAsync();
+        await Assert.That(DetailsOf(open.Since(before), 4809)).IsEqualTo(1);
+        await Assert.That(actions.PendingDetails).Contains("\"mergeStrategy\":\"rebase\"");
+        actions.Cancel();
+        await actions.LastRun;
+
+        await Assert.That(panel.Detail.StartAction(PullRequestActions.ForVote(PullRequestVote.Approve).Name)).IsTrue();
+        await actions.WhenConfirmingAsync();
+        await Assert.That(actions.PendingConsequence).Contains("does not count toward the required reviewers");
+        actions.Cancel();
+        await actions.LastRun;
+
+        // Another one selected during that read: no dialog opens for the one that was left.
+        var gate = new TaskCompletionSource();
+        open.Fixtures.Capture.Hold = uri => uri.Contains("%2F4809&", StringComparison.Ordinal) ? gate.Task : Task.CompletedTask;
+        await Assert.That(panel.Detail.StartAction(PullRequestActions.SetAutoComplete.Name)).IsTrue();
+        var left = panel.Detail.Selected;
+        panel.Detail.Selected = panel.CreatedByMe.Single(r => r.Id == 4802);
+        gate.SetResult();
+        await Wait.UntilAsync(() => !panel.Detail.SetAutoCompleteAction.Command.IsRunning, "the action has ended");
+        await Assert.That(actions.IsConfirming).IsFalse();
+        open.Fixtures.Capture.Hold = null;
+        panel.Detail.Selected = left;
+        await panel.Detail.AllLoaded;
+
+        // Not to be read: auto-complete is not asked for, and says why; the vote only leaves the note out.
+        open.Fixtures.Capture.Status = (_, uri) => uri.Contains("%2F4809&", StringComparison.Ordinal) ? HttpStatusCode.InternalServerError : null;
+        await Assert.That(panel.Detail.StartAction(PullRequestActions.SetAutoComplete.Name)).IsTrue();
+        await Wait.UntilAsync(() => actions.LastResult is not null, "auto-complete says why it was not asked for");
+        await Assert.That(actions.LastResult!.Message).StartsWith("Could not read which merge strategies the target branch allows, so nothing was sent.");
+        await Assert.That(actions.IsConfirming).IsFalse();
+        await Assert.That(panel.Detail.StartAction(PullRequestActions.ForVote(PullRequestVote.Approve).Name)).IsTrue();
+        await actions.WhenConfirmingAsync();
+        await Assert.That(actions.PendingConsequence).DoesNotContain("does not count toward");
+        await Assert.That(open.Fixtures.Bodies).IsEmpty();
+    }
+
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task An_answer_from_before_the_write_does_not_move_the_row_back(bool nextFails)
+    {
+        using var open = await Open.WithListsAsync();
+        using var all = AllPullRequestLists.Acquire(open.Connection, open.Test.Services.Sync);
+        await all.Value.WhenLoadedAsync();
+        using var tab = await open.TabAsync(4830);
+        var gate = new TaskCompletionSource();
+        var held = 0;
+        open.Fixtures.Capture.Hold = uri => uri.Contains("pullrequests?", StringComparison.Ordinal) && Interlocked.Increment(ref held) <= 2 ? gate.Task : Task.CompletedTask;
+        open.Lists.ReviewingSource.RefreshNow();
+        all.Value.RefreshNow();
+        await Wait.UntilAsync(() => Volatile.Read(ref held) == 2, "both refreshes are on their way");
+        open.ById(4830, body => new System.Text.RegularExpressions.Regex("\"vote\": 0").Replace(body, "\"vote\": 10", 1));
+        tab.RefreshFor(tab.Detail.Selected!);
+        await tab.WhenIdleAsync();
+        await Wait.UntilAsync(() => open.Lists.Other.Any(r => r.Id == 4830), "the voted row has moved");
+
+        List<int?> votes = [];
+        open.Lists.ReviewingSource.ValueChanged += (_, _) => votes.Add(open.Row(4830).Snapshot!.MyVote);
+        all.Value.RowsChanged += (_, _) => votes.Add(all.Value.Rows.Single(r => r.Id == 4830).Snapshot!.MyVote);
+        if (nextFails)
+        {
+            open.Fixtures.Capture.Status = (_, uri) => uri.Contains("pullrequests?", StringComparison.Ordinal) && Volatile.Read(ref held) > 2 ? HttpStatusCode.InternalServerError : null;
+        }
+
+        gate.SetResult();
+        await Wait.UntilAsync(() => Volatile.Read(ref held) >= 4, "both lists are read again");
+        await open.Test.Sync.WhenSettledAsync();
+
+        // The held answers had no vote; the ones after them are taken as they are.
+        await Assert.That(votes.Count).IsGreaterThanOrEqualTo(2);
+        await Assert.That(votes.Take(2).All(v => v == 10)).IsTrue();
+        await Assert.That(open.Row(4830).Snapshot!.MyVote).IsEqualTo(nextFails ? 10 : 0);
+        await Assert.That(open.Lists.NeedsMyReview.Concat(open.Lists.Other).Count(r => r.Id == 4830)).IsEqualTo(1);
+    }
+
+    [Test]
     public async Task A_refresh_on_its_way_during_the_write_is_followed_by_another()
     {
         using var open = await Open.WithListsAsync();
@@ -249,6 +435,8 @@ public class PullRequestReadsTests
 
         public TestServices Test { get; } = test;
 
+        public ConnectionShared<PullRequestLists>.Lease Lease => lease;
+
         public PullRequestLists Lists { get; } = lease.Value;
 
         public ActiveConnection Connection => Test.Services.Connection.Current!;
@@ -272,6 +460,10 @@ public class PullRequestReadsTests
         // Rewrites what the pull request read by id answers.
         public void ById(int id, Func<string, string> change) => Fixtures.Capture.MapBody = (uri, body) =>
             uri.Contains($"/pullrequests/{id.ToString(CultureInfo.InvariantCulture)}?", StringComparison.Ordinal) ? change(body) : body;
+
+        // Rewrites a pull request's policy evaluations.
+        public void Evaluations(int id, Func<string, string> change) => Fixtures.Capture.MapBody = (uri, body) =>
+            uri.Contains($"%2F{id.ToString(CultureInfo.InvariantCulture)}&", StringComparison.Ordinal) ? change(body) : body;
 
         public async Task<PullRequestItemTab> TabAsync(int id)
         {

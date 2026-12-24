@@ -6,7 +6,8 @@ namespace DevOpsDeck.App.Features.PullRequests;
 /// <summary>
 /// After a write from a pull request opened beside: reads that pull request by id once, and shows it in its row (and the
 /// group it now belongs in) in every running list. The lists' other rows wait for their next refresh, unless the read
-/// failed: then my lists and All active are read, as after a write from the page. The merge queue decides for itself
+/// failed: then the list its row came from is read, as after a write from the page (<see cref="PullRequestLists.RefreshFor"/>;
+/// a row read by id came from none, so my lists and All active are). The merge queue decides for itself
 /// (<see cref="Read"/>), as a write to one pull request can change the others' places. One instance per connection.
 /// </summary>
 public sealed class WrittenPullRequests
@@ -56,7 +57,7 @@ public sealed class WrittenPullRequests
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            // The tab says why; the lists are read instead.
+            // The tab says why; the list is read instead.
         }
 
         // A later write's read has the last word.
@@ -75,25 +76,7 @@ public sealed class WrittenPullRequests
         }
 
         mine?.Show(read, tags);
-        var all = AllPullRequestLists.Peek(_connection);
-        all?.Show(read, tags);
-
-        // A refresh on its way may have read it before the write, and would bring that back.
-        if (mine is { CreatedSource.IsRefreshing: true })
-        {
-            mine.CreatedSource.RefreshNow();
-        }
-
-        if (mine is { ReviewingSource.IsRefreshing: true })
-        {
-            mine.ReviewingSource.RefreshNow();
-        }
-
-        if (all is { IsRefreshing: true })
-        {
-            all.RefreshNow();
-        }
-
+        AllPullRequestLists.Peek(_connection)?.Show(read, tags);
         Read?.Invoke(row.Id, read.Details.Snapshot);
     }
 }

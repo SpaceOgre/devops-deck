@@ -25,6 +25,8 @@ public sealed partial class PullRequestLists : ObservableObject, ISharedSources,
     private readonly TimeProvider _time;
     private readonly PullRequestDetailReads _details;
     private readonly ListSightings _sightings;
+    private readonly WrittenRows _createdWritten = new();
+    private readonly WrittenRows _reviewingWritten = new();
 
     private PullRequestLists(ActiveConnection connection, SyncEngine sync)
     {
@@ -50,15 +52,17 @@ public sealed partial class PullRequestLists : ObservableObject, ISharedSources,
             ct => LoadPullRequests.ReviewingAsync(connection, null, notificationOnly: true, ct));
         CreatedSource.ValueChanged += (_, list) =>
         {
-            PullRequestRows.Apply(CreatedByMe, list.Items, _time.GetUtcNow(), CreatedSource.LastUpdated, keepOutdated: true);
-            PullRequestSightings.Report(connection, list.Items, CreatedSource.LastUpdated);
+            var items = _createdWritten.Over(list.Items);
+            PullRequestRows.Apply(CreatedByMe, items, _time.GetUtcNow(), CreatedSource.LastUpdated, keepOutdated: true);
+            PullRequestSightings.Report(connection, items, CreatedSource.LastUpdated);
             RowsChanged?.Invoke(this, EventArgs.Empty);
         };
         ReviewingSource.ValueChanged += (_, list) =>
         {
-            PullRequestRows.Apply(NeedsMyReview, [.. list.Items.Where(p => p.Group == PullRequestGroup.NeedsMyReview)], _time.GetUtcNow(), ReviewingSource.LastUpdated, keepOutdated: true);
-            PullRequestRows.Apply(Other, [.. list.Items.Where(p => p.Group != PullRequestGroup.NeedsMyReview)], _time.GetUtcNow(), ReviewingSource.LastUpdated, keepOutdated: true);
-            PullRequestSightings.Report(connection, list.Items, ReviewingSource.LastUpdated);
+            var items = _reviewingWritten.Over(list.Items);
+            PullRequestRows.Apply(NeedsMyReview, [.. items.Where(p => p.Group == PullRequestGroup.NeedsMyReview)], _time.GetUtcNow(), ReviewingSource.LastUpdated, keepOutdated: true);
+            PullRequestRows.Apply(Other, [.. items.Where(p => p.Group != PullRequestGroup.NeedsMyReview)], _time.GetUtcNow(), ReviewingSource.LastUpdated, keepOutdated: true);
+            PullRequestSightings.Report(connection, items, ReviewingSource.LastUpdated);
             RowsChanged?.Invoke(this, EventArgs.Empty);
         };
         CreatedSource.PropertyChanged += OnSourceChanged;
@@ -127,8 +131,8 @@ public sealed partial class PullRequestLists : ObservableObject, ISharedSources,
 
     /// <summary>
     /// Shows a pull request just read by id in the group it belongs in now (<see cref="PullRequestById.Group"/>), and in no
-    /// other. The other rows wait for the next refresh, except when one is on its way: it may have read the pull request
-    /// from before, so the lists are read again after it.
+    /// other. The other rows wait for the next refresh. One on its way may have read the pull request from before: its answer
+    /// leaves this row as it is shown here, and that list is read again after it.
     /// </summary>
     internal void Show(PullRequestById read, IReadOnlyList<string>? tags)
     {
@@ -158,6 +162,18 @@ public sealed partial class PullRequestLists : ObservableObject, ISharedSources,
         {
             RowsChanged?.Invoke(this, EventArgs.Empty);
         }
+
+        if (CreatedSource.IsRefreshing)
+        {
+            _createdWritten.Add(id, row is { Group: PullRequestGroup.CreatedByMe } ? row : null);
+            CreatedSource.RefreshNow();
+        }
+
+        if (ReviewingSource.IsRefreshing)
+        {
+            _reviewingWritten.Add(id, row is { Group: not PullRequestGroup.CreatedByMe } ? row : null);
+            ReviewingSource.RefreshNow();
+        }
     }
 
     /// <summary>Called when the last lease lets go (<see cref="ConnectionShared{T}"/>).</summary>
@@ -186,7 +202,7 @@ public sealed partial class PullRequestLists : ObservableObject, ISharedSources,
     public void RefreshFor(PullRequestRowViewModel row)
     {
         ArgumentNullException.ThrowIfNull(row);
-        _details.Outdate(row.Id);
+        _details.Written(row.Id);
         // A row read by id (a tab beside) is in the group Other whichever list holds it, so every list is asked.
         if (row.Group is PullRequestGroup.AllActive or PullRequestGroup.Other)
         {
@@ -223,6 +239,7 @@ public sealed partial class PullRequestLists : ObservableObject, ISharedSources,
     public void Reactivated(PullRequestRowViewModel row)
     {
         ArgumentNullException.ThrowIfNull(row);
+        _details.Written(row.Id);
         Reactivate(row.Id);
     }
 
@@ -306,6 +323,16 @@ public sealed partial class PullRequestLists : ObservableObject, ISharedSources,
 
     private void OnSourceChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (!CreatedSource.IsRefreshing)
+        {
+            _createdWritten.Clear();
+        }
+
+        if (!ReviewingSource.IsRefreshing)
+        {
+            _reviewingWritten.Clear();
+        }
+
         OnPropertyChanged(nameof(IsRefreshing));
         OnPropertyChanged(nameof(Error));
         OnPropertyChanged(nameof(Status));

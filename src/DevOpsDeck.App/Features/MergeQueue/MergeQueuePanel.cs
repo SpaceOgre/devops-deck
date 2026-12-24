@@ -291,7 +291,7 @@ public sealed partial class MergeQueuePanel : ObservableObject, IPullRequestDeta
     {
         ArgumentNullException.ThrowIfNull(row);
         Picked();
-        PullRequestDetailReads.For(Connection, _sync.Time).Outdate(row.Id);
+        PullRequestDetailReads.For(Connection, _sync.Time).Written(row.Id);
         Lists?.RefreshNow();
     }
 

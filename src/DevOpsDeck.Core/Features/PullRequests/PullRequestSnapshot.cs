@@ -173,6 +173,12 @@ public sealed record PullRequestSnapshot(
     /// </summary>
     public DateTimeOffset? DetailsReadAt { get; init; }
 
+    /// <summary>
+    /// As <see cref="DetailsReadAt"/>, for the statuses and evaluations alone: null also when the list kept only the threads
+    /// and read these with it, so its checks are as new as the list.
+    /// </summary>
+    public DateTimeOffset? ChecksReadAt { get; init; }
+
     // Eligibility is established by a live read, never by a restored disk snapshot.
     internal bool IsConfirmedActive { get; init; }
 

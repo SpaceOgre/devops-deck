@@ -170,7 +170,7 @@ public sealed class PullRequestItemTab : ItemTab<PullRequestItemTab.Read>, IPull
     {
         ArgumentNullException.ThrowIfNull(row);
         // By id: a list row, also of a list that is not shown and so not refreshed, may be from before the write.
-        _details.Outdate(row.Id);
+        _details.Written(row.Id);
         _written = WrittenPullRequests.For(Connection).ReadAsync(row);
         ReloadItem();
     }
@@ -183,6 +183,7 @@ public sealed class PullRequestItemTab : ItemTab<PullRequestItemTab.Read>, IPull
     {
         ArgumentNullException.ThrowIfNull(row);
         // By id: a list row, also of a list that is not shown and so not refreshed, may be from before the write.
+        _details.Written(row.Id);
         ReloadItem();
         if (PullRequestLists.Peek(Connection) is { } lists)
         {
