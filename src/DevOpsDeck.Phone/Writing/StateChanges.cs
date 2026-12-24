@@ -47,8 +47,10 @@ public sealed class StateChanges
     private readonly Action<int, ChangedState?> _outdate;
     private readonly Func<int, Task> _readAgain;
 
-    // The state an item may have, until it is read again; and why the last change of one did not happen.
-    private readonly Dictionary<int, string> _mayBe = [];
+    // The state an item may have, until it is read again; the one that may still come to an item that was read without it; and why
+    // the last change of one did not happen.
+    private readonly Dictionary<int, UnsureState> _mayBe = [];
+    private readonly Dictionary<int, string> _mayCome = [];
     private readonly Dictionary<int, string> _problems = [];
     private StateMove? _sending;
 
@@ -68,7 +70,7 @@ public sealed class StateChanges
     /// <summary>A change has ended, whether its item is still shown or not: how, and the state Azure DevOps answered with its new revision, or null.</summary>
     internal event Action<StateMove, SendResult, string?>? Ended;
 
-    /// <summary>What is asked now, until it is confirmed or another change is tapped; else null.</summary>
+    /// <summary>What is asked now, until it is confirmed, its question is closed or another change is tapped; else null.</summary>
     public StateMove? Asking { get; private set; }
 
     /// <summary>The way back from the last change, while it is offered; else null.</summary>
@@ -79,18 +81,27 @@ public sealed class StateChanges
 
     /// <summary>What to say on an item's page of the last change, when it did not happen or nobody knows; else null.</summary>
     public string? WordsOf(int id) => GoingTo(id) is not null ? null
-        : _mayBe.TryGetValue(id, out var state) ? $"The app did not hear whether Azure DevOps changed it to {state}. What is shown may be from before: it is known when the work item is read again."
+        : _mayBe.TryGetValue(id, out var change) ? $"The app did not hear whether Azure DevOps changed it to {change.State}. What is shown may be from before: it is known when the work item is read again."
         : _problems.GetValueOrDefault(id);
 
     /// <summary>
-    /// The states an item can be moved to, in Azure DevOps' order, with the one it is in; empty when it cannot be changed here: it
-    /// is not read, or not since a change that may have arrived, its states are not known, or it is in another project.
+    /// The state of an item can be changed here: it is read, also since a change that may have arrived, its states are known and it is
+    /// in this project. While another item's change is on its way too, though there is nothing to choose until that is done.
+    /// </summary>
+    public bool CanChange(WorkItemPage page)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        return page is { OtherProject: null, Read.Value: { Item.Rev: > 0, Type.States.Count: > 0 } } && !_mayBe.ContainsKey(page.Id) && GoingTo(page.Id) is null;
+    }
+
+    /// <summary>
+    /// The states an item can be moved to, in Azure DevOps' order, with the one it is in; empty when it cannot be changed, or not
+    /// now (<see cref="WhyNone"/>).
     /// </summary>
     public IReadOnlyList<StateChoice> ChoicesOf(WorkItemPage page)
     {
         ArgumentNullException.ThrowIfNull(page);
-        if (page is not { OtherProject: null, Read.Value: { Item: { Rev: > 0 } item, Type.States: { Count: > 0 } states } }
-            || _mayBe.ContainsKey(page.Id) || GoingTo(page.Id) is not null)
+        if (_sending is not null || !CanChange(page) || page.Read.Value is not { Item: var item, Type.States: { } states })
         {
             return [];
         }
@@ -102,12 +113,29 @@ public sealed class StateChanges
         ];
     }
 
-    /// <summary>The person tapped a state, or Undo: it asks first, or is sent. Nothing happens while another is on its way.</summary>
+    /// <summary>Why <see cref="ChoicesOf"/> has none.</summary>
+    public string WhyNone(WorkItemPage page)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        return _sending is { } move ? move.Id == page.Id
+                ? $"It is being changed to {move.Target.Name}. Choose when Azure DevOps has answered."
+                : $"{move.Id} is being changed to {move.Target.Name}, and one change goes at a time. Choose when that is done."
+            : _mayBe.TryGetValue(page.Id, out var change) ? $"It may have been changed to {change.State}. Choose when this work item is read again."
+            : "The status cannot be changed until this work item is read.";
+    }
+
+    /// <summary>The person tapped a state, or Undo: it asks first, or is sent. While another is on its way nothing is; on another item that is said.</summary>
     public Task TapAsync(StateMove move)
     {
         ArgumentNullException.ThrowIfNull(move);
-        if (_sending is not null)
+        if (_sending is { } sending)
         {
+            if (sending.Id != move.Id)
+            {
+                _problems[move.Id] = $"It is not changed to {move.Target.Name}: {sending.Id} was still being changed, and one change goes at a time.";
+                Changed?.Invoke();
+            }
+
             return Task.CompletedTask;
         }
 
@@ -122,15 +150,28 @@ public sealed class StateChanges
         return Task.CompletedTask;
     }
 
-    /// <summary>The person tapped the button of what was asked. A second tap does nothing.</summary>
-    public Task ConfirmAsync() => Asking is { } move && _sending is null ? SendAsync(move) : Task.CompletedTask;
+    /// <summary>The person tapped the button under a question: <paramref name="asked"/> is what it showed. A second tap does nothing, nor one on a question that is not asked any more.</summary>
+    public Task ConfirmAsync(StateMove asked) => Asking is { } move && move == asked && _sending is null ? SendAsync(move) : Task.CompletedTask;
+
+    /// <summary>The question is closed.</summary>
+    internal void Withdraw() => Asking = null;
 
     /// <summary>The way back is offered no longer: its toast is gone, or something else is said in its place.</summary>
-    public void DropUndo() => Undo = null;
+    public void DropUndo()
+    {
+        if (Undo is not null)
+        {
+            Undo = null;
+
+            // The line that offers it goes with it.
+            Changed?.Invoke();
+        }
+    }
 
     /// <summary>The person read the item again by hand, or left it: why the last change did not happen is old.</summary>
     public void Forget(int id)
     {
+        _mayCome.Remove(id);
         if (_problems.Remove(id))
         {
             Changed?.Invoke();
@@ -140,35 +181,85 @@ public sealed class StateChanges
     /// <summary>An item was read after all that is known here, in <paramref name="state"/>: what its page shows is how it is.</summary>
     internal void Seen(int id, string state)
     {
-        if (GoingTo(id) is null && _mayBe.Remove(id, out var wanted))
+        if (GoingTo(id) is not null)
         {
-            // Else the words go and the old state stays, and nobody says which of the two is true.
-            if (!string.Equals(state, wanted, StringComparison.OrdinalIgnoreCase))
-            {
-                _problems[id] = $"It was read again, and is {state}. The change to {wanted} did not arrive, or something else changed it since.";
-            }
+            return;
+        }
 
-            _unsure.Note(_keyOf(id), null);
-            _ = Task.Run(_unsure.Flush);
+        var wasUnsure = _mayBe.Remove(id, out var change);
+        if ((change?.State ?? _mayCome.GetValueOrDefault(id)) is not { } wanted)
+        {
+            return;
+        }
+
+        if (string.Equals(state, wanted, StringComparison.OrdinalIgnoreCase))
+        {
+            _mayCome.Remove(id);
+            _problems.Remove(id);
+        }
+        else
+        {
+            // A read right after a time-out can be before the change: more than what was read is not known.
+            _mayCome[id] = wanted;
+            _problems[id] = $"It was read again, and is {state}. The change to {wanted} may yet arrive.";
+        }
+
+        if (wasUnsure)
+        {
+            Known(id);
+        }
+
+        Changed?.Invoke();
+    }
+
+    /// <summary>Azure DevOps does not show the item any more: what became of the change will not be known, and its page says why.</summary>
+    internal void Gone(int id)
+    {
+        if (GoingTo(id) is null && _mayBe.Remove(id))
+        {
+            Known(id);
             Changed?.Invoke();
         }
     }
 
-    /// <summary>What was stored before the app was stopped, of changes whose answer it did not hear: in words, once, or null.</summary>
-    internal string? TakeStored(IReadOnlyList<(ChangeFor Item, string State)> stored)
+    /// <summary>Takes what was stored before the app was stopped, of changes whose answer it did not hear.</summary>
+    internal void Take(IReadOnlyList<(ChangeFor Item, UnsureState Change)> stored)
     {
-        foreach (var (item, state) in stored)
+        foreach (var (item, change) in stored)
         {
-            _mayBe[item.Id] = state;
+            _mayBe[item.Id] = change;
             _outdate(item.Id, null);
         }
+    }
 
-        return stored switch
+    /// <summary>What the person was not told yet of changes whose answer the app did not hear, in words, once; or null.</summary>
+    internal string? TakeUnsaid()
+    {
+        var unsaid = _mayBe.Where(c => !c.Value.IsSaid).OrderBy(c => c.Key).ToList();
+        unsaid.ForEach(c => Said(c.Key));
+        return unsaid switch
         {
             [] => null,
-            [var (item, state)] => $"The app did not hear whether {item.Id} was changed to {state}. Open it to see its state.",
-            _ => $"The app did not hear whether {string.Join(", ", stored.Select(s => s.Item.Id))} were changed. Open them to see their states.",
+            [var (id, change)] => $"The app did not hear whether {id} was changed to {change.State}. Open it to see its state.",
+            _ => $"The app did not hear whether {string.Join(", ", unsaid.Select(c => c.Key))} were changed. Open them to see their states.",
         };
+    }
+
+    /// <summary>The person was told that the app did not hear what became of the change of an item: the next start does not say it again.</summary>
+    internal void Said(int id)
+    {
+        if (_mayBe.TryGetValue(id, out var change))
+        {
+            _mayBe[id] = change with { IsSaid = true };
+            _unsure.Said(_keyOf(id));
+            _ = Task.Run(_unsure.Flush);
+        }
+    }
+
+    private void Known(int id)
+    {
+        _unsure.Note(_keyOf(id), null);
+        _ = Task.Run(_unsure.Flush);
     }
 
     private async Task SendAsync(StateMove move)
@@ -177,6 +268,7 @@ public sealed class StateChanges
         _sending = move;
         Asking = null;
         _problems.Remove(move.Id);
+        _mayCome.Remove(move.Id);
         Changed?.Invoke();
 
         var key = _keyOf(move.Id);
@@ -203,7 +295,7 @@ public sealed class StateChanges
         var (outcome, text) = answer.Result;
         if (outcome == SendOutcome.MayHaveBeenSent)
         {
-            _mayBe[move.Id] = move.Target.Name;
+            _mayBe[move.Id] = new UnsureState(move.Target.Name);
         }
         else
         {

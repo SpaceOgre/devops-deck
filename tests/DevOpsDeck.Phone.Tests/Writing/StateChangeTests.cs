@@ -64,7 +64,7 @@ public sealed class StateChangeTests
         // The same again: the item is not as it was.
         await States(phone).TapAsync(undo);
         await Assert.That(StateOf(phone)).IsEqualTo(Before);
-        await Assert.That(States(phone).WordsOf(Story)).StartsWith("Nothing was changed: it is not as it was shown any more");
+        await Assert.That(States(phone).WordsOf(Story)).StartsWith("It is not as it was shown any more, so it was not changed this time.");
     }
 
     [Test]
@@ -76,7 +76,7 @@ public sealed class StateChangeTests
         using var phone = await OpenAsync(wire);
         await TapAsync(phone, state);
         await Assert.That(wire.Written).IsEmpty();
-        await Assert.That(phone.App.Navigation.Top).IsEqualTo(new StateAskSheet(Story));
+        await Assert.That(phone.App.Navigation.Top).IsEqualTo(new StateAskSheet(States(phone).Asking!));
         var asked = States(phone).Asking!;
         await Assert.That((asked.Question, asked.Words, asked.Confirm)).IsEqualTo(
             ($"Move 4101 to {state}?", $"Export invoices as CSV goes from Ready to verify to {state}, for everyone on the team.", $"Move to {state}"));
@@ -85,12 +85,18 @@ public sealed class StateChangeTests
         await Assert.That(phone.App.Navigation.Save()).DoesNotContain("tateAsk").And.DoesNotContain(state);
         phone.App.Back();
         await Assert.That(phone.App.Navigation.Top).IsEqualTo(new WorkItemScreen(Story));
+
+        // Closed, it is not asked any more: a late tap on its button sends nothing.
+        await Assert.That(States(phone).Asking).IsNull();
+        await States(phone).ConfirmAsync(asked);
         await Assert.That(wire.Written).IsEmpty();
 
         await TapAsync(phone, state);
-        phone.App.Back();
-        await Task.WhenAll(States(phone).ConfirmAsync(), States(phone).ConfirmAsync());
-        await States(phone).ConfirmAsync();
+        await States(phone).ConfirmAsync(asked with { Rev = 8 });
+        await Assert.That(wire.Written).IsEmpty();
+        await Task.WhenAll(States(phone).ConfirmAsync(asked), States(phone).ConfirmAsync(asked));
+        await States(phone).ConfirmAsync(asked);
+        await Assert.That(phone.App.Navigation.Top).IsEqualTo(new WorkItemScreen(Story));
         await Assert.That(wire.Written).IsEquivalentTo([Patch(9, state)]);
         await Assert.That(StateOf(phone)).IsEqualTo(state);
         await Assert.That(States(phone).Undo!.AsksFirst).IsFalse();
@@ -103,7 +109,7 @@ public sealed class StateChangeTests
         var wire = new Wire();
         using var phone = await OpenAsync(wire);
         await TapAsync(phone, "Closed");
-        await States(phone).ConfirmAsync();
+        await States(phone).ConfirmAsync(States(phone).Asking!);
         await TapAsync(phone, "Active");
         await States(phone).TapAsync(States(phone).Undo!);
         await Assert.That(States(phone).Asking!.Target.Name).IsEqualTo("Closed");
@@ -178,7 +184,11 @@ public sealed class StateChangeTests
         await Assert.That(wire.Written).IsEquivalentTo([Patch(9, "Active")]);
         await Assert.That(StateOf(phone)).IsEqualTo(Before);
         await Assert.That(States(phone).Undo).IsNull();
-        await Assert.That(phone.App.TakeWords()).IsNull();
+
+        // Also over the item's own page, whose top may be out of sight; a refusal has a sheet.
+        var said = phone.App.TakeWords();
+        await Assert.That(said is null).IsEqualTo(words == "refused");
+        await Assert.That(said ?? "4101 is not changed to Active. ").StartsWith(status is 302 or 408 or 500 or 503 ? "4101 may have been changed to Active: " : "4101 is not changed to Active. ");
         await Assert.That(phone.App.Navigation.Top).IsEqualTo(words == "refused" ? new WriteRefusedSheet() : new WorkItemScreen(Story));
         if (words is not (null or "refused"))
         {
@@ -192,8 +202,8 @@ public sealed class StateChangeTests
     /// <summary>What the item says of an answer after which it is read again, until it is.</summary>
     [Test]
     [Arguments(400, "Azure DevOps did not change it: a server's own words")]
-    [Arguments(409, "Nothing was changed: it is not as it was shown any more, so somebody else may have changed it. It is read again.")]
-    [Arguments(412, "Nothing was changed: it is not as it was shown any more, so somebody else may have changed it. It is read again.")]
+    [Arguments(409, "It is not as it was shown any more, so it was not changed this time. It is read again.")]
+    [Arguments(412, "It is not as it was shown any more, so it was not changed this time. It is read again.")]
     [Arguments(500, Unsure)]
     public async Task What_the_item_says_after_a_no(int status, string words)
     {
@@ -221,7 +231,7 @@ public sealed class StateChangeTests
         wire.OnRead = null;
         await phone.App.Session.WorkItem(Story).RefreshAsync();
         await Assert.That(States(phone).WordsOf(Story)).IsEqualTo(status == 500
-            ? "It was read again, and is Ready to verify. The change to Active did not arrive, or something else changed it since."
+            ? "It was read again, and is Ready to verify. The change to Active may yet arrive."
             : words);
         await Assert.That(Choices(phone)).IsNotEmpty();
         States(phone).Forget(Story);
@@ -311,8 +321,10 @@ public sealed class StateChangeTests
         await wire.Arrived.WaitAsync(TimeSpan.FromSeconds(30));
         await Assert.That(PlainText.Find(phone.Folder, "\"State\":\"Active\"").Found).IsEmpty();
         var next = phone.Again();
-        await next.StartAsync();
+
+        // Really stopped: its own last write is not in the way of the read.
         await sending;
+        await next.StartAsync();
         await Assert.That(next.TakeWords()).IsEqualTo("The app did not hear whether 4101 was changed to Active. Open it to see its state.");
         await Assert.That(next.TakeWords()).IsNull();
         await Assert.That(next.Session!.States.WordsOf(Story)).IsEqualTo(Unsure);
@@ -447,7 +459,7 @@ public sealed class StateChangeTests
 
         // Done, it is not among mine any more.
         await States(phone).TapAsync(Move(phone, "Closed"));
-        await States(phone).ConfirmAsync();
+        await States(phone).ConfirmAsync(States(phone).Asking!);
         await Assert.That(session.Lists.WorkItems.Value!.Select(w => w.Id)).DoesNotContain(Story);
     }
 
@@ -476,8 +488,11 @@ public sealed class StateChangeTests
         search.Type("invoice");
         await search.AskAsync();
         var found = search.Found.Value!.Rows[0];
-        search.Follow(new Phone.WorkItems.ChangedState(found.Id, 99, "Of now", WorkItemStateCategory.InProgress, null));
-        await Assert.That(search.Found.Value.Rows[0].State).IsEqualTo("Of now");
+        var hit = session.WorkItem(found.Id);
+        await hit.OpenAsync();
+        var other = States(phone).ChoicesOf(hit).First(c => c.Move?.AsksFirst == false && c.State.Name != found.State).Move!;
+        await States(phone).TapAsync(other);
+        await Assert.That(search.Found.Value.Rows[0].State).IsEqualTo(other.Target.Name);
     }
 
     /// <summary>A mark that can never be read again is no reason not to send: it says only that an item may have been changed.</summary>
@@ -557,6 +572,270 @@ public sealed class StateChangeTests
         await next.Session!.WorkItem(Story).OpenAsync();
         await Assert.That(next.Session.States.Asking).IsNull();
         await Assert.That(wire.Written).IsEmpty();
+    }
+
+    /// <summary>One change goes at a time: another item says which, offers its states when that is done, and a tap that came all the same is answered.</summary>
+    [Test]
+    public async Task Another_item_says_that_a_change_is_on_its_way()
+    {
+        const int Task = 4102;
+        var answer = new TaskCompletionSource();
+        var wire = new Wire();
+        using var phone = await OpenAsync(wire);
+        var other = phone.App.Session!.WorkItem(Task);
+        await other.OpenAsync();
+        var move = States(phone).ChoicesOf(other).First(c => c.Move?.AsksFirst == false).Move!;
+        wire.Until = answer.Task;
+        var first = TapAsync(phone, "Active");
+        await Assert.That(States(phone).ChoicesOf(other)).IsEmpty();
+        await Assert.That(States(phone).CanChange(other)).IsTrue();
+        await Assert.That(States(phone).WhyNone(other)).IsEqualTo("4101 is being changed to Active, and one change goes at a time. Choose when that is done.");
+        await Assert.That(States(phone).WhyNone(phone.App.Session.WorkItem(Story))).IsEqualTo("It is being changed to Active. Choose when Azure DevOps has answered.");
+        await States(phone).TapAsync(move);
+        await Assert.That(States(phone).WordsOf(Task)).IsEqualTo($"It is not changed to {move.Target.Name}: 4101 was still being changed, and one change goes at a time.");
+        answer.SetResult();
+        await first;
+        await Assert.That(wire.Written).HasSingleItem();
+        await Assert.That(States(phone).ChoicesOf(other)).IsNotEmpty();
+    }
+
+    /// <summary>The line that offers Undo follows <see cref="StateChanges.Changed"/>: whatever takes Undo away says so, and it is never there without working.</summary>
+    [Test]
+    [Arguments("a tap that asks")]
+    [Arguments("a tap that sends")]
+    [Arguments("opened anew")]
+    [Arguments("a comment")]
+    public async Task Undo_that_is_gone_is_said_to_be(string how)
+    {
+        using var phone = await OpenAsync(new Wire());
+        await TapAsync(phone, "Active");
+        var states = States(phone);
+        await Assert.That(states.Undo).IsNotNull();
+        var isSeenGone = false;
+        states.Changed += () => isSeenGone |= states.Undo is null;
+        switch (how)
+        {
+            case "a tap that asks":
+                await TapAsync(phone, "Closed");
+                break;
+            case "a tap that sends":
+                var sending = TapAsync(phone, "New");
+                await Assert.That(isSeenGone).IsTrue();
+                await sending;
+                return;
+            case "opened anew":
+                phone.App.OpenedAnew();
+                break;
+            default:
+                var comment = phone.App.Session!.Comment(new CommentScreen(CommentOn.WorkItem, Story));
+                await comment.OpenAsync();
+                comment.Write("Hello");
+                await comment.SendAsync();
+                break;
+        }
+
+        await Assert.That(isSeenGone).IsTrue();
+        await Assert.That(states.Undo).IsNull();
+    }
+
+    /// <summary>The line with Undo is there over an open choice: the choice says what is on its way, and a question takes its place.</summary>
+    [Test]
+    public async Task Undo_is_tapped_while_the_choice_is_open()
+    {
+        var wire = new Wire();
+        using var phone = await OpenAsync(wire);
+        var page = phone.App.Session!.WorkItem(Story);
+        await TapAsync(phone, "Active");
+        phone.App.Navigation.Push(new StateSheet(Story));
+        var answer = new TaskCompletionSource();
+        wire.Until = answer.Task;
+        var undoing = States(phone).TapAsync(States(phone).Undo!);
+        await Assert.That(Choices(phone)).IsEmpty();
+        await Assert.That(States(phone).WhyNone(page)).StartsWith("It is being changed to Ready to verify.");
+        answer.SetResult();
+        await undoing;
+        await Assert.That(Choices(phone)).IsNotEmpty();
+
+        // Back to a state that asks: one sheet, and closing it leads to the item.
+        phone.App.Back();
+        await TapAsync(phone, "Closed");
+        await States(phone).ConfirmAsync(States(phone).Asking!);
+        await TapAsync(phone, "Active");
+        phone.App.Navigation.Push(new StateSheet(Story));
+        await States(phone).TapAsync(States(phone).Undo!);
+        await Assert.That(phone.App.Navigation.Stack.Count(s => s.IsSheet)).IsEqualTo(1);
+        await Assert.That(phone.App.Navigation.Top).IsEqualTo(new StateAskSheet(States(phone).Asking!));
+
+        // Another question in its place: what is shown is what is asked.
+        var shown = States(phone).Asking!;
+        await TapAsync(phone, "Removed");
+        await Assert.That(States(phone).Asking).IsNotEqualTo(shown);
+        await Assert.That(phone.App.Navigation.Top).IsEqualTo(new StateAskSheet(States(phone).Asking!));
+        var before = wire.Written.Count;
+        await States(phone).ConfirmAsync(shown);
+        await Assert.That(wire.Written.Count).IsEqualTo(before);
+
+        // A link from another app closes it.
+        phone.App.Navigation.Arrive(new WorkItemScreen(4102), startsApp: false);
+        await Assert.That(States(phone).Asking).IsNull();
+    }
+
+    /// <summary>Once is enough: the item's own page goes on saying it until it is read, also after more starts.</summary>
+    [Test]
+    public async Task What_was_not_heard_is_said_at_one_start_only()
+    {
+        var wire = new Wire { Until = new TaskCompletionSource().Task };
+        using var phone = await OpenAsync(wire);
+        var sending = TapAsync(phone, "Active");
+        await wire.Arrived.WaitAsync(TimeSpan.FromSeconds(30));
+        var first = phone.Again();
+        await sending;
+        await first.StartAsync();
+
+        // Not said yet, as nobody took the words: the next start has them.
+        await Assert.That(first.Unsure.Flush()).IsTrue();
+        var second = phone.Again();
+        await second.StartAsync();
+        await Assert.That(second.TakeWords()).IsNotNull();
+        await Assert.That(second.Unsure.Flush()).IsTrue();
+        await second.SaveAsync(phone.Invented.Connection, InventedAzureDevOps.Token);
+        await Assert.That(second.TakeWords()).IsNull();
+        await Assert.That(second.Session!.States.WordsOf(Story)).IsEqualTo(Unsure);
+        var third = phone.Again();
+        await third.StartAsync();
+        await Assert.That(third.TakeWords()).IsNull();
+        await Assert.That(third.Session!.States.WordsOf(Story)).IsEqualTo(Unsure);
+        await third.Session.WorkItem(Story).OpenAsync();
+        await Assert.That(third.Session.States.WordsOf(Story)).IsNotEqualTo(Unsure);
+        await Assert.That(third.Unsure.Flush()).IsTrue();
+        await Assert.That(File.Exists(Path.Combine(phone.Folder, "changes"))).IsFalse();
+        await Assert.That(wire.Written).HasSingleItem();
+    }
+
+    /// <summary>One that Azure DevOps does not show any more ends it; one that could not be read just then does not.</summary>
+    [Test]
+    [Arguments(404, true)]
+    [Arguments(403, true)]
+    [Arguments(500, false)]
+    public async Task An_item_that_is_gone_ends_it(int status, bool ends)
+    {
+        var wire = new Wire();
+        using var phone = await OpenAsync(wire);
+        wire.Answer = _ =>
+        {
+            wire.OnRead = ("workitemsbatch", () => Task.FromResult(Wire.Answered(status)));
+            return Wire.Answered(500);
+        };
+        await TapAsync(phone, "Active");
+        await Assert.That(wire.Written).HasSingleItem();
+        await Assert.That(States(phone).WordsOf(Story)).IsEqualTo(ends ? null : Unsure);
+        await Assert.That(phone.App.Unsure.Flush()).IsTrue();
+        await Assert.That(File.Exists(Path.Combine(phone.Folder, "changes"))).IsEqualTo(!ends);
+    }
+
+    /// <summary>The read after a time-out was too early: what comes later is not called lost, and its words go when it is there.</summary>
+    [Test]
+    public async Task A_change_that_arrives_late_takes_its_words_away()
+    {
+        var wire = new Wire { Answer = _ => Wire.Answered(500) };
+        using var phone = await OpenAsync(wire);
+        var move = Move(phone, "Active");
+        await States(phone).TapAsync(move);
+        await Assert.That(phone.App.TakeWords()).IsEqualTo("4101 may have been changed to Active: the app did not hear from Azure DevOps. It is read again.");
+        await Assert.That(States(phone).WordsOf(Story)).IsEqualTo("It was read again, and is Ready to verify. The change to Active may yet arrive.");
+        wire.OnRead = ("workitemsbatch", async () =>
+        {
+            // As the invented one answers, with the state that came.
+            wire.OnRead = null;
+            using var client = new HttpClient(phone.Invented.Network, disposeHandler: false);
+            using var change = new HttpRequestMessage(HttpMethod.Patch, new Uri($"{InventedApp.Address}/_apis/wit/workitems/{Story}?api-version=7.1"))
+            {
+                Content = new StringContent("""[{"op":"test","path":"/rev","value":9},{"op":"add","path":"/fields/System.State","value":"Active"}]""", Encoding.UTF8, "application/json-patch+json"),
+            };
+            _ = await client.SendAsync(change);
+            return Wire.Answered(500);
+        });
+        await phone.App.Session!.WorkItem(Story).RefreshAsync();
+        await phone.App.Session.WorkItem(Story).RefreshAsync();
+        await Assert.That(StateOf(phone)).IsEqualTo("Active");
+        await Assert.That(States(phone).WordsOf(Story)).IsNull();
+    }
+
+    /// <summary>How many of a story's tasks are done follows a change of one of them, before anything is read again.</summary>
+    [Test]
+    public async Task What_is_done_under_a_story_is_counted_again()
+    {
+        using var phone = await OpenAsync(new Wire());
+        var story = phone.App.Session!.WorkItem(Story);
+        await Assert.That(story.Family.Value!.Progress!.Text).IsEqualTo("2/3 done");
+        var task = phone.App.Session.WorkItem(4102);
+        await task.OpenAsync();
+        await States(phone).TapAsync(States(phone).ChoicesOf(task).First(c => c.Move?.AsksFirst == false).Move!);
+        await Assert.That(story.Family.Value.Progress!.Text).IsEqualTo("1/3 done");
+        await Assert.That(story.Family.IsDue).IsTrue();
+    }
+
+    /// <summary>Pulled down while the item alone is read again: all of it is read after that, once.</summary>
+    [Test]
+    public async Task Pulling_down_during_the_read_after_a_change_reads_all()
+    {
+        var wire = new Wire();
+        using var phone = await OpenAsync(wire);
+        var held = new TaskCompletionSource<HttpResponseMessage>();
+        var reads = new TaskCompletionSource();
+        wire.Answer = _ =>
+        {
+            // Not the read of its project, which comes before the write.
+            wire.OnRead = ("workitemsbatch", () =>
+            {
+                reads.TrySetResult();
+                return held.Task;
+            });
+            return Wire.Answered(400);
+        };
+        var ended = new TaskCompletionSource();
+        States(phone).Ended += (_, _, _) => ended.SetResult();
+        var change = TapAsync(phone, "Active");
+        await Task.WhenAll(reads.Task, ended.Task).WaitAsync(TimeSpan.FromSeconds(30));
+        wire.OnRead = null;
+        wire.Clear();
+        var page = phone.App.Session!.WorkItem(Story);
+        var opened = page.OpenAsync();
+        var pulled = page.RefreshAsync();
+        await Assert.That(page.RefreshAsync()).IsSameReferenceAs(pulled);
+        held.SetResult(Wire.Answered(500));
+        await Task.WhenAll(change, opened, pulled);
+        await Assert.That(page.Read.Trouble).IsNull();
+        await Assert.That(wire.Read.Count(a => a.Contains("/comments", StringComparison.Ordinal))).IsEqualTo(1).Because(string.Join('\n', wire.Read));
+    }
+
+    /// <summary>The connection goes while a change is on its way: its end writes nothing on the phone any more.</summary>
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task A_change_that_ends_after_its_connection_writes_no_file(bool disconnects)
+    {
+        var answer = new TaskCompletionSource();
+        var wire = new Wire { Until = answer.Task };
+        using var phone = await OpenAsync(wire);
+        var states = States(phone);
+        var sending = TapAsync(phone, "Active");
+        await wire.Arrived.WaitAsync(TimeSpan.FromSeconds(30));
+        if (disconnects)
+        {
+            phone.App.Disconnect();
+        }
+        else
+        {
+            await phone.App.SaveAsync(phone.Invented.Connection with { UserId = Guid.NewGuid() }, InventedAzureDevOps.Token);
+        }
+
+        answer.SetResult();
+        await sending;
+        states.Said(Story);
+        await Assert.That(phone.App.Unsure.Flush()).IsTrue();
+        await Assert.That(File.Exists(Path.Combine(phone.Folder, "changes"))).IsFalse();
+        await Assert.That(phone.App.TakeWords()).IsNull();
     }
 
     private static async Task<InventedApp> OpenAsync(Wire wire)

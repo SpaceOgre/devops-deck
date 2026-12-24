@@ -82,8 +82,40 @@ public sealed partial class AndroidProjectTests
             ("CommentView.cs", "_ = _page.SendAsync();"),
             ("Shell.cs", "_ = states.TapAsync(undo);"),
             ("StateSheets.cs", "_ = _states.TapAsync(move);"),
-            ("StateSheets.cs", "_ = states.ConfirmAsync();"),
+            ("StateSheets.cs", "var confirm = Ui.Primary(move.Confirm, () => _ = states.ConfirmAsync(move));"),
         ]);
+    }
+
+    /// <summary>
+    /// Those lines run at a tap: each is in what a button does, which nothing else calls, and what a button does is called by its
+    /// click. Moved out of there, a line fails here, also when it stays as it is.
+    /// </summary>
+    [Test]
+    public async Task What_sends_is_what_a_button_does()
+    {
+        string Of(string name) => Regex.Replace(Sources().Single(s => Path.GetFileName(s.Name) == name).Text, @"\s+", " ");
+        await Assert.That(Of("StateSheets.cs")).Contains(
+            "return Ui.RowOf(grid, move is null ? $\"{name}, the status now\" : move.AsksFirst ? $\"{name}, asks first\" : name, () => { Close(); if (move is not null) { _ = _states.TapAsync(move); } });");
+        foreach (var (name, handler, begins, buttons) in new[]
+        {
+            ("Shell.cs", "Undo", "private void Undo() { var undo = _undo;", new[] { "Ui.Flat(Ui.Text(\"Undo\", colour: \"Text.Accent\", bold: true), Undo, \"Undo\")" }),
+            ("CommentView.cs", "Send", "private void Send() { HideKeyboard();", ["Ui.Secondary(\"Send again\", Send,", "Ui.Primary(_page.IsSending ? \"Sending\" : \"Comment\", Send,"]),
+        })
+        {
+            var text = Of(name);
+            await Assert.That(text).Contains(begins);
+            foreach (var button in buttons)
+            {
+                await Assert.That(text).Contains(button);
+            }
+
+            // By its name alone, not one of something else (States.Undo), a word on the screen or in a remark.
+            var code = Regex.Replace(Regex.Replace(Sources().Single(s => Path.GetFileName(s.Name) == name).Text, @"//.*", string.Empty), "\"[^\"]*\"", string.Empty);
+            await Assert.That(Regex.Count(code, $@"(?<![\w.]){handler}\b")).IsEqualTo(buttons.Length + 1).Because(name);
+        }
+
+        // The controls: what they are given goes from one to the other, and is run by a click only.
+        await Assert.That(Regex.Matches(Of("Ui.cs"), @"[^;{}]*\b(run|tap|action)(\?\.Invoke)?\([^;]*;").Select(m => m.Value.Trim())).IsEquivalentTo(["button.Click += (_, _) => run();"]);
     }
 
     [Test]

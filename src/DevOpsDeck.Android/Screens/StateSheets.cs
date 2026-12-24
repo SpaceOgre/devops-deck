@@ -36,7 +36,7 @@ internal sealed class StateSheetView : SheetView
     {
         var choices = _states.ChoicesOf(_page);
         Fill(Rows, choices.Count == 0
-            ? [Line("The status cannot be changed until this work item is read.")]
+            ? [Line(_states.WhyNone(_page))]
             : [.. choices.Select(Row)]);
     }
 
@@ -76,28 +76,20 @@ internal sealed class StateSheetView : SheetView
 /// <summary>The question before a change that has no quick way back.</summary>
 internal sealed class StateAskView : SheetView
 {
-    private readonly int _id;
+    private readonly StateMove _move;
 
-    internal StateAskView(Shell shell, StateChanges states, int id)
-        : base(shell, states.Asking?.Question ?? "Nothing is asked")
+    internal StateAskView(Shell shell, StateChanges states, StateMove move)
+        : base(shell, move.Question)
     {
-        _id = id;
+        _move = move;
         var cancel = Ui.Secondary("Cancel", Close);
         cancel.HorizontalAlignment = HorizontalAlignment.Stretch;
-        if (states.Asking is not { } move)
-        {
-            Foot.Child = Ui.Padded(cancel, Sizes.IconGap, Sizes.IconGap);
-            return;
-        }
-
         Fill(Rows, Ui.Padded(Ui.Text(move.Words), Sizes.Gap));
-        var confirm = Ui.Primary(move.Confirm, () =>
-        {
-            Close();
-            _ = states.ConfirmAsync();
-        });
+
+        // The sheet closes when it is not asked any more, which a tap makes it.
+        var confirm = Ui.Primary(move.Confirm, () => _ = states.ConfirmAsync(move));
         Foot.Child = Ui.Padded(Ui.Column(Sizes.Gap, confirm, cancel), Sizes.IconGap, Sizes.IconGap);
     }
 
-    internal override bool IsOf(Screen screen) => screen is StateAskSheet { Id: var id } && id == _id;
+    internal override bool IsOf(Screen screen) => screen is StateAskSheet { Move: var move } && move == _move;
 }

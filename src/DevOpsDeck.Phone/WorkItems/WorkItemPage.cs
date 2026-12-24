@@ -18,8 +18,12 @@ public sealed record WorkItemRead(WorkItemSnapshot Item, WorkItemTypeStates? Typ
 /// <summary>The work items around one.</summary>
 /// <param name="Parent">Its parent, or null when it has none or it cannot be read.</param>
 /// <param name="Children">What is under it, in the order its links list them.</param>
-/// <param name="Progress"><c>1 of 3 tasks and bugs done</c>, or null with none.</param>
-public sealed record WorkItemFamily(WorkItemRow? Parent, IReadOnlyList<WorkItemRow> Children, StoryProgress? Progress);
+/// <param name="Counted">What is under it in this project, with the states of its types.</param>
+public sealed record WorkItemFamily(WorkItemRow? Parent, IReadOnlyList<WorkItemRow> Children, WorkItemList Counted)
+{
+    /// <summary><c>1 of 3 tasks and bugs done</c>, or null with none.</summary>
+    public StoryProgress? Progress => Counted.Items is [{ ParentId: { } id }, ..] ? WorkItemRules.Progress(Counted, id) : null;
+}
 
 /// <summary>A pull request linked to a work item.</summary>
 /// <param name="Id">The number.</param>
@@ -47,6 +51,10 @@ public sealed class WorkItemPage
     private readonly Load<IReadOnlyList<LinkedWorkItem>> _mentioned;
     private IReadOnlyList<LinkedWorkItem> _near = [];
     private Task? _reading;
+
+    // What _reading is: the work item alone; or all of it, begun or waiting for what was asked before (and then whether it was pulled).
+    private bool _isItemAlone;
+    private bool? _waitsPulled;
     private int _waiting;
     private bool _isClosed;
 
@@ -80,6 +88,9 @@ public sealed class WorkItemPage
 
     /// <summary>The work item was read, after every change that is known: the state it is in.</summary>
     internal event Action<string>? WasRead;
+
+    /// <summary>Azure DevOps does not show the work item: it is gone, or the person may not see it.</summary>
+    internal event Action? WasRefused;
 
     public int Id { get; }
 
@@ -160,6 +171,7 @@ public sealed class WorkItemPage
     /// </summary>
     internal Task ReadItemAgainAsync()
     {
+        _isItemAlone = true;
         return _reading = RunAsync(_reading);
 
         async Task RunAsync(Task? before)
@@ -169,7 +181,7 @@ public sealed class WorkItemPage
                 await before;
             }
 
-            if (!_isClosed && Stops is null && await Read.RunAsync(ReadItemAsync) && !_isClosed)
+            if (!_isClosed && Stops is null && await ReadItselfAsync() && !_isClosed)
             {
                 ShowMentions();
             }
@@ -215,12 +227,27 @@ public sealed class WorkItemPage
             return Task.CompletedTask;
         }
 
-        // One read at a time: whoever asks meanwhile waits for the same one.
-        return _reading is { IsCompleted: false } running ? running : _reading = RunAsync();
-
-        async Task RunAsync()
+        // One read at a time: whoever asks meanwhile waits for the same one, and for all of it after one of the item alone.
+        if (_reading is { IsCompleted: false } running && !_isItemAlone)
         {
-            if (!pulled && Stops is not null)
+            _waitsPulled = _waitsPulled is { } waits ? waits || pulled : null;
+            return running;
+        }
+
+        _isItemAlone = false;
+        _waitsPulled = pulled;
+        return _reading = RunAsync(_reading);
+
+        async Task RunAsync(Task? before)
+        {
+            if (before is { IsCompleted: false })
+            {
+                await before;
+            }
+
+            pulled = _waitsPulled == true;
+            _waitsPulled = null;
+            if (_isClosed || !pulled && Stops is not null)
             {
                 return;
             }
@@ -228,7 +255,7 @@ public sealed class WorkItemPage
             var isNew = pulled || Read.IsDue;
             if (isNew)
             {
-                if (!await Read.RunAsync(ReadItemAsync) || _isClosed)
+                if (!await ReadItselfAsync() || _isClosed)
                 {
                     return;
                 }
@@ -254,6 +281,17 @@ public sealed class WorkItemPage
                 await ReadMentionsAsync(read);
             }
         }
+    }
+
+    private async Task<bool> ReadItselfAsync()
+    {
+        var isRead = await Read.RunAsync(ReadItemAsync);
+        if (Read is { IsReading: false, Trouble.Kind: TroubleKind.CannotBeRead or TroubleKind.MissingScope } && !_isClosed)
+        {
+            WasRefused?.Invoke();
+        }
+
+        return isRead;
     }
 
     private async Task<WorkItemRead> ReadItemAsync(CancellationToken cancellationToken)
@@ -286,7 +324,7 @@ public sealed class WorkItemPage
             return new WorkItemFamily(
                 _near.Where(i => i.Id == read.Item.ParentId).Select(WorkItemRow.Of).FirstOrDefault(),
                 [.. children.Select(c => WorkItemRow.Of(LinkedWorkItem.Create(c.Item, c.Type)))],
-                WorkItemRules.Progress(list, Id));
+                list);
         });
         Family.TokenWorks();
     }

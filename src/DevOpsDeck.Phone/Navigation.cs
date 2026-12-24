@@ -100,10 +100,10 @@ public sealed record StateSheet(int Id) : Screen
 }
 
 /// <summary>
-/// The question before a state is changed (<see cref="Writing.StateChanges.Asking"/>, which has what is asked). Never saved: after a
-/// restart nobody has just tapped anything.
+/// The question before a state is changed: of this change and no other. It is asked for as long as this is open
+/// (<see cref="Writing.StateChanges.Asking"/>). Never saved: after a restart nobody has just tapped anything.
 /// </summary>
-public sealed record StateAskSheet(int Id) : Screen
+public sealed record StateAskSheet(Writing.StateMove Move) : Screen
 {
     public override bool IsSheet => true;
 }

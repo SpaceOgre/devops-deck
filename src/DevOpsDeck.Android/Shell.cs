@@ -376,7 +376,7 @@ internal sealed class Shell : Grid
         CommentScreen comment => new CommentView(this, session, comment),
         WriteRefusedSheet => new WriteRefusedView(this),
         StateSheet change => new StateSheetView(this, session, change.Id),
-        StateAskSheet ask => new StateAskView(this, session.States, ask.Id),
+        StateAskSheet ask => new StateAskView(this, session.States, ask.Move),
         SettingsScreen => new SettingsView(this, _app, session),
         FileScreen changed => new FileView(this, session, changed),
         _ => throw new InvalidOperationException("A screen without a view."),

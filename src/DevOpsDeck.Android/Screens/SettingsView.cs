@@ -70,7 +70,7 @@ internal sealed class SettingsView : ScreenView
                 "Hide the content in recent apps", LockWords.Hide, settings.HideContent, () => _app.Set(s => s with { HideContent = !s.HideContent }))),
             Part("theme", [settings.Theme], () => ThemeRow(settings.Theme)),
             Part("lists", [settings.RememberLists], () => Ui.Switch(
-                "Remember the lists", "titles and states, to start fast, comments that are not sent, and changes without an answer", settings.RememberLists, () => _app.Set(s => s with { RememberLists = !s.RememberLists }))),
+                "Remember the lists", "titles and states, to start fast, comments that are not sent, and changes without an answer. Off, an app that Android stops while it sends does not say at its next start what may have been changed", settings.RememberLists, () => _app.Set(s => s with { RememberLists = !s.RememberLists }))),
             Part("disconnect", [], () => new DisconnectBlock(_app)),
         ];
 #if FIXTURES

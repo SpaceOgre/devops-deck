@@ -90,7 +90,7 @@ internal sealed class WorkItemView : ScreenView
             parts.Add(Part("change", [words], () => Ui.Banner(words, "Waiting")));
         }
 
-        var canChange = _session.States.ChoicesOf(_page).Count > 0;
+        var canChange = _session.States.CanChange(_page);
         var goingTo = _session.States.GoingTo(_page.Id);
         parts.Add(Part("facts", [item, _page.Read.Value, _page.Sprint, canChange, goingTo], () => Facts(item, canChange, goingTo)));
         if (item is not null)

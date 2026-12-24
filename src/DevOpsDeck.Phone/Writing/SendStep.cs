@@ -161,7 +161,7 @@ internal sealed class SendStep
     private SendResult StateResultOf(AdoApiException ex) => ex switch
     {
         { WriteMayHaveArrived: false, StatusCode: System.Net.HttpStatusCode.Conflict or System.Net.HttpStatusCode.PreconditionFailed } =>
-            new(SendOutcome.ChangedMeanwhile, "Nothing was changed: it is not as it was shown any more, so somebody else may have changed it. It is read again."),
+            new(SendOutcome.ChangedMeanwhile, "It is not as it was shown any more, so it was not changed this time. It is read again."),
         { WriteMayHaveArrived: false, NothingWasSent: false, StatusCode: System.Net.HttpStatusCode.BadRequest, ServerMessage: { Length: > 0 } words } =>
             new(SendOutcome.Rejected, $"Azure DevOps did not change it: {words}"),
         _ => ResultOf(ex),

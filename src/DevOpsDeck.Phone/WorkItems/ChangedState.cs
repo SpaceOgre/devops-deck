@@ -49,7 +49,7 @@ internal sealed record ChangedState(int Id, int Rev, string State, WorkItemState
             : null,
     };
 
-    internal WorkItemFamily In(WorkItemFamily family) => family with { Parent = family.Parent is { } parent ? In(parent) : null, Children = In(family.Children) };
+    internal WorkItemFamily In(WorkItemFamily family) => family with { Parent = family.Parent is { } parent ? In(parent) : null, Children = In(family.Children), Counted = In(family.Counted) };
 
     internal VersionContents In(VersionContents contents) =>
         contents with { Groups = [.. contents.Groups.Select(g => g with { Head = In(g.Head), Children = [.. g.Children.Select(In)] })] };

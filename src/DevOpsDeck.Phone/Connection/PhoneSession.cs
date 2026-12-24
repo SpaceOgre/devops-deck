@@ -162,16 +162,17 @@ public sealed class PhoneSession : IDisposable
         {
             _workItems[id] = page = new WorkItemPage(id, _connection, Lists, Sprints, Time);
             page.WasRead += state => States.Seen(id, state);
+            page.WasRefused += () => States.Gone(id);
         }
 
         return page;
     }
 
-    /// <summary>Reads what the phone stored of changes whose answer it did not hear, and says it; null for none.</summary>
-    internal async Task<string?> ReadUnsureAsync()
+    /// <summary>Reads what the phone stored of changes whose answer it did not hear.</summary>
+    internal async Task ReadUnsureAsync()
     {
         await _unsure.LoadAsync();
-        return States.TakeStored(_unsure.Of(Saved.Organisation, Saved.UserId, Saved.ProjectId));
+        States.Take(_unsure.Of(Saved.Organisation, Saved.UserId, Saved.ProjectId));
     }
 
     private Task ReadItemAgainAsync(int id) => _workItems.TryGetValue(id, out var page) ? page.ReadItemAgainAsync() : Task.CompletedTask;

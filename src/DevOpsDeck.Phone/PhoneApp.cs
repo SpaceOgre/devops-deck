@@ -53,8 +53,8 @@ public sealed class PhoneApp : IDisposable
     private bool _isStarted;
     private string? _goOnWith;
 
-    // About a comment or a change that has ended, until a screen shows it.
-    private string? _words;
+    // About a comment or a change that has ended, until a screen shows it; and the work item that it says may have been changed.
+    private (string Text, int? Unsure)? _words;
 
     // Asking for a token because the stored one could not be read just then: it is tried again.
     private ConnectFlow? _waitsForToken;
@@ -76,6 +76,7 @@ public sealed class PhoneApp : IDisposable
         Unsure = new UnsureChanges(Path.Combine(environment.Folder, "changes"), environment.Keys, Settings.RememberLists);
         IsLocked = Settings.AskFingerprint;
         Links = new PhoneLinks(this);
+        Navigation.Changed += WithdrawQuestion;
     }
 
     /// <summary>Raised when another of the lock, connecting and the screens is there, or connecting or a setting changed.</summary>
@@ -278,6 +279,9 @@ public sealed class PhoneApp : IDisposable
     public void OpenedAnew()
     {
         LockWhen(true);
+
+        // The line that offered it is gone with the screens.
+        Session?.States.DropUndo();
         RaiseChanged();
     }
 
@@ -521,6 +525,7 @@ public sealed class PhoneApp : IDisposable
         var session = Session = PhoneSession.Open(connection, token, Environment.Network(), Lists, Environment.Time, Texts, Unsure);
         session.CommentEnded += (page, result) => Ended(session, page, result);
         session.States.Asks += move => Ask(session, move);
+        session.States.Changed += () => CloseQuestion(session);
         session.States.Ended += (move, result, now) => Ended(session, move, result, now);
         session.Use(Profile?.Used, Profile?.Added ?? default);
         await session.Lists.ShowStoredAsync();
@@ -530,12 +535,11 @@ public sealed class PhoneApp : IDisposable
         await session.MyRuns.ShowStoredAsync();
         await session.ShowStoredTeamAsync();
         await Texts.LoadAsync();
-        var unsure = await session.ReadUnsureAsync();
+        await session.ReadUnsureAsync();
 
         // Disconnected meanwhile: connecting is on screen, and stays.
         if (ReferenceEquals(Session, session))
         {
-            _words = unsure ?? _words;
             Begin(null);
         }
     }
@@ -570,9 +574,19 @@ public sealed class PhoneApp : IDisposable
             return null;
         }
 
-        var words = _words;
+        if (_words is not var (text, unsure))
+        {
+            // Not in place of a line that offers Undo: it waits.
+            return Session?.States is { Undo: null } states ? states.TakeUnsaid() : null;
+        }
+
         _words = null;
-        return words;
+        if (unsure is { } id)
+        {
+            Session?.States.Said(id);
+        }
+
+        return text;
     }
 
     // The person may have gone on meanwhile. The screen under theirs is never changed: only words come.
@@ -587,7 +601,7 @@ public sealed class PhoneApp : IDisposable
         // The next result takes the place of the one that could be undone.
         session.States.DropUndo();
         var isOnTop = Navigation.Top == page.Screen;
-        _words = result.Outcome switch
+        var words = result.Outcome switch
         {
             SendOutcome.Sent => $"Commented on {page.Name}.",
             _ when isOnTop => null,
@@ -597,6 +611,7 @@ public sealed class PhoneApp : IDisposable
             SendOutcome.TokenRefused => $"The comment on {page.Name} was not sent: Azure DevOps no longer accepts the token. The text is kept.",
             _ => $"The comment on {page.Name} was not sent. The text is kept.",
         };
+        _words = words is null ? null : (words, null);
         if (isOnTop && result.Outcome == SendOutcome.Sent)
         {
             Navigation.Back();
@@ -611,13 +626,39 @@ public sealed class PhoneApp : IDisposable
 
     private void Ask(PhoneSession session, StateMove move)
     {
-        if (Session == session && Front == PhoneFront.Screens)
+        if (Session != session || Front != PhoneFront.Screens)
         {
-            Navigation.Push(new StateAskSheet(move.Id));
+            session.States.Withdraw();
+        }
+        else if (Navigation.Top is StateSheet or StateAskSheet)
+        {
+            // Undo was tapped while a choice or a question was open: one sheet, not two.
+            Navigation.Replace(new StateAskSheet(move));
+        }
+        else
+        {
+            Navigation.Push(new StateAskSheet(move));
         }
     }
 
-    // On the work item's own screen it says itself why it was not changed.
+    // A question that is closed is not asked any more, however it was closed, and one that is not asked any more closes.
+    private void WithdrawQuestion()
+    {
+        if (Session?.States is { Asking: { } move } states && !Navigation.Stack.Contains(new StateAskSheet(move)))
+        {
+            states.Withdraw();
+        }
+    }
+
+    private void CloseQuestion(PhoneSession session)
+    {
+        if (Session == session && Navigation.Top is StateAskSheet { Move: var shown } && shown != session.States.Asking)
+        {
+            _ = Navigation.Back();
+        }
+    }
+
+    // Said over whatever is on the screen: the item's own page says why too, but at its top, which may be out of sight.
     private void Ended(PhoneSession session, StateMove move, SendResult result, string? now)
     {
         if (Session != session)
@@ -626,15 +667,16 @@ public sealed class PhoneApp : IDisposable
         }
 
         var isOnTop = Navigation.Top is WorkItemScreen shown && shown.Id == move.Id;
-        _words = result.Outcome switch
+        var words = result.Outcome switch
         {
             SendOutcome.Sent when now is null => $"{move.Id} was changed. Azure DevOps did not say its new revision, so there is no Undo.",
             SendOutcome.Sent => $"{move.Id} is now {now}.",
-            _ when isOnTop => null,
-            SendOutcome.MayHaveBeenSent => $"{move.Id} may have been changed to {move.Target.Name}: the app did not hear from Azure DevOps. Open it to see its state.",
+            SendOutcome.MayHaveBeenSent => $"{move.Id} may have been changed to {move.Target.Name}: the app did not hear from Azure DevOps. {(isOnTop ? "It is read again." : "Open it to see its state.")}",
+            SendOutcome.Refused when isOnTop => null,
             SendOutcome.Refused => $"Azure DevOps refused to change {move.Id}: the token may only read, or you may not change it.",
             _ => $"{move.Id} is not changed to {move.Target.Name}. {result.Text}",
         };
+        _words = words is null ? null : (words, result.Outcome == SendOutcome.MayHaveBeenSent ? move.Id : null);
         if (isOnTop && result.Outcome == SendOutcome.Refused)
         {
             Navigation.Push(new WriteRefusedSheet());

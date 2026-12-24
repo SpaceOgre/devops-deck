@@ -77,23 +77,29 @@ there yet needs a decision in review ([Safety rules](../../AGENTS.md#safety-rule
 `StateChanges` (one for each connection) has what can be chosen, what is on its way and what became of it; `StateChanges.TapAsync` is every way in, Undo too.
 
 - **What can be chosen** are the states of the item's own type, in Azure DevOps' order and colours, never a list of the app's. Nothing on an item of another
-  project, one that is not read, and one that may have been changed until it is read again.
+  project, one that is not read, and one that may have been changed until it is read again. While a change is on its way there is no choice on any item,
+  and the sheet says which one goes (`StateChanges.WhyNone`).
 - **Which ask first** is the desktop's rule, shared (`WorkItemStateRules`): a completed or removed state, one whose category is not known, and any move from
   a state that the type does not list. The others go at the tap, with **Undo** for 10 seconds: the same change back, from the revision that Azure DevOps answered with.
   It asks when the state it goes back to does. There is none without a new revision, and none once anything else is changed or said, or the app is locked: its line lies over the lock too.
+  Whatever takes Undo away raises `StateChanges.Changed`, and the line goes with it: an Undo that is seen works.
+- **What is asked is what is shown**: the question's screen holds its `StateMove`, only that one can be confirmed, and closing it, however, withdraws it. There is one sheet
+  at a time: a question from Undo takes the place of an open choice.
 - **It is of what was shown**: a `StateMove` holds the revision the person saw, and Azure DevOps takes the change only when that is still the one.
 - **Stored before it is sent** (`UnsureChanges`): the item and the state, in the file `changes`, encrypted, with the same life as [the kept texts](#kept-texts). When
-  that cannot be written, nothing is sent. The answer takes it away, or else the next read of the item. The next start says once what may have been changed, and never sends it.
+  that cannot be written, nothing is sent. The answer takes it away, or else the next read of the item. The next start says what may have been changed, once: that it was said
+  is stored too. The item's own page says it until it is read, or until Azure DevOps answers that it is gone or may not be seen. Nothing is sent again.
 
 | Answer | Said | Then |
 |---|---|---|
 | A success | "4101 is now Active.", with the state it answered | The item is read again |
-| 409, 412 | Nothing was changed: it is not as it was shown | The item is read again |
+| 409, 412 | It is not as it was shown, so it was not changed this time. Never that somebody else did it: it can be a change of ours that came late | The item is read again |
 | 400 | "Azure DevOps did not change it", and its own words: a rule of the process | The item is read again |
 | 403; 401 or a sign-in page while the token still reads | The sheet that names both permissions | |
 | 404, 429, no connection, the read of its project failed, a refused token | Why, on the item | |
-| The connection broke, a time-out, a 5xx, another redirect | It may have been changed, until the item is read again; then that it is not in that state, when it is not | The item is read again |
+| The connection broke, a time-out, a 5xx, another redirect | It may have been changed, until the item is read again; then, when it is in another state, that the change may yet arrive: that read can be too early | The item is read again |
 
+- Every end is said in the line over the screen, on the item's own page too: its top, which says why, can be out of sight. Only a refusal there has its sheet instead.
 - **No page shows an old state as new.** `PhoneSession` tells every page that has the item (`Load.Outdate`): each puts the new state in what it read, and reads
   again when it is shown, however new that is. The answer to a read that was on its way is changed too and counts as old. A search is
   not asked again, as Azure DevOps' index follows only later. What is stored is read after a restart in any case (`Load.IsDueOrStored`).

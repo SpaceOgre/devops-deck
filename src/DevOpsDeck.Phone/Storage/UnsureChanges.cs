@@ -26,7 +26,7 @@ public sealed class UnsureChanges
     // Held while the file is read or written.
     private readonly Lock _writing = new();
     private readonly Lock _gate = new();
-    private ImmutableDictionary<ChangeFor, string> _states = ImmutableDictionary<ChangeFor, string>.Empty;
+    private ImmutableDictionary<ChangeFor, UnsureState> _states = ImmutableDictionary<ChangeFor, UnsureState>.Empty;
     private bool _isRead;
 
     /// <param name="file">The file they are in; null for none.</param>
@@ -45,8 +45,8 @@ public sealed class UnsureChanges
 
     public bool IsOn { get; private set; }
 
-    /// <summary>The changes of this person in this project: the work item and the state it may have now.</summary>
-    internal IReadOnlyList<(ChangeFor Item, string State)> Of(string organisation, Guid? user, Guid projectId)
+    /// <summary>The changes of this person in this project: the work item, the state it may have now, and whether the person was told.</summary>
+    internal IReadOnlyList<(ChangeFor Item, UnsureState Change)> Of(string organisation, Guid? user, Guid projectId)
     {
         lock (_gate)
         {
@@ -59,7 +59,16 @@ public sealed class UnsureChanges
     {
         lock (_gate)
         {
-            _states = state is null ? _states.Remove(item) : _states.SetItem(item, state);
+            _states = state is null ? _states.Remove(item) : _states.SetItem(item, new UnsureState(state));
+        }
+    }
+
+    /// <summary>Notes that the person was told of it. Nothing when it is not noted any more. <see cref="Flush"/> stores it.</summary>
+    internal void Said(ChangeFor item)
+    {
+        lock (_gate)
+        {
+            _states = _states.TryGetValue(item, out var state) ? _states.SetItem(item, state with { IsSaid = true }) : _states;
         }
     }
 
@@ -82,7 +91,7 @@ public sealed class UnsureChanges
             List<StoredChange> stored;
             lock (_gate)
             {
-                stored = [.. _states.Select(s => new StoredChange(s.Key, s.Value))];
+                stored = [.. _states.Select(s => new StoredChange(s.Key, s.Value.State, s.Value.IsSaid))];
             }
 
             if (stored.Count == 0)
@@ -170,7 +179,7 @@ public sealed class UnsureChanges
         {
             lock (_gate)
             {
-                _states = ImmutableDictionary<ChangeFor, string>.Empty;
+                _states = ImmutableDictionary<ChangeFor, UnsureState>.Empty;
             }
 
             Remove();
@@ -228,7 +237,7 @@ public sealed class UnsureChanges
             // What was noted meanwhile is newer.
             foreach (var one in stored.Where(s => !_states.ContainsKey(s.Item)))
             {
-                _states = _states.Add(one.Item, one.State);
+                _states = _states.Add(one.Item, new UnsureState(one.State, one.IsSaid));
             }
         }
 
@@ -236,7 +245,12 @@ public sealed class UnsureChanges
     }
 }
 
-internal sealed record StoredChange(ChangeFor Item, string State);
+/// <summary>The state an item may have now.</summary>
+/// <param name="State">The state's name.</param>
+/// <param name="IsSaid">The person was told that it is not known: once is enough, and the item's own page goes on saying it.</param>
+internal sealed record UnsureState(string State, bool IsSaid = false);
+
+internal sealed record StoredChange(ChangeFor Item, string State, bool IsSaid);
 
 [JsonSourceGenerationOptions(RespectNullableAnnotations = true, RespectRequiredConstructorParameters = true)]
 [JsonSerializable(typeof(List<StoredChange>))]
