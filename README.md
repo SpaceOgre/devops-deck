@@ -115,7 +115,8 @@ Not yet, but it is planned. The app is made with .NET and Avalonia, which both r
 place for the token: the app uses the credential store of Windows or macOS, and has none for Linux, so it cannot connect
 there. It has not been built or tried on Linux so far.
 
-[CONTRIBUTING.md](CONTRIBUTING.md) says how to send a change, and the [roadmap](docs/roadmap.md) what is planned.
+[CONTRIBUTING.md](CONTRIBUTING.md) says how to send a change, and the
+[milestones](https://github.com/SpaceOgre/devops-deck/milestones) what is planned, as a direction: they have no dates.
 [AGENTS.md](AGENTS.md) is the guide to the code, for people and for coding agents.
 
 **Invented data only.** Every organisation, project, person and picture in this repository is made up. Please keep it so

@@ -142,7 +142,6 @@ fixtures/stress/                three invented pull requests with many threads a
 profiles/                       example.profile.json (invented)
 docs/design/                    the eighteen committed pictures and app-icon-sizes.png (see "Screenshots")
 docs/releases/                  one file per version, <major.minor>.md: what it can do, for its users (see "Releasing")
-docs/roadmap.md                 what is planned, for everyone; no dates and no private remarks
 CONTRIBUTING.md                 how to build, test and send a change, for people outside
 .github/workflows/              pull-request.yml (a public repository's checks), ci.yml (by hand) and release.yml (by hand or a
                                 tag); see "CI" and "Releasing"
@@ -512,6 +511,8 @@ git -C <repo> push origin v0.2.0
   `win-x64` artifact (GitHub dispatches only workflows that are on `main`). Add `-f macos=true` for an osx-arm64 zip. On a tag push macOS runs only when the
   repository variable `RELEASE_MACOS` is `true`; its zip is unsigned and the release notes say how Gatekeeper reacts.
 - What a version can do, for the person who uses it, is in `docs/releases/<major.minor>.md` (now [1.0](docs/releases/1.0.md)).
+- What is planned is in GitHub's issues, one per feature, in the milestones 1.0, Phone app and After 1.0, with no dates and no
+  private remarks. A pull request that finishes one says "Closes #N" on the first line of its description.
 - A change a user notices adds **one line** to the file of the coming version, in the same pull request.
 - Not covered: code signing (Windows SmartScreen warns; macOS needs a paid Apple Developer ID and notarisation), a
   download of the macOS `.app` (`tools/macos/make-app.sh` makes one on the Mac it runs on, see "Publishing"), and installing
