@@ -16,6 +16,7 @@ What is planned, in rough order. It is a direction and not a promise, and it has
 
 ## After that
 
+- **Works for any project**: the last places where the app takes one way of working for granted.
 - **Help pages** for everything new.
 
 ## Later
