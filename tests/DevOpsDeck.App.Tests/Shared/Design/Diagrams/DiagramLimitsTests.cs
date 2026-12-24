@@ -51,7 +51,7 @@ public sealed class DiagramLimitsTests
     [Arguments("flowchart TD\n", "a & ", "!")]
     [Arguments("flowchart TD\n", "a-->", "!")]
     [Arguments("sequenceDiagram\n", "a b ", "!")]
-    [Arguments("sequenceDiagram\nparticipant ", "a as ", ":")]
+    [Arguments("sequenceDiagram\nparticipant ", "a b ", ":")]
     [Arguments("classDiagram\n", "a~b, ", "!")]
     [Arguments("journey\n", "a, ", "!")]
     [Arguments("timeline\n", "a: ", ":")]
