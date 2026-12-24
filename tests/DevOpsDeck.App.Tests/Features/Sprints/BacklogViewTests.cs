@@ -69,6 +69,7 @@ public class BacklogViewTests
         await Assert.That(groups[0].Rows.Select(r => (r.Id, r.CanFold, r.IsOpen))).IsEquivalentTo(
             [(4160, true, false), (4166, true, false), (4165, false, false), (4169, false, false), (4168, false, false)], CollectionOrdering.Matching);
         await Assert.That(groups[0].Rows[0].Progress).IsEqualTo("1/4 done");
+        await Assert.That(groups[0].Rows[0].ProgressToolTip).StartsWith("1 of 4 child items done. ");
 
         // 4169 sits in another team's sprint under the backlog iteration: backlog by the rule, and its row says where.
         await Assert.That(groups[0].Rows.Where(r => r.HasIterationNote).Select(r => (r.Id, r.IterationNote))).IsEquivalentTo(

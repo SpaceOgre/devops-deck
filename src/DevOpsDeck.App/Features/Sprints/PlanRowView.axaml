@@ -46,7 +46,8 @@
                            Classes="small secondary" Text="{Binding Mark}" IsVisible="{Binding HasMark}"
                            TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip.Tip="{Binding Mark}" />
                 <c:Badge c:PriorityRowPanel.GiveWay="4" c:PriorityRowPanel.Drops="False" c:PriorityRowPanel.DockRight="True"
-                         Text="{Binding Badge}" Tone="{Binding BadgeTone}" IsVisible="{Binding HasBadge}" VerticalAlignment="Center" />
+                         Text="{Binding Badge}" Tone="{Binding BadgeTone}" IsVisible="{Binding HasBadge}" VerticalAlignment="Center"
+                         ToolTip.Tip="{Binding BadgeToolTip}" AutomationProperties.Name="{Binding BadgeToolTip}" />
                 <c:Badge c:PriorityRowPanel.GiveWay="3" c:PriorityRowPanel.DockRight="True" Text="Changed" Tone="Waiting"
                          IsVisible="{Binding HasMark}" VerticalAlignment="Center" />
                 <c:StateLabel c:PriorityRowPanel.DockRight="True" Text="{Binding Item.State}" Status="{Binding Item.StateStatus}" IsVisible="{Binding IsChild}" VerticalAlignment="Center"
