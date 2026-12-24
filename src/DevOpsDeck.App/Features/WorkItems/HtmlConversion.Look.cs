@@ -21,7 +21,7 @@ public sealed partial record HtmlConversion
         private static readonly string[] _noBackground =
             ["inherit", "initial", "none", "transparent", "white", "#fff", "#ffffff", "rgb(255,255,255)", "rgba(255,255,255,1)", "rgba(0,0,0,0)"];
 
-        [GeneratedRegex(@"^var\(--(?:text-primary-color|palette-black)\b.*\)$", RegexOptions.CultureInvariant)]
+        [GeneratedRegex(@"^var\(--(?:text-primary-color|palette-black)(?:,.*)?\)$", RegexOptions.CultureInvariant)]
         private static partial Regex OwnColour();
 
         [GeneratedRegex(@"^[+-]?0*\.?0*(?:px|pt|em|rem|in|cm|%)?$", RegexOptions.CultureInvariant)]
@@ -70,7 +70,7 @@ public sealed partial record HtmlConversion
                     case "src" or "alt" when node.Name == "img":
                     case "start" when node.Name == "ol":
                     case "lang" or "id":
-                    case "dir" when value is "ltr" or "auto":
+                    case "dir" when value == "ltr":
                     case "class" when value is "" or "x-hidden-focus" or "MsoNormal":
                     case "border" or "cellpadding" or "cellspacing" or "width" when IsTable(node.Name):
                     case "colspan" or "rowspan" when value == "1":
@@ -90,7 +90,7 @@ public sealed partial record HtmlConversion
                     case "size" when node.Name == "font":
                         Lose(OtherSize);
                         break;
-                    case "align":
+                    case "align" when node.Name is not ("img" or "table"):
                         look = Styles(node.Name, $"text-align:{value}", look);
                         break;
                     case "type" or "value" when node.Name is "ol" or "ul" or "li":
@@ -139,7 +139,7 @@ public sealed partial record HtmlConversion
                     return look with { IsBold = true };
                 case "font-weight" when value is "normal" or "400" or "initial" && !_isHeading && !IsHeading(element):
                     return look with { IsBold = false };
-                case "font-weight" when value == "inherit":
+                case "font-weight" when value == "inherit" && element is not ("b" or "strong") && !IsHeading(element):
                     return look;
                 case "font-weight":
                     Lose("text of another weight");
@@ -148,7 +148,7 @@ public sealed partial record HtmlConversion
                     return look with { IsItalic = true };
                 case "font-style" when value is "normal" or "initial":
                     return look with { IsItalic = false };
-                case "font-style" when value == "inherit":
+                case "font-style" when value == "inherit" && element is not ("i" or "em"):
                     return look;
                 case "text-decoration" or "text-decoration-line" when value == "line-through":
                     return look with { IsStruck = true };
@@ -166,7 +166,7 @@ public sealed partial record HtmlConversion
                 case "color" when _defaultColours.Contains(colour) || OwnColour().IsMatch(colour):
                 case "background" or "background-color" when _noBackground.Contains(colour):
                 case "font-family" when value.Split(',').All(f => _ownFonts.Contains(f.Trim(' ', '"', '\''))):
-                case "font-size" when value is "1em" or "100%" or "inherit" || (value == "14px" && !_isHeading && !IsHeading(element)):
+                case "font-size" when !IsHeading(element) && (value is "1em" or "100%" or "inherit" || (value == "14px" && !_isHeading)):
                 case "text-align" when value is "left" or "start" or "inherit" or "initial":
 
                 // How a browser lays out, which Markdown leaves to the one who shows it.
@@ -177,9 +177,9 @@ public sealed partial record HtmlConversion
                 case "white-space" or "text-transform" or "float" or "font-variant" or "font-variant-ligatures" or "font-variant-caps" or "font-variant-numeric"
                     or "font-variant-east-asian" or "font-stretch" or "text-decoration" or "text-decoration-line" or "text-decoration-style"
                     or "text-decoration-color" or "text-decoration-thickness" when isUnset:
-                case "display" when value == (_blockNames.Contains(element) ? "block" : "inline"):
+                case "display" when value == DisplayOf(element) || (element == "li" && value == "list-item"):
                 case "max-width" when element == "img" && value == "100%":
-                case "list-style-type" when value == (element == "ol" ? "decimal" : "disc"):
+                case "list-style-type" when element is "ul" or "ol" or "li" && value == ((element == "li" ? _list : element) == "ol" ? "decimal" : "disc"):
 
                 // A Markdown table has lines and widths of its own.
                 case "border" or "border-collapse" or "border-spacing" or "border-style" or "border-width" or "border-color" or "border-top" or "border-right"
@@ -220,6 +220,13 @@ public sealed partial record HtmlConversion
 
             return look;
         }
+
+        // What a browser gives it: a list item or a cell shown as a block is another thing.
+        private static string? DisplayOf(string element) => element switch
+        {
+            "li" or "table" or "thead" or "tbody" or "tr" or "td" or "th" => null,
+            _ => _blockNames.Contains(element) ? "block" : "inline",
+        };
 
         private static bool IsHeading(string element) => element is "h1" or "h2" or "h3" or "h4" or "h5" or "h6" or "th";
 

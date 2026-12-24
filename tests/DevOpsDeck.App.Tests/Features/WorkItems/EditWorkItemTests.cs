@@ -239,6 +239,7 @@ public class EditWorkItemTests
         await Assert.That(note).IsEqualTo(theirs switch
         {
             "title" => null,
+            _ when !typed => "You only turned it into Markdown: that is dropped, and theirs will be used.",
             "html" => "You changed it too, but theirs uses the older formatting: yours stays here to copy and cannot replace it.",
             _ => "You changed it too: saving yours replaces theirs.",
         });

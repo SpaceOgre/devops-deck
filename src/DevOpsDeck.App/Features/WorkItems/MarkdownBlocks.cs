@@ -58,7 +58,7 @@ internal static partial class MarkdownBlocks
 
     /// <summary>
     /// The blocks as one text that is equal when they read the same: the words, their look, links, images and structure. How
-    /// wide a space is, and the look of a space, do not count.
+    /// many ordinary spaces part two words, and the look of any space, do not count.
     /// </summary>
     public static string Shape(IEnumerable<MarkdownBlock> blocks)
     {
@@ -103,14 +103,15 @@ internal static partial class MarkdownBlocks
 
             foreach (var c in PathBreaksExtension.Strip(run.Text))
             {
-                if (char.IsWhiteSpace(c))
+                if (HtmlTree.IsSpace(c))
                 {
                     space = true;
                     continue;
                 }
 
+                // A space that does not break, or of another width, was written on purpose: it counts, only its look does not.
                 shape.Append(space && !atStart ? " " : string.Empty);
-                if (look != own)
+                if (look != own && !char.IsWhiteSpace(c))
                 {
                     shape.Append(own);
                     look = own;

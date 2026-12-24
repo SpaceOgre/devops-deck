@@ -17,6 +17,15 @@ public partial class HtmlConversionTests
     [Arguments("One<br><br>Two", "One\n\nTwo")]
     [Arguments("<div>Åäö &aring;&auml;&ouml; &eacute; 日本 ✅ &amp; so on</div>", "Åäö åäö é 日本 ✅ & so on")]
     [Arguments("<div>  a \n b&nbsp; c </div>", "a b\u00A0 c")]
+    [Arguments("<div>a</div><div>&nbsp;</div><div>b</div>", "a\n\nb")]
+    [Arguments("<div>a</div><div>&nbsp;</div><div>&nbsp;</div><div>b</div>", "a\n\nb")]
+    [Arguments("<div>a</div><div><span>&nbsp;</span></div><div><font color=\"black\">&nbsp; </font></div><div>b</div>", "a\n\nb")]
+    [Arguments("<div>a</div><div> </div><div>b&nbsp;</div>c", "a  \nb\u00A0  \nc")]
+    [Arguments("a<br>&nbsp;<br>b", "a\n\nb")]
+    [Arguments("<div>&nbsp;&nbsp;a</div><p>&nbsp;</p><div>b</div>", "\u00A0\u00A0a\n\nb")]
+    [Arguments("<ul><li>a<div>&nbsp;</div><div>b</div></li></ul>", "- a\n\n  b")]
+    [Arguments("<blockquote><div>a</div><div>&nbsp;</div><div>b</div></blockquote>", "> a\n>\n> b")]
+    [Arguments("<h2>a&nbsp;</h2><b>b&nbsp;</b>c", "## a\u00A0\n\n**b**\u00A0c")]
     // Looks.
     [Arguments("<div><b>Bold </b>and <i>italic</i>, <s>gone</s></div>", "**Bold** and _italic_, ~~gone~~")]
     [Arguments("<div><b>a <i>b</i></b><i> c</i></div>", "**a _b_** _c_")]
@@ -54,6 +63,8 @@ public partial class HtmlConversionTests
         "\\#123 \\!45 \\@someone \\:smile: www\\.a.example.test https\\://a.example.test 10:30 a-b 3.5")]
     [Arguments("<div>a &lt; b &lt;!-- c --&gt; | d $x$ - e. f</div>", "a \\< b \\<\\!-- c --> \\| d \\$x\\$ - e. f")]
     // Azure DevOps's own noise.
+    [Arguments("<ol><li style=\"list-style-type:decimal;display:list-item\">a</li></ol>", "1. a")]
+    [Arguments("<ul><li style=\"list-style-type:disc\"><span style=\"color:var(--text-primary-color, rgba(0, 0, 0, .9))\">a</span></li></ul>", "- a")]
     [Arguments("<div style=\"box-sizing:border-box;margin:0px;color:rgba(0, 0, 0, 0.9);font-family:&quot;Segoe UI&quot;, system-ui;font-size:14px;background-color:rgb(255, 255, 255)\"><span></span>a<span style=\"display:inline !important\">b</span></div>",
         "ab")]
     [Arguments("", "")]
@@ -64,10 +75,14 @@ public partial class HtmlConversionTests
         await Assert.That(string.Join(", ", conversion.Losses)).IsEqualTo(string.Empty);
         await Assert.That(conversion.Markdown).IsEqualTo(markdown);
 
-        // Through the view's parser: the HTML's own words, and the structure the pane showed of it.
-        await Assert.That(Together(Words(markdown))).IsEqualTo(Together(System.Net.WebUtility.HtmlDecode(Tag().Replace(html, "$1"))));
+        // Through the view's parser: the HTML's own lines, and the structure the pane showed of it.
+        await Assert.That(string.Join('|', Lines(markdown).Where(l => l.Length > 0))).IsEqualTo(string.Join('|', BrowserLines(html).Where(l => l.Length > 0)));
         await Assert.That(Kinds(markdown)).IsEqualTo(Kinds(HtmlMarkdown.Translate(html)));
     }
+
+    [Test]
+    public async Task An_empty_list_item_stays_which_the_pane_leaves_out() =>
+        await Assert.That(HtmlConversion.Of("<ul><li>a</li><li>&nbsp;</li><li>b</li></ul>").Markdown).IsEqualTo("- a\n-\n- b");
 
     [Test]
     public async Task Two_lists_after_each_other_stay_two()
@@ -123,6 +138,22 @@ public partial class HtmlConversionTests
     [Arguments("<div>a", "HTML with mistakes in it, such as a tag that is not closed")]
     [Arguments("<b><i>a</b></i>", "HTML with mistakes in it, such as a tag that is not closed")]
     [Arguments("<p>a<ul><li>b</li></ul></p>", "HTML with mistakes in it, such as a tag that is not closed")]
+    [Arguments("<div>x</div><a href=\"https://a.example.test/x\"></a>", "a link without any text")]
+    [Arguments("a <a href=\"https://a.example.test/x\"> </a>b", "a link without any text")]
+    [Arguments("<a href=\"https://a.example.test/x\"><b>&nbsp;</b><br></a>", "a link without any text")]
+    [Arguments("<div><code> </code></div><div>x</div>", "code with nothing but spaces in it")]
+    [Arguments("a<code>&nbsp;</code>b", "code with nothing but spaces in it")]
+    [Arguments("<ol><li style=\"list-style-type:disc\">a</li></ol>", "a list with other numbers or marks")]
+    [Arguments("<ol><li>a<ul><li>b</li></ul></li><li style=\"list-style-type:disc\">c</li></ol>", "a list with other numbers or marks")]
+    [Arguments("<ul><li style=\"list-style-type:decimal\">a</li></ul>", "a list with other numbers or marks")]
+    [Arguments("<div style=\"list-style-type:disc\"><ol><li>a</li></ol></div>", "a list with other numbers or marks")]
+    [Arguments("<ul><li style=\"display:block\">a</li></ul>", "formatting the app does not know (display)")]
+    [Arguments("<span style=\"color:var(--palette-black-alpha-4)\">a</span>", "coloured text")]
+    [Arguments("<span style=\"color:var(--text-primary-color-faint, rgba(0,0,0,.1))\">a</span>", "coloured text")]
+    [Arguments("<b style=\"font-weight:inherit\">a</b>", "text of another weight")]
+    [Arguments("<h1 style=\"font-size:1em\">a</h1>", "text in another size")]
+    [Arguments("<div dir=\"auto\">a</div>", "formatting the app does not know (dir)")]
+    [Arguments("<img src=\"https://a.example.test/a.png\" align=\"left\">", "formatting the app does not know (align)")]
     [Arguments("<div title=\"a>b</div>", "HTML with mistakes in it, such as a tag that is not closed")]
     [Arguments("a &notanentity; b", "HTML with mistakes in it, such as a tag that is not closed")]
     [Arguments("&copy 2026", "HTML with mistakes in it, such as a tag that is not closed")]
@@ -167,10 +198,116 @@ public partial class HtmlConversionTests
         await Assert.That(HtmlConversion.Of(string.Concat(Enumerable.Repeat("<div>Some <b>words</b> here</div>", 2000))).Markdown).IsNotNull();
     }
 
-    [GeneratedRegex("""<img[^>]*alt="([^"]*)"[^>]*>|</?[a-z][^>]*>""")]
-    private static partial Regex Tag();
+    [Test]
+    public async Task Every_mix_of_lines_and_blanks_keeps_its_lines_or_is_refused()
+    {
+        string[] parts =
+        [
+            "a", " ", "&nbsp;", "<br>", "&nbsp;d", "e&nbsp;", "<b>c</b>", "<b>&nbsp;</b>", "<div>b</div>", "<div> </div>", "<div>&nbsp;</div>", "<div><br></div>",
+            "<div><span>&nbsp;</span></div>", "<i>f<br></i>", "<code> </code>", "<a href=\"https://a.example.test\">&nbsp;</a>", "<a href=\"https://a.example.test\">g </a>",
+        ];
+        List<string> wrong = [];
+        var checkedTexts = 0;
+        foreach (var inner in parts.SelectMany(a => parts.SelectMany(b => parts.Select(c => a + b + c))))
+        {
+            var isLoss = inner.Contains("<code>", StringComparison.Ordinal) || inner.Contains("\">&nbsp;</a>", StringComparison.Ordinal);
+            foreach (var html in new[] { inner, $"<ul><li>{inner}</li></ul>", $"<blockquote>{inner}</blockquote>" })
+            {
+                checkedTexts++;
+                var conversion = HtmlConversion.Of(html);
+                if (conversion.Markdown is null != isLoss)
+                {
+                    wrong.Add($"{html}: {string.Join(", ", conversion.Losses)}");
+                }
+                else if (conversion.Markdown is { } markdown && !Lines(markdown).SequenceEqual(BrowserLines(html)))
+                {
+                    wrong.Add($"{html} became {markdown.Replace("\n", "\\n", StringComparison.Ordinal)}");
+                }
+            }
+        }
 
-    private static string Together(string words) => string.Concat(words.Where(c => !char.IsWhiteSpace(c)));
+        await Assert.That(checkedTexts).IsEqualTo(17 * 17 * 17 * 3);
+        await Assert.That(string.Join('\n', wrong.Take(20))).IsEqualTo(string.Empty);
+    }
+
+    [GeneratedRegex("""<img[^>]*alt="([^"]*)"[^>]*>|<(/?[a-z0-9]+)[^>]*>|[^<]+""")]
+    private static partial Regex Token();
+
+    [GeneratedRegex("[ \\t\\r\\n]+")]
+    private static partial Regex OrdinarySpaces();
+
+    // The lines a browser shows, read without the app's own reader; an empty one for one or more empty lines between two.
+    private static List<string> BrowserLines(string html)
+    {
+        List<string> lines = [];
+        var line = string.Empty;
+        var isCode = false;
+        foreach (Match token in Token().Matches(html))
+        {
+            var tag = token.Groups[2].Value;
+            if (tag.Length == 0)
+            {
+                var text = System.Net.WebUtility.HtmlDecode(token.Groups[1].Success ? token.Groups[1].Value : token.Value).Split(isCode ? '\n' : '\0');
+                foreach (var part in text[..^1])
+                {
+                    line += part;
+                    End(isBreak: true);
+                }
+
+                line += text[^1];
+            }
+            else if (tag == "br" || tag.TrimStart('/') is "p" or "div" or "ul" or "ol" or "li" or "blockquote" or "pre" or "hr" or "table" or "thead" or "tbody" or "tr" or "td" or "th" or "h1" or "h2" or "h3")
+            {
+                End(tag == "br");
+                isCode = tag == "pre" || (isCode && tag != "/pre");
+            }
+        }
+
+        End(isBreak: false);
+        return Tidy(lines);
+
+        void End(bool isBreak)
+        {
+            var shown = OrdinarySpaces().Replace(line, " ").Trim(' ');
+            if (shown.Length > 0 || isBreak)
+            {
+                lines.Add(string.IsNullOrWhiteSpace(shown) ? string.Empty : shown);
+            }
+
+            line = string.Empty;
+        }
+    }
+
+    private static List<string> Lines(string markdown)
+    {
+        List<string> lines = [];
+        Add(MarkdownBlocks.Read(markdown));
+        return Tidy(lines);
+
+        void Add(IEnumerable<MarkdownBlock> blocks)
+        {
+            foreach (var block in blocks)
+            {
+                lines.Add(string.Empty);
+                lines.AddRange((string.Concat(block.Runs.Select(r => PathBreaksExtension.Strip(r.Text))) + block.Code).Split('\n').Select(l => OrdinarySpaces().Replace(l, " ").Trim(' ')));
+                foreach (var part in block.Parts)
+                {
+                    Add(part);
+                }
+            }
+        }
+    }
+
+    private static List<string> Tidy(List<string> lines)
+    {
+        List<string> tidy = [];
+        foreach (var line in lines.Where(l => l.Length > 0 || (tidy.Count > 0 && tidy[^1].Length > 0)))
+        {
+            tidy.Add(line);
+        }
+
+        return tidy is [.., ""] ? tidy[..^1] : tidy;
+    }
 
     private static string Words(string markdown) => string.Join(' ', Texts(MarkdownBlocks.Read(markdown)).SelectMany(t => t.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)));
 

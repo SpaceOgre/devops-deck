@@ -314,10 +314,7 @@ public sealed partial class EditWorkItemForm : ActionForm
             var isBoth = mine.Contains(row.Field);
             row.WasMine |= isBoth;
             row.UseTheirs = isBoth ? row.UseTheirs ?? new RelayCommand(() => UseTheirs(row.Field)) : null;
-            row.Note = isBoth
-                ? string.Equals(row.Field, WorkItem.TagsField, StringComparison.OrdinalIgnoreCase) ? "You changed it too: your tags are added to and removed from theirs."
-                    : Changes.CanReplace(_theirs!, row.Field) ? "You changed it too: saving yours replaces theirs."
-                    : "You changed it too, but theirs uses the older formatting: yours stays here to copy and cannot replace it."
+            row.Note = isBoth ? Changes.NoteOver(_theirs!, row.Field)
                 : _taken.Contains(row.Field) ? "The form has theirs now."
                 : row.WasMine ? "You put it back as it was: theirs will be used." : null;
         }

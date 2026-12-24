@@ -76,11 +76,15 @@ public sealed record EditedChanges(string? Title = null, string? State = null, S
         return ConvertedFrom.TryGetValue(field, out var html) && item.KindOf(field) == EditTextKind.Html && html == item.TextOf(field);
     }
 
-    /// <summary>Whether what is typed in <paramref name="field"/> can be saved over what <paramref name="theirs"/> has there.</summary>
-    public bool CanReplace(EditedItem theirs, string field)
+    /// <summary>What becomes of the change of <paramref name="field"/> when it is put on <paramref name="theirs"/>, who changed it too.</summary>
+    public string NoteOver(EditedItem theirs, string field)
     {
         ArgumentNullException.ThrowIfNull(theirs);
-        return !Texts.ContainsKey(field) || theirs.TakesText(field) || IsConverted(theirs, field);
+        return string.Equals(field, WorkItem.TagsField, StringComparison.OrdinalIgnoreCase) ? "You changed it too: your tags are added to and removed from theirs."
+            : !Texts.TryGetValue(field, out var text) || IsConverted(theirs, field) ? "You changed it too: saving yours replaces theirs."
+            : IsOnlyConverted(field, text) ? "You only turned it into Markdown: that is dropped, and theirs will be used."
+            : theirs.TakesText(field) ? "You changed it too: saving yours replaces theirs."
+            : "You changed it too, but theirs uses the older formatting: yours stays here to copy and cannot replace it.";
     }
 
     /// <summary>Whether a text is a conversion's result with not a word typed in it.</summary>

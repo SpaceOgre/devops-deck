@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using System.Text.RegularExpressions;
 using DevOpsDeck.App.Shared.Design.Markdown;
 
@@ -40,6 +41,11 @@ public sealed partial record HtmlConversion(string? Markdown, IReadOnlyList<stri
             return new(null, reader.Losses);
         }
 
+        if (!string.Equals(Contents(tree), Contents(blocks), StringComparison.Ordinal))
+        {
+            return new(null, [Layout]);
+        }
+
         var shape = MarkdownBlocks.Shape(blocks);
         foreach (var italic in "_*")
         {
@@ -76,6 +82,9 @@ public sealed partial record HtmlConversion(string? Markdown, IReadOnlyList<stri
 
         // Inside a heading, whose own size and weight the text has.
         private bool _isHeading;
+
+        // The list whose items are read now: an item's own mark is compared with it.
+        private string _list = string.Empty;
 
         public List<string> Losses { get; } = [];
 
@@ -120,11 +129,25 @@ public sealed partial record HtmlConversion(string? Markdown, IReadOnlyList<stri
                     TakeAll(node, look, flow);
                     flow.EndParagraph();
                     return;
-                case "span" or "font" or "b" or "strong" or "i" or "em" or "s" or "strike" or "del" or "a":
+                case "span" or "font" or "b" or "strong" or "i" or "em" or "s" or "strike" or "del":
+                    TakeAll(node, look, flow);
+                    return;
+                case "a":
+                    if (!HasContent(node))
+                    {
+                        Lose("a link without any text");
+                    }
+
                     TakeAll(node, look, flow);
                     return;
                 case "code":
-                    flow.Add(look with { Text = CodeOf(node, isBlock: false), IsCode = true });
+                    var inline = CodeOf(node, isBlock: false);
+                    if (inline.Length > 0 && string.IsNullOrWhiteSpace(inline))
+                    {
+                        Lose("code with nothing but spaces in it");
+                    }
+
+                    flow.Add(look with { Text = inline, IsCode = true });
                     return;
                 case "img":
                     flow.Add(look with { Text = node.Attributes.GetValueOrDefault("alt") ?? string.Empty, Image = ImageOf(node) });
@@ -206,6 +229,8 @@ public sealed partial record HtmlConversion(string? Markdown, IReadOnlyList<stri
 
         private static bool HasBlock(HtmlTree node) => _blockNames.Contains(node.Name) || node.Children.Any(HasBlock);
 
+        private static bool HasContent(HtmlTree node) => node.Name == "img" || !string.IsNullOrWhiteSpace(node.Text) || node.Children.Any(HasContent);
+
         // The text of something that has one line in Markdown: a heading, a table's cell.
         private IReadOnlyList<TextRun> OneLine(HtmlTree node, TextRun look, string otherwise)
         {
@@ -229,6 +254,7 @@ public sealed partial record HtmlConversion(string? Markdown, IReadOnlyList<stri
             List<List<MarkdownBlock>> items = [];
             foreach (var child in list.Children.Where(c => !c.IsBlankText))
             {
+                _list = list.Name;
                 if (child.Name == "li")
                 {
                     items.Add([.. Blocks(child, Look(child, look))]);
@@ -381,11 +407,12 @@ public sealed partial record HtmlConversion(string? Markdown, IReadOnlyList<stri
         private void LoseUnknown(string name) => Lose($"formatting the app does not know ({name})");
     }
 
-    // Lines and paragraphs as a browser breaks them: a div and a br end a line, a p and an empty line end the paragraph.
+    // Lines and paragraphs as a browser breaks them: a div and a br end a line, a p and an empty line end the paragraph. A line
+    // of nothing but no-break spaces is an empty line too, as editors write one; no run ever moves to another line.
     private sealed class Flow
     {
         private readonly List<TextRun> _runs = [];
-        private bool _hasWords;
+        private readonly List<TextRun> _line = [];
 
         public List<MarkdownBlock> Blocks { get; } = [];
 
@@ -398,18 +425,13 @@ public sealed partial record HtmlConversion(string? Markdown, IReadOnlyList<stri
 
             if (run.Text.Length > 0 || run.Image is not null)
             {
-                _runs.Add(run);
-                _hasWords |= run.Image is not null || !string.IsNullOrWhiteSpace(run.Text);
+                _line.Add(run);
             }
         }
 
         public void Break()
         {
-            if (_hasWords)
-            {
-                EndLine();
-            }
-            else
+            if (!TakeLine())
             {
                 EndParagraph();
             }
@@ -417,30 +439,107 @@ public sealed partial record HtmlConversion(string? Markdown, IReadOnlyList<stri
 
         public void EndLine()
         {
-            if (_hasWords)
+            var isEmptyLine = _line.Any(r => !r.Text.All(HtmlTree.IsSpace));
+            if (!TakeLine() && isEmptyLine)
             {
-                _runs.Add(TextRun.Break);
-                _hasWords = false;
+                EndParagraph();
             }
         }
 
         public void EndParagraph()
         {
-            while (_runs.Count > 0 && (_runs[^1].IsBreak || (_runs[^1].Image is null && string.IsNullOrWhiteSpace(_runs[^1].Text))))
-            {
-                _runs.RemoveAt(_runs.Count - 1);
-            }
-
+            TakeLine();
             if (_runs.Count > 0)
             {
-                Blocks.Add(new(MarkdownBlockKind.Paragraph) { Runs = [.. _runs] });
+                // The last line's break ends nothing.
+                Blocks.Add(new(MarkdownBlockKind.Paragraph) { Runs = [.. _runs.SkipLast(1)] });
             }
 
             _runs.Clear();
-            _hasWords = false;
+        }
+
+        // Whether the line had anything to read; its spaces go with it when not.
+        private bool TakeLine()
+        {
+            var hasWords = _line.Any(r => r.Image is not null || !string.IsNullOrWhiteSpace(r.Text));
+            if (hasWords)
+            {
+                _runs.AddRange(_line);
+                _runs.Add(TextRun.Break);
+            }
+
+            _line.Clear();
+            return hasWords;
+        }
+    }
+
+    // What there is to read, in order, with the link each part leads by and the images: nothing of it may go on the way to blocks.
+    private static string Contents(HtmlTree tree)
+    {
+        var contents = new ContentText();
+        Walk(tree, null);
+        return contents.ToString();
+
+        void Walk(HtmlTree node, string? link)
+        {
+            link = node.Name == "a" ? node.Attributes.GetValueOrDefault("href")?.Trim() : link;
+            contents.Add(node.Text, link, node.Name == "img" ? node.Attributes.GetValueOrDefault("src")?.Trim() : null);
+            foreach (var child in node.Children)
+            {
+                Walk(child, link);
+            }
+        }
+    }
+
+    private static string Contents(IEnumerable<MarkdownBlock> blocks)
+    {
+        var contents = new ContentText();
+        Walk(blocks);
+        return contents.ToString();
+
+        void Walk(IEnumerable<MarkdownBlock> some)
+        {
+            foreach (var block in some)
+            {
+                foreach (var run in block.Runs)
+                {
+                    contents.Add(run.Image is null ? run.Text : string.Empty, run.Link, run.Image);
+                }
+
+                contents.Add(block.Code, null, null);
+                foreach (var part in block.Parts)
+                {
+                    Walk(part);
+                }
+            }
         }
     }
 
     [GeneratedRegex(@"[ \t\r\n\f]+", RegexOptions.CultureInvariant)]
     private static partial Regex Spaces();
+
+    private sealed class ContentText
+    {
+        private readonly StringBuilder _text = new();
+        private string? _link;
+
+        public void Add(string text, string? link, string? image)
+        {
+            var words = string.Concat(text.Where(c => !char.IsWhiteSpace(c)));
+            if (words.Length == 0 && image is null)
+            {
+                return;
+            }
+
+            if (link != _link)
+            {
+                _text.Append('\u0001').Append(link).Append('\u0002');
+                _link = link;
+            }
+
+            _text.Append(words).Append(image is null ? string.Empty : $"\u0003{image}\u0002");
+        }
+
+        public override string ToString() => _text.ToString();
+    }
 }
