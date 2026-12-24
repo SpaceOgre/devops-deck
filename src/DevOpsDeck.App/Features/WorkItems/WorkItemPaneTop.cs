@@ -112,8 +112,8 @@ public sealed partial class WorkItemPaneTop : ObservableObject, IDisposable
         MenuEntry.For(_pane.OpenAction),
     ];
 
-    /// <summary>Under the row: that another project's item is read-only here, or why the state cannot change.</summary>
-    public string? Reason => _pane.OtherProjectNote ?? _pane.StateUnavailableReason;
+    /// <summary>Under the row: that another project's item is read-only here, that Edit is reading it, or why the state cannot change.</summary>
+    public string? Reason => _pane.OtherProjectNote ?? _pane.Editing.Preparing ?? _pane.StateUnavailableReason;
 
     /// <summary>What needs attention first: the item's fields say it is somewhere the live check does not find it. Else null.</summary>
     public PaneAttention? Attention => _pane.Environments.Disagreements is { Count: > 0 } all

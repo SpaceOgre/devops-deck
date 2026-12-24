@@ -54,7 +54,7 @@
                 ToolTip.Tip="{Binding AddToolTip}" ToolTip.ShowOnDisabled="True">
             <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}">
                 <TextBlock Text="+ Tag" VerticalAlignment="Center" />
-                <c:KeyHint Keys="Shift+T" />
+                <c:KeyHint Keys="Shift+T" IsVisible="{Binding HasShortcut}" />
             </StackPanel>
         </Button>
 
@@ -95,7 +95,7 @@
                         <Button Classes="ghost" Focusable="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
                                 Command="{Binding ChooseCreateCommand}">
                             <DockPanel HorizontalSpacing="{StaticResource Space.2}">
-                                <TextBlock Classes="small muted" Text="asks first" DockPanel.Dock="Right" VerticalAlignment="Center" />
+                                <TextBlock Classes="small muted" Text="{Binding CreateNote}" DockPanel.Dock="Right" VerticalAlignment="Center" />
                                 <TextBlock Text="{Binding CreateText}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                             </DockPanel>
                         </Button>

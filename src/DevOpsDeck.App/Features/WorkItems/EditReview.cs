@@ -1,0 +1,73 @@
+using DevOpsDeck.App.Features.Sprints;
+using DevOpsDeck.App.Shared.Lists;
+
+namespace DevOpsDeck.App.Features.WorkItems;
+
+/// <summary>The Edit form's review: each changed field, old to new; a long text by its lines.</summary>
+internal static class EditReview
+{
+    /// <param name="item">The item as it was read.</param>
+    /// <param name="changes">What is changed on it.</param>
+    /// <param name="categoryOf">What a state of its type counts as.</param>
+    /// <param name="parentNow">The parent it has.</param>
+    /// <param name="texts">The form's long texts, for their names and order.</param>
+    public static IReadOnlyList<EditReviewRow> Of(
+        EditedItem item, EditedChanges changes, Func<string, WorkItemStateCategory> categoryOf, StoryParent parentNow, IEnumerable<EditedText> texts)
+    {
+        List<EditReviewRow> rows = [];
+        if (changes.Title is { } title)
+        {
+            rows.Add(new("Title", item.Title, title.Trim()));
+        }
+
+        if (changes.Assignee is { } person)
+        {
+            rows.Add(new("Assigned to", item.Assignee?.Name ?? EditedChanges.Nobody.Name, person.Name));
+        }
+
+        if (changes.State is { } state)
+        {
+            rows.Add(new("State", item.State, state)
+            {
+                Note = categoryOf(state) switch
+                {
+                    WorkItemStateCategory.Completed => $"{state} is a completed state: the item counts as done.",
+                    WorkItemStateCategory.Removed => $"{state} takes the item off the backlog and the boards.",
+                    WorkItemStateCategory.Unknown => $"The app does not know whether {state} is an open or a closed state.",
+                    _ => null,
+                },
+            });
+        }
+
+        if (changes.Parent is { } parent)
+        {
+            rows.Add(new("Parent", parentNow.ToString(), parent.ToString()));
+        }
+
+        if (changes.HasTags)
+        {
+            var tags = changes.TagsOn(item);
+            rows.Add(new("Tags", item.Tags.Count == 0 ? "None" : string.Join(", ", item.Tags), tags.Count == 0 ? "None" : string.Join(", ", tags))
+            {
+                Note = changes.NewTags.Length == 0 ? null
+                    : $"{WordText.Join([.. changes.NewTags.Select(t => $"“{t}”")])} {(changes.NewTags.Length == 1 ? "is a new tag" : "are new tags")}, created for the whole project.",
+            });
+        }
+
+        foreach (var text in texts)
+        {
+            if (changes.Texts.TryGetValue(text.Field, out var after))
+            {
+                var lines = TextChanges.Between(item.TypedTextOf(text.Field), string.IsNullOrWhiteSpace(after) ? string.Empty : after);
+                rows.Add(new(text.Name, string.Empty, lines.Summary, lines.Lines)
+                {
+                    Note = string.IsNullOrWhiteSpace(after) ? "The text is emptied."
+                        : item.KindOf(text.Field) == EditTextKind.Empty ? "It is saved as Markdown."
+                        : null,
+                });
+            }
+        }
+
+        return rows;
+    }
+}

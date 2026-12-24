@@ -8,7 +8,8 @@ namespace DevOpsDeck.App.Shared.Connection;
 
 /// <summary>The "Replace the token" dialog while it is open (<see cref="Current"/>); the window draws it.</summary>
 public sealed partial class ReplaceTokenPrompt(
-    ConnectionService connection, ActionPipeline actions, Func<Uri, Task<bool>> openLink, Func<string, Task> clearPictures) : ObservableObject
+    ConnectionService connection, ActionPipeline actions, Func<Uri, Task<bool>> openLink, Func<string, Task> clearPictures,
+    IReadOnlyList<IUnsentDraft> drafts) : ObservableObject
 {
     /// <summary>The dialog shown, or null.</summary>
     [ObservableProperty]
@@ -25,7 +26,7 @@ public sealed partial class ReplaceTokenPrompt(
             return false;
         }
 
-        using var dialog = new ReplaceTokenViewModel(connection, current, actions, openLink, clearPictures);
+        using var dialog = new ReplaceTokenViewModel(connection, current, actions, openLink, clearPictures, drafts);
         Current = dialog;
         try
         {
@@ -53,18 +54,21 @@ public sealed partial class ReplaceTokenViewModel : ObservableObject, IDisposabl
     private readonly ActiveConnection _current;
     private readonly ActionPipeline _actions;
     private readonly Func<string, Task> _clearPictures;
+    private readonly IReadOnlyList<IUnsentDraft> _drafts;
     private readonly TaskCompletionSource<bool> _completed = new();
     private readonly CancellationTokenSource _closed = new();
     private (Guid Id, string Name)? _otherPerson;
     private bool _saving;
 
     public ReplaceTokenViewModel(
-        ConnectionService connection, ActiveConnection current, ActionPipeline actions, Func<Uri, Task<bool>> openLink, Func<string, Task> clearPictures)
+        ConnectionService connection, ActiveConnection current, ActionPipeline actions, Func<Uri, Task<bool>> openLink, Func<string, Task> clearPictures,
+        IReadOnlyList<IUnsentDraft> drafts)
     {
         _connection = connection ?? throw new ArgumentNullException(nameof(connection));
         _current = current ?? throw new ArgumentNullException(nameof(current));
         _actions = actions ?? throw new ArgumentNullException(nameof(actions));
         _clearPictures = clearPictures ?? throw new ArgumentNullException(nameof(clearPictures));
+        _drafts = drafts ?? throw new ArgumentNullException(nameof(drafts));
         Guide = new TokenGuide(() => _current.Organization, actions, openLink);
     }
 
@@ -134,7 +138,8 @@ public sealed partial class ReplaceTokenViewModel : ObservableObject, IDisposabl
             {
                 _otherPerson = (me.Id, name);
                 OtherPerson = $"This is {name}'s token, and you are signed in as {_connection.SignedInAs ?? "someone else"}. "
-                    + $"With it the app works as {name}: the stored lists are removed and read again, and pipeline runs you hid show again.";
+                    + $"With it the app works as {name}: the stored lists are removed and read again, and pipeline runs you hid show again."
+                    + (TypedHere() is { Any: true } typed ? $" Your {typed.Noun} {typed.Is} dropped ({typed.Unsent}); Cancel keeps {typed.It}." : string.Empty);
                 return;
             }
 
@@ -177,6 +182,9 @@ public sealed partial class ReplaceTokenViewModel : ObservableObject, IDisposabl
         (_otherPerson, OtherPerson) = (null, null);
     }
 
+    // What the person signed in now typed and did not send: never the next person's.
+    private UnsentDrafts TypedHere() => UnsentDrafts.Of(_drafts.Where(d => d.IsPersonal));
+
     private bool CanCheck() => !IsChecking && !string.IsNullOrWhiteSpace(Token);
 
     private async Task SaveAsync(string token, Guid userId, string name, bool isOtherPerson)
@@ -194,6 +202,12 @@ public sealed partial class ReplaceTokenViewModel : ObservableObject, IDisposabl
             await _connection.SaveAsync(
                 _current.Organization, token, _current.Project, _current.ProjectId, _current.Team, _current.TeamId,
                 name, userId, _current.Profile, _connection.ProfileDocument);
+            if (isOtherPerson)
+            {
+                // Only now: a save that failed leaves them.
+                TypedHere().Discard();
+            }
+
             if (isOtherPerson && !await ClearListsAsync())
             {
                 _actions.ReportFailure($"The token is replaced and you are signed in as {name}, but the stored lists could not be removed. Clear stored lists tries again.");

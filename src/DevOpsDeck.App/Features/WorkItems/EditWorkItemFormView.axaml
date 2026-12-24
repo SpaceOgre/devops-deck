@@ -1,0 +1,227 @@
+<!--
+  The Edit dialog's content, drawn inside the confirm dialog (ConfirmDialog.Form): the title, then who, state and parent in a
+  row, the tags, and each long text the item's type has, with Write and Preview. A text that cannot be changed here shows as it
+  reads, with why. Someone else's change comes first, above the fields. Then the review: each changed field, old to new.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:design="using:DevOpsDeck.App.Shared.Design"
+             xmlns:sp="using:DevOpsDeck.App.Features.Sprints"
+             xmlns:tags="using:DevOpsDeck.App.Shared.Tags"
+             xmlns:wi="using:DevOpsDeck.App.Features.WorkItems"
+             x:Class="DevOpsDeck.App.Features.WorkItems.EditWorkItemFormView"
+             x:DataType="wi:EditWorkItemForm">
+    <UserControl.Resources>
+        <!-- One changed field, in the review and in someone else's change: its name, old to new, and a long text's lines. -->
+        <DataTemplate x:Key="ChangeTemplate" x:DataType="wi:EditReviewRow">
+            <Grid ColumnSpacing="{StaticResource Space.3}" RowDefinitions="Auto,Auto,Auto">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" SharedSizeGroup="Name" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Classes="small secondary" Text="{Binding Name}" Classes.beside="{Binding HasLines}" />
+                <WrapPanel Grid.Column="1">
+                    <SelectableTextBlock Classes="small" Text="{Binding Change}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                    <Button Classes="ghost link" Content="{Binding ToggleText}" Command="{Binding ToggleCommand}" IsVisible="{Binding HasLines}"
+                            AutomationProperties.Name="{Binding ToggleName}" />
+                </WrapPanel>
+                <Button Grid.Column="2" Content="Use theirs" Command="{Binding UseTheirs}" IsVisible="{Binding IsBoth}" VerticalAlignment="Top"
+                        AutomationProperties.Name="{Binding UseTheirsName}" />
+                <TextBlock Grid.Row="1" Grid.Column="1" Classes="small muted" Text="{Binding Note}" TextWrapping="Wrap"
+                           IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                <ScrollViewer Grid.Row="2" Grid.ColumnSpan="3" MaxHeight="{StaticResource Size.MessageBox.Max}" IsVisible="{Binding IsOpen}"
+                              HorizontalScrollBarVisibility="Disabled">
+                    <ItemsControl ItemsSource="{Binding ShownLines}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="wi:ChangedLine">
+                                <Border Classes="line" Classes.added="{Binding IsAdded}" AutomationProperties.Name="{Binding AccessibleName}">
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.2}">
+                                        <TextBlock Classes="small mono" Text="{Binding Mark}" />
+                                        <SelectableTextBlock Grid.Column="1" Classes="small mono" Text="{Binding Shown}" TextWrapping="Wrap" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </Grid>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Panel>
+        <StackPanel Spacing="{StaticResource Space.3}" IsVisible="{Binding IsChoosing}">
+            <c:AttentionBox Status="Waiting" Title="{Binding ConflictTitle}" Detail="{Binding ConflictDetail}">
+                <Button Content="{Binding ShowTheirsText}" Command="{Binding ToggleTheirsCommand}" IsVisible="{Binding HasTheirChanges}" />
+            </c:AttentionBox>
+            <Border Classes="box" IsVisible="{Binding IsShowingTheirs}">
+                <ItemsControl Grid.IsSharedSizeScope="True" ItemsSource="{Binding TheirChanges}" ItemTemplate="{StaticResource ChangeTemplate}"
+                              AutomationProperties.Name="Their change">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Spacing="{StaticResource Space.2}" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                </ItemsControl>
+            </Border>
+            <Button Classes="primary" HorizontalAlignment="Left" Content="Put my changes on the new version" Command="{Binding KeepMineCommand}"
+                    IsVisible="{Binding CanKeepMine}" />
+
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.2}" IsVisible="{Binding WasKept}">
+                <TextBlock Classes="small muted" Text="What you typed before is back." VerticalAlignment="Center" TextWrapping="Wrap" />
+                <Button Grid.Column="1" Classes="ghost" Content="Start over" Command="{Binding StartOverCommand}" />
+            </Grid>
+
+            <StackPanel Spacing="{StaticResource Space.1}">
+                <TextBlock Classes="small secondary" Text="Title" />
+                <TextBox x:Name="TitleBox" Text="{Binding TitleText, Mode=TwoWay}" AutomationProperties.Name="Title" />
+                <TextBlock Classes="small error" Text="{Binding TitleError}" IsVisible="{Binding TitleError, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            </StackPanel>
+
+            <UniformGrid Rows="1" ColumnSpacing="{StaticResource Space.2}">
+                <StackPanel Spacing="{StaticResource Space.1}">
+                    <TextBlock Classes="small secondary" Text="Assigned to" />
+                    <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding People}" SelectedItem="{Binding Assignee}"
+                              AutomationProperties.Name="Assigned to">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="sp:StoryPerson">
+                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <TextBlock Classes="small error" Text="{Binding AssigneeError}" IsVisible="{Binding AssigneeError, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                </StackPanel>
+                <StackPanel Spacing="{StaticResource Space.1}">
+                    <TextBlock Classes="small secondary" Text="State" />
+                    <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding States}" SelectedItem="{Binding ItemState}"
+                              AutomationProperties.Name="State">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="wi:WorkItemState">
+                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <TextBlock Classes="small error" Text="{Binding StateError}" IsVisible="{Binding StateError, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                </StackPanel>
+                <StackPanel Spacing="{StaticResource Space.1}">
+                    <TextBlock Classes="small secondary" Text="Parent" />
+                    <c:SearchPicker ItemsSource="{Binding Parents.Matches}" SearchText="{Binding Parents.Query}" SelectedItem="{Binding Parent}"
+                                    IsEnabled="{Binding CanChooseParent}" PlaceholderText="None" AutomationProperties.Name="Parent" />
+                    <TextBlock Classes="small error" Text="{Binding ParentError}" IsVisible="{Binding ParentError, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                </StackPanel>
+            </UniformGrid>
+            <TextBlock Classes="small muted" Text="{Binding StatesNote}" TextWrapping="Wrap"
+                       IsVisible="{Binding StatesNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <TextBlock Classes="small muted" Text="{Binding ParentNote}" TextWrapping="Wrap"
+                       IsVisible="{Binding ParentNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+            <StackPanel Spacing="{StaticResource Space.1}">
+                <TextBlock Classes="small secondary" Text="Tags" />
+                <tags:TagEditorView DataContext="{Binding Tags}" />
+                <TextBlock Classes="small error" Text="{Binding TagsError}" IsVisible="{Binding TagsError, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            </StackPanel>
+
+            <ItemsControl x:Name="TextList" ItemsSource="{Binding Texts}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <StackPanel Spacing="{StaticResource Space.3}" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="wi:EditedText">
+                        <StackPanel Spacing="{StaticResource Space.1}">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.2}">
+                                <TextBlock Classes="small secondary" Text="{Binding Name}" VerticalAlignment="Bottom" TextTrimming="CharacterEllipsis" />
+                                <c:TabBar Grid.Column="1" IsVisible="{Binding CanType}">
+                                    <c:TabBarItem Title="Write" Shortcut="Ctrl+Shift+P" IsSelected="{Binding IsWriting, Mode=OneWay}"
+                                                  Command="{Binding ShowWriteCommand}" />
+                                    <c:TabBarItem Title="Preview" Shortcut="Ctrl+Shift+P" IsSelected="{Binding IsPreviewing, Mode=OneWay}"
+                                                  Command="{Binding ShowPreviewCommand}" />
+                                </c:TabBar>
+                            </Grid>
+                            <TextBox Classes="multiline" Text="{Binding Text, Mode=TwoWay}" IsVisible="{Binding IsWriting}"
+                                     AutomationProperties.Name="{Binding Name}" PlaceholderText="Markdown, with Write and Preview" />
+                            <Border Classes="box limited" IsVisible="{Binding PreviewText, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                                    <c:MarkdownView Markdown="{Binding PreviewText}" Mentions="{Binding $parent[UserControl].((wi:EditWorkItemForm)DataContext).Mentions}" />
+                                </ScrollViewer>
+                            </Border>
+
+                            <!-- Typed before the text stopped being editable here: only to be copied, then dropped. -->
+                            <StackPanel Spacing="{StaticResource Space.1}" IsVisible="{Binding IsStranded}">
+                                <TextBlock Classes="small error" Text="Your text cannot be saved here any more. Copy it, then drop it." />
+                                <TextBox Classes="multiline" Text="{Binding Text, Mode=OneWay}" IsReadOnly="True" AutomationProperties.Name="Your text" />
+                                <Button HorizontalAlignment="Left" Content="Drop my text" Command="{Binding DropCommand}" />
+                            </StackPanel>
+
+                            <Border Classes="box limited" IsVisible="{Binding !CanType}">
+                                <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                                    <Panel>
+                                        <c:MarkdownView Markdown="{Binding ReadOnly.Markdown, FallbackValue={x:Null}}" IsVisible="{Binding !ReadOnly.IsPlain, FallbackValue=False}"
+                                                        Mentions="{Binding $parent[UserControl].((wi:EditWorkItemForm)DataContext).Mentions}" />
+                                        <SelectableTextBlock Text="{Binding ReadOnly.PlainText, FallbackValue={x:Null}}" TextWrapping="Wrap"
+                                                             IsVisible="{Binding ReadOnly.IsPlain, FallbackValue=False}" />
+                                    </Panel>
+                                </ScrollViewer>
+                            </Border>
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.2}">
+                                <TextBlock Classes="small muted" Text="{Binding Note}" TextWrapping="Wrap" VerticalAlignment="Center"
+                                           IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                <Button Grid.Column="1" Content="Open in browser" IsVisible="{Binding !CanType}" VerticalAlignment="Top"
+                                        Command="{Binding $parent[UserControl].((wi:EditWorkItemForm)DataContext).OpenInBrowserCommand}" />
+                            </Grid>
+                            <TextBlock Classes="small error" Text="{Binding Error}" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Classes="small error" Text="{Binding BrowserNote}" IsVisible="{Binding BrowserNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        </StackPanel>
+
+        <Border Classes="box" IsVisible="{Binding IsReviewing}">
+            <ItemsControl Grid.IsSharedSizeScope="True" ItemsSource="{Binding ReviewRows}" ItemTemplate="{StaticResource ChangeTemplate}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <StackPanel Spacing="{StaticResource Space.3}" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+            </ItemsControl>
+        </Border>
+    </Panel>
+
+    <UserControl.Styles>
+        <Style Selector="TextBox.multiline">
+            <Setter Property="AcceptsReturn" Value="True" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="VerticalContentAlignment" Value="Top" />
+            <Setter Property="MinHeight" Value="{StaticResource Size.MessageBox.Min}" />
+            <Setter Property="MaxHeight" Value="{StaticResource Size.MessageBox.Max}" />
+        </Style>
+        <Style Selector="Border.box">
+            <Setter Property="Background" Value="{DynamicResource Surface.App}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Border.Subtle}" />
+            <Setter Property="BorderThickness" Value="{StaticResource Edge.All}" />
+            <Setter Property="CornerRadius" Value="{StaticResource Radius.Medium}" />
+            <Setter Property="Padding" Value="{StaticResource Inset.3}" />
+        </Style>
+        <Style Selector="Border.limited">
+            <Setter Property="MaxHeight" Value="{StaticResource Size.MessageBox.Max}" />
+        </Style>
+        <Style Selector="Border.line">
+            <Setter Property="Background" Value="{DynamicResource Diff.Removed.Line}" />
+            <Setter Property="Padding" Value="{StaticResource Inset.Chip}" />
+        </Style>
+        <Style Selector="Border.line.added">
+            <Setter Property="Background" Value="{DynamicResource Diff.Added.Line}" />
+        </Style>
+        <!-- A field's name on the line of its Show button. -->
+        <Style Selector="TextBlock.beside">
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="TextBlock.error">
+            <Setter Property="Foreground" Value="{DynamicResource Status.Failed.Foreground}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+    </UserControl.Styles>
+</UserControl>

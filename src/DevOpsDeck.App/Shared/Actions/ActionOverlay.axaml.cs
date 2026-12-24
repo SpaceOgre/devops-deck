@@ -69,9 +69,36 @@ public partial class ActionOverlay : UserControl
     {
         base.OnDataContextChanged(e);
         _pipeline?.PropertyChanged -= OnPipelineChanged;
+        _pipeline?.ViewTakesEscape = null;
         _pipeline = DataContext as ActionPipeline;
         _pipeline?.PropertyChanged += OnPipelineChanged;
+        _pipeline?.ViewTakesEscape = () => _mentions.IsComposing() || CloseOpenList();
         _mentions.SetPipeline(_pipeline);
+    }
+
+    // Esc is the window's key binding, which runs before the field with the list has the key.
+    private bool CloseOpenList()
+    {
+        foreach (var control in Dialog.GetVisualDescendants())
+        {
+            switch (control)
+            {
+                case ComboBox { IsDropDownOpen: true } box:
+                    box.IsDropDownOpen = false;
+                    return true;
+                case SearchPicker { IsDropDownOpen: true } picker:
+                    picker.IsDropDownOpen = false;
+                    return true;
+                case ComboField { IsDropDownOpen: true } field:
+                    field.IsDropDownOpen = false;
+                    return true;
+                case CheckListPicker { IsDropDownOpen: true } list:
+                    list.IsDropDownOpen = false;
+                    return true;
+            }
+        }
+
+        return false;
     }
 
     private void OnPipelineChanged(object? sender, PropertyChangedEventArgs e)

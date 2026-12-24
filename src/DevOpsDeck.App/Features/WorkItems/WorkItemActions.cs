@@ -46,6 +46,9 @@ public static class WorkItemActions
     /// <summary>N: a new comment in the work item's discussion (shows the Discussion tab first).</summary>
     public static ActionDescriptor NewComment { get; } = new("new-comment", "Work item: comment", "Comment", "N") { Icon = "Icon.CommentAdd", Main = 3 };
 
+    /// <summary>Shift+E: the item's fields and texts in one form, saved together after a review.</summary>
+    public static ActionDescriptor Edit { get; } = new("edit", "Work item: edit…", "Edit…", "Shift+E") { ToolTipLabel = "Edit", Icon = "Icon.Draft" };
+
     public static ActionDescriptor CopyId { get; } = CopyActions.Id("Work item", "the work item's id");
 
     public static ActionDescriptor CopyLink { get; } = CopyActions.Link("Work item", "the work item's");

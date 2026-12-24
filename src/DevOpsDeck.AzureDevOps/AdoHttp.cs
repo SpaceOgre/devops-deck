@@ -289,17 +289,37 @@ public sealed class AdoHttp
     /// A JSON Patch POST that must not reach the server twice (a create): a 503 with <c>Retry-After</c> is not sent again,
     /// since it may have been processed. A 429 still is: it was not.
     /// </summary>
-    public async Task<TResult> PostJsonPatchOnceAsync<TResult>(
+    public Task<TResult> PostJsonPatchOnceAsync<TResult>(
         string path,
         IReadOnlyList<JsonPatchOperation> operations,
         JsonTypeInfo<TResult> resultType,
         AdoQuery? query = null,
         string? apiVersion = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        JsonPatchOnceAsync(HttpMethod.Post, path, operations, resultType, query, apiVersion, cancellationToken);
+
+    /// <summary>A JSON Patch PATCH that must not reach the server twice (an edit), as <see cref="PostJsonPatchOnceAsync"/>.</summary>
+    public Task<TResult> PatchJsonPatchOnceAsync<TResult>(
+        string path,
+        IReadOnlyList<JsonPatchOperation> operations,
+        JsonTypeInfo<TResult> resultType,
+        AdoQuery? query = null,
+        string? apiVersion = null,
+        CancellationToken cancellationToken = default) =>
+        JsonPatchOnceAsync(HttpMethod.Patch, path, operations, resultType, query, apiVersion, cancellationToken);
+
+    private async Task<TResult> JsonPatchOnceAsync<TResult>(
+        HttpMethod method,
+        string path,
+        IReadOnlyList<JsonPatchOperation> operations,
+        JsonTypeInfo<TResult> resultType,
+        AdoQuery? query,
+        string? apiVersion,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(resultType);
         var response = await SendAsync(
-            HttpMethod.Post,
+            method,
             path,
             query,
             apiVersion,

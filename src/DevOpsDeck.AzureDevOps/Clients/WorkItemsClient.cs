@@ -290,6 +290,37 @@ public sealed class WorkItemsClient(AdoHttp http, string? ownProject = null, Gui
             .ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// The query of an edit: <c>$expand=all</c>, so the answer holds every field, link and text format as a details read
+    /// does; with <c>validateOnly=true</c> the changes are checked and nothing is saved.
+    /// </summary>
+    public static AdoQuery EditQuery(bool validateOnly) =>
+        validateOnly ? new() { { "validateOnly", "true" }, { "$expand", "all" } } : new() { { "$expand", "all" } };
+
+    /// <summary>
+    /// Saves an edit of several fields in one request (Work Items - Update, <see cref="CreateApiVersion"/>, which documents the
+    /// text format operations), never sent again after a 503: the first may have been saved.
+    /// </summary>
+    public Task<WorkItem> EditAsync(int id, IReadOnlyList<JsonPatchOperation> operations, CancellationToken cancellationToken = default) =>
+        EditAsync(id, operations, validateOnly: false, cancellationToken);
+
+    /// <summary>The same request with <c>validateOnly=true</c>: nothing is saved, a refusal throws, and the answer is the item as it would be.</summary>
+    public Task<WorkItem> ValidateEditAsync(int id, IReadOnlyList<JsonPatchOperation> operations, CancellationToken cancellationToken = default) =>
+        EditAsync(id, operations, validateOnly: true, cancellationToken);
+
+    private async Task<WorkItem> EditAsync(int id, IReadOnlyList<JsonPatchOperation> operations, bool validateOnly, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(operations);
+        if (operations is not [{ Op: JsonPatchOperationType.Test, Path: "/rev" }, ..])
+        {
+            throw new ArgumentException("An edit starts with a test of the revision it was made from.", nameof(operations));
+        }
+
+        await EnsureOwnProjectAsync(id, cancellationToken).ConfigureAwait(false);
+        return await _http.PatchJsonPatchOnceAsync(
+            WorkItemPath(id), operations, AdoJsonContext.Default.WorkItem, EditQuery(validateOnly), CreateApiVersion, cancellationToken).ConfigureAwait(false);
+    }
+
     // The one check every change of an existing work item passes, read now: the item may be from a link, or moved since.
     private async Task EnsureOwnProjectAsync(int id, CancellationToken cancellationToken)
     {
@@ -301,10 +332,12 @@ public sealed class WorkItemsClient(AdoHttp http, string? ownProject = null, Gui
         var number = id.ToString(CultureInfo.InvariantCulture);
         string? project;
         bool own;
+        bool found;
         try
         {
             var read = await GetBatchAsync([id], [WorkItem.TeamProjectField], cancellationToken).ConfigureAwait(false);
-            project = read.Count == 1 ? read[0].TeamProject : null;
+            found = read.Count == 1;
+            project = found ? read[0].TeamProject : null;
             own = await IsOwnProjectAsync(project, cancellationToken).ConfigureAwait(false);
         }
         catch (AdoApiException ex)
@@ -319,6 +352,11 @@ public sealed class WorkItemsClient(AdoHttp http, string? ownProject = null, Gui
                 ex.RetryAfter,
                 ex)
             { NothingWasSent = true };
+        }
+
+        if (!found)
+        {
+            throw new AdoApiException(AdoErrorKind.NotFound, $"Nothing was sent: work item {number} was deleted, or the token cannot read it.") { NothingWasSent = true };
         }
 
         if (!own)
@@ -444,6 +482,16 @@ public sealed class WorkItemsClient(AdoHttp http, string? ownProject = null, Gui
                 : JsonPatchOperation.Add($"/fields/{WorkItem.TagsField}", string.Join("; ", tags)),
         ];
     }
+
+    /// <summary>The operation that fails the whole patch when someone changed the work item since revision <paramref name="rev"/>.</summary>
+    public static JsonPatchOperation RevisionOperation(int rev) => JsonPatchOperation.Test("/rev", rev);
+
+    /// <summary>The operation that empties a field.</summary>
+    public static JsonPatchOperation RemoveFieldOperation(string field) => JsonPatchOperation.Remove($"/fields/{field}");
+
+    /// <summary>The operation that removes the link at <paramref name="index"/> of the revision read.</summary>
+    public static JsonPatchOperation RemoveRelationOperation(int index) =>
+        JsonPatchOperation.Remove($"/relations/{index.ToString(CultureInfo.InvariantCulture)}");
 
     /// <summary>A text literal for WIQL: in single quotes, a quote doubled.</summary>
     public static string WiqlLiteral(string value)

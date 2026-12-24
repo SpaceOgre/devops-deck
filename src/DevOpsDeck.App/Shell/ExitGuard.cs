@@ -14,33 +14,40 @@ namespace DevOpsDeck.App.Shell;
 /// <param name="services">The app's services.</param>
 public sealed partial class ExitGuard(MainWindowViewModel shell, Func<IEnumerable<object>> pages, AppServices services) : ObservableObject
 {
-    // A plan not sent: shown, and dropped only if the user says so. A close never sends it.
+    // A plan or edits not sent: a plan is shown, and they are dropped only if the user says so. A close never sends them.
     private bool AskAboutUnsentDraft(Action exit)
     {
-        if (services.Drafts.FirstOrDefault(d => d.Unsent is not null) is not { } draft)
+        var drafts = UnsentDrafts.Of(services.Drafts);
+        if (!drafts.Any)
         {
             return false;
         }
 
-        var unsent = draft.Unsent!;
-        shell.NavigateTo(draft.PageKey);
-        (shell.CurrentPage as IActionPage)?.StartAction(draft.ShowAction);
+        if (drafts.All.FirstOrDefault(d => d.PageKey is not null) is { PageKey: { } page, ShowAction: var show })
+        {
+            shell.NavigateTo(page);
+            if (show is not null)
+            {
+                (shell.CurrentPage as IActionPage)?.StartAction(show);
+            }
+        }
+
         _ = services.Actions.RunAsync(ActionRequest.ForLocalChoice(
-            "Exit without sending your plan?",
-            "The plan is not saved anywhere: exiting discards it. Cancel keeps it, so you can review and send it. Nothing is sent to Azure DevOps.",
-            $"{unsent}.",
+            $"Exit without sending your {drafts.Noun}?",
+            $"The {drafts.Noun} {drafts.Is} not saved anywhere: exiting discards {drafts.It}. Cancel keeps {drafts.It}, so you can review and send {drafts.It}. Nothing is sent to Azure DevOps.",
+            $"{drafts.Unsent}.",
             "Discard and exit",
             _ =>
             {
-                draft.Discard();
+                drafts.Discard();
                 exit();
                 return Task.CompletedTask;
             },
             "Discarding…",
-            "Discarded the plan.") with
+            $"Discarded the {drafts.Noun}.") with
         {
             IsDestructive = true,
-            CancelText = "Keep the plan",
+            CancelText = drafts.KeepText,
         });
         return true;
     }
@@ -55,7 +62,7 @@ public sealed partial class ExitGuard(MainWindowViewModel shell, Func<IEnumerabl
     {
         ArgumentNullException.ThrowIfNull(exit);
         var holder = pages().OfType<IHoldsDraft>().FirstOrDefault(p => p.UnappliedChanges is not null);
-        var drafts = services.Drafts.Where(d => d.Unsent is not null).ToList();
+        var drafts = UnsentDrafts.Of(services.Drafts);
         // The wait for a send was given up and said: this close quits, whatever is still busy with it.
         if (_givenUp && services.Actions.IsBusy)
         {
@@ -65,7 +72,7 @@ public sealed partial class ExitGuard(MainWindowViewModel shell, Func<IEnumerabl
         if (services.Actions.IsBusy)
         {
             // Something is in the way of the question: the close waits rather than lose what would be asked about.
-            if (holder is null && drafts.Count == 0)
+            if (holder is null && !drafts.Any)
             {
                 return false;
             }
@@ -79,7 +86,7 @@ public sealed partial class ExitGuard(MainWindowViewModel shell, Func<IEnumerabl
             return AskAboutUnsentDraft(exit);
         }
 
-        var planned = drafts.Count == 0 ? string.Empty : $" Your plan is discarded too ({drafts[0].Unsent}).";
+        var planned = !drafts.Any ? string.Empty : $" Your {drafts.Noun} {drafts.Is} discarded too ({drafts.Unsent}).";
         var changes = holder.UnappliedChanges!;
         shell.NavigateTo(MainWindowViewModel.SettingsPage);
         holder.ShowDraft();
@@ -91,7 +98,7 @@ public sealed partial class ExitGuard(MainWindowViewModel shell, Func<IEnumerabl
             _ =>
             {
                 holder.DiscardDraft();
-                drafts.ForEach(d => d.Discard());
+                drafts.Discard();
                 exit();
                 return Task.CompletedTask;
             },
@@ -185,7 +192,8 @@ public sealed partial class ExitGuard(MainWindowViewModel shell, Func<IEnumerabl
                 // Given up: the next close goes through. Should it be accepted or refused after all, a close asks again.
                 _givenUp = true;
                 what = holders.Select(h => h.InFlight).FirstOrDefault(i => i is not null) ?? what;
-                var lost = services.Drafts.Any(d => d.Unsent is not null) ? " What was not sent of your plan is lost then." : string.Empty;
+                var drafts = UnsentDrafts.Of(services.Drafts);
+                var lost = drafts.Any ? $" What was not sent of your {drafts.Noun} is lost then." : string.Empty;
                 ExitNotice = $"It is not known whether {what} was sent. Close again to quit anyway.{lost}";
                 _ = ForgetGivenUpAsync(sending);
                 return;

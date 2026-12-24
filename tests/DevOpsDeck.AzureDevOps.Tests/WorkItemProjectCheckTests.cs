@@ -10,10 +10,10 @@ public class WorkItemProjectCheckTests
     private const string Elsewhere = """{"count":1,"value":[{"id":7,"rev":1,"fields":{"System.TeamProject":"Other"}}]}""";
 
     [Test]
-    [Arguments(Elsewhere)]
-    [Arguments("""{"count":1,"value":[{"id":7,"rev":1,"fields":{}}]}""")]
-    [Arguments("""{"count":0,"value":[]}""")]
-    public async Task Nothing_is_changed_unless_the_item_is_in_the_connected_project(string answer)
+    [Arguments(Elsewhere, AdoErrorKind.OtherProject, "is in Other")]
+    [Arguments("""{"count":1,"value":[{"id":7,"rev":1,"fields":{}}]}""", AdoErrorKind.OtherProject, "did not say which project")]
+    [Arguments("""{"count":0,"value":[]}""", AdoErrorKind.NotFound, "work item 7 was deleted, or the token cannot read it")]
+    public async Task Nothing_is_changed_unless_the_item_is_in_the_connected_project(string answer, AdoErrorKind kind, string said)
     {
         foreach (var write in new Func<WorkItemsClient, Task>[]
         {
@@ -26,7 +26,8 @@ public class WorkItemProjectCheckTests
 
             var error = await Assert.That(() => write(new WorkItemsClient(ado.Http, "Sample Project"))).Throws<AdoApiException>();
 
-            await Assert.That(error!.Kind).IsEqualTo(AdoErrorKind.OtherProject);
+            await Assert.That(error!.Kind).IsEqualTo(kind);
+            await Assert.That(error.Message).Contains(said);
             await Assert.That(error.WriteMayHaveArrived).IsFalse();
             await Assert.That(ado.SingleRequest.Body).IsEqualTo("""{"ids":[7],"fields":["System.TeamProject"],"errorPolicy":"omit"}""");
         }

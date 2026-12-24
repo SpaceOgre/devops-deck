@@ -19,6 +19,32 @@ public static class ChangeWorkItemTags
     /// <summary>Its entry in <c>WriteScopes</c>: the actions' names are a pull request's too.</summary>
     public const string ScopeKey = "work-item-tag";
 
+    /// <summary>What the pane's tag editor changes: <paramref name="item"/>'s tags, each change sent at once.</summary>
+    /// <param name="connection">The active connection.</param>
+    /// <param name="item">The work item, as it was loaded.</param>
+    /// <param name="read">Its tags as the pane shows them; null while they are not read.</param>
+    /// <param name="seen">The tags the app has seen on other items.</param>
+    /// <param name="refresh">What to refresh after a change was sent.</param>
+    /// <param name="shown">Given the item's tags as Azure DevOps has them after a send.</param>
+    public static TagTarget Target(
+        ActiveConnection connection, WorkItemSnapshot item, IReadOnlyList<string>? read, Func<IEnumerable<string>> seen, Action refresh, Action<IReadOnlyList<string>> shown)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        var tags = read ?? [];
+        return new TagTarget
+        {
+            Key = $"wi:{item.Id.ToString(System.Globalization.CultureInfo.InvariantCulture)}",
+            Words = item.Name,
+            Noun = "work item",
+            Tags = tags,
+            Seen = seen,
+            Add = tag => Add(connection, item, tags, tag, shown, refresh),
+            Remove = tag => Remove(connection, item, tags, tag, shown, refresh),
+            Create = tag => Create(connection, item, tags, tag, shown, refresh),
+            TagsUnknown = read is null,
+        };
+    }
+
     /// <summary>Adds the existing tag <paramref name="tag"/>.</summary>
     /// <param name="connection">The active connection.</param>
     /// <param name="item">The work item, as it was loaded.</param>

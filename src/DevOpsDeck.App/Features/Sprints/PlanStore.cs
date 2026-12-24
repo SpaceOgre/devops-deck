@@ -34,9 +34,11 @@ public sealed class PlanStore : IUnsentDraft
 
     public string? Unsent => Draft.IsEmpty ? null : BarText(Draft.Count);
 
-    public string PageKey => SprintsFeature.PageKey;
+    public string Noun => "plan";
 
-    public string ShowAction => SprintsViewModel.ViewAction + "plan";
+    public string? PageKey => SprintsFeature.PageKey;
+
+    public string? ShowAction => SprintsViewModel.ViewAction + "plan";
 
     public static PlanStore For(AppServices services)
     {

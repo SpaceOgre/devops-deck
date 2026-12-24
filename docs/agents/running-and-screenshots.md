@@ -122,9 +122,9 @@ that add names to different pages do not touch the same line.
   `tags[:<text>]` (opens the tag picker with the text typed), `add-tag:<tag>`, `remove-tag:<tag>`, `create-tag:<tag>`
   (its dialog).
 - **A work item**: `select-work-item,next-state`, `state:<name>`, `assign-to-me`, `tab:overview|discussion` (or `tab:1`,
-  `tab:2`), `new-comment` (the pane's tabs and its comment dialog) and `move-to-sprint` (the picker) or
+  `tab:2`), `new-comment` (the comment dialog) and `move-to-sprint` (the picker) or
   `move-to-sprint:<sprint name|backlog>` (that move: at once with no open child, else its dialog); the four tag names
-  of a pull request, the same.
+  of a pull request, the same; `edit` ([its names](edit-work-item.md#fixtures-and---action)).
 - **Sprints**: `view:sprints|backlog|plan` (the page's view, saved; the Plan view's names are listed under
   [Plan view](work-items-sprints.md#plan-view), and `plan-review` opens its review) and, in the Backlog view, `level:<name>`, `levels`, `show-finished` ([Levels](backlog-levels.md#choosing-a-level)), `backlog-group:<sprint
   name|backlog>` opens or closes that group, `move-up|move-down|move-top|move-bottom` moves the selected story in its
