@@ -23,7 +23,9 @@ namespace DevOpsDeck.App.Features.Releases;
 /// <see cref="ReleasePhase.Ended"/>, the others <see cref="ReleasePhase.Planned"/>. Kept by id, so a slipped group coming
 /// or going never moves or closes what was opened.</item>
 /// </list>
-/// Ordered ended, not on production, releasing, test, development, planned, each by start.
+/// Without a release rhythm in the profile a relevant sprint has no phase (<see cref="ReleasePhase.Running"/>), and one that is
+/// over counts as slipped from the day after its last.
+/// Ordered ended, not on production, releasing, test, development (or running), planned, each by start.
 /// </summary>
 public static class ReleaseSprints
 {
@@ -117,6 +119,7 @@ public static class ReleaseSprints
         ArgumentNullException.ThrowIfNull(dates);
         return sprint.Phase switch
         {
+            null => new ReleaseSprint(dates, ReleasePhase.Running, sprint.DaysLeft, IsOpened: false),
             SprintPhase.Releasing => new ReleaseSprint(dates, ReleasePhase.Releasing, sprint.DaysLeft, IsOpened: false),
             SprintPhase.Test => new ReleaseSprint(dates, ReleasePhase.Test, Left(today, dates.Finish), IsOpened: false),
             _ when today >= dates.Freeze => new ReleaseSprint(dates, ReleasePhase.Test, Left(today, dates.Finish), IsOpened: false),
@@ -135,7 +138,7 @@ public static class ReleaseSprints
         ReleasePhase.NotOnProduction => 1,
         ReleasePhase.Releasing => 2,
         ReleasePhase.Test => 3,
-        ReleasePhase.Development => 4,
+        ReleasePhase.Development or ReleasePhase.Running => 4,
         _ => 5,
     };
 }
@@ -160,6 +163,9 @@ public enum ReleasePhase
 
     /// <summary>Not started, opened on demand.</summary>
     Planned,
+
+    /// <summary>Active, for a team whose profile has no release rhythm: no phase.</summary>
+    Running,
 }
 
 /// <summary>A sprint the Releases page shows.</summary>
@@ -171,14 +177,15 @@ public sealed record ReleaseSprint(SprintDates Dates, ReleasePhase Phase, int? D
 {
     public Sprint Sprint => Dates.Sprint;
 
-    /// <summary><c>development</c>, <c>test</c>, <c>releasing</c>, <c>not on production yet</c>, <c>ended</c>, <c>planned</c>.</summary>
-    public string PhaseName => Phase switch
+    /// <summary><c>development</c>, <c>test</c>, <c>releasing</c>, <c>not on production yet</c>, <c>ended</c>, <c>planned</c>; null for a running sprint of a team without phases.</summary>
+    public string? PhaseName => Phase switch
     {
         ReleasePhase.Ended => "ended",
         ReleasePhase.NotOnProduction => "not on production yet",
         ReleasePhase.Releasing => "releasing",
         ReleasePhase.Test => "test",
         ReleasePhase.Development => "development",
+        ReleasePhase.Running => null,
         _ => "planned",
     };
 

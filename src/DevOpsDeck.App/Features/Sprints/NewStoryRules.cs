@@ -90,9 +90,9 @@ public static class NewStoryRules
     }
 
     /// <summary>The backlog first, then the current and coming sprints as Move to sprint offers them.</summary>
-    public static IReadOnlyList<MoveTarget> WhereChoices(TeamBacklog backlog, IReadOnlyList<Sprint> sprints, DateOnly today)
+    public static IReadOnlyList<MoveTarget> WhereChoices(TeamBacklog backlog, IReadOnlyList<Sprint> sprints, DateOnly today, SprintRhythm rhythm)
     {
-        var targets = MoveWorkItemToSprint.Targets(backlog, sprints, today, null);
+        var targets = MoveWorkItemToSprint.Targets(backlog, sprints, today, rhythm, null);
         return [.. targets.Where(t => t.IsBacklog), .. targets.Where(t => !t.IsBacklog)];
     }
 

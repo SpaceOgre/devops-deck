@@ -13,8 +13,9 @@ namespace DevOpsDeck.App.Features.Releases;
 /// first day: a sprint shorter than a week whose weekday falls before it freezes on its first day.</item>
 /// <item><b>Expected Prod</b>: the first <c>release.prodDay</c> after its last day.</item>
 /// </list>
-/// Without the profile's values: Monday of the last week, and Monday (<see cref="DefaultFreezeWeekday"/>,
-/// <see cref="DefaultProdDay"/>).
+/// With the section but without its values: Monday of the last week, and Monday (<see cref="DefaultFreezeWeekday"/>,
+/// <see cref="DefaultProdDay"/>). Without the section the team has not said: the days are then only what the versions are
+/// matched with, and nothing shows them (<see cref="SprintDates.KnownFreeze"/>, <see cref="SprintDates.KnownProd"/>).
 /// </summary>
 public static class ReleaseDates
 {
@@ -85,7 +86,7 @@ public static class ReleaseDates
             .Select(s =>
             {
                 var next = dated.Where(o => o.Start > s.Start).Select(o => (DateOnly?)o.Start).FirstOrDefault();
-                return new SprintDates(s.Sprint, s.Start, s.Finish, Freeze(s.Start, s.Finish, next, freeze), ExpectedProd(s.Finish, prod));
+                return new SprintDates(s.Sprint, s.Start, s.Finish, Freeze(s.Start, s.Finish, next, freeze), ExpectedProd(s.Finish, prod), release is not null);
             })
             .OrderBy(s => s.Freeze)
             .ThenBy(s => s.Start)];
@@ -99,6 +100,14 @@ public static class ReleaseDates
 /// <param name="Sprint">The sprint.</param>
 /// <param name="Start">Its first day.</param>
 /// <param name="Finish">Its last day.</param>
-/// <param name="Freeze">Its code freeze.</param>
-/// <param name="ExpectedProd">When it is expected in production.</param>
-public sealed record SprintDates(Sprint Sprint, DateOnly Start, DateOnly Finish, DateOnly Freeze, DateOnly ExpectedProd);
+/// <param name="Freeze">Its code freeze, to match versions with; what is shown is <see cref="KnownFreeze"/>.</param>
+/// <param name="ExpectedProd">When it is expected in production; what is shown is <see cref="KnownProd"/>.</param>
+/// <param name="HasRhythm">Whether the profile has a <c>release</c> section, so that the two days are the team's and no guess.</param>
+public sealed record SprintDates(Sprint Sprint, DateOnly Start, DateOnly Finish, DateOnly Freeze, DateOnly ExpectedProd, bool HasRhythm = true)
+{
+    /// <summary>Its code freeze; null when the profile has no release rhythm.</summary>
+    public DateOnly? KnownFreeze => HasRhythm ? Freeze : null;
+
+    /// <summary>When it is expected in production; null when the profile has no release rhythm.</summary>
+    public DateOnly? KnownProd => HasRhythm ? ExpectedProd : null;
+}

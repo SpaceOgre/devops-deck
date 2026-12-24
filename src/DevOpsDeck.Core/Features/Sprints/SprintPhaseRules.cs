@@ -7,21 +7,20 @@ namespace DevOpsDeck.App.Features.Sprints;
 /// </summary>
 public static class SprintPhaseRules
 {
-    /// <summary>How many days after its last day a sprint stays releasing when the profile does not say.</summary>
-    public const int DefaultReleasingDays = Shared.Profiles.ConnectionProfile.DefaultReleasingDays;
-
     /// <summary>
-    /// The sprints that matter on <paramref name="today"/>, ordered releasing, test, development (each by start date):
+    /// The sprints that matter on <paramref name="today"/>. Without phases (<see cref="SprintRhythm.None"/>): the active
+    /// ones by start date, each with the days left until its own last day. With them, ordered releasing, test, development
+    /// (each by start date):
     /// <list type="bullet">
     /// <item>active (its range holds today): in test once the next sprint by start date has started, else in development;</item>
-    /// <item>ended no more than <paramref name="releasingDays"/> days ago: releasing.</item>
+    /// <item>ended no more than <see cref="SprintRhythm.ReleasingDays"/> days ago: releasing.</item>
     /// </list>
     /// Iterations without both dates are ignored; future sprints and older ones are left out.
     /// </summary>
-    public static IReadOnlyList<SprintInPhase> Relevant(IEnumerable<Sprint> sprints, DateOnly today, int releasingDays = DefaultReleasingDays)
+    public static IReadOnlyList<SprintInPhase> Relevant(IEnumerable<Sprint> sprints, DateOnly today, SprintRhythm rhythm)
     {
         ArgumentNullException.ThrowIfNull(sprints);
-        var days = Math.Max(0, releasingDays);
+        ArgumentNullException.ThrowIfNull(rhythm);
         var dated = sprints
             .Where(s => s.Start is not null && s.Finish is not null)
             .Select(s => (Sprint: s, Start: Day(s.Start!.Value), Finish: Day(s.Finish!.Value)))
@@ -35,13 +34,19 @@ public static class SprintPhaseRules
         {
             if (start <= today && today <= finish)
             {
+                if (!rhythm.HasPhases)
+                {
+                    result.Add(new SprintInPhase(sprint, null, start, finish, finish, Left(today, finish)));
+                    continue;
+                }
+
                 // The next sprint is the first that starts after this one; it decides when development ends.
                 var next = dated.Where(o => o.Start > start).Select(o => (DateOnly?)o.Start).FirstOrDefault();
                 result.Add(next is { } nextStart && nextStart <= today
                     ? new SprintInPhase(sprint, SprintPhase.Test, start, finish, finish, Left(today, finish))
                     : DevelopmentPhase(sprint, start, finish, next, today));
             }
-            else if (finish < today && today <= finish.AddDays(days))
+            else if (rhythm.ReleasingDays is { } days && finish < today && today <= finish.AddDays(days))
             {
                 var ends = finish.AddDays(days);
                 result.Add(new SprintInPhase(sprint, SprintPhase.Releasing, start, finish, ends, Left(today, ends)));
@@ -86,7 +91,7 @@ public static class SprintPhaseRules
 
     private static int Left(DateOnly today, DateOnly lastDay) => lastDay.DayNumber - today.DayNumber + 1;
 
-    private static int Order(SprintPhase phase) => phase switch
+    private static int Order(SprintPhase? phase) => phase switch
     {
         SprintPhase.Releasing => 0,
         SprintPhase.Test => 1,

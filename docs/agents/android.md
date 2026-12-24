@@ -123,9 +123,9 @@ every return to the app asks it (`ScreenView.Opened`), so what it lets through i
 
 ## Sprints, work items and search
 
-Every rule is the desktop's, from Core ([Work items and sprints](work-items-sprints.md)): a sprint's phase, which types are
+Every rule is the desktop's, from Core ([Work items and sprints](work-items-sprints.md)): which sprints run and how long, which types are
 stories, where bugs sit, the backlog's order, what counts as done. Types, states and colours are what Azure DevOps
-says; the phone has no profile, so it says how many days a sprint has left, when it ended or when it starts, and never
+says; the phone has no profile, so its sprints have no phase (`SprintRhythm.None`): it says how many days a sprint has left, when it ended or when it starts, and never
 names a release phase or an environment.
 
 - **`SprintsPage`** holds one sprint or the backlog. Without a choice it is the current sprint that began last,

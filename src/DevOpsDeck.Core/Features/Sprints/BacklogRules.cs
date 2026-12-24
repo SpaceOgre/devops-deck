@@ -59,11 +59,13 @@ public static class BacklogRules
 
     /// <summary>
     /// The groups, with only the items <paramref name="include"/> keeps (all when null): a story that is left out but has
-    /// children that are kept stays as their header, marked <see cref="WorkItemEntry.IsContext"/>.
+    /// children that are kept stays as their header, marked <see cref="WorkItemEntry.IsContext"/>. <paramref name="rhythm"/>
+    /// is only for the words of a sprint's title.
     /// </summary>
-    public static IReadOnlyList<BacklogSection> Group(BacklogList list, DateOnly today, Func<WorkItemSnapshot, bool>? include)
+    public static IReadOnlyList<BacklogSection> Group(BacklogList list, DateOnly today, SprintRhythm rhythm, Func<WorkItemSnapshot, bool>? include)
     {
         ArgumentNullException.ThrowIfNull(list);
+        ArgumentNullException.ThrowIfNull(rhythm);
         if (list.Level is { } level)
         {
             return GroupLevel(list, level, include);
@@ -78,7 +80,7 @@ public static class BacklogRules
             Section(BacklogKey, "Backlog", "Backlog", true, true, null, list.Stories.Where(s => list.Backlog.InBacklog(s.IterationPath, list.Sprints)), childrenOf, include),
         };
 
-        var phases = SprintPhaseRules.Relevant(list.Sprints, today, 0);
+        var phases = SprintPhaseRules.Relevant(list.Sprints, today, rhythm.WithoutReleasing);
         foreach (var sprint in Shown(list.Sprints, today))
         {
             var start = SprintPhaseRules.Day(sprint.Start!.Value);

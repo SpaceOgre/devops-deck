@@ -25,12 +25,13 @@ public static class ConnectionProfileText
             : $"not set ({Describe(PullRequestMergeStrategy.Squash)})";
     }
 
-    /// <summary>How many days a sprint stays releasing, or the default used without one.</summary>
+    /// <summary>How many days a sprint stays releasing, the default when the release section does not say, "not set" without the section (no phases).</summary>
     public static string ReleasingDays(ConnectionProfile profile)
     {
         ArgumentNullException.ThrowIfNull(profile);
         return profile.Release?.ReleasingDays is { } days and >= 0
             ? Days(days)
+            : profile.Release is null ? "not set"
             : $"not set ({Days(ConnectionProfile.DefaultReleasingDays)})";
     }
 

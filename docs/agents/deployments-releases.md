@@ -443,6 +443,7 @@ contract (`Sprint`, `SprintPhaseRules`) and the Work items slice's (`LinkedWorkI
   last: the moment `SprintPhaseRules` puts it in test), else `release.freezeFallback`'s weekday of its last week (the
   seven days ending on its last day; a sprint shorter than a week gets its start day, never a day before it). Expected Prod is the first `release.prodDay` after its last day (never the last day
   itself). Either left out (or unreadable): Monday. Sprints without both dates are left out.
+  Shown: `SprintDates.KnownFreeze` and `KnownProd`, null without a `release` section.
 - **Sprint → version** (`SprintVersions.Assign`, `SprintVersion`), only with `versioning.perSprint: true`: a sprint's
   line is the `x.y.0` tag dated within `freezeWindowDays` (`[-3, 7]`, both ends included) of its freeze; the nearest
   (sprint, tag) pairs are taken first (ties: the earlier tag, then the earlier sprint), each tag to one sprint only. A
@@ -473,12 +474,12 @@ contract (`Sprint`, `SprintPhaseRules`) and the Work items slice's (`LinkedWorkI
   its targets' (the environment is covered only where all its targets are); an environment with a target that has no
   deployment read, or a run whose stages could not be read (it may have deployed any version), covers nothing. Why: only the newest runs per target are read (`DeploymentRules.DefaultRuns`), so
   "no run" is only known back to the oldest of them.
+- **Without a `release` section** a running sprint (`ReleasePhase.Running`) is headed "Sprint 23, 5 days left · v2.8" over
+  "last day Fri 18 Dec · w51".
 - **Which sprints are shown** (`ReleaseSprints.Shown`, `ReleaseSprint`, `ReleasePhase`), from the relevant sprints
-  (releasing, test, development: `SprintPhaseRules.Relevant`, worked out by the board with the same today as the phases,
-  days left and timeline, on every apply) and the sprints' dates. The phase is the Sprints slice's, with one change: when no next
+  (`SprintPhaseRules.Relevant`, worked out on every apply) and the sprints' dates. The phase is the Sprints slice's, with one change: when no next
   sprint starts inside a sprint, its freeze is `release.freezeFallback`'s day, and from that day it is in **test**, not
-  development (the Sprints page keeps its own rule). Days left: development to the day before the freeze, test to the
-  last day, releasing as `SprintPhaseRules` counts it. Test starts on the freeze day itself. A sprint whose releasing
+  development (the Sprints page keeps its own rule). Test starts on the freeze day itself. A sprint whose releasing
   days are over stays, as **not on production yet**, while its line has a tag and some production environment has no
   succeeded deployment of its `x.y.0` or a later version (`ProductionAttempts.Missing`; the note names those missing).
   Production (decided): the cells' environments the profile marks `production` (`ConnectionProfile.IsProduction`), all of

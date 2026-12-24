@@ -14,11 +14,4 @@ public static class LoadSprints
         var iterations = await connection.Work.ListTeamIterationsAsync(connection.Project, connection.Team, cancellationToken);
         return [.. iterations.Select(i => new Sprint(i.Id, i.Name, i.Path ?? i.Name, i.Attributes?.StartDate, i.Attributes?.FinishDate))];
     }
-
-    /// <summary>How many days a sprint stays releasing for this connection: the profile's <c>release.releasingDays</c>, else 3.</summary>
-    public static int ReleasingDays(ActiveConnection connection)
-    {
-        ArgumentNullException.ThrowIfNull(connection);
-        return connection.Profile.Release?.ReleasingDays is { } days and >= 0 ? days : SprintPhaseRules.DefaultReleasingDays;
-    }
 }

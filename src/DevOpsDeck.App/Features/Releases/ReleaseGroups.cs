@@ -177,7 +177,7 @@ public static class ReleaseGroups
                 : null;
         }
 
-        var expectedOn = sprint is { IsExpected: true } ? sprint.Dates.Freeze : (DateOnly?)null;
+        var expectedOn = sprint is { IsExpected: true } ? sprint.Dates.KnownFreeze : null;
         if (newestStart is { } start
             && line.Major == start.Version.Major && line.Minor == start.Version.Minor + 1
             && VersionRanges.NextOnMain(tags, versioning) is { } main)
@@ -194,15 +194,18 @@ public static class ReleaseGroups
         return null;
     }
 
-    /// <summary>A group's header: <c>Sprint 23 · test · 5 days left · v2.8</c> (<c>v2.9 expected</c>, or no version).</summary>
+    /// <summary>
+    /// A group's header: <c>Sprint 23 · test · 5 days left · v2.8</c> (<c>v2.9 expected</c>, or no version); without phases
+    /// <c>Sprint 23, 5 days left · v2.8</c>.
+    /// </summary>
     public static string Title(ReleaseSection section, VersioningSettings versioning)
     {
         ArgumentNullException.ThrowIfNull(section);
         ArgumentNullException.ThrowIfNull(versioning);
-        var title = $"{section.Sprint.Sprint.Name} · {section.Sprint.PhaseName}";
+        var title = section.Sprint.PhaseName is { } phase ? $"{section.Sprint.Sprint.Name} · {phase}" : section.Sprint.Sprint.Name;
         if (section.Sprint.DaysLeftText is { } left)
         {
-            title += $" · {left}";
+            title += section.Sprint.PhaseName is null ? $", {left}" : $" · {left}";
         }
 
         return section.Version?.Line is { } line
@@ -212,13 +215,24 @@ public static class ReleaseGroups
 
     /// <summary>
     /// The line under a group's header, every day with its ISO week: <c>freeze Mon 14 Dec · w51 · Prod expected Mon 21 Dec ·
-    /// w52</c>; an ended sprint <c>ended …</c> first, a planned one <c>starts …</c>.
+    /// w52</c>; an ended sprint <c>ended …</c> first, a planned one <c>starts …</c>. Without a release rhythm only the
+    /// sprint's own days: <c>ended …</c>, <c>starts …</c>, <c>last day …</c>.
     /// </summary>
     public static string DatesLine(ReleaseSection section)
     {
         ArgumentNullException.ThrowIfNull(section);
         var dates = section.Sprint.Dates;
-        var freezeAndProd = $"freeze {DayWithWeek(dates.Freeze)} · Prod expected {DayWithWeek(dates.ExpectedProd)}";
+        if (dates is not { KnownFreeze: { } freeze, KnownProd: { } prod })
+        {
+            return section.Sprint.Phase switch
+            {
+                ReleasePhase.Ended or ReleasePhase.NotOnProduction => $"ended {DayWithWeek(dates.Finish)}",
+                ReleasePhase.Planned => $"starts {DayWithWeek(dates.Start)}",
+                _ => $"last day {DayWithWeek(dates.Finish)}",
+            };
+        }
+
+        var freezeAndProd = $"freeze {DayWithWeek(freeze)} · Prod expected {DayWithWeek(prod)}";
         return section.Sprint.Phase switch
         {
             ReleasePhase.Ended or ReleasePhase.NotOnProduction => $"ended {DayWithWeek(dates.Finish)} · {freezeAndProd}",
@@ -240,8 +254,9 @@ public static class ReleaseGroups
         var missing = production?.Missing(line) ?? [];
         var where = missing.Count > 0 ? WordText.Join(missing) : "production";
         var start = VersionNames.TagName(versioning.Tag, line.Start);
+        var expected = sprint.Dates.KnownProd is { } prod ? $", though it was expected {DayWithWeek(prod)}" : string.Empty;
         return $"{LineName(versioning, line)} has not reached {where}: no deployment of {start} or a later version succeeded there "
-            + $"in the runs read, though it was expected {DayWithWeek(sprint.Dates.ExpectedProd)}. It stays here until one does.";
+            + $"in the runs read{expected}. It stays here until one does.";
     }
 
     /// <summary>A line as its tags start it, without the patch: <c>v2.8</c> for <c>v{major}.{minor}.{patch}</c>.</summary>
@@ -262,22 +277,22 @@ public static class ReleaseGroups
     /// <summary>
     /// A sprint's days from its first to its expected Prod day, each with its part (development before the freeze, test
     /// from the freeze to its last day, release after it), its marks (start, freeze, end, expected Prod) and whether it
-    /// is <paramref name="today"/>.
+    /// is <paramref name="today"/>. Without a release rhythm: its own days, first to last, with no part.
     /// </summary>
     public static IReadOnlyList<TimelineDay> Timeline(SprintDates dates, DateOnly today)
     {
         ArgumentNullException.ThrowIfNull(dates);
         var days = new List<TimelineDay>();
-        for (var day = dates.Start; day <= dates.ExpectedProd; day = day.AddDays(1))
+        for (var day = dates.Start; day <= (dates.KnownProd ?? dates.Finish); day = day.AddDays(1))
         {
-            var part = day < dates.Freeze ? TimelinePart.Development : day <= dates.Finish ? TimelinePart.Test : TimelinePart.Release;
+            var part = dates.KnownFreeze is not { } freeze ? TimelinePart.None : day < freeze ? TimelinePart.Development : day <= dates.Finish ? TimelinePart.Test : TimelinePart.Release;
             var marks = new List<string>(2);
             if (day == dates.Start)
             {
                 marks.Add("start");
             }
 
-            if (day == dates.Freeze)
+            if (day == dates.KnownFreeze)
             {
                 marks.Add("freeze");
             }
@@ -287,7 +302,7 @@ public static class ReleaseGroups
                 marks.Add("last day");
             }
 
-            if (day == dates.ExpectedProd)
+            if (day == dates.KnownProd)
             {
                 marks.Add("Prod expected");
             }
@@ -298,7 +313,7 @@ public static class ReleaseGroups
             }
 
             var tip = marks.Count == 0 ? DayWithWeek(day) : $"{DayWithWeek(day)}: {string.Join(", ", marks)}";
-            days.Add(new TimelineDay(day, part, day == dates.Start || day == dates.Freeze || day == dates.Finish || day == dates.ExpectedProd, day == today, tip));
+            days.Add(new TimelineDay(day, part, day == dates.Start || day == dates.KnownFreeze || day == dates.Finish || day == dates.KnownProd, day == today, tip));
         }
 
         return days;
@@ -318,7 +333,8 @@ public static class ReleaseGroups
         {
             { Line: { } line, IsExpected: true } => $"{LineName(versioning, line)} is not tagged yet, and nothing is on its way to it.",
             { Line: { } line } => $"No tag of {LineName(versioning, line)} was found.",
-            not null => "No version could be worked out for this sprint: no x.y.0 tag falls near any sprint's freeze.",
+            not null when section.Dates.HasRhythm => "No version could be worked out for this sprint: no x.y.0 tag falls near any sprint's freeze.",
+            not null => "No version could be worked out for this sprint: no x.y.0 tag could be matched to a sprint.",
             null => "No version tag was set during this sprint.",
         };
     }
@@ -375,6 +391,9 @@ public enum TimelinePart
 
     /// <summary>After the last day, to the expected Prod day.</summary>
     Release,
+
+    /// <summary>A day of a sprint whose team has no release rhythm: no part.</summary>
+    None,
 }
 
 /// <summary>One day of a sprint's timeline.</summary>

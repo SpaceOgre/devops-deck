@@ -48,7 +48,7 @@ While you edit, a bar at the top says what would change ("Deployments page appea
 ## What each section is for
 
 - **The profile's name** says which team's profile this is when a teammate imports it. The organisation, project and team are the connection's: Export writes them, and you change them in Settings › Connection.
-- **Release rhythm** (`release`): the sprint phases on home and the Sprints page (how many days a sprint counts as releasing after it ends), and the freeze and expected production dates on the Releases page.
+- **Release rhythm** (`release`): the phase of a sprint (development, test, releasing) on home, on the Sprints page (its Backlog and Plan too), on the Releases page and where you choose a sprint to move to, how many days it counts as releasing after it ends (3 when `releasingDays` is left out), and the freeze and expected production dates on the Releases page. Without this section a sprint has no phase: a running one shows the days left until its last day, and one that is over is no longer listed.
 - **Merge queue** (`mergeQueue`): the Merge queue page, and what your team's merge queue says of each pull request (see [The merge queue](help:merge-queue)).
 - **Pull request defaults** (`pullRequests`): the merge strategy Set auto-complete sends when a pull request has none of its own and its target branch has no policy for it.
 - **Environments** (`environments`): their order and colours on the Deployments and Releases pages, the environment badges of work items (with a work item field), and the stricter check before anything goes to production.

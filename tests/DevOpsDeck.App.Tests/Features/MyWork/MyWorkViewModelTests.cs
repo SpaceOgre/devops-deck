@@ -5,6 +5,7 @@ using DevOpsDeck.App.Features.Sprints;
 using DevOpsDeck.App.Features.WorkItems;
 using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Design;
+using DevOpsDeck.App.Shared.Profiles;
 using DevOpsDeck.App.Shell;
 using DevOpsDeck.App.Tests.Support;
 using TUnit.Assertions.Enums;
@@ -20,9 +21,9 @@ namespace DevOpsDeck.App.Tests.Features.MyWork;
 public class MyWorkViewModelTests
 {
     // Without approvals unless asked: they come first and would take the page's first row.
-    private static async Task<(DefaultFixtures Fixtures, TestServices Test, MyWorkViewModel Home)> OpenAsync(bool withApprovals = false)
+    private static async Task<(DefaultFixtures Fixtures, TestServices Test, MyWorkViewModel Home)> OpenAsync(bool withApprovals = false, Func<ConnectionProfile, ConnectionProfile>? profile = null)
     {
-        var fixtures = new DefaultFixtures(withApprovals: withApprovals);
+        var fixtures = new DefaultFixtures(withApprovals: withApprovals, profile: profile);
         var test = fixtures.Services();
         test.Services.Connection.LoadSaved();
         _ = test.Services.Connection.VerifyAsync();
@@ -46,7 +47,7 @@ public class MyWorkViewModelTests
         await Assert.That(groups.Select(g => g.Title)).IsEquivalentTo(
             ["Sprint 22 · releasing · 2 days left", "Sprint 23 · test · 5 days left", "Sprint 24 · development · 14 days left"],
             CollectionOrdering.Matching);
-        await Assert.That(groups.Select(g => g.Phase)).IsEquivalentTo([SprintPhase.Releasing, SprintPhase.Test, SprintPhase.Development], CollectionOrdering.Matching);
+        await Assert.That(groups.Select(g => g.Phase!.Value)).IsEquivalentTo([SprintPhase.Releasing, SprintPhase.Test, SprintPhase.Development], CollectionOrdering.Matching);
         await Assert.That(fixtures.Handler.Unmapped).IsEmpty();
     }
 

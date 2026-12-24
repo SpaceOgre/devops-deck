@@ -59,7 +59,7 @@ public sealed record StoryProgress(int Done, int Total)
 }
 
 /// <summary>A relevant sprint and its rows.</summary>
-/// <param name="Sprint">The sprint and its phase.</param>
+/// <param name="Sprint">The sprint and its phase, if any.</param>
 /// <param name="Entries">Its rows: each story followed by its children, then the items that stand alone.</param>
 public sealed record WorkItemSection(SprintInPhase Sprint, IReadOnlyList<WorkItemEntry> Entries);
 
@@ -312,7 +312,7 @@ public static class WorkItemRules
 
     /// <summary>
     /// The work item pane's Sprint line, from the item's own iteration (never the group it is listed in): a relevant
-    /// sprint with its phase (<c>Sprint 23 · test · 5 days left</c>); another of the team's sprints (one that is over, or
+    /// sprint with its phase, if any (<c>Sprint 23 · test · 5 days left</c>, <c>Sprint 23, 5 days left</c>); another of the team's sprints (one that is over, or
     /// not yet relevant) by its name; <see cref="BacklogLine"/> for the project's root (a path with no <c>\</c>) or no path;
     /// any other path (another team's sprint, an iteration the team's sprints are not known for) shows its path below the
     /// project (<c>Mobile team\Sprint 7</c>, <see cref="IterationBelowProject"/>), so it is not taken for one of the team's.

@@ -146,7 +146,7 @@
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
                             <TextBlock Classes="small muted" Margin="{StaticResource Inset.RowLine}" IsVisible="{Binding Board.ShowNoSprints}"
-                                       Text="No sprint of the team is running or releasing today." />
+                                       Text="{Binding Board.NoSprintText}" />
                             <Button x:Name="LaterButton" Classes="ghost more-row" Content="Show a later sprint"
                                     Command="{Binding Board.ShowLaterCommand}" IsVisible="{Binding Board.CanShowLater}" />
                         </StackPanel>

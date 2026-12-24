@@ -815,7 +815,7 @@ public sealed partial class PlanBoard : ObservableObject, IDisposable
         }
 
         side.Name = place.Name;
-        side.Dates = PlanRules.Dates(list, place, today);
+        side.Dates = PlanRules.Dates(list, place, today, SprintRhythm.Of(_connection.Profile));
         var entries = PlanRules.Side(list, Places, Draft, place)
             .Where(e => unread is null || e.Item?.Story.Place.Key != unread.Key || e.Story is not null)
             .ToList();
@@ -951,8 +951,8 @@ public sealed partial class PlanBoard : ObservableObject, IDisposable
                 choice.IsEnabled = other.Place?.Key != place.Key;
                 choice.IsChosen = side.Place?.Key == place.Key;
                 var count = place.IsFinished && _finished is null ? null : (int?)PlanRules.Ids(list, Places, Draft, place).Ids.Count;
-                var phase = PlanRules.Dates(list, place, today);
-                var words = place.IsBacklog || phase.Length == 0 ? string.Empty : phase + " · ";
+                var dates = PlanRules.Dates(list, place, today, SprintRhythm.Of(_connection.Profile));
+                var words = place.IsBacklog || dates.Length == 0 ? string.Empty : dates + " · ";
                 choice.Detail = !choice.IsEnabled ? words + "on the other side"
                     : count is null ? words.TrimEnd(' ', '·')
                     : words + (place.IsFinished ? $"{Number(count.Value)} unfinished" : Stories(count.Value));

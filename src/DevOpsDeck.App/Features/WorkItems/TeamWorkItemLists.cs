@@ -72,7 +72,7 @@ public sealed partial class TeamWorkItemLists : ConnectionList<WorkItemList>, IW
     protected override void Apply(WorkItemList value)
     {
         ArgumentNullException.ThrowIfNull(value);
-        Sprints = SprintPhaseRules.Relevant(value.Sprints, SprintPhaseRules.Today(Time), LoadSprints.ReleasingDays(Connection));
+        Sprints = SprintPhaseRules.Relevant(value.Sprints, SprintPhaseRules.Today(Time), SprintRhythm.Of(Connection.Profile));
         Marks.OnApplied();
         Value = value;
         AppliedAt = Time.GetUtcNow();
