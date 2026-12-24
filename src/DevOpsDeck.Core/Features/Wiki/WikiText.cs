@@ -14,13 +14,14 @@ public sealed record WikiDocument(string Markdown, IReadOnlyList<WikiHeading> He
 /// <summary>
 /// Turns what only a wiki page has into the Markdown every text of the app is shown as: the page's contents
 /// (<c>[[_TOC_]]</c>), the pages below it (<c>[[_TOSP_]]</c>) and a YAML header become a list, a list and a table; a
-/// diagram, a formula, a video and an embedded query become a box with their text, what it is, and a link to the page in
-/// the browser. Anything it does not know stays as written. It makes Markdown only, so the view's rules hold for its result.
+/// formula, a video and an embedded query become a box with their text, what it is, and a link to the page in
+/// the browser. A diagram stays as written, for the view to draw, and so does anything it does not know. It makes Markdown only, so the view's rules hold for its result.
 /// </summary>
 public static partial class WikiText
 {
     private const string Contents = "[[_TOC_]]";
     private const string SubPages = "[[_TOSP_]]";
+    private const string Diagram = "Diagram";
 
     // [text](#heading) on one line.
     [GeneratedRegex(@"\]\(#(?<anchor>[^)\s]+)\)", RegexOptions.CultureInvariant)]
@@ -58,7 +59,7 @@ public static partial class WikiText
             {
                 var end = EndOfFence(written, i + 1, fence);
                 var language = trimmed[fence.Length..].Trim();
-                if (end < written.Length && WhatIs(language, isFence: true) is { } what)
+                if (end < written.Length && WhatIs(language, isFence: true) is { } what and not Diagram)
                 {
                     Box(lines, IndentOf(line), what, written[(i + 1)..end], webAddress);
                 }
@@ -73,6 +74,14 @@ public static partial class WikiText
                 && WhatIs(trimmed.TrimStart(':').Trim(), isFence: false) is { } embedded
                 && Array.FindIndex(written, i + 1, l => l.Trim().StartsWith(":::", StringComparison.Ordinal)) is var close and > 0)
             {
+                if (embedded == Diagram)
+                {
+                    // The Markdown view draws it, or shows its text.
+                    lines.AddRange(written[i..(close + 1)]);
+                    i = close;
+                    continue;
+                }
+
                 var body = written[(i + 1)..close];
                 var query = trimmed.TrimStart(':').Trim();
                 Box(lines, IndentOf(line), embedded, body.All(string.IsNullOrWhiteSpace) ? [query] : body, webAddress);
@@ -136,7 +145,7 @@ public static partial class WikiText
         var word = name.Split(' ', 2)[0];
         return word.ToUpperInvariant() switch
         {
-            "MERMAID" => "Diagram (Mermaid)",
+            "MERMAID" => Diagram,
             "MATH" when isFence => "Formula",
             "VIDEO" when !isFence => "Video",
             "QUERY-TABLE" when !isFence => "Work item query",

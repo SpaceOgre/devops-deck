@@ -78,7 +78,7 @@ public sealed partial class WikiPageViewModel : ObservableObject, IPaneRefresh, 
 
     /// <summary>The page the pane is about, also while it is read; null: none.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasPage), nameof(Title), nameof(Above), nameof(Where), nameof(More))]
+    [NotifyPropertyChangedFor(nameof(HasPage), nameof(Title), nameof(Above), nameof(Where), nameof(More), nameof(WebAddress))]
     public partial WikiShown? Shown { get; private set; }
 
     /// <summary>The page as read; null until then.</summary>
@@ -152,6 +152,9 @@ public sealed partial class WikiPageViewModel : ObservableObject, IPaneRefresh, 
     public BoundAction OpenAction { get; }
 
     public BoundAction CopyLinkAction { get; }
+
+    /// <summary>The page on the web, for a diagram that is not drawn.</summary>
+    public string? WebAddress => Shown?.WebAddress(_host.Connection).AbsoluteUri;
 
     public BoundAction CopyPathAction { get; }
 

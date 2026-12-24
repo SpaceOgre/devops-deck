@@ -17,6 +17,8 @@
     <PackageVersion Include="MarkView.Avalonia.SyntaxHighlighting" Version="12.5.0" />
     <PackageVersion Include="TextMateSharp" Version="3.0.1" />
     <PackageVersion Include="TextMateSharp.Grammars" Version="3.0.1" />
+    <!-- Mermaid diagrams: their layout (docs/agents/diagrams.md). Not MarkView.Avalonia.Mermaid, which needs another SkiaSharp than Avalonia. -->
+    <PackageVersion Include="Mermaider" Version="0.19.0" />
   </ItemGroup>
   <ItemGroup Label="Data">
     <PackageVersion Include="Microsoft.Data.Sqlite" Version="11.0.1" />

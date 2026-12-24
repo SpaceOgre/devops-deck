@@ -21,6 +21,8 @@ namespace DevOpsDeck.App.Tests.Features;
 /// The request counts the guides in docs/agents/ state for the default fixture, the first refresh and the next one, so a change that
 /// asks Azure DevOps for more than it says fails here.
 /// </summary>
+// As in the app, all that comes back from a read runs on one thread: on the thread pool two loads can meet halfway.
+[TestExecutor<DedicatedThreadExecutor>]
 public class RequestCountTests
 {
     [Test]
