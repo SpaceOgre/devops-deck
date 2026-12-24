@@ -1,3 +1,4 @@
+using DevOpsDeck.App.Shared.Images;
 using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Shared.Panes;
 
@@ -13,6 +14,9 @@ public sealed class ShellActions(MainWindowViewModel shell, FeatureRegistry regi
 {
     /// <summary>The <c>--action</c> prefix that types a comment into the confirm dialog: <c>comment:Checked the notes</c>.</summary>
     public const string CommentActionPrefix = "comment:";
+
+    /// <summary>The <c>--action</c> prefix that adds an image file to the message shown, as dropping it does: <c>add-image:&lt;path&gt;</c>.</summary>
+    public const string AddImageActionPrefix = "add-image:";
 
     /// <summary>The <c>--action</c> name that runs the open form's dry run (Deploy, Redeploy), as its Check button does.</summary>
     public const string CheckActionName = "check";
@@ -99,6 +103,7 @@ public sealed class ShellActions(MainWindowViewModel shell, FeatureRegistry regi
     /// Starts a named action of the page shown (<c>--action approve</c>); false if it has none by that name.
     /// <c>comment:&lt;text&gt;</c> types the text into the comment field of the dialog shown, as the user would; nothing
     /// is sent (false when no dialog with a comment field is shown). <c>\n</c> in the text starts a new line.
+    /// <c>add-image:&lt;path&gt;</c> adds an image file to that message; nothing is uploaded.
     /// <c>preview</c> switches a message dialog between Write and Preview, as Ctrl+Shift+P does. <c>focus:detail</c>
     /// and <c>focus:list</c> focus a pane of a page with a list and a detail pane, as Enter and Esc do; <c>next-link</c>
     /// moves the focused pane's link cursor, as j does there, and <c>open-link</c> opens the link under it, as Enter does;
@@ -122,6 +127,17 @@ public sealed class ShellActions(MainWindowViewModel shell, FeatureRegistry regi
 
             // "\n" in the text starts a new line, for a message of several paragraphs (a reply).
             shell.Services.Actions.Comment = name[CommentActionPrefix.Length..].Replace("\\n", "\n", StringComparison.Ordinal);
+            return true;
+        }
+
+        if (name.StartsWith(AddImageActionPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            if (shell.Services.Actions is not { IsConfirming: true, Imaging.Images: { } images })
+            {
+                return false;
+            }
+
+            _ = images.AddAsync([ImageFile.FromPath(name[AddImageActionPrefix.Length..])]);
             return true;
         }
 

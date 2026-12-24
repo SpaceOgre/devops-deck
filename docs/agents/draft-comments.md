@@ -29,7 +29,8 @@ stored lists keeps it, Disconnect deletes it** and says before how many drafts g
 
 `ActionRequest.WithDraft` gives a message dialog "Save as draft" (Ctrl+S, `ActionPipeline.Drafting`): New comment, Reply
 and Comment on line. Saving is local: no request, no confirm. **A comment sent directly that fails becomes a draft by
-itself**: refused, with the reason; without a clear answer, as one that may have arrived.
+itself**: refused, with the reason; without a clear answer, as one that may have arrived. A draft holds no images yet: Save as
+draft says so, and a refused comment with images [comes back in its dialog](images.md#sending) instead.
 
 `DraftRow` is one draft as a card (`DraftCard`), the same object in every place: under its line in the diff, in its thread
 (`ThreadRow.Drafts`), else above the threads on the Comments tab with `DraftsBanner`. The tab says "3 drafts" after its

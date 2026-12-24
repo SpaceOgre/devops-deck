@@ -214,6 +214,9 @@ public class ConfirmDialog : TemplatedControl
     /// <summary>The comment field, once the template is applied (the mention suggestions work on it).</summary>
     public TextBox? CommentBox => _comment;
 
+    /// <summary>The tint drawn over the images named in the comment field.</summary>
+    public TextHighlights? ImageHighlights { get; private set; }
+
     /// <summary>The tint drawn over chosen mentions in the comment field.</summary>
     public TextHighlights? CommentHighlights { get; private set; }
 
@@ -371,6 +374,8 @@ public class ConfirmDialog : TemplatedControl
             dialog.PseudoClasses.Set(":offer-box", e.NewValue is string));
         DraftNoteProperty.Changed.AddClassHandler<ConfirmDialog>((dialog, e) =>
             dialog.PseudoClasses.Set(":draft", e.NewValue is string));
+        FootNoteProperty.Changed.AddClassHandler<ConfirmDialog>((dialog, e) =>
+            dialog.PseudoClasses.Set(":foot-note", e.NewValue is string));
         IsPreviewingProperty.Changed.AddClassHandler<ConfirmDialog>((dialog, _) => dialog.UpdatePreviewState());
         CanPreviewProperty.Changed.AddClassHandler<ConfirmDialog>((dialog, _) => dialog.UpdatePreviewState());
     }
@@ -401,6 +406,26 @@ public class ConfirmDialog : TemplatedControl
     {
         get => GetValue(PreviewProperty);
         set => SetValue(PreviewProperty, value);
+    }
+
+    public static readonly StyledProperty<object?> UnderMessageProperty =
+        AvaloniaProperty.Register<ConfirmDialog, object?>(nameof(UnderMessage));
+
+    public static readonly StyledProperty<string?> FootNoteProperty =
+        AvaloniaProperty.Register<ConfirmDialog, string?>(nameof(FootNote));
+
+    /// <summary>What goes with a message, under its box while it is written (its images); null for nothing.</summary>
+    public object? UnderMessage
+    {
+        get => GetValue(UnderMessageProperty);
+        set => SetValue(UnderMessageProperty, value);
+    }
+
+    /// <summary>What confirming does besides (<c>Uploads 1 image</c>), in place of the line about Esc or drafts; null for nothing.</summary>
+    public string? FootNote
+    {
+        get => GetValue(FootNoteProperty);
+        set => SetValue(FootNoteProperty, value);
     }
 
     /// <summary>The Write tab's command.</summary>
@@ -589,6 +614,8 @@ public class ConfirmDialog : TemplatedControl
         _comment?.AddHandler(KeyDownEvent, OnCommentKeyDown, RoutingStrategies.Tunnel);
         CommentHighlights = e.NameScope.Find<TextHighlights>(HighlightsPart);
         CommentHighlights?.Target = _comment;
+        ImageHighlights = e.NameScope.Find<TextHighlights>("PART_ImageHighlights");
+        ImageHighlights?.Target = _comment;
         _writeTab = e.NameScope.Find<TabBarItem>(WriteTabPart);
         _previewTab = e.NameScope.Find<TabBarItem>(PreviewTabPart);
         _form = e.NameScope.Find<ContentPresenter>(FormPart);

@@ -7,6 +7,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
              xmlns:design="using:DevOpsDeck.App.Shared.Design"
+             xmlns:img="using:DevOpsDeck.App.Shared.Images"
              xmlns:sp="using:DevOpsDeck.App.Features.Sprints"
              xmlns:tags="using:DevOpsDeck.App.Shared.Tags"
              xmlns:wi="using:DevOpsDeck.App.Features.WorkItems"
@@ -52,6 +53,8 @@
 
     <Panel>
         <StackPanel Spacing="{StaticResource Space.3}" IsVisible="{Binding IsChoosing}">
+            <!-- An image that did not go through: above the texts, so it is said whether they show Write or Preview. -->
+            <c:AttentionBox Status="Failed" Title="{Binding Images.Failure.Title, FallbackValue={x:Null}}" Detail="{Binding Images.Failure.Detail, FallbackValue={x:Null}}" />
             <c:AttentionBox Status="Waiting" Title="{Binding ConflictTitle}" Detail="{Binding ConflictDetail}">
                 <Button Content="{Binding ShowTheirsText}" Command="{Binding ToggleTheirsCommand}" IsVisible="{Binding HasTheirChanges}" />
             </c:AttentionBox>
@@ -144,13 +147,18 @@
                                 <Button Content="Keep the older formatting" Command="{Binding KeepHtmlCommand}" />
                             </c:AttentionBox>
                             <c:AttentionBox Status="Failed" Title="{Binding Refusal}" />
-                            <TextBox Classes="multiline" Text="{Binding Text, Mode=TwoWay}" IsVisible="{Binding IsWriting}"
-                                     AutomationProperties.Name="{Binding Name}" PlaceholderText="Markdown, with Write and Preview" />
+                            <Panel IsVisible="{Binding IsWriting}">
+                                <TextBox Name="EntryBox" Classes="multiline" Text="{Binding Text, Mode=TwoWay}" img:ImageInput.Images="{Binding Images}"
+                                         AutomationProperties.Name="{Binding Name}" PlaceholderText="Markdown, with Write and Preview" />
+                                <c:TextHighlights Target="{Binding #EntryBox}" Ranges="{Binding Images.Ranges}" Fill="{DynamicResource Mention.Highlight}" />
+                            </Panel>
                             <Border Classes="box limited" IsVisible="{Binding PreviewText, Converter={x:Static ObjectConverters.IsNotNull}}">
                                 <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-                                    <c:MarkdownView Markdown="{Binding PreviewText}" Mentions="{Binding $parent[UserControl].((wi:EditWorkItemForm)DataContext).Mentions}" />
+                                    <c:MarkdownView Markdown="{Binding PreviewText}" Mentions="{Binding $parent[UserControl].((wi:EditWorkItemForm)DataContext).Mentions}"
+                                                    Images="{Binding Images.Preview}" Addresses="{Binding Images.Preview}" />
                                 </ScrollViewer>
                             </Border>
+                            <img:TextImagesView DataContext="{Binding Images}" IsVisible="{Binding $parent[ContentPresenter].((wi:EditedText)DataContext).IsWriting}" />
 
                             <!-- Typed before the text stopped being editable here: only to be copied, then dropped. -->
                             <StackPanel Spacing="{StaticResource Space.1}" IsVisible="{Binding IsStranded}">

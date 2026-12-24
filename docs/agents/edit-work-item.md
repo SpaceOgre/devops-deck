@@ -26,6 +26,8 @@ sends or what it keeps. See also [Actions](actions.md) (the review step) and [qu
   person's, and typing on is an edit of theirs. Which rows say "You changed it too" is worked out on every edit (`MarkBoth`).
   A conflict at Save opens the same form again. A text that became HTML meanwhile leaves the person's own to copy.
   A field put back as it was during a conflict says that theirs will be used.
+- **[Images](images.md) added to a Markdown text** are uploaded by Save, after the review, never by the check, which sends the
+  text with their names. The PATCH then has their addresses. They are kept with the typed text.
 - **Always reviewed, no Undo.** The review (`EditReview`) names each field, old to new, and a text's lines behind Show; a
   completed or removed state, and a new tag, say what they mean. `validateOnly=true` checks it before Save. A rule's
   refusal shows at the field its words name, else in the dialog.
@@ -88,7 +90,7 @@ Noise, left out without a word (`HtmlConversion.Look.cs`):
 |---|---|
 | The form opens | the item (`workitemsbatch`), its type's fields, its states (cached a day), the signed-in user (once per connection), the team's areas and backlog settings (cached), the parents (WIQL and a batch) |
 | Review | one PATCH with `validateOnly=true`, after the project check every write makes |
-| Save | the same PATCH without it, then the list's refresh |
+| Save | [the uploads](images.md#sending) of images added to its texts, the same PATCH without it, then the list's refresh |
 | A refusal | the item once more, and its new parent when that is not listed |
 
 ## Documented and assumed
@@ -116,7 +118,7 @@ Markdown texts, 4110 HTML ones, 4120 an unmarked one. After `edit`: `title:<text
 `parent:<id>` (0 for none), `add-tag:<tag>`, `remove-tag:<tag>`, `description:<text>`, `acceptance:<text>` (`\n` for a line
 break), `preview`, `review`, `show` (a text's lines), `back`, `check`, `show-theirs`,
 `use-theirs` (the first field both changed), `keep-mine`, `convert` (the first HTML text not refused yet: on 4110 the description is
-refused, then the acceptance criteria are converted). None of them saves.
+refused, then the acceptance criteria are converted), `description-image:<path>`, `acceptance-image:<path>`. None of them saves.
 
 What must change together: `EditWorkItem*.cs`, `Edited*.cs`, `EditReview*.cs`, `OtherChange`, `TextChanges`, `WorkItemEditing`,
 `WorkItemEditStore`, `WorkItemsClient.EditAsync` / `ValidateEditAsync`, and `EditWorkItemTests`, `EditedChangesTests`, `HtmlConversion*`, `HtmlContents`, `HtmlTree`, `MarkdownBlocks` and `HtmlConversionTests`,

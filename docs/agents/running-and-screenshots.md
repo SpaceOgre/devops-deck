@@ -55,6 +55,7 @@ with an error naming the path, so a missing fixture is never silent.
   request attachment), one ending in `.txt` as `text/plain` (a job log), one ending in `.blob` as its bytes with
   `application/octet-stream` (a file's content for the diff viewer; `.gitattributes` marks `*.blob` binary so line
   endings and byte order marks stay as written); any other file as JSON.
+- `*` ends [an upload's path](images.md#fixtures-and---action).
 - `"now"` (an ISO 8601 time) fixes the clock: fixture mode gives the app a `FixtureClock` (`Shell/Fixtures/`) that
   starts there and runs on at the real pace, used by the sync engine and `AppServices.Time`, so everything clock-driven
   (pull request ages, sprint phases, days left, work item ages, "Updated" times) looks the same whatever day the
@@ -173,6 +174,7 @@ seldom touch the same line.
 - **Connect**: `connect` (Next or Check it, never the last button), `connect:address:<text>`, `connect:step:1|2|3` (fixture
   mode: with the address typed, or `fabrikam-other`), `another-organisation` (step 1 again) and `import-profile`.
 - **Any page, dialog and pane**: `preview` in an open reply or comment dialog (Write/Preview, as Ctrl+Shift+P),
+  [`add-image:<path>`](images.md#fixtures-and---action),
   `save-draft`, `publish-drafts`, `show-drafts` ([drafts](draft-comments.md#publishing)),
   `mention-suggest` (in a pull request comment or reply: the list of people for the `@` at the end of the typed text,
   so `reply,comment:Hi @ro,mention-suggest`) and `mention-pick[:<name>]` (inserts the selected person, or the one named),

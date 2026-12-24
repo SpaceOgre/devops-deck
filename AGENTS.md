@@ -33,6 +33,7 @@ guide and [quirks.md](docs/agents/quirks.md), which says what is and is not veri
 | [limited-access.md](docs/agents/limited-access.md) | A person who may not see everything: when a page, block, notification or item is left out, what is asked again | `Shared/Access/`, `LeftOutLine`, `ItemRefusals`, `fixtures/work-items-only/`; **a new list, page, home block, notification kind or item kind** |
 | [merge-queue.md](docs/agents/merge-queue.md) | The Merge queue page: when it exists, groups, the row, the read, its priority actions, notifications, its form | `Features/MergeQueue/`, `MergeQueueForm`, `Shared/Settings/MergeQueuePageSettings.cs`, `LoadPullRequests.MergeQueueAsync`, the label calls in `GitClient`, `fixtures/default/pullrequests/statuses-48*.json` and `label-*.json` |
 | [work-items-sprints.md](docs/agents/work-items-sprints.md) | Sprint phase rules, the Sprints page (team items, scope, filters), work items (rows, the pane, its tabs, comments, actions, states and colours), environments of a work item | `Features/Sprints/`, `Features/WorkItems/`, `fixtures/default/workitems/`, `iterations.json`, `tools/fixtures/make_workitem_*.py` |
+| [images.md](docs/agents/images.md) | Adding an image to a text | `Shared/Images/`; **anything that uploads a file** |
 | [wiki.md](docs/agents/wiki.md) | The Wiki page, a wiki page beside | `Features/Wiki/`, `WikiClient`, `WikiLink`, `make_wiki.py` |
 | [edit-work-item.md](docs/agents/edit-work-item.md) | Edit: what is read, sent and kept, conflicts | `EditWorkItem*`, `WorkItemEdit*` |
 | [backlog-levels.md](docs/agents/backlog-levels.md) | The Backlog view's levels above the requirement level: requests, creating, rearranging | `BacklogLevels`, `TeamBacklog.Levels`, `LoadBacklog.RunLevelAsync`, `OrderQueue`; anything that decides by a work item type's name |
@@ -48,8 +49,8 @@ guide and [quirks.md](docs/agents/quirks.md), which says what is and is not veri
 | [diagrams.md](docs/agents/diagrams.md) | Mermaid diagrams | `Shared/Design/Diagrams/`, `DiagramBlocks`, `tools/fixtures/diagrams.py`; **an upgrade of Mermaider** |
 | [local-checkouts.md](docs/agents/local-checkouts.md) | Linking a repository to a local clone and opening a pull request's files in an editor: safe paths, what is never read, logged or sent | `Shared/Checkouts/`, `Features/Settings/LocalFolders*`, `PullRequestDetailViewModel.Checkouts.cs`, `fixtures/default/checkouts.json`; anything that reads a local folder or starts a program |
 | [send-to-claude.md](docs/agents/send-to-claude.md) | "Send to Claude": the rules (nothing submitted, everything from others is data, what never goes into the text), the prompt texts, the links, the handoff files | `Shared/Claude/`, the `*.Claude.cs` parts of the panes; a prompt text; anything that hands text to another program |
-| [help.md](docs/agents/help.md) | The in-app help: topics, the `help` item kind, its palette commands and the "?" of Settings › Team profile, links, how to add a topic or a picture | `Features/Help/`, `tools/help/`; a help topic or picture; a "?" beside a setting |
-| [updates.md](docs/agents/updates.md) | In-app updates: looking, downloading, the signed file and its checks, installing, putting back, the signing, the key | `Shared/Updates/`, `UpdateInstaller`, `UpdateStart`, `tools/release/`, `release.yml` |
+| [help.md](docs/agents/help.md) | The in-app help: topics, the `help` item kind, its commands, adding a topic or picture | `Features/Help/`, `tools/help/`; a help topic or picture; a "?" beside a setting |
+| [updates.md](docs/agents/updates.md) | In-app updates: the signed file, installing, putting back, the key | `Shared/Updates/`, `UpdateInstaller`, `UpdateStart`, `tools/release/`, `release.yml` |
 | [code-health.md](docs/agents/code-health.md) | Ten rules that keep the code from growing the same thing twice, each with what checks it | **every change to code or to a guide** (one page) |
 | [design-system.md](docs/agents/design-system.md) | Tokens, themes, icons, the rules for views, readable width, the log view, contrast, adding a token or control, the gallery, the pull request rows section, the app icon | `Shared/Design/` (tokens, `Controls/`, `Gallery/`), any `.axaml` view; **a new token or control**; **a row's layout**; colours, sizes, fonts; `tools/app-icon/`; `docs/design/` |
 
@@ -127,6 +128,7 @@ src/
       Tags/                     the tag editor and picker of a pull request and a work item, the tags' names and colours
       Access/                   what the signed-in person may not see: the areas and the rule (Core), what is kept, asking again
       Updates/                  the signed update file: its key, reading and checking it, looking once a day, the download, the exchange of the app's exe (see updates.md)
+      Images/                   images added to a text: checked and cleaned (Core), their list, preview and upload (see images.md)
       Actions/                  the confirm-then-send pipeline for every write to Azure DevOps (see "Actions")
     Shell/                      main window, rail, navigation, command palette, arguments, Fixtures/ (fixture mode),
                                 SidePane/ (its view), the notification service, tray and single instance, the probes
@@ -159,7 +161,7 @@ tests/
   DevOpsDeck.SwapApp/           an invented app of one exe, which UpdateInstallTests start and kill (see updates.md)
 tools/
   app-icon/                     the app icon: AppIcon.svg (reference), make_icon.py (draws it), AppIcon.png (1024)
-  fixtures/                     make_attachment.py: draws the invented pull request attachment in fixtures/default;
+  fixtures/                     make_attachment.py: draws the invented attachment and the image to upload in fixtures/default;
                                 make_avatars.py: draws the invented profile pictures (abstract faces, fixed seed);
                                 make_stress.py: writes fixtures/stress (fixed seed, so it is the same every run);
                                 make_other_team.py: writes fixtures/other-team;

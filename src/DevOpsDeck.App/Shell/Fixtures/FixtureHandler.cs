@@ -15,7 +15,8 @@ namespace DevOpsDeck.App.Shell.Fixtures;
 /// <c>PATCH</c>) are answered like reads and recorded in <see cref="Requests"/>; nothing changes on later reads. A
 /// <c>.png</c>, <c>.jpg</c> or <c>.gif</c> file is answered as its bytes with that image type (an attachment), a
 /// <c>.txt</c> file as plain text (a job log), and a <c>.blob</c> file as its bytes with <c>application/octet-stream</c>
-/// (a file's content at a commit, for the diff). An entry
+/// (a file's content at a commit, for the diff). An entry whose path ends in <c>*</c> answers any last segment that has no
+/// entry of its own, and <c>{fileName}</c> in the answer to a POST is the uploaded file's name. An entry
 /// with a <c>host</c> answers requests to that host (the identity service, <c>vssps.dev.azure.com</c>, for profile
 /// pictures), its path relative to <c>/{organisation name}/</c> there; a request to any host without such an entry is
 /// unmapped like any other.
@@ -109,6 +110,12 @@ public sealed class FixtureHandler : HttpMessageHandler
             return Json(HttpStatusCode.Forbidden, """{ "message": "You do not have permission to view this.", "typeKey": "FixtureRefused" }""");
         }
 
+        // An upload to a name of its own (a pull request's attachment) is answered by the entry whose last segment is "*".
+        if (!_responses.ContainsKey(key))
+        {
+            key = Key(request.Method.Method, host, $"{path[..(path.LastIndexOf('/') + 1)]}*");
+        }
+
         var body = Candidates(key) is { } list && list.Any(c => c.Body is { Count: > 0 }) && request.Content is { } content
             ? await content.ReadAsStringAsync(cancellationToken)
             : string.Empty;
@@ -161,7 +168,9 @@ public sealed class FixtureHandler : HttpMessageHandler
             };
         }
 
-        return Json((HttpStatusCode)(response.Status ?? 200), text);
+        // What was uploaded is answered by its own name.
+        var name = Uri.EscapeDataString(query.GetValueOrDefault("fileName") ?? path[(path.LastIndexOf('/') + 1)..]);
+        return Json((HttpStatusCode)(response.Status ?? 200), request.Method == HttpMethod.Post ? text.Replace("{fileName}", name, StringComparison.Ordinal) : text);
     }
 
     private List<FixtureResponse>? Candidates(string key) => _responses.TryGetValue(key, out var list) ? list : null;
