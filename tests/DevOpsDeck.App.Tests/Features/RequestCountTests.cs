@@ -428,7 +428,7 @@ public class RequestCountTests
 
     // A job waiting to start, in a run still in progress, is followed too.
     [Test]
-    public async Task A_job_beside_waiting_to_start_is_followed_while_its_run_is_in_progress()
+    public Task A_job_beside_waiting_to_start_is_followed_while_its_run_is_in_progress() => OneThread.RunAsync(async () =>
     {
         using var fixtures = new DefaultFixtures(withApprovals: false);
         using var test = fixtures.Services();
@@ -442,7 +442,7 @@ public class RequestCountTests
         await Assert.That(tab.IsFollowing).IsTrue();
         await TickAsync(test, tab);
         await Assert.That(Timelines(fixtures)).IsEqualTo(timeline + 1);
-    }
+    });
 
     // An interval that ended just as the tab was hidden (its continuation waiting for the UI thread behind the
     // hide) read the timeline anyway.
