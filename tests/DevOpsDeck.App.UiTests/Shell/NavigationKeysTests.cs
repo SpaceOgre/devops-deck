@@ -23,7 +23,7 @@ namespace DevOpsDeck.App.UiTests.Shell;
 /// </summary>
 public class NavigationKeysTests
 {
-    private static readonly string[] _pages = [MainWindowViewModel.HomePage, PullRequestsFeature.PageKey, MergeQueueFeature.PageKey, "sprints", "releases", "pipelines", "deployments"];
+    private static readonly string[] _pages = [MainWindowViewModel.HomePage, PullRequestsFeature.PageKey, MergeQueueFeature.PageKey, "sprints", "releases", "pipelines", "deployments", "wiki"];
 
     public enum Route
     {

@@ -548,7 +548,7 @@ public class ConnectViewModelTests
         await PickAsync(connect, "Sample Project");
 
         await Assert.That(connect.ReplaceNotice).IsEqualTo(
-            "sample-org is then removed from this computer: its token, the team profile \"Sample\", the stored lists and which pipeline runs you hid.");
+            "sample-org is then removed from this computer: its token, the team profile \"Sample\", the stored lists, which pipeline runs you hid and which wiki you chose.");
         await Assert.That(connect.OffersExport).IsTrue();
         await connect.ExportProfileCommand.ExecuteAsync(null);
         await Assert.That(await File.ReadAllTextAsync(test.Dialogs.NextSave)).IsEqualTo(KeptProfileText + "\n");

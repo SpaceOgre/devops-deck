@@ -28,7 +28,7 @@ public static class Disconnect
         $"The token is removed from {secretStore}. The saved organisation, project and team, "
         + (profile is null ? string.Empty : $"{profile}, ")
         + "and this connection's stored lists (sprints and everything else the app keeps for offline use), and the files written for \"Send to Claude\", "
-        + "are deleted from this computer, as is which pipeline runs you hid on My work. "
+        + "are deleted from this computer, as is which pipeline runs you hid on My work and which wiki you chose. "
         + "Nothing changes in Azure DevOps: revoke the token there if you no longer need it.";
 
     /// <summary>Only with a connection.</summary>

@@ -192,6 +192,9 @@ public sealed class ActiveConnection
     /// <inheritdoc cref="OrganisationSession.Search"/>
     public SearchClient Search => Session.Search;
 
+    /// <inheritdoc cref="OrganisationSession.Wikis"/>
+    public WikiClient Wikis => Session.Wikis;
+
     /// <inheritdoc cref="OrganisationSession.GetUserIdAsync"/>
     public Task<Guid> GetUserIdAsync(CancellationToken cancellationToken = default) => Session.GetUserIdAsync(cancellationToken);
 

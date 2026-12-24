@@ -1,0 +1,8 @@
+{
+  "path": "/Payments",
+  "order": 1,
+  "gitItemPath": "/Payments.md",
+  "subPages": [],
+  "id": 43,
+  "content": "A payment is matched to its invoice by the reference.\n"
+}

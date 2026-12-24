@@ -31,6 +31,7 @@ public sealed class OrganisationSession
         Avatars = new AvatarClient(http);
         Identities = new IdentitiesClient(http);
         Search = new SearchClient(http);
+        Wikis = new WikiClient(http);
         IdentityNames = new IdentityNames(Descriptors);
 
         // Every answer read through this transport teaches the session's people (the latest session on it): one listener for
@@ -75,6 +76,9 @@ public sealed class OrganisationSession
 
     /// <summary>The search of work items, code and wiki pages (the search service).</summary>
     public SearchClient Search { get; }
+
+    /// <summary>The wikis and their pages.</summary>
+    public WikiClient Wikis { get; }
 
     /// <summary>The subject descriptors learned from the answers read in this session (see <see cref="PersonDescriptors"/>).</summary>
     public PersonDescriptors Descriptors { get; } = new();

@@ -8,9 +8,9 @@ namespace DevOpsDeck.App.Features.WorkItems;
 
 /// <summary>
 /// Which item a link in a work item's text names, decided from its address alone (no request) by the shared parser
-/// (<see cref="ItemAddresses"/>, which the command palette uses too): the web page of a work item, a pull request or a
-/// pipeline run of the connected organisation and a project the app works with, as automation writes them in HTML comments ("… triggered by
-/// Task 12345"). Such a link opens beside; any other address (another host, a look-alike one, another organisation or
+/// (<see cref="ItemAddresses"/>, which the command palette uses too): the web page of a work item, a pull request, a
+/// pipeline run or a wiki page of the connected organisation and a project the app works with, as automation writes them
+/// in HTML comments ("… triggered by Task 12345"). Such a link opens beside; any other address (another host, a look-alike one, another organisation or
 /// project, another page, a commit) opens in the browser.
 /// </summary>
 public static class WorkItemTextLinks
@@ -28,7 +28,29 @@ public static class WorkItemTextLinks
                 ItemAddressKind.WorkItem => of.Item(WorkItemsFeature.ItemKind, id),
                 ItemAddressKind.PullRequest => of.Item(PullRequestsFeature.ItemKind, id),
                 ItemAddressKind.PipelineRun => of.Item(PipelinesFeature.RunItemKind, id),
+                ItemAddressKind.WikiPage => of.Item(WikiLink.ItemKind, id),
                 _ => (ItemRef?)null,
             }
             : null;
+
+    /// <summary>
+    /// Opens a link of a text: the item it is the page of beside (<see cref="ItemOf"/>; a wiki page at the heading it
+    /// names), anything else, or without an <paramref name="opener"/>, through <paramref name="inBrowser"/>.
+    /// </summary>
+    public static Task OpenAsync(ActiveConnection connection, IItemOpener? opener, Uri? uri, Func<Task> inBrowser)
+    {
+        ArgumentNullException.ThrowIfNull(inBrowser);
+        if (opener is null || ItemOf(connection, uri) is not { } item)
+        {
+            return inBrowser();
+        }
+
+        var tab = opener.OpenBeside(item, inBrowser);
+        if (ItemAddresses.Parse(connection, uri) is ({ Wiki.Anchor: { } anchor }, _))
+        {
+            tab?.StartAction(WikiLink.GoToAction + anchor);
+        }
+
+        return Task.CompletedTask;
+    }
 }

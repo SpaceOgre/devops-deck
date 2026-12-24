@@ -30,6 +30,7 @@ namespace DevOpsDeck.App.Shared.Settings;
 /// <param name="Claude">"Send to Claude"'s route and changed prompt texts; null: the defaults.</param>
 /// <param name="Access">What the signed-in person may not see here, which is left out; null: nothing (read it with <see cref="AccessSettings.Of"/>).</param>
 /// <param name="Updates">Whether the app looks for new versions, and what it knows of them; null (an older file): it looks, once a day.</param>
+/// <param name="Wiki">The wiki the Wiki page shows in each project; null (an older file): the project's first.</param>
 /// <param name="ShowTechnicalDetails">
 /// Whether confirm dialogs show the exact request (Settings › General › Advanced); off by default, also in an older file.
 /// </param>
@@ -52,7 +53,8 @@ public sealed record AppSettings(
     LocalCheckoutSettings? LocalCheckouts = null,
     ClaudeSettings? Claude = null,
     AccessSettings? Access = null,
-    UpdateSettings? Updates = null)
+    UpdateSettings? Updates = null,
+    WikiPageSettings? Wiki = null)
 {
     public static AppSettings Default { get; } = new();
 
@@ -94,6 +96,10 @@ public sealed record AppSettings(
     /// <summary>The Merge queue page's settings: the saved ones, else <see cref="MergeQueuePageSettings.Default"/> (shown).</summary>
     [JsonIgnore]
     public MergeQueuePageSettings MergeQueueOptions => MergeQueue ?? MergeQueuePageSettings.Default;
+
+    /// <summary>The Wiki page's settings: the saved ones, else <see cref="WikiPageSettings.Default"/> (the project's first wiki).</summary>
+    [JsonIgnore]
+    public WikiPageSettings WikiOptions => Wiki ?? WikiPageSettings.Default;
 
     /// <summary>The comment settings: the saved ones, else <see cref="CommentSettings.Default"/> (newest first).</summary>
     [JsonIgnore]

@@ -1,0 +1,19 @@
+{
+  "count": 1,
+  "value": [
+    {
+      "commitId": "eafd59f796f32eb5e24e3879a67d80f59b1c314a",
+      "author": {
+        "name": "Alex Example",
+        "email": "someone@example.test",
+        "date": "2026-11-20T10:05:00Z"
+      },
+      "committer": {
+        "name": "Alex Example",
+        "email": "someone@example.test",
+        "date": "2026-11-20T10:05:00Z"
+      },
+      "comment": "Updated Hotfix.md"
+    }
+  ]
+}

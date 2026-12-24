@@ -1,0 +1,8 @@
+{
+  "path": "/Orders/Order states",
+  "order": 1,
+  "gitItemPath": "/Orders/Order-states.md",
+  "subPages": [],
+  "id": 55,
+  "content": "| State | Means |\n| --- | --- |\n| Placed | Waiting for the money |\n| Paid | Ready to send |\n\n## Who moves it?\n\nThe orders-api, never a person.\n"
+}

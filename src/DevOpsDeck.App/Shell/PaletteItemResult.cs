@@ -103,6 +103,17 @@ public sealed partial class PaletteItemResult : ObservableObject
             IsLoading = kind.Peek is not null,
         };
 
+    /// <summary>A wiki page of a pasted link: its title is in the address, or only its number, so nothing is read for the row.</summary>
+    internal static PaletteItemResult ForWikiPage(ItemKindDefinition kind, WikiLink page, ItemAddress address, Guid? project) =>
+        new(KindIcons.Wiki, WordText.Capital(kind.Title), "Enter opens beside")
+        {
+            Ref = new ItemRef(kind.Kind, page.ItemId) { Project = project },
+            Kind = kind,
+            Address = address,
+            BrowserUri = address.Uri,
+            Title = page.Title,
+        };
+
     /// <summary>An address the app does not open: Enter opens <paramref name="uri"/> in the browser.</summary>
     internal static PaletteItemResult ForBrowser(Uri uri, string label, string note, ItemAddress? address = null) =>
         new("Icon.External", label, note) { BrowserUri = uri, Address = address };

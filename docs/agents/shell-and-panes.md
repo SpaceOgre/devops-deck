@@ -385,7 +385,7 @@ a local Help topic, and retrying a failed read do not create a new fetch time.
   (`IPullRequestDetailHost`, `IWorkItemDetailHost`, `IPipelineDetailHost`); the lists implement it as before, and a tab
   implements it for one item, so its actions refresh the tab (and the list, when one runs).
 - `INavigator.OpenBeside(ItemRef)` gives the tab, or null with a notice in the footer (`PaneFocus.Notice`): "Cannot
-  open wikipage:12: no page knows that kind of item.", "… not connected to Azure DevOps.", "… 'abc' is not a work item
+  open board:12: no page knows that kind of item.", "… not connected to Azure DevOps.", "… 'abc' is not a work item
   id.". The tab opens in the side pane (below). **The one exception to "not connected"**: a kind registered with
   `ItemKindDefinition.IsLocal` (the app's own item, read from the app itself, never from Azure DevOps) opens without a
   connection, and its tabs stay open when the connection changes. Only `help` sets it; `HelpBesideTests` checks that
@@ -820,7 +820,7 @@ the sources at once (`Shell/PaletteSearch`, `PaletteSearchSource`; the three req
 - **Rows**: a work item with its type's icon (in the type's colour when a list or an earlier read knows it; no request
   for it), `#id title` and its state; a file with its [kind's icon](design-system.md#file-kind-icons) and name, then
   repository and path; a wiki page with its title and wiki. Result texts are plain: the highlight tags are stripped (`Shared/Items/SearchText`), never rendered.
-- **Enter** opens a work item beside (ending a full-page diff first) and a file or wiki page in the browser, at an
+- **Enter** opens a work item or wiki page beside (ending a full-page diff first) and a file in the browser, at an
   address built on the organisation's own host from the result's names (never a URL from the answer).
   **Shift+Enter** (Ctrl+click) is always the browser.
 - **One press of Enter** searches and opens nothing: its repeats are ignored, also when the results arrive while it is

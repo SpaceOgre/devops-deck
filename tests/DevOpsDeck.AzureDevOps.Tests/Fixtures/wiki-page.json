@@ -1,0 +1,14 @@
+{
+  "path": "/How we work",
+  "order": 1,
+  "isParentPage": true,
+  "gitItemPath": "/How-we-work.md",
+  "subPages": [
+    { "path": "/How we work/Releasing", "order": 2, "gitItemPath": "/How-we-work/Releasing.md", "subPages": [] },
+    { "path": "/How we work/Code review", "order": 0, "gitItemPath": "/How-we-work/Code-review.md", "subPages": [] },
+    { "path": "/How we work/On call", "order": 1, "isParentPage": true, "gitItemPath": "/How-we-work/On-call.md", "subPages": [] }
+  ],
+  "url": "https://dev.azure.com/contoso-test/_apis/wiki/wikis/0f3c1d7a-4f0e-4f5e-9a53-6b2f7f0c1a01/pages/%2FHow%20we%20work",
+  "id": 12,
+  "content": "# How we work\n\nStart here."
+}

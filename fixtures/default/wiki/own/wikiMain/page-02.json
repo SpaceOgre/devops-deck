@@ -1,0 +1,30 @@
+{
+  "path": "/How we work",
+  "order": 1,
+  "gitItemPath": "/How-we-work.md",
+  "subPages": [
+    {
+      "path": "/How we work/Releasing",
+      "order": 2,
+      "gitItemPath": "/How-we-work/Releasing.md",
+      "subPages": [],
+      "isParentPage": true
+    },
+    {
+      "path": "/How we work/On call",
+      "order": 1,
+      "gitItemPath": "/How-we-work/On-call.md",
+      "subPages": [],
+      "isParentPage": true
+    },
+    {
+      "path": "/How we work/Code review",
+      "order": 0,
+      "gitItemPath": "/How-we-work/Code-review.md",
+      "subPages": []
+    }
+  ],
+  "isParentPage": true,
+  "id": 42,
+  "content": "How the team works, from an idea to production.\n\n[[_TOSP_]]\n"
+}

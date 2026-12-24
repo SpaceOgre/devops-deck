@@ -1,0 +1,105 @@
+<!--
+  The Wiki page: the wiki to choose and the box that finds a page by its title, the wiki's pages as a tree in its own
+  order (a level is read when it is opened), the page being read on the right, the shared divider and the one footer.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:design="using:DevOpsDeck.App.Shared.Design"
+             xmlns:wiki="using:DevOpsDeck.App.Features.Wiki"
+             x:Class="DevOpsDeck.App.Features.Wiki.WikiView"
+             x:DataType="wiki:WikiViewModel">
+    <Grid x:Name="Panes" ColumnDefinitions="Auto,Auto,*" RowDefinitions="*,Auto">
+        <!-- List -->
+        <c:PaneFrame x:Name="ListFrame" IsActive="{Binding Panes.IsListFocused}" AutomationProperties.Name="List">
+            <Border Background="{DynamicResource Surface.Panel}"
+                    BorderBrush="{DynamicResource Border.Subtle}"
+                    BorderThickness="{StaticResource Edge.Right}">
+                <DockPanel>
+                    <c:PageToolbar DockPanel.Dock="Top" Title="Wiki" Status="{Binding Board.Status}" RefreshCommand="{Binding Board.RefreshCommand}" />
+                    <Border DockPanel.Dock="Top"
+                            Padding="{StaticResource Inset.Panel}"
+                            BorderBrush="{DynamicResource Border.Subtle}"
+                            BorderThickness="{StaticResource Edge.Bottom}">
+                        <!-- The box keeps its smallest width; a long wiki name is cut before it. -->
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="{StaticResource Space.2}">
+                            <ComboBox x:Name="WikiPicker"
+                                      HorizontalAlignment="Stretch"
+                                      ItemsSource="{Binding Board.Places}"
+                                      SelectedItem="{Binding Board.Place}"
+                                      IsVisible="{Binding Board.HasChoice}"
+                                      ToolTip.Tip="Which wiki to show: the project's own, and those published from a repository, with their branch"
+                                      AutomationProperties.Name="Wiki shown">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate x:DataType="wiki:WikiPlace">
+                                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                            <TextBlock Text="{Binding Board.OnlyName}" ToolTip.Tip="{Binding Board.OnlyName}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                       IsVisible="{Binding !Board.HasChoice}" />
+                            <TextBox x:Name="SearchBox"
+                                     Grid.Column="1"
+                                     Text="{Binding Board.FindText}"
+                                     PlaceholderText="Find a page  ( / )"
+                                     ToolTip.Tip="Every word in the page's title or in those above it, ignoring case (Esc goes back to the list)"
+                                     AutomationProperties.Name="Find a page by its title" />
+                        </Grid>
+                    </Border>
+
+                    <ScrollViewer>
+                        <StackPanel Margin="{StaticResource Inset.1}">
+                            <c:ErrorBanner Text="{Binding Board.Error}" Margin="{StaticResource Inset.Row}" />
+                            <c:SectionHeader Title="{Binding Board.Heading}" Padding="{StaticResource Inset.Row}" />
+                            <TextBlock Classes="small muted" Margin="{StaticResource Inset.RowLine}" TextWrapping="Wrap"
+                                       Text="{Binding Board.EmptyText}"
+                                       IsVisible="{Binding Board.EmptyText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                            <ListBox x:Name="Pages"
+                                     ItemsSource="{Binding Board.Rows}"
+                                     ItemsPanel="{StaticResource AllRowsPanel}"
+                                     design:ListSelection.Rows="{Binding Board.Selection}"
+                                     AutomationProperties.Name="Pages">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate x:DataType="wiki:WikiRowViewModel">
+                                        <Grid ColumnDefinitions="Auto,Auto,*" Height="{StaticResource Size.Row}" ToolTip.Tip="{Binding ToolTip}">
+                                            <Border Width="{Binding Depth, Converter={x:Static design:IndentConverter.Instance}, ConverterParameter={StaticResource Space.4}}" />
+                                            <!-- Its place stays when it has nothing below it, so the titles of a level line up. -->
+                                            <Panel Grid.Column="1" Width="{StaticResource Size.Row.Compact}">
+                                                <Button Classes="ghost icon" Click="OnToggleClick" IsVisible="{Binding CanToggle}" Focusable="False"
+                                                        ToolTip.Tip="{Binding ToggleToolTip}" AutomationProperties.Name="{Binding ToggleToolTip}">
+                                                    <Panel>
+                                                        <c:GlyphIcon Data="{StaticResource Icon.ChevronRight}" IsVisible="{Binding !IsOpen}" />
+                                                        <c:GlyphIcon Data="{StaticResource Icon.ChevronDown}" IsVisible="{Binding IsOpen}" />
+                                                    </Panel>
+                                                </Button>
+                                            </Panel>
+                                            <c:TitleFirstRowPanel Grid.Column="2" Spacing="{StaticResource Space.2}" MinimumMetadataWidth="{StaticResource Size.Row.Compact}">
+                                                <TextBlock c:TitleFirstRowPanel.Role="Title" Text="{Binding Page.Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                <TextBlock c:TitleFirstRowPanel.Role="Metadata" Classes="small muted" Text="{Binding Where}" TextTrimming="CharacterEllipsis"
+                                                           VerticalAlignment="Center" IsVisible="{Binding Where, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                            </c:TitleFirstRowPanel>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                            <TextBlock Classes="small muted" Margin="{StaticResource Inset.RowLine}" TextWrapping="Wrap"
+                                       Text="{Binding Board.CutText}"
+                                       IsVisible="{Binding Board.CutText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+        </c:PaneFrame>
+
+        <!-- The divider: drag to resize the list; the width is saved in settings. -->
+        <GridSplitter x:Name="Splitter" Grid.Column="1" Classes="pane" ResizeDirection="Columns" />
+
+        <!-- Detail -->
+        <c:PaneFrame x:Name="DetailFrame" Grid.Column="2" IsActive="{Binding Panes.IsDetailFocused}" AutomationProperties.Name="Detail">
+            <wiki:WikiPageView DataContext="{Binding Board.Detail}" />
+        </c:PaneFrame>
+
+        <!-- The footer, under every pane: the chip, the focused pane's keys and the hide keys. -->
+        <c:PaneFooter Grid.Row="1" Grid.ColumnSpan="3" Panes="{Binding Panes}" Subject="{Binding SubjectName}" HasFilter="True" />
+    </Grid>
+</UserControl>

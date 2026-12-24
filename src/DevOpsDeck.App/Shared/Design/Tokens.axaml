@@ -600,6 +600,9 @@
     <!-- The strip of marks beside the diff's scroll bar (changes, threads, the matching word's and found places). -->
     <x:Double x:Key="Size.Diff.Marks">12</x:Double>
     <x:Double x:Key="Size.FileTree.Indent">12</x:Double>
+    <!-- "On this page" beside a wiki page's text; each level of the page tree and of the headings indents by Space.4. -->
+    <x:Double x:Key="Size.PageOutline">200</x:Double>
+    <x:Double x:Key="Size.PageOutline.PaneMin">720</x:Double>
     <!-- The find box (FindBox: the log view's and the diff viewer's); above the log (a narrow pane) the most a job's step list takes before it scrolls
          (five rows and half of the next, so a cut-off row shows there is more) and grown (Show more). Beside the log
          (JobLogLayout) the steps are a column: its width until dragged (saved as pipelineRuns.logStepsWidth), its

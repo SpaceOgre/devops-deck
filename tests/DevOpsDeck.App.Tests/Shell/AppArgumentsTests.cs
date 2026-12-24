@@ -139,7 +139,7 @@ public class AppArgumentsTests
         var keys = shell.Registry.Pages.Select(p => p.Key).ToList();
 
         await Assert.That(AppArguments.Parse(["--view"], keys).Errors.Single())
-            .IsEqualTo("--view: expected a page name (home, pullrequests, mergequeue, sprints, releases, pipelines, deployments, connect, settings or palette).");
+            .IsEqualTo("--view: expected a page name (home, pullrequests, mergequeue, sprints, releases, pipelines, deployments, wiki, connect, settings or palette).");
     }
 
     [Test]

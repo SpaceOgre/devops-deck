@@ -21,7 +21,7 @@ public class TokenCheckTests
     private const string Identities = "_apis/identities";
     private const string Avatar = $"_apis/graph/Subjects/{Descriptor}/avatars";
     private const string TestRuns = $"{Project}/_apis/test/runs";
-    private const string Wiki = $"sample-org/{Project}/_apis/search/wikisearchresults";
+    private const string Wiki = $"{Project}/_apis/wiki/wikis";
 
     private const string EmptyList = """{ "count": 0, "value": [] }""";
 
@@ -33,7 +33,7 @@ public class TokenCheckTests
         .Json(Identities, EmptyList)
         .Json(Avatar, """{ "value": "iVBORw0KGgo=" }""")
         .Json(TestRuns, EmptyList)
-        .Json(Wiki, """{ "count": 0, "results": [] }""");
+        .Json(Wiki, EmptyList);
 
     private static TestServices Connected(RouteHandler handler)
     {
@@ -120,7 +120,7 @@ public class TokenCheckTests
     }
 
     [Test]
-    public async Task Every_request_goes_where_the_token_may_go_and_only_the_search_is_a_post()
+    public async Task Every_request_goes_where_the_token_may_go_and_only_reads()
     {
         var handler = AllWork();
         using var test = Connected(handler);
@@ -131,10 +131,9 @@ public class TokenCheckTests
         foreach (var request in handler.Requests)
         {
             var uri = request.RequestUri!;
-            var allowed = organisation.Owns(uri) || organisation.IsGraphAvatar(uri) || organisation.IsIdentitiesRead(uri)
-                || organisation.IsSearch(uri, "Sample Project");
+            var allowed = organisation.Owns(uri) || organisation.IsGraphAvatar(uri) || organisation.IsIdentitiesRead(uri);
             await Assert.That(allowed).IsTrue().Because(uri.AbsolutePath);
-            await Assert.That(request.Method == HttpMethod.Get).IsEqualTo(!organisation.IsSearch(uri, "Sample Project"));
+            await Assert.That(request.Method).IsEqualTo(HttpMethod.Get);
         }
 
         // Who am I, then one request for each scope but Pipeline Resources.
@@ -302,7 +301,6 @@ public class TokenCheckTests
         await Assert.That(log).DoesNotContain(SampleJson.Token);
         await Assert.That(log).DoesNotContain("Basic ");
         await Assert.That(log).DoesNotContain("https://");
-        await Assert.That(log).DoesNotContain("searchText");
         await Assert.That(log).DoesNotContain("$top");
         await Assert.That(log).DoesNotContain("identityIds=0a1b");
     }
