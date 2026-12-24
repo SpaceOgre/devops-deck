@@ -49,7 +49,7 @@ and is sent only to Azure DevOps. The app has no server of its own and collects 
 | Test Management (Read), optional | test results and code coverage |
 | Identity (Read), optional | the names of people mentioned in comments |
 | Graph (Read), optional | profile pictures |
-| Wiki (Read), optional | wiki pages in the search |
+| Wiki (Read), optional | the wiki, and its pages in the search |
 
 Settings › Connection shows what your token can do.
 

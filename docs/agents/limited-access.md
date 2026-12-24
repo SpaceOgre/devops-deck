@@ -6,8 +6,8 @@ pages and blocks, not one with errors. The root [AGENTS.md](../../AGENTS.md) rul
 ## When something is left out
 
 - **An area** (`AccessArea`, in Core) is what is left out together, known by its one main read: the code
-  (`git/pullrequests`), the runs (`build/builds`), the approvals (`pipelines/approvals`), the work items (`wit/wiql`) and
-  the repositories (`git/repositories`, for Releases).
+  (`git/pullrequests`), the runs (`build/builds`), the approvals (`pipelines/approvals`), the work items (`wit/wiql`),
+  the repositories (`git/repositories`, for Releases) and the wiki (`wiki/wikis`).
 - **The rule** (`AccessRefusals`, tested case by case): the same list's main read answered 403 twice in a row. A rejected
   or expired token (401, a sign-in page), a 404, throttling, a server's problem and no answer never count, and each starts
   the count again. A 403 for one pull request, pipeline or repository has another address, so it does not count either.
@@ -79,7 +79,7 @@ first refusal. `--action check-access` is "Check again". `AccessRefusalsTests`, 
 - Documented for the REST API as a whole: 401 is a failed or missing sign-in, 403 a missing permission, 404 something that
   does not exist or may not be seen. A Stakeholder in a private project has no access to Repos.
 - **Not documented**: which of these, or an empty list, each main read answers (the project's pull requests, its runs, the
-  pending approvals, a WIQL query, the repositories). A 403 is assumed for all five. With an empty list or a 404 nothing
+  pending approvals, a WIQL query, the repositories, the wikis). A 403 is assumed for all six. With an empty list or a 404 nothing
   is left out, and the page looks as it did.
 - Assumed: a token without the scope answers 401, which is not taken as a refusal; and the list of pipelines follows a
   permission of its own (View build pipeline, beside View builds).

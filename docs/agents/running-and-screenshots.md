@@ -78,7 +78,7 @@ the app connected. Agents use fixture mode, never a real organisation; see `.cla
 | Argument | Effect |
 |---|---|
 | `--fixtures <folder>` | Fixture mode, as above. |
-| `--view home\|pullrequests\|mergequeue\|sprints\|releases\|pipelines\|deployments\|connect\|settings\|palette` | Opens that page (any registered page key that exists for the connection: `mergequeue` needs a profile with `mergeQueue` and its switch in Settings › Pages on, a page turned off there does not open; `deployments` needs a profile with deploy targets and `releases` one with `versioning`, see [Shell](shell-and-panes.md#shell); `palette`: home with the palette open). |
+| `--view home\|pullrequests\|mergequeue\|sprints\|releases\|pipelines\|deployments\|wiki\|connect\|settings\|palette` | Opens that page (any registered page key that exists for the connection: `mergequeue` needs a profile with `mergeQueue` and its switch in Settings › Pages on, a page turned off there does not open; `deployments` needs a profile with deploy targets and `releases` one with `versioning`, see [Shell](shell-and-panes.md#shell); `palette`: home with the palette open). |
 | `--action <name>[,<name>...]` | Once the page has loaded, starts those actions in order on its selection, each once the page is idle again (so `select-pull-request:4821,reply` finds the threads loaded; `comment:` text takes `\n` for a line break). The names, page by page: [Action names](#action-names), under this table. |
 | `--no-profile` | With `--fixtures`: starts connected with no profile (the manifest's sections and `profileFile` left out), for Settings › Team profile's "no profile" state. |
 | `--no-connection` | With `--fixtures`: starts without a connection, as on the first start: Connect shows. |
@@ -123,7 +123,7 @@ The app looks as with the default set, since it shows the first project only.
 ### Action names
 
 `--action` takes these names, each where its page or pane is shown. Each page has its own item, so two changes
-that add names to different pages do not touch the same line.
+seldom touch the same line.
 
 - **A pull request (any pane that shows one)**: `approve`, `approve-suggestions`, `wait`, `reject`, `reset`,
   `autocomplete` (asking: `merge-strategy:squash|noFastForward|rebase|rebaseMerge`), `cancel-autocomplete`, `select-draft,publish`, `mark-draft`, `tab:overview|comments|files|commits` (or
@@ -231,6 +231,7 @@ that add names to different pages do not touch the same line.
   dialog `mode:<name>`, `version:<tag>`, `branch:<name>`, `find-branch:<text>` (the branch list open), `source:<run id>`, `run:<run id>`, `part:<parameter>=on|off`, `check` (the dry
   run) and `type-name:<text>` (see [Deploy, Redeploy and Roll
   back](deployments-releases.md#deploy-redeploy-and-roll-back)).
+- **The Wiki page**: [Wiki](wiki.md#fixtures-and---action).
 - **Opening in an editor** (any pull request pane; nothing is started in fixture mode): `open-in-editor`,
   `open-folder-in-editor`, `link-folder`, and with the "Link a folder" dialog open `link-folder:<path>`,
   `link-find-clones`, `link-tick:<n>` (see [Local folders](local-checkouts.md#--action-and-fixtures); the invented clones

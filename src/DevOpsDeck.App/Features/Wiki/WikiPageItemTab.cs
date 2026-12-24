@@ -1,5 +1,4 @@
 using DevOpsDeck.App.Shared.Connection;
-using DevOpsDeck.App.Shared.Design;
 using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Shell;
 using DevOpsDeck.AzureDevOps;
@@ -14,19 +13,21 @@ namespace DevOpsDeck.App.Features.Wiki;
 /// </summary>
 public sealed class WikiPageItemTab : ItemTab<(WikiPlace Place, WikiPageRef Page)>, IWikiPageHost
 {
+    /// <summary>What every wiki tab is labelled; its title says which page.</summary>
+    public const string Label = "Wiki";
+
     private readonly WikiLink _link;
     private readonly WikiPages _pages;
 
     public WikiPageItemTab(WikiLink link, ActiveConnection connection, AppServices services, IItemOpener? opener = null)
-        : base(connection?.Item(WikiLink.ItemKind, link?.ItemId!) ?? default, services?.Time!, WordText(link), link!.Title, KindIcons.Wiki)
+        : base(connection?.Item(WikiLink.ItemKind, link?.ItemId!) ?? default, services?.Time!, link?.Title ?? string.Empty, Label, KindIcons.Wiki)
     {
         ArgumentNullException.ThrowIfNull(services);
-        _link = link;
+        _link = link ?? throw new ArgumentNullException(nameof(link));
         Connection = connection ?? throw new ArgumentNullException(nameof(connection));
         Opener = opener;
         _pages = WikiPages.For(connection, services.Sync.Time);
         Detail = new WikiPageViewModel(this, services);
-        Status = StatusKind.Neutral;
     }
 
     public override ActiveConnection Connection { get; }
@@ -80,7 +81,6 @@ public sealed class WikiPageItemTab : ItemTab<(WikiPlace Place, WikiPageRef Page
     {
         var (place, page) = data;
         Name = page.Title;
-        ShortLabel = page.Title;
         Title = page.Title;
         if (Detail.Shown is null)
         {
@@ -101,8 +101,6 @@ public sealed class WikiPageItemTab : ItemTab<(WikiPlace Place, WikiPageRef Page
 
         base.Dispose(disposing);
     }
-
-    private static string WordText(WikiLink? link) => link?.Title ?? string.Empty;
 
     private async Task<(WikiPlace Place, WikiPageRef Page)> ReadAsync(bool again, CancellationToken cancellationToken)
     {

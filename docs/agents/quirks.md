@@ -19,7 +19,7 @@ What the client and slices rest on, by area, each once. A section elsewhere that
 what a team's own pipelines or extensions may do, which Azure DevOps does not promise. The first group, and what is marked
 **Seen** further down, is confirmed against Azure DevOps; nothing else is.
 
-**Refused reads**: [Limited access](limited-access.md#what-is-documented-and-assumed).
+**Refused reads**: [Limited access](limited-access.md#what-is-documented-and-assumed). [Wiki](wiki.md).
 
 **Confirmed**:
 
@@ -792,7 +792,8 @@ only when `AdoOrganization.Owns` says so. Each form, and whether Microsoft docum
 | `{project}/_build/index?buildId={id}` | the run beside | assumed (the older form) |
 | `{project}/_git/{repository}/commit/{sha}` | the browser (a commit opens in the app only from its pull request's Commits tab; a link names no pull request) | assumed (the address the web portal shows and the app's commit links build) |
 | `{project}/_build?definitionId={id}` | the browser (a pipeline by id has no place in the app) | assumed |
-| any other page of the organisation (wiki, releases, settings, the project's home) | the browser | |
+| `{project}/_wiki/wikis/{wiki}?pagePath={path}`, `…/{number}/{name}`, `wikiVersion=GB{branch}` | the wiki page beside | assumed |
+| any other page of the organisation (releases, settings, the project's home) | the browser | |
 | another organisation, another or a look-alike host (`dev.azure.com.evil.test`, `evil-dev.azure.com`), `http`, another port, user info (`user@dev.azure.com`, `dev.azure.com@evil.test`) | the browser; never read with the token | the token rule (`AdoOrganization.Owns`, unchanged) |
 | the organisation's own host with an escaped slash or backslash (`%2F`, `%5C`) in the path | the browser (it would turn one segment into two) | |
 | another project of the organisation (by name or id) | the browser, the result naming the project | [A work item of another project](work-items-sprints.md#a-work-item-of-another-project) |

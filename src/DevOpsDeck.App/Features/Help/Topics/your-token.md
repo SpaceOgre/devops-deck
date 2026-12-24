@@ -15,7 +15,7 @@ Optional, and what you miss without it:
 - **Identity**: read. Without it some mentioned people show as unknown users.
 - **Graph**: read. Without it you see initials instead of pictures.
 - **Test Management**: read. Without it there are no test results or coverage.
-- **Wiki**: read. Without it the search finds no wiki pages.
+- **Wiki**: read. Without it there is no Wiki page, and the search finds no wiki pages.
 
 Microsoft is retiring tokens made for all organisations. Make one for yours only.
 

@@ -26,9 +26,10 @@ guide and [quirks.md](docs/agents/quirks.md), which says what is and is not veri
 | [pull-request-threads.md](docs/agents/pull-request-threads.md) | The Comments tab: which threads show, their order, steady reloads, thread actions, likes, mentions, suggesting people while typing | `PullRequestComments`, `ThreadRow`, `PullRequestMentions`, `PullRequestMentionSources`, `Shared/Mentions/`; anything that sends or shows a comment |
 | [draft-comments.md](docs/agents/draft-comments.md) | Comments written and not published: the file on disk, "Save as draft", the cards, where a line is now, publishing without ever sending twice | `Shared/Drafts/`, `PullRequestDrafts`, `PublishDrafts`, `DraftRules`, `ActionRequest.WithDraft`; **a change to how a comment is sent** |
 | [diff-viewer.md](docs/agents/diff-viewer.md) | The Files tab, the file tree and viewed marks, a file's diff, find and the matching word, comments in the diff, the changes since my last review, one commit's changes, measuring them | `DiffFiles`, `FileDiffViewModel`, `DiffThreads`, `FileTree`, `ReviewSince`, `CommitDiffViewModel`, `DiffView`, `Shared/Design/Diff/`, `tools/fixtures/make_diff_4821.py`, `make_commits_4821.py`, `make_stress.py` |
-| [limited-access.md](docs/agents/limited-access.md) | A person who may not see everything: when a page or block is left out (the rule, the areas), what is kept and asked again, home's line, Settings › Pages, notifications, an item one may not see | `Shared/Access/`, `LeftOutLine`, `ItemRefusals`, `fixtures/work-items-only/`; **a new list, page, home block, notification kind or item kind** |
+| [limited-access.md](docs/agents/limited-access.md) | A person who may not see everything: when a page, block, notification or item is left out, what is asked again | `Shared/Access/`, `LeftOutLine`, `ItemRefusals`, `fixtures/work-items-only/`; **a new list, page, home block, notification kind or item kind** |
 | [merge-queue.md](docs/agents/merge-queue.md) | The Merge queue page: when it exists, what it covers, groups, queue choice and filter, the row, the read, Make priority and Remove priority, notifications, its form | `Features/MergeQueue/`, `MergeQueueForm`, `Shared/Settings/MergeQueuePageSettings.cs`, `LoadPullRequests.MergeQueueAsync`, the label calls in `GitClient`, `fixtures/default/pullrequests/statuses-48*.json` and `label-*.json` |
 | [work-items-sprints.md](docs/agents/work-items-sprints.md) | Sprint phase rules, the Sprints page (team items, scope, filters), work items (rows, the pane, its tabs, comments, actions, states and colours), environments of a work item | `Features/Sprints/`, `Features/WorkItems/`, `fixtures/default/workitems/`, `iterations.json`, `tools/fixtures/make_workitem_*.py` |
+| [wiki.md](docs/agents/wiki.md) | The Wiki page, a wiki page beside | `Features/Wiki/`, `WikiClient`, `WikiLink`, `make_wiki.py` |
 | [edit-work-item.md](docs/agents/edit-work-item.md) | Edit: what is read, sent and kept, conflicts | `EditWorkItem*`, `WorkItemEdit*` |
 | [backlog-levels.md](docs/agents/backlog-levels.md) | The Backlog view's levels above the requirement level: requests, creating, rearranging | `BacklogLevels`, `TeamBacklog.Levels`, `LoadBacklog.RunLevelAsync`, `OrderQueue`; anything that decides by a work item type's name |
 | [pipelines.md](docs/agents/pipelines.md) | My runs on home and when a failure goes, hiding a run, the run pane, stages and stopped stages, rerun and cancel, the Pipelines page and its two views, Run new | `Features/Pipelines/`, `fixtures/default/pipelines/`, `tools/fixtures/make_pipeline_windows.py`, `make_pipeline_list.py`, `make_run_new.py` |
@@ -64,7 +65,8 @@ src/
                                 Deployments/: the deploy targets' data, rules and page;
                                 Releases/: the release rules and the Releases page; see "Deployments and Releases";
                                 Help/: the in-app help topics, their pictures and the help item kind;
-                                Search/: the palette's code and wiki search and the addresses their results open)
+                                Search/: the palette's code and wiki search and the addresses their results open;
+                                Wiki/: the Wiki page and a wiki page as an item)
     Shared/                     code used by two or more slices:
       Design/                   the design system (see "Design system"): tokens and themes, Controls/, Diff/, Markdown/,
                                 LogText/, TextFind/ (the find box's search and the matching word, shared by the job log
@@ -160,6 +162,7 @@ tools/
                                 make_run_new.py: the Run new dialog's answers;
                                 make_tests_coverage.py: test results and coverage;
                                 make_code.py: the repositories' folders, files and branches, and a code search;
+                                make_wiki.py: the wikis and their pages;
                                 make_logs.py: the job logs; make_pipeline_windows.py: the Pipelines page's pipelines
                                 and its 30- and 90-day answers
   help/                         make_pictures.py: the help topics' pictures, cropped from --screenshot in fixture mode
