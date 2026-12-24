@@ -578,7 +578,7 @@ the selection's tab: `IPaneSubject` (on every kind's row), `IPanePage.Subject` o
   chip's place in rendered Markdown is MarkView's), so j/k on Comments still walk the threads. In an open diff or job log
   j/k move the line or step cursor as before, so links there (mention chips in a diff's threads) are clicks.
 - **Which tab**: a link to the item the detail pane shows (the list's selection, `IPaneSubject.Ref`) focuses the detail
-  pane and opens no tab; a link to an item already open shows its tab (`SidePaneViewModel.Open`). From a side tab, the
+  pane, makes the row the user's (`ClaimSelection`) and opens no tab; a link to an item already open shows its tab (`SidePaneViewModel.Open`). From a side tab, the
   new tab goes right after it and takes the focus; Esc goes back where the focus came from (`PaneFocus.SideReturn`, the
   pane the first link was followed from); the ninth tab closes the one shown least recently with its notice, and in a
   narrow window the opened item shows on the stage (the side pane has the focus). An unknown kind or an id that cannot
@@ -786,8 +786,7 @@ see [Work items](work-items-sprints.md#work-items)). What it shows, above the co
   browser); a command runs on both. An item read as not found or no access does nothing on Enter and the palette stays.
   **One rule, always beside**, also for an item in one of the page's lists: selecting it on its page would move the
   list's selection and the detail pane away from what the user was looking at, depend on which page is shown and on
-  filters and groups hiding the row, and differ from what the same link does in a pane; beside keeps the page as it was,
-  and an item that is the list's selection already focuses the detail pane.
+  filters and groups hiding the row, and differ from what the same link does in a pane; beside keeps the page as it was.
 - **Safety**: the text is never logged and never sent: only an id parsed from it goes out, in the kind's normal read on
   the organisation's own host (`PaletteTextModeTests` checks the log and the requests for a marker in a pasted address;
   `ItemAddressesTests` the refusals: look-alike hosts, user info, another organisation, `http`, another port, escaped

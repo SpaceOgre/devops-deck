@@ -64,6 +64,8 @@ public sealed class PullRequestsViewModel : ObservableObject, IPageLifecycle, IR
     /// <summary>The selected row, for the side pane's selection tab in a narrow window.</summary>
     public IPaneSubject? Subject => Panel.Detail.Selected;
 
+    public void ClaimSelection() => Panel.Detail.Selection.Claim();
+
     /// <summary>The selection's detail pane, whose commands the palette lists.</summary>
     public object? SubjectContent => Panel.Detail.HasSelection ? Panel.Detail : null;
 

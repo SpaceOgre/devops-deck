@@ -49,6 +49,8 @@ public sealed class ReleasesViewModel : ObservableObject, IPageLifecycle, IRefre
 
     public IPaneSubject? Subject => Board.Detail.Selected;
 
+    public void ClaimSelection() => Board.Detail.Selection.Claim();
+
     public object? SubjectContent => Board.Detail.Selected is null ? null : Board.Detail;
 
     /// <summary>The version pane's links: the work items of its contents.</summary>
