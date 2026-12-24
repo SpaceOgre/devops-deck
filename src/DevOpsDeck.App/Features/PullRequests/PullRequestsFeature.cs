@@ -157,7 +157,7 @@ public static class PullRequestsFeature
         // Elsewhere Reactivate is left out: "Pull request: reactivate" would read as the selected thread's.
         var abandoned = detail.IsAbandoned;
         foreach (var action in PullRequestActions.All.Where(a => !PullRequestComments.IsSentAtOnceOnThread(a.Name)
-            && (abandoned ? PullRequestActions.OnAbandoned.Contains(a) : a != PullRequestActions.Reactivate)))
+            && (abandoned ? PullRequestActions.OnAbandoned.Contains(a) : a != PullRequestActions.Reactivate) && (a != PullRequestActions.NewTag || detail.CanStart(a.Name))))
         {
             yield return new PaletteCommand(action.Title, () => detail.StartAction(action.Name)) { Shortcut = action.Shortcut, Detail = "selected" }
                 .For(action, detail.CanStart(action.Name));

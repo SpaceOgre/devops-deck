@@ -27,8 +27,10 @@ Written by `tools/licences/make_notices.py` from the packages themselves: do not
 | Markdig | 1.6.0 | BSD-2-Clause | [Markdig](#markdig) |
 | MarkView.Avalonia | 12.5.0 | MIT | [MarkView](#markview) |
 | MarkView.Avalonia.SyntaxHighlighting | 12.5.0 | MIT | [MarkView](#markview) |
+| Mermaider | 0.19.0 | MIT | [Mermaider](#mermaider) |
 | MicroCom.Runtime | 0.11.7 | MIT | [MicroCom](#microcom) |
 | Microsoft.Data.Sqlite.Core | 11.0.1 | MIT | [.NET](#net) |
+| Microsoft.Extensions.ObjectPool | 11.0.0 | MIT | [.NET](#net) |
 | SkiaSharp | 3.119.4 | MIT | [SkiaSharp and HarfBuzzSharp](#skiasharp-and-harfbuzzsharp) |
 | SkiaSharp.NativeAssets.macOS | 3.119.4 | MIT | [SkiaSharp and HarfBuzzSharp](#skiasharp-and-harfbuzzsharp) |
 | SkiaSharp.NativeAssets.Win32 | 3.119.4 | MIT | [SkiaSharp and HarfBuzzSharp](#skiasharp-and-harfbuzzsharp) |
@@ -36,6 +38,7 @@ Written by `tools/licences/make_notices.py` from the packages themselves: do not
 | SQLitePCLRaw.config.e_sqlite3 | 3.0.5 | Apache-2.0 | [SQLitePCLRaw](#sqlitepclraw) |
 | SQLitePCLRaw.core | 3.0.5 | Apache-2.0 | [SQLitePCLRaw](#sqlitepclraw) |
 | SQLitePCLRaw.provider.e_sqlite3 | 3.0.5 | Apache-2.0 | [SQLitePCLRaw](#sqlitepclraw) |
+| Sugiyama | 0.19.0 | MIT | [Mermaider](#mermaider) |
 | TextMateSharp | 3.0.1 | MIT | [TextMateSharp](#textmatesharp) |
 | TextMateSharp.Grammars | 3.0.1 | MIT | [TextMateSharp](#textmatesharp) |
 | Tmds.DBus.Protocol | 0.94.1 | MIT | [Tmds.DBus](#tmdsdbus) |
@@ -3520,6 +3523,69 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ~~~~
 
+## Mermaider
+
+Places the parts of Mermaid diagrams. The second text is its own list: dagre, whose code it holds.
+
+~~~~text
+MIT License
+
+Copyright (c) 2025 Nullean
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+~~~~
+
+~~~~text
+# Third-party notices
+
+Mermaider and the Sugiyama layout engine include code derived from the following project.
+
+## dagre
+
+The network simplex ranker (`src/Sugiyama/Internal/NetworkSimplexRanker.cs`), the nesting-graph ranker
+(`src/Sugiyama/Internal/NestingGraphRanker.cs`) and parts of cycle removal and crossing minimisation
+(`src/Sugiyama/Internal/CycleRemover.cs`, `src/Sugiyama/Internal/CrossingMinimizer.cs`) are ported from
+[dagre](https://github.com/dagrejs/dagre).
+
+```
+Copyright (c) 2012-2014 Chris Pettitt
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+```
+~~~~
+
 ## MicroCom
 
 ~~~~text
@@ -4359,7 +4425,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ## .NET
 
-The .NET runtime and libraries, compiled into the app, and Microsoft.Data.Sqlite.
+The .NET runtime and libraries, compiled into the app, Microsoft.Data.Sqlite and Microsoft.Extensions.ObjectPool.
 
 ~~~~text
 The MIT License (MIT)

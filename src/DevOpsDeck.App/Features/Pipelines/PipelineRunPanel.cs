@@ -4,6 +4,7 @@ using System.ComponentModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using DevOpsDeck.App.Features.GitTags;
 using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Items;
@@ -58,7 +59,7 @@ public sealed partial class PipelineRunPanel : ObservableObject, IDisposable
         _actions = services.Actions;
         Lists.SettingsChanged();
         _shown = (Lists.Days, _settings.Current.PipelineRuns?.HiddenRuns);
-        Detail = new PipelineRunDetailViewModel(new PipelineDetailHostWithOpener(Lists, opener), services.Actions, services.Launcher, services.Clipboard, VisibleRows, services.Settings, () => services.Connection.Now(connection)) { Claude = services.Claude, DeployTargets = services.DeployTargets };
+        Detail = new PipelineRunDetailViewModel(new PipelineDetailHostWithOpener(Lists, opener), services.Actions, services.Launcher, services.Clipboard, VisibleRows, services.Settings, () => services.Connection.Now(connection)) { Claude = services.Claude, DeployTargets = services.DeployTargets, Top = { Tagging = TagContext.For(services, connection) } };
         Detail.Selection.ReadKeptWith(services.Sync.Visibility, () => Lists.Source.Value, (row, ct) => KeptPipelineRun.ReadAsync(Lists.Connection, row, () => Lists.Now, ct), KeptPipelineRun.IsFinal);
         Detail.Selection.KeptLeft += OnKeptLeft;
         Filter(refreshed: true);

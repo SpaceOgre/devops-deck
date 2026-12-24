@@ -43,6 +43,7 @@ public static partial class MarkdownText
         .UseYamlFrontMatter()
         .UseSoftlineBreakAsHardlineBreak()
         .DisableHtml()
+        .Use<DiagramExtension>()
         .Use<DetailsExtension>()
         .Use<InlineHtmlTagsExtension>()
         .Use<MentionsExtension>()

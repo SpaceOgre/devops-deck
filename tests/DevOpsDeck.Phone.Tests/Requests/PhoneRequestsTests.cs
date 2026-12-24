@@ -26,6 +26,7 @@ public sealed class PhoneRequestsTests
     [
         "ApprovalsClient.GetCheckConfigurationAsync",
         "ApprovalsClient.GetWithPermissionsAsync",
+        "BuildClient.GetDefinitionAsync",
         "BuildClient.GetRunAsync",
         "BuildClient.ListDefinitionsAsync",
         "BuildClient.ListPipelineRunsAsync",
@@ -40,8 +41,6 @@ public sealed class PhoneRequestsTests
         "GitClient.ListCommitsAsync",
         "GitClient.ListLabelsAsync",
         "TestClient.GetCoverageModulesAsync",
-        "TestClient.GetCoverageSummaryAsync",
-        "TestClient.ListResultsAsync",
         "WikiClient.GetPageAsync",
         "WikiClient.GetPageByIdAsync",
         "WikiClient.ListAsync",

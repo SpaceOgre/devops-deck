@@ -48,6 +48,7 @@
     <PackageReference Include="CommunityToolkit.Mvvm" />
     <PackageReference Include="MarkView.Avalonia" />
     <PackageReference Include="MarkView.Avalonia.SyntaxHighlighting" />
+    <PackageReference Include="Mermaider" />
     <PackageReference Include="TextMateSharp" />
     <PackageReference Include="TextMateSharp.Grammars" />
     <PackageReference Include="Microsoft.Data.Sqlite" />

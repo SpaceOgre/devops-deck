@@ -60,6 +60,7 @@ Markdown/               MarkdownView's rules: MarkdownText (pipeline, comments, 
                         DetailsSections (<details>), InlineHtmlTags (<code>, <b>, <br>, …), HtmlMarkdown (work item HTML),
                         Mentions (#123, !123, @<GUID>), PathBreaks, EmojiPresentation, MarkdownRenderers (ours in MarkView),
                         code colours: CodeLanguages, CodeTokenizer, SyntaxScopes, CodeColours, PendingWork
+Diagrams/               Mermaid diagrams: read, checked, drawn and shown large (see diagrams.md)
 Diff/                   the diff model, no Avalonia types: DiffText (bytes to lines: encoding, line endings, final
                         newline), MyersDiff (lines and words), FileDiff (hunks, word changes, notes), DiffLayout (rows in
                         either mode, gaps, changes, positions)

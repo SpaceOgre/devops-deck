@@ -299,7 +299,7 @@ public class MyWorkViewModelTests
         // A run is selected: its commands only, and open opens the run's results page.
         await Assert.That(home.StartAction(PipelineRunPanel.SelectFailedAction)).IsTrue();
         await Assert.That(Commands().Select(c => c.Title).Where(t => !t.StartsWith("Pull requests: view ", StringComparison.Ordinal) && !t.EndsWith(" beside", StringComparison.Ordinal))).IsEquivalentTo(
-            ["Pipeline run: rerun failed jobs", "Pipeline run: cancel", "Pipeline run: run new…", "Pipeline run: open in browser", "Pipeline run: copy id", "Pipeline run: copy link", "Pipeline run: send the failed job to Claude", "Pipeline run: hide from My work", "Pipeline run: open the job log",
+            ["Pipeline run: rerun failed jobs", "Pipeline run: cancel", "Pipeline run: run new…", "Pipeline run: new tag…", "Pipeline run: open in browser", "Pipeline run: copy id", "Pipeline run: copy link", "Pipeline run: send the failed job to Claude", "Pipeline run: hide from My work", "Pipeline run: open the job log",
              "Stages: expand all jobs", "Stages: collapse all jobs", "Pipeline run: show stages", "Pipeline run: show tests", "Pipeline run: show coverage"], CollectionOrdering.Matching);
         await Assert.That(Commands().First(c => c.Title.StartsWith("Pipeline run:", StringComparison.Ordinal)).Detail).IsEqualTo("search-indexer CI 20261214.1");
         Commands().Single(c => c.Title == "Pipeline run: open in browser").Run();

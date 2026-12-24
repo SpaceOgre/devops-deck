@@ -71,7 +71,8 @@ rules there hold: no HTML, pictures and links by the same host rules.
 | A YAML header | a table |
 | `#123`, `@<id>` | the work item or person, as in every text |
 | `![](x.png =300x200)` | the picture, at most that large |
-| Mermaid, a formula, a video, a query | its text in a box that says what it is, with Open in browser |
+| Mermaid | [the diagram](diagrams.md), or its text and why it is not drawn |
+| A formula, a video, a query | its text in a box that says what it is, with Open in browser |
 
 Code is never changed, fenced or indented (`WikiText.IndentedCode` asks the parser which lines are). **A link** (`WikiLinks`) may be absolute, from the wiki's root, relative to the page's file, or a
 heading alone; a file name's hyphens are spaces and its escapes are read back (`WikiFiles`); `?anchor=` names a heading as `#` does. A title may end as a file does (`Node.js`):

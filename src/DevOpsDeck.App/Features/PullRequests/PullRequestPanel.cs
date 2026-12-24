@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using DevOpsDeck.App.Features.GitTags;
 using DevOpsDeck.App.Features.WorkItems;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Items;
@@ -66,6 +67,7 @@ public sealed partial class PullRequestPanel : ObservableObject, IDisposable
         {
             Local = services.Checkouts,
             Claude = services.Claude,
+            Top = { Tagging = TagContext.For(services, connection) },
             DescriptionImages = new DescriptionImages(connection.Http, services.AnonymousHttp, services.Time),
             WorkItemLinks = new LinkedWorkItems(connection, services.Sync.Store, services.Time),
             ViewedFiles = services.ViewedFiles,

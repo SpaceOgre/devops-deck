@@ -1,0 +1,17 @@
+{
+  "count": 3,
+  "value": [
+    {
+      "name": "refs/tags/docs-2026.9",
+      "objectId": "cf89982f7aff283d5b489c7922a0cae721ad3278"
+    },
+    {
+      "name": "refs/tags/docs-2026.10",
+      "objectId": "cf89982f7aff283d5b489c7922a0cae721ad3278"
+    },
+    {
+      "name": "refs/tags/docs-2026.11",
+      "objectId": "cf89982f7aff283d5b489c7922a0cae721ad3278"
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "path": "/Diagrams/Shown as text",
+  "order": 0,
+  "gitItemPath": "/Diagrams/Shown-as-text.md",
+  "subPages": [],
+  "id": 66,
+  "content": "The app shows these as they are written.\n\n## A kind the app does not draw\n\n::: mermaid\nmindmap\n  Shop\n    Orders\n    Billing\n:::\n\n## Two notes that would lie on each other\n\n::: mermaid\nsequenceDiagram\n    Customer->>Shop: Place the order\n    Note over Shop: Stock is checked\n    Note over Shop: Payment is checked\n:::\n\n## A link's end the app lacks\n\n::: mermaid\ngraph LR\n    Cart --x Order\n:::\n\n## A line nobody knows\n\n::: mermaid\nsequenceDiagram\n    Customer->>Shop: Place the order\n    frobnicate the order\n    Shop-->>Customer: Confirmed\n:::\n\n## A label that is never closed\n\n::: mermaid\ngraph LR\n    Cart[The cart --> Order\n:::\n"
+}

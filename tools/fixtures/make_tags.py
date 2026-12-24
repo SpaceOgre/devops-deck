@@ -8,6 +8,8 @@ What it writes (all invented), under fixtures/default/tags/:
 - commit-{id}.json: a commit read by its id (one that is on main and one that is only on a feature branch).
 - common-{id}.json: Diffs - Get between a commit and its branch's tip: the commit both have.
 - runs-{branch}.json: the branch's runs; runs-v2.8.0.json: what the tag v2.8.0 started (the CI and the deploy pipeline).
+- docs-*.json: docs-site for a tag that is no version: its commits (one is pull request 4760's merge commit), its tags and what
+  the newest started. definition-53.json: a pipeline the profile deploys tags with, which builds orders-api.
 - created.json, created-annotated.json: the answers to the two writes; there-{name}.json: the tag read back.
 
 A tag that is created is not in later lists: an answer does not change with what was sent. It also writes the manifest lines
@@ -24,6 +26,8 @@ DEFAULT = Path(__file__).resolve().parents[2] / "fixtures" / "default"
 OUT = DEFAULT / "tags"
 REPO = "Sample Project/_apis/git/repositories/orders-api"
 REPO_ID = "5a3c1e00-0000-4000-8000-000000000501"
+DOCS = "Sample Project/_apis/git/repositories/docs-site"
+DOCS_ID = "5a3c1e00-0000-4000-8000-000000000504"
 BUILDS = "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId="
 V280 = "10a94bb0429eaa3c54b3c4f9e15a7d5f8e761cab"
 FEATURE_TIP = "b28c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e"
@@ -58,6 +62,16 @@ RELEASE_27 = [
     ("Bump the version to 2.7.1", "Alex Example", "2026-12-09T06:40:00Z", "1dcb83f2ebf518fc395954be9cadf2aa2092c221"),
 ]
 FEATURE = [("Notes on an order: the first version", "Alex Example", "2026-12-13T14:00:00Z", FEATURE_TIP)]
+
+# docs-site: its tip is the one code/docs-site/refs.json has.
+DOCS_MERGE = ("Merged PR 4760: Move the deployment guide under docs/operations", "Ivo Sample", "2026-12-03T14:40:00Z", None)
+DOCS_MAIN = [
+    ("Say where the operations guide went", "Noor Sample", "2026-12-10T09:12:00Z", "f489b601ea798eb27f2211102404de3e68641af1"),
+    DOCS_MERGE,
+    ("Start page: link the release notes", "Alex Example", "2026-11-27T08:05:00Z", None),
+]
+# orders-api: the commit run 9124 built, older than the page that is read.
+RUN_9124 = ("Index orders by customer", "Alex Example", "2026-12-10T12:00:00Z", "6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e")
 
 
 def commit(entry):
@@ -146,6 +160,12 @@ def main():
     write("common-feature.json", {"commonCommit": old["commitId"], "changes": []})
     answer(f"{REPO}/diffs/commits", "common-feature.json", f"baseVersion={FEATURE_TIP}&targetVersion={main_tip}")
 
+    built = commit(RUN_9124)
+    write("commit-9124.json", built)
+    answer(f"{REPO}/commits/{built['commitId']}", "commit-9124.json")
+    write("common-9124.json", {"commonCommit": built["commitId"], "changes": []})
+    answer(f"{REPO}/diffs/commits", "common-9124.json", f"baseVersion={built['commitId']}&targetVersion={main_tip}")
+
     ci = (41, "orders-api CI")
     builds = f"repositoryId={REPO_ID}&repositoryType=TfsGit&branchName="
     write("runs-main.json", listed([
@@ -175,6 +195,39 @@ def main():
     for name, tip in (("v2.9.0", main_tip), ("v3.0.0", main_tip), ("v2.8.1", release_tip), ("v2.7.2", commit(RELEASE_27[0])["commitId"])):
         write(f"there-{name}.json", listed([{"name": f"refs/tags/{name}", "objectId": sha(name), "peeledObjectId": tip}]))
         answer(f"{REPO}/refs", f"there-{name}.json", f"filter=tags/{name}&peelTags=true")
+
+    # docs-site: a tag that is no version, in a repository that no deploy pipeline builds.
+    docs = [commit(row) for row in DOCS_MAIN]
+    docs_tip, merged, before = (c["commitId"] for c in docs)
+    write("docs-branch-main.json", listed([{"name": "refs/heads/main", "objectId": docs_tip}]))
+    answer(f"{DOCS}/refs", "docs-branch-main.json", "filter=heads/")
+    answer(f"{DOCS}/refs", "docs-branch-main.json", "filter=heads/main")
+    write("docs-commits-main.json", listed(docs))
+    answer(f"{DOCS}/commits", "docs-commits-main.json", f"searchCriteria.itemVersion.version={docs_tip}")
+    for older in (merged, before):
+        write(f"common-{older[:8]}.json", {"commonCommit": older, "changes": []})
+        answer(f"{DOCS}/diffs/commits", f"common-{older[:8]}.json", f"baseVersion={older}&targetVersion={docs_tip}")
+    docs_ci = (45, "docs-site CI")
+    docs_builds = f"repositoryId={DOCS_ID}&repositoryType=TfsGit&"
+    answer("Sample Project/_apis/build/builds", "runs-none.json", f"{docs_builds}queryOrder=queueTimeDescending&$top=200")
+    write("docs-runs-main.json", listed([
+        run(9186, *docs_ci, "refs/heads/main", docs_tip, "succeeded", "2026-12-10T09:16:00Z"),
+        run(9185, *docs_ci, "refs/heads/main", merged, "succeeded", "2026-12-03T14:45:00Z"),
+        run(9184, *docs_ci, "refs/heads/main", before, "succeeded", "2026-11-27T08:09:00Z"),
+    ]))
+    write("docs-runs-tag.json", listed([run(9187, *docs_ci, "refs/tags/docs-2026.11", before, "succeeded", "2026-11-28T10:04:00Z")]))
+    for ref, file in (("heads/main", "main"), ("tags/docs-2026.11", "tag")):
+        answer("Sample Project/_apis/build/builds", f"docs-runs-{file}.json", f"{docs_builds}branchName=refs/{ref}&queryOrder=queueTimeDescending&$top=200")
+    write("docs-tags.json", listed([{"name": f"refs/tags/docs-2026.{month}", "objectId": before} for month in ("9", "10", "11")]))
+    answer(f"{DOCS}/refs", "docs-tags.json", "filter=tags/&peelTags=true")
+    write("docs-there.json", listed([{"name": "refs/tags/docs-2026.12", "objectId": docs_tip}]))
+    answer(f"{DOCS}/refs", "docs-there.json", "filter=tags/docs-2026.12&peelTags=true")
+    answer(f"{DOCS}/refs", "created.json", method="POST")
+    answer(f"{DOCS}/annotatedtags", "created-annotated.json", method="POST")
+    write("definition-53.json", {
+        "id": 53, "name": "orders-api Redeploy", "path": "\\Deploy", "queueStatus": "enabled",
+        "repository": {"id": REPO_ID, "name": "orders-api", "type": "TfsGit", "defaultBranch": "refs/heads/main"}, "variables": {}})
+    answer("Sample Project/_apis/build/definitions/53", "definition-53.json")
 
     manifest = DEFAULT / "manifest.json"
     text = manifest.read_bytes().decode()

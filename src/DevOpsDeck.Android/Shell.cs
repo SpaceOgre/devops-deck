@@ -361,6 +361,8 @@ internal sealed class Shell : Grid
         ReleaseScreen release => new ReleaseView(this, session, release.Version),
         RunScreen run => new RunView(this, session, run.Id),
         LogScreen log => new LogView(this, session, log),
+        TestsScreen tests => new TestsView(this, session, tests),
+        FailedTestScreen test => new FailedTestView(this, session, test),
         RunScopeSheet => new RunScopeSheetView(this, session),
         RunPipelineSheet => new RunPipelineSheetView(this, session),
         PlaceScreen => new CodeView(this, session),

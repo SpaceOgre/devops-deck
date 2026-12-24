@@ -1,0 +1,43 @@
+<!--
+  A Mermaid diagram in a text: drawn, no wider than the text, and a click opens it large; or its text in a box that says
+  why it is not drawn. Until the drawing is made it says so.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:d="using:DevOpsDeck.App.Shared.Design.Diagrams"
+             x:Class="DevOpsDeck.App.Shared.Design.Diagrams.DiagramView"
+             HorizontalAlignment="Left">
+    <Border Padding="{StaticResource Inset.Card}"
+            Background="{DynamicResource Surface.Panel}"
+            BorderBrush="{DynamicResource Border.Subtle}"
+            BorderThickness="{StaticResource Edge.All}"
+            CornerRadius="{StaticResource Radius.Medium}">
+        <StackPanel Spacing="{StaticResource Space.2}">
+            <TextBlock x:Name="Heading" Classes="title" TextWrapping="Wrap" IsVisible="False" />
+            <TextBlock x:Name="Waiting" Classes="small muted" Text="Drawing the diagram…" MinHeight="{StaticResource Size.Diagram.Waiting}" />
+            <Button x:Name="Open" Classes="ghost" Padding="0" BorderThickness="0" HorizontalAlignment="Left" IsVisible="False" ToolTip.Tip="Open it large">
+                <d:DiagramCanvas x:Name="Canvas" Font="{StaticResource Font.Ui}" MonoFont="{StaticResource Font.Mono}" />
+            </Button>
+            <TextBlock x:Name="Lacks" Classes="small muted" TextWrapping="Wrap" IsVisible="False" />
+            <StackPanel x:Name="AsText" Spacing="{StaticResource Space.2}" IsVisible="False">
+                <TextBlock x:Name="Why" Classes="secondary" TextWrapping="Wrap" />
+                <SelectableTextBlock x:Name="Written" Classes="mono" TextWrapping="Wrap" />
+            </StackPanel>
+            <WrapPanel x:Name="Buttons">
+                <Button x:Name="Copy" Classes="ghost" Margin="{StaticResource Inset.FlushButton}" ToolTip.Tip="Copy the diagram's text">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}">
+                        <c:GlyphIcon Data="{StaticResource Icon.Copy}" />
+                        <TextBlock Text="Copy text" />
+                    </StackPanel>
+                </Button>
+                <Button x:Name="Browse" Classes="ghost">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}">
+                        <c:GlyphIcon Data="{StaticResource Icon.External}" />
+                        <TextBlock Text="Open in browser" />
+                    </StackPanel>
+                </Button>
+            </WrapPanel>
+        </StackPanel>
+    </Border>
+</UserControl>
