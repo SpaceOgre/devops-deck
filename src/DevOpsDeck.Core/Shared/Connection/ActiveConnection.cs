@@ -75,6 +75,27 @@ public sealed class ActiveConnection
     /// <summary>How much of the project the app shows; everything for the project connected first.</summary>
     public ProjectFollow Follow { get; init; }
 
+    /// <summary>
+    /// Whether it is the project connected first. What was stored without a project, by a version from before there could be
+    /// several, is that one's.
+    /// </summary>
+    public bool IsFirst { get; init; } = true;
+
+    /// <summary>
+    /// What the notification memory keeps its rows under. The first project's stay under the organisation, where every
+    /// version looks for them: moved, the next start of either version would notify again of what was notified.
+    /// </summary>
+    public string NotificationsKey => IsFirst ? CacheKey : Key.ToString();
+
+    /// <summary>
+    /// Cancelled once what is stored for the project is being deleted: what a read on its way stores is given this, so it
+    /// cannot come back after.
+    /// </summary>
+    public CancellationToken Ended => Stored.Ended;
+
+    /// <summary>Shared by the project's connections until what is stored for it is deleted.</summary>
+    public StoredLifetime Stored { get; init; } = new();
+
     /// <summary>The imported profile's sections: merge queue, pull request defaults, release rhythm.</summary>
     public ConnectionProfile Profile { get; }
 

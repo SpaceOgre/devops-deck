@@ -25,18 +25,27 @@ organisation: states, areas, iterations and repositories differ per project.
 now, null once the app no longer works with it.
 
 - **`AddProject`** saves the project and puts it on the session there is. It sends nothing. **`RemoveProjectAsync`** takes it
-  out of the settings, stops its sources (`SyncEngine.StopProjectAsync`) and then deletes its lists
-  (`ISnapshotStore.DeleteProjectAsync`); `ProjectKey.Owns` says which are its. Both raise `ProjectsChanged` and never `Changed`,
-  which drops every page and tab. The other projects' connections stay the same objects. The first project is not removed
-  this way.
-- **What a removal leaves**: what is stored under the organisation alone ([Stored keys](#stored-keys)), what the token was
-  seen to do, and the choices kept for the project in the settings, as Disconnect does. Disconnect removes every project.
+  out of the settings with its hidden runs, ends its connection, stops its sources (`SyncEngine.StopProjectAsync`) and then
+  deletes its lists and what was notified (`ISnapshotStore.DeleteProjectAsync`); `ProjectKey.Owns` says which are its. Both
+  raise `ProjectsChanged` and never `Changed`, which drops every page and tab. The other projects' connections stay the same
+  objects. The first project is not removed this way.
+- **A deletion ends the connections first** (Disconnect, Clear stored lists, a removal, another organisation): every one the
+  project had since the last deletion, as they share one `StoredLifetime`. One replaced by a token, a team, a profile or
+  another project may still be reading, perhaps for the person before. What is read outside a sync
+  source gives `Ended` to the store with what it writes (`DailyList`, `WorkItemStatesCache`): a write is before the deletion or not at all, and who asked still gets the answer.
+- **What the removal of one project leaves**: its comment drafts and viewed marks, which Disconnect does delete; and what the
+  token was seen to do, and the choices kept for the project in the settings, as Disconnect does. Disconnect removes every project.
 - **A new session takes every project along**: a profile applied and Clear stored lists make all connections again on one
   session, because the transport tells only the last session about people. A new token or team does it on a new transport.
 - **Saved** as `SavedConnection.MoreProjects` (`SavedProject`: project, team, `Follow`, profile) beside the first project's
   fields, which are as before; with one project it is not written. A version from before it reads the file and works with
   the first project. When that version writes the file, the others are gone from it: they are added again by hand, their
   stored lists stay until Disconnect or Clear stored lists. No project has a token of its own.
+- **Reading them forgives**: an entry this version cannot read costs that entry only, and an unknown `Follow` reads as
+  `Everything` (`MoreProjectsConverter`). A file that cannot be read is replaced by the defaults, connection and all.
+- **Connecting to one of the others** (Change project, a profile file, Connect) changes places: it becomes the first with its
+  own profile, unless one was given (also one without sections), and the one before is listed in its place with its own. Undo
+  puts both back. Open: Connect without a saved token says of a listed project too that the first one's profile is removed.
 - **Refused access** is known for the first project only: `AccessKeeper` passes over the reads of another, and
   `AccessSettings.Of` with a project's key answers nothing for one it is not of.
 
@@ -61,8 +70,27 @@ now, null once the app no longer works with it.
   `TokenAccess` stores per organisation and names the project inside the value, as its id with dashes.
 - **The texts never change**: they are in people's settings and stores, and another text loses what is there.
 - **`ActiveConnection.CacheKey`** is the organisation alone. Stopping and deleting work on it, and so do people and the token.
-  A few things of a project are still stored under it (comment drafts, viewed marks, runs hidden from My work, what was
-  notified); `ProjectKeyTests` lists the files, and the list only shrinks.
+  `ProjectKeyTests` lists the files that use it, and the list only shrinks.
+
+What was stored before there could be several projects is **the first project's** (`ActiveConnection.IsFirst`), and stays where
+it is: nothing is moved at the start, so an older version on the same files finds it too.
+
+| Stored | How two projects are apart |
+|---|---|
+| Comment drafts, viewed marks | under the organisation, by the repository's id and the pull request's number: a repository is of one project |
+| Runs hidden from My work | `HiddenRun.Project`; without one it is the first project's |
+| What was notified | `ActiveConnection.NotificationsKey`: the organisation for the first project, `ProjectKey`'s text for another |
+
+- **Another first project**: runs hidden without a project get the name of the one before
+  (`PipelineRunSettings.WithHiddenRunsOf`). The notification memory remembers whose it is (`notification_first`) and is asked at
+  each check (`INotificationMemory.UseFirstProjectAsync`), so a change nobody saw counts too: the one before is kept under its
+  own key, listed or not, and the new first one brings its own.
+- **Back in a project** within 14 days (`KeepFor`) after its last check, what came meanwhile is told once. After more its memory
+  is gone and the first check is silent, as for a project never checked: weeks of old news help nobody.
+- **An older version on the same files** keeps its project and all that is stored for it. When it writes the settings, the
+  other projects are gone from them, and the runs hidden in those count as the first project's.
+- `tests/DevOpsDeck.App.Tests/Upgrade/one-project` is a data folder the last version before this wrote (`UpgradeTests`).
+  Never make it anew with later code.
 
 What must change together: a new list or stored value takes its key from `Key` through a function whose name ends in `Key`
 and whose first parameter is the connection, which `ProjectKeyTests` finds in the compiled code; a new member of the session

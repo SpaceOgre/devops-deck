@@ -199,8 +199,7 @@ public sealed partial class PipelineRunPanel : ObservableObject, IDisposable
             SelectAwayFrom(row, evenIfShown: true);
         }
 
-        var hidden = new HiddenRun(Lists.Connection.CacheKey, run.Id, finished);
-        Change(o => o.WithRunHidden(hidden, Lists.Now));
+        Change(o => o.WithRunHidden(Lists.Connection, run.Id, finished, Lists.Now));
         _actions.ReportLocal($"{run.Name} is hidden from My work.", () => BringBack(run.Id));
         return true;
     }
@@ -216,7 +215,7 @@ public sealed partial class PipelineRunPanel : ObservableObject, IDisposable
 
     private bool BringBack(int id)
     {
-        Change(o => o.WithRunShown(Lists.Connection.CacheKey, id, Lists.Now));
+        Change(o => o.WithRunShown(Lists.Connection, id, Lists.Now));
         if (VisibleRows().FirstOrDefault(r => r.Id == id) is { } row)
         {
             Detail.Selection.SelectRow(row);
