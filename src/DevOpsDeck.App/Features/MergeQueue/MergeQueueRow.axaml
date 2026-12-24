@@ -2,7 +2,8 @@
   One merge queue row, 48 px on two lines like the pull request row. Line 1: the status dot (the queue's state: running
   with a place, waiting without one, failed), the place (1st), the title, the id and how long it has been in the queue.
   Line 2, under the title: the author's avatar and name ("You" in semibold on mine), what the queue is doing in its own
-  words, the repository and target branch, and at the right a flag when you flagged it and the Priority and Yours badges.
+  words, the repository and target branch, and at the right a pencil with the number of your draft comments (it never gives
+  way), a flag when you flagged it and the Priority and Yours badges.
   Narrow, line 1 only trims the title; line 2 gives way the flag first, then the target branch, then the repository, then
   the author (name, then avatar), and the
   activity trims last. The full title and the queue's sentence are the row's tooltip.
@@ -42,6 +43,12 @@
             <TextBlock c:PriorityRowPanel.GiveWay="2" c:PriorityRowPanel.Minimum="{StaticResource Size.Row.Compact}"
                        Classes="small mono muted" Text="{Binding TargetNote}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
                        ToolTip.Tip="{Binding TargetBranch, StringFormat='Into {0}'}" />
+            <StackPanel c:PriorityRowPanel.DockRight="True" Orientation="Horizontal" Spacing="{StaticResource Space.1}" Background="Transparent"
+                        IsVisible="{Binding PullRequest.HasDrafts}" VerticalAlignment="Center" ToolTip.Tip="{Binding PullRequest.DraftsTip}"
+                        AutomationProperties.Name="{Binding PullRequest.DraftsTip}">
+                <c:GlyphIcon Data="{StaticResource Icon.Draft}" Foreground="{DynamicResource Text.Accent}" VerticalAlignment="Center" />
+                <TextBlock Classes="small" Text="{Binding PullRequest.DraftCount}" Foreground="{DynamicResource Text.Accent}" VerticalAlignment="Center" />
+            </StackPanel>
             <c:GlyphIcon c:PriorityRowPanel.GiveWay="1" c:PriorityRowPanel.DockRight="True" Data="{StaticResource Icon.Flag}"
                          Foreground="{DynamicResource Text.Secondary}" IsVisible="{Binding FlaggedByMe}" Background="Transparent"
                          VerticalAlignment="Center" ToolTip.Tip="{x:Static pr:PullRequestPresenter.FlaggedByMeTip}"

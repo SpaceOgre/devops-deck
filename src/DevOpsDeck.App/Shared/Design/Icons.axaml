@@ -44,6 +44,8 @@
     <StreamGeometry x:Key="Icon.Like">M2.25,7.25 L4.75,7.25 L4.75,13.75 L2.25,13.75 Z M4.75,7.25 L7.25,2.25 C8.5,2.25 9.25,3 9.25,4.25 L9,6.25 L12.6,6.25 C13.5,6.25 14.15,7.1 13.9,7.95 L12.65,12.6 C12.45,13.3 11.85,13.75 11.15,13.75 L4.75,13.75</StreamGeometry>
     <!-- Flag: a reviewer's flag on a pull request (Azure DevOps' reviewer menu "Flag"), our own outline: a pole and a pennant. -->
     <StreamGeometry x:Key="Icon.Flag">M3.75,14.25 L3.75,1.75 M3.75,2.5 L12.75,2.5 L10.5,5.75 L12.75,9 L3.75,9</StreamGeometry>
+    <!-- A draft comment: a pencil, our own outline (its body, and the line where the tip starts). -->
+    <StreamGeometry x:Key="Icon.Draft">M2.5,13.5 L3.25,10.25 L10.75,2.75 A1.4,1.4 0 0 1 12.75,2.75 L13.25,3.25 A1.4,1.4 0 0 1 13.25,5.25 L5.75,12.75 Z M9.25,4.25 L11.75,6.75</StreamGeometry>
     <StreamGeometry x:Key="Icon.Comment">M3,2.75 L13,2.75 A1.25,1.25 0 0 1 14.25,4 L14.25,10 A1.25,1.25 0 0 1 13,11.25 L7.25,11.25 L4.5,13.75 L4.5,11.25 L3,11.25 A1.25,1.25 0 0 1 1.75,10 L1.75,4 A1.25,1.25 0 0 1 3,2.75 Z</StreamGeometry>
     <StreamGeometry x:Key="Icon.AutoComplete">M13.75,8 A5.75,5.75 0 1 1 11.75,3.65 M12.25,1.5 L12.25,4 L9.75,4 M5.5,8.25 L7.25,10 L10.5,6.5</StreamGeometry>
     <!-- Work item types: Azure DevOps' motifs drawn as outlines on our grid. -->

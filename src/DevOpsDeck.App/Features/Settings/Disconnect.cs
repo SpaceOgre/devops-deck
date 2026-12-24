@@ -1,6 +1,8 @@
 using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Claude;
 using DevOpsDeck.App.Shared.Connection;
+using DevOpsDeck.App.Shared.Drafts;
+using DevOpsDeck.App.Shared.Lists;
 
 namespace DevOpsDeck.App.Features.Settings;
 
@@ -37,13 +39,14 @@ public static class Disconnect
     }
 
     /// <summary>Disconnect as an action: the dialog names what goes, and the send is <see cref="ConnectionService.DisconnectAsync"/>, then the files for Claude.</summary>
-    public static ActionRequest Create(ConnectionService connection, ActiveConnection current, string? unsentPlan = null, HandoffFiles? handoff = null, KeptProfile? kept = null)
+    public static ActionRequest Create(ConnectionService connection, ActiveConnection current, string? unsentPlan = null, HandoffFiles? handoff = null, KeptProfile? kept = null, ConnectionDrafts? drafts = null)
     {
         ArgumentNullException.ThrowIfNull(connection);
         ArgumentNullException.ThrowIfNull(current);
         var profile = kept?.InWords;
         var description = Description(connection.SecretStoreDescription, profile)
-            + (kept?.HasUnapplied == true ? " Your changes to the team profile that are not applied go too." : string.Empty);
+            + (kept?.HasUnapplied == true ? " Your changes to the team profile that are not applied go too." : string.Empty)
+            + (InWords(drafts) is { } comments ? $" {char.ToUpperInvariant(comments[0])}{comments[1..]} on pull requests, never published, go too: this computer has the only copy." : string.Empty);
         return ActionRequest.ForLocalChoice(
             Title(current),
             unsentPlan is null
@@ -51,7 +54,7 @@ public static class Disconnect
                 : $"{description} Your plan is dropped too ({unsentPlan}).",
             $"{current.Organization.Name} · {current.Project} · {current.Team}",
             "Disconnect",
-            _ => SendAsync(connection, handoff),
+            _ => SendAsync(connection, handoff, drafts),
             "Disconnecting…",
             $"Disconnected from {current.Organization.Name}.",
             $"Deleted from this computer:\n"
@@ -59,6 +62,7 @@ public static class Disconnect
                 + $"saved connection {current.Organization.Name} · {current.Project} · {current.Team}\n"
                 + (profile is null ? string.Empty : $"{profile}\n")
                 + $"stored lists of {current.Organization.Name}\n"
+                + (InWords(drafts) is { } texts ? $"{texts}\n" : string.Empty)
                 + "files written for Send to Claude\n\n"
                 + "Nothing is sent to Azure DevOps.") with
         {
@@ -68,9 +72,18 @@ public static class Disconnect
         };
     }
 
+    // "3 draft comments", also when only a file set aside is left; null when there is nothing of them.
+    private static string? InWords(ConnectionDrafts? drafts) => drafts?.All.Count switch
+    {
+        null => null,
+        0 => drafts.HasSetAside || drafts.Problem is not null ? "the draft comments that could not be read" : null,
+        1 => "1 draft comment",
+        { } count => $"{count.ToString(System.Globalization.CultureInfo.InvariantCulture)} draft comments",
+    };
+
     // The token goes first (DisconnectAsync), the files for Claude last: what cannot be deleted keeps neither the token nor
     // the connection, and the notice says what is left.
-    private static async Task SendAsync(ConnectionService connection, HandoffFiles? handoff)
+    private static async Task SendAsync(ConnectionService connection, HandoffFiles? handoff, ConnectionDrafts? drafts)
     {
         Exception? failure = null;
         try
@@ -83,15 +96,17 @@ public static class Disconnect
         }
 
         var filesDeleted = handoff?.DeleteAll() ?? true;
-        if (failure is null && filesDeleted)
+        var draftsDeleted = drafts?.DeleteAll() ?? true;
+        if (failure is null && filesDeleted && draftsDeleted)
         {
             return;
         }
 
-        var left = failure is null ? "the files written for Send to Claude could not all be"
-            : filesDeleted ? "the stored lists could not be"
-            : "the stored lists and the files written for Send to Claude could not all be";
-        var message = $"Disconnected, and the token is deleted, but {left} deleted from this computer.";
+        var left = WordText.Join([
+            .. failure is null ? Array.Empty<string>() : ["the stored lists"],
+            .. filesDeleted ? Array.Empty<string>() : ["the files written for Send to Claude"],
+            .. draftsDeleted ? Array.Empty<string>() : ["your draft comments"]]);
+        var message = $"Disconnected, and the token is deleted, but {left} could not {(filesDeleted && draftsDeleted ? "be" : "all be")} deleted from this computer.";
         throw failure is null
             ? new ActionFailedException(message) { PartWay = true }
             : new ActionFailedException(message, failure) { PartWay = true };

@@ -75,6 +75,14 @@
                         <TextBlock Text="Hide earlier replies" VerticalAlignment="Center" />
                     </StackPanel>
                 </Button>
+                <!-- My draft replies: under the comments, and no comments of the thread. -->
+                <ItemsControl ItemsSource="{Binding Drafts}" ItemsPanel="{StaticResource ThreadPanel}" IsVisible="{Binding Drafts.Count}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="pr:DraftRow">
+                            <pr:DraftCard IsInPlace="True" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
                 <WrapPanel ItemSpacing="{StaticResource Space.2}" LineSpacing="{StaticResource Space.2}" IsVisible="{Binding IsSelected}">
                     <c:ActionButton For="{Binding Reply}" />
                     <c:ActionButton For="{Binding Resolve}" IsVisible="{Binding IsUnresolved}" />
@@ -291,6 +299,7 @@
                               Command="{Binding SelectTabCommand}" CommandParameter="overview" />
                 <c:TabBarItem Title="Comments" Shortcut="2" Count="{Binding CommentsTab.Count}" CountAttention="{Binding CommentsTab.Attention}"
                               CountDescription="{Binding CommentsTab.Description}" IsSelected="{Binding IsCommentsTab}"
+                              Notice="{Binding Comments.Drafts.TabText}" NoticeDescription="{Binding Comments.Drafts.TabDescription}"
                               Command="{Binding SelectTabCommand}" CommandParameter="comments" />
                 <c:TabBarItem Title="Files" Shortcut="3" Count="{Binding FilesTabCount}" IsSelected="{Binding IsFilesTab}"
                               Command="{Binding SelectTabCommand}" CommandParameter="files" />
@@ -671,6 +680,7 @@
                                     <TextBlock Classes="small" Text="{Binding Comments.Threads.Error}" TextWrapping="Wrap" />
                                 </StackPanel>
                             </StackPanel>
+                            <pr:DraftsBanner x:Name="Drafts" DataContext="{Binding Comments.Drafts}" IsVisible="{Binding ShowsBanner}" />
                             <ItemsControl Name="UnresolvedList" ItemsSource="{Binding Comments.UnresolvedThreads}" ItemsPanel="{StaticResource ThreadPanel}"
                                           ItemTemplate="{StaticResource ThreadTemplate}" />
                             <Button Classes="ghost" Command="{Binding Comments.ToggleResolvedCommand}" IsVisible="{Binding Comments.HasResolvedThreads}"

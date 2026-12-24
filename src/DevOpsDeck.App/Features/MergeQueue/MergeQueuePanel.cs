@@ -30,6 +30,7 @@ public sealed partial class MergeQueuePanel : ObservableObject, IPullRequestDeta
     private readonly SettingsStore _settings;
     private readonly string _projectKey;
     private readonly MergeQueueKnownQueues _known;
+    private readonly DraftMarks _drafts;
     private ConnectionShared<MergeQueueLists>.Lease? _lease;
     private int _queued;
     private int _hiddenQueued;
@@ -54,6 +55,7 @@ public sealed partial class MergeQueuePanel : ObservableObject, IPullRequestDeta
         _settings = services.Settings;
         _projectKey = HiddenPipelines.KeyOf(connection.CacheKey, connection.ProjectId);
         _known = MergeQueueKnownQueues.For(connection);
+        _drafts = new DraftMarks(services.CommentDrafts.For(connection.CacheKey), connection);
         Detail = new MergeQueueDetailViewModel(this, connection, services, VisibleRows);
         Detail.Selection.SelectionChanged += OnSelectionChanged;
         Detail.Selection.KeptLeft += OnKeptLeft;
@@ -394,6 +396,7 @@ public sealed partial class MergeQueuePanel : ObservableObject, IPullRequestDeta
             Groups[i].HasGapAbove = i > 0;
         }
 
+        _drafts.Mark(Groups.SelectMany(g => g.Rows).Select(r => r.PullRequest));
         KeepSelection(seen);
         Detail.PullRequest.ReloadOutdated();
         OnPropertyChanged(nameof(EmptyText));
@@ -517,6 +520,7 @@ public sealed partial class MergeQueuePanel : ObservableObject, IPullRequestDeta
     {
         Detail.Selection.SelectionChanged -= OnSelectionChanged;
         Detail.Selection.KeptLeft -= OnKeptLeft;
+        _drafts.Dispose();
         IsPageVisible = false;
         Detail.Dispose();
     }

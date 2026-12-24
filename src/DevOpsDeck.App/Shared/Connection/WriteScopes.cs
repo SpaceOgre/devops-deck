@@ -56,7 +56,7 @@ public static class WriteScopes
         yield return ("remove-priority", new(code, "you changed a merge queue priority"));
 
         // Comments, their likes and a thread's status: "Pull request threads (read & write)" allows these too.
-        foreach (var comment in new[] { "new-comment", "comment-on-line", "reply", "like-comment", "remove-like", "resolve-thread", "reactivate-thread" })
+        foreach (var comment in new[] { "new-comment", "comment-on-line", "reply", "publish-drafts", "like-comment", "remove-like", "resolve-thread", "reactivate-thread" })
         {
             yield return (comment, new(code, "you commented", ProvesOnSuccess: false));
         }

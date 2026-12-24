@@ -120,6 +120,8 @@ memory after a long file, and its colour themes failed AA on diff backgrounds.
   inside a closed gap. `DiffThreadAnchor.ForRow` and `DiffThreadAnchor.ForRange` give the file, side (added and
   unchanged lines right, removed left), 1-based line and offsets, the change's `changeTrackingId` and iterations 1 to
   the latest.
+- A [draft](draft-comments.md#where-a-line-is-now) stands under its line as a card, after the threads there; one whose line
+  is not known in this version is above the rows. It counts as no thread.
 - Per file, the Files tab's count, the Comments tab and the diff agree (`DiffThreadsTests`). "Show in diff" on the
   Comments tab opens the file at the thread.
 

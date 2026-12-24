@@ -29,6 +29,9 @@ public sealed class ShellActions(MainWindowViewModel shell, FeatureRegistry regi
     /// <summary>The <c>--action</c> name that switches an open message dialog between Write and Preview.</summary>
     public const string PreviewActionName = "preview";
 
+    /// <summary>The <c>--action</c> name that keeps an open message dialog's text as a draft (Ctrl+S).</summary>
+    public const string SaveDraftActionName = "save-draft";
+
     /// <summary>The <c>--action</c> prefix that shows a page, as its rail button does: <c>go:home</c>.</summary>
     public const string GoActionPrefix = "go:";
 
@@ -181,6 +184,12 @@ public sealed class ShellActions(MainWindowViewModel shell, FeatureRegistry regi
         if (string.Equals(name, PreviewActionName, StringComparison.OrdinalIgnoreCase) && shell.Services.Actions.CanPreview)
         {
             shell.Services.Actions.TogglePreview();
+            return true;
+        }
+
+        if (string.Equals(name, SaveDraftActionName, StringComparison.OrdinalIgnoreCase) && shell.Services.Actions.Drafting.SaveCommand.CanExecute(null))
+        {
+            shell.Services.Actions.Drafting.Save();
             return true;
         }
 
