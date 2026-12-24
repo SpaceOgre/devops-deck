@@ -119,8 +119,11 @@ public abstract partial class ActionForm : ObservableObject
     /// <summary>Whether the choices are shown: always, for a form without a review step.</summary>
     public bool IsChoosing => !IsReviewing;
 
-    /// <summary>Shows the review of the current choices (a form with a <see cref="ReviewText"/> and nothing wrong with them).</summary>
-    public void Review()
+    /// <summary>
+    /// Shows the review of the current choices (a form with a <see cref="ReviewText"/> and nothing wrong with them). A form whose
+    /// first button does a step of its own (choosing a tag's commit) does that instead.
+    /// </summary>
+    public virtual void Review()
     {
         if (ReviewText is null || Problem is not null || IsReviewing)
         {
@@ -223,6 +226,39 @@ public abstract partial class ActionForm : ObservableObject
 
     /// <summary>Sends exactly <see cref="Requests"/>.</summary>
     protected abstract Task SendCoreAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The write's name for the token's scopes when it follows the choices, else null (<see cref="ActionRequest.ScopeKey"/> then).
+    /// </summary>
+    public virtual string? ScopeKey => null;
+
+    /// <summary>
+    /// Set by a send that did not go through and that the person can put right in the same dialog: it opens again, as it was
+    /// left, and the form says why. Never sends anything by itself.
+    /// </summary>
+    protected bool AsksAgain { get; set; }
+
+    /// <summary>Asks with <paramref name="ask"/>, and again for as long as the send says so (<see cref="AsksAgain"/>).</summary>
+    internal async Task<ActionOutcome> AskedAsync(Func<Task<ActionOutcome>> ask)
+    {
+        try
+        {
+            ActionOutcome outcome;
+            do
+            {
+                AsksAgain = false;
+                outcome = await ask();
+            }
+            while (AsksAgain);
+
+            return outcome;
+        }
+        finally
+        {
+            // Sent or not, its dialog does not open again: what it reads and listens to is let go.
+            (this as IDisposable)?.Dispose();
+        }
+    }
 
     /// <summary>The dry run of the request shown; only called when <see cref="HasDryRun"/>. Throws <see cref="AdoApiException"/> when refused.</summary>
     protected virtual Task DryRunAsync(CancellationToken cancellationToken) => Task.CompletedTask;

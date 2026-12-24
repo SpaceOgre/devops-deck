@@ -1,0 +1,33 @@
+{
+  "count": 2,
+  "value": [
+    {
+      "commitId": "6c08f6c7a9b0d1e2435e6f708192a3b4c5d60f68",
+      "comment": "Bump the version to 2.6.8",
+      "author": {
+        "name": "Ivo Sample",
+        "email": "ivo@example.test",
+        "date": "2026-12-11T16:00:00Z"
+      },
+      "committer": {
+        "name": "Ivo Sample",
+        "email": "ivo@example.test",
+        "date": "2026-12-11T16:00:00Z"
+      }
+    },
+    {
+      "commitId": "1dcb83f2ebf518fc395954be9cadf2aa2092c221",
+      "comment": "Bump the version to 2.7.1",
+      "author": {
+        "name": "Alex Example",
+        "email": "alex@example.test",
+        "date": "2026-12-09T06:40:00Z"
+      },
+      "committer": {
+        "name": "Alex Example",
+        "email": "alex@example.test",
+        "date": "2026-12-09T06:40:00Z"
+      }
+    }
+  ]
+}

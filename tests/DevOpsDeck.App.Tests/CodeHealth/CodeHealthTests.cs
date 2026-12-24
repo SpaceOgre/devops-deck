@@ -75,11 +75,12 @@ public sealed partial class CodeHealthTests
     private static readonly Dictionary<string, string[]> _slices = new()
     {
         ["Deployments"] = ["Pipelines", "Releases"],
+        ["GitTags"] = ["Pipelines"],
         ["MergeQueue"] = ["PullRequests", "WorkItems"],
         ["MyWork"] = ["Deployments", "Pipelines", "PullRequests", "WorkItems"],
         ["Pipelines"] = ["Deployments", "MyWork", "PullRequests"],
         ["PullRequests"] = ["MyWork", "Pipelines", "WorkItems"],
-        ["Releases"] = ["Deployments", "Pipelines", "Sprints", "WorkItems"],
+        ["Releases"] = ["Deployments", "GitTags", "Pipelines", "Sprints", "WorkItems"],
         ["Search"] = ["Wiki"],
         ["Settings"] = ["Deployments", "Help", "MyWork", "Pipelines", "PullRequests"],
         ["Sprints"] = ["WorkItems"],

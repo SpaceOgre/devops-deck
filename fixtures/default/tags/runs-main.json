@@ -1,0 +1,281 @@
+{
+  "count": 12,
+  "value": [
+    {
+      "id": 9181,
+      "buildNumber": "20261214.81",
+      "status": "completed",
+      "queueTime": "2026-12-14T07:52:00Z",
+      "startTime": "2026-12-14T07:52:00Z",
+      "sourceBranch": "refs/heads/main",
+      "sourceVersion": "5d1e7a20b3c4d5e6f708192a3b4c5d6e7f8091a2",
+      "reason": "individualCI",
+      "definition": {
+        "id": 41,
+        "name": "orders-api CI",
+        "path": "\\Services"
+      },
+      "triggerInfo": {},
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=9181"
+        }
+      },
+      "result": "succeeded",
+      "finishTime": "2026-12-14T07:52:00Z"
+    },
+    {
+      "id": 9180,
+      "buildNumber": "20261214.80",
+      "status": "completed",
+      "queueTime": "2026-12-14T07:31:00Z",
+      "startTime": "2026-12-14T07:31:00Z",
+      "sourceBranch": "refs/heads/main",
+      "sourceVersion": "650c59ed0335b5584fe94a2801415a0c71526a83",
+      "reason": "individualCI",
+      "definition": {
+        "id": 41,
+        "name": "orders-api CI",
+        "path": "\\Services"
+      },
+      "triggerInfo": {},
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=9180"
+        }
+      },
+      "result": "failed",
+      "finishTime": "2026-12-14T07:31:00Z"
+    },
+    {
+      "id": 9179,
+      "buildNumber": "20261214.79",
+      "status": "completed",
+      "queueTime": "2026-12-14T07:05:45Z",
+      "startTime": "2026-12-14T07:05:45Z",
+      "sourceBranch": "refs/heads/main",
+      "sourceVersion": "0d4da655e95cc8c9a837f7759e5bc1ab27a3c8df",
+      "reason": "individualCI",
+      "definition": {
+        "id": 41,
+        "name": "orders-api CI",
+        "path": "\\Services"
+      },
+      "triggerInfo": {},
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=9179"
+        }
+      },
+      "result": "succeeded",
+      "finishTime": "2026-12-14T07:05:45Z"
+    },
+    {
+      "id": 9178,
+      "buildNumber": "20261214.78",
+      "status": "completed",
+      "queueTime": "2026-12-14T06:58:45Z",
+      "startTime": "2026-12-14T06:58:45Z",
+      "sourceBranch": "refs/heads/main",
+      "sourceVersion": "3a4b7661de5ba40097f0e6d3585314e399895607",
+      "reason": "individualCI",
+      "definition": {
+        "id": 41,
+        "name": "orders-api CI",
+        "path": "\\Services"
+      },
+      "triggerInfo": {},
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=9178"
+        }
+      },
+      "result": "succeeded",
+      "finishTime": "2026-12-14T06:58:45Z"
+    },
+    {
+      "id": 9177,
+      "buildNumber": "20261214.77",
+      "status": "completed",
+      "queueTime": "2026-12-14T06:51:45Z",
+      "startTime": "2026-12-14T06:51:45Z",
+      "sourceBranch": "refs/heads/main",
+      "sourceVersion": "72b34e89d7f164003c33f2bec0ed1ba0d42dda83",
+      "reason": "individualCI",
+      "definition": {
+        "id": 41,
+        "name": "orders-api CI",
+        "path": "\\Services"
+      },
+      "triggerInfo": {},
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=9177"
+        }
+      },
+      "result": "succeeded",
+      "finishTime": "2026-12-14T06:51:45Z"
+    },
+    {
+      "id": 9176,
+      "buildNumber": "20261214.76",
+      "status": "completed",
+      "queueTime": "2026-12-14T06:44:45Z",
+      "startTime": "2026-12-14T06:44:45Z",
+      "sourceBranch": "refs/heads/main",
+      "sourceVersion": "be2630cd82d2e6260637613703b76bd0a5cb383b",
+      "reason": "individualCI",
+      "definition": {
+        "id": 41,
+        "name": "orders-api CI",
+        "path": "\\Services"
+      },
+      "triggerInfo": {},
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=9176"
+        }
+      },
+      "result": "succeeded",
+      "finishTime": "2026-12-14T06:44:45Z"
+    },
+    {
+      "id": 9175,
+      "buildNumber": "20261214.75",
+      "status": "completed",
+      "queueTime": "2026-12-14T06:37:45Z",
+      "startTime": "2026-12-14T06:37:45Z",
+      "sourceBranch": "refs/heads/main",
+      "sourceVersion": "642e8306d2b30499c820eda1d5fd8dfdb47fdd3b",
+      "reason": "individualCI",
+      "definition": {
+        "id": 41,
+        "name": "orders-api CI",
+        "path": "\\Services"
+      },
+      "triggerInfo": {},
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=9175"
+        }
+      },
+      "result": "succeeded",
+      "finishTime": "2026-12-14T06:37:45Z"
+    },
+    {
+      "id": 9174,
+      "buildNumber": "20261214.74",
+      "status": "completed",
+      "queueTime": "2026-12-14T06:30:45Z",
+      "startTime": "2026-12-14T06:30:45Z",
+      "sourceBranch": "refs/heads/main",
+      "sourceVersion": "d10b641fa9eea17570c7adfd3d38ad9bc5461aee",
+      "reason": "individualCI",
+      "definition": {
+        "id": 41,
+        "name": "orders-api CI",
+        "path": "\\Services"
+      },
+      "triggerInfo": {},
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=9174"
+        }
+      },
+      "result": "succeeded",
+      "finishTime": "2026-12-14T06:30:45Z"
+    },
+    {
+      "id": 9173,
+      "buildNumber": "20261214.73",
+      "status": "completed",
+      "queueTime": "2026-12-14T06:23:45Z",
+      "startTime": "2026-12-14T06:23:45Z",
+      "sourceBranch": "refs/heads/main",
+      "sourceVersion": "ef526f1e8f9a5aa5fd2990d125435650362d7290",
+      "reason": "individualCI",
+      "definition": {
+        "id": 41,
+        "name": "orders-api CI",
+        "path": "\\Services"
+      },
+      "triggerInfo": {},
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=9173"
+        }
+      },
+      "result": "succeeded",
+      "finishTime": "2026-12-14T06:23:45Z"
+    },
+    {
+      "id": 9172,
+      "buildNumber": "20261214.72",
+      "status": "completed",
+      "queueTime": "2026-12-14T06:16:45Z",
+      "startTime": "2026-12-14T06:16:45Z",
+      "sourceBranch": "refs/heads/main",
+      "sourceVersion": "479a8d557d19fb81f0c9554782c328bf75d21aef",
+      "reason": "individualCI",
+      "definition": {
+        "id": 41,
+        "name": "orders-api CI",
+        "path": "\\Services"
+      },
+      "triggerInfo": {},
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=9172"
+        }
+      },
+      "result": "succeeded",
+      "finishTime": "2026-12-14T06:16:45Z"
+    },
+    {
+      "id": 9171,
+      "buildNumber": "20261214.71",
+      "status": "completed",
+      "queueTime": "2026-12-14T06:00:45Z",
+      "startTime": "2026-12-14T06:00:45Z",
+      "sourceBranch": "refs/heads/main",
+      "sourceVersion": "10a94bb0429eaa3c54b3c4f9e15a7d5f8e761cab",
+      "reason": "individualCI",
+      "definition": {
+        "id": 41,
+        "name": "orders-api CI",
+        "path": "\\Services"
+      },
+      "triggerInfo": {},
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=9171"
+        }
+      },
+      "result": "succeeded",
+      "finishTime": "2026-12-14T06:00:45Z"
+    },
+    {
+      "id": 9170,
+      "buildNumber": "20261214.70",
+      "status": "completed",
+      "queueTime": "2026-12-11T16:00:45Z",
+      "startTime": "2026-12-11T16:00:45Z",
+      "sourceBranch": "refs/heads/main",
+      "sourceVersion": "512c99f36b56bd715ee3e075f0261497ca3b0288",
+      "reason": "individualCI",
+      "definition": {
+        "id": 41,
+        "name": "orders-api CI",
+        "path": "\\Services"
+      },
+      "triggerInfo": {},
+      "_links": {
+        "web": {
+          "href": "https://dev.azure.com/fabrikam-sample/5a3c1e00-0000-4000-8000-000000000101/_build/results?buildId=9170"
+        }
+      },
+      "result": "succeeded",
+      "finishTime": "2026-12-11T16:00:45Z"
+    }
+  ]
+}

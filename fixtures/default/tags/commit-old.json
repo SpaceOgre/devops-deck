@@ -1,0 +1,14 @@
+{
+  "commitId": "8b68d32acfd13dd0e351ae05583f7d74caf21193",
+  "comment": "Say when an import started",
+  "author": {
+    "name": "Ivo Sample",
+    "email": "ivo@example.test",
+    "date": "2026-11-02T10:00:00Z"
+  },
+  "committer": {
+    "name": "Ivo Sample",
+    "email": "ivo@example.test",
+    "date": "2026-11-02T10:00:00Z"
+  }
+}

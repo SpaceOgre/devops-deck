@@ -1,0 +1,141 @@
+# Creating a tag
+
+The dialog that creates a tag in a repository: a version's from the Releases page. The root [AGENTS.md](../../AGENTS.md)
+rules apply: read it first. What a version is, its pattern and its branches are in
+[Deployments and releases](deployments-releases.md); a tag may start a deployment, so
+[Every way to production](ways-to-deploy.md#every-way-to-production) has its row.
+
+## What must stay true
+
+- **A tag that exists is never moved, replaced or deleted.** The client has no call for it: `GitClient.TagBody` always
+  sends an old object id of zeros (`GitTagsTests`), and there is no Undo. The toast says that a tag is removed in the browser.
+- **The dialog is the confirm.** Everything that will happen is said above its button (`TagForm.SummaryText`,
+  `TagForm.StartsText`): the name, the repository, the commit with its title and branch, the message or that there is
+  none, and that pipelines may start. It has no key of its own.
+- **Only a press meant for it creates a tag** (`CarefulPress`, on the dialog's button and on Create without the message):
+  never Enter, never the second half of a double click, nor a press that began while the button said something else (the
+  list's Use stands where Create does) or within a double click's time of that. A click does, and Space pressed on the
+  button itself, for who uses the keyboard. Opened again, the dialog starts in the message box, never on a button.
+- **Nothing is read before it opens**, and nothing is sent that was not looked at again right before (below).
+- **One request is sent, once.** Without a clear answer the tag is read, and the notice says whether it is there.
+- **Not known is never taken for harmless**: when it cannot be told what a tag deploys, it is guarded as production.
+- **A message is left out only when the user says so**, and never cut. A tag with one needs a wider token
+  ([The message](#the-message)).
+- Never in the log: a tag's name, its message, a branch's name, a commit's title.
+
+## The parts
+
+| Part | What it does |
+|---|---|
+| `Features/GitTags/` in Core | `TagReads` (every read), `GitTagNames` (git's rules for a name), `CommitBuild` (a commit's build), `TagCommit` |
+| `Features/GitTags/` in the app | `TagForm` (the dialog, whatever kind of tag), `TagBranchField`, `TagCommitPicker`, `CreateGitTag` (the request, its answer in words) |
+| `Features/Releases/` | `VersionTagChoices` (the versions offered on a branch, what is odd about a name), `VersionTagForm`, `TagVersion` (opens it) |
+
+**Ways in**: **Tag v2.9.0…** on a version that is not tagged yet (`tag-version`; not on one whose version before it is
+missing too), **New tag…** in the page's toolbar and "Releases: new tag…" in the palette (`new-tag`). The repository, the
+tag's form, main and the release branches are the profile's `versioning`; a name is made with `VersionNames.TagName`, never
+with a "v" in the code.
+
+## The version dialog
+
+- **Branch**: main and the release branches first (`VersionTagChoices.Order`), then the others. On main the next version
+  and the next major one are offered, on a release branch its next patch, by the tags as they are when the dialog opens.
+  Any other branch offers none, and a name is typed (**Other…**).
+- **Another branch keeps what the person chose**: a typed name always (also one typed where the dialog itself chose Other), a picked version when it is offered there too, a
+  picked commit when it is on that branch. What does not fit is replaced, and the dialog says what by what. When the branch
+  the dialog was opened for is gone, its version stays as a typed name and the field says that there is no such branch.
+- **A name that is odd is allowed**, and said: another form than the profile's (the Releases page will not show it), another
+  line than the release branch's, lower than a version there is. So is main's next version when its release branch is cut
+  already: it stays offered, as only the team knows whether the first version is tagged before or after the branch, and
+  the dialog names the branch. When there are more tags than are read (`GitClient.MaxTags`) it says so. A name that exists, or that git refuses, is not.
+- **Commit**: the branch's newest, or one from the list (50 at a time, searched among those read). What looks like an id, 7 to 40
+  digits, means that commit: looked up when it is not among them, it must be on the branch, and it comes first; a title that
+  holds the id comes after it and is never highlighted for it. The dialog says when the chosen commit has a tag already, and
+  when it has nothing new since the version before. The list stands in the place of the fields, the dialog's own
+  button uses the commit meanwhile (`TagForm.Review`), and Esc goes back.
+- **Its build** (`CommitBuild.Of`): the newest finished run of **each** pipeline on that commit, a failed one first. Only
+  the chosen branch's runs are read, so a commit that was built on another one says "no build of this branch", and that
+  only when every run since the commit is among those read (200), else "not read". "Passed" needs the same, as an
+  older run may have failed; there is no request for one commit's runs. A run of a pipeline the profile deploys with is no
+  build, unless a push starts that pipeline. A failed or unfinished build is said at the top of the dialog, and never stops anything.
+- **What the tag starts** (`TagReads.StartedByAsync`): the pipelines that the newest version's tag started, by the push or
+  through another pipeline. A tag that started no pipeline the profile deploys tags with (too new, or its runs are
+  deleted) gives way to the one before, three at most; a run started by hand does not count, as the tag did not start it.
+  When none tells, or the runs cannot be read, every target the profile
+  deploys tags to is listed, if production is among them, with those of what was seen to start, and the dialog says that it is not known.
+  A target whose `when` names a parameter that the run did not give, and that has no default in the profile, is listed: it may
+  have any value (`DeployGuards.TagTargets`). Each target is listed with what runs there now, by the guards of
+  [Ways to deploy](ways-to-deploy.md): production makes the button red, and an older version, or one that cannot be compared,
+  needs the environment's name typed.
+
+## The message
+
+A tag with a message is an annotated tag: another endpoint and a wider scope (`TokenScopes.TagMessages`), which also lets a
+token create and manage repositories. The app never needs it and cannot see whether a token has it.
+
+- The box starts with "Version 2.9.0" and follows the version until it is edited.
+- At most 4,000 characters, the app's own limit: a longer one is said, never cut. Its lines are sent with `\n`.
+- **Refused** (403 that does not name a permission; the scope is then the likely reason, and said so): the dialog opens again with everything as it was, says why, and
+  has **Create without the message** as a button of its own, off with its reason while the dialog's own button is off. The
+  message stays in its box until the tag without it is created (`ActionForm.AsksAgain`,
+  [Actions](actions.md#a-form-that-asks-again)). The refusal is kept with the token's other seen writes, and the box then
+  starts empty with a line that says why.
+- **A token that is not accepted** (401) says nothing about a scope: it is said as such, and nothing is kept.
+- **A missing permission** ("Create tag" of the repository) is told apart (`CreateGitTag.IsPermission`, and the plain
+  tag's `updateStatus`): no scope helps, so it is never kept as a refused scope.
+
+## Right before sending
+
+In this order; the first that fails sends nothing. The second and the fifth open the dialog again as it is now, so neither
+blocks for good:
+
+1. The connection and the profile are the dialog's.
+2. What the tag deploys and what runs there is the same (production is read right then, and what the last tag started when
+   it could not be read before; still unreadable, the tag is created as one that goes to production).
+3. No tag has the name, without regard to capitals: it says on which commit, and who made it when it has a message.
+4. The branch still exists and holds the commit.
+5. The branch's newest commit is the one that was shown, when the newest was chosen. If it moved, the dialog opens again:
+   its button still means the commit that was chosen, and **Take the newest** is a button beside; the list is read again and the commit is not called the newest. It never moves along.
+
+What the dialog says after it opened again goes when another commit is chosen, or, for the deploys, another version too.
+
+Then the request, then the tag is read: its commit must be the chosen one. The page reads its tags again and selects the
+new version.
+
+## Requests
+
+| When | Requests |
+|---|---|
+| Before the dialog | none |
+| It opens | tags, branches, commits, the branch's runs, the runs of the newest version's tag (5; one or two more when it has no deploy), then what is in it: the commits in batches, and the work items' link query and titles |
+| The tag may deploy one of the profile's targets | the deployment lists, when they were last read over a minute ago |
+| Another branch | commits, its runs, what is in it; whether the commit the person picked is on it, when it is not among those read |
+| Another commit | what is in it (none for one that is the version before itself); a pasted id: the commit, and whether it is on the branch |
+| Create | the deployments again (production only), the last tags' runs when they could not be read, tags, the branch, whether the commit is on it (only when it is not the newest), the write, the tag |
+
+## Documented and assumed
+
+Read on Learn 2026-12-24 (REST 7.1); nothing was tried.
+
+- Documented: Annotated Tags - Create needs `vso.code_manage`, Refs - Update Refs `vso.code_write`. Refs - Update Refs answers
+  200 also when it refuses, with `success` and `updateStatus` for each ref.
+- Assumed: that Annotated Tags - Create refuses a name that exists, and never moves it. The name is looked up right before.
+- Assumed: that it refuses a token without the scope with 403. Such an answer that names no permission
+  (`TF401027`, a `NeedsPermission` type) is taken as most likely the scope's.
+- Assumed: that Commits - Get finds a commit by the first 7 or more digits of its id; one that is not found or not unique
+  is said so.
+- Assumed: that a tag's name may differ from another only in capitals on the server, so the app compares without them.
+- Assumed: that Builds - List takes `branchName=refs/tags/{name}`, and that a run a tag started has the reason
+  `individualCI` or `batchedCI`, one another pipeline started `buildCompletion` or `resourceTrigger`,
+  with the tag as its branch.
+
+## Fixtures
+
+`tools/fixtures/make_tags.py` writes `fixtures/default/tags/` and its lines in the manifest: main with a built newest commit
+and a failed one under it, a release branch whose newest did not build, one without builds, a commit that is on another
+branch only, and what `v2.8.0` started. An answer does not change with what was sent, so a new version does not show in the
+list afterwards. The refusals, a name taken in between, a moved branch and a lost answer are the tests' own
+(`VersionTagFormTests`).
+
+`--action`: `select-version:v2.9.0,tag-version` or `new-tag`, then `branch:<name>`, `version:<name>`, `commit:<id>`,
+`message:<text>`, `commits` (opens the list).

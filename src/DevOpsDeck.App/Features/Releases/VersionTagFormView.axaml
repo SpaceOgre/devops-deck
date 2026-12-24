@@ -1,0 +1,29 @@
+<!-- The dialog that tags a new version: a new tag's fields (TagFormView) with the versions offered on the branch. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:rel="using:DevOpsDeck.App.Features.Releases"
+             xmlns:t="using:DevOpsDeck.App.Features.GitTags"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             x:Class="DevOpsDeck.App.Features.Releases.VersionTagFormView"
+             x:DataType="rel:VersionTagForm">
+    <t:TagFormView NameLabel="Version">
+        <t:TagFormView.NameField>
+            <StackPanel Spacing="{StaticResource Space.2}">
+                <ItemsControl ItemsSource="{Binding Versions}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel ItemSpacing="{StaticResource Space.1}" LineSpacing="{StaticResource Space.1}" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="rel:VersionButton">
+                            <c:ChoiceButton Title="{Binding Text}" IsSelected="{Binding IsSelected, Mode=OneWay}" Command="{Binding Command}" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBox Classes="mono" Text="{Binding OtherName, Mode=TwoWay}" IsVisible="{Binding IsOther}" AcceptsReturn="False"
+                         PlaceholderText="Type the version's tag" AutomationProperties.Name="The version's tag" />
+            </StackPanel>
+        </t:TagFormView.NameField>
+    </t:TagFormView>
+</UserControl>
