@@ -90,16 +90,24 @@ in quality. What goes:
   compressing it again.
 - A file it cannot read to its end is refused, not sent as it is.
 
-## Not verified against Azure DevOps
+## Documented and assumed
 
-See [quirks.md](quirks.md): that the answered address works as an image in each text, and whether an unused file is ever
-removed. Also: the client's 60 seconds are for the whole upload, so a large image on a slow line can end without a clear
-answer; and the app shows no image over 10 MB, so a larger one stays a placeholder in the app after it is sent.
+- Documented: Attachments - Create (work items: `id` and `url` in the answer, 200 or 201; larger files in chunks, which the app
+  never needs) and Pull Request Attachments - Create (201).
+- Assumed: that the answered `url` works as an image's address in a work item's comment and Markdown field and in a pull
+  request's comment, and that a file whose EXIF holds only its orientation is shown upright.
+- Not said: whether a file no text names is ever removed. An image that is only in a text is not in the work item's
+  Attachments list, as on the web.
+- Not yet tried against Azure DevOps.
+
+The client's 60 seconds are for the whole upload, so a large image on a slow line can end without a clear answer. The app
+shows no image over 10 MB, so a larger one stays a placeholder in the app after it is sent.
 
 ## Fixtures and `--action`
 
 `add-image:<path>` adds a file to the message shown, `description-image:<path>` and `acceptance-image:<path>` to Edit's texts.
-Nothing is uploaded: Confirm stays the person's. `fixtures/default/uploads/ledger-import.png` is an invented one
+Nothing is uploaded: Confirm stays the person's. In the manifest a path ending in `*` answers any last
+segment, and `{fileName}` in the answer is the uploaded file's name. `fixtures/default/uploads/ledger-import.png` is an invented one
 (`make_attachment.py`). An upload for a work item works, unless the file is called `not-allowed.png` (403); a comment on 4101
 with "refuse this comment" is refused after its image was taken. !4821 takes uploads.
 
