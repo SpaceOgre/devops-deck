@@ -43,7 +43,7 @@ public static class ReleasesFeature
     {
         if (context.Navigator.CurrentPage is ReleasesViewModel page)
         {
-            yield return new PaletteCommand("Releases: new tag…", () => page.StartAction(ReleasesViewModel.NewTagAction)) { IconKey = "Icon.Release" };
+            yield return new PaletteCommand("Releases: new tag…", () => page.StartAction(ReleasesViewModel.NewTagAction)) { IconKey = KindIcons.Release };
         }
     }
 

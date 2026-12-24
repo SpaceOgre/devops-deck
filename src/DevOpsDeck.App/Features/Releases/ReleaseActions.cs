@@ -1,4 +1,5 @@
 using DevOpsDeck.App.Shared.Actions;
+using DevOpsDeck.App.Shared.Items;
 
 namespace DevOpsDeck.App.Features.Releases;
 
@@ -20,7 +21,7 @@ public static class ReleaseActions
 
     /// <summary>Opens the dialog that tags the next version. It has no key: a tag may start a deployment.</summary>
     public static ActionDescriptor Tag { get; } =
-        new("tag-version", "Version: tag it…", "Tag the version…", string.Empty) { ToolTipLabel = "Create the version's tag: a dialog shows what it will be put on first", Icon = "Icon.Release" };
+        new("tag-version", "Version: tag it…", "Tag the version…", string.Empty) { ToolTipLabel = "Create the version's tag: a dialog shows what it will be put on first", Icon = KindIcons.Release };
 
     /// <summary>Every action, in the palette's order.</summary>
     public static IReadOnlyList<ActionDescriptor> All { get; } = [Tag, Open, CopyId, CopyLink];

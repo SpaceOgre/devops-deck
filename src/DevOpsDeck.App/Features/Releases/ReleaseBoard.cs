@@ -326,9 +326,11 @@ public sealed partial class ReleaseBoard : ObservableObject, IReleaseDetailHost,
     [RelayCommand]
     private async Task NewTagAsync()
     {
-        if (await TagVersion.CreateAsync(_tagging, Connection, Lists, null, ShowTagged) is { } request)
+        // The one it was made for, also when another is chosen while the dialog is prepared.
+        var connection = Connection;
+        if (await TagVersion.CreateAsync(_tagging, connection, Lists, null, ShowTagged) is { } request)
         {
-            await _tagging.Actions.RunAsync(request.OrOn(Connection));
+            await _tagging.Actions.RunAsync(request.On(connection));
         }
     }
 
