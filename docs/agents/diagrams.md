@@ -103,7 +103,8 @@ steps) beside its facts, and `SequenceLayout` draws that:
 - `SequenceDrawing` writes the elements, in layers: boxes, blocks, lines, bars, messages, notes, heads.
 
 It follows Mermaid where that decides what is said: a number counts also while numbers are off, a colour after `box` is no title,
-one who is created comes in with the next message, and one who is destroyed goes with it. `SequenceLayoutTests` measures the drawing
+one who is created comes in with the next message, and one who is destroyed goes with it. Its words may be in capitals, but not the
+name of the kind. `activate` gives nobody a place: one named for the first time after it stands where that is. `SequenceLayoutTests` measures the drawing
 by itself, without `DiagramPlaces`: hard cases by name, and 400 made from fixed seeds (`RandomSequences`). A failure names its seed.
 
 ## What is drawn

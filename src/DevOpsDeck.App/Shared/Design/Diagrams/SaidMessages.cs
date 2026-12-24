@@ -28,6 +28,9 @@ internal sealed partial class SaidMessages : DiagramSaid
     private bool _hasOwnColour;
     private int _messages;
 
+    // Turns of those nobody has named otherwise yet, by their steps: who is at work has a place only where they are named.
+    private readonly Dictionary<string, List<int>> _early = new(StringComparer.Ordinal);
+
     // Who comes or goes with the next message.
     private int? _created;
     private string? _destroyed;
@@ -90,11 +93,11 @@ internal sealed partial class SaidMessages : DiagramSaid
 
         if (statement.Groups["on"] is { Success: true } on)
         {
-            var turn = statement.Groups["turn"].Value;
+            var turn = Word(statement, "turn");
             var isKnown = _places.TryGetValue(on.Value, out var who);
             if (turn != "destroy")
             {
-                return isKnown && !_actors[who].IsGone && Turn(who, turn == "activate");
+                return isKnown ? !_actors[who].IsGone && Turn(who, turn == "activate") : TurnEarly(on.Value, turn == "activate");
             }
 
             // One nobody has named yet joins with the message.
@@ -126,7 +129,7 @@ internal sealed partial class SaidMessages : DiagramSaid
             throw new DiagramNotDrawnException("It is empty.");
         }
 
-        if (_created is not null || _destroyed is not null)
+        if (_created is not null || _destroyed is not null || _early.Count > 0)
         {
             throw new DiagramNotDrawnException("A part of it does not end.");
         }
@@ -169,32 +172,50 @@ internal sealed partial class SaidMessages : DiagramSaid
     {
         if (!_places.TryGetValue(id, out var place))
         {
-            _places[id] = place = _actors.Count;
-            _actors.Add(new(id));
+            place = Add(new(id));
         }
 
         return _actors[place].IsGone || _created == place ? null : place;
     }
 
+    private int Add(Actor actor)
+    {
+        var place = _places[actor.Id] = _actors.Count;
+        _actors.Add(actor);
+        if (_early.Remove(actor.Id, out var turns))
+        {
+            foreach (var step in turns)
+            {
+                var isStart = _steps[step] is SequenceStep.Turn { IsStart: true };
+                _steps[step] = new SequenceStep.Turn(place, isStart);
+                actor.Active += isStart ? 1 : -1;
+            }
+        }
+
+        return place;
+    }
+
+    // Mermaid's own words may be in capitals.
+    private static string Word(Match statement, string group) => statement.Groups[group].Value.ToLowerInvariant();
+
     private bool Joins(Match statement)
     {
         var id = (statement.Groups["named"] is { Success: true } named ? named : statement.Groups["id"]).Value;
         var isCreated = statement.Groups["create"].Success;
-        if (isCreated && (_places.ContainsKey(id) || _created is not null || _destroyed is not null))
+        if (isCreated && (_places.ContainsKey(id) || _early.ContainsKey(id) || _created is not null || _destroyed is not null))
         {
             return false;
         }
 
         if (!_places.TryGetValue(id, out var place))
         {
-            _places[id] = place = _actors.Count;
-            _actors.Add(new(id) { IsCreated = isCreated, IsPerson = statement.Groups["who"].Value == "actor" });
+            place = Add(new(id) { IsCreated = isCreated, IsPerson = Word(statement, "who") == "actor" });
             _created = isCreated ? place : _created;
         }
         else if (statement.Groups["named"].Success)
         {
             // Named again it is another; without words that says nothing new.
-            _actors[place].IsPerson = statement.Groups["who"].Value == "actor";
+            _actors[place].IsPerson = Word(statement, "who") == "actor";
         }
 
         if (statement.Groups["named"].Success)
@@ -226,17 +247,18 @@ internal sealed partial class SaidMessages : DiagramSaid
     private bool Frame(Match statement)
     {
         var words = Said(statement);
-        if (statement.Groups["open"] is { Success: true } open)
+        if (statement.Groups["open"].Success)
         {
-            _blocks.Push(new(open.Value) { Words = open.Value == "rect" ? string.Empty : open.Value + words });
-            _order.Add($"{open.Value} {words}");
-            _steps.Add(new SequenceStep.Open(open.Value, Written(statement, "t")));
+            var open = Word(statement, "open");
+            _blocks.Push(new(open) { Words = open == "rect" ? string.Empty : open + words });
+            _order.Add($"{open} {words}");
+            _steps.Add(new SequenceStep.Open(open, Written(statement, "t")));
             return true;
         }
 
-        if (statement.Groups["part"] is { Success: true } part)
+        if (statement.Groups["part"].Success)
         {
-            if (!_blocks.TryPeek(out var block) || block.Type != (part.Value switch { "else" => "alt", "and" => "par", _ => "critical" }))
+            if (!_blocks.TryPeek(out var block) || block.Type != (Word(statement, "part") switch { "else" => "alt", "and" => "par", _ => "critical" }))
             {
                 return false;
             }
@@ -268,7 +290,7 @@ internal sealed partial class SaidMessages : DiagramSaid
             return false;
         }
 
-        var side = statement.Groups["side"].Value;
+        var side = Word(statement, "side");
         Facts.Add("sequence-note", side, string.Join(',', ids), Said(statement));
         _order.Add($"note {Said(statement)}");
         _steps.Add(new SequenceStep.Note(side switch { "left" => SequenceSide.Left, "right" => SequenceSide.Right, _ => SequenceSide.Over }, places.Min()!.Value, places.Max()!.Value, string.Join(',', ids), Written(statement, "t")));
@@ -291,7 +313,7 @@ internal sealed partial class SaidMessages : DiagramSaid
             return false;
         }
 
-        var arrow = statement.Groups["message"].Value;
+        var arrow = Word(statement, "message");
         var isDashed = arrow.Contains("--", StringComparison.Ordinal);
         var head = arrow[^1] switch
         {
@@ -311,7 +333,8 @@ internal sealed partial class SaidMessages : DiagramSaid
             [$"{++_messages}", ids[0].Value, ids[1].Value, isDashed ? "dashed" : "solid", .. shown, Said(statement),
             isDashed ? "dashed" : string.Empty, arrow.StartsWith('<') ? "arrow-s" : string.Empty, SequenceDrawing.NameOf(head)]);
 
-        var isRight = statement.Groups["turn"] is not { Success: true } turn || (turn.Value == "+" ? Turn(to, isStart: true) : Turn(from, isStart: false));
+        // Work that starts with the message its line ends with lasts no time, and has no bar.
+        var isRight = statement.Groups["turn"] is not { Success: true } turn || (turn.Value == "+" ? ids[1].Value == _destroyed || Turn(to, isStart: true) : Turn(from, isStart: false));
         if (_destroyed is not null)
         {
             var ended = _places[_destroyed];
@@ -328,6 +351,23 @@ internal sealed partial class SaidMessages : DiagramSaid
         }
 
         return isRight;
+    }
+
+    private bool TurnEarly(string id, bool isStart)
+    {
+        if (!_early.TryGetValue(id, out var turns))
+        {
+            _early[id] = turns = [];
+        }
+
+        if (!isStart)
+        {
+            Facts.Add("activation", id);
+        }
+
+        turns.Add(_steps.Count);
+        _steps.Add(new SequenceStep.Turn(-1, isStart));
+        return turns.Sum(t => _steps[t] is SequenceStep.Turn { IsStart: true } ? 1 : -1) >= 0;
     }
 
     private bool Turn(int who, bool isStart)

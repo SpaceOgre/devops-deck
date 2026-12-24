@@ -31,6 +31,9 @@ public sealed class SequenceLayoutTests
     [Arguments("how to break words", "sequenceDiagram\nparticipant A as wrap: Alice\nA->>B:wrap: some words\nNote over A: nowrap: more")]
     [Arguments("a message without words", "sequenceDiagram\nA->>B:\nB-->>A: ")]
     [Arguments("names with spaces", "sequenceDiagram\nparticipant Web Shop as The shop\nparticipant Pay As\nWeb Shop->>Pay As: x")]
+    [Arguments("work of one who is named after it starts", "sequenceDiagram\nactivate B\nNote over A: n\nA->>B: x\nB-->>-A: y")]
+    [Arguments("work of one who goes with the message", "sequenceDiagram\nA->>B: x\ndestroy B\nA->>+B: bye\nA->>A: after")]
+    [Arguments("capitals", "sequenceDiagram\nParticipant A As One\nACTOR B\nAutoNumber\nLoop often\nA->>B: x\nNOTE Right Of B: n\nEnd\nALT a\nA-Xb: y\nElse b\nActivate B\nB->>A: z\nDeactivate B\nEND\nCreate Participant C\nA->>C: c\nDestroy C\nA->>C: d")]
     [Arguments("a name said twice", "sequenceDiagram\nparticipant A as One\nparticipant A as Two\nparticipant A\nA->>B: x")]
     public async Task Each_is_drawn_in_its_place(string what, string text)
     {
@@ -42,6 +45,9 @@ public sealed class SequenceLayoutTests
 
     [Test]
     [Arguments("work of nobody ends", "sequenceDiagram\nA->>B: x\ndeactivate B")]
+    [Arguments("work of one who is never named", "sequenceDiagram\nactivate C\nA->>B: x")]
+    [Arguments("work of one who comes later", "sequenceDiagram\nactivate C\nA->>B: x\ncreate participant C\nA->>C: y")]
+    [Arguments("work of nobody ends before it starts", "sequenceDiagram\ndeactivate B\nactivate B\nA->>B: x")]
     [Arguments("one who is gone", "sequenceDiagram\nA->>B: x\ndestroy B\nA-xB: y\nA->>B: z")]
     [Arguments("one who goes without a message", "sequenceDiagram\nA->>B: x\ndestroy B")]
     [Arguments("one who goes with a message of others", "sequenceDiagram\nA->>B: x\ndestroy B\nA->>C: y")]
@@ -114,6 +120,43 @@ public sealed class SequenceLayoutTests
         await Assert.That(c[2][^1].X).IsEqualTo(b + 10).Within(Near);
         await Assert.That(c[3][0].X).IsEqualTo(b - 5).Within(Near);
         await Assert.That(c[4][0].X).IsEqualTo(b + 5).Within(Near);
+    }
+
+    [Test]
+    public async Task Work_that_starts_as_the_line_ends_has_no_bar()
+    {
+        var drawing = await PlaceAsync("sequenceDiagram\nA->>B: x\ndestroy B\nA->>+B: bye\nA->>A: after");
+
+        await Assert.That(drawing.Descendants().Any(e => e.Attribute("class")?.Value == "activation")).IsFalse();
+    }
+
+    // Mermaid gives one a place where it is named otherwise, and its bar starts where the work does.
+    [Test]
+    public async Task Work_starts_before_its_participant_is_named_and_gives_it_no_place()
+    {
+        var place = await PlaceAsync("sequenceDiagram\nactivate B\nNote over A: n\nA->>B: x\nB-->>-A: y");
+        var drawing = new Drawing(place);
+        var bar = place.Descendants().Single(e => e.Attribute("class")?.Value == "activation");
+        var note = place.Descendants().First(e => e.Attribute("class")?.Value == "note");
+
+        await Assert.That(drawing.Lines["A"].Left).IsLessThan(drawing.Lines["B"].Left);
+        await Assert.That(double.Parse(bar.Attribute("y")!.Value, CultureInfo.InvariantCulture)).IsLessThan(double.Parse(note.Elements().First().Attribute("y")!.Value, CultureInfo.InvariantCulture));
+    }
+
+    [Test]
+    public async Task Words_of_the_language_may_be_in_capitals_but_names_differ_by_them()
+    {
+        const string Text = "sequenceDiagram\nparticipant A as One\nactor B\nautonumber\nalt yes\nA-xB: Loop\nelse no\nnote over A,B: End\nend\nactivate B\nB->>A: x\ndeactivate B";
+        var capitals = Text;
+        foreach (var word in (string[])["participant", " as ", "actor", "autonumber", "alt", "-x", "else", "note over", "end\n", "deactivate", "\nactivate"])
+        {
+            capitals = capitals.Replace(word, word.ToUpperInvariant(), StringComparison.Ordinal);
+        }
+
+        await Assert.That(capitals).Contains("\nDEACTIVATE B");
+        await Assert.That(Diagrams.Text(await Diagrams.DrawAsync(capitals))).IsEqualTo(Diagrams.Text(await Diagrams.DrawAsync(Text)));
+        await Assert.That(new Drawing(await PlaceAsync("sequenceDiagram\na->>A: x")).Lines.Count).IsEqualTo(2);
+        await Assert.That((await Diagrams.DrawAsync("SEQUENCEDIAGRAM\nA->>B: x")).Picture).IsNull();
     }
 
     [Test]

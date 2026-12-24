@@ -109,24 +109,24 @@ internal sealed partial record DiagramStatements(string Name, DiagramTypes Type,
     [GeneratedRegex("^(?:" + Style + @"|(?<look>linkStyle\s+(?:default|\d+(?:\s*,\s*\d+)*)(?:\s+interpolate\s+\w+)?(?:" + Css + ")?)|" + UseClass + "|" + Click + ")$", Options, Timeout)]
     private static partial Regex FlowLeft();
 
-    // --- Sequence. A name goes on to the first " as ".
+    // --- Sequence. A name goes on to the first " as ". Mermaid takes its words in capitals too, but not the name of the kind.
     private const string Actor = @"[^\s:,;+<>-](?:(?:[^:,;+<>-]|-(?![-x)>]))*[^\s:,;+<>-])?";
 
     private const string ActorBeforeWords = @"[^\s:,;+<>-](?:(?:[^:,;+<>-]|-(?![-x)>]))*?[^\s:,;+<>-])??";
 
     // A line that starts with one of these is no message, whatever else is in it.
-    private const string NoActor = @"(?!(?i:loop|alt|opt|par|critical|break|else|and|option|rect|box|note|participant|actor|create|destroy|activate|deactivate|autonumber|title|end|links?|properties|details)\s+[^\s<-])";
+    private const string NoActor = @"(?!(?:loop|alt|opt|par|critical|break|else|and|option|rect|box|note|participant|actor|create|destroy|activate|deactivate|autonumber|title|end|links?|properties|details)\s+[^\s<-])";
 
     [GeneratedRegex(@"^sequenceDiagram$", Options, Timeout)]
     private static partial Regex SequenceHeader();
 
     [GeneratedRegex(@"^(?:(?<numbers>autonumber)(?:\s+(?<stop>off)|(?:\s+(?<number>\d{1,6})){0,2})|(?<create>create\s+)?(?<who>participant|actor)\s+(?!\S*@)(?:(?<named>" + ActorBeforeWords + @")\s+as\s+(?<t>.+)|(?<id>" + Actor + "))"
         + "|" + NoActor + "(?<id>" + Actor + @")\s*(?<message><<-->>|<<->>|-->>|->>|-->|->|--x|-x|--\)|-\))\s*(?<turn>[+-])?\s*(?<id>" + Actor + @")\s*:\s*(?<t>.*)"
-        + @"|(?<turn>activate|deactivate|destroy)\s+(?<on>" + Actor + @")|[Nn]ote\s+(?:(?<side>left|right)\s+of|(?<side>over))\s+(?<id>" + Actor + @")(?:\s*,\s*(?<id>" + Actor + @"))?\s*:\s*(?<t>.+)"
-        + @"|(?:(?<open>loop|alt|opt|par|critical|break)|(?<part>else|and|option))(?:\s+(?<t>.+))?|(?<open>rect)(?:\s+(?<look>.+))?|(?<open>(?<box>box))(?:\s+(?<t>.+))?|(?<close>end))$", Options, Timeout)]
+        + @"|(?<turn>activate|deactivate|destroy)\s+(?<on>" + Actor + @")|note\s+(?:(?<side>left|right)\s+of|(?<side>over))\s+(?<id>" + Actor + @")(?:\s*,\s*(?<id>" + Actor + @"))?\s*:\s*(?<t>.+)"
+        + @"|(?:(?<open>loop|alt|opt|par|critical|break)|(?<part>else|and|option))(?:\s+(?<t>.+))?|(?<open>rect)(?:\s+(?<look>.+))?|(?<open>(?<box>box))(?:\s+(?<t>.+))?|(?<close>end))$", Options | RegexOptions.IgnoreCase, Timeout)]
     private static partial Regex Sequence();
 
-    [GeneratedRegex(@"^(?:link\s+" + Actor + @"\s*:.+@.+|(?:links|properties)\s+" + Actor + @"\s*:\s*\{.*\}|details\s+" + Actor + @"\s*:.+)$", Options, Timeout)]
+    [GeneratedRegex(@"^(?:link\s+" + Actor + @"\s*:.+@.+|(?:links|properties)\s+" + Actor + @"\s*:\s*\{.*\}|details\s+" + Actor + @"\s*:.+)$", Options | RegexOptions.IgnoreCase, Timeout)]
     private static partial Regex SequenceLeft();
 
     // --- Class

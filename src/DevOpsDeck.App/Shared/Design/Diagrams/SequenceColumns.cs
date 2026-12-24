@@ -282,9 +282,10 @@ internal sealed class SequenceColumns
                 SequenceStep.Note note => BoxOf(note) is var (_, l, r) ? (l, r) : default,
                 SequenceStep.Message message when message.From == message.To => (left, EndOf(message)),
                 SequenceStep.Message { Creates: true } message => (_at[message.To] - Halves[message.To], _at[message.To] + Halves[message.To]),
+                SequenceStep.Message => (left + Around, right - Around),
 
-                // Another message is between its lines, and nothing else is in the list.
-                _ => (left + Around, right - Around),
+                // Not in the list, and nothing that takes room.
+                SequenceStep.Open or SequenceStep.Part or SequenceStep.Close or SequenceStep.Turn => (left + Around, right - Around),
             };
             if (step is SequenceStep.Message { Number: not null } numbered)
             {
