@@ -28,7 +28,7 @@ internal sealed class SuggestionList : Border
     // Drawn, so that a screen reader says it, and not seen.
     private readonly TextBlock _offered = new() { Height = 1, Opacity = 0.01 };
 
-    private IReadOnlyList<MentionRow>? _drawn;
+    private (IReadOnlyList<MentionRow>? Rows, string? SearchFor, bool IsSearching, string? Note) _drawn;
 
     internal SuggestionList(PhoneSession session, CommentPage page, Action<MentionRow> choose)
     {
@@ -49,11 +49,19 @@ internal sealed class SuggestionList : Border
     internal void Draw()
     {
         var list = _page.Suggestions;
-        if (!ReferenceEquals(_drawn, list.Rows))
+        var now = (list.Rows, list.SearchFor, list.IsSearching, list.Note);
+        if (_drawn == now)
         {
-            _drawn = list.Rows;
+            // The page changed for another reason: a row under a finger stays, or its tap would be lost.
+            return;
+        }
+
+        if (!ReferenceEquals(_drawn.Rows, list.Rows))
+        {
             _scroll.Offset = default;
         }
+
+        _drawn = now;
 
         _rows.Children.Clear();
         _rows.Children.AddRange(list.Rows.Select(Row));
