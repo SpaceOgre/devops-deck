@@ -216,7 +216,7 @@ public sealed class MyWorkTests
         phone.Session.MyRuns.Changed += Note;
         await phone.Session.RefreshAsync(Place.MyWork, pulled: false);
 
-        await Assert.That(said.Distinct()).IsEquivalentTo([(string?)"Reading", "Nothing needs you."]);
+        await Assert.That(string.Join(" | ", said.Distinct())).IsEqualTo("Reading | Nothing needs you.");
     }
 
     [Test]
