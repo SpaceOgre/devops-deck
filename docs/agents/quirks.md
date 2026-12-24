@@ -19,7 +19,7 @@ What the client and slices rest on, by area, each once. A section elsewhere that
 what a team's own pipelines or extensions may do, which Azure DevOps does not promise. The first group, and what is marked
 **Seen** further down, is confirmed against Azure DevOps; nothing else is.
 
-**Refused reads**: [Limited access](limited-access.md#what-is-documented-and-assumed).
+**Refused reads**: [Limited access](limited-access.md#what-is-documented-and-assumed). [Wiki](wiki.md).
 
 **Confirmed**:
 
@@ -701,7 +701,7 @@ one environment is confirmed: Redeploy and Roll back have only been answered by 
 - The freeze rule ("the next sprint starts inside this one") and the windows (`freezeWindowDays`, an `x.y.0`'s window
   for earlier patches) are conventions of a release rhythm, not Azure DevOps behaviour.
 
-**Settings › Team profile pick lists** (reads only; see [Settings › Team profile](home-connect-settings.md#settings--team-profile)):
+**Settings › Team profile pick lists** (reads; see [Settings › Team profile](home-connect-settings.md#settings--team-profile)):
 
 - Fields - List (`GET {project}/_apis/wit/fields`): documented, with the project optional and a `{count, value}`
   envelope of `WorkItemField2` (`referenceName`, `name`, `type`, `readOnly`, …); scope `vso.work`. No paging is
@@ -765,8 +765,7 @@ one environment is confirmed: Redeploy and Roll back have only been answered by 
 - Assumed: that answer is 404 (the app then says code search is not available); a token without the scope gets 401 or
   403; a `{org}.visualstudio.com` connection searches on `almsearch.dev.azure.com/{org}` too; the web addresses the app
   builds from a result's names (never a URL from the answer): `{project}/_git/{repository}?path=…&version=GB{branch}`,
-  `{project}/_wiki/wikis/{wiki}?pagePath=…&wikiVersion=GB{branch}` (the page's path is the file's path below
-  `mappedPath`, without `.md`, hyphens as spaces, escapes read back) and `{project}/_search?text=…&type=workitem|code|wiki`
+  `{project}/_wiki/wikis/{wiki}?pagePath=…&wikiVersion=GB{branch}` (the path from the file's: [Wiki](wiki.md#the-text)) and `{project}/_search?text=…&type=workitem|code|wiki`
   for all of them. A repository that is not Git has no file address: its row opens the search page.
 - [The phone's code](android.md#code).
 - An `infoCode` that explains an empty answer (still indexing, a prefix wildcard, items not accessible) replaces the
@@ -792,7 +791,8 @@ only when `AdoOrganization.Owns` says so. Each form, and whether Microsoft docum
 | `{project}/_build/index?buildId={id}` | the run beside | assumed (the older form) |
 | `{project}/_git/{repository}/commit/{sha}` | the browser (a commit opens in the app only from its pull request's Commits tab; a link names no pull request) | assumed (the address the web portal shows and the app's commit links build) |
 | `{project}/_build?definitionId={id}` | the browser (a pipeline by id has no place in the app) | assumed |
-| any other page of the organisation (wiki, releases, settings, the project's home) | the browser | |
+| `{project}/_wiki/wikis/{wiki}?pagePath={path}`, `…/{number}/{name}`, `wikiVersion=GB{branch}` | the wiki page beside | assumed |
+| any other page of the organisation (releases, settings, the project's home) | the browser | |
 | another organisation, another or a look-alike host (`dev.azure.com.evil.test`, `evil-dev.azure.com`), `http`, another port, user info (`user@dev.azure.com`, `dev.azure.com@evil.test`) | the browser; never read with the token | the token rule (`AdoOrganization.Owns`, unchanged) |
 | the organisation's own host with an escaped slash or backslash (`%2F`, `%5C`) in the path | the browser (it would turn one segment into two) | |
 | another project of the organisation (by name or id) | the browser, the result naming the project, unless the app [works with it too](projects.md#a-link-to-a-project-that-is-not-chosen) | [A work item of another project](work-items-sprints.md#a-work-item-of-another-project) |

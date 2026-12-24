@@ -48,7 +48,7 @@ public class PagesTabViewTests
         });
 
         await Assert.That(clipped).IsEmpty();
-        await Assert.That(rows).IsEqualTo(11); // seven pages and four blocks
+        await Assert.That(rows).IsEqualTo(12); // eight pages and four blocks
         await Assert.That(missed).IsEqualTo(0);
     }
 
@@ -80,6 +80,8 @@ public class PagesTabViewTests
             ButtonOf("pipelines", 1).Focus(NavigationMethod.Tab);
             Press(Key.Enter, PhysicalKey.Enter);
             Note();
+            Press(Key.Enter, PhysicalKey.Enter);
+            Note();
             ButtonOf("sprints", 0).Focus(NavigationMethod.Tab);
             Press(Key.Enter, PhysicalKey.Enter);
             Note();
@@ -89,9 +91,9 @@ public class PagesTabViewTests
             return Task.FromResult(steps);
         });
 
-        // Pipelines goes to the last place, where Down is off: Up of the same row. Pull requests goes to the first.
+        // Pipelines goes past one page and keeps Down, then to the last place, where Down is off: Up of the same row. Pull requests goes to the first.
         await Assert.That(steps).IsEquivalentTo(
-            ["pipelines up 6", "sprints up 2", "pullrequests down 0"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
+            ["pipelines down 6", "pipelines up 7", "sprints up 2", "pullrequests down 0"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
     }
 
     [Test]

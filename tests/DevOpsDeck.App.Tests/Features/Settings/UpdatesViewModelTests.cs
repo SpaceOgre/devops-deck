@@ -1,0 +1,88 @@
+using DevOpsDeck.App.Features.Settings;
+using DevOpsDeck.App.Shared.Updates;
+using DevOpsDeck.App.Shell;
+using DevOpsDeck.App.Tests.Support;
+
+namespace DevOpsDeck.App.Tests.Features.Settings;
+
+public sealed class UpdatesViewModelTests
+{
+    [Test]
+    public async Task A_copy_built_from_the_source_says_so_and_only_opens_the_versions()
+    {
+        using var test = new TestServices();
+        using var updates = new UpdatesViewModel(test.Services);
+
+        await updates.OpenVersionsCommand.ExecuteAsync(null);
+
+        await Assert.That(updates.VersionTitle).IsEqualTo($"Version {AppVersion.Current}, built from the source");
+        await Assert.That(updates.CanLook).IsFalse();
+        await Assert.That(updates.LookNowCommand.CanExecute(null)).IsFalse();
+        await Assert.That(test.Launcher.Opened).IsEquivalentTo([UpdateAddresses.Releases]);
+    }
+
+    [Test]
+    public async Task Each_state_offers_its_own_buttons()
+    {
+        using var test = new TestServices();
+        using var updates = new UpdatesViewModel(test.Services);
+
+        foreach (var (state, buttons) in new[]
+        {
+            ("none", ""), ("newest", ""), ("no-answer", ""), ("no-key", ""),
+            ("out", "skip download"), ("downloading", "stop"), ("ready", "skip folder"), ("refused", "skip download page"), ("gone", "skip download"),
+            ("not-trusted", "page"), ("not-readable", "page"), ("mac", "skip fetch"),
+        })
+        {
+            test.Services.Updates.Show(UpdateExamples.Find(state)!, isFound: false);
+            var shown = new[]
+            {
+                (updates.CanSkip, "skip"), (updates.CanDownload, "download"), (updates.CanStop, "stop"),
+                (updates.CanOpenFolder, "folder"), (updates.CanFetch, "fetch"), (updates.ProblemHasPage, "page"),
+            };
+            await Assert.That(string.Join(' ', shown.Where(b => b.Item1).Select(b => b.Item2))).IsEqualTo(buttons).Because(state);
+        }
+    }
+
+    [Test]
+    public async Task The_switches_are_saved_and_by_default_it_looks_and_does_not_download()
+    {
+        using var test = new TestServices();
+        using var updates = new UpdatesViewModel(test.Services);
+        await Assert.That((updates.Looks, updates.DownloadsByItself)).IsEqualTo((true, false));
+
+        (updates.Looks, updates.DownloadsByItself) = (false, true);
+
+        await Assert.That(test.Services.Settings.Current.Updates!.Look).IsFalse();
+        await Assert.That(test.Services.Settings.Current.Updates!.Download).IsTrue();
+    }
+
+    [Test]
+    public async Task Invented_states_are_shown_in_fixture_mode_only()
+    {
+        using var test = new TestServices();
+        using var settings = new SettingsViewModel(test.Services, new RecordingNavigator());
+
+        await Assert.That(settings.StartAction("update:ready")).IsFalse();
+        await Assert.That(test.Services.Updates.HasOffer).IsFalse();
+    }
+
+    [Test]
+    public async Task What_could_not_be_checked_leads_to_the_versions_not_to_an_older_offer()
+    {
+        using var test = new TestServices();
+        using var updates = new UpdatesViewModel(test.Services);
+        var offered = UpdateExamples.Find("out")!;
+
+        test.Services.Updates.Show(offered with { Problem = UpdateProblem.NotTrusted }, isFound: false);
+        await updates.OpenProblemPageCommand.ExecuteAsync(null);
+        test.Services.Updates.Show(offered with { Problem = UpdateProblem.NotAsPublished }, isFound: false);
+        await updates.OpenProblemPageCommand.ExecuteAsync(null);
+
+        await Assert.That(test.Launcher.Opened).IsEquivalentTo([UpdateAddresses.Releases, UpdateAddresses.Page(offered.Offer!.Version)]);
+    }
+
+    [Test]
+    public async Task This_build_is_not_marked_as_a_release() =>
+        await Assert.That(AppVersion.IsRelease).IsFalse();
+}

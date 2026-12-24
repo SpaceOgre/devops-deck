@@ -15,7 +15,10 @@ namespace DevOpsDeck.App.Shared.Items;
 /// </summary>
 public interface IItemTab : INotifyPropertyChanged, IDisposable
 {
-    /// <summary>The item, with the kind's own spelling of the id (the tab set finds an open tab by it).</summary>
+    /// <summary>
+    /// The item, with the kind's own spelling of the id (the tab set finds an open tab by it). It may change when the item is
+    /// first read: the side pane then closes another tab of the same item.
+    /// </summary>
     ItemRef Ref { get; }
 
     /// <summary>The project the item is read from; null for what is of none (the app's own help).</summary>

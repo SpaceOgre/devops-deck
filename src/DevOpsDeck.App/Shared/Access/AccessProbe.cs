@@ -21,6 +21,7 @@ public static class AccessProbe
             _ when area == AccessArea.Approvals => connection.Approvals.ListPendingAsync(connection.Project, 1, cancellationToken),
             _ when area == AccessArea.WorkItems => connection.WorkItems.QueryIdsAsync(connection.Project, AnyWorkItem, 1, cancellationToken),
             _ when area == AccessArea.Releases => connection.Git.ListRepositoriesAsync(connection.Project, cancellationToken),
+            _ when area == AccessArea.Wiki => connection.Wikis.ListAsync(connection.Project, cancellationToken),
             _ => throw new ArgumentOutOfRangeException(nameof(area)),
         };
     }

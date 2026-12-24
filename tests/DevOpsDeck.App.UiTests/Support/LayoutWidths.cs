@@ -24,7 +24,8 @@ internal static class LayoutWidths
     /// <summary>
     /// The widths the layout rules name: the list pane's minimum and default, the side pane's minimum and default, the
     /// detail pane's minimum, side by side diffs, the pull request pane that holds the file tree beside a diff (unified, and
-    /// side by side), the run pane that holds a job's steps beside its log, the window's minimum, the screenshot width, a detail pane's readable maximum (the content's, and the pane's with its
+    /// side by side), the run pane that holds a job's steps beside its log, the wiki page's pane that holds "On this page" beside the text,
+    /// the window's minimum, the screenshot width, a detail pane's readable maximum (the content's, and the pane's with its
     /// insets), and the page area (and the
     /// window, with the rail) where three columns fit, with and without the list, where the Settings page folds its menu, and the detail panes that hold
     /// three and four columns of facts and two sections beside each other, and the list panes that hold the Deployments page's cards. Call on the headless UI thread.
@@ -43,6 +44,7 @@ internal static class LayoutWidths
             FileDiffViewModel.SideBySideMinWidth,
             TreeLimits().PaneMin,
             LogStepsLimits().PaneMin,
+            Token("Size.PageOutline.PaneMin"),
             FileDiffViewModel.SideBySideMinWidth + Token("Size.Splitter") + Token("Size.FileTree.Min"),
             Token("Size.Window.MinWidth"),
             Screenshot.Width,

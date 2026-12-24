@@ -63,6 +63,8 @@ internal static class OtherTeamTour
         new("the dialog of a new run", "pipelines", "view:pipelines", "run-pipeline:61") { OverThePage = true },
         new("the text for Claude", "sprints", "view:sprints", "select-work-item:6020", "send-to-claude") { OverThePage = true },
         new("the palette", "sprints", "palette-level:all") { OverThePage = true },
+        new("wiki", "wiki", "open-page:/Ledger/Rounding"),
+        new("a wiki page beside", "sprints", "open-beside:wikipage:Billing-Engine.wiki//%2FLedger%2FRounding"),
         new("settings, general", "settings", "tab:general"),
         new("settings, pages", "settings", "tab:pages"),
         new("settings, notifications", "settings", "tab:notifications"),

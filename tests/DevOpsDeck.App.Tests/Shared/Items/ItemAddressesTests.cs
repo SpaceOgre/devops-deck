@@ -138,7 +138,7 @@ public class ItemAddressesTests
     [Arguments("https://dev.azure.com/fabrikam-sample/Sample%20Project/_git/orders-api/pullrequests")]
     [Arguments("https://dev.azure.com/fabrikam-sample/Sample%20Project/_git/orders-api/commit/xyz")]
     [Arguments("https://dev.azure.com/fabrikam-sample/Sample%20Project/_build/results?buildId=abc")]
-    [Arguments("https://dev.azure.com/fabrikam-sample/Sample%20Project/_wiki/wikis/Sample.wiki/12/Home")]
+    [Arguments("https://dev.azure.com/fabrikam-sample/Sample%20Project/_wiki/wikis/Sample.wiki")]
     [Arguments("https://dev.azure.com/fabrikam-sample/Sample%20Project")]
     [Arguments("https://dev.azure.com/fabrikam-sample/")]
     public async Task Any_other_page_of_the_organisation_is_only_a_page(string address)

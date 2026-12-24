@@ -1,0 +1,88 @@
+<!--
+  A wiki page being read: where it is, its title, who changed it last, Copy link and More, then its text. In a pane with
+  the room "On this page" stands beside the text and stays while it scrolls; a click on a line goes to that heading.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:design="using:DevOpsDeck.App.Shared.Design"
+             xmlns:wiki="using:DevOpsDeck.App.Features.Wiki"
+             x:Class="DevOpsDeck.App.Features.Wiki.WikiPageView"
+             x:DataType="wiki:WikiPageViewModel">
+    <Panel Background="{DynamicResource Surface.App}">
+        <TextBlock Classes="muted" Margin="{StaticResource Inset.6}" TextWrapping="Wrap" IsVisible="{Binding !HasPage}"
+                   Text="Select a page to read it." />
+
+        <DockPanel IsVisible="{Binding HasPage}">
+            <c:ReadableWidth DockPanel.Dock="Top">
+                <StackPanel Margin="{StaticResource Inset.PaneHeader}" Spacing="{StaticResource Space.3}">
+                    <c:PaneHeader Place="{Binding Where}" Title="{Binding Title}" ReadAt="{Binding ReadAt}" IsReadOld="{Binding PageLoad.Failed}">
+                        <c:PaneHeader.Leading>
+                            <c:GlyphIcon Data="{StaticResource Icon.Wiki}" Foreground="{DynamicResource Text.Secondary}" />
+                        </c:PaneHeader.Leading>
+                        <SelectableTextBlock x:Name="Changed" Classes="secondary" Text="{Binding ChangedText}" ToolTip.Tip="{Binding ChangedAt}" TextWrapping="Wrap"
+                                             VerticalAlignment="Center" IsVisible="{Binding ChangedText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    </c:PaneHeader>
+                    <!-- None sends anything to Azure DevOps. -->
+                    <c:ActionRow Subject="{Binding Title}" More="{Binding More}">
+                        <c:ActionButton For="{Binding CopyLinkAction}" />
+                    </c:ActionRow>
+                </StackPanel>
+            </c:ReadableWidth>
+            <Separator DockPanel.Dock="Top" />
+
+            <Panel>
+                <ScrollViewer x:Name="Scroll" HorizontalScrollBarVisibility="Disabled">
+                    <c:ReadableWidth>
+                        <Grid x:Name="Body" ColumnDefinitions="*,Auto" Margin="{StaticResource Inset.PaneBody}">
+                            <StackPanel Spacing="{StaticResource Space.3}">
+                                <TextBlock Classes="small muted" Text="Loading the page…" IsVisible="{Binding PageLoad.IsLoading}" />
+                                <c:ErrorBanner Text="{Binding PageLoad.Error}" />
+                                <TextBlock Classes="muted" Text="This page has no text." IsVisible="{Binding IsEmpty}" />
+                                <SelectableTextBlock Classes="small muted" Text="{Binding PicturesText}" TextWrapping="Wrap"
+                                                     IsVisible="{Binding PicturesText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                <c:MarkdownView x:Name="Text"
+                                                Images="{Binding Images}"
+                                                Addresses="{Binding Addresses}"
+                                                Markdown="{Binding Markdown}"
+                                                LinkCommand="{Binding OpenLinkCommand}"
+                                                LinkBrowserCommand="{Binding OpenLinkInBrowserCommand}"
+                                                Mentions="{Binding Mentions}"
+                                                MentionCommand="{Binding OpenMentionCommand}"
+                                                MentionBrowserCommand="{Binding OpenMentionInBrowserCommand}" />
+                                <c:ErrorBanner Text="{Binding WorkItemsLoad.Error}" />
+                                <c:ErrorBanner Text="{Binding PeopleLoad.Error}" />
+                            </StackPanel>
+                            <!-- The room "On this page" stands in. -->
+                            <Panel x:Name="OutlineRoom" Grid.Column="1" Width="{StaticResource Size.PageOutline}" IsVisible="False" />
+                        </Grid>
+                    </c:ReadableWidth>
+                </ScrollViewer>
+
+                <c:ReadableWidth>
+                    <Border x:Name="Outline" HorizontalAlignment="Right" Margin="{StaticResource Inset.PaneBody}" Width="{StaticResource Size.PageOutline}" IsVisible="False">
+                        <DockPanel>
+                            <Border DockPanel.Dock="Left" Margin="{StaticResource Inset.Row}" Width="1" Background="{DynamicResource Border.Subtle}" />
+                            <TextBlock DockPanel.Dock="Top" Classes="title" Text="On this page" TextTrimming="CharacterEllipsis" />
+                            <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                                <ItemsControl ItemsSource="{Binding Headings}" AutomationProperties.Name="On this page">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="wiki:WikiHeadingLine">
+                                            <DockPanel>
+                                                <Border DockPanel.Dock="Left" Width="{Binding Depth, Converter={x:Static design:IndentConverter.Instance}, ConverterParameter={StaticResource Space.4}}" />
+                                                <Button Classes="ghost" Command="{Binding GoTo}" HorizontalAlignment="Left" Padding="0" BorderThickness="0"
+                                                        MinHeight="{StaticResource Size.Row.Compact}" AutomationProperties.Name="{Binding Text}">
+                                                    <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+                                                </Button>
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </DockPanel>
+                    </Border>
+                </c:ReadableWidth>
+            </Panel>
+        </DockPanel>
+    </Panel>
+</UserControl>

@@ -29,9 +29,10 @@ guide and [quirks.md](docs/agents/quirks.md), which says what is and is not veri
 | [pull-request-threads.md](docs/agents/pull-request-threads.md) | The Comments tab: which threads show, their order, steady reloads, thread actions, likes, mentions, suggesting people while typing | `PullRequestComments`, `ThreadRow`, `PullRequestMentions`, `PullRequestMentionSources`, `Shared/Mentions/`; anything that sends or shows a comment |
 | [draft-comments.md](docs/agents/draft-comments.md) | Comments written and not published: the file on disk, "Save as draft", the cards, where a line is now, publishing without ever sending twice | `Shared/Drafts/`, `PullRequestDrafts`, `PublishDrafts`, `DraftRules`, `ActionRequest.WithDraft`; **a change to how a comment is sent** |
 | [diff-viewer.md](docs/agents/diff-viewer.md) | The Files tab, the file tree and viewed marks, a file's diff, find and the matching word, comments in the diff, the changes since my last review, one commit's changes, measuring them | `DiffFiles`, `FileDiffViewModel`, `DiffThreads`, `FileTree`, `ReviewSince`, `CommitDiffViewModel`, `DiffView`, `Shared/Design/Diff/`, `tools/fixtures/make_diff_4821.py`, `make_commits_4821.py`, `make_stress.py` |
-| [limited-access.md](docs/agents/limited-access.md) | A person who may not see everything: when a page or block is left out (the rule, the areas), what is kept and asked again, home's line, Settings › Pages, notifications, an item one may not see | `Shared/Access/`, `LeftOutLine`, `ItemRefusals`, `fixtures/work-items-only/`; **a new list, page, home block, notification kind or item kind** |
+| [limited-access.md](docs/agents/limited-access.md) | A person who may not see everything: when a page, block, notification or item is left out, what is asked again | `Shared/Access/`, `LeftOutLine`, `ItemRefusals`, `fixtures/work-items-only/`; **a new list, page, home block, notification kind or item kind** |
 | [merge-queue.md](docs/agents/merge-queue.md) | The Merge queue page: when it exists, what it covers, groups, queue choice and filter, the row, the read, Make priority and Remove priority, notifications, its form | `Features/MergeQueue/`, `MergeQueueForm`, `Shared/Settings/MergeQueuePageSettings.cs`, `LoadPullRequests.MergeQueueAsync`, the label calls in `GitClient`, `fixtures/default/pullrequests/statuses-48*.json` and `label-*.json` |
 | [work-items-sprints.md](docs/agents/work-items-sprints.md) | Sprint phase rules, the Sprints page (team items, scope, filters), work items (rows, the pane, its tabs, comments, actions, states and colours), environments of a work item | `Features/Sprints/`, `Features/WorkItems/`, `fixtures/default/workitems/`, `iterations.json`, `tools/fixtures/make_workitem_*.py` |
+| [wiki.md](docs/agents/wiki.md) | The Wiki page, a wiki page beside | `Features/Wiki/`, `WikiClient`, `WikiLink`, `make_wiki.py` |
 | [edit-work-item.md](docs/agents/edit-work-item.md) | Edit: what is read, sent and kept, conflicts | `EditWorkItem*`, `WorkItemEdit*` |
 | [backlog-levels.md](docs/agents/backlog-levels.md) | The Backlog view's levels above the requirement level: requests, creating, rearranging | `BacklogLevels`, `TeamBacklog.Levels`, `LoadBacklog.RunLevelAsync`, `OrderQueue`; anything that decides by a work item type's name |
 | [pipelines.md](docs/agents/pipelines.md) | My runs on home and when a failure goes, hiding a run, the run pane, stages and stopped stages, rerun and cancel, the Pipelines page and its two views, Run new | `Features/Pipelines/`, `fixtures/default/pipelines/`, `tools/fixtures/make_pipeline_windows.py`, `make_pipeline_list.py`, `make_run_new.py` |
@@ -45,7 +46,7 @@ guide and [quirks.md](docs/agents/quirks.md), which says what is and is not veri
 | [local-checkouts.md](docs/agents/local-checkouts.md) | Linking a repository to a local clone and opening a pull request's files in an editor: reading `.git`, safe paths, the `vscode://` link, the "Link a folder" dialog, what is never read, logged or sent | `Shared/Checkouts/`, `Features/Settings/LocalFolders*`, `PullRequestDetailViewModel.Checkouts.cs`, `fixtures/default/checkouts.json`; anything that reads a local folder or starts a program |
 | [send-to-claude.md](docs/agents/send-to-claude.md) | "Send to Claude": the rules (nothing submitted, everything from others is data, what never goes into the text), the dialog, the prompt texts and cuts, the three links, the handoff files | `Shared/Claude/`, the `*.Claude.cs` parts of the panes; a prompt text; anything that hands text to another program |
 | [help.md](docs/agents/help.md) | The in-app help: topics, the `help` item kind, its palette commands and the "?" of Settings › Team profile, links, how to add a topic or a picture | `Features/Help/`, `tools/help/`; a help topic or picture; a "?" beside a setting |
-| [updates.md](docs/agents/updates.md) | In-app updates: the signed update file, its checks, the signing in the release, the key | `Shared/Updates/`, `tools/release/`, `release.yml` |
+| [updates.md](docs/agents/updates.md) | In-app updates: looking, downloading, the signed file and its checks, the signing, the key | `Shared/Updates/`, `tools/release/`, `release.yml` |
 | [code-health.md](docs/agents/code-health.md) | Ten rules that keep the code from growing the same thing twice, each with what checks it | **every change to code or to a guide** (one page) |
 | [design-system.md](docs/agents/design-system.md) | Tokens, themes, icons, the rules for views, readable width, the log view, contrast, adding a token or control, the gallery, the pull request rows section, the app icon | `Shared/Design/` (tokens, `Controls/`, `Gallery/`), any `.axaml` view; **a new token or control**; **a row's layout**; colours, sizes, fonts; `tools/app-icon/`; `docs/design/` |
 
@@ -68,7 +69,8 @@ src/
                                 Deployments/: the deploy targets' data, rules and page;
                                 Releases/: the release rules and the Releases page; see "Deployments and Releases";
                                 Help/: the in-app help topics, their pictures and the help item kind;
-                                Search/: the palette's code and wiki search and the addresses their results open)
+                                Search/: the palette's code and wiki search and the addresses their results open;
+                                Wiki/: the Wiki page and a wiki page as an item)
     Shared/                     code used by two or more slices:
       Design/                   the design system (see "Design system"): tokens and themes, Controls/, Diff/, Markdown/,
                                 LogText/, TextFind/ (the find box's search and the matching word, shared by the job log
@@ -120,7 +122,7 @@ src/
       Mentions/                 suggesting people while @ is typed in a comment: the text model and the list's state
       Tags/                     the tag editor and picker of a pull request and a work item, the tags' names and colours
       Access/                   what the signed-in person may not see: the areas and the rule (Core), what is kept, asking again
-      Updates/                  the signed update file: its key, reading and checking it, checking a download (see updates.md)
+      Updates/                  the signed update file: its key, reading and checking it, looking once a day, the download (see updates.md)
       Actions/                  the confirm-then-send pipeline for every write to Azure DevOps (see "Actions")
     Shell/                      main window, rail, navigation, command palette, arguments, Fixtures/ (fixture mode),
                                 SidePane/ (its view), the notification service, tray and single instance, the probes
@@ -167,6 +169,7 @@ tools/
                                 make_run_new.py: the Run new dialog's answers;
                                 make_tests_coverage.py: test results and coverage;
                                 make_code.py: the repositories' folders, files and branches, and a code search;
+                                make_wiki.py: the wikis and their pages;
                                 make_logs.py: the job logs; make_pipeline_windows.py: the Pipelines page's pipelines
                                 and its 30- and 90-day answers
   help/                         make_pictures.py: the help topics' pictures, cropped from --screenshot in fixture mode
@@ -421,7 +424,8 @@ These bind every change, whatever it touches. Each is stated here in short; the 
   each its own address builder, check and method. Two on Microsoft's identity service `vssps.dev.azure.com`: profile
   pictures (`GetGraphAvatarAsync`, `IsGraphAvatar`) and the names of people mentioned by id (`GetIdentitiesAsync`,
   `IsIdentitiesRead`). One on Microsoft's search host `almsearch.dev.azure.com`: the Search API's work item, code and
-  wiki search of the connected project (`PostSearchAsync`, `IsSearch`). Never widen `Owns`, `IsGraphAvatar`,
+  wiki search of the connected project (`PostSearchAsync`, `IsSearch`). The app's updates ask GitHub with a
+  client of their own that never has the token ([Asking GitHub](docs/agents/updates.md#asking-github)). Never widen `Owns`, `IsGraphAvatar`,
   `IsIdentitiesRead` or `IsSearch` in passing; a further exception needs a decision in review. See [Azure DevOps client](docs/agents/platform.md#azure-devops-client) and
   [Avatars](docs/agents/people-notifications.md#avatars).
 - **The PAT** lives only in the secret store: never in settings, a profile, a log or an exception message
@@ -490,7 +494,7 @@ git -C <repo> push origin v0.2.0
 
 - The tag's version (`0.2.0`; a suffix such as `0.2.0-rc.1` makes a prerelease) is passed as `-p:Version`, so it is
   the assembly, file and informational version and what the title bar and Settings show. Builds without it keep
-  `Directory.Build.props`'s version.
+  `Directory.Build.props`'s version. The publish also passes `-p:ReleaseBuild=true`: only such a copy looks for updates.
 - The Windows job restores, builds, tests, publishes win-x64 with Native AOT, runs both `--startup-probe` smoke tests,
   checks the exe's version and zips the published files (no symbols) with `LICENSE` and `THIRD-PARTY-NOTICES.md` as `DevOpsDeck-<version>-win-x64.zip` with a
   `.sha256` file. The files are then signed for the app's own updates, after the owner's approval in GitHub
@@ -504,7 +508,8 @@ git -C <repo> push origin v0.2.0
 - What a version can do, for the person who uses it, is in `docs/releases/<major.minor>.md` (now [1.0](docs/releases/1.0.md)).
 - A change a user notices adds **one line** to the file of the coming version, in the same pull request.
 - Not covered: code signing (Windows SmartScreen warns; macOS needs a paid Apple Developer ID and notarisation), a
-  download of the macOS `.app` (`tools/macos/make-app.sh` makes one on the Mac it runs on, see "Publishing"), and auto-update.
+  download of the macOS `.app` (`tools/macos/make-app.sh` makes one on the Mac it runs on, see "Publishing"), and installing
+  an update (the app only downloads and checks it).
 
 ## Conventions
 

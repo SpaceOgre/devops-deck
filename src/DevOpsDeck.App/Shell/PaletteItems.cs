@@ -176,7 +176,12 @@ public sealed class PaletteItems
             return PaletteItemResult.ForBrowser(address.Uri, address.Uri.Host, "Not this connection's organisation: Enter opens it in the browser", address);
         }
 
-        var label = address.Number is { } number ? Written(address.Kind, number) : "Azure DevOps page";
+        if (address is { IsOpenableItem: true, Wiki: { } page } && _registry.FindItemKind(address.Kind) is { } pages)
+        {
+            return PaletteItemResult.ForWikiPage(pages, page, address, of.ItemProject);
+        }
+
+        var label = address.Kind == ItemAddressKind.WikiPage ? "Wiki page" : address.Number is { } number ? Written(address.Kind, number) : "Azure DevOps page";
         if (address.IsOpenableItem && _registry.FindItemKind(address.Kind) is { } kind)
         {
             return PaletteItemResult.ForItem(kind, address.Number!.Value, label, IconOf(address.Kind), address, of.ItemProject);
@@ -184,7 +189,7 @@ public sealed class PaletteItems
 
         return address.Kind switch
         {
-            ItemAddressKind.WorkItem or ItemAddressKind.PullRequest or ItemAddressKind.PipelineRun when address.Scope == ItemAddressScope.OtherProject =>
+            ItemAddressKind.WorkItem or ItemAddressKind.PullRequest or ItemAddressKind.PipelineRun or ItemAddressKind.WikiPage when address.Scope == ItemAddressScope.OtherProject =>
                 PaletteItemResult.ForBrowser(
                     address.Uri,
                     label,

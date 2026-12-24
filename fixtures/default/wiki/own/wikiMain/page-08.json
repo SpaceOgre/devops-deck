@@ -1,0 +1,23 @@
+{
+  "path": "/How we work/Releasing",
+  "order": 2,
+  "gitItemPath": "/How-we-work/Releasing.md",
+  "subPages": [
+    {
+      "path": "/How we work/Releasing/What a page can hold",
+      "order": 1,
+      "gitItemPath": "/How-we-work/Releasing/What-a-page-can-hold.md",
+      "subPages": [],
+      "isParentPage": true
+    },
+    {
+      "path": "/How we work/Releasing/Hotfix",
+      "order": 0,
+      "gitItemPath": "/How-we-work/Releasing/Hotfix.md",
+      "subPages": []
+    }
+  ],
+  "isParentPage": true,
+  "id": 48,
+  "content": "A sprint is released the Monday after it ends.\n\n## Before\n\nThe notes are written.\n\n## After\n\nLook at the dashboard for an hour.\n"
+}

@@ -71,6 +71,21 @@ public class ConnectionServiceTests
     }
 
     [Test]
+    public async Task Disconnect_forgets_the_wiki_chosen_in_the_organisations_projects()
+    {
+        using var test = new TestServices(SampleJson.Organisation());
+        SampleConnection.Seed(test);
+        test.Services.Connection.LoadSaved();
+        var other = new ChosenWikiSetting(new ProjectKey("https://dev.azure.com/other-org/", Guid.NewGuid()).ToString(), "w");
+        test.Services.Settings.Update(s => s with { Wiki = new WikiPageSettings([other]).WithChosen(test.Services.Connection.Primary!.Key.ToString(), "own") });
+
+        await test.Services.Connection.DisconnectAsync();
+
+        await Assert.That(test.Services.Settings.Current.Wiki!.Chosen!).IsEquivalentTo([other]);
+        await Assert.That(new WikiPageSettings([other]).Without("https://dev.azure.com/other-org/")).IsNull();
+    }
+
+    [Test]
     public async Task Disconnect_removes_token_settings_and_cache()
     {
         using var test = new TestServices(SampleJson.Organisation());

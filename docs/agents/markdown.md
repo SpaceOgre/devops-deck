@@ -129,6 +129,7 @@ in `App.axaml` as XAML, which keeps it AOT clean; including it from code gives I
 - **Image size**: Azure DevOps's `![alt](url =WIDTHxHEIGHT)`, with either side left out (`=300x`, `=x200`), is
   rewritten by `MarkdownText.Prepare` into the title MarkView reads as a maximum size (`"=300x100000"`; a missing or 0
   side is `MarkdownText.Unbounded`), outside code only. The image keeps its aspect ratio and is never enlarged.
+- **A wiki page's addresses** (`IMarkdownAddresses`) and headings: [Wiki](wiki.md#the-text).
 - **Links**: nothing opens by itself. MarkView's own launcher is turned off (`LaunchableLinkSchemes` cleared); a click
   runs `LinkCommand` with the address **as a `Uri`** (a command must take a `Uri`: one typed for a string once ended the
   app; `MarkdownView.Run` now opens nothing instead when `CanExecute` refuses the type), and a Ctrl+click (Cmd+click)

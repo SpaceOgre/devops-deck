@@ -425,8 +425,8 @@ GitRefs.cs              refs/heads/ and refs/tags/, and a ref's short name: the 
 
 `TokenAccess.CheckAsync`, from **Check** and, by itself, once after a new token (`StartCheck`) and once in Connect's last step, for a connection that is not saved yet ([Settings › Connection](home-connect-settings.md#what-the-token-can-do)).
 First `connectionData` (no scope): if it fails, nothing else is sent. Then one request per scope, each a call the app
-already makes, through the existing clients and their token rule. All are GETs but the wiki search, a POST that only
-reads (the app has no GET under Wiki). "Proves" is from each endpoint's Microsoft Learn page (read 2026-12-22); see
+already makes, through the existing clients and their token rule. All are GETs.
+"Proves" is from each endpoint's Microsoft Learn page (read 2026-12-22); see
 [quirks](quirks.md#quirks-found) for what that rests on.
 
 | Scope | Request | A success proves it |
@@ -439,7 +439,7 @@ reads (the app has no GET under Wiki). "Proves" is from each endpoint's Microsof
 | Identity | `GET vssps …/_apis/identities?identityIds={the signed-in user}` | yes: `vso.identity` |
 | Graph | `GET vssps …/_apis/graph/Subjects/{the signed-in user}/avatars` | yes: `vso.graph` ("Not checked" when `connectionData` has no descriptor) |
 | Test Management | `GET {project}/_apis/test/runs` (`buildUri` of build 1, `$top=1`) | yes: `vso.test` |
-| Wiki | `POST almsearch …/_apis/search/wikisearchresults` (searches "a", `$top=1`) | yes: `vso.wiki` |
+| Wiki | `GET {project}/_apis/wiki/wikis` | yes: `vso.wiki` |
 
 The reads go one after the other over `AdoHttp.WithoutRetries()` (the same client, credential and token rule), so a
 throttled one is not sent again. After a 429 (or a 503 with `Retry-After`) or no answer the rest is "Could not check"

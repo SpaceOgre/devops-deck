@@ -1,0 +1,27 @@
+{
+  "path": "/",
+  "order": 0,
+  "isParentPage": true,
+  "subPages": [
+    {
+      "path": "/guides",
+      "order": 1,
+      "gitItemPath": "/handbook/guides.md",
+      "subPages": [
+        {
+          "path": "/guides/Running it",
+          "order": 0,
+          "gitItemPath": "/handbook/guides/Running-it.md",
+          "subPages": []
+        }
+      ],
+      "isParentPage": true
+    },
+    {
+      "path": "/Start here",
+      "order": 0,
+      "gitItemPath": "/handbook/Start-here.md",
+      "subPages": []
+    }
+  ]
+}
