@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Layout;
+using Avalonia.Rendering.Composition;
 using Avalonia.Threading;
 
 namespace DevOpsDeck.App.UiTests.Support;
@@ -41,6 +42,17 @@ internal static class Layouts
         Dispatcher.UIThread.RunJobs();
         AvaloniaHeadlessPlatform.ForceRenderTimerTick();
         Dispatcher.UIThread.RunJobs();
+    }
+
+    /// <summary>
+    /// Until the window as it is now is drawn, which is what a hit test reads. One render tick is not always enough: it draws
+    /// the frame before when that one was still on its way.
+    /// </summary>
+    public static async Task DrawnAsync(Window window)
+    {
+        Dispatcher.UIThread.RunJobs();
+        var drawn = ElementComposition.GetElementVisual(window)!.Compositor.RequestCompositionBatchCommitAsync().Rendered;
+        await DevOpsDeck.App.Tests.Support.Wait.UntilAsync(() => drawn.IsCompleted, "the window's frame", SettleWithRenderTick);
     }
 
     /// <summary>Gives the window a width and lays it out once, for a sweep over a pane without a side pane or a list.</summary>
