@@ -11,6 +11,7 @@ using Avalonia.Threading;
 using DevOpsDeck.App.Shared.Design;
 using DevOpsDeck.Phone;
 using DevOpsDeck.Phone.Connection;
+using DevOpsDeck.Phone.Writing;
 using DevOpsDeck.PhoneUi.Controls;
 
 namespace DevOpsDeck.PhoneUi.Screens;
@@ -26,6 +27,12 @@ internal sealed class ConnectView : ScreenView
         ("Build", "optional: pipelines, logs and approvals", false),
         ("Test Management", "optional: the failed tests of a run", false),
         ("Graph and Identity", "optional: pictures and mentioned people", false),
+    ];
+
+    private static readonly (string Scope, string For)[] _writeScopes =
+    [
+        (WriteScopes.WorkItems, "optional: to comment on work items, instead of Read"),
+        (WriteScopes.Threads, "optional: to comment on pull requests"),
     ];
 
     private readonly Shell _shell;
@@ -272,6 +279,12 @@ internal sealed class ConnectView : ScreenView
             column.Children.Add(Ui.Beside(isNeeded ? Ui.StatusIcon(StatusKind.Succeeded) : Ui.Icon("Icon.Neutral", colour: "Text.Muted"), Ui.Column(2, name, Ui.Small(what))));
         }
 
+        column.Children.Add(Ui.Text("Only if you want to comment from the phone:"));
+        foreach (var (scope, what) in _writeScopes)
+        {
+            column.Children.Add(Ui.Beside(Ui.Icon("Icon.Neutral", colour: "Text.Muted"), Ui.Column(2, Ui.Text(scope), Ui.Small(what))));
+        }
+
         var create = Ui.Secondary("Create it in the browser", () => _shell.OpenInBrowser(_flow.TokenPage!), icon: "Icon.External");
         create.HorizontalAlignment = HorizontalAlignment.Stretch;
         column.Children.Add(create);
@@ -281,7 +294,7 @@ internal sealed class ConnectView : ScreenView
         field.Children.Add(Ui.Flat(Ui.Text("Paste", colour: "Text.Accent"), Paste, "Paste the token").At(column: 1));
         column.Children.Add(field);
         column.Children.Add(Free(_pasted));
-        column.Children.Add(Ui.Small("Kept encrypted by Android. The app cannot see whether a token can also write, so tick only Read."));
+        column.Children.Add(Ui.Small($"Kept encrypted by Android. {WriteScopes.NotSeen} Of everything else, tick only Read."));
         if (_flow.Reason is not null)
         {
             // There is no way back to Settings, which has it otherwise.

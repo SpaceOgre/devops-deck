@@ -154,6 +154,10 @@ internal static class ItemRows
         return new SpokenLine { HorizontalAlignment = HorizontalAlignment.Left, HorizontalSpacing = Sizes.Gap, Children = { icon, number, name } }.Named($"{type} {id}");
     }
 
+    /// <summary>The icon of a work item's type, as far as it is known.</summary>
+    internal static Viewbox TypeIcon(Phone.WorkItems.WorkItemPage page) =>
+        page.Shown is { } item ? TypeIcon(item) : Ui.Icon(WorkItemRules.IconKey(page.TypeName));
+
     private static Viewbox TypeIcon(WorkItemRow item, double size = Sizes.Icon) =>
         Ui.Icon(item.Icon, size, brush: Color.TryParse(item.TypeColour, out var colour) ? new SolidColorBrush(colour) : null);
 }

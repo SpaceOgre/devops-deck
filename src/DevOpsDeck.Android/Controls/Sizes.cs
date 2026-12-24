@@ -59,6 +59,9 @@ internal static class Sizes
     /// <summary>The bar of places at the bottom.</summary>
     internal const double Places = 60;
 
+    /// <summary>The least height of a text being written: a few lines.</summary>
+    internal const double Writing = 130;
+
     /// <summary>A description this high or higher starts folded.</summary>
     internal const double Folded = 300;
 

@@ -50,9 +50,9 @@ public sealed record PhoneRequest(string Client, string Method, string Path, str
 }
 
 /// <summary>
-/// Every request the phone app can send: the app only reads. <see cref="ReadOnlyHandler"/> refuses anything else before
-/// it leaves the phone, and <c>PhoneRequestsTests</c> compares this list with the client methods the app's code names, so
-/// a new call needs a line here and a write cannot get one.
+/// Every read the phone app can send; its few writes are apart, in <see cref="PhoneWrites"/>. <see cref="RequestGuard"/> refuses
+/// anything else before it leaves the phone, and <c>PhoneRequestsTests</c> compares the two lists with the client methods the
+/// app's code names, so a new call needs a line and a write cannot get one here.
 /// </summary>
 public static class PhoneRequests
 {

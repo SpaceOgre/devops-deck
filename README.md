@@ -21,8 +21,8 @@ trademark of Microsoft.
 
 Everything the app can do, and what has only been tried with invented data so far, is in
 [the text of version 1.0](docs/releases/1.0.md). It is made and used on Windows. It also builds for macOS, where it has only been
-started with the sample data: see [On a Mac](#on-a-mac). The source holds an Android app for reading, which you build
-yourself.
+started with the sample data: see [On a Mac](#on-a-mac). The source holds an Android app for reading and commenting, which you
+build yourself.
 
 Most actions ask first and say what will happen. A few small ones are sent at once, with Undo.
 

@@ -17,12 +17,13 @@ using DevOpsDeck.Phone.Sprints;
 using DevOpsDeck.Phone.Storage;
 using DevOpsDeck.Phone.Team;
 using DevOpsDeck.Phone.WorkItems;
+using DevOpsDeck.Phone.Writing;
 
 namespace DevOpsDeck.Phone.Connection;
 
 /// <summary>
 /// The phone while it is connected: the lists and the pages that are open. Its transport is the only one, and every
-/// request in it passes <see cref="ReadOnlyHandler"/>.
+/// request in it passes <see cref="RequestGuard"/>.
 /// </summary>
 public sealed class PhoneSession : IDisposable
 {
@@ -35,19 +36,25 @@ public sealed class PhoneSession : IDisposable
     private readonly Dictionary<Guid, BranchesPage> _branches = [];
     private readonly Dictionary<int, RunPage> _runs = [];
     private readonly Dictionary<LogScreen, LogPage> _logs = [];
+    private readonly Dictionary<CommentScreen, CommentPage> _comments = [];
+    private readonly KeptTexts _texts;
+    private readonly SendStep _send;
     private readonly ListStore _store;
     private readonly Dictionary<SearchScreen, SearchPage> _searches = [];
 
     // The search that was last in sight: a file opened from a hit looks for its words.
     private SearchPage? _searching;
 
-    private PhoneSession(PhoneConnection saved, AdoOrganization organisation, string token, HttpMessageHandler network, ListStore store, TimeProvider time)
+    private PhoneSession(PhoneConnection saved, AdoOrganization organisation, string token, HttpMessageHandler network, ListStore store, KeptTexts texts, TimeProvider time)
     {
         Saved = saved;
         Time = time;
         _store = store;
-        _client = ClientFor(organisation, saved.Project, network);
+        _texts = texts;
+        var permit = new WritePermit();
+        _client = ClientFor(organisation, saved.Project, network, permit);
         var http = new AdoHttp(_client, organisation, new PatCredential(token), Options(time));
+        _send = new SendStep(http, permit, saved.Project, saved.ProjectId, time);
         _connection = new ActiveConnection(http, saved.Project, saved.ProjectId, saved.Team, saved.TeamId, saved.UserId, userName: saved.UserName);
         Lists = new PhoneLists(_connection, store, time);
         Sprints = new SprintsPage(_connection, Lists, store, time);
@@ -57,6 +64,9 @@ public sealed class PhoneSession : IDisposable
         Images = new OrganisationImages(http);
         Pictures = new PersonPictures(_connection);
     }
+
+    /// <summary>A comment that was on its way has ended, whether its screen is still there or not.</summary>
+    internal event Action<CommentPage, SendResult>? CommentEnded;
 
     public PhoneConnection Saved { get; }
 
@@ -92,11 +102,12 @@ public sealed class PhoneSession : IDisposable
     /// <param name="network">What sends the requests: <see cref="Network"/>, or the invented answers.</param>
     /// <param name="store">What the phone keeps.</param>
     /// <param name="time">The clock.</param>
-    public static PhoneSession Open(PhoneConnection saved, string token, HttpMessageHandler network, ListStore store, TimeProvider time)
+    /// <param name="texts">The comments that are not sent; null: in memory only.</param>
+    public static PhoneSession Open(PhoneConnection saved, string token, HttpMessageHandler network, ListStore store, TimeProvider time, KeptTexts? texts = null)
     {
         ArgumentNullException.ThrowIfNull(saved);
         return AdoOrganization.TryParse(saved.Organisation, out var organisation, out var error)
-            ? new PhoneSession(saved, organisation, token, network, store, time)
+            ? new PhoneSession(saved, organisation, token, network, store, texts ?? new KeptTexts(null, null, time, isOn: false), time)
             : throw new ArgumentException(error, nameof(saved));
     }
 
@@ -147,6 +158,30 @@ public sealed class PhoneSession : IDisposable
 
         return page;
     }
+
+    /// <summary>The comment being written on an item: the same one while its screen is open or it is on its way.</summary>
+    public CommentPage Comment(CommentScreen screen)
+    {
+        ArgumentNullException.ThrowIfNull(screen);
+        if (!_comments.TryGetValue(screen, out var page))
+        {
+            var isOnPullRequest = screen.On == CommentOn.PullRequest;
+            _comments[screen] = page = new CommentPage(
+                screen, isOnPullRequest ? null : WorkItem(screen.Id), isOnPullRequest ? PullRequest(screen.Id) : null, _texts, KeptFor(screen), _send,
+                (ended, result) => CommentEnded?.Invoke(ended, result));
+        }
+
+        return page;
+    }
+
+    /// <summary>The text of a comment that was begun on an item and not sent, or null.</summary>
+    public string? KeptComment(CommentScreen screen)
+    {
+        ArgumentNullException.ThrowIfNull(screen);
+        return _texts.Find(KeptFor(screen))?.Text;
+    }
+
+    private KeptFor KeptFor(CommentScreen screen) => new(Saved.Organisation, Saved.UserId, Saved.ProjectId, screen.On, screen.Id);
 
     /// <summary>The page of a run: the same one while it or a log of it is open.</summary>
     public RunPage Run(int id)
@@ -293,7 +328,20 @@ public sealed class PhoneSession : IDisposable
             _branches.Remove(id);
         }
 
-        var items = screens.OfType<WorkItemScreen>().Select(s => s.Id).ToHashSet();
+        // One that is on its way needs its item: its comments are read when it is there.
+        foreach (var (screen, page) in _comments.Where(p => !p.Value.IsSending && !screens.Contains(p.Key)).ToList())
+        {
+            page.Close();
+            _comments.Remove(screen);
+        }
+
+        screens.AddRange(_comments.Keys);
+        var items = screens.Select(s => s switch
+        {
+            WorkItemScreen item => item.Id,
+            CommentScreen { On: CommentOn.WorkItem } comment => comment.Id,
+            _ => 0,
+        }).ToHashSet();
         foreach (var (id, page) in _workItems.Where(p => !items.Contains(p.Key)).ToList())
         {
             page.Close();
@@ -304,6 +352,7 @@ public sealed class PhoneSession : IDisposable
         {
             PullRequestScreen pr => pr.Id,
             FileScreen file => file.PullRequestId,
+            CommentScreen { On: CommentOn.PullRequest } comment => comment.Id,
             _ => 0,
         }).ToHashSet();
         foreach (var (id, page) in _pullRequests.Where(p => !open.Contains(p.Key)).ToList())
@@ -375,6 +424,11 @@ public sealed class PhoneSession : IDisposable
             page.Close();
         }
 
+        foreach (var page in _comments.Values)
+        {
+            page.Close();
+        }
+
         foreach (var page in _workItems.Values)
         {
             page.Close();
@@ -389,13 +443,17 @@ public sealed class PhoneSession : IDisposable
         _client.Dispose();
     }
 
-    /// <summary>A client that sends only what is in <see cref="PhoneRequests.All"/>.</summary>
-    internal static HttpClient ClientFor(AdoOrganization organisation, string? project, HttpMessageHandler network) => new(new ReadOnlyHandler(organisation, project, network))
-    {
-        DefaultRequestVersion = HttpVersion.Version20,
-        DefaultVersionPolicy = HttpVersionPolicy.RequestVersionOrLower,
-        Timeout = TimeSpan.FromSeconds(60),
-    };
+    /// <summary>
+    /// A client that sends only what is in <see cref="PhoneRequests.All"/>, and what <paramref name="permit"/> allows of
+    /// <see cref="PhoneWrites.All"/>; without one it only reads.
+    /// </summary>
+    internal static HttpClient ClientFor(AdoOrganization organisation, string? project, HttpMessageHandler network, WritePermit? permit = null) =>
+        new(new RequestGuard(organisation, project, permit, network))
+        {
+            DefaultRequestVersion = HttpVersion.Version20,
+            DefaultVersionPolicy = HttpVersionPolicy.RequestVersionOrLower,
+            Timeout = TimeSpan.FromSeconds(60),
+        };
 
     // A person waits at the screen: one short second try, else the screen says until when Azure DevOps asks to wait.
     internal static AdoHttpOptions Options(TimeProvider time) =>

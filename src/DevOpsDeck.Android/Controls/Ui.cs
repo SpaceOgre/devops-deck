@@ -245,6 +245,25 @@ internal static class Ui
         return box;
     }
 
+    /// <summary>
+    /// A field for sentences on several lines. The keyboard helps with them (suggestions, capital letters) and is asked to
+    /// learn nothing, as in a search.
+    /// </summary>
+    internal static TextBox Prose(TextBox box)
+    {
+        box.AcceptsReturn = true;
+        box.TextWrapping = TextWrapping.Wrap;
+        box.VerticalContentAlignment = VerticalAlignment.Top;
+        box.MinHeight = Sizes.Writing;
+        box.Padding = new Thickness(Sizes.IconGap);
+        TextInputOptions.SetMultiline(box, true);
+        TextInputOptions.SetReturnKeyType(box, TextInputReturnKeyType.Return);
+        TextInputOptions.SetIsSensitive(box, true);
+        TextInputOptions.SetShowSuggestions(box, true);
+        TextInputOptions.SetAutoCapitalization(box, true);
+        return box;
+    }
+
     /// <summary>One of a few, in a list that opens.</summary>
     internal static ComboBox Picker<T>(string name, IReadOnlyList<T> choices, T? chosen, Func<T, string> text, Action<T> choose)
     {
@@ -400,6 +419,25 @@ internal static class Ui
         }
 
         return new Border { Child = row, BorderThickness = new Thickness(0, 0, 0, 1) }.Token(Border.BorderBrushProperty, "Border.Subtle");
+    }
+
+    /// <summary>Two or three ways to look at the same thing, as wide as the screen.</summary>
+    internal static Control Segments(IReadOnlyList<string> names, int chosen, Action<int> choose)
+    {
+        var row = new UniformGrid { Rows = 1 };
+        for (var i = 0; i < names.Count; i++)
+        {
+            var index = i;
+            var isChosen = i == chosen;
+            var button = Flat(Text(names[i], colour: isChosen ? "Text.Primary" : "Text.Secondary", bold: isChosen), () => choose(index), isChosen ? $"{names[i]}, shown" : names[i]);
+            button.HorizontalAlignment = HorizontalAlignment.Stretch;
+            button.CornerRadius = default;
+            var shape = new Border { Child = button };
+            row.Children.Add(isChosen ? shape.Token(Border.BackgroundProperty, "Surface.Selected") : shape);
+        }
+
+        return new Border { Child = row, CornerRadius = new CornerRadius(Sizes.Radius), BorderThickness = new Thickness(1), ClipToBounds = true }
+            .Token(Border.BorderBrushProperty, "Border.Strong");
     }
 
     /// <summary>A rounded choice of a few (Open, All).</summary>

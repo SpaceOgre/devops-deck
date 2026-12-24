@@ -1,5 +1,7 @@
 using System.Reflection;
+using System.Reflection.Emit;
 using System.Reflection.Metadata;
+using System.Reflection.Metadata.Ecma335;
 using System.Reflection.PortableExecutable;
 using System.Runtime.CompilerServices;
 using DevOpsDeck.App.Features.PullRequests;
@@ -10,8 +12,9 @@ using DevOpsDeck.Phone.Requests;
 namespace DevOpsDeck.Phone.Tests.Requests;
 
 /// <summary>
-/// The app only reads: the client methods its code names are exactly those <see cref="PhoneRequests"/> lists. Read from
-/// the built assemblies, so whatever the source looks like, a call to a client method is seen.
+/// The client methods the phone's code names are exactly the reads <see cref="PhoneRequests"/> lists and the writes
+/// <see cref="PhoneWrites"/> lists, and the writes are named in one place. Read from the built assemblies, so whatever the
+/// source looks like, a call to a client method is seen.
 /// </summary>
 public sealed class PhoneRequestsTests
 {
@@ -40,6 +43,7 @@ public sealed class PhoneRequestsTests
     /// <summary>Members of the client library, of whatever type, that send nothing.</summary>
     private static readonly string[] _notRequests =
     [
+        "AdoHttp.BuildUri",
         "AdoHttp.ReadBoundedAsync",
         "AdoHttp.WithoutRetries",
         "AdoOrganization.HostOf",
@@ -54,17 +58,24 @@ public sealed class PhoneRequestsTests
         "Build.GetTemplateParameter",
         "BuildClient.DefinitionsText",
         "GitClient.IsObjectId",
+        "GitClient.NewThreadBody",
+        "GitClient.ThreadsPath",
         "GitRefs.Branch",
         "GitRefs.Tag",
         "GitVersionDescriptor.Branch",
         "GitVersionDescriptor.Commit",
         "WorkItem.GetString",
+        "WorkItemsClient.CommentBody",
+        "WorkItemsClient.CommentsPath",
         "WorkItemsClient.WiqlLiteral",
     ];
 
     /// <summary>What a request and an answer are made of: nothing here sends.</summary>
     private static readonly string[] _messages =
         ["HttpContent", "HttpHeaders", "HttpMethod", "HttpRequestMessage", "HttpResponseHeaders", "HttpResponseMessage", "HttpVersion"];
+
+    private static readonly Dictionary<short, OpCode> _operations =
+        typeof(OpCodes).GetFields(BindingFlags.Public | BindingFlags.Static).Select(f => (OpCode)f.GetValue(null)!).ToDictionary(o => o.Value);
 
     private static readonly Assembly _client = typeof(AdoHttp).Assembly;
 
@@ -79,7 +90,40 @@ public sealed class PhoneRequestsTests
     public async Task The_phones_code_calls_only_the_client_methods_in_the_list()
     {
         var called = ClientMethodsIn(typeof(PhoneRequests).Assembly.Location);
-        await Assert.That(called.Except(Listed())).IsEmpty();
+        await Assert.That(called.Except(Listed()).Except(Writes())).IsEmpty();
+        await Assert.That(Writes().Except(called)).IsEmpty();
+    }
+
+    /// <summary>A third write is a decision, not a line somebody adds.</summary>
+    [Test]
+    public async Task There_are_exactly_two_writes() =>
+        await Assert.That(PhoneWrites.All.Select(w => $"{w.Request.Client} {w.Request.Method} {w.Request.Path}?{w.Query}")).IsEquivalentTo(
+        [
+            "WorkItemsClient.AddCommentAsync POST {name}/_apis/wit/workItems/{n}/comments?format=markdown&api-version=7.2-preview.4",
+            "GitClient.CreateThreadAsync POST {name}/_apis/git/repositories/{id}/pullRequests/{n}/threads?api-version=7.1",
+        ]);
+
+    /// <summary>One class sends the writes and allows them: nothing else in the app names either.</summary>
+    [Test]
+    public async Task Only_the_send_step_writes()
+    {
+        string[] wanted = [.. Writes(), "WritePermit.Allow"];
+        var callers = CallersIn(typeof(PhoneRequests).Assembly.Location, wanted);
+        await Assert.That(callers.Select(c => c.Called).Distinct()).IsEquivalentTo(wanted);
+        await Assert.That(callers.Select(c => c.Caller).Distinct()).IsEquivalentTo(["SendStep"]);
+    }
+
+    /// <summary>The way to a write is a tap: only the page's own method, and nothing in the app without screens, starts one.</summary>
+    [Test]
+    public async Task Nothing_sends_a_comment_by_itself()
+    {
+        string[] steps = ["SendStep.CommentOnWorkItemAsync", "SendStep.CommentOnPullRequestAsync"];
+        await Assert.That(CallersIn(typeof(PhoneRequests).Assembly.Location, steps).Select(c => c.Caller).Distinct()).IsEquivalentTo(["CommentPage"]);
+        await Assert.That(CallersIn(typeof(PhoneRequests).Assembly.Location, ["CommentPage.SendAsync"])).IsEmpty();
+
+        // The screen to write on is opened by the screens, never by a link or a start; only a saved stack brings it back.
+        var makers = CallersIn(typeof(PhoneRequests).Assembly.Location, ["CommentScreen..ctor"]).Select(c => c.Caller).Distinct();
+        await Assert.That(makers.Except(["CommentScreen", "NavigationJsonContext"])).IsEmpty();
     }
 
     [Test]
@@ -126,6 +170,8 @@ public sealed class PhoneRequestsTests
             "DelegatingHandler..ctor", "DelegatingHandler.Send", "DelegatingHandler.SendAsync",
             "SocketsHttpHandler..ctor", "SocketsHttpHandler.set_AllowAutoRedirect", "SocketsHttpHandler.set_AutomaticDecompression",
             "SocketsHttpHandler.set_EnableMultipleHttp2Connections", "SocketsHttpHandler.set_PooledConnectionLifetime",
+            // What a write says it is, and whether one that failed had a connection.
+            "HttpContentHeaders.get_ContentType", "MediaTypeHeaderValue.get_MediaType", "HttpRequestException.get_HttpRequestError",
         ]);
     }
 
@@ -136,6 +182,8 @@ public sealed class PhoneRequestsTests
         await Assert.That(network).IsTypeOf<SocketsHttpHandler>();
         await Assert.That(((SocketsHttpHandler)network).AllowAutoRedirect).IsFalse();
     }
+
+    private static HashSet<string> Writes() => [.. PhoneWrites.All.Select(w => w.Request.Client)];
 
     private static HashSet<string> Listed() => [.. PhoneRequests.All.Select(r => r.Client)];
 
@@ -157,6 +205,76 @@ public sealed class PhoneRequestsTests
             && !m.IsSpecialName
             && m.GetCustomAttribute<CompilerGeneratedAttribute>() is null
             && m.GetBaseDefinition().DeclaringType != typeof(object));
+    }
+
+    // Which of the assembly's own outermost types name one of these members in their code, whatever for: a call or a delegate.
+    private static List<(string Caller, string Called)> CallersIn(string assembly, IReadOnlyCollection<string> members)
+    {
+        using var file = new PEReader(File.OpenRead(assembly));
+        var metadata = file.GetMetadataReader();
+        var found = new List<(string, string)>();
+        foreach (var method in metadata.MethodDefinitions.Select(metadata.GetMethodDefinition).Where(m => m.RelativeVirtualAddress != 0))
+        {
+            var code = file.GetMethodBody(method.RelativeVirtualAddress).GetILReader();
+            while (code.RemainingBytes > 0)
+            {
+                var first = code.ReadByte();
+                var operation = _operations[first == 0xFE ? (short)(0xFE00 | code.ReadByte()) : first];
+                if (operation.OperandType == OperandType.InlineSwitch)
+                {
+                    code.Offset += 4 * code.ReadInt32();
+                }
+                else if (operation.OperandType is OperandType.InlineMethod or OperandType.InlineTok)
+                {
+                    if (NameOf(MetadataTokens.EntityHandle(code.ReadInt32())) is { } name && members.Contains(name))
+                    {
+                        found.Add((Outermost(method.GetDeclaringType()), name));
+                    }
+                }
+                else
+                {
+                    code.Offset += operation.OperandType switch
+                    {
+                        OperandType.InlineNone => 0,
+                        OperandType.ShortInlineBrTarget or OperandType.ShortInlineI or OperandType.ShortInlineVar => 1,
+                        OperandType.InlineVar => 2,
+                        OperandType.InlineI8 or OperandType.InlineR => 8,
+                        _ => 4,
+                    };
+                }
+            }
+        }
+
+        return found;
+
+        string? NameOf(EntityHandle handle)
+        {
+            switch (handle.Kind)
+            {
+                case HandleKind.MethodSpecification:
+                    return NameOf(metadata.GetMethodSpecification((MethodSpecificationHandle)handle).Method);
+                case HandleKind.MethodDefinition:
+                    var own = metadata.GetMethodDefinition((MethodDefinitionHandle)handle);
+                    return $"{metadata.GetString(metadata.GetTypeDefinition(own.GetDeclaringType()).Name)}.{metadata.GetString(own.Name)}";
+                case HandleKind.MemberReference:
+                    var other = metadata.GetMemberReference((MemberReferenceHandle)handle);
+                    return other.Parent.Kind == HandleKind.TypeReference
+                        ? $"{metadata.GetString(metadata.GetTypeReference((TypeReferenceHandle)other.Parent).Name)}.{metadata.GetString(other.Name)}"
+                        : null;
+                default:
+                    return null;
+            }
+        }
+
+        string Outermost(TypeDefinitionHandle type)
+        {
+            while (metadata.GetTypeDefinition(type).GetDeclaringType() is { IsNil: false } outer)
+            {
+                type = outer;
+            }
+
+            return metadata.GetString(metadata.GetTypeDefinition(type).Name);
+        }
     }
 
     // Every member of another assembly that code names is in this table, calls, delegates and lambdas alike.

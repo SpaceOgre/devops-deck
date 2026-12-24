@@ -16,7 +16,8 @@ guide and [quirks.md](docs/agents/quirks.md), which says what is and is not veri
 | [platform.md](docs/agents/platform.md) | Sync (snapshot cache, polling, leases, cache versions), secrets, the connection and profiles, logging, the start-up path (stages, limits, measuring, budget), the Azure DevOps client (paths, DTOs, adding an endpoint, errors, the token rule and its exceptions) | `Shared/Sync/`, `Shared/Secrets/`, `Shared/Connection/`, `Shared/Profiles/` (and how a profile edited in Settings is applied and exported), `Shared/Logging/`, `src/DevOpsDeck.AzureDevOps/`; a new endpoint or DTO; a new list or `SyncSource`; what a cached value holds; a profile field; a new log line; `Program.cs`, `App.axaml.cs` or anything that runs before the first frame; `tools/startup/` |
 | [projects.md](docs/agents/projects.md) | A session and its projects, their items and writes, stored keys | `Shared/Connection/`; **anything stored under a key**; **an `ItemRef`** |
 | [core.md](docs/agents/core.md) | `DevOpsDeck.Core`, the code without a UI, shared with the phone app: what belongs in it, moving a file into it | `src/DevOpsDeck.Core/`; a new loader, model or rule; moving code between the projects; a package reference of Core |
-| [android.md](docs/agents/android.md) | The phone app, which only reads: projects, building, the write locks, requests per screen, connecting, token, lock, links, Settings, what is stored, screens | `src/DevOpsDeck.Android/`, `src/DevOpsDeck.Phone/`, `src/DevOpsDeck.Phone.Fixtures/`, `tests/DevOpsDeck.Phone.Tests/`; a Core loader's new request |
+| [android.md](docs/agents/android.md) | The phone app: projects, building, requests per screen, connecting, token, lock, links, Settings, what is stored, screens | `src/DevOpsDeck.Android/`, `src/DevOpsDeck.Phone/`, `src/DevOpsDeck.Phone.Fixtures/`, `tests/DevOpsDeck.Phone.Tests/`; a Core loader's new request |
+| [android-writing.md](docs/agents/android-writing.md) | What the phone may send, comments | **anything the phone sends** |
 | [android-my-work.md](docs/agents/android-my-work.md) | Its My work | `MyWork`, `My*View` |
 | [android-team.md](docs/agents/android-team.md) | Its team profile, deployments and versions | `src/DevOpsDeck.Phone/Team/`, `TeamViews` |
 | [actions.md](docs/agents/actions.md) | The confirm-then-send pipeline: `ActionRequest`, message and comment fields, preview, `BoundActions`, two-phase forms | `Shared/Actions/`; **any new write to Azure DevOps**; a new action button or palette action on a selection |
@@ -436,7 +437,8 @@ These bind every change, whatever it touches. Each is stated here in short; the 
   merge, no vote, nothing whose way back the app cannot send), sent at once with Undo in the toast. A direct action names
   its undo and is one of the compiled list `DirectActions.Names`, which the pipeline enforces ([the table of all of them](docs/agents/actions.md#direct-actions)); an
   `--action` runs one only in fixture mode
-  ([Actions](docs/agents/actions.md#actions)).
+  ([Actions](docs/agents/actions.md#actions)). The phone app has no pipeline: its two writes, both comments, go through its own one
+  send step and the button of the screen they are written on ([Writing on the phone](docs/agents/android-writing.md)).
 - **Markdown never renders HTML**, loads an image with the token only from the organisation's own host, and opens a
   link only on a click ([Markdown](docs/agents/markdown.md#markdown)). Only the help topic view turns on bundled pictures
   (`MarkdownView.Bundled`): an image named by a plain file name read from the app's own embedded help pictures, never a
