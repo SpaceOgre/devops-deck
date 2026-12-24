@@ -19,7 +19,7 @@
                 <TextBlock Classes="title" Text="{Binding Message.Title, FallbackValue={x:Null}}" TextWrapping="Wrap" />
                 <TextBlock Classes="small muted" Text="{Binding Message.Detail, FallbackValue={x:Null}}" TextWrapping="Wrap" />
             </StackPanel>
-            <Button Grid.Column="2" Content="What is new" Command="{Binding ShowNewCommand}" VerticalAlignment="Center" />
+            <Button Grid.Column="2" Content="{Binding Message.Button, FallbackValue={x:Null}}" Command="{Binding ShowNewCommand}" VerticalAlignment="Center" />
             <Button Grid.Column="3" Classes="ghost icon" Command="{Binding DismissCommand}" VerticalAlignment="Center"
                     ToolTip.Tip="Dismiss" AutomationProperties.Name="Dismiss">
                 <c:GlyphIcon Data="{StaticResource Icon.Close}" />

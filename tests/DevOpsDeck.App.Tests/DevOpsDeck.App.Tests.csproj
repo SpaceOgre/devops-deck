@@ -23,5 +23,10 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\DevOpsDeck.App\DevOpsDeck.App.csproj" />
+    <!-- An app of its own: UpdateInstallTests starts it, as one exe. -->
+    <ProjectReference Include="..\DevOpsDeck.SwapApp\DevOpsDeck.SwapApp.csproj" ReferenceOutputAssembly="false" Condition="$([MSBuild]::IsOSPlatform('Windows'))" />
   </ItemGroup>
+  <Target Name="PublishSwapApp" AfterTargets="Build" Condition="$([MSBuild]::IsOSPlatform('Windows'))">
+    <MSBuild Projects="..\DevOpsDeck.SwapApp\DevOpsDeck.SwapApp.csproj" Targets="Publish" Properties="Configuration=$(Configuration);NoBuild=true;PublishDir=$(MSBuildProjectDirectory)\$(OutDir)swapapp\" />
+  </Target>
 </Project>
