@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.RegularExpressions;
+using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Design.Markdown;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
@@ -9,7 +10,8 @@ namespace DevOpsDeck.App.Features.Wiki;
 /// <summary>A page's text ready for the Markdown view.</summary>
 /// <param name="Markdown">What the view renders.</param>
 /// <param name="Headings">Its headings, in order.</param>
-public sealed record WikiDocument(string Markdown, IReadOnlyList<WikiHeading> Headings);
+/// <param name="ListsSubPages">The pages below it are listed in its text.</param>
+public sealed record WikiDocument(string Markdown, IReadOnlyList<WikiHeading> Headings, bool ListsSubPages = false);
 
 /// <summary>
 /// Turns what only a wiki page has into the Markdown every text of the app is shown as: the page's contents
@@ -23,12 +25,37 @@ public static partial class WikiText
     private const string SubPages = "[[_TOSP_]]";
     private const string Diagram = "Diagram";
 
-    // [text](#heading) on one line.
-    [GeneratedRegex(@"\]\(#(?<anchor>[^)\s]+)\)", RegexOptions.CultureInvariant)]
+    // [text](#heading) on one line, also with a title, and [name]: #heading.
+    [GeneratedRegex(@"(?<to>\]\(|^ {0,3}\[[^\]\n]+\]:[ \t]+)#(?<anchor>[^)\s]+)(?=[)\s]|$)", RegexOptions.CultureInvariant | RegexOptions.Multiline)]
     private static partial Regex OwnAnchor();
 
     [GeneratedRegex(@"^(?<name>[^\s:#'""\[\]{}&*!|>%@`,-][^:]*):(?:[ \t]+(?<value>.*))?$", RegexOptions.CultureInvariant)]
     private static partial Regex YamlPair();
+
+    /// <summary>
+    /// The text of a page that was read, with its headings. One that cannot be read for them is given as it is: the view then says
+    /// so itself.
+    /// </summary>
+    public static WikiDocument Of(ActiveConnection connection, WikiPlace place, WikiPageRead read)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+        ArgumentNullException.ThrowIfNull(place);
+        ArgumentNullException.ThrowIfNull(read);
+        try
+        {
+            return Read(
+                read.Content,
+                WikiAddress.Of(connection, place, read.Page.Path).AbsoluteUri,
+                read.SubPages,
+                path => WikiAddress.Page(connection, place.Wiki.Name, path, place.Branch)?.AbsoluteUri);
+        }
+#pragma warning disable CA1031 // Any failure of the parser.
+        catch (Exception)
+#pragma warning restore CA1031
+        {
+            return new WikiDocument(read.Content, []);
+        }
+    }
 
     /// <summary>Reads a page's text. Throws what Markdig throws for a text it cannot parse.</summary>
     /// <param name="content">The Markdown as written.</param>
@@ -111,16 +138,16 @@ public static partial class WikiText
 
         var document = Markdig.Markdown.Parse(string.Join('\n', lines), MarkdownText.Pipeline);
         var headings = WikiHeadings.Of(document);
-        var text = Anchors(string.Join('\n', lines), document, headings);
+        var text = Anchors(string.Join('\n', lines), document, headings, webAddress);
         if (contentsAt >= 0)
         {
             var split = text.Split('\n').ToList();
             split.RemoveAt(contentsAt);
-            split.InsertRange(contentsAt, ContentsOf(headings));
+            split.InsertRange(contentsAt, ContentsOf(headings, webAddress));
             text = string.Join('\n', split);
         }
 
-        return new WikiDocument(text, headings);
+        return new WikiDocument(text, headings, hasSubPages);
     }
 
     /// <summary><paramref name="text"/> as Markdown that shows it as it is.</summary>
@@ -324,7 +351,7 @@ public static partial class WikiText
         lines.Add(string.Empty);
     }
 
-    private static List<string> ContentsOf(IReadOnlyList<WikiHeading> headings)
+    private static List<string> ContentsOf(IReadOnlyList<WikiHeading> headings, string webAddress)
     {
         if (headings.Count == 0)
         {
@@ -341,7 +368,7 @@ public static partial class WikiText
                 above.Pop();
             }
 
-            lines.Add($"{new string(' ', 2 * above.Count)}- [{Escape(heading.Text)}](#{heading.Id})");
+            lines.Add($"{new string(' ', 2 * above.Count)}- [{Escape(heading.Text)}]({HeadingAt(webAddress, heading.Id)})");
             above.Push(heading.Level);
         }
 
@@ -349,19 +376,23 @@ public static partial class WikiText
         return lines;
     }
 
-    // Links to a heading of the page itself, by the id the view gives it. Not in code.
-    private static string Anchors(string text, MarkdownDocument document, IReadOnlyList<WikiHeading> headings)
-    {
-        if (!text.Contains("](#", StringComparison.Ordinal))
-        {
-            return text;
-        }
+    // MarkView keeps "#x" for itself, asks nobody and scrolls a viewer that stands still: the pane around it scrolls. With the
+    // page's address the click comes to the page, as one on any other link.
+    private static string HeadingAt(string webAddress, string anchor) => $"{webAddress}#{Uri.EscapeDataString(anchor)}";
 
+    // Links to a heading of the page itself, by the id the view gives it. Not in code.
+    private static string Anchors(string text, MarkdownDocument document, IReadOnlyList<WikiHeading> headings, string webAddress)
+    {
         var code = document.Descendants().Where(n => n is CodeInline or CodeBlock).Select(n => n.Span).ToList();
         return OwnAnchor().Replace(text, link =>
-            !code.Exists(c => c.Start <= link.Index && link.Index <= c.End)
-            && WikiHeadings.Find(headings, Uri.UnescapeDataString(link.Groups["anchor"].Value)) is { } heading
-                ? $"](#{heading.Id})"
-                : link.Value);
+        {
+            if (code.Exists(c => c.Start <= link.Index && link.Index <= c.End))
+            {
+                return link.Value;
+            }
+
+            var anchor = Uri.UnescapeDataString(link.Groups["anchor"].Value);
+            return link.Groups["to"].Value + HeadingAt(webAddress, WikiHeadings.Find(headings, anchor)?.Id ?? anchor);
+        });
     }
 }

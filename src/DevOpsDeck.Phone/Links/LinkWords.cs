@@ -30,7 +30,7 @@ public static class LinkWords
     [
         "Some mail apps, Outlook for one, can change the links in an email. Then the link opens in the browser.",
         "From there, or by holding the link: Share, then DevOpsDeck. This works without the setting too.",
-        "Work items, pull requests, pipeline runs, files and folders of your project open here. Everything else opens in the browser.",
+        "Work items, pull requests, pipeline runs, wiki pages, files and folders of your project open here. Everything else opens in the browser.",
     ];
 }
 

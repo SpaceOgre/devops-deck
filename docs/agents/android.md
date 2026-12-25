@@ -51,7 +51,7 @@ dotnet build src/DevOpsDeck.Android -c Release -p:PhoneFixtures=true -p:PhoneAbi
   the emulator with a data image of its own (`-data`), and take it offline, or a new image is busy with updates and
   everything seems slow.
 - Settings has two rows in a fixture build only. **Pretend** gives a wrong state on every request from then on
-  (`InventedAzureDevOps.Pretends`: no network, an expired token, a missing Code scope, no pictures, a search that is refused, a token without the scope for pipelines or for tests, a person without access to pipelines, no runs, asked to wait, slow, an empty day, a long day with
+  (`InventedAzureDevOps.Pretends`: no network, an expired token, a missing Code scope, no repositories, no pictures, a search that is refused, a token without the scope for pipelines, for tests or for the wiki, a project without a wiki, a person who may not see it, a person without access to pipelines, no runs, asked to wait, slow, an empty day, a long day with
   more pull requests than My work shows, a token that only reads, a connection that breaks while something is sent).
   **What is stored of the token** shows the encrypted bytes and searches the app's private files for the plain token. The
   first start is connected already; Disconnect leads to connecting, which takes any text as a token.
@@ -71,7 +71,7 @@ Measured on the fixtures. Only what is on the screen is read; nothing in the bac
 
 | Screen | Requests | When |
 |---|---|---|
-| Connecting: Check it | 10: who the token belongs to, the projects, the teams, the teams you are in, the repositories, the sprints, one picture, one name, one run, one test run. | The button; also "Change" in Settings |
+| Connecting: Check it | 11: who the token belongs to, the projects, the teams, the teams you are in, the repositories, the sprints, one picture, one name, one run, one test run, the wikis. | The button; also "Change" in Settings |
 | Connecting: another project | 2: its teams, and the ones you are in | Chosen |
 | Settings | None | |
 | My work | 2 lists, 3 for each pull request in them, 1 for the sprints, 1 query and 1 or 2 batches of work items, 2 for each work item type not seen before; 1 for who is signed in while that is not known. The fixtures' 7 pull requests and 9 work items: 36. And [what waits and what failed](#what-my-work-has-of-them): 15, then 2 at each refresh | Opened or come back to when what is shown is older than 2 minutes; pulled down |
@@ -90,7 +90,7 @@ Measured on the fixtures. Only what is on the screen is read; nothing in the bac
 | A project's name | 1 (`_apis/projects/{id}`), once in a run: is it this project, renamed, or another one | A work item names another project than the one connected |
 | Search | None while typing or when a tab is chosen. 1 for each time Azure DevOps is asked, 1 for Show more, and only for the tab that is shown | Enter, or the button |
 | Search in one repository | As Search, only the code; and 1 for the repositories when they are not read yet (after a restart, say), sent when it opens. Widening it: none | As Search |
-| Code | 1: the repositories | As My work |
+| Code | 1: the repositories; once also 1 for [the wiki](android-wiki.md#what-is-read) | As My work |
 | A folder | 1 for the folder, never what is in the folders under it, and 1 for its README when there is one and it is another than the one read. 1 for the repositories when its name is not known yet | As Code |
 | The branches | 1 | The chooser is opened, by the same rule |
 | Code from another app's link | 1: the repositories, when they were not read yet or are due; then as a folder | Opened |
@@ -235,7 +235,7 @@ them.
   comes back from the saved state; the token never does.
 - **The check** asks who the token belongs to first. That needs no scope, so a refused token is told apart from a missing
   scope: after it, 401 and 403 both mean a scope (or access) that is missing. Code, Work Items, and Project and Team are
-  needed; without Graph or Identity the app shows initials, or mentions without a name, and without Build or Test Management
+  needed; without Graph or Identity the app shows initials, or mentions without a name, without Wiki [no wiki](android-wiki.md#the-place), and without Build or Test Management
   [no pipelines or no test results](#a-token-without-the-scopes-and-a-person-without-access). It cannot see whether a token can
   also write, says so, and names the two [optional permissions](android-writing.md#the-permissions).
 - **Nothing is chosen for the person**: with several projects and none in the link, the project is theirs to choose.
@@ -333,7 +333,7 @@ person whose network needs such an authority sees "No network" and has to use an
 
 ## Links
 
-A link in an email or a chat opens its screen: a work item, a pull request, a pipeline run, a file or a folder, and with a profile [a version](android-team.md#deployments-and-releases). A link is input from strangers,
+A link in an email or a chat opens its screen: a work item, a pull request, a pipeline run, a file or a folder, [a wiki page](android-wiki.md#links-from-other-apps), and with a profile [a version](android-team.md#deployments-and-releases). A link is input from strangers,
 so this is a narrow door.
 
 - **`LinkActivity`** is the only part that takes links, a tapped one (`VIEW`, https, `dev.azure.com` and `*.visualstudio.com`, the
@@ -385,11 +385,12 @@ need no button (pull down).
 - **Of the runs** the same as of the lists: pipeline, number, branch, who, state and times, and which stage failed. Never a log, an error's text or a test.
 - **The team profile, the deployments and the versions**: [what of them](android-team.md#scopes-and-storage).
 - **The repositories opened last** (at most 5, in the same place): id, name and the branch they were left on. No path, folder, file or README.
-- **Where you were** (`Navigation.Save`, in Android's saved state): the stack of screens as kinds, ids, a file's or folder's path
+- **Of the wiki** whether there is one, and [which was chosen](android-wiki.md#what-is-stored).
+- **Where you were** (`Navigation.Save`, in Android's saved state): the stack of screens as kinds, ids, a file's, folder's or wiki page's path
   and its branch, never search text.
   It survives rotation, and Android stopping the app. While a token is asked for, the organisation's address too.
 - **Of a link from another app** only the screen it opened, as above. A link that waits, or one to code whose repository is not
-  known yet (`CodeLinkScreen`), is in memory only.
+  known yet (`CodeLinkScreen`, `WikiLinkScreen`), is in memory only.
 - **The comments you began and did not send**, encrypted ([Kept texts](android-writing.md#kept-texts)). Never where the lists are off.
 - **A change of a state without an answer** (the item's number and the state), encrypted, until it is known. Never where the lists are off.
 - **Nothing else**: descriptions, read comments, changes, folders, READMEs, files, logs and test results are in memory only and go when their pull request,

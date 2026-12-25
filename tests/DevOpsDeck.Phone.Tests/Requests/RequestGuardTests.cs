@@ -58,6 +58,12 @@ public sealed class RequestGuardTests
     [Arguments("POST", "http://almsearch.dev.azure.com/fabrikam-sample/Sample%20Project/_apis/search/workitemsearchresults")]
     [Arguments("POST", Search + "Sample%20Project/_apis/search/codesearchresults")]
     [Arguments("POST", Search + "Sample%20Project/_apis/search/wikisearchresults")]
+    [Arguments("PUT", Base + "Sample%20Project/_apis/wiki/wikis/" + Repository + "/pages?path=%2FHome&api-version=7.1")]
+    [Arguments("PATCH", Base + "Sample%20Project/_apis/wiki/wikis/" + Repository + "/pages/12?api-version=7.1")]
+    [Arguments("DELETE", Base + "Sample%20Project/_apis/wiki/wikis/" + Repository + "/pages?path=%2FHome&api-version=7.1")]
+    [Arguments("POST", Base + "Sample%20Project/_apis/wiki/wikis?api-version=7.1")]
+    [Arguments("POST", Base + "Sample%20Project/_apis/wiki/wikis/" + Repository + "/pagemoves?api-version=7.1")]
+    [Arguments("GET", "https://dev.azure.com/another/Sample%20Project/_apis/wiki/wikis?api-version=7.1")]
     [Arguments("GET", Search + "Sample%20Project/_apis/search/workitemsearchresults")]
     [Arguments("POST", Search + "Sample%20Project/_apis/wit/wiql")]
     [Arguments("POST", Base + "Sample%20Project/_apis/search/workitemsearchresults")]
@@ -108,6 +114,7 @@ public sealed class RequestGuardTests
                 "AvatarClient.GetAvatarAsync" => Organisation().GraphAvatarUri("aad.x"),
                 "SearchClient.SearchWorkItemsAsync" => Organisation().SearchUri("x", AdoSearchKind.WorkItems),
                 "SearchClient.SearchCodeAsync" => Organisation().SearchUri("x", AdoSearchKind.Code),
+                "SearchClient.SearchWikiAsync" => Organisation().SearchUri("x", AdoSearchKind.Wiki),
                 _ => new Uri(Base + path),
             };
             await Assert.That(PhoneRequests.Find(Organisation(), "x", listed.Method, uri)).IsNotNull().Because(listed.Path);

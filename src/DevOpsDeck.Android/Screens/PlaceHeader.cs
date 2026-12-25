@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
+using Avalonia.Media;
 using DevOpsDeck.Phone;
 using DevOpsDeck.PhoneUi.Controls;
 
@@ -24,13 +25,40 @@ internal static class PlaceHeader
     internal static Border Words(Control title, PlaceLineView line) =>
         new() { Child = Ui.Column(2, title, line), Padding = new Thickness(Sizes.Edge, Sizes.IconGap, Sizes.Gap, Sizes.Gap) };
 
-    internal static Control Around(Shell shell, Control words)
+    /// <summary>
+    /// A title with others behind it. The button over it (<see cref="Choose"/>) says the name to a screen reader, whole:
+    /// read here too, it would come twice.
+    /// </summary>
+    internal static SpokenLine Chosen(string title)
+    {
+        // A long name gives way in its middle: what tells one from another is often at its end.
+        var words = Title(title);
+        words.TextTrimming = TextTrimming.PrefixCharacterEllipsis;
+        var chevron = Ui.Icon("Icon.ChevronDown");
+        DockPanel.SetDock(chevron, Dock.Right);
+        return new SpokenLine { HorizontalSpacing = Sizes.Gap, HorizontalAlignment = HorizontalAlignment.Left, Children = { chevron, words } };
+    }
+
+    /// <summary>The button behind such a title and its line: a finger needs more height than a title has.</summary>
+    internal static Button Choose(string name, Action open)
+    {
+        var button = Ui.Flat(new Panel(), open, name);
+        button.HorizontalAlignment = HorizontalAlignment.Stretch;
+        button.VerticalAlignment = VerticalAlignment.Stretch;
+        AutomationProperties.SetHeadingLevel(button, 1);
+        return button;
+    }
+
+    /// <param name="shell">The shell.</param>
+    /// <param name="words">The title and its line.</param>
+    /// <param name="search">The search of the place's own, instead of the one for everything.</param>
+    internal static Control Around(Shell shell, Control words, Screen? search = null)
     {
         var top = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
         top.Children.Add(words);
         var buttons = Ui.Row(
             0,
-            Ui.Flat(Ui.Icon("Icon.Search", Sizes.BarIcon), () => shell.Navigation.Push(new SearchScreen()), "Search"),
+            Ui.Flat(Ui.Icon("Icon.Search", Sizes.BarIcon), () => shell.Navigation.Push(search ?? new SearchScreen()), search is null ? "Search" : "Search the wiki"),
             Ui.Flat(Ui.Icon("Icon.Settings", Sizes.BarIcon), () => shell.Navigation.Push(new SettingsScreen()), "Settings"));
         buttons.VerticalAlignment = VerticalAlignment.Top;
         buttons.Margin = new Thickness(0, Sizes.SmallGap, Sizes.SmallGap, 0);
