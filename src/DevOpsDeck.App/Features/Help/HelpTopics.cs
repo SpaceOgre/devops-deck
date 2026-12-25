@@ -70,7 +70,7 @@ public static class HelpTopics
             "Describing your team's merge queue in the profile: its status, what its texts mean, and what the app then shows.",
             "merge-queue.md"),
         new(SentAtOnceId, "Sent at once, and Undo",
-            "The small actions sent without a dialog (likes, threads, assign, state, priority), their Undo and what it cannot take back.",
+            "The small actions sent without a dialog (likes, threads, flags, tags, assign, state, moves, priority), their Undo and what it cannot take back.",
             "sent-at-once.md"),
         new(OpenInEditorId, "Open files in your editor",
             "Linking a repository to your clone, opening a pull request's files at the right line, and choosing what opens them.",
