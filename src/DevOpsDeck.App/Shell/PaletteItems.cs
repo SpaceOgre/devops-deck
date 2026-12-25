@@ -144,6 +144,16 @@ public sealed class PaletteItems
                 cancellationToken);
     }
 
+    /// <summary>
+    /// Whether Enter waits for the read of <paramref name="result"/>: a typed number may be another project's than the one
+    /// shown, which only its read tells.
+    /// </summary>
+    public bool WaitsForRead(PaletteItemResult result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        return result is { IsItem: true, IsLoading: true, Address: null } && _context.Services.Connection.Projects.Count > 1;
+    }
+
     /// <summary>What a failed read shows, quietly: <c>Not found</c>, <c>No access</c>, else <c>Could not load: …</c>.</summary>
     public static string Unavailable(Exception error) => error switch
     {

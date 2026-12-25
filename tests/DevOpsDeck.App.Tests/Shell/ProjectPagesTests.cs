@@ -154,6 +154,21 @@ public class ProjectPagesTests
     }
 
     [Test]
+    public async Task The_project_shown_is_remembered_through_a_start_that_cannot_read_the_token()
+    {
+        using var app = new CopiedProjects();
+        using var test = TestServices.Over(new RouteHandler());
+        test.Services.Settings.Save(app.Test.Services.Settings.Current with { ShownProject = ProjectCopies.Id(2) });
+        await Assert.That(test.Services.Connection.LoadSaved()).IsFalse();
+        Shell(test).Start();
+        await Assert.That(test.Services.Settings.Current.ShownProject).IsEqualTo(ProjectCopies.Id(2));
+
+        // Disconnect forgets it.
+        await test.Services.Connection.DisconnectAsync();
+        await Assert.That(test.Services.Settings.Current.ShownProject).IsNull();
+    }
+
+    [Test]
     [Arguments(false)]
     [Arguments(true)]
     public async Task Another_first_project_does_not_change_the_one_shown(bool isChosen)

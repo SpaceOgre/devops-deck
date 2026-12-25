@@ -201,7 +201,7 @@ public sealed partial class SidePaneViewModel : ObservableObject, ISidePane, IPa
     /// item in the main area, and the side pane's keys.
     /// </summary>
     public PaneKeyMap KeyMap() => Main.Active is { } main
-        ? new(main.Tab.Name, main.Keys, _kinds) { Side = Keys, SideHidden = Panes.IsSideHidden, BackTo = Main.BackText, ProjectChoices = ProjectChoices }
+        ? new(main.Tab.Name, main.Keys, _kinds) { Side = Keys, SideHidden = Panes.IsSideHidden, BackTo = Main.BackText, ProjectChoices = ProjectChoices, IsExpanded = Panes.IsExpanded }
         : new(_page()?.SubjectName, null, [])
         {
             Side = Keys,
@@ -210,6 +210,7 @@ public sealed partial class SidePaneViewModel : ObservableObject, ISidePane, IPa
             NoList = _page() is { HasList: false },
             ViewCount = _page()?.Views?.Tabs.Count ?? 0,
             ProjectChoices = ProjectChoices,
+            IsExpanded = Panes.IsExpanded,
         };
 
     /// <summary>The shown page's views: Ctrl+1 to Ctrl+3 choose them from the side pane too.</summary>

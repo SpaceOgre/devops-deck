@@ -27,6 +27,9 @@ public sealed partial class PaletteViewModel : ObservableObject, IDisposable
     private CancellationTokenSource? _reading;
     private string _recognised = string.Empty;
     private PaletteSearchRun? _search;
+
+    // The result Enter was pressed on before its read answered: opened by the answer, unless the reading stopped.
+    private PaletteItemResult? _opensWhenRead;
     // The search's rows by their command, so a row keeps its identity (and its container) as groups answer.
     private readonly Dictionary<PaletteCommand, PaletteEntry> _found = new(ReferenceEqualityComparer.Instance);
 
@@ -120,6 +123,7 @@ public sealed partial class PaletteViewModel : ObservableObject, IDisposable
     /// <summary>Moves the selection by <paramref name="delta"/> rows, wrapping round at either end.</summary>
     public void MoveSelection(int delta)
     {
+        _opensWhenRead = null;
         if (Rows.Count == 0)
         {
             return;
@@ -287,7 +291,7 @@ public sealed partial class PaletteViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(Level));
     }
 
-    /// <summary>Opens an item result (a click, Enter; <paramref name="inBrowser"/>: Ctrl+click, Shift+Enter); false when it cannot be opened.</summary>
+    /// <summary>Opens an item result (a click, Enter; <paramref name="inBrowser"/>: Ctrl+click, Shift+Enter); false when it cannot be opened. A typed number whose project is not known yet opens when its read answers (<see cref="PaletteItems.WaitsForRead"/>).</summary>
     public bool Open(PaletteItemResult result, bool inBrowser)
     {
         ArgumentNullException.ThrowIfNull(result);
@@ -295,6 +299,13 @@ public sealed partial class PaletteViewModel : ObservableObject, IDisposable
         if (!opens || Lookup is null)
         {
             return false;
+        }
+
+        if (!inBrowser && Lookup.WaitsForRead(result))
+        {
+            _opensWhenRead = result;
+            result.ShowWaiting();
+            return true;
         }
 
         Close();
@@ -544,6 +555,31 @@ public sealed partial class PaletteViewModel : ObservableObject, IDisposable
 
         _read[asked] = show;
         show(result);
+        DropDoubles(result);
+        if (ReferenceEquals(result, _opensWhenRead))
+        {
+            Open(result, inBrowser: false);
+        }
+    }
+
+    // Its read may say that it is another project's, whose item stands among the recent ones: not listed twice.
+    private void DropDoubles(PaletteItemResult result)
+    {
+        foreach (var entry in Rows.OfType<PaletteEntry>().Where(e => e.Command.Item is { } item && item == result.Ref).ToList())
+        {
+            var at = Rows.IndexOf(entry);
+            Rows.RemoveAt(at);
+            Items.Remove(entry.Command);
+            if (Rows[at - 1] is PaletteHeading && (at == Rows.Count || Rows[at] is PaletteHeading))
+            {
+                Rows.RemoveAt(at - 1);
+            }
+
+            if (ReferenceEquals(Current, entry) || Current is null)
+            {
+                Current = result;
+            }
+        }
     }
 
     /// <summary>Stops a read in progress (the window owns the palette for its whole life; tests dispose it).</summary>
@@ -555,6 +591,7 @@ public sealed partial class PaletteViewModel : ObservableObject, IDisposable
 
     private void StopReading()
     {
+        _opensWhenRead = null;
         _reading?.Cancel();
         _reading?.Dispose();
         _reading = null;

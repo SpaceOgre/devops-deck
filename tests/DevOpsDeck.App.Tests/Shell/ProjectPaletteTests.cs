@@ -71,6 +71,115 @@ public class ProjectPaletteTests
     }
 
     [Test]
+    public async Task Enter_on_a_typed_number_waits_for_its_read_which_tells_the_project()
+    {
+        using var two = new TwoProjects();
+        using var test = two.Services(defaultIsSecond: true);
+        var shell = Shell(test);
+        two.SecondCapture.Status = (_, uri) => uri.Contains("pullrequests/4821", StringComparison.Ordinal) ? HttpStatusCode.NotFound : null;
+        shell.Start("sprints");
+        await shell.WhenIdleAsync();
+        var palette = shell.Palette;
+
+        // What is pressed before the answer opens nothing once the text is another, the selection moved or the palette is closed.
+        foreach (var (how, leave) in new (string, Action)[]
+        {
+            ("another text", () => palette.Filter = "sprints"),
+            ("another row", () => palette.MoveSelection(1)),
+            ("closed", palette.Close),
+        })
+        {
+            var held = await EnterAsync();
+            leave();
+            held.SetResult();
+            await palette.ResultsLoaded;
+            await shell.WhenIdleAsync();
+            await Assert.That(shell.SidePane.Tabs.Count).IsEqualTo(0).Because(how);
+            await Assert.That(palette.IsOpen).IsEqualTo(how != "closed").Because(how);
+        }
+
+        var answer = await EnterAsync();
+        answer.SetResult();
+        await palette.ResultsLoaded;
+        await Assert.That(palette.IsOpen).IsFalse();
+        await Assert.That(shell.SidePane.Tabs.Single().Tab.Connection!.Project).IsEqualTo("Sample Project");
+        await shell.WhenIdleAsync();
+
+        // Enter, its read on its way and not answered.
+        async Task<TaskCompletionSource> EnterAsync()
+        {
+            var hold = new TaskCompletionSource();
+            var asked = new TaskCompletionSource();
+            two.SecondCapture.Hold = uri =>
+            {
+                if (!uri.Contains("pullrequests/4821", StringComparison.Ordinal))
+                {
+                    return Task.CompletedTask;
+                }
+
+                asked.TrySetResult();
+                return hold.Task;
+            };
+            shell.OpenPalette();
+            palette.Filter = "!4821";
+            test.Time.Advance(PaletteItems.Debounce);
+            await asked.Task.WaitAsync(TimeSpan.FromSeconds(20));
+            palette.RunSelected();
+            await Assert.That((palette.IsOpen, palette.Results.Single().Note)).IsEqualTo((true, "Opens once it is read"));
+            await Assert.That(shell.SidePane.Tabs.Count).IsEqualTo(0);
+            return hold;
+        }
+    }
+
+    [Test]
+    public async Task Enter_waits_for_nothing_with_one_project_or_an_address()
+    {
+        foreach (var (count, text) in new[] { (1, "!4821"), (2, "https://dev.azure.com/fabrikam-sample/Sample%20Project/_git/orders-api/pullrequest/4821") })
+        {
+            using var app = new CopiedProjects(count);
+            app.Shell.Start("sprints");
+            await app.SettleAsync();
+            app.Shell.OpenPalette();
+            app.Shell.Palette.Filter = text;
+            app.Shell.Palette.RunSelected();
+            await Assert.That(app.Shell.Palette.IsOpen).IsFalse().Because(text);
+            await Assert.That(app.Shell.SidePane.Tabs.Count).IsEqualTo(1).Because(text);
+            await app.SettleAsync();
+        }
+    }
+
+    [Test]
+    public async Task A_number_found_in_another_project_does_not_stand_among_the_recent_ones_too()
+    {
+        using var two = new TwoProjects();
+        using var test = two.Services(defaultIsSecond: true);
+        var shell = Shell(test);
+        two.SecondCapture.Status = (_, uri) => uri.Contains("pullrequests/4821", StringComparison.Ordinal) ? HttpStatusCode.NotFound : null;
+        shell.Start("sprints");
+        var item = test.Services.Connection.Projects[1].Item("pullrequest", "4821");
+        shell.OpenBeside(item);
+        await shell.WhenIdleAsync();
+
+        shell.SidePane.CloseActive();
+        shell.OpenPalette();
+        shell.Palette.Filter = "!4821";
+        await Assert.That(Recent()).IsEqualTo(1);
+        test.Time.Advance(PaletteItems.Debounce);
+        await shell.Palette.ResultsLoaded;
+
+        await Assert.That(shell.Palette.Results.Single().Ref).IsEqualTo(item);
+        await Assert.That(Recent()).IsEqualTo(0);
+        await Assert.That(shell.Palette.Items.Any(c => c.Item == item)).IsFalse();
+        await Assert.That(shell.Palette.Current).IsSameReferenceAs(shell.Palette.Results[0]);
+
+        // No heading is left without a row.
+        var rows = shell.Palette.Rows;
+        await Assert.That(rows.Where((r, i) => r is PaletteHeading && (i + 1 == rows.Count || rows[i + 1] is PaletteHeading))).IsEmpty();
+
+        int Recent() => shell.Palette.Rows.OfType<PaletteEntry>().Count(e => e.Command.Item == item);
+    }
+
+    [Test]
     public async Task With_one_project_a_row_names_none()
     {
         using var app = new CopiedProjects(1);

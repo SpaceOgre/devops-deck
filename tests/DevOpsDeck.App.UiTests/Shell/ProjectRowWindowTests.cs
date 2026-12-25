@@ -18,6 +18,8 @@ namespace DevOpsDeck.App.UiTests.Shell;
 /// <summary>The row that chooses the project, in the real window: in the same place on every page, by key and by click.</summary>
 public class ProjectRowWindowTests
 {
+    private static readonly string[] _toFullPage = ["view:all", "select-pull-request:4821", "open-file:/src/Export/RetryBudget.cs", "full-page-diff"];
+
     private static readonly string[] _pages = ["home", "sprints", "releases", "deployments", "mergequeue", "pipelines", "pullrequests", "wiki"];
 
     [Test]
@@ -143,6 +145,28 @@ public class ProjectRowWindowTests
                 if (shell.Panes.Notice?.StartsWith("Alt+2 chooses the page's project, and ", StringComparison.Ordinal) != true)
                 {
                     found.Add($"over an item: {shell.Panes.Notice ?? "not a word"}");
+                }
+
+                // Nor under a full-page diff.
+                shell.NavigateTo("pullrequests");
+                foreach (var action in _toFullPage)
+                {
+                    await Layouts.UntilAsync(window, () => shell.StartAction(action), action);
+                    await shell.WhenIdleAsync();
+                    await Layouts.SettleAsync(window);
+                }
+
+                if (!shell.Panes.IsExpanded)
+                {
+                    found.Add("no full-page diff");
+                }
+
+                Keys.Press(window, Key.D2, RawInputModifiers.Alt);
+                await Layouts.SettleAsync(window);
+                Expect(found, "under a full-page diff", shell, "pullrequests", "Copy 2");
+                if (shell.Panes.Notice?.Contains("a diff has the full page", StringComparison.Ordinal) != true)
+                {
+                    found.Add($"under a full-page diff: {shell.Panes.Notice ?? "not a word"}");
                 }
             }
             finally

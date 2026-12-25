@@ -148,6 +148,9 @@ public sealed partial class PaletteItemResult : ObservableObject
         IsUnavailable = false;
     }
 
+    /// <summary>Enter was pressed before it was read: it opens once its project is known.</summary>
+    internal void ShowWaiting() => Note = "Opens once it is read";
+
     /// <summary>Shows why the item could not be read (<c>Not found</c>, <c>No access</c>), quietly.</summary>
     internal void ShowUnavailable(string note)
     {

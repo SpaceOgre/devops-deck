@@ -30,12 +30,18 @@ public sealed class ShownProject
 
     /// <summary>
     /// The projects are others than before. The one shown stays, by its own id, also when another is the first now. One that is
-    /// gone is forgotten: else it would show by itself when it is added again. With one project nothing is kept.
+    /// gone is forgotten: else it would show by itself when it is added again. With one project nothing is kept. A saved
+    /// connection that could not be loaded (its token cannot be read) says nothing about its projects, so the choice waits for it.
     /// </summary>
     public void Follow()
     {
         var chosen = _settings.Current.ShownProject;
         var projects = _connections.Projects;
+        if (projects.Count == 0 && _settings.Current.Connection is not null)
+        {
+            return;
+        }
+
         bool IsHere(Guid? id) => projects.Any(p => p.ProjectId == id);
         var kept = projects.Count < 2 ? null : IsHere(chosen) ? chosen : IsHere(_last) ? _last : null;
         if (kept != chosen)
