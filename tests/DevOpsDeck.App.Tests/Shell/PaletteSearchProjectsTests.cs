@@ -66,6 +66,12 @@ public class PaletteSearchProjectsTests
                     await app.SettleAsync();
                 }
             }
+
+            await SearchAsync(app.Shell, "invoice");
+            var all = app.Shell.Palette.Rows.OfType<PaletteEntry>().First(e => e.Label.StartsWith("All ", StringComparison.Ordinal) && e.Detail == project.Project);
+            app.Shell.Palette.Current = all;
+            app.Shell.Palette.RunSelected();
+            await Assert.That(app.Test.Launcher.Opened[^1].AbsoluteUri).StartsWith($"https://dev.azure.com/fabrikam-sample/{Uri.EscapeDataString(project.Project)}/");
         }
     }
 
