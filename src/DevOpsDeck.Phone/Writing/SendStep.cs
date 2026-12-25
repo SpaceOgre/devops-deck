@@ -98,6 +98,12 @@ internal sealed class SendStep
         _approvals = new ApprovalsClient(_http);
     }
 
+    /// <summary>
+    /// Told how each write that was offered ended, as the person is told: its line in <see cref="PhoneWrites"/> and the outcome.
+    /// Not told of one that stopped at what is read before it.
+    /// </summary>
+    internal Action<PhoneWrite, SendOutcome>? Ended { get; set; }
+
     /// <summary>A write is on its way: no other goes beside it.</summary>
     internal bool IsBusy { get; private set; }
 
@@ -184,11 +190,13 @@ internal sealed class SendStep
             Json(body, AdoJsonContext.Default.IReadOnlyListApprovalUpdateParameters),
             async () => updated = (await _approvals.UpdateAsync(_project, body)).FirstOrDefault(a => a.Id == id),
             "Nothing was answered.",
-            AnswerResultOf);
+            AnswerResultOf,
+            // A yes that does not show this answer in this approval says nothing.
+            yes => yes.Outcome == SendOutcome.Sent && (updated is null || !Has(updated, status, me)) ? new SendResult(SendOutcome.MayHaveBeenSent) : yes);
         return result switch
         {
             null => new SendIsBusy(),
-            { Outcome: SendOutcome.Sent } when updated is null || !Has(updated, status, me) => new ApprovalSent(new SendResult(SendOutcome.MayHaveBeenSent)),
+            { Outcome: SendOutcome.MayHaveBeenSent } => new ApprovalSent(result),
             { Outcome: SendOutcome.Refused } => new ApprovalSent(result with { Text = $"{WriteScopes.ApprovalRefused} You can answer it in the browser." }),
             _ => new ApprovalSent(result, updated),
         };
@@ -201,7 +209,42 @@ internal sealed class SendStep
 
     private static byte[] Json<T>(T body, JsonTypeInfo<T> type) => JsonSerializer.SerializeToUtf8Bytes(body, type);
 
-    private async Task<SendResult?> SendAsync(string method, Uri to, byte[] body, Func<Task> write, string unsentWords, Func<AdoApiException, SendResult> resultOf)
+    // finalOf: what the answer means where a yes alone does not say it.
+    private async Task<SendResult?> SendAsync(string method, Uri to, byte[] body, Func<Task> write, string unsentWords,
+        Func<AdoApiException, SendResult> resultOf, Func<SendResult, SendResult>? finalOf = null)
+    {
+        var isUnsent = false;
+        var result = await SendOnceAsync(method, to, body, Watched, unsentWords, resultOf);
+        if (result is null)
+        {
+            return null;
+        }
+
+        result = finalOf?.Invoke(result) ?? result;
+
+        // A no to the read before the write says nothing about what the token may write.
+        if (!isUnsent && PhoneWrites.Find(_http.Organization, _project, method, to, body) is { } line)
+        {
+            Ended?.Invoke(line, result.Outcome);
+        }
+
+        return result;
+
+        async Task Watched()
+        {
+            try
+            {
+                await write();
+            }
+            catch (AdoApiException ex)
+            {
+                isUnsent = ex.NothingWasSent;
+                throw;
+            }
+        }
+    }
+
+    private async Task<SendResult?> SendOnceAsync(string method, Uri to, byte[] body, Func<Task> write, string unsentWords, Func<AdoApiException, SendResult> resultOf)
     {
         if (IsBusy)
         {

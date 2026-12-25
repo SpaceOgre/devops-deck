@@ -58,6 +58,8 @@ internal sealed class SettingsView : ScreenView
             Part("links", [LinkSetup.Under(links), LinkSetup.Button(links)], () => new LinksBlock(_shell, links)),
             Part("connection heading", [], () => Ui.Section("Connection")),
             Part("connection", [], Connection),
+            Part("check", [_app.Checking.Row], () => Ui.Setting(
+                "Check the token", _app.Checking.Row, Ui.Icon("Icon.ChevronRight", Sizes.SmallIcon, "Text.Muted"), $"Check the token, {_app.Checking.Row}", () => _ = _app.CheckTokenAsync())),
             Part("token", [], () => Ui.Setting("New token", "the old one stops being used", Ui.Icon("Icon.ChevronRight", Sizes.SmallIcon, "Text.Muted"), "New token", _app.PasteNewToken)),
             Part("writing", [], () => Ui.Setting(
                 "To comment, change a status or approve", $"optional: {WriteScopes.WorkItems}, for comments on pull requests {WriteScopes.Threads}, and to approve or reject deployments {WriteScopes.Approvals} on the token. {WriteScopes.NotSeen}", null, "To comment, change a status or approve", null)),
