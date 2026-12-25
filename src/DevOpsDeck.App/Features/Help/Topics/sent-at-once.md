@@ -1,4 +1,4 @@
-Most actions open a dialog that says what will happen in Azure DevOps and wait for Confirm. To see the exact request (method, address and content) in every such dialog, turn on **Show technical details** in [Settings › General](place:settings-general), or use the palette. A few small ones, each undone in one step by you, are **sent at once**: the notice at the bottom of the window says what was done and has **Undo**.
+Most actions open a dialog that says what will happen in Azure DevOps, and wait for you to confirm. To see the exact request (method, address and content) in every such dialog, turn on **Show technical details** in [Settings › General](place:settings-general), or use the palette. A few small ones, each undone in one step by you, are **sent at once**: the notice at the bottom of the window says what was done and has **Undo**.
 
 ## Which actions
 
@@ -8,7 +8,7 @@ Most actions open a dialog that says what will happen in Azure DevOps and wait f
 | Resolve a thread | E | sets the status it had (active or pending) |
 | Reactivate a thread | Shift+E | sets the resolved status it had (resolved, won't fix, closed or by design) |
 | Assign a work item to me | M | gives it back to whoever had it, or leaves it unassigned |
-| Move a work item to a state | T, the "Move to" buttons | moves it back to the state it had |
+| Move a work item to a state | T, the **Next:** button and the state button's menu | moves it back to the state it had |
 | Move a story to a sprint or the backlog, when no open task or bug goes with it | S, "Move to sprint…" | moves it back to where it was |
 | Move an item up or down a level of the backlog or a sprint (Sprints page, Backlog tab) | Alt+Up, Alt+Down, Alt+Home, Alt+End, or drag | puts it back between the items it was between |
 | Make priority, Remove priority (Merge queue page) | none | removes or adds the priority label again |

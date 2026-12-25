@@ -1,7 +1,8 @@
 ## Link a folder
 
 The first time you open a file, the app asks where your clone of the repository is. Type the folder, press **Choose...**,
-or press **Find clones...** and name a folder to look in. The app checks that the folder is a clone of that repository.
+or press **Find clones...** and name a folder to look in. The app checks that the folder is a clone of that repository. If its remote is another one, or its `.git` cannot be read,
+you can still press **Link it anyway**.
 You can change or remove links in [Settings › Folders and editor](place:settings-folders). Links stay on this computer: they are not part
 of the team profile and are never sent to Azure DevOps.
 

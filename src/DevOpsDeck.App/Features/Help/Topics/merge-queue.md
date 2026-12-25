@@ -6,10 +6,10 @@ With that, the **Merge queue** page appears, and a pull request's row and pane s
 
 Open [Settings › Team profile](place:settings-profile), then **Edit…** at Merge queue.
 
-1. Choose the check that the queue posts. The list has the checks on the pull requests the app has read.
+1. If the profile has no merge queue yet, tick **This project has a merge queue**. Then choose the check that the queue posts. The list has the checks on the pull requests the app has read.
 2. Under **What its texts mean**, add one row for each kind of text. Type the text as the queue posts it, and put in a part where it changes, with the **Part** menu or by typing it.
 3. Choose what the text means: in the queue, not ready yet, not in the queue, or removed from the queue.
-4. Look at **On your pull requests now**: it shows what your own pull requests would say, and which texts no row fits.
+4. Look at **On your pull requests now**: it shows what the pull requests the app has read would say, and which texts no row fits.
 
 The rows are tried from the top, and **the first one that fits decides**. Nothing changes until you press **Apply**.
 
@@ -54,7 +54,7 @@ The form writes this for you. You can also write it with **Edit as JSON**, where
 Only `statusContext` is required.
 
 - `statusContext`: the status the queue posts, as genre and name with a `/` between. The latest one counts.
-- `priorityLabel`: the label that puts a pull request first. It gives you **Make priority** and **Remove priority**.
+- `priorityLabel`: the tag (label) that puts a pull request first. It gives you **Make priority** and **Remove priority** on the Merge queue page.
 - `runTag`: the build tag on the runs the queue starts, so a check can say that a newer run is the queue's.
 - `joinedBy`: `autoComplete` when setting auto-complete on a published pull request is what puts it in the queue. The dialogs of auto-complete then say so. Without it the app says nothing about joining (see below).
 - `joinNote`: a sentence on where or when a pull request joins, shown as you wrote it. It follows what the dialogs of auto-complete say of the queue, so it needs `joinedBy`, and it is left out for a draft.
@@ -78,7 +78,7 @@ A pull request that left or was removed may have been put back since. So while a
 - `place`: the number in line.
 - `suffix`: what follows the number in 1st, 2nd, 3rd. It must be the right one for the number.
 - `priority`: there when the text says that the pull request has priority.
-- `activity`: what the queue is doing with it, which the page shows in its own column.
+- `activity`: what the queue is doing with it, which the page shows on the row.
 
 Looking ahead or behind and referring back to an earlier part are not supported.
 
