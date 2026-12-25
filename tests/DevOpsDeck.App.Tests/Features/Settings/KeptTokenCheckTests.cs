@@ -128,7 +128,7 @@ public class KeptTokenCheckTests
     }
 
     [Test]
-    public async Task Each_line_has_a_word_beside_its_mark_and_approvals_never_get_a_tick()
+    public Task Each_line_has_a_word_beside_its_mark_and_approvals_never_get_a_tick() => OneThread.RunAsync(async () =>
     {
         using var test = Connected();
         using var tab = new TokenTabViewModel(test.Services);
@@ -138,6 +138,9 @@ public class KeptTokenCheckTests
 
         test.Services.Connection.TokenAccess.Track("approve-deployment")!(null);
         await test.Services.Connection.TokenAccess.Saved;
+
+        // What was kept makes the tab read again, which nobody waits for: that read ends before the check.
+        await tab.WhenIdleAsync();
         await tab.CheckCommand.ExecuteAsync(null);
 
         var lines = tab.Abilities.ToDictionary(a => a.Title);
@@ -147,7 +150,7 @@ public class KeptTokenCheckTests
         await Assert.That((tests.Note, tests.IsMissing)).IsEqualTo(("refused", true));
         await Assert.That(tab.HasRefused).IsTrue();
         await Assert.That(tab.Rows.Single(r => r.Name == "Project and Team").IsGood).IsFalse();
-    }
+    });
 
     private static TestServices Connected(RouteHandler? handler = null)
     {

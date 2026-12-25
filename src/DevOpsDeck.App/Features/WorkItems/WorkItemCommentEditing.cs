@@ -18,7 +18,7 @@ public sealed partial class WorkItemCommentEditing(WorkItemDetailViewModel pane,
 
     /// <summary>Whether <paramref name="comment"/> has a pencil: an own one, of an item of this project.</summary>
     public bool Offers(WorkItemCommentSnapshot comment) =>
-        pane.HasSelection && pane.OtherProjectNote is null && EditWorkItemComment.IsMine(comment, lists.Connection.UserId);
+        pane.HasSelection && pane.OtherProjectNote is null && WorkItemCommentText.IsMine(comment, lists.Connection.UserId);
 
     /// <summary>The pane's rows for <paramref name="comments"/>, each with its pencil or without one.</summary>
     internal void ShowRows(IReadOnlyList<WorkItemCommentSnapshot> comments, DateTimeOffset now) => KeyedListDiffer.ApplyRows(
@@ -30,7 +30,7 @@ public sealed partial class WorkItemCommentEditing(WorkItemDetailViewModel pane,
         (row, comment) =>
         {
             row.Update(comment, now);
-            var check = EditWorkItemComment.Check(comment);
+            var check = WorkItemCommentText.Check(comment);
             row.ShowEdit(Offers(comment) ? EditCommand : null, check);
         });
 
@@ -59,7 +59,7 @@ public sealed partial class WorkItemCommentEditing(WorkItemDetailViewModel pane,
 
         var connection = lists.Connection;
         return actions.Editing.Start(
-            Offers(shown) ? EditWorkItemComment.Check(shown) : ActionAvailability.Unavailable(EditRules.NotYours),
+            Offers(shown) ? WorkItemCommentText.Check(shown) : ActionAvailability.Unavailable(EditRules.NotYours),
             new EditOpening(
                 EditWorkItemComment.KeyOf(connection, item.Id, comment),
                 "your comment",
@@ -88,7 +88,7 @@ public sealed partial class WorkItemCommentEditing(WorkItemDetailViewModel pane,
 
     // Whether the comment under a key is there with a pencil that works.
     private bool IsOffered(IEnumerable<WorkItemCommentSnapshot?> comments, ActiveConnection connection, int workItem, string key) =>
-        comments.Any(c => c is not null && EditWorkItemComment.KeyOf(connection, workItem, c.Id) == key && Offers(c) && EditWorkItemComment.Check(c).CanRun);
+        comments.Any(c => c is not null && EditWorkItemComment.KeyOf(connection, workItem, c.Id) == key && Offers(c) && WorkItemCommentText.Check(c).CanRun);
 
     /// <summary>
     /// The discussion of <paramref name="workItem"/> was read again: an open edit hears of its text there, and a text kept of a comment

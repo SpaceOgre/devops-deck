@@ -53,6 +53,10 @@ public sealed record ReadSubject(string What, string Scope)
 
     public static ReadSubject Discussion { get; } = new("the discussion", "Work Items: Read");
 
+    public static ReadSubject WorkItemComment { get; } = new("the comment", "Work Items: Read");
+
+    public static ReadSubject PullRequestComment { get; } = new("the comment", "Code: Read");
+
     public static ReadSubject LinkedPullRequests { get; } = new("the pull requests linked to it", "Code: Read");
 
     public static ReadSubject Search { get; } = new("the search in Azure DevOps", "Work Items: Read")

@@ -31,15 +31,12 @@ public sealed class PhoneRequestsTests
         "CoreClient.ListTeamMembersAsync",
         "GitClient.FindCommitAsync",
         "GitClient.GetBranchAsync",
-        "GitClient.GetCommentAsync",
         "GitClient.GetCommonCommitAsync",
         "GitClient.GetIterationChangesSinceAsync",
         "GitClient.ListAbandonedPullRequestsAsync",
         "GitClient.ListCommitsAsync",
         "GitClient.ListLabelsAsync",
         "TestClient.GetCoverageModulesAsync",
-        "WorkItemsClient.CheckProjectAsync",
-        "WorkItemsClient.GetCommentAsync",
     ];
 
     /// <summary>Members of the client library, of whatever type, that send nothing.</summary>
@@ -62,6 +59,8 @@ public sealed class PhoneRequestsTests
         "AttachmentAddress.OfWorkItem",
         "Build.GetTemplateParameter",
         "BuildClient.DefinitionsText",
+        "GitClient.CommentPath",
+        "GitClient.CommentUpdateBody",
         "GitClient.IsObjectId",
         "GitClient.NewThreadBody",
         "GitClient.ThreadsPath",
@@ -73,6 +72,7 @@ public sealed class PhoneRequestsTests
         "WorkItemsClient.AttachmentQuery",
         "WorkItemsClient.AttachmentsPath",
         "WorkItemsClient.CommentBody",
+        "WorkItemsClient.CommentPath",
         "WorkItemsClient.CommentsPath",
         "WorkItemsClient.StatePatch",
         "WorkItemsClient.WiqlLiteral",
@@ -103,13 +103,15 @@ public sealed class PhoneRequestsTests
         await Assert.That(Writes().Except(called)).IsEmpty();
     }
 
-    /// <summary>A fifth write is a decision, not a line somebody adds.</summary>
+    /// <summary>An eighth write is a decision, not a line somebody adds.</summary>
     [Test]
-    public async Task There_are_exactly_five_writes() =>
+    public async Task There_are_exactly_seven_writes() =>
         await Assert.That(PhoneWrites.All.Select(w => $"{w.Request.Client} {w.Request.Method} {w.Request.Path}?{w.Query} {w.MediaType}")).IsEquivalentTo(
         [
             "WorkItemsClient.AddCommentAsync POST {name}/_apis/wit/workItems/{n}/comments?format=markdown&api-version=7.2-preview.4 application/json",
             "GitClient.CreateThreadAsync POST {name}/_apis/git/repositories/{id}/pullRequests/{n}/threads?api-version=7.1 application/json",
+            "WorkItemsClient.UpdateCommentAsync PATCH {name}/_apis/wit/workItems/{n}/comments/{n}?format=markdown&api-version=7.2-preview.4 application/json",
+            "GitClient.UpdateCommentAsync PATCH {name}/_apis/git/repositories/{id}/pullRequests/{n}/threads/{n}/comments/{n}?api-version=7.1 application/json",
             "WorkItemsClient.UpdateAsync PATCH _apis/wit/workitems/{n}?api-version=7.1 application/json-patch+json",
             "ApprovalsClient.UpdateAsync PATCH {name}/_apis/pipelines/approvals?api-version=7.1 application/json",
             "WorkItemsClient.UploadAttachmentAsync POST {name}/_apis/wit/attachments?fileName={image}&api-version=7.1 application/octet-stream",
@@ -141,13 +143,20 @@ public sealed class PhoneRequestsTests
         await Assert.That(CallersIn(typeof(PhoneRequests).Assembly.Location, steps).Select(c => c.Caller).Distinct()).IsEquivalentTo(["CommentPage"]);
         await Assert.That(CallersIn(typeof(PhoneRequests).Assembly.Location, ["CommentPage.SendAsync"])).IsEmpty();
 
+        // A change of one goes the same way: one class reads and sends it, and only the page's own method starts that.
+        await Assert.That(CallersIn(typeof(PhoneRequests).Assembly.Location, ["SendStep.ChangeOnWorkItemAsync", "SendStep.ChangeOnPullRequestAsync"]).Select(c => c.Caller).Distinct())
+            .IsEquivalentTo(["OwnCommentText"]);
+        await Assert.That(CallersIn(typeof(PhoneRequests).Assembly.Location, ["OwnCommentText.SendAsync"])).IsEquivalentTo([("CommentEdit", "OwnCommentText.SendAsync")]);
+        await Assert.That(CallersIn(typeof(PhoneRequests).Assembly.Location, ["CommentEdit.SaveAsync"])).IsEquivalentTo([("CommentPage", "CommentEdit.SaveAsync")]);
+
         // An image goes in the same tap, before the text, and in no other way.
         await Assert.That(CallersIn(typeof(PhoneRequests).Assembly.Location, ["SendStep.UploadImageAsync"])).IsEquivalentTo([("CommentPage", "SendStep.UploadImageAsync")]);
-        await Assert.That(CallersIn(typeof(PhoneRequests).Assembly.Location, ["CommentPage.UploadImagesAsync"])).IsEquivalentTo([("CommentPage", "CommentPage.UploadImagesAsync")]);
+        await Assert.That(CallersIn(typeof(PhoneRequests).Assembly.Location, ["CommentPage.UploadImagesAsync"]).Distinct()).IsEquivalentTo([("CommentPage", "CommentPage.UploadImagesAsync")]);
 
         // The screen to write on is opened by the screens, never by a link or a start; only a saved stack brings it back.
+        // The way to change a comment stands beside it, for a screen to open.
         var makers = CallersIn(typeof(PhoneRequests).Assembly.Location, ["CommentScreen..ctor"]).Select(c => c.Caller).Distinct();
-        await Assert.That(makers.Except(["CommentScreen", "NavigationJsonContext"])).IsEmpty();
+        await Assert.That(makers.Except(["CommentScreen", "NavigationJsonContext", "OwnComments"])).IsEmpty();
     }
 
     /// <summary>The same for a state: the screens tap and confirm, and the app without screens does neither.</summary>
@@ -199,7 +208,7 @@ public sealed class PhoneRequestsTests
         await Assert.That(PhoneRequests.All.Where(r => r.Method != "GET").Select(r => r.Client).Distinct()).IsEquivalentTo(PhoneRequests.PostsThatRead);
         await Assert.That(PhoneRequests.All.Where(r => r.Method is not ("GET" or "POST"))).IsEmpty();
         await Assert.That(PhoneRequests.All.Where(r => r.Method == "POST").Select(r => r.Path))
-            .IsEquivalentTo(["{name}/_apis/wit/wiql", "_apis/wit/workitemsbatch", "_apis/wit/workitemsbatch", "{name}/_apis/search/workitemsearchresults",
+            .IsEquivalentTo(["{name}/_apis/wit/wiql", "_apis/wit/workitemsbatch", "_apis/wit/workitemsbatch", "_apis/wit/workitemsbatch", "{name}/_apis/search/workitemsearchresults",
                 "{name}/_apis/search/codesearchresults", "{name}/_apis/search/wikisearchresults", "{name}/_apis/git/repositories/{name}/commitsbatch", "{name}/_apis/git/repositories/{name}/commitsbatch",
                 "{name}/_apis/wit/artifacturiquery"]);
     }

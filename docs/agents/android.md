@@ -52,7 +52,7 @@ dotnet build src/DevOpsDeck.Android -c Release -p:PhoneFixtures=true -p:PhoneAbi
   everything seems slow.
 - Settings has two rows in a fixture build only. **Pretend** gives a wrong state on every request from then on
   (`InventedAzureDevOps.Pretends`: no network, an expired token, a missing Code scope, no repositories, no pictures, a search that is refused, a token without the scope for pipelines, for tests or for the wiki, a project without a wiki, a person who may not see it, a person without access to pipelines, no runs, asked to wait, slow, an empty day, a long day with
-  more pull requests than My work shows, a token that only reads, a connection that breaks while something is sent).
+  more pull requests than My work shows, a token that only reads, a connection that breaks while something is sent, a comment that is changed before each save).
   **What is stored of the token** shows the encrypted bytes and searches the app's private files for the plain token. The
   first start is connected already; Disconnect leads to connecting, which takes any text as a token.
 - To look at the app's own files, or to take its Keystore key away, build a fixture build with `-c Debug
@@ -62,12 +62,12 @@ dotnet build src/DevOpsDeck.Android -c Release -p:PhoneFixtures=true -p:PhoneAbi
 
 ## What it may send
 
-Reads that are in a list, and five writes: a comment on a work item, an image for it, a comment on a pull request itself, the state of a work item, and the answer to an approval of mine. The three locks that keep it
+Reads that are in a list, and seven writes: a comment on a work item, an image for it, a comment on a pull request itself, a change of an own comment on either, the state of a work item, and the answer to an approval of mine. The three locks that keep it
 so, the step that sends, and the kept texts: [Writing on the phone](android-writing.md). Read it before you add a request.
 
 ## What a screen reads
 
-Measured on the fixtures. Only what is on the screen is read; nothing in the background.
+Measured on the fixtures. None in the background.
 
 | Screen | Requests | When |
 |---|---|---|
@@ -75,7 +75,7 @@ Measured on the fixtures. Only what is on the screen is read; nothing in the bac
 | Connecting: another project | 2: its teams, and the ones you are in | Chosen |
 | Settings | None | |
 | My work | 2 lists, 3 for each pull request in them, 1 for the sprints, 1 query and 1 or 2 batches of work items, 2 for each work item type not seen before; 1 for who is signed in while that is not known. The fixtures' 7 pull requests and 9 work items: 36. And [what waits and what failed](#what-my-work-has-of-them): 15, then 2 at each refresh | Opened or come back to when what is shown is older than 2 minutes; pulled down |
-| A whole list from My work | None of its own: it shows what My work holds | As My work |
+| A whole list from My work | None | As My work |
 | Pipelines | 1 list (at most 200 runs of the last 7 days), and the stages of the runs that are not known yet. The fixtures' 24 runs: 18. Mine, Everyone, a pipeline: none | As My work |
 | A run | 1 for itself and 1 for its stages, 1 for each stage an approval stopped, and 1 for the numbers of its tests once something of it has started, well or not. 1 more for its stages when it ended between the two answers. A finished one after that: 1, while it did not finish again. **While a stage waits**, 1 for the approvals at every return, and the run again when the approval is gone | As a pull request |
 | An approval of mine | 7 or 8; **with a profile** then Deployments and what is new, up to 60. An answer: 22 before it is sent, and the page after it | As a pull request |
@@ -96,7 +96,8 @@ Measured on the fixtures. Only what is on the screen is read; nothing in the bac
 | The branches | 1 | The chooser is opened, by the same rule |
 | Code from another app's link | 1: the repositories, when they were not read yet or are due; then as a folder | Opened |
 | A file on a branch | 1 (at most 1 MB is read), and the repositories as for a folder. A link to a path is asked for as a folder first, because it does not say which it is: 1 more | As Code |
-| Writing a comment | What its item needs, when that is not there or due. The preview and [typing](android-writing.md#suggesting-while-typing): none, but 1 at the first `@` of a run. [Sending](android-writing.md#the-send-step): the write (on a work item 1 read of its project first; both for each [image](android-writing.md#images)), then the comments: 1 for a work item and the names in its texts, 4 for a pull request | The button |
+| Writing a comment | What its item needs, when due. The preview and [typing](android-writing.md#suggesting-while-typing): 1 at the first `@` of a run, 1 per [picture already there](android-writing.md#images). [Sending](android-writing.md#the-send-step): the write (on a work item 1 read of its project first; both for each [image](android-writing.md#images)), then the comments: 1 for a work item and the names in its texts, 4 for a pull request | The button |
+| [Changing a comment](android-writing.md#changing-an-own-comment) | 1; saving: 2, or 4 with images, and as above | Edit; Save |
 | Changing a state | 1 read of its project and [the change](android-writing.md#the-state-of-a-work-item), then the item: 2 | A state, its question or Undo is tapped |
 | Pictures of people | 1 for each person, once in a run; 3 at a time | When their row is drawn |
 | Pictures in a text | 1 each, only from the organisation's own host; others: a placeholder | When drawn |

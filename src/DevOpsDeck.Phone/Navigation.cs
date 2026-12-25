@@ -94,12 +94,18 @@ public sealed record FileScreen(int PullRequestId, string Path, int? ThreadId = 
 public sealed record WorkItemScreen(int Id, WorkItemTab Tab = WorkItemTab.Overview) : Screen;
 
 /// <summary>
-/// Writing a comment. The text is not part of it: it is kept encrypted, apart (<see cref="Storage.KeptTexts"/>). Only a tap on
+/// Writing a comment, or changing an own one. The text is not part of it: it is kept encrypted, apart (<see cref="Storage.KeptTexts"/>). Only a tap on
 /// the item's own screen opens it, never a link.
 /// </summary>
 /// <param name="On">What it is on.</param>
 /// <param name="Id">Its number.</param>
-public sealed record CommentScreen(CommentOn On, int Id) : Screen;
+/// <param name="Edit">The comment that is changed; null to write a new one.</param>
+public sealed record CommentScreen(CommentOn On, int Id, OwnComment? Edit = null) : Screen;
+
+/// <summary>A comment that the signed-in person wrote.</summary>
+/// <param name="Id">Its number; on a pull request that is its number in its thread.</param>
+/// <param name="Thread">Its thread on a pull request; 0 on a work item, which has none.</param>
+public sealed record OwnComment(int Id, int Thread = 0);
 
 /// <summary>Azure DevOps refused a write: what the token needs for one.</summary>
 public sealed record WriteRefusedSheet : Screen

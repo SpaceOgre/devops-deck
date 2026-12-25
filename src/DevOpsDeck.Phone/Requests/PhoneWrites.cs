@@ -43,6 +43,12 @@ public static partial class PhoneWrites
         new(new("GitClient.CreateThreadAsync", "POST", "{name}/_apis/git/repositories/{id}/pullRequests/{n}/threads", "a comment on a pull request itself"),
             "api-version=7.1", "application/json", new JsonBody(IsPullRequestComment)),
 
+        // An own comment. Neither takes a version: the app reads the comment right before, and sends nothing over another text.
+        new(new("WorkItemsClient.UpdateCommentAsync", "PATCH", "{name}/_apis/wit/workItems/{n}/comments/{n}", "the text of an own comment on a work item"),
+            "format=markdown&api-version=7.2-preview.4", "application/json", new JsonBody(IsWorkItemComment)),
+        new(new("GitClient.UpdateCommentAsync", "PATCH", "{name}/_apis/git/repositories/{id}/pullRequests/{n}/threads/{n}/comments/{n}", "the text of an own comment on a pull request"),
+            "api-version=7.1", "application/json", new JsonBody(IsCommentText)),
+
         // No project is in its address: the client reads which one the work item is in, and sends nothing to another's.
         new(new("WorkItemsClient.UpdateAsync", "PATCH", "_apis/wit/workitems/{n}", "a work item's state, and nothing else of it"),
             "api-version=7.1", AdoHttp.JsonPatchMediaType, new JsonBody(IsStateChange)),
@@ -129,6 +135,9 @@ public static partial class PhoneWrites
         && IsNumber(comments[0].GetProperty("parentCommentId"), 0)
         && IsNumber(comments[0].GetProperty("commentType"), 1)
         && IsText(comments[0].GetProperty("content"));
+
+    // The text and nothing beside it: another property would be a like, a type or a deletion.
+    private static bool IsCommentText(JsonElement body) => Has(body, "content") && IsText(body.GetProperty("content"));
 
     // Two operations: the revision that was shown is still the one there is, and the state. Another one would be another field.
     private static bool IsStateChange(JsonElement body) =>

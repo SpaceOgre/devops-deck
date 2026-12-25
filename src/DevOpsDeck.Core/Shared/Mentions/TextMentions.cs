@@ -81,6 +81,14 @@ public sealed class TextMentions
         return Session.Draft.Text;
     }
 
+    /// <summary>Begins with a text as the box showed it, and the people who stood in it.</summary>
+    public void Restore(string shown, IEnumerable<MentionRange> people)
+    {
+        Session.Suggestions.Close();
+        Session.Draft.Restore(shown, people);
+        Learn();
+    }
+
     /// <summary>
     /// <paramref name="sent"/> takes the place of the text as typing would, so Undo brings back the text before and its people:
     /// <paramref name="type"/> gets what the box is to show and puts it there.

@@ -23,6 +23,9 @@ public sealed partial class CommentPage
     private readonly List<ImageRead> _reads = [];
     private Task _adding = Task.CompletedTask;
 
+    /// <summary>One can be added now: not while there is a question about somebody else's change.</summary>
+    public bool CanAddImage => TakesImages && !IsSending && !Images.TakesNoMore && Edit is null or { WhyNoImage: null };
+
     // It is not to be forgotten now.
     internal bool IsBusy => IsSending || Images.IsAdding;
 
@@ -98,7 +101,9 @@ public sealed partial class CommentPage
         if (!_isClosed)
         {
             RaiseChanged();
+            var reopening = Images.IsAdding ? Task.CompletedTask : EndLeaveAsync();
             await Task.Run(_texts.Flush);
+            await reopening;
         }
     }
 
@@ -116,6 +121,12 @@ public sealed partial class CommentPage
             case ChosenFile file:
                 // The decoder cannot be stopped; what it still makes after a Cancel is dropped.
                 var prepared = await Task.Run(() => PreparePhoto.Run(file.Name, file.Content, [], makeSmaller), read.CalledOff).WaitAsync(read.CalledOff);
+                if (Edit is not null && await Edit.WhyNoImageAsync(read.CalledOff) is { } reason)
+                {
+                    Refuse(reason);
+                    break;
+                }
+
                 await TakeAsync(prepared, file.Name, read.CalledOff);
                 break;
         }
@@ -152,6 +163,14 @@ public sealed partial class CommentPage
             {
                 // Before anything else can call it off: both are on this thread.
                 calledOff.ThrowIfCancellationRequested();
+                if (Edit?.WhyNoImage is { } reason)
+                {
+                    // Only now: the texts of before were read late.
+                    Refuse(reason);
+                    Dropped = DropAsync(storing, added.Id);
+                    return;
+                }
+
                 Put(added.Id, ready, fileName);
             }
             else
@@ -196,7 +215,7 @@ public sealed partial class CommentPage
     public void RemoveImage(CommentImage image)
     {
         ArgumentNullException.ThrowIfNull(image);
-        if (IsSending || !Images.All.Any(i => i.Kept.Id == image.Kept.Id))
+        if (IsSending || Edit is { CanType: false } || !Images.All.Any(i => i.Kept.Id == image.Kept.Id))
         {
             return;
         }
@@ -228,14 +247,14 @@ public sealed partial class CommentPage
             // First on the phone, as the text itself: an app that is stopped now does not take it for one that was not sent.
             var before = image.Kept.Upload;
             Images.Set(image.Kept.Id, new UploadUnclear(), isUploading: true);
-            _texts.Keep(_item, Now(wasUnsure));
+            KeepNow(wasUnsure);
             RaiseChanged();
             if (!await Task.Run(_texts.Flush))
             {
                 Images.Set(image.Kept.Id, before);
                 if (_texts.Find(_item) is not null)
                 {
-                    _texts.Keep(_item, Now(wasUnsure));
+                    KeepNow(wasUnsure);
                 }
 
                 return NotStored();
@@ -248,7 +267,7 @@ public sealed partial class CommentPage
                 return new SendResult(SendOutcome.NotSent, "The phone was disconnected meanwhile, so nothing more was sent.");
             }
 
-            _texts.Keep(_item, Now(wasUnsure));
+            KeepNow(wasUnsure);
             if (problem is not null)
             {
                 return problem;

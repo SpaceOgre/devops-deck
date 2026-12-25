@@ -51,7 +51,7 @@ public sealed partial class PullRequestEditing
 
     /// <summary>Whether <paramref name="comment"/> of the pull request shown has a pencil.</summary>
     public bool CanEdit(ThreadComment comment) =>
-        _pane.Selected?.Snapshot is { } pr && PullRequestRules.Closed(pr) is null && EditPullRequestComment.IsMine(comment, _lists.Connection.UserId);
+        _pane.Selected?.Snapshot is { } pr && PullRequestRules.Closed(pr) is null && PullRequestTexts.IsMine(comment, _lists.Connection.UserId);
 
     /// <summary>What applies to the pull request changed.</summary>
     internal void Refresh() => _bound.Refresh();
@@ -143,7 +143,7 @@ public sealed partial class PullRequestEditing
         row.Snapshot is { } pr && PullRequestRules.Closed(pr) is null
         && (key == EditPullRequestDescription.KeyOf(connection, pr.Id)
             || row.Threads is not { } threads // not read again yet
-            || threads.Any(t => t.Comments.Any(c => EditPullRequestComment.KeyOf(connection, pr.Id, t.Id, c.Id) == key && EditPullRequestComment.IsMine(c, connection.UserId))));
+            || threads.Any(t => t.Comments.Any(c => EditPullRequestComment.KeyOf(connection, pr.Id, t.Id, c.Id) == key && PullRequestTexts.IsMine(c, connection.UserId))));
 
     /// <summary>
     /// The threads (and the list's row) were read again: an open edit hears of its text there, and a text kept of one that is gone is

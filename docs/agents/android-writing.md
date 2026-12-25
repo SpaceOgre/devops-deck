@@ -1,7 +1,7 @@
 # Writing on the phone
 
-What may leave the phone app, and how it sends the five things it writes: a comment on a work item and an image for it, a comment on a pull
-request itself, the state of a work item, and the answer to an approval that waits for me. Read [android.md](android.md) first. The desktop's way is [actions.md](actions.md): its pipeline is not on the phone, and
+What may leave the phone app, and how it sends the seven things it writes: a comment on a work item and an image for it, a comment on a pull
+request itself, a change of an own comment on either, the state of a work item, and the answer to an approval that waits for me. Read [android.md](android.md) first. The desktop's way is [actions.md](actions.md): its pipeline is not on the phone, and
 this step takes its place there.
 
 ## What leaves the phone
@@ -17,15 +17,15 @@ Three locks, each enough alone:
    `DevOpsDeck.Core` name, of every type in it, and compares: a new call without a line fails, and so does any line that is
    not a GET, or not a POST in `PhoneRequests.PostsThatRead` (WIQL, the two batch reads, the searches for work items and for code, and a version's
    commits and the work items linked to them: their question does not fit in an address). Its `_notRequests` are the methods that send nothing.
-   **`PhoneWrites.All` is the list of writes**, apart: five lines, each with its method, path, whole query, form and what its body may
-   say. The same tests fail for a sixth line, for a write that is called and has no line, and for a write or its permit
+   **`PhoneWrites.All` is the list of writes**, apart: seven lines, each with its method, path, whole query, form and what its body may
+   say. The same tests fail for an eighth line, for a write that is called and has no line, and for a write or its permit
    named anywhere but in `SendStep`.
 3. **Nothing else leaves the phone.** `RequestGuard` is the outermost part of the only `HttpClient`. A request that is
    not in the list of reads, by host, method and path, or that has a header naming another method, is refused before it is sent. On
    the search host only the listed searches of the connected project pass, with the desktop's own check (`IsSearch`).
    **A write passes only when both hold**: it is one of `PhoneWrites.All`, in the connected project, with exactly that query and
    a body that says that and nothing more (a file, a line or an answer to a comment is another property, so refused; a change of an item is the test of `/rev`
-   and `/fields/System.State`, those two and in that order, so no other field and none without the test; an answer is an array with one approval, `approved` or `rejected`, and a comment or none, so never two approvals, another state or `reassignTo`; an image is [the one body that is not JSON](#images)); and
+   and `/fields/System.State`, those two and in that order, so no other field and none without the test; an answer is an array with one approval, `approved` or `rejected`, and a comment or none, so never two approvals, another state or `reassignTo`; a change of a comment is its text alone, by the id of the comment; an image is [the one body that is not JSON](#images)); and
    `SendStep` has just allowed exactly this method, address and body (`WritePermit`). A permit is for one try: any write that is
    tried uses it up, also a refused one; a GET is none, and takes nothing from it. A client that only checks a token has no permit at all.
    The address of a change of an item has no project, as Azure DevOps wants it: the client reads which one the item is in first (`WorkItemsClient.UpdateAsync`), and sends nothing to another's.
@@ -152,11 +152,34 @@ second version of one here. One for others stays in the browser, as does everyth
 - **Who is told**: the line under the box names everybody whom the text that is sent mentions (`MarkdownMentions.FindPeople`), pasted ones too; one whose
   name is not known is "a person the app does not know". It stands before "Send again" too.
 - **`CommentScreen`** holds what the comment is on, never the text. The box stays where it is under a preview, so its cursor and place stay.
-- **The preview** is the app's `MarkdownView` with [its rules](markdown.md#markdown) and **asks for nothing**: a picture is [from the phone](#images) or a place, and a person or
+- **The preview** is the app's `MarkdownView` with [its rules](markdown.md#markdown) and **asks for nothing** but the pictures a changed comment had: any other is [from the phone](#images) or a place, and a person or
   item has a name only when the item's page knew it already.
 - **The keyboard** is asked to learn nothing (`Ui.Prose`; Android's "no personalised learning"), as in the
   search: a comment has names and plans of work in it, which must not come back as a suggestion in another app. It may still
   suggest words and begin sentences with a capital, which the search does not: this is prose. A keyboard can ignore the request.
+
+## Changing an own comment
+
+**Edit** on an own comment opens the same screen with its text. Everything above holds, and the rules of
+[the desktop's edit](pull-request-threads.md) are shared, not copied: `EditRules`, `PullRequestTexts` and `WorkItemCommentText` in Core. What is the phone's own:
+
+- **Which** (`OwnComments`): the signed-in person's, by id and never by a name, on a work item of this project, or on an open pull request itself. One at a line of a file is not
+  changed here, as none is written here. One that is not Markdown says so, with "Open in the browser". Deleting is not part of it, nor is a pull request's description.
+- **Read by itself before there is a text to change** (`OwnCommentText`), as a list may cut it, and only once it is known who is signed in: a screen that a start brings back is the first to ask.
+- **Saving** (`CommentEdit.SaveAsync`) is one tap: the text is stored, then the item's project (or that the pull request is still open) is read, then the comment, last, then the one request. With images the
+  two reads come before the first upload too. When the comment says something else than the text the person saw, **nothing is sent**. The moment between that read and the request stays ([quirks.md](quirks.md)).
+- **Somebody was faster** (`EditOvertaken`): both texts are there. "Use theirs" puts the other in the box and keeps the person's own beneath, to bring back until it is saved; "Replace theirs with mine" keeps
+  the own one in the box. Neither sends: Save is a tap of its own and reads again. A choice counts only while its screen is open. Android's back goes from the other text to the box.
+- **White space at the very end** is no change (`EditRules.SaysTheSame`): it alone cannot be saved, and the own text without it is there, not somebody else's.
+- **No clear answer**: the comment is read once. It says what was sent: saved. It says the old text: that is said, and only a tap sends again. An answer with another text than was sent is said too.
+  After such a try nothing says that "nothing was saved": the earlier one may have arrived.
+- **To give up what was typed**: "Remove my text" is the last on the screen whenever a text is kept (`CommentEdit.HasOwn`), also when nothing can be saved, and asks first. It sends nothing.
+- **An image waits for the comment** (`CommentEdit.WhyNoImageAsync`): it can be ready before the comment was read, as after a start under the picker. It comes into the text that was read, or is refused with
+  the reason when that cannot be read or changed, or is asked about. A screen that is closed before the read drops it.
+- **The kept text** is one of its own for each comment (`KeptFor.Edit`), with the text it was written from (`KeptEdit.From`), so another text there is asked about after a restart too. A begun change says "Go on editing";
+  one whose comment is not in the list, or whose item is closed, has a line over the comment field (`OwnComments.NotInSight`).
+- **Who is told**: only people who are new in the text, and "may be". Not known is whether Azure DevOps tells anybody.
+- The states are the union `EditStage`; the screen's part is `CommentView.Edit.cs`. Pretend `CommentOvertaken` changes the comment right before each save.
 
 ## Suggesting while typing
 
@@ -199,7 +222,8 @@ A comment on a **work item** can have images; one on a pull request stays text, 
 - **It leaves the list** by its own cross or with the comment, never because the text is empty: a text without words keeps its images, and each says that it is not in the text.
 - **The text** gets `![name](name.png)` on a line of its own at the cursor. The picker gives a photo's number for its name, so it is called `image-1`. Its row says its size and what becomes of it, and its cross takes both out. An undo of a keyboard brings back
   the line only, and then the screen says that no picture shows there.
-- **The preview** shows it from the phone (`CommentPictures`); any other picture is a place, and nothing is asked for.
+- **The preview** shows it from the phone (`CommentPictures`); any other picture is a place, and nothing is asked for. The one exception are the pictures
+  that a comment had when it was read to be changed: they are read as in the discussion, from the organisation's own host only. An address that was typed or pasted stays a place.
 - **Sending** (`CommentPage.UploadImagesAsync`): one tap sends the images that the text shows, one after the other, and then the text. Each is a write of its own with its own permit. The guard asks of
   the bytes themselves: one of the four formats, at most 20 MB, already without anything about itself (`ImageMetadata.Remove` changes nothing), and a name that ends as what it is.
 - **Never twice.** One counts as there only with the organisation's own address for exactly this file (`AttachmentAddress`). That is stored at once, so neither the next try nor the next start sends it again, also when the comment
@@ -220,7 +244,7 @@ take at most 50 MB.
 
 ## Kept texts
 
-`KeptTexts` keeps what was begun, one text for each item (an approval has one for each answer) with [the people chosen in it](#suggesting-while-typing), until it is sent, or emptied and without images.
+`KeptTexts` keeps what was begun, one text for each item (an approval has one for each answer, a [change of a comment](#changing-an-own-comment) one of its own) with [the people chosen in it](#suggesting-while-typing), until it is sent, or emptied and without images.
 
 - One file, `comments`, in `NoBackupFilesDir`, encrypted as the token is (`EncryptedFile`) with two keys of its own (`devopsdeck-comments-a`, `-b`).
 - Written 2 seconds after a change, at once when the app is left, and **before a comment is sent**, with the mark that it may have been: when Android
@@ -232,7 +256,7 @@ take at most 50 MB.
 
 ## The permissions
 
-**Work Items: Read & write** (for a comment with its images and for a state), **Pull Request Threads: Read & write** and **Pipeline Resources: Use** (for an answer to an approval) (`WriteScopes`), all optional: without them everything else works. Never
+**Work Items: Read & write** (for a comment, its images and its change, and for a state), **Pull Request Threads: Read & write** and **Pipeline Resources: Use** (for an answer to an approval) (`WriteScopes`), all optional: without them everything else works. Never
 Code: Read & write, which would let the token push, nor Build: Read & execute, which would let it start any pipeline. The token step and Settings name them. The app cannot see whether a
 token has them and never says so; it learns it when a write is refused, and forgets it again.
 

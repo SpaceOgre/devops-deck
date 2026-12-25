@@ -101,9 +101,20 @@ internal sealed class PullRequestView : ScreenView
 
         // Nothing is written to one that is completed or abandoned; a text that was begun stays in reach.
         var comment = new CommentScreen(CommentOn.PullRequest, _page.Id);
-        _footer.Child = _session.CommentEntry(comment, _screen.Tab == PullRequestTab.Comments) is { } entry
-            ? Part("comment", [entry], () => CommentField.Build(_shell, comment, entry))
-            : null;
+        var isOnComments = _screen.Tab == PullRequestTab.Comments;
+        List<Control> foot = [];
+        if (_page.Details.Value is null ? _page.Details.Trouble is not null : isOnComments)
+        {
+            var begun = _session.OwnComments.NotInSight(comment, _page.ThreadsShown(_screen.AllThreads).SelectMany(t => t.Comments.Select(c => new OwnComment(c.Id, t.Id))));
+            foot.AddRange(OwnCommentRows.NotInSight(_shell, begun) is { } row ? [row] : []);
+        }
+
+        if (_session.CommentEntry(comment, isOnComments) is { } entry)
+        {
+            foot.Add(Part("comment", [entry], () => CommentField.Build(_shell, comment, entry)));
+        }
+
+        _footer.Child = Stacked(foot);
     }
 
     private Control Facts(PullRequestSnapshot? pr)
@@ -222,7 +233,7 @@ internal sealed class PullRequestView : ScreenView
     private Control Thread(PullRequestThread thread)
     {
         var file = _page.FileOf(thread);
-        return Part($"thread {thread.Id}", [thread, file?.Path], () => ThreadCard.Build(
+        return Part($"thread {thread.Id}", [thread, file?.Path, .. thread.Comments.Select(c => _session.OwnComments.Of(_page, thread, c).Value)], () => ThreadCard.Build(
             _shell, _session, _page, thread, thread.Location ?? "On the pull request",
             file is null ? null : () => _shell.Navigation.Push(new FileScreen(_page.Id, file.Path, thread.Id))));
     }

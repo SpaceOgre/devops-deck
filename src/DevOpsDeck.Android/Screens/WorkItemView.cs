@@ -115,9 +115,20 @@ internal sealed class WorkItemView : ScreenView
 
         // An item of another project is not written to; a text that was begun stays in reach.
         var comment = new CommentScreen(CommentOn.WorkItem, _page.Id);
-        _footer.Child = _session.CommentEntry(comment, _screen.Tab == WorkItemTab.Discussion) is { } entry
-            ? Part("comment", [entry], () => CommentField.Build(_shell, comment, entry))
-            : null;
+        var isOnComments = _screen.Tab == WorkItemTab.Discussion;
+        List<Control> foot = [];
+        if (_page.Read.Value is null ? _page.Read.Trouble is not null : isOnComments && (_page.Discussion.Value is not null || _page.Discussion.Trouble is not null))
+        {
+            var begun = _session.OwnComments.NotInSight(comment, _page.Discussion.Value?.Comments.Select(c => new OwnComment(c.Id)) ?? []);
+            foot.AddRange(OwnCommentRows.NotInSight(_shell, begun) is { } row ? [row] : []);
+        }
+
+        if (_session.CommentEntry(comment, isOnComments) is { } entry)
+        {
+            foot.Add(Part("comment", [entry], () => CommentField.Build(_shell, comment, entry)));
+        }
+
+        _footer.Child = Stacked(foot);
     }
 
     // What is not known is left out: before it is read, only what a list said.
@@ -243,15 +254,17 @@ internal sealed class WorkItemView : ScreenView
             return parts.Count > 0 ? parts : [Part("reading discussion", [], () => Line("Reading"))];
         }
 
-        parts.AddRange(said.Comments.Select(c => Part($"comment {c.Id}", [c], () =>
+        parts.AddRange(said.Comments.Select(c => (Comment: c, Owner: _session.OwnComments.Of(_page, c))).Select(own => Part($"comment {own.Comment.Id}", [own.Comment, own.Owner.Value], () =>
         {
-            var top = Ui.Wrapped(Ui.Person(_session.Pictures, c.Author));
+            var (c, owner) = own;
+            var top = Ui.Wrapped(OwnCommentRows.Author(_session, c.Author, owner));
             if (c.CreatedAt is { } at)
             {
                 top.Children.Add(new AgeText(at, _session.Time));
             }
 
-            return ThreadCard.Card(Ui.Column(6, top, TextOf(c.Text)));
+            OwnCommentRows.AddEdit(top, _shell, owner);
+            return ThreadCard.Card(Ui.Column(6, top, OwnCommentRows.WithReason(TextOf(c.Text), _shell, owner, Address)));
         })));
         if (said.NotShown > 0)
         {
