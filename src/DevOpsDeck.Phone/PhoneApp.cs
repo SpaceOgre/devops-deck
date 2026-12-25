@@ -26,6 +26,9 @@ public sealed record PhoneEnvironment(string Folder, ISecretStore Secrets, TimeP
 
     /// <summary>What the phone says now, for the lock; null when it does not say, and then the app asks.</summary>
     public Func<PhoneMoment?> Moment { get; init; } = static () => null;
+
+    /// <summary>Whether the phone has a screen lock to ask for: without one no approval is answered in the app.</summary>
+    public Func<bool> HasScreenLock { get; init; } = static () => false;
 }
 
 /// <summary>What is on screen.</summary>
@@ -53,8 +56,8 @@ public sealed class PhoneApp : IDisposable
     private bool _isStarted;
     private string? _goOnWith;
 
-    // About a comment or a change that has ended, until a screen shows it; and the work item that it says may have been changed.
-    private (string Text, int? Unsure)? _words;
+    // About a comment or a change that has ended, until a screen shows it; and what to do once it is taken.
+    private (string Text, Action? Said)? _words;
 
     // Asking for a token because the stored one could not be read just then: it is tried again.
     private ConnectFlow? _waitsForToken;
@@ -62,6 +65,7 @@ public sealed class PhoneApp : IDisposable
     // Not on screen, and what the phone said when it left; null when that alone is enough to ask.
     private bool _isAway;
     private PhoneMoment? _left;
+    private readonly AnswerSheets _answers;
 
     public PhoneApp(PhoneEnvironment environment)
     {
@@ -77,6 +81,7 @@ public sealed class PhoneApp : IDisposable
         IsLocked = Settings.AskFingerprint;
         Links = new PhoneLinks(this);
         Navigation.Changed += WithdrawQuestion;
+        _answers = new AnswerSheets(this);
     }
 
     /// <summary>Raised when another of the lock, connecting and the screens is there, or connecting or a setting changed.</summary>
@@ -245,6 +250,7 @@ public sealed class PhoneApp : IDisposable
     /// </summary>
     public void Left()
     {
+        Session?.Answers.Leave();
         var now = Environment.Moment();
         if (!_isAway)
         {
@@ -292,6 +298,7 @@ public sealed class PhoneApp : IDisposable
         if (IsLocked)
         {
             Session?.States.DropUndo();
+            Session?.Answers.Leave();
         }
     }
 
@@ -531,6 +538,7 @@ public sealed class PhoneApp : IDisposable
         session.States.Asks += move => Ask(session, move);
         session.States.Changed += () => CloseQuestion(session);
         session.States.Ended += (move, result, now) => Ended(session, move, result, now);
+        _answers.Follow(session);
         session.Use(Profile?.Used, Profile?.Added ?? default);
         await session.Lists.ShowStoredAsync();
         await session.Sprints.ShowStoredAsync();
@@ -578,19 +586,25 @@ public sealed class PhoneApp : IDisposable
             return null;
         }
 
-        if (_words is not var (text, unsure))
+        if (_words is not var (text, said))
         {
             // Not in place of a line that offers Undo: it waits.
-            return Session?.States is { Undo: null } states ? states.TakeUnsaid() : null;
+            return Session?.States is { Undo: null } states ? states.TakeUnsaid() ?? Session.Answers.TakeUnsaid() : null;
         }
 
         _words = null;
-        if (unsure is { } id)
-        {
-            Session?.States.Said(id);
-        }
-
+        said?.Invoke();
         return text;
+    }
+
+    /// <summary>One line for the next <see cref="TakeWords"/>, in place of the one that waits.</summary>
+    /// <param name="words">The line.</param>
+    /// <param name="said">Called when it is taken: the person is told then, and not before.</param>
+    internal void Say(string words, Action? said = null)
+    {
+        // The next result takes the place of the one that could be undone.
+        Session?.States.DropUndo();
+        _words = (words, said);
     }
 
     // The person may have gone on meanwhile. The screen under theirs is never changed: only words come.
@@ -680,7 +694,7 @@ public sealed class PhoneApp : IDisposable
             SendOutcome.Refused => $"Azure DevOps refused to change {move.Id}: the token may only read, or you may not change it.",
             _ => $"{move.Id} is not changed to {move.Target.Name}. {result.Text}",
         };
-        _words = words is null ? null : (words, result.Outcome == SendOutcome.MayHaveBeenSent ? move.Id : null);
+        _words = words is null ? null : (words, result.Outcome == SendOutcome.MayHaveBeenSent ? () => session.States.Said(move.Id) : null);
         if (isOnTop && result.Outcome == SendOutcome.Refused)
         {
             Navigation.Push(new WriteRefusedSheet());

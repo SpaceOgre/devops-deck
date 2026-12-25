@@ -39,6 +39,8 @@ public sealed class PhoneSession : IDisposable
     private readonly Dictionary<CodeFileScreen, CodeFilePage> _files = [];
     private readonly Dictionary<Guid, BranchesPage> _branches = [];
     private readonly Dictionary<int, RunPage> _runs = [];
+    private readonly Dictionary<Guid, ApprovalPage> _approvals = [];
+    private readonly AnsweredApprovals _answered;
     private readonly Dictionary<LogScreen, LogPage> _logs = [];
     private readonly Dictionary<CommentScreen, CommentPage> _comments = [];
     private readonly KeptTexts _texts;
@@ -61,14 +63,18 @@ public sealed class PhoneSession : IDisposable
         var http = new AdoHttp(_client, organisation, new PatCredential(token), Options(time));
         _send = new SendStep(http, permit, saved.Project, saved.ProjectId, time);
         _connection = new ActiveConnection(http, saved.Project, saved.ProjectId, saved.Team, saved.TeamId, saved.UserId, userName: saved.UserName);
+        _answered = AnsweredApprovals.For(_connection);
         Lists = new PhoneLists(_connection, store, time);
         Sprints = new SprintsPage(_connection, Lists, store, time);
         Code = new RepositoriesPage(_connection, Lists, store, time);
         Pipelines = new PipelinesPage(_connection, store, time);
-        MyRuns = new MyRuns(_connection, Lists, Pipelines, store, time);
+        MyRuns = new MyRuns(_connection, Lists, Pipelines, _answered, store, time);
         Images = new OrganisationImages(http);
         Pictures = new PersonPictures(_connection);
         States = new StateChanges(_send, unsure, id => new ChangeFor(saved.Organisation, saved.UserId, saved.ProjectId, id), Outdate, ReadItemAgainAsync);
+        Answers = new ApprovalAnswers(
+            _send, unsure, texts, id => new ChangeFor(saved.Organisation, saved.UserId, saved.ProjectId, 0, id),
+            id => new KeptFor(saved.Organisation, saved.UserId, saved.ProjectId, CommentOn.Approval, 0, id), _answered, time, OutdateApproval);
     }
 
     /// <summary>A comment that was on its way has ended, whether its screen is still there or not.</summary>
@@ -99,6 +105,9 @@ public sealed class PhoneSession : IDisposable
 
     /// <summary>Changing the state of a work item.</summary>
     public StateChanges States { get; }
+
+    /// <summary>Answering an approval that waits for me.</summary>
+    public ApprovalAnswers Answers { get; }
 
     /// <summary>The pictures of descriptions and comments.</summary>
     public IMarkdownImages Images { get; }
@@ -143,6 +152,10 @@ public sealed class PhoneSession : IDisposable
         Team = profile is { HasDeployments: true } or { HasVersioning: true }
             ? new TeamPages(new ActiveConnection(_connection.Session, Saved.Project, Saved.ProjectId, Saved.Team, Saved.TeamId, profile), _connection, _store, Time, since)
             : null;
+        foreach (var page in _approvals.Values)
+        {
+            page.Follow();
+        }
     }
 
     internal Task ShowStoredTeamAsync() => Team?.ShowStoredAsync() ?? Task.CompletedTask;
@@ -176,6 +189,7 @@ public sealed class PhoneSession : IDisposable
     {
         await _unsure.LoadAsync();
         States.Take(_unsure.Of(Saved.Organisation, Saved.UserId, Saved.ProjectId));
+        Answers.Take(_unsure.ApprovalsOf(Saved.Organisation, Saved.UserId, Saved.ProjectId));
     }
 
     private Task ReadItemAgainAsync(int id) => _workItems.TryGetValue(id, out var page) ? page.ReadItemAgainAsync() : Task.CompletedTask;
@@ -202,6 +216,29 @@ public sealed class PhoneSession : IDisposable
             {
                 page.Follow(now);
             }
+        }
+    }
+
+    /// <summary>The page of an approval: the same one while it is open, or its answer is on its way.</summary>
+    public ApprovalPage Approval(Guid id)
+    {
+        if (!_approvals.TryGetValue(id, out var page))
+        {
+            _approvals[id] = page = new ApprovalPage(id, _connection, () => Team, MyRuns, Answers, _answered, _store, Time);
+        }
+
+        return page;
+    }
+
+    // Whatever shows the approval or its run: read again when it is shown next, and once it is answered not as one of mine.
+    private void OutdateApproval(ApprovalSnapshot approval, bool isAnswered)
+    {
+        MyRuns.Outdate(isAnswered ? approval.Id : null);
+        Pipelines.Runs.Outdate(null);
+        Team?.Deployments?.Outdate();
+        if (approval.RunId is { } run && _runs.TryGetValue(run, out var page))
+        {
+            page.Outdate();
         }
     }
 
@@ -286,7 +323,7 @@ public sealed class PhoneSession : IDisposable
     {
         if (!_runs.TryGetValue(id, out var page))
         {
-            _runs[id] = page = new RunPage(id, _connection, Pipelines, MyRuns, Time);
+            _runs[id] = page = new RunPage(id, _connection, Pipelines, MyRuns, _answered, Time);
         }
 
         return page;
@@ -428,6 +465,13 @@ public sealed class PhoneSession : IDisposable
         }
 
         Team?.Keep(screens);
+        foreach (var (id, page) in _approvals.Where(p => !Answers.IsSending(p.Key) && !screens.Exists(s => s is ApprovalScreen a && a.Id == p.Key)).ToList())
+        {
+            page.Close();
+            _approvals.Remove(id);
+            Answers.Forget(id);
+        }
+
         foreach (var (id, page) in _branches.Where(p => !screens.Exists(s => s is CodeFolderScreen f && f.Repository == p.Key)).ToList())
         {
             page.Close();
@@ -501,6 +545,12 @@ public sealed class PhoneSession : IDisposable
         Pipelines.Stop();
         MyRuns.Stop();
         Team?.Stop();
+        Answers.Leave();
+        foreach (var page in _approvals.Values)
+        {
+            page.Close();
+        }
+
         foreach (var page in _logs.Values)
         {
             page.Close();

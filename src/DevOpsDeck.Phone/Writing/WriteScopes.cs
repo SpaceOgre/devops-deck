@@ -11,6 +11,12 @@ public static class WriteScopes
 
     public const string Threads = "Pull Request Threads: Read & write";
 
+    /// <summary>
+    /// For the answer to an approval, and nothing else: Azure DevOps' own page names it, and does not say whether it is enough
+    /// (docs/agents/quirks.md). Never more of Build than Read.
+    /// </summary>
+    public const string Approvals = "Pipeline Resources: Use";
+
     public const string NotSeen = "The app cannot see whether a token may write.";
 
     public const string RefusedTitle = "Azure DevOps refused it";
@@ -22,5 +28,6 @@ public static class WriteScopes
     [
         ("To change a status or comment on a work item, tick", WorkItems),
         ("For comments on pull requests, tick", Threads),
+        ("To approve or reject deployments, tick", Approvals),
     ];
 }

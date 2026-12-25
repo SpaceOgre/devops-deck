@@ -25,6 +25,7 @@ public sealed class MyRuns
     private readonly ActiveConnection _connection;
     private readonly PhoneLists _lists;
     private readonly PipelinesPage _page;
+    private readonly AnsweredApprovals _answered;
     private readonly ISnapshotStore _store;
     private readonly TimeProvider _time;
     private readonly Dictionary<object, int> _refusals = [];
@@ -34,11 +35,12 @@ public sealed class MyRuns
     private Task? _reading;
     private bool _isStopped;
 
-    internal MyRuns(ActiveConnection connection, PhoneLists lists, PipelinesPage page, ISnapshotStore store, TimeProvider time)
+    internal MyRuns(ActiveConnection connection, PhoneLists lists, PipelinesPage page, AnsweredApprovals answered, ISnapshotStore store, TimeProvider time)
     {
         _connection = connection;
         _lists = lists;
         _page = page;
+        _answered = answered;
         _store = store;
         _time = time;
         Approvals = new(ReadSubject.Approvals, time);
@@ -59,8 +61,8 @@ public sealed class MyRuns
     /// <summary>The failed runs are about to be read: their read starts when the pull requests are.</summary>
     internal bool WaitsToReadFailed { get; private set; }
 
-    /// <summary>What was read, also from before; nothing of what may not be read any more.</summary>
-    public IReadOnlyList<ApprovalRow> ShownApprovals => IsRefusal(Approvals) ? [] : Approvals.Value ?? [];
+    /// <summary>What was read, also from before; nothing of what may not be read any more, and none that was answered here since the app started.</summary>
+    public IReadOnlyList<ApprovalRow> ShownApprovals => IsRefusal(Approvals) ? [] : [.. (Approvals.Value ?? []).Where(a => !_answered.IsAnswered(a.Id))];
 
     /// <summary>What was read, also from before; nothing of what may not be read any more.</summary>
     public IReadOnlyList<RunRow> ShownFailed => IsRefusal(Failed) ? [] : Failed.Value ?? [];
@@ -124,6 +126,19 @@ public sealed class MyRuns
         {
             // Still as old as it was: a new one is not known from this.
             Approvals.Take([.. rows.Where(a => pending.Mine.ContainsKey(a.Id))], at);
+        }
+    }
+
+    /// <summary>An approval was answered here, or may have been: both lists are read again when they are shown next.</summary>
+    /// <param name="answered">The one that Azure DevOps has the answer to; null when that is not known.</param>
+    internal void Outdate(Guid? answered)
+    {
+        Approvals.Outdate(answered is { } id ? rows => [.. rows.Where(a => a.Id != id)] : null);
+        Failed.Outdate(null);
+        if (answered is not null && Approvals is { Value: { } left, ReadAt: { } at })
+        {
+            // The phone kept it: the next start would show it as one that waits.
+            _ = _store.SetAsync(_connection.CacheKey, KeyOf("approvals"), left, at, RunRowsJsonContext.Default.IReadOnlyListApprovalRow);
         }
     }
 

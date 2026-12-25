@@ -24,6 +24,8 @@ public sealed class RequestGuardTests
     private const string Item = Base + "_apis/wit/workitems/4101?api-version=7.1";
     private const string State = """[{"op":"test","path":"/rev","value":9},{"op":"add","path":"/fields/System.State","value":"Active"}]""";
     private const string Patch = "application/json-patch+json";
+    private const string Approvals = Base + "Sample%20Project/_apis/pipelines/approvals?api-version=7.1";
+    private const string Answer = """[{"approvalId":"5a3c1e00-0000-4000-8000-00000000a130","status":"approved"}]""";
     private const string Thread = """{"comments":[{"parentCommentId":0,"content":"Hello","commentType":1}],"status":1}""";
 
     private static readonly string[] _methods = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"];
@@ -143,11 +145,13 @@ public sealed class RequestGuardTests
         await Assert.That(network.Sent).IsEqualTo(0);
     }
 
-    /// <summary>Each of the three writes, allowed as it is: it goes once. The same again, or one more, does not.</summary>
+    /// <summary>Each of the four writes, allowed as it is: it goes once. The same again, or one more, does not.</summary>
     [Test]
     [Arguments("POST", Comments, Comment)]
     [Arguments("POST", Threads, Thread)]
     [Arguments("PATCH", Item, State)]
+    [Arguments("PATCH", Approvals, Answer)]
+    [Arguments("PATCH", Approvals, """[{"approvalId":"5a3c1e00-0000-4000-8000-00000000a130","status":"rejected","comment":"Not today"}]""")]
     public async Task A_write_that_was_allowed_goes_once(string method, string address, string body)
     {
         var permit = new WritePermit();
@@ -155,9 +159,9 @@ public sealed class RequestGuardTests
         using var client = PhoneSession.ClientFor(Organisation(), "Sample Project", network, permit);
         using (permit.Allow(method, new Uri(address), Encoding.UTF8.GetBytes(body)))
         {
-            using var sent = await SendAsync(client, method, address, body, TypeOf(method));
+            using var sent = await SendAsync(client, method, address, body, TypeOf(method, address));
             await Assert.That(network.Sent).IsEqualTo(1);
-            await Assert.That(async () => await SendAsync(client, method, address, body, TypeOf(method))).Throws<RequestRefusedException>();
+            await Assert.That(async () => await SendAsync(client, method, address, body, TypeOf(method, address))).Throws<RequestRefusedException>();
         }
 
         await Assert.That(network.Sent).IsEqualTo(1);
@@ -179,7 +183,7 @@ public sealed class RequestGuardTests
         using var network = new StubNetwork(_ => new HttpResponseMessage(HttpStatusCode.OK));
         using var client = PhoneSession.ClientFor(Organisation(), "Sample Project", network, permit);
         using var allowed = permit.Allow("POST", new Uri(Comments), Encoding.UTF8.GetBytes(Comment));
-        await Assert.That(async () => await SendAsync(client, method, address, body, TypeOf(method))).Throws<RequestRefusedException>();
+        await Assert.That(async () => await SendAsync(client, method, address, body, TypeOf(method, address))).Throws<RequestRefusedException>();
         await Assert.That(async () => await SendAsync(client, "POST", Comments, Comment)).Throws<RequestRefusedException>();
         await Assert.That(network.Sent).IsEqualTo(0);
     }
@@ -198,6 +202,23 @@ public sealed class RequestGuardTests
         using var allowed = permit.Allow("PATCH", new Uri(Item), Encoding.UTF8.GetBytes(State));
         await Assert.That(async () => await SendAsync(client, "PATCH", address, body, Patch)).Throws<RequestRefusedException>();
         await Assert.That(async () => await SendAsync(client, "PATCH", Item, State, Patch)).Throws<RequestRefusedException>();
+        await Assert.That(network.Sent).IsEqualTo(0);
+    }
+
+    /// <summary>One approval was to be approved: no other approval, answer, comment or place goes in its place.</summary>
+    [Test]
+    [Arguments(Approvals, """[{"approvalId":"5a3c1e00-0000-4000-8000-00000000a131","status":"approved"}]""")]
+    [Arguments(Approvals, """[{"approvalId":"5a3c1e00-0000-4000-8000-00000000a130","status":"rejected"}]""")]
+    [Arguments(Approvals, """[{"approvalId":"5a3c1e00-0000-4000-8000-00000000a130","status":"approved","comment":"More"}]""")]
+    [Arguments(Base + "Another%20Project/_apis/pipelines/approvals?api-version=7.1", Answer)]
+    public async Task Another_answer_than_the_allowed_one_is_refused(string address, string body)
+    {
+        var permit = new WritePermit();
+        using var network = new StubNetwork(_ => new HttpResponseMessage(HttpStatusCode.OK));
+        using var client = PhoneSession.ClientFor(Organisation(), "Sample Project", network, permit);
+        using var allowed = permit.Allow("PATCH", new Uri(Approvals), Encoding.UTF8.GetBytes(Answer));
+        await Assert.That(async () => await SendAsync(client, "PATCH", address, body, TypeOf("PATCH", address))).Throws<RequestRefusedException>();
+        await Assert.That(async () => await SendAsync(client, "PATCH", Approvals, Answer, TypeOf("PATCH", Approvals))).Throws<RequestRefusedException>();
         await Assert.That(network.Sent).IsEqualTo(0);
     }
 
@@ -284,13 +305,28 @@ public sealed class RequestGuardTests
     [Arguments("POST", Threads, """{"comments":[],"status":1}""")]
     [Arguments("POST", Base + "Sample%20Project/_apis/git/repositories/" + Repository + "/pullRequests/4821/threads/1/comments?api-version=7.1", """{"content":"Hello"}""")]
     [Arguments("PUT", Base + "Sample%20Project/_apis/git/repositories/" + Repository + "/pullRequests/4821/reviewers/me?api-version=7.1", """{"vote":10}""")]
+    [Arguments("PATCH", Approvals, """[]""")]
+    [Arguments("PATCH", Approvals, """{"approvalId":"5a3c1e00-0000-4000-8000-00000000a130","status":"approved"}""")]
+    [Arguments("PATCH", Approvals, """[{"approvalId":"5a3c1e00-0000-4000-8000-00000000a130","status":"approved"},{"approvalId":"5a3c1e00-0000-4000-8000-00000000a131","status":"approved"}]""")]
+    [Arguments("PATCH", Approvals, """[{"approvalId":"5a3c1e00-0000-4000-8000-00000000a130","status":"skipped"}]""")]
+    [Arguments("PATCH", Approvals, """[{"approvalId":"5a3c1e00-0000-4000-8000-00000000a130","status":4}]""")]
+    [Arguments("PATCH", Approvals, """[{"approvalId":"5a3c1e00-0000-4000-8000-00000000a130"}]""")]
+    [Arguments("PATCH", Approvals, """[{"approvalId":"00000000-0000-0000-0000-000000000000","status":"approved"}]""")]
+    [Arguments("PATCH", Approvals, """[{"approvalId":"a130","status":"approved"}]""")]
+    [Arguments("PATCH", Approvals, """[{"approvalId":"5a3c1e00-0000-4000-8000-00000000a130","status":"approved","comment":""}]""")]
+    [Arguments("PATCH", Approvals, """[{"approvalId":"5a3c1e00-0000-4000-8000-00000000a130","status":"approved","reassignTo":{"id":"5a3c1e00-0000-4000-8000-000000000002"}}]""")]
+    [Arguments("PATCH", Approvals, """[{"approvalId":"5a3c1e00-0000-4000-8000-00000000a130","status":"approved","status":"rejected"}]""")]
+    [Arguments("PATCH", Approvals + "&bypass=true", Answer)]
+    [Arguments("PATCH", Base + "Another%20Project/_apis/pipelines/approvals?api-version=7.1", Answer)]
+    [Arguments("PATCH", Base + "Sample%20Project/_apis/pipelines/approvals/5a3c1e00-0000-4000-8000-00000000a130?api-version=7.1", Answer)]
+    [Arguments("POST", Approvals, Answer)]
     public async Task What_is_no_listed_write_is_refused_even_when_it_was_allowed(string method, string address, string body)
     {
         var permit = new WritePermit();
         using var network = new StubNetwork(_ => new HttpResponseMessage(HttpStatusCode.OK));
         using var client = PhoneSession.ClientFor(Organisation(), "Sample Project", network, permit);
         using var allowed = permit.Allow(method, new Uri(address), Encoding.UTF8.GetBytes(body));
-        await Assert.That(async () => await SendAsync(client, method, address, body, TypeOf(method))).Throws<RequestRefusedException>();
+        await Assert.That(async () => await SendAsync(client, method, address, body, TypeOf(method, address))).Throws<RequestRefusedException>();
         await Assert.That(network.Sent).IsEqualTo(0);
     }
 
@@ -332,8 +368,9 @@ public sealed class RequestGuardTests
         await Assert.That(refused!.Message).DoesNotContain("secret");
     }
 
-    // As the client says it: a patch has a form of its own.
-    private static string TypeOf(string method) => method == "PATCH" ? Patch : "application/json";
+    // As the client says it: a patch of a work item has a form of its own.
+    private static string TypeOf(string method, string address) =>
+        method == "PATCH" && !address.Contains("approvals", StringComparison.Ordinal) ? Patch : "application/json";
 
     private static async Task<HttpResponseMessage> SendAsync(HttpClient client, string method, string address, string body, string type = "application/json", string? header = null)
     {

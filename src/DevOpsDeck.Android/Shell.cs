@@ -282,6 +282,15 @@ internal sealed class Shell : Grid
     /// <summary>Another tab of the Pipelines place was chosen, which has a view of its own.</summary>
     internal void FollowTab() => ShowTop();
 
+    /// <summary>The screen in sight has buttons in the places' room now, or not any more.</summary>
+    internal void FollowPlaces()
+    {
+        if (_front is null && _views.FindLastIndex(v => v is not null and not SheetView) is >= 0 and var shown)
+        {
+            _placesBar.IsVisible = _views[shown]!.ShowsPlaces;
+        }
+    }
+
     private void ShowTop()
     {
         // A connection that is new is followed first: a screen of now would be of the one before. A window made anew waits until
@@ -360,6 +369,8 @@ internal sealed class Shell : Grid
         },
         ReleaseScreen release => new ReleaseView(this, session, release.Version),
         RunScreen run => new RunView(this, session, run.Id),
+        ApprovalScreen approval => new ApprovalView(this, session, approval.Id),
+        ApprovalAskSheet ask => new ApprovalAskView(this, session.Answers, ask.Question),
         LogScreen log => new LogView(this, session, log),
         TestsScreen tests => new TestsView(this, session, tests),
         FailedTestScreen test => new FailedTestView(this, session, test),

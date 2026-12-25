@@ -232,15 +232,8 @@ public sealed partial class ActionPipeline : ObservableObject
     public string? PendingReadyText => Pending?.Form?.ReadyText
         ?? (NameTyped() ? null : TypedNames.Ask(Pending?.Form?.RequiredNameOf ?? Pending?.RequiredNameOf ?? "environment", PendingRequiredName!));
 
-    /// <summary>
-    /// Whether <paramref name="typed"/> is <paramref name="name"/>: ordinal (case counts), white space at either end of what
-    /// was typed ignored, nothing else.
-    /// </summary>
-    public static bool IsTypedName(string? typed, string name)
-    {
-        ArgumentNullException.ThrowIfNull(name);
-        return string.Equals((typed ?? string.Empty).Trim(), name, StringComparison.Ordinal);
-    }
+    /// <summary>Whether <paramref name="typed"/> is <paramref name="name"/> (<see cref="TypedNames.Is"/>).</summary>
+    public static bool IsTypedName(string? typed, string name) => TypedNames.Is(typed, name);
 
     private bool NameTyped() => PendingRequiredName is not { } name || IsTypedName(TypedName, name);
 

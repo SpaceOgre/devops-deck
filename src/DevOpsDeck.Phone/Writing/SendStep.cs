@@ -44,6 +44,11 @@ public sealed record SendResult(SendOutcome Outcome, string Text = "");
 /// <param name="State">The state it answered with, or null.</param>
 internal sealed record StateAnswer(SendResult Result, int Rev = 0, string? State = null);
 
+/// <summary>What became of the answer to an approval.</summary>
+/// <param name="Result">How it ended.</param>
+/// <param name="Updated">The approval as Azure DevOps answered with it; null when it did not say it, or did not take it.</param>
+internal sealed record ApprovalSent(SendResult Result, Approval? Updated = null);
+
 /// <summary>
 /// The one place that sends a write, for a tap and for nothing else. It allows exactly the request it is about to send
 /// (<see cref="WritePermit"/>), sends it once, one at a time, and never again by itself: its transport has no retries. What the
@@ -58,6 +63,7 @@ internal sealed class SendStep
     private readonly CoreClient _core;
     private readonly GitClient _git;
     private readonly WorkItemsClient _workItems;
+    private readonly ApprovalsClient _approvals;
 
     internal SendStep(AdoHttp http, WritePermit permit, string project, Guid projectId, TimeProvider time)
     {
@@ -68,6 +74,7 @@ internal sealed class SendStep
         _core = new CoreClient(_http);
         _git = new GitClient(_http, projectId);
         _workItems = new WorkItemsClient(_http, project, projectId);
+        _approvals = new ApprovalsClient(_http);
     }
 
     /// <summary>A write is on its way: no other goes beside it.</summary>
@@ -107,6 +114,34 @@ internal sealed class SendStep
             "Nothing was changed.",
             StateResultOf);
         return result is null ? null : new StateAnswer(result, answer?.Rev ?? 0, answer?.State);
+    }
+
+    /// <summary>
+    /// The answer to one approval; null when another write is on its way. It goes only with <paramref name="permission"/>, which the
+    /// person gave for exactly this approval and answer, and which this uses up.
+    /// </summary>
+    internal async Task<ApprovalSent?> AnswerApprovalAsync(AnswerPermission permission, Guid id, ApprovalStatus status, string? comment)
+    {
+        if (IsBusy)
+        {
+            return null;
+        }
+
+        if (!permission.TryUse(id, status))
+        {
+            return new ApprovalSent(new SendResult(SendOutcome.NotSent, AnswerPermission.GoneWords));
+        }
+
+        var body = ApprovalsClient.UpdateBody(id, status, comment);
+        Approval? updated = null;
+        var result = await SendAsync(
+            "PATCH",
+            _http.BuildUri(ApprovalsClient.ApprovalsPath(_project)),
+            Json(body, AdoJsonContext.Default.IReadOnlyListApprovalUpdateParameters),
+            async () => updated = (await _approvals.UpdateAsync(_project, body)).FirstOrDefault(a => a.Id == id),
+            "Nothing was answered.",
+            AnswerResultOf);
+        return result is null ? null : new ApprovalSent(result, updated);
     }
 
     private static byte[] Json<T>(T body, JsonTypeInfo<T> type) => JsonSerializer.SerializeToUtf8Bytes(body, type);
@@ -164,6 +199,16 @@ internal sealed class SendStep
             new(SendOutcome.ChangedMeanwhile, "It is not as it was shown any more, so it was not changed this time. It is read again."),
         { WriteMayHaveArrived: false, NothingWasSent: false, StatusCode: System.Net.HttpStatusCode.BadRequest, ServerMessage: { Length: > 0 } words } =>
             new(SendOutcome.Rejected, $"Azure DevOps did not change it: {words}"),
+        _ => ResultOf(ex),
+    };
+
+    // Azure DevOps says no to an approval that was answered, or timed out, since it was read a moment ago.
+    private SendResult AnswerResultOf(AdoApiException ex) => ex switch
+    {
+        {
+            WriteMayHaveArrived: false, NothingWasSent: false, StatusCode: System.Net.HttpStatusCode.BadRequest or System.Net.HttpStatusCode.NotFound
+                or System.Net.HttpStatusCode.Conflict or System.Net.HttpStatusCode.PreconditionFailed
+        } => new(SendOutcome.ChangedMeanwhile, "Azure DevOps did not take your answer. It may have been answered meanwhile, or no longer waits. It is read again."),
         _ => ResultOf(ex),
     };
 

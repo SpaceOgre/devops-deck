@@ -79,11 +79,22 @@ public sealed partial class AndroidProjectTests
         var senders = Sources().SelectMany(s => s.Text.Split('\n').Where(l => Regex.IsMatch(l, @"\b(SendAsync|TapAsync|ConfirmAsync)\b")).Select(l => (Name: Path.GetFileName(s.Name), Line: l.Trim())));
         await Assert.That(senders).IsEquivalentTo(
         [
+            ("ApprovalViews.cs", "Ui.Primary(_question.Verb, () => _ = _answers.ConfirmAsync(_question, AskAsync), _question.IsReady && !_answers.IsBusy, isDanger: !_question.Approves), cancel);"),
             ("CommentView.cs", "_ = _page.SendAsync();"),
             ("Shell.cs", "_ = states.TapAsync(undo);"),
             ("StateSheets.cs", "_ = _states.TapAsync(move);"),
             ("StateSheets.cs", "var confirm = Ui.Primary(move.Confirm, () => _ = states.ConfirmAsync(move));"),
         ]);
+    }
+
+    /// <summary>What an answer to an approval waits for is Android's own question, about that answer, and nothing in its place.</summary>
+    [Test]
+    public async Task An_answer_to_an_approval_asks_who_it_is()
+    {
+        var text = Regex.Replace(Sources().Single(s => Path.GetFileName(s.Name) == "ApprovalViews.cs").Text, @"\s+", " ");
+        await Assert.That(text).Contains(
+            "private static Task<bool> AskAsync(AnswerQuestion question) => MainActivity.Current is { } activity && Fingerprint.IsPossible(activity) ? Fingerprint.AskAsync(activity, question.PromptTitle, question.PromptText) : Task.FromResult(false);");
+        await Assert.That(Sources().Count(s => s.Text.Contains("Fingerprint.AskAsync(", StringComparison.Ordinal))).IsEqualTo(3);
     }
 
     /// <summary>Beside every button that sends a comment stands who is told of it.</summary>

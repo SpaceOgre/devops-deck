@@ -60,7 +60,7 @@ internal sealed class SettingsView : ScreenView
             Part("connection", [], Connection),
             Part("token", [], () => Ui.Setting("New token", "the old one stops being used", Ui.Icon("Icon.ChevronRight", Sizes.SmallIcon, "Text.Muted"), "New token", _app.PasteNewToken)),
             Part("writing", [], () => Ui.Setting(
-                "To comment or change a status", $"optional: {WriteScopes.WorkItems} and, for comments on pull requests, {WriteScopes.Threads} on the token. {WriteScopes.NotSeen}", null, "To comment or change a status", null)),
+                "To comment, change a status or approve", $"optional: {WriteScopes.WorkItems}, for comments on pull requests {WriteScopes.Threads}, and to approve or reject deployments {WriteScopes.Approvals} on the token. {WriteScopes.NotSeen}", null, "To comment, change a status or approve", null)),
             Part("profile heading", [], () => Ui.Section("Team profile")),
             Part("profile", [_app.Profile, _app.ProfileRefusal], Profile),
             Part("app heading", [], () => Ui.Section("This app")),

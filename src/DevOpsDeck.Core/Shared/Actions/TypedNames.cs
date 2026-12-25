@@ -21,6 +21,16 @@ public sealed record TypedNames(string Text, string Of)
         return names.Count == 0 ? null : new TypedNames(WordText.Join(names), names.Count == 1 ? "environment" : Several);
     }
 
+    /// <summary>
+    /// Whether <paramref name="typed"/> is <paramref name="name"/>: ordinal (case counts), white space at either end of what
+    /// was typed ignored, nothing else.
+    /// </summary>
+    public static bool Is(string? typed, string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        return string.Equals((typed ?? string.Empty).Trim(), name, StringComparison.Ordinal);
+    }
+
     /// <summary>What to do before Confirm enables: <c>Type the environment's name, Prod, exactly to enable Confirm.</c></summary>
     public static string Ask(string of, string name) => of == Several
         ? $"Type it exactly as written, {name}, to enable Confirm."

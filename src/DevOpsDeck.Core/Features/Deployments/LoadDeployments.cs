@@ -101,7 +101,7 @@ public static class LoadDeployments
         var reached = lists[..^1].SelectMany(l => l ?? []).Select(b => b.Id).ToHashSet();
         var round = join?.Invoke() ?? new ApprovalRound(connection, TimeProvider.System);
         var followed = started?.Sent.Select(s => s.Run.Id).ToHashSet() ?? [];
-        var (waiting, kept, running) = await RunsNoListFoundAsync(
+        var (waiting, kept, running, isAll) = await RunsNoListFoundAsync(
             connection, round, previous, [.. listed.Select(b => b.Id)], followed, approvalsRefused, cancellationToken);
         var sent = await StartedRunsAsync(connection, started, listed.Concat(waiting).Select(b => b.Id).ToHashSet(), cancellationToken);
         var found = listed
@@ -145,7 +145,7 @@ public static class LoadDeployments
             }
         }));
 
-        var sources = await SourcesAsync(connection, runs, current?.Sources ?? [], cancellationToken);
+        var (sources, areAllSources) = await SourcesAsync(connection, runs, current?.Sources ?? [], cancellationToken);
         var list = new DeploymentList(runs, sources, DeploymentList.CurrentVersion);
         running = RunningOf(list, running, profile);
         return list with
@@ -153,6 +153,7 @@ public static class LoadDeployments
             Running = running,
             ReadUntil = new[] { ReadUntilOf(previous) }.Concat(listed.Select(b => b.QueueTime)).Max(),
             Missed = MissedOf(list, running, previous, [.. queries.Select((q, i) => (q, lists[i] ?? []))], profile),
+            IsPartial = lists[^1] is null || !isAll || !areAllSources,
         };
     }
 
@@ -328,7 +329,7 @@ public static class LoadDeployments
     // the run each target ran at the last read and the runs that were on their way to one, all in one runs-by-id call. When
     // that fails, a run a target runs stays as it was read before and the others are left out until the next refresh. One
     // Azure DevOps no longer has (its retention deleted it) stays as it was read too: it is what runs there.
-    private static async Task<(IReadOnlyList<Build> Read, IReadOnlyList<DeployRunSnapshot> Kept, IReadOnlyDictionary<string, int> Running)> RunsNoListFoundAsync(
+    private static async Task<(IReadOnlyList<Build> Read, IReadOnlyList<DeployRunSnapshot> Kept, IReadOnlyDictionary<string, int> Running, bool IsAll)> RunsNoListFoundAsync(
         ActiveConnection connection,
         ApprovalRound round,
         DeploymentList? previous,
@@ -344,10 +345,11 @@ public static class LoadDeployments
         var onTheirWay = (known?.Runs ?? [])
             .Where(r => !found.Contains(r.Id) && !following.Contains(r.Id) && DeploymentOverlay.IsOnItsWay(r, profile))
             .Select(r => r.Id);
-        List<int> ids = [.. (approvalsRefused ? [] : await WaitingIdsAsync(connection, round, found, cancellationToken)).Concat(missing).Concat(onTheirWay).Distinct().Order()];
+        var waiting = approvalsRefused ? null : await WaitingIdsAsync(connection, round, found, cancellationToken);
+        List<int> ids = [.. (waiting ?? []).Concat(missing).Concat(onTheirWay).Distinct().Order()];
         if (ids.Count == 0)
         {
-            return ([], [], running);
+            return ([], [], running, waiting is not null);
         }
 
         IReadOnlyList<Build>? read = null;
@@ -376,11 +378,11 @@ public static class LoadDeployments
                 .ToDictionary(r => r.Key, r => r.Value);
         }
 
-        return (read ?? [], kept, running);
+        return (read ?? [], kept, running, waiting is not null && read is not null);
     }
 
-    // The runs pending approvals wait in that no runs list found; none when the approvals are refused (the runs may not be).
-    private static async Task<IReadOnlyList<int>> WaitingIdsAsync(ActiveConnection connection, ApprovalRound round, IReadOnlyCollection<int> found, CancellationToken cancellationToken)
+    // The runs pending approvals wait in that no runs list found; null when the approvals are refused (the runs may not be).
+    private static async Task<IReadOnlyList<int>?> WaitingIdsAsync(ActiveConnection connection, ApprovalRound round, IReadOnlyCollection<int> found, CancellationToken cancellationToken)
     {
         try
         {
@@ -389,7 +391,7 @@ public static class LoadDeployments
         }
         catch (AdoApiException)
         {
-            return [];
+            return null;
         }
     }
 
@@ -444,7 +446,7 @@ public static class LoadDeployments
 
     // The redeploy sources: kept ones stay (a run's source never changes); the missing ones are read in one call. A failed
     // read leaves them unknown ("redeploy of 9071") until the next refresh tries again.
-    private static async Task<IReadOnlyList<SourceRunSnapshot>> SourcesAsync(
+    private static async Task<(IReadOnlyList<SourceRunSnapshot> Sources, bool IsAll)> SourcesAsync(
         ActiveConnection connection,
         IReadOnlyList<DeployRunSnapshot> runs,
         IReadOnlyList<SourceRunSnapshot> kept,
@@ -462,13 +464,13 @@ public static class LoadDeployments
         var missing = wanted.Where(id => keep.All(s => s.Id != id)).Order().ToList();
         if (missing.Count == 0)
         {
-            return keep;
+            return (keep, true);
         }
 
         try
         {
             var read = await connection.Builds.ListRunsByIdAsync(connection.Project, missing, cancellationToken);
-            return
+            return (
             [
                 .. keep,
                 .. read.Where(b => missing.Contains(b.Id))
@@ -477,11 +479,11 @@ public static class LoadDeployments
                         b.Definition?.Id ?? 0,
                         b.SourceBranch ?? string.Empty,
                         string.IsNullOrWhiteSpace(b.SourceVersion) ? null : b.SourceVersion)),
-            ];
+            ], true);
         }
         catch (AdoApiException)
         {
-            return keep;
+            return (keep, false);
         }
     }
 

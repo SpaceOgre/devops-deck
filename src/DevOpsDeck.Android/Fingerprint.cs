@@ -20,12 +20,15 @@ internal static class Fingerprint
     internal static bool IsAsking { get; private set; }
 
     /// <summary>Asks; false when the person stopped it or Android did.</summary>
-    internal static async Task<bool> AskAsync(Context context, string title)
+    /// <param name="context">The activity it is over.</param>
+    /// <param name="title">What it is for.</param>
+    /// <param name="about">What that is about, in a line of its own; null for none.</param>
+    internal static async Task<bool> AskAsync(Context context, string title, string? about = null)
     {
         IsAsking = true;
         try
         {
-            return await Ask(context, title);
+            return await Ask(context, title, about);
         }
         finally
         {
@@ -33,11 +36,16 @@ internal static class Fingerprint
         }
     }
 
-    private static Task<bool> Ask(Context context, string title)
+    private static Task<bool> Ask(Context context, string title, string? about)
     {
         var answer = new Answer();
-        new BiometricPrompt.Builder(context)
-            .SetTitle(title)
+        var prompt = new BiometricPrompt.Builder(context).SetTitle(title);
+        if (about is not null)
+        {
+            prompt.SetSubtitle(about);
+        }
+
+        prompt
             .SetAllowedAuthenticators(Allowed)
             .Build()
             .Authenticate(new CancellationSignal(), context.MainExecutor!, answer);

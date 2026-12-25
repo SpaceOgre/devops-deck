@@ -8,9 +8,10 @@ namespace DevOpsDeck.Phone.Storage;
 /// <param name="Organisation">The organisation's address.</param>
 /// <param name="User">Who the token belongs to; null when it is not known.</param>
 /// <param name="ProjectId">The connected project.</param>
-/// <param name="On">A work item or a pull request.</param>
-/// <param name="Id">Its number.</param>
-public sealed record KeptFor(string Organisation, Guid? User, Guid ProjectId, CommentOn On, int Id);
+/// <param name="On">A work item, a pull request or an approval.</param>
+/// <param name="Id">Its number; 0 for an approval.</param>
+/// <param name="Approval">The approval's id; null for the others.</param>
+public sealed record KeptFor(string Organisation, Guid? User, Guid ProjectId, CommentOn On, int Id, Guid? Approval = null);
 
 /// <summary>A comment that was written and is not known to be sent.</summary>
 /// <param name="Text">The text.</param>
