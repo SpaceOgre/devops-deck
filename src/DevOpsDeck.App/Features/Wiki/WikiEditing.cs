@@ -462,7 +462,7 @@ public sealed partial class WikiEditing : ObservableObject, IDisposable
             WikiSaved => FinishAsync(editor),
             WikiChangedMeanwhile changed => SettleAsync(NotSent(editor), changed),
             WikiGone => GoneAsync(NotSent(editor)),
-            WikiNotSaved refused => SayAsync(NotSent(editor), new WikiEditorNote("Not saved", refused.Reason, refused.OffersBrowser)),
+            WikiNotSaved refused => SayAsync(refused.IsUnseen ? editor : NotSent(editor), new WikiEditorNote("Not saved", refused.Reason, refused.OffersBrowser)),
             WikiSaveUnknown => SayAsync(editor, new WikiEditorNote("It is not known whether this was saved", UnknownText)),
         });
     }

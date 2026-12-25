@@ -10,8 +10,9 @@ public sealed class AccessArea
 {
     private readonly string _mainRead;
 
-    private AccessArea(string key, string name, string refused, string mainRead)
+    private AccessArea(string key, string name, string refused, string mainRead, bool hasOwnScope = false)
     {
+        HasOwnScope = hasOwnScope;
         Key = key;
         Name = name;
         Refused = refused;
@@ -40,7 +41,16 @@ public sealed class AccessArea
     /// <summary>The project's wikis. One page or picture being closed is not a refusal of the area.</summary>
     public static AccessArea Wiki { get; } = new("wiki", "the wiki", "the wikis", "/_apis/wiki/wikis");
 
-    public static IReadOnlyList<AccessArea> All { get; } = [PullRequests, Runs, Approvals, WorkItems, Releases, Wiki];
+    /// <summary>The variable groups of the project's Library: a view of the Pipelines page, not a page.</summary>
+    public static AccessArea Library { get; } = new("library", "the library", "the variable groups", "/_apis/distributedtask/variablegroups", hasOwnScope: true);
+
+    public static IReadOnlyList<AccessArea> All { get; } = [PullRequests, Runs, Approvals, WorkItems, Releases, Wiki, Library];
+
+    /// <summary>
+    /// Whether a token without its optional scope leaves the area out as a person without access does. Such a token is
+    /// answered with 401, as a rejected one is, so the two are told apart first (<see cref="IsScopeMissing"/>).
+    /// </summary>
+    public bool HasOwnScope { get; }
 
     /// <summary>How the settings file and the log name it.</summary>
     public string Key { get; }
@@ -60,6 +70,14 @@ public sealed class AccessArea
     /// </summary>
     public bool IsRefusedBy(AdoApiException? failure) =>
         failure is { Kind: AdoErrorKind.Forbidden, RequestPath: { } path }
+        && path.EndsWith(_mainRead, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Whether <paramref name="failure"/> may be a token without this area's own scope: a 401 to its main read. It is
+    /// one only when Azure DevOps accepts the token for something else, which the caller asks.
+    /// </summary>
+    public bool IsScopeMissing(AdoApiException? failure) =>
+        HasOwnScope && failure is { Kind: AdoErrorKind.Unauthorized, RequestPath: { } path }
         && path.EndsWith(_mainRead, StringComparison.OrdinalIgnoreCase);
 
     public override string ToString() => Key;

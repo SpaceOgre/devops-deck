@@ -4,7 +4,7 @@ What DevOpsDeck keeps on this computer. [Settings › About](place:settings-abou
 |---|---|
 | Your token | the system's secret store |
 | Settings, the connection, the applied team profile and the wiki you chose | `settings.json` in the data folder |
-| Stored lists (of a wiki its name and branches, never its pages), profile pictures, what the last check of the token said, files marked as viewed, what was notified | `snapshots.db` in the data folder |
+| Stored lists (of a wiki its name and branches, never its pages; the Library's variables never), profile pictures, what the last check of the token said, files marked as viewed, what was notified | `snapshots.db` in the data folder |
 | Draft comments on pull requests, until you publish or discard them | `drafts` in the data folder |
 | Wiki pages you wrote and did not save, with their pictures, until you save or discard them | `drafts` in the data folder |
 | Files written for "Send to Claude", for 24 hours | `handoff` in the data folder |

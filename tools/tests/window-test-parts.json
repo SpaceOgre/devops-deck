@@ -58,6 +58,7 @@
     "HelpBesideLayoutTests",
     "ImageInputWindowTests",
     "JobLogWindowTests",
+    "LibraryWindowTests",
     "MainAreaWindowTests",
     "MentionWindowTests",
     "MergeQueueRowLayoutTests",

@@ -23,6 +23,8 @@ public class TokenCheckTests
     private const string TestRuns = $"{Project}/_apis/test/runs";
     private const string Wiki = $"{Project}/_apis/wiki/wikis";
 
+    private const string VariableGroups = $"{Project}/_apis/distributedtask/variablegroups";
+
     private const string EmptyList = """{ "count": 0, "value": [] }""";
 
     private static RouteHandler AllWork() => SampleJson.Organisation()
@@ -33,7 +35,8 @@ public class TokenCheckTests
         .Json(Identities, EmptyList)
         .Json(Avatar, """{ "value": "iVBORw0KGgo=" }""")
         .Json(TestRuns, EmptyList)
-        .Json(Wiki, EmptyList);
+        .Json(Wiki, EmptyList)
+        .Json(VariableGroups, EmptyList);
 
     private static TestServices Connected(RouteHandler handler)
     {
@@ -52,7 +55,7 @@ public class TokenCheckTests
 
         var check = await CheckAsync(test);
 
-        foreach (var scope in new[] { TokenScopes.Code, TokenScopes.Build, TokenScopes.WorkItems, TokenScopes.Identity, TokenScopes.Graph, TokenScopes.TestManagement, TokenScopes.Wiki })
+        foreach (var scope in new[] { TokenScopes.Code, TokenScopes.Build, TokenScopes.WorkItems, TokenScopes.Identity, TokenScopes.Graph, TokenScopes.TestManagement, TokenScopes.Wiki, TokenScopes.VariableGroups })
         {
             await Assert.That(check.For(scope).Seen).IsEqualTo(ScopeSeen.Works);
         }

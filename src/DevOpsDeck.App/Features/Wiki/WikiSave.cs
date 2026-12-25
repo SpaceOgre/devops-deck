@@ -21,7 +21,8 @@ public sealed record WikiGone;
 /// <param name="Reason">Why, in words that may be shown.</param>
 /// <param name="Error">The refusal of the save itself, when it says something about the token's scope; null else.</param>
 /// <param name="OffersBrowser">Whether the browser may be the way: a branch that takes changes only through a pull request.</param>
-public sealed record WikiNotSaved(string Reason, AdoApiException? Error = null, bool OffersBrowser = false);
+/// <param name="IsUnseen">The page could not be looked at, so an earlier save without an answer may still have arrived.</param>
+public sealed record WikiNotSaved(string Reason, AdoApiException? Error = null, bool OffersBrowser = false, bool IsUnseen = false);
 
 /// <summary>It was sent, no answer came, and the page could not be read to see: the next save looks first.</summary>
 public sealed record WikiSaveUnknown;
@@ -107,10 +108,10 @@ public sealed class WikiSave(ActiveConnection connection, WikiPlace place, strin
     // may be another for the same text, and the same one is never taken for proof.
     private static Step Before(WikiDraft draft, WikiNow now) => now switch
     {
-        WikiUnread unread => Ended(new WikiNotSaved($"Nothing was sent, because the page could not be read first. {unread.Error.Message}")),
+        WikiUnread unread => Ended(new WikiNotSaved($"Nothing was sent, because the page could not be read first. {unread.Error.Message}", IsUnseen: true)),
         WikiMissing when draft.IsNew => new From(string.Empty, null),
         WikiMissing => Ended(new WikiGone()),
-        WikiThere { Version: null } => Ended(new WikiNotSaved("Nothing was sent: Azure DevOps did not say which version of the page there is, and without it a save could overwrite somebody's work.")),
+        WikiThere { Version: null } => Ended(new WikiNotSaved("Nothing was sent: Azure DevOps did not say which version of the page there is, and without it a save could overwrite somebody's work.", IsUnseen: true)),
         WikiThere there when WikiContent.AreSame(there.Content, draft.Text) => Ended(new WikiSaved()),
         WikiThere there when !draft.IsNew && there.Content == draft.Base => new From(there.Content, there.Version),
 

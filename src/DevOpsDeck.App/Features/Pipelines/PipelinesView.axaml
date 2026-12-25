@@ -1,13 +1,15 @@
 <!--
-  The Pipelines page, in two views chosen by the tabs in the toolbar's title place or Ctrl+1 and Ctrl+2 (remembered): Runs, the project's recent runs
+  The Pipelines page, in three views chosen by the tabs in the toolbar's title place or Ctrl+1 to Ctrl+3 (remembered): Runs, the project's recent runs
   (Everyone or Mine) with the scope switcher and the filter bar above the list, "Running" then "Completed", and the
-  selected run's detail pane on the right (the same pane as on home); or Pipelines, one row per pipeline grouped by
-  folder with its latest run, a filter box, and the selected pipeline's pane (its recent runs and Run new).
+  selected run's detail pane on the right (the same pane as on home); Pipelines, one row per pipeline grouped by
+  folder with its latest run, a filter box, and the selected pipeline's pane (its recent runs and Run new);
+  or Library, the project's variable groups, a filter box, and the selected group's variables.
 -->
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
              xmlns:pl="using:DevOpsDeck.App.Features.Pipelines"
+             xmlns:lib="using:DevOpsDeck.App.Features.Pipelines.Library"
              xmlns:design="using:DevOpsDeck.App.Shared.Design"
              x:Class="DevOpsDeck.App.Features.Pipelines.PipelinesView"
              x:DataType="pl:PipelinesViewModel">
@@ -38,6 +40,8 @@
                                    IsVisible="{Binding IsRunsView}" />
                     <c:PageToolbar DockPanel.Dock="Top" Title="Pipelines" Views="{Binding Views}" Status="{Binding PipelineList.Status}" RefreshCommand="{Binding PipelineList.RefreshCommand}"
                                    IsVisible="{Binding IsPipelinesView}" />
+                    <c:PageToolbar DockPanel.Dock="Top" Title="Pipelines" Views="{Binding Views}" Status="{Binding Library.Status}" RefreshCommand="{Binding Library.RefreshCommand}"
+                                   IsVisible="{Binding IsLibraryView}" />
 
                     <!-- The scope switcher and the filters. -->
                     <Border DockPanel.Dock="Top"
@@ -52,6 +56,14 @@
                                      IsVisible="{Binding IsPipelinesView}"
                                      PlaceholderText="Filter by name  ( / )"
                                      AutomationProperties.Name="Filter pipelines by name" />
+
+                            <!-- The Library's filter box. -->
+                            <TextBox x:Name="LibrarySearchBox"
+                                     MinWidth="{StaticResource Size.FilterBox.Min}"
+                                     Text="{Binding Library.Filter}"
+                                     IsVisible="{Binding IsLibraryView}"
+                                     PlaceholderText="Filter by group, variable or value  ( / )"
+                                     AutomationProperties.Name="Filter by group, variable or value" />
 
                             <StackPanel Spacing="{StaticResource Space.2}" IsVisible="{Binding IsRunsView}">
                             <!-- What is read: whose runs, how far back, and which pipelines (the hidden ones are left out of the request). -->
@@ -218,6 +230,27 @@
                         </c:VirtualizedListBox>
                     </DockPanel>
 
+                    <!-- The Library: one row per variable group, by name. -->
+                    <DockPanel IsVisible="{Binding IsLibraryView}" Margin="{StaticResource Inset.1}">
+                        <c:ErrorBanner DockPanel.Dock="Top" Text="{Binding Library.Error}" Margin="{StaticResource Inset.Row}" />
+                        <c:VirtualizedListBox x:Name="LibraryList" SelectableItemType="{x:Type lib:LibraryRowViewModel}"
+                                              ItemsSource="{Binding Library.Entries}"
+                                              design:ListSelection.Rows="{Binding Library.Detail.Selection}"
+                                              AutomationProperties.Name="Variable groups">
+                            <ListBox.DataTemplates>
+                                <DataTemplate DataType="lib:LibraryHeading" x:DataType="lib:LibraryHeading">
+                                    <c:SectionHeader Title="{Binding Title}" Count="{Binding Count}" Padding="{StaticResource Inset.Row}" />
+                                </DataTemplate>
+                                <DataTemplate DataType="lib:LibraryRowViewModel" x:DataType="lib:LibraryRowViewModel">
+                                    <lib:LibraryRow />
+                                </DataTemplate>
+                                <DataTemplate DataType="pl:PipelineListNotice" x:DataType="pl:PipelineListNotice">
+                                    <TextBlock Classes="small muted" Margin="{StaticResource Inset.RowLine}" TextWrapping="Wrap" Text="{Binding Text}" />
+                                </DataTemplate>
+                            </ListBox.DataTemplates>
+                        </c:VirtualizedListBox>
+                    </DockPanel>
+
                     <ScrollViewer IsVisible="{Binding IsRunsView}">
                         <StackPanel Margin="{StaticResource Inset.1}">
                             <c:ErrorBanner Text="{Binding Panel.Error}" Margin="{StaticResource Inset.Row}" />
@@ -282,13 +315,16 @@
                 <Panel IsVisible="{Binding IsPipelinesView}">
                     <pl:PipelineDetailView DataContext="{Binding PipelineList.Detail}" />
                 </Panel>
+                <Panel IsVisible="{Binding IsLibraryView}">
+                    <lib:LibraryDetailView DataContext="{Binding Library.Detail}" />
+                </Panel>
             </Panel>
         </c:PaneFrame>
 
         <!-- The footer, under every pane (it stays while the list is hidden): the notice, the chip, the focused pane's keys,
              the selection's kind keys (below) and the hide keys, giving way in a stated order when narrow. -->
         <c:PaneFooter Grid.Row="1" Grid.ColumnSpan="3" Panes="{Binding Panes}" Subject="{Binding SubjectName}" HasFilter="True"
-                      DetailEsc="{Binding DetailEscHint}">
+                      DetailEsc="{Binding DetailEscHint}" LinkWords="{Binding LinkWords}">
             <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.4}" IsVisible="{Binding IsRunsView}">
                 <!-- The run pane's tabs (Stages, Tests, Coverage), while no job's log takes the pane. -->
                 <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" IsVisible="{Binding !Panel.Detail.IsLogOpen}">

@@ -25,6 +25,9 @@ public class PaneFooter : ContentControl
     public static readonly StyledProperty<string?> DetailEscProperty =
         AvaloniaProperty.Register<PaneFooter, string?>(nameof(DetailEsc));
 
+    public static readonly StyledProperty<PaneLinkWords?> LinkWordsProperty =
+        AvaloniaProperty.Register<PaneFooter, PaneLinkWords?>(nameof(LinkWords));
+
     public static readonly DirectProperty<PaneFooter, PaneFooterHints?> HintsProperty =
         AvaloniaProperty.RegisterDirect<PaneFooter, PaneFooterHints?>(nameof(Hints), f => f.Hints);
 
@@ -56,6 +59,13 @@ public class PaneFooter : ContentControl
         set => SetValue(DetailEscProperty, value);
     }
 
+    /// <summary>What the detail pane's cursor walks and Enter does there, when its rows are not links.</summary>
+    public PaneLinkWords? LinkWords
+    {
+        get => GetValue(LinkWordsProperty);
+        set => SetValue(LinkWordsProperty, value);
+    }
+
     /// <summary>What the footer shows now, worked out from <see cref="Panes"/> and <see cref="Subject"/>.</summary>
     public PaneFooterHints? Hints
     {
@@ -75,7 +85,7 @@ public class PaneFooter : ContentControl
         else if (change.Property == PanesProperty)
         {
             Hints?.Dispose();
-            Hints = Panes is { } panes ? new PaneFooterHints(panes) { Subject = Subject, HasFilter = HasFilter, DetailEsc = DetailEsc } : null;
+            Hints = Panes is { } panes ? new PaneFooterHints(panes) { Subject = Subject, HasFilter = HasFilter, DetailEsc = DetailEsc, LinkWords = LinkWords } : null;
         }
         else if (change.Property == SubjectProperty && Hints is { } hints)
         {
@@ -88,6 +98,10 @@ public class PaneFooter : ContentControl
         else if (change.Property == DetailEscProperty && Hints is { } withEsc)
         {
             withEsc.DetailEsc = DetailEsc;
+        }
+        else if (change.Property == LinkWordsProperty && Hints is { } withWords)
+        {
+            withWords.LinkWords = LinkWords;
         }
     }
 
@@ -109,7 +123,7 @@ public class PaneFooter : ContentControl
         base.OnAttachedToVisualTree(e);
         if (Hints is null && Panes is { } panes)
         {
-            Hints = new PaneFooterHints(panes) { Subject = Subject, HasFilter = HasFilter, DetailEsc = DetailEsc };
+            Hints = new PaneFooterHints(panes) { Subject = Subject, HasFilter = HasFilter, DetailEsc = DetailEsc, LinkWords = LinkWords };
         }
     }
 }

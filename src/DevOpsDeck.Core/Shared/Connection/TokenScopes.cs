@@ -70,6 +70,10 @@ public static class TokenScopes
         "the wiki can be read, not edited.", "Editing the wiki", IsOptional: true)
     { OnPage = "Wiki" };
 
+    public static TokenScope VariableGroups { get; } = new(
+        "Variable Groups", "Read", "the variable groups of the project's Library",
+        "no Library tab on the Pipelines page.", "The Library", IsOptional: true);
+
     /// <summary>
     /// The wider Code scope, for one thing only: a message on a new tag. It holds everything of <see cref="Code"/>, and more
     /// than the app uses, so it is never asked for.
@@ -81,5 +85,5 @@ public static class TokenScopes
 
     /// <summary>Every scope, the needed ones first.</summary>
     public static IReadOnlyList<TokenScope> All { get; } =
-        [Code, Build, WorkItems, ProjectAndTeam, PipelineResources, Identity, Graph, TestManagement, Wiki, WikiEditing, TagMessages];
+        [Code, Build, WorkItems, ProjectAndTeam, PipelineResources, Identity, Graph, TestManagement, Wiki, WikiEditing, VariableGroups, TagMessages];
 }

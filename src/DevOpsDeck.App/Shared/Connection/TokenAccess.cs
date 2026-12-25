@@ -403,6 +403,7 @@ public sealed class TokenAccess(Func<ActiveConnection?> current, ISnapshotStore 
                     scope,
                     ScopeSeen.NotChecked,
                     "No read tells it from Wiki (Read): only saving a page does."),
+                _ when scope == TokenScopes.VariableGroups => await ReadAsync(scope, () => connection.VariableGroups.ListAsync(project, 1, cancellationToken)),
                 _ when scope == TokenScopes.TagMessages => new ScopeResult(
                     scope,
                     ScopeSeen.NotChecked,

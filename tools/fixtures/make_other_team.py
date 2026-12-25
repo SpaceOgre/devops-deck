@@ -20,6 +20,7 @@ import shutil
 from pathlib import Path
 from urllib.parse import quote
 
+import make_library
 from make_wiki import Writer
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -496,6 +497,17 @@ def wiki() -> None:
     responses.extend(writer.answers)
 
 
+def library() -> None:
+    project = {"id": PROJECT_ID, "name": PROJECT}
+    groups = [
+        make_library.group(31, "Close the month", "", NOOR, "2026-12-10T15:20:00Z", {"rounding": "half-even", "archive_url": "https://archive.example.com/billing"}, project),
+        make_library.group(27, "ledger keys", "", IVO, "2026-08-19T11:00:00Z", dict.fromkeys(["ledger", "archive"], make_library.SECRET), project),
+    ]
+    path = f"{PROJECT}/_apis/distributedtask/variablegroups"
+    answer(path, write("library/first.json", listed(groups[:1])), query="$top=1")
+    answer(path, write("library/groups.json", listed(groups)))
+
+
 def main() -> None:
     if OUT.exists():
         shutil.rmtree(OUT)
@@ -507,6 +519,7 @@ def main() -> None:
     pull_requests()
     pipelines()
     wiki()
+    library()
     write("manifest.json", {
         "now": NOW,
         "connection": {"organizationUrl": ORG, "project": PROJECT, "projectId": PROJECT_ID, "team": TEAM, "teamId": TEAM_ID, "signedInAs": ALEX["displayName"]},

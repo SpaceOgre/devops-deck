@@ -1,4 +1,5 @@
 using System.Net;
+using DevOpsDeck.App.Features.Settings;
 using DevOpsDeck.App.Features.Wiki;
 using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Connection;
@@ -35,6 +36,7 @@ public sealed class WikiEditingTests
         var request = await wiki.AskedAsync();
         await Assert.That(request.Consequence).IsEqualTo("Everyone who reads the wiki sees it at once.");
         await Assert.That(request.Form!.Requests.Single().IfMatch).IsNotNull();
+        await Assert.That(ActionRequest.Show(request.Form.Requests)).Contains($"\nIf-Match: {request.Form.Requests.Single().IfMatch}\n");
         await Assert.That(((WikiSaveForm)request.Form).Lines.Select(l => (l.IsAdded, l.Text))).IsEquivalentTo([(true, Line.Trim())]);
         await Assert.That(wiki.Puts).IsEmpty();
 
@@ -236,6 +238,12 @@ public sealed class WikiEditingTests
         await wiki.SaveAsync();
         await Assert.That(wiki.Editor.Note!.Title).IsEqualTo("It is not known whether this was saved");
         await Assert.That(wiki.Drafts.All.Single().Sent).IsNotNull();
+
+        // Another try that cannot even look at the page still knows what was sent.
+        await wiki.SaveAsync();
+        await Assert.That(wiki.Editor.Note!.Title).IsEqualTo("Not saved");
+        await Assert.That(wiki.Drafts.All.Single().Sent).IsNotNull();
+        await Assert.That(wiki.Puts.Count).IsEqualTo(1);
 
         // It had arrived. More is written, and that goes on from it without a question.
         wiki.Fixtures.Capture.NoAnswer = null;
@@ -455,6 +463,19 @@ public sealed class WikiEditingTests
 
         await Assert.That(wiki.Puts).IsEmpty();
         await Assert.That(wiki.Page.Board.Rows.Any(r => r.IsUnsaved)).IsFalse();
+    }
+
+    [Test]
+    public async Task Disconnect_says_how_many_texts_go_with_it()
+    {
+        await using var wiki = await Writing.OnAsync(Alert);
+        await Assert.That(Disconnect.Create(wiki.Services.Connection, wiki.Connection, pages: wiki.Drafts).Consequence).DoesNotContain("wiki text");
+
+        wiki.Editor.Text += Line;
+        await wiki.Editor.Kept;
+
+        await Assert.That(Disconnect.Create(wiki.Services.Connection, wiki.Connection, pages: wiki.Drafts).Consequence)
+            .Contains("1 wiki text, never saved to the wiki, go too: this computer has the only copy.");
     }
 
     private static bool IsRead(string method, string uri, string title) =>
