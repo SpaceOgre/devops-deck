@@ -17,6 +17,7 @@ public class ProjectWritesTests
         ("sprints", "scope:everyone|select-work-item:4101|new-comment|comment:Checked"),
         ("sprints", "scope:everyone|select-work-item:4101|edit|title:Another title|review"),
         ("sprints", "view:backlog|new-story|title:A new story|review"),
+        ("sprints", "view:plan|select-work-item|plan-move|plan-review"),
         ("pipelines", "view:library|select-group:21|edit|set:Api.TimeoutSeconds=31|review"),
         ("releases", "select-version:v2.9.0|tag-version"),
         ("home", "select-approval|approve-deployment"),

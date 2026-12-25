@@ -12,6 +12,7 @@ internal sealed class CopiedProjects : IDisposable
 {
     private readonly DefaultFixtures _fixtures = new();
     private readonly ProjectCopies _transport;
+    private readonly Lazy<MainWindowViewModel> _shell;
 
     /// <param name="count">How many projects, the first among them.</param>
     /// <param name="settings">Changes the settings the app starts with.</param>
@@ -32,14 +33,18 @@ internal sealed class CopiedProjects : IDisposable
             throw new InvalidOperationException(Test.Services.Connection.Error);
         }
 
-        var builder = new ShellBuilder();
-        DevOpsDeck.App.Shell.Features.RegisterAll(builder);
-        Shell = new MainWindowViewModel(builder.Registry, Test.Services);
+        _shell = new Lazy<MainWindowViewModel>(() =>
+        {
+            var builder = new ShellBuilder();
+            DevOpsDeck.App.Shell.Features.RegisterAll(builder);
+            return new MainWindowViewModel(builder.Registry, Test.Services);
+        });
     }
 
     public TestServices Test { get; }
 
-    public MainWindowViewModel Shell { get; }
+    /// <summary>The window's view model, made when it is first asked for: a window test makes its own.</summary>
+    public MainWindowViewModel Shell => _shell.Value;
 
     public IReadOnlyList<ActiveConnection> Projects => Test.Services.Connection.Projects;
 
@@ -66,9 +71,15 @@ internal sealed class CopiedProjects : IDisposable
     }
 
     /// <summary>The project the row of the page shown marks: also My work's.</summary>
-    public string? Marked => Shell.CurrentPage is MyWorkViewModel home
-        ? home.Choices.FirstOrDefault(c => c.IsSelected)?.Name
-        : Page.Projects?.Choices.FirstOrDefault(c => c.IsSelected)?.Name;
+    public string? Marked => MarkedIn(Shell);
+
+    /// <summary>The same in a window of a test's own.</summary>
+    public static string? MarkedIn(MainWindowViewModel shell) => shell.CurrentPage switch
+    {
+        MyWorkViewModel home => home.Choices.FirstOrDefault(c => c.IsSelected)?.Name,
+        IPanePage page => page.Projects?.Choices.FirstOrDefault(c => c.IsSelected)?.Name,
+        _ => null,
+    };
 
     /// <summary>Shows <paramref name="page"/> for project <paramref name="number"/> (1 for the first), loaded.</summary>
     public async Task OpenAsync(string page, int number = 1)

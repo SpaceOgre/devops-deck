@@ -1,6 +1,8 @@
 using DevOpsDeck.App.Features.MyWork;
 using DevOpsDeck.App.Features.Sprints;
 using DevOpsDeck.App.Shared.Access;
+using DevOpsDeck.App.Shared.Actions;
+using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Panes;
 using DevOpsDeck.App.Shared.Settings;
 using DevOpsDeck.App.Shell;
@@ -83,6 +85,46 @@ public class ProjectPagesTests
         await app.OpenAsync("sprints", 2);
         await Assert.That(app.Shell.CurrentPage).IsSameReferenceAs(second);
         await Assert.That(second.IsSprintsView).IsTrue();
+    }
+
+    [Test]
+    public async Task A_plan_is_its_projects_own_though_the_numbers_are_the_same()
+    {
+        using var app = new CopiedProjects();
+        app.Shell.Start();
+        await app.OpenAsync("sprints");
+        var first = (SprintsViewModel)app.Shell.CurrentPage!;
+        await Assert.That(app.Shell.StartAction("view:plan")).IsTrue();
+        await app.SettleAsync();
+        await Assert.That(app.Shell.StartAction("select-work-item")).IsTrue();
+        var story = first.Plan.Selected!.Id;
+        await Assert.That(app.Shell.StartAction("plan-move")).IsTrue();
+        string? Planned(ActiveConnection project) => app.Test.Services.Drafts.Select(d => d.PlannedFor(project, story)).FirstOrDefault(p => p is not null);
+
+        await app.OpenAsync("sprints", 2);
+        var second = (SprintsViewModel)app.Shell.CurrentPage!;
+        await Assert.That(app.Shell.StartAction("view:plan")).IsTrue();
+        await app.SettleAsync();
+        await Assert.That((first.Plan.Draft.Count, second.Plan.Draft.Count)).IsEqualTo((1, 0));
+        await Assert.That(Planned(app.Projects[0])).StartsWith("moving to ");
+        await Assert.That(Planned(app.Projects[1])).IsNull();
+        await Assert.That(UnsentDrafts.Of(app.Test.Services.Drafts).Unsent).IsEqualTo("Sample Project: 1 story moved, nothing sent yet");
+    }
+
+    [Test]
+    public async Task The_action_for_a_screenshot_chooses_on_every_page()
+    {
+        using var app = new CopiedProjects(3);
+        app.Shell.Start("sprints");
+        foreach (var (action, project) in new[] { ("only-project:2", "Copy 2"), ($"only-project:{ProjectCopies.Id(3)}", "Copy 3"), ("only-project:1", "Sample Project") })
+        {
+            await Assert.That(app.Shell.StartAction(action)).IsTrue().Because(action);
+            await Assert.That(app.Marked).IsEqualTo(project);
+        }
+
+        await Assert.That(app.Shell.StartAction("only-project:4")).IsFalse();
+        await Assert.That(app.Shell.StartAction($"only-project:{Guid.Empty}")).IsFalse();
+        await app.SettleAsync();
     }
 
     [Test]

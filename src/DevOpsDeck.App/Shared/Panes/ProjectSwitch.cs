@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -45,6 +46,18 @@ public sealed class ProjectSwitch
         {
             choice.IsSelected = i == shown;
         }
+    }
+
+    /// <summary>The number of the choice an <c>--action</c> names: <c>all</c>, a project's place from 1, or its id; 0 for none.</summary>
+    /// <param name="which">What it names.</param>
+    /// <param name="projects">The projects' ids, in order.</param>
+    public static int NumberOf(string which, IReadOnlyList<Guid> projects)
+    {
+        ArgumentNullException.ThrowIfNull(which);
+        ArgumentNullException.ThrowIfNull(projects);
+        return string.Equals(which, "all", StringComparison.OrdinalIgnoreCase) ? 1
+            : Guid.TryParse(which, out var id) ? projects.TakeWhile(p => p != id).Count() is var at && at < projects.Count ? at + FirstProject : 0
+            : int.TryParse(which, NumberStyles.None, CultureInfo.InvariantCulture, out var place) && place > 0 ? place + 1 : 0;
     }
 
     /// <summary>Makes choice <paramref name="number"/>, as its key does; false when there is none.</summary>

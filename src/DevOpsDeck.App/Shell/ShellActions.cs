@@ -144,6 +144,13 @@ public sealed class ShellActions(MainWindowViewModel shell, FeatureRegistry regi
             return true;
         }
 
+        // My work has its own, as it shows all of them too.
+        if (name.StartsWith(MainWindowViewModel.HomeProjectAction, StringComparison.OrdinalIgnoreCase) && shell.CurrentPage is IPanePage { Projects: not null } ofOne)
+        {
+            return ofOne.ChooseProject(ProjectSwitch.NumberOf(
+                name[MainWindowViewModel.HomeProjectAction.Length..], [.. shell.Services.Connection.Projects.Select(p => p.ProjectId)]));
+        }
+
         if (shell.Services.Checkouts.Prompt.Current is { } link && link.Fill(name))
         {
             // The "Link a folder" dialog's folder, search and ticks, filled as a user would. Linking stays the user's.
