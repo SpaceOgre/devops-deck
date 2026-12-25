@@ -82,7 +82,8 @@ Code is never changed, fenced or indented (`WikiText.IndentedCode` asks the pars
 heading alone; a file name's hyphens are spaces and its escapes are read back (`WikiFiles`); `?anchor=` names a heading as `#` does. A title may end as a file does (`Node.js`):
 what is under `.attachments` is a file, else the pages that were read decide (`WikiPages.HasPage`), else a picture's or a
 document's ending is a file's and any other a page's. A link to the same page on another branch is another page. What is not understood opens in
-the browser.
+the browser. `WikiText` writes a link to a heading of the page itself (`#heading`, and the contents list) as the page's own address with
+it: MarkView keeps `#…` for itself and scrolls its own viewer, which stands still in the pane.
 
 **Headings.** `WikiHeadings` gives each the id the Markdown view would, and finds one by its letters alone when the marks
 differ. Scrolling there is `MarkdownView.ScrollToHeading`: the Markdown control scrolls only itself and draws only what is near,
@@ -94,7 +95,7 @@ and one in a closed `<details>` section opens it.
 The page is written over the whole Wiki page (`WikiEditor`, `WikiEditorView`; the list is hidden, `HasList` false): the text to the
 left, how it will look to the right by the page's own `WikiText` and `MarkdownView`, one of the two below
 `Size.WikiEditor.BothFrom` (Ctrl+Shift+P changes sides). `WikiEditing` opens, saves and settles; the editor sends nothing. A page
-beside opens on the Wiki page to be written in. The buttons (`MarkdownEdits`) change the box as typing does, so Ctrl+Z takes them
+beside opens on the Wiki page to be written in. A click on a link to a heading scrolls how it will look, any other opens in the browser. The buttons (`MarkdownEdits`) change the box as typing does, so Ctrl+Z takes them
 back. The lines changed are tinted (`WikiEditor.RangesOf`). Suggestions for `@`, `#` and `!` are not there yet.
 
 ### Nobody's work is overwritten

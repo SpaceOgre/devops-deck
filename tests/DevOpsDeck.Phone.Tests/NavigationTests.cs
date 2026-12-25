@@ -56,6 +56,57 @@ public sealed class NavigationTests
         await Assert.That(navigation.Top).IsEqualTo(new PlaceScreen(Place.MyWork));
     }
 
+    /// <summary>From one page to the next and back again is the way the person went, however often they came by a page.</summary>
+    [Test]
+    public async Task Back_goes_the_way_through_the_wiki_s_links()
+    {
+        var wiki = Guid.NewGuid();
+        var (one, two) = (new WikiPageScreen(wiki, "main", "/One"), new WikiPageScreen(wiki, "main", "/Two", "below"));
+        var navigation = new Navigation();
+        navigation.Go(Place.Code);
+        navigation.Push(one);
+        navigation.Push(two);
+        navigation.Push(one);
+        foreach (var expected in new Screen[] { two, one, new PlaceScreen(Place.Code) })
+        {
+            navigation.Back();
+            await Assert.That(navigation.Top).IsEqualTo(expected);
+        }
+    }
+
+    [Test]
+    public async Task A_link_to_the_page_that_is_open_moves_in_it()
+    {
+        var wiki = Guid.NewGuid();
+        var page = new WikiPageScreen(wiki, "main", "/One");
+        var navigation = new Navigation();
+        navigation.Go(Place.Code);
+        navigation.Push(page);
+        navigation.Arrive(page with { Anchor = "below" }, startsApp: false);
+        await Assert.That(navigation.Stack.Count).IsEqualTo(2);
+        await Assert.That(navigation.Top).IsEqualTo(page with { Anchor = "below" });
+        navigation.Arrive(page, startsApp: false);
+        await Assert.That(navigation.Stack.Count).IsEqualTo(2);
+        navigation.Arrive(page with { Path = "/Two" }, startsApp: false);
+        await Assert.That(navigation.Stack.Count).IsEqualTo(3);
+    }
+
+    [Test]
+    public async Task A_wiki_link_gives_way_to_its_page_and_is_never_saved()
+    {
+        var page = new WikiPageScreen(Guid.NewGuid(), "main", "/One");
+        var navigation = new Navigation();
+        navigation.Arrive(new WikiLinkScreen("Guide", null, 12, null, null), startsApp: true);
+        await Assert.That(navigation.Save()).DoesNotContain("Guide");
+        navigation.Found(page);
+        await Assert.That(navigation.Top).IsEqualTo(page);
+        await Assert.That(navigation.CanGoBack).IsFalse();
+
+        var restored = new Navigation();
+        restored.Restore(navigation.Save());
+        await Assert.That(restored.Top).IsEqualTo(page);
+    }
+
     [Test]
     public async Task Another_branch_is_of_the_folders_above_too()
     {

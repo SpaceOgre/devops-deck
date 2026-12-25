@@ -66,6 +66,32 @@ public sealed record ReadSubject(string What, string Scope)
         NotFound = SearchCode.NotAvailable,
     };
 
+    private const string WikiScope = "Wiki: Read";
+
+    /// <summary>A 401 of these is told as a scope at once: a token made before the app had the wiki has none of them.</summary>
+    public static ReadSubject Wikis { get; } = new("the wiki", WikiScope) { Unauthorized = RefusedWiki("the wiki") };
+
+    public static ReadSubject WikiPages { get; } = new("the wiki's pages", WikiScope)
+    {
+        Unauthorized = RefusedWiki("the wiki's pages"),
+        NotFound = "Azure DevOps cannot show these pages: they were moved or removed, or you may not see them.",
+    };
+
+    public static ReadSubject WikiPage { get; } = new("this page", WikiScope)
+    {
+        Unauthorized = RefusedWiki("this page"),
+        NotFound = "This page is not in the wiki: it was moved or removed, or you may not see it.",
+    };
+
+    public static ReadSubject WikiSearch { get; } = new("the wiki search in Azure DevOps", WikiScope)
+    {
+        Unauthorized = $"Azure DevOps refused the search. The token may not search the wiki (it needs {WikiScope}), or it has expired.",
+        NotFound = "The wiki search is not available in this organisation.",
+    };
+
+    private static string RefusedWiki(string what) =>
+        $"Azure DevOps refused to show {what}. The token may not read it (it needs {WikiScope}), or it has expired. Tick it on the token in Azure DevOps, or paste a new token.";
+
     public static ReadSubject Repositories { get; } = new("the repositories", "Code: Read");
 
     public static ReadSubject Branches { get; } = new("the branches", "Code: Read");

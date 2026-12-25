@@ -115,6 +115,21 @@ It is **here**.
 
 </details>
 
+# A wide table
+
+| Service | Team | Repository | Runs on | Database | Queue | Alerts go to | Restart |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| orders-api | Web | orders-api | shop-cluster-1 | orders-db | orders-placed | on call channel | `kubectl rollout restart deploy/orders-api` |
+| billing-web | Billing | billing-web | shop-cluster-2 | billing-db | invoices-to-send | billing channel | `kubectl rollout restart deploy/billing-web` |
+| search-indexer | Web | search-indexer | shop-cluster-1 | none | orders-changed | on call channel | `kubectl rollout restart deploy/search-indexer` |
+
+# Long lines
+
+```bash
+kubectl logs deploy/orders-api -n shop --since=1h --all-containers --prefix | grep -i "timeout" | sort | uniq -c | sort -rn | head -20
+kubectl get pods -n shop
+```
+
 # The pages below
 
 [[_TOSP_]]

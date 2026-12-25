@@ -13,6 +13,12 @@ namespace DevOpsDeck.App.Features.Wiki;
 /// <param name="Id">What a link on the page names it by: the id the Markdown view gives it.</param>
 public sealed record WikiHeading(int Level, string Text, string Id);
 
+/// <summary>One line of "On this page".</summary>
+/// <param name="Text">The heading.</param>
+/// <param name="Depth">How far in it stands: 0 for the page's highest level, at most 3.</param>
+/// <param name="Index">Which of the page's headings it is, counted from the first.</param>
+public sealed record WikiOutlineLine(string Text, int Depth, int Index);
+
 /// <summary>The headings of a page: for its contents, for "On this page" and for links that lead to one.</summary>
 public static class WikiHeadings
 {
@@ -48,6 +54,18 @@ public static class WikiHeadings
         return headings.FirstOrDefault(h => string.Equals(h.Id, named, StringComparison.OrdinalIgnoreCase))
             ?? (plain.Length == 0 ? null : headings.FirstOrDefault(h => Plain(h.Text) == plain));
     }
+
+    /// <summary>The lines of "On this page"; none for a page with fewer than two headings.</summary>
+    public static IReadOnlyList<WikiOutlineLine> Outline(IReadOnlyList<WikiHeading> headings)
+    {
+        ArgumentNullException.ThrowIfNull(headings);
+        var top = headings.Count == 0 ? 0 : headings.Min(h => h.Level);
+        return headings.Count < 2 ? [] : [.. headings.Select((h, i) => new WikiOutlineLine(h.Text, Math.Min(h.Level - top, 3), i))];
+    }
+
+    /// <summary>Which heading <paramref name="anchor"/> names (<see cref="Find"/>), counted from the first, or null.</summary>
+    public static int? IndexOf(IReadOnlyList<WikiHeading> headings, string? anchor) =>
+        Find(headings, anchor) is { } heading ? Enumerable.Range(0, headings.Count).First(i => ReferenceEquals(headings[i], heading)) : null;
 
     // The rule of MarkView's SlugGenerator (WikiTextTests compares the two).
     internal static string IdOf(string text, Dictionary<string, int> used)

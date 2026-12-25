@@ -272,7 +272,7 @@ public sealed class SearchPage
             }
 
             var hasMore = top < More && found.Total > found.Received;
-            return new FoundInAzureDevOps(rows, WordsFor(found.Note ?? "No work items found.", found.Total, found.Received, rows.Count, hasMore), hasMore);
+            return new FoundInAzureDevOps(rows, HitText.WordsFor(found.Note ?? "No work items found.", found.Total, found.Received, rows.Count, hasMore), hasMore);
         });
     }
 
@@ -318,7 +318,7 @@ public sealed class SearchPage
             var words = CodeWords.In(text);
             var hits = found.Files.Select(f => Hit(f, words, found.Files)).ToList();
             var hasMore = top < More && found.Total > found.Received;
-            return new CodeInAzureDevOps(hits, found.Total, WordsFor(found.Note ?? "No code found. Azure DevOps searches the default branch, and others only when they are set up for it.",
+            return new CodeInAzureDevOps(hits, found.Total, HitText.WordsFor(found.Note ?? "No code found. Azure DevOps searches the default branch, and others only when they are set up for it.",
                 found.Total, found.Received, hits.Count, hasMore), hasMore);
         });
     }
@@ -340,7 +340,7 @@ public sealed class SearchPage
         var isOther = file.Branch is { } on && (byDefault is { Length: > 0 } ? on != byDefault
             : all.Any(f => f.Repository == file.Repository && f.Branch is { } other && other != on));
         var ending = isOther ? $", on {file.Branch}" : string.Empty;
-        var (line, marked) = Near(match?.Snippet, words);
+        var (line, marked) = HitText.Near(match?.Snippet, Marked(match?.Snippet, words));
 
         var folder = CodePaths.Split(file.Path).Folder;
         return new CodeHit(
@@ -353,30 +353,15 @@ public sealed class SearchPage
             file.Web);
     }
 
-    // The line as a phone has room for it: when the first word is far in it, it begins a little before that word.
-    private static (string? Line, IReadOnlyList<CharRange> Marked) Near(string? line, IReadOnlyList<string> words)
+    private static List<CharRange> Marked(string? text, IReadOnlyList<string> words)
     {
-        const int Far = 24;
-        const int Before = 8;
-        var marked = Marked(line);
-        if (marked is not [var first, ..] || first.Start <= Far)
+        var places = new List<CharRange>();
+        foreach (var word in text is null ? [] : words)
         {
-            return (line, marked);
+            TextSearch.FindIn(text!, word, matchCase: false, places);
         }
 
-        line = "\u2026" + line![(first.Start - Before)..];
-        return (line, Marked(line));
-
-        List<CharRange> Marked(string? text)
-        {
-            var places = new List<CharRange>();
-            foreach (var word in text is null ? [] : words)
-            {
-                TextSearch.FindIn(text!, word, matchCase: false, places);
-            }
-
-            return Apart(places);
-        }
+        return Apart(places);
     }
 
     // Two words may stand over each other ("order" in "orders"): each character is marked once.
@@ -393,11 +378,6 @@ public sealed class SearchPage
 
         return apart;
     }
-
-    private static string? WordsFor(string none, int total, int received, int shown, bool hasMore) =>
-        shown == 0 ? none
-        : hasMore || total <= received ? null
-        : string.Create(CultureInfo.InvariantCulture, $"The first {shown} of {total} are shown.");
 
     private void LookHere()
     {
@@ -430,6 +410,7 @@ public sealed class SearchPage
                 WorkItemScreen item => $"Open work item {Number(item.Id)}",
                 PullRequestScreen pr => $"Open pull request !{Number(pr.Id)}",
                 CodeFolderScreen code => $"Open {CodeName(code)}",
+                WikiPageScreen page => $"Open the wiki page {WikiName(page)}",
                 FileScreen file => $"Open a file of pull request !{Number(file.PullRequestId)}",
                 _ => "Open the link",
             }, s))];
@@ -455,6 +436,8 @@ public sealed class SearchPage
 
     private string CodeName(CodeFolderScreen code) =>
         CodePaths.Split(code.Path).Name is { Length: > 0 } name ? name : _repositories.NameOf(code.Repository) ?? "the repository";
+
+    private static string WikiName(WikiPageScreen page) => page.Path[(page.Path.LastIndexOf('/') + 1)..];
 
     private static string Number(int id) => id.ToString(CultureInfo.InvariantCulture);
 }

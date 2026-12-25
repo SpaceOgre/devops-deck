@@ -125,6 +125,7 @@
     { "path": "Åland Ferries/Delivery/_apis/work/teamsettings/iterations", "file": "iterations.json" },
     { "path": "Åland Ferries/_apis/build/builds", "file": "token/builds.json" },
     { "path": "Åland Ferries/_apis/test/runs", "file": "token/refused.json", "status": 403 },
+    { "path": "Åland Ferries/_apis/wiki/wikis", "file": "wiki/wikis.json" },
     // Settings > Team profile's pick list of work item fields (Fields - List), read when the Environments form opens.
     { "path": "Sample Project/_apis/wit/fields", "file": "workitems/fields.json" },
     { "path": "_apis/projects/5a3c1e00-0000-4000-8000-000000000101/teams", "file": "teams-sample-project.json" },
@@ -171,6 +172,7 @@
     { "method": "POST", "host": "almsearch.dev.azure.com", "path": "Sample Project/_apis/search/wikisearchresults", "file": "search/none.json" },
     { "method": "POST", "host": "almsearch.dev.azure.com", "path": "Sample Project/_apis/search/wikisearchresults", "body": ["\"searchText\":\"invoice\""], "file": "search/wiki.json" },
     { "method": "POST", "host": "almsearch.dev.azure.com", "path": "Sample Project/_apis/search/wikisearchresults", "body": ["\"searchText\":\"retry\""], "file": "search/wiki.json" },
+    { "method": "POST", "host": "almsearch.dev.azure.com", "path": "Sample Project/_apis/search/wikisearchresults", "body": ["\"searchText\":\"rollout\""], "file": "search/wiki-rollout.json" },
     // make_code.py writes from here (the phone's Code page: folders, files, branches and a code search; more in its docstring).
     { "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/items", "file": "code/refused-404.json", "status": 404 },
     { "path": "Sample Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000501/items", "query": "scopePath=/&versionDescriptor.version=main&versionDescriptor.versionType=branch", "file": "code/orders-api/main/list-01.json" },

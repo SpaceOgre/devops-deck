@@ -77,8 +77,8 @@
                     <TextBlock Classes="title" Text="As it will look" />
                 </Border>
                 <ScrollViewer x:Name="LookScroll" HorizontalScrollBarVisibility="Disabled">
-                    <c:MarkdownView Margin="{StaticResource Inset.Code}" Markdown="{Binding Markdown}" Images="{Binding Preview}" Addresses="{Binding Preview}" Mentions="{Binding Mentions}"
-                                    WebAddress="{Binding WebAddress}" />
+                    <c:MarkdownView x:Name="Look" Margin="{StaticResource Inset.Code}" Markdown="{Binding Markdown}" Images="{Binding Preview}" Addresses="{Binding Preview}" Mentions="{Binding Mentions}"
+                                    WebAddress="{Binding WebAddress}" LinkCommand="{Binding OpenLinkCommand}" />
                 </ScrollViewer>
             </DockPanel>
         </Grid>

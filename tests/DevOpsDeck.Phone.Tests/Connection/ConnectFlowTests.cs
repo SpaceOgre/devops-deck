@@ -26,7 +26,7 @@ public sealed class ConnectFlowTests
         await flow.CheckAsync($"  {Token}\n");
         Console.WriteLine(string.Join('\n', phone.Invented.Requests));
         await Assert.That(phone.Invented.Unanswered).IsEmpty();
-        await Assert.That(phone.Invented.Requests.Count).IsEqualTo(10);
+        await Assert.That(phone.Invented.Requests.Count).IsEqualTo(11);
         await Assert.That(flow.Step).IsEqualTo(ConnectStep.Ready);
         await Assert.That(flow.Report!.UserName).IsEqualTo("Alex Example");
         await Assert.That(flow.Report.Parts).IsEquivalentTo([
@@ -34,6 +34,7 @@ public sealed class ConnectFlowTests
             new TokenPart("Work items and sprints", PartState.Works),
             new TokenPart("Pipelines and approvals", PartState.Works),
             new TokenPart("Failed tests of a run", PartState.Without, "Not in this token: they are not shown. Test Management: Read adds them."),
+            new TokenPart("Wiki", PartState.Works),
             new TokenPart("Pictures", PartState.Works)]);
 
         // Which project is the person's to say.

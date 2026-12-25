@@ -36,10 +36,10 @@ public sealed partial class WikiEditor : ObservableObject, IDisposable
     private readonly ConnectionWikiDrafts _drafts;
     private readonly IDisposable _held;
     private readonly string _web;
-    private readonly Func<string, string?> _addressOf;
     private readonly HashSet<string> _savedPictures = [];
     private WikiDraft _draft;
     private WikiDraft? _kept;
+    private IReadOnlyList<WikiHeading> _headings = [];
     private bool _isRestoring = true;
     private bool _isClosed;
     private int _keeping;
@@ -67,7 +67,7 @@ public sealed partial class WikiEditor : ObservableObject, IDisposable
         _kept = _drafts.Find(draft.Page);
         var connection = owner.Connection;
         _web = new WikiShown(place, Page).WebAddress(connection).AbsoluteUri;
-        _addressOf = path => WikiAddress.Page(connection, place.Wiki.Name, path, place.Branch)?.AbsoluteUri;
+        OpenLinkCommand = new AsyncRelayCommand<Uri?>(OpenLinkAsync);
         var pages = WikiPages.For(connection, services.Sync.Time);
         Images = new TextImages(
             ImageTarget.ForWiki(connection, place.Wiki.Id, place.Wiki.RepositoryId, place.Wiki.MappedPath, place.Branch, "this page"),
@@ -144,6 +144,28 @@ public sealed partial class WikiEditor : ObservableObject, IDisposable
 
     /// <summary>The page on the web, for a diagram that is not drawn.</summary>
     public string WebAddress => _web;
+
+    /// <summary>A link in how it will look: a heading of the page is scrolled to, everything else opens in the browser, and the text stays open.</summary>
+    public IAsyncRelayCommand<Uri?> OpenLinkCommand { get; }
+
+    /// <summary>A heading, by its place in the text, is to be scrolled to.</summary>
+    public event EventHandler<int>? GoToHeading;
+
+    private Task OpenLinkAsync(Uri? uri)
+    {
+        if (WikiAddress.Read(_owner.Connection, uri) is { Anchor: { } anchor } link && link.IsPage(Place, Page.Path))
+        {
+            if (WikiHeadings.IndexOf(_headings, anchor) is { } index)
+            {
+                GoToHeading?.Invoke(this, index);
+            }
+
+            return Task.CompletedTask;
+        }
+
+        // A new page has no address to open before it is saved.
+        return MarkdownLinks.IsWeb(uri) && !(IsNew && uri!.AbsoluteUri == _web) ? _services.Launcher.OpenAsync(uri!) : Task.CompletedTask;
+    }
 
     /// <summary>The lines written since the page was opened; none in a new page, which is all new.</summary>
     [ObservableProperty]
@@ -339,9 +361,9 @@ public sealed partial class WikiEditor : ObservableObject, IDisposable
             }
 
             var (raw, before) = (Text, IsNew ? null : _draft.Base);
-            return await Task.Run(() => (WikiPageViewModel.ReadText(WikiContent.ToType(raw), SubPages, _web, _addressOf), before is null ? [] : RangesOf(before, raw)), ct);
+            return await Task.Run(() => (WikiText.Of(_owner.Connection, Place, new WikiPageRead(Page, null, WikiContent.ToType(raw), SubPages, default)), before is null ? [] : RangesOf(before, raw)), ct);
         },
-        drawn => (Markdown, ChangedRanges) = (drawn.Item1.Markdown, drawn.Item2),
+        drawn => (_headings, Markdown, ChangedRanges) = (drawn.Item1.Headings, drawn.Item1.Markdown, drawn.Item2),
         "Could not draw the text");
     }
 

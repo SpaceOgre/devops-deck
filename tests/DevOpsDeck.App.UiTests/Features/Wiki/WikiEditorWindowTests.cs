@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -7,6 +8,7 @@ using DevOpsDeck.App.Features.Wiki;
 using DevOpsDeck.App.Shared.Design.Controls;
 using DevOpsDeck.App.Tests.Support;
 using DevOpsDeck.App.UiTests.Support;
+using MarkView.Avalonia;
 
 namespace DevOpsDeck.App.UiTests.Features.Wiki;
 
@@ -91,6 +93,61 @@ public sealed class WikiEditorWindowTests
 
         await Assert.That(problems).IsEmpty();
         await Assert.That(checks).IsEqualTo(14);
+    }
+
+    // Through the link that is drawn, in a page that is there and in one that is not saved yet.
+    [Test]
+    public async Task A_link_to_a_heading_scrolls_how_it_will_look_and_its_address_is_never_in_the_text()
+    {
+        var checks = 0;
+        var problems = await ShellWindow.RunAsync(
+            async (window, shell, test, found) =>
+            {
+                window.Height = 420;
+                var page = (WikiViewModel)shell.CurrentPage!;
+                page.StartAction(WikiViewModel.OpenPageAction + "/How we work/Releasing/What a page can hold");
+                await SettleAsync(window, page);
+                page.StartAction("edit-wiki-page");
+                await SettleAsync(window, page);
+                await CheckAsync("a page that is there", "further down", "Formulas");
+                page.StartAction("close-wiki-editor");
+
+                page.StartAction("new-wiki-page");
+                var asked = await test.Services.Actions.WhenConfirmingAsync();
+                ((WikiNewPageForm)asked.Form!).Title = "What's new? (50 %)";
+                test.Services.Actions.Confirm();
+                await Layouts.UntilAsync(window, () => page.Board.Editing.IsOpen, "the new page");
+                page.Board.Editing.Editor!.Text = "[[_TOC_]]\n\n[down](#the-end)\n\n" + string.Concat(Enumerable.Repeat("A line.\n\n", 40)) + "## The end\n\n" + string.Concat(Enumerable.Repeat("A line.\n\n", 40));
+                await SettleAsync(window, page);
+                await CheckAsync("a new page", "The end", "The end");
+                await CheckAsync("a new page's own link", "down", "The end");
+
+                async Task CheckAsync(string what, string link, string heading)
+                {
+                    checks++;
+                    var editor = page.Board.Editing.Editor!;
+                    var text = editor.Text;
+                    var view = window.GetVisualDescendants().OfType<WikiEditorView>().Single();
+                    var scroll = view.GetVisualDescendants().OfType<ScrollViewer>().Single(s => s.Name == "LookScroll");
+                    var viewer = view.GetVisualDescendants().OfType<MarkdownViewer>().First();
+                    scroll.Offset = default;
+                    await Layouts.SettleAsync(window);
+                    TextLinks.In(viewer).First(l => l.GetName() == link).GetProvider<IInvokeProvider>()!.Invoke();
+                    await Layouts.UntilAsync(
+                        window,
+                        () => scroll.Offset.Y > 0 && viewer.GetVisualDescendants().OfType<TextBlock>()
+                            .Any(t => t.Classes.Any(c => c.StartsWith("markdown-h", StringComparison.Ordinal)) && t.Inlines?.Text == heading && Math.Abs(Boxes.OrEmpty(t, scroll).Top) <= 2),
+                        $"{heading} at the top in {what}");
+                    if (!ReferenceEquals(page.Board.Editing.Editor, editor) || editor.Text != text || text.Contains("_wiki/wikis", StringComparison.Ordinal))
+                    {
+                        found.Add($"{what}: the click left the text, or changed it");
+                    }
+                }
+            },
+            startPage: "wiki");
+
+        await Assert.That(problems).IsEmpty();
+        await Assert.That(checks).IsEqualTo(3);
     }
 
     [Test]

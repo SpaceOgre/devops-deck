@@ -26,8 +26,10 @@ public partial class WikiEditorView : UserControl
     {
         base.OnDataContextChanged(e);
         _editor?.PropertyChanged -= OnEditorChanged;
+        _editor?.GoToHeading -= OnGoToHeading;
         _editor = DataContext as WikiEditor;
         _editor?.PropertyChanged += OnEditorChanged;
+        _editor?.GoToHeading += OnGoToHeading;
         Place();
     }
 
@@ -54,6 +56,8 @@ public partial class WikiEditorView : UserControl
             }
         }
     }
+
+    private void OnGoToHeading(object? sender, int index) => Look.ScrollToHeading(index);
 
     // It is drawn first: a control that is not shown yet takes no focus.
     private void FocusText() => Dispatcher.UIThread.Post(() => EntryBox.Focus(), DispatcherPriority.Input);

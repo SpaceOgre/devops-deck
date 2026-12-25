@@ -478,6 +478,20 @@ public sealed class WikiEditingTests
             .Contains("1 wiki text, never saved to the wiki, go too: this computer has the only copy.");
     }
 
+    [Test]
+    public async Task What_the_page_is_drawn_from_is_never_what_is_saved()
+    {
+        await using var wiki = await Writing.OnAsync(Alert);
+        const string text = "[[_TOC_]]\n\n[down](#the-end)\n\n[[_TOSP_]]\n\n## The end";
+        wiki.Editor.Text = text;
+        await wiki.Editor.WhenIdleAsync();
+        await Assert.That(wiki.Editor.Markdown).Contains("_wiki/wikis");
+
+        await wiki.SaveAsync();
+
+        await Assert.That(await wiki.TextOfAsync(Alert)).IsEqualTo(text);
+    }
+
     private static bool IsRead(string method, string uri, string title) =>
         method == "GET" && uri.Contains("/pages?", StringComparison.Ordinal) && uri.Contains(title, StringComparison.Ordinal) && uri.Contains("includeContent=true", StringComparison.OrdinalIgnoreCase);
 
