@@ -25,18 +25,20 @@ public sealed class RunPage
     private readonly ActiveConnection _connection;
     private readonly PipelinesPage _pipelines;
     private readonly MyRuns _mine;
+    private readonly AnsweredApprovals _answered;
     private readonly TimeProvider _time;
     private readonly HashSet<string> _toggled = [];
     private DateTimeOffset? _stagesOf;
     private Task? _reading;
     private bool _isClosed;
 
-    internal RunPage(int id, ActiveConnection connection, PipelinesPage pipelines, MyRuns mine, TimeProvider time)
+    internal RunPage(int id, ActiveConnection connection, PipelinesPage pipelines, MyRuns mine, AnsweredApprovals answered, TimeProvider time)
     {
         Id = id;
         _connection = connection;
         _pipelines = pipelines;
         _mine = mine;
+        _answered = answered;
         _time = time;
         Run = new(ReadSubject.Run, time);
         Stages = new(ReadSubject.Stages, time);
@@ -77,7 +79,7 @@ public sealed class RunPage
         : Run.Trouble is null && Stages.Trouble is null ? new(null, "Reading") : null;
 
     /// <summary>
-    /// The approvals that wait, read only while a stage of this run does. Asked at every return: the answer is given in the
+    /// The approvals that wait, read only while a stage of this run does. Asked at every return: the answer may be given in the
     /// browser, and a second approver may still be waited for.
     /// </summary>
     public Load<PendingApprovals> Approvals { get; }
@@ -108,8 +110,8 @@ public sealed class RunPage
             return [.. WaitingStages.Select(s =>
             {
                 DateTimeOffset? since = null;
-                return s.WaitingApprovalId is { } id && pending?.Mine.TryGetValue(id, out since) == true
-                    ? new StageWait(s, true, since, _mine.ShownApprovals.FirstOrDefault(a => a.Id == id)?.Title)
+                return s.WaitingApprovalId is { } id && !_answered.IsAnswered(id) && pending?.Mine.TryGetValue(id, out since) == true
+                    ? new StageWait(s, true, since, _mine.ShownApprovals.FirstOrDefault(a => a.Id == id)?.Title, id)
                     : new StageWait(s, false, null, null);
             }).OrderBy(w => w.IsMine ? 0 : 1)];
         }
@@ -168,6 +170,14 @@ public sealed class RunPage
     public Task OpenAsync() => ReadAsync(pulled: false);
 
     public Task RefreshAsync() => ReadAsync(pulled: true);
+
+    /// <summary>An approval of it was answered here, or may have been: its stages are not those of now.</summary>
+    internal void Outdate()
+    {
+        Run.Outdate(null);
+        Stages.Outdate(null);
+        Approvals.Outdate(null);
+    }
 
     internal void Close()
     {

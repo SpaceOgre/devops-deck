@@ -440,14 +440,14 @@ public sealed class TeamPagesTests
     }
 
     [Test]
-    public async Task A_version_that_waits_for_me_leads_to_its_run_in_the_browser()
+    public async Task A_version_that_waits_for_me_leads_to_its_approval()
     {
         using var phone = new InventedPhone();
         var page = Use(phone).Release("v2.8.0")!;
         await page.OpenAsync();
         await Assert.That((page.About, page.Attention!.Title, page.Attention.Status)).IsEqualTo(("Tagged Mon 14 Dec 06:10 UTC", "Waits for your approval on Test", StatusKind.Waiting));
         var wait = page.MyWaits.Single();
-        await Assert.That((wait.Place, wait.Run.Query, wait.Since)).IsEqualTo(("Test", "?buildId=9131", new DateTimeOffset(2026, 12, 14, 6, 40, 0, TimeSpan.Zero)));
+        await Assert.That((wait.Place, wait.Approval, wait.Since)).IsEqualTo(("Test", Guid.Parse("5a3c1e00-0000-4000-8000-00000000a131"), new DateTimeOffset(2026, 12, 14, 6, 40, 0, TimeSpan.Zero)));
         await Assert.That(page.Facts.Select(f => $"{f.Environment.Name} {f.Text}")).IsEquivalentTo(["Test Waiting for approval", "Prod Queued", "Demo Not deployed"]);
         await Assert.That(page.Words!.Summary).IsEqualTo("7 work items · 10 commits");
         await Assert.That(page.Items.Count(i => i.IsUnder)).IsEqualTo(4);

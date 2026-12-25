@@ -449,7 +449,7 @@ internal sealed class ReleaseView : ScreenView
         {
             var waits = page.MyWaits;
             parts.Add(Part("attention", [attention, .. waits], () => RunRows.Box(attention.Title, [.. Under(attention.Detail, waits)], attention.Status)));
-            parts.AddRange(waits.Select(w => Part($"open {w.Run}", [waits.Count > 1, w.Place], () => Open(w, waits.Count > 1))));
+            parts.AddRange(waits.Select(w => Part($"open {w.Approval}", [waits.Count > 1, w.Place], () => Open(w, waits.Count > 1))));
         }
 
         if (page.Facts is { Count: > 0 } facts)
@@ -490,9 +490,8 @@ internal sealed class ReleaseView : ScreenView
         }
     }
 
-    // Read only: the answer is given where Azure DevOps shows everything it needs.
     private Border Open(ReleaseWait wait, bool isOneOfMany) => Ui.Padded(
-        Ui.Primary(isOneOfMany ? $"Open in browser to approve {wait.Place}" : "Open in browser to approve", () => _shell.OpenInBrowser(wait.Run), icon: "Icon.External"), Sizes.SmallGap);
+        Ui.Primary(isOneOfMany ? $"Look at {wait.Place} and answer" : "Look at it and answer", () => _shell.Navigation.Push(new ApprovalScreen(wait.Approval))), Sizes.SmallGap);
 
     private Control Fact(ReleaseFact fact, double width, bool isFirst)
     {

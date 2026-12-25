@@ -78,16 +78,9 @@ public sealed class DeployTargetSource(SyncEngine sync, SettingsStore settings) 
             throw new ActionNotSentException($"Nothing was sent: what runs now where it deploys could not be read again: {problem}");
         }
 
-        if (DeploymentRules.ApprovalVerdictOf(lists.Targets, approval.Id) is not { } verdict)
+        if (ApprovalTargetRules.WhyNotSame(approval, lists.Targets, lists.Value!, connection.Profile) is { } changed)
         {
-            throw new ActionNotSentException("Nothing was sent: no deploy target waits for this approval any more. It may have been answered.");
-        }
-
-        var guard = DeployGuards.ApprovalGuardOf(lists.Targets, approval.Id, lists.Value!, connection.Profile);
-        if ((guard is not null && guard != approval.Guard) || (verdict.Newer is not null && verdict.Newer != approval.Newer))
-        {
-            var now = string.Join(' ', new[] { verdict.Newer?.Warning, guard?.Warning }.OfType<string>()).Replace('\n', ' ');
-            throw new ActionNotSentException($"Nothing was sent: what runs where it deploys changed since the dialog opened. {now} Approve again if it is still right.");
+            throw new ActionNotSentException(changed);
         }
     }
 }

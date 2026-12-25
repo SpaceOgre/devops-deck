@@ -323,9 +323,7 @@ public abstract class DeploymentForm : ActionForm
     /// with what it ran before runs were missed.
     /// </summary>
     internal static string Now(TargetDeployments? target) =>
-        target?.Current is { } current ? $"{current.Label} (run {Number(current.RunId)}{(current.IsRunDeleted ? $", {DeploymentPresenter.DeletedText}" : string.Empty)})"
-        : target?.LastKnown is { } last ? $"not known ({last.Label} on {PipelineRunRules.At(last.Time)}, later runs not all read)"
-        : "not known";
+        DeploymentPresenter.NowText(target);
 
     /// <summary>
     /// What waits or runs on an environment already, in a sentence's start: <c>Test has v2.8.0 waiting for approval (run
@@ -341,11 +339,7 @@ public abstract class DeploymentForm : ActionForm
     }
 
     /// <summary>A deployment on its way: <c>v2.8.0 waiting for approval (run 9131)</c>.</summary>
-    internal static string InFlight(Deployment deployment)
-    {
-        ArgumentNullException.ThrowIfNull(deployment);
-        return $"{deployment.Label} {DeploymentPresenter.InFlightText(deployment)} (run {Number(deployment.RunId)})";
-    }
+    internal static string InFlight(Deployment deployment) => DeploymentPresenter.InFlightRun(deployment);
 
     /// <summary>
     /// The runs of an environment's target whose stages could not be read: <c>Whether run 9131 deploys Test is not known (its
