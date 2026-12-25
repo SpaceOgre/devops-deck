@@ -4,8 +4,7 @@ using DevOpsDeck.Phone.Storage;
 namespace DevOpsDeck.Phone.Writing;
 
 /// <summary>
-/// The images of a comment. Only one on a work item has them: a pull request's file needs a permission that the phone never asks
-/// for (<see cref="WriteScopes"/>). They are uploaded by <see cref="SendAsync"/>, before the text and one after the other, and by
+/// The images of a comment or another text. On a pull request they need Change pull requests, as its files need <see cref="WriteScopes.Code"/>. They are uploaded by <see cref="SendAsync"/>, before the text and one after the other, and by
 /// nothing else; one that is in Azure DevOps is used from then on and never sent again.
 /// </summary>
 public sealed partial class CommentPage
@@ -16,8 +15,21 @@ public sealed partial class CommentPage
     /// <summary>What the preview shows of them.</summary>
     public CommentPictures Pictures { get; }
 
-    /// <summary>It can have images.</summary>
-    public bool TakesImages => !IsOnPullRequest;
+    /// <summary>Images can be added to it: on a pull request only while Change pull requests is on.</summary>
+    public bool TakesImages => !IsOnPullRequest || _send.MayChangePullRequests();
+
+    /// <summary>It has something to say of images: also one that was added while they could be.</summary>
+    public bool ShowsImages => TakesImages || Images.All.Count > 0;
+
+    // Azure DevOps refused an image, not the text.
+    private bool _wasImageRefused;
+
+    /// <summary>What was refused last needs Change pull requests, and <see cref="WriteScopes.Code"/>.</summary>
+    internal bool NeedsCode => IsOnPullRequest && (_wasImageRefused || _screen.Field is not null);
+
+    // An image that was added and is not in Azure DevOps cannot go there now.
+    private string? WaitsForImages => TakesImages || Images.NextToUpload is not { } image ? null
+        : $"{image.Name} cannot be uploaded: {WriteScopes.ChangePullRequests} is off in Settings. Turn it on, or remove the image.";
 
     // What is being read or made ready, in the order it was chosen; the last of them is waited for by the next.
     private readonly List<ImageRead> _reads = [];
@@ -235,7 +247,7 @@ public sealed partial class CommentPage
     }
 
     // Before the text, which is not sent when one of them does not go through. Null: all that the text shows are there.
-    private async Task<SendResult?> UploadImagesAsync(bool wasUnsure)
+    private async Task<SendResult?> UploadImagesAsync(bool wasUnsure, Guid? repository)
     {
         while (Images.NextToUpload is { } image)
         {
@@ -260,7 +272,7 @@ public sealed partial class CommentPage
                 return NotStored();
             }
 
-            var (upload, problem) = After(image, before, await _send.UploadImageAsync(_screen.Id, image.Name, content));
+            var (upload, problem) = After(image, before, await UploadAsync(repository, image.Name, content));
             Images.Set(image.Kept.Id, upload);
             if (_texts.Find(_item) is null)
             {
@@ -270,12 +282,17 @@ public sealed partial class CommentPage
             KeepNow(wasUnsure);
             if (problem is not null)
             {
+                _wasImageRefused = problem.Outcome == SendOutcome.Refused;
                 return problem;
             }
         }
 
         return null;
     }
+
+    private Task<ImageAnswered> UploadAsync(Guid? repository, string name, ReadOnlyMemory<byte> content) => IsOnPullRequest
+        ? _send.UploadPullRequestImageAsync(repository!.Value, _screen.Id, name, content)
+        : _send.UploadImageAsync(_screen.Id, name, content);
 
     private (ImageUpload Upload, SendResult? Problem) After(CommentImage image, ImageUpload before, ImageAnswered answered) => answered switch
     {

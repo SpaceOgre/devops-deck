@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using DevOpsDeck.App.Shared.Design.Diff;
 using DevOpsDeck.AzureDevOps;
@@ -62,6 +63,14 @@ public static class EditRules
 {
     /// <summary>The most characters a pull request's description can have.</summary>
     public const int MaxDescription = 4000;
+
+    /// <summary>How much of a limit a text takes: <c>3,950 of 4,000 characters</c>.</summary>
+    public static string LengthText(int length, int max) => $"{Number(length)} of {Number(max)} characters";
+
+    /// <summary>Why a text cannot be sent for its length, a whole sentence; null when it can.</summary>
+    public static string? TooLong(int length, int max) => length > max ? $"It is {Number(length)} characters long and can have {Number(max)}." : null;
+
+    private static string Number(int value) => value.ToString("N0", CultureInfo.InvariantCulture);
 
     /// <summary>What saving a comment does besides.</summary>
     public const string CommentNote = "Azure DevOps shows that it was edited.";

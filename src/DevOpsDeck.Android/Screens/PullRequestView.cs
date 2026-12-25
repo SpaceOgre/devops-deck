@@ -7,6 +7,7 @@ using DevOpsDeck.App.Shared.People;
 using DevOpsDeck.Phone;
 using DevOpsDeck.Phone.Connection;
 using DevOpsDeck.Phone.PullRequests;
+using DevOpsDeck.Phone.Writing;
 using DevOpsDeck.PhoneUi.Controls;
 
 namespace DevOpsDeck.PhoneUi.Screens;
@@ -112,6 +113,9 @@ internal sealed class PullRequestView : ScreenView
         if (_page.Details.Value is null ? _page.Details.Trouble is not null : isOnComments)
         {
             var begun = _session.OwnComments.NotInSight(comment, _page.ThreadsShown(_screen.AllThreads).SelectMany(t => t.Comments.Select(c => new OwnComment(c.Id, t.Id))));
+
+            // Without the pull request there is no Overview, and no way to a change of its description there.
+            begun = _page.Details.Value is null ? [.. begun, .. _session.OwnComments.TextsNotInSight(comment, [])] : begun;
             foot.AddRange(OwnCommentRows.NotInSight(_shell, begun) is { } row ? [row] : []);
         }
 
@@ -162,12 +166,19 @@ internal sealed class PullRequestView : ScreenView
     {
         var pr = details.Snapshot;
         var work = _page.WorkItems;
+        var owner = _session.OwnComments.Of(_page);
         return
         [
-            Part("description", [pr.Description], () => Ui.Padded(
-                string.IsNullOrWhiteSpace(pr.Description) ? Ui.Text("No description", colour: "Text.Muted")
-                    : new Folded(ThreadCard.Markdown(_shell, _session, _page.Mentions, pr.Description)),
-                Sizes.IconGap)),
+            Part("description", [pr.Description, owner.Value], () =>
+            {
+                var text = Ui.Padded(
+                    string.IsNullOrWhiteSpace(pr.Description) ? Ui.Text("No description", colour: "Text.Muted")
+                        : new Folded(ThreadCard.Markdown(_shell, _session, _page.Mentions, pr.Description)),
+                    Sizes.IconGap);
+
+                // As it always was while it cannot be changed from here.
+                return owner is OwnEdit ? new StackPanel { Children = { OwnCommentRows.Heading(_shell, "Description", owner), text } } : text;
+            }),
             Part("checks", [pr], () => Checks(pr)),
             Part("reviewers", [pr], () => Reviewers(pr)),
             Part("work items", [work.Value, work.IsReading && work.Value is null, work.Trouble], () =>

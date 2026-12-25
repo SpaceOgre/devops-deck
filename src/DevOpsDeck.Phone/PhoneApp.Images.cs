@@ -70,7 +70,7 @@ public sealed partial class PhoneApp
             };
 
             // Closed meanwhile, as by a link from another app: an image comes into no text that nobody looks at.
-            if (screen is { On: CommentOn.WorkItem } && Navigation.Stack.Contains(screen))
+            if (screen is not null && Navigation.Stack.Contains(screen))
             {
                 _ = session.Comment(screen).AddImageAsync(read, Environment.MakeSmaller);
             }

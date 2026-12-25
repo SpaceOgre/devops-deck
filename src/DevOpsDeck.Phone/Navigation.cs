@@ -94,13 +94,13 @@ public sealed record FileScreen(int PullRequestId, string Path, int? ThreadId = 
 public sealed record WorkItemScreen(int Id, WorkItemTab Tab = WorkItemTab.Overview) : Screen;
 
 /// <summary>
-/// Writing a comment, changing an own one, or changing a long text of a work item. The text is not part of it: it is kept encrypted, apart (<see cref="Storage.KeptTexts"/>). Only a tap on
+/// Writing a comment, changing an own one, or changing a long text of a work item or the description of a pull request. The text is not part of it: it is kept encrypted, apart (<see cref="Storage.KeptTexts"/>). Only a tap on
 /// the item's own screen opens it, never a link.
 /// </summary>
 /// <param name="On">What it is on.</param>
 /// <param name="Id">Its number.</param>
 /// <param name="Edit">The comment that is changed; null to write a new one.</param>
-/// <param name="Field">The long text of the work item that is changed, by its field's reference name; null for a comment.</param>
+/// <param name="Field">The long text of the work item that is changed, by its field's reference name, or <see cref="Writing.PullRequestDescription.Field"/>; null for a comment.</param>
 public sealed record CommentScreen(CommentOn On, int Id, OwnComment? Edit = null, string? Field = null) : Screen;
 
 /// <summary>A comment that the signed-in person wrote.</summary>
@@ -109,8 +109,8 @@ public sealed record CommentScreen(CommentOn On, int Id, OwnComment? Edit = null
 public sealed record OwnComment(int Id, int Thread = 0);
 
 /// <summary>Azure DevOps refused a write: what the token needs for one.</summary>
-/// <param name="IsVote">It was a vote, or a change of auto-complete: what needs Vote and merge.</param>
-public sealed record WriteRefusedSheet(bool IsVote = false) : Screen
+/// <param name="NeedsCode">It was one of those that need Change pull requests, and Code: Read &amp; write.</param>
+public sealed record WriteRefusedSheet(bool NeedsCode = false) : Screen
 {
     public override bool IsSheet => true;
 }

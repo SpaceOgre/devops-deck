@@ -102,7 +102,8 @@ a `DialogEdit`, over the request's `MessageEdit`). Nobody's text is overwritten 
 **Not verified on a real organisation.** Documented are the requests, their scopes and the limit of 4,000. Not documented:
 who may change whose text (the app offers only your own comments; a refusal is shown, and the text stays), whether an edit
 notifies the people it mentions, and any version to send along. So a change made in the moment between the last read and the
-write is overwritten, and nothing the app can do tells.
+write is overwritten, and nothing the app can do tells. Assumed: a pull request without a description leaves it out of the answer (read as
+empty), and the `PATCH` changes nothing else of it, auto-complete included.
 
 ## Likes
 

@@ -7,7 +7,7 @@ using DevOpsDeck.Phone.Storage;
 namespace DevOpsDeck.Phone.Writing;
 
 /// <summary>
-/// A write of mine to a pull request, while Vote and merge is on: asked first, then sent once (<see cref="ConfirmAsync"/>). Both are for a
+/// A write of mine to a pull request, while Change pull requests is on: asked first, then sent once (<see cref="ConfirmAsync"/>). Both are for a
 /// tap and nothing else.
 /// <para>What was shown is what is written: the pull request is read again before the send, and one that is another now gets nothing.
 /// Azure DevOps takes no version with it, so a push between that read and the write is not seen. Nothing is ever sent again by itself, and
@@ -65,7 +65,7 @@ public abstract class PullRequestWrite<TQuestion, TChange> : IPullRequestWrite
     internal event Action<TQuestion, SendResult>? Ended;
 
     /// <summary>The switch in Settings is on: without it there is no button.</summary>
-    public bool IsOn => Send.MayVote();
+    public bool IsOn => Send.MayChangePullRequests();
 
     /// <summary>What is asked now, until it is confirmed or closed; else null.</summary>
     public TQuestion? Asking { get; private set; }
@@ -149,7 +149,7 @@ public abstract class PullRequestWrite<TQuestion, TChange> : IPullRequestWrite
 
     /// <summary>What keeps any write to this pull request back now, or null.</summary>
     private protected string? HeldBack(PullRequestPage page) =>
-        !IsOn ? $"{WriteScopes.VoteAndMerge} is off in Settings."
+        !IsOn ? $"{WriteScopes.ChangePullRequests} is off in Settings."
         : page.Details.Value is null || page.IsReadingComments ? "It is being read."
         : page.Details.Trouble is not null ? "It could not be read again. Pull down to try again."
         : _mayBe.ContainsKey(page.Id) || _turn.IsUnheardBeside(this, page.Id) ? "What you did last may have been sent. You can go on when the pull request was read."

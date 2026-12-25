@@ -29,6 +29,7 @@ public sealed class RequestGuardTests
     private const string PullRequest = Base + "Sample%20Project/_apis/git/repositories/" + Repository + "/pullRequests/4821?api-version=7.1";
     private const string SetIt = """{"autoCompleteSetBy":{"id":"5a3c1e00-0000-4000-8000-000000000001"},"completionOptions":{"mergeStrategy":"squash","deleteSourceBranch":true}}""";
     private const string CancelIt = """{"autoCompleteSetBy":{"id":"00000000-0000-0000-0000-000000000000"}}""";
+    private const string Describe = """{"description":"Hello"}""";
     private const string Approvals = Base + "Sample%20Project/_apis/pipelines/approvals?api-version=7.1";
     private const string Answer = """[{"approvalId":"5a3c1e00-0000-4000-8000-00000000a130","status":"approved"}]""";
     private const string Thread = """{"comments":[{"parentCommentId":0,"content":"Hello","commentType":1}],"status":1}""";
@@ -167,6 +168,7 @@ public sealed class RequestGuardTests
     [Arguments("PATCH", Approvals, Answer)]
     [Arguments("PATCH", PullRequest, SetIt)]
     [Arguments("PATCH", PullRequest, CancelIt)]
+    [Arguments("PATCH", PullRequest, Describe)]
     [Arguments("PATCH", Approvals, """[{"approvalId":"5a3c1e00-0000-4000-8000-00000000a130","status":"rejected","comment":"Not today"}]""")]
     public async Task A_write_that_was_allowed_goes_once(string method, string address, string body)
     {
@@ -225,6 +227,10 @@ public sealed class RequestGuardTests
     [Test]
     [Arguments(CancelIt, PullRequest, SetIt)]
     [Arguments(SetIt, PullRequest, CancelIt)]
+    [Arguments(Describe, PullRequest, CancelIt)]
+    [Arguments(CancelIt, PullRequest, Describe)]
+    [Arguments(Describe, PullRequest, """{"description":"Hello "}""")]
+    [Arguments(Describe, Base + "Sample%20Project/_apis/git/repositories/" + Repository + "/pullRequests/4822?api-version=7.1", Describe)]
     [Arguments(SetIt, PullRequest, """{"autoCompleteSetBy":{"id":"5a3c1e00-0000-4000-8000-000000000001"},"completionOptions":{"mergeStrategy":"rebase"}}""")]
     [Arguments(SetIt, PullRequest, """{"status":"completed"}""")]
     [Arguments(SetIt, Base + "Sample%20Project/_apis/git/repositories/" + Repository + "/pullRequests/4822?api-version=7.1", SetIt)]
@@ -341,7 +347,9 @@ public sealed class RequestGuardTests
     [Arguments("POST", Base + "Sample%20Project/_apis/git/repositories/" + Repository + "/pullRequests/4821/threads/1/comments?api-version=7.1", """{"content":"Hello"}""")]
     [Arguments("PUT", Base + "Sample%20Project/_apis/git/repositories/" + Repository + "/pullRequests/4821/reviewers/me?api-version=7.1", """{"vote":10}""")]
     [Arguments("PATCH", PullRequest, """{"status":"completed"}""")]
-    [Arguments("PATCH", PullRequest, """{"description":"x"}""")]
+    [Arguments("PATCH", PullRequest, """{"description":"x","title":"y"}""")]
+    [Arguments("PATCH", PullRequest, """{"title":"y"}""")]
+    [Arguments("PATCH", Base + "Another%20Project/_apis/git/repositories/" + Repository + "/pullRequests/4821?api-version=7.1", Describe)]
     [Arguments("PATCH", PullRequest + "&bypass=true", SetIt)]
     [Arguments("PATCH", Base + "Another%20Project/_apis/git/repositories/" + Repository + "/pullRequests/4821?api-version=7.1", SetIt)]
     [Arguments("PATCH", Base + "Sample%20Project/_apis/git/repositories/orders-api/pullRequests/4821?api-version=7.1", SetIt)]
@@ -401,15 +409,21 @@ public sealed class RequestGuardTests
     }
 
     private const string Attachments = Base + "Sample%20Project/_apis/wit/attachments?";
+    private const string OnPullRequest = Base + "Sample%20Project/_apis/git/repositories/" + Repository + "/pullRequests/4821/attachments/";
     private const string Bytes = "application/octet-stream";
 
     /// <summary>An image that is clean goes once, under a name that says what it is.</summary>
     [Test]
     public async Task An_image_that_was_allowed_goes_once()
     {
-        foreach (var (name, body) in new[] { ("a-1.png", SampleImages.Png()), ("a_B.jpg", SampleImages.Jpeg()), ("a.gif", SampleImages.Gif()) })
+        foreach (var (name, body, address) in new[]
         {
-            var address = $"{Attachments}fileName={name}&api-version=7.1";
+            ("a-1.png", SampleImages.Png(), Attachments + "fileName=a-1.png&api-version=7.1"),
+            ("a_B.jpg", SampleImages.Jpeg(), Attachments + "fileName=a_B.jpg&api-version=7.1"),
+            ("a.gif", SampleImages.Gif(), Attachments + "fileName=a.gif&api-version=7.1"),
+            ("on a pull request", SampleImages.Png(), OnPullRequest + "a_B-0123456789ab.png?api-version=7.1"),
+        })
+        {
             var permit = new WritePermit();
             using var network = new StubNetwork(_ => new HttpResponseMessage(HttpStatusCode.OK));
             using var client = PhoneSession.ClientFor(Organisation(), "Sample Project", network, permit);
@@ -472,7 +486,15 @@ public sealed class RequestGuardTests
             ("no project", Base + "_apis/wit/attachments?fileName=a.png&api-version=7.1", png, Bytes),
             ("another organisation", "https://dev.azure.com/another/Sample%20Project/_apis/wit/attachments?fileName=a.png&api-version=7.1", png, Bytes),
             ("another host", "https://images.example.com/fabrikam-sample/Sample%20Project/_apis/wit/attachments?fileName=a.png&api-version=7.1", png, Bytes),
-            ("a pull request", Base + "Sample%20Project/_apis/git/repositories/" + Repository + "/pullRequests/4821/attachments/a.png?api-version=7.1", png, Bytes),
+            ("a pull request, under a name that may be taken", Base + "Sample%20Project/_apis/git/repositories/" + Repository + "/pullRequests/4821/attachments/a.png?api-version=7.1", png, Bytes),
+            ("a pull request, a name nearly its own", OnPullRequest + "a-0123456789a.png?api-version=7.1", png, Bytes),
+            ("a pull request, no name", OnPullRequest + "-0123456789ab.png?api-version=7.1", png, Bytes),
+            ("a pull request, another kind than its name", OnPullRequest + "a-0123456789ab.jpg?api-version=7.1", png, Bytes),
+            ("a pull request, a path", OnPullRequest + "..%2Fa-0123456789ab.png?api-version=7.1", png, Bytes),
+            ("a pull request, a text in it", OnPullRequest + "a-0123456789ab.png?api-version=7.1", SampleImages.Png(extra: SampleImages.Chunk("tEXt", Encoding.ASCII.GetBytes(SampleImages.Private))), Bytes),
+            ("a pull request, more in the query", OnPullRequest + "a-0123456789ab.png?api-version=7.1&x=1", png, Bytes),
+            ("a pull request, no version", OnPullRequest + "a-0123456789ab.png", png, Bytes),
+            ("a pull request of another project", OnPullRequest.Replace("Sample%20Project", "Another%20Project", StringComparison.Ordinal) + "a-0123456789ab.png?api-version=7.1", png, Bytes),
             ("another form", Address, png, "image/png"),
         ];
         foreach (var (what, address, body, type) in all)

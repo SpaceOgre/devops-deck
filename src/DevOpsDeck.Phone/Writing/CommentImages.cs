@@ -124,6 +124,10 @@ public sealed class CommentImages
     internal string WithAddresses(string text) => ImagePlaces.Replace(
         text, _all.Where(i => i.Kept.Upload is ImageUploaded).ToDictionary(i => i.Name, i => ((ImageUploaded)i.Kept.Upload).Address.AbsoluteUri, StringComparer.Ordinal));
 
+    /// <summary>The same with as many characters as each address will have in place of one not known yet: how long the text gets.</summary>
+    internal string WithRoom(string text, Func<string, int> lengthOf) => ImagePlaces.Replace(
+        WithAddresses(text), _all.Where(i => i.Kept.Upload is not ImageUploaded).ToDictionary(i => i.Name, i => new string('x', lengthOf(i.Name)), StringComparer.Ordinal));
+
     /// <summary>These were kept, without their contents: <see cref="ReadAsync"/> gets them.</summary>
     internal void Take(IEnumerable<KeptImage> kept) =>
         _all = [.. kept.Select(k => new CommentImage(k, _all.Find(i => i.Kept.Id == k.Id)?.Stored ?? new ImageNotReadable()))];

@@ -58,7 +58,7 @@ internal sealed class Wire
         return answer;
     }
 
-    private static bool IsUpload(string path) => path.Contains("/attachments?", StringComparison.Ordinal);
+    private static bool IsUpload(string path) => path.Contains("/attachments?", StringComparison.Ordinal) || path.Contains("/attachments/", StringComparison.Ordinal);
 
     internal HttpMessageHandler Around(HttpMessageHandler inner) => new Handler(this, inner);
 

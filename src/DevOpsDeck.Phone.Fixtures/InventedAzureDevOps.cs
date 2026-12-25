@@ -51,7 +51,7 @@ public enum Pretend
     /// <summary>A write arrives, and the connection breaks before its answer.</summary>
     BreaksWhileSending,
 
-    /// <summary>Somebody changes a comment, or a long text of a work item, between its opening and the save, once for each.</summary>
+    /// <summary>Somebody changes a comment, a long text of a work item or the description of a pull request between its opening and the save, once for each.</summary>
     CommentOvertaken,
 
     /// <summary>Nothing ran, and nothing waits.</summary>
@@ -289,14 +289,14 @@ public sealed class InventedAzureDevOps : IDisposable
                 ? await invented.Approvals.TakeAsync(request, cancellationToken)
                 : InventedPullRequests.IsVote(request)
                 ? await invented.PullRequests.TakeAsync(request, cancellationToken)
-                : InventedPullRequests.IsAutoComplete(request)
-                ? await invented.PullRequests.ChangeAutoCompleteAsync(request, cancellationToken)
+                : InventedPullRequests.IsChange(request)
+                ? await invented.PullRequests.ChangeAsync(request, cancellationToken)
                 : await invented.PullRequests.WithChangesAsync(request, await invented.Approvals.WithAnswersAsync(request, await invented.WorkItems.WithChangedAsync(
                     request, await invented.Comments.WithSentAsync(request, await base.SendAsync(request, cancellationToken), cancellationToken), cancellationToken), cancellationToken), cancellationToken);
 
         private async Task<HttpResponseMessage> TakeImageAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
-            var answer = await base.SendAsync(request, cancellationToken);
+            var answer = InventedImages.IsOnPullRequest(request) ? InventedImages.Answer(request) : await base.SendAsync(request, cancellationToken);
             if (answer.IsSuccessStatusCode)
             {
                 await invented.Images.TakeAsync(request, cancellationToken);
@@ -305,7 +305,7 @@ public sealed class InventedAzureDevOps : IDisposable
             return answer;
         }
 
-        private static bool IsWrite(HttpRequestMessage request) => InventedComments.IsNew(request) || InventedComments.IsChange(request) || InventedImages.IsNew(request) || InventedWorkItems.IsChange(request) || InventedApprovals.IsAnswer(request) || InventedPullRequests.IsVote(request) || InventedPullRequests.IsAutoComplete(request);
+        private static bool IsWrite(HttpRequestMessage request) => InventedComments.IsNew(request) || InventedComments.IsChange(request) || InventedImages.IsNew(request) || InventedWorkItems.IsChange(request) || InventedApprovals.IsAnswer(request) || InventedPullRequests.IsVote(request) || InventedPullRequests.IsChange(request);
 
         private const string NoValues = """{"count":0,"value":[]}""";
 

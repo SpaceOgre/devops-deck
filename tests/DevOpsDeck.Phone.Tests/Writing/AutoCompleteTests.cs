@@ -25,7 +25,7 @@ public sealed class AutoCompleteTests
     private const string Noor = "5a3c1e00-0000-4000-8000-000000000011";
     private const string SetBody = """{"autoCompleteSetBy":{"id":"5a3c1e00-0000-4000-8000-000000000001"},"completionOptions":{"mergeStrategy":"squash","deleteSourceBranch":true,"transitionWorkItems":true}}""";
     private const string CancelBody = """{"autoCompleteSetBy":{"id":"00000000-0000-0000-0000-000000000000"}}""";
-    private const string Off = "Nothing was sent: Vote and merge is off in Settings.";
+    private const string Off = "Nothing was sent: Change pull requests is off in Settings.";
 
     /// <summary>What is sent, byte for byte and once; who it is is asked first, always; and it is read back.</summary>
     [Test]
@@ -117,11 +117,11 @@ public sealed class AutoCompleteTests
         await phone.App.CheckTokenAsync();
         await Assert.That(phone.App.Checking.Writes.Select(w => w.Name)).DoesNotContain("Cancel auto-complete").And.DoesNotContain("Set auto-complete on your pull requests");
 
-        phone.App.Set(s => s with { VoteAndMerge = true });
+        phone.App.Set(s => s with { ChangePullRequests = true });
         await phone.App.CheckTokenAsync();
         await Assert.That(phone.App.Checking.Writes.Select(w => w.Name)).Contains("Cancel auto-complete").And.Contains("Set auto-complete on your pull requests");
         phone.App.Disconnect();
-        phone.App.Set(s => s with { VoteAndMerge = true });
+        phone.App.Set(s => s with { ChangePullRequests = true });
         await Assert.That(await SendAsync(send, AutoCompleteChange.Set)).IsEqualTo((SendOutcome.NotSent, Off));
         await Assert.That(await SendAsync(send, AutoCompleteChange.Cancel)).IsEqualTo((SendOutcome.NotSent, Off));
         await Assert.That(wire.Written).IsEmpty();
@@ -133,7 +133,7 @@ public sealed class AutoCompleteTests
         var wire = new Wire();
         using var phone = await OpenAsync(wire, Own, Pretend.NoAutoComplete);
         _ = await AskAsync(phone, Own, AutoCompleteChange.Set);
-        phone.App.Set(s => s with { VoteAndMerge = false });
+        phone.App.Set(s => s with { ChangePullRequests = false });
         await ConfirmAsync(phone);
         await Assert.That(wire.Written).IsEmpty();
     }
@@ -370,7 +370,7 @@ public sealed class AutoCompleteTests
         using var phone = await OpenAsync(new Wire(), Own);
         var send = phone.App.Session!.Send;
         await phone.App.SaveAsync(phone.Invented.Connection, InventedAzureDevOps.Token);
-        await Assert.That((phone.App.Settings.VoteAndMerge, send.MayVote())).IsEqualTo((true, false));
+        await Assert.That((phone.App.Settings.ChangePullRequests, send.MayChangePullRequests())).IsEqualTo((true, false));
         var cancel = new AutoCompletePermission(Own, AutoCompleteChange.Cancel, string.Empty, string.Empty, TimeProvider.System);
         cancel.End();
         await Assert.That(ResultOf(await send.CancelAutoCompleteAsync(cancel, Guid.NewGuid(), Own))).IsEqualTo((SendOutcome.NotSent, PullRequestTurn.GoneWords));
@@ -534,7 +534,7 @@ public sealed class AutoCompleteTests
         using var phone = await OpenAsync(wire, Own, Pretend.NoAutoComplete);
         _ = await AskAsync(phone, Own, AutoCompleteChange.Set);
         await ConfirmAsync(phone);
-        await Assert.That(phone.App.Navigation.Top).IsEqualTo(isRefused ? new WriteRefusedSheet(IsVote: true) : new PullRequestScreen(Own));
+        await Assert.That(phone.App.Navigation.Top).IsEqualTo(isRefused ? new WriteRefusedSheet(NeedsCode: true) : new PullRequestScreen(Own));
         await Assert.That(Auto(phone).WordsOf(Own)).IsNotNull().And.DoesNotContain("Auto-complete may have been").And.DoesNotContain("a server's own words").And.DoesNotContain("vote");
         await Assert.That(wire.Written).HasSingleItem();
     }
@@ -558,7 +558,7 @@ public sealed class AutoCompleteTests
             .IsEqualTo((SendOutcome.NotSent, PullRequestTurn.GoneWords));
     }
 
-    /// <summary>The body sets auto-complete, or cancels it, and does nothing else: every other thing that can be changed there is refused, beside it and inside its options.</summary>
+    /// <summary>The body sets auto-complete, cancels it, or changes the description, and does nothing else: every other thing that can be changed there is refused, beside it and inside its options.</summary>
     [Test]
     [Arguments("""{"autoCompleteSetBy":{"id":"ME"},"completionOptions":{"mergeStrategy":"squash"}}""", "set")]
     [Arguments("""{"autoCompleteSetBy":{"id":"ME"},"completionOptions":{"mergeStrategy":"rebaseMerge","deleteSourceBranch":false,"transitionWorkItems":true,"squashMerge":true,"mergeCommitMessage":"x","autoCompleteIgnoreConfigIds":[3,4]}}""", "set")]
@@ -578,10 +578,19 @@ public sealed class AutoCompleteTests
     [Arguments("""{"autoCompleteSetBy":{"id":"ME"},"completionOptions":{"mergeStrategy":"squash","autoCompleteIgnoreConfigIds":["3"]}}""", null)]
     [Arguments("""{"autoCompleteSetBy":{"id":"ME"},"completionOptions":{"mergeStrategy":"squash","mergeCommitMessage":7}}""", null)]
     [Arguments("""{"autoCompleteSetBy":{"id":"ME"},"completionOptions":["mergeStrategy"]}""", null)]
-    [Arguments("""{"description":"x"}""", null)]
+    [Arguments("""{"description":"x"}""", "description")]
+    [Arguments("""{"description":"x","description":"y"}""", null)]
+    [Arguments("""{"description":" \n"}""", null)]
+    [Arguments("""{"description":""}""", null)]
+    [Arguments("""{"description":null}""", null)]
+    [Arguments("""{"description":7}""", null)]
+    [Arguments("""{"description":"x","title":"y"}""", null)]
+    [Arguments("""{"description":"x","status":"completed"}""", null)]
+    [Arguments("""{"description":"x","autoCompleteSetBy":{"id":"00000000-0000-0000-0000-000000000000"}}""", null)]
+    [Arguments("""{"description":"x","autoCompleteSetBy":{"id":"ME"},"completionOptions":{"mergeStrategy":"squash"}}""", null)]
     [Arguments("""{}""", null)]
     [Arguments("""[]""", null)]
-    public async Task The_body_is_one_of_the_two_and_nothing_else(string body, string? what) =>
+    public async Task The_body_is_one_of_the_three_and_nothing_else(string body, string? what) =>
         await Assert.That(KindOf(body)).IsEqualTo(what);
 
     /// <summary>By name, what would complete it, pass over its policies, or change its branch, text or state.</summary>
@@ -604,7 +613,15 @@ public sealed class AutoCompleteTests
         await Assert.That(KindOf($"{{{setter},\"completionOptions\":{{{options}}},\"{name}\":{value}}}")).IsNull();
         await Assert.That(KindOf($"{{{setter},\"completionOptions\":{{{options},\"{name}\":{value}}}}}")).IsNull();
         await Assert.That(KindOf($"{{{CancelBody[1..^1]},\"{name}\":{value}}}")).IsNull();
-        await Assert.That(KindOf($"{{\"{name}\":{value}}}")).IsNull();
+        await Assert.That(KindOf($"{{\"{name}\":{value}}}")).IsEqualTo(name == "description" ? "description" : null);
+    }
+
+    /// <summary>As long as Azure DevOps takes, and not a character longer.</summary>
+    [Test]
+    public async Task A_description_has_an_end()
+    {
+        await Assert.That(KindOf($"{{\"description\":\"{new string('x', 4000)}\"}}")).IsEqualTo("description");
+        await Assert.That(KindOf($"{{\"description\":\"{new string('x', 4001)}\"}}")).IsNull();
     }
 
     private static string? KindOf(string body)
@@ -615,6 +632,7 @@ public sealed class AutoCompleteTests
             [] => null,
             ["GitClient.SetAutoCompleteAsync"] => "set",
             ["GitClient.CancelAutoCompleteAsync"] => "cancel",
+            ["GitClient.UpdateDescriptionAsync"] => "description",
             _ => "both",
         };
     }
@@ -624,7 +642,7 @@ public sealed class AutoCompleteTests
         var phone = new InventedApp(startsConnected: true, network: wire.Around);
         phone.Invented.Pretends = pretend;
         await phone.App.StartAsync();
-        phone.App.Set(s => s with { VoteAndMerge = isOn });
+        phone.App.Set(s => s with { ChangePullRequests = isOn });
         phone.App.Navigation.Push(new PullRequestScreen(id));
         await Page(phone, id).OpenAsync();
         return phone;

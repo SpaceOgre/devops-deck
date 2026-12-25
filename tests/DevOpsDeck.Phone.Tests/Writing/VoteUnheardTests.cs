@@ -156,7 +156,7 @@ public sealed class VoteUnheardTests
     {
         var phone = new InventedApp(startsConnected: true, network: wire.Around);
         await phone.App.StartAsync();
-        phone.App.Set(s => s with { VoteAndMerge = true });
+        phone.App.Set(s => s with { ChangePullRequests = true });
         phone.App.Navigation.Push(new PullRequestScreen(Theirs));
         await Page(phone).OpenAsync();
         return phone;

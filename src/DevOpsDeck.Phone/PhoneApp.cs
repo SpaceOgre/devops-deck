@@ -487,7 +487,7 @@ public sealed partial class PhoneApp : IDisposable
         Texts.KeepOnlyOf(connection.Organisation, connection.UserId);
         Unsure.KeepOnlyOf(connection.Organisation, connection.UserId);
 
-        var settings = Settings with { Connection = connection, LeftUnheard = false, AboutToken = notes, VoteAndMerge = Settings.VoteAndMerge && IsForTheSame(before, connection) };
+        var settings = Settings with { Connection = connection, LeftUnheard = false, AboutToken = notes, ChangePullRequests = Settings.ChangePullRequests && IsForTheSame(before, connection) };
         Write(settings);
         Settings = settings;
         Follow();
@@ -604,7 +604,7 @@ public sealed partial class PhoneApp : IDisposable
         session.States.Changed += () => CloseQuestion(session);
         session.States.Ended += (move, result, now) => Ended(session, move, result, now);
         // Only of the connection there is, and of the switch as it is at that moment.
-        session.Send.MayVote = () => ReferenceEquals(Session, session) && !IsDisconnecting && Settings.VoteAndMerge;
+        session.Send.MayChangePullRequests = () => ReferenceEquals(Session, session) && !IsDisconnecting && Settings.ChangePullRequests;
         _answers.Follow(session);
         _votes.Follow(session);
         _autoComplete.Follow(session);
@@ -695,6 +695,7 @@ public sealed partial class PhoneApp : IDisposable
             _ when isOnTop => null,
             SendOutcome.MayHaveBeenSent => $"The comment on {page.Name} may have been sent. Look in the discussion before you send it again.",
             _ when page.MayHaveBeenSent is not null => $"The comment on {page.Name} was not sent this time, but the try before may have been. Look in the discussion before you send it again.",
+            SendOutcome.Refused when page.NeedsCode => $"Azure DevOps refused an image of the comment on {page.Name}, so nothing was sent: the token may lack {WriteScopes.Code}. The text is kept.",
             SendOutcome.Refused => $"Azure DevOps refused the comment on {page.Name}: the token may only read, or you may not comment there. The text is kept.",
             SendOutcome.TokenRefused => $"The comment on {page.Name} was not sent: Azure DevOps no longer accepts the token. The text is kept.",
             _ => $"The comment on {page.Name} was not sent. The text is kept.",
@@ -706,7 +707,7 @@ public sealed partial class PhoneApp : IDisposable
         }
         else if (isOnTop && result.Outcome == SendOutcome.Refused)
         {
-            Navigation.Push(new WriteRefusedSheet());
+            Navigation.Push(new WriteRefusedSheet(page.NeedsCode));
         }
 
         RaiseChanged();

@@ -36,7 +36,7 @@ public sealed class ImageTarget
                 "POST", connection.Http.BuildUri(WorkItemsClient.AttachmentsPath(connection.Project), WorkItemsClient.AttachmentQuery(file)), Bytes(file, size), "application/octet-stream"),
             async (file, content, ct) =>
                 AttachmentAddress.OfWorkItem(connection.Organization, (await connection.WorkItems.UploadAttachmentAsync(connection.Project, id, file, content, ct)).Url, file)?.AbsoluteUri,
-            file => LengthOf(connection.Http.BuildUri($"{WorkItemsClient.AttachmentsPath(LongestOf(connection.Project))}/{Guid.Empty:D}")) + "?fileName=".Length + Uri.EscapeDataString(file).Length);
+            file => ImageAddress.LengthOnWorkItem(connection, file));
     }
 
     /// <summary>For a comment of a pull request: on it, on a line, or a reply.</summary>
@@ -51,7 +51,7 @@ public sealed class ImageTarget
             async (file, content, ct) =>
                 AttachmentAddress.OfPullRequest(
                     connection.Organization, (await connection.Git.UploadAttachmentAsync(connection.Project, repositoryId, id, file, content, ct)).Url, repositoryId, id, file)?.AbsoluteUri,
-            file => LengthOf(connection.Http.BuildUri(GitClient.AttachmentPath(LongestOf(connection.Project), repositoryId, id, file))));
+            file => ImageAddress.LengthOnPullRequest(connection, repositoryId, id, file));
     }
 
     /// <summary>For a page of a wiki: a file of its repository, on the branch the page is saved to.</summary>
@@ -104,8 +104,7 @@ public sealed class ImageTarget
     /// What a file called <paramref name="name"/> is called there: where the name is its address, with a part no other has, so
     /// two of a name on one pull request are two files.
     /// </summary>
-    public string NewFileName(string name) =>
-        _isNameInAddress ? $"{Path.GetFileNameWithoutExtension(name)}-{Guid.NewGuid().ToString("N")[..12]}{Path.GetExtension(name)}" : name;
+    public string NewFileName(string name) => _isNameInAddress ? ImageAddress.NewFileName(name) : name;
 
     /// <summary>The upload as the dialog shows it: the body in words, as a file's bytes say nothing.</summary>
     public WriteRequest Request(string fileName, string size) => _request(fileName, size);
@@ -118,11 +117,6 @@ public sealed class ImageTarget
     /// as the text is checked before anything is sent.
     /// </summary>
     public int AddressLength(string fileName) => _addressLength(fileName);
-
-    // An answer's address has the project by its name or by its id.
-    private static string LongestOf(string project) => Uri.EscapeDataString(project).Length >= 36 ? project : Guid.Empty.ToString("D");
-
-    private static int LengthOf(Uri address) => address.GetLeftPart(UriPartial.Path).Length;
 
     private static string Bytes(string file, string size) => $"(the image {file}, {size})";
 }
