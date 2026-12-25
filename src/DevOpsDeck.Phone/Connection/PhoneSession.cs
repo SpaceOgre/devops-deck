@@ -90,6 +90,12 @@ public sealed class PhoneSession : IDisposable
 
     public string OrganisationName => _connection.Organization.Name;
 
+    /// <summary>What sends the writes.</summary>
+    internal SendStep Send => _send;
+
+    /// <summary>Something is being written: the session is not opened anew under it.</summary>
+    internal bool IsWriting => _send.IsBusy || Answers.IsAnySending || _comments.Values.Any(c => c.IsBusy);
+
     public TimeProvider Time { get; }
 
     public PhoneLists Lists { get; }

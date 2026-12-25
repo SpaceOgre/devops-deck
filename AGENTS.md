@@ -5,9 +5,9 @@ Built with .NET 11 and Avalonia 12 (Fluent theme, no Electron or web views), Win
 
 ## How to read these guides
 
-This file is the root guide: read it fully. Then, before writing code, read every guide under `docs/agents/` that the
-table below points to for your change (a change that touches two areas reads both). When in doubt, read the area's
-guide and [quirks.md](docs/agents/quirks.md), which says what is and is not verified against Azure DevOps.
+This file is the root guide: read it fully. Before writing code, also read every guide the table below names for your
+change (a change that touches two areas reads both). [quirks.md](docs/agents/quirks.md) says what is and is not verified
+against Azure DevOps: read it when in doubt.
 
 | Guide | What it covers | Read it when you touch… |
 |---|---|---|
@@ -22,6 +22,7 @@ guide and [quirks.md](docs/agents/quirks.md), which says what is and is not veri
 | [android-tests.md](docs/agents/android-tests.md) | Its tests | `TestsPage`, `TestWords`, `TestViews` |
 | [android-team.md](docs/agents/android-team.md) | Its profile, deployments, versions | `src/DevOpsDeck.Phone/Team/`, `TeamViews` |
 | [android-wiki.md](docs/agents/android-wiki.md) | Its wiki | `src/DevOpsDeck.Phone/Wiki/`, `WikiViews` |
+| [android-token-check.md](docs/agents/android-token-check.md) | Its token check | `TokenCheck*` |
 | [actions.md](docs/agents/actions.md) | The confirm-then-send pipeline: `ActionRequest`, message and comment fields, preview, `BoundActions`, two-phase forms | `Shared/Actions/`; **any new write to Azure DevOps**; a new action button or palette action on a selection |
 | [quirks.md](docs/agents/quirks.md) | What the client and slices rest on that is documented, assumed or confirmed, by area | a rule that depends on Azure DevOps behaviour; before trusting a field, a paging rule or an address form; when in doubt |
 | [running-and-screenshots.md](docs/agents/running-and-screenshots.md) | Fixture mode (the manifest's entries), every app argument (`--view`, `--action`, `--screenshot`, …), the screenshot commands and policy | `fixtures/`, `Shell/Fixtures/`; **a fixture**; a new `--action` name or argument; **a screenshot**; running the app |

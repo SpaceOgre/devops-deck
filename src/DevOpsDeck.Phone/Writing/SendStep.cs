@@ -98,6 +98,9 @@ internal sealed class SendStep
         _approvals = new ApprovalsClient(_http);
     }
 
+    /// <summary>Told how each write that was sent ended: its method, its path under the organisation and the outcome.</summary>
+    internal Action<string, string, SendOutcome>? Ended { get; set; }
+
     /// <summary>A write is on its way: no other goes beside it.</summary>
     internal bool IsBusy { get; private set; }
 
@@ -202,6 +205,17 @@ internal sealed class SendStep
     private static byte[] Json<T>(T body, JsonTypeInfo<T> type) => JsonSerializer.SerializeToUtf8Bytes(body, type);
 
     private async Task<SendResult?> SendAsync(string method, Uri to, byte[] body, Func<Task> write, string unsentWords, Func<AdoApiException, SendResult> resultOf)
+    {
+        var result = await SendOnceAsync(method, to, body, write, unsentWords, resultOf);
+        if (result is not null)
+        {
+            Ended?.Invoke(method, to.AbsolutePath[_http.Organization.BaseUri.AbsolutePath.Length..], result.Outcome);
+        }
+
+        return result;
+    }
+
+    private async Task<SendResult?> SendOnceAsync(string method, Uri to, byte[] body, Func<Task> write, string unsentWords, Func<AdoApiException, SendResult> resultOf)
     {
         if (IsBusy)
         {

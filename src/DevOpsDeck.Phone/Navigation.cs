@@ -58,6 +58,7 @@ public enum CommentOn
 [JsonDerivedType(typeof(WikiSheet), "wikis")]
 [JsonDerivedType(typeof(WikiSearchScreen), "wikiSearch")]
 [JsonDerivedType(typeof(SettingsScreen), "settings")]
+[JsonDerivedType(typeof(TokenCheckScreen), "tokenCheck")]
 [JsonDerivedType(typeof(RunScreen), "run")]
 [JsonDerivedType(typeof(LogScreen), "log")]
 [JsonDerivedType(typeof(TestsScreen), "tests")]
@@ -232,6 +233,9 @@ public sealed record WikiSheet : Screen
 public sealed record WikiSearchScreen : Screen;
 
 public sealed record SettingsScreen : Screen;
+
+/// <summary>The check of the stored token. It holds nothing: what was found is in the settings.</summary>
+public sealed record TokenCheckScreen : Screen;
 
 /// <summary>One whole list of My work, on a page of its own.</summary>
 /// <param name="List">Which.</param>

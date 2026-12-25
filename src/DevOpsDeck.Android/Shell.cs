@@ -419,6 +419,7 @@ internal sealed class Shell : Grid
         StateSheet change => new StateSheetView(this, session, change.Id),
         StateAskSheet ask => new StateAskView(this, session.States, ask.Move),
         SettingsScreen => new SettingsView(this, _app, session),
+        TokenCheckScreen => new TokenCheckView(this, _app),
         FileScreen changed => new FileView(this, session, changed),
         _ => throw new InvalidOperationException("A screen without a view."),
     };
