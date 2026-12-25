@@ -14,6 +14,9 @@ public sealed record OtherChange(string Field, string Name, string Before, strin
 {
     public bool IsText => Lines.Count > 0;
 
+    /// <summary>For a long text: all of it before and after, to tell who is named in it.</summary>
+    public (string Before, string After) Texts { get; init; } = (string.Empty, string.Empty);
+
     /// <summary>Who changed the item to <paramref name="theirs"/>, and what the form does about it.</summary>
     /// <param name="theirs">The item as it is now.</param>
     /// <param name="me">The signed-in person's unique name, or null.</param>
@@ -71,7 +74,7 @@ public sealed record OtherChange(string Field, string Name, string Before, strin
                 var after = reformatted ? $"{(text.Lines.Count == 0 ? "The words are the same" : text.Summary)}; its formatting changed"
                     : text.Lines.Count == 0 && !LineBreaks.AreSame(old, value) ? "The words are the same; its formatting, a link or an image changed"
                     : text.Summary;
-                changes.Add(new OtherChange(field, name, string.Empty, after, text.Lines));
+                changes.Add(new OtherChange(field, name, string.Empty, after, text.Lines) { Texts = (old, value) });
             }
             else
             {

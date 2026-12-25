@@ -189,18 +189,18 @@ public sealed class ShellActions(MainWindowViewModel shell, FeatureRegistry regi
             }
         }
 
-        if (string.Equals(name, MentionSuggestActionName, StringComparison.OrdinalIgnoreCase) && shell.Services.Actions.HasComment)
+        if (string.Equals(name, MentionSuggestActionName, StringComparison.OrdinalIgnoreCase) && shell.Services.Actions.Typing is not null)
         {
             return shell.Services.Actions.SuggestMentions();
         }
 
-        if (name.StartsWith(MentionPickActionName, StringComparison.OrdinalIgnoreCase) && shell.Services.Actions.HasComment)
+        if (name.StartsWith(MentionPickActionName, StringComparison.OrdinalIgnoreCase) && shell.Services.Actions.Typing is not null)
         {
             var rest = name[MentionPickActionName.Length..];
             return shell.Services.Actions.PickMention(rest.StartsWith(':') ? rest[1..] : null);
         }
 
-        if (string.Equals(name, MentionSearchActionName, StringComparison.OrdinalIgnoreCase) && shell.Services.Actions.HasComment)
+        if (string.Equals(name, MentionSearchActionName, StringComparison.OrdinalIgnoreCase) && shell.Services.Actions.Typing is not null)
         {
             return shell.Services.Actions.SearchMentions();
         }

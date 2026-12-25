@@ -17,7 +17,7 @@ namespace DevOpsDeck.App.Tests.Features.WorkItems;
 /// texts and two tags, story 4110 HTML texts, task 4102 (revision 6) the parent 4101.
 /// </summary>
 [TestExecutor<DedicatedThreadExecutor>]
-public class EditWorkItemTests
+public partial class EditWorkItemTests
 {
     private const string Rev9 = """{"op":"test","path":"/rev","value":9}""";
     private const string Description = "System.Description";
@@ -333,7 +333,7 @@ public class EditWorkItemTests
     public async Task A_value_put_back_is_not_a_change()
     {
         await using var edit = await Edit.OpenAsync(4101);
-        var description = edit.Form.Texts[0].Text;
+        var description = edit.Form.Texts[0].Mine!;
         edit.Fill("title:X", "state:Closed", "assignee:Nobody", "parent:4090", "remove-tag:Export", "description:X");
         await Assert.That(edit.Form.Changes.Count).IsEqualTo(6);
         await Assert.That(edit.Form.ReadyText).IsEqualTo("6 fields changed");

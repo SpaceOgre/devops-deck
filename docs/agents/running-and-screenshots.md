@@ -176,7 +176,7 @@ seldom touch the same line.
 - **Any page, dialog and pane**: `preview` in an open reply or comment dialog (Write/Preview, as Ctrl+Shift+P),
   [`add-image:<path>`](images.md#fixtures-and---action),
   `save-draft`, `publish-drafts`, `show-drafts` ([drafts](draft-comments.md#publishing)),
-  `mention-suggest` (in a comment: the list for the mark at the end of the text,
+  `mention-suggest` (the list for the mark at the end of the text,
   so `reply,comment:Hi @ro,mention-suggest`), `mention-pick[:<name>]` (the selected row, or the one named, also `:#4101`)
   and `mention-search` (its search; `#retry` finds some),
   `open-details` (opens every Markdown `<details>` section shown), `person-card[:<name>]` (opens a

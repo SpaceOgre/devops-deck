@@ -500,8 +500,8 @@ what a team's own pipelines or extensions may do, which Azure DevOps does not pr
     documented; the continuation token is not followed. Add Work Item Comment's `format` (`markdown` or `html`) is
     documented as required on the query; deleted comments are left out of the list unless `includeDeleted` (they are
     dropped anyway).
-  - Azure DevOps's HTML mention of a person (`<a href="#" data-vss-mention="version:2.0,{GUID}">@Name</a>`) is the form
-    seen in work item HTML, not documented; a work item link is taken to be an `<a>` whose text is `#123`.
+  - Azure DevOps's HTML mention of a person (`<a href="#" data-vss-mention="version:2.0,{GUID}">@Name</a>`) is
+    documented (Use @mentions); a work item link is taken to be an `<a>` whose text is `#123`.
   - `System.LinkTypes.Hierarchy-Forward` is documented as the child link; its `url` is taken to end in the child's id.
 - Which environment a work item is on (the badges and the section show with a real profile, see the first group; the
   rest is not checked):
@@ -714,6 +714,8 @@ one environment is confirmed: Redeploy and Roll back have only been answered by 
   used. The list offers instead the stages seen in stored deploy runs
   ([`DeploymentStagesSeen`](deployments-releases.md#shown-before-a-read-says-it)); that a pipeline's stages stay as its
   last runs had them is assumed.
+
+**Mentions in long texts**: `@<ID>` in Markdown fields, its notice, `#`'s link: [assumed](edit-work-item.md#documented-and-assumed).
 
 **People and identities** (pictures: see [Avatars](people-notifications.md#avatars), whose "Not yet checked" list holds the rest):
 

@@ -58,6 +58,9 @@ public sealed record StoryDraft(
     string Description = "",
     string AcceptanceCriteria = "")
 {
+    /// <summary>The people chosen in the two texts, by id: the texts hold only the ids. Null for nobody.</summary>
+    public IReadOnlyDictionary<Guid, string>? People { get; init; }
+
     /// <summary>Whether something was typed: closing the form then keeps the draft.</summary>
     public bool HasText => !string.IsNullOrWhiteSpace(Title) || !string.IsNullOrWhiteSpace(Description) || !string.IsNullOrWhiteSpace(AcceptanceCriteria);
 }

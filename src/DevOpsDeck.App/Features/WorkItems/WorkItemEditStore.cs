@@ -13,6 +13,9 @@ public sealed record KeptEdit(EditedItem Base, EditedChanges Changes)
     /// <summary>The images of its texts that were not uploaded, by field: in memory, as the text is.</summary>
     public IReadOnlyDictionary<string, IReadOnlyList<TextImageRow>>? Images { get; init; }
 
+    /// <summary>The people chosen in its texts, by id: the texts hold only the ids.</summary>
+    public IReadOnlyDictionary<Guid, string>? People { get; init; }
+
     /// <summary>How much memory they take.</summary>
     internal long ImageBytes => Images?.Values.Sum(rows => rows.Sum(r => (long)r.Image.Content.Length)) ?? 0;
 }
