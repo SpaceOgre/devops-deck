@@ -153,6 +153,9 @@ public sealed class StateChanges
     /// <summary>The person tapped the button under a question: <paramref name="asked"/> is what it showed. A second tap does nothing, nor one on a question that is not asked any more.</summary>
     public Task ConfirmAsync(StateMove asked) => Asking is { } move && move == asked && _sending is null ? SendAsync(move) : Task.CompletedTask;
 
+    /// <summary>A change is asked about or on its way, or the last one can still be undone.</summary>
+    internal bool IsPending => _sending is not null || Asking is not null || Undo is not null;
+
     /// <summary>The question is closed.</summary>
     internal void Withdraw() => Asking = null;
 
