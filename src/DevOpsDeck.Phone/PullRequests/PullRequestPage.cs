@@ -26,6 +26,9 @@ public sealed class PullRequestPage
     private readonly List<KeptFile> _files = [];
     private (IReadOnlyList<LinkedWorkItem> Items, IReadOnlyList<MentionedPullRequest> PullRequests) _mentioned = ([], []);
     private Task? _reading;
+
+    // The files that were read, and the commit they are of.
+    private (PullRequestFiles Files, string? Commit)? _filesAt;
     private int _waiting;
     private bool _isClosed;
 
@@ -47,6 +50,18 @@ public sealed class PullRequestPage
     public event Action? Changed;
 
     public int Id { get; }
+
+    /// <summary>Asked when a read of the pull request begins, and given back with what it read.</summary>
+    internal Func<int> Moment { get; init; } = static () => 0;
+
+    /// <summary>The pull request was read, by a read that was begun at that <see cref="Moment"/>.</summary>
+    internal event Action<PullRequestSnapshot, int>? WasRead;
+
+    /// <summary>
+    /// The commit that is shown: that of the files where they are read, as the rest can be read again without them. Null when
+    /// Azure DevOps does not say it.
+    /// </summary>
+    internal string? ShownCommit => Files.Value is not { } files ? Details.Value?.Snapshot.SourceCommit : _filesAt is { } at && ReferenceEquals(at.Files, files) ? at.Commit : files.Versions?.SourceCommit;
 
     /// <summary>The pull request with its checks, reviewers, description and threads.</summary>
     public Load<PullRequestDetails> Details { get; }
@@ -126,7 +141,7 @@ public sealed class PullRequestPage
         _waiting--;
 
         // Not the page's one read: whoever asks for all of it meanwhile gets that, and it takes the place of this.
-        if (!_isClosed && await Details.RunAsync(ct => LoadPullRequests.ByIdAsync(_connection, Id, ct)) && !_isClosed)
+        if (!_isClosed && await ReadDetailsAsync() && !_isClosed)
         {
             ShowMentions(_mentioned.Items, _mentioned.PullRequests);
         }
@@ -182,6 +197,26 @@ public sealed class PullRequestPage
         return (file, isKnown ? null : versions);
     }
 
+    private async Task<bool> ReadDetailsAsync()
+    {
+        var moment = Moment();
+        if (!await Details.RunAsync(ct => LoadPullRequests.ByIdAsync(_connection, Id, ct)))
+        {
+            return false;
+        }
+
+        WasRead?.Invoke(Details.Value!.Snapshot, moment);
+        return true;
+    }
+
+    // The files are of the last push, which can be another than the pull request said a moment before. Known before they are shown.
+    private Task<bool> ReadFilesAsync(PullRequestSnapshot of) => Files.RunAsync(async ct =>
+    {
+        var files = await LoadPullRequestFiles.LoadAsync(_connection, of, ct);
+        _filesAt = (files, files.Versions?.SourceCommit ?? of.SourceCommit);
+        return files;
+    });
+
     private Task ReadAsync(bool pulled)
     {
         if (_isClosed)
@@ -202,7 +237,7 @@ public sealed class PullRequestPage
             var isNew = pulled || Details.IsDue;
             if (isNew)
             {
-                if (!await Details.RunAsync(ct => LoadPullRequests.ByIdAsync(_connection, Id, ct)) || _isClosed)
+                if (!await ReadDetailsAsync() || _isClosed)
                 {
                     return;
                 }
@@ -217,7 +252,7 @@ public sealed class PullRequestPage
 
             // Of the same moment as the pull request: read again with it, else only what failed.
             await Task.WhenAll(
-                isNew || Files.IsDue ? Files.RunAsync(ct => LoadPullRequestFiles.LoadAsync(_connection, details.Snapshot, ct)) : Task.CompletedTask,
+                isNew || Files.IsDue ? ReadFilesAsync(details.Snapshot) : Task.CompletedTask,
                 isNew || WorkItems.IsDue ? RunWorkItemsAsync(details) : Task.CompletedTask);
         }
     }

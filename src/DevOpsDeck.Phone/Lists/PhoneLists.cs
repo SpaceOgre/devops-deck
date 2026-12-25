@@ -125,6 +125,13 @@ public sealed class PhoneLists
     /// <summary>The state of a work item was changed: to what, or null when that is not known.</summary>
     internal void Outdate(ChangedState? now) => WorkItems.Outdate(now is null ? null : now.InMine);
 
+    /// <summary>I voted on a pull request, or may have: which list it is in can be another now.</summary>
+    internal void OutdatePullRequests()
+    {
+        ToReview.Outdate(null);
+        Created.Outdate(null);
+    }
+
     internal void Stop()
     {
         ToReview.Stop();

@@ -6,9 +6,8 @@ namespace DevOpsDeck.App.Features.PullRequests;
 
 /// <summary>
 /// The branch policies a write goes by, never from details the list kept (<see cref="PullRequestSnapshot.DetailsReadAt"/>):
-/// they are read for the write when the pane's own read is not in yet, or failed. Auto-complete also reads them for a row
-/// whose details were never read (<see cref="PullRequestSnapshot.DetailsLoaded"/>): not read is not "no policy". One request
-/// then, none when the row has its own. Null too when
+/// they are read for the write when the pane's own read is not in yet, or failed, and for a row
+/// whose policies were never read: not read is not "no policy". One request then, none when the row has its own. Null too when
 /// another pull request was selected meanwhile, or the page was left or went with its connection (<c>shown</c>: the one the
 /// pane shows now): no dialog then opens, and nothing is reported, for the one that was left.
 /// </summary>
@@ -20,7 +19,7 @@ internal static class FreshPolicies
     {
         try
         {
-            return StillShown(await LoadPullRequests.WithPoliciesReadAsync(connection, pr, whenNotRead: true, CancellationToken.None), shown);
+            return StillShown(await LoadPullRequests.WithPoliciesReadAsync(connection, pr, CancellationToken.None), shown);
         }
         catch (AdoApiException ex)
         {
@@ -34,24 +33,19 @@ internal static class FreshPolicies
     }
 
     /// <summary>
-    /// For a vote, whose dialog says when an approval of my own pull request does not count: that is left out, as when no
-    /// policy is known, when it cannot be read.
+    /// For a vote. An approval's dialog says whether it counts, so it always reads the policies of this pull request, as a row's
+    /// are as old as its list, and who pushed when one of them asks it: on somebody else's too, as whoever pushed last may not count. What cannot be
+    /// read is said as that. Any other vote reads nothing.
     /// </summary>
-    public static async Task<PullRequestSnapshot?> ForVoteAsync(ActiveConnection connection, PullRequestSnapshot pr, PullRequestVote vote, Func<int?> shown)
+    public static async Task<VoteRead?> ForVoteAsync(ActiveConnection connection, PullRequestSnapshot pr, PullRequestVote vote, Func<int?> shown)
     {
-        if (!pr.CreatedByMe || vote is not (PullRequestVote.Approve or PullRequestVote.ApproveWithSuggestions))
+        if (!VoteRules.Approves(vote))
         {
-            return pr;
+            return StillShown(pr, shown) is null ? null : new VoteRead(pr, new ApprovalCount.NotRead());
         }
 
-        try
-        {
-            return StillShown(await LoadPullRequests.WithPoliciesReadAsync(connection, pr, whenNotRead: false, CancellationToken.None), shown);
-        }
-        catch (AdoApiException)
-        {
-            return StillShown(pr with { CreatorVoteCounts = null }, shown);
-        }
+        var read = await LoadApprovalCount.ReadAsync(connection, pr, CancellationToken.None);
+        return StillShown(pr, shown) is null ? null : read;
     }
 
     private static PullRequestSnapshot? StillShown(PullRequestSnapshot pr, Func<int?> shown) => shown() == pr.Id ? pr : null;

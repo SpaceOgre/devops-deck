@@ -18,7 +18,11 @@ public sealed record GitPullRequestIteration(
     GitCommitRef? SourceRefCommit = null,
     GitCommitRef? TargetRefCommit = null,
     GitCommitRef? CommonRefCommit = null,
-    DateTimeOffset? CreatedDate = null);
+    DateTimeOffset? CreatedDate = null)
+{
+    /// <summary>"Author of the pull request iteration": who pushed it. Null when the answer leaves it out.</summary>
+    public IdentityRef? Author { get; init; }
+}
 
 /// <summary>The changes of an iteration (<c>…/iterations/{id}/changes</c>), one page.</summary>
 /// <param name="ChangeEntries">The changes of this page.</param>

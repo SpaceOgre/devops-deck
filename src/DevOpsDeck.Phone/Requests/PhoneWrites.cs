@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using DevOpsDeck.App.Features.PullRequests;
 using DevOpsDeck.App.Features.WorkItems;
 using DevOpsDeck.App.Shared.Images;
 using DevOpsDeck.AzureDevOps;
@@ -37,6 +38,9 @@ public static partial class PhoneWrites
     /// <summary>Where the name of an image stands in the query of its upload.</summary>
     public const string ImageName = "{image}";
 
+    /// <summary>What a vote is for.</summary>
+    internal const string VoteFor = "the person's own vote on a pull request";
+
     public static IReadOnlyList<PhoneWrite> All { get; } =
     [
         new(new("WorkItemsClient.AddCommentAsync", "POST", "{name}/_apis/wit/workItems/{n}/comments", "a comment on a work item"),
@@ -61,6 +65,10 @@ public static partial class PhoneWrites
             "api-version=7.1", "application/json", new JsonBody(IsAnswer)),
         new(new("WorkItemsClient.UploadAttachmentAsync", "POST", "{name}/_apis/wit/attachments", "an image for a comment or a long text of a work item"),
             $"fileName={ImageName}&api-version=7.1", AdoHttp.BytesMediaType, new ImageBody()),
+
+        // Only while Vote and merge is on in Settings. Azure DevOps takes no version with it: the app reads the pull request right before.
+        new(new("GitClient.SetVoteAsync", "PUT", "{name}/_apis/git/repositories/{id}/pullRequests/{n}/reviewers/{id}", VoteFor),
+            "api-version=7.1", "application/json", new JsonBody(IsVote)),
     ];
 
     /// <summary>The write in <see cref="All"/> that this is, or null.</summary>
@@ -180,6 +188,10 @@ public static partial class PhoneWrites
         && approval != Guid.Empty
         && body[0].GetProperty("status") is { ValueKind: JsonValueKind.String } status
         && (status.ValueEquals("approved") || status.ValueEquals("rejected"));
+
+    // One of the five votes and nothing beside it: another property would be a flag, a decline or a required reviewer.
+    private static bool IsVote(JsonElement body) =>
+        Has(body, "vote") && Enum.GetValues<PullRequestVote>().Any(v => IsNumber(body.GetProperty("vote"), (int)v));
 
     private static bool IsOperation(JsonElement operation, string op, string path) =>
         Has(operation, "op", "path", "value") && operation.GetProperty("op").ValueEquals(op) && operation.GetProperty("path").ValueEquals(path);

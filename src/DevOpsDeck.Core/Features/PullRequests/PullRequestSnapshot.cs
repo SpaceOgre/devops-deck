@@ -85,10 +85,6 @@ public enum CheckState
 /// What the target branch's "Require a merge strategy" policy allows; null when it has none or policies were not loaded.
 /// With <see cref="Completion"/> and the connection's default it gives the merge strategy auto-complete sends.
 /// </param>
-/// <param name="CreatorVoteCounts">
-/// Whether the author's own approval counts toward the minimum-reviewer policy: false when an enabled one says it does
-/// not, true when every enabled one says it does, null when there is none, it does not say, or policies were not loaded.
-/// </param>
 /// <param name="Tags">
 /// Its active labels (tags) by name, as the answer carried them; null when it left <c>labels</c> out (the list is not
 /// documented to send them), so the detail pane reads them for the selected row. Absent in snapshots cached before.
@@ -139,7 +135,6 @@ public sealed record PullRequestSnapshot(
     CompletionSettings? Completion,
     bool DetailsLoaded,
     MergeStrategyPolicy? MergePolicy = null,
-    bool? CreatorVoteCounts = null,
     IReadOnlyList<string>? Tags = null,
     string? AuthorId = null,
     string? AutoCompleteSetById = null,
@@ -156,6 +151,12 @@ public sealed record PullRequestSnapshot(
     /// not tried, queued, failed for another reason, or cached before it was kept. Azure DevOps sends no time for it.
     /// </summary>
     public bool? MergesCleanly { get; init; }
+
+    /// <summary>
+    /// The policies that need approvals, for whether mine counts (<see cref="ApprovalCount"/>); null when the evaluations were not
+    /// read, or it was cached before they were kept.
+    /// </summary>
+    public IReadOnlyList<VotePolicy>? VotePolicies { get; init; }
 
     /// <summary>The source branch's head (<c>lastMergeSourceCommit</c>): when it moves, commits and files are read again.</summary>
     public string? SourceCommit { get; init; }

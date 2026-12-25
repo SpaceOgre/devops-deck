@@ -550,12 +550,13 @@ internal sealed class WriteRefusedView : SheetView
     private readonly Screen _screen;
 
     /// <param name="approval">The approval whose answer was refused, which the browser can answer; null for another write.</param>
-    internal WriteRefusedView(Shell shell, ApprovalPage? approval = null)
+    /// <param name="isVote">It was a vote.</param>
+    internal WriteRefusedView(Shell shell, ApprovalPage? approval = null, bool isVote = false)
         : base(shell, WriteScopes.RefusedTitle)
     {
-        _screen = approval is null ? new WriteRefusedSheet() : new ApprovalRefusedSheet(approval.Id);
+        _screen = approval is null ? new WriteRefusedSheet(isVote) : new ApprovalRefusedSheet(approval.Id);
         var words = Ui.Column(Sizes.IconGap, Ui.Text(approval is null ? WriteScopes.Refused : WriteScopes.ApprovalRefused));
-        foreach (var (before, scope) in WriteScopes.Needed.Where(n => approval is null || n.Scope == WriteScopes.Approvals))
+        foreach (var (before, scope) in isVote ? [WriteScopes.ForVotes] : WriteScopes.Needed.Where(n => approval is null || n.Scope == WriteScopes.Approvals))
         {
             var line = Ui.Text(string.Empty);
             line.Inlines!.Add($"{before} ");

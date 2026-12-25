@@ -282,7 +282,7 @@ internal sealed class ConnectView : ScreenView
         }
 
         column.Children.Add(Ui.Text("Only if you want to comment, change work items or answer approvals from the phone:"));
-        foreach (var (scope, what) in _writeScopes)
+        foreach (var (scope, what) in _app.Settings.VoteAndMerge ? [.. _writeScopes, (WriteScopes.Votes, $"for {WriteScopes.VoteAndMerge}, which is on, instead of Read. {WriteScopes.VotesWarning}")] : _writeScopes)
         {
             column.Children.Add(Ui.Beside(Ui.Icon("Icon.Neutral", colour: "Text.Muted"), Ui.Column(2, Ui.Text(scope), Ui.Small(what))));
         }

@@ -64,6 +64,8 @@ public sealed class PhoneRequestsTests
         "GitClient.IsObjectId",
         "GitClient.NewThreadBody",
         "GitClient.ThreadsPath",
+        "GitClient.VoteBody",
+        "GitClient.VotePath",
         "GitRefs.Branch",
         "GitRefs.Tag",
         "GitVersionDescriptor.Branch",
@@ -105,9 +107,9 @@ public sealed class PhoneRequestsTests
         await Assert.That(Writes().Except(called)).IsEmpty();
     }
 
-    /// <summary>A ninth write is a decision, not a line somebody adds.</summary>
+    /// <summary>A tenth write is a decision, not a line somebody adds.</summary>
     [Test]
-    public async Task There_are_exactly_eight_writes() =>
+    public async Task There_are_exactly_nine_writes() =>
         await Assert.That(PhoneWrites.All.Select(w => $"{w.Request.Client} {w.Request.Method} {w.Request.Path}?{w.Query} {w.MediaType}")).IsEquivalentTo(
         [
             "WorkItemsClient.AddCommentAsync POST {name}/_apis/wit/workItems/{n}/comments?format=markdown&api-version=7.2-preview.4 application/json",
@@ -118,6 +120,7 @@ public sealed class PhoneRequestsTests
             "WorkItemsClient.EditAsync PATCH _apis/wit/workitems/{n}?$expand=all&api-version=7.2-preview.3 application/json-patch+json",
             "ApprovalsClient.UpdateAsync PATCH {name}/_apis/pipelines/approvals?api-version=7.1 application/json",
             "WorkItemsClient.UploadAttachmentAsync POST {name}/_apis/wit/attachments?fileName={image}&api-version=7.1 application/octet-stream",
+            "GitClient.SetVoteAsync PUT {name}/_apis/git/repositories/{id}/pullRequests/{n}/reviewers/{id}?api-version=7.1 application/json",
         ]);
 
     /// <summary>One class sends the writes and allows them: nothing else in the app names either.</summary>
@@ -188,6 +191,21 @@ public sealed class PhoneRequestsTests
         await Assert.That(CallersIn(phone, ["ApprovalAnswers.Tap", "ApprovalAnswers.ConfirmAsync"])).IsEmpty();
         await Assert.That(CallersIn(phone, ["ApprovalAnswers.AnswerAsync"])).IsEquivalentTo([("ApprovalAnswers", "ApprovalAnswers.AnswerAsync")]);
         await Assert.That(CallersIn(phone, ["ApprovalAskSheet..ctor"]).Select(c => c.Caller).Distinct().Except(["ApprovalAskSheet", "AnswerSheets"])).IsEmpty();
+    }
+
+    /// <summary>And for a vote: the screens choose and confirm, a yes makes the one permission there is, and only the app itself says whether voting is on.</summary>
+    [Test]
+    public async Task Nothing_votes_by_itself()
+    {
+        var phone = typeof(PhoneRequests).Assembly.Location;
+        await Assert.That(CallersIn(phone, ["SendStep.VoteAsync"])).IsEquivalentTo([("PullRequestVotes", "SendStep.VoteAsync")]);
+        await Assert.That(CallersIn(phone, ["VotePermission..ctor"])).IsEquivalentTo([("PullRequestVotes", "VotePermission..ctor")]);
+        await Assert.That(CallersIn(phone, ["VotePermission.TryUse"])).IsEquivalentTo([("SendStep", "VotePermission.TryUse")]);
+        await Assert.That(CallersIn(phone, ["SendStep.set_MayVote"])).IsEquivalentTo([("PhoneApp", "SendStep.set_MayVote")]);
+        await Assert.That(CallersIn(phone, ["PullRequestVotes.TapAsync", "PullRequestVotes.ConfirmAsync"])).IsEmpty();
+        await Assert.That(CallersIn(phone, ["PullRequestVotes.VoteAsync"])).IsEquivalentTo([("PullRequestVotes", "PullRequestVotes.VoteAsync")]);
+        await Assert.That(CallersIn(phone, ["VoteAskSheet..ctor"]).Select(c => c.Caller).Distinct().Except(["VoteAskSheet", "VoteSheets"])).IsEmpty();
+        await Assert.That(CallersIn(phone, ["VoteSheet..ctor"]).Select(c => c.Caller).Distinct().Except(["VoteSheet"])).IsEmpty();
     }
 
     [Test]

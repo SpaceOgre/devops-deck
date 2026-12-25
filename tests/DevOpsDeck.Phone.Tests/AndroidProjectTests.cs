@@ -85,17 +85,22 @@ public sealed partial class AndroidProjectTests
             ("Shell.cs", "_ = states.TapAsync(undo);"),
             ("StateSheets.cs", "_ = _states.TapAsync(move);"),
             ("StateSheets.cs", "var confirm = Ui.Primary(move.Confirm, () => _ = states.ConfirmAsync(move));"),
+            ("VoteViews.cs", "void Approve() => _ = session.Votes.TapAsync(page, PullRequestVote.Approve);"),
+            ("VoteViews.cs", "_ = _voting.TapAsync(_page, vote);"),
+            ("VoteViews.cs", "Ui.Primary(_question.Confirm, () => _ = _votes.ConfirmAsync(_question, AskAsync), !_votes.IsBusy,"),
         ]);
     }
 
-    /// <summary>What an answer to an approval waits for is Android's own question, about that answer, and nothing in its place.</summary>
+    /// <summary>What an answer to an approval, and an approval that can merge, wait for is Android's own question, about that and nothing else.</summary>
     [Test]
-    public async Task An_answer_to_an_approval_asks_who_it_is()
+    [Arguments("ApprovalViews.cs", "AnswerQuestion")]
+    [Arguments("VoteViews.cs", "VoteQuestion")]
+    public async Task What_deploys_or_merges_asks_who_it_is(string file, string question)
     {
-        var text = Regex.Replace(Sources().Single(s => Path.GetFileName(s.Name) == "ApprovalViews.cs").Text, @"\s+", " ");
+        var text = Regex.Replace(Sources().Single(s => Path.GetFileName(s.Name) == file).Text, @"\s+", " ");
         await Assert.That(text).Contains(
-            "private static Task<bool> AskAsync(AnswerQuestion question) => MainActivity.Current is { } activity && Fingerprint.IsPossible(activity) ? Fingerprint.AskAsync(activity, question.PromptTitle, question.PromptText) : Task.FromResult(false);");
-        await Assert.That(Sources().Count(s => s.Text.Contains("Fingerprint.AskAsync(", StringComparison.Ordinal))).IsEqualTo(3);
+            $"private static Task<bool> AskAsync({question} question) => MainActivity.Current is {{ }} activity && Fingerprint.IsPossible(activity) ? Fingerprint.AskAsync(activity, question.PromptTitle, question.PromptText) : Task.FromResult(false);");
+        await Assert.That(Sources().Count(s => s.Text.Contains("Fingerprint.AskAsync(", StringComparison.Ordinal))).IsEqualTo(4);
     }
 
     /// <summary>Beside every button that sends a comment stands who is told of it.</summary>

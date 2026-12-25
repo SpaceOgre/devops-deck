@@ -301,7 +301,7 @@ public class PullRequestReadsTests
 
         await Assert.That(panel.Detail.StartAction(PullRequestActions.ForVote(PullRequestVote.Approve).Name)).IsTrue();
         await actions.WhenConfirmingAsync();
-        await Assert.That(actions.PendingConsequence).Contains("does not count toward the required reviewers");
+        await Assert.That(actions.PendingConsequence).Contains("does not count the approval of the one who made the pull request");
         actions.Cancel();
         await actions.LastRun;
 
@@ -318,7 +318,7 @@ public class PullRequestReadsTests
         panel.Detail.Selected = left;
         await panel.Detail.AllLoaded;
 
-        // Not to be read: auto-complete is not asked for, and says why; the vote only leaves the note out.
+        // Not to be read: auto-complete is not asked for, and says why; the vote says that it is not known whether it counts.
         open.Fixtures.Capture.Status = (_, uri) => uri.Contains("%2F4809&", StringComparison.Ordinal) ? HttpStatusCode.InternalServerError : null;
         await Assert.That(panel.Detail.StartAction(PullRequestActions.SetAutoComplete.Name)).IsTrue();
         await Wait.UntilAsync(() => actions.LastResult is not null, "auto-complete says why it was not asked for");
@@ -326,7 +326,7 @@ public class PullRequestReadsTests
         await Assert.That(actions.IsConfirming).IsFalse();
         await Assert.That(panel.Detail.StartAction(PullRequestActions.ForVote(PullRequestVote.Approve).Name)).IsTrue();
         await actions.WhenConfirmingAsync();
-        await Assert.That(actions.PendingConsequence).DoesNotContain("does not count toward");
+        await Assert.That(actions.PendingConsequence).Contains("Not known whether it counts. The policies of main could not be read just now.");
         await Assert.That(open.Fixtures.Bodies).IsEmpty();
     }
 
