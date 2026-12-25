@@ -56,6 +56,20 @@ internal sealed record SendIsBusy;
 /// <summary>What came of trying to send the answer to an approval.</summary>
 internal union ApprovalAnswered(ApprovalSent, SendIsBusy);
 
+/// <summary>An image is in Azure DevOps.</summary>
+/// <param name="Address">The address a text shows it by: the organisation's own, and exactly this file's.</param>
+internal sealed record ImageSent(Uri Address);
+
+/// <summary>Azure DevOps took an image, and its answer holds no address that a text may name.</summary>
+internal sealed record ImageSentUnusable;
+
+/// <summary>An image is not known to be in Azure DevOps.</summary>
+/// <param name="Result">How it ended; never <see cref="SendOutcome.Sent"/>.</param>
+internal sealed record ImageNotSent(SendResult Result);
+
+/// <summary>What came of trying to upload an image.</summary>
+internal union ImageAnswered(ImageSent, ImageSentUnusable, ImageNotSent, SendIsBusy);
+
 /// <summary>
 /// The one place that sends a write, for a tap and for nothing else. It allows exactly the request it is about to send
 /// (<see cref="WritePermit"/>), sends it once, one at a time, and never again by itself: its transport has no retries. What the
@@ -95,6 +109,28 @@ internal sealed class SendStep
         () => _workItems.AddCommentAsync(_project, id, text),
         KeptWords,
         ResultOf);
+
+    /// <summary>
+    /// An image for a comment on a work item. It counts as there only with the address that Azure DevOps answers, which is data from
+    /// outside: one that is not the organisation's own, or not this file's, is never used.
+    /// </summary>
+    internal async Task<ImageAnswered> UploadImageAsync(int id, string name, ReadOnlyMemory<byte> content)
+    {
+        UploadedAttachment? answer = null;
+        var result = await SendAsync(
+            "POST",
+            _http.BuildUri(WorkItemsClient.AttachmentsPath(_project), WorkItemsClient.AttachmentQuery(name)),
+            content.ToArray(),
+            async () => answer = await _workItems.UploadAttachmentAsync(_project, id, name, content),
+            KeptWords,
+            ResultOf);
+        return result switch
+        {
+            null => new SendIsBusy(),
+            { Outcome: SendOutcome.Sent } => AttachmentAddress.OfWorkItem(_http.Organization, answer?.Url, name) is { } address ? new ImageSent(address) : new ImageSentUnusable(),
+            _ => new ImageNotSent(result),
+        };
+    }
 
     /// <summary>A comment on a pull request itself, as a new thread; null when another write is on its way.</summary>
     internal Task<SendResult?> CommentOnPullRequestAsync(Guid repository, int id, string text) => SendAsync(

@@ -42,6 +42,9 @@ internal static class Sizes
     internal const double BarIcon = 20;
     internal const double Avatar = 22;
 
+    /// <summary>The small picture of an image that goes with a comment.</summary>
+    internal const double Picture = 48;
+
     /// <summary>A switch's height; it is twice as wide.</summary>
     internal const double Switch = 24;
 

@@ -362,6 +362,30 @@ public sealed partial class AndroidProjectTests
         await Assert.That(asked).IsEquivalentTo(["Internet", "UseBiometric"]);
     }
 
+    /// <summary>
+    /// The one image that the person chooses in Android's own picker: it asks for no permission (<see cref="Permissions"/> above),
+    /// and nothing of the app looks through the photos or uses the camera.
+    /// </summary>
+    [Test]
+    public async Task Photos_are_chosen_in_Androids_own_picker()
+    {
+        var activity = Files("android").Single(f => f.Name == "MainActivity.cs").Text;
+        await Assert.That(Body(activity, "internal void ChooseImage(Phone.CommentScreen screen)")).Contains("new Intent(Android.Provider.MediaStore.ActionPickImages)");
+        foreach (var (name, text) in Files("android"))
+        {
+            await Assert.That(Regex.Count(text, @"\bMediaStore\b")).IsEqualTo(name == "MainActivity.cs" ? 1 : 0).Because(name);
+            await Assert.That(Regex.IsMatch(text, @"\b(ActionImageCapture|CameraManager|CameraX|ActionGetContent|TakePersistableUriPermission|ReadMedia\w*)\b")).IsFalse().Because(name);
+        }
+
+        // It is said from the moment it was chosen, before anything of it is read.
+        await Assert.That(Body(activity, "protected override async void OnActivityResult(int requestCode, Result resultCode, Intent? data)"))
+            .Contains("Host.App.ChooseImage(ends => Read(files, file, Phone.PhoneApp.MaxImageFile + 1, ends));");
+
+        // It is made ready for the text without whole photos in memory, in both builds.
+        await Assert.That(Regex.Count(Files("android").Single(f => f.Name == "Host.cs").Text, "MakeSmaller = PhotoScaler.Run")).IsEqualTo(2);
+        await Assert.That(Files("android").Single(f => f.Name == "PhotoScaler.cs").Text).Contains("decoder.SetTargetSize(").And.DoesNotContain("BitmapFactory");
+    }
+
     // Without its remarks and its line breaks.
     private static string Squeezed(string code) => Regex.Replace(Regex.Replace(code, "//.*", string.Empty), @"\s+", string.Empty);
 
