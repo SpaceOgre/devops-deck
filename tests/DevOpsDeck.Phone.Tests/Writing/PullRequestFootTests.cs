@@ -46,6 +46,58 @@ public sealed class PullRequestFootTests
         await Assert.That(Names(Foot(phone, TheirsWithIt)!)).IsEqualTo("Vote, CancelAutoComplete");
     }
 
+    /// <summary>Somebody else's draft that has auto-complete: whoever set it, it can be cancelled.</summary>
+    [Test]
+    public async Task Anothers_draft_with_auto_complete_can_only_be_cancelled()
+    {
+        var wire = new Wire();
+        Change(wire, "set by Noor", TheirDraft);
+        using var phone = await OpenAsync(wire, TheirDraft);
+        var foot = Foot(phone, TheirDraft)!;
+        await Assert.That(foot.Buttons).HasSingleItem();
+        await Assert.That(foot.Buttons[0]).IsEqualTo(new FootButton.CancelAutoComplete(true));
+        await Assert.That((foot.Under, foot.Above)).IsEqualTo(("It is a draft. Tove Sample publishes it before it can have votes.", null));
+    }
+
+    /// <summary>I have voted on it: nothing is filled any more, and the vote stays the first.</summary>
+    [Test]
+    public async Task After_my_vote_on_anothers_nothing_is_filled()
+    {
+        using var phone = await OpenAsync(new Wire(), Theirs);
+        var votes = phone.App.Session!.Votes;
+        await votes.TapAsync(Page(phone, Theirs), PullRequestVote.WaitForAuthor);
+        await votes.ConfirmAsync(votes.Asking!, _ => Task.FromResult(true));
+        var foot = Foot(phone, Theirs)!;
+        await Assert.That(Names(foot)).IsEqualTo("Vote, SetAutoComplete");
+        await Assert.That((foot.Buttons[0], foot.Buttons[1])).IsEqualTo((new FootButton.Vote(true, true, -5, IsFilled: false), new FootButton.SetAutoComplete(true, IsFilled: false)));
+    }
+
+    /// <summary>While it is read again the buttons stay in their places, off and without a word; when that fails they say so.</summary>
+    [Test]
+    [Arguments(OwnDraft, "Publish")]
+    [Arguments(Theirs, "Vote, SetAutoComplete")]
+    public async Task While_it_is_read_the_buttons_are_off(int id, string buttons)
+    {
+        var wire = new Wire();
+        using var phone = await OpenAsync(wire, id);
+        var (read, reading) = (new TaskCompletionSource(), new TaskCompletionSource());
+        wire.OnRead = ($"/pullrequests/{id}?", async () =>
+        {
+            reading.TrySetResult();
+            await read.Task;
+            throw new HttpRequestException("gone");
+        }
+        );
+        var refresh = Page(phone, id).RefreshAsync();
+        await reading.Task;
+        var during = Foot(phone, id)!;
+        read.SetResult();
+        await refresh;
+        await Assert.That((Names(during), during.Above)).IsEqualTo((buttons, null));
+        await Assert.That(during.Buttons.Any(IsOn)).IsFalse();
+        await Assert.That(Foot(phone, id)!.Above).IsEqualTo("It could not be read again. Pull down to try again.");
+    }
+
     /// <summary>Off there is nothing at all, on a draft neither; nor on one that is closed, or not read.</summary>
     [Test]
     [Arguments(OwnDraft)]
@@ -78,6 +130,14 @@ public sealed class PullRequestFootTests
     }
 
     private static PullRequestFoot? Foot(InventedApp phone, int id) => PullRequestFoot.Of(phone.App.Session!, Page(phone, id));
+
+    private static bool IsOn(FootButton button) => button switch
+    {
+        FootButton.Publish publish => publish.IsOn,
+        FootButton.SetAutoComplete set => set.IsOn,
+        FootButton.CancelAutoComplete cancel => cancel.IsOn,
+        FootButton.Vote vote => vote.CanApprove || vote.CanVote,
+    };
 
     private static string Names(PullRequestFoot foot) => string.Join(", ", foot.Buttons.Select(b => b.GetType().Name));
 }

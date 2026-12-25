@@ -61,7 +61,7 @@ public sealed class PublishTests
         var wire = new Wire();
         using var phone = await OpenDraftAsync(wire, Pretend.DraftHasAutoComplete);
         var question = Ask(phone);
-        await Assert.That((question.AsksWho, question.Merges)).IsEqualTo((true, new VoteNote("Auto-complete is on, so this can merge it", "You have set it. Once this is published, Azure DevOps merges it as soon as nothing holds it.")));
+        await Assert.That((question.AsksWho, question.Merges)).IsEqualTo((true, new VoteNote("Auto-complete is on, so this can merge it", "You have set it. Once this is published, Azure DevOps can merge it, as soon as nothing holds it.")));
         await Assert.That((question.PromptTitle, question.PromptText)).IsEqualTo(("Publish !4802", question.PullRequest.Title));
         var asked = 0;
         await ConfirmAsync(phone, q =>
@@ -164,6 +164,35 @@ public sealed class PublishTests
         Change(wire, what, Draft);
         await ConfirmAsync(phone);
         await Assert.That((wire.Written.Count, phone.App.Navigation.Top is StoppedWriteSheet)).IsEqualTo((written, written == 0));
+    }
+
+    /// <summary>Somebody else set it, by id and not by name, or it merges in another way than when it was asked.</summary>
+    [Test]
+    [Arguments("set by a namesake", "Alex Example has set auto-complete meanwhile, so publishing it can merge it now.")]
+    [Arguments("another strategy", "How it is merged, or what happens after that, was changed meanwhile.")]
+    [Arguments("keeps the branch", "How it is merged, or what happens after that, was changed meanwhile.")]
+    public async Task Auto_complete_that_is_another_now_stops_it(string what, string why)
+    {
+        var wire = new Wire();
+        using var phone = await OpenDraftAsync(wire, Pretend.DraftHasAutoComplete);
+        _ = Ask(phone);
+        Change(wire, what, Draft);
+        await ConfirmAsync(phone);
+        await Assert.That(wire.Written).IsEmpty();
+        await Assert.That(((StoppedWriteSheet)phone.App.Navigation.Top).Stop).IsEqualTo(new StoppedWrite(Draft, "It was not published", why));
+    }
+
+    /// <summary>The lists it is in are read again: they were not due before.</summary>
+    [Test]
+    public async Task The_lists_are_due_once_it_is_published()
+    {
+        using var phone = await OpenDraftAsync(new Wire());
+        var lists = phone.App.Session!.Lists;
+        await lists.RefreshAsync(Place.MyWork, pulled: true);
+        await Assert.That((lists.Created.IsDue, lists.ToReview.IsDue)).IsEqualTo((false, false));
+        _ = Ask(phone);
+        await ConfirmAsync(phone);
+        await Assert.That((lists.Created.IsDue, lists.ToReview.IsDue)).IsEqualTo((true, true));
     }
 
     [Test]

@@ -1,7 +1,7 @@
 # Writing on the phone
 
-What may leave the phone app, and how it sends the fourteen things it writes ([the list](android.md#what-it-may-send)). Read [android.md](android.md) first. The desktop's way is [actions.md](actions.md): its pipeline is not on the phone, and
-this step takes its place there.
+What may leave the phone app, and how it sends the fourteen things it writes ([the list](android.md#what-it-may-send)). Read [android.md](android.md) first. The desktop's pipeline ([actions.md](actions.md)) is not on the phone:
+this step takes its place.
 
 ## What leaves the phone
 
@@ -15,7 +15,7 @@ Three locks, each enough alone:
    for. `PhoneRequestsTests` reads which methods of the client library the compiled `DevOpsDeck.Phone` and
    `DevOpsDeck.Core` name, of every type in it, and compares: a new call without a line fails, and so does any line that is
    not a GET, or not a POST in `PhoneRequests.PostsThatRead` (WIQL, the two batch reads, the searches for work items and for code, and a version's
-   commits and the work items linked to them: their question does not fit in an address). Its `_notRequests` are the methods that send nothing.
+   commits and the work items linked to them: their question does not fit in an address).
    **`PhoneWrites.All` is the list of writes**, apart: fourteen lines, each with its method, path, whole query, form and what its body may
    say. The same tests fail for a fifteenth line, for a write that is called and has no line, and for a write or its permit
    named anywhere but in `SendStep`.
@@ -204,11 +204,12 @@ merges with and the words are the desktop's, in Core (`AutoCompleteRules`; [Draf
 Under the same switch and the same rules (`PullRequestPublish`). When it can be done and the words are the desktop's, in Core (`PublishRules`): an open draft of my own. **There is no "Mark as draft"**: it takes every vote away, and its body is refused.
 
 - **It asks from what is shown** (`PublishQuestion`): no read before the question, 1 after the yes, the write, then the 4 of the page.
-- **With auto-complete set** it can merge: the question says so and who set it, and Android asks who it is, as for [a vote](#a-vote-on-a-pull-request). Without it, not. One that would merge past its policies is not published here.
-- **Read again**, it stops when it is no draft, closed, at another commit, into another branch, or has auto-complete that the question did not tell of.
-- **Sent means that the answer has `isDraft` false**; one without it is not known. It is stored as its own kind (`ChangeFor.IsPublish`).
+- **With auto-complete set** it can merge: the question says so and who set it, and Android asks who it is, as for [a vote](#a-vote-on-a-pull-request). Without it, not. One that would merge past its policies is not published.
+- **Read again**, it stops when it is no draft, closed, at another commit, into another branch, or has auto-complete that the question did not tell of: none then, another person's by id, or other options.
+  **What stays open**: auto-complete set between that read and the write is not seen, as Azure DevOps takes no version.
+- **Sent means that the answer has `isDraft` false**; one without it is not known.
 
-**The foot of the page** is `PullRequestFoot`, tested without a screen. My draft: Publish, and why there is nothing else. Another's: no button, and who publishes it. Else one button is filled: Set auto-complete on my own, Approve on another's, before Set auto-complete. Auto-complete that is set can be cancelled on all of them.
+**The foot of the page** is `PullRequestFoot`. My draft: Publish. Another's: no button, and who publishes it. Else at most one is filled: Set auto-complete on my own while it is not set, and Approve, the first, on another's until I have voted. Auto-complete that is set can be cancelled on all.
 
 ## The screen
 

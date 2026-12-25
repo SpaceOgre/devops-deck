@@ -198,6 +198,14 @@ public sealed class AutoCompleteQuestion : PullRequestQuestion<AutoCompleteChang
         AutoCompleteDoubt.NotVoted => "A required reviewer has not voted, and it is not certain that Azure DevOps waits for the vote.",
     };
 
+    /// <summary>What is said when <see cref="HasOtherOptions"/>.</summary>
+    internal const string OtherOptions = "How it is merged, or what happens after that, was changed meanwhile.";
+
+    /// <summary>How it completes is not as it was shown. Also when it now says just what the app would have: the person may have chosen otherwise.</summary>
+    internal static bool HasOtherOptions(PullRequestSnapshot shown, PullRequestSnapshot now) =>
+        now.Completion is null != shown.Completion is null
+        || TextOf(AutoCompleteRules.OptionsOf(now, AutoCompleteDefaults.Default)) != TextOf(AutoCompleteRules.OptionsOf(shown, AutoCompleteDefaults.Default));
+
     /// <summary>The options as they go over the wire: two that read the same are the same.</summary>
     internal static string TextOf(GitPullRequestCompletionOptions options) => JsonSerializer.Serialize(options, AdoJsonContext.Default.GitPullRequestCompletionOptions);
 }

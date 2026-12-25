@@ -199,9 +199,7 @@ public sealed class PullRequestAutoComplete : PullRequestWrite<AutoCompleteQuest
         var strategy = question.Options.MergeStrategy!.Value;
         return !MergeStrategyRules.Allowed(now.MergePolicy).Contains(strategy) ? NotSet(now, $"{now.TargetBranch} does not allow this way to merge any more: {MergeStrategyRules.Describe(strategy)}.")
             : now.MergePolicy != shown.MergePolicy ? NotSet(now, $"{now.TargetBranch} allows other ways to merge now.")
-            // Also when it now says just what the app would have: the person may have chosen otherwise.
-            : now.Completion is null != shown.Completion is null || AutoCompleteQuestion.TextOf(AutoCompleteRules.OptionsOf(now, AutoCompleteDefaults.Default)) != AutoCompleteQuestion.TextOf(AutoCompleteRules.OptionsOf(shown, AutoCompleteDefaults.Default))
-                ? NotSet(now, "How it is merged, or what happens after that, was changed meanwhile.")
+            : AutoCompleteQuestion.HasOtherOptions(shown, now) ? NotSet(now, AutoCompleteQuestion.OtherOptions)
             : read.Wait is AutoCompleteWait.AtOnce && question.Wait is not AutoCompleteWait.AtOnce ? NotSet(now, "Nothing holds it any more, so this would merge it at once.")
             : read.Wait is AutoCompleteWait.NotKnown && question.Wait is AutoCompleteWait.Open ? NotSet(now, "It is not certain any more that something holds it, so this could merge it at once.")
             : null;

@@ -15,7 +15,7 @@ public sealed class PublishQuestion : PullRequestQuestion<DraftChange>
     internal PublishQuestion(PullRequestPage page, string commit, PullRequestSnapshot pr, Guid? me)
         : base(page, commit, pr, DraftChange.Publish) =>
         Merges = AutoCompleteBy(pr, me) is { } by
-            ? new VoteNote("Auto-complete is on, so this can merge it", $"{by} set it. Once this is published, Azure DevOps merges it as soon as nothing holds it.") : null;
+            ? new VoteNote("Auto-complete is on, so this can merge it", $"{by} set it. Once this is published, Azure DevOps can merge it, as soon as nothing holds it.") : null;
 
     /// <inheritdoc/>
     public override string Title => PublishRules.Question(PullRequest.Id);

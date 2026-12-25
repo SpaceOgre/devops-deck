@@ -809,6 +809,9 @@ public sealed class AutoCompleteTests
             case "set by Noor" or "set by me":
                 pr["autoCompleteSetBy"] = new JsonObject { ["id"] = what == "set by me" ? Me : Noor, ["displayName"] = what == "set by me" ? "Alex Example" : "Noor Sample" };
                 break;
+            case "set by a namesake":
+                pr["autoCompleteSetBy"] = new JsonObject { ["id"] = Noor, ["displayName"] = pr["autoCompleteSetBy"]!["displayName"]!.GetValue<string>() };
+                break;
             case "not set":
                 pr.Remove("autoCompleteSetBy");
                 break;
@@ -816,13 +819,13 @@ public sealed class AutoCompleteTests
                 (pr["completionOptions"] ??= new JsonObject())["bypassPolicy"] = true;
                 break;
             case "keeps the branch":
-                pr["completionOptions"]!["deleteSourceBranch"] = false;
+                (pr["completionOptions"] ??= new JsonObject())["deleteSourceBranch"] = false;
                 break;
             case "no word of the branch":
                 pr["completionOptions"]!.AsObject().Remove("deleteSourceBranch");
                 break;
             case "another strategy":
-                pr["completionOptions"]!["mergeStrategy"] = "rebase";
+                (pr["completionOptions"] ??= new JsonObject())["mergeStrategy"] = "rebase";
                 break;
             case "merge not tried":
                 pr["mergeStatus"] = "queued";

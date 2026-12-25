@@ -101,8 +101,14 @@ public sealed class PullRequestPublish : PullRequestWrite<PublishQuestion, Draft
         : !string.Equals(now.SourceCommit, question.Commit, StringComparison.OrdinalIgnoreCase)
             ? new StoppedWrite(now.Id, NotSentTitle, "New changes were pushed after you opened this. They would be published too.", HasNewChanges: true)
         : !string.Equals(now.TargetBranch, question.PullRequest.TargetBranch, StringComparison.Ordinal) ? Stop(now.Id, $"It goes into {now.TargetBranch} now, not into {question.PullRequest.TargetBranch}.")
-        : PublishQuestion.AutoCompleteBy(now, Connection.UserId) is { } by && by != PublishQuestion.AutoCompleteBy(question.PullRequest, Connection.UserId) ? Stop(now.Id, $"{by} set auto-complete meanwhile, so publishing it can merge it now.")
+        : PublishQuestion.AutoCompleteBy(now, Connection.UserId) is not { } by ? null
+        : !IsSetBySame(question.PullRequest, now) ? Stop(now.Id, $"{by} set auto-complete meanwhile, so publishing it can merge it now.")
+        : AutoCompleteQuestion.HasOtherOptions(question.PullRequest, now) ? Stop(now.Id, AutoCompleteQuestion.OtherOptions)
         : null;
+
+    // By id: two people can have the same name.
+    private static bool IsSetBySame(PullRequestSnapshot shown, PullRequestSnapshot now) =>
+        shown.AutoCompleteSetBy is not null && string.Equals(now.AutoCompleteSetById, shown.AutoCompleteSetById, StringComparison.OrdinalIgnoreCase);
 
     private const string NotSentTitle = "It was not published";
 
