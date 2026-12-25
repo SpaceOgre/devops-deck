@@ -31,8 +31,8 @@ public sealed record TypedNames(string Text, string Of)
         return string.Equals((typed ?? string.Empty).Trim(), name, StringComparison.Ordinal);
     }
 
-    /// <summary>What to do before Confirm enables: <c>Type the environment's name, Prod, exactly to enable Confirm.</c></summary>
-    public static string Ask(string of, string name) => of == Several
-        ? $"Type it exactly as written, {name}, to enable Confirm."
-        : $"Type the {of}'s name, {name}, exactly to enable Confirm.";
+    /// <summary>What to do before <paramref name="button"/> enables: <c>Type the environment's name, Prod, exactly to enable Deploy.</c></summary>
+    public static string Ask(string of, string name, string button) => of == Several
+        ? $"Type it exactly as written, {name}, to enable {button}."
+        : $"Type the {of}'s name, {name}, exactly to enable {button}.";
 }

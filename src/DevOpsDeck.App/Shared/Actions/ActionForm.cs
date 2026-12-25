@@ -150,11 +150,14 @@ public abstract partial class ActionForm : ObservableObject
     /// <summary>Back from the review to the choices, which stay as they were.</summary>
     public void Back() => IsReviewing = false;
 
-    /// <summary>What the dialog calls its confirm button in the ready line (<c>Confirm</c>, <c>Create</c>).</summary>
-    protected virtual string ConfirmWord => "Confirm";
+    /// <summary>The action's button (<c>Deploy</c>), as <see cref="ActionRequest.ForForm"/> was given it.</summary>
+    internal string ButtonLabel { get; set; } = string.Empty;
+
+    // What the button says now: the lines that tell the person to press it name it so.
+    private string ConfirmWord => ConfirmText ?? ButtonLabel;
 
     /// <summary>The check's result when the dry run is accepted.</summary>
-    protected virtual string PassedMessage => "Azure DevOps accepted the dry run: it created no run. Confirm now sends it for real.";
+    protected virtual string PassedMessage => $"Azure DevOps accepted the dry run: it created no run. {ConfirmWord} now sends it for real.";
 
     /// <summary>What a refused check says before Azure DevOps's own message.</summary>
     protected virtual string RefusedMessage => "Azure DevOps refused the dry run; nothing else was sent.";

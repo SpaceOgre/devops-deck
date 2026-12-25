@@ -22,7 +22,7 @@ public class ActionFormTests
 
         await Assert.That(pipeline.PendingForm).IsEqualTo(form);
         await Assert.That(pipeline.CanConfirm).IsFalse();
-        await Assert.That(pipeline.PendingReadyText).IsEqualTo("Check (dry run) first: Confirm enables once Azure DevOps accepts exactly these choices.");
+        await Assert.That(pipeline.PendingReadyText).IsEqualTo("Check (dry run) first: Send enables once Azure DevOps accepts exactly these choices.");
         await Assert.That(pipeline.PendingDetails).IsEqualTo("POST https://dev.azure.com/sample-org/x\n{\"value\":\"a\"}");
         await Assert.That(pipeline.PendingSubject).IsEqualTo("sample");
 
@@ -36,7 +36,7 @@ public class ActionFormTests
         form.Value = "b";
         await Assert.That(form.State).IsEqualTo(DryRunState.Changed);
         await Assert.That(pipeline.CanConfirm).IsFalse();
-        await Assert.That(pipeline.PendingReadyText).IsEqualTo("The choices changed since the dry run: check again before Confirm enables.");
+        await Assert.That(pipeline.PendingReadyText).IsEqualTo("The choices changed since the dry run: check again before Send enables.");
         await Assert.That(pipeline.PendingDetails!).Contains("\"b\"");
 
         await CheckAsync(form);
@@ -122,7 +122,7 @@ public class ActionFormTests
         await Assert.That(form.HasDryRun).IsFalse();
         await Assert.That(pipeline.PendingRequiredName).IsEqualTo("Prod");
         await Assert.That(pipeline.TypedNameLabel).IsEqualTo("Type Prod to confirm");
-        await Assert.That(pipeline.PendingReadyText).IsEqualTo("Type the environment's name, Prod, exactly to enable Confirm.");
+        await Assert.That(pipeline.PendingReadyText).IsEqualTo("Type the environment's name, Prod, exactly to enable Send.");
         await Assert.That(pipeline.CanConfirm).IsFalse();
 
         foreach (var wrong in new[] { "prod", "PROD", "Pro", "Prod.", "P rod" })

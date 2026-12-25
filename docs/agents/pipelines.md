@@ -207,7 +207,7 @@ with a dry run first.
   `refs/tags/<name>`**: a known tag's name typed without it gets a warning that it is read as a branch.
 - A disabled pipeline is a problem: Confirm stays off and no dry run is sent. A paused one is a warning: the run waits
   until it is resumed.
-- Confirm enables only for the body that passed the dry run.
+- The dialog's button enables only for the body that passed the dry run.
 - **"Nothing was queued" is said only when Azure DevOps stated a refusal** (`RunPipelineRules.IsStatedRefusal`) or
   answered a sign-in page. No answer, a 5xx, an answer that cannot be read or without a run id all say that it is not
   known, and the form asks for a new dry run. The cause is never guessed from the message's words.

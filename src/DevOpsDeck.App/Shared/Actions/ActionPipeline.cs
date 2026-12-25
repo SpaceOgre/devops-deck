@@ -237,7 +237,7 @@ public sealed partial class ActionPipeline : ObservableObject
 
     /// <summary>What must happen before Confirm enables (the dry run, the name), or null when it is enabled.</summary>
     public string? PendingReadyText => Pending?.Form?.ReadyText ?? Editing.Problem
-        ?? (NameTyped() ? null : TypedNames.Ask(Pending?.Form?.RequiredNameOf ?? Pending?.RequiredNameOf ?? "environment", PendingRequiredName!));
+        ?? (NameTyped() ? null : TypedNames.Ask(Pending?.Form?.RequiredNameOf ?? Pending?.RequiredNameOf ?? "environment", PendingRequiredName!, PendingConfirmText!));
 
     /// <summary>Whether <paramref name="typed"/> is <paramref name="name"/> (<see cref="TypedNames.Is"/>).</summary>
     public static bool IsTypedName(string? typed, string name) => TypedNames.Is(typed, name);
