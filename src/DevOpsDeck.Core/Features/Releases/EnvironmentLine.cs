@@ -161,12 +161,10 @@ public sealed record TargetFact(string? App, ReleaseCellState State)
     public string NoRunLine => $"{App}: {WordOf(State)}{(State == ReleaseCellState.Skipped ? $", {SkippedWhy}" : string.Empty)}";
 
     /// <summary>A state without a deployment, in words short enough for a fact.</summary>
-    public static string WordOf(ReleaseCellState state) => state switch
-    {
-        ReleaseCellState.Skipped => "skipped",
-        ReleaseCellState.NotInRunsRead => "not in the runs read",
-        _ => ReleaseWords.TextOf(state),
-    };
+    public static string WordOf(ReleaseCellState state) =>
+        state == ReleaseCellState.Skipped ? "skipped"
+        : state == ReleaseCellState.NotInRunsRead ? "not in the runs read"
+        : ReleaseWords.TextOf(state);
 }
 
 /// <summary>One line of an environment's fact, as it is shown.</summary>
@@ -207,11 +205,7 @@ public sealed record RunLine(string? App, ReleaseCellState State, VersionDeploym
     public string Place => App is null ? Environment : $"{Environment} ({App})";
 
     /// <summary>What it did, in words: a failure says what stopped it (<see cref="DeploymentPresenter.FailedWord"/>).</summary>
-    public string Word => State switch
-    {
-        ReleaseCellState.Failed => DeploymentPresenter.FailedWord(Deployment.Deployment),
-        _ => ReleaseWords.TextOf(State),
-    };
+    public string Word => State == ReleaseCellState.Failed ? DeploymentPresenter.FailedWord(Deployment.Deployment) : ReleaseWords.TextOf(State);
 
     /// <summary>The word, and the parts when it left some out: <c>deployed · API only</c>.</summary>
     public string Value => Deployment.Deployment.PartsNote is { } parts ? $"{Word} · {parts}" : Word;
@@ -228,7 +222,7 @@ public sealed record RunLine(string? App, ReleaseCellState State, VersionDeploym
     {
         get
         {
-            var stopped = Status switch { StatusKind.Failed => 0, StatusKind.Waiting => 1, _ => 5 };
+            var stopped = Status switch { StatusKind.Failed => 0, StatusKind.Waiting => 1, StatusKind.Neutral or StatusKind.Succeeded or StatusKind.Running => 5 };
             return State switch
             {
                 ReleaseCellState.Failed => IsPassed ? 10 + stopped : stopped,
@@ -238,7 +232,7 @@ public sealed record RunLine(string? App, ReleaseCellState State, VersionDeploym
                 ReleaseCellState.Canceled => IsPassed ? 16 : 6,
                 ReleaseCellState.Succeeded => 7,
                 ReleaseCellState.Superseded => 17,
-                _ => 18,
+                ReleaseCellState.MayCome or ReleaseCellState.Skipped or ReleaseCellState.NotInRunsRead or ReleaseCellState.NotRun => 18,
             };
         }
     }

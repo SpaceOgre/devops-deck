@@ -19,7 +19,7 @@ public static class ReleaseWords
         ReleaseCellState.Superseded => "superseded",
         ReleaseCellState.Skipped => "skipped (hotfix): the environment went from a lower patch of its line straight to a higher one",
         ReleaseCellState.NotInRunsRead => "not in the runs read (an older one, or one that could not be read, may have deployed it)",
-        _ => "not deployed",
+        ReleaseCellState.NotRun => "not deployed",
     };
 
     /// <summary>A state as a status colour; what a failure was is its deployment's to say (<see cref="RunLine.Status"/>).</summary>
@@ -29,7 +29,7 @@ public static class ReleaseWords
         ReleaseCellState.Failed => StatusKind.Failed,
         ReleaseCellState.Running or ReleaseCellState.Queued => StatusKind.Running,
         ReleaseCellState.Waiting => StatusKind.Waiting,
-        _ => StatusKind.Neutral,
+        ReleaseCellState.NotRun or ReleaseCellState.Canceled or ReleaseCellState.MayCome or ReleaseCellState.Superseded or ReleaseCellState.Skipped or ReleaseCellState.NotInRunsRead => StatusKind.Neutral,
     };
 
     /// <summary>The colour of the cell that needs attention most (<see cref="RunLine.Weight"/>'s order).</summary>
@@ -48,7 +48,7 @@ public static class ReleaseWords
     {
         RunNews.Never => " · no deploy run",
         RunNews.NotYet => " · no deploy run yet",
-        _ => string.Empty,
+        RunNews.Ran or RunNews.OutsideRunsRead => string.Empty,
     };
 
     /// <summary>

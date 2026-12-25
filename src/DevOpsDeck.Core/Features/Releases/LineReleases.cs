@@ -74,7 +74,7 @@ public static class LineReleases
             DeployAttemptState.Running => ReleaseCellState.Running,
             DeployAttemptState.Queued => ReleaseCellState.Queued,
             DeployAttemptState.MayCome => ReleaseCellState.MayCome,
-            _ => ReleaseCellState.Waiting,
+            DeployAttemptState.Waiting => ReleaseCellState.Waiting,
         };
     }
 

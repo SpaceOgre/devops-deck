@@ -115,7 +115,7 @@ public sealed partial class ReleaseRowViewModel(string key) : FetchedRow, IPaneS
                     RunNews.Never => ". No deploy run went out from it: the runs read reach back to its tag.",
                     RunNews.NotYet => ". No deploy run yet: it was tagged less than a day ago.",
                     RunNews.OutsideRunsRead => ". No deploy run of it among the runs read; an older one, or one that could not be read, may be of it.",
-                    _ => string.Empty,
+                    RunNews.Ran => string.Empty,
                 });
     }
 

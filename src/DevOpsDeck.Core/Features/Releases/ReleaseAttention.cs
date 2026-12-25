@@ -58,12 +58,12 @@ public static class ReleaseAttention
     {
         var parts = waiting
             .GroupBy(r => whose?.Invoke(r) ?? ApprovalWaitsFor.NotKnown)
-            .OrderBy(g => g.Key switch { ApprovalWaitsFor.Me => 0, ApprovalWaitsFor.Others => 1, _ => 2 })
+            .OrderBy(g => g.Key switch { ApprovalWaitsFor.Me => 0, ApprovalWaitsFor.Others => 1, ApprovalWaitsFor.NotKnown => 2 })
             .Select(g => (g.Key switch
             {
                 ApprovalWaitsFor.Me => "for your approval",
                 ApprovalWaitsFor.Others => "for others",
-                _ => "for approval",
+                ApprovalWaitsFor.NotKnown => "for approval",
             }) + $" on {Places([.. g])}");
         return $"Waits {string.Join(", ", parts)}";
     }
@@ -92,7 +92,7 @@ public static class ReleaseAttention
         RunNews.OutsideRunsRead => "No deploy run among the runs read\n" + (since is { } at
             ? $"They reach back to {ReleaseGroups.DayWithWeek(DateOnly.FromDateTime(at.UtcDateTime))} only."
             : "On some environment none was read, or one could not be."),
-        _ => null,
+        RunNews.Ran => null,
     };
 
     // A next version: what its branch has since the last tag, or when it is expected.
