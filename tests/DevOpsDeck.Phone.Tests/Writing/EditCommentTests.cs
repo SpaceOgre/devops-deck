@@ -487,6 +487,36 @@ public sealed class EditCommentTests
         await Assert.That(phone.App.TakeWords()).IsEqualTo("Saved your comment on 4101. Azure DevOps answered with another text than was sent: read it through.");
     }
 
+    /// <summary>What a token gives is learned from an answer to the write itself, never from the reads before it or from somebody else's change.</summary>
+    [Test]
+    [MethodDataSource(nameof(Both))]
+    public async Task Only_an_answer_to_the_change_itself_is_noted_about_the_token(CommentScreen screen)
+    {
+        var wire = new Wire();
+        using var phone = await OvertakenAsync(wire, screen);
+        var page = phone.App.Session!.Comment(screen);
+        page.KeepMine();
+        foreach (var status in new[] { 401, 403 })
+        {
+            wire.OnRead = (PathOf(screen), () => Task.FromResult(Wire.Answered(status)));
+            await page.SendAsync();
+        }
+
+        await Assert.That(wire.Written).IsEmpty();
+        await Assert.That(phone.App.Settings.AboutToken?.Writes ?? []).IsEmpty();
+
+        wire.OnRead = null;
+        wire.Answer = _ => Wire.Answered(403);
+        await page.SendAsync();
+        await Assert.That(Noted()).IsEqualTo((LineOf(screen), false));
+        wire.Answer = null;
+        await page.SendAsync();
+        await Assert.That(Noted()).IsEqualTo((LineOf(screen), true));
+
+        (string, bool) Noted() => phone.App.Settings.AboutToken!.Writes.Single() is var write ? (write.Line, write.Worked) : default;
+        static string LineOf(CommentScreen screen) => screen.On == CommentOn.WorkItem ? "the text of an own comment on a work item" : "the text of an own comment on a pull request";
+    }
+
     // ---- It cannot be changed ----
 
     /// <summary>What the read right before says no to, whatever the list said: each keeps the text and sends nothing.</summary>
