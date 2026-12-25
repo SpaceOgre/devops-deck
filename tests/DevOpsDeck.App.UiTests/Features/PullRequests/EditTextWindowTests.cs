@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using DevOpsDeck.App.Features.PullRequests;
@@ -161,6 +162,11 @@ public class EditTextWindowTests
 
                     Keys.Press(window, Key.Z, RawInputModifiers.Control);
                     await Layouts.SettleAsync(window);
+                    if (actions.Editing.Notice?.Title != "Your text replaces theirs")
+                    {
+                        found.Add($"{height}: after undo the notice says {actions.Editing.Notice?.Title}");
+                    }
+
                     if (box.Text != mine || actions.SentComment.Contains("@Noor", StringComparison.Ordinal))
                     {
                         found.Add($"{height}: undo does not bring mine back, with its people");
@@ -173,6 +179,41 @@ public class EditTextWindowTests
                 }
             },
             fixtures => held = fixtures,
+            startPage: "pullrequests");
+
+        await Assert.That(string.Join('\n', problems)).IsEqualTo(string.Empty);
+    }
+
+    [Test]
+    public async Task A_dialog_that_was_slow_to_read_does_not_open_over_the_filter_that_is_typed_in()
+    {
+        var held = new TaskCompletionSource();
+        DefaultFixtures? fixtures = null;
+        var problems = await ShellWindow.RunAsync(
+            async (window, shell, test, found) =>
+            {
+                foreach (var action in _open)
+                {
+                    shell.StartAction(action);
+                    await shell.WhenIdleAsync();
+                    await Layouts.SettleAsync(window);
+                }
+
+                var actions = test.Services.Actions;
+                fixtures!.Capture.Hold = uri => uri.Contains(Comment, StringComparison.Ordinal) ? held.Task : Task.CompletedTask;
+                shell.StartAction("edit-comment:9:2");
+                var filter = window.GetVisualDescendants().OfType<TextBox>().First(t => t.IsEffectivelyVisible);
+                filter.Focus();
+                window.KeyTextInput("r");
+                held.SetResult();
+                await actions.Editing.Reading;
+                await Layouts.SettleAsync(window);
+                if (actions.IsConfirming || !filter.IsFocused || filter.Text != "r" || actions.LastResult?.FollowUp?.Label != "Open")
+                {
+                    found.Add($"open {actions.IsConfirming}, focus {filter.IsFocused}, text {filter.Text}, notice {actions.LastResult?.Message}");
+                }
+            },
+            f => fixtures = f,
             startPage: "pullrequests");
 
         await Assert.That(string.Join('\n', problems)).IsEqualTo(string.Empty);

@@ -1457,6 +1457,7 @@ public sealed partial class PullRequestDetailViewModel : ObservableObject, IPane
     // past the limit) loads its own, once until the list's next refresh. Else only a cut description is loaded whole.
     private void StartLoads(PullRequestRowViewModel? row)
     {
+        Comments.Editing.TellSaved(row);
         if (row is { NeedsDetails: true, Snapshot: { } snapshot })
         {
             StartDetails(row, snapshot);
@@ -1471,12 +1472,12 @@ public sealed partial class PullRequestDetailViewModel : ObservableObject, IPane
     // Both the full description and the completion options come from the same selected-PR read.
     private void StartPrFields(PullRequestRowViewModel row, PullRequestSnapshot pr)
     {
-        var connection = _lists.Connection;
+        var (connection, read) = (_lists.Connection, ReadMarks.Take());
         _description.Start(
             ct => connection.Git.GetPullRequestAsync(connection.Project, row.Id, ct),
             latest =>
             {
-                row.FullDescription = latest.Description ?? string.Empty;
+                row.ShowWhole(latest.Description ?? string.Empty, read);
                 if (ReferenceEquals(row.Snapshot, pr) && MakeCheckOptional.NeedsCompletionRead(pr))
                 {
                     var completion = MakeCheckOptional.MatchesActivePullRequest(pr, latest) && latest.CompletionOptions is { } options
@@ -1494,7 +1495,7 @@ public sealed partial class PullRequestDetailViewModel : ObservableObject, IPane
             ct => LoadPullRequests.DetailsAsync(_lists.Connection, snapshot, ct),
             detailed =>
             {
-                row.ApplyDetails(detailed.Snapshot, _lists.Now);
+                row.ApplyDetails(detailed.Snapshot, _lists.Now, detailed.Read);
                 row.RecordFetch(_lists.Now);
                 Comments.ApplyThreads(row, detailed.Threads, 0);
                 if (row.NeedsTags && ReferenceEquals(row, Selected))
@@ -2094,7 +2095,7 @@ public sealed partial class PullRequestDetailViewModel : ObservableObject, IPane
 
         // Somebody changed it: the list has only its beginning, so the rest is read.
         if (e.PropertyName == nameof(PullRequestRowViewModel.FullDescription) && !IsLoadingDetails
-            && Selected is { FullDescription: null, Snapshot.MayBeTruncated: true } changed)
+            && Selected is { FullDescription: null, NeedsDetails: false, Snapshot.MayBeTruncated: true } changed)
         {
             StartLoads(changed);
         }

@@ -36,6 +36,12 @@ public class WorkItemCommentEditingTests
         await Assert.That(fixtures.Requests.Count(r => r.StartsWith("GET ", StringComparison.Ordinal) && r.Contains(Comment, StringComparison.Ordinal))).IsEqualTo(2);
         var sent = fixtures.Requests.Single(r => r.StartsWith("PATCH ", StringComparison.Ordinal));
         await Assert.That(sent).Contains(Comment + "format=markdown&api-version=7.2-preview.4");
+
+        // The comment's own read is the last thing before it: the project is checked before that.
+        var requests = fixtures.Requests.ToList();
+        var patch = requests.IndexOf(sent);
+        await Assert.That(requests[patch - 1]).StartsWith("GET ").And.Contains(Comment);
+        await Assert.That(requests[patch - 2]).Contains("/workitemsbatch");
         await Assert.That(actions.LastResult!.Message).IsEqualTo("Saved your comment on User Story 4101.");
     }
 

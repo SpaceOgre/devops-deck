@@ -24,6 +24,15 @@ public sealed record EditConflict(string Theirs, string Detail);
 /// <summary>It is being typed, and there is nothing to say.</summary>
 public sealed record EditWriting;
 
+/// <summary>The person decided about another text (<see cref="EditConflict"/>): what a save does now.</summary>
+/// <param name="IsTheirsInBox">The box holds their text, or what was typed on it; else the person's own.</param>
+public sealed record EditDecided(bool IsTheirsInBox)
+{
+    public EditNotice Notice => IsTheirsInBox
+        ? new("Their text is in the box", "Nothing is saved. Ctrl+Z brings yours back, and Save then replaces theirs with it.", IsFailure: false)
+        : new("Your text replaces theirs", "Nothing is saved yet. Save puts yours in place of the text there now, and nothing of theirs stays.", IsFailure: false);
+}
+
 /// <summary>It was deleted, or cannot be changed any more: no save is possible.</summary>
 /// <param name="Reason">Why, a whole sentence.</param>
 public sealed record EditClosed(string Reason)
@@ -32,7 +41,7 @@ public sealed record EditClosed(string Reason)
 }
 
 /// <summary>Where an edit is.</summary>
-public union EditState(EditWriting, EditNotice, EditConflict, EditClosed);
+public union EditState(EditWriting, EditNotice, EditConflict, EditDecided, EditClosed);
 
 /// <summary>
 /// One text that is in Azure DevOps and is being changed in a message dialog (<see cref="ActionComment.Edit"/>). Azure DevOps has no version to
@@ -121,7 +130,7 @@ public sealed partial class MessageEdit : ObservableObject
     {
         EditClosed => "It can no longer be saved. Copy your text if you need it.",
         EditConflict => "Decide about the other text first.",
-        EditWriting or EditNotice => string.IsNullOrWhiteSpace(text) ? Empty : !IsChanged(text) ? "Nothing is changed yet." : TooLong(AsSent(text)),
+        EditWriting or EditNotice or EditDecided => string.IsNullOrWhiteSpace(text) ? Empty : !IsChanged(text) ? "Nothing is changed yet." : TooLong(AsSent(text)),
     };
 
     /// <summary>For the dialog's foot: how long <paramref name="text"/> is of how much is allowed, else <see cref="Note"/>.</summary>
@@ -143,25 +152,38 @@ public sealed partial class MessageEdit : ObservableObject
         {
             Knows(conflict.Theirs);
             (Began, GoesAway) = (conflict.Theirs, conflict.Theirs);
-            State = isInBox
-                ? new EditNotice("Their text is in the box", "Nothing is saved. Ctrl+Z brings yours back, and Save then replaces theirs with it.", IsFailure: false)
-                : new EditNotice("Your text replaces theirs", "Nothing is saved yet. Save puts yours in place of the text there now, and nothing of theirs stays.", IsFailure: false);
+            State = new EditDecided(isInBox);
         }
     }
 
-    /// <summary>A text typed on <paramref name="began"/>, before the one just read, goes on: what changed since is said.</summary>
-    internal void Resume(string began)
+    /// <summary>After a decision, Undo or Redo brought the other of the two texts into the box.</summary>
+    internal void BoxChanged(bool isTheirsInBox)
     {
-        Knows(began);
-        if (TextLines.AreSame(began, Began))
+        if (State is EditDecided decided && decided.IsTheirsInBox != isTheirsInBox)
         {
-            State = new EditNotice("Your text from before is back", "It was not saved then.", IsFailure: false);
+            State = new EditDecided(isTheirsInBox);
+        }
+    }
+
+    /// <summary>
+    /// A text written from <paramref name="from"/> in a dialog that was closed goes on. When the text there is another one, that is asked
+    /// (again): what was decided about it then is not remembered.
+    /// </summary>
+    /// <param name="from">The text there that it was written from.</param>
+    /// <param name="hasMore">An earlier text of the person is kept too.</param>
+    internal void Resume(string from, bool hasMore)
+    {
+        Knows(from);
+        var more = hasMore ? " What you typed before that is kept too, until this is saved." : string.Empty;
+        if (TextLines.AreSame(from, Began))
+        {
+            State = new EditNotice("Your text from before is back", $"It was not saved then.{more}", IsFailure: false);
             return;
         }
 
         var theirs = Began;
-        Began = began;
-        State = new EditConflict(theirs, "Your text from before is back in the box, and the text there was changed since. Nothing is saved yet.");
+        Began = from;
+        State = new EditConflict(theirs, $"Your text from before is back in the box, and the text there was changed since. Nothing is saved yet.{more}");
     }
 
     private void Knows(string text) => _images.UnionWith(ImagePlaces.Others(text, []));
@@ -178,20 +200,13 @@ public sealed partial class MessageEdit : ObservableObject
         }
 
         // Compared with no text of the person's: also a change to just what they typed is worth knowing.
-        switch (EditRules.Compare(now, Began, Began))
+        State = EditRules.Compare(now, Began, Began) switch
         {
-            case EditIsBehind behind:
-                State = new EditConflict(behind.Theirs, "Your text is still in the box, and nothing is saved yet.");
-                break;
-            case TextGone gone:
-                State = new EditClosed(gone.Reason);
-                break;
-            case TextLocked locked:
-                State = new EditClosed(locked.Reason);
-                break;
-            case EditCanGo or EditIsThere or TextNotRead:
-                break; // it is read again before the send
-        }
+            EditIsBehind behind => new EditConflict(behind.Theirs, "Your text is still in the box, and nothing is saved yet."),
+            TextGone gone => new EditClosed(gone.Reason),
+            TextLocked locked => new EditClosed(locked.Reason),
+            EditCanGo or EditIsThere or TextNotRead => State, // it is read again before the send
+        };
     }
 
     // ---- Sending ----
@@ -265,7 +280,7 @@ public sealed partial class MessageEdit : ObservableObject
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            await LookAfterNoAnswerAsync(sent, ex);
+            return await LookAfterNoAnswerAsync(sent, ex);
         }
 
         return sent;
@@ -299,24 +314,18 @@ public sealed partial class MessageEdit : ObservableObject
         return await _read(cancellationToken);
     }
 
-    // Returns when the text is there. The request may still arrive after this read: that is said, and nothing is sent again.
-    private async Task LookAfterNoAnswerAsync(string sent, Exception ex)
+    // Gives the text only when it is there. The request may still arrive after this read: that is said, and nothing is sent again.
+    private async Task<string> LookAfterNoAnswerAsync(string sent, Exception ex)
     {
-        switch (EditRules.Compare(await _read(CancellationToken.None), Began, sent))
+        return EditRules.Compare(await _read(CancellationToken.None), Began, sent) switch
         {
-            case EditIsThere:
-                return;
-            case EditCanGo:
-                throw Fail("There was no clear answer", "Azure DevOps still has the old text. Yours was not sent again: it may arrive late, or Save sends it.", ex);
-            case EditIsBehind behind:
-                throw Lost(Behind(behind, "There was no clear answer to your save, and the text there is now neither the old one nor yours. Your text is still in the box."));
-            case TextGone gone:
-                throw Lost(Close(gone.Reason));
-            case TextLocked locked:
-                throw Lost(Close(locked.Reason));
-            case TextNotRead unread:
-                throw Fail("Not known whether it was saved", $"There was no clear answer, and the text could not be read again. {unread.Reason} Your text is still here, and Save first reads what is there.", ex);
-        }
+            EditIsThere => sent,
+            EditCanGo => throw Fail("There was no clear answer", "Azure DevOps still has the old text. Yours was not sent again: it may arrive late, or Save sends it.", ex),
+            EditIsBehind behind => throw Lost(Behind(behind, "There was no clear answer to your save, and the text there is now neither the old one nor yours. Your text is still in the box.")),
+            TextGone gone => throw Lost(Close(gone.Reason)),
+            TextLocked locked => throw Lost(Close(locked.Reason)),
+            TextNotRead unread => throw Fail("Not known whether it was saved", $"There was no clear answer, and the text could not be read again. {unread.Reason} Your text is still here, and Save first reads what is there.", ex),
+        };
 
         // The request went out, so it never counts as "not sent".
         ActionFailedException Lost(ActionNotSentException said) => new(said.Message, ex) { ReadAgain = true };
@@ -347,7 +356,7 @@ public sealed partial class MessageEdit : ObservableObject
     internal void Say(string? more) => State = State switch
     {
         EditNotice notice => notice with { Detail = $"{notice.Detail} {more}".TrimEnd() },
-        EditWriting => new EditNotice(NotSaved, $"It failed unexpectedly. Your text is still here. {more}".TrimEnd()),
+        EditWriting or EditDecided => new EditNotice(NotSaved, $"It failed unexpectedly. Your text is still here. {more}".TrimEnd()),
         EditConflict conflict => conflict,
         EditClosed closed => closed,
     };

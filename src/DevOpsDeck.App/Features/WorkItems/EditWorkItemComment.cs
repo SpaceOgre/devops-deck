@@ -48,14 +48,18 @@ public static class EditWorkItemComment
     {
         ArgumentNullException.ThrowIfNull(connection);
         ArgumentNullException.ThrowIfNull(item);
+        CheckedWorkItem? passed = null;
         var edit = new MessageEdit(
             KeyOf(connection, item.Id, comment),
             began,
             ct => WorkItemCommentText.ReadAsync(connection, item.Id, comment, ct),
-            async (text, ct) => (await connection.WorkItems.UpdateCommentAsync(connection.Project, item.Id, comment, text, ct)).Text)
+            async (text, ct) => (await connection.WorkItems.UpdateCommentAsync(connection.Project, passed!, comment, text, ct)).Text)
         {
             Note = MessageEdit.CommentNote,
             ReadNames = names,
+
+            // Before the comment's own read, which is the last thing before the send.
+            AlsoRead = ct => WorkItemCommentText.CheckProjectAsync(connection, item.Id, own => passed = own, ct),
         };
         return (edit.Request(
             $"Edit your comment on {item.Name}?",

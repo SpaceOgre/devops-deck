@@ -18,6 +18,8 @@ public sealed partial class PullRequestEditing
     private readonly ActionPipeline _actions;
     private readonly PullRequestMentions _mentions;
     private readonly BoundActions<PullRequestSnapshot> _bound;
+    private readonly SavedDescriptions _saved;
+    private int? _readId;
 
     internal PullRequestEditing(PullRequestDetailViewModel pane, IPullRequestDetailHost lists, ActionPipeline actions, PullRequestMentions mentions)
     {
@@ -27,6 +29,21 @@ public sealed partial class PullRequestEditing
         _mentions = mentions;
         _bound = new BoundActions<PullRequestSnapshot>(actions, () => _pane.Selected?.Snapshot, pane.Selection.Claim, () => _lists.Connection);
         DescriptionAction = _bound.Add(PullRequestActions.EditDescription, EditPullRequestDescription.Check, OpenDescriptionAsync);
+        _saved = SavedDescriptions.For(lists.Connection);
+        _saved.Saved += OnSaved;
+    }
+
+    internal void Detach() => _saved.Saved -= OnSaved;
+
+    /// <summary><paramref name="row"/> hears of a description saved from another row of its pull request.</summary>
+    internal void TellSaved(PullRequestRowViewModel? row) => _saved.Tell(row);
+
+    private void OnSaved(int id)
+    {
+        if (_pane.Selected is { } row && row.Id == id)
+        {
+            _saved.Tell(row);
+        }
     }
 
     /// <summary>Edits the description.</summary>
@@ -66,7 +83,9 @@ public sealed partial class PullRequestEditing
                 connection,
                 ct => PullRequestTexts.CommentAsync(connection, subject.PullRequest, thread, comment, ct),
                 began => EditPullRequestComment.Create(connection, subject, began, _pane.RefreshOf(row), _mentions.PeopleOnly, _pane.MentionLookup(), NamesFor(row, connection)),
-                () => IsShown(row, connection)),
+                () => IsShown(row, connection),
+                () => IsOffered(row, connection, EditPullRequestComment.KeyOf(connection, subject.PullRequest.Id, thread, comment)),
+                () => _pane.Tab),
             _pane.Selection.Claim);
     }
 
@@ -101,8 +120,10 @@ public sealed partial class PullRequestEditing
             connection,
             ct => PullRequestTexts.DescriptionAsync(connection, pr, ct),
             began => EditPullRequestDescription.Create(
-                connection, pr, began, row.ShowSaved, _pane.RefreshOf(row), _mentions.PeopleOnly, _pane.MentionLookup(), NamesFor(row, connection)),
-            () => IsShown(row, connection)));
+                connection, pr, began, text => _saved.Add(pr.Id, text), _pane.RefreshOf(row), _mentions.PeopleOnly, _pane.MentionLookup(), NamesFor(row, connection)),
+            () => IsShown(row, connection),
+            () => IsOffered(row, connection, EditPullRequestDescription.KeyOf(connection, pr.Id)),
+            () => _pane.Tab));
     }
 
     // The names of people only a changed text mentions: one request for all of them, for this pane's texts too.
@@ -117,15 +138,33 @@ public sealed partial class PullRequestEditing
     private bool IsShown(PullRequestRowViewModel row, ActiveConnection connection) =>
         ReferenceEquals(row, _pane.Selected) && _pane.Selection.IsShown && ReferenceEquals(connection, _lists.Connection);
 
-    /// <summary>The threads (and the list's row) were read again: an open edit hears of its text there.</summary>
+    // Whether the text under a key has a pencil in the row: the description, or an own comment that is there.
+    private static bool IsOffered(PullRequestRowViewModel row, ActiveConnection connection, string key) =>
+        row.Snapshot is { } pr && PullRequestRules.Closed(pr) is null
+        && (key == EditPullRequestDescription.KeyOf(connection, pr.Id)
+            || row.Threads is not { } threads // not read again yet
+            || threads.Any(t => t.Comments.Any(c => EditPullRequestComment.KeyOf(connection, pr.Id, t.Id, c.Id) == key && EditPullRequestComment.IsMine(c, connection.UserId))));
+
+    /// <summary>
+    /// The threads (and the list's row) were read again: an open edit hears of its text there, and a text kept of one that is gone is
+    /// offered to be copied.
+    /// </summary>
     internal void Read(PullRequestRowViewModel row)
     {
-        if (_actions.Editing.OpenKey is not { } open || row.Snapshot is not { } pr)
+        if (row.Snapshot is not { } pr)
         {
             return;
         }
 
         var connection = _lists.Connection;
+        _actions.Editing.OfferCopy(
+            FormattableString.Invariant($"{connection.ProjectUrl} {connection.UserId} !{pr.Id} "), key => IsOffered(row, connection, key), isNew: _readId != pr.Id);
+        _readId = pr.Id;
+        if (_actions.Editing.OpenKey is not { } open)
+        {
+            return;
+        }
+
         if (open == EditPullRequestDescription.KeyOf(connection, pr.Id))
         {
             // The list's may be cut: only its beginning says anything then.

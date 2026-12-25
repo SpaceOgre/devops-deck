@@ -29,20 +29,38 @@ public sealed partial class PullRequestRowViewModel(int id, Guid? project = null
     /// <summary>The full description, once loaded for the detail pane (the list's is cut at 400 characters).</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Description))]
-    public partial string? FullDescription { get; set; }
+    public partial string? FullDescription { get; private set; }
 
-    // The reads that had begun when it was read or saved, and what the last later one listed.
+    // The numbers (ReadMarks) of the read or save the whole one is from and of the last list read shown, and what the last list
+    // read after the whole one said.
     private long _fullSince;
+    private long _listedAt;
     private string? _listed;
 
-    partial void OnFullDescriptionChanged(string? value) => _fullSince = ReadMarks.Latest;
-
-    /// <summary>Shows the description just saved, until a list read that begins after now brings another one.</summary>
-    internal void ShowSaved(string description)
+    /// <summary>The whole description, read by id with the number <paramref name="read"/>; one from before what is shown changes nothing.</summary>
+    internal void ShowWhole(string description, long read)
     {
-        (FullDescription, _listed) = (description, null);
-        _fullSince = ReadMarks.Latest;
+        if (read >= _fullSince)
+        {
+            (FullDescription, _fullSince) = (description, read);
+        }
     }
+
+    /// <summary>
+    /// The description was saved here, from whichever row: it is shown until a list read that began later brings another one. A row that
+    /// was listed since the save may know better: it only lets go of an older whole one.
+    /// </summary>
+    internal void Hear(SavedDescription saved)
+    {
+        if (saved.At > _fullSince)
+        {
+            FullDescription = saved.At > _listedAt ? saved.Text : null;
+            (_fullSince, _listed) = (saved.At, null);
+        }
+    }
+
+    /// <summary>Forgets the whole description: it is read again when it is needed.</summary>
+    internal void ForgetWhole() => FullDescription = null;
 
     /// <summary>
     /// A list brought <paramref name="pr"/> with its read <paramref name="read"/> (<see cref="ReadMarks.Applied"/>). A description somebody
@@ -50,6 +68,7 @@ public sealed partial class PullRequestRowViewModel(int id, Guid? project = null
     /// </summary>
     internal void ShowListed(PullRequestSnapshot pr, long read)
     {
+        _listedAt = Math.Max(_listedAt, read);
         if (read <= _fullSince || pr.Description == _listed)
         {
             return;
@@ -415,14 +434,17 @@ public sealed partial class PullRequestRowViewModel(int id, Guid? project = null
         }
     }
 
-    /// <summary>Shows the details loaded for this row alone (when it was selected); kept until the list's next refresh.</summary>
-    public void ApplyDetails(PullRequestSnapshot detailed, DateTimeOffset now)
+    /// <summary>
+    /// Shows the details loaded for this row alone (when it was selected), by the read <paramref name="read"/>; kept until the list's
+    /// next refresh.
+    /// </summary>
+    internal void ApplyDetails(PullRequestSnapshot detailed, DateTimeOffset now, long read)
     {
         ArgumentNullException.ThrowIfNull(detailed);
         _detailsOnDemand = detailed.DetailsLoaded;
         DetailsOutdated = false;
         Show(detailed, now);
-        FullDescription = detailed.Description;
+        ShowWhole(detailed.Description, read);
     }
 
     Shared.Items.ItemRef IPaneSubject.Ref => PullRequestItemTab.RefOf(Id, project);

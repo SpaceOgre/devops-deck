@@ -246,7 +246,7 @@ public sealed class PullRequestItemTab : ItemTab<PullRequestItemTab.Read>, IPull
         var details = written is null
             ? await LoadPullRequests.ByIdAsync(Connection, Id, cancellationToken)
             : (await written.WaitAsync(cancellationToken)).Details;
-        return new Read(details.Snapshot, details.Threads, Now);
+        return new Read(details.Snapshot, details.Threads, Now, details.Read);
     }
 
     protected override void Apply(Read data)
@@ -263,8 +263,12 @@ public sealed class PullRequestItemTab : ItemTab<PullRequestItemTab.Read>, IPull
             if (data.Threads is not null)
             {
                 // Read by id with its details: the pane loads neither again.
-                row.ApplyDetails(data.Snapshot, now);
+                row.ApplyDetails(data.Snapshot, now, data.Number);
                 row.Threads = data.Threads;
+            }
+            else
+            {
+                row.ShowListed(data.Snapshot, data.Number);
             }
 
             _row = row;
@@ -282,11 +286,11 @@ public sealed class PullRequestItemTab : ItemTab<PullRequestItemTab.Read>, IPull
             row.RecordFetch(data.FetchedAt);
             if (data.Threads is not null)
             {
-                row.ApplyDetails(data.Snapshot, now);
+                row.ApplyDetails(data.Snapshot, now, data.Number);
             }
             else
             {
-                row.ShowListed(data.Snapshot, data.ListRead);
+                row.ShowListed(data.Snapshot, data.Number);
             }
 
             if (_polling)
@@ -329,6 +333,6 @@ public sealed class PullRequestItemTab : ItemTab<PullRequestItemTab.Read>, IPull
     /// <param name="Snapshot">The pull request.</param>
     /// <param name="Threads">Its threads as the pane shows them; null when it came from a list.</param>
     /// <param name="FetchedAt">When the source fetched this item.</param>
-    /// <param name="ListRead">Which read of that list it is (<see cref="Shared.Sync.ReadMarks.Applied"/>).</param>
-    public sealed record Read(PullRequestSnapshot Snapshot, IReadOnlyList<PullRequestThread>? Threads, DateTimeOffset? FetchedAt = null, long ListRead = 0);
+    /// <param name="Number">Which read it is, by id or of that list (<see cref="Shared.Sync.ReadMarks"/>).</param>
+    public sealed record Read(PullRequestSnapshot Snapshot, IReadOnlyList<PullRequestThread>? Threads, DateTimeOffset? FetchedAt = null, long Number = 0);
 }

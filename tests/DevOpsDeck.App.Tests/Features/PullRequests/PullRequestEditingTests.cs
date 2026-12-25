@@ -338,6 +338,122 @@ public class PullRequestEditingTests
     }
 
     [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task What_was_typed_before_Use_theirs_is_kept_when_the_dialog_is_closed(bool typesOn)
+    {
+        await using var open = await Pane.OpenAsync();
+        await open.ConflictAsync();
+        open.Actions.Editing.UseTheirs();
+        if (typesOn)
+        {
+            open.Actions.Comment = "Theirs, and more";
+        }
+
+        await open.CloseAsync();
+        await open.EditCommentAsync();
+        if (typesOn)
+        {
+            // Typed on theirs, which is still there; under it the text from before, until this one is saved or discarded.
+            await Assert.That(open.Actions.Comment).IsEqualTo("Theirs, and more");
+            await Assert.That(open.Actions.Editing.Conflict).IsNull();
+            await Assert.That(open.Actions.Editing.Notice!.Detail).Contains("What you typed before that is kept too");
+            await open.CloseAsync();
+            open.Actions.RunFollowUpCommand.Execute(null);
+            await Assert.That(open.Actions.LastResult!.Message).IsEqualTo("Discarded. What you typed before that is still kept: Edit opens it.");
+            await open.EditCommentAsync();
+        }
+
+        await Assert.That(open.Actions.Comment).IsEqualTo("Mine");
+        await Assert.That(open.Actions.Editing.TheirText).IsEqualTo("Theirs");
+        await Assert.That(open.Actions.CanConfirm).IsFalse();
+        await Assert.That(open.PatchesTried).IsEqualTo(0);
+    }
+
+    [Test]
+    [Arguments("replace")]
+    [Arguments("use and undo")]
+    public async Task A_decision_counts_only_while_its_dialog_is_open(string decision)
+    {
+        await using var open = await Pane.OpenAsync();
+        await open.ConflictAsync();
+        if (decision == "replace")
+        {
+            open.Actions.Editing.ReplaceTheirs();
+        }
+        else
+        {
+            open.Actions.Editing.UseTheirs();
+            await Assert.That(open.Actions.Editing.Notice!.Title).IsEqualTo("Their text is in the box");
+            open.Actions.Comment = "Mine"; // as Undo does
+        }
+
+        await Assert.That(open.Actions.Editing.Notice!.Title).IsEqualTo("Your text replaces theirs");
+        await Assert.That(open.Actions.CanConfirm).IsTrue();
+        await open.CloseAsync();
+        await open.EditCommentAsync();
+
+        await Assert.That(open.Actions.Comment).IsEqualTo("Mine");
+        await Assert.That(open.Actions.Editing.TheirText).IsEqualTo("Theirs");
+        await Assert.That(open.Actions.CanConfirm).IsFalse();
+
+        // Decided again, it says again what goes away.
+        open.Actions.Editing.ReplaceTheirs();
+        await Assert.That(open.Actions.PendingDetails).EndsWith("This text goes away:\nTheirs");
+        await Assert.That(await open.SaveAsync()).IsEqualTo(ActionOutcome.Sent);
+        await Assert.That(open.SentText("content")).IsEqualTo("Mine");
+    }
+
+    [Test]
+    public async Task An_emptied_box_keeps_the_text_from_before()
+    {
+        await using var open = await Pane.OpenAsync();
+        await open.EditCommentAsync();
+        open.Actions.Comment = "Mine";
+        await open.CloseAsync();
+        await open.EditCommentAsync();
+        open.Actions.Comment = " ";
+        await open.CloseAsync();
+        await Assert.That(open.Actions.LastResult!.Message).IsEqualTo("It is not saved. What you typed before is kept until the app closes: Edit opens it again.");
+
+        await open.EditCommentAsync();
+        await Assert.That(open.Actions.Comment).IsEqualTo("Mine");
+    }
+
+    [Test]
+    public async Task A_kept_text_whose_comment_is_gone_is_offered_to_be_copied()
+    {
+        await using var open = await Pane.OpenAsync();
+        await open.EditCommentAsync();
+        open.Actions.Comment = "Mine";
+        await open.CloseAsync();
+
+        // Another notice is not taken away for it; the next read says it, once.
+        open.Reload(null);
+        await Assert.That(open.Actions.LastResult!.FollowUp!.Label).IsEqualTo("Discard");
+        open.Actions.DismissResult();
+        open.Reload(null);
+        await Assert.That(open.Actions.LastResult!.Message).IsEqualTo("A text you typed here was not saved, and it can no longer be edited here. It is kept until the app closes.");
+        await open.CopyAsync("Mine");
+        open.Actions.DismissResult();
+        open.Reload(null);
+        await Assert.That(open.Actions.LastResult).IsNull();
+    }
+
+    [Test]
+    public async Task Edit_is_not_promised_to_open_a_text_whose_comment_is_gone()
+    {
+        await using var open = await Pane.OpenAsync();
+        await open.EditCommentAsync();
+        open.Actions.Comment = "Mine";
+        open.Reload(null); // its own read still answers
+        await open.CloseAsync();
+
+        await Assert.That(open.Actions.LastResult!.Message).IsEqualTo("It is not saved, and it can no longer be edited here. Your text is kept until the app closes.");
+        await open.CopyAsync("Mine");
+    }
+
+    [Test]
     [Arguments("gone")]
     [Arguments("closed")]
     [Arguments("another author")]
@@ -484,20 +600,79 @@ public class PullRequestEditingTests
         await Assert.That(await open.SaveAsync()).IsEqualTo(ActionOutcome.Sent);
         var row = open.Panel.Detail.Selected!;
         await Wait.UntilAsync(() => !open.Panel.Lists.IsRefreshing);
-        row.ShowSaved("Mine");
-        var saved = ReadMarks.Latest;
+        var older = ReadMarks.Take();
+        SavedDescriptions.For(open.Fixtures.Connection).Add(4821, "Mine");
         var pr = row.Snapshot!;
 
         // A read under way when it was saved has the old text; one that began after has it as it is.
-        row.ShowListed(pr with { Description = "Before" }, saved);
+        row.ShowListed(pr with { Description = "Before" }, older);
         await Assert.That(row.Description).IsEqualTo("Mine");
-        row.ShowListed(pr with { Description = "Mine" }, saved + 1);
+        row.ShowListed(pr with { Description = "Mine" }, ReadMarks.Take());
         await Assert.That(row.Description).IsEqualTo("Mine");
 
         open.Fixtures.Capture.MapBody = (uri, body) => uri.Contains("/pullrequests?", StringComparison.OrdinalIgnoreCase)
             ? System.Text.RegularExpressions.Regex.Replace(body, "\"description\": \"Export jobs[^\"]*\"", "\"description\": \"Theirs\"") : body;
         await open.Panel.Lists.CreatedSource.RefreshNowAsync();
         await Assert.That(row.Description).IsEqualTo("Theirs");
+    }
+
+    [Test]
+    public async Task Every_row_of_a_pull_request_hears_of_its_saved_description()
+    {
+        await using var open = await Pane.OpenAsync();
+        var whole = open.Panel.Detail.Selected!.Description;
+        var saved = SavedDescriptions.For(open.Fixtures.Connection);
+        using var tab = new PullRequestItemTab(4821, open.Fixtures.Connection, open.Test.Services);
+        tab.OnShown();
+        await tab.WhenIdleAsync();
+        await Assert.That(tab.Detail.Selected!.Description).IsEqualTo(whole);
+
+        // A row of another list that was read whole before, and one whose first read began before the save.
+        var listed = new PullRequestRowViewModel(4821);
+        listed.Update(open.Panel.Detail.Selected.Snapshot!, DateTimeOffset.UnixEpoch);
+        listed.ShowWhole(whole, ReadMarks.Take());
+        var before = ReadMarks.Take();
+        var changed = whole + " Only the end changed.";
+        await open.EditDescriptionAsync();
+        open.Actions.Comment += " Only the end changed.";
+        await Assert.That(await open.SaveAsync()).IsEqualTo(ActionOutcome.Sent);
+
+        await Assert.That(tab.Detail.Selected.Description).IsEqualTo(changed);
+        open.Panel.Detail.Selected = listed;
+        await Assert.That(listed.Description).IsEqualTo(changed);
+
+        // What was on its way when it was saved has the old text.
+        listed.ShowWhole(whole, before);
+        listed.ApplyDetails(listed.Snapshot! with { Description = whole }, DateTimeOffset.UnixEpoch, before);
+        await Assert.That(listed.Description).IsEqualTo(changed);
+
+        // A row listed since the save only lets go of the older one, and is read again.
+        var later = new PullRequestRowViewModel(4821);
+        later.Update(listed.Snapshot!, DateTimeOffset.UnixEpoch);
+        later.ShowWhole(whole, before);
+        later.ShowListed(listed.Snapshot!, ReadMarks.Take());
+        saved.Tell(later);
+        await Assert.That(later.FullDescription).IsNull();
+    }
+
+    [Test]
+    public async Task A_read_by_id_that_began_before_a_save_does_not_bring_the_old_description_back()
+    {
+        await using var open = await Pane.OpenAsync();
+        var row = open.Panel.Detail.Selected!;
+        var whole = row.Description;
+        var held = new TaskCompletionSource();
+        row.ForgetWhole();
+        await open.Panel.Detail.AllLoaded;
+        open.Fixtures.Capture.Hold = uri => uri.Contains(DescriptionRead, StringComparison.Ordinal) ? held.Task : Task.CompletedTask;
+        row.ForgetWhole();
+        await Assert.That(open.Panel.Detail.AllLoaded.IsCompleted).IsFalse();
+
+        SavedDescriptions.For(open.Fixtures.Connection).Add(4821, whole + " New.");
+        held.SetResult();
+        await open.Panel.Detail.AllLoaded;
+
+        await Assert.That(row.Description).IsEqualTo(whole + " New.");
     }
 
     [Test]
@@ -575,6 +750,8 @@ public class PullRequestEditingTests
     [Test]
     [Arguments("page")]
     [Arguments("palette")]
+    [Arguments("typing")]
+    [Arguments("tab")]
     public async Task An_edit_does_not_open_over_what_was_begun_while_it_was_read(string begun)
     {
         await using var open = await Pane.OpenAsync();
@@ -583,12 +760,36 @@ public class PullRequestEditingTests
         await Assert.That(open.Editing.Start(9, 2)).IsTrue();
 
         open.Panel.Detail.Selection.IsShown = begun != "page";
-        open.Actions.Editing.Watch(() => null, () => begun == "palette");
+        var isOpen = begun == "palette";
+        open.Actions.Editing.Watch(() => null, () => isOpen);
+        if (begun == "typing")
+        {
+            open.Actions.Editing.TypedInWindow();
+        }
+        else if (begun == "tab")
+        {
+            open.Panel.Detail.ShowTab(PullRequestTab.Overview);
+        }
+
         held.SetResult();
         await open.Actions.Editing.Reading;
 
         await Assert.That(open.Actions.IsConfirming).IsFalse();
         await Assert.That(open.Actions.Pages.Doing).IsNull();
+        if (begun == "page")
+        {
+            await Assert.That(open.Actions.LastResult).IsNull();
+            return;
+        }
+
+        // Still there: the notice opens it, with the text read again.
+        isOpen = false;
+        await Assert.That(open.Actions.LastResult!.Message).IsEqualTo("Your comment is read. Its box did not open over what you are doing.");
+        await Assert.That(open.Actions.LastResult.FollowUp!.Label).IsEqualTo("Open");
+        open.Actions.RunFollowUpCommand.Execute(null);
+        await Wait.ForAsync(open.Actions.WhenConfirmingAsync());
+        await Assert.That(open.Actions.Comment).IsEqualTo(Original);
+        await Assert.That(open.Reads(CommentPath)).IsEqualTo(2);
     }
 
     [Test]
@@ -689,6 +890,15 @@ public class PullRequestEditingTests
         {
             await Assert.That(Panel.Detail.StartAction("edit-description")).IsTrue();
             await Wait.ForAsync(Actions.WhenConfirmingAsync());
+        }
+
+        // "Mine" typed, and "Theirs" there meanwhile.
+        public async Task ConflictAsync()
+        {
+            await EditCommentAsync();
+            Actions.Comment = "Mine";
+            Now = "Theirs";
+            await SaveAndComeBackAsync();
         }
 
         public Task AddImageAsync() => Actions.Imaging.Images!.AddAsync([new ImageFile("a.png", () => Task.FromResult<byte[]?>(SampleImages.Png(4, 3)))]);

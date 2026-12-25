@@ -15,17 +15,37 @@ namespace DevOpsDeck.App.Shared.Actions;
 /// <param name="Read">Reads the whole text.</param>
 /// <param name="Create">The request for the text as read.</param>
 /// <param name="IsShown">Whether what it belongs to is still shown.</param>
+/// <param name="IsOffered">Whether it has an Edit, as far as was read last; asked when what was typed is kept.</param>
+/// <param name="Tab">The pane's tab: another one is another thing begun.</param>
 public sealed record EditOpening(
-    string Key, string What, ActiveConnection Connection, Func<CancellationToken, Task<TextRead>> Read, Func<string, ActionRequest> Create, Func<bool> IsShown);
+    string Key, string What, ActiveConnection Connection, Func<CancellationToken, Task<TextRead>> Read, Func<string, ActionRequest> Create, Func<bool> IsShown,
+    Func<bool> IsOffered, Func<object?> Tab);
 
 /// <summary>
 /// The dialog of <see cref="ActionPipeline"/> while its message changes a text that is in Azure DevOps (<see cref="ActionComment.Edit"/>).
 /// Whatever goes wrong, the same dialog opens again with what was typed. A changed text whose dialog is closed, or cannot open
 /// again (another connection), is kept in memory until the app closes, with its images, and the next edit of it begins with it.
+/// It is kept with the text there that it was written from: what was decided about somebody else's change counts only
+/// while the dialog is open, and is asked again after it.
 /// </summary>
 public sealed partial class DialogEdit : ObservableObject
 {
-    private sealed record Kept(DraftText Typed, string Sent, string Began, IReadOnlyList<TextImageRow> Images);
+    /// <summary>A text that was not saved.</summary>
+    /// <param name="Typed">As the box shows it.</param>
+    /// <param name="Sent">As it is sent.</param>
+    /// <param name="From">The text there that it was written from.</param>
+    /// <param name="Images">Its images.</param>
+    /// <param name="Before">The person's text before "Use theirs", when this one was typed on theirs.</param>
+    private sealed record Kept(DraftText Typed, string Sent, string From, IReadOnlyList<TextImageRow> Images, Kept? Before);
+
+    /// <summary>Where the text in the box comes from.</summary>
+    /// <param name="From">The text there that it was written from.</param>
+    /// <param name="Else">What is kept when the box ends with nothing of the person's.</param>
+    /// <param name="Before">What stays kept under the box's own text.</param>
+    private sealed record Origin(string From, Kept? Else, Kept? Before);
+
+    /// <summary>One "Use theirs": Undo goes back over it and Redo forward, which the box's text tells.</summary>
+    private sealed record Swap(string Mine, Origin MineFrom, string Theirs, Origin TheirsFrom);
 
     private readonly ActionPipeline _pipeline;
     private readonly Dictionary<string, Kept> _kept = new(StringComparer.Ordinal);
@@ -34,7 +54,12 @@ public sealed partial class DialogEdit : ObservableObject
     private (DraftText Typed, string Sent)? _typed;
     private ListedText? _listed;
     private EditConflict? _shownConflict;
-    private (EditOpening Of, object? Place, CancellationTokenSource Stop)? _reading;
+    private (EditOpening Of, (object? Place, object? Tab, int Typed) Begun, CancellationTokenSource Stop)? _reading;
+    private readonly List<Swap> _swaps = [];
+    private readonly HashSet<string> _told = new(StringComparer.Ordinal);
+    private Origin? _origin;
+    private EditOpening? _opening;
+    private int _typedInWindow;
 
     internal DialogEdit(ActionPipeline pipeline)
     {
@@ -44,6 +69,7 @@ public sealed partial class DialogEdit : ObservableObject
         {
             if (e.PropertyName == nameof(ActionPipeline.Comment))
             {
+                FollowBox();
                 Changed();
             }
             else if (e.PropertyName == nameof(ActionPipeline.Pending) && _edit is not null)
@@ -85,11 +111,12 @@ public sealed partial class DialogEdit : ObservableObject
         };
 
     /// <summary>What to say beside the text, or null.</summary>
-    public EditNotice? Notice => _edit?.State switch
+    public EditNotice? Notice => _edit is not { } edit ? null : edit.State switch
     {
         EditNotice notice => notice,
+        EditDecided decided => decided.Notice,
         EditClosed closed => closed.Notice,
-        _ => null,
+        EditWriting or EditConflict => null, // a conflict has a view of its own
     };
 
     /// <summary>Somebody's change that came first, until the person decides about it.</summary>
@@ -117,6 +144,9 @@ public sealed partial class DialogEdit : ObservableObject
     /// <param name="place">What they look at (the page, the tab beside), to compare.</param>
     /// <param name="isTaken">Whether the palette or a dialog of another kind is open.</param>
     public void Watch(Func<object?> place, Func<bool> isTaken) => (Place, IsTaken) = (place, isTaken);
+
+    /// <summary>The window says that something was typed in it: a box that opened then would get the next letters.</summary>
+    public void TypedInWindow() => _typedInWindow++;
 
     /// <summary>The read of a text for an edit, until its dialog is open; screenshots and tests wait for it.</summary>
     public Task Reading { get; private set; } = Task.CompletedTask;
@@ -180,7 +210,7 @@ public sealed partial class DialogEdit : ObservableObject
             return false;
         }
 
-        if (!IsStillThere(reading.Of, reading.Place))
+        if (!IsStillThere(reading.Of, reading.Begun.Place) || IsElsewhere(reading.Of, reading.Begun))
         {
             reading.Stop.Cancel();
             _reading = null;
@@ -197,9 +227,19 @@ public sealed partial class DialogEdit : ObservableObject
 
     private bool IsStillThere(EditOpening opening, object? place) => opening.IsShown() && Equals(place, Place?.Invoke());
 
+    // Still there, and busy with something else of it: typing somewhere, another tab, the palette or a dialog.
+    private bool IsElsewhere(EditOpening opening, (object? Place, object? Tab, int Typed) begun) =>
+        begun.Typed != _typedInWindow || !Equals(begun.Tab, opening.Tab()) || IsTaken?.Invoke() == true;
+
+    // Its dialog does not open over that: "Open" in a notice does, with the text read again.
+    private void OfferToOpen(EditOpening opening) => _pipeline.ReportSuccess(
+        $"{Lists.WordText.Capital(opening.What)} is read. Its box did not open over what you are doing.",
+        new ActionFollowUp("Open", () => Start(
+            opening.IsShown() && opening.IsOffered() ? ActionAvailability.Available : ActionAvailability.Unavailable($"{Lists.WordText.Capital(opening.What)} is not shown any more."), opening)));
+
     /// <summary>
     /// Reads the whole text and gives the request to open; null when it cannot be edited, which is said in the notice, or when
-    /// the person went on to something else meanwhile: its dialog never opens over that.
+    /// the person went on meanwhile: its dialog never opens over something else. While it is still shown, the notice offers to open it.
     /// </summary>
     public async Task<ActionRequest?> OpenAsync(EditOpening opening)
     {
@@ -218,15 +258,26 @@ public sealed partial class DialogEdit : ObservableObject
         using var stop = new CancellationTokenSource();
         var ended = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         Reading = ended.Task;
-        var (era, place, doing) = (_pipeline.Era, Place?.Invoke(), $"Reading {opening.What}…");
-        _reading = (opening, place, stop);
+        var (era, begun, doing) = (_pipeline.Era, (Place: Place?.Invoke(), Tab: opening.Tab(), Typed: _typedInWindow), $"Reading {opening.What}…");
+        _reading = (opening, begun, stop);
         _pipeline.Pages.Doing = doing;
         try
         {
             var now = await opening.Read(stop.Token);
-            return stop.IsCancellationRequested || era != _pipeline.Era || _pipeline.IsBusy || IsTaken?.Invoke() == true || !IsStillThere(opening, place) ? null : now switch
+            if (stop.IsCancellationRequested || era != _pipeline.Era || _pipeline.IsBusy || !IsStillThere(opening, begun.Place))
             {
-                TextFound found => opening.Create(found.Text),
+                return null;
+            }
+
+            if (now is TextFound && IsElsewhere(opening, begun))
+            {
+                OfferToOpen(opening);
+                return null;
+            }
+
+            return now switch
+            {
+                TextFound found => Create(found.Text),
                 TextGone gone => Refuse(gone.Reason),
                 TextLocked locked => Refuse(locked.Reason),
                 TextNotRead unread => Refuse($"Could not read {opening.What}. {unread.Reason}"),
@@ -248,8 +299,15 @@ public sealed partial class DialogEdit : ObservableObject
             ended.SetResult();
         }
 
+        ActionRequest Create(string began)
+        {
+            _opening = opening;
+            return opening.Create(began);
+        }
+
         ActionRequest? Refuse(string reason)
         {
+            _told.Add(opening.Key);
             var kept = _kept.GetValueOrDefault(opening.Key);
             _pipeline.ReportFailure(kept is null ? reason : $"{reason} What you typed before is kept until the app closes.", kept is null ? null : CopyOf(kept.Typed.Text));
             return null;
@@ -268,7 +326,8 @@ public sealed partial class DialogEdit : ObservableObject
             _edit?.PropertyChanged -= OnEditChanged;
             _edit = comment?.Edit;
             _edit?.PropertyChanged += OnEditChanged;
-            (_mentions, _typed, _listed, _shownConflict, Looking, Naming) = (null, null, null, null, null, null);
+            (_mentions, _typed, _listed, _shownConflict, Looking, Naming, _origin) = (null, null, null, null, null, null, null);
+            _swaps.Clear();
         }
 
         _mentions = _edit is null ? null : new TextMentions(new TextWriting(comment!.Mentions, comment.PreviewMentions, _mentions?.Chosen));
@@ -283,16 +342,57 @@ public sealed partial class DialogEdit : ObservableObject
             return null;
         }
 
-        if (_kept.TryGetValue(edit.Key, out var kept) && edit.IsChanged(kept.Sent))
+        var kept = _kept.GetValueOrDefault(edit.Key);
+        while (kept is not null && !edit.IsChanged(kept.Sent))
         {
-            edit.Resume(kept.Began);
+            kept = kept.Before; // it was saved after all
+        }
+
+        Keep(edit.Key, kept);
+        _origin = new(kept?.From ?? edit.Began, kept, kept?.Before);
+        if (kept is not null)
+        {
+            edit.Resume(kept.From, hasMore: kept.Before is not null);
             _pipeline.Imaging.Images?.Take(kept.Images);
             return kept.Typed;
         }
 
-        _kept.Remove(edit.Key); // it was saved after all
         var shown = mentions.Show(edit.Began);
         return new(shown, [.. mentions.Session.Draft.Ranges.Select(r => new DraftMention(r.Start, r.Id, r.Name))]);
+    }
+
+    private void Keep(string key, Kept? kept)
+    {
+        if (kept is null)
+        {
+            _kept.Remove(key);
+        }
+        else
+        {
+            _kept[key] = kept;
+        }
+    }
+
+    // What is kept when the dialog ends with this text in the box: it when there is anything of the person's in it, else what it took the place of.
+    private Kept? ToKeep(MessageEdit edit, DraftText typed, string sent) => _origin is not { } origin ? null
+        : !string.IsNullOrWhiteSpace(sent) && edit.IsChanged(sent) && !TextLines.AreSame(sent, origin.From)
+            ? new(typed, sent, origin.From, [.. _pipeline.Imaging.Images?.Rows ?? []], origin.Before)
+            : origin.Else;
+
+    // Undo and Redo go over a "Use theirs": what the box holds then was written from another text.
+    private void FollowBox()
+    {
+        if (!IsOpen || _edit is not { } edit || _swaps.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var swap in _swaps)
+        {
+            _origin = _pipeline.Comment == swap.Mine ? swap.MineFrom : _pipeline.Comment == swap.Theirs ? swap.TheirsFrom : _origin;
+        }
+
+        edit.BoxChanged(isTheirsInBox: TextLines.AreSame(_origin!.From, edit.Began));
     }
 
     // ---- Somebody else's change ----
@@ -336,6 +436,9 @@ public sealed partial class DialogEdit : ObservableObject
         }
 
         _pipeline.IsPreviewing = false;
+        var (mine, mineFrom) = (_pipeline.Comment, _origin!);
+        var before = ToKeep(_edit!, _pipeline.Drafting.Typed(), _pipeline.SentComment);
+        Origin theirsFrom = new(conflict.Theirs, before, before);
         _edit!.TakeTheirs(isInBox: true);
 
         // With one kind of line ending, as the box writes them; those there are put back when it is sent.
@@ -348,6 +451,8 @@ public sealed partial class DialogEdit : ObservableObject
 
             _pipeline.Comment = shown; // the same already, unless no box is shown
         });
+        _origin = theirsFrom;
+        _swaps.Add(new(mine, mineFrom, _pipeline.Comment, theirsFrom));
         mentions.Session.Suggestions.Dismiss(); // nobody typed what it ends with
         BoxAsked?.Invoke(this, EventArgs.Empty);
     }
@@ -423,31 +528,64 @@ public sealed partial class DialogEdit : ObservableObject
             return;
         }
 
-        var typed = _typed;
+        var keep = outcome == ActionOutcome.Sent || _typed is not var (text, sent) ? null : ToKeep(edit, text, sent);
+        var isEarlier = keep is not null && ReferenceEquals(keep, _origin?.Else);
+        var isOffered = edit.State is not EditClosed && edit.GoesOn() && (_opening is not { } opening || opening.Key != edit.Key || opening.IsOffered());
         Open(null);
-        if (outcome == ActionOutcome.Sent || typed is not var (text, sent) || string.IsNullOrWhiteSpace(sent) || !edit.IsChanged(sent))
+        Keep(edit.Key, keep);
+        if (keep is null)
         {
-            _kept.Remove(edit.Key);
             return;
         }
 
-        _kept[edit.Key] = new(text, sent, edit.Began, [.. images.Rows]);
-        const string Words = "Your text is kept until the app closes: Edit opens it again.";
-        if (edit.State is EditClosed closed)
+        var words = $"{(isEarlier ? "What you typed before" : "Your text")} is kept until the app closes";
+        if (isOffered)
         {
-            _pipeline.ReportFailure($"Not saved: {closed.Reason} Your text is kept until the app closes.", CopyOf(text.Text));
+            _told.Remove(edit.Key);
+            _pipeline.ReportSuccess($"It is not saved. {words}: Edit opens it again.", new ActionFollowUp("Discard", () => Discard(edit.Key, keep)));
+            return;
         }
-        else if (outcome == ActionOutcome.Cancelled)
+
+        // Without an Edit to open it again, the notice is the way to it.
+        _told.Add(edit.Key);
+        var why = edit.State is EditClosed closed ? $"Not saved: {closed.Reason}"
+            : outcome == ActionOutcome.Cancelled ? "It is not saved, and it can no longer be edited here."
+            : _pipeline.LastResult?.Message ?? "It is not saved.";
+        _pipeline.ReportFailure($"{why} {words}.", CopyOf(keep.Typed.Text));
+    }
+
+    private void Discard(string key, Kept kept)
+    {
+        if (ReferenceEquals(_kept.GetValueOrDefault(key), kept))
         {
-            _pipeline.ReportSuccess($"It is not saved. {Words}", new ActionFollowUp("Discard", () =>
+            Keep(key, kept.Before);
+        }
+
+        _pipeline.ReportSuccess(kept.Before is null ? "Discarded." : "Discarded. What you typed before that is still kept: Edit opens it.");
+    }
+
+    /// <summary>
+    /// What a pane shows was read: a text that was typed for something of it that has no Edit any more is offered once more to be
+    /// copied, as nothing else leads to it.
+    /// </summary>
+    /// <param name="prefix">How the keys of what it shows begin.</param>
+    /// <param name="isOffered">Whether the text under a key has an Edit there.</param>
+    /// <param name="isNew">The pane showed something else before: it is said again.</param>
+    public void OfferCopy(string prefix, Func<string, bool> isOffered, bool isNew)
+    {
+        ArgumentNullException.ThrowIfNull(isOffered);
+        foreach (var key in _kept.Keys.Where(k => k.StartsWith(prefix, StringComparison.Ordinal)).ToList())
+        {
+            if (isNew || isOffered(key))
             {
-                _kept.Remove(edit.Key);
-                _pipeline.ReportSuccess("Discarded.");
-            }));
-        }
-        else
-        {
-            _pipeline.ReportFailure($"{_pipeline.LastResult?.Message} {Words}".TrimStart());
+                _told.Remove(key);
+            }
+
+            // Never in place of another notice: the next read says it then.
+            if (!isOffered(key) && !_pipeline.IsBusy && _pipeline.LastResult is null && _told.Add(key))
+            {
+                _pipeline.ReportFailure("A text you typed here was not saved, and it can no longer be edited here. It is kept until the app closes.", CopyOf(_kept[key].Typed.Text));
+            }
         }
     }
 

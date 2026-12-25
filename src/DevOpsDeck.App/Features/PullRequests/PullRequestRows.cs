@@ -8,9 +8,9 @@ internal static class PullRequestRows
 {
     /// <summary>
     /// Shows <paramref name="pr"/>, read at <paramref name="now"/>, as the row of <paramref name="id"/>, newest first; null takes
-    /// that row away. The other rows are left as they are.
+    /// that row away. The other rows are left as they are. <paramref name="read"/> is the number of the read (<see cref="ReadMarks.Take"/>).
     /// </summary>
-    public static void Put(ObservableCollection<PullRequestRowViewModel> rows, int id, PullRequestSnapshot? pr, DateTimeOffset now, Guid? project)
+    public static void Put(ObservableCollection<PullRequestRowViewModel> rows, int id, PullRequestSnapshot? pr, DateTimeOffset now, Guid? project, long read)
     {
         var others = rows.Where(r => r.Id != id).Select(r => r.Snapshot!);
         IReadOnlyList<PullRequestSnapshot> shown = pr is null
@@ -27,11 +27,7 @@ internal static class PullRequestRows
                 if (row.Id == id)
                 {
                     row.Update(item, now);
-                    if (pr is not null && row.FullDescription is not null)
-                    {
-                        row.FullDescription = pr.Description; // read by id, so whole
-                    }
-
+                    row.ShowWhole(item.Description, read); // read by id, so whole
                     row.RecordFetch(now);
                 }
             });

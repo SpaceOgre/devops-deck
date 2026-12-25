@@ -56,6 +56,7 @@ public sealed partial class PullRequestComments : ObservableObject
     internal void Detach()
     {
         _settings.Changed -= OnSettingsChanged;
+        Editing.Detach();
         Drafts.Detach();
     }
 

@@ -71,7 +71,7 @@ public sealed partial class AllPullRequestLists : ConnectionList<PullRequestList
         var row = read.Details.Snapshot.State == PullRequestState.Active ? read.RowIn(PullRequestGroup.AllActive, held?.Snapshot, tags) : null;
         if (held is not null)
         {
-            PullRequestRows.Put(Rows, id, row, Now, Connection.ItemProject);
+            PullRequestRows.Put(Rows, id, row, Now, Connection.ItemProject, read.Read);
             RowsChanged?.Invoke(this, EventArgs.Empty);
         }
 

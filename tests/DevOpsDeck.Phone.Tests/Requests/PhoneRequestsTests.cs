@@ -38,6 +38,7 @@ public sealed class PhoneRequestsTests
         "GitClient.ListCommitsAsync",
         "GitClient.ListLabelsAsync",
         "TestClient.GetCoverageModulesAsync",
+        "WorkItemsClient.CheckProjectAsync",
         "WorkItemsClient.GetCommentAsync",
     ];
 

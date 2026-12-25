@@ -49,7 +49,8 @@ public class EditTextTests
         ado.Handler.RespondJson("""{"count":1,"value":[{"id":7,"rev":1,"fields":{"System.TeamProject":"Sample Project"}}]}""");
         ado.Handler.RespondJson("{}");
 
-        await new WorkItemsClient(ado.Http, "Sample Project").UpdateCommentAsync("Sample Project", 7, 3, "New");
+        var client = new WorkItemsClient(ado.Http, "Sample Project");
+        await client.UpdateCommentAsync("Sample Project", await client.CheckProjectAsync(7), 3, "New");
 
         var sent = ado.Handler.Requests[1];
         await Assert.That(sent.Method).IsEqualTo(HttpMethod.Patch);

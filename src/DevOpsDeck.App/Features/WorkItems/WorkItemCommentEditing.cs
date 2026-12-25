@@ -1,6 +1,7 @@
 using System.Globalization;
 using CommunityToolkit.Mvvm.Input;
 using DevOpsDeck.App.Shared.Actions;
+using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Edits;
 using DevOpsDeck.App.Shared.People;
 using DevOpsDeck.App.Shared.Sync;
@@ -10,6 +11,8 @@ namespace DevOpsDeck.App.Features.WorkItems;
 /// <summary>Edit of the signed-in person's own comments in the discussion a work item's pane shows.</summary>
 public sealed partial class WorkItemCommentEditing(WorkItemDetailViewModel pane, IWorkItemDetailHost lists, ActionPipeline actions, WorkItemMentions mentions)
 {
+    private int? _readId;
+
     /// <summary><c>--action edit-comment:&lt;id&gt;</c>.</summary>
     public const string ActionPrefix = "edit-comment:";
 
@@ -64,7 +67,9 @@ public sealed partial class WorkItemCommentEditing(WorkItemDetailViewModel pane,
                 ct => WorkItemCommentText.ReadAsync(connection, item.Id, comment, ct),
                 began => EditWorkItemComment.Create(
                     connection, item, comment, began, pane.ReloadDiscussionOf(row), mentions.PeopleOnly, WorkItemSuggestions.For(row, connection, pane.Services, actions.Log), NamesAsync),
-                () => ReferenceEquals(row, pane.Selected) && pane.Selection.IsShown && ReferenceEquals(connection, lists.Connection)),
+                () => ReferenceEquals(row, pane.Selected) && pane.Selection.IsShown && ReferenceEquals(connection, lists.Connection),
+                () => !ReferenceEquals(row, pane.Selected) || IsOffered(pane.Comments.Select(c => c.Snapshot), connection, item.Id, EditWorkItemComment.KeyOf(connection, item.Id, comment)),
+                () => pane.SelectedTab),
             () =>
             {
                 pane.Selection.Claim();
@@ -81,15 +86,29 @@ public sealed partial class WorkItemCommentEditing(WorkItemDetailViewModel pane,
         }
     }
 
-    /// <summary>The discussion of <paramref name="workItem"/> was read again: an open edit hears of its text there.</summary>
+    // Whether the comment under a key is there with a pencil that works.
+    private bool IsOffered(IEnumerable<WorkItemCommentSnapshot?> comments, ActiveConnection connection, int workItem, string key) =>
+        comments.Any(c => c is not null && EditWorkItemComment.KeyOf(connection, workItem, c.Id) == key && Offers(c) && EditWorkItemComment.Check(c).CanRun);
+
+    /// <summary>
+    /// The discussion of <paramref name="workItem"/> was read again: an open edit hears of its text there, and a text kept of a comment
+    /// that is gone is offered to be copied.
+    /// </summary>
     internal void Read(int workItem, WorkItemDiscussion discussion)
     {
+        var connection = lists.Connection;
+        if (discussion.NotShown == 0) // else it may only be further down
+        {
+            actions.Editing.OfferCopy(
+                FormattableString.Invariant($"{connection.ProjectUrl} {connection.UserId} #{workItem} "), key => IsOffered(discussion.Comments, connection, workItem, key), isNew: _readId != workItem);
+            _readId = workItem;
+        }
+
         if (actions.Editing.OpenKey is not { } open)
         {
             return;
         }
 
-        var connection = lists.Connection;
         if (discussion.Comments.FirstOrDefault(c => EditWorkItemComment.KeyOf(connection, workItem, c.Id) == open) is { } comment)
         {
             actions.Editing.Listed(open, new TextFound(comment.RawText));

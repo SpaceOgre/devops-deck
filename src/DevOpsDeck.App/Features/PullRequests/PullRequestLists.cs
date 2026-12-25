@@ -164,7 +164,7 @@ public sealed partial class PullRequestLists : ObservableObject, ISharedSources,
             // A list not read yet has no rows to stand among: its first read brings the pull request.
             if (source.LastUpdated is not null && (row?.Group == own || rows.Any(r => r.Id == id)))
             {
-                PullRequestRows.Put(rows, id, row?.Group == own ? row : null, Now, Connection.ItemProject);
+                PullRequestRows.Put(rows, id, row?.Group == own ? row : null, Now, Connection.ItemProject, read.Read);
                 changes = true;
             }
         }
