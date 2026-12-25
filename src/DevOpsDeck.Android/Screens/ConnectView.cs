@@ -184,9 +184,11 @@ internal sealed class ConnectView : ScreenView
                     Part("token trouble", [_flow.Trouble], () => _flow.Trouble is { } trouble ? Seen(TokenTrouble(trouble)) : new Border()));
                 Footer(_flow.IsChecking ? "Checking" : "Check it", Check, !_flow.IsChecking);
                 break;
-            default:
+            case ConnectStep.Ready:
                 DrawReady(_flow.Report);
                 break;
+            default:
+                throw new System.Diagnostics.UnreachableException();
         }
     }
 
@@ -213,14 +215,13 @@ internal sealed class ConnectView : ScreenView
 
     private Control Header()
     {
-        var (name, step) = _flow switch
+        var (name, step) = _flow.Step switch
         {
-            { Step: ConnectStep.Address } => ("Connect", "Step 1 of 3"),
-            { Step: ConnectStep.Token, IsNewToken: true } => ("New token", "The old one stops being used"),
-            { Step: ConnectStep.Token } => ("Token", "Step 2 of 3"),
-            { IsNewToken: true } => ("Ready", null),
-            _ when _app.Settings.Connection is not null => ("Project and team", null),
-            _ => ("Ready", "Step 3 of 3"),
+            ConnectStep.Address => ("Connect", "Step 1 of 3"),
+            ConnectStep.Token => _flow.IsNewToken ? ("New token", "The old one stops being used") : ("Token", "Step 2 of 3"),
+            ConnectStep.Ready => _flow.IsNewToken ? ("Ready", null)
+                : _app.Settings.Connection is not null ? ("Project and team", null)
+                : ("Ready", (string?)"Step 3 of 3"),
         };
         var title = Ui.Text(name, TextSize.Heading, bold: true);
         AutomationProperties.SetHeadingLevel(title, 1);
@@ -338,7 +339,7 @@ internal sealed class ConnectView : ScreenView
                 PartState.Works => (StatusKind.Succeeded, "works"),
                 PartState.Missing => (StatusKind.Failed, "missing"),
                 PartState.Without => (StatusKind.Waiting, "not in this token"),
-                _ => (StatusKind.Neutral, "not known"),
+                PartState.Unknown => (StatusKind.Neutral, "not known"),
             };
             var words = Ui.Column(2, Ui.Text(part.Name).Named($"{part.Name}: {state}"));
             if (part.Detail is { } detail)

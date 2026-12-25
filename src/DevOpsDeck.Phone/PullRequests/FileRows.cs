@@ -99,7 +99,7 @@ public static class FileRows
         DiffRowKind.NoNewline => [new NoteRow("No newline at the end of the file")],
         DiffRowKind.Removed => Line(row.OldLine, LineChange.Removed, diff.Old.Lines[row.OldLine],
             loaded.OldTokens?[row.OldLine] ?? [], diff.OldWords(row.OldLine)),
-        _ => Line(row.NewLine, row.Kind == DiffRowKind.Added ? LineChange.Added : LineChange.None, diff.New.Lines[row.NewLine],
+        DiffRowKind.Context or DiffRowKind.Added or DiffRowKind.Changed => Line(row.NewLine, row.Kind == DiffRowKind.Added ? LineChange.Added : LineChange.None, diff.New.Lines[row.NewLine],
             loaded.NewTokens?[row.NewLine] ?? [], row.Kind == DiffRowKind.Added ? diff.NewWords(row.NewLine) : []),
     };
 

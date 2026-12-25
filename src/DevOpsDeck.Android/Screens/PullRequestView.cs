@@ -75,7 +75,7 @@ internal sealed class PullRequestView : ScreenView
             {
                 TroubleKind.NoNetwork when _page.Details.Value is null => "This pull request can be read when there is one: pull down to try again.",
                 TroubleKind.NoNetwork => $"This is from {Trouble.Clock(_page.Details.ReadAt!.Value, _session.Time)}.",
-                _ => null,
+                TroubleKind.TokenRefused or TroubleKind.MissingScope or TroubleKind.CannotBeRead or TroubleKind.AskedToWait or TroubleKind.Other => null,
             })));
         }
         else if (_page.Details.IsSlow || _page.Files.IsSlow)
@@ -95,7 +95,7 @@ internal sealed class PullRequestView : ScreenView
             {
                 PullRequestTab.Comments => Comments(details),
                 PullRequestTab.Files => [FilesTab(details)],
-                _ => Overview(details),
+                PullRequestTab.Overview => Overview(details),
             });
             parts.Add(_tab);
         }
@@ -310,7 +310,7 @@ internal sealed class PullRequestView : ScreenView
             FileChangeKind.Added => ("A", "Added", StatusKind.Succeeded),
             FileChangeKind.Deleted => ("D", "Deleted", StatusKind.Failed),
             FileChangeKind.Renamed => ("R", "Renamed", StatusKind.Waiting),
-            _ => ("M", "Edited", StatusKind.Running),
+            FileChangeKind.Edited => ("M", "Edited", StatusKind.Running),
         };
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto"), ColumnSpacing = Sizes.IconGap };
         var type = FileType.Of(file.Name);

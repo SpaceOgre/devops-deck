@@ -73,7 +73,7 @@ internal sealed class PipelinesView : ScreenView
         {
             TroubleKind.NoNetwork when at is not null => $"This list is from {at}.",
             TroubleKind.NoNetwork => "Pull down to try again.",
-            _ => null,
+            TroubleKind.TokenRefused or TroubleKind.MissingScope or TroubleKind.CannotBeRead or TroubleKind.AskedToWait or TroubleKind.Other => null,
         }))));
 
         List<Control> parts = [];

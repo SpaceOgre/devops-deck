@@ -215,7 +215,7 @@ public sealed partial class PhoneApp : IDisposable
                     SettingsState.Read => Joined(LeftWords(Try(() => Environment.Secrets.Delete(KeyOf(null))), Try(Lists.DeleteAll) & Try(Texts.DeleteAll) & Try(Unsure.DeleteAll) & ForgetProfile()), Settings.LeftUnheard ? NotHeard : null),
                     SettingsState.Unreadable => "The app could not read its settings, so it does not know what it was connected to. "
                         + "Close it and open it again. If that does not help, connect again, or remove everything from this phone.",
-                    _ => null,
+                    SettingsState.None => null,
                 });
                 if (_goOnWith is { } address)
                 {
@@ -689,16 +689,15 @@ public sealed partial class PhoneApp : IDisposable
         // The next result takes the place of the one that could be undone.
         session.States.DropUndo();
         var isOnTop = Navigation.Top == page.Screen;
-        var words = page.Edit is { Words: var edited } ? EndOfEdit(page, edited, result, isOnTop) : result.Outcome switch
+        var words = page.Edit is { Words: var edited } ? EndOfEdit(page, edited, result, isOnTop) : result.Outcome != SendOutcome.Sent && isOnTop ? null : result.Outcome switch
         {
             SendOutcome.Sent => $"Commented on {page.Name}.",
-            _ when isOnTop => null,
             SendOutcome.MayHaveBeenSent => $"The comment on {page.Name} may have been sent. Look in the discussion before you send it again.",
-            _ when page.MayHaveBeenSent is not null => $"The comment on {page.Name} was not sent this time, but the try before may have been. Look in the discussion before you send it again.",
+            SendOutcome.NotSent or SendOutcome.ChangedMeanwhile or SendOutcome.Rejected or SendOutcome.Refused or SendOutcome.TokenRefused when page.MayHaveBeenSent is not null => $"The comment on {page.Name} was not sent this time, but the try before may have been. Look in the discussion before you send it again.",
             SendOutcome.Refused when page.NeedsCode => $"Azure DevOps refused an image of the comment on {page.Name}, so it was not sent: the token may lack {WriteScopes.Code}. The text is kept.",
             SendOutcome.Refused => $"Azure DevOps refused the comment on {page.Name}: the token may only read, or you may not comment there. The text is kept.",
             SendOutcome.TokenRefused => $"The comment on {page.Name} was not sent: Azure DevOps no longer accepts the token. The text is kept.",
-            _ => $"The comment on {page.Name} was not sent. The text is kept.",
+            SendOutcome.NotSent or SendOutcome.ChangedMeanwhile or SendOutcome.Rejected => $"The comment on {page.Name} was not sent. The text is kept.",
         };
         _words = words is null ? null : (words, null);
         if (isOnTop && result.Outcome == SendOutcome.Sent)
@@ -776,7 +775,7 @@ public sealed partial class PhoneApp : IDisposable
             SendOutcome.MayHaveBeenSent => $"{move.Id} may have been changed to {move.Target.Name}: the app did not hear from Azure DevOps. {(isOnTop ? "It is read again." : "Open it to see its state.")}",
             SendOutcome.Refused when isOnTop => null,
             SendOutcome.Refused => $"Azure DevOps refused to change {move.Id}: the token may only read, or you may not change it.",
-            _ => $"{move.Id} is not changed to {move.Target.Name}. {result.Text}",
+            SendOutcome.NotSent or SendOutcome.ChangedMeanwhile or SendOutcome.Rejected or SendOutcome.TokenRefused => $"{move.Id} is not changed to {move.Target.Name}. {result.Text}",
         };
         _words = words is null ? null : (words, result.Outcome == SendOutcome.MayHaveBeenSent ? () => session.States.Said(move.Id) : null);
         if (isOnTop && result.Outcome == SendOutcome.Refused)

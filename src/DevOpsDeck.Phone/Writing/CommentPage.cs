@@ -375,7 +375,11 @@ public sealed partial class CommentPage
             case var _ when Edit is not null:
                 NotSent = result;
                 break;
-            default:
+            case SendOutcome.NotSent:
+            case SendOutcome.ChangedMeanwhile:
+            case SendOutcome.Rejected:
+            case SendOutcome.Refused:
+            case SendOutcome.TokenRefused:
                 // Gone meanwhile: the phone was disconnected, and nothing is kept again. An earlier try may still be there.
                 if (_texts.Find(_item) is { } kept)
                 {
@@ -384,6 +388,8 @@ public sealed partial class CommentPage
 
                 NotSent = result;
                 break;
+            default:
+                throw new System.Diagnostics.UnreachableException();
         }
 
         RaiseChanged();

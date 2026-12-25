@@ -192,10 +192,10 @@ public sealed record Trouble(TroubleKind Kind, string Text)
                 subject.NotFound ?? $"Azure DevOps cannot show {subject.What}: it is gone, or you may not see it."),
             AdoErrorKind.OtherProject => new(TroubleKind.CannotBeRead, "It is in another project."),
             AdoErrorKind.RateLimited => Wait(ado.RetryAfter, time),
-            _ when (int?)ado.StatusCode is >= 300 and < 400 => new(TroubleKind.Other,
+            AdoErrorKind.Server or AdoErrorKind.Unexpected when (int?)ado.StatusCode is >= 300 and < 400 => new(TroubleKind.Other,
                 $"Azure DevOps sent the app on to another address. The app does not follow that, so {subject.What} could not be read."),
             AdoErrorKind.Server => new(TroubleKind.Other, $"Azure DevOps had a problem on its side, so {subject.What} could not be read. Try again in a moment."),
-            _ => new(TroubleKind.Other, $"Azure DevOps gave an answer the app does not know, so {subject.What} could not be read."),
+            AdoErrorKind.Unexpected => new(TroubleKind.Other, $"Azure DevOps gave an answer the app does not know, so {subject.What} could not be read."),
         };
     }
 

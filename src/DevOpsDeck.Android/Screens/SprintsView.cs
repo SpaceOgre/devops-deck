@@ -82,7 +82,7 @@ internal sealed class SprintsView : ScreenView
         {
             TroubleKind.NoNetwork when at is not null => $"This list is from {at}.",
             TroubleKind.NoNetwork => "Pull down to try again.",
-            _ => null,
+            TroubleKind.TokenRefused or TroubleKind.MissingScope or TroubleKind.CannotBeRead or TroubleKind.AskedToWait or TroubleKind.Other => null,
         }))));
 
         List<Control> parts = [Part("scope", [_page.Scope, _page.Filter.IsEmpty], Scope)];
@@ -104,8 +104,8 @@ internal sealed class SprintsView : ScreenView
                 {
                     (SprintsScope.Mine, true) => "Nothing in the backlog is yours.",
                     (SprintsScope.Mine, false) => "Nothing in this sprint is yours.",
-                    (_, true) => "The backlog is empty.",
-                    _ => "Nothing is in this sprint.",
+                    (SprintsScope.Everyone, true) => "The backlog is empty.",
+                    (SprintsScope.Everyone, false) => "Nothing is in this sprint.",
                 };
             parts.Add(Part("none", [none], () => Line(none)));
         }

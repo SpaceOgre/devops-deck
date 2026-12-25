@@ -11,6 +11,6 @@ internal static class ListWords
     {
         TroubleKind.NoNetwork when at is not null => $"These lists are from {at}. Descriptions, comments, changes and files need a network.",
         TroubleKind.NoNetwork => "Pull down to try again.",
-        _ => null,
+        TroubleKind.TokenRefused or TroubleKind.MissingScope or TroubleKind.CannotBeRead or TroubleKind.AskedToWait or TroubleKind.Other => null,
     };
 }

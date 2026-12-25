@@ -185,7 +185,7 @@ public sealed record MyWork(
     {
         MyList.FailedRuns when count >= MyRuns.MaxFailed => $"Only the newest {Text(MyRuns.MaxFailed)} failed runs are read here. Pipelines has the others.",
         MyList.Approvals when count >= ApprovalRules.MaxApprovals => $"Only the {Text(ApprovalRules.MaxApprovals)} approvals that have waited longest are read here.",
-        _ => null,
+        MyList.ToReview or MyList.Mine or MyList.WorkItems or MyList.FailedRuns or MyList.Approvals => null,
     };
 
     /// <summary>
@@ -213,7 +213,7 @@ public sealed record MyWork(
         PullRequestStop.ChecksFailed => "Checks failed",
         PullRequestStop.ChecksExpired => "Required check expired",
         PullRequestStop.Rejected => "Rejected",
-        _ => "Waiting for you as author",
+        PullRequestStop.WaitsForAuthor => "Waiting for you as author",
     };
 
     private static Known<T> KnownOf<T>(Load<IReadOnlyList<T>> list) =>

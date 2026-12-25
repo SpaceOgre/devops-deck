@@ -171,7 +171,7 @@ internal sealed class CodeList : Panel
         {
             LineChange.Added => ("+", "Diff.Added.Line", "Diff.Added.Word", "Added line"),
             LineChange.Removed => ("-", "Diff.Removed.Line", "Diff.Removed.Word", "Removed line"),
-            _ => (" ", null, null, row.Log is LogLineKind.Error or LogLineKind.Warning ? $"{row.Log}, line" : "Line"),
+            LineChange.None => (" ", null, null, row.Log is LogLineKind.Error or LogLineKind.Warning ? $"{row.Log}, line" : "Line"),
         };
         var grid = new Grid { ColumnDefinitions = [new ColumnDefinition(_numberWidth, GridUnitType.Pixel), new ColumnDefinition(SignWidth, GridUnitType.Pixel), new ColumnDefinition(GridLength.Star)] };
         var number = Cell(row.Number, "Text.Muted");
@@ -185,7 +185,7 @@ internal sealed class CodeList : Panel
             LogLineKind.Warning => "Status.Waiting.Foreground",
             LogLineKind.Command => "Text.Accent",
             LogLineKind.Debug => "Text.Muted",
-            _ => "Text.Primary",
+            LogLineKind.Plain or LogLineKind.Section or LogLineKind.Group or LogLineKind.EndGroup => "Text.Primary",
         });
         text.FontWeight = row.Log is LogLineKind.Section or LogLineKind.Group ? FontWeight.Bold : FontWeight.Normal;
         text.TextWrapping = Wraps ? TextWrapping.Wrap : TextWrapping.NoWrap;

@@ -387,16 +387,8 @@ internal sealed class Shell : Grid
 
     private ScreenView Create(Phone.Connection.PhoneSession session, Screen screen) => screen switch
     {
-        PlaceScreen { Place: Place.MyWork } => new MyWorkView(this, session),
+        PlaceScreen place => PlaceOf(session, place.Place),
         MyListScreen list => new MyListView(this, session, list),
-        PlaceScreen { Place: Place.PullRequests } => new ListsView(this, session),
-        PlaceScreen { Place: Place.Sprints } => new SprintsView(this, session),
-        PlaceScreen { Place: Place.Pipelines } => session.Team switch
-        {
-            { Tab: Phone.Team.PipelinesTab.Deployments } team => new DeploymentsView(this, session, team),
-            { Tab: Phone.Team.PipelinesTab.Releases } team => new ReleasesView(this, session, team),
-            _ => new PipelinesView(this, session),
-        },
         ReleaseScreen release => new ReleaseView(this, session, release.Version),
         RunScreen run => new RunView(this, session, run.Id),
         ApprovalScreen approval => new ApprovalView(this, session, approval.Id),
@@ -406,7 +398,6 @@ internal sealed class Shell : Grid
         FailedTestScreen test => new FailedTestView(this, session, test),
         RunScopeSheet => new RunScopeSheetView(this, session),
         RunPipelineSheet => new RunPipelineSheetView(this, session),
-        PlaceScreen { Place: Place.Code } => CodeOf(session),
         WikiPageScreen page => new WikiPageView(this, session, page),
         WikiLinkScreen link => new WikiLinkView(this, session, link),
         WikiSheet => new WikiSheetView(this, session),
@@ -434,6 +425,20 @@ internal sealed class Shell : Grid
         TokenCheckScreen => new TokenCheckView(this, _app),
         FileScreen changed => new FileView(this, session, changed),
         _ => throw new InvalidOperationException("A screen without a view."),
+    };
+
+    private ScreenView PlaceOf(Phone.Connection.PhoneSession session, Place place) => place switch
+    {
+        Place.MyWork => new MyWorkView(this, session),
+        Place.PullRequests => new ListsView(this, session),
+        Place.Sprints => new SprintsView(this, session),
+        Place.Pipelines => session.Team switch
+        {
+            { Tab: Phone.Team.PipelinesTab.Deployments } team => new DeploymentsView(this, session, team),
+            { Tab: Phone.Team.PipelinesTab.Releases } team => new ReleasesView(this, session, team),
+            { Tab: Phone.Team.PipelinesTab.Runs } or null => new PipelinesView(this, session),
+        },
+        Place.Code => CodeOf(session),
     };
 
     private void CloseFrom(int index)
