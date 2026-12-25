@@ -163,7 +163,7 @@ public sealed class RedeployForm : QueuedRunForm
     [
         $"{Target.Target.Environment}{(IsProduction ? " (production)" : string.Empty)}: {Now(Target)} → {Chosen?.Deployment.Label ?? "?"} (the artifacts of run {(Chosen is { } s ? Number(s.RunId) : "?")})",
         Target.Waiting.Count > 0
-            ? $"Approvals: {Target.Target.Environment} asks for one now on an earlier run; expect the redeploy's stage to ask too. It shows under Waiting for my approval."
+            ? $"Approvals: {Target.Target.Environment} asks for one now on an earlier run; expect the redeploy's stage to ask too. It shows on the Deployments page, under Waiting for you or Waiting for others."
             : $"Approvals: {Target.Target.Environment}'s checks decide whether the redeploy's stage waits for one; the app cannot know in advance.",
         $"Queued at {DeploymentActionRules.RedeployRef(Connection.Profile)}: the redeploy pipeline's own YAML; the artifacts come from the source run.",
         RequesterLine,
