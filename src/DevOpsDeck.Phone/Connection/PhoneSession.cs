@@ -93,8 +93,11 @@ public sealed class PhoneSession : IDisposable
     /// <summary>What sends the writes.</summary>
     internal SendStep Send => _send;
 
-    /// <summary>Something is being written: the session is not opened anew under it.</summary>
-    internal bool IsWriting => _send.IsBusy || Answers.IsAnySending || _comments.Values.Any(c => c.IsBusy);
+    /// <summary>
+    /// Something is being written, asked about, or can still be undone: the session is not opened anew under it, as its button
+    /// would go dead.
+    /// </summary>
+    internal bool IsWriting => _send.IsBusy || States.IsPending || Answers.Asking is not null || Answers.IsAnySending || _comments.Values.Any(c => c.IsBusy);
 
     public TimeProvider Time { get; }
 

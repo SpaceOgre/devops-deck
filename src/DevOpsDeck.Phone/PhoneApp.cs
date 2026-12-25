@@ -432,11 +432,17 @@ public sealed partial class PhoneApp : IDisposable
 
     public void Dispose()
     {
+        _isDisposed = true;
         IsDisconnecting = false;
         Checking.Leave();
         Connecting?.Dispose();
         Session?.Dispose();
     }
+
+    // How often a session that waits to be opened anew looks whether the writing has ended.
+    private static readonly TimeSpan _looksAgainAfter = TimeSpan.FromMilliseconds(500);
+
+    private bool _isDisposed;
 
     /// <summary>Keeps a checked token and what it is for, and opens the app with them.</summary>
     internal async Task SaveAsync(PhoneConnection connection, string token)
@@ -491,11 +497,16 @@ public sealed partial class PhoneApp : IDisposable
 
     /// <summary>
     /// Opens the session anew after a check, as a start does, so that what was refused, or waited for, is asked again when it
-    /// is shown. Not while something is being written, or the person is connecting.
+    /// is shown. While something is being written it waits until that has ended. Not while the person is connecting.
     /// </summary>
     internal async Task AskAgainAsync(PhoneSession session, string token)
     {
-        if (ReferenceEquals(Session, session) && Connecting is null && !session.IsWriting && Settings.Connection is { } saved)
+        while (!_isDisposed && ReferenceEquals(Session, session) && session.IsWriting)
+        {
+            await Task.Delay(_looksAgainAfter, Environment.Time);
+        }
+
+        if (!_isDisposed && ReferenceEquals(Session, session) && Connecting is null && Settings.Connection is { } saved)
         {
             await OpenAsync(saved, token);
         }
@@ -566,12 +577,12 @@ public sealed partial class PhoneApp : IDisposable
         Session?.Dispose();
         var session = Session = PhoneSession.Open(connection, token, Environment.Network(), Lists, Environment.Time, Texts, Unsure);
         session.CommentEnded += (page, result) => Ended(session, page, result);
-        session.Send.Ended = (method, path, outcome) =>
+        session.Send.Ended = (write, outcome) =>
         {
             // One of a connection that is gone says nothing about the token of now.
-            if (ReferenceEquals(Session, session) && TokenCheckPage.CallOf(method, path) is { } call)
+            if (ReferenceEquals(Session, session))
             {
-                Checking.Note(call, outcome);
+                Checking.Note(write, outcome);
             }
         };
         session.States.Asks += move => Ask(session, move);

@@ -1,9 +1,10 @@
 using System.Net;
-using System.Text;
+using DevOpsDeck.AzureDevOps.Dtos;
 using DevOpsDeck.Phone.Connection;
 using DevOpsDeck.Phone.Fixtures;
 using DevOpsDeck.Phone.Requests;
 using DevOpsDeck.Phone.Tests.Support;
+using DevOpsDeck.Phone.Writing;
 
 namespace DevOpsDeck.Phone.Tests.Connection;
 
@@ -22,32 +23,15 @@ public sealed class TokenCheckPageTests
         await Assert.That(phone.App.Navigation.Top).IsEqualTo(new TokenCheckScreen());
         await Assert.That(phone.Invented.Requests.Count - before).IsEqualTo(11);
         await Assert.That(phone.Invented.Unanswered).IsEmpty();
-        await Assert.That(page.Title).IsEqualTo("Something is missing");
-        await Assert.That(page.Under).IsEqualTo("It belongs to Alex Example. Checked now.");
+        await Assert.That(page.Title).IsEqualTo("This token works");
+        await Assert.That(page.Under!).StartsWith("It belongs to Alex Example. Checked ").And.DoesNotContain("now");
         await Assert.That(page.Reads.Select(r => r.Name).Take(2)).IsEquivalentTo(["Pull requests and code", "Work items and sprints"]);
         await Assert.That(page.Reads.Single(r => r.Name == "Failed tests of a run"))
             .IsEqualTo(new CheckLine("Failed tests of a run", PartState.Without, "Not in this token: they are not shown. Test Management: Read adds them."));
         await Assert.That(page.CanExtend).IsTrue();
         await Assert.That(page.Writes.Select(w => w.State).Distinct()).IsEquivalentTo([WriteState.NotTried]);
-        await Assert.That(page.Row).StartsWith("Checked ");
+        await Assert.That(page.Row).StartsWith("Checked ").And.EndsWith(", all it needs works");
         await Assert.That(File.ReadAllText(Path.Combine(phone.Folder, "settings.json"))).DoesNotContain(InventedAzureDevOps.Token);
-    }
-
-    [Test]
-    public async Task A_token_with_every_part_is_said_to_work()
-    {
-        using var phone = await ConnectedAsync(inner => new FailingNetwork(inner)
-        {
-            Answer = r => r.RequestUri!.AbsolutePath.Contains("/_apis/test/", StringComparison.Ordinal)
-                ? new HttpResponseMessage(HttpStatusCode.OK) { RequestMessage = r, Content = new StringContent("""{"count":0,"value":[]}""", Encoding.UTF8, "application/json") }
-                : null,
-        });
-
-        await phone.App.CheckTokenAsync();
-
-        await Assert.That(phone.App.Checking.Title).IsEqualTo("This token works");
-        await Assert.That(phone.App.Checking.CanExtend).IsFalse();
-        await Assert.That(phone.App.Checking.Writes).Count().IsEqualTo(5);
     }
 
     [Test]
@@ -62,7 +46,7 @@ public sealed class TokenCheckPageTests
         app.Navigation.Push(new TokenCheckScreen());
 
         await Assert.That(phone.Invented.Requests.Count).IsEqualTo(before);
-        await Assert.That(app.Checking.Under!).StartsWith("It belongs to Alex Example. Checked ").And.DoesNotContain("now");
+        await Assert.That(app.Checking.Under!).StartsWith("It belongs to Alex Example. Checked ");
         await Assert.That(app.Checking.Reads).IsNotEmpty();
     }
 
@@ -126,6 +110,8 @@ public sealed class TokenCheckPageTests
         var wiki = phone.App.Checking.Reads.Single(r => r.Name == "Wiki");
         await Assert.That(wiki.State).IsEqualTo(PartState.Works);
         await Assert.That(wiki.Detail!).StartsWith("Not known now. This is from ");
+        await Assert.That(phone.App.Checking.Title).IsEqualTo("Not all of it is known");
+        await Assert.That(phone.App.Checking.Row).EndsWith(", not all of it is known");
     }
 
     [Test]
@@ -149,6 +135,105 @@ public sealed class TokenCheckPageTests
 
         await Assert.That(phone.Invented.Requests.Count(r => r.Contains("/_apis/pipelines/approvals", StringComparison.Ordinal))).IsGreaterThan(before);
         await Assert.That(phone.App.Session.MyRuns.Missing).IsNull();
+    }
+
+    [Test]
+    public async Task A_needed_part_that_is_not_in_the_token_is_a_fault()
+    {
+        using var phone = await ConnectedAsync();
+        phone.Invented.Pretends = Pretend.NoCodeScope;
+
+        await phone.App.CheckTokenAsync();
+
+        await Assert.That(phone.App.Checking.Title).IsEqualTo("Something is missing");
+        await Assert.That(phone.App.Checking.Row).EndsWith(", something is missing");
+        await Assert.That(phone.App.Checking.CanExtend).IsTrue();
+    }
+
+    [Test]
+    public async Task A_check_ends_when_another_screen_comes_on_top_of_it()
+    {
+        using var phone = await ConnectedAsync();
+        phone.Invented.Pretends = Pretend.Slow;
+        var session = phone.App.Session;
+
+        var check = phone.App.CheckTokenAsync();
+        phone.App.Navigation.Push(new WorkItemScreen(4101));
+        await check;
+
+        await Assert.That(phone.App.Checking.IsChecking).IsFalse();
+        await Assert.That(phone.App.Settings.AboutToken).IsNull();
+        await Assert.That(phone.App.Session).IsSameReferenceAs(session);
+    }
+
+    [Test]
+    public async Task The_session_is_opened_anew_when_an_open_question_is_closed()
+    {
+        using var phone = await ConnectedAsync();
+        var session = phone.App.Session!;
+        var item = session.WorkItem(4101);
+        await item.OpenAsync();
+        await session.States.TapAsync(session.States.ChoicesOf(item).First(c => c.Move?.AsksFirst == true).Move!);
+        await Assert.That(session.States.Asking).IsNotNull();
+        var found = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        phone.App.Changed += () =>
+        {
+            if (phone.App.Settings.AboutToken?.Check is not null && !phone.App.Checking.IsChecking)
+            {
+                found.TrySetResult();
+            }
+        };
+
+        var check = phone.App.Checking.CheckAsync();
+        await found.Task.WaitAsync(TimeSpan.FromMinutes(1));
+
+        await Assert.That(check.IsCompleted).IsFalse();
+        await Assert.That(phone.App.Session).IsSameReferenceAs(session);
+        phone.App.Back();
+        await check.WaitAsync(TimeSpan.FromMinutes(1));
+
+        await Assert.That(phone.App.Session).IsNotSameReferenceAs(session);
+    }
+
+    [Test]
+    public async Task An_answer_that_does_not_show_the_approval_is_not_noted_as_working()
+    {
+        using var phone = await ConnectedAsync(inner => new FailingNetwork(inner)
+        {
+            Answer = r => r.Method == HttpMethod.Patch
+                ? new HttpResponseMessage(HttpStatusCode.OK) { RequestMessage = r, Content = new StringContent("""{"count":0,"value":[]}""", System.Text.Encoding.UTF8, "application/json") }
+                : null,
+        });
+        var id = Guid.NewGuid();
+
+        var answered = await phone.App.Session!.Send.AnswerApprovalAsync(
+            new AnswerPermission(id, ApprovalStatus.Approved, phone.App.Environment.Time), id, ApprovalStatus.Approved, null, Guid.NewGuid());
+
+        var sent = answered switch
+        {
+            ApprovalSent s => s.Result.Outcome,
+            SendIsBusy => throw new InvalidOperationException("Busy."),
+        };
+        await Assert.That(sent).IsEqualTo(SendOutcome.MayHaveBeenSent);
+        await Assert.That(phone.App.Settings.AboutToken).IsNull();
+    }
+
+    [Test]
+    public async Task A_refusal_of_what_is_read_before_a_write_is_not_noted()
+    {
+        var isRefusing = false;
+        using var phone = await ConnectedAsync(inner => new FailingNetwork(inner)
+        {
+            Answer = r => isRefusing && r.RequestUri!.AbsolutePath.EndsWith("/_apis/wit/workitemsbatch", StringComparison.OrdinalIgnoreCase)
+                ? new HttpResponseMessage(HttpStatusCode.Forbidden) { RequestMessage = r } : null,
+        });
+        isRefusing = true;
+
+        var answer = await phone.App.Session!.Send.ChangeStateAsync(4101, 1, "Active");
+
+        await Assert.That(answer!.Result.Outcome).IsEqualTo(SendOutcome.Refused);
+        await Assert.That(phone.Invented.Requests.Where(r => r.StartsWith("PATCH", StringComparison.Ordinal))).IsEmpty();
+        await Assert.That(phone.App.Settings.AboutToken).IsNull();
     }
 
     [Test]
@@ -186,6 +271,7 @@ public sealed class TokenCheckPageTests
         await Assert.That(writes.Single(w => w.Name == "Comment on work items").State).IsEqualTo(WriteState.Worked);
         await Assert.That(writes.Single(w => w.Name == "Comment on work items").Under).StartsWith("Worked ");
         await Assert.That(writes.Single(w => w.Name == "Change the state of a work item").State).IsEqualTo(WriteState.Refused);
+        await Assert.That(writes.Single(w => w.Name == "Change the state of a work item").Under).StartsWith("Refused ").And.EndsWith(", for one item");
         await Assert.That(writes.Single(w => w.Name == "Comment on pull requests").Under).IsEqualTo("Not tried with this token");
         await Assert.That(File.ReadAllText(Path.Combine(phone.Folder, "settings.json"))).DoesNotContain("invented comment");
     }
@@ -238,7 +324,7 @@ public sealed class TokenCheckPageTests
     /// <summary>A new write needs a name on the screen.</summary>
     [Test]
     public async Task Every_write_has_a_name() =>
-        await Assert.That(TokenCheckPage.WriteCalls).IsEquivalentTo(PhoneWrites.All.Select(w => w.Request.Client));
+        await Assert.That(TokenCheckPage.WriteLines).IsEquivalentTo(PhoneWrites.All.Select(w => w.Request.For));
 
     private static async Task<InventedApp> ConnectedAsync(Func<HttpMessageHandler, HttpMessageHandler>? network = null)
     {

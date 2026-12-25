@@ -35,21 +35,19 @@ public sealed class TokenCheckPage
     private const string NamesPart = "Names of mentioned people";
     private const string ProjectsPart = "Projects and teams";
 
-    // Every write the phone sends, by its line in PhoneWrites, in the order shown. PhoneWritesTests' lines all have one here.
-    private static readonly (string Call, string Name)[] _writes =
+    // Every write the phone sends, by its line in PhoneWrites (what it is for), in the order shown, and what one refusal is about.
+    private static readonly (string Line, string Name, string One)[] _writes =
     [
-        ("WorkItemsClient.AddCommentAsync", "Comment on work items"),
-        ("WorkItemsClient.UploadAttachmentAsync", "Add images to comments"),
-        ("GitClient.CreateThreadAsync", "Comment on pull requests"),
-        ("WorkItemsClient.UpdateAsync", "Change the state of a work item"),
-        ("ApprovalsClient.UpdateAsync", "Approve or reject deployments"),
+        ("a comment on a work item", "Comment on work items", "work item"),
+        ("an image for a comment on a work item", "Add images to comments", "work item"),
+        ("a comment on a pull request itself", "Comment on pull requests", "pull request"),
+        ("a work item's state, and nothing else of it", "Change the state of a work item", "item"),
+        ("the answer to one approval that waits for the person", "Approve or reject deployments", "deployment"),
     ];
 
     private readonly PhoneApp _app;
     private CancellationTokenSource? _running;
 
-    // The result that is shown was found while this screen was open.
-    private bool _isNow;
     private CheckBanner? _failed;
 
     internal TokenCheckPage(PhoneApp app) => _app = app;
@@ -67,12 +65,30 @@ public sealed class TokenCheckPage
     /// <summary>The result is from a check before this one, which could not tell anything.</summary>
     public bool IsLastCheck => _failed is { IsRefusal: false } && Kept is not null;
 
+#pragma warning disable CS8524 // A number without a name is none.
     /// <summary>The heading over the result; null when there is none to show.</summary>
     public string? Title => Kept is not { } kept || IsRefused ? null
         : IsLastCheck ? "The last check"
-        : kept.Parts.Any(p => p.State is PartState.Missing or PartState.Without) ? "Something is missing"
-        : kept.Parts.Any(p => p.State == PartState.Unknown) ? "Not all of it is known"
-        : "This token works";
+        : VerdictOf(kept) switch
+        {
+            Verdict.Missing => "Something is missing",
+            Verdict.NotAllKnown => "Not all of it is known",
+            Verdict.Works => "This token works",
+        };
+#pragma warning restore CS8524
+
+    private enum Verdict
+    {
+        Works,
+        Missing,
+        NotAllKnown,
+    }
+
+    // A part that is only optional and not in the token is no fault. One kept from an earlier check was not learned by this one.
+    private static Verdict VerdictOf(KeptCheck kept) =>
+        kept.Parts.Any(p => p.State == PartState.Missing) ? Verdict.Missing
+        : kept.Parts.Any(p => p.State == PartState.Unknown || p.At != kept.At) ? Verdict.NotAllKnown
+        : Verdict.Works;
 
     /// <summary>The line under the heading, or in place of a result.</summary>
     public string? Under
@@ -95,7 +111,7 @@ public sealed class TokenCheckPage
                 return kept.IsRefused ? $"{at}. Azure DevOps did not accept the token then." : at;
             }
 
-            var when = IsChecking ? "Checking again." : _isNow ? "Checked now." : $"Checked {at}.";
+            var when = IsChecking ? "Checking again." : $"Checked {at}.";
             return kept.UserName is { } person ? $"It belongs to {person}. {when}" : when;
         }
     }
@@ -105,13 +121,20 @@ public sealed class TokenCheckPage
     /// <summary>The writes, under a result of its own: not under one that only says when the last check was.</summary>
     public IReadOnlyList<WriteLine> Writes => Title is null || IsLastCheck ? [] : [.. _writes.Select(Written)];
 
-    /// <summary>Something is missing that can be ticked on the same token.</summary>
-    public bool CanExtend => Title == "Something is missing" && !IsChecking;
+    /// <summary>Something is not in the token, needed or not, that can be ticked on the same one.</summary>
+    public bool CanExtend => !IsChecking && Title is not null && !IsLastCheck && Kept!.Parts.Any(p => p.State is PartState.Missing or PartState.Without);
 
+#pragma warning disable CS8524 // A number without a name is none.
     /// <summary>The line of the row in Settings.</summary>
     public string Row => Kept is not { } kept ? "Not checked yet"
         : kept.IsRefused ? $"Not accepted. Checked {Trouble.Clock(kept.At, _app.Environment.Time)}"
-        : $"Checked {Trouble.Clock(kept.At, _app.Environment.Time)}";
+        : $"Checked {Trouble.Clock(kept.At, _app.Environment.Time)}, " + VerdictOf(kept) switch
+        {
+            Verdict.Missing => "something is missing",
+            Verdict.NotAllKnown => "not all of it is known",
+            Verdict.Works => "all it needs works",
+        };
+#pragma warning restore CS8524
 
     private static CheckBanner Refusal => new(
         "Azure DevOps does not accept this token", "It has expired, or it was revoked. What is on the phone is still there to read.", IsRefusal: true);
@@ -204,24 +227,30 @@ public sealed class TokenCheckPage
     /// <summary>Stops a check that is under way, and forgets what this visit said: the screen is left, or the token is another.</summary>
     internal void Leave()
     {
-        _running?.Cancel();
-        (_running, _failed, _isNow) = (null, null, false);
+        Stop();
+        _failed = null;
     }
 
-    /// <summary>The screen is not on the stack any more.</summary>
+    /// <summary>A check runs only while its screen is on top: under another one, a new session would end what is asked there.</summary>
     internal void FollowStack()
     {
         if (!_app.Navigation.Stack.Any(s => s is TokenCheckScreen))
         {
             Leave();
         }
+        else if (_app.Navigation.Top is not TokenCheckScreen)
+        {
+            Stop();
+        }
     }
 
-    private void Keep(KeptCheck check)
+    private void Stop()
     {
-        _isNow = true;
-        _app.Set(s => s with { AboutToken = (s.AboutToken ?? new()) with { Check = check } });
+        _running?.Cancel();
+        _running = null;
     }
+
+    private void Keep(KeptCheck check) => _app.Set(s => s with { AboutToken = (s.AboutToken ?? new()) with { Check = check } });
 
     // What this check could not tell keeps what an earlier one found.
     private KeptCheck Result(TokenReport report, DateTimeOffset at)
@@ -254,16 +283,16 @@ public sealed class TokenCheckPage
         ? part.Detail
         : string.Join(' ', new[] { part.Detail, $"Not known now. This is from {Trouble.Clock(part.At, _app.Environment.Time)}." }.OfType<string>());
 
-    private WriteLine Written((string Call, string Name) write)
+    private WriteLine Written((string Line, string Name, string One) write)
     {
-        var last = _app.Settings.AboutToken?.Writes.FirstOrDefault(w => w.Call == write.Call);
+        var last = _app.Settings.AboutToken?.Writes.FirstOrDefault(w => w.Line == write.Line);
         if (last is null)
         {
             return new(write.Name, WriteState.NotTried, "Not tried with this token");
         }
 
         var day = TimeZoneInfo.ConvertTime(last.At, _app.Environment.Time.LocalTimeZone).ToString("d MMM", System.Globalization.CultureInfo.InvariantCulture);
-        return last.Worked ? new(write.Name, WriteState.Worked, $"Worked {day}") : new(write.Name, WriteState.Refused, $"Refused {day}");
+        return last.Worked ? new(write.Name, WriteState.Worked, $"Worked {day}") : new(write.Name, WriteState.Refused, $"Refused {day}, for one {write.One}");
     }
 
     private static CheckBanner NotChecked(Trouble trouble, string organisation) => trouble.Kind switch
@@ -275,13 +304,10 @@ public sealed class TokenCheckPage
         _ => new("The token was not checked", $"{trouble.Text} It stays on the phone.", IsRefusal: false),
     };
 
-    /// <summary>Which write a request is, or null.</summary>
-    internal static string? CallOf(string method, string path) => PhoneWrites.All.FirstOrDefault(w => w.Request.Matches(method, path))?.Request.Client;
-
-    internal static IEnumerable<string> WriteCalls => _writes.Select(w => w.Call);
+    internal static IEnumerable<string> WriteLines => _writes.Select(w => w.Line);
 
     /// <summary>A write went through, or was refused. Any other end says nothing about the token.</summary>
-    internal void Note(string call, SendOutcome outcome)
+    internal void Note(PhoneWrite write, SendOutcome outcome)
     {
 #pragma warning disable CS8524 // A number without a name is none.
         bool? worked = outcome switch
@@ -293,10 +319,10 @@ public sealed class TokenCheckPage
 #pragma warning restore CS8524
         if (worked is { } took)
         {
-            var write = new KeptWrite(call, _app.Environment.Time.GetUtcNow(), took);
+            var kept = new KeptWrite(write.Request.For, _app.Environment.Time.GetUtcNow(), took);
             _app.Set(s => s with
             {
-                AboutToken = (s.AboutToken ?? new()) with { Writes = [.. (s.AboutToken?.Writes ?? []).Where(w => w.Call != call), write] },
+                AboutToken = (s.AboutToken ?? new()) with { Writes = [.. (s.AboutToken?.Writes ?? []).Where(w => w.Line != kept.Line), kept] },
             });
         }
     }

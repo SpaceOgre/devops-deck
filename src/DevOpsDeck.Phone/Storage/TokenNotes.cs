@@ -17,10 +17,10 @@ public sealed record KeptPart(string Name, PartState State, DateTimeOffset At, s
 public sealed record KeptCheck(DateTimeOffset At, string? UserName, bool IsRefused, IReadOnlyList<KeptPart> Parts);
 
 /// <summary>The last time a write of one kind went through or was refused.</summary>
-/// <param name="Call">Which write: <see cref="Requests.PhoneRequest.Client"/> of its line. Never what was sent.</param>
+/// <param name="Line">Which write: <see cref="Requests.PhoneRequest.For"/> of its line, as two lines can share a client's method. Never what was sent.</param>
 /// <param name="At">When.</param>
 /// <param name="Worked">Azure DevOps took it; false: it refused it.</param>
-public sealed record KeptWrite(string Call, DateTimeOffset At, bool Worked);
+public sealed record KeptWrite(string Line, DateTimeOffset At, bool Worked);
 
 /// <summary>What is known about the token on the phone. It goes with the token: a new one has none of it.</summary>
 public sealed record TokenNotes
