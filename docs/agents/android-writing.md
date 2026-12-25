@@ -1,7 +1,7 @@
 # Writing on the phone
 
-What may leave the phone app, and how it sends the nine things it writes: a comment on a work item and an image for it, a comment on a pull
-request itself, a change of an own comment on either, the state of a work item, one long text of it, the answer to an approval that waits for me, and, when the person turned it on, a vote on a pull request. Read [android.md](android.md) first. The desktop's way is [actions.md](actions.md): its pipeline is not on the phone, and
+What may leave the phone app, and how it sends the eleven things it writes: a comment on a work item and an image for it, a comment on a pull
+request itself, a change of an own comment on either, the state of a work item, one long text of it, the answer to an approval that waits for me, and, when the person turned it on, a vote on a pull request, and setting or cancelling its auto-complete. Read [android.md](android.md) first. The desktop's way is [actions.md](actions.md): its pipeline is not on the phone, and
 this step takes its place there.
 
 ## What leaves the phone
@@ -17,15 +17,15 @@ Three locks, each enough alone:
    `DevOpsDeck.Core` name, of every type in it, and compares: a new call without a line fails, and so does any line that is
    not a GET, or not a POST in `PhoneRequests.PostsThatRead` (WIQL, the two batch reads, the searches for work items and for code, and a version's
    commits and the work items linked to them: their question does not fit in an address). Its `_notRequests` are the methods that send nothing.
-   **`PhoneWrites.All` is the list of writes**, apart: nine lines, each with its method, path, whole query, form and what its body may
-   say. The same tests fail for a tenth line, for a write that is called and has no line, and for a write or its permit
+   **`PhoneWrites.All` is the list of writes**, apart: eleven lines, each with its method, path, whole query, form and what its body may
+   say. The same tests fail for a twelfth line, for a write that is called and has no line, and for a write or its permit
    named anywhere but in `SendStep`.
 3. **Nothing else leaves the phone.** `RequestGuard` is the outermost part of the only `HttpClient`. A request that is
    not in the list of reads, by host, method and path, or that has a header naming another method, is refused before it is sent. On
    the search host only the listed searches of the connected project pass, with the desktop's own check (`IsSearch`).
    **A write passes only when both hold**: it is one of `PhoneWrites.All`, in the connected project, with exactly that query and
    a body that says that and nothing more (a file, a line or an answer to a comment is another property, so refused; a change of an item is the test of `/rev`
-   and `/fields/System.State`, those two and in that order, so no other field and none without the test; a change of a long text is that test, one of the four fields with words, and `Markdown` for the same field, those three; an answer is an array with one approval, `approved` or `rejected`, and a comment or none, so never two approvals, another state or `reassignTo`; a vote is `vote` alone, one of the five numbers; a change of a comment is its text alone, by the id of the comment; an image is [the one body that is not JSON](#images)); and
+   and `/fields/System.State`, those two and in that order, so no other field and none without the test; a change of a long text is that test, one of the four fields with words, and `Markdown` for the same field, those three; an answer is an array with one approval, `approved` or `rejected`, and a comment or none, so never two approvals, another state or `reassignTo`; a vote is `vote` alone, one of the five numbers; [auto-complete](#auto-complete) is one of two bodies; a change of a comment is its text alone, by the id of the comment; an image is [the one body that is not JSON](#images)); and
    `SendStep` has just allowed exactly this method, address and body (`WritePermit`). A permit is for one try: any write that is
    tried uses it up, also a refused one; a GET is none, and takes nothing from it. A client that only checks a token has no permit at all.
    The address of a change of an item has no project, as Azure DevOps wants it: the client reads which one the item is in first (`WorkItemsClient.UpdateAsync`), and sends nothing to another's. A state and a long text have the same address: the query tells them apart, and each body takes its own fields only.
@@ -47,11 +47,11 @@ there yet needs a decision in review ([Safety rules](../../AGENTS.md#safety-rule
 
 `SendStep` (`DevOpsDeck.Phone/Writing`) is the one place that sends a write.
 
-- **Only a tap sends.** `CommentPage.SendAsync`, `StateChanges.TapAsync`, `StateChanges.ConfirmAsync`, `ApprovalAnswers.ConfirmAsync`, `PullRequestVotes.TapAsync` and `PullRequestVotes.ConfirmAsync` are called by the screens and by nothing in `DevOpsDeck.Phone`
-  (`AndroidProjectTests` names the eight lines that do): not by opening, coming back, a link, a timer or a start (`PhoneRequestsTests`).
+- **Only a tap sends.** `CommentPage.SendAsync`, `StateChanges.TapAsync`, `StateChanges.ConfirmAsync`, `ApprovalAnswers.ConfirmAsync`, `PullRequestVotes.TapAsync`, `PullRequestAutoComplete.TapAsync` and the `ConfirmAsync` of both are called by the screens and by nothing in `DevOpsDeck.Phone`
+  (`AndroidProjectTests` names the lines that do): not by opening, coming back, a link, a timer or a start (`PhoneRequestsTests`).
 - **One at a time**, in the whole app. A second tap does nothing.
 - **Never twice by itself.** Its transport has no retries, not even the client's own after a 429, and nothing is queued.
-- **What an answer means** is `AdoApiException.WriteMayHaveArrived`, the desktop's one place for it. For a comment ([for a state](#the-state-of-a-work-item), [for an answer](#an-answer-to-an-approval), [for a vote](#a-vote-on-a-pull-request)):
+- **What an answer means** is `AdoApiException.WriteMayHaveArrived`, the desktop's one place for it. For a comment ([for a state](#the-state-of-a-work-item), [for an answer](#an-answer-to-an-approval), [for a vote](#a-vote-on-a-pull-request), [for auto-complete](#auto-complete)):
 
 | Answer | Said | Then |
 |---|---|---|
@@ -146,7 +146,7 @@ second version of one here. One for others stays in the browser, as does everyth
 ## A vote on a pull request
 
 Only while **Vote and merge** is on in Settings (`PhoneSettings.VoteAndMerge`): off at first, and off again after Disconnect and for another organisation, person or
-project; another team or a new token keeps it. Off, there is no button and no other request, and **the send step gives no permit** (`SendStep.MayVote`, asked right before each vote and
+project; another team or a new token keeps it. Off, there is no button and no other request, and **the send step gives no permit** (`SendStep.MayVote`, asked right before each vote and each change of auto-complete, and
 true only for the session of now), whatever the screens show. It is a switch because the permission lets whoever has the token push code.
 
 When a vote can be given, what it does and whether it counts are the desktop's rules in Core (`VoteRules`, `ApprovalCount`; [Votes and policies](pull-requests.md#whether-my-approval-counts)). What is the phone's own (`PullRequestVotes`):
@@ -154,7 +154,7 @@ When a vote can be given, what it does and whether it counts are the desktop's r
 - **Every vote is asked about first** (`VoteQuestion`, `VoteAskSheet`), and only what is asked can be confirmed. Closing the sheet withdraws it. Before the question of an approval the pull request
   and its policies are read, and who pushed when a policy asks that: 2 or 3 requests. Another vote is asked about at once. After the yes: the pull request, the vote, then the 4 reads of the page.
 - **What was shown is what is voted on.** The pull request is read again after the yes. Another commit, a draft, closed, another vote of mine, another target branch, or auto-complete that the question did not
-  tell of: nothing is sent, and `VoteStoppedSheet` says what is new. The commit is that of the files where they are shown (`PullRequestPage.ShownCommit`), by their own
+  tell of: nothing is sent, and `StoppedWriteSheet` says what is new. The commit is that of the files where they are shown (`PullRequestPage.ShownCommit`), by their own
   iteration, as the rest can be read again without them. One whose commit Azure DevOps does not say gets no vote.
   **What stays open**: Azure DevOps takes no version with a vote, so a push between that read and the vote is not seen, and the vote then stands on code that nobody was shown. The app does not claim otherwise.
 - **Who it is**: an approval while auto-complete is on can merge the pull request, whoever set it. Then Android's own question comes first, as for [an answer](#an-answer-to-an-approval): without a screen lock there is no such
@@ -165,7 +165,7 @@ When a vote can be given, what it does and whether it counts are the desktop's r
 - **Sent means that the answer has it**: my id, and the vote that was sent.
 - **Stored before it is sent** (`UnsureChanges`): the pull request and the vote, as [a state](#the-state-of-a-work-item) is. So one without an answer is still known as that with a new token, in the next session and after a
   restart, until the pull request is read. A new token ends the wait for an answer that is out.
-- One vote at a time. A page that is left while its vote is out is kept until it has ended. One that was confirmed and does not go any more (another token or project, Disconnect) is said to be not sent; Disconnect
+- One vote at a time, and none beside [auto-complete](#auto-complete). A page that is left while its vote is out is kept until it has ended. One that was confirmed and does not go any more (another token or project, Disconnect) is said to be not sent; Disconnect
   says of one that is out that nobody heard of it.
 - **How it ended cannot be changed by who hears of it**: what listens to `SendStep.Ended` writes to the phone, which can be full, and may fail. That holds for every write.
 
@@ -176,6 +176,27 @@ When a vote can be given, what it does and whether it counts are the desktop's r
 | 403; 401 or a sign-in page while the token still reads | The sheet that names Code: Read & write (`WriteRefusedSheet`) | Why, on the page |
 | 429, no connection to send on, a refused token | Why, on the page | |
 | The connection broke, a time-out, a 5xx, another redirect, a success without my vote | It may have been sent | It is read. Until a read that began after it has ended there is no button; when that does not show the vote, it says that it may yet arrive |
+
+## Auto-complete
+
+Under the same switch, with the same rules as [a vote](#a-vote-on-a-pull-request): what both do is written once (`PullRequestWrite`, `PullRequestTurn`, `PullRequestSheets`). When it can be set, what it
+merges with and the words are the desktop's, in Core (`AutoCompleteRules`; [Drafts, auto-complete and the merge](pull-requests.md#drafts-auto-complete-and-the-merge)). What is the phone's own (`PullRequestAutoComplete`):
+
+- **Set on my own pull requests only**, and never on one whose options tell Azure DevOps to pass over its policies (the desktop leaves that out of what it sends; the phone says so and sends nothing). **Cancelled wherever the desktop allows it.**
+- **The body is one of two, and nothing else** (`PhoneWrites`): `autoCompleteSetBy` with a person and `completionOptions` that name a merge strategy, or `autoCompleteSetBy` with the empty GUID, alone. The options are the ones the desktop
+  sends (`mergeStrategy`, `deleteSourceBranch`, `transitionWorkItems`, `mergeCommitMessage`, `squashMerge`, `autoCompleteIgnoreConfigIds`). Any other field is refused, beside them and inside the options: `status`, which would
+  complete it, `targetRefName`, `title`, `description`, `isDraft`, `bypassPolicy`, `bypassReason`.
+- **Setting asks who it is, always**: it merges the pull request sooner or later. Without a screen lock it is not set in the app. Cancelling merges nothing: it asks, and not who it is.
+- **The question** (`AutoCompleteQuestion`) says how it is merged, what becomes of the branch and the linked work items, and what it waits for. That it merges **at once** is said only when that is certain
+  (`AutoCompleteWait.AtOnce`): it merges cleanly, no vote or required reviewer holds it, and every policy in force has passed, optional ones too unless its options leave them out. When that is not known, or only a required reviewer whom no policy asks for has not voted, it says that it can.
+- **The merge strategy** is the desktop's choice (`AutoCompleteRules.Strategy`): the pull request's own, the only one that the branch allows, or the team profile's. Else it is asked (`AutoCompleteWay`), only those that are allowed, and until then nothing can be sent. The branch and the work items go as the pull request has them, else as `AutoCompleteDefaults` says, and the question says which.
+- **What was shown is what is sent.** Both are read again after the yes. Another commit, target branch, draft, closed, set meanwhile, other options, another set of allowed strategies, or nothing left to wait for when the question did not say that it can merge:
+  nothing is sent. A cancel stops when it is closed, not set any more or set by somebody else, and not for new code: whoever wants to stop a merge must not be held up by that. The moment between the read and the write stays, as for a vote.
+- **Sent means that the answer has it**: set by me with that strategy, or completed; for a cancel, set by nobody.
+- **One at a time, votes and auto-complete together** (`PullRequestTurn`), as a vote can merge what has auto-complete. While it is not known whether one arrived, the other is off too on that pull request. Each is stored as its own kind (`ChangeFor`).
+- **A merge queue** is named only when the team profile says that auto-complete joins it, with the desktop's words (`MergeQueueNote`).
+
+**Requests.** Setting: 2 before the question (the pull request, its policies), the same 2 after the yes, the write. Cancelling: none before it, or 1 with such a queue (its place), then 1 and the write. Then the 4 reads of the page. The answers are those of the vote's table.
 
 ## The screen
 
@@ -306,8 +327,8 @@ take at most 50 MB.
 ## The permissions
 
 **Work Items: Read & write** (for a comment, its images and its change, for a state and for a long text), **Pull Request Threads: Read & write** and **Pipeline Resources: Use** (for an answer to an approval) (`WriteScopes`), all optional: without them everything else works.
-**Code: Read & write**, which lets the token push, is named only while [Vote and merge](#a-vote-on-a-pull-request) is on, with a warning, and is used for the vote alone. Never Build: Read & execute, which would let it start any pipeline. The token step and Settings name them. The app cannot see whether a
+**Code: Read & write**, which lets the token push, is named only while [Vote and merge](#a-vote-on-a-pull-request) is on, with a warning, and is used for the vote and auto-complete alone. Never Build: Read & execute, which would let it start any pipeline. The token step and Settings name them. The app cannot see whether a
 token has them and never says so; it learns it when a write is refused, and forgets it again.
 
 **What it rests on.** Documented (REST 7.1 and 7.2, read 2026-12-24): `vso.work_write` for a comment on a work item, an image for it, its state and its fields, `vso.threads_full` for a new
-thread, `vso.code_write` for a vote. For an approval two scopes are named, and not whether one is enough ([quirks.md](quirks.md)). **Never tried on a real Azure DevOps**, nor with a token that has only these. That includes what Azure DevOps answers when the test of `/rev` fails ([quirks.md](quirks.md)).
+thread, `vso.code_write` for a vote and for auto-complete. For an approval two scopes are named, and not whether one is enough ([quirks.md](quirks.md)). **Never tried on a real Azure DevOps**, nor with a token that has only these. That includes what Azure DevOps answers when the test of `/rev` fails ([quirks.md](quirks.md)).

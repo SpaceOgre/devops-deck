@@ -109,7 +109,7 @@ public sealed record CommentScreen(CommentOn On, int Id, OwnComment? Edit = null
 public sealed record OwnComment(int Id, int Thread = 0);
 
 /// <summary>Azure DevOps refused a write: what the token needs for one.</summary>
-/// <param name="IsVote">It was a vote.</param>
+/// <param name="IsVote">It was a vote, or a change of auto-complete: what needs Vote and merge.</param>
 public sealed record WriteRefusedSheet(bool IsVote = false) : Screen
 {
     public override bool IsSheet => true;
@@ -165,8 +165,14 @@ public sealed record VoteAskSheet(Writing.VoteQuestion Question) : Screen
     public override bool IsSheet => true;
 }
 
-/// <summary>A vote that was not sent, as the pull request is not as it was shown. Never saved.</summary>
-public sealed record VoteStoppedSheet(Writing.VoteStop Stop) : Screen
+/// <summary>The question before auto-complete is set or cancelled, as <see cref="VoteAskSheet"/> is for a vote. Never saved.</summary>
+public sealed record AutoCompleteAskSheet(Writing.AutoCompleteQuestion Question) : Screen
+{
+    public override bool IsSheet => true;
+}
+
+/// <summary>A vote or a change of auto-complete that was not sent, as the pull request is not as it was shown. Never saved.</summary>
+public sealed record StoppedWriteSheet(Writing.StoppedWrite Stop) : Screen
 {
     public override bool IsSheet => true;
 }
@@ -486,7 +492,7 @@ public sealed class Navigation
     }
 
     /// <summary>The stack as text for Android's saved state. A repository's or a wiki's name is not in it, so a link that waits for its id is not, nor is a change of a state that was begun, nor a diagram, which is its text.</summary>
-    public string Save() => JsonSerializer.Serialize([.. _stack.Where(s => s is not (CodeLinkScreen or WikiLinkScreen or StateSheet or StateAskSheet or ApprovalAskSheet or ApprovalRefusedSheet or VoteSheet or VoteAskSheet or VoteStoppedSheet or DiagramScreen))], NavigationJsonContext.Default.ListScreen);
+    public string Save() => JsonSerializer.Serialize([.. _stack.Where(s => s is not (CodeLinkScreen or WikiLinkScreen or StateSheet or StateAskSheet or ApprovalAskSheet or ApprovalRefusedSheet or VoteSheet or VoteAskSheet or AutoCompleteAskSheet or StoppedWriteSheet or DiagramScreen))], NavigationJsonContext.Default.ListScreen);
 
     /// <summary>Shows a saved stack again; a text it cannot read leaves things as they are.</summary>
     public void Restore(string? saved)

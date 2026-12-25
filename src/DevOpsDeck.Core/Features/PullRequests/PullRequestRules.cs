@@ -203,6 +203,18 @@ public static class PullRequestRules
         return kind + paths + who + WhoDoesNotCount(configuration.Settings);
     }
 
+    /// <summary>What one policy that is not met is called where it is said what a merge waits for; null when it has no name to say.</summary>
+    internal static string? OpenPolicyName(PolicyEvaluationRecord evaluation, IReadOnlyList<IdentityRefWithVote> reviewers) => evaluation.Configuration switch
+    {
+        { Type.Id: var type } when type == PolicyTypes.MinimumReviewers || type == PolicyTypes.RequiredReviewers => ReviewerPolicyName(evaluation, reviewers),
+        { Type.Id: var type } when type == PolicyTypes.CommentRequirements => "The comments to be resolved",
+
+        // Which way it is merged is asked before.
+        { Type.Id: var type } when type == PolicyTypes.MergeStrategy => null,
+        { } => Checks([evaluation], [], null) is [{ Name: var name }] ? name : null,
+        null => null,
+    };
+
     // Whose approval a reviewer policy does not count, as far as it says so.
     private static string? WhoDoesNotCount(PolicySettings? settings) => settings switch
     {

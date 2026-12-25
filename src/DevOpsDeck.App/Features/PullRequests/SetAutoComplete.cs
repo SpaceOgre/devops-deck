@@ -1,4 +1,3 @@
-using System.Globalization;
 using DevOpsDeck.App.Shared.Actions;
 using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Settings;
@@ -18,44 +17,15 @@ namespace DevOpsDeck.App.Features.PullRequests;
 /// </summary>
 public static class SetAutoComplete
 {
-    /// <summary>Not on a draft, and not when it is already set.</summary>
-    public static ActionAvailability Check(PullRequestSnapshot pr)
-    {
-        ArgumentNullException.ThrowIfNull(pr);
-        if (PullRequestRules.Closed(pr) is { } closed)
-        {
-            return closed;
-        }
+    /// <summary>Whether it can be set (<see cref="AutoCompleteRules.CheckSet"/>).</summary>
+    public static ActionAvailability Check(PullRequestSnapshot pr) => AutoCompleteRules.CheckSet(pr);
 
-        if (pr.IsDraft)
-        {
-            return ActionAvailability.Unavailable("A draft cannot auto-complete; publish it first.");
-        }
+    /// <inheritdoc cref="AutoCompleteRules.Strategy"/>
+    public static MergeStrategyChoice? Strategy(PullRequestSnapshot pr, PullRequestMergeStrategy? profileDefault) => AutoCompleteRules.Strategy(pr, profileDefault);
 
-        return pr.AutoCompleteSetBy is { } setBy
-            ? ActionAvailability.Unavailable($"Auto-complete is already set by {setBy}.")
-            : ActionAvailability.Available;
-    }
-
-    /// <summary>The merge strategy to send and why, or null when nothing decides it and the dialog asks (<see cref="MergeStrategyRules.Decided"/>).</summary>
-    public static MergeStrategyChoice? Strategy(PullRequestSnapshot pr, PullRequestMergeStrategy? profileDefault)
-    {
-        ArgumentNullException.ThrowIfNull(pr);
-        return MergeStrategyRules.Decided(MergeStrategyRules.Own(pr.Completion, pr.MergePolicy), pr.MergePolicy, profileDefault);
-    }
-
-    /// <summary>
-    /// The completion options to send: the pull request's own, else the user's <paramref name="defaults"/>, always
-    /// with <paramref name="strategy"/>.
-    /// </summary>
-    public static GitPullRequestCompletionOptions Options(PullRequestSnapshot pr, PullRequestMergeStrategy strategy, AutoCompleteDefaults defaults)
-    {
-        ArgumentNullException.ThrowIfNull(pr);
-        ArgumentNullException.ThrowIfNull(defaults);
-        return pr.Completion is { } current
-            ? current.ToOptions() with { MergeStrategy = strategy }
-            : new GitPullRequestCompletionOptions(strategy, defaults.DeleteSourceBranch, defaults.TransitionWorkItems);
-    }
+    /// <inheritdoc cref="AutoCompleteRules.Options"/>
+    public static GitPullRequestCompletionOptions Options(PullRequestSnapshot pr, PullRequestMergeStrategy strategy, AutoCompleteDefaults defaults) =>
+        AutoCompleteRules.Options(pr, strategy, defaults);
 
     /// <summary>
     /// What happens to the source branch and the linked work items, in words, for the confirm dialog, with where those
@@ -64,37 +34,12 @@ public static class SetAutoComplete
     public static string AfterMerge(PullRequestSnapshot pr, GitPullRequestCompletionOptions options)
     {
         ArgumentNullException.ThrowIfNull(pr);
-        ArgumentNullException.ThrowIfNull(options);
-        var branch = options.DeleteSourceBranch == true ? $"{pr.SourceBranch} is deleted" : $"{pr.SourceBranch} is kept";
-        var workItems = options.TransitionWorkItems == true
-            ? "linked work items move on to their next state (such as Resolved or Closed)"
-            : "linked work items are left as they are";
         var source = pr.Completion is null ? "your defaults in Settings" : "the pull request's own options";
-        return $"Then {branch} and {workItems} ({source}).";
+        return $"Then {AutoCompleteRules.BranchAfter(pr, options)} and {AutoCompleteRules.WorkItemsAfter(options)} ({source}).";
     }
 
-    /// <summary>
-    /// What is sent again from the pull request's own options and is no choice of this dialog: its merge commit message
-    /// and the checks auto-complete was told not to wait for; empty when it has neither.
-    /// </summary>
-    public static string Kept(GitPullRequestCompletionOptions options)
-    {
-        ArgumentNullException.ThrowIfNull(options);
-        var kept = string.Empty;
-        if (options.AutoCompleteIgnoreConfigIds is { Count: > 0 } ignored)
-        {
-            var checks = ignored.Count == 1 ? "1 optional check" : $"{ignored.Count.ToString(CultureInfo.InvariantCulture)} optional checks";
-            kept += $" As before, it does not wait for {checks}.";
-        }
-
-        if (options.MergeCommitMessage?.Trim() is { Length: > 0 } message)
-        {
-            var line = message.ReplaceLineEndings(" ");
-            kept += $" The merge commit message stays: \"{(line.Length > 200 ? string.Concat(line.AsSpan(0, 199), "…") : line)}\"";
-        }
-
-        return kept;
-    }
+    /// <summary>What is sent again from the pull request's own options (<see cref="AutoCompleteRules.Kept"/>), after a sentence.</summary>
+    public static string Kept(GitPullRequestCompletionOptions options) => string.Concat(AutoCompleteRules.Kept(options).Select(k => $" {k}"));
 
     /// <param name="defaults">The user's auto-complete options from Settings, used when the pull request has none.</param>
     public static ActionRequest Create(ActiveConnection connection, PullRequestSnapshot pr, Guid me, AutoCompleteDefaults defaults, Action? refresh)
@@ -128,7 +73,7 @@ public static class SetAutoComplete
     internal static string SubjectOf(PullRequestSnapshot pr) => $"{pr.Repository} · {pr.SourceBranch} → {pr.TargetBranch}";
 
     internal static string Done(PullRequestSnapshot pr, PullRequestMergeStrategy strategy) =>
-        $"Auto-complete set on !{pr.Id} ({MergeStrategyRules.Describe(strategy).ToLowerInvariant()}).";
+        AutoCompleteRules.DoneSet(pr.Id, strategy);
 
     internal static WriteRequest Request(ActiveConnection connection, PullRequestSnapshot pr, Guid me, GitPullRequestCompletionOptions options) =>
         WriteRequest.Json(
@@ -140,8 +85,8 @@ public static class SetAutoComplete
 
     private static string Consequence(ActiveConnection connection, PullRequestSnapshot pr, AutoCompleteDefaults defaults, string strategy)
     {
-        var options = pr.Completion?.ToOptions() ?? new GitPullRequestCompletionOptions(null, defaults.DeleteSourceBranch, defaults.TransitionWorkItems);
+        var options = AutoCompleteRules.OptionsOf(pr, defaults);
         return $"Azure DevOps completes the pull request as you once every required policy and review passes. {AfterMerge(pr, options)}"
-            + $"{strategy}{Kept(options)}{MergeQueueNote.OnSet(connection, pr)}";
+            + $"{strategy}{Kept(options)}{MergeQueueNote.OnSet(connection.Profile.MergeQueue, pr)}";
     }
 }

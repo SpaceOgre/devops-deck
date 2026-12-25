@@ -59,9 +59,11 @@ public sealed class PhoneRequestsTests
         "AttachmentAddress.OfWorkItem",
         "Build.GetTemplateParameter",
         "BuildClient.DefinitionsText",
+        "GitClient.AutoCompleteBody",
         "GitClient.CommentPath",
         "GitClient.CommentUpdateBody",
         "GitClient.IsObjectId",
+        "GitClient.PullRequestPath",
         "GitClient.NewThreadBody",
         "GitClient.ThreadsPath",
         "GitClient.VoteBody",
@@ -107,9 +109,9 @@ public sealed class PhoneRequestsTests
         await Assert.That(Writes().Except(called)).IsEmpty();
     }
 
-    /// <summary>A tenth write is a decision, not a line somebody adds.</summary>
+    /// <summary>A twelfth write is a decision, not a line somebody adds.</summary>
     [Test]
-    public async Task There_are_exactly_nine_writes() =>
+    public async Task There_are_exactly_eleven_writes() =>
         await Assert.That(PhoneWrites.All.Select(w => $"{w.Request.Client} {w.Request.Method} {w.Request.Path}?{w.Query} {w.MediaType}")).IsEquivalentTo(
         [
             "WorkItemsClient.AddCommentAsync POST {name}/_apis/wit/workItems/{n}/comments?format=markdown&api-version=7.2-preview.4 application/json",
@@ -121,6 +123,8 @@ public sealed class PhoneRequestsTests
             "ApprovalsClient.UpdateAsync PATCH {name}/_apis/pipelines/approvals?api-version=7.1 application/json",
             "WorkItemsClient.UploadAttachmentAsync POST {name}/_apis/wit/attachments?fileName={image}&api-version=7.1 application/octet-stream",
             "GitClient.SetVoteAsync PUT {name}/_apis/git/repositories/{id}/pullRequests/{n}/reviewers/{id}?api-version=7.1 application/json",
+            "GitClient.SetAutoCompleteAsync PATCH {name}/_apis/git/repositories/{id}/pullRequests/{n}?api-version=7.1 application/json",
+            "GitClient.CancelAutoCompleteAsync PATCH {name}/_apis/git/repositories/{id}/pullRequests/{n}?api-version=7.1 application/json",
         ]);
 
     /// <summary>One class sends the writes and allows them: nothing else in the app names either.</summary>
@@ -202,10 +206,30 @@ public sealed class PhoneRequestsTests
         await Assert.That(CallersIn(phone, ["VotePermission..ctor"])).IsEquivalentTo([("PullRequestVotes", "VotePermission..ctor")]);
         await Assert.That(CallersIn(phone, ["VotePermission.TryUse"])).IsEquivalentTo([("SendStep", "VotePermission.TryUse")]);
         await Assert.That(CallersIn(phone, ["SendStep.set_MayVote"])).IsEquivalentTo([("PhoneApp", "SendStep.set_MayVote")]);
-        await Assert.That(CallersIn(phone, ["PullRequestVotes.TapAsync", "PullRequestVotes.ConfirmAsync"])).IsEmpty();
-        await Assert.That(CallersIn(phone, ["PullRequestVotes.VoteAsync"])).IsEquivalentTo([("PullRequestVotes", "PullRequestVotes.VoteAsync")]);
-        await Assert.That(CallersIn(phone, ["VoteAskSheet..ctor"]).Select(c => c.Caller).Distinct().Except(["VoteAskSheet", "VoteSheets"])).IsEmpty();
+        await Assert.That(CallersIn(phone, ["PullRequestVotes.TapAsync"])).IsEmpty();
+
+        // What it shares with auto-complete: only the screens confirm, and that is the one way to the send.
+        await Assert.That(CallersIn(phone, ["PullRequestWrite`2.ConfirmAsync"])).IsEmpty();
+        await Assert.That(CallersIn(phone, ["PullRequestWrite`2.WriteAsync", "PullRequestWrite`2.ReadAndSendAsync", "PullRequestWrite`2.SendAsync", "PullRequestWrite`2.PermissionFor"])).IsEquivalentTo(
+        [
+            ("PullRequestWrite`2", "PullRequestWrite`2.WriteAsync"), ("PullRequestWrite`2", "PullRequestWrite`2.ReadAndSendAsync"),
+            ("PullRequestWrite`2", "PullRequestWrite`2.SendAsync"), ("PullRequestWrite`2", "PullRequestWrite`2.PermissionFor"),
+        ]);
+        await Assert.That(CallersIn(phone, ["VoteAskSheet..ctor"]).Select(c => c.Caller).Distinct().Except(["VoteAskSheet", "PhoneApp"])).IsEmpty();
         await Assert.That(CallersIn(phone, ["VoteSheet..ctor"]).Select(c => c.Caller).Distinct().Except(["VoteSheet"])).IsEmpty();
+    }
+
+    /// <summary>And for auto-complete.</summary>
+    [Test]
+    public async Task Nothing_sets_or_cancels_auto_complete_by_itself()
+    {
+        var phone = typeof(PhoneRequests).Assembly.Location;
+        await Assert.That(CallersIn(phone, ["SendStep.SetAutoCompleteAsync", "SendStep.CancelAutoCompleteAsync"]))
+            .IsEquivalentTo([("PullRequestAutoComplete", "SendStep.SetAutoCompleteAsync"), ("PullRequestAutoComplete", "SendStep.CancelAutoCompleteAsync")]);
+        await Assert.That(CallersIn(phone, ["AutoCompletePermission..ctor"])).IsEquivalentTo([("PullRequestAutoComplete", "AutoCompletePermission..ctor")]);
+        await Assert.That(CallersIn(phone, ["AutoCompletePermission.TryUse"]).Distinct()).IsEquivalentTo([("SendStep", "AutoCompletePermission.TryUse")]);
+        await Assert.That(CallersIn(phone, ["PullRequestAutoComplete.TapAsync", "PullRequestAutoComplete.Choose"])).IsEmpty();
+        await Assert.That(CallersIn(phone, ["AutoCompleteAskSheet..ctor"]).Select(c => c.Caller).Distinct().Except(["AutoCompleteAskSheet", "PhoneApp"])).IsEmpty();
     }
 
     [Test]
@@ -364,12 +388,29 @@ public sealed class PhoneRequestsTests
                     return $"{metadata.GetString(metadata.GetTypeDefinition(own.GetDeclaringType()).Name)}.{metadata.GetString(own.Name)}";
                 case HandleKind.MemberReference:
                     var other = metadata.GetMemberReference((MemberReferenceHandle)handle);
-                    return other.Parent.Kind == HandleKind.TypeReference
-                        ? $"{metadata.GetString(metadata.GetTypeReference((TypeReferenceHandle)other.Parent).Name)}.{metadata.GetString(other.Name)}"
-                        : null;
+                    return other.Parent.Kind switch
+                    {
+                        HandleKind.TypeReference => $"{metadata.GetString(metadata.GetTypeReference((TypeReferenceHandle)other.Parent).Name)}.{metadata.GetString(other.Name)}",
+
+                        // A generic class of this assembly names its own members so.
+                        HandleKind.TypeSpecification => GenericOf((TypeSpecificationHandle)other.Parent) is { } generic ? $"{generic}.{metadata.GetString(other.Name)}" : null,
+                        _ => null,
+                    };
                 default:
                     return null;
             }
+        }
+
+        string? GenericOf(TypeSpecificationHandle handle)
+        {
+            var signature = metadata.GetBlobReader(metadata.GetTypeSpecification(handle).Signature);
+            if (signature.ReadSignatureTypeCode() != SignatureTypeCode.GenericTypeInstance)
+            {
+                return null;
+            }
+
+            _ = signature.ReadCompressedInteger();
+            return signature.ReadTypeHandle() is { Kind: HandleKind.TypeDefinition } own ? metadata.GetString(metadata.GetTypeDefinition((TypeDefinitionHandle)own).Name) : null;
         }
 
         string Outermost(TypeDefinitionHandle type)

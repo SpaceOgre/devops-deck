@@ -1,3 +1,4 @@
+using DevOpsDeck.App.Features.PullRequests;
 using DevOpsDeck.App.Shared.Secrets;
 using DevOpsDeck.AzureDevOps;
 using DevOpsDeck.Phone.Connection;
@@ -69,7 +70,8 @@ public sealed partial class PhoneApp : IDisposable
     private bool _isAway;
     private PhoneMoment? _left;
     private readonly AnswerSheets _answers;
-    private readonly VoteSheets _votes;
+    private readonly PullRequestSheets<VoteQuestion, PullRequestVote> _votes;
+    private readonly PullRequestSheets<AutoCompleteQuestion, AutoCompleteChange> _autoComplete;
 
     public PhoneApp(PhoneEnvironment environment)
     {
@@ -88,7 +90,8 @@ public sealed partial class PhoneApp : IDisposable
         Checking = new TokenCheckPage(this);
         Navigation.Changed += Checking.FollowStack;
         _answers = new AnswerSheets(this);
-        _votes = new VoteSheets(this);
+        _votes = new(this, s => s.Votes, q => new VoteAskSheet(q), s => (s as VoteAskSheet)?.Question);
+        _autoComplete = new(this, s => s.AutoComplete, q => new AutoCompleteAskSheet(q), s => (s as AutoCompleteAskSheet)?.Question);
     }
 
     /// <summary>Raised when another of the lock, connecting and the screens is there, or connecting or a setting changed.</summary>
@@ -268,7 +271,7 @@ public sealed partial class PhoneApp : IDisposable
     public void Left()
     {
         Session?.Answers.Leave();
-        Session?.Votes.Leave();
+        LeavePullRequestWrites();
         var now = Environment.Moment();
         if (!_isAway)
         {
@@ -317,7 +320,7 @@ public sealed partial class PhoneApp : IDisposable
         {
             Session?.States.DropUndo();
             Session?.Answers.Leave();
-            Session?.Votes.Leave();
+            LeavePullRequestWrites();
         }
     }
 
@@ -604,6 +607,7 @@ public sealed partial class PhoneApp : IDisposable
         session.Send.MayVote = () => ReferenceEquals(Session, session) && !IsDisconnecting && Settings.VoteAndMerge;
         _answers.Follow(session);
         _votes.Follow(session);
+        _autoComplete.Follow(session);
         session.Use(Profile?.Used, Profile?.Added ?? default);
         await session.Lists.ShowStoredAsync();
         await session.Sprints.ShowStoredAsync();
@@ -655,7 +659,7 @@ public sealed partial class PhoneApp : IDisposable
         if (_words is not var (text, said))
         {
             // Not in place of a line that offers Undo: it waits.
-            return Session?.States is { Undo: null } states ? states.TakeUnsaid() ?? Session.Answers.TakeUnsaid() ?? Session.Votes.TakeUnsaid() : null;
+            return Session?.States is { Undo: null } states ? states.TakeUnsaid() ?? Session.Answers.TakeUnsaid() ?? Session.PullRequestWrites.Select(w => w.TakeUnsaid()).FirstOrDefault(w => w is not null) : null;
         }
 
         _words = null;

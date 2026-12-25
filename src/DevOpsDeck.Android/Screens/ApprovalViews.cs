@@ -157,7 +157,7 @@ internal sealed class ApprovalView : ScreenView
             List<Control> rows = _page.Approvals is { } approvals ? [Fact(new("Approvals", approvals))] : [];
             if (approval.RunId is { } run)
             {
-                rows.Insert(0, Pair("Run", Link(approval.Name, () => _shell.Navigation.Push(new RunScreen(run)))));
+                rows.Insert(0, Ui.Pair("Run", Link(approval.Name, () => _shell.Navigation.Push(new RunScreen(run)))));
             }
 
             if (ApprovalRules.TimeoutText(approval) is { Length: > 0 } timeout && approval.Status == ApproverStatus.Pending)
@@ -272,15 +272,7 @@ internal sealed class ApprovalView : ScreenView
             value.Children.Add(Ui.Badge(badge, fact.Status));
         }
 
-        return Pair(fact.Name, value);
-    }
-
-    // The name goes over the value when both do not fit beside each other.
-    private static Control Pair(string name, Control value)
-    {
-        var words = Ui.Text(name, colour: "Text.Secondary");
-        words.MinWidth = Sizes.FactName;
-        return new WrapPanel { ItemSpacing = Sizes.IconGap, LineSpacing = 2, Children = { words, value } };
+        return Ui.Pair(fact.Name, value);
     }
 
     private static Control Card(string? title, IReadOnlyList<Control> rows)

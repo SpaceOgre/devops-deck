@@ -208,7 +208,7 @@ public sealed class VoteTests
         Change(wire, what);
         await ConfirmAsync(phone);
         await Assert.That(wire.Written).IsEmpty();
-        var stop = ((VoteStoppedSheet)phone.App.Navigation.Top).Stop;
+        var stop = ((StoppedWriteSheet)phone.App.Navigation.Top).Stop;
         await Assert.That((stop.Id, stop.Title, stop.HasNewChanges)).IsEqualTo((Theirs, hasNewChanges ? "Not approved yet" : "Your vote was not sent", hasNewChanges));
         await Assert.That((Votes(phone).IsBusy, Votes(phone).Asking)).IsEqualTo((false, null));
 
@@ -217,7 +217,7 @@ public sealed class VoteTests
         if (what != "auto-complete")
         {
             await Votes(phone).TapAsync(Page(phone, Theirs), PullRequestVote.Approve);
-            await Assert.That((Votes(phone).Asking, phone.App.Navigation.Top)).IsEqualTo((null, (Screen)new VoteStoppedSheet(stop)));
+            await Assert.That((Votes(phone).Asking, phone.App.Navigation.Top)).IsEqualTo((null, (Screen)new StoppedWriteSheet(stop)));
         }
 
         // A vote without a read before its question is held by the read before the send.
@@ -226,7 +226,7 @@ public sealed class VoteTests
             phone.App.Back();
             _ = await AskAsync(phone, Theirs, PullRequestVote.Reject);
             await ConfirmAsync(phone);
-            await Assert.That(((VoteStoppedSheet)phone.App.Navigation.Top).Stop.Title).IsEqualTo("Your vote was not sent");
+            await Assert.That(((StoppedWriteSheet)phone.App.Navigation.Top).Stop.Title).IsEqualTo("Your vote was not sent");
         }
 
         await Assert.That(wire.Written).IsEmpty();
@@ -245,7 +245,7 @@ public sealed class VoteTests
         await Assert.That(page.Details.Value!.Snapshot.SourceCommit).IsNotEqualTo(shown);
         await Assert.That(page.ShownCommit).IsEqualTo(shown);
         await Votes(phone).TapAsync(page, PullRequestVote.Approve);
-        await Assert.That(((VoteStoppedSheet)phone.App.Navigation.Top).Stop.HasNewChanges).IsTrue();
+        await Assert.That(((StoppedWriteSheet)phone.App.Navigation.Top).Stop.HasNewChanges).IsTrue();
 
         phone.App.Back();
         await page.RefreshAsync();
@@ -355,7 +355,7 @@ public sealed class VoteTests
         };
         await ConfirmAsync(phone);
         await Assert.That(wire.Written).IsEmpty();
-        await Assert.That(Votes(phone).WordsOf(Theirs)).IsEqualTo(VotePermission.GoneWords);
+        await Assert.That(Votes(phone).WordsOf(Theirs)).IsEqualTo(PullRequestTurn.GoneWords);
     }
 
     /// <summary>The files say themselves which commit they are of, whatever the pull request said a moment before; and no drawing in between finds the buttons off.</summary>
@@ -366,7 +366,7 @@ public sealed class VoteTests
         using var phone = await OpenAsync(wire, Theirs);
         await Assert.That(Page(phone, Theirs).ShownCommit).IsEqualTo("a000000000000000000000000000000000000001");
         await Votes(phone).TapAsync(Page(phone, Theirs), PullRequestVote.Approve);
-        await Assert.That(((VoteStoppedSheet)phone.App.Navigation.Top).Stop.HasNewChanges).IsTrue();
+        await Assert.That(((StoppedWriteSheet)phone.App.Navigation.Top).Stop.HasNewChanges).IsTrue();
 
         using var other = new InventedApp(startsConnected: true);
         await other.App.StartAsync();
@@ -421,7 +421,7 @@ public sealed class VoteTests
             return pr.ToJsonString();
         };
         await ConfirmAsync(other);
-        await Assert.That(((VoteStoppedSheet)other.App.Navigation.Top).Stop.Text).Contains("auto-complete");
+        await Assert.That(((StoppedWriteSheet)other.App.Navigation.Top).Stop.Text).Contains("auto-complete");
         await Assert.That(later.Written).HasSingleItem();
     }
 

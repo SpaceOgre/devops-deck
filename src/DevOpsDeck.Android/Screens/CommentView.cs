@@ -550,7 +550,7 @@ internal sealed class WriteRefusedView : SheetView
     private readonly Screen _screen;
 
     /// <param name="approval">The approval whose answer was refused, which the browser can answer; null for another write.</param>
-    /// <param name="isVote">It was a vote.</param>
+    /// <param name="isVote">It was a vote, or a change of auto-complete.</param>
     internal WriteRefusedView(Shell shell, ApprovalPage? approval = null, bool isVote = false)
         : base(shell, WriteScopes.RefusedTitle)
     {

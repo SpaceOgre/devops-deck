@@ -62,7 +62,7 @@ dotnet build src/DevOpsDeck.Android -c Release -p:PhoneFixtures=true -p:PhoneAbi
 
 ## What it may send
 
-Reads that are in a list, and nine writes: a comment on a work item, an image for it, a comment on a pull request itself, a change of an own comment on either, the state of a work item, one long text of it, the answer to an approval of mine, and a vote on a pull request when that is turned on. The three locks that keep it
+Reads that are in a list, and eleven writes: a comment on a work item, an image for it, a comment on a pull request itself, a change of an own comment on either, the state of a work item, one long text of it, the answer to an approval of mine, and, when turned on, a vote on a pull request and its auto-complete, set or cancelled. The three locks that keep it
 so, the step that sends, and the kept texts: [Writing on the phone](android-writing.md). Read it before you add a request.
 
 ## What a screen reads
@@ -96,7 +96,7 @@ Measured on the fixtures. None in the background.
 | The branches | 1 | The chooser is opened, by the same rule |
 | Code from another app's link | 1: the repositories, when they were not read yet or are due; then as a folder | Opened |
 | A file on a branch | 1 (at most 1 MB is read), and the repositories as for a folder. A link to a path is asked for as a folder first, because it does not say which it is: 1 more | As Code |
-| Voting | [2 or 3, 2, then 4](android-writing.md#a-vote-on-a-pull-request) | The button |
+| [Voting](android-writing.md#a-vote-on-a-pull-request); [auto-complete](android-writing.md#auto-complete) | 2 or 3, 2, then 4; 2, 3, then 4 | The button |
 | Writing a comment | What its item needs, when due. The preview and [typing](android-writing.md#suggesting-while-typing): 1 at the first `@` of a run, 1 per [picture already there](android-writing.md#images). [Sending](android-writing.md#the-send-step): the write (on a work item 1 read of its project first; both for each [image](android-writing.md#images)), then the comments: 1 for a work item and the names in its texts, 4 for a pull request | The button |
 | [Changing a comment](android-writing.md#changing-an-own-comment) | 1; saving: 2, or 4 with images, and as above | Edit; Save |
 | Changing a state | 1 read of its project and [the change](android-writing.md#the-state-of-a-work-item), then the item: 2 | A state, its question or Undo is tapped |
@@ -395,7 +395,7 @@ need no button (pull down).
 - **Of a link from another app** only the screen it opened, as above. A link that waits, or one to code whose repository is not
   known yet (`CodeLinkScreen`, `WikiLinkScreen`), is in memory only.
 - **The comments you began and did not send**, with their images, encrypted ([Kept texts](android-writing.md#kept-texts)). Never where the lists are off.
-- **A change of a state, an answer to an approval or a vote without an answer** (its number or id, and the state, answer or vote), encrypted, until it is known. Never where the lists are off.
+- **A change of a state, an answer to an approval, a vote or auto-complete without an answer** (its number or id, and what was sent), encrypted, until it is known. Never where the lists are off.
 - **Nothing else**: descriptions, read comments, changes, folders, READMEs, files, logs and test results are in memory only and go when their pull request,
   work item, folder, file or run closes; search text goes with the search.
 - Nothing is backed up or moved to a new phone: `allowBackup` is off and `data_extraction_rules.xml` excludes everything.

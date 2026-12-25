@@ -26,6 +26,9 @@ public sealed class RequestGuardTests
     private const string Item = Base + "_apis/wit/workitems/4101?api-version=7.1";
     private const string State = """[{"op":"test","path":"/rev","value":9},{"op":"add","path":"/fields/System.State","value":"Active"}]""";
     private const string Patch = "application/json-patch+json";
+    private const string PullRequest = Base + "Sample%20Project/_apis/git/repositories/" + Repository + "/pullRequests/4821?api-version=7.1";
+    private const string SetIt = """{"autoCompleteSetBy":{"id":"5a3c1e00-0000-4000-8000-000000000001"},"completionOptions":{"mergeStrategy":"squash","deleteSourceBranch":true}}""";
+    private const string CancelIt = """{"autoCompleteSetBy":{"id":"00000000-0000-0000-0000-000000000000"}}""";
     private const string Approvals = Base + "Sample%20Project/_apis/pipelines/approvals?api-version=7.1";
     private const string Answer = """[{"approvalId":"5a3c1e00-0000-4000-8000-00000000a130","status":"approved"}]""";
     private const string Thread = """{"comments":[{"parentCommentId":0,"content":"Hello","commentType":1}],"status":1}""";
@@ -151,6 +154,8 @@ public sealed class RequestGuardTests
         await Assert.That(async () => await connection.Git.SetThreadStatusAsync("Sample Project", repository, 4821, 1, CommentThreadStatus.Fixed)).Throws<RequestRefusedException>();
         await Assert.That(async () => await connection.Git.AddCommentAsync("Sample Project", repository, 4821, 1, "text")).Throws<RequestRefusedException>();
         await Assert.That(async () => await connection.Git.SetVoteAsync("Sample Project", repository, 4821, Guid.NewGuid(), 10)).Throws<RequestRefusedException>();
+        await Assert.That(async () => await connection.Git.SetAutoCompleteAsync("Sample Project", repository, 4821, Guid.NewGuid(), new(PullRequestMergeStrategy.Squash, true, false))).Throws<RequestRefusedException>();
+        await Assert.That(async () => await connection.Git.CancelAutoCompleteAsync("Sample Project", repository, 4821)).Throws<RequestRefusedException>();
         await Assert.That(network.Sent).IsEqualTo(0);
     }
 
@@ -160,6 +165,8 @@ public sealed class RequestGuardTests
     [Arguments("POST", Threads, Thread)]
     [Arguments("PATCH", Item, State)]
     [Arguments("PATCH", Approvals, Answer)]
+    [Arguments("PATCH", PullRequest, SetIt)]
+    [Arguments("PATCH", PullRequest, CancelIt)]
     [Arguments("PATCH", Approvals, """[{"approvalId":"5a3c1e00-0000-4000-8000-00000000a130","status":"rejected","comment":"Not today"}]""")]
     public async Task A_write_that_was_allowed_goes_once(string method, string address, string body)
     {
@@ -211,6 +218,25 @@ public sealed class RequestGuardTests
         using var allowed = permit.Allow("PATCH", new Uri(Item), Encoding.UTF8.GetBytes(State));
         await Assert.That(async () => await SendAsync(client, "PATCH", address, body, Patch)).Throws<RequestRefusedException>();
         await Assert.That(async () => await SendAsync(client, "PATCH", Item, State, Patch)).Throws<RequestRefusedException>();
+        await Assert.That(network.Sent).IsEqualTo(0);
+    }
+
+    /// <summary>Auto-complete was to be cancelled, or set in one way: no other body, pull request, repository or project goes in its place.</summary>
+    [Test]
+    [Arguments(CancelIt, PullRequest, SetIt)]
+    [Arguments(SetIt, PullRequest, CancelIt)]
+    [Arguments(SetIt, PullRequest, """{"autoCompleteSetBy":{"id":"5a3c1e00-0000-4000-8000-000000000001"},"completionOptions":{"mergeStrategy":"rebase"}}""")]
+    [Arguments(SetIt, PullRequest, """{"status":"completed"}""")]
+    [Arguments(SetIt, Base + "Sample%20Project/_apis/git/repositories/" + Repository + "/pullRequests/4822?api-version=7.1", SetIt)]
+    [Arguments(SetIt, Base + "Sample%20Project/_apis/git/repositories/5a3c1e00-0000-4000-8000-000000000502/pullRequests/4821?api-version=7.1", SetIt)]
+    [Arguments(SetIt, Base + "Another%20Project/_apis/git/repositories/" + Repository + "/pullRequests/4821?api-version=7.1", SetIt)]
+    public async Task Another_change_of_a_pull_request_than_the_allowed_one_is_refused(string allowed, string address, string body)
+    {
+        var permit = new WritePermit();
+        using var network = new StubNetwork(_ => new HttpResponseMessage(HttpStatusCode.OK));
+        using var client = PhoneSession.ClientFor(Organisation(), "Sample Project", network, permit);
+        using var one = permit.Allow("PATCH", new Uri(PullRequest), Encoding.UTF8.GetBytes(allowed));
+        await Assert.That(async () => await SendAsync(client, "PATCH", address, body)).Throws<RequestRefusedException>();
         await Assert.That(network.Sent).IsEqualTo(0);
     }
 
@@ -314,6 +340,12 @@ public sealed class RequestGuardTests
     [Arguments("POST", Threads, """{"comments":[],"status":1}""")]
     [Arguments("POST", Base + "Sample%20Project/_apis/git/repositories/" + Repository + "/pullRequests/4821/threads/1/comments?api-version=7.1", """{"content":"Hello"}""")]
     [Arguments("PUT", Base + "Sample%20Project/_apis/git/repositories/" + Repository + "/pullRequests/4821/reviewers/me?api-version=7.1", """{"vote":10}""")]
+    [Arguments("PATCH", PullRequest, """{"status":"completed"}""")]
+    [Arguments("PATCH", PullRequest, """{"description":"x"}""")]
+    [Arguments("PATCH", PullRequest + "&bypass=true", SetIt)]
+    [Arguments("PATCH", Base + "Another%20Project/_apis/git/repositories/" + Repository + "/pullRequests/4821?api-version=7.1", SetIt)]
+    [Arguments("PATCH", Base + "Sample%20Project/_apis/git/repositories/orders-api/pullRequests/4821?api-version=7.1", SetIt)]
+    [Arguments("PUT", PullRequest, SetIt)]
     [Arguments("PATCH", Approvals, """[]""")]
     [Arguments("PATCH", Approvals, """{"approvalId":"5a3c1e00-0000-4000-8000-00000000a130","status":"approved"}""")]
     [Arguments("PATCH", Approvals, """[{"approvalId":"5a3c1e00-0000-4000-8000-00000000a130","status":"approved"},{"approvalId":"5a3c1e00-0000-4000-8000-00000000a131","status":"approved"}]""")]
@@ -465,7 +497,7 @@ public sealed class RequestGuardTests
 
     // As the client says it: a patch of a work item has a form of its own.
     private static string TypeOf(string method, string address) =>
-        method == "PATCH" && !address.Contains("approvals", StringComparison.Ordinal) ? Patch : "application/json";
+        method == "PATCH" && address.Contains("/wit/", StringComparison.Ordinal) ? Patch : "application/json";
 
     private static async Task<HttpResponseMessage> UploadAsync(HttpClient client, string address, byte[] body, string type = Bytes)
     {

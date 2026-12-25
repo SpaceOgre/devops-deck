@@ -322,7 +322,7 @@ One rule for both apps, in Core (`ApprovalCountRules`, `ApprovalCount`, the word
 - **When nothing decides it, the dialog asks** (`AutoCompleteForm`): what the policy allows, else all four, in Azure
   DevOps' names and order, each with what it does. Nothing is chosen beforehand; until then there is no request and Confirm is
   off. The choice is not kept. `--action merge-strategy:<name>` chooses.
-- **After the merge** (`SetAutoComplete.Options`): the pull request's own completion options, else the user's in
+- **After the merge** (`AutoCompleteRules.Options`, in Core for the phone too): the pull request's own completion options, else the user's in
   Settings (`AutoCompleteDefaults`). The web remembers the user's last choice, but no documented REST call reads that,
   so the app keeps its own. The dialog says both options and where they come from; the line in the
   "Auto-complete is on" menu names none, since an option named without on or off reads as on.

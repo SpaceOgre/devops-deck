@@ -18,14 +18,14 @@ public static class WriteScopes
     /// </summary>
     public const string Approvals = "Pipeline Resources: Use";
 
-    /// <summary>For a vote, and nothing else. It lets whoever has the token push code too, which the app never does: only for who turned <see cref="VoteAndMerge"/> on.</summary>
+    /// <summary>For a vote and auto-complete, and nothing else. It lets whoever has the token push code too, which the app never does: only for who turned <see cref="VoteAndMerge"/> on.</summary>
     public const string Votes = "Code: Read & write";
 
     /// <summary>The switch in Settings.</summary>
     public const string VoteAndMerge = "Vote and merge";
 
     /// <summary>What it turns on.</summary>
-    public const string VoteAndMergeUnder = "Votes on pull requests. An approval can merge one that has auto-complete";
+    public const string VoteAndMergeUnder = "Votes on pull requests, and auto-complete. Both can merge one";
 
     /// <summary>What a token with <see cref="Votes"/> can do.</summary>
     public const string VotesWarning = "Whoever has that token can push code as you. The app itself never does. Give the token a short life, such as 90 days.";
@@ -39,8 +39,8 @@ public static class WriteScopes
     /// <summary>For the answer to an approval, which has a sheet of its own and says the same on its page.</summary>
     public const string ApprovalRefused = $"Nothing was answered. The token may lack {Approvals}, or you may not answer this one.";
 
-    /// <summary>What a refused vote needs, as in <see cref="Needed"/>.</summary>
-    public static (string Before, string Scope) ForVotes { get; } = ("To vote on pull requests, tick", Votes);
+    /// <summary>What a refused vote or change of auto-complete needs, as in <see cref="Needed"/>.</summary>
+    public static (string Before, string Scope) ForVotes { get; } = ("To vote on pull requests and for auto-complete, tick", Votes);
 
     /// <summary>What each is for, in the words before and after its name.</summary>
     public static IReadOnlyList<(string Before, string Scope)> Needed { get; } =
