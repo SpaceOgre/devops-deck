@@ -54,7 +54,7 @@ public partial class ConfirmDialogPlainWordsTests
     // Dialogs that send nothing to Azure DevOps.
     private static readonly Type[] _withoutScope = [typeof(Disconnect), typeof(ClearCache), typeof(RemoveNotificationRegistration)];
 
-    private static readonly string[] _askOnly = ["move a planned story now", "exit with an unsent plan", "discard the plan"];
+    private static readonly string[] _askOnly = ["move a planned story now", "exit with an unsent plan", "discard the plan", "discard a wiki text"];
 
     private static readonly bool[] _offAndOn = [false, true];
 
@@ -126,6 +126,9 @@ public partial class ConfirmDialogPlainWordsTests
         new("save a wiki page", [typeof(DevOpsDeck.App.Features.Wiki.WikiEditing)], "wiki",
             ["open-page:/How we work/On call/When an alert comes", "edit-wiki-page", "write:\\nInvented line", "save-wiki-page"],
             ["When an alert comes in Sample-Project.wiki", "Everyone who reads the wiki sees it at once.", "1 line added", "Invented line"]),
+        new("discard a wiki text", [typeof(DevOpsDeck.App.Features.Wiki.WikiEditing)], "wiki",
+            ["open-page:/How we work/On call/When an alert comes", "edit-wiki-page", "write:\\nInvented line", "close-wiki-editor", "discard-wiki-text"],
+            ["When an alert comes", "deleted from this computer. It cannot be brought back. The wiki stays as it is."]),
         new("tag any commit", [typeof(DevOpsDeck.App.Features.GitTags.NewGitTag), typeof(DevOpsDeck.App.Features.GitTags.TagContext)], "home",
             ["palette:New tag", "palette-enter", "repository:docs-site", "name:docs-2026.12"],
             ["the tag docs-2026.12 in docs-site", "\"Say where the operations guide went\" of main", "without a message", "Pipelines that start on a new tag will start. docs-2026.11 started docs-site CI."]),

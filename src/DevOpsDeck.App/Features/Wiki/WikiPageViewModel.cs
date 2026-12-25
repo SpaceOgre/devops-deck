@@ -70,8 +70,18 @@ public sealed partial class WikiPageViewModel : ObservableObject, IPaneRefresh, 
         _images = new DescriptionImages(host.Connection.Http, services.AnonymousHttp, services.Time);
         _drafts = services.WikiDrafts.For(host.Connection.CacheKey);
         _bound = new BoundActions<WikiShown>(services.Actions, () => Shown, connection: () => _host.Connection);
-        EditAction = _bound.Add(WikiActions.Edit, page => host.CanWrite(page.Place), page => StartAsync(host.EditAsync(page)));
-        NewSubPageAction = _bound.Add(WikiActions.NewSubPage, page => host.CanWrite(page.Place), page => StartAsync(host.NewSubPageAsync(page)));
+
+        // These two show their own dialogs, and say themselves what goes wrong.
+        EditAction = _bound.Add(WikiActions.Edit, page => host.CanWrite(page.Place), async page =>
+        {
+            await host.EditAsync(page);
+            return null;
+        });
+        NewSubPageAction = _bound.Add(WikiActions.NewSubPage, page => host.CanWrite(page.Place), async page =>
+        {
+            await host.NewSubPageAsync(page);
+            return null;
+        });
         DiscardAction = _bound.Add(
             WikiActions.Discard,
             _ => Draft is null ? ActionAvailability.Unavailable("There is no text of yours here that is not saved.") : ActionAvailability.Available,
@@ -86,13 +96,6 @@ public sealed partial class WikiPageViewModel : ObservableObject, IPaneRefresh, 
         OpenMentionInBrowserCommand = new AsyncRelayCommand<MarkdownMention?>(OpenMentionInBrowserAsync);
         _drafts.Changed += OnDraftsChanged;
         _pages.PageChanged += OnPageChanged;
-    }
-
-    // It shows its own dialogs and says itself what goes wrong.
-    private static async Task<ActionRequest?> StartAsync(Task work)
-    {
-        await work;
-        return null;
     }
 
     /// <summary>Raised when another page's text is shown: the view begins at its top.</summary>
