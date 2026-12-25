@@ -190,10 +190,6 @@ public sealed class ConnectionWikiDrafts
             {
                 isWaiting = _waiting.ContainsKey(page);
                 mine = _unwritten.Contains(page) ? _drafts.GetValueOrDefault(page) : null;
-            }
-
-            lock (_gate)
-            {
                 _heldHere.Add(page);
             }
 
@@ -294,6 +290,11 @@ public sealed class ConnectionWikiDrafts
     /// <summary>The same for every page, those that wait for the writer too.</summary>
     internal void TryAllAgain()
     {
+        if (_folder is null)
+        {
+            return;
+        }
+
         lock (_gate)
         {
             _unwritten.UnionWith(_waiting.Where(w => w.Value.Draft is not null).Select(w => w.Key));
