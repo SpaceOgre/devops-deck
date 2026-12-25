@@ -932,7 +932,6 @@ public sealed class AdoHttp
         OffHostRead.GraphAvatar => Organization.IsGraphAvatar(uri),
         OffHostRead.Identities => Organization.IsIdentitiesRead(uri),
         OffHostRead.Search => project is not null && Organization.IsSearch(uri, project),
-        _ => false,
     };
 
     // Search is the one POST: it has a project and a body, the others neither.
@@ -953,7 +952,7 @@ public sealed class AdoHttp
         {
             OffHostRead.GraphAvatar => "Only the organisation's Graph avatar address is read with its credential off its own host.",
             OffHostRead.Identities => "Only the organisation's identities address, as the app builds it, is read with its credential off its own host.",
-            _ => "Only the organisation's search addresses, as the app builds them, are sent its credential off its own host.",
+            OffHostRead.Search => "Only the organisation's search addresses, as the app builds them, are sent its credential off its own host.",
         };
         if (!IsAllowed(read, uri, project))
         {
@@ -966,13 +965,13 @@ public sealed class AdoHttp
         {
             OffHostRead.GraphAvatar => "GET " + host + "/_apis/graph/Subjects/…/avatars",
             OffHostRead.Identities => "GET " + host + "/_apis/identities?identityIds=…",
-            _ => "POST " + host + "/_apis/search/" + uri.Segments[^1],
+            OffHostRead.Search => "POST " + host + "/_apis/search/" + uri.Segments[^1],
         };
         var what = read switch
         {
             OffHostRead.GraphAvatar => "the profile picture",
             OffHostRead.Identities => "the names of people",
-            _ => "the search",
+            OffHostRead.Search => "the search",
         };
         using var request = new HttpRequestMessage(method, uri)
         {
@@ -1067,7 +1066,7 @@ public sealed class AdoHttp
             {
                 OffHostRead.GraphAvatar => $"The profile picture is larger than {maxBytes / 1024} KB, so it was not loaded.",
                 OffHostRead.Identities => $"The answer with the names of people is larger than {maxBytes / 1024} KB, so it was not read.",
-                _ => $"The search answer is larger than {maxBytes / 1024} KB, so it was not read.",
+                OffHostRead.Search => $"The search answer is larger than {maxBytes / 1024} KB, so it was not read.",
             },
             status,
             requestPath);

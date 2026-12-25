@@ -448,7 +448,7 @@ public sealed class TokenAccess(Func<ActiveConnection?> current, ISnapshotStore 
         AdoErrorKind.Server => "Azure DevOps had a problem.",
         AdoErrorKind.SignInRequired => "Azure DevOps asked to sign in.",
         AdoErrorKind.NotFound => "Azure DevOps did not find it.",
-        _ => "Azure DevOps gave an unexpected answer.",
+        AdoErrorKind.Unauthorized or AdoErrorKind.Forbidden or AdoErrorKind.OtherProject or AdoErrorKind.Unexpected => "Azure DevOps gave an unexpected answer.",
     };
 
     // The reads that are sent as POSTs are reads too.

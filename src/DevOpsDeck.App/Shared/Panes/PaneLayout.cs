@@ -143,7 +143,7 @@ public static class PaneLayout
             showsSelection ? PanePlace.Main : PanePlace.Hidden,
             PanePlace.Main,
             !showsTab),
-        _ => new MainPlaces(PanePlace.Main, PanePlace.Hidden, PanePlace.Hidden, false),
+        PaneMode.TwoColumns => new MainPlaces(PanePlace.Main, PanePlace.Hidden, PanePlace.Hidden, false),
     };
 
     /// <summary>

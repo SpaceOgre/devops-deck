@@ -99,11 +99,11 @@ public sealed partial class PaneFooterHints : ObservableObject, IDisposable
     /// </summary>
     public string? EscText => Panes.Focused switch
     {
-        Pane.Detail when Panes.Main is { } main => main.Esc ?? (Panes.IsExpanded ? null : "back"),
-        Pane.Detail when DetailEsc is not null => DetailEsc,
-        Pane.Detail when !Panes.IsListHidden && !Panes.IsExpanded && Panes.HasList => "list",
+        Pane.Detail => Panes.Main is { } main
+            ? main.Esc ?? (Panes.IsExpanded ? null : "back")
+            : DetailEsc ?? (!Panes.IsListHidden && !Panes.IsExpanded && Panes.HasList ? "list" : null),
         Pane.Side => Panes.SideEsc ?? "back",
-        _ => null,
+        Pane.List => null,
     };
 
     public bool ShowsEsc => EscText is not null;

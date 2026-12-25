@@ -79,6 +79,7 @@ public sealed class PaletteSearch(FeatureRegistry registry, FeatureContext conte
             AdoApiException { Kind: AdoErrorKind.Unauthorized or AdoErrorKind.Forbidden or AdoErrorKind.SignInRequired } =>
                 $"No access: the token needs the {source.Scope} (Read) scope, or it has expired.",
             AdoApiException api => "Could not search: " + api.Message,
+            // Any exception can arrive here, so this switch keeps its arm for the rest.
             _ => "Could not search.",
         };
     }

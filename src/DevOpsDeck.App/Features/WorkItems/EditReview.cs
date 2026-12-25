@@ -35,7 +35,7 @@ internal static class EditReview
                     WorkItemStateCategory.Completed => $"{state} is a completed state: the item counts as done.",
                     WorkItemStateCategory.Removed => $"{state} takes the item off the backlog and the boards.",
                     WorkItemStateCategory.Unknown => $"The app does not know whether {state} is an open or a closed state.",
-                    _ => null,
+                    WorkItemStateCategory.Proposed or WorkItemStateCategory.InProgress or WorkItemStateCategory.Resolved => null,
                 },
             });
         }

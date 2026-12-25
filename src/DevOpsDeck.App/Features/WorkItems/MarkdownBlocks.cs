@@ -142,6 +142,7 @@ internal static partial class MarkdownBlocks
         FencedCodeBlock { Info: null or "" } code => new(MarkdownBlockKind.Code) { Code = code.Lines.ToString() },
         ThematicBreakBlock => new(MarkdownBlockKind.Rule),
         Table table => new(MarkdownBlockKind.Table) { Parts = [.. table.OfType<TableRow>().Select(row => (IReadOnlyList<MarkdownBlock>)[.. row.OfType<TableCell>().Select(ReadCell)])] },
+        // Markdig's blocks, and the shapes a cell can have, are not ours to name.
         _ => new(MarkdownBlockKind.Other),
     };
 
@@ -151,6 +152,7 @@ internal static partial class MarkdownBlocks
     {
         [] => new(MarkdownBlockKind.Paragraph),
         [{ Kind: MarkdownBlockKind.Paragraph } only] => only,
+        // Markdig's blocks, and the shapes a cell can have, are not ours to name.
         _ => new(MarkdownBlockKind.Other),
     };
 

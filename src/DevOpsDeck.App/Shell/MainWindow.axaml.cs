@@ -634,7 +634,7 @@ public partial class MainWindow : Window
                 PaneStage.SetTopInset(PageHost, Side.StripHeight(Side.Width));
                 Side.IsVisible = true;
                 break;
-            default:
+            case PaneMode.TwoColumns:
                 Collapse();
                 PaneStage.SetTopInset(PageHost, 0);
                 Side.IsVisible = false;

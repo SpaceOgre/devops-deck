@@ -94,7 +94,7 @@ public sealed class FileAppLog : IAppLog, IDisposable
     {
         LogLevel.Warning => "WARN ",
         LogLevel.Error => "ERROR",
-        _ => "INFO ",
+        LogLevel.Info => "INFO ",
     };
 
     private async Task WriteLoopAsync()
