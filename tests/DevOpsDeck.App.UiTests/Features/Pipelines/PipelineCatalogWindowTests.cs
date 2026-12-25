@@ -110,7 +110,7 @@ public class PipelineCatalogWindowTests
 
             filter.Text = "Missing pipeline";
             await Layouts.SettleAsync(window);
-            if (list.Items.Count != 1 || list.Items[0] is not PipelineListNotice notice
+            if (list.Items.Count != 1 || list.Items[0] is not EntriesNotice notice
                 || list.ContainerFromItem(notice) is not ContentPresenter || list.SelectedItem is not null)
             {
                 found.Add("An empty filter result did not show a non-selectable notice.");

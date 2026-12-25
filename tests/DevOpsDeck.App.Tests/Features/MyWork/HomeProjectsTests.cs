@@ -27,7 +27,7 @@ public class HomeProjectsTests
         foreach (var title in new[] { "Waiting for my approval", "Needs my review", "Created by me", "Running", "Failed runs" })
         {
             var group = page.Groups.All.Single(g => g.Title == title);
-            await Assert.That(string.Join(", ", group.Parts.Select(p => p.Project.Name))).IsEqualTo("Sample Project, Billing Engine").Because(title);
+            await Assert.That(string.Join(", ", group.Parts.Select(p => p.Project))).IsEqualTo("Sample Project, Billing Engine").Because(title);
             await Assert.That(group.Count).IsEqualTo($"{group.Parts.Sum(p => p.Rows.Count)}").Because(title);
         }
 
@@ -93,10 +93,10 @@ public class HomeProjectsTests
         using var home = await Home.LoadedAsync();
         var page = home.Page;
         page.OnShown();
-        var second = page.Groups.All.First(g => g.Title == "Needs my review").Parts[1].Project;
 
         await Assert.That(page.Choose(3)).IsTrue();
-        await Assert.That(page.Groups.All.SelectMany(g => g.Parts).Select(p => p.Project.Name).Distinct()).IsEquivalentTo(["Billing Engine"]);
+        var second = page.Showing!;
+        await Assert.That(page.Groups.All.SelectMany(g => g.Parts).Select(p => p.Project).Distinct()).IsEquivalentTo(["Billing Engine"]);
         await Assert.That(page.Showing!.Name).IsEqualTo("Billing Engine");
         await Assert.That(page.Selected).IsSameReferenceAs(page.Groups.Rows()[0].Row);
         await Assert.That((page.Choices[2].IsSelected, page.Choices[0].IsSelected, page.Choices[1].Count)).IsEqualTo((true, false, "10"));
@@ -128,7 +128,7 @@ public class HomeProjectsTests
         settings.Update(s => AccessSettings.Keep(s, AccessSettings.Of(s, home.Second.Key).WithRefused([AccessArea.PullRequests], home.Test.Time.GetUtcNow())));
 
         await Assert.That(home.Page.PullRequests).IsNotNull();
-        await Assert.That(home.Page.Groups.All.Single(g => g.Title == "Needs my review").Parts.Select(p => p.Project.Name)).IsEquivalentTo(["Sample Project"]);
+        await Assert.That(home.Page.Groups.All.Single(g => g.Title == "Needs my review").Parts.Select(p => p.Project)).IsEquivalentTo(["Sample Project"]);
         await Assert.That(home.Page.Groups.All.Single(g => g.Title == "Failed runs").Parts.Count).IsEqualTo(2);
         await Assert.That(home.Page.Choices[2].Count).IsEqualTo("2");
         await Assert.That(AccessSettings.Of(settings.Current).Areas).IsEmpty();
@@ -216,7 +216,7 @@ public class HomeProjectsTests
         connection.AddProject(saved);
         await page.WhenLoadedAsync();
         await Assert.That((page.Choices[0].IsSelected, page.Choices[1].IsSelected)).IsEqualTo((true, false));
-        await Assert.That(page.Groups.All.SelectMany(g => g.Parts).Select(p => p.Project.Name)).Contains("Billing Engine");
+        await Assert.That(page.Groups.All.SelectMany(g => g.Parts).Select(p => p.Project)).Contains("Billing Engine");
 
         // One added while another is chosen shows too.
         page.Choose(3);

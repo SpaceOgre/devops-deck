@@ -2,7 +2,7 @@
 
 How a connection is built so that it can hold more than one project of an organisation, and what every change must do to
 keep two projects apart. The root [AGENTS.md](../../AGENTS.md) rules apply: read it first. The app holds up to four: [My work](home-connect-settings.md#my-work-with-several-projects) and the notifications
-cover all of them, the other pages [one at a time](#the-project-a-page-shows). Another is added in [Settings › Connection](home-connect-settings.md#the-list-of-projects) or from the notice of a [link to one of its items](#a-link-to-a-project-that-is-not-chosen); `fixtures/two-projects` has two.
+cover all of them, Pull requests and Pipelines [all or one](#a-page-over-all-projects), the other pages [one at a time](#the-project-a-page-shows). Another is added in [Settings › Connection](home-connect-settings.md#the-list-of-projects) or from the notice of a [link to one of its items](#a-link-to-a-project-that-is-not-chosen); `fixtures/two-projects` has two.
 
 ## The two objects
 
@@ -62,7 +62,7 @@ now, null once the app no longer works with it.
 - **A page of one project at a time** is made with `FeatureContext.RequireConnection()`, the [project shown](#the-project-a-page-shows),
   and keeps it for good: another project is another view model. Nothing that is sent asks which project is shown: it may
   have changed since the dialog opened.
-- **`ConnectionService.Primary`** is for the app itself: Settings, and a number or search in the palette. Code that has a row
+- **`ConnectionService.Primary`** is for the app itself: Settings. Code that has a row
   and asks `Primary`, or `ShownProject`, would act on another project once there are two.
 - **A dialog that asks for the connection as it is now** asks `ConnectionService.Now` with its own. It sends only while that
   has the transport (and for a deploy the profile) it was opened with, so a project added meanwhile stops nothing, and a
@@ -72,11 +72,11 @@ now, null once the app no longer works with it.
 
 ## The project a page shows
 
-Every page but My work and Settings shows one project at a time (`PageDefinition.IsOfOneProject`):
+Every page but My work and Settings shows one project at a time (`PageDefinition.IsOfOneProject`), and two of them [all](#a-page-over-all-projects) too:
 
 - **A new one** sets that, takes `RequireConnection()`, gives its `Projects` and has a `ProjectRow` under its toolbar.
 - **The row** is My work's (`ProjectRow`, a `CountPill` each), bound to the window's one `ProjectSwitch`,
-  without All, so Alt+2 is the first project on every page. Alt+1 changes nothing and the footer says which keys choose. The
+  without All on a page that has none, so Alt+2 is the first project on every page. Alt+1 changes nothing there and the footer says which keys choose. The
   palette has "Show Billing Engine" for each, and `--action only-project:1|2|3|4`, or an id, works on every page with the row. With
   one project there is no row, key or command, and nothing is saved. The keys go to the new list's selected row from any pane, also
   the side pane; over an item in the main area or under a full-page diff they do nothing and say why. The footer names them once, first to give way.
@@ -102,6 +102,47 @@ Every page but My work and Settings shows one project at a time (`PageDefinition
 
 `ProjectPagesTests` has the rules, `ProjectWritesTests` every kind of write sent while another project is shown, both over
 `CopiedProjects`: projects that share every number, so only the address tells a right write from a wrong one.
+
+## A page over all projects
+
+Pull requests and Pipelines have **All** as the first choice of the row (Alt+1, "Show all projects", `--action only-project:all`):
+
+- **It is a page of its own** (`PageDefinition.CreateForAll`), kept by `OpenPages` like one project's, with a panel per project:
+  the same panel, on the same leases, as the page of that project (`ProjectPanels`). So nothing is read twice, a refresh of one
+  project moves nothing of another's, and every action of a row starts in its own project's panel, with its connection.
+- **One of everything for all**: the scope, the filter with its saved views, the days and "Other" are set in every panel
+  (`PullRequestProjects`, `PipelineRunProjects`); the choices of a filter come from all rows. Which pipelines are hidden
+  stays each project's own, and the picker names the project of each. The page holds the filter's text, so a project that comes back gets it.
+- **A project has two panels then**, its own page's and the one here, so a panel never keeps a copy of what is saved: it follows the
+  settings, and a change is made to what is saved (`ProjectPipelineRunPanel.SetHidden`), else one page undoes the other's.
+- **The groups** are My work's (`ProjectGroups`, `ProjectGroupsView`): one heading per kind with one count, the rows project by
+  project, each with its `ProjectChip`. A "Show more" row is one project's. The Pipelines view and the Library are the
+  projects' lists one after the other (`ProjectEntries`), whose headings name the project.
+- **One selection** over all (`JoinedSelection`), j/k through every row. The detail pane is that of the project whose row is
+  selected (`ProjectPanels.Showing`). What a person chose for the whole pane goes along to the next project's (`ProjectPanels.TakeOver`:
+  viewed files and resolved threads hidden, a log's times and steps); the tab is [each pull request's own](pull-requests.md#the-pane).
+  The automatic choice goes to the first row as projects answer, until the person picks a row or goes into the pane.
+- **A project that fails, is refused or waits** says so in a line with its name, and the others show. None waits for another.
+  A token that is not accepted is every project's, so it is said once and names none (`ProjectGroups.TokenOnce`). A list that was never read has no count.
+- **What is remembered**: that a page shows All is kept for that page alone (`AppSettings.PagesOfAll`), and the project the other pages show
+  stays. Choosing a project there ends it and is a choice for them too. A page stays on All when something is opened there for one
+  project ("Show in …"), as All has that row. With one project left it is forgotten.
+- **What begins without a row** names its project: "Run pipeline in Billing Engine: …" in the palette, one for each. `run-pipeline:`
+  waits until the pipelines of every project are read; with a number that several have, or while one's cannot be read, it starts
+  nothing, and the footer says to choose the project first.
+- **Another page that gets All** gives `CreateForAll`, panels that are `IProjectPanel` (or `IEntriesPanel`), and does what a page
+  [beside others](#the-load-of-several-projects) has to.
+
+`AllProjectsTests` has the rules, `AllProjectsStateTests` what two panels of a project share, `AllProjectsWindowTests` the widths and keys, `AllProjectsLoadTests` the requests, and
+`OneProjectRequestsTests` that one project alone asks for as much as before there was All.
+
+## Searching every project
+
+The palette's [search](shell-and-panes.md#palette-search) asks each project by itself: one request per source and project, at that
+project's own address (`AdoOrganization.IsSearch` takes one project). With several, the project shown comes first in each group, every row
+begins with its project's name, and opens in it. A group shows ten rows shared between them, but at least three of each
+(`PaletteSearch.HitsOf`), and "All … in the browser" is one row per project. What a project has to say (searching, no results, no access) names it; what
+all say is said once. `PaletteSearchProjectsTests` checks it.
 
 ## Items, links and writes
 
@@ -172,13 +213,12 @@ project's rules. The notice then says where it is and offers **Add this project*
   still sent when the project is removed meanwhile.
 - **What an action opens afterwards** (the run it started) names its project by `ActiveConnection.ProjectId`, never by
   `ItemProject`: another project may have become the first since. Opening accepts the first project's id too.
-- **Still for the first project only**: the search in the palette, and the profile editor in
-  Settings, whose commands name it.
+- **Still for the first project only**: the profile editor in Settings, whose commands name it.
 
 ## The load of several projects
 
 A page that shows several projects at once sets `Lease.IsBeside` on its leases for all but the one in front (the first, or the
-one the user chose). A page that shows one project sets nothing. My work is the page that sets it. `ProjectPace` (`ActiveConnection.Pace`) is the rule, `SyncSchedule` and `SyncSource` apply it:
+one the user chose). A page that shows one project sets nothing. My work sets it, and [a page over all projects](#a-page-over-all-projects). `ProjectPace` (`ActiveConnection.Pace`) is the rule, `SyncSchedule` and `SyncSource` apply it:
 
 - **In front, or alone**: every list on its own interval, as with one project. One project costs no request more.
 - **Beside, followed whole**: each interval times the number of projects followed whole (at least 2), at most 2 minutes
@@ -211,10 +251,22 @@ me), all notifications on, over 20 minutes on a fake clock. "Before" is each pro
 With notifications off the hidden window asks for nothing, and the rest is the same to within 2 a minute. `ProjectLoadTests`
 holds My work to 140 a minute for four projects; measure again with `ManyProjects` after a change to a list of My work.
 
+The other pages with All, four projects followed whole, measured in the same way (without notifications). "F5" is the requests of one, "one" a page of one project:
+
+| Page | F5, one | F5, four | A minute, one | A minute, four |
+|---|---|---|---|---|
+| Pull requests, mine | 24 | 95 | 21 | 48 |
+| Pull requests, all active | 6 | 9 | 26 | 54 |
+| Pipelines, runs | 10 | 31 | 14 | 25 |
+| Pipelines, pipelines | 2 | 5 | 2 | 4 |
+| Pipelines, library | 2 | 8 | 0.2 | 0.8 |
+
+`AllProjectsLoadTests` holds them to 60 a minute.
+
 What a page that sets `IsBeside` has to do itself:
 
 - **Say that a list waits**: one that has nothing stored and waits for its turn shows neither "Loading…" nor a reason
-  (`IsRefreshing` is false until it is read), so its project's block would look empty (`HomeNote` is My work's line).
+  (`IsRefreshing` is false until it is read), so its project's block would look empty (`ProjectGroups.State` makes the line).
 - **Expect to wait**: `WhenLoadedAsync` on a list beside completes after its turn in the queue. Whoever needs it at once asks
   with `RefreshNowAsync`.
 - **Its detail pane** shows the selected row as its list has it, up to 2 minutes old. Only an open tab reads by id.

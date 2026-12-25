@@ -1,6 +1,7 @@
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using DevOpsDeck.App.Shared.Lists;
 
 namespace DevOpsDeck.App.Features.Pipelines;
 
@@ -15,7 +16,7 @@ public enum ShowMoreGroup
 /// The row at the end of a group cut short: "Show 50 more (150 left)". A stop for j/k (<see cref="ProjectPipelineRunPanel.MoveSelection"/>);
 /// Enter or a click shows <see cref="ProjectPipelineRunRules.MoreStep"/> more.
 /// </summary>
-public sealed partial class ShowMoreRow : ObservableObject
+public sealed partial class ShowMoreRow : ObservableObject, IMoreRow
 {
     private readonly ProjectPipelineRunPanel _panel;
 
@@ -48,6 +49,14 @@ public sealed partial class ShowMoreRow : ObservableObject
     }
 
     public IRelayCommand ShowCommand { get; }
+
+    System.Windows.Input.ICommand IMoreRow.ShowCommand => ShowCommand;
+
+    /// <inheritdoc />
+    public bool IsStop => ReferenceEquals(_panel.MoreStop, this);
+
+    /// <inheritdoc />
+    public void SetStop(bool isStop) => _panel.StopAt(isStop ? this : null);
 
     internal void Update(int left) => Left = Math.Max(0, left);
 }

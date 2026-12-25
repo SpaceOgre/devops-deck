@@ -18,7 +18,8 @@ table](shell-and-panes.md#pane-focus-and-keys).
 
 ## The page's groups
 
-Across every repository of the connection's project:
+Across every repository of the page's project, or of [all projects](projects.md#a-page-over-all-projects) (`PullRequestProjects`),
+where each row says its project and one view and filter work on all:
 
 - **Needs my review**: active, not a draft, not mine, and I am a reviewer **by name** who has neither voted nor
   declined. A group I belong to does not count: the search by reviewer matches direct reviewers only.

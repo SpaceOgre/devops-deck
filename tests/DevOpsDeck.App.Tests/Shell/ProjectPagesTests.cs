@@ -20,6 +20,9 @@ public class ProjectPagesTests
 {
     private static readonly string[] _pages = ["sprints", "releases", "deployments", "mergequeue", "pipelines", "pullrequests", "wiki"];
 
+    // The pages that also show all projects together.
+    private static readonly string[] _pagesOfAll = ["pipelines", "pullrequests"];
+
     [Test]
     public async Task With_one_project_there_is_no_row_no_key_no_command_and_nothing_is_kept()
     {
@@ -37,7 +40,7 @@ public class ProjectPagesTests
     }
 
     [Test]
-    public async Task A_project_has_the_same_key_on_every_page_and_All_only_on_My_work()
+    public async Task A_project_has_the_same_key_on_every_page_and_All_is_the_first_where_a_page_has_it()
     {
         using var app = new CopiedProjects(4);
         app.Shell.Start();
@@ -48,12 +51,13 @@ public class ProjectPagesTests
         foreach (var page in _pages)
         {
             await app.OpenAsync(page);
-            await Assert.That(app.Page.Projects!.Choices.Select(c => $"{c.Name} {c.Shortcut}")).IsEquivalentTo(home.Skip(1)).Because(page);
+            var hasAll = _pagesOfAll.Contains(page);
+            await Assert.That(app.Page.Projects!.Choices.Select(c => $"{c.Name} {c.Shortcut}")).IsEquivalentTo(hasAll ? home : home.Skip(1), CollectionOrdering.Matching).Because(page);
             await Assert.That(app.Marked).IsEqualTo("Sample Project").Because(page);
 
             await Assert.That(app.Page.ChooseProject(1)).IsTrue().Because(page);
-            await Assert.That(app.Shell.Panes.Notice).EndsWith("shows one project at a time: Alt+2 to Alt+5 choose which.").Because(page);
-            await Assert.That((app.Shell.CurrentPageKey, app.Marked)).IsEqualTo((page, "Sample Project"));
+            await Assert.That(app.Shell.Panes.Notice?.EndsWith("shows one project at a time: Alt+2 to Alt+5 choose which.", StringComparison.Ordinal) == true).IsEqualTo(!hasAll).Because(page);
+            await Assert.That((app.Shell.CurrentPageKey, app.Marked)).IsEqualTo((page, hasAll ? "All" : "Sample Project"));
 
             await Assert.That(app.Page.ChooseProject(5)).IsTrue().Because(page);
             await Assert.That((app.Shell.CurrentPageKey, app.Marked)).IsEqualTo((page, "Copy 4"));
@@ -332,7 +336,7 @@ public class ProjectPagesTests
         foreach (var page in _pages)
         {
             app.Shell.NavigateTo(page);
-            await Assert.That(app.Shell.Panes.ProjectKeys).IsEqualTo(new ProjectKeys(2, 5)).Because(page);
+            await Assert.That(app.Shell.Panes.ProjectKeys).IsEqualTo(new ProjectKeys(_pagesOfAll.Contains(page) ? 1 : 2, 5)).Because(page);
         }
 
         app.Shell.NavigateTo("settings");

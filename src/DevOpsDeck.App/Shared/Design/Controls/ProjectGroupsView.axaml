@@ -1,0 +1,102 @@
+<!--
+  The rows of a page over several projects (ProjectGroups): each kind's rows project by project under one heading, each row
+  with its project (ProjectChip), and under them what a project's list has to say (it failed, or waits for its turn). A
+  heading of one project names it itself. The page gives the rows' templates (UserControl.DataTemplates of the view around it).
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DevOpsDeck.App.Shared.Design.Controls"
+             xmlns:design="using:DevOpsDeck.App.Shared.Design"
+             xmlns:lists="using:DevOpsDeck.App.Shared.Lists"
+             x:Class="DevOpsDeck.App.Shared.Design.Controls.ProjectGroupsView"
+             x:DataType="lists:ProjectGroups">
+    <UserControl.Styles>
+        <Style Selector="Button.more-row">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="Height" Value="{StaticResource Size.Row}" />
+            <Setter Property="Padding" Value="{StaticResource Inset.Row}" />
+        </Style>
+        <Style Selector="Panel.rowAction">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="ListBox.actions ListBoxItem:selected Panel.rowAction">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="ListBox.actions ListBoxItem:pointerover Panel.rowAction">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+    </UserControl.Styles>
+    <ItemsControl ItemsSource="{Binding All}">
+        <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+                <StackPanel Spacing="{StaticResource Space.2}" />
+            </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="lists:ProjectGroup">
+                <StackPanel>
+                    <TextBlock Classes="title" Text="{Binding Heading}" Margin="{StaticResource Inset.RowLine}"
+                               IsVisible="{Binding Heading, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    <!-- A group that folds: its title is the button. -->
+                    <Button Classes="ghost" Command="{Binding Fold}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                            IsVisible="{Binding Fold, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.Name="{Binding Title}">
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                            <Panel>
+                                <c:GlyphIcon Data="{StaticResource Icon.ChevronRight}" IsVisible="{Binding !IsOpen}" />
+                                <c:GlyphIcon Data="{StaticResource Icon.ChevronDown}" IsVisible="{Binding IsOpen}" />
+                            </Panel>
+                            <TextBlock Classes="small title" Text="{Binding Title}" VerticalAlignment="Center" />
+                            <TextBlock Classes="small muted" Text="{Binding Count}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <Panel IsVisible="{Binding ShowsTitle}">
+                        <c:SectionHeader Title="{Binding Title}" Count="{Binding Count}" Padding="{StaticResource Inset.Row}"
+                                         IsVisible="{Binding Project, Converter={x:Static ObjectConverters.IsNull}}" />
+                        <!-- A sprint: its name, its project, then what is left of it and the number of items -->
+                        <c:PriorityRowPanel Spacing="{StaticResource Space.2}" Margin="{StaticResource Inset.Row}" MinHeight="{StaticResource Size.Row.Compact}"
+                                            c:ProjectChip.Project="{Binding Project}" IsVisible="{Binding Project, Converter={x:Static ObjectConverters.IsNotNull}}">
+                            <TextBlock c:PriorityRowPanel.GiveWay="2" c:PriorityRowPanel.Minimum="0" c:PriorityRowPanel.Drops="False"
+                                       Classes="small title secondary" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                            <c:ProjectChip c:PriorityRowPanel.GiveWay="3" c:PriorityRowPanel.Minimum="{StaticResource Size.Row.Compact}" c:PriorityRowPanel.Drops="False" />
+                            <TextBlock c:PriorityRowPanel.GiveWay="1" Classes="small secondary" Text="{Binding After}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                            <TextBlock Classes="small muted" Text="{Binding Count}" VerticalAlignment="Center" />
+                        </c:PriorityRowPanel>
+                    </Panel>
+                    <ItemsControl ItemsSource="{Binding Parts}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="lists:ProjectPart">
+                                <StackPanel>
+                                    <ListBox ItemsSource="{Binding Rows}"
+                                             Classes.actions="{Binding HasRowActions}"
+                                             ItemsPanel="{StaticResource AllRowsPanel}"
+                                             c:ProjectChip.Project="{Binding Project}"
+                                             design:ListSelection.Rows="{Binding Selection}"
+                                             AutomationProperties.Name="{Binding Name}" />
+                                    <Button Classes="ghost more-row" Content="{Binding More.Text, FallbackValue={x:Null}}" Command="{Binding More.ShowCommand, FallbackValue={x:Null}}"
+                                            Tag="{Binding More}"
+                                            IsVisible="{Binding More.IsShown, FallbackValue=False}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <ItemsControl ItemsSource="{Binding Notes}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="lists:ProjectNote">
+                                <DockPanel Margin="{StaticResource Inset.Row}" HorizontalSpacing="{StaticResource Space.2}" c:ProjectChip.Project="{Binding Project}">
+                                    <c:ProjectChip DockPanel.Dock="Left" VerticalAlignment="Center" MaxWidth="{StaticResource Size.Mention.Title}" />
+                                    <Button DockPanel.Dock="Right" Classes="ghost" IsVisible="{Binding HasAction}" Content="{Binding ActionText}" Command="{Binding Command}"
+                                            AutomationProperties.Name="{Binding ActionName}" VerticalAlignment="Center" />
+                                    <Panel>
+                                        <c:ErrorBanner Text="{Binding Text}" IsVisible="{Binding IsError}" />
+                                        <TextBlock Classes="small muted" Text="{Binding Text}" TextWrapping="Wrap" IsVisible="{Binding !IsError}" VerticalAlignment="Center" />
+                                    </Panel>
+                                </DockPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </DataTemplate>
+        </ItemsControl.ItemTemplate>
+    </ItemsControl>
+</UserControl>

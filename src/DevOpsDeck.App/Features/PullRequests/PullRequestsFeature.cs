@@ -2,6 +2,7 @@ using System.Globalization;
 using DevOpsDeck.App.Features.WorkItems;
 using DevOpsDeck.App.Shared.Access;
 using DevOpsDeck.App.Shared.Actions;
+using DevOpsDeck.App.Shared.Connection;
 using DevOpsDeck.App.Shared.Items;
 using DevOpsDeck.App.Shared.Lists;
 using DevOpsDeck.App.Shared.Settings;
@@ -34,6 +35,9 @@ public static class PullRequestsFeature
     /// <summary>The kind of item a pull request is beside the selection (<see cref="Shared.Items.ItemRef"/>): id the pull request id.</summary>
     public const string ItemKind = "pullrequest";
 
+    /// <summary>Whether the page is left out for <paramref name="project"/>, because Azure DevOps refused the pull requests there.</summary>
+    public static bool IsLeftOut(AppSettings settings, ProjectKey project) => AccessSettings.Of(settings, project).LeavesOut(AccessSettings.PageKey(PageKey), AccessArea.PullRequests);
+
     public static void Register(ShellBuilder shell)
     {
         ArgumentNullException.ThrowIfNull(shell);
@@ -48,6 +52,7 @@ public static class PullRequestsFeature
             IsOfOneProject = true,
             ListsKinds = [ItemKind],
             Area = AccessArea.PullRequests,
+            CreateForAll = context => PullRequestsViewModel.OfAll(context.Services, context.Panes),
         });
         shell.AddView<PullRequestsViewModel>(() => new PullRequestsView());
         shell.AddItemKind(new ItemKindDefinition(ItemKind, "pull request", OpenItem)
@@ -87,10 +92,10 @@ public static class PullRequestsFeature
     {
         if (context.Navigator.CurrentPage is PullRequestsViewModel page)
         {
-            if (page.Panel.ShowsFoldControls)
+            if (page.List.ShowsFoldControls)
             {
-                yield return new PaletteCommand("Pull requests: expand all groups", page.Panel.ExpandAllGroups) { IconKey = "Icon.ChevronDown" };
-                yield return new PaletteCommand("Pull requests: collapse all groups", page.Panel.CollapseAllGroups) { IconKey = "Icon.ChevronUp" };
+                yield return new PaletteCommand("Pull requests: expand all groups", () => page.List.ExpandAllGroupsCommand.Execute(null)) { IconKey = "Icon.ChevronDown" };
+                yield return new PaletteCommand("Pull requests: collapse all groups", () => page.List.CollapseAllGroupsCommand.Execute(null)) { IconKey = "Icon.ChevronUp" };
             }
 
             var stored = context.Services.Settings.Current.PullRequestViewOptions.Views;
@@ -110,7 +115,7 @@ public static class PullRequestsFeature
             }
 
             yield return new PaletteCommand("Pull requests: filter by title or id", () => page.RequestFilterFocus()) { Shortcut = "/", Detail = "filter", IconKey = "Icon.Filter" };
-            yield return page.Panel.Filter.FlaggedByMe
+            yield return page.List.Filter.FlaggedByMe
                 ? new PaletteCommand("Pull requests: show all, not only the ones I flagged", () => page.StartAction(PullRequestsViewModel.FilterActionPrefix + "flagged=no"))
                 {
                     Detail = "filter",
@@ -123,7 +128,7 @@ public static class PullRequestsFeature
                     Keywords = "flag flagged",
                     IconKey = "Icon.Flag",
                 };
-            yield return page.Panel.Filter.Abandoned
+            yield return page.List.Filter.Abandoned
                 ? new PaletteCommand("Pull requests: hide the abandoned ones", () => page.StartAction(PullRequestsViewModel.FilterActionPrefix + "abandoned=no"))
                 {
                     Detail = "filter",
@@ -136,7 +141,7 @@ public static class PullRequestsFeature
                     Keywords = "abandoned closed",
                     IconKey = "Icon.Filter",
                 };
-            if (!page.Panel.Filter.IsEmpty)
+            if (!page.List.Filter.IsEmpty)
             {
                 yield return new PaletteCommand("Pull requests: clear filters", () => page.StartAction(PullRequestsViewModel.ClearFiltersAction)) { Detail = "filter", IconKey = "Icon.Close" };
             }

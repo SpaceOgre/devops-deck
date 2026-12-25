@@ -1469,7 +1469,7 @@ public sealed class AdoHttp
         var (kind, text) = (int)status switch
         {
             401 => (AdoErrorKind.Unauthorized,
-                "Azure DevOps did not accept your credentials (HTTP 401). The personal access token may be wrong, expired or revoked."),
+                AdoApiException.TokenNotAccepted),
             403 => (AdoErrorKind.Forbidden,
                 "Azure DevOps refused access (HTTP 403). The token may be missing a scope, or your account lacks a permission."),
             404 => (AdoErrorKind.NotFound,
