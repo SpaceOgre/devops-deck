@@ -39,14 +39,15 @@ public static class Disconnect
     }
 
     /// <summary>Disconnect as an action: the dialog names what goes, and the send is <see cref="ConnectionService.DisconnectAsync"/>, then the files for Claude.</summary>
-    public static ActionRequest Create(ConnectionService connection, ActiveConnection current, UnsentDrafts? unsent = null, HandoffFiles? handoff = null, KeptProfile? kept = null, ConnectionDrafts? drafts = null)
+    public static ActionRequest Create(ConnectionService connection, ActiveConnection current, UnsentDrafts? unsent = null, HandoffFiles? handoff = null, KeptProfile? kept = null, ConnectionDrafts? drafts = null, ConnectionWikiDrafts? pages = null)
     {
         ArgumentNullException.ThrowIfNull(connection);
         ArgumentNullException.ThrowIfNull(current);
         var profile = kept?.InWords;
         var description = Description(connection.SecretStoreDescription, profile)
             + (kept?.HasUnapplied == true ? " Your changes to the team profile that are not applied go too." : string.Empty)
-            + (InWords(drafts) is { } comments ? $" {char.ToUpperInvariant(comments[0])}{comments[1..]} on pull requests, never published, go too: this computer has the only copy." : string.Empty);
+            + (InWords(drafts) is { } comments ? $" {char.ToUpperInvariant(comments[0])}{comments[1..]} on pull requests, never published, go too: this computer has the only copy." : string.Empty)
+            + (InWords(pages) is { } texts ? $" {char.ToUpperInvariant(texts[0])}{texts[1..]}, never saved to the wiki, go too: this computer has the only copy." : string.Empty);
         return ActionRequest.ForLocalChoice(
             Title(current),
             unsent is not { Any: true }
@@ -54,7 +55,7 @@ public static class Disconnect
                 : $"{description} Your {unsent.Noun} {unsent.Is} dropped too ({unsent.Unsent}).",
             $"{current.Organization.Name} · {current.Project} · {current.Team}",
             "Disconnect",
-            _ => SendAsync(connection, handoff, drafts),
+            _ => SendAsync(connection, handoff, drafts, pages),
             "Disconnecting…",
             $"Disconnected from {current.Organization.Name}.",
             $"Deleted from this computer:\n"
@@ -62,7 +63,8 @@ public static class Disconnect
                 + $"saved connection {current.Organization.Name} · {current.Project} · {current.Team}\n"
                 + (profile is null ? string.Empty : $"{profile}\n")
                 + $"stored lists of {current.Organization.Name}\n"
-                + (InWords(drafts) is { } texts ? $"{texts}\n" : string.Empty)
+                + (InWords(drafts) is { } draftLine ? $"{draftLine}\n" : string.Empty)
+                + (InWords(pages) is { } wikiLine ? $"{wikiLine}\n" : string.Empty)
                 + "files written for Send to Claude\n\n"
                 + "Nothing is sent to Azure DevOps.") with
         {
@@ -81,9 +83,16 @@ public static class Disconnect
         { } count => $"{count.ToString(System.Globalization.CultureInfo.InvariantCulture)} draft comments",
     };
 
+    private static string? InWords(ConnectionWikiDrafts? pages) => pages?.All.Count switch
+    {
+        null => null,
+        0 => pages.HasSetAside || pages.Problem is not null ? "the wiki texts that could not be read" : null,
+        { } count => WordText.Count(count, "wiki text"),
+    };
+
     // The token goes first (DisconnectAsync), the files for Claude last: what cannot be deleted keeps neither the token nor
     // the connection, and the notice says what is left.
-    private static async Task SendAsync(ConnectionService connection, HandoffFiles? handoff, ConnectionDrafts? drafts)
+    private static async Task SendAsync(ConnectionService connection, HandoffFiles? handoff, ConnectionDrafts? drafts, ConnectionWikiDrafts? pages)
     {
         Exception? failure = null;
         try
@@ -97,7 +106,8 @@ public static class Disconnect
 
         var filesDeleted = handoff?.DeleteAll() ?? true;
         var draftsDeleted = drafts?.DeleteAll() ?? true;
-        if (failure is null && filesDeleted && draftsDeleted)
+        var pagesDeleted = pages?.DeleteAll() ?? true;
+        if (failure is null && filesDeleted && draftsDeleted && pagesDeleted)
         {
             return;
         }
@@ -105,8 +115,9 @@ public static class Disconnect
         var left = WordText.Join([
             .. failure is null ? Array.Empty<string>() : ["the stored lists"],
             .. filesDeleted ? Array.Empty<string>() : ["the files written for Send to Claude"],
-            .. draftsDeleted ? Array.Empty<string>() : ["your draft comments"]]);
-        var message = $"Disconnected, and the token is deleted, but {left} could not {(filesDeleted && draftsDeleted ? "be" : "all be")} deleted from this computer.";
+            .. draftsDeleted ? Array.Empty<string>() : ["your draft comments"],
+            .. pagesDeleted ? Array.Empty<string>() : ["your wiki texts"]]);
+        var message = $"Disconnected, and the token is deleted, but {left} could not {(filesDeleted && draftsDeleted && pagesDeleted ? "be" : "all be")} deleted from this computer.";
         throw failure is null
             ? new ActionFailedException(message) { PartWay = true }
             : new ActionFailedException(message, failure) { PartWay = true };

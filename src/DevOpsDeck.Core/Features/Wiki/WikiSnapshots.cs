@@ -68,6 +68,11 @@ public sealed record WikiPageRef(string Path, string? File, bool HasSubPages)
 /// <param name="ReadAt">When it was read.</param>
 public sealed record WikiPageRead(WikiPageRef Page, int? Id, string Content, IReadOnlyList<WikiPageRef> SubPages, DateTimeOffset ReadAt);
 
+/// <summary>A page that is another now than it was read.</summary>
+/// <param name="Place">Its wiki.</param>
+/// <param name="Path">Its path.</param>
+public sealed record WikiPageChanged(WikiPlace Place, string Path);
+
 /// <summary>Who changed a page last.</summary>
 /// <param name="Author">Their name.</param>
 /// <param name="At">When.</param>

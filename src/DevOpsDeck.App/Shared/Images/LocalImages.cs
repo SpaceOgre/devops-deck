@@ -30,6 +30,13 @@ public sealed class LocalImages(TextImages images) : IMarkdownImages, IMarkdownA
         return null;
     }
 
+    /// <summary>Whether <paramref name="uri"/> is an address <see cref="Resolve"/> gave.</summary>
+    public bool Owns(Uri uri)
+    {
+        ArgumentNullException.ThrowIfNull(uri);
+        return uri.AbsoluteUri.StartsWith(_base, StringComparison.Ordinal);
+    }
+
     public Task<Stream> OpenAsync(Uri uri, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(uri);

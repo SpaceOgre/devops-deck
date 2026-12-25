@@ -162,6 +162,9 @@ public sealed class AppServices
     /// <summary>The comments written and not published, per connection (<c>drafts/</c> in the data folder).</summary>
     public CommentDraftStore CommentDrafts => field ??= new CommentDraftStore(Paths.DraftsDirectory, Time, Log);
 
+    /// <summary>The wiki pages written and not saved, per connection, in the same folder.</summary>
+    public WikiDraftStore WikiDrafts => field ??= new WikiDraftStore(Paths.DraftsDirectory, Time, Log);
+
     /// <summary>
     /// What the profile's deploy targets run now, for the Pipelines slice's guards (an approval opened beside, a rerun of a
     /// deploy run): that slice cannot read them itself.

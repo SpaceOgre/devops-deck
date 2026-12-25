@@ -6,6 +6,7 @@ What DevOpsDeck keeps on this computer. [Settings › About](place:settings-abou
 | Settings, the connection, the applied team profile and the wiki you chose | `settings.json` in the data folder |
 | Stored lists (of a wiki its name and branches, never its pages; the Library's variables never), profile pictures, what the last check of the token said, files marked as viewed, what was notified | `snapshots.db` in the data folder |
 | Draft comments on pull requests, until you publish or discard them | `drafts` in the data folder |
+| Wiki pages you wrote and did not save, with their pictures, until you save or discard them | `drafts` in the data folder |
 | Files written for "Send to Claude", for 24 hours | `handoff` in the data folder |
 | `settings.json.before-update`, a copy of your settings while a new version starts for the first time | the data folder |
 | A new version of the app you downloaded | `%LOCALAPPDATA%\DevOpsDeck\updates` on Windows |
@@ -22,11 +23,11 @@ On Windows, **Restart and update** installs it: the app closes, the new version 
 
 ## Clear stored lists
 
-In [Settings › Connection](place:settings-connection). The stored lists, the profile pictures, what the app has seen the token do and the files written for "Send to Claude" are deleted, and everything is read again. The pipeline runs you hid on My work show again. The token, the connection, your settings and your draft comments stay.
+In [Settings › Connection](place:settings-connection). The stored lists, the profile pictures, what the app has seen the token do and the files written for "Send to Claude" are deleted, and everything is read again. The pipeline runs you hid on My work show again. The token, the connection, your settings, your draft comments and the wiki pages you have not saved stay.
 
 ## Several projects
 
-**Add a project…** in [Settings › Connection](place:settings-connection) adds one of the same organisation, up to four in all. My work and the notifications cover all of them; the other pages show one at a time, chosen in the row at the top (Alt+2 to Alt+5). The Wiki page shows the first. **What needs me** shows only your reviews, pull requests, failed runs and approvals there. **Remove…** deletes what is stored of that project on this computer; your draft comments stay.
+**Add a project…** in [Settings › Connection](place:settings-connection) adds one of the same organisation, up to four in all. My work and the notifications cover all of them; the other pages show one at a time, chosen in the row at the top (Alt+2 to Alt+5). **What needs me** shows only your reviews, pull requests, failed runs and approvals there. **Remove…** deletes what is stored of that project on this computer; your draft comments and the wiki pages you have not saved stay.
 
 ## Change the project
 
@@ -34,4 +35,4 @@ In [Settings › Connection](place:settings-connection). The stored lists, the p
 
 ## Disconnect
 
-Removes the token, the saved organisation, project and team with the team profile, which wiki you chose, and everything that was read. Changes to the profile that you have not applied go too, and so do your draft comments: this computer has the only copy, and the dialog says how many there are. The dialog offers to export the profile first. Nothing changes in Azure DevOps: revoke the token there if you no longer need it.
+Removes the token, the saved organisation, project and team with the team profile, which wiki you chose, and everything that was read. Changes to the profile that you have not applied go too, and so do your draft comments and the wiki pages you have not saved: this computer has the only copy, and the dialog says how many there are. The dialog offers to export the profile first. Nothing changes in Azure DevOps: revoke the token there if you no longer need it.

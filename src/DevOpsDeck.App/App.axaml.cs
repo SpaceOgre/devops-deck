@@ -263,6 +263,9 @@ public partial class App : Application
             if (e.CloseReason != WindowCloseReason.WindowClosing)
             {
                 closer.ForgetUpdate();
+
+                // Windows shutting down asks nothing: a text that the disk did not take is written once more.
+                services.WikiDrafts.Unwritten.TryAgain();
             }
 
             // The close button (or Alt+F4) with "keep running in the tray" chosen hides the window instead; Exit (the

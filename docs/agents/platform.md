@@ -442,6 +442,7 @@ already makes, through the existing clients and their token rule. All are GETs.
 | Graph | `GET vssps …/_apis/graph/Subjects/{the signed-in user}/avatars` | yes: `vso.graph` ("Not checked" when `connectionData` has no descriptor) |
 | Test Management | `GET {project}/_apis/test/runs` (`buildUri` of build 1, `$top=1`) | yes: `vso.test` |
 | Wiki | `GET {project}/_apis/wiki/wikis` | yes: `vso.wiki` |
+| Wiki for editing | none | "Not checked": only a save needs it, `vso.wiki_write` |
 | Variable Groups | `GET {project}/_apis/distributedtask/variablegroups` (`$top=1`) | yes: `vso.variablegroups_read`. [Editing](library.md#editing-a-group): "Not checked" |
 
 The reads go one after the other over `AdoHttp.WithoutRetries()`, so a

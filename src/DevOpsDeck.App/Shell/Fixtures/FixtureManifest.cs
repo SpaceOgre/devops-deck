@@ -19,6 +19,7 @@ namespace DevOpsDeck.App.Shell.Fixtures;
 /// </param>
 /// <param name="Refused">Parts of an address (<c>/_apis/git/</c>): a request with one is answered 403, as to a person without access.</param>
 /// <param name="LeftOut">The areas (<see cref="Shared.Access.AccessArea.Key"/>) the settings know as refused from an earlier start.</param>
+/// <param name="WikiChanges">Saves of others in the wiki, each arriving right before one's own (<see cref="FixtureWikiChange"/>).</param>
 /// <param name="MoreProjects">The organisation's other projects the app works with, each another fixture folder's.</param>
 public sealed record FixtureManifest(
     FixtureConnection? Connection,
@@ -27,7 +28,8 @@ public sealed record FixtureManifest(
     string? BasedOn = null,
     IReadOnlyList<string>? Refused = null,
     IReadOnlyList<string>? LeftOut = null,
-    IReadOnlyList<FixtureProject>? MoreProjects = null)
+    IReadOnlyList<FixtureProject>? MoreProjects = null,
+    IReadOnlyList<FixtureWikiChange>? WikiChanges = null)
 {
     /// <summary>The manifest's file name in a fixtures folder.</summary>
     public const string FileName = "manifest.json";

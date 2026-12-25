@@ -376,6 +376,70 @@ public sealed class AdoHttp
             retryUnavailable: false);
 
     /// <summary>
+    /// As <see cref="GetBoundedAsync"/>, with the version the answer names (its <c>ETag</c>), which a later write names in turn.
+    /// </summary>
+    public async Task<Versioned<T>> GetVersionedAsync<T>(
+        string path,
+        JsonTypeInfo<T> resultType,
+        long maxBytes,
+        AdoQuery? query = null,
+        CancellationToken cancellationToken = default)
+        where T : class
+    {
+        ArgumentNullException.ThrowIfNull(resultType);
+        ArgumentOutOfRangeException.ThrowIfLessThan(maxBytes, 1);
+        var response = await SendAsync(
+            HttpMethod.Get,
+            path,
+            query,
+            null,
+            null,
+            (message, requestPath, ct) => ReadAsync(message, resultType, requestPath, ct, maxBytes),
+            JsonMediaType,
+            cancellationToken).ConfigureAwait(false);
+        return new(response.Value!, response.Version, response.IsCreated);
+    }
+
+    /// <summary>
+    /// PUTs <paramref name="body"/> as JSON, once: never sent again after a 503, nor to where a redirect points. With
+    /// <paramref name="ifMatch"/> the service carries it out only while what it replaces still has that version.
+    /// </summary>
+    /// <param name="path">Where to.</param>
+    /// <param name="body">What is sent.</param>
+    /// <param name="bodyType">How it is written.</param>
+    /// <param name="resultType">What the answer is read as.</param>
+    /// <param name="maxBytes">The most of the answer that is read.</param>
+    /// <param name="query">The query, or null.</param>
+    /// <param name="ifMatch">The version it replaces, as an answer named it; null for what must not exist yet.</param>
+    /// <param name="cancellationToken">Stops it.</param>
+    public async Task<Versioned<TResult>> PutOnceAsync<TBody, TResult>(
+        string path,
+        TBody body,
+        JsonTypeInfo<TBody> bodyType,
+        JsonTypeInfo<TResult> resultType,
+        long maxBytes,
+        AdoQuery? query,
+        string? ifMatch,
+        CancellationToken cancellationToken = default)
+        where TResult : class
+    {
+        ArgumentNullException.ThrowIfNull(resultType);
+        var response = await SendAsync(
+            HttpMethod.Put,
+            path,
+            query,
+            null,
+            JsonBody(body, bodyType, JsonMediaType),
+            (message, requestPath, ct) => ReadAsync(message, resultType, requestPath, ct, maxBytes),
+            JsonMediaType,
+            cancellationToken,
+            retryUnavailable: false,
+            followRedirects: false,
+            ifMatch: ifMatch).ConfigureAwait(false);
+        return new(response.Value!, response.Version, response.IsCreated);
+    }
+
+    /// <summary>
     /// POSTs a file's bytes (<c>application/octet-stream</c>), as <see cref="PostOnceAsync"/>: never sent again after a 503,
     /// nor to where a redirect points, which can be another host.
     /// </summary>
@@ -385,19 +449,37 @@ public sealed class AdoHttp
     /// <param name="resultType">What the answer is read as.</param>
     /// <param name="query">The query, or null.</param>
     /// <param name="cancellationToken">Stops it.</param>
-    public async Task<TResult> PostBytesOnceAsync<TResult>(
+    public Task<TResult> PostBytesOnceAsync<TResult>(
         string path,
         string shownPath,
         ReadOnlyMemory<byte> body,
         JsonTypeInfo<TResult> resultType,
         AdoQuery? query = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        SendBytesOnceAsync(HttpMethod.Post, path, shownPath, body, resultType, query, cancellationToken);
+
+    /// <summary>PUTs bytes, as <see cref="PostBytesOnceAsync"/> POSTs them.</summary>
+    public Task<TResult> PutBytesOnceAsync<TResult>(
+        string path,
+        ReadOnlyMemory<byte> body,
+        JsonTypeInfo<TResult> resultType,
+        AdoQuery? query = null,
+        CancellationToken cancellationToken = default) =>
+        SendBytesOnceAsync(HttpMethod.Put, path, path, body, resultType, query, cancellationToken);
+
+    private async Task<TResult> SendBytesOnceAsync<TResult>(
+        HttpMethod method,
+        string path,
+        string shownPath,
+        ReadOnlyMemory<byte> body,
+        JsonTypeInfo<TResult> resultType,
+        AdoQuery? query,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(resultType);
         ArgumentException.ThrowIfNullOrWhiteSpace(shownPath);
-        var named = $"POST {shownPath.TrimStart('/')}";
         var response = await SendAsync(
-            HttpMethod.Post,
+            method,
             path,
             query,
             null,
@@ -406,7 +488,7 @@ public sealed class AdoHttp
             JsonMediaType,
             cancellationToken,
             retryUnavailable: false,
-            named,
+            $"{method.Method} {shownPath.TrimStart('/')}",
             followRedirects: false).ConfigureAwait(false);
         return response.Value!;
     }
@@ -1054,11 +1136,12 @@ public sealed class AdoHttp
         bool retryUnavailable = true,
         string? shownRequest = null,
         bool followRedirects = true,
+        string? ifMatch = null,
         bool retryThrottled = true)
     {
         try
         {
-            return await SendCoreAsync(method, path, query, apiVersion, body, read, accept, retryUnavailable, shownRequest, followRedirects, retryThrottled, cancellationToken).ConfigureAwait(false);
+            return await SendCoreAsync(method, path, query, apiVersion, body, read, accept, retryUnavailable, shownRequest, followRedirects, ifMatch, retryThrottled, cancellationToken).ConfigureAwait(false);
         }
         catch (AdoApiException ex) when (Reported(ex))
         {
@@ -1092,6 +1175,7 @@ public sealed class AdoHttp
         bool retryUnavailable,
         string? shownRequest,
         bool followRedirects,
+        string? ifMatch,
         bool retryThrottled,
         CancellationToken cancellationToken)
     {
@@ -1110,6 +1194,14 @@ public sealed class AdoHttp
             request.Headers.Authorization = await _credential.GetAuthorizationAsync(cancellationToken).ConfigureAwait(false);
             request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(accept));
             request.Headers.UserAgent.Add(_userAgent);
+            if (ifMatch is not null)
+            {
+                // As the service wrote it, quoted or not. A write that must not replace anything newer never goes without it.
+                if (!request.Headers.TryAddWithoutValidation("If-Match", ifMatch))
+                {
+                    throw new ArgumentException("The version cannot be sent as a header.", nameof(ifMatch));
+                }
+            }
 
             HttpResponseMessage response;
             try
@@ -1160,7 +1252,12 @@ public sealed class AdoHttp
 
                 try
                 {
-                    return await read(response, requestPath, cancellationToken).ConfigureAwait(false);
+                    var answer = await read(response, requestPath, cancellationToken).ConfigureAwait(false);
+                    return answer with
+                    {
+                        Version = response.Headers.TryGetValues("ETag", out var versions) ? versions.FirstOrDefault() : null,
+                        IsCreated = response.StatusCode == HttpStatusCode.Created,
+                    };
                 }
                 catch (Exception ex) when (IsDropped(ex, cancellationToken))
                 {
@@ -1459,5 +1556,11 @@ public sealed class AdoHttp
             double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) ? value : null;
     }
 
-    private readonly record struct Response<T>(T? Value, string? ContinuationToken);
+    private readonly record struct Response<T>(T? Value, string? ContinuationToken)
+    {
+        /// <summary>The answer's <c>ETag</c> as written, or null.</summary>
+        public string? Version { get; init; }
+
+        public bool IsCreated { get; init; }
+    }
 }

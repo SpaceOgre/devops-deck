@@ -9,10 +9,10 @@ public sealed class ImageTarget
 {
     private readonly bool _isNameInAddress;
     private readonly Func<string, string, WriteRequest> _request;
-    private readonly Func<string, ReadOnlyMemory<byte>, CancellationToken, Task<Uri?>> _upload;
+    private readonly Func<string, ReadOnlyMemory<byte>, CancellationToken, Task<string?>> _upload;
 
     private ImageTarget(
-        string place, bool isNameInAddress, Func<string, string, WriteRequest> request, Func<string, ReadOnlyMemory<byte>, CancellationToken, Task<Uri?>> upload)
+        string place, bool isNameInAddress, Func<string, string, WriteRequest> request, Func<string, ReadOnlyMemory<byte>, CancellationToken, Task<string?>> upload)
     {
         Place = place;
         _isNameInAddress = isNameInAddress;
@@ -33,7 +33,7 @@ public sealed class ImageTarget
             (file, size) => new WriteRequest(
                 "POST", connection.Http.BuildUri(WorkItemsClient.AttachmentsPath(connection.Project), WorkItemsClient.AttachmentQuery(file)), Bytes(file, size), "application/octet-stream"),
             async (file, content, ct) =>
-                AttachmentAddress.OfWorkItem(connection.Organization, (await connection.WorkItems.UploadAttachmentAsync(connection.Project, id, file, content, ct)).Url, file));
+                AttachmentAddress.OfWorkItem(connection.Organization, (await connection.WorkItems.UploadAttachmentAsync(connection.Project, id, file, content, ct)).Url, file)?.AbsoluteUri);
     }
 
     /// <summary>For a comment of a pull request: on it, on a line, or a reply.</summary>
@@ -47,7 +47,52 @@ public sealed class ImageTarget
                 "POST", connection.Http.BuildUri(GitClient.AttachmentPath(connection.Project, repositoryId, id, file)), Bytes(file, size), "application/octet-stream"),
             async (file, content, ct) =>
                 AttachmentAddress.OfPullRequest(
-                    connection.Organization, (await connection.Git.UploadAttachmentAsync(connection.Project, repositoryId, id, file, content, ct)).Url, repositoryId, id, file));
+                    connection.Organization, (await connection.Git.UploadAttachmentAsync(connection.Project, repositoryId, id, file, content, ct)).Url, repositoryId, id, file)?.AbsoluteUri);
+    }
+
+    /// <summary>For a page of a wiki: a file of its repository, on the branch the page is saved to.</summary>
+    /// <param name="connection">The project.</param>
+    /// <param name="wikiId">The wiki.</param>
+    /// <param name="repositoryId">The repository its files are in.</param>
+    /// <param name="mappedPath">The folder of the repository the wiki is in.</param>
+    /// <param name="branch">The branch, or null when the wiki names none.</param>
+    /// <param name="page">The page's title.</param>
+    public static ImageTarget ForWiki(ActiveConnection connection, Guid wikiId, Guid repositoryId, string mappedPath, string? branch, string page)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+        return new(
+            page,
+            isNameInAddress: true,
+            (file, size) => new WriteRequest(
+                "PUT", connection.Http.BuildUri(WikiClient.AttachmentsPath(connection.Project, wikiId), WikiClient.AttachmentQuery(file, branch)), $"(the image {file}, {size}, as Base64)", "application/octet-stream"),
+            async (file, content, ct) =>
+                AttachmentAddress.OfWiki((await connection.Wikis.UploadAttachmentAsync(connection.Project, wikiId, branch, file, content, ct)).Path, mappedPath, file) is { } path
+                && await IsWholeAsync(connection, repositoryId, mappedPath, branch, path, content, ct)
+                    ? path
+                    : null);
+    }
+
+    // How the service wants the bytes is not documented, so what it kept is read once: a page never shows a picture that is none.
+    // What cannot be read (the token may not read code) is taken as it was answered.
+    private static async Task<bool> IsWholeAsync(
+        ActiveConnection connection, Guid repositoryId, string mappedPath, string? branch, string path, ReadOnlyMemory<byte> content, CancellationToken cancellationToken)
+    {
+        if (branch is null)
+        {
+            return true;
+        }
+
+        var folder = mappedPath.TrimEnd('/');
+        try
+        {
+            var kept = await connection.Git.GetBranchItemContentAsync(
+                connection.Project, repositoryId, path.StartsWith(folder + "/", StringComparison.Ordinal) ? path : folder + path, branch, (2L * content.Length) + 4, cancellationToken);
+            return kept is not null && content.Span.SequenceEqual(kept);
+        }
+        catch (AdoApiException)
+        {
+            return true;
+        }
     }
 
     /// <summary>
@@ -61,7 +106,7 @@ public sealed class ImageTarget
     public WriteRequest Request(string fileName, string size) => _request(fileName, size);
 
     /// <summary>Uploads it once; null when the answer holds no address the text may name.</summary>
-    public Task<Uri?> UploadAsync(string fileName, ReadOnlyMemory<byte> content, CancellationToken cancellationToken) => _upload(fileName, content, cancellationToken);
+    public Task<string?> UploadAsync(string fileName, ReadOnlyMemory<byte> content, CancellationToken cancellationToken) => _upload(fileName, content, cancellationToken);
 
     private static string Bytes(string file, string size) => $"(the image {file}, {size})";
 }

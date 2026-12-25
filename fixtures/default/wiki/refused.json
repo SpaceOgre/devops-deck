@@ -1,0 +1,4 @@
+{
+  "message": "TF402455: Pushes to this branch are not permitted; you must use a pull request to update this branch.",
+  "typeKey": "GitRefUpdateRejectedByPolicyException"
+}

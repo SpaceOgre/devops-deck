@@ -199,7 +199,7 @@ public class ReplaceTokenTests
         var guide = test.Services.ReplaceToken.Current!.Guide;
 
         await Assert.That(guide.Needed.Concat(guide.Optional)).IsEquivalentTo(TokenScopes.All);
-        await Assert.That(guide.OptionalText).IsEqualTo("8 more are optional: what they give you");
+        await Assert.That(guide.OptionalText).IsEqualTo("9 more are optional: what they give you");
         await Assert.That(test.Launcher.Opened).IsEmpty();
 
         await guide.CreateInBrowserCommand.ExecuteAsync(null);
