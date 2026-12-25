@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
+using DevOpsDeck.App.Shared.People;
 using DevOpsDeck.AzureDevOps;
 using DevOpsDeck.AzureDevOps.Dtos;
 using DevOpsDeck.AzureDevOps.Json;
@@ -124,9 +125,10 @@ internal sealed class SendStep
 
     /// <summary>
     /// The answer to one approval. It goes only with <paramref name="permission"/>, which the
-    /// person gave for exactly this approval and answer, and which this uses up.
+    /// person gave for exactly this approval and answer, and which this uses up. It counts as sent only when Azure DevOps answers with
+    /// this approval and this answer of <paramref name="me"/> in it: any other yes says nothing about it.
     /// </summary>
-    internal async Task<ApprovalAnswered> AnswerApprovalAsync(AnswerPermission permission, Guid id, ApprovalStatus status, string? comment)
+    internal async Task<ApprovalAnswered> AnswerApprovalAsync(AnswerPermission permission, Guid id, ApprovalStatus status, string? comment, Guid me)
     {
         if (IsBusy)
         {
@@ -147,8 +149,19 @@ internal sealed class SendStep
             async () => updated = (await _approvals.UpdateAsync(_project, body)).FirstOrDefault(a => a.Id == id),
             "Nothing was answered.",
             AnswerResultOf);
-        return result is null ? new SendIsBusy() : new ApprovalSent(result, updated);
+        return result switch
+        {
+            null => new SendIsBusy(),
+            { Outcome: SendOutcome.Sent } when updated is null || !Has(updated, status, me) => new ApprovalSent(new SendResult(SendOutcome.MayHaveBeenSent)),
+            { Outcome: SendOutcome.Refused } => new ApprovalSent(result with { Text = $"{WriteScopes.ApprovalRefused} It needs {WriteScopes.Approvals}. You can answer it in the browser." }),
+            _ => new ApprovalSent(result, updated),
+        };
     }
+
+    // Its steps say who answered what. An answer without steps says it only as a whole.
+    private static bool Has(Approval updated, ApprovalStatus status, Guid me) => updated.Steps is { Count: > 0 } steps
+        ? steps.Any(s => s.Status == status && PersonKey.IsSame(s.ActualApprover?.Id, me))
+        : updated.Status == status;
 
     private static byte[] Json<T>(T body, JsonTypeInfo<T> type) => JsonSerializer.SerializeToUtf8Bytes(body, type);
 

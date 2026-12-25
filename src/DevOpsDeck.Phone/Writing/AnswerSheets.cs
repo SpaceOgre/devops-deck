@@ -56,6 +56,13 @@ internal sealed class AnswerSheets
     // The page says why too; this is over whatever is on the screen by now.
     private void Ended(PhoneSession session, AnswerQuestion question, SendResult result)
     {
+        if (_app.IsDisconnecting)
+        {
+            // It waited for this. What is gone from the phone is said where it connects again.
+            _app.EndDisconnect(result.Outcome == SendOutcome.MayHaveBeenSent);
+            return;
+        }
+
         if (_app.Session != session)
         {
             return;
@@ -81,7 +88,7 @@ internal sealed class AnswerSheets
 
         if (isOnTop && result.Outcome == SendOutcome.Refused)
         {
-            _app.Navigation.Push(new WriteRefusedSheet());
+            _app.Navigation.Push(new ApprovalRefusedSheet(question.Page.Id));
         }
 
         _app.RaiseChanged();

@@ -23,6 +23,9 @@ public static class WriteScopes
 
     public const string Refused = "Nothing was changed. Most likely the token may only read, or you may not do this here.";
 
+    /// <summary>For the answer to an approval, which has a sheet of its own and says the same on its page.</summary>
+    public const string ApprovalRefused = "Nothing was answered. The token may not answer approvals, or you may not answer this one.";
+
     /// <summary>What each is for, in the words before and after its name.</summary>
     public static IReadOnlyList<(string Before, string Scope)> Needed { get; } =
     [

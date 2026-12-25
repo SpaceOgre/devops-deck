@@ -21,7 +21,7 @@ public sealed class ApprovalAnswers
     private readonly UnsureChanges _unsure;
     private readonly KeptTexts _texts;
     private readonly Func<Guid, ChangeFor> _keyOf;
-    private readonly Func<Guid, KeptFor> _textOf;
+    private readonly Func<Guid, bool, KeptFor> _textOf;
     private readonly AnsweredApprovals _answered;
     private readonly TimeProvider _time;
     private readonly Action<ApprovalSnapshot, bool> _outdate;
@@ -29,6 +29,9 @@ public sealed class ApprovalAnswers
     // The approvals whose answer may have arrived, since which moment, and why the last answer to one did not happen.
     private readonly Dictionary<Guid, (UnsureState Answer, int Since)> _mayBe = [];
     private readonly Dictionary<Guid, string> _problems = [];
+
+    // Those whose last answer Azure DevOps refused, for as long as that is said.
+    private readonly HashSet<Guid> _refused = [];
 
     // From the tap that confirms until the end: no second one goes beside it.
     private AnswerQuestion? _confirmed;
@@ -41,12 +44,12 @@ public sealed class ApprovalAnswers
     /// <param name="unsure">Where it is stored that one may have been sent.</param>
     /// <param name="texts">Where a comment that is not sent is kept.</param>
     /// <param name="keyOf">Which approval that is of.</param>
-    /// <param name="textOf">Which approval a kept comment is of.</param>
+    /// <param name="textOf">Which approval a kept comment is of, and whether it goes with a yes.</param>
     /// <param name="answered">What was answered since the app started.</param>
     /// <param name="time">The clock.</param>
     /// <param name="outdate">Tells every page that an approval was answered, or may have been.</param>
     internal ApprovalAnswers(
-        SendStep send, UnsureChanges unsure, KeptTexts texts, Func<Guid, ChangeFor> keyOf, Func<Guid, KeptFor> textOf, AnsweredApprovals answered, TimeProvider time, Action<ApprovalSnapshot, bool> outdate)
+        SendStep send, UnsureChanges unsure, KeptTexts texts, Func<Guid, ChangeFor> keyOf, Func<Guid, bool, KeptFor> textOf, AnsweredApprovals answered, TimeProvider time, Action<ApprovalSnapshot, bool> outdate)
     {
         (_send, _unsure, _texts, _keyOf, _textOf, _answered, _time, _outdate) = (send, unsure, texts, keyOf, textOf, answered, time, outdate);
         _answered.Time = time;
@@ -74,6 +77,12 @@ public sealed class ApprovalAnswers
 
     /// <summary>The answer to this approval is on its way.</summary>
     public bool IsSending(Guid id) => _confirmed is { } confirmed && Asking is null && confirmed.Page.Id == id;
+
+    /// <summary>An answer to any approval is on its way.</summary>
+    internal bool IsAnySending => _confirmed is not null && Asking is null;
+
+    /// <summary>Azure DevOps refused the last answer to this approval: the browser is the way that is left.</summary>
+    public bool IsRefused(Guid id) => _refused.Contains(id);
 
     /// <summary>It is not known whether the last answer to this approval arrived.</summary>
     public bool IsUnsure(Guid id) => _mayBe.ContainsKey(id);
@@ -131,8 +140,8 @@ public sealed class ApprovalAnswers
             return;
         }
 
-        _problems.Remove(page.Id);
-        Asking = new AnswerQuestion(page, approval, approves, page.Connection.Profile) { Comment = _texts.Find(_textOf(page.Id))?.Text ?? string.Empty };
+        Forget(page.Id);
+        Asking = new AnswerQuestion(page, approval, approves, page.Connection.Profile) { Comment = _texts.Find(_textOf(page.Id, approves))?.Text ?? string.Empty };
         Asks?.Invoke(Asking);
         Changed?.Invoke();
     }
@@ -145,7 +154,7 @@ public sealed class ApprovalAnswers
         if (question == Asking && !IsBusy)
         {
             question.Comment = text;
-            _texts.Keep(_textOf(question.Page.Id), new KeptText(text));
+            _texts.Keep(_textOf(question.Page.Id, question.Approves), new KeptText(text));
         }
     }
 
@@ -212,7 +221,11 @@ public sealed class ApprovalAnswers
     }
 
     /// <summary>The person read it again by hand, or left it: why the last answer did not happen is old.</summary>
-    public void Forget(Guid id) => _problems.Remove(id);
+    public void Forget(Guid id)
+    {
+        _problems.Remove(id);
+        _refused.Remove(id);
+    }
 
     /// <summary>An approval was read, begun at <paramref name="moment"/>: what became of an answer without a word is known from that, when it was begun after it.</summary>
     internal void Seen(ApprovalSnapshot approval, int moment)
@@ -228,14 +241,15 @@ public sealed class ApprovalAnswers
         {
             // A read right after a time-out can be before the answer: more than what was read is not known.
             _problems[approval.Id] = $"It was read again and still waits for you. The answer from before ({sent.Answer.State}) may yet arrive.";
-            KeepText(approval.Id, mayHaveBeenSent: false);
+            KeepText(approval.Id, approves: true, mayHaveBeenSent: false);
+            KeepText(approval.Id, approves: false, mayHaveBeenSent: false);
         }
         else
         {
             _problems.Remove(approval.Id);
             if (approval.MyAnswer is not null)
             {
-                _texts.Keep(_textOf(approval.Id), null);
+                DropTexts(approval.Id);
             }
         }
 
@@ -274,11 +288,18 @@ public sealed class ApprovalAnswers
 
     private bool Flush() => _unsure.Flush() & _texts.Flush();
 
-    private void KeepText(Guid id, bool mayHaveBeenSent)
+    // It is answered, so neither text has an answer to go with any more.
+    private void DropTexts(Guid id)
     {
-        if (_texts.Find(_textOf(id)) is { } text)
+        _texts.Keep(_textOf(id, true), null);
+        _texts.Keep(_textOf(id, false), null);
+    }
+
+    private void KeepText(Guid id, bool approves, bool mayHaveBeenSent)
+    {
+        if (_texts.Find(_textOf(id, approves)) is { } text)
         {
-            _texts.Keep(_textOf(id), text with { MayHaveBeenSent = mayHaveBeenSent });
+            _texts.Keep(_textOf(id, approves), text with { MayHaveBeenSent = mayHaveBeenSent });
         }
     }
 
@@ -316,7 +337,7 @@ public sealed class ApprovalAnswers
         if (outcome == SendOutcome.MayHaveBeenSent)
         {
             _mayBe[id] = (new UnsureState(WordOf(question)), ++Moment);
-            KeepText(id, mayHaveBeenSent: true);
+            KeepText(id, question.Approves, mayHaveBeenSent: true);
         }
         else
         {
@@ -326,7 +347,7 @@ public sealed class ApprovalAnswers
         if (outcome == SendOutcome.Sent)
         {
             var approval = question.Approval;
-            _texts.Keep(_textOf(id), null);
+            DropTexts(id);
             _answered.Accepted(id, AnsweredApprovals.From(sent.Updated, question.Status, _time.GetUtcNow()) with
             {
                 IsJudged = approval.IsJudged,
@@ -341,6 +362,10 @@ public sealed class ApprovalAnswers
             if (outcome != SendOutcome.MayHaveBeenSent)
             {
                 _problems[id] = sent.Result.Text;
+                if (outcome == SendOutcome.Refused)
+                {
+                    _refused.Add(id);
+                }
             }
         }
 
@@ -365,21 +390,21 @@ public sealed class ApprovalAnswers
     private async Task<ApprovalSent> SendAsync(AnswerQuestion question, AnswerPermission permission)
     {
         var id = question.Page.Id;
-        if (await question.Page.ReadNowAsync(question.Approval, question.Approves) switch
+        return await question.Page.ReadNowAsync(question.Approval, question.Approves) switch
         {
-            ApprovalNotRead missing => new SendResult(SendOutcome.NotSent, $"Nothing was sent: it could not be read again just before. {missing.Why}"),
-            ApprovalNow now => WhyNot(question, now) is { } why ? new SendResult(SendOutcome.ChangedMeanwhile, why) : null,
-        } is { } stopped)
-        {
-            return new ApprovalSent(stopped);
-        }
+            ApprovalNotRead missing => new ApprovalSent(new SendResult(SendOutcome.NotSent, $"Nothing was sent: it could not be read again just before. {missing.Why}")),
+            ApprovalNow now => WhyNot(question, now) is { } why ? new ApprovalSent(new SendResult(SendOutcome.ChangedMeanwhile, why)) : await SendAsync(id, question, permission, now.Me),
+        };
+    }
 
+    private async Task<ApprovalSent> SendAsync(Guid id, AnswerQuestion question, AnswerPermission permission, Guid me)
+    {
         // First on the phone: when Android stops the app before the answer, the next start says that it may have been sent.
         _unsure.Note(_keyOf(id), WordOf(question));
-        KeepText(id, mayHaveBeenSent: true);
+        KeepText(id, question.Approves, mayHaveBeenSent: true);
         var isStored = await Task.Run(Flush);
         var sent = isStored
-            ? await _send.AnswerApprovalAsync(permission, id, question.Status, question.Comment) switch
+            ? await _send.AnswerApprovalAsync(permission, id, question.Status, question.Comment, me) switch
             {
                 ApprovalSent answered => answered,
                 SendIsBusy => new ApprovalSent(new SendResult(SendOutcome.NotSent, "Nothing was sent: a comment or a change is on its way. Try again when it is sent.")),
@@ -387,7 +412,7 @@ public sealed class ApprovalAnswers
             : new ApprovalSent(new SendResult(SendOutcome.NotSent, "Nothing was sent: the phone could not store that it may be answered, and it does that before it sends an answer. Try again."));
         if (sent.Result.Outcome != SendOutcome.MayHaveBeenSent)
         {
-            KeepText(id, mayHaveBeenSent: false);
+            KeepText(id, question.Approves, mayHaveBeenSent: false);
         }
 
         return sent;

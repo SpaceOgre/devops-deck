@@ -80,7 +80,7 @@ public sealed class PhoneSession : IDisposable
         States = new StateChanges(_send, unsure, id => new ChangeFor(saved.Organisation, saved.UserId, saved.ProjectId, id), Outdate, ReadItemAgainAsync);
         Answers = new ApprovalAnswers(
             _send, unsure, texts, id => new ChangeFor(saved.Organisation, saved.UserId, saved.ProjectId, 0, id),
-            id => new KeptFor(saved.Organisation, saved.UserId, saved.ProjectId, CommentOn.Approval, 0, id), _answered, time, OutdateApproval);
+            (id, approves) => new KeptFor(saved.Organisation, saved.UserId, saved.ProjectId, approves ? CommentOn.Approving : CommentOn.Rejecting, 0, id), _answered, time, OutdateApproval);
     }
 
     /// <summary>A comment that was on its way has ended, whether its screen is still there or not.</summary>

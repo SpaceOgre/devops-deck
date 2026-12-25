@@ -12,8 +12,9 @@ namespace DevOpsDeck.Phone.Pipelines;
 
 /// <summary>An approval that was read just before it is answered.</summary>
 /// <param name="Approval">It, with what its targets say.</param>
+/// <param name="Me">Whom the token belongs to.</param>
 /// <param name="Changed">What the desktop's rule says has changed on its targets since it was confirmed, or null.</param>
-internal sealed record ApprovalNow(ApprovalSnapshot Approval, string? Changed);
+internal sealed record ApprovalNow(ApprovalSnapshot Approval, Guid Me, string? Changed);
 
 /// <summary>Something of it could not be read.</summary>
 /// <param name="Why">In words.</param>
@@ -199,9 +200,10 @@ public sealed class ApprovalPage
         try
         {
             var read = await LoadApprovals.ByIdAsync(connection, Id, CancellationToken.None);
+            var me = await connection.GetUserIdAsync(CancellationToken.None);
             if (Deployments is not { } page || read.Run is not { } run || !ApprovalTargetRules.Covers(profile, run.PipelineId))
             {
-                return new ApprovalNow(read, confirmed.Targets.Count == 0 ? null : "Nothing was sent: what its deploy targets say is not known any more.");
+                return new ApprovalNow(read, me, confirmed.Targets.Count == 0 ? null : "Nothing was sent: what its deploy targets say is not known any more.");
             }
 
             var round = new ApprovalRound(connection, _time);
@@ -209,6 +211,7 @@ public sealed class ApprovalPage
             var targets = DeploymentOverlay.TargetsOf(list, profile, StartedRuns.For(connection), _answered.Answer);
             return new ApprovalNow(
                 ApprovalRules.WithTargets(read, new TargetsNow(targets, list, profile, TargetsNow.StateOf(read, targets, list), isRefused: false)),
+                me,
                 approves && confirmed.Targets.Count > 0 ? ApprovalTargetRules.WhyNotSame(confirmed, targets, list, profile) : null);
         }
         catch (AdoApiException ex)

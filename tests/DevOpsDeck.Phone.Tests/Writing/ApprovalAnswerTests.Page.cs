@@ -151,7 +151,7 @@ public sealed partial class ApprovalAnswerTests
             wire.Answer = _ =>
             {
                 wire.Rewrite = (path, text) => Approval(path, text, Orders, a => a["status"] = "approved");
-                return Json("""{"count":0,"value":[]}""");
+                return Updated(Orders, static a => Mine(a, "approved"));
             };
         }
 

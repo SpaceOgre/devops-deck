@@ -415,6 +415,7 @@ internal sealed class Shell : Grid
         PullRequestScreen pr => new PullRequestView(this, session, pr.Id),
         CommentScreen comment => new CommentView(this, session, comment),
         WriteRefusedSheet => new WriteRefusedView(this),
+        ApprovalRefusedSheet { Id: var refused } => new WriteRefusedView(this, session.Approval(refused)),
         StateSheet change => new StateSheetView(this, session, change.Id),
         StateAskSheet ask => new StateAskView(this, session.States, ask.Move),
         SettingsScreen => new SettingsView(this, _app, session),

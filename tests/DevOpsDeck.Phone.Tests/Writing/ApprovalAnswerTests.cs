@@ -80,7 +80,7 @@ public sealed partial class ApprovalAnswerTests
         var reject = Ask(phone, Web, approves: false);
         await Assert.That((reject.Title, reject.Name, reject.IsReady)).IsEqualTo(("Reject Deploy to Prod?", null, true));
         await Assert.That(reject.Words).Contains("the run ends as failed").And.Contains("One rejection is enough");
-        await Assert.That(reject.Warnings).IsEmpty();
+        await Assert.That(reject.Warnings.Select(w => w.Title)).IsEquivalentTo(["There is a later run."]);
     }
 
     /// <summary>It says so first, on the page and in the question, and the environment's name is typed for it.</summary>
@@ -465,7 +465,7 @@ public sealed partial class ApprovalAnswerTests
         Answers(phone).Write(Ask(phone, Orders), "Ship it");
         await ConfirmAsync(phone);
         await Assert.That(wire.Written).IsEquivalentTo([Sent(Orders, "approved", "Ship it")]);
-        await Assert.That(phone.App.Navigation.Top).IsEqualTo(words is null ? new WriteRefusedSheet() : new ApprovalScreen(Id(Orders)));
+        await Assert.That(phone.App.Navigation.Top).IsEqualTo(words is null ? new ApprovalRefusedSheet(Id(Orders)) : new ApprovalScreen(Id(Orders)));
 
         // It was read after that and still waits: it is offered again, never sent again, and the comment is there.
         var page = Page(phone, Orders);
@@ -604,7 +604,7 @@ public sealed partial class ApprovalAnswerTests
             wire.OnRead = ("approvals?state=pending", () => held.Task);
             _ = session.MyRuns.RefreshAsync(pulled: true, Task.CompletedTask);
             wire.OnRead = null;
-            return Json("""{"count":0,"value":[]}""");
+            return Updated(Web, static a => Mine(a, "approved"));
         };
         await Answers(phone).ConfirmAsync(question, _ => Task.FromResult(true));
         held.SetResult(Json(File.ReadAllText(Path.Combine(InventedPhone.Fixtures("default"), "pipelines", "approvals-pending.json"))));
@@ -782,7 +782,7 @@ public sealed partial class ApprovalAnswerTests
         using var phone = await OpenAsync(wire, Orders);
         _ = Ask(phone, Orders);
         await ConfirmAsync(phone);
-        await Assert.That(phone.App.Navigation.Top).IsEqualTo(new WriteRefusedSheet());
+        await Assert.That(phone.App.Navigation.Top).IsEqualTo(new ApprovalRefusedSheet(Id(Orders)));
         await Assert.That(string.Join(' ', WriteScopes.Needed)).Contains("Pipeline Resources: Use").And.DoesNotContain("execute");
     }
 

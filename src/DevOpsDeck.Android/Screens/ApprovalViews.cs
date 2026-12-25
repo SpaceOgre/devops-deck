@@ -173,7 +173,7 @@ internal sealed class ApprovalView : ScreenView
             yield return Part("instructions", [approval.Instructions], () => Card("Instructions", [Ui.Text(approval.Instructions.Trim())]));
         }
 
-        if (_page.Address is { } address && (!_page.HasButtons && approval.Status == ApproverStatus.Pending && approval.MyAnswer is null || whyNot is not null && _page.HasButtons && !_page.IsBeingRead))
+        if (_page.Address is { } address && (!_page.HasButtons && approval.Status == ApproverStatus.Pending && approval.MyAnswer is null || _page.HasButtons && !_page.IsBeingRead && (whyNot is not null || _session.Answers.IsRefused(_page.Id))))
         {
             yield return Part("browser", [address], () => Left(Ui.Secondary("Open in browser", () => _shell.OpenInBrowser(address), icon: "Icon.External")));
         }
@@ -330,7 +330,7 @@ internal sealed class ApprovalAskView : SheetView
         comment.MinHeight = Sizes.Touch + Sizes.Edge;
         comment.Text = question.Comment;
         comment.TextChanged += (_, _) => _answers.Write(question, comment.Text ?? string.Empty);
-        var words = Ui.Column(Sizes.IconGap, Ui.Text(question.Words));
+        var words = Ui.Column(Sizes.IconGap, Ui.Text(question.Subject, bold: true), Ui.Text(question.Words));
         words.Children.AddRange(question.Replaces.Select(r => Ui.Text(r)));
         words.Children.AddRange(question.Warnings.Select(w => Ui.Text(w.Text, colour: "Status.Waiting.Foreground")));
         words.Children.Add(comment);

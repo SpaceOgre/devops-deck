@@ -67,7 +67,7 @@ so, the step that sends, and the kept texts: [Writing on the phone](android-writ
 
 ## What a screen reads
 
-Measured on the fixtures. Only what is on the screen is read; nothing in the background or on a timer.
+Measured on the fixtures. Only what is on the screen is read; nothing in the background.
 
 | Screen | Requests | When |
 |---|---|---|
@@ -90,8 +90,8 @@ Measured on the fixtures. Only what is on the screen is read; nothing in the bac
 | A work item | 2 for itself and its texts, 1 for its parent and what is under it, 1 for its comments, 1 for each linked pull request (at most 20), 2 for each new type, and the names of who and what its texts mention. As the first thing read: 9 to 14 | As a pull request |
 | A project's name | 1 (`_apis/projects/{id}`), once in a run: is it this project, renamed, or another one | A work item names another project than the one connected |
 | Search | None while typing or when a tab is chosen. 1 for each time Azure DevOps is asked, 1 for Show more, and only for the tab that is shown | Enter, or the button |
-| Search in one repository | As Search, only the code; and 1 for the repositories when they are not read yet (after a restart, say), sent when it opens | As Search |
-| Code | 1: the repositories; once also 1 for [the wiki](android-wiki.md#what-is-read) | As My work |
+| Search in one repository | As Search, only the code; and 1 for the repositories when they are not read yet, when it opens | As Search |
+| Code | 1: the repositories; once 1 for [the wiki](android-wiki.md#what-is-read) | As My work |
 | A folder | 1 for the folder, never what is in the folders under it, and 1 for its README when there is one and it is another than the one read. 1 for the repositories when its name is not known yet | As Code |
 | The branches | 1 | The chooser is opened, by the same rule |
 | Code from another app's link | 1: the repositories, when they were not read yet or are due; then as a folder | Opened |

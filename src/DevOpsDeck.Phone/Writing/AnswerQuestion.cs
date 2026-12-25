@@ -18,10 +18,10 @@ public sealed class AnswerQuestion
     {
         (Page, Approval, Approves) = (page, approval, approves);
         (Name, NameOf) = approves ? NameFor(approval, profile) : (null, string.Empty);
-        Warnings = approves ? ApprovalWords.Warnings(approval, Name, profile) : [];
+        Warnings = approves ? ApprovalWords.Warnings(approval, Name, profile) : ApprovalWords.Newer(approval);
         Replaces = approves ? ApprovalWords.Replaces(approval) : [];
         Words = approves ? ApprovalAnswerRules.Approve(approval) : ApprovalAnswerRules.Reject(approval);
-        _told = new Told(approval.RunId, approval.StageRefName, approval.CheckSuiteId, approval.Resource, Title, Words, Name, ApprovalWords.Title(approval), ApprovalWords.Deploys(approval), approval.Instructions);
+        _told = new Told(approval.RunId, approval.StageRefName, approval.CheckSuiteId, approval.Resource, Title, Words, Name, ApprovalWords.Title(approval), Subject, approval.Instructions);
     }
 
     public bool Approves { get; }
@@ -29,13 +29,16 @@ public sealed class AnswerQuestion
     /// <summary><c>Approve Deploy to Prod?</c></summary>
     public string Title => $"{Verb} {Approval.StageText}?";
 
+    /// <summary>What it is about: the app and its version, or the pipeline, and the run.</summary>
+    public string Subject => ApprovalWords.Subject(Approval);
+
     /// <summary>What the answer does, by the desktop's rules.</summary>
     public string Words { get; }
 
     /// <summary>What runs where it deploys, and what comes; none for a rejection.</summary>
     public IReadOnlyList<string> Replaces { get; }
 
-    /// <summary>What to know first; none for a rejection.</summary>
+    /// <summary>What to know first; for a rejection only that a run came after it.</summary>
     public IReadOnlyList<ApprovalWarning> Warnings { get; }
 
     /// <summary>What has to be typed before it can be approved, or null.</summary>

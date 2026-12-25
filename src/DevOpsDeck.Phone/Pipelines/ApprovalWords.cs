@@ -40,13 +40,23 @@ internal static class ApprovalWords
     /// </summary>
     internal static bool KnowsTargets(ApprovalSnapshot approval) => approval is not { Status: ApproverStatus.Pending, Details: not ApprovalReadState.Read };
 
-    /// <summary>What there is to know before it is approved, the worst first. A run is called newer only when its version is higher.</summary>
+    /// <summary>What an answer is about, by its app or its pipeline: <c>orders-api v2.8.0, orders-api Deploy 20261214.3</c>.</summary>
+    internal static string Subject(ApprovalSnapshot approval) => approval.Targets.Count == 0 ? approval.Name : $"{Deploys(approval)}, {approval.Name}";
+
+    /// <summary>What there is to know before it is approved, a run that came after it first, then the worst. A run is called newer only when its version is higher.</summary>
     internal static IReadOnlyList<ApprovalWarning> Warnings(ApprovalSnapshot approval, string? name, ConnectionProfile profile)
     {
         List<ApprovalWarning> all = [];
         IReadOnlyList<ApprovalTarget> targets = KnowsTargets(approval) ? approval.Targets : [];
         var older = targets.Where(t => t is { Change: ApprovalChange.Older, Now: not null, Comes: not null })
             .Select(t => $"{Capital(approval, t)} over {t.Now!.Label} on {t.Environment}.").Distinct().ToList();
+
+        // One that is there already is what the next warning is about.
+        if (!(older.Count > 0 && approval.Newer?.Progress == NewerRunProgress.Deployed))
+        {
+            all.AddRange(Newer(approval));
+        }
+
         if (older.Count > 0)
         {
             all.Add(new("This is an older version.", string.Join(' ', older)));
@@ -73,12 +83,6 @@ internal static class ApprovalWords
             : "No deploy target of a team profile covers it, so the app cannot say what runs there now. It may put an older version back.")) is { } nothing)
         {
             all.Add(new("What it replaces is not known.", nothing));
-        }
-
-        // One that is there already is what the first warning is about.
-        if (!(older.Count > 0 && approval.Newer?.Progress == NewerRunProgress.Deployed))
-        {
-            all.AddRange(Newer(approval));
         }
 
         return all;

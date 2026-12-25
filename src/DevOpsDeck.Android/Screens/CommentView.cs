@@ -401,11 +401,15 @@ internal static class CommentField
 /// <summary>A write was refused: what the token needs, and the page where it is changed.</summary>
 internal sealed class WriteRefusedView : SheetView
 {
-    internal WriteRefusedView(Shell shell)
+    private readonly Screen _screen;
+
+    /// <param name="approval">The approval whose answer was refused, which the browser can answer; null for another write.</param>
+    internal WriteRefusedView(Shell shell, ApprovalPage? approval = null)
         : base(shell, WriteScopes.RefusedTitle)
     {
-        var words = Ui.Column(Sizes.IconGap, Ui.Text(WriteScopes.Refused));
-        foreach (var (before, scope) in WriteScopes.Needed)
+        _screen = approval is null ? new WriteRefusedSheet() : new ApprovalRefusedSheet(approval.Id);
+        var words = Ui.Column(Sizes.IconGap, Ui.Text(approval is null ? WriteScopes.Refused : WriteScopes.ApprovalRefused));
+        foreach (var (before, scope) in WriteScopes.Needed.Where(n => approval is null || n.Scope == WriteScopes.Approvals))
         {
             var line = Ui.Text(string.Empty);
             line.Inlines!.Add($"{before} ");
@@ -422,8 +426,26 @@ internal sealed class WriteRefusedView : SheetView
             Close();
             shell.OpenInBrowser(Host.App.TokenPage!);
         });
-        Foot.Child = Ui.Padded(Host.App.TokenPage is null ? not : Ui.Column(Sizes.Gap, open, not), Sizes.IconGap, Sizes.IconGap);
+        var foot = Ui.Column(Sizes.Gap);
+        if (Host.App.TokenPage is not null)
+        {
+            foot.Children.Add(open);
+        }
+
+        if (approval?.Address is { } address)
+        {
+            var browser = Ui.Secondary("Answer it in the browser", () =>
+            {
+                Close();
+                shell.OpenInBrowser(address);
+            });
+            browser.HorizontalAlignment = HorizontalAlignment.Stretch;
+            foot.Children.Add(browser);
+        }
+
+        foot.Children.Add(not);
+        Foot.Child = Ui.Padded(foot, Sizes.IconGap, Sizes.IconGap);
     }
 
-    internal override bool IsOf(Screen screen) => screen is WriteRefusedSheet;
+    internal override bool IsOf(Screen screen) => screen == _screen;
 }

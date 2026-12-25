@@ -410,6 +410,25 @@ public sealed class PhoneApp : IDisposable
     /// </summary>
     public void Disconnect()
     {
+        if (Session?.Answers.IsAnySending == true)
+        {
+            // One that has not gone out yet does not go any more. Of one that has, nothing would be left that says that it may have been sent.
+            Session.Answers.Leave();
+            IsDisconnecting = true;
+            RaiseChanged();
+            return;
+        }
+
+        EndDisconnect(isUnsure: false);
+    }
+
+    /// <summary><see cref="Disconnect"/> waits until the answer to an approval that is on its way has ended.</summary>
+    public bool IsDisconnecting { get; private set; }
+
+    /// <param name="isUnsure">Nobody knows whether that answer arrived.</param>
+    internal void EndDisconnect(bool isUnsure)
+    {
+        IsDisconnecting = false;
         var key = KeyOf(Settings.Connection?.Organisation);
         var isTokenGone = Try(() => Environment.Secrets.Delete(key));
         Session?.Dispose();
@@ -425,7 +444,9 @@ public sealed class PhoneApp : IDisposable
 
         // Also from the lock, on a phone without a screen lock any more: there is nothing left to lock.
         (IsLocked, _isStarted) = (false, true);
-        Begin(ConnectFlow.New(this, LeftWords(isTokenGone, isRestGone)));
+        const string NotHeard = "The app did not hear whether your last answer to an approval arrived. Look at the run in the browser.";
+        var left = LeftWords(isTokenGone, isRestGone);
+        Begin(ConnectFlow.New(this, isUnsure ? left is null ? NotHeard : $"{left} {NotHeard}" : left));
     }
 
     /// <summary>Nothing of the app may be in a screenshot: as chosen in Settings, and while a token is typed or pasted.</summary>

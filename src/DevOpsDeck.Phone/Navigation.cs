@@ -33,8 +33,11 @@ public enum CommentOn
     WorkItem,
     PullRequest,
 
-    /// <summary>The answer to an approval, which has a box on its own sheet and no screen (<see cref="ApprovalAskSheet"/>).</summary>
-    Approval,
+    /// <summary>The approval of a deployment, which has a box on its own sheet and no screen (<see cref="ApprovalAskSheet"/>).</summary>
+    Approving,
+
+    /// <summary>Its rejection: another text, so that what was written against a deployment never goes with a yes.</summary>
+    Rejecting,
 }
 
 /// <summary>
@@ -66,6 +69,7 @@ public enum CommentOn
 [JsonDerivedType(typeof(CommentScreen), "comment")]
 [JsonDerivedType(typeof(WriteRefusedSheet), "writeRefused")]
 [JsonDerivedType(typeof(ApprovalScreen), "approval")]
+[JsonDerivedType(typeof(ApprovalRefusedSheet), "approvalRefused")]
 public abstract record Screen
 {
     /// <summary>It comes up from the bottom over the screen under it, which stays in sight.</summary>
@@ -99,6 +103,13 @@ public sealed record CommentScreen(CommentOn On, int Id) : Screen;
 
 /// <summary>Azure DevOps refused a write: what the token needs for one.</summary>
 public sealed record WriteRefusedSheet : Screen
+{
+    public override bool IsSheet => true;
+}
+
+/// <summary>Azure DevOps refused the answer to an approval: what the token needs for one, and the browser for this one.</summary>
+/// <param name="Id">The approval's id.</param>
+public sealed record ApprovalRefusedSheet(Guid Id) : Screen
 {
     public override bool IsSheet => true;
 }
