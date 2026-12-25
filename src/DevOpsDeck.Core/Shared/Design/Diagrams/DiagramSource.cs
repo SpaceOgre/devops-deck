@@ -58,6 +58,9 @@ internal sealed partial class DiagramSource
     /// <summary>The drawing of a kind the app places itself, or null for one the library places from <see cref="Text"/>.</summary>
     public XElement? Draw(DiagramColours colours) => _said.Draw(colours);
 
+    /// <summary>How the days of a Gantt chart's axis are to be written, or null.</summary>
+    public string? AxisFormat => _said.AxisFormat;
+
     /// <summary>The kind a text says it is, or null: also for one that is not drawn.</summary>
     public static string? KindOf(string text) =>
         HeaderLine(text) is { } header ? DiagramStatements.All.FirstOrDefault(k => k.Header.IsMatch(header.Split(';')[0].Trim()))?.Name : null;

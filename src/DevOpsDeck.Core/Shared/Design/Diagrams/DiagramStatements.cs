@@ -172,14 +172,14 @@ internal sealed partial record DiagramStatements(string Name, DiagramTypes Type,
     private static partial Regex EntityMember();
 
     // --- Gantt: days only, as the axis has no hours. Days left out ("excludes") would end a task on another day than they
-    // should, and of two tags on a task only one would show.
+    // should. A task's tags may stand in any order; SaidTasks says which go together.
     private const string GanttDate = @"(?<date>\d[\d/. -]*\d)";
 
     [GeneratedRegex(@"^gantt$", Options, Timeout)]
     private static partial Regex GanttHeader();
 
-    [GeneratedRegex(@"^(?:title\s+(?<title>.+)|dateFormat\s+(?<format>(?:YYYY|YY|MM?|DD?|[-/. ])+)|(?<axis>axisFormat\s+.*%.*|tickInterval\s+\d+\s*(?:day|week|month)|weekday\s+(?:mon|tues|wednes|thurs|fri|satur|sun)day)|todayMarker\s+(?:(?<off>off)|(?:stroke|fill|color|opacity|display)[\w-]*\s*:.+)|section\s+(?<section>.+)"
-        + @"|(?!(?:title|dateFormat|axisFormat|todayMarker|section)\s)(?<t>[^:]+?)\s*:\s*(?:(?<tag>active|done|crit|milestone)\s*,\s*)?(?:(?:(?!(?:active|done|crit|milestone|vert)\b)(?<task>[\p{L}\p{N}_-]+)\s*,\s*)?(?<start>" + GanttDate + @"|after(?:\s+(?<after>[\p{L}\p{N}_-]+))+)\s*,\s*)?(?<end>" + GanttDate + @"|(?<length>\d{1,3}(?:\.\d)?)(?<unit>[dw])|(?<length>\d{1,3})(?<unit>[My])))$", Options, Timeout)]
+    [GeneratedRegex(@"^(?:title\s+(?<title>.+)|dateFormat\s+(?<format>(?:YYYY|YY|MM?|DD?|[-/. ])+)|axisFormat\s+(?<written>(?:[^%]|%[" + GanttAxis.Specifiers + @"])*%[" + GanttAxis.Specifiers + @"](?:[^%]|%[" + GanttAxis.Specifiers + @"])*)|(?<axis>axisFormat\s+.*%.*|tickInterval\s+\d+\s*(?:day|week|month)|weekday\s+(?:mon|tues|wednes|thurs|fri|satur|sun)day)|todayMarker\s+(?:(?<off>off)|(?:stroke|fill|color|opacity|display)[\w-]*\s*:.+)|section\s+(?<section>.+)"
+        + @"|(?!(?:title|dateFormat|axisFormat|todayMarker|section)\s)(?<t>[^:]+?)\s*:\s*(?:(?<tag>active|done|crit|milestone)\s*,\s*){0,3}(?:(?:(?!(?:active|done|crit|milestone|vert)\b)(?<task>[\p{L}\p{N}_-]+)\s*,\s*)?(?<start>" + GanttDate + @"|after(?:\s+(?<after>[\p{L}\p{N}_-]+))+)\s*,\s*)?(?<end>" + GanttDate + @"|(?<length>\d{1,3}(?:\.\d)?)(?<unit>[dw])|(?<length>\d{1,3})(?<unit>[My])))$", Options, Timeout)]
     private static partial Regex Gantt();
 
     [GeneratedRegex(@"^click\s+" + Names + @"(?:\s+href\s+" + Quoted + @"|\s+call\s+[\p{L}_$][\w.$]*(?:\([^)]*\))?)+$", Options, Timeout)]

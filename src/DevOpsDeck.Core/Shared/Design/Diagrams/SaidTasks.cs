@@ -13,6 +13,9 @@ internal sealed class SaidTasks : DiagramSaid
     private string _format = "yyyy-MM-dd";
     private DateTime? _last;
     private int _count;
+    private string? _axisFormat;
+
+    public override string? AxisFormat => _axisFormat;
 
     public override bool Takes(Match statement)
     {
@@ -21,6 +24,16 @@ internal sealed class SaidTasks : DiagramSaid
         {
             _format = format.Value.Trim().Replace('Y', 'y').Replace('D', 'd');
             return _count == 0;
+        }
+
+        // The last one counts; one the app cannot follow is said below the drawing instead.
+        if (statement.Groups["written"] is { Success: true } written)
+        {
+            _axisFormat = written.Value.Trim();
+        }
+        else if (statement.Value.StartsWith("axisFormat", StringComparison.Ordinal))
+        {
+            _axisFormat = null;
         }
 
         if (Words(statement, "section") is { } section)
@@ -50,7 +63,15 @@ internal sealed class SaidTasks : DiagramSaid
         var ends = statement.Groups["length"] is { Success: true } length
             ? Add(start, double.Parse(length.Value, CultureInfo.InvariantCulture), statement.Groups["unit"].Value)
             : dates.Dequeue()!.Value;
-        var tag = statement.Groups["tag"].Value;
+        var tags = statement.Groups["tag"].Captures.Select(c => c.Value).ToList();
+        var (isCritical, isDone, isActive) = (tags.Contains("crit"), tags.Contains("done"), tags.Contains("active"));
+
+        // The same twice, or one that is both over and under way, has no honest picture.
+        if (tags.Distinct().Count() != tags.Count || (isDone && isActive))
+        {
+            return false;
+        }
+
         var name = statement.Groups["task"] is { Success: true } task ? task.Value : null;
         if (name is not null)
         {
@@ -58,7 +79,9 @@ internal sealed class SaidTasks : DiagramSaid
         }
 
         _last = ends;
-        Facts.Add("gantt-task", $"{++_count}", name, Written(start), Written(ends), tag switch { "crit" => "critical", "active" or "done" => tag, _ => "planned" }, tag == "milestone" ? "true" : null, Words(statement, "t"));
+        Facts.Add("gantt-task", $"{++_count}", name, Written(start), Written(ends),
+            isCritical ? "critical" : isDone ? "done" : isActive ? "active" : "planned", tags.Contains("milestone") ? "true" : null,
+            isDone ? "done" : null, isActive ? "active" : null, Words(statement, "t"));
         return start <= ends;
     }
 

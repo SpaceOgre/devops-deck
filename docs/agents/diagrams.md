@@ -53,7 +53,11 @@ dashes, heads and words, each member, message, task and commit in its place. `Di
   moves to the first mention, `~` around a type becomes two marks of our own.
 - `&lt;`, `&#35;` and Mermaid's `#35;` are read once, as characters (`DiagramText`), after the library.
 
-Not compared: what the library adds (an axis, a legend, percentages).
+Not compared: what the library adds (an axis, a legend, percentages). A Gantt task's state is one word in the drawing, so
+whether a critical one is done or under way is read from how it looks (`GanttTask`).
+
+**`excludes` is not done**: Mermaid moves the end of a task with a length past each excluded day, but not one with an end date,
+and shades those days. The library does neither, so the bars would have to be moved and drawn here.
 
 ## In its place
 
@@ -81,7 +85,9 @@ where neither has a place to compare (a journey's faces and their line, the mark
 `DiagramRepairs` puts right what is only a size, a date or room for a word:
 
 - the frame around a line's words and a tag, and the box of a note, which the library makes as high as one line;
-- a legend beside a long title, what "Planned" and "Active" look like in a Gantt chart (the colours its bars have), how much a slice is after its name, and a Gantt chart's days after its longest name;
+- a legend beside a long title, the words "Done" and "Active" in it for a critical task that is also that, what "Planned" and "Active" look like in a Gantt chart (the colours its bars have), how much a slice is after its name, and a Gantt chart's days after its longest name, its frame after the name of a last milestone;
+- the days of a Gantt axis as `axisFormat` asks (`GanttAxis`: English names, %W from Monday, %U from Sunday, %V by ISO 8601, as
+  Mermaid). Words that would reach those before them are left out;
 - the dates of a long Gantt axis, from `DayScale`: the two days farthest apart whose places are known, where tasks begin or a bar
   ends. A bar is at least 4 px wide, so a short one says nothing about how wide a day is. The library rounds places, so a mark may
   be a hair before its day: `Rounded` allows for that;
@@ -120,7 +126,7 @@ These are the kinds Azure DevOps lists for a wiki. "Shown as text" is always wit
 | Class | also generics, namespaces, a note | `()--`, static `$`, relations with two ends, `*..` and `o..`, an annotation before its name, a `~` around no type |
 | State | also groups, choice, fork, notes | notes that lie on other states, `--` between regions, history, a second description, an empty group |
 | Entity relationship | also a key | two keys on a column, names in quotes, cardinality in words |
-| Gantt | without the line for today (said below it) | `excludes`, `includes`, `until`, hours, a milestone with a length that shows, two tags on a task, a date or name it does not know |
+| Gantt | without the line for today (said below it); `crit`, `milestone`, and `done` or `active`, also together; `axisFormat` with days, months, weeks and years | `excludes`, `includes`, `until`, hours, a milestone with a length that shows, `done` with `active`, a tag twice, a date or name it does not know |
 | Pie | all | a slice of 0, two of one name |
 | User journey | all | a score outside 1 to 5, more than eight people (there are eight colours) |
 | Requirement | all | a field it does not know |
@@ -130,7 +136,8 @@ These are the kinds Azure DevOps lists for a wiki. "Shown as text" is always wit
 Any other kind (`mindmap`, `C4Context`, ...) and settings in front matter or `%%{init}%%` that change what is shown: as text.
 
 **Drawn, but not as the text asks, and said below the drawing** (`DiagramSource._notFollowed`): its own colours (`style`, `classDef`, `rect`,
-`box`, a theme, other settings of its look), a direction inside a group, a git graph's direction and branch order, a Gantt chart's axis format, the
+`box`, a theme, other settings of its look), a direction inside a group, a git graph's direction and branch order, a Gantt chart's `tickInterval`,
+`weekday` and an `axisFormat` with a letter not in `GanttAxis.Specifiers` (hours, `%-d`), the
 comments on an entity's columns. A git graph's commits without a name get a number, which can be the same as a name in the text:
 that is said when one of its names is a number. Not said: a longer link's length, bold inside a line. A title in front matter is read as YAML writes
 one value on one line; another form shows as text.

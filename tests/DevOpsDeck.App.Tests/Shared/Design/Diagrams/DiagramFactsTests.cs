@@ -21,7 +21,7 @@ public sealed partial class DiagramFactsTests
         ("classDiagram\nclass A[\"One\"] {\n<<interface>>\n+List~List~int~~ all\n+go(int a) bool\n}\nA \"1\" --> \"many\" B : has\nA ..|> C\nnamespace N {\nclass D\n}\nnote \"words\"", "class E {\n§ Name\n}"),
         ("stateDiagram-v2\n[*] --> A : go\nA --> B\nB : Two\nstate C {\n[*] --> D\n}\nB --> C\nstate f <<fork>>\nD --> [*]\nnote right of A : words", "B --> § : some words"),
         ("erDiagram\nA ||--o{ B : has\nA }|..|| C : of\nA {\nint id PK\nstring name\n}\nB[Two] {\nint id\n}", "D {\n§ name\n}"),
-        ("gantt\ntitle Plan\nsection First\nOne :done, a, 2026-01-05, 10d\nTwo :crit, after a, 5d\nsection Second\nThree :milestone, 2026-01-20, 0d", "§ time :2026-01-10, 5d"),
+        ("gantt\ntitle Plan\naxisFormat %d/%m\nsection First\nOne :done, a, 2026-01-05, 10d\nTwo :crit, after a, 5d\nFour :crit, done, 2026-01-08, 4d\nFive :crit, active, 2026-01-12, 5d\nsection Second\nThree :milestone, 2026-01-20, 0d\nSix :milestone, done, 2026-01-09, 0d", "§ time :2026-01-10, 5d"),
         ("pie title Fruit\n\"Apples\" : 60\n\"Pears\" : 40", "\"§\" : 20"),
         ("journey\ntitle Day\nsection Morning\nWake: 3: Me, You\nsection Evening\nSleep: 5: Me", "§ on: 4: Me"),
         ("requirementDiagram\nrequirement r {\nid: 1\ntext: some words\nrisk: high\nverifymethod: test\n}\nelement e {\ntype: sim\ndocref: x\n}\ne - satisfies -> r\nr <- traces - e", "element § {\ntype: sim\n}"),
@@ -100,7 +100,7 @@ public sealed partial class DiagramFactsTests
     }
 
     [Test]
-    [Arguments("page-25.json", 11, true)]
+    [Arguments("page-25.json", 12, true)]
     [Arguments("page-26.json", 5, false)]
     public async Task The_fixtures_pages_show_what_they_are_for(string page, int count, bool isDrawn)
     {

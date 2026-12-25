@@ -166,6 +166,13 @@ internal sealed class DiagramFacts
             }
 
             var parts = known.Attributes.Select(a => name == "pie-slice" ? Slice(element, a) : Data(element, a)).ToList();
+            // Its state is one word there, and a critical task may also be over or under way: that is in how it looks.
+            if (name == "gantt-task")
+            {
+                parts.Add(GanttTask.IsDone(element) ? "done" : null);
+                parts.Add(GanttTask.IsActive(element) ? "active" : null);
+            }
+
             var words = known.Words == Words.None ? [] : Texts(element).Select(t => DiagramText.Drawn(t.Value)).ToList();
             switch (known.Words)
             {

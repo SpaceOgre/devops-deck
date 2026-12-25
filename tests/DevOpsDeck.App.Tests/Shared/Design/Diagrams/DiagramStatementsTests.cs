@@ -57,7 +57,8 @@ public sealed class DiagramStatementsTests
             "A {\nint a\nint b\n}\nB {\nint a\n}"),
         .. Add(Gantt,
             "Two :b, after a, 5d", "Two :done, b, after a, 5d", "Two :active, 2026-01-09, 5d", "Two :crit, 2026-01-09, 5d",
-            "Two :milestone, 2026-01-09, 0d", "Two :2026-01-09, 2026-01-20", "Two :5d", "Two :2w", "Two :1M",
+            "Two :milestone, 2026-01-09, 0d", "Two :crit, done, 2026-01-09, 5d", "Two :crit, active, 2026-01-09, 5d",
+            "Two :milestone, done, 2026-01-09, 0d", "Two :milestone, crit, b, 2026-01-09, 0d", "Two :2026-01-09, 2026-01-20", "Two :5d", "Two :2w", "Two :1M",
             "section T\nTwo :5d", "title The plan"),
         .. Add(Pie,
             "\"C\" : 20", "\"C\" : 0.5", "title A title", "\"C\" : 1000000", "\"C\" : 0.001", "\"C\" : 20.55"),
@@ -93,7 +94,7 @@ public sealed class DiagramStatementsTests
         .. Add(Entities,
             "style A fill:#f00", "classDef x fill:#f00"),
         .. Add(Gantt,
-            "axisFormat %d/%m", "tickInterval 1week", "todayMarker off", "todayMarker stroke:red", "weekday monday",
+            "axisFormat %-d/%m", "tickInterval 1week", "todayMarker off", "todayMarker stroke:red", "weekday monday",
             "click a href \"https://example.com\""),
         .. Add(Pie,
             "accTitle: x"),
@@ -124,7 +125,7 @@ public sealed class DiagramStatementsTests
         .. Add(Gantt,
             "Two :until a", "Two :b, 2026-01-02, until a", "Two :36h", "Two :b, after a c, 5d", "excludes weekends", "excludes weekends\nTwo :5d",
             "excludes 2026-01-07", "includes 2026-01-10", "weekend friday", "inclusiveEndDates", "inclusiveEndDates\nTwo :2026-01-09, 2026-01-20",
-            "unknown words here", "Two :nonsense", "Two :b, after nobody, 5d", "Two :2026-13-45, 5d", "topAxis", "Two :b, 2026-01-09, 5", "Two :crit, done, 2026-01-09, 5d", "Two :vert, 2026-01-09, 0d"),
+            "unknown words here", "Two :nonsense", "Two :b, after nobody, 5d", "Two :2026-13-45, 5d", "topAxis", "Two :b, 2026-01-09, 5", "Two :done, active, 2026-01-09, 5d", "Two :crit, crit, 2026-01-09, 5d", "Two :vert, 2026-01-09, 0d"),
         .. Add(Pie,
             "\"C\" : 0", "\"C\" : -3", "showData", "unknown words", "C : 5", "'C' : 5"),
         .. Add(Journey,
@@ -205,7 +206,8 @@ public sealed class DiagramStatementsTests
     [Arguments("stateDiagram-v2\n§\nA --> c", "state c <<choice>>|state c <<fork>>|c : c|state c {\nx --> y\n}")]
     [Arguments("stateDiagram-v2\n§", "[*] --> A|A --> [*]|B --> A|[*] --> A\nA --> [*]")]
     [Arguments("stateDiagram-v2§\nA --> B", "|\ndirection LR|\ndirection RL|\ndirection BT")]
-    [Arguments("gantt\nx :§2026-01-05, 5d", "|done, |active, |crit, |milestone, ")]
+    [Arguments("gantt\nx :§2026-01-05, 5d", "|done, |active, |crit, |milestone, |crit, done, |crit, active, ")]
+    [Arguments("gantt\nx :§2026-01-05, 0d\ny :2026-01-05, 9d", "milestone, |milestone, done, |milestone, crit, |milestone, active, |milestone, crit, done, |milestone, crit, active, ")]
     [Arguments("gantt\na :a, 2026-01-05, 10d\nb :b, 2026-02-05, 40d\nc :§, 5d", "after a|after b|2026-01-05")]
     [Arguments("gantt\na :a, 2026-01-05, 10d\nc :c, 2026-01-06, §", "1d|2d|1.5d|1w|1M|1y|2026-01-20")]
     [Arguments("gitGraph\ncommit\ncommit§", "| type: REVERSE| type: HIGHLIGHT")]

@@ -44,6 +44,16 @@ KINDS = {
     Try it out       :crit, b1, after a2, 5d
     Release          :milestone, m1, after b1, 0d
 """,
+    "Gantt chart, by week": """gantt
+    title Sprints
+    dateFormat  YYYY-MM-DD
+    axisFormat  Week %W
+    section Sprint 1
+    Coding               :s1code, 2026-05-04, 14d
+    Testing (only fixes) :crit, s1test, 2026-05-18, 7d
+    Freeze 2.0.0         :milestone, done, 2026-05-18, 0d
+    To production        :milestone, crit, 2026-05-25, 0d
+""",
     "Class diagram": """classDiagram
     class Order {
         +Guid Id
