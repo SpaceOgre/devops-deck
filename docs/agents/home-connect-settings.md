@@ -13,7 +13,7 @@ The root [AGENTS.md](../../AGENTS.md) rules apply: read it first. Every `--actio
 - **Token scopes** (`Shared/Connection/TokenScopes`, the one list; Connect shows it under the token field, and messages
   that name a scope take `TokenScope.Label` from it): needed to connect and work are Code (Read & write), Build (Read &
   execute), Work Items (Read & write) and Project and Team (Read); optional are Pipeline Resources (Use), Identity (Read),
-  Graph (Read), Test Management (Read), Wiki (Read), Wiki (Read & write) for [editing it](wiki.md#editing), Variable Groups (Read) and Code (Read, write & manage), which only a new tag's message needs
+  Graph (Read), Test Management (Read), Wiki (Read), Wiki (Read & write) for [editing it](wiki.md#editing), Variable Groups (Read; Read, create & manage to edit one) and Code (Read, write & manage), which only a new tag's message needs
   ([The message](tags.md#the-message)). Each entry says what it is for and what is missing without it.
   The needed or optional split is read from what the app calls and Microsoft Learn's scope lists, not tried with a
   narrowed token. A new endpoint under a scope that is not listed adds it.

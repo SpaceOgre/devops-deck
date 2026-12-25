@@ -1,0 +1,60 @@
+{
+  "id": 12,
+  "type": "AzureKeyVault",
+  "name": "billing-secrets",
+  "description": "",
+  "isShared": false,
+  "createdBy": {
+    "id": "5a3c1e00-0000-4000-8000-000000000002",
+    "displayName": "Robin Sample",
+    "uniqueName": "robin.sample@example.test"
+  },
+  "createdOn": "2026-03-02T09:00:00Z",
+  "modifiedBy": {
+    "id": "5a3c1e00-0000-4000-8000-000000000002",
+    "displayName": "Robin Sample",
+    "uniqueName": "robin.sample@example.test"
+  },
+  "modifiedOn": "2026-10-02T12:00:00Z",
+  "variables": {
+    "billing-api-key": {
+      "enabled": true,
+      "isSecret": true,
+      "value": null
+    },
+    "billing-db-password": {
+      "enabled": true,
+      "isSecret": true,
+      "value": null
+    },
+    "invoice-signing-key": {
+      "enabled": true,
+      "isSecret": true,
+      "value": null
+    },
+    "ledger-password": {
+      "enabled": true,
+      "isSecret": true,
+      "value": null
+    },
+    "mail-password": {
+      "enabled": true,
+      "isSecret": true,
+      "value": null
+    },
+    "payment-webhook-secret": {
+      "enabled": true,
+      "isSecret": true,
+      "value": null
+    }
+  },
+  "variableGroupProjectReferences": [
+    {
+      "projectReference": {
+        "id": "5a3c1e00-0000-4000-8000-000000000101",
+        "name": "Sample Project"
+      },
+      "name": "billing-secrets"
+    }
+  ]
+}

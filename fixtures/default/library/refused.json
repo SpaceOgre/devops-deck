@@ -1,0 +1,4 @@
+{
+  "message": "You do not have permissions to perform this operation on the variable group.",
+  "typeKey": "AccessDeniedException"
+}

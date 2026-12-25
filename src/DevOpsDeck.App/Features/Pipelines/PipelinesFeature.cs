@@ -88,6 +88,7 @@ public static class PipelinesFeature
         shell.AddView<PipelineRunDetailViewModel>(() => new PipelineRunDetailView());
         shell.AddView<PipelineDetailViewModel>(() => new PipelineDetailView());
         shell.AddView<LibraryDetailViewModel>(() => new LibraryDetailView());
+        shell.AddView<EditGroupForm>(() => new EditGroupFormView());
         shell.AddView<ApprovalDetailViewModel>(() => new ApprovalDetailView());
 
         // Run new's dialog choices (inside the confirm dialog).

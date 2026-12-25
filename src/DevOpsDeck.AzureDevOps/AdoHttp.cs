@@ -537,6 +537,33 @@ public sealed class AdoHttp
         CancellationToken cancellationToken = default) =>
         SendWithResultAsync(HttpMethod.Put, path, JsonBody(body, bodyType, JsonMediaType), resultType, query, apiVersion, cancellationToken);
 
+    /// <summary>
+    /// A PUT that is sent once and never again, whatever the answer: it replaces what was read right before (a variable group), and
+    /// after the wait of a 429 that read is old. Nor does it go to where a redirect points, which can be another host.
+    /// </summary>
+    public async Task<TResult> PutOnceAsync<TBody, TResult>(
+        string path,
+        TBody body,
+        JsonTypeInfo<TBody> bodyType,
+        JsonTypeInfo<TResult> resultType,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(resultType);
+        var response = await SendAsync(
+            HttpMethod.Put,
+            path,
+            null,
+            null,
+            JsonBody(body, bodyType, JsonMediaType),
+            (message, requestPath, ct) => ReadAsync(message, resultType, requestPath, ct),
+            JsonMediaType,
+            cancellationToken,
+            retryUnavailable: false,
+            followRedirects: false,
+            retryThrottled: false).ConfigureAwait(false);
+        return response.Value!;
+    }
+
     /// <summary>DELETEs <paramref name="path"/> and ignores the response body.</summary>
     public Task DeleteAsync(
         string path,
@@ -1109,11 +1136,12 @@ public sealed class AdoHttp
         bool retryUnavailable = true,
         string? shownRequest = null,
         bool followRedirects = true,
-        string? ifMatch = null)
+        string? ifMatch = null,
+        bool retryThrottled = true)
     {
         try
         {
-            return await SendCoreAsync(method, path, query, apiVersion, body, read, accept, retryUnavailable, shownRequest, followRedirects, ifMatch, cancellationToken).ConfigureAwait(false);
+            return await SendCoreAsync(method, path, query, apiVersion, body, read, accept, retryUnavailable, shownRequest, followRedirects, ifMatch, retryThrottled, cancellationToken).ConfigureAwait(false);
         }
         catch (AdoApiException ex) when (Reported(ex))
         {
@@ -1148,6 +1176,7 @@ public sealed class AdoHttp
         string? shownRequest,
         bool followRedirects,
         string? ifMatch,
+        bool retryThrottled,
         CancellationToken cancellationToken)
     {
         var uri = BuildUri(path, query, apiVersion);
@@ -1202,7 +1231,7 @@ public sealed class AdoHttp
                 if (IsThrottled(response) && (retryUnavailable || response.StatusCode == HttpStatusCode.TooManyRequests))
                 {
                     var wait = retryAfter ?? _options.DefaultRetryDelay * Math.Pow(2, attempt);
-                    if (attempt >= _options.MaxRateLimitRetries || wait > _options.MaxRetryDelay)
+                    if (!retryThrottled || attempt >= _options.MaxRateLimitRetries || wait > _options.MaxRetryDelay)
                     {
                         throw new AdoApiException(
                             AdoErrorKind.RateLimited,

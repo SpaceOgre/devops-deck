@@ -96,6 +96,11 @@ public sealed record FixtureConnection(
 /// Milliseconds to wait before answering, for a screenshot of a loading state (longer than a screenshot waits, it shows
 /// still loading). Left out: at once.
 /// </param>
+/// <param name="After">
+/// How many requests of this method and path are answered by another entry before this one answers, for something somebody
+/// else changes meanwhile. Left out: none.
+/// </param>
+/// <param name="Echo">Whether the request's own body is the answer, as for an item that is replaced whole; <paramref name="File"/> is then not read.</param>
 public sealed record FixtureResponse(
     string? Method,
     string Path,
@@ -104,7 +109,9 @@ public sealed record FixtureResponse(
     string? Query = null,
     string? Host = null,
     IReadOnlyList<string>? Body = null,
-    int? Delay = null);
+    int? Delay = null,
+    int? After = null,
+    bool Echo = false);
 
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,

@@ -55,7 +55,7 @@ public sealed class LibraryWindowTests
                 Check(box.IsFocused && string.IsNullOrEmpty(box.Text), "/ focuses the library's box and is not written in it");
                 window.KeyTextInput("log.level");
                 await Layouts.SettleAsync(window);
-                Check(page.Library.VisibleRows.Count == 3 && Cursor() == "Log.Level", "typing filters and puts the cursor on what is found");
+                Check(page.Library.VisibleRows.Count == 4 && Cursor() == "Log.Level", "typing filters and puts the cursor on what is found");
                 Check(view.GetVisualDescendants().OfType<MarkedText>().Count(t => t.IsEffectivelyVisible && t.Inlines is { Count: > 0 }) == 1, "what is found is marked");
                 await PressAsync(Key.Escape);
                 Check(!box.IsFocused && shell.Panes.IsListFocused, "Esc gives the keyboard back to the list");
@@ -184,6 +184,7 @@ public sealed class LibraryWindowTests
                 (text.SelectionStart, text.SelectionEnd) = (0, 4);
                 var selected = text.SelectedText;
                 shell.Refresh();
+                await test.Services.Sync.WhenSettledAsync();
                 await shell.WhenIdleAsync();
                 await Layouts.SettleAsync(window);
                 Check(Math.Abs(scroll.Offset.Y - at) < 1 && !IsInView("Name.1500"), "a refresh leaves the pane where it was scrolled");
@@ -237,6 +238,7 @@ public sealed class LibraryWindowTests
                 shell.StartAction("select-group:18");
                 gone = true;
                 shell.Refresh();
+                await test.Services.Sync.WhenSettledAsync();
                 await shell.WhenIdleAsync();
                 await Layouts.SettleAsync(window);
                 List<LibraryRow> Rows() => [.. window.GetVisualDescendants().OfType<LibraryRow>().Where(r => r.IsEffectivelyVisible)];
@@ -258,7 +260,7 @@ public sealed class LibraryWindowTests
                 window.MouseDown(at, MouseButton.Left);
                 window.MouseUp(at, MouseButton.Left);
                 await Layouts.SettleAsync(window);
-                Check(page.SubjectName == "shared" && Rows().Count == 4, "a click on another row lets it go");
+                Check(page.SubjectName == "shared" && Rows().Count == 5, "a click on another row lets it go");
                 var list = window.GetVisualDescendants().OfType<VirtualizedListBox>().Single(l => l.Name == "LibraryList");
                 Check(list.SelectedItem == page.Library.Detail.Selected, "the clicked row is the one highlighted");
             },

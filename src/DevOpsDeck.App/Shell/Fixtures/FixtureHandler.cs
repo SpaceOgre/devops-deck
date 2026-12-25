@@ -16,7 +16,8 @@ namespace DevOpsDeck.App.Shell.Fixtures;
 /// <c>.png</c>, <c>.jpg</c> or <c>.gif</c> file is answered as its bytes with that image type (an attachment), a
 /// <c>.txt</c> file as plain text (a job log), and a <c>.blob</c> file as its bytes with <c>application/octet-stream</c>
 /// (a file's content at a commit, for the diff). An entry whose path ends in <c>*</c> answers any last segment that has no
-/// entry of its own, and <c>{fileName}</c> in the answer to a POST is the uploaded file's name. An entry
+/// entry of its own, an entry with <c>after</c> answers only once that many requests of its path were answered, one with
+/// <c>echo</c> answers with the request's body, and <c>{fileName}</c> in the answer to a POST is the uploaded file's name. An entry
 /// with a <c>host</c> answers requests to that host (the identity service, <c>vssps.dev.azure.com</c>, for profile
 /// pictures), its path relative to <c>/{organisation name}/</c> there; a request to any host without such an entry is
 /// unmapped like any other.
@@ -29,6 +30,7 @@ public sealed class FixtureHandler : HttpMessageHandler
     private readonly Dictionary<string, List<FixtureResponse>> _responses = new(StringComparer.OrdinalIgnoreCase);
     private readonly Lock _gate = new();
     private readonly List<string> _requests = [];
+    private readonly Dictionary<string, int> _asked = new(StringComparer.OrdinalIgnoreCase);
 
     /// <param name="folder">The fixture folder.</param>
     /// <param name="organizationBase">The organisation's base address; paths without a host are relative to it.</param>
@@ -132,14 +134,14 @@ public sealed class FixtureHandler : HttpMessageHandler
         }
 
         // An entry of the set answers a write to the wiki before the wiki itself does (one that is refused).
-        if (request.Method == HttpMethod.Put && (Candidates(key) is not { } writes || Best(writes, query, string.Empty) is null))
+        if (request.Method == HttpMethod.Put && (Candidates(key) is not { } writes || Best(writes, query, string.Empty, before: 0) is null))
         {
-            var before = Candidates(Key("GET", host, path)) is { } reads && Best(reads, query, string.Empty) is { Status: null } read
+            var page = Candidates(Key("GET", host, path)) is { } reads && Best(reads, query, string.Empty, before: 0) is { Status: null } read
                 ? await File.ReadAllTextAsync(Path.Combine(_folder, read.File), cancellationToken)
                 : null;
             var sent = request.Content is { } sending ? await sending.ReadAsStringAsync(cancellationToken) : string.Empty;
             var version = request.Headers.TryGetValues("If-Match", out var named) ? string.Join(',', named) : null;
-            if (Wiki.Write(path, query, version, sent, before) is { } saved)
+            if (Wiki.Write(path, query, version, sent, page) is { } saved)
             {
                 return saved;
             }
@@ -151,10 +153,17 @@ public sealed class FixtureHandler : HttpMessageHandler
             key = Key(request.Method.Method, host, $"{path[..(path.LastIndexOf('/') + 1)]}*");
         }
 
-        var body = Candidates(key) is { } list && list.Any(c => c.Body is { Count: > 0 }) && request.Content is { } content
+        var body = Candidates(key) is { } list && list.Any(c => c.Echo || c.Body is { Count: > 0 }) && request.Content is { } content
             ? await content.ReadAsStringAsync(cancellationToken)
             : string.Empty;
-        var response = _responses.TryGetValue(key, out var found) ? Best(found, query, body) : null;
+        int before;
+        lock (_gate)
+        {
+            before = _asked.GetValueOrDefault(key);
+            _asked[key] = before + 1;
+        }
+
+        var response = _responses.TryGetValue(key, out var found) ? Best(found, query, body, before) : null;
         if (response is null)
         {
             var message = $"Fixture mode: no fixture for {request.Method.Method} {shown} in {Path.Combine(_folder, FixtureManifest.FileName)}.";
@@ -170,6 +179,11 @@ public sealed class FixtureHandler : HttpMessageHandler
         if (HonoursDelays && response.Delay is > 0 and var delay)
         {
             await Task.Delay(delay, cancellationToken);
+        }
+
+        if (response.Echo)
+        {
+            return Json((HttpStatusCode)(response.Status ?? 200), body);
         }
 
         var file = Path.Combine(_folder, response.File);
@@ -223,7 +237,7 @@ public sealed class FixtureHandler : HttpMessageHandler
 
     // The entry whose query parameters are all in the request and whose body texts are all in its body, the one with the
     // most of them; an entry without a query or body matches any request.
-    private static FixtureResponse? Best(List<FixtureResponse> candidates, Dictionary<string, string> query, string body)
+    private static FixtureResponse? Best(List<FixtureResponse> candidates, Dictionary<string, string> query, string body, int before)
     {
         FixtureResponse? best = null;
         var bestScore = -1;
@@ -231,16 +245,19 @@ public sealed class FixtureHandler : HttpMessageHandler
         {
             var wanted = Parse(candidate.Query);
             var texts = candidate.Body ?? [];
-            if (wanted.All(p => query.TryGetValue(p.Key, out var value) && string.Equals(value, p.Value, StringComparison.OrdinalIgnoreCase))
+            if (before >= (candidate.After ?? 0)
+                && wanted.All(p => query.TryGetValue(p.Key, out var value) && string.Equals(value, p.Value, StringComparison.OrdinalIgnoreCase))
                 && texts.All(t => body.Contains(t, StringComparison.Ordinal))
-                && wanted.Count + texts.Count > bestScore)
+                && Score(candidate) > bestScore)
             {
                 best = candidate;
-                bestScore = wanted.Count + texts.Count;
+                bestScore = Score(candidate);
             }
         }
 
         return best;
+
+        static int Score(FixtureResponse entry) => Parse(entry.Query).Count + (entry.Body?.Count ?? 0) + (entry.After is null ? 0 : 1);
     }
 
     private static Dictionary<string, string> Query(Uri uri) => Parse(uri.Query.TrimStart('?'));

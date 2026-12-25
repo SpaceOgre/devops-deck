@@ -76,6 +76,8 @@ public static class WriteScopes
         yield return ("redeploy", new(build, "you redeployed"));
         yield return ("roll-back", new(build, "you rolled back"));
 
+        yield return ("edit-variable-group", new(TokenScopes.VariableGroupsManage, "you saved a variable group", Reads401AsRefused: true));
+
         // Approvals - Update lists Build (execute) and Pipeline Resources (use): a success proves neither one,
         // only that approvals can be answered.
         var resources = TokenScopes.PipelineResources;

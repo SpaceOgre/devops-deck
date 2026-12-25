@@ -443,7 +443,7 @@ already makes, through the existing clients and their token rule. All are GETs.
 | Test Management | `GET {project}/_apis/test/runs` (`buildUri` of build 1, `$top=1`) | yes: `vso.test` |
 | Wiki | `GET {project}/_apis/wiki/wikis` | yes: `vso.wiki` |
 | Wiki for editing | none | "Not checked": only a save needs it, `vso.wiki_write` |
-| Variable Groups | `GET {project}/_apis/distributedtask/variablegroups` (`$top=1`) | yes: `vso.variablegroups_read` |
+| Variable Groups | `GET {project}/_apis/distributedtask/variablegroups` (`$top=1`) | yes: `vso.variablegroups_read`. [Editing](library.md#editing-a-group): "Not checked" |
 
 The reads go one after the other over `AdoHttp.WithoutRetries()`, so a
 throttled one is not sent again. After a 429 (or a 503 with `Retry-After`) or no answer the rest is "Could not check"

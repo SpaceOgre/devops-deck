@@ -112,7 +112,7 @@ public sealed class WikiEditorWindowTests
             startPage: "wiki");
 
         await Assert.That(problems).IsEmpty();
-        await Assert.That(checks).IsEqualTo(17);
+        await Assert.That(checks).IsEqualTo(18);
     }
 
     // The texts without a row have a list of their own above the tree, and the two are walked as one.
